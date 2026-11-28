@@ -88,7 +88,7 @@
       "intro": "The six customers on the island. Every car you switch on the island is headed for one of them. Tap a company for its spot sheet: its history, and which car goes on which spot.",
       "placards": true,
       "link": {
-        "label": "Shenango, Kosmos, Calgon, and Aristech all came out of one plant: see the Industry chart",
+        "label": "Shenango, Kosmos, Calgon, and Aristech all came out of one plant: see Plants",
         "href": "plants/index.html"
       }
     },

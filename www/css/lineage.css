@@ -317,6 +317,7 @@ table.lineage-table .sep { border-left: 2px solid var(--rule); }
   outline: 2px dashed var(--accent);
   outline-offset: 3px;
 }
+.year-pick .year-help { flex-basis: 100%; margin: 0; font-size: 0.82rem; color: var(--muted); }
 .year-pick .maybe-key { flex-basis: 100%; margin: 0; font-size: 0.82rem; color: var(--muted); }
 .year-pick .maybe-key::before {
   content: "";

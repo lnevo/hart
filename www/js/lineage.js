@@ -125,7 +125,7 @@
       var on = y != null;
       page.classList.toggle("has-year", on);
       clear.disabled = !on;
-      out.textContent = on ? String(y) : "…";
+      out.textContent = String(on ? y : range.value); // none picked: the slider's year, as in the page's HTML
       if (on) range.value = y;
       var els = page.querySelectorAll(".lin-card, #year-table tbody tr");
       for (var i = 0; i < els.length; i++) {
