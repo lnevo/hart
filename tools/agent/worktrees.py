@@ -58,7 +58,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when loaded by path (orient.py, the tests)
 from worktree_rules import Probe, idle_words, merged_by_branch, merged_prs, nothing_unique_since, open_branches  # noqa: E402
-from worktree_busy import Busy, agent_lock_released  # noqa: E402
+from worktree_busy import AGENT_LOCK_AGE, Busy, agent_lock_released  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
@@ -305,7 +305,7 @@ def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | 
     names why such a worktree stays (None for plain open work, which is not listed). With `home` (the repository's
     own .claude/worktrees/ folder; given for submodules only) a worktree anywhere else is never removed: it may be
     another session's working copy. `busy(path)` names what runs in a worktree (worktree_busy.Busy.why), which keeps
-    it; `released(tree)` is True when a live lock no longer keeps it (worktree_busy.agent_lock_released).
+    it; `released(tree, merged_for)` is True when a live lock no longer keeps it (worktree_busy.agent_lock_released).
     """
     now = now or datetime.now(timezone.utc)
     remove, kept = [], []
@@ -320,7 +320,7 @@ def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | 
             kept.append((tree, "outside, kept (not under .claude/worktrees/ of its repository)"))
         elif busy and (held := busy(tree.path)):
             kept.append((tree, Waiting(held)))
-        elif lock_held(tree, now) and not (released and released(tree)):
+        elif lock_held(tree, now) and not (released and released(tree, now - when)):
             kept.append((tree, Waiting("locked")))
         elif inside(tree.path, keep):
             kept.append((tree, Waiting("in use by this session; a later sweep removes it")))
@@ -482,9 +482,9 @@ def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str],
             return "its PR is merged, but this worktree has commits after the merged head"
         return None
 
-    def released(t: Worktree) -> bool:  # merged by its PR (not only idle), on base, clean: the agent lock is spent
-        return agent_lock_released(t.path, t.lock_reason, t.path not in idle, lambda: on_base(t, main, base),
-                                   lambda: in_progress(t.path), lambda: is_dirty(t.path))
+    def released(t: Worktree, merged_for: timedelta) -> bool:  # merged by its PR long enough ago, on base, clean
+        return agent_lock_released(t.path, t.lock_reason, t.path not in idle, merged_for,
+                                   lambda: on_base(t, main, base), lambda: in_progress(t.path), lambda: is_dirty(t.path))
 
     busy = busy or Busy.scan()
     remove, kept = plan([Worktree(main, "", None)] + candidates, merged, keep, is_dirty, home=home,
@@ -519,7 +519,8 @@ def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str],
             clock.removing += time.monotonic() - began
         why = ("PR merged" if tree.branch else f"detached, commit on {base}, untouched {DETACHED_IDLE.days} day(s)") \
             if tree.path not in idle else f"nothing beyond {base}, untouched {idle_words(tree.path)}"
-        why += "; its session's agent lock released (merged, clean, no process in it)" if tree.path in live_lock else ""
+        why += (f"; its live session's agent lock released (merged over {AGENT_LOCK_AGE.total_seconds() / 3600:g} "
+                "hours ago, clean, no process in it)") if tree.path in live_lock else ""
         lines.append(f"removed {tree.path} ({label}, {why})" + "".join(f"; {c}" for c in cleanup))
     lines += [f"{'waiting' if isinstance(why, Waiting) else 'kept'} {tree.path} ({tree.branch or tree.head[:8]}): {why}"
               for tree, why in kept]

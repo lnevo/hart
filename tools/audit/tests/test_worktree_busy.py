@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import ModuleType
 from unittest import mock
@@ -72,7 +73,7 @@ class Sweep(unittest.TestCase):
         sh("git", "add", ".", cwd=self.main)
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)
 
-    def tree(self, name: str, lock_pid: int | None = os.getpid()) -> str:
+    def tree(self, name: str, lock_pid: int | None = os.getpid(), merged_ago: timedelta | None = None) -> str:
         """A worktree at .claude/worktrees/<name> on agent/claude/<name>, merged into origin/main by a PR, locked
         by `lock_pid` (this live process by default) as Claude Code locks an agent's worktree."""
         path = f"{self.main}/.claude/worktrees/{name}"
@@ -87,7 +88,8 @@ class Sweep(unittest.TestCase):
         if lock_pid is not None:
             sh("git", "worktree", "lock", "--reason", f"claude agent {name} (pid {lock_pid})", path, cwd=self.main)
         self.prs = getattr(self, "prs", {})
-        self.prs[branch] = [{"headRefOid": head, "mergedAt": MERGED_AT}]
+        merged = MERGED_AT if merged_ago is None else (datetime.now(timezone.utc) - merged_ago).isoformat()
+        self.prs[branch] = [{"headRefOid": head, "mergedAt": merged}]
         return path
 
     def sweep(self, busy) -> list[str]:
@@ -112,6 +114,27 @@ class Sweep(unittest.TestCase):
         lines = self.sweep(WB.Busy([], []))
         self.assertTrue(os.path.exists(path), lines)
         self.assertTrue(any("locked" in line for line in lines), lines)
+
+    def test_a_live_session_keeps_its_agent_worktree_within_the_lock_age(self) -> None:
+        path = self.tree("agent-a6", merged_ago=WB.AGENT_LOCK_AGE - timedelta(minutes=30))
+        lines = self.sweep(WB.Busy([], []))
+        self.assertTrue(os.path.exists(path), lines)
+        self.assertTrue(any("locked" in line for line in lines), lines)
+
+    def test_a_live_session_loses_its_agent_worktree_past_the_lock_age(self) -> None:
+        path = self.tree("agent-a7", merged_ago=WB.AGENT_LOCK_AGE + timedelta(minutes=5))
+        lines = self.sweep(WB.Busy([], []))
+        self.assertFalse(os.path.exists(path), lines)
+
+    def test_a_dead_sessions_agent_worktree_goes_after_the_grace_as_before(self) -> None:
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        fresh = self.tree("agent-a8", lock_pid=dead.pid, merged_ago=WT.GRACE - timedelta(minutes=5))
+        old = self.tree("agent-a9", lock_pid=dead.pid, merged_ago=WT.GRACE + timedelta(minutes=10))
+        with mock.patch.object(WT, "idle_since", return_value=datetime(2026, 1, 1, tzinfo=timezone.utc)):
+            lines = self.sweep(WB.Busy([], []))
+        self.assertTrue(os.path.exists(fresh), lines)
+        self.assertFalse(os.path.exists(old), lines)
 
     def test_a_live_process_in_it_keeps_it_even_unlocked(self) -> None:
         path = self.tree("agent-a3", lock_pid=None)
@@ -164,6 +187,14 @@ class LandStart(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(f"ci_pass.py is missing in {self.checkout}", out.getvalue())
         self.assertIn("Nothing was merged", out.getvalue())
+
+    def test_the_ticket_names_the_landers_own_checkout(self) -> None:
+        self.checkout.mkdir()
+        take = LAND.LandQueue.take
+        with mock.patch.object(LAND.LandQueue, "take", autospec=True, side_effect=take) as taken, \
+                redirect_stdout(io.StringIO()):
+            self.lander().land(12)
+        self.assertEqual(taken.call_args.kwargs["checkout"], self.checkout)
 
     def test_ci_pass_is_kept_after_the_checkout_goes(self) -> None:
         tool = self.checkout / "tools/hosts/deploy/ci_pass.py"

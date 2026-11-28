@@ -534,7 +534,7 @@ class Lander:
             if other is not None:
                 self.say(already_queued(other))
                 return 0
-            held: Ticket | None = queue.take(number, session_name())
+            held: Ticket | None = queue.take(number, session_name(), checkout=self.root)
         else:
             try:
                 held = queue.adopt(ticket)      # the job's own PID on its ticket first
@@ -691,7 +691,7 @@ def detach(a: argparse.Namespace, queue_dir: Path = QUEUE_DIR, log_dir: Path = L
     if other is not None:
         print(already_queued(other, log_dir))
         return 0
-    ticket = queue.take(a.pr, session_name())
+    ticket = queue.take(a.pr, session_name(), checkout=ROOT)
     log = log_path(a.pr, log_dir, ticket.number)
     try:
         log.parent.mkdir(parents=True, exist_ok=True)

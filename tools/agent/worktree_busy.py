@@ -9,10 +9,11 @@ A worktree is busy, and no sweep removes it, while:
   job is still covered by the process scan.
 
 `agent_lock_released` is the one case where a live session's lock does not keep a worktree: a Claude Code agent
-worktree (folder `agent-*`, lock text "claude agent") whose branch has a merged PR, whose commit is on the default
-branch, with no rebase, bisect or merge stopped in it and no uncommitted or untracked changes. A session locks its
-agents' worktrees until the session ends; once the agent's work is merged the lock protects nothing. The busy
-check above still applies to it first. Any other locked worktree, and any worktree outside the agent-* names, keeps
+worktree (folder `agent-*`, lock text "claude agent") whose branch's PR merged over AGENT_LOCK_AGE ago, whose commit
+is on the default branch, with no rebase, bisect or merge stopped in it and no uncommitted or untracked changes. A
+session locks its agents' worktrees until the session ends, which can be many hours after the agent's work merged.
+A dead session's lock is lifted by worktrees.lock_held, after the sweep's 30-minute grace as for any worktree. The
+busy check above still applies first. Any other locked worktree, and any worktree outside the agent-* names, keeps
 the lock rule of worktrees.lock_held.
 """
 from __future__ import annotations
@@ -22,6 +23,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -30,6 +32,10 @@ from land_queue import QUEUE_DIR, LandQueue, pid_alive  # noqa: E402
 AGENT_PREFIX = "agent-"  # Claude Code's own agent worktrees (also worktree_rules.AGENT_PREFIX)
 AGENT_LOCK = "claude agent"  # the start of Claude Code's lock text for an agent worktree
 LSOF_TIMEOUT = 20
+# How long after its PR merged a live session's agent worktree is kept: a coordinator often resumes an agent for
+# review fixes within the first hour or two after the merge; past this, the merged work is on main and the lock
+# protects nothing.
+AGENT_LOCK_AGE = timedelta(hours=2)
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
@@ -117,7 +123,9 @@ def is_agent_lock(path: str, reason: str) -> bool:
     return os.path.basename(os.path.normpath(path)).startswith(AGENT_PREFIX) and reason.startswith(AGENT_LOCK)
 
 
-def agent_lock_released(path: str, reason: str, pr_merged: bool, on_base: Callable[[], bool],
+def agent_lock_released(path: str, reason: str, pr_merged: bool, merged_for: timedelta, on_base: Callable[[], bool],
                         stopped: Callable[[], bool], dirty: Callable[[], bool]) -> bool:
-    """Whether a live agent lock no longer keeps this worktree (module docstring); the reads run cheapest first."""
-    return (is_agent_lock(path, reason) and pr_merged and on_base() and not stopped() and not dirty())
+    """Whether a live agent lock no longer keeps this worktree (module docstring): `merged_for` is the time since
+    its PR merged. The reads run cheapest first."""
+    return (is_agent_lock(path, reason) and pr_merged and merged_for > AGENT_LOCK_AGE and on_base()
+            and not stopped() and not dirty())
