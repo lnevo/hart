@@ -1,8 +1,9 @@
 # Future directions: six plans to choose from (2026-11-28)
 
 Status: active
-Coordinator: hart-04 (lanes); the merge queue is hart-18's
 Dashboard: https://claude.ai/artifact/1YpHjzUDDtPsAfkCMkZiky
+
+Lanes are run by hart-04; merges go through the queue hart-18 holds.
 
 ## Owner's choices (2026-11-28)
 
