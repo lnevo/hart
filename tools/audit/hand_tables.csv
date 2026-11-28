@@ -77,6 +77,7 @@ tools/audit/check_ai_speak.py,PATTERNS,19,keep,its values are used only by this 
 tools/audit/check_data_readers.py,ALLOWED,22,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/audit/check_name_copies.py,ALLOW,11,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/audit/check_name_copies.py,SKIP_PREFIXES,16,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
+tools/audit/check_process_budget.py,KIND_FILES,4,keep,"the file patterns of the process kinds the owner ruled on (skills, hooks, agents, ADRs): the rule itself, used only by this check (marked by claude)"
 tools/audit/check_stamps.py,AUDIT_SAMPLE,8,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/audit/check_stamps.py,BY_KIND,14,keep,"stamp declarations built from Python constants; the shared job names are already checked by docs_unit_tests (Fable, pattern 4) (marked by claude (Fable's review))"
 tools/audit/check_stamps.py,ENTITY_MASTERS,18,keep,"stamp declarations built from Python constants; masters the unit tests read, traced (wave 5 5-L2); 18 for the three waybill rule files, new masters a test checks the list against"
