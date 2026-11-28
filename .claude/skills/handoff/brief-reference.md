@@ -51,12 +51,14 @@ Claim: <page in wiki/projects/, or none>. First, in your worktree:
   python3 tools/ops/orient.py claim <page>; in your last commit, orient.py unclaim <page>.
 Goal: <one or two sentences>. Already ruled out: <...>.
 Scope: <paths you may change>. Do not touch: <paths other agents own>.
+Scratch: the scratchpad is shared by every agent of this session, so put your
+  files (PR body, logs, scripts) only in <scratchpad>/<topic>/, never at its top.
 Code only: read .claude/skills/handoff/brief-reference.md (the five quality rules, what
   reviews keep finding, checks to run, the review step, the traps) and check your whole
   diff against it before reporting.
 Gates and close: finish with, in your worktree,
   make ready FILES="<files, by name>" MSG="<conventional message>" TITLE="<PR title>"
-    BODY_FILE=<PR body file, .md or .txt> BRANCH=agent/claude/<topic>
+    BODY_FILE=<scratchpad>/<topic>/body.md BRANCH=agent/claude/<topic>
   It commits, merges origin/main only when needed, regenerates, runs the "No failed
   PRs" gates (.claude/skills/coordinate/merging.md), pushes, runs make remote only
   when a change feeds a check that reads private files or REMOTE=1 is given (otherwise
