@@ -6029,6 +6029,15 @@
    "path": ".claude/hooks/shell_parse.py"
   },
   {
+   "id": ".claude/hooks/block_log.py",
+   "label": "block_log.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "agents",
+   "desc": "Shared by main_guard, edit_guard and subagent_guard: one JSONL line per refused command (time, hook, rule, session) in ~/.cache/hart/hooks/blocks.jsonl.",
+   "path": ".claude/hooks/block_log.py"
+  },
+  {
    "id": ".claude/hooks/check_after_edit.py",
    "label": "check_after_edit.py",
    "kind": "generator",
@@ -6567,6 +6576,15 @@
    "domain": "agents",
    "desc": "make land PR=N: the coordinator queues one PR and a background job merges it (check on the head, its turn in the merge queue, merge, main's push run, overlap and ships lines); never deploys.",
    "path": "tools/agent/land.py"
+  },
+  {
+   "id": "tools/agent/friction.py",
+   "label": "friction.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "agents",
+   "desc": "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the report-cards skill.",
+   "path": "tools/agent/friction.py"
   },
   {
    "id": "tools/agent/housekeeping.py",
@@ -14842,6 +14860,31 @@
    "label": "check mypy",
    "side": "check",
    "gen": "manifest"
+  },
+  {
+   "from": ".claude/hooks/block_log.py",
+   "to": ".claude/hooks/main_guard.py",
+   "label": "imports"
+  },
+  {
+   "from": ".claude/hooks/block_log.py",
+   "to": ".claude/hooks/edit_guard.py",
+   "label": "imports"
+  },
+  {
+   "from": ".claude/hooks/block_log.py",
+   "to": ".claude/hooks/subagent_guard.py",
+   "label": "imports"
+  },
+  {
+   "from": ".claude/hooks/block_log.py",
+   "to": "tools/agent/friction.py",
+   "label": "block log"
+  },
+  {
+   "from": "tools/agent/land_queue.py",
+   "to": "tools/agent/friction.py",
+   "label": "land results"
   },
   {
    "from": ".claude/hooks/shell_parse.py",

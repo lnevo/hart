@@ -52,6 +52,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:        # loaded by path from the tests
     sys.path.insert(0, HERE)
 import shell_parse  # noqa: E402
+from block_log import log_block  # noqa: E402
 from shell_parse import SimpleCommand, base  # noqa: E402
 
 BLOCKED_PROGRAMS = {
@@ -466,14 +467,47 @@ def problem(command: str) -> str:
     return ""
 
 
-def main() -> int:
+# The rule a refusal falls under in block_log's line, by a phrase problem()'s message holds.
+BLOCK_RULES = (("make ready takes only", "make ready options"), ("make sync-main takes only", "make sync-main options"),
+               ("code that runs a blocked command", "interpreter code"), ("ssh is for read-only", "ssh not read-only"),
+               ("nested shells", "nested shells"), ("the guard cannot resolve", "unresolved expansion"),
+               (" set in a line that runs ", "git environment"), ("the guard failed", "guard error"))
+
+
+def block_rule(found: str) -> str:
+    """The BLOCK_RULES name of a problem() message. Any other message is the blocked command itself, named by its
+    program and, for git, gh and make, the first word after it that is no option or assignment."""
+    rule = next((name for phrase, name in BLOCK_RULES if phrase in found), None)
+    if rule:
+        return rule
     try:
-        command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
+        words = shlex.split(found)
+    except ValueError:
+        words = found.split()
+    if not words:
+        return "blocked command"
+    program, args = base(words[0]), words[1:]
+    if program == "git":
+        sub = git_subcommand(args)
+    elif program in ("gh", "make"):
+        sub = next((a for a in args if not a.startswith("-") and "=" not in a), "")
+    else:
+        sub = ""
+    return f"blocked {program} {sub}".rstrip()
+
+
+def main() -> int:
+    payload: object = {}
+    try:
+        loaded = json.load(sys.stdin)
+        payload = loaded
+        command = loaded.get("tool_input", {}).get("command", "")
         found = problem(command)
     except Exception as exc:  # a broken guard must block, not wave the command through
         found = f"the guard failed ({exc!r})"
     if found:
         print(f"Blocked for subagents: {found}. Report it to the main session instead.", file=sys.stderr)
+        log_block(payload if isinstance(payload, dict) else {}, "subagent_guard", block_rule(found))
         return 2
     return 0
 

@@ -1,0 +1,130 @@
+"""The guard hooks' block log (.claude/hooks/block_log.py): main_guard.py, edit_guard.py and subagent_guard.py
+append one line per refusal, naming the hook and the rule, when Claude Code started them (a session_id in the
+payload). tools/agent/friction.py counts the lines."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env  # noqa: E402
+
+HOOKS = ROOT / ".claude/hooks"
+MAIN_GUARD = load(HOOKS / "main_guard.py", "hart_main_guard_block_log_test")
+SUBAGENT_GUARD = load(HOOKS / "subagent_guard.py", "hart_subagent_guard_block_log_test")
+BLOCK_LOG = load(HOOKS / "block_log.py", "hart_block_log_test")
+
+
+def sh(*args: str, cwd: str) -> None:
+    subprocess.run(args, cwd=cwd, check=True, capture_output=True)
+
+
+class LogCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.log = Path(self.tmp.name) / "hooks" / "blocks.jsonl"
+
+    def hook(self, name: str, tool_input: dict, cwd: str, session: str | None = "s1", **env: str) -> int:
+        payload: dict[str, object] = {"tool_input": tool_input, "cwd": cwd}
+        if session:
+            payload["session_id"] = session
+        run_env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, PATH=GIT_ONLY_PATH, HART_BLOCK_LOG=str(self.log), **env)
+        done = subprocess.run([sys.executable, str(HOOKS / name)], input=json.dumps(payload), capture_output=True,
+                              text=True, env=run_env)
+        return done.returncode
+
+    def lines(self) -> list[dict]:
+        if not self.log.exists():
+            return []
+        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
+
+    def rules(self) -> list[tuple[str, str]]:
+        return [(row["hook"], row["rule"]) for row in self.lines()]
+
+
+class Hooks(LogCase):
+    def repo(self) -> str:
+        """A main checkout of a repo that uses agent worktrees (it holds tools/agent/worktrees.py), on main."""
+        top = os.path.join(self.tmp.name, "repo")
+        os.makedirs(os.path.join(top, "tools", "agent"))
+        Path(top, "tools", "agent", "worktrees.py").write_text("", encoding="utf-8")
+        Path(top, "a.txt").write_text("a\n", encoding="utf-8")
+        sh("git", "init", "-q", "-b", "main", cwd=top)
+        sh("git", "add", ".", cwd=top)
+        sh("git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x", cwd=top)
+        return top
+
+    def test_main_guard_logs_each_rule(self) -> None:
+        top = self.repo()
+        self.assertEqual(self.hook("main_guard.py", {"command": "git commit -m x"}, top), 2)
+        self.assertEqual(self.hook("main_guard.py", {"command": "git push --force origin x"}, top), 2)
+        self.assertEqual(self.hook("main_guard.py", {"command": "gh pr merge 5 --admin"}, self.tmp.name), 2)
+        self.assertEqual(self.hook("main_guard.py", {"command": "./tools/hosts/sync_hart_package.sh --pi"},
+                                   self.tmp.name, HART_GUARD_OPERATING="1"), 2)
+        self.assertEqual(self.rules(), [("main_guard", "main checkout"), ("main_guard", "force-push"),
+                                        ("main_guard", "admin merge"), ("main_guard", "operating flag")])
+        row = self.lines()[0]
+        self.assertEqual(row["session"], "s1")
+        self.assertIsNotNone(BLOCK_LOG.datetime.datetime.fromisoformat(row["at"]).tzinfo)
+
+    def test_edit_guard_logs_an_edit_in_the_main_checkout(self) -> None:
+        top = self.repo()
+        self.assertEqual(self.hook("edit_guard.py", {"file_path": os.path.join(top, "a.txt")}, top), 2)
+        self.assertEqual(self.rules(), [("edit_guard", "edit in the main checkout")])
+
+    def test_subagent_guard_logs_the_blocked_program(self) -> None:
+        cwd = self.tmp.name
+        self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, cwd), 2)
+        self.assertEqual(self.hook("subagent_guard.py", {"command": "git -C x push origin y"}, cwd), 2)
+        self.assertEqual(self.hook("subagent_guard.py", {"command": "make ready FOO=1"}, cwd), 2)
+        self.assertEqual(self.rules(), [("subagent_guard", "blocked scp"), ("subagent_guard", "blocked git push"),
+                                        ("subagent_guard", "make ready options")])
+
+    def test_a_passing_command_logs_nothing(self) -> None:
+        self.assertEqual(self.hook("main_guard.py", {"command": "git status"}, self.tmp.name), 0)
+        self.assertEqual(self.hook("subagent_guard.py", {"command": "ls"}, self.tmp.name), 0)
+        self.assertEqual(self.lines(), [])
+
+    def test_no_session_id_logs_nothing(self) -> None:
+        """A test's payload has no session_id: the guard tests leave the log alone."""
+        self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name, session=None), 2)
+        self.assertEqual(self.lines(), [])
+
+    def test_a_log_that_cannot_be_written_keeps_the_block(self) -> None:
+        Path(self.tmp.name, "hooks").write_text("a file where the folder goes", encoding="utf-8")
+        self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name), 2)
+        with mock_env(HART_BLOCK_LOG=str(self.log)):
+            self.assertFalse(BLOCK_LOG.log_block({"session_id": "s"}, "h", "r"))
+
+
+class Rules(unittest.TestCase):
+    def test_main_guard_rule_names(self) -> None:
+        with tempfile.TemporaryDirectory() as cwd, mock.patch.object(MAIN_GUARD, "NAME_CHECK", "/nonexistent/x.py"):
+            found = MAIN_GUARD.repo_problem("git commit -m x", cwd, cwd)
+        self.assertIn("private-name check could not load", found or "")
+        self.assertEqual(MAIN_GUARD.block_rule(found or ""), "private name")
+        self.assertEqual(MAIN_GUARD.block_rule("Blocked: push to main. Use an agent/ branch"), "push to main")
+        self.assertEqual(MAIN_GUARD.block_rule("Blocked: gh pr merge --auto while the land queue holds 1"),
+                         "auto-merge beside the land queue")
+        self.assertEqual(MAIN_GUARD.block_rule("Blocked: something new"), "other")
+
+    def test_subagent_guard_rule_names(self) -> None:
+        rule = SUBAGENT_GUARD.block_rule
+        self.assertEqual(rule(SUBAGENT_GUARD.problem("$X push")), "unresolved expansion")
+        self.assertEqual(rule("the guard failed (ValueError('x'))"), "guard error")
+        self.assertEqual(rule("gh pr merge 5"), "blocked gh pr")
+        self.assertEqual(rule("make GOAL=1 deploy-layout"), "blocked make deploy-layout")
+        self.assertEqual(rule("rsync 'unclosed"), "blocked rsync")
+        self.assertEqual(rule(""), "blocked command")
+
+
+if __name__ == "__main__":
+    unittest.main()

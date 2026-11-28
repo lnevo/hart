@@ -12,6 +12,9 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:        # loaded by path from the tests
+    sys.path.insert(0, HERE)
+from block_log import log_block  # noqa: E402
 
 
 def load_guard():
@@ -53,6 +56,7 @@ def main():
     print(f"Blocked: {path} is in the main checkout, which stays on main. Edit in your own worktree: "
           f"{guard.NEW_WORKTREE}, then work on the same path under .claude/worktrees/<topic>/ (AGENTS.md).",
           file=sys.stderr)
+    log_block(data, "edit_guard", "edit in the main checkout")
     return 2
 
 
