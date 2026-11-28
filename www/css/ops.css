@@ -4475,22 +4475,29 @@ html.zoomer-open body {
   scroll-margin-top: 7.5rem;
 }
 
-/* —— Tap targets: at least 40px high (links that sit alone on a line; links inside a sentence are left) ——
-   Inline-block links take padding and an equal negative margin, so the lines keep their height. */
+/* —— Tap targets: at least 40px high ——
+   Links with vertical padding and an equal negative vertical margin keep the line height; the hit area grows
+   without a layout change. Links that stand alone on a line are inline-block; links that can sit in running
+   text stay inline so they wrap. The summary, .link-btn, chip, input and checkbox rules below grow those
+   elements on purpose. */
 @media screen {
   .site-footer a,
   .door-links a,
   .section-door h3 a,
+  .crumb a,
+  .cc-list li a {
+    display: inline-block;
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+
   .section-note a,
   .home-about a,
-  .crumb a,
-  .cc-list li a,
   td a,
   p.small a,
   cite a {
-    display: inline-block;
-    padding: 0.65rem 0.35rem;
-    margin: -0.65rem -0.35rem;
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
   }
 
   .door-links {
