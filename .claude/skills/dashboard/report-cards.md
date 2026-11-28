@@ -14,8 +14,6 @@ A score is a judgment resting on measurements; never raise or keep one without a
 
 ## Refresh the master dashboard
 
-After every rescore, and when a wave dashboard starts or ends:
-
 1. A new wave dashboard goes in when it starts, not when it ends (owner, 2026-11-28): add it to `dashboards` in `scores.json` with `id`, `title`, `start` (`YYYY-MM-DDTHH:MM` of its first event, Mac time), `store` (its datasets' `data/<wave>` path), `link`, `wiki`, `summary`, `running: true`, and `waves: true` only when its row ids carry wave numbers (`3-L1`). The page marks it running. When it ends, drop `running` and refresh again.
 2. Copy each dashboard's store: for every `dashboards` entry, three `ArtifactData` `list` calls on its `link` for `<store>/lanes`, `<store>/events` and `<store>/samples` with `query.limit` 1000 and `out_dir` `<scratchpad>/rc/dumps`. A finished dashboard does not change, so its earlier copy may be reused within the session; a running one is copied fresh each time.
 3. `gh pr list --state merged --limit 1000 --json number,mergedAt > <scratchpad>/rc/merged.json`

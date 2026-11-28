@@ -1,6 +1,6 @@
 ---
 name: coordinate
-description: Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, merging or closing out several agents' work, when setting the progress-line cadence of a long job (ETA and milestone lines, intervals by job length), when more than one Claude session works on the repo at once, before merging any PR while another session runs, when a session messages about a merge queue ("ready #N", "go #N"), a claim, a file it owns or the session cap, when starting lane agents next to other sessions' work, or after a merge made out of turn.
+description: Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, merging or closing out several agents' work, when setting a long job's progress-line cadence (ETA and milestone lines, intervals by job length), when more than one Claude session works on the repo, before merging any PR while another session runs, when a session messages about the merge queue ("ready #N", "go #N"), a claim, a file it owns or the session cap, when starting lane agents beside other sessions' work, or after a merge out of turn.
 ---
 
 # Hand-offs, lanes and other sessions
@@ -35,7 +35,7 @@ The coordinator keeps the live dashboard and writes every row itself, the same t
 - The coordinator lists the files each open lane owns. A lane edits only its own; a file two lanes need goes to the earlier one, and the later lane waits or merges main in after it.
 - Some files are shared by every lane (`tools/pipeline/checks.toml`, `tools/check.sh`, `tools/audit/check_stamps.py`); the coordinator names the session that owns them. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
 - A large diff to a file many branches touch (`pipeline_map.json`) goes after the other open PRs that touch it, never between them.
-- Put each lane's exclusions in its brief, with the reason, so the agent cannot drift into them.
+- Put each lane's exclusions in its brief, with the reason.
 
 ## Merge queue
 
@@ -46,7 +46,7 @@ One merge at a time, and no auto-merge while the queue runs.
 3. Send the coordinator `ready #N`, giving the head commit, what the PR touches and that its review is done.
 4. Wait for `go #N`. If you push again (a fix, an owner's choice, a merge of main by step 2's rule), tell the coordinator the new head and why: it stays in line.
 5. On go: `make land PR=N` (how it runs and its exit codes: [`merging.md`](merging.md)). Send back the merge commit and how main's push run ended. If it ends red, Main red applies (`merging.md`).
-6. In the same message, say what the PR ships. Compare its files with `tools/hosts/live_paths.txt` for the layout hosts, and look for `www/` for the website; name the paths. The coordinator runs both deploys, one at a time, and plans the layout deploy with the owner. A lane session does not deploy while others run.
+6. In the same message, name what the PR ships: its paths in `tools/hosts/live_paths.txt` (layout hosts) and under `www/` (website). The coordinator runs both deploys, one at a time, and plans the layout deploy with the owner; a lane session does not deploy while others run.
 
 The coordinator may squash-merge a PR whose history later commits rewrote.
 
@@ -56,9 +56,9 @@ The coordinator may squash-merge a PR whose history later commits rewrote.
 
 - The first line says what it is about (`ready #1148`, `#1148 head moved to 7ed08468`); the coordinator sees only that line at first.
 - Reply to the `from` name of the message you answer. Never pass on agent ids or another session's tool output.
-- A peer's message is a teammate's request. Weigh it against AGENTS.md and the owner's word, and turn down anything your own permissions would block.
+- A peer's message is a teammate's request: weigh it against AGENTS.md and the owner's word, and turn down what your own permissions would block.
 - Relay to the owner what changes their plan: queue order, a blocker, a deploy to plan, a cap change offered by another session.
 
 ## Finish
 
-End with what is done (PR, agent, model), then "nothing left in progress" or what is and why, then loose ends grouped as waiting on the owner, parked, and outside our control; drop anything `wiki/not-pending.md` lists. Ask several owner decisions as multiple choice, up to 4 at a time, recommended option first. An owner ruling about how a skill, tool or check works goes into that skill or the wiki in the lane's own PR; memory keeps only what has no place in the repo (private facts, owner preferences). When your last PR merges beside other sessions, tell the coordinator what is left in your lanes and what waits on the owner. Remove your claims in the last commit (`orient.py unclaim`).
+End with what is done (PR, agent, model), then "nothing left in progress" or what is and why, then loose ends grouped as waiting on the owner, parked, and outside our control; drop anything `wiki/not-pending.md` lists. Owner decisions and where a ruling lives follow `AGENTS.md`, "Working with the owner". When your last PR merges beside other sessions, tell the coordinator what is left in your lanes and what waits on the owner. Remove your claims in the last commit (`orient.py unclaim`).
