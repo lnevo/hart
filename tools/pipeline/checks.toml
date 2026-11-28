@@ -1009,6 +1009,28 @@ inputs = [
 # it reads every tracked .py file (check_habits.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
+# The process budget (the owner's ruling in wiki/projects/future-directions.md): skill words and process Python lines
+# under caps that fall 10 percent each full quarter, and one in, one out for skills, hooks, named agents, checks and
+# ADRs against the merge base. Skills are docs, so it runs on the docs-only path too. It reads the base with git.
+[[step]]
+name = "process-budget"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_process_budget.py"]
+git = ["head", "base"]
+domain = "extras"
+label = "check_process_budget"
+desc = "Fails when the words of .claude/skills/ or the process Python lines (tools/ops, tools/agent, .claude/hooks, tools/audit, tests left out) are over their cap in tools/audit/process_budget.json, which falls 10 percent each full quarter from its start date, or when a PR adds a skill, hook, named agent, check or ADR without retiring one of the same kind."
+docs_only = true
+inputs = [
+  "tools/audit/process_budget.json",
+  { path = "tools/pipeline/checks.toml", label = "step names", side = "check" },
+  { path = ".claude/settings.json", label = "hook commands", side = "check" },
+]
+# the skills, the process scripts, the agents (and their hook commands) and the ADRs it counts (check_process_budget.SCAN_GLOBS)
+quiet_inputs = [".claude/skills/**/*.md", "tools/ops/**/*.py", "tools/agent/**/*.py", ".claude/hooks/**/*.py",
+                "tools/audit/**/*.py", ".claude/agents/*.md", "wiki/decisions/ADR-*.md"]
+
 # The device master's files are reached through hartlib.devices only: a static scan, out of the unit-hartlib suite.
 [[step]]
 name = "devices-one-path"

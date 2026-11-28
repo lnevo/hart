@@ -531,6 +531,15 @@
    "path": "tools/audit/habits_baseline.json"
   },
   {
+   "id": "tools/audit/process_budget.json",
+   "label": "process_budget.json",
+   "kind": "structured",
+   "status": "live",
+   "domain": "extras",
+   "desc": "The process budget's start date and start counts (skill words, process Python lines); check_process_budget.py's caps fall 10 percent from them each full quarter, and the file is not lowered by hand.",
+   "path": "tools/audit/process_budget.json"
+  },
+  {
    "id": "tools/audit/mypy_baseline.json",
    "label": "mypy_baseline.json",
    "kind": "structured",
@@ -4632,6 +4641,16 @@
    "domain": "extras",
    "desc": "Fails when a tracked .py file's count of a code habit (lost traceback, dated owner note, source-text test, exit on import, exec-loaded part) rises above tools/audit/habits_baseline.json; a fall passes with a note; --update lowers it and refuses any rise.",
    "path": "tools/audit/check_habits.py",
+   "gen": "manifest"
+  },
+  {
+   "id": "tools/audit/check_process_budget.py",
+   "label": "check_process_budget",
+   "kind": "generator",
+   "status": "live",
+   "domain": "extras",
+   "desc": "Fails when the words of .claude/skills/ or the process Python lines (tools/ops, tools/agent, .claude/hooks, tools/audit, tests left out) are over their cap in tools/audit/process_budget.json, which falls 10 percent each full quarter from its start date, or when a PR adds a skill, hook, named agent, check or ADR without retiring one of the same kind.",
+   "path": "tools/audit/check_process_budget.py",
    "gen": "manifest"
   },
   {
@@ -15549,6 +15568,32 @@
    "from": "host:mac",
    "to": "tools/agent/report_cards_page.py",
    "label": "dashboard skill"
+  },
+  {
+   "from": "tools/audit/process_budget.json",
+   "to": "tools/audit/check_process_budget.py",
+   "gen": "manifest"
+  },
+  {
+   "from": "tools/pipeline/checks.toml",
+   "to": "tools/audit/check_process_budget.py",
+   "label": "step names",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "tools/audit/check_process_budget.py",
+   "to": "tools/check.sh",
+   "label": "check process-budget",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": ".claude/settings.json",
+   "to": "tools/audit/check_process_budget.py",
+   "label": "hook commands",
+   "side": "check",
+   "gen": "manifest"
   },
   {
    "from": ".claude/agents/archive-researcher.md",
