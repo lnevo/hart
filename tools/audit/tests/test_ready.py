@@ -6,7 +6,9 @@ pushes go to the temp origin.
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -272,7 +274,8 @@ class MsgFile(ReadyCase):
         self.addCleanup(os.chdir, cwd)
         tools = self.tools()
         with mock.patch.object(R, "Tools", lambda: tools):
-            return R.main(list(argv))
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                return R.main(list(argv))
 
     def test_a_message_with_a_body_and_trailers(self) -> None:
         self.change()

@@ -22,11 +22,11 @@ Agents in `.claude/agents/` carry their own model. For others: `haiku` for read-
 
 ## Brief
 
-Setup: before any lane runs `make ready`, the coordinator writes the attribution lines to `.claude/ready-attribution.json` in the main checkout (gitignored; `{"commit": [lines], "pr": [lines]}`, from the session's attribution reminder) or names a file in `HART_READY_ATTRIBUTION`. Without it `make ready` stops.
+Setup: before any lane runs `make ready`, the coordinator writes the attribution lines to `.claude/ready-attribution.json` in the main checkout (gitignored; `{"commit": [lines], "pr": [lines]}`, from the session's attribution reminder) or names a file in `HART_READY_ATTRIBUTION`. Without it `make ready` stops. The session id in those lines comes from `CLAUDE_CODE_BRIDGE_SESSION_ID` when Claude Code sets it, so a stale file still gives the right trailer; each run prints the session it used.
 
 Copy the brief template in [`brief-reference.md`](brief-reference.md#brief-template) and fill it in; keep every line.
 
-Every editing agent, named ones in `.claude/agents/` included, ships with `make ready`: `subagent_guard.py` lets it through and blocks every other git and gh write. No merge runner is needed for a new PR. A `general-purpose` runner in the PR's own worktree is only for review fixes on an open PR whose lane agent has ended, since a named agent cannot reach that worktree.
+Every editing agent, named ones in `.claude/agents/` included, ships with `make ready` (`python3 tools/agent/ready.py` with the same options is allowed too): `subagent_guard.py` lets it through and blocks every other git and gh write. A subagent pushes review fixes to its own open PR the same way; `BODY_FILE` then replaces that PR's description, and `MSG_FILE` takes a commit message of more than one line. The coordinator lands every PR. A subagent cannot `git commit`, and its worktree goes when it ends with no commit, so `make ready` is its only checkpoint: a long lane runs it at the first clean point and again after each later stage, and the coordinator lands only after the lane's report. A `general-purpose` runner in the PR's own worktree is only for review fixes on an open PR whose lane agent has ended, since a named agent cannot reach that worktree.
 
 ## While they run
 
