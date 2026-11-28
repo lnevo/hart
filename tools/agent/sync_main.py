@@ -6,14 +6,15 @@
     make sync-main ABORT=1          give up the merge in progress (--abort)
 
 Run in an agent worktree (under the main checkout's .claude/worktrees/), on any branch but main. The main checkout,
-main itself and a detached HEAD are refused. A plain run also needs no merge in progress and no uncommitted change
-to a tracked file.
+main itself and a detached HEAD are refused. A plain run also needs no merge in progress. Uncommitted edits stay in
+the worktree: git merges around them, and refuses on its own (its message is printed, exit 2) when the merge would
+overwrite a changed file.
 
 The merge is local, so the merge drivers in .gitattributes run; when the pipeline map's driver is not in the git
 config yet, `tools/ops/merge_pipeline_map.py --install` sets it first. On a conflict the merge stays in place: each
 conflicted file is printed with the line ranges of its conflict hunks (from `<<<<<<<` to `>>>>>>>`), or with git's
 reason when it has none (a file deleted on one side), and the run exits 1. Edit the files, then run --continue: it
-refuses while a file still holds a conflict marker, stages each conflicted file by name (`git add`, or `git rm
+refuses while a file still holds a `<<<<<<<` or `>>>>>>>` line, stages each conflicted file by name (`git add`, or `git rm
 --cached` for one resolved by deleting it) and commits with git's merge message. Files outside the conflict that
 the agent changed stay unstaged. --abort runs `git merge --abort`.
 
@@ -41,7 +42,6 @@ DRIVER_KEY = "merge.pipeline-map.driver"
 DRIVER_SCRIPT = "tools/ops/merge_pipeline_map.py"
 START = re.compile(r"<{7}(?: |$)")
 END = re.compile(r">{7}(?: |$)")
-MARKER = re.compile(r"(<{7}|>{7}|={7}|\|{7})(?: |$)")
 UNMERGED = {"DD": "deleted on both sides", "AU": "added here", "UD": "deleted on main", "UA": "added on main",
             "DU": "deleted here", "AA": "added on both sides", "UU": "changed on both sides"}
 
@@ -96,7 +96,7 @@ def has_markers(path: Path) -> bool:
         text = path.read_text(errors="replace")
     except (FileNotFoundError, IsADirectoryError):
         return False
-    return any(MARKER.match(line) for line in text.splitlines())
+    return any(START.match(line) or END.match(line) for line in text.splitlines())
 
 
 def conflicts(top: Path) -> list[Conflict]:
@@ -146,8 +146,6 @@ def report_conflicts(top: Path, say: Callable[[str], None]) -> int:
 def sync(top: Path, branch: str, say: Callable[[str], None]) -> int:
     if merging(top):
         raise SyncError("a merge is in progress; run make sync-main CONTINUE=1 or ABORT=1")
-    if lines(git(top, "status", "--porcelain", "--untracked-files=no")):
-        raise SyncError("uncommitted changes to tracked files; commit them (make ready) before make sync-main")
     git(top, "fetch", "-q", "origin")
     ensure_drivers(top, say)
     done = subprocess.run(["git", "merge", "--no-edit", UPSTREAM], cwd=top, capture_output=True, text=True)

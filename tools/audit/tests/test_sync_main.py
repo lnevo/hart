@@ -160,11 +160,27 @@ class SyncMain(unittest.TestCase):
         self.assertEqual(self.sync(repo=elsewhere), 2)
         self.assertIn("is not an agent worktree", self.text())
 
-    def test_refuses_uncommitted_tracked_changes(self) -> None:
+    def test_an_unrelated_local_edit_survives_the_merge(self) -> None:
         self.main_commit("b.txt", "bee main\n")
-        (self.wt / "a.txt").write_text("dirty\n")
+        (self.wt / "a.txt").write_text("unfinished\n")
+        self.assertEqual(self.sync(), 0, self.text())
+        self.assertEqual((self.wt / "b.txt").read_text(), "bee main\n")
+        self.assertEqual((self.wt / "a.txt").read_text(), "unfinished\n")
+        self.assertEqual(sh("git", "show", "HEAD:a.txt", cwd=self.wt), "one\ntwo\nthree")
+
+    def test_git_refuses_a_merge_that_would_overwrite_a_local_edit(self) -> None:
+        self.main_commit("b.txt", "bee main\n")
+        (self.wt / "b.txt").write_text("unfinished\n")
         self.assertEqual(self.sync(), 2)
-        self.assertIn("uncommitted changes", self.text())
+        self.assertIn("would be overwritten by merge", self.text())
+        self.assertFalse(self.merging())
+        self.assertEqual((self.wt / "b.txt").read_text(), "unfinished\n")
+
+    def test_a_resolved_file_may_hold_a_seven_equals_line(self) -> None:
+        self.conflict()
+        self.assertEqual(self.sync(), 1)
+        (self.wt / "a.txt").write_text("Title\n=======\none\ntwo both\nthree\n")
+        self.assertEqual(self.sync("--continue"), 0, self.text())
         self.assertFalse(self.merging())
 
     def test_the_make_target_runs_the_script(self) -> None:
