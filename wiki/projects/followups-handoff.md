@@ -13,10 +13,12 @@ From hart-ef, which ran the merge queue overnight on 2026-11-28 after hart-4e st
 - A1 and A2 touch the same hooks; one agent or one after the other. U1 to U6 are all `www/`: run them as `site-builder` lanes that do not share pages (U1 alone first; U2+U5 one lane; U3, U4, U6 can run in parallel after U1 merges).
 - Deploys stay in the coordinator session: one site deploy after the UX lanes merge, then the UX rescore.
 
-## Owner decisions still open (ask together, multiple choice)
+## Owner decisions (answered 2026-11-28 08:40)
 
-1. The year American Steel & Wire opened, for the home page lede ("a single furnace and two miles of rail …"). No source in the repo gives it.
-2. Route 23 reads "Coraopolis–Sewickley … across Neville Island" on four pages. "Across Neville Island" came from hart-54's brief, not from the owner. Keep it, or drop the phrase?
+1. The year American Steel & Wire opened: research it. An `archive-researcher` brings a sourced year back for the owner's OK before it goes in the lede.
+2. Route 23 keeps "across Neville Island" on all four pages.
+3. Start both tracks (A and U).
+4. The header goes back to the menu button at every width: no inline section links, and Crew sheets is not a header link. This undoes the 980 px inline-links choice; the U2+U5 lane makes the change and updates `www/README.md` and `wiki/projects/ux-round.md`.
 
 ## Owner actions (already told; do not repeat unasked)
 
