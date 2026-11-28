@@ -13,6 +13,8 @@ Lanes and the merge queue are run by hart-04, which took the queue from hart-18 
 - The template (E) follows the process budget.
 - Add an AI dispatcher on the FRS radios (F) to the ideas.
 - Drop the then-and-now page (plan D step 3) after seeing a draft (14:55); keep the prototype track data.
+- Drop plan D altogether (15:20).
+- Add plan G, fleet performance cards, tied to speed-matching the rest of the fleet (15:25). Session replay is not needed.
 - Process budget caps: start at today's counts and lower them 10% each quarter; one in, one out for skills, hooks, checks and ADRs.
 - Keep all five report cards.
 - The deletion wave makes all four removals: one dashboard skill and page (dashboard, report-cards and the wave dashboards), `handoff` folded into `coordinate`, superseded ADRs archived, status entries older than a month moved to `STATUS_LOG.md`.
@@ -26,9 +28,10 @@ The owner asked for an independent look at where the project could grow, then fo
 | A. Process budget | 2–3 days | 1 h of decisions | Start now: it fixes the AX friction and makes every later plan cheaper |
 | B. Signal twin | 1-day spike, then 4–5 days | 2 decisions, 1 h review | Start the spike now |
 | C. AnyRail to working panel | 3–4 weeks in stages | Recruit 2–3 outside testers | Docs stage now, the tables generator next |
-| D. Prototype track map | 1–2 days | 30 min checking the draft below | Start now, small |
+| ~~D. Prototype track map~~ | | | Dropped (owner, 2026-11-28); the track data from #1431 stays |
 | E. Template and clinic | 1 week for the template, 2–3 days for the clinic | Rehearsal, booking a venue | Later, after A (the template should carry the slimmer process) |
 | F. AI dispatcher on the radios | 2–3 weeks in four stages | Radio hardware, test sessions, 3 decisions | Later; the listen-only first stage could start any time |
+| G. Fleet performance cards | About a week for the cards and page; each loco's run then mostly unattended | Placing each loco; the runs | With the rest of the fleet's speed matching |
 
 ## A. Process budget
 
@@ -79,6 +82,8 @@ The owner asked for an independent look at where the project could grow, then fo
 **Order:** docs and CLI (2 days), tables generator (1–2 weeks), outside testers, then crossings and slips.
 
 ## D. The prototype track map
+
+**Dropped (owner, 2026-11-28).** The data file from #1431 (`docs/data/prototype_tracks.csv`) stays as written; nothing more is planned here.
 
 The owner's photo of the railroad's own Neville Island track diagram (CSX, formerly the P&OV; archive item `restored-img-5437`, `media/hart-research/prototype/Neville Trackplan Clean.png`) names the island's tracks and the industries they serve. The owner's collage (`media/hart-research/desktop/track-plan-2025-07-06-maps.png`) already places pieces of it on the benchwork plan. Read from the photo at full size:
 
@@ -150,4 +155,15 @@ Before buying hardware, check the FCC Part 95 rules for connecting a computer to
 **Risks:** speech recognition on a noisy channel with railroad words, delay between the call and the answer (aim for under 3 seconds), the API cost of each session, and how crews feel talking to a machine. Stage 1 measures all of these before anything depends on them.
 
 **Links:** the dispatcher's clerk idea from the first list (a read-only train sheet); with the signal twin (B), stages 1 and 2 could be tested on virtual trains first.
+
+## G. Fleet performance cards
+
+**The idea (owner, 2026-11-28):** speed-match the rest of the fleet, and give every locomotive a card on the website: its speed curve by throttle step, the decoder CVs changed, which units it can run with as a pair (MU), and when it was last matched. The roster then shows which locos need attention.
+
+**What we have:** the speed-matching tools and runbook ([speed matching](speedmatching.md)), the 2121 and 2738 profiles, and their page [`www/ai/speed-runs.html`](../../www/ai/speed-runs.html), which is the model for each card. Since the ADR-025 amendment (2026-11-28) a run may line its own route through JMRI once its tools are built, so the owner only places the loco.
+
+**Steps:**
+1. Teach the speed-matching jobs to line their own route under the ADR-025 conditions, with a test for each.
+2. A card per loco built from its run's profile and CVs, and a fleet page beside the roster.
+3. Run the fleet one loco at a time; each run publishes its card.
 
