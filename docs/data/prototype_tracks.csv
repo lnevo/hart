@@ -1,14 +1,14 @@
 id,track,area,industry_or_purpose,connects_to,notes,legibility,source,layout_track,layout_block,layout_source
 pt:n-1,N-1,North Yard,Coke storage area,Curves off the west lead and runs east along the north side of the yard toward the conveyor,,clear,restored-img-5437,unsure,,
 pt:k-4,K-4,North Yard,Coke storage area; barge unloading by conveyor,Off N-1; ends east of the conveyor,The conveyor runs from the barge unloading on the river across K-4 to the coke batteries,clear,restored-img-5437,unsure,,
-pt:k-6,K-6,Coke batteries,Coke battery loader,West end on the battery ladder; east end joins FR,"Runs under the loader with K-7, K-8 and K-R",clear,restored-img-5437,unsure,,
-pt:k-7,K-7,Coke batteries,Coke battery loader,West end on the battery ladder; east end joins FR,,clear,restored-img-5437,unsure,,
+pt:k-6,K-6,Coke batteries,Coke battery loader,West end on the battery ladder; east end joins FR,"Runs under the loader with K-7, K-8 and K-R",clear,restored-img-5437,K-1,block:37C-39C#2,"owner, 2026-11-28; jmri/layouts/hart/operations/OperationsLocationRoster.xml location 12 (Shenango Coke Works) track K-1 (id 12s1); jmri/layouts/hart/data/devices_field.csv block:37C-39C#2 (Track K-1)"
+pt:k-7,K-7,Coke batteries,Coke battery loader,West end on the battery ladder; east end joins FR,,clear,restored-img-5437,K-2,block:37C-39C#1,"owner, 2026-11-28; jmri/layouts/hart/operations/OperationsLocationRoster.xml location 12 (Shenango Coke Works) track K-2 (id 12s2); jmri/layouts/hart/data/devices_field.csv block:37C-39C#1 (Track K-2)"
 pt:k-8,K-8,Coke batteries,Coke battery loader,West end on the battery ladder; east end joins FR,,clear,restored-img-5437,unsure,,
 pt:k-r,K-R,Coke batteries,Coke battery runner,West end on the battery ladder; east end joins FR,The loader spans K-6 to K-R,clear,restored-img-5437,unsure,,
 pt:k-9,K-9,Coke batteries,Coke batteries,Leaves the west end of the battery tracks and runs along the north side of the batteries,Label partly broken,faint,restored-img-5437,unsure,,
 pt:k-11,K-11,Coke plant,Shenango coke plant,Curves off the west lead south of the batteries,OUT is printed after the number (K-11 OUT),clear,restored-img-5437,unsure,,
 pt:k-12,K-12,Coke plant,Shenango coke plant,Beside K-11,,clear,restored-img-5437,unsure,,
-pt:unread-k,,Coke plant,Shenango coke plant,"Above K-14, west of the coke plant",The label reads K-1 and one more figure that does not print; by the order of K-12 and K-14 it may be K-13,unread,restored-img-5437,unsure,,
+pt:k-13,K-13,Coke plant,Shenango coke plant,"Above K-14, west of the coke plant","The label reads K-1 and one more figure that does not print; recorded as K-13 by the order of K-12 and K-14 (owner, 2026-11-28)",faint,restored-img-5437,unsure,,
 pt:unread-3,,Coke plant,Shenango coke plant,Near the round tanks west of K-14,A label ending in -3 is too faint to read,unread,restored-img-5437,unsure,,
 pt:k-14,K-14,Coke plant,Shenango coke plant,Long track east to the coke plant,,clear,restored-img-5437,unsure,,
 pt:k-17,K-17,Coke plant,Shenango coke plant,Off K-14; ends at a bumper,,clear,restored-img-5437,unsure,,
@@ -58,10 +58,10 @@ pt:pir-branch,P.I.R.,West end,Main track,Curves off the P.I.R. main south of the
 pt:b-1,B-1,West end,A. Stucki Co.,"Off the P.I.R. main, west of Ferrel Gas","Drawn beside A. Stucki Co.; the layout's A. Stucki Co. is ops/hart-ops/data/industries.csv stucki, but no file names a layout track for it",clear,restored-img-5437,unsure,,
 pt:ferrel-spur,,West end,Ferrel Gas,"Spur off the P.I.R. main, ending at the Ferrel Gas tanks","No label; the layout's Ferrellgas is ops/hart-ops/data/industries.csv ferrellgas, but no file names a layout track for it",clear,restored-img-5437,unsure,,
 pt:pocket,Pocket,West end,Not printed,Its arrow points at the P.I.R. main east of B-1,Handwritten,clear,restored-img-5437,unsure,,
-pt:no-1-main,No. 1 Main,Off the island,Main track (P&LE),"South of the back channel, east to Pittsburgh and west to New Castle",Milepost PLE 6.0 and sign PLE S.7 are drawn beside the mains,clear,restored-img-5437,unsure,,
-pt:no-2-main,No. 2 Main,Off the island,Main track (P&LE),Beside No. 1 Main,,clear,restored-img-5437,unsure,,
-pt:pir,(P.I.R.) Pittsburgh Industrial Railroad,Off the island,Pittsburgh Industrial Railroad,From the back channel bridge east along the channel,,clear,restored-img-5437,unsure,,
-pt:mckees-rocks-middle-lead,McKees Rocks Middle Lead,Off the island,McKees Rocks,Off the mains at the east edge,"The layout's McKees Rocks is an Operations Pro location (OperationsLocationRoster.xml location 5, track POHC Offline); no file ties it to this track",clear,restored-img-5437,unsure,,
-pt:mr-11,11,Off the island,McKees Rocks,Off the McKees Rocks middle lead,,clear,restored-img-5437,unsure,,
-pt:mr-15,15,Off the island,McKees Rocks,Off the McKees Rocks middle lead,,clear,restored-img-5437,unsure,,
-pt:mr-16,16,Off the island,McKees Rocks,Off the McKees Rocks middle lead,,clear,restored-img-5437,unsure,,
+pt:no-1-main,No. 1 Main,Off the island,Main track (P&LE),"South of the back channel, east to Pittsburgh and west to New Castle",Milepost PLE 6.0 and sign PLE S.7 are drawn beside the mains,clear,restored-img-5437,not modeled,,"owner, 2026-11-28"
+pt:no-2-main,No. 2 Main,Off the island,Main track (P&LE),Beside No. 1 Main,,clear,restored-img-5437,not modeled,,"owner, 2026-11-28"
+pt:pir,(P.I.R.) Pittsburgh Industrial Railroad,Off the island,Pittsburgh Industrial Railroad,From the back channel bridge east along the channel,,clear,restored-img-5437,not modeled,,"owner, 2026-11-28"
+pt:mckees-rocks-middle-lead,McKees Rocks Middle Lead,Off the island,McKees Rocks,Off the mains at the east edge,"The layout's McKees Rocks is an Operations Pro location (OperationsLocationRoster.xml location 5, track POHC Offline); no file ties it to this track",clear,restored-img-5437,not modeled,,"owner, 2026-11-28"
+pt:mr-11,11,Off the island,McKees Rocks,Off the McKees Rocks middle lead,,clear,restored-img-5437,not modeled,,"owner, 2026-11-28"
+pt:mr-15,15,Off the island,McKees Rocks,Off the McKees Rocks middle lead,,clear,restored-img-5437,not modeled,,"owner, 2026-11-28"
+pt:mr-16,16,Off the island,McKees Rocks,Off the McKees Rocks middle lead,,clear,restored-img-5437,not modeled,,"owner, 2026-11-28"
