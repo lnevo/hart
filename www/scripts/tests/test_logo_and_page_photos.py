@@ -30,6 +30,14 @@ class LogoExtras(unittest.TestCase):
             with Image.open(root / got["logo_webp"]) as im:
                 self.assertLessEqual(im.width, photos.LOGO_WEBP_BOX[0])
 
+    def test_unreadable_png_has_no_extras(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "assets/logos").mkdir(parents=True)
+            (root / "assets/logos/a.png").write_bytes(b"not an image")
+            self.assertEqual(photos._logo_extras("assets/logos/a.png", root), {})
+            self.assertFalse((root / "assets/logos/a.webp").exists())
+
     def test_non_png_has_no_extras(self):
         self.assertEqual(photos._logo_extras("assets/logos/a.svg", Path("/nowhere")), {})
 

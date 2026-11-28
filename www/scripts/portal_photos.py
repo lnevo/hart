@@ -360,12 +360,15 @@ def _logo_extras(rel: str, dest_root: Path) -> dict[str, object]:
     png = dest_root / rel
     if not rel or png.suffix.lower() != ".png" or not have_pillow():
         return {}
-    from PIL import Image
-    with Image.open(png) as im:
-        size = im.size
-        alpha = "A" in im.getbands() or "transparency" in im.info
-        small = im.convert("RGBA" if alpha else "RGB")
-        small.thumbnail(LOGO_WEBP_BOX, Image.LANCZOS)
+    from PIL import Image, UnidentifiedImageError
+    try:
+        with Image.open(png) as im:
+            size = im.size
+            alpha = "A" in im.getbands() or "transparency" in im.info
+            small = im.convert("RGBA" if alpha else "RGB")
+            small.thumbnail(LOGO_WEBP_BOX, Image.LANCZOS)
+    except (UnidentifiedImageError, OSError):   # not a readable image: the logo stays a plain PNG
+        return {}
     webp = png.with_suffix(".webp")
     small.save(webp, "WEBP", quality=85, method=6)
     extras: dict[str, object] = {"logo_w": size[0], "logo_h": size[1]}
