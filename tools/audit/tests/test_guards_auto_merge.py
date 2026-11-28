@@ -1,4 +1,4 @@
-"""The main guard's auto-merge rule (.claude/hooks/main_guard.py, auto_merge_problem; owner, 2026-11-28): a
+"""The main guard's auto-merge rule (.claude/hooks/main_guard.py, auto_merge_problem): a
 `gh pr merge --auto` is blocked while the land queue holds a live ticket or another session holds the merge queue,
 and passes otherwise. The guard only reads the command text; nothing here runs gh."""
 from __future__ import annotations
