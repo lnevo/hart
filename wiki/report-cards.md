@@ -8,7 +8,7 @@ Every card shows its score as a letter with + or -, the number beside it (owner,
 
 ## Project overall
 
-The scores are a reviewer's judgment, and each one rests on the measurements in the table. Overall: 7.5 (2026-10-31, first pass), 8 (2026-10-31, after the gates), 8.5 (2026-11-22), 9, A- (2026-11-27, after the six code-quality waves).
+The scores are a reviewer's judgment, and each one rests on the measurements in the table. Overall: C, 7.5 (2026-10-31, first pass), B-, 8 (2026-10-31, after the gates), B, 8.5 (2026-11-22), A-, 9 (2026-11-27, after the six code-quality waves).
 
 | Area | 10-31 | 11-22 | 11-27 | Measured on 2026-11-27 |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ How to measure again:
 
 ## Website UX
 
-Scores: 6.8 (2026-11-28, first formal pass at `8515ccc7`), 7.3 (2026-11-28, after the [UX round](projects/ux-round.md), live at `5c392d9f`), 7.6 (2026-11-28, after part 2, live at `2f3c6cce`, nine areas), 7.8, C+ (2026-11-28, after the [follow-ups](projects/followups-handoff.md), live at `50a8b5ea`, colour contrast measured for the first time; the chart keeps one point per day, so 7.8 replaces the day's earlier points there). Three `site-reviewer` agents with the UX lens split the site into navigation and hubs, the railroad content pages, and the crew and behind-the-scenes pages; each slice scores eight areas. Content and value is a ninth area, scored once for the whole site per audience (owner, 2026-11-28). The card is the mean of the nine, each area rounded to a half.
+Scores: D+, 6.8 (2026-11-28, first formal pass at `8515ccc7`), C, 7.3 (2026-11-28, after the [UX round](projects/ux-round.md), live at `5c392d9f`), C, 7.6 (2026-11-28, after part 2, live at `2f3c6cce`, nine areas), C+, 7.8 (2026-11-28, after the [follow-ups](projects/followups-handoff.md), live at `50a8b5ea`, colour contrast measured for the first time; the chart keeps one point per day, so 7.8 replaces the day's earlier points there). Three `site-reviewer` agents with the UX lens split the site into navigation and hubs, the railroad content pages, and the crew and behind-the-scenes pages; each slice scores eight areas. Content and value is a ninth area, scored once for the whole site per audience (owner, 2026-11-28). The card is the mean of the nine, each area rounded to a half.
 
 | Area | After part 2 | After the follow-ups | Measured after the follow-ups (2026-11-28, live at `50a8b5ea`) |
 |---|---|---|---|
@@ -117,7 +117,7 @@ How to measure again:
 
 ## Agent experience
 
-How sessions and subagents work in the repo. 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), from a `repo-auditor` (the owner: one point per day; the 7.5 point of the same day was removed in #1390).
+How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), from a `repo-auditor` (the owner: one point per day; the 7.5 point of the same day was removed in #1390).
 
 | Area | 11-28 02:25 | 11-28 04:20 | 11-28 11:45 | Measured on 2026-11-28 at 11:45 |
 |---|---|---|---|---|

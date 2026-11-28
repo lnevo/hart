@@ -8,7 +8,7 @@
 `check` validates docs/report-cards/scores.json. `slippage` prints each category's latest score
 against the one before it and exits 1 when any category went down.
 
-Every score shows as a letter with + or - (owner, 2026-11-28). A 4-point score takes the grade-point
+Every score shows as a letter with + or -. A 4-point score takes the grade-point
 cutoffs (A 4.0, A- 3.7, B+ 3.3, B 3.0 ...); a 10-point score takes the school percent cutoffs
 (A 9.3, A- 9.0, B+ 8.7, B 8.3 ...). Under the lowest cutoff is F. `build` writes each score's
 letter into cards.json as `grade`, and a target's as `targetGrade`.
