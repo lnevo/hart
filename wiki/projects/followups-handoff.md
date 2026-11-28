@@ -1,6 +1,6 @@
 # Follow-ups after the AX cleanup and UX part 2: hand-off (2026-11-28)
 
-Status: active
+Status: done
 Coordinator: hart-18, since 2026-11-28 08:23
 Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN
 
@@ -51,3 +51,7 @@ Also open on the card: three small content conflicts (Route 23 wording, the isla
 Not measured yet, so say so in the rescore: a real phone, a screen reader, colour contrast. Contrast can be measured headless (axe or a computed-style pass) as part of the rescore.
 
 Close: one site deploy (`./www/scripts/deploy_hartrailroad.sh` from the main checkout, compare Build counts with 1,436 files), then the rescore as "How to measure again" on the card says (three `site-reviewer` UX slices plus the Content and value pass), `report-cards` skill for the score and master page.
+
+## Result (2026-11-28 11:50)
+
+Done. 16 PRs merged (#1402 to #1416, with hart-54's #1412); the site deployed from `50a8b5ea` at 11:24 (1,449 files, was 1,436). Website UX 7.6 to 7.8, Agent experience 8.3 (unchanged). What is left is on the two cards' revisit lists in [report-cards](../report-cards.md). Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN
