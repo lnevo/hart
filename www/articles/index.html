@@ -44,6 +44,8 @@
           .join("");
       } catch (err) {
         console.error(err);
+        // The built page carries the cards as plain HTML (data-static, scripts/portal_nojs_pages.py): keep them.
+        if (document.getElementById("art-grid").hasAttribute("data-static")) return;
         HARTOps.renderError(document.getElementById("art-grid"), {
           what: "the articles",
           err: err,
