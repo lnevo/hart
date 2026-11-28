@@ -136,7 +136,20 @@ class BuildTest(Case):
         dash = json.loads((out / "dash.json").read_text())[0]
         self.assertEqual(dash["samples"][0]["sessions"], 2)
         self.assertEqual(dash["lanes"][0]["id"], "w-L1")
+        self.assertIs(dash["running"], False)
         self.assertEqual(json.loads((out / "cards.json").read_text())["page"], "https://example.invalid/page")
+
+    def test_running_flag_reaches_the_page_and_must_be_a_bool(self) -> None:
+        entry = master()["dashboards"][0] | {"running": True}
+        scores = self.write("scores.json", master(dashboards=[entry]))
+        self.write("dumps/data/w/events/e1.json", {"at": "22:05", "text": "Started"})
+        template = self.tmp / "index.html"
+        template.write_text("<title>t</title>")
+        out = self.tmp / "out"
+        rc.build(self.tmp / "dumps", self.write("merged.json", []), out, scores=scores, template=template, tz=EST)
+        self.assertIs(json.loads((out / "dash.json").read_text())[0]["running"], True)
+        with self.assertRaisesRegex(rc.CardsError, "running must be true or false"):
+            rc.validate(master(dashboards=[entry | {"running": "yes"}]))
 
     def test_wave_ids_and_missing_store(self) -> None:
         self.assertEqual(rc.wave_of("3-L1", True), 3)

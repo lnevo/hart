@@ -61,6 +61,7 @@ class Dashboard:
     link: str
     wiki: str
     summary: str
+    running: bool = False
     lanes: list[dict[str, Any]] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
     samples: list[Sample] = field(default_factory=list)
@@ -117,6 +118,8 @@ def validate(data: dict[str, Any]) -> None:
         if dash["id"] in ids:
             raise CardsError(f"dashboard {dash['id']}: id used twice")
         ids.add(dash["id"])
+        if not isinstance(dash.get("running", False), bool):
+            raise CardsError(f"dashboard {dash['id']}: running must be true or false")
         if not STAMP.match(dash["start"]):
             raise CardsError(f"dashboard {dash['id']}: start {dash['start']!r} is not YYYY-MM-DDTHH:MM")
 
@@ -165,7 +168,7 @@ def build_dashboard(entry: dict[str, Any], dumps: Path, merged: list[dict[str, A
     if not base.is_dir():
         raise CardsError(f"dashboard {entry['id']}: no store copy at {base}")
     dash = Dashboard(id=entry["id"], title=entry["title"], start=start, end=start, link=entry["link"],
-                     wiki=entry["wiki"], summary=entry["summary"])
+                     wiki=entry["wiki"], summary=entry["summary"], running=bool(entry.get("running")))
     for doc_id, doc in read_docs(base / "lanes"):
         row = {k: doc.get(k) for k in ("lane", "scope", "status", "stage", "pr", "order")}
         dash.lanes.append(row | {"id": doc_id, "wave": wave_of(doc_id, waves)})
