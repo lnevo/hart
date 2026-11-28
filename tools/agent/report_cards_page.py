@@ -8,10 +8,19 @@
 `check` validates docs/report-cards/scores.json. `slippage` prints each category's latest score
 against the one before it and exits 1 when any category went down.
 
+Every score shows as a letter with + or -. A 4-point score takes the grade-point
+cutoffs (A 4.0, A- 3.7, B+ 3.3, B 3.0 ...); a 10-point score takes the school percent cutoffs
+(A 9.3, A- 9.0, B+ 8.7, B 8.3 ...). Under the lowest cutoff is F. `build` writes each score's
+letter into cards.json as `grade`, and a target's as `targetGrade`.
+
 `build` writes OUT/index.html (the report-cards skill's template), OUT/cards.json (the scores master)
 and OUT/dash.json (one record per dashboard in the master). DIR holds the ArtifactData `out_dir`
 copies of each dashboard's store, DIR/<store>/{lanes,events,samples}/<doc>.json, where <store> is the
 dashboard's `store` value (data/ax, ...). FILE is `gh pr list --state merged --json number,mergedAt`.
+
+A dashboard with `kind: "build"` is a build sheet or scorecard kept as a Dashboard-type page
+(datasets from files, no lanes, events or samples): it has `end` (YYYY-MM-DDTHH:MM) and no `store`,
+and the page shows its run and link only.
 
 Dashboard times are HH:MM on this Mac's clock with no date. A time earlier than the dashboard's
 `start` time falls on the next day; a dashboard runs for under 24 hours.
@@ -36,6 +45,12 @@ STAMP = re.compile(r"^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$")
 WAVE_ID = re.compile(r"^e?(\d)-")
 CATEGORY_KEYS = {"id", "title", "scale", "what", "wiki", "scores"}
 DASHBOARD_KEYS = {"id", "title", "start", "store", "link", "wiki", "summary"}
+BUILD_KEYS = DASHBOARD_KEYS - {"store"} | {"end"}
+LETTERS = ("A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-")
+CUTOFFS = {
+    4: (4.0, 3.7, 3.3, 3.0, 2.7, 2.3, 2.0, 1.7, 1.3, 1.0, 0.7),
+    10: (9.3, 9.0, 8.7, 8.3, 8.0, 7.7, 7.3, 7.0, 6.7, 6.3, 6.0),
+}
 
 
 class CardsError(Exception):
@@ -62,10 +77,28 @@ class Dashboard:
     wiki: str
     summary: str
     running: bool = False
+    kind: str = "wave"
     lanes: list[dict[str, Any]] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
     samples: list[Sample] = field(default_factory=list)
     prs: list[int] = field(default_factory=list)
+
+
+def letter(value: float, scale: int) -> str:
+    """The letter grade, with + or -, of a score on a 4-point or 10-point scale."""
+    for grade, cut in zip(LETTERS, CUTOFFS[scale]):
+        if value >= cut - 1e-9:
+            return grade
+    return "F"
+
+
+def add_grades(data: dict[str, Any]) -> None:
+    """Write each score's letter as `grade`, and a target's as `targetGrade`, for the page."""
+    for cat in data["categories"]:
+        for score in cat["scores"]:
+            score["grade"] = letter(score["value"], cat["scale"])
+        if isinstance(cat.get("target"), (int, float)):
+            cat["targetGrade"] = letter(cat["target"], cat["scale"])
 
 
 def load_scores(path: Path = SCORES) -> dict[str, Any]:
@@ -84,6 +117,8 @@ def validate(data: dict[str, Any]) -> None:
         missing = CATEGORY_KEYS - cat.keys()
         if missing:
             raise CardsError(f"category {cat.get('id', '?')}: missing {sorted(missing)}")
+        if cat["scale"] not in CUTOFFS:
+            raise CardsError(f"category {cat['id']}: scale {cat['scale']!r} is not one of {sorted(CUTOFFS)}")
         if cat["id"] in seen:
             raise CardsError(f"category {cat['id']}: id used twice")
         seen.add(cat["id"])
@@ -112,7 +147,10 @@ def validate(data: dict[str, Any]) -> None:
             raise CardsError(f"unscored {item.get('title', '?')}: bad date {item.get('date')!r}") from exc
     ids: set[str] = set()
     for dash in data.get("dashboards", []):
-        missing = DASHBOARD_KEYS - dash.keys()
+        kind = dash.get("kind", "wave")
+        if kind not in ("wave", "build"):
+            raise CardsError(f"dashboard {dash.get('id', '?')}: kind {kind!r} is not wave or build")
+        missing = (BUILD_KEYS if kind == "build" else DASHBOARD_KEYS) - dash.keys()
         if missing:
             raise CardsError(f"dashboard {dash.get('id', '?')}: missing {sorted(missing)}")
         if dash["id"] in ids:
@@ -122,6 +160,11 @@ def validate(data: dict[str, Any]) -> None:
             raise CardsError(f"dashboard {dash['id']}: running must be true or false")
         if not STAMP.match(dash["start"]):
             raise CardsError(f"dashboard {dash['id']}: start {dash['start']!r} is not YYYY-MM-DDTHH:MM")
+        if kind == "build":
+            if "store" in dash:
+                raise CardsError(f"dashboard {dash['id']}: a build dashboard has no store")
+            if not STAMP.match(dash["end"]) or dash["end"] < dash["start"]:
+                raise CardsError(f"dashboard {dash['id']}: end {dash['end']!r} is not YYYY-MM-DDTHH:MM after start")
 
 
 def stamp(start: str, hhmm: str | None) -> str | None:
@@ -163,6 +206,9 @@ def count(value: object) -> int | None:
 
 
 def build_dashboard(entry: dict[str, Any], dumps: Path, merged: list[dict[str, Any]], tz: tzinfo) -> Dashboard:
+    if entry.get("kind") == "build":
+        return Dashboard(id=entry["id"], title=entry["title"], start=entry["start"], end=entry["end"],
+                         link=entry["link"], wiki=entry["wiki"], summary=entry["summary"], kind="build")
     base = dumps / entry["store"]
     start, waves = entry["start"], bool(entry.get("waves"))
     if not base.is_dir():
@@ -196,6 +242,10 @@ def build_dashboard(entry: dict[str, Any], dumps: Path, merged: list[dict[str, A
     return dash
 
 
+def shown(score: dict[str, Any], cat: dict[str, Any]) -> str:
+    return f"{letter(score['value'], cat['scale'])} ({score['value']})"
+
+
 def slippage(data: dict[str, Any]) -> list[str]:
     """One line per category: latest score, the one before and the change; a drop starts with SLIP."""
     lines = []
@@ -203,13 +253,13 @@ def slippage(data: dict[str, Any]) -> list[str]:
         scores = cat["scores"]
         now = scores[-1]
         if len(scores) == 1:
-            lines.append(f"{cat['title']}: {now['value']} on {now['date']} (first score)")
+            lines.append(f"{cat['title']}: {shown(now, cat)} on {now['date']} (first score)")
             continue
         before = scores[-2]
         delta = round(now["value"] - before["value"], 3)
         mark = "SLIP " if delta < 0 else ""
-        lines.append(f"{mark}{cat['title']}: {now['value']} on {now['date']}, "
-                     f"{before['value']} on {before['date']} ({delta:+g})")
+        lines.append(f"{mark}{cat['title']}: {shown(now, cat)} on {now['date']}, "
+                     f"{shown(before, cat)} on {before['date']} ({delta:+g})")
     return lines
 
 
@@ -223,6 +273,7 @@ def build(dumps: Path, merged_file: Path, out: Path, scores: Path = SCORES, temp
     zone = tz or datetime.now(timezone.utc).astimezone().tzinfo or timezone.utc
     dashes = [build_dashboard(entry, dumps, merged, zone) for entry in data.get("dashboards", [])]
     dashes.sort(key=lambda d: d.start)
+    add_grades(data)
     out.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(template, out / "index.html")
     (out / "cards.json").write_text(json.dumps(data, separators=(",", ":")))
