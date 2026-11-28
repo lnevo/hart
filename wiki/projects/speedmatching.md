@@ -8,6 +8,10 @@ Status: active
 
 HART auto-dispatcher needs **measured** roster speed profiles for station stops. Apart from 2121 and 2738, every live DecoderPro loco still has the same synthetic 10-step / 400 mm/s profile. This thread is a working club procedure for a detected track circle plus JMRI POM scripts.
 
+## Next: the rest of the fleet (owner, 2026-11-28)
+
+The owner plans to speed-match the other locomotives too. Each run's results also feed a **fleet performance card** per loco on the website: its speed curve by throttle step, the decoder CVs changed, which units it can run with as a pair, and when it was last matched; the roster then shows which locos need attention. The [`www/ai/speed-runs.html`](../../www/ai/speed-runs.html) page for 2121 and 2738 is the model. Since the 2026-11-28 amendment to [ADR-025](../decisions/ADR-025-operating-flag.md), a run may line its own route through JMRI once its tools are built, so the owner only places the loco.
+
 ## Handoff after the re-run (2026-11-13, evening)
 
 Done on the layout, results in [`profile-2026-11-13/`](../../docs/jmri/speedmatching/profile-2026-11-13/README.md):
