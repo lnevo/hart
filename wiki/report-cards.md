@@ -117,7 +117,7 @@ How to measure again:
 
 ## Agent experience
 
-How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), then 8.5 (B) at 13:00 on `27f1d76c` after the AX round (#1419 to #1421, #1423, #1424), from a `repo-auditor` (the owner: one point per day; the 7.5 point of the same day was removed in #1390).
+How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), then 8.5 (B) at 13:00 on `27f1d76c` after the AX round (#1419 to #1421, #1423, #1424), from a `repo-auditor` (the owner: one point per day; the 7.5 point of the same day was removed in #1390, and the 13:00 8.5 replaces the 11:45 8.3 in the chart).
 
 | Area | 11-28 02:25 | 11-28 04:20 | 11-28 11:45 | 11-28 13:00 | Measured on 2026-11-28 at 13:00 |
 |---|---|---|---|---|---|
