@@ -1,4 +1,6 @@
 """Logos get a WebP companion and a size in the built data; page photos are sized to their largest display at 2x."""
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -42,6 +44,25 @@ class PageSizes(unittest.TestCase):
         self.assertGreaterEqual(w, round(460 * resize.CLINIC_SCALE))
         self.assertGreaterEqual(h, round(330 * resize.CLINIC_SCALE))
         self.assertLess(w, 768)
+
+
+class WithoutPillow(unittest.TestCase):
+    def test_sizes_and_the_skip_run_with_pillow_blocked(self):
+        code = (
+            "import sys; sys.modules['PIL'] = None; sys.path.insert(0, %r)\n"
+            "import resize_page_photos as r\n"
+            "assert r.target('behind/layout-docs/photos/x.jpg', (500, 400)) == (500, 400)\n"
+            "assert r.main() == 0\n" % str(SCRIPTS)
+        )
+        done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_missing_media_skips_with_a_message(self):
+        env = {**os.environ, "HART_MEDIA": "/nonexistent-media"}
+        done = subprocess.run([sys.executable, str(SCRIPTS / "resize_page_photos.py"), "--check"],
+                              capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("skipped: no originals", done.stdout)
 
 
 if __name__ == "__main__":

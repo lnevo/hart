@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Write the web sizes of the photos on behind/layout-docs.html and ai/clinic.html.
 
-The full-size originals are kept in www/scripts/page-photo-originals/ (the build skips scripts/). This writes the
+The full-size originals are in the gitignored media/site-page-photos/ (same folders as under assets/:
+behind/layout-docs/photos/ and ai/clinic/); only the main checkout has media/, and HART_MEDIA names another one. This writes the
 copies the pages show into www/assets/, each no bigger than its largest displayed size at 2x, and never enlarges:
 
   * layout-docs photos: the page shows a photo at most 34rem wide and 28rem (448 px) tall, so 1088 x 896 px.
@@ -10,21 +11,23 @@ copies the pages show into www/assets/, each no bigger than its largest displaye
     The photo is cropped to its box (object-fit: cover), so the copy covers the box rather than fitting inside it.
 
     python3 www/scripts/resize_page_photos.py            # write the copies
-    python3 www/scripts/resize_page_photos.py --check    # exit 1 if a copy is missing or not what this would write
+    python3 www/scripts/resize_page_photos.py --check    # exit 1 if a copy is missing or not at its target size
 
-Needs Pillow. To change a photo, replace its original in page-photo-originals/ and run this.
+Needs Pillow and media/; without media/ it says so and exits 0. --check compares sizes only: a byte-exact check
+is not attempted, since another Pillow or libjpeg build encodes the same pixels to other bytes. To change a photo,
+replace its original in media/site-page-photos/ and run this.
 """
 from __future__ import annotations
 
 import argparse
 import io
+import os
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageOps
-
 WWW = Path(__file__).resolve().parent.parent
-ORIGINALS = WWW / "scripts" / "page-photo-originals"
+MEDIA = Path(os.environ.get("HART_MEDIA") or WWW.parent / "media")
+ORIGINALS = MEDIA / "site-page-photos"
 QUALITY = 80
 
 LAYOUT_DOCS = "behind/layout-docs/photos"
@@ -58,6 +61,7 @@ def target(rel: str, size: tuple[int, int]) -> tuple[int, int]:
 
 
 def render(src: Path, rel: str) -> bytes:
+    from PIL import Image, ImageOps   # here, so the size arithmetic above runs without Pillow
     with Image.open(src) as im:
         im = ImageOps.exif_transpose(im).convert("RGB")
         im = im.resize(target(rel, im.size), Image.LANCZOS) if target(rel, im.size) != im.size else im
@@ -78,15 +82,30 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="exit 1 if a copy is missing or stale")
     args = ap.parse_args()
+    if not ORIGINALS.is_dir():
+        print(f"skipped: no originals at {ORIGINALS} (media/ is only in the main checkout; HART_MEDIA names another)")
+        return 0
+    try:
+        from PIL import Image
+    except ImportError:
+        print("skipped: Pillow is not installed")
+        return 0
     stale = 0
     for src, rel in jobs():
         dest = WWW / "assets" / rel
-        data = render(src, rel)
         if args.check:
-            if not dest.is_file() or dest.read_bytes() != data:
-                print(f"stale: {dest.relative_to(WWW)}")
+            with Image.open(src) as im:
+                want = target(rel, im.size)
+            if not dest.is_file():
+                have = None
+            else:
+                with Image.open(dest) as d:
+                    have = d.size
+            if have != want:
+                print(f"stale: {dest.relative_to(WWW)} is {have}, wants {want}")
                 stale += 1
             continue
+        data = render(src, rel)
         dest.write_bytes(data)
         print(f"{rel}: {src.stat().st_size // 1024} KB -> {len(data) // 1024} KB")
     return 1 if stale else 0
