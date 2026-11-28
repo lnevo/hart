@@ -122,7 +122,6 @@
         {"date": "2026-11-25", "value": 6.1, "label": "before the AX round, inferred on 11-28 at 21ed847c0"},
         {"date": "2026-11-25", "value": 7.0, "label": "after the AX round (#1104 to #1107, #1109), inferred on 11-28 at a7273fd81"},
         {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
-        {"date": "2026-11-28", "value": 8.5, "label": "after the follow-ups (#1404, #1405, #1407, #1413, #1414) and the AX round (#1419 to #1421, #1423, #1424), 13:00 at 27f1d76c; the day's 8.3 is in the wiki (owner exception)"},
         {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"}
       ],
       "table": {
