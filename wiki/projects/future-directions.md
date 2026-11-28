@@ -1,10 +1,17 @@
-# Future directions: five plans to choose from (2026-11-28)
+# Future directions: six plans to choose from (2026-11-28)
 
-Status: parked (2026-11-28)
+Status: active
+Coordinator: hart-04 (lanes); the merge queue is hart-18's
+Dashboard: https://claude.ai/artifact/1YpHjzUDDtPsAfkCMkZiky
 
-Proposals only: nothing here is started or owed. The owner picks which plans start now and which wait.
+## Owner's choices (2026-11-28)
 
-The owner asked for an independent look at where the project could grow, then for a plan and an effort estimate for five of the ideas: a signal twin, the AnyRail-to-panel tool, the prototype track map, the agent-workflow template and clinic, and a process budget. Effort is given as agent work (lanes of about half a day each) and owner time, which is the scarcer of the two.
+- Start the process budget (A) and the prototype track map (D) now.
+- The signal twin (B) and the AnyRail tool (C) wait.
+- The template (E) follows the process budget.
+- Add an AI dispatcher on the FRS radios (F) to the ideas.
+
+The owner asked for an independent look at where the project could grow, then for a plan and an effort estimate for five of the ideas: a signal twin, the AnyRail-to-panel tool, the prototype track map, the agent-workflow template and clinic, and a process budget. The owner added a sixth: an AI dispatcher on the FRS radios. Effort is given as agent work (lanes of about half a day each) and owner time, which is the scarcer of the two.
 
 ## Summary
 
@@ -15,6 +22,7 @@ The owner asked for an independent look at where the project could grow, then fo
 | C. AnyRail to working panel | 3–4 weeks in stages | Recruit 2–3 outside testers | Docs stage now, the tables generator next |
 | D. Prototype track map | 1–2 days | 30 min checking the draft below | Start now, small |
 | E. Template and clinic | 1 week for the template, 2–3 days for the clinic | Rehearsal, booking a venue | Later, after A (the template should carry the slimmer process) |
+| F. AI dispatcher on the radios | 2–3 weeks in four stages | Radio hardware, test sessions, 3 decisions | Later; the listen-only first stage could start any time |
 
 ## A. Process budget
 
@@ -101,3 +109,35 @@ Calgon Carbon is drawn with no named track. The sheet also names the crew; those
 4. The clinic (45 minutes and a handout): what goes wrong when agents work unsupervised and the mechanism that caught each case, with real numbers from here (report-card history, findings that `finding-verifier` judged WRONG, the share of `general-purpose` launches falling from 68% to 27%, CI outcomes). Venues: an NMRA division meet, an OPSIG meeting, or a virtual clinic. 2–3 days to write, plus the owner's rehearsal.
 
 **Owner decisions:** the template's home (a public GitHub repo, or private until tried), and the first venue.
+
+## F. An AI dispatcher on the FRS radios
+
+**The idea (owner, 2026-11-28).** Claude works as the dispatcher during an operating session. Crews call on the FRS radios they already carry, and the dispatcher hears them, answers by voice and keeps the train sheet.
+
+**What we have.** The CATS desks and JMRI show the state of every block, mast and switch. The read-only `jmri-json` and `mqtt-layout` tools in the `model-railroad-skills` plugin can already read that state. Operations Pro and STS know every train and car, the crew sheets name the jobs (the ore job, the furnace job), and `docs/ap/operations.log` counts sessions.
+
+**How it would hear and talk.**
+- **Radio to computer.** One FRS radio at the desk plugs into a USB sound card through its headset jack: the speaker goes to the card's input, and the card's output goes to the mic. The Mac or the Pi then hears the channel and can talk on it.
+- **Push to talk.** The radio's VOX keys it from the audio alone, which is simple but clips the first word. Better is a small USB relay or opto-isolator wired to the headset's PTT line.
+- **Speech to text.** A local Whisper model on the Mac takes each call as it ends.
+- **The dispatcher.** A Claude model through the API gets the call, the layout state from the read-only tools, the train list and the operating rules. It answers in standard radio form ("Ore job, dispatcher, you have the main from West Yard to East End, over").
+- **Text to speech.** The answer goes out over the radio, then the dispatcher listens again.
+- **The train sheet.** Every call and answer is logged with the time.
+
+**Stages.**
+1. **Listen and log** (3–4 days, and the radio hardware). The dispatcher only listens. It writes the train sheet from what crews say (OS reports, "in the clear at Barn"), and a check compares it with block occupancy. This proves the audio, the call recognition and the radio vocabulary without any risk.
+2. **Answer questions** (3–4 days). It answers questions it can read the answer to: "Dispatcher, where's the furnace job?", "Is the main clear to Princess?", "What's my next move?" from the switch list. It never gives authority.
+3. **Give authority, with a human at the desk** (1 week). It issues verbal authority the way a dispatcher does: it asks for the route, the person at the CATS desk lines it, and it confirms when the signals clear. The person at the desk can override anything.
+4. **Line its own routes** (later, an owner ruling). Today agents may not command field turnouts or publish to MQTT (`AGENTS.md`), so the dispatcher setting CATS routes itself needs a written exception. It would also need its own safety rules: it never lines a route into an occupied block, and every route it sets is logged.
+
+**Owner decisions:**
+- the radio and channel for the dispatcher, and whether push to talk is VOX or wired;
+- whether it runs on the Mac or the Pi;
+- which operating rules it follows (CTC with verbal authority, or track warrants on the parts of the layout without signals).
+
+Before buying hardware, check the FCC Part 95 rules for connecting a computer to an FRS radio and for automated voice on FRS.
+
+**Risks:** speech recognition on a noisy channel with railroad words, delay between the call and the answer (aim for under 3 seconds), the API cost of each session, and how crews feel talking to a machine. Stage 1 measures all of these before anything depends on them.
+
+**Links:** the dispatcher's clerk idea from the first list (a read-only train sheet); with the signal twin (B), stages 1 and 2 could be tested on virtual trains first.
+
