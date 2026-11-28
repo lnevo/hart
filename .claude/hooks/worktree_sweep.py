@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Remove agent worktrees whose PR is merged, or that hold nothing beyond origin/main: at session start and after
-`gh pr merge`.
+`gh pr merge` (gh as the command word; is_merge).
 
 Calls tools/agent/worktrees.py sweep, keeping the session's working and project directories. A merge done
 on GitHub is caught at the next session start. The sweep also covers the worktrees of the checked-out submodules
@@ -23,6 +23,7 @@ failure exits 0.
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -39,7 +40,48 @@ ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the
 PRUNE_TIMEOUT = 25  # seconds the progress prune may take (one GitHub call); it runs beside the sweep
 PRUNE_SCRIPT = "tools/agent/progress_prune.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
-MERGE = re.compile(r"(^|[;&|\n]\s*)gh\s+pr\s+merge\b")
+SEPARATORS = ";&|()<>\n"  # shell punctuation that ends one command and starts the next
+MERGE = re.compile(r"(^|[;&|\n]\s*)gh\s+pr\s+merge\b")  # fallback for a command shlex cannot split
+ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def is_merge(command: str) -> bool:
+    """True when a command in `command` (split by shlex at ;, &&, ||, |, parentheses, redirects and newlines) is
+    `gh pr merge ...`: gh as the command word (after any VAR=value, env and command words), pr and merge as its
+    first arguments (after any -R/--repo value). The words inside a quoted argument, such as grep "gh pr merge", do
+    not count, and # starts no comment (shlex would drop the rest of the input). A command with unbalanced quotes
+    falls back to MERGE. Known extra sweeps: a quoted separator such as echo "&&" gh pr merge, and a heredoc line
+    that reads gh pr merge."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=SEPARATORS)
+    lexer.whitespace = lexer.whitespace.replace("\n", "")
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return bool(MERGE.search(command))
+    words: list[str] = []
+    for token in [*tokens, ";"]:
+        if token and all(c in SEPARATORS for c in token):
+            if gh_args(words)[:2] == ["pr", "merge"]:
+                return True
+            words = []
+        else:
+            words.append(token)
+    return False
+
+
+def gh_args(words: list[str]) -> list[str]:
+    """The arguments of one command when its command word is gh, past gh's -R/--repo flag; [] for any other."""
+    words = list(words)
+    while words and (ASSIGNMENT.match(words[0]) or words[0] in ("env", "command")):
+        words.pop(0)
+    if not words or os.path.basename(words[0]) != "gh":
+        return []
+    args = words[1:]
+    while args and (args[0] in ("-R", "--repo") or args[0].startswith("--repo=")):
+        args = args[1:] if "=" in args[0] else args[2:]
+    return args
 
 
 def main() -> int:
@@ -48,7 +90,7 @@ def main() -> int:
     except ValueError:
         return 0
     event = data.get("hook_event_name", "")
-    if event == "PostToolUse" and not MERGE.search(data.get("tool_input", {}).get("command", "")):
+    if event == "PostToolUse" and not is_merge(data.get("tool_input", {}).get("command", "")):
         return 0
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
