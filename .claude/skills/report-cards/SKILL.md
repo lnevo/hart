@@ -19,15 +19,15 @@ A score is a judgment resting on measurements; never raise or keep one without a
 
 ## Refresh the master dashboard
 
-After every rescore, and when a wave dashboard ends:
+After every rescore, and when a wave dashboard starts or ends:
 
-1. A new wave dashboard: add it to `dashboards` in `scores.json` with `id`, `title`, `start` (`YYYY-MM-DDTHH:MM` of its first event, Mac time), `store` (its datasets' `data/<wave>` path), `link`, `wiki`, `summary`, and `waves: true` only when its row ids carry wave numbers (`3-L1`).
-2. Copy each dashboard's store: for every `dashboards` entry, three `ArtifactData` `list` calls on its `link` for `<store>/lanes`, `<store>/events` and `<store>/samples` with `query.limit` 1000 and `out_dir` `<scratchpad>/rc/dumps`. A finished dashboard does not change, so its earlier copy may be reused within the session.
+1. A new wave dashboard goes in when it starts, not when it ends (owner, 2026-11-28): add it to `dashboards` in `scores.json` with `id`, `title`, `start` (`YYYY-MM-DDTHH:MM` of its first event, Mac time), `store` (its datasets' `data/<wave>` path), `link`, `wiki`, `summary`, `running: true`, and `waves: true` only when its row ids carry wave numbers (`3-L1`). The page marks it running. When it ends, drop `running` and refresh again.
+2. Copy each dashboard's store: for every `dashboards` entry, three `ArtifactData` `list` calls on its `link` for `<store>/lanes`, `<store>/events` and `<store>/samples` with `query.limit` 1000 and `out_dir` `<scratchpad>/rc/dumps`. A finished dashboard does not change, so its earlier copy may be reused within the session; a running one is copied fresh each time.
 3. `gh pr list --state merged --limit 1000 --json number,mergedAt > <scratchpad>/rc/merged.json`
 4. `python3 tools/agent/report_cards_page.py build --dumps <scratchpad>/rc/dumps --merged <scratchpad>/rc/merged.json --out <scratchpad>/rc/out`
 5. Publish `<scratchpad>/rc/out/index.html` with the `Artifact` tool, `url` set to `page`, and `files` mapping `cards.json` and `dash.json` from the same folder. Read the artifact first in a new session. Give the owner the link and the slippage lines.
 
-The page template is [`index.html`](index.html) beside this skill. The build copies it and writes `cards.json` (the master as is) and `dash.json`. Dashboard times have no date: a time earlier than a dashboard's `start` falls on the next day, so a dashboard must run under 24 hours. "PRs merged" counts every PR GitHub merged while the dashboard ran, from any session.
+The page template is [`index.html`](index.html) beside this skill; it is dark whatever the OS setting (owner, 2026-11-28). The build copies it and writes `cards.json` (the master as is) and `dash.json`. Dashboard times have no date: a time earlier than a dashboard's `start` falls on the next day, so a dashboard must run under 24 hours. "PRs merged" counts every PR GitHub merged while the dashboard ran, from any session.
 
 ## Update or slippage check
 

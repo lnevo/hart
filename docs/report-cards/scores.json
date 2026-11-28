@@ -166,6 +166,9 @@
      "summary": "Memory 49 to 38 files, a quieter session start, a 1,500-word skill cap, then make ready and make land."},
     {"id": "ux-round", "title": "Website UX round", "start": "2026-11-28T00:25", "store": "data/ux",
      "link": "https://claude.ai/artifact/NZ8CuEbwCs7VmhGmfLxodA", "wiki": "wiki/projects/ux-round.md",
-     "summary": "Five site-builder lanes fixed what the first Website UX card found: no-JS fallbacks, page descriptions, contents lists, the inline nav and names, links. The card went from 6.8 to 7.3."}
+     "summary": "Five site-builder lanes fixed what the first Website UX card found: no-JS fallbacks, page descriptions, contents lists, the inline nav and names, links. The card went from 6.8 to 7.3."},
+    {"id": "followups", "title": "Follow-ups after AX and UX", "start": "2026-11-28T08:25", "store": "data/fu", "running": true,
+     "link": "https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN", "wiki": "wiki/projects/followups-handoff.md",
+     "summary": "Hand-off follow-ups: hook and agent fixes (A track) and website UX lanes (U track), with the merge queue held by hart-18."}
   ]
 }

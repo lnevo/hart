@@ -28,7 +28,7 @@ The owner follows a wave on one page, not in the chat. The coordinator keeps it 
 
 ## Who keeps it, and the owner's reasons
 
-- A hand-off of more than one lane gets a dashboard at the start, unasked: "I want this to be a coordinator task so all subagents follow it, and future coordinators give me a dashboard so I don't have to keep nagging" (owner, 2026-11-26).
+- A hand-off of more than one lane gets a dashboard at the start, unasked: "I want this to be a coordinator task so all subagents follow it, and future coordinators give me a dashboard so I don't have to keep nagging" (owner, 2026-11-26). It goes on the master dashboard, marked running, the same turn ([`report-cards`](../report-cards/SKILL.md) skill): "the running dashboard is not on" the master page (owner, 2026-11-28).
 - The coordinator updates every row itself, the same turn a lane or PR changes, peer sessions' PRs and the report card included: "you're the coordinator it's your job to keep track and keep me posted through the dashboard" (owner, 2026-11-26).
 - A queued or blocked row names what it waits on right now. Recheck every waiting row when a slot frees, a PR merges or a session starts or stops, and launch what the freed slot allows: "items that have been unblocked are still listing as blocked" (owner, 2026-11-27).
 
@@ -85,4 +85,4 @@ At every `SYNC`, with the samples, the coordinator syncs PR rows, so a merge by 
 - The steward takes the deploys, the sampler, the report card and the final report from a hand-off file in the scratchpad. Model and effort per job: [`handoff-notes.md`](handoff-notes.md); the screenshot recipe is there too.
 - In a wave chain the owner started, rerun the report card at wave end, then start a fresh background coordinator (opus, medium); it parks owner-only items on a "Waits on owner" row instead of stopping.
 - A coordinator delegates ("I think you're doing too much yourself. Please background your tasks", owner, 2026-11-26): background agents do the per-PR work; the coordinator keeps owner decisions, review triage, merges and deploys.
-- At the end, write the final events. Set each row to merged or done, or move it to a later wave with the reason. Stop the sampler (`TaskStop` on its Monitor). Set the wave page to `Status: done`. Then add the dashboard to the master dashboard ([`report-cards`](../report-cards/SKILL.md) skill).
+- At the end, write the final events. Set each row to merged or done, or move it to a later wave with the reason. Stop the sampler (`TaskStop` on its Monitor). Set the wave page to `Status: done`. Then drop its `running` flag on the master dashboard and refresh it ([`report-cards`](../report-cards/SKILL.md) skill); it went on there, marked running, when the dashboard started.
