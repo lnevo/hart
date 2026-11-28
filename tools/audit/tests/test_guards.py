@@ -189,6 +189,32 @@ class SubagentGuard(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 
+    def test_review_fixes_on_an_open_pr_go_through_make_ready_only(self) -> None:
+        # the new description and a commit message of more than one line go in files; ready.py runs gh pr edit
+        for command in ("make ready FILES=a.py MSG_FILE=/tmp/msg.md BODY_FILE=/tmp/body.md",
+                        "make ready FILES=a.py MSG=m BODY_FILE=/tmp/body.md REMOTE=1",
+                        "python3 tools/agent/ready.py --files a.py --msg-file /tmp/msg.md --body-file /tmp/body.md",
+                        "python3 tools/agent/ready.py --files a.py --msg m --remote"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+        for command in ("gh pr edit 7 --body-file /tmp/body.md", "gh pr edit --body x",
+                        "gh pr edit 7 --title x", "make ready BODY_FILE=/tmp/b.md && gh pr edit 7 --body-file b.md",
+                        "make ready FILES=x MSG_FILE='$(shell gh pr edit 7)'", "make ready FILES=x MSG='a\nb'",
+                        "make ready FILES=x TRAILERS=/tmp/t.json",
+                        "python3 tools/agent/ready.py --msg-file m.md --gh-args edit"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+
+    def test_heredoc_code_fed_to_an_interpreter_is_read(self) -> None:
+        for command in ("python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['git', 'push'])\nEOF",
+                        "python3 <<EOF\nimport os\nos.system('./www/scripts/deploy_hartrailroad.sh')\nEOF",
+                        "node <<'JS'\nrequire('child_process').exec('ssh fakepi.test reboot')\nJS"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+        for command in ("python3 - <<'EOF'\nprint(open('a.txt').read())\nEOF",):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+
     def test_the_makefile_does_not_expand_ready_values(self) -> None:
         out = subprocess.run(["make", "-n", "ready", "FILES=x", "MSG=$(shell echo EXPANDED >&2)"], cwd=ROOT,
                              capture_output=True, text=True, timeout=60)
