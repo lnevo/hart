@@ -3377,6 +3377,15 @@
    "path": "www/scripts/portal_nojs_crew.py"
   },
   {
+   "id": "www/scripts/portal_nojs_pages.py",
+   "label": "portal_nojs_pages.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "website",
+   "desc": "Site build part, stage 7b: About, Articles, the Industry and Railroads lineage charts and the Layout Explorer as plain HTML from their data files, in the markup their page scripts and js/lineage.js write.",
+   "path": "www/scripts/portal_nojs_pages.py"
+  },
+  {
    "id": "www/scripts/portal_photos.py",
    "label": "portal_photos.py",
    "kind": "generator",
@@ -14558,6 +14567,11 @@
    "from": "www/scripts/portal_nojs_crew.py",
    "to": "www/scripts/portal_nojs.py",
    "label": "crew pages and shelf without JavaScript (import)"
+  },
+  {
+   "from": "www/scripts/portal_nojs_pages.py",
+   "to": "www/scripts/portal_nojs.py",
+   "label": "About, Articles, lineage charts and Layout Explorer without JavaScript (import)"
   },
   {
    "from": "www/scripts/portal_photos.py",

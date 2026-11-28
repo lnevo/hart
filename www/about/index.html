@@ -69,6 +69,8 @@
           .join("");
       } catch (err) {
         console.error(err);
+        // The built page carries the sections as plain HTML (data-static, scripts/portal_nojs_pages.py): keep them.
+        if (document.getElementById("about-sections").hasAttribute("data-static")) return;
         document.getElementById("more-title").parentNode.hidden = true;
         HARTOps.renderError(document.getElementById("about-sections"), {
           err: err,
