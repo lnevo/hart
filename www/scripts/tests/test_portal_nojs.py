@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import portal_nojs  # noqa: E402
 import portal_nojs_crew  # noqa: E402
+import portal_nojs_pages  # noqa: E402
 
 WWW = Path(__file__).resolve().parents[2]
 
@@ -271,6 +272,107 @@ class CrewPages(unittest.TestCase):
         self.assertNotIn("x.docx", out)
         self.assertNotIn("#print", out)
         self.assertNotIn("None", out)
+
+
+class Pages(unittest.TestCase):
+    """portal_nojs_pages.py: About, Articles, the lineage charts and the Layout Explorer."""
+
+    def real(self, rel: Path) -> str:
+        return (WWW / rel).read_text(encoding="utf-8")
+
+    def test_about(self) -> None:
+        data = {"title": "About <X>", "lede": "L", "more_title": "More",
+                "sections": [{"heading": "H", "paragraphs": ["P"], "bullets": ["B"],
+                              "image": {"src": "a.jpg", "alt": "A", "caption": "C"},
+                              "links": [{"href": "x.html", "label": "X"}, {"href": "y.html", "label": "Y"}]}],
+                "more": [{"href": "m.html", "label": "M", "blurb": "MB"}]}
+        out = portal_nojs_pages.render_about(self.real(portal_nojs_pages.ABOUT_REL), data) or ""
+        self.assertIn('<h1 id="about-title">About &lt;X&gt;</h1>', out)
+        self.assertIn('<div id="about-sections" data-static><section class="panel"><h2>H</h2><div class="prose"><p>P</p>'
+                      '<figure class="about-figure"><img src="../a.jpg" alt="A" loading="lazy"><figcaption>C</figcaption>'
+                      '</figure><ul><li>B</li></ul><p class="about-links muted">See also: <a href="../x.html">X</a> · '
+                      '<a href="../y.html">Y</a></p></div></section></div>', out)
+        self.assertIn('<a class="card" href="../m.html"><h3>M</h3><p>MB</p></a>', out)
+        self.assertNotIn("Loading…", out)
+
+    def test_articles_drop_the_needs_javascript_note(self) -> None:
+        data = {"title": "T", "lede": "L", "items": [{"kind": "K", "title": "A & B", "blurb": "Bl", "href": "a.html"}]}
+        out = portal_nojs_pages.render_articles(self.real(portal_nojs_pages.ARTICLES_REL), data) or ""
+        self.assertIn('<article class="catalog-card"><p class="kind">K</p><h2>A &amp; B</h2><p>Bl</p>'
+                      '<div class="actions"><a class="btn" href="../a.html">Read</a></div></article>', out)
+        self.assertNotIn("needs JavaScript", out)
+
+    def test_lineage_with_trunk_and_table(self) -> None:
+        card = {"name": "N", "years": "1–2", "from": 1, "to": None, "made": "M", "logo": "assets/logos/l.png",
+                "pcc": True, "maybe": [3, 4]}
+        data = {"title": "T", "lede": ["One", "Two"], "trunkColor": "#123", "split": "S",
+                "trunk": [card, {"handoff": "H"}],
+                "lanes": [{"id": "a", "title": "A", "hart": "X", "steps": [], "end": {"state": "open", "text": "E"}}],
+                "table": {"headers": ["A"], "rows": [{"years": "1", "from": 1, "to": 2, "cells": ["x"]},
+                                                     {"years": "2", "from": 2, "to": 3, "cells": ["x"]}], "note": "TN"}}
+        text = self.real(Path("plants/index.html")).replace("<main ", '<main id="main" ', 1)
+        out = portal_nojs_pages.render_lineage(text, data) or ""
+        self.assertIn('<main id="main" class="lineage-page" style="--trunk:#123;--n:1;">', out)
+        self.assertIn('<p class="section-note" id="lin-lede">One</p><p class="section-note" data-lede>Two</p>', out)
+        self.assertIn('<article class="lin-card" data-from="1" data-to="9999" data-maybe="3-4"><div class="lin-logo">'
+                      '<img src="../assets/logos/l.png" alt="N logo" loading="lazy"></div><div class="lin-body">'
+                      '<p class="under">Under PC&amp;C</p><h3>N</h3>', out)
+        self.assertIn('<li class="handoff"><span>H</span></li>', out)
+        self.assertIn('<a href="../briefing/index.html#industries">On HART: X</a>', out)
+        self.assertIn('<p class="lane-end is-open"><b>Still here</b>E</p>', out)
+        self.assertIn('<tr data-from="2" data-to="3"><th scope="row">2</th><td class="same">x</td></tr>', out)
+        self.assertIn("#panel-years[hidden] { display: block !important; }", out)
+        self.assertNotIn("The chart needs JavaScript", out)
+
+    def test_lineage_without_trunk_or_table_with_merge(self) -> None:
+        lane = {"steps": [{"name": "N", "years": "y", "from": 1, "to": 2, "made": "m", "wordmark": "W"}]}
+        data = {"lede": "One", "lanes": [dict(lane, id="a", title="A"), dict(lane, id="b", title="B", color="#f00")],
+                "merge": {"lanes": ["a", "b"], "label": "ML", "steps": []}}
+        out = portal_nojs_pages.render_lineage(self.real(Path("railroads/index.html")), data) or ""
+        self.assertIn('class="lineage-page no-trunk" style="--n:2;"', out)
+        self.assertIn('<ol class="trunk" id="trunk" hidden', out)
+        self.assertIn('<div class="panel-tabs" role="tablist" hidden', out)
+        self.assertIn('<div class="lanes has-merge" id="lanes" data-static>', out)
+        self.assertIn('style="--lane:#f00;grid-column:2;grid-row:1;"', out)
+        self.assertIn('<section class="merge" aria-label="ML" style="--k:2;grid-column:1 / 3;grid-row:2;">', out)
+        self.assertNotIn("display: block !important", out)
+
+    def test_layout(self) -> None:
+        data = {"counts": {"mapped": 3, "turnout": 2, "signal": 1},
+                "image": {"path": "assets/layout/m.png", "width": 30, "height": 20}}
+        out = portal_nojs_pages.render_layout(self.real(portal_nojs_pages.LAYOUT_REL), data) or ""
+        self.assertIn("Digicon Master · 3 devices · 2 switches · 1 masts", out)
+        self.assertIn('<img id="schematic" src="../assets/layout/m.png" ', out)
+        self.assertIn('style="aspect-ratio: 30 / 20"', out)
+        self.assertNotIn("#layout-meta { display: none; }", out)
+
+    def test_missing_data_warns_and_leaves_the_page(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            (dest / "about").mkdir()
+            (dest / "about" / "index.html").write_text(self.real(portal_nojs_pages.ABOUT_REL), encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(portal_nojs_pages.add_pages(dest), [])
+            self.assertIn("WARNING: no static content for about/index.html: data/about.json is missing", buf.getvalue())
+
+    def test_real_pages_render_from_the_real_data(self) -> None:
+        cases = [(portal_nojs_pages.ABOUT_REL, "data/about.json", portal_nojs_pages.render_about),
+                 (portal_nojs_pages.ARTICLES_REL, "data/articles.json", portal_nojs_pages.render_articles)]
+        cases += [(rel, d, portal_nojs_pages.render_lineage) for rel, d in portal_nojs_pages.LINEAGE.items()]
+        for rel, data_rel, render in cases:
+            text = self.real(rel)
+            if render is portal_nojs_pages.render_lineage:
+                self.assertIn(f'HARTLineage.mount("{rel.parent.as_posix()}", "{data_rel}")', text)
+                self.assertRegex(text, portal_nojs_pages._LIN_NOTE)
+            data = json.loads((WWW / data_rel).read_text(encoding="utf-8"))
+            out = render(text, data)
+            self.assertIsNotNone(out, rel)
+            self.assertNotIn("Loading…", out or "", rel)
+        layout = self.real(portal_nojs_pages.LAYOUT_REL)
+        self.assertRegex(layout, portal_nojs_pages._LAYOUT_META)
+        self.assertRegex(layout, portal_nojs_pages._LAYOUT_NOTE)
+        self.assertRegex(self.real(portal_nojs_pages.ARTICLES_REL), portal_nojs_pages._ART_NOTE)
 
 
 class RealTree(unittest.TestCase):
