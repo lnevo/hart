@@ -148,7 +148,7 @@ footer{margin-top:32px;font-size:.8rem;color:var(--mute)}
 
   <section class="view" id="v-dashboards" hidden>
     <div class="panel">
-      <div class="cardhead"><h2>When each dashboard ran</h2><span class="note">Mac time.</span></div>
+      <div class="cardhead"><h2>When each dashboard ran</h2><span class="note">Mac time. Build dashboards are listed below only.</span></div>
       <div class="chart" id="gantt"></div>
     </div>
     <div class="dcards" id="dcards"></div>
@@ -226,7 +226,7 @@ function renderTimeline(){
   CARDS.categories.forEach(c=>c.scores.forEach((s,i)=>{const prev=c.scores[i-1];const d=prev?+(s.value-prev.value).toFixed(3):null;
     E.push({d:s.date,kind:'card',name:c.title,href:'#card-'+c.id,score:`${gr(c,s)} (${num(c,s.value)})`,p:s.label+(d!=null&&d<0?` (down ${-d})`:''),slip:d!=null&&d<0})}));
   CARDS.unscored.forEach(u=>E.push({d:u.date,kind:'card',name:u.title,href:u.link||'#cards',score:'',p:u.text}));
-  DASH.forEach(x=>E.push({d:x.start,kind:'dash',name:x.title,href:'#d-'+x.id,score:'',live:x.running,p:`${x.running?'Running, so far ':''}${dur(x.start,x.end)}, ${x.lanes.length} rows, ${x.prs.length} PRs merged. ${x.summary}`}));
+  DASH.forEach(x=>E.push({d:x.start,kind:'dash',name:x.title,href:'#d-'+x.id,score:'',live:x.running,p:x.kind=='build'?`Build dashboard. ${x.summary}`:`${x.running?'Running, so far ':''}${dur(x.start,x.end)}, ${x.lanes.length} rows, ${x.prs.length} PRs merged. ${x.summary}`}));
   const by={}; E.forEach(e=>(by[e.d.slice(0,10)]??=[]).push(e));
   const rows=DASH.reduce((n,x)=>n+x.lanes.length,0), prs=new Set(DASH.flatMap(x=>x.prs)).size, ev=DASH.reduce((n,x)=>n+x.events.length,0);
   $('#sumTiles').innerHTML=[[CARDS.categories.length,'report card categories'],[CARDS.categories.reduce((n,c)=>n+c.scores.length,0),'scores recorded'],[DASH.length,'dashboards kept'],[rows,'lane and PR rows'],[prs,'PRs merged while a dashboard ran'],[ev,'dashboard updates']]
@@ -241,22 +241,25 @@ function renderTimeline(){
 function pad2(n){return String(n).padStart(2,'0')}
 function localStamp(ms){const d=new Date(ms);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:00`}
 function renderDashboards(){
+  const RUN=DASH.filter(x=>x.kind!='build');
   if(!DASH.length){$('#gantt').innerHTML='<p class="note">No dashboards recorded yet.</p>';return}
+  if(!RUN.length) $('#gantt').innerHTML='<p class="note">No wave dashboards recorded yet.</p>'; else {
   const W=1100,rowH=34,pad={l:200,r:20,t:24,b:10};
-  const x0=Math.floor(Math.min(...DASH.map(x=>tms(x.start)))/3600e3)*3600e3, x1=Math.ceil(Math.max(...DASH.map(x=>tms(x.end)))/3600e3)*3600e3;
+  const x0=Math.floor(Math.min(...RUN.map(x=>tms(x.start)))/3600e3)*3600e3, x1=Math.ceil(Math.max(...RUN.map(x=>tms(x.end)))/3600e3)*3600e3;
   const X=ms=>pad.l+(ms-x0)/Math.max(1,x1-x0)*(W-pad.l-pad.r);
-  const H=pad.t+DASH.length*rowH+pad.b, hrs=(x1-x0)/3600e3, step=hrs>96?24:hrs>36?4:2;
+  const H=pad.t+RUN.length*rowH+pad.b, hrs=(x1-x0)/3600e3, step=hrs>96?24:hrs>36?4:2;
   let g='';
   for(let h=x0;h<=x1;h+=step*3600e3){const s=localStamp(h);const mid=s.endsWith('T00:00');
     g+=`<line class="grid" x1="${X(h)}" x2="${X(h)}" y1="${pad.t-4}" y2="${H-pad.b}" ${mid?'stroke-dasharray="3 3"':''}/><text x="${X(h)}" y="14" text-anchor="middle">${mid||step==24?short(s):hm(s)}</text>`}
-  DASH.slice().reverse().forEach((x,i)=>{const y=pad.t+i*rowH,a=X(tms(x.start)),b=Math.max(X(tms(x.end)),a+4);
+  RUN.slice().reverse().forEach((x,i)=>{const y=pad.t+i*rowH,a=X(tms(x.start)),b=Math.max(X(tms(x.end)),a+4);
     g+=`<a href="#d-${x.id}"><text class="lbl" x="${pad.l-10}" y="${y+rowH/2+4}" text-anchor="end">${esc(x.title)}</text><rect x="${a}" y="${y+7}" width="${b-a}" height="${rowH-14}" rx="3" fill="${x.running?'var(--good)':'var(--blue)'}"/></a>`});
   $('#gantt').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Run times of the dashboards">${g}</svg>`;
+  }
   const peak=(x,k)=>Math.max(0,...x.samples.map(s=>s[k]||0));
   $('#dcards').innerHTML=DASH.slice().reverse().map(x=>`<a class="dcard" href="#d-${x.id}">
     <div class="eyebrow">${dayLabel(x.start)} ${hm(x.start)} to ${x.running?'now, last update ':''}${x.end.slice(0,10)!=x.start.slice(0,10)?dayLabel(x.end)+' ':''}${hm(x.end)}</div>
     <h3>${x.running?'<span class="chip live">running</span>':''}${esc(x.title)}</h3><p>${esc(x.summary)}</p>
-    <div class="nums"><span><b>${dur(x.start,x.end)}</b></span><span><b>${x.lanes.length}</b> rows</span><span><b>${x.prs.length}</b> PRs merged</span><span><b>${x.events.length}</b> updates</span><span>peak <b>${peak(x,'total')}</b> Claude</span></div></a>`).join('');
+    <div class="nums">${x.kind=='build'?'<span class="chip dash">build dashboard</span>':`<span><b>${dur(x.start,x.end)}</b></span><span><b>${x.lanes.length}</b> rows</span><span><b>${x.prs.length}</b> PRs merged</span><span><b>${x.events.length}</b> updates</span><span>peak <b>${peak(x,'total')}</b> Claude</span>`}</div></a>`).join('');
 }
 function loadChart(x){
   const S=x.samples; if(!S.length) return '<p class="note">No samples were kept.</p>';
@@ -283,6 +286,9 @@ function renderDetail(id){
   const waves=[...new Set(x.lanes.map(l=>l.wave).filter(Boolean))], fl=l=>detailFilter=='all'||l.wave==+detailFilter;
   const lanes=x.lanes.filter(fl), evs=x.events.filter(fl), st={}; x.lanes.forEach(l=>st[l.status]=(st[l.status]||0)+1);
   const pk=k=>Math.max(0,...x.samples.map(s=>s[k]||0));
+  if(x.kind=='build'){v.innerHTML=`<div class="panel"><div class="dhead"><div><div class="eyebrow"><a href="#dashboards">Dashboards</a> / ${dayLabel(x.start)}</div><h2>${esc(x.title)}</h2><p class="mute" style="margin:6px 0 0;max-width:75ch">${esc(x.summary)}</p></div>
+    <div class="links"><a class="btn primary" href="${x.link}" target="_blank" rel="noopener">Open the dashboard</a><a class="btn" href="${GH+x.wiki}" target="_blank" rel="noopener">Project page</a></div></div>
+    <p class="note" style="margin-top:14px">A build dashboard: its tables live on the dashboard itself, with no lanes, updates or load samples to copy here. Last written ${hm(x.end)}.</p></div>`;return}
   v.innerHTML=`
   <div class="panel"><div class="dhead"><div><div class="eyebrow"><a href="#dashboards">Dashboards</a> / ${dayLabel(x.start)}</div><h2>${x.running?'<span class="chip live">running</span>':''}${esc(x.title)}</h2><p class="mute" style="margin:6px 0 0;max-width:75ch">${esc(x.summary)}</p></div>
     <div class="links"><a class="btn primary" href="${x.link}" target="_blank" rel="noopener">Open the live dashboard</a><a class="btn" href="${GH+x.wiki}" target="_blank" rel="noopener">Project page</a></div></div>
