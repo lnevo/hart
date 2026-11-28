@@ -86,8 +86,7 @@
       var label = esc(item.label);
       return '<a href="' + b + item.href + '"' + cur + ">" + label + "</a>";
     }
-    // A section's "sub" entries follow it in the menu, indented: Operations › Crew sheets puts the sheets two taps
-    // from any page on a phone (Menu, Crew sheets). A sub entry is current on the pages it lists.
+    // A section's "sub" entries follow it in the menu, indented. A sub entry is current on the pages it lists.
     function subLink(item) {
       var cur = "";
       if (item.id === pageId) cur = ' aria-current="page"';
