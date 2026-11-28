@@ -34,20 +34,13 @@ The owner follows a wave on one page, not in the chat. The coordinator keeps it 
 
 ## Rows
 
-One lanes doc per item the owner would ask about, with these fields:
-
-- `lane`: the name shown on the row; `short`: the short name on the card; `scope`: what the lane covers.
-- `status`: one of queued, running, remote, review, ci, merged, done, blocked or failed.
-- `stage`: one line on what is happening now, giving the PR head commit, the remote run result and what the lane ships.
-- `pr` is the PR number, or every PR number of a lane split in two. `eta` and `updated` are HH:MM. `order` is the sort key.
-
-Rows to keep:
+One lanes doc per item the owner would ask about. Fields and statuses: [`ledger.md`](ledger.md). Rows to keep:
 
 - **Every lane**, ids `<wave>-L<n>` (`3-L7`). A lane split in two keeps one row and lists both PRs.
 - **Every PR another session sends to the queue**, ids `<wave>-P<pr>` (`3-P1271`), named for the session. Add it when the session first tells you its plan, not when it is ready.
 - **The report card** (`<wave>-RC`) and anything else with an ETA the owner waits on.
 
-Rows, events and samples are written only through `tools/agent/dash_rows.py`. The helper stamps every time from this Mac's clock; never type one. `row` is an `update`; `new-row` is a `set` and needs lane, status, stage, eta and order. Pins come from a version ledger; [`ledger.md`](ledger.md) says how it fills and how to repair it after a version mismatch. Do not use a time an agent reports.
+Rows, events and samples are written only through `tools/agent/dash_rows.py`. The helper stamps every time from this Mac's clock; never type one, and do not use a time an agent reports. `new-row` needs lane, status, stage, eta and order. Version pins and how to repair them: [`ledger.md`](ledger.md).
 
 ```
 python3 tools/agent/dash_rows.py <scratchpad>/dash/out --wave 3 \
@@ -59,21 +52,13 @@ It prints the `ArtifactData` `batch` `writes`; `-h` lists the ops.
 
 ## Events
 
-Add one events doc {at, text} for each of these:
-
-- a merge, with its merge commit;
-- a deploy, with the host, the exit code, and the Build counts or the stamp;
-- an owner ruling;
-- a blocker;
-- the end of the wave.
-
-Write them with `event "<text>"`. The id is `e<wave>-HHMM`; the helper adds a letter to an id already used in the same OUT_DIR (`e3-2330b`), so keep one OUT_DIR per wave.
+Add one events doc for each of these, with `event "<text>"`: a merge (with its merge commit), a deploy (host, exit code, Build counts or stamp), an owner ruling, a blocker, the end of the wave. Keep one OUT_DIR per wave; id format in [`ledger.md`](ledger.md).
 
 ## When to update
 
 Update on every message that changes a lane or PR: it starts, passes or fails its gates, starts or ends a remote run, opens a PR, is ready, merges, deploys, changes its ETA or is blocked.
 
-At every `SYNC`, with the samples, the coordinator syncs PR rows, so a merge by `make land` or another session shows without a message: `list` the lanes with `out_dir` right before the sync, then run `sync-prs <out_dir>/data/<wave>/lanes`. Watch `~/.cache/hart/land/events.log` with a `Monitor` (`tail -n0 -F`): each land job logs its end there. Before telling the owner anything, sync again and check other rows against GitHub (`gh pr view N --json state,mergeCommit,headRefOid`). Asked for status or an ETA, reply with the link and one line on the lanes running or blocked.
+At every `SYNC`, with the samples, the coordinator syncs PR rows, so a merge by another session or `make land` ([`merging.md`](../coordinate/merging.md)) shows without a message: `list` the lanes with `out_dir` right before the sync, then run `sync-prs <out_dir>/data/<wave>/lanes`. The land-log `Monitor` is in [`handoff-notes.md`](handoff-notes.md). Before telling the owner anything, sync again and check other rows against GitHub (`gh pr view N --json state,mergeCommit,headRefOid`). Asked for status or an ETA, reply with the link and one line on the lanes running or blocked.
 
 ## Samples
 
