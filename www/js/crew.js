@@ -267,6 +267,9 @@
     }
   }
 
+  // A crew sheet's publication number spelled out once in its head: CI- is Crew Instructions.
+  const pubName = (pub) => (/^CI-/.test(pub || "") ? `Crew Instructions ${pub}` : pub);
+
   function sheetHead(job) {
     let engine = "";
     if (job.engine) {
@@ -277,7 +280,7 @@
     }
     return (
       `<div class="sheet-id"><p class="sheet-code">${esc(job.code)}</p>` +
-      `<div><h1>${esc(job.name)}</h1><p class="sheet-pub">${esc(job.pub)} · Rev ${esc(job.revision)}` +
+      `<div><h1>${esc(job.name)}</h1><p class="sheet-pub">${esc(pubName(job.pub))} · Revision ${esc(job.revision)}` +
       ` <span class="sheet-eff">· Effective ${esc(job.effective)}</span></p></div></div>` +
       engine
     );

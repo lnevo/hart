@@ -131,8 +131,12 @@ class Crew:
             pic = (f'<img src="{esc(self.u(eng["img"]))}" alt="{esc(eng["label"])}" width="160" height="45">'
                    if eng.get("img") else '<span class="engine-none" aria-hidden="true">?</span>')
             engine = f'<div class="sheet-engine">{pic}<span><small>Engine</small>{esc(eng["label"])}</span></div>'
+        # The publication number spelled out once in the head: CI- is Crew Instructions (crew.js pubName).
+        pub = job.get("pub") or ""
+        if pub.startswith("CI-"):
+            pub = f"Crew Instructions {pub}"
         return (f'<div class="sheet-id"><p class="sheet-code">{esc(job["code"])}</p>'
-                f'<div><h1>{esc(job["name"])}</h1><p class="sheet-pub">{esc(job.get("pub"))} · Rev {esc(job.get("revision"))}'
+                f'<div><h1>{esc(job["name"])}</h1><p class="sheet-pub">{esc(pub)} · Revision {esc(job.get("revision"))}'
                 f' <span class="sheet-eff">· Effective {esc(job.get("effective"))}</span></p></div></div>' + engine)
 
     @staticmethod
