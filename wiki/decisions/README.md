@@ -4,10 +4,10 @@
 |---|---|---|
 | [001](ADR-001-layout-identity.md) | Layout identity | Accepted |
 | [002](ADR-002-naming-contract.md) | Naming contract | Accepted, amended 2026-08-20 by 005 |
-| [003](ADR-003-jmri-config-isolation.md) | JMRI config isolation | Superseded by 008 |
+| [003](../../archive/history/wiki/decisions/ADR-003-jmri-config-isolation.md) | JMRI config isolation | Superseded by 008 |
 | [004](ADR-004-cats-ctc.md) | CATS CTC | Accepted, amended 2026-10-31 |
 | [005](ADR-005-public-equipment-names.md) | Public equipment names | Accepted, amends 002 |
-| [006](ADR-006-co-1980-signals.md) | Signal rulebook trial | Superseded by 011 |
+| [006](../../archive/history/wiki/decisions/ADR-006-co-1980-signals.md) | Signal rulebook trial | Superseded by 011 |
 | [007](ADR-007-repository-layout.md) | Repository layout | Accepted, amended 2026-10-31, 2026-11-09, 2026-11-12 and 2026-11-18, and by 019 |
 | [008](ADR-008-tables-ownership.md) | One tables file | Accepted, amended by 014 |
 | [009](ADR-009-website-hosting.md) | Website hosting | Accepted |
@@ -32,7 +32,7 @@
 | [028](ADR-028-main-upper-virtual-devices.md) | Main and upper levels run on virtual devices named by identity | Accepted |
 | [029](ADR-029-tables-xml-is-an-output.md) | `tables.xml` is an output of one device master and a template | Accepted |
 | [030](ADR-030-level-is-a-column.md) | The level is a column: one file per fact for every level | Accepted |
-| [031](ADR-031-signal-rule.md) | Signals by rule, with prototype mileposts and line codes | Superseded by ADR-024 (2026-11-23) |
+| [031](../../archive/history/wiki/decisions/ADR-031-signal-rule.md) | Signals by rule, with prototype mileposts and line codes | Superseded by ADR-024 (2026-11-23) |
 | [032](ADR-032-pi-os-trixie-64-bit.md) | The layout Pi runs 64-bit trixie, built from the repo | Accepted |
 | [033](ADR-033-generated-then-owner.md) | Generated values, then the owner's, then frozen wiring | Accepted |
 | [034](ADR-034-jmri-mqtt-race-overlay.md) | JMRI's MQTT race fix as an overlay until JMRI ships it | Accepted |
