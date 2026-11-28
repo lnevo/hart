@@ -117,7 +117,7 @@ How to measure again:
 
 ## Agent experience
 
-How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), then 8.5 (B) at 13:00 on `27f1d76c` after the AX round (#1419 to #1421, #1423, #1424), from a `repo-auditor` (the 7.5 point of the same day was removed in #1390; the owner took the 11:45 8.3 off the chart as an exception for this card, 2026-11-28, so 11-28 shows one point, 8.5).
+How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), then 8.5 (B) at 13:00 on `27f1d76c` after the AX round (#1419 to #1421, #1423, #1424), then 8.8 (B+) at 14:35 on `64f76a2d` after the process-budget round (#1428, #1432, #1435), from a `repo-auditor` (the 7.5 point of the same day was removed in #1390; the owner took the 11:45 8.3 off the chart as an exception for this card, 2026-11-28, so 11-28 shows one point, 8.5).
 
 Inferred on 2026-11-28 by a `repo-auditor` reading the commits just before and just after the round of 2026-11-25 (#1104 to #1107, #1109), on the same six areas: D-, 6.1 before at `21ed847c0`, and C-, 7.0 after at `a7273fd81`. Both are on the chart for 11-25: the 7.0 is higher, so it adds a point. Memory words and session-start times could not be measured for the past.
 
@@ -130,18 +130,27 @@ Inferred on 2026-11-28 by a `repo-auditor` reading the commits just before and j
 | Shipping and merging | 6.5 | 7 | main_guard blocks main, force and --admin; no land, queue or ready; 101 then 146 guard, worktree and orient tests. |
 | Housekeeping | 6 | 6.5 | The sweep removes merged worktrees (60, 61 tests); Claimed lines added; no progress-file pruning. |
 
-| Area | 11-28 02:25 | 11-28 04:20 | 11-28 11:45 | 11-28 13:00 | Measured on 2026-11-28 at 13:00 |
-|---|---|---|---|---|---|
-| Instructions | 8.5 | 8.5 | 8.5 | 8.5 | Root AGENTS.md 916 words; five folder AGENTS.md 1,315 words, unchanged. |
-| Skills and agents | 8 | 7.5 | 8.5 | 9 | 12 skills of 201 to 1,197 words, none over 1,300 (dashboard 1,337 to 1,197, #1419); merging.md 1,250 is the closest to the ratchet. |
-| Memory | 9 | 9 | 9.5 | 9.5 | 21 files, 4,044 words, largest 385; unchanged. |
-| Session start | 8.5 | 8.5 | 8 | 8 | orient --short 1.47 s, 13 lines (1.68 s, 20), 1 warning from another session's monitor-lcos worktree; the sweep the hook waits for takes 5.6 to 6.0 s with a removal due. |
-| Shipping and merging | 8.5 | 8.5 | 8 | 8.5 | 361 land, queue, guard, triage, housekeeping, worktree and sync-main tests pass (232). The sweep never removes a busy worktree and land jobs survive a removed checkout (#1423); subagents run make sync-main (#1420); --auto is blocked while the queue is live (#1421). |
-| Housekeeping | 7.5 | 8 | 7.5 | 7.5 | 21 worktrees, 9 agent-a: 4 of hart-04's live lanes, 2 in the 30-minute grace, 1 due, 2 merged with only an untracked PR-body draft (hart-4e and hart-54, an owner call). The coordinator released its own 5. |
+| Area | 11-28 02:25 | 11-28 04:20 | 11-28 11:45 | 11-28 13:00 | 11-28 14:35 | Measured on 2026-11-28 at 14:35 |
+|---|---|---|---|---|---|---|
+| Instructions | 8.5 | 8.5 | 8.5 | 8.5 | 8.5 | Root AGENTS.md 916 words, 64 lines; five folder AGENTS.md 1,361 words (summed now; the 1,315 before may have counted differently); check_agent_docs OK. |
+| Skills and agents | 8 | 7.5 | 8.5 | 9 | 9 | 10 skills (12): coordinate 1,105 and dashboard 1,198 after the merges (#1435), all under 1,300; 11,703 skill words; 10 agents; the process budget (#1428) holds at its start counts, one in, one out 10/5/10/51/39. |
+| Memory | 9 | 9 | 9.5 | 9.5 | 9.5 | 21 files, 4,044 words; unchanged. |
+| Session start | 8.5 | 8.5 | 8 | 8 | 8.5 | orient --short 0.68 s on three runs, 8 lines, 1 warning (an old copy of a page in a merged lane's worktree); sweep dry run 5.2 s with one removal due. |
+| Shipping and merging | 8.5 | 8.5 | 8 | 8.5 | 8.3 | 455 land, queue, guard, triage, housekeeping, worktree, sync-main, ready, friction and process-budget tests pass (361). friction.py for 11-28: 54 lands, 6 refused, 1 main red, 1 unwatched, 12 turn-limit stops; the brief run budget is a day old, so no credit yet. |
+| Housekeeping | 7.5 | 8 | 7.5 | 7.5 | 9 | 13 worktrees (21), 4 agent-a: 3 live or locked lanes and 1 in the 30-minute grace; .claude/progress holds the archive folder and one hand-off note, none over a day old. |
 
 The drop from 8.5 is a stricter look, not a regression: skill headroom and the guard bypass were measured this time.
 
 8.5 at 13:00 after the AX round, the day's one point on the chart (owner exception). Skills and agents rose to 9 and Shipping and merging to 8.5; Housekeeping stays 7.5 with four of hart-04's lanes live.
+
+8.8 (B+) at 14:35 on `64f76a2d`, a higher same-day score, so it adds a point. Housekeeping rose 7.5 to 9 (worktrees 21 to 13, the progress folder archived, the stale claim and monitor-lcos worktree gone); Session start 8 to 8.5 (orient 0.68 s, 8 lines); Skills and agents held at 9 with two fewer skills; Shipping and merging fell 8.5 to 8.3 on today's 12 turn-limit stops, 6 refused lands and 1 main red.
+
+Held back on 2026-11-28 14:35:
+- Whether the merged coordinate and dashboard skills read better to a fresh session was judged from headings and word counts, not a full read-through.
+- The run budget in `coordinate/brief-reference.md` gets credit only once lanes briefed with it stop hitting the turn limit.
+- `worktrees.py` was not re-measured (792 of 800 lines on the last card).
+
+Next, in this order: 1. turn-limit stops with the run budget in use; 2. keep the main checkout current and let the sweep clear merged worktrees; 3. split `worktrees.py` at net zero under the process budget, and keep the 1,100 to 1,200-word skills from growing.
 
 Held back on 2026-11-28 13:00:
 - The main checkout was 24 commits behind main, so new sessions ran the old session-start hooks; it was fast-forwarded at 13:05 and the sweep timed again there (5.6 to 6.0 s with one removal due). `make sync-main` was checked by its tests, not seen in a live lane.

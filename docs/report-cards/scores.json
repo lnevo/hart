@@ -122,23 +122,24 @@
         {"date": "2026-11-25", "value": 6.1, "label": "before the AX round, inferred on 11-28 at 21ed847c0"},
         {"date": "2026-11-25", "value": 7.0, "label": "after the AX round (#1104 to #1107, #1109), inferred on 11-28 at a7273fd81"},
         {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
-        {"date": "2026-11-28", "value": 8.5, "label": "after the follow-ups (#1404, #1405, #1407, #1413, #1414) and the AX round (#1419 to #1421, #1423, #1424), 13:00 at 27f1d76c; the day's 8.3 is in the wiki (owner exception)"}
+        {"date": "2026-11-28", "value": 8.5, "label": "after the follow-ups (#1404, #1405, #1407, #1413, #1414) and the AX round (#1419 to #1421, #1423, #1424), 13:00 at 27f1d76c; the day's 8.3 is in the wiki (owner exception)"},
+        {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"}
       ],
       "table": {
-        "columns": ["Area (28 Nov, 13:00)", "Score", "Measured"],
+        "columns": ["Area (28 Nov, 14:35)", "Score", "Measured"],
         "rows": [
-          ["Instructions", 8.5, "Root AGENTS.md 916 words; five folder AGENTS.md 1,315 words, unchanged."],
-          ["Skills and agents", 9, "12 skills of 201 to 1,197 words, none over 1,300 (dashboard 1,337 to 1,197, #1419); merging.md 1,250 is the closest to the ratchet."],
-          ["Memory", 9.5, "21 files, 4,044 words, largest 385; unchanged."],
-          ["Session start", 8, "orient --short 1.47 s, 13 lines (1.68 s, 20), 1 warning from another session's monitor-lcos worktree; the sweep the hook waits for takes 5.6 to 6.0 s with a removal due."],
-          ["Shipping and merging", 8.5, "361 land, queue, guard, triage, housekeeping, worktree and sync-main tests pass (232). The sweep never removes a busy worktree and land jobs survive a removed checkout (#1423); subagents run make sync-main (#1420); --auto is blocked while the queue is live (#1421)."],
-          ["Housekeeping", 7.5, "21 worktrees, 9 agent-a: 4 of hart-04's live lanes, 2 in the 30-minute grace, 1 due, 2 merged with only an untracked PR-body draft (hart-4e and hart-54, an owner call). The coordinator released its own 5."]
+          ["Instructions", 8.5, "Root AGENTS.md 916 words, 64 lines; five folder AGENTS.md 1,361 words (summed now); check_agent_docs OK."],
+          ["Skills and agents", 9, "10 skills (12): coordinate 1,105 and dashboard 1,198 after the merges (#1435), all under 1,300; 11,703 skill words; 10 agents; the process budget (#1428) holds, one in, one out even."],
+          ["Memory", 9.5, "21 files, 4,044 words; unchanged."],
+          ["Session start", 8.5, "orient --short 0.68 s on three runs, 8 lines, 1 warning (an old page copy in a merged lane's worktree); sweep dry run 5.2 s."],
+          ["Shipping and merging", 8.3, "455 land, queue, guard, triage, housekeeping, worktree, sync-main, ready, friction and process-budget tests pass (361). friction.py for 11-28: 54 lands, 6 refused, 1 main red, 12 turn-limit stops; the run budget gets credit once they fall."],
+          ["Housekeeping", 9, "13 worktrees (21), 4 agent-a: 3 live or locked lanes and 1 in its grace period; .claude/progress holds the archive and one hand-off note."]
         ]
       },
       "notes": [
-        "Rescored at 13:00 on 27f1d76c by a repo-auditor after the AX round; the day's 11:45 point of 8.3 was taken off the chart, an exception for this card (owner, 2026-11-28). Skills and agents rose to 9 and Shipping to 8.5.",
-        "The main checkout was 24 commits behind main, so new sessions ran the old hooks; it was fast-forwarded at 13:05. Keeping it current is on the next list.",
-        "Next: keep the main checkout current after merges; split worktrees.py (792 of 800 lines); clear the stale monitor-lcos Coordinator line and the ux-round claim copies; the owner's call on two merged worktrees that hold only PR-body drafts."
+        "Rescored at 14:35 on 64f76a2d by a repo-auditor after the process-budget round: 8.8, B+ (8.5, B at 13:00). Housekeeping 7.5 to 9, Session start 8 to 8.5, Shipping 8.5 to 8.3 on 12 turn-limit stops.",
+        "The brief run budget is a day old and gets credit once turn-limit stops fall; the merged skills were judged from headings and word counts.",
+        "Next: turn-limit stops with the run budget in use; keep the main checkout current; split worktrees.py at net zero."
       ]
     }
   ],
@@ -172,8 +173,7 @@
      "summary": "Five site-builder lanes fixed what the first Website UX card found: no-JS fallbacks, page descriptions, contents lists, the inline nav and names, links. The card went from 6.8 to 7.3."},
     {"id": "followups", "title": "Follow-ups after AX and UX", "start": "2026-11-28T08:25", "store": "data/fu",
      "link": "https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN", "wiki": "wiki/projects/followups-handoff.md",
-     "summary": "Hand-off follow-ups: hook and agent fixes (A track) and website UX lanes (U track), with the merge queue held by hart-18.",
-     "running": true},
+     "summary": "Hand-off follow-ups: hook and agent fixes (A track) and website UX lanes (U track), with the merge queue held by hart-18."},
     {"id": "future-directions", "title": "Future directions: process budget and track map", "start": "2026-11-28T12:38", "store": "data/fd",
      "link": "https://claude.ai/artifact/1YpHjzUDDtPsAfkCMkZiky", "wiki": "wiki/projects/future-directions.md",
      "summary": "The process budget (caps, one in one out, a deletion wave, friction metrics) and the prototype track map from the railroad's own diagram.",
