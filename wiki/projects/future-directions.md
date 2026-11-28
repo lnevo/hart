@@ -10,6 +10,9 @@ Dashboard: https://claude.ai/artifact/1YpHjzUDDtPsAfkCMkZiky
 - The signal twin (B) and the AnyRail tool (C) wait.
 - The template (E) follows the process budget.
 - Add an AI dispatcher on the FRS radios (F) to the ideas.
+- Process budget caps: start at today's counts and lower them 10% each quarter; one in, one out for skills, hooks, checks and ADRs.
+- Keep all five report cards.
+- The deletion wave makes all four removals: one dashboard skill and page (dashboard, report-cards and the wave dashboards), `handoff` folded into `coordinate`, superseded ADRs archived, status entries older than a month moved to `STATUS_LOG.md`.
 
 The owner asked for an independent look at where the project could grow, then for a plan and an effort estimate for five of the ideas: a signal twin, the AnyRail-to-panel tool, the prototype track map, the agent-workflow template and clinic, and a process budget. The owner added a sixth: an AI dispatcher on the FRS radios. Effort is given as agent work (lanes of about half a day each) and owner time, which is the scarcer of the two.
 
