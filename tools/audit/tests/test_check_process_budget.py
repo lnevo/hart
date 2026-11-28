@@ -7,6 +7,7 @@ import datetime as dt
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -184,9 +185,12 @@ class RepoTest(unittest.TestCase):
     def baseline(self, words: int = 10, lines: int = 10) -> None:
         self.write(B.BASELINE_REL, B.baseline_text(B.Baseline(START, {"skill-words": words, "process-lines": lines})))
 
-    def run_main(self, *argv: str, today: dt.date = START) -> tuple[int, str]:
+    def run_main(self, *argv: str, today: dt.date = START, ci: bool = False) -> tuple[int, str]:
+        """main() on the fixture repo, as on a laptop unless `ci`: GITHUB_ACTIONS comes from the test, never from the
+        runner the tests run on."""
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"} | ({"GITHUB_ACTIONS": "true"} if ci else {})
+        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, env, clear=True):
             code = B.main(list(argv), root=self.root, today=today)
         return code, out.getvalue()
 
@@ -256,8 +260,8 @@ class RepoTest(unittest.TestCase):
 
     def test_over_a_cut_cap_fails_and_a_fall_passes(self) -> None:
         self.baseline(words=10, lines=10)
-        self.commit()
-        code, out = self.run_main(today=D(2027, 3, 1))
+        self.base()
+        code, out = self.run_main(today=D(2027, 3, 1), ci=True)
         self.assertEqual(code, 1, out)
         self.assertIn("FAIL skill-words: 10, over the cap 9", out)
         self.assertIn("lands on 2027-05-28", out)
@@ -280,12 +284,10 @@ class RepoTest(unittest.TestCase):
     def test_no_base_is_a_note_locally_and_a_failure_under_ci(self) -> None:
         self.baseline()
         self.commit()
-        with mock.patch.dict("os.environ", {"GITHUB_ACTIONS": ""}):
-            code, out = self.run_main()
+        code, out = self.run_main()
         self.assertEqual(code, 0, out)
         self.assertIn("one in, one out skipped", out)
-        with mock.patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}):
-            code, out = self.run_main()
+        code, out = self.run_main(ci=True)
         self.assertEqual(code, 1, out)
         self.assertIn("FAIL one in, one out: no merge base", out)
 
