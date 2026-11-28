@@ -7,7 +7,10 @@ text; `find -exec`; and the command behind a wrapper (env, nohup, time, timeout,
 xargs, watch, eval and others in WRAPPERS) or a keyword (if, then, do, while, until, `!`, `{`). Each command
 comes back with its program first and the VAR=value words in front of it apart.
 
-It never runs anything and never expands variables. `#` never starts a comment, so text after it is read as
+It never runs anything and never expands variables. With `marked=True` the words keep where a `$` or backtick
+came from: LITERAL_DOLLAR and LITERAL_TICK stand for one that is quoted or escaped (it expands nothing), and
+QUOTED_DOLLAR for a `$` inside double quotes (it expands, but its value is not split into words); a bare `$` is
+an expansion whose value the shell splits. Without it the words hold plain `$` and backticks. `#` never starts a comment, so text after it is read as
 commands. A `case` pattern's `)` splits the line as a subshell's does, so the pattern word reads as a
 command of its own. A line it cannot split (an unbalanced quote, `$(` or backtick) raises ParseError; `rough_commands` is
 the fallback split, which ignores quotes. This is a guardrail against mistakes, not a security boundary.
@@ -65,6 +68,10 @@ FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 FLOCK_VALUE = frozenset({"-w", "--timeout", "-E", "--conflict-exit-code"})
 # A redirection word: its operator, then its target joined (2>/dev/null, 2>&1, <f) or in the next word (> f).
 REDIRECT = re.compile(r"\d*(&>>?|>&|<&|>>|>\||<>|<<<|>|<)(.*)", re.S)
+# Marks for `marked=True` (private-use characters). Text that a shell reads again (`sh -c`, eval) loses them first.
+LITERAL_DOLLAR, LITERAL_TICK, QUOTED_DOLLAR = "\ue000", "\ue001", "\ue002"
+UNMARK = str.maketrans({LITERAL_DOLLAR: "$", LITERAL_TICK: "`", QUOTED_DOLLAR: "$"})
+LITERAL = str.maketrans({"$": LITERAL_DOLLAR, "`": LITERAL_TICK})
 
 
 class ParseError(ValueError):
@@ -260,7 +267,7 @@ class _Scanner:
                 raise ParseError("an unbalanced double quote")
             c = self.text[j]
             if c == "\\" and j + 1 < len(self.text) and self.text[j + 1] in '$`"\\\n':
-                chars.append(self.text[j + 1] if self.text[j + 1] != "\n" else "")
+                chars.append(self.text[j + 1].translate(LITERAL) if self.text[j + 1] != "\n" else "")
                 j += 2
             elif c == '"':
                 self.add("".join(chars))
@@ -275,7 +282,7 @@ class _Scanner:
                 chars.append(self.text[j:end])
                 j = end
             else:
-                chars.append(c)
+                chars.append(QUOTED_DOLLAR if c == "$" else c)
                 j += 1
 
     def newline(self, i: int) -> int:
@@ -296,11 +303,11 @@ class _Scanner:
             c = text[i]
             if c == "\\":
                 if text[i + 1:i + 2] != "\n":
-                    self.add(text[i + 1:i + 2])
+                    self.add(text[i + 1:i + 2].translate(LITERAL))
                 i += 2
             elif c == "'":
                 end = _skip_single(text, i)
-                self.add(text[i + 1:end - 1])
+                self.add(text[i + 1:end - 1].translate(LITERAL))
                 i = end
             elif c == '"':
                 i = self.double_quoted(i)
@@ -427,6 +434,7 @@ def _expand(text: str, depth: int, rough: bool, from_input: bool = False,
     """The commands in `text`; each part starts with the `assigned` words of the command that holds the text."""
     if depth > MAX_DEPTH:
         raise TooDeep("nested substitutions or shells")
+    text = text.translate(UNMARK)       # a shell reads this text again: its quotes count, not the outer ones
     if rough:
         parts = [_Part(words=p.split()) for p in re.split(r"[;&|()\n]", text)]
         subs = [m.group(1) or m.group(2) or "" for m in re.finditer(r"\$\(([^()]*)\)|`([^`]*)`", text)]
@@ -440,10 +448,16 @@ def _expand(text: str, depth: int, rough: bool, from_input: bool = False,
     return found
 
 
-def simple_commands(text: str) -> list[SimpleCommand]:
+def _unmarked(cmd: SimpleCommand) -> SimpleCommand:
+    return SimpleCommand(tuple(w.translate(UNMARK) for w in cmd.words),
+                         {k: v.translate(UNMARK) for k, v in cmd.assigned.items()}, cmd.stdin, cmd.from_input)
+
+
+def simple_commands(text: str, marked: bool = False) -> list[SimpleCommand]:
     """Every command `text` runs, substitutions first. Raises ParseError when the line cannot be split, and
-    TooDeep when it nests past MAX_DEPTH."""
-    return _expand(text, 0, rough=False)
+    TooDeep when it nests past MAX_DEPTH. `marked` keeps the marks on `$` and backticks (see the module text)."""
+    found = _expand(text, 0, rough=False)
+    return found if marked else [_unmarked(c) for c in found]
 
 
 def rough_commands(text: str) -> list[SimpleCommand]:

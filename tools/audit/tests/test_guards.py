@@ -383,6 +383,55 @@ class SubagentGuard(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
 
+    def test_variables_set_in_the_line_are_checked_as_they_expand(self) -> None:
+        for command in ('F="push origin"; git $F', "G=git; $G push", "F=push; git ${F}", "F=push; eval \"git $F\"",
+                        "F=push; bash -c 'git $F'", "S=tools/hosts/sync_hart_package.sh; $S --pi",
+                        "A=push; B=$A; git $B", 'F="a b"; make ready FILES=$F MSG=m'):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+        for command in ('F="a.py b.py"; mypy $F', "F=log; git $F --oneline", 'F="a b"; make ready FILES="$F" MSG=m',
+                        "export F=log; git $F -1", "X=1; echo $X; git log"):
+            with self.subTest(command=command):
+                done = run(SUBAGENT_GUARD, command, str(ROOT))
+                self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_unresolved_expansions_in_guarded_commands_are_blocked(self) -> None:
+        for command in ("git log $X", "git $(echo push)", "git `echo push`", "a=$(git rev-parse HEAD); git log $a",
+                        "${G} push", "sudo $X", "find . -exec $X \\;", "$(echo /usr/bin/git) push", "$0 -c 'git push'",
+                        "echo push; git $_", "F=push; git ${F:-log}", "python3 $F", "source $F", "make $T",
+                        "F=log; read F; git $F", "F=log; for F in push; do git $F; done", "F=log; F=push; git $F",
+                        "F='a;b'; git $F", "gh pr $X 5"):
+            with self.subTest(command=command):
+                done = run(SUBAGENT_GUARD, command, str(ROOT))
+                self.assertEqual(done.returncode, 2)
+        self.assertIn("cannot resolve", run(SUBAGENT_GUARD, "git log $X", str(ROOT)).stderr)
+
+    def test_quoted_dollars_and_unguarded_commands_stay_allowed(self) -> None:
+        for command in ("git log --grep='$F'", "grep -n '$HOME' x", 'grep "$HOME" x', 'grep -n "foo\\$" x',
+                        "echo $HOME", "cd $HOME && git log", "git log --format='%H $x'", "$HOME/bin/python3 x.py",
+                        "$(git rev-parse --show-toplevel)/tools/check.sh", "make ready FILES=x MSG='fix: costs $5'",
+                        "rg -n 'git \\$X' tools", "sed -n '1,$p' f"):
+            with self.subTest(command=command):
+                done = run(SUBAGENT_GUARD, command, str(ROOT))
+                self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_git_config_that_runs_a_program_is_blocked(self) -> None:
+        for command in ("git -c core.fsmonitor=x status", "git -c core.pager=less log", "git -c Core.SshCommand=x log",
+                        "git -c core.editor=vi log", "git -c core.hooksPath=/tmp/h status", "git -c diff.external=x diff",
+                        "git -c diff.foo.textconv=x diff", "git -c filter.lfs.smudge=x status",
+                        "git -c filter.a.clean=x status", "git -c filter.a.process=x status", "git -c alias.l=!sh log",
+                        "git -c credential.helper=x log", "git -c sequence.editor=x log", "git -c core.pager log",
+                        "git --config-env=core.editor=ED log", "git --config-env core.hooksPath=H status",
+                        "git -C . -c core.fsmonitor=x log", "git -c include.path=/tmp/c log", "GIT_PAGER=x git -p log",
+                        "export GIT_PAGER=x; git -p log", "GIT_CONFIG_COUNT=1 git log", "GIT_SSH_COMMAND=x; git log"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+        for command in ("git -c user.name=x log", "git -c color.ui=never log --oneline", "FOO=1 git log",
+                        "git -c core.quotepath=off status --short", "GIT_PAGER=x; ls"):
+            with self.subTest(command=command):
+                done = run(SUBAGENT_GUARD, command, str(ROOT))
+                self.assertEqual(done.returncode, 0, done.stderr)
+
 
 class OperatingFlag(unittest.TestCase):
     """While the operating flag is set, what reaches the Pi and Windows waits; the Mac's own work does not."""

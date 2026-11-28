@@ -38,6 +38,15 @@ class SimpleCommands(unittest.TestCase):
         self.assertIn(("x", "1"), programs("diff <(x 1) b"))
         self.assertNotIn(("x", "1"), programs("echo '$(x 1)'"))                 # single quotes do not expand
 
+    def test_marks_say_where_a_dollar_came_from(self) -> None:
+        line = "echo '$a' \\$b \"$c \\$d\" $e '`f`'"
+        lit, quoted, tick = shell_parse.LITERAL_DOLLAR, shell_parse.QUOTED_DOLLAR, shell_parse.LITERAL_TICK
+        self.assertEqual(shell_parse.simple_commands(line, marked=True)[0].words,
+                         ("echo", lit + "a", lit + "b", f"{quoted}c {lit}d", "$e", f"{tick}f{tick}"))
+        self.assertEqual(programs(line), [("echo", "$a", "$b", "$c $d", "$e", "`f`")])   # unmarked by default
+        # a shell's -c text is read again, so its own quotes count, not the outer ones
+        self.assertEqual(shell_parse.simple_commands("bash -c 'git $F'", marked=True)[0].words, ("git", "$F"))
+
     def test_wrappers_and_keywords_are_removed(self) -> None:
         for line in ("env -u A B=1 x 1", "nohup x 1", "time -p x 1", "timeout -k 5 -s KILL 10 x 1",
                      "sudo -u pi -g g x 1", "nice -n 5 x 1", "exec -a n x 1", "command x 1", "builtin x 1",
