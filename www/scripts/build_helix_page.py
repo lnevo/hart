@@ -175,7 +175,7 @@ def index_page(head: str, rows_html: list[str], n_files: int) -> str:
     return head.replace('{{DESC}}', 'Neville Island helix construction plan and printed fixtures: the 13-page plan PDF, the half-lap screw template and the design handoff.').replace('{{TITLE}}', 'Neville Island helix').replace('{{PAGE}}', 'helix').replace('{{BODY}}', f'''
     <div class="page-head">
       <h1>Neville Island helix</h1>
-      <p class="muted">Construction plan and the printed fixtures for the 26 / 31.75 in helix · updated 15 October 2026</p>
+      <p class="muted">Construction plan and the printed fixtures for the 26 in and 31.75 in helix · updated 15 October 2026</p>
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>

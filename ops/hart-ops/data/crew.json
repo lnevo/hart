@@ -199,8 +199,8 @@
             "7",
             "Off Spot",
             "Covered Hopper, Tank Car, Boxcar",
-            "—",
-            "—"
+            "None: cars wait here off spot",
+            "None"
           ]
         ]
       },
@@ -235,8 +235,8 @@
             "3",
             "Off Spot",
             "Boxcar, Flat Car, Gondola, Coil Car",
-            "—",
-            "—"
+            "None: cars wait here off spot",
+            "None"
           ]
         ]
       },
@@ -278,8 +278,8 @@
             "5",
             "Off Spot",
             "Hopper, Covered Hopper, Tank Car",
-            "—",
-            "—"
+            "None: cars wait here off spot",
+            "None"
           ]
         ]
       },
@@ -307,8 +307,8 @@
             "3",
             "Storage",
             "Tank Car",
-            "—",
-            "—"
+            "None: cars are stored here",
+            "None"
           ]
         ]
       },
@@ -343,8 +343,8 @@
             "5",
             "Off Spot",
             "Covered Hopper, Hopper, Gondola",
-            "—",
-            "—"
+            "None: cars wait here off spot",
+            "None"
           ]
         ]
       },
@@ -1192,7 +1192,7 @@
       "id": "yardmaster",
       "code": "YM-01",
       "kind": "yardmaster",
-      "name": "Yardmaster Sequence",
+      "name": "Yardmaster sequence",
       "title": "Yardmaster Sequence",
       "pub": "YM-01",
       "revision": "E",
@@ -1280,7 +1280,7 @@
       "id": "dispatcher",
       "code": "DS-01",
       "kind": "dispatcher",
-      "name": "Dispatcher Train List",
+      "name": "Dispatcher train list",
       "title": "Dispatcher Train List",
       "pub": "DS-01",
       "revision": "E",

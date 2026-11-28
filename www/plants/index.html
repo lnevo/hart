@@ -12,16 +12,26 @@
   <header class="site-header" data-ops-header></header>
   <main class="lineage-page">
     <div class="page-head">
-      <h1 id="lin-title">Industry</h1>
+      <h1 id="lin-title">Neville Island plants</h1>
       <p class="section-note" id="lin-lede"></p>
       <p class="small">The full story, with sources: <a id="lin-article" href="../library/neville-island-coke-cement-chemical-history.html">Neville Island coke, cement, and chemical history</a>. The railroads that served them: <a href="../railroads/index.html">Railroads</a>. The plants HART switches today, with their cars and loads: <a href="../industries/index.html">Industries</a>.</p>
       <noscript><p class="small">The chart needs JavaScript. The article linked above opens without it.</p></noscript>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#lane-coke">Coke &amp; iron</a></li>
+          <li><a href="#lane-cement">Cement</a></li>
+          <li><a href="#lane-carbon">Activated carbon</a></li>
+          <li><a href="#lane-chemicals">Chemicals</a></li>
+        </ul>
+      </nav>
     </div>
 
     <div class="year-pick">
-      <label for="year">Who ran it in <output id="year-out" for="year">…</output>?</label>
+      <label for="year">Who ran it in <output id="year-out" for="year">any year</output>?</label>
       <input type="range" id="year" min="1899" max="2016" step="1" value="1975">
       <button type="button" id="year-clear" disabled>Clear</button>
+      <p class="year-help">Move the slider to a year to mark the company that ran each plant then. Clear removes the marks.</p>
     </div>
 
     <div class="panel-tabs" role="tablist" aria-label="View">

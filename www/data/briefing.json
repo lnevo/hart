@@ -88,7 +88,7 @@
       "intro": "The six customers on the island. Every car you switch on the island is headed for one of them. Tap a company for its spot sheet: its history, and which car goes on which spot.",
       "placards": true,
       "link": {
-        "label": "Shenango, Kosmos, Calgon, and Aristech all came out of one plant: see the Industry chart",
+        "label": "Shenango, Kosmos, Calgon, and Aristech all came out of one plant: see Plants",
         "href": "plants/index.html"
       }
     },
@@ -118,13 +118,13 @@
         {
           "code": "Yardmaster",
           "name": "South Yard",
-          "blurb": "Keeps South Yard organized. Builds cuts by color, hands work to each train, and keeps D749, NVL, and CK1 from stepping on each other. YM-01, the Yardmaster Sequence sheet, is the working order.",
+          "blurb": "Keeps South Yard organized. Builds cuts by color, hands work to each train, and keeps D749, NVL, and CK1 from stepping on each other. YM-01, the Yardmaster sequence sheet, is the working order.",
           "href": "crew/yardmaster/index.html"
         },
         {
           "code": "Dispatcher",
           "name": "Neville Island Ops",
-          "blurb": "Gives clearance and keeps freight out of the streetcar's way. When things get busy, Route 23 and the main trains come first. DS-01, the Dispatcher Train List, has the full lineup.",
+          "blurb": "Gives clearance and keeps freight out of the streetcar's way. When things get busy, Route 23 and the main trains come first. DS-01, the Dispatcher train list, has the full lineup.",
           "href": "crew/dispatcher/index.html"
         },
         {

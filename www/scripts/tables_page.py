@@ -550,7 +550,7 @@ def parked_note(features: list[str]) -> str:
     if not features:
         return ""
     names = {"nx": "the Entry/Exit pairs", "dispatcher": "the Dispatcher System with its sections and transits",
-             "uss": "the USS CTC machine with its CTC data"}
+             "uss": "the USS CTC (Centralized Traffic Control) machine with its CTC data"}
     return (f"<strong>Parked.</strong> Since the helix-join release (November 2026) "
             f"{and_list([names[x] for x in ('nx', 'dispatcher', 'uss') if x in features])} are not in the active "
             f"file; their data is kept in <code>jmri/layouts/hart/parked/</code>. The table below lists them in their "
