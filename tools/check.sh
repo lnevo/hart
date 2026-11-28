@@ -558,6 +558,7 @@ done
 unit unit-jmri-scripts python3 -m unittest discover -b -q -s jmri/scripts/tests
 unit unit-cats python3 -m unittest discover -b -q -s cats/scripts/tests
 unit unit-mimic python3 -m unittest discover -b -q -s tools/mqtt-mimic/tests
+unit unit-signal-twin python3 -m unittest discover -b -q -s tools/signal_twin/tests
 unit unit-hartlib python3 -m unittest discover -b -q -s tools/hartlib/tests
 unit unit-anyrail python3 -m unittest discover -b -q -s tools/anyrail/tests
 unit unit-portal python3 -m unittest discover -b -q -s www/scripts/tests

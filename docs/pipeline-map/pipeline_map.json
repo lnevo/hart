@@ -3842,6 +3842,33 @@
    "path": "tools/mqtt-mimic/qa/run_native_sml_qa.py"
   },
   {
+   "id": "tools/signal_twin/twin_tables.py",
+   "label": "twin_tables.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "Signal twin: writes a scratch copy of tables.xml with every MQTT and OpenLCB device moved to an internal one and every reference rewritten; check_twin_tables refuses a copy that still names hardware.",
+   "path": "tools/signal_twin/twin_tables.py"
+  },
+  {
+   "id": "tools/signal_twin/twin_profile.py",
+   "label": "twin_profile.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "Signal twin: writes a scratch JMRI profile with no connection, only the twin copy and the JSON server at startup; check_profile refuses anything else.",
+   "path": "tools/signal_twin/twin_profile.py"
+  },
+  {
+   "id": "tools/signal_twin/run_twin.py",
+   "label": "run_twin.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "Signal twin: checks the copy, the profile and the operating flag, runs JmriFaceless on them, occupies one block and reads one mast over JSON on loopback, stops JMRI by its process group; writes result.json to its scratch folder.",
+   "path": "tools/signal_twin/run_twin.py"
+  },
+  {
    "id": "tools/mqtt/clear_mqtt_cmd_sensor_retain.py",
    "label": "clear_mqtt_cmd_sensor_retain.py",
    "kind": "generator",
@@ -15594,6 +15621,21 @@
    "label": "hook commands",
    "side": "check",
    "gen": "manifest"
+  },
+  {
+   "from": "jmri/layouts/hart/output/tables.xml",
+   "to": "tools/signal_twin/twin_tables.py",
+   "label": "tables master"
+  },
+  {
+   "from": "tools/signal_twin/twin_tables.py",
+   "to": "tools/signal_twin/run_twin.py",
+   "label": "twin copy"
+  },
+  {
+   "from": "tools/signal_twin/twin_profile.py",
+   "to": "tools/signal_twin/run_twin.py",
+   "label": "twin profile"
   },
   {
    "from": ".claude/agents/archive-researcher.md",
