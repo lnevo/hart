@@ -16161,6 +16161,13 @@
   },
   {
    "from": "wiki/projects",
+   "to": ".claude/agents/archive-researcher.md",
+   "label": "points to",
+   "gen": "agent-docs",
+   "side": "pointer"
+  },
+  {
+   "from": "wiki/projects",
    "to": ".claude/agents/data-lane.md",
    "label": "points to",
    "gen": "agent-docs",
@@ -16196,7 +16203,28 @@
   },
   {
    "from": "wiki/projects",
+   "to": ".claude/agents/site-reviewer.md",
+   "label": "points to",
+   "gen": "agent-docs",
+   "side": "pointer"
+  },
+  {
+   "from": "wiki/projects",
    "to": ".claude/agents/tool-fixer.md",
+   "label": "points to",
+   "gen": "agent-docs",
+   "side": "pointer"
+  },
+  {
+   "from": "wiki/projects",
+   "to": ".claude/agents/voice-reviewer.md",
+   "label": "points to",
+   "gen": "agent-docs",
+   "side": "pointer"
+  },
+  {
+   "from": "wiki/projects",
+   "to": ".claude/skills/handoff/SKILL.md",
    "label": "points to",
    "gen": "agent-docs",
    "side": "pointer"
@@ -16225,13 +16253,6 @@
   {
    "from": "wiki/projects",
    "to": "wiki/status",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/status",
-   "to": ".claude/skills/handoff/SKILL.md",
    "label": "points to",
    "gen": "agent-docs",
    "side": "pointer"
