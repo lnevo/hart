@@ -179,6 +179,23 @@ class SubagentGuard(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
 
+    def test_make_sync_main_passes_in_its_own_forms_only(self) -> None:
+        for command in ("make sync-main", "make sync-main CONTINUE=1", "make sync-main ABORT=1",
+                        "python3 tools/agent/sync_main.py", "python3 tools/agent/sync_main.py --continue",
+                        "python3 ./tools/agent/sync_main.py --abort", "make sync-main 2>&1",
+                        "make sync-main && make ready FILES=a.py MSG=m"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+        for command in ("git merge origin/main", "git fetch origin", "git merge --continue", "git merge --abort",
+                        "make sync-main CONTINUE=1 ABORT=1", "make sync-main FOO=1", "make sync-main CONTINUE=yes",
+                        "make -C /tmp sync-main", "make sync-main deploy-layout", "make sync-main sync-main",
+                        "make sync-main ready", "GIT_DIR=/tmp/x make sync-main", "env A=1 make sync-main",
+                        "python3 tools/agent/sync_main.py --continue --abort",
+                        "python3 tools/agent/sync_main.py -X theirs", "python3 tools/agent/sync_main.py origin/x",
+                        "make sync-main; git push origin HEAD"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+
     def test_make_ready_values_that_make_would_expand_are_blocked(self) -> None:
         for command in ("make ready FILES=x MSG='$(shell git push --force origin HEAD:main)'",
                         'make ready FILES=x MSG="$(shell ssh pi true)"', "make ready FILES=x TITLE='${HOME}'",

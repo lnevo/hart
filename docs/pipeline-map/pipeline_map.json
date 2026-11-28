@@ -6533,6 +6533,15 @@
    "path": "tools/agent/ready.py"
   },
   {
+   "id": "tools/agent/sync_main.py",
+   "label": "sync_main.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "agents",
+   "desc": "make sync-main: a lane merges origin/main into its own worktree's branch with the merge drivers; a conflict stays for the lane to edit, then CONTINUE=1 stages those files by name and commits, ABORT=1 gives up; never pushes.",
+   "path": "tools/agent/sync_main.py"
+  },
+  {
    "id": "tools/ops/orient_overlap.py",
    "label": "orient_overlap.py",
    "kind": "generator",
@@ -15388,6 +15397,16 @@
    "from": "host:mac",
    "to": "tools/agent/ready.py",
    "label": "make ready"
+  },
+  {
+   "from": "host:mac",
+   "to": "tools/agent/sync_main.py",
+   "label": "make sync-main"
+  },
+  {
+   "from": "tools/agent/sync_main.py",
+   "to": "tools/ops/merge_pipeline_map.py",
+   "label": "--install when the driver is unset"
   },
   {
    "from": "tools/agent/ready.py",

@@ -20,6 +20,11 @@ refuses the main checkout, other branches than agent/claude/*, pushes to another
 but `pr view`, `pr create` and `pr edit <its branch's PR> --body-file` (a new description after review fixes).
 A subagent's own `gh pr edit` stays blocked (GH_WRITING).
 
+`make sync-main` (tools/agent/sync_main.py) is how a subagent merges origin/main into its own worktree's branch. It
+passes only as `make sync-main`, with CONTINUE=1 or ABORT=1 at most, or as the script with `--continue`, `--abort`
+or `--help`, and no assignments in front. sync_main.py refuses the main checkout and main, and makes no git call
+but fetch, merge origin/main, add or rm --cached of the conflicted paths, commit and merge --abort; it never pushes.
+
 An interpreter's code is read for what acts (INLINE_ACTS): its arguments and the heredoc bodies it reads on stdin.
 
 Variables: a `$NAME` or `${NAME}` is replaced by the value a plain `NAME=value` earlier in the same line gives it
@@ -75,6 +80,10 @@ READY_VARS = {"FILES", "MSG", "MSG_FILE", "TITLE", "BODY", "BODY_FILE", "BRANCH"
 MAKE_EXPANSION = re.compile(r"\$[({]|`|\n")
 READY_OPTIONS = {"--files", "--msg", "--msg-file", "--title", "--body", "--body-file", "--branch", "--remote",
                  "-h", "--help"}
+# make sync-main (tools/agent/sync_main.py): the one way a subagent merges origin/main; its git calls are children too.
+SYNC_SCRIPT = "tools/agent/sync_main.py"
+SYNC_VARS = {"CONTINUE=1", "ABORT=1"}
+SYNC_OPTIONS = {"--continue", "--abort", "-h", "--help"}
 # The git config keys `-c` and `--config-env` may set: none names a program or a file. Matched on the lower-cased
 # key. Every other key is blocked, since many (core.fsmonitor, alias.*, uploadpack.packobjectshook...) run a program.
 GIT_SAFE_KEY = re.compile(r"user\.[a-z]+|color\..+|advice\..+|core\.(quotepath|autocrlf)|init\.defaultbranch"
@@ -190,6 +199,18 @@ def ready_call(program: str, args: list[str]) -> bool | None:
     if INTERPRETER.fullmatch(program) and program not in SHELLS and args[:1] and \
             os.path.normpath(args[0]) == READY_SCRIPT:
         return all(a.split("=", 1)[0] in READY_OPTIONS for a in args[1:] if a.startswith("-"))
+    return None
+
+
+def sync_call(program: str, args: list[str]) -> bool | None:
+    """For `make sync-main ...` or `python3 tools/agent/sync_main.py ...`: True when it is one of the allowed forms
+    (SYNC_VARS or SYNC_OPTIONS, one at most), False when it adds anything else. None for any other command."""
+    if program == "make" and "sync-main" in args:
+        rest = [a for a in args if a != "sync-main"]
+        return args.count("sync-main") == 1 and len(rest) <= 1 and all(a in SYNC_VARS for a in rest)
+    if INTERPRETER.fullmatch(program) and program not in SHELLS and args[:1] and \
+            os.path.normpath(args[0]) == SYNC_SCRIPT:
+        return len(args) <= 2 and all(a in SYNC_OPTIONS for a in args[1:])
     return None
 
 
@@ -378,6 +399,10 @@ def check_command(cmd: SimpleCommand) -> str:
     allowed = ready_call(program, args)
     if allowed is not None:
         return "" if allowed and not cmd.assigned else f"make ready takes only {sorted(READY_VARS)}: {shlex.join(words)}"
+    allowed = sync_call(program, args)
+    if allowed is not None:
+        return "" if allowed and not cmd.assigned else \
+            f"make sync-main takes only one of {sorted(SYNC_VARS)}: {shlex.join(words)}"
     if INTERPRETER.fullmatch(program) and program not in SHELLS:  # inline code: refuse it if it names what acts
         code = " ".join([*args, cmd.stdin.translate(shell_parse.UNMARK)])     # `python3 - <<EOF` reads its stdin
         if INLINE_ACTS.search(code):
@@ -431,7 +456,8 @@ def problem(command: str) -> str:
             return found
         take_assignments(marked, variables, allowed)
         program = base(cmd.words[0]) if cmd.words else ""
-        if program in RUNS_GIT or (cmd.words and ready_call(program, list(cmd.words[1:])) is not None):
+        if program in RUNS_GIT or (cmd.words and (ready_call(program, list(cmd.words[1:])) is not None
+                                                  or sync_call(program, list(cmd.words[1:])) is not None)):
             runs_git = runs_git or program
         names = list(cmd.assigned) + [name for name, _value in set_here(cmd)]
         git_env = git_env or next((n for n in names if GIT_RUNNING_ENV.fullmatch(n)), "")
