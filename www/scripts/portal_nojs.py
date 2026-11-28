@@ -8,7 +8,8 @@ the same chrome and no second set of links. A page's <main> with no id gets id="
 
 The primer (briefing/index.html) is drawn from data/briefing.json in the browser; its built copy also carries the
 primer's text as plain HTML in a <noscript> inside #briefing-body. The crew pages and the publications shelf get
-their content from portal_nojs_crew.py.
+their content from portal_nojs_crew.py; About, Articles, the lineage charts and the Layout Explorer from
+portal_nojs_pages.py.
 
 Reads the built tree only (data/site.json after the scrub stage, so engDesk and the localhost tools are gone).
 """
@@ -21,6 +22,7 @@ import re
 from pathlib import Path
 
 import portal_nojs_crew
+import portal_nojs_pages
 
 _MAIN = re.compile(r"<main\b([^>]*)>")
 _EMPTY_HEADER = re.compile(r"(<header\b[^>]*\bdata-ops-header\b[^>]*>)\s*(</header>)")
@@ -189,13 +191,15 @@ def add_primer_text(dest: Path) -> bool:
 
 
 def nojs_stage(dest: Path) -> None:
-    """Stage 7b: static header and footer on every page, the primer's text on the primer, and the crew pages' and
-    the publications shelf's content."""
+    """Stage 7b: static header and footer on every page, the primer's text on the primer, and the content of the
+    crew pages, the publications shelf, About, Articles, the lineage charts and the Layout Explorer."""
     n = add_static_chrome(dest)
     primer = add_primer_text(dest)
     crew = portal_nojs_crew.add_crew_pages(dest)
     shelf = portal_nojs_crew.add_shelf(dest)
+    pages = portal_nojs_pages.add_pages(dest)
     print(f"No-JS fallbacks: header and footer on {n} pages" + (", primer text" if primer else "")
-          + f", content on {len(crew)} crew pages" + (", publications shelf" if shelf else ""))
+          + f", content on {len(crew)} crew pages" + (", publications shelf" if shelf else "")
+          + (f", content on {', '.join(pages)}" if pages else ""))
     if not primer and (dest / PRIMER_REL).is_file():
         print("WARNING: primer text not added: #briefing-body no longer holds the Loading line portal_nojs.py looks for")

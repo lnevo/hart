@@ -6,6 +6,7 @@
 // A card is {name, years, from, to, made, logo_id + logo | wordmark, note, pcc, maybe [from, to]}. logo_id is the
 // row of www/scripts/archive_catalogue.csv that credits the logo, and logo is that row's path (archive_catalogue.py checks).
 // "to": null means still running. "maybe" marks years the articles leave open.
+// The built page carries the same chart as plain HTML (scripts/portal_nojs_pages.py); a change here goes there too.
 (function () {
   var esc = HARTOps.esc;
 
@@ -181,9 +182,12 @@
         var lede = $("lin-lede");
         var paras = [].concat(d.lede || []);
         lede.textContent = paras[0] || "";
+        // The built page already carries the later paragraphs (data-lede, scripts/portal_nojs_pages.py).
+        lede.parentNode.querySelectorAll("p[data-lede]").forEach(function (p) { p.remove(); });
         paras.slice(1).reverse().forEach(function (txt) {
           var p = document.createElement("p");
           p.className = lede.className;
+          p.setAttribute("data-lede", "");
           p.textContent = txt;
           lede.parentNode.insertBefore(p, lede.nextSibling);
         });
@@ -293,6 +297,8 @@
         setYear(q >= min && q <= max ? q : null);
       } catch (err) {
         console.error(err);
+        // The built page carries the chart as plain HTML (data-static, scripts/portal_nojs_pages.py): keep it.
+        if ($("lanes").hasAttribute("data-static")) return;
         HARTOps.renderError(document.getElementById("panel-lineage"), { what: "this chart", err: err });
       }
     });
