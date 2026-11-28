@@ -382,6 +382,16 @@ class Gates(ReadyCase):
         self.assertIn(name, R.branch_files(self.wt))
 
 
+    def test_a_staged_move_is_committed_with_both_its_names(self) -> None:
+        sh("git", "mv", "b.txt", "c.txt", cwd=self.wt)      # the old name is gone from the worktree and the index
+        (self.wt / "a.txt").unlink()                          # an unstaged deletion, still in the index
+        self.ship(files=("b.txt", "c.txt", "a.txt"))
+        status = sh("git", "diff", "--no-renames", "--name-status", "origin/main", "HEAD", cwd=self.wt).splitlines()
+        self.assertIn("D\ta.txt", status)
+        self.assertIn("D\tb.txt", status)
+        self.assertIn("A\tc.txt", status)
+
+
 class Reruns(ReadyCase):
     def test_the_same_command_runs_again_after_a_later_step_failed(self) -> None:
         self.change()
