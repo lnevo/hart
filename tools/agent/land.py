@@ -43,6 +43,11 @@ the rules). Steps 1 to 3 run while the ticket waits behind others; 4 and 5 only 
    Nothing there changes the exit code. The job process stays alive for it (up to housekeeping.py's SWEEP_TIMEOUT
    plus PRUNE_TIMEOUT) after make land-wait has returned.
 
+The job reads what it needs from its checkout at the start (Lander.preload): ci_pass.py and the live paths list,
+kept in memory for the rest of the run, so a checkout removed while the ticket waits (a sweep from older code) cannot
+stop it later; git and gh then run in the main checkout (Lander.repo). A checkout without ci_pass.py stops at the
+start with one line naming it. The worktree sweep keeps a checkout a live ticket names (tools/agent/worktree_busy.py).
+
 Exit 0 when the PR merged and main's run passed, 1 when it stopped before the merge (nothing merged), 2 for a bad
 call, 4 (MAIN_RED_EXIT) when it merged and main's run ended red, 5 when it merged but main's run could not be
 watched to the end (in the log for a detached land). Every gh call goes through one runner (Lander.gh), which the tests
@@ -106,10 +111,29 @@ class HeadMoved(LandError):
         self.pr = pr
 
 
+def main_checkout(root: Path) -> Path | None:
+    """The main checkout of the repository `root` belongs to (the parent of git's common dir), or None."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                              capture_output=True, text=True, timeout=GH_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    common = Path(done.stdout.strip())
+    return common.parent if done.returncode == 0 and common.name == ".git" else None
+
+
+MAIN_CHECKOUT = main_checkout(ROOT)     # read at start, while ROOT is surely there
+
+
+def where(root: Path) -> Path:
+    """`root` while it exists, else the main checkout: any checkout of the repo serves git and gh."""
+    return root if root.is_dir() or MAIN_CHECKOUT is None else MAIN_CHECKOUT
+
+
 def run_gh(args: list[str]) -> str:
     """gh's stdout; LandError naming the call when it fails. No prompts."""
     try:
-        done = subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True, timeout=GH_TIMEOUT,
+        done = subprocess.run(["gh", *args], cwd=where(ROOT), capture_output=True, text=True, timeout=GH_TIMEOUT,
                               env={**os.environ, "GH_PROMPT_DISABLED": "1"})
     except FileNotFoundError as e:
         raise LandError("gh (the GitHub CLI) is not installed") from e
@@ -195,6 +219,25 @@ class Lander:
     _last_read: float | None = field(default=None, repr=False)
     merged_sha: str | None = None
     housekeeping: Callable[[Path], list[str]] | None = None   # step 9; main() sets it, the tests leave it off
+    _ci_pass: ModuleType | None = field(default=None, repr=False)
+    _shipped: list[str] | None = field(default=None, repr=False)
+
+    def repo(self) -> Path:
+        """The checkout git and gh run in: `root`, or the main checkout once `root` is gone."""
+        return where(self.root)
+
+    def preload(self) -> None:
+        """Read ci_pass.py and the live paths list now, so the run no longer needs them on disk; LandError when
+        ci_pass.py is missing."""
+        self.ci_pass()
+        self.shipped()
+
+    def shipped(self) -> list[str]:
+        """The live paths list (tools/hosts/live_paths.py), read once and kept; [] when the tool is not there."""
+        if self._shipped is None:
+            live = load_tool(self.root / "tools/hosts/live_paths.py", "live_paths")
+            self._shipped = list(live.shipped()) if live is not None else []
+        return self._shipped
 
     def event(self, pr: int, code: int | None, reason: str) -> None:
         """One line in events.log (land_queue.event_line); a failure to write it is a line in the log."""
@@ -238,15 +281,18 @@ class Lander:
     def slug(self) -> str:
         ci_pass = self.ci_pass()
         try:
-            return str(ci_pass.repo_slug(self.root))
+            return str(ci_pass.repo_slug(self.repo()))
         except ci_pass.CiPassError as e:
             raise LandError(f"cannot name the GitHub repository: {e}") from e
 
     def ci_pass(self) -> ModuleType:
-        module = load_tool(self.root / "tools/hosts/deploy/ci_pass.py", "ci_pass")
-        if module is None:
-            raise LandError("tools/hosts/deploy/ci_pass.py is missing")
-        return module
+        """ci_pass.py, loaded once and kept."""
+        if self._ci_pass is None:
+            self._ci_pass = load_tool(self.root / "tools/hosts/deploy/ci_pass.py", "ci_pass")
+        if self._ci_pass is None:
+            raise LandError(f"tools/hosts/deploy/ci_pass.py is missing in {self.root}: run the land from a checkout "
+                            "that has it")
+        return self._ci_pass
 
     def check_main(self) -> None:
         ci_pass = self.ci_pass()
@@ -260,7 +306,7 @@ class Lander:
         slug = self.slug()
         main_sha = str(as_dict(self.gh_json(["api", f"repos/{slug}/commits/main"], "main's commit"),
                                "main's commit").get("sha", ""))
-        red, line = ci_pass.main_red(main_sha, self.root, gh)
+        red, line = ci_pass.main_red(main_sha, self.repo(), gh)
         self.say(line)
         if red:
             raise Refused(f"main is red: no merges. {MAIN_RED_RULE}")
@@ -425,7 +471,7 @@ class Lander:
         """Open PR number -> the merged PR's files it also changes, merge-driver paths left out
         (tools/ops/orient_overlap.py's overlaps_for, the one overlap rule)."""
         shared: dict[int, list[str]] = {}
-        for item in module.overlaps_for(files, self.root, root=self.root, prs=module.parse_prs(prs)):
+        for item in module.overlaps_for(files, self.repo(), root=self.repo(), prs=module.parse_prs(prs)):
             if item.auto_merge:
                 continue
             for label in item.places:
@@ -450,8 +496,7 @@ class Lander:
     # ------------------------------------------------------------ 7. ships
 
     def ships(self, files: Sequence[str]) -> str:
-        live = load_tool(self.root / "tools/hosts/live_paths.py", "live_paths")
-        listed = live.shipped() if live is not None else []
+        listed = self.shipped()
         hosts = sorted(f for f in files if any(f == p or f.startswith(p + "/") for p in listed))
         site = sorted(f for f in files if f.startswith(SITE))
         parts = []
@@ -510,7 +555,7 @@ class Lander:
         if self.merged_sha is None or self.housekeeping is None:
             return
         try:
-            lines = self.housekeeping(self.root)
+            lines = self.housekeeping(self.repo())
         except Exception as e:  # the merge stands
             lines = [f"housekeeping not run ({type(e).__name__}: {e})"]
         for line in lines:
@@ -520,6 +565,7 @@ class Lander:
                 wave: str | None, dash_out: str | None, overlap_module: ModuleType | None) -> int:
         """Steps 1 to 3 behind the tickets ahead, then the head of the queue and the old lock for the rest."""
         try:
+            self.preload()
             ticket = queue.update(ticket, state="waiting for its check")
             pr = self.read_pr(number)
             self.check_pr(pr)
