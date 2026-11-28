@@ -37,6 +37,8 @@ named agent/* are swept (the owner keeps other lines, such as the STS ones, even
 that submodule's own .claude/worktrees/ are removed (any other merged one is reported "outside, kept"), and vendor
 submodules (SKIP_SUBMODULES) are never entered. A submodule's default branch is fetched, whatever it is called.
 A worktree with nothing beyond the default branch also goes, PR or not, once clean and idle (worktree_rules.py).
+No worktree is removed while a live process runs in it or a live land ticket runs from it, and a merged, clean
+agent-* worktree goes even while its session's lock is live (worktree_busy.py).
 Runs from the merge hook and at session start (.claude/hooks/worktree_sweep.py), and after each land and hourly
 (tools/agent/housekeeping.py).
 """
@@ -56,6 +58,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when loaded by path (orient.py, the tests)
 from worktree_rules import Probe, idle_words, merged_by_branch, merged_prs, nothing_unique_since, open_branches  # noqa: E402
+from worktree_busy import AGENT_LOCK_AGE, Busy, agent_lock_released  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
@@ -295,13 +298,14 @@ def under(path: str, folder: str) -> bool:
 
 
 def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | None = None,
-         home: str | None = None, why_open=None) -> tuple[list, list]:
+         home: str | None = None, why_open=None, busy=None, released=None) -> tuple[list, list]:
     """(to remove, kept with reason) for every worktree but the main checkout.
 
     `merged(tree)` returns when its work was merged, or None while it is open work; `why_open(tree)`, when given,
     names why such a worktree stays (None for plain open work, which is not listed). With `home` (the repository's
     own .claude/worktrees/ folder; given for submodules only) a worktree anywhere else is never removed: it may be
-    another session's working copy.
+    another session's working copy. `busy(path)` names what runs in a worktree (worktree_busy.Busy.why), which keeps
+    it; it is asked last, for a worktree that would otherwise go, so a sweep with nothing to remove scans nothing; `released(tree, merged_for)` is True when a live lock no longer keeps it (worktree_busy.agent_lock_released).
     """
     now = now or datetime.now(timezone.utc)
     remove, kept = [], []
@@ -314,7 +318,7 @@ def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | 
             continue  # open work or a fresh worktree
         if home is not None and not under(tree.path, home):
             kept.append((tree, "outside, kept (not under .claude/worktrees/ of its repository)"))
-        elif lock_held(tree, now):
+        elif lock_held(tree, now) and not (released and released(tree, now - when)):
             kept.append((tree, Waiting("locked")))
         elif inside(tree.path, keep):
             kept.append((tree, Waiting("in use by this session; a later sweep removes it")))
@@ -323,6 +327,8 @@ def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | 
                                         "removes it")))
         elif dirty(tree.path):
             kept.append((tree, "merged, but has uncommitted or untracked changes"))
+        elif busy and (held := busy(tree.path)):  # last: the process scan runs only once a removal is due
+            kept.append((tree, Waiting(held)))
         else:
             remove.append(tree)
     return remove, kept
@@ -401,8 +407,8 @@ def sweep(dry_run: bool = False, keep: list[str] | None = None, budget: float | 
     main = trees[0].path  # run from the main checkout, which is never removed
     if not shutil.which("gh"):
         return ["worktree sweep skipped: gh is not installed"]
-    clock = Clock()
-    lines = sweep_repo(main, trees, dry_run, keep, budget, clock, "main", None, None)
+    clock, busy = Clock(), Busy.scan()
+    lines = sweep_repo(main, trees, dry_run, keep, budget, clock, "main", None, None, busy)
     try:
         subs = submodule_repos(main)
     except subprocess.TimeoutExpired:
@@ -417,7 +423,7 @@ def sweep(dry_run: bool = False, keep: list[str] | None = None, budget: float | 
             sub_trees = worktrees(sub)
             lines += [line + tag for line in
                       sweep_repo(sub, sub_trees, dry_run, keep, budget, clock, default_branch(sub),
-                                 os.path.join(sub, ".claude", "worktrees"), SUBMODULE_BRANCH_PREFIX)]
+                                 os.path.join(sub, ".claude", "worktrees"), SUBMODULE_BRANCH_PREFIX, busy)]
         except subprocess.TimeoutExpired:
             lines.append(f"left this submodule for the next sweep: a git call timed out{tag}")
         except GitCommandError as err:      # a hung or broken submodule: report it, sweep the others
@@ -426,14 +432,16 @@ def sweep(dry_run: bool = False, keep: list[str] | None = None, budget: float | 
 
 
 def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str], budget: float | None,
-               clock: Clock, branch: str | None, home: str | None, prefix: str | None) -> list[str]:
+               clock: Clock, branch: str | None, home: str | None, prefix: str | None,
+               busy: Busy | None = None) -> list[str]:
     """Sweep the worktrees of one repository whose working folder is `main`; `clock` is the sweep's.
 
     `trees` is `git worktree list`: its first entry is the main checkout, which is never removed (for a submodule
     whose git folder sits under the parent's .git/modules it is that folder, so `main`'s own path is dropped too).
     `branch` is the default branch to fetch. `home`, when given, is the only folder worktrees are removed from (a
     submodule's own .claude/worktrees/): others are reported "outside, kept". `prefix`, when given, limits the sweep
-    to branches starting with it. A repository with nothing to sweep costs no network call."""
+    to branches starting with it. `busy` is the sweep's scan of what runs where (one is made when None). A repository
+    with nothing to sweep costs no network call."""
     own = os.path.realpath(main)
     candidates = [t for t in trees[1:] if os.path.realpath(t.path) != own
                   and (prefix is None or (t.branch or "").startswith(prefix))]
@@ -474,8 +482,14 @@ def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str],
             return "its PR is merged, but this worktree has commits after the merged head"
         return None
 
+    def released(t: Worktree, merged_for: timedelta) -> bool:  # merged by its PR long enough ago, on base, clean
+        return agent_lock_released(t.path, t.lock_reason, t.path not in idle, merged_for,
+                                   lambda: on_base(t, main, base), lambda: in_progress(t.path), lambda: is_dirty(t.path))
+
+    busy = busy or Busy.scan()
     remove, kept = plan([Worktree(main, "", None)] + candidates, merged, keep, is_dirty, home=home,
-                        why_open=why_open)
+                        why_open=why_open, busy=busy.why, released=released)
+    live_lock = {t.path for t in remove if lock_held(t)}
     lines = []
     for i, tree in enumerate(remove):
         label = tree.branch or tree.head[:8]
@@ -505,6 +519,8 @@ def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str],
             clock.removing += time.monotonic() - began
         why = ("PR merged" if tree.branch else f"detached, commit on {base}, untouched {DETACHED_IDLE.days} day(s)") \
             if tree.path not in idle else f"nothing beyond {base}, untouched {idle_words(tree.path)}"
+        why += (f"; its live session's agent lock released (merged over {AGENT_LOCK_AGE.total_seconds() / 3600:g} "
+                "hours ago, clean, no process in it)") if tree.path in live_lock else ""
         lines.append(f"removed {tree.path} ({label}, {why})" + "".join(f"; {c}" for c in cleanup))
     lines += [f"{'waiting' if isinstance(why, Waiting) else 'kept'} {tree.path} ({tree.branch or tree.head[:8]}): {why}"
               for tree, why in kept]
