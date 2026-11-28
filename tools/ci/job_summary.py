@@ -34,7 +34,7 @@ class SummaryInputError(Exception):
 
 
 class Job(NamedTuple):
-    index: int
+    n: int                   # its place in the queue: <n>.log, <n>.time
     name: str
     status: str
     seconds: int | None      # None: no <n>.time (a skipped job, or one killed before it finished)
@@ -131,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         jobs = read_jobs(args.jobs, args.results)
-        logs = {j.index: read_log(args.jobs / f"{j.index}.log") for j in jobs if j.status == "failed"}
+        logs = {j.n: read_log(args.jobs / f"{j.n}.log") for j in jobs if j.status == "failed"}
     except SummaryInputError as e:
         print(f"job_summary.py: {e}", file=sys.stderr)
         return 2
@@ -143,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
     for j in jobs:
         if j.status == "failed":
-            print(annotation(j, logs[j.index]))
+            print(annotation(j, logs[j.n]))
     return 0
 
 

@@ -70,7 +70,8 @@ def folded(log: str) -> str:
     heading and before the step's last summary lines."""
     out, open_fold, in_step = [], False, False
     for raw in log.splitlines(keepends=True):
-        stamp = (ci_pass.LOG_TIME.match(raw) or re.match("", raw)).group(0)
+        at = ci_pass.LOG_TIME.match(raw)
+        stamp = at.group(0) if at else ""
         line = raw[len(stamp):].rstrip("\r\n")
         if line == f"##[group]{ci_pass.CHECK_STEP}":
             in_step = True
