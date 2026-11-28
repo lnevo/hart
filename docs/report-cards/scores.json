@@ -88,7 +88,10 @@
       "what": "Mean of nine areas: eight scored by three site-reviewer slices, and Content and value scored site-wide (owner, 2026-11-28).",
       "wiki": "wiki/report-cards.md#website-ux",
       "scores": [
-        {"date": "2026-11-28", "value": 7.8, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea; the day's 6.8, 7.3 and 7.6 are in the wiki"}
+        {"date": "2026-11-28", "value": 6.8, "label": "first formal pass"},
+        {"date": "2026-11-28", "value": 7.3, "label": "after the UX round (#1380 to #1387)"},
+        {"date": "2026-11-28", "value": 7.6, "label": "after part 2 (#1394, #1395, #1398); nine areas"},
+        {"date": "2026-11-28", "value": 7.8, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea"}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 28 Nov after the follow-ups"],
@@ -105,7 +108,7 @@
         ]
       },
       "notes": [
-        "7.8 at 50a8b5ea, same-day point replacing 7.6 (the owner: one point per day). Consistency rose 6.5 to 8 and Clarity 6.5 to 7, the two areas the owner asked about; Mobile and Weight fell half a point because tap targets and image bytes were counted on every page for the first time.",
+        "7.8 at 50a8b5ea, a fourth same-day point after 6.8, 7.3 and 7.6 (the owner: a higher same-day score adds a point). Consistency rose 6.5 to 8 and Clarity 6.5 to 7, the two areas the owner asked about; Mobile and Weight fell half a point because tap targets and image bytes were counted on every page for the first time.",
         "Nothing was checked on a real phone or with a screen reader; contrast in dark mode, on images and on hover was not measured; slice 3's Navigation was not re-measured."
       ]
     },
