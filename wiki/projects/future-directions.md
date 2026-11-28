@@ -61,7 +61,7 @@ The owner asked for an independent look at where the project could grow, then fo
 5. CI (1 day): run on the WSL box through `make remote` for PRs that touch tables or signals, and nightly. Failures print the pair, the blocks and the aspect seen.
 6. CATS cross-check, later: compare the CATS route ends in `HART_CTC.xml` with the SML pairs statically, since CATS needs a desktop to run.
 
-**Owner decisions:** (1) the twin renames MQTT devices to internal ones (recommended), or it runs a private broker on loopback, which needs a written exception to the no-MQTT-publish rule; (2) whether a twin failure blocks merges or only warns at first.
+**Owner decisions (2026-11-28):** (1) the twin renames the MQTT devices to internal ones in a generated copy; no broker, so no exception to the no-MQTT-publish rule; (2) a twin failure only warns at first, and blocking merges is a later call. **Started 2026-11-28 18:00 (owner: "knock out signal twin tonight").**
 
 **Risks:** JMRI start time in CI (likely 30–90 s), and SML that is discovered at load rather than stored (`discovered_sml.xml` is stored, so it should load as is).
 
@@ -122,9 +122,11 @@ Calgon Carbon is drawn with no named track. The sheet also names the crew; those
 
 **Started 2026-11-28 15:30 (owner).** Home: a private GitHub repo, `lnevo/claude_env`, until a real project has used it. Core adds what landed since the v2 spec: `make ready` and the land queue, the process budget and friction metrics; the report-cards page is a later option in the README. The spec's v3 section (`HANDOFF.md` §0a, commit `a2e7c74`) lists each with its source in this repo. Lanes E1 to E7 are on the dashboard. **2026-11-28 17:05:** E1 to E6 merged on claude_env main (`d29d8c2`, CI green; E4 landed through the template's own `make land`). Lane worktrees must sit under `<clone>/.claude/worktrees/`, or `make ready` refuses them. E7 (acceptance in a private scratch repo) is running. `HANDOFF.md` leaves claude_env after E7. The clinic deck is drafted: 20 slides with speaker notes, in the Slides artifact. Stories S1 and S7, and the operating-flag rule, are marked in the notes for the owner to confirm.
 
-**Owner decision still open:** the clinic's first venue.
+**Owner, 2026-11-28 evening:** template and clinic are done enough for now. The clinic is a first-person journey for software people ("From One Chat to a Crew"), light on numbers, not an incident log. The scratch repo `lnevo/claude-env-scratch` is public with `main` protected. **Owner decision still open:** the clinic's first venue.
 
 ## F. An AI dispatcher on the FRS radios
+
+**Owner, 2026-11-28:** waits on the radio hardware; the plan is enough for now and may start soon.
 
 **The idea (owner, 2026-11-28).** Claude works as the dispatcher during an operating session. Crews call on the FRS radios they already carry, and the dispatcher hears them, answers by voice and keeps the train sheet.
 
@@ -160,6 +162,8 @@ Before buying hardware, check the FCC Part 95 rules for connecting a computer to
 **Links:** the dispatcher's clerk idea from the first list (a read-only train sheet); with the signal twin (B), stages 1 and 2 could be tested on virtual trains first.
 
 ## G. Fleet performance cards
+
+**Owner, 2026-11-28:** parked until there is more speed-matching data; revived with that effort.
 
 **The idea (owner, 2026-11-28):** speed-match the rest of the fleet, and give every locomotive a card on the website: its speed curve by throttle step, the decoder CVs changed, which units it can run with as a pair (MU), and when it was last matched. The roster then shows which locos need attention.
 
