@@ -1,7 +1,6 @@
 # Follow-ups after the AX cleanup and UX part 2: hand-off (2026-11-28)
 
-Status: active
-Coordinator: hart-18, since 2026-11-28 08:23
+Status: done
 Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN
 
 From hart-ef, which ran the merge queue overnight on 2026-11-28 after hart-4e stood down. Main is at `9d1dbaae` (#1401), the check is green, and the site is live from `2f3c6cce`. Nothing went to the Pi or Windows. Cards: agent experience 8.3 (SLIP −0.2: a stricter look, not a regression), Website UX 7.6. Master page: https://claude.ai/artifact/SSW82yeEfgbZhajUWjUiJp. AX dashboard: https://claude.ai/artifact/PzHCqE42g9vDyXrXgdWJvC.
@@ -51,3 +50,7 @@ Also open on the card: three small content conflicts (Route 23 wording, the isla
 Not measured yet, so say so in the rescore: a real phone, a screen reader, colour contrast. Contrast can be measured headless (axe or a computed-style pass) as part of the rescore.
 
 Close: one site deploy (`./www/scripts/deploy_hartrailroad.sh` from the main checkout, compare Build counts with 1,436 files), then the rescore as "How to measure again" on the card says (three `site-reviewer` UX slices plus the Content and value pass), `report-cards` skill for the score and master page.
+
+## Result (2026-11-28 11:50)
+
+Done. 15 PRs merged (#1402 to #1416, hart-54's #1412 among them); the site deployed from `50a8b5ea` at 11:24 (1,449 files, was 1,436). Website UX 7.6 to 7.8, Agent experience 8.3 (unchanged). What is left is on the two cards' revisit lists in [report-cards](../report-cards.md). Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN

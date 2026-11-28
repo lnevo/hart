@@ -88,28 +88,25 @@
       "what": "Mean of nine areas: eight scored by three site-reviewer slices, and Content and value scored site-wide (owner, 2026-11-28).",
       "wiki": "wiki/report-cards.md#website-ux",
       "scores": [
-        {"date": "2026-11-28", "value": 6.8, "label": "first formal pass"},
-        {"date": "2026-11-28", "value": 7.3, "label": "after the UX round (#1380 to #1387)"},
-        {"date": "2026-11-28", "value": 7.6, "label": "after part 2 (#1394, #1395, #1398); nine areas"}
+        {"date": "2026-11-28", "value": 7.8, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea; the day's 6.8, 7.3 and 7.6 are in the wiki"}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 28 Nov after part 2"],
+        "columns": ["Area", "Score", "Measured on 28 Nov after the follow-ups"],
         "rows": [
-          ["Navigation and wayfinding", 7.5, "A crew sheet is 3 taps from any page at both widths (Menu or Operations, Crew sheets, job), 1 from the crew index; 89 of 94 crawled pages carry the static header with Crew sheets. Plants, railroads, layout and photos have no jump list; the desktop header has no Crew sheets link."],
-          ["Layout and readability", 7.5, "One h1 per page; nothing scrolls sideways at 375 px (86 pages in headless Chrome); the header fits at 980 px."],
-          ["Mobile", 7.5, "Viewport on every page, stubs included; 87 block tap targets under 32 px on 19 pages; the layout map opens at 9% zoom."],
-          ["Accessibility", 8, "Skip link and main#main on 89 of 94 pages; crew sheets readable with JS off; 7 tablists pass arrows, Home and End and the exam deck keys; the roster scroller is labelled. Wiring and tables-file tabs have no tabpanels; crew/industries, tables-file and jmri-additions scrollers are unlabelled."],
-          ["Clarity for a first-time reader", 6.5, "Layout, roster and history gloss their terms; photos, articles, railroads, crew sheets and exam/play (GCOR) do not; photos shows editor counters."],
-          ["Consistency across pages", 6.5, "All 87 crawled pages have their own description; the build cut plans and Publication Standards are off-template; breadcrumb sections disagree."],
-          ["Weight and speed", 8, "Pages 10 to 26 KB, about 0.1 s; layout-docs 6.3 MB and ai/clinic 2.3 MB of lazy images; build hero 275 KB not lazy."],
-          ["Links and errors", 9, "0 dead internal links in 264 crawled URLs and 422 crew-slice targets; guide GitHub links resolve; /library/ redirects."],
-          ["Content and value", 8, "Rechecked after #1398: 8 of 8 corrections live; 0 thin pages; about.json (About) blank without JS; 3 small conflicts left (Route 23 wording, the island-end phrase, the Kosmos start year). Visitor 7, crew 8.5, modeler 8, historian 8.5."]
+          ["Navigation and wayfinding", 8, "Slices 8.5, 7.5, 7.5 (the third provisional). Menu button at every width opens on Enter, Esc returns focus; search works; jump lists on plants, railroads, helix, history and 5 of 7 hubs; layout, photos, articles and roster have none."],
+          ["Layout and readability", 8, "2 of 92 pages scroll sideways at 375 px (library/chartiers-valley-railroads 817 px, library/repository-guide 459 px, a long URL and a code path); one h1 on every page."],
+          ["Mobile", 7, "Slices 7, 6.5, 8. Footer links 42 px tall (19 before), 34 to 37 px wide; crew-sheet block targets under 32 px 22 (45); 755 non-inline targets under 40 px site-wide; the layout map's 146 dots are 12 px."],
+          ["Accessibility", 8, "Skip link and main#main on 92 of 92; 0 images without alt; 8 visible tablists pass arrows, Home and End, wiring and tables-file with tabpanels. Contrast measured for the first time (axe-core): fails on 12 pages, 27 nodes (white on #f00 chips 4.0:1 on 10 pages, plants 4.38:1, railroads 3.99:1, pipeline map 3.27:1); 17 pages have unfocusable scrollers (a wider count than the 3 before)."],
+          ["Clarity for a first-time reader", 7, "Slices 7.5, 7, 7. 26 pages gloss codes on first use; crew sheets say Crew Instructions and Revision; about, articles, plants and railroads read with JS off. Still bare: crew/index (CK1, NVL, DS, YM), railroads (B&O, P&WV, PRR); photos and roster show nothing with JS off."],
+          ["Consistency across pages", 8, "Header, footer, title, description, h1 and lang on 92 of 92 (89 of 94 before); cut plans, Publication Standards and the pipeline map now on the template; sentence case on h1 and title; one name, Plants."],
+          ["Weight and speed", 7.5, "Median page with images 51 KB; 6 pages over 1 MB (layout-docs 3.5 MB, clinic 2.2 MB, schematic-maps 1.7 MB); logos 60 to 85% lighter as WebP. First full count of image bytes per page, so not a regression."],
+          ["Links and errors", 9, "0 dead internal links in about 4,000 targets on 92 pages; one dead external (a news.google.com newspapers link on two library pages)."],
+          ["Content and value", 8, "Visitor 7, crew member 8.5, model railroader 8, historian 8.5. 7 small conflicts, among them 1900 in the lede against 1899 a paragraph later, and two miles of rail against about 11 miles built."]
         ]
       },
       "notes": [
-        "7.3 was eight areas against the live site at main 5c392d9f. 7.6 (live at 2f3c6cce) re-measured Navigation and Accessibility in all three slices after part 2, added Content and value as a ninth area, and kept the other six from the 7.3 pass of the same day. Over the eight old areas alone it is 7.56.",
-        "Weight and speed fell from 8.5 to 8 on the 7.3 pass because it summed live image weight per page and the first did not.",
-        "Nothing was checked on a real phone or with a screen reader; contrast was not measured."
+        "7.8 at 50a8b5ea, same-day point replacing 7.6 (the owner: one point per day). Consistency rose 6.5 to 8 and Clarity 6.5 to 7, the two areas the owner asked about; Mobile and Weight fell half a point because tap targets and image bytes were counted on every page for the first time.",
+        "Nothing was checked on a real phone or with a screen reader; contrast in dark mode, on images and on hover was not measured; slice 3's Navigation was not re-measured."
       ]
     },
     {
@@ -120,23 +117,23 @@
       "wiki": "wiki/projects/ax-cleanup.md",
       "scores": [
         {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
-        {"date": "2026-11-28", "value": 8.3, "label": "after #1399: housekeeping, triage, land re-targets (refreshed 04:20)"}
+        {"date": "2026-11-28", "value": 8.3, "label": "after the follow-ups (#1404, #1405, #1407, #1413, #1414), refreshed 11:45 at 50a8b5ea"}
       ],
       "table": {
-        "columns": ["Area (28 Nov, 04:20)", "Score", "Measured"],
+        "columns": ["Area (28 Nov, 11:45)", "Score", "Measured"],
         "rows": [
-          ["Instructions", 8.5, "Root AGENTS.md 64 lines, 916 words; five folder AGENTS.md hold 1,315 words, unchanged; no CLAUDE.md."],
-          ["Skills and agents", 7.5, "12 skills of 201 to 1,494 words; dashboard 1,494, handoff 1,354, coordinate 1,210 leave no headroom (the cap failed #1399's check at 1,542). make land is still described in four places. A tool-fixer got past subagent_guard by splitting file names into a shell variable."],
-          ["Memory", 9, "15 files and 3,723 words; hosts-and-network at 1,191 words is the one file over 1,000."],
-          ["Session start", 8.5, "orient.py --short 11 lines in 0.86 s (3.8 s before); still 3 Coordinator-line warnings, all from copies in old worktrees, and one stale worktree path."],
-          ["Shipping and merging", 8.5, "155 land, queue, triage, guard and housekeeping tests pass. make land re-targets a moved head, keeps one log per ticket and writes events.log; make triage runs the verifiers headless. Subagents cannot commit or push, so the coordinator applied two fix patches by hand; /code-review stays a session step."],
-          ["Housekeeping", 8, "17 worktrees (19), 3 agent-a* (7); 24 progress files, none older than a day (38, 17); the hourly launchd job runs, and its first run deleted 176 merged local branches. The worktree_sweep.py gh pr merge match still fires on a quoted grep pattern."]
+          ["Instructions", 8.5, "Root AGENTS.md 916 words; five folder AGENTS.md files 1,315 words, unchanged; no CLAUDE.md."],
+          ["Skills and agents", 8.5, "12 skills of 201 to 1,337 words; a growth ratchet stops any skill over 1,300 growing (#1413); the make land steps only in merging.md (1,228 words). dashboard is 1,337, over 1,300 after #1412 landed before the ratchet."],
+          ["Memory", 9.5, "21 files, 4,044 words; none over 400; hosts-and-network split into six one-fact files."],
+          ["Session start", 8, "orient.py --short 1.68 s, 20 lines (0.86 s before), on a checkout 18 commits behind; 2 Coordinator warnings and one stale claim from old worktrees."],
+          ["Shipping and merging", 8, "232 land, queue, triage, guard and housekeeping tests (155 before), 222 pass, 1 error that needs a git checkout. Today: the worktree sweep removed the coordinator's worktree while two land jobs ran from it; subagents cannot merge, so the coordinator resolved two conflicts; three agents hit their turn limit."],
+          ["Housekeeping", 7.5, "19 worktrees (17), 7 agent-a* (3), four of them live; 24 progress files, none older than a day."]
         ]
       },
       "notes": [
-        "Refreshed in place 2026-11-28 04:20 at 06ddaddc3 by a repo-auditor (the owner: no second point for the same day), after #1392, #1396, #1397 and #1399. 8.5 at 02:25 to 8.3: Skills and agents fell half a point (no headroom under the word cap, a guard walked past); Housekeeping rose half a point.",
-        "Held back: the SessionStart hook and make land-wait were not timed; memory was counted, not read for overlap; the git -c core.fsmonitor bypass of the guard was not reproduced.",
-        "Next, in order: close the subagent_guard gaps (split shell variables, git -c config) and decide how a subagent hands back a commit; trim dashboard, handoff and coordinate under about 1,300 words with one make land description in merging.md; fix the worktree_sweep.py gh pr merge match; split hosts-and-network in memory."
+        "Refreshed in place 2026-11-28 11:45 at 50a8b5ea by a repo-auditor after the follow-ups. Still 8.3: Skills and agents rose 7.5 to 8.5 and Memory 9 to 9.5; Session start, Shipping and Housekeeping fell half a point each.",
+        "Held back: SessionStart and make land-wait not timed; the guard fixes were checked by their tests, not reproduced.",
+        "Next: stop the worktree sweep removing a worktree a land job or coordinator runs from; trim dashboard under 1,300; a way for subagents to merge origin/main or a coordinator merge step; briefs sized under the turn limit."
       ]
     }
   ],
@@ -167,7 +164,7 @@
     {"id": "ux-round", "title": "Website UX round", "start": "2026-11-28T00:25", "store": "data/ux",
      "link": "https://claude.ai/artifact/NZ8CuEbwCs7VmhGmfLxodA", "wiki": "wiki/projects/ux-round.md",
      "summary": "Five site-builder lanes fixed what the first Website UX card found: no-JS fallbacks, page descriptions, contents lists, the inline nav and names, links. The card went from 6.8 to 7.3."},
-    {"id": "followups", "title": "Follow-ups after AX and UX", "start": "2026-11-28T08:25", "store": "data/fu", "running": true,
+    {"id": "followups", "title": "Follow-ups after AX and UX", "start": "2026-11-28T08:25", "store": "data/fu",
      "link": "https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN", "wiki": "wiki/projects/followups-handoff.md",
      "summary": "Hand-off follow-ups: hook and agent fixes (A track) and website UX lanes (U track), with the merge queue held by hart-18."}
   ]

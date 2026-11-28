@@ -76,34 +76,35 @@ How to measure again:
 
 ## Website UX
 
-Scores: 6.8 (2026-11-28, first formal pass at `8515ccc7`), 7.3 (2026-11-28, after the [UX round](projects/ux-round.md), live at `5c392d9f`), 7.6 (2026-11-28, after part 2, live at `2f3c6cce`, nine areas). Three `site-reviewer` agents with the UX lens split the site into navigation and hubs, the railroad content pages, and the crew and behind-the-scenes pages; each slice scores eight areas. Content and value is a ninth area, scored once for the whole site per audience (owner, 2026-11-28). The card is the mean of the nine, each area rounded to a half.
+Scores: 6.8 (2026-11-28, first formal pass at `8515ccc7`), 7.3 (2026-11-28, after the [UX round](projects/ux-round.md), live at `5c392d9f`), 7.6 (2026-11-28, after part 2, live at `2f3c6cce`, nine areas), 7.8 (2026-11-28, after the [follow-ups](projects/followups-handoff.md), live at `50a8b5ea`, colour contrast measured for the first time; the chart keeps one point per day, so 7.8 replaces the day's earlier points there). Three `site-reviewer` agents with the UX lens split the site into navigation and hubs, the railroad content pages, and the crew and behind-the-scenes pages; each slice scores eight areas. Content and value is a ninth area, scored once for the whole site per audience (owner, 2026-11-28). The card is the mean of the nine, each area rounded to a half.
 
-| Area | First | After the round | After part 2 | Measured after part 2 (2026-11-28) |
-|---|---|---|---|---|
-| Navigation and wayfinding | 6.5 | 6.5 | 7.5 | Slices 8, 6.5, 7.5. A crew sheet is 3 taps from any page at both widths, 1 from the crew index. Plants, railroads, layout and photos have no jump list; the desktop header has no Crew sheets link. |
-| Layout and readability | 7 | 7.5 | 7.5 | Not re-measured after part 2 except the crew pages (0 of 24 scroll sideways at 375 px). |
-| Mobile | 6.5 | 7.5 | 7.5 | Not re-measured. Crew pages: 45 block tap targets under 32 px on 7 sheets; footer links 19 px on every page. |
-| Accessibility | 6.5 | 6.5 | 8 | Slices 8.5, 7.5, 7.5. Skip link and `main#main` on 89 of 94 pages; crew sheets readable with JS off; 7 tablists pass arrows, Home, End and the exam deck keys. Wiring and tables-file tabs have no tabpanels; three pages' table scrollers are unlabelled. |
-| Clarity for a first-time reader | 6.5 | 6.5 | 6.5 | Not re-measured. Crew sheets still gloss neither GCOR nor "CI-CK1 · Rev D", and show a bare "?" for an unassigned engine. |
-| Consistency across pages | 6 | 6.5 | 6.5 | Not re-measured. Crew pages 24 of 24 have title, description, h1 and skip link. |
-| Weight and speed | 8.5 | 8 | 8 | Not re-measured. Crew pages load 70 to 277 KB. |
-| Links and errors | 7 | 9 | 9 | Not re-measured. 0 dead links in a 94-page crawl. |
-| Content and value | | | 8 | Rechecked after #1398: 8 of 8 corrections live, 0 thin pages, 3 small conflicts left (Route 23 wording, the island-end phrase, the Kosmos start year). Visitor 7, crew member 8.5, model railroader 8, historian 8.5. |
+| Area | After part 2 | After the follow-ups | Measured after the follow-ups (2026-11-28, live at `50a8b5ea`) |
+|---|---|---|---|
+| Navigation and wayfinding | 7.5 | 8 | Slices 8.5, 7.5, 7.5 (the third provisional). Menu button at every width opens on Enter, Esc returns focus; search works; jump lists on plants, railroads, helix, history and 5 of 7 hubs; layout, photos, articles and roster have none. |
+| Layout and readability | 7.5 | 8 | 2 of 92 pages scroll sideways at 375 px (library/chartiers-valley-railroads 817 px, library/repository-guide 459 px, a long URL and a code path); one h1 on every page. |
+| Mobile | 7.5 | 7 | Slices 7, 6.5, 8. Footer links 42 px tall (19 before), 34 to 37 px wide; crew-sheet block targets under 32 px 22 (45); 755 non-inline targets under 40 px site-wide; the layout map's 146 dots are 12 px. |
+| Accessibility | 8 | 8 | Skip link and main#main on 92 of 92; 0 images without alt; 8 visible tablists pass arrows, Home and End, wiring and tables-file with tabpanels. Contrast measured for the first time (axe-core): fails on 12 pages, 27 nodes (white on #f00 chips 4.0:1 on 10 pages, plants 4.38:1, railroads 3.99:1, pipeline map 3.27:1); 17 pages have unfocusable scrollers (a wider count than the 3 before). |
+| Clarity for a first-time reader | 6.5 | 7 | Slices 7.5, 7, 7. 26 pages gloss codes on first use; crew sheets say Crew Instructions and Revision; about, articles, plants and railroads read with JS off. Still bare: crew/index (CK1, NVL, DS, YM), railroads (B&O, P&WV, PRR); photos and roster show nothing with JS off. |
+| Consistency across pages | 6.5 | 8 | Header, footer, title, description, h1 and lang on 92 of 92 (89 of 94 before); cut plans, Publication Standards and the pipeline map now on the template; sentence case on h1 and title; one name, Plants. |
+| Weight and speed | 8 | 7.5 | Median page with images 51 KB; 6 pages over 1 MB (layout-docs 3.5 MB, clinic 2.2 MB, schematic-maps 1.7 MB); logos 60 to 85% lighter as WebP. First full count of image bytes per page, so not a regression. |
+| Links and errors | 9 | 9 | 0 dead internal links in about 4,000 targets on 92 pages; one dead external (a news.google.com newspapers link on two library pages). |
+| Content and value | 8 | 8 | Visitor 7, crew member 8.5, model railroader 8, historian 8.5. 7 small conflicts, among them 1900 in the lede against 1899 a paragraph later, and two miles of rail against about 11 miles built. |
 
 The 7.3 pass summed live image weight per page and the first did not, so Weight and speed fell without a page getting heavier. Over the eight areas alone, part 2 scores 7.56.
 
-Held back on 2026-11-28 (after part 2):
-- Nothing was checked on a real phone or with a screen reader, and colour contrast was not measured.
-- `about/` is blank without JavaScript ("About HART Loading…"), and plants, railroads, layout and articles show one line.
-- The home page lede needs the year American Steel & Wire opened (owner to give it). Route 23 now reads "Coraopolis–Sewickley … across Neville Island" on four pages; "across Neville Island" was added in the brief, not by the owner, and is unconfirmed.
+Earlier passes of the same day (6.8 first, 7.3 after the round, 7.6 after part 2) are in the history above; part 2's full table is in git history at `2f3c6cce`. Consistency (6.5 to 8) and Clarity (6.5 to 7) were the owner's asks; Mobile and Weight fell half a point because tap targets and image bytes were counted on every page for the first time.
+
+Held back on 2026-11-28 (after the follow-ups):
+- Nothing was checked on a real phone or with a screen reader; contrast in dark mode, over images and on hover or focus was not measured; slice 3's Navigation was held at 7.5 without a new measurement.
+- Seven small content conflicts stand: the island-end phrase, the Kosmos start year, Route 23 resting on one editorial, 1900 in the lede against 1899 a paragraph later, two miles of rail against about 11 miles built, letter against number revisions, and the 1994 close (agrees). The content pass called the LCOS expansion unsourced; it is in `external/lcos-bridge/lcos-bridge.ino` line 3.
 
 If the UX card is revisited, in this order:
-1. `about/` and the lineage pages rendered at build time, as the crew sheets and primer are.
-2. Tabpanels on the wiring and tables-file tabs; labelled, focusable scrollers on `crew/industries`, `behind/tables-file` and `behind/jmri-additions`.
-3. Tap targets to 40 px on map cards, colour chips, the door links and the footer; the layout map at a readable zoom on phones.
-4. First-screen gloss on photos, articles, railroads, the crew sheets (GCOR, the sheet code, "Engine assigned by the Yardmaster" for "?") and exam/play.
-5. Jump lists on helix, `behind/jmri-additions`, `behind/tables-file`, plants and railroads; the build cut plans and Publication Standards on the site template.
-6. Image weight: `behind/layout-docs` and `ai/clinic` photos resized, WebP logos, sizes on lineage logos and hub thumbnails.
+1. Tap targets: the layout map's 146 dots (12 px), footer link widths (34 to 37 px), the 24 px crew-sheet print boxes.
+2. Contrast: white on `#f00` chips (4.0:1 on 10 pages), plants years and lane links, railroads years, the pipeline map (3.27:1).
+3. Scrollers: tabindex and a label on the 17 pages axe flags.
+4. JS-off content for photos/ and roster/; jump lists on layout, photos, articles and roster; glosses on crew/index and railroads.
+5. Weight: layout-docs (3.5 MB), clinic (2.2 MB), schematic-maps (1.7 MB) and the photos and build hubs.
+6. Overflow at 375 px on two library pages (a long URL and a code path).
 
 How to measure again:
 - Brief three `site-reviewer` agents with the UX lens on the same three slices against the live site, asking each for the eight areas scored with one measurement apiece.
@@ -114,27 +115,29 @@ How to measure again:
 
 ## Agent experience
 
-How sessions and subagents work in the repo. 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, from a `repo-auditor` (the owner: one point per day; the 7.5 point of the same day was removed in #1390).
+How sessions and subagents work in the repo. 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3, from a `repo-auditor` (the owner: one point per day; the 7.5 point of the same day was removed in #1390).
 
-| Area | 11-28 02:25 | 11-28 04:20 | Measured on 2026-11-28 at 04:20 |
-|---|---|---|---|
-| Instructions | 8.5 | 8.5 | Root `AGENTS.md` 64 lines and 916 words; five folder `AGENTS.md` files hold 1,315 words, unchanged; no `CLAUDE.md`. |
-| Skills and agents | 8 | 7.5 | 12 skills of 201 to 1,494 words; `dashboard` 1,494, `handoff` 1,354 and `coordinate` 1,210 leave no headroom (the cap failed #1399's check at 1,542). `make land` is still described in four places. A `tool-fixer` got past `subagent_guard` by splitting file names into a shell variable. |
-| Memory | 9 | 9 | 15 files and 3,723 words; `hosts-and-network` at 1,191 words is the one file over 1,000. |
-| Session start | 8.5 | 8.5 | `orient.py --short` 11 lines in 0.86 s (3.8 s before); 3 `Coordinator:` warnings, all from copies in old worktrees, and one stale worktree path. |
-| Shipping and merging | 8.5 | 8.5 | 155 land, queue, triage, guard and housekeeping tests pass. `make land` re-targets a moved head, keeps one log per ticket and writes `events.log`; `make triage` runs the verifiers headless. Subagents cannot commit or push, so the coordinator applied two fix patches by hand; `/code-review` stays a session step. |
-| Housekeeping | 7.5 | 8 | 17 worktrees (19), 3 `agent-a*` (7); 24 progress files, none older than a day (38 and 17); the hourly launchd job runs, and its first run deleted 176 merged local branches. |
+| Area | 11-28 02:25 | 11-28 04:20 | 11-28 11:45 | Measured on 2026-11-28 at 11:45 |
+|---|---|---|---|---|
+| Instructions | 8.5 | 8.5 | 8.5 | Root AGENTS.md 916 words; five folder AGENTS.md files 1,315 words, unchanged; no CLAUDE.md. |
+| Skills and agents | 8 | 7.5 | 8.5 | 12 skills of 201 to 1,337 words; a growth ratchet stops any skill over 1,300 growing (#1413); the make land steps only in merging.md (1,228 words). dashboard is 1,337, over 1,300 after #1412 landed before the ratchet. |
+| Memory | 9 | 9 | 9.5 | 21 files, 4,044 words; none over 400; hosts-and-network split into six one-fact files. |
+| Session start | 8.5 | 8.5 | 8 | orient.py --short 1.68 s, 20 lines (0.86 s before), on a checkout 18 commits behind; 2 Coordinator warnings and one stale claim from old worktrees. |
+| Shipping and merging | 8.5 | 8.5 | 8 | 232 land, queue, triage, guard and housekeeping tests (155 before), 222 pass, 1 error that needs a git checkout. Today: the worktree sweep removed the coordinator's worktree while two land jobs ran from it; subagents cannot merge, so the coordinator resolved two conflicts; three agents hit their turn limit. |
+| Housekeeping | 7.5 | 8 | 7.5 | 19 worktrees (17), 7 agent-a* (3), four of them live; 24 progress files, none older than a day. |
 
 The drop from 8.5 is a stricter look, not a regression: skill headroom and the guard bypass were measured this time.
 
-Held back on 2026-11-28 04:20:
-- The SessionStart hook and `make land-wait` were not timed; memory was counted, not read for overlap; the `git -c core.fsmonitor=...` route past the guard was not reproduced.
+Still 8.3 at 11:45: Skills and agents rose to 8.5 and Memory to 9.5; Session start, Shipping and Housekeeping fell half a point. Against 8.5 on 11-27 it is a stricter look, not a regression.
+
+Held back on 2026-11-28 11:45:
+- The SessionStart hook and `make land-wait` were not timed; the guard fixes (#1405) were checked by their tests, not reproduced.
 
 If the card is revisited, in this order:
-1. Close the `subagent_guard` gaps (split shell variables, `git -c` config) and decide how a subagent hands back a commit.
-2. Trim `dashboard`, `handoff` and `coordinate` under about 1,300 words, with one `make land` description in `merging.md` that the others link to.
-3. Fix the `gh pr merge` match in `.claude/hooks/worktree_sweep.py`, which also fires on a quoted grep pattern.
-4. Split `hosts-and-network` in memory.
+1. Stop the worktree sweep removing a worktree that a land job or a coordinator runs from (two land jobs died on 2026-11-28).
+2. Trim `dashboard` under 1,300 words (1,337 after #1412 landed before the ratchet).
+3. A way for subagents to merge `origin/main` into their own branch, or a coordinator merge step; the coordinator resolved two conflicts by hand.
+4. Size lane briefs under the turn limit: three agents stopped at it.
 
 How to measure again:
 - Brief one `repo-auditor` with the six areas above and the last measurements, reading `origin/main`.
