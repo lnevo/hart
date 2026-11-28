@@ -32,16 +32,16 @@ LAYOUT_DOCS_FIT = (1088, 896)           # width, height of the largest display a
 
 CLINIC = "ai/clinic"
 CLINIC_SCALE = 1.15
-# name -> the photo's box on the 1920 x 1080 slide (width, height); the image covers it.
-CLINIC_BOX = {
-    "staging.jpg": (920, 1080),         # cover slide, right-hand panel
-    "helix.jpg": (980, 824),            # story slide; the wide layout's column is the largest
-    "card-bins.jpg": (980, 824),
-    "lap-template.jpg": (460, 330),     # four-up row of printed fixtures
-    "router-plate.jpg": (460, 330),
-    "piers.jpg": (460, 330),
-    "cork-transition.jpg": (460, 330),
-}
+# A photo's box on the 1920 x 1080 slide (width, height); the image covers it.
+COVER_BOX = (920, 1080)     # cover slide, right-hand panel
+STORY_BOX = (980, 824)      # story slide; the wide layout's column is the largest
+FIXTURE_BOX = (460, 330)    # four-up row of printed fixtures
+COVER_PHOTOS = ("staging.jpg",)
+STORY_PHOTOS = ("helix.jpg", "card-bins.jpg")
+
+
+def clinic_box(name: str) -> tuple[int, int]:
+    return COVER_BOX if name in COVER_PHOTOS else STORY_BOX if name in STORY_PHOTOS else FIXTURE_BOX
 
 
 def target(rel: str, size: tuple[int, int]) -> tuple[int, int]:
@@ -52,7 +52,7 @@ def target(rel: str, size: tuple[int, int]) -> tuple[int, int]:
         box_w, box_h = LAYOUT_DOCS_FIT
         scale = min(box_w / w, box_h / h, 1.0)
     else:
-        box_w, box_h = (round(v * CLINIC_SCALE) for v in CLINIC_BOX[name])
+        box_w, box_h = (round(v * CLINIC_SCALE) for v in clinic_box(name))
         scale = min(max(box_w / w, box_h / h), 1.0)
     return round(w * scale), round(h * scale)
 
