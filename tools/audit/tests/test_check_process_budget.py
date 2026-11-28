@@ -24,6 +24,9 @@ _spec.loader.exec_module(B)
 D = dt.date
 START = D(2026, 11, 28)
 STEP = '[[step]]\nname = "{}"\nrunner = "check"\n'
+SETTINGS = '{{"hooks": {{"PreToolUse": [{{"matcher": "Bash", "hooks": [{{"type": "command", "command": {}}}]}}]}}}}'
+AGENT = ("---\nname: a\nhooks:\n  PreToolUse:\n    - matcher: Bash\n      hooks:\n        - type: command\n"
+         '          command: "$CLAUDE_PROJECT_DIR/.claude/hooks/{}"\n---\n\nBody.\n')
 
 
 class CapTest(unittest.TestCase):
@@ -101,12 +104,30 @@ class CountTest(unittest.TestCase):
     def test_line_count_matches_wc(self) -> None:
         self.assertEqual([B.line_count(t) for t in ("", "a", "a\n", "a\nb", "a\x0cb\n")], [0, 1, 1, 2, 1])
 
-    def test_kind_files_leave_out_helpers_and_reference_files(self) -> None:
+    def test_kind_files_leave_out_reference_files(self) -> None:
         got = B.kind_files([".claude/skills/a/SKILL.md", ".claude/skills/a/ref.md", ".claude/skills/a/b/SKILL.md",
-                            ".claude/hooks/guard.py", ".claude/hooks/shell_parse.py", ".claude/hooks/x/y.py",
-                            ".claude/agents/a.md", "wiki/decisions/ADR-001-x.md", "wiki/decisions/README.md"])
-        self.assertEqual(got, {"skills": {".claude/skills/a/SKILL.md"}, "hooks": {".claude/hooks/guard.py"},
-                               "agents": {".claude/agents/a.md"}, "ADRs": {"wiki/decisions/ADR-001-x.md"}})
+                            ".claude/hooks/guard.py", ".claude/agents/a.md", "wiki/decisions/ADR-001-x.md",
+                            "wiki/decisions/README.md"])
+        self.assertEqual(got, {"skills": {".claude/skills/a/SKILL.md"}, "agents": {".claude/agents/a.md"},
+                               "ADRs": {"wiki/decisions/ADR-001-x.md"}})
+
+    def test_hooks_are_the_scripts_hook_commands_run(self) -> None:
+        commands = B.settings_commands(SETTINGS.format('"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py"'), "x")
+        commands += B.frontmatter_commands(AGENT.format("sub_guard.py") + "command: .claude/hooks/late.py\n")
+        files = {".claude/hooks/guard.py", ".claude/hooks/sub_guard.py", ".claude/hooks/shell_parse.py",
+                 ".claude/hooks/late.py"}
+        self.assertEqual(B.hook_scripts(commands, files), {".claude/hooks/guard.py", ".claude/hooks/sub_guard.py"})
+        self.assertEqual(B.hook_scripts([".claude/hooks/gone.py"], files), set())
+        self.assertEqual(B.frontmatter_commands("no frontmatter\ncommand: .claude/hooks/guard.py\n"), [])
+
+    def test_bad_settings_name_the_problem(self) -> None:
+        cases = [("{", "not JSON"), ('{"hooks": []}', "hooks must be an object"),
+                 ('{"hooks": {"PreToolUse": {}}}', "hooks.PreToolUse must be a list"),
+                 ('{"hooks": {"PreToolUse": [{"hooks": [{"command": 1}]}]}}', "command string")]
+        for text, message in cases:
+            with self.subTest(text=text), self.assertRaisesRegex(B.BudgetError, message):
+                B.settings_commands(text, "x")
+        self.assertEqual(B.settings_commands("{}", "x"), [])
 
     def test_step_names(self) -> None:
         self.assertEqual(B.step_names(STEP.format("a") + STEP.format("b"), "x"), {"a", "b"})
@@ -205,6 +226,25 @@ class RepoTest(unittest.TestCase):
         code, out = self.run_main()
         self.assertEqual(code, 0, out)
         self.assertIn("skills 1 -> 1", out)
+
+    def test_a_helper_a_hook_imports_passes_and_a_registered_hook_fails(self) -> None:
+        self.baseline(lines=1000)
+        self.write(".claude/hooks/guard.py", "import helper\n")
+        self.write(".claude/hooks/sub_guard.py", "x = 1\n")
+        self.write(B.SETTINGS_REL, SETTINGS.format('".claude/hooks/guard.py"'))
+        self.write(".claude/agents/a.md", AGENT.format("sub_guard.py"))
+        self.base()
+        self.write(".claude/hooks/helper.py", "y = 2\n")
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+        self.assertIn("hooks 2 -> 2", out)
+        self.write(".claude/hooks/new_guard.py", "z = 3\n")
+        self.write(B.SETTINGS_REL, SETTINGS.format('".claude/hooks/guard.py"').replace(
+            '"hooks": [', '"hooks": [{"type": "command", "command": ".claude/hooks/new_guard.py"}, '))
+        code, out = self.run_main()
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL one in, one out: hooks 2 -> 3", out)
+        self.assertIn("(new: .claude/hooks/new_guard.py)", out)
 
     def test_a_new_check_fails(self) -> None:
         self.baseline()

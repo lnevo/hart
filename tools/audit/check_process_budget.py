@@ -17,8 +17,9 @@ over its cap fails with the numbers and the date of the next cut. A total under 
 are UTC dates, so runners in other time zones agree. Lanes do not lower baselines (ADR-041), and this one needs no
 wave-end sweep either: its cap falls by date.
 
-One in, one out. A PR that adds a skill (.claude/skills/<name>/SKILL.md), a hook (.claude/hooks/<name>.py, less the
-helpers in HOOK_HELPERS), a named agent (.claude/agents/<name>.md), a check (a [[step]] of tools/pipeline/checks.toml,
+One in, one out. A PR that adds a skill (.claude/skills/<name>/SKILL.md), a hook (a .claude/hooks/*.py script that a
+hook command runs: one in .claude/settings.json, or in a named agent's frontmatter; a module the hooks only import is
+not one), a named agent (.claude/agents/<name>.md), a check (a [[step]] of tools/pipeline/checks.toml,
 which tools/check.sh runs) or an ADR (wiki/decisions/ADR-*.md) retires or merges one of the same kind: no kind's
 count may be higher than at the base. The base is the merge base with origin/main, or HEAD~ when there is none
 (GitHub's pull request checkout: HEAD is the merge commit, HEAD~ the base branch), as check_agent_docs.py finds it.
@@ -36,7 +37,7 @@ import os
 import re
 import sys
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Literal, NamedTuple, get_args
 
@@ -50,7 +51,8 @@ from portal_inputs import ChangedFilesError, GitCouldNotRun, git_lines, git_path
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE_REL = "tools/audit/process_budget.json"
 CHECKS_REL = "tools/pipeline/checks.toml"
-# what it reads besides the baseline and checks.toml (the step's quiet_inputs in tools/pipeline/checks.toml are these)
+# what it reads besides the baseline, checks.toml and the settings (the step's quiet_inputs in
+# tools/pipeline/checks.toml are these)
 SCAN_GLOBS = (".claude/skills/**/*.md", "tools/ops/**/*.py", "tools/agent/**/*.py", ".claude/hooks/**/*.py",
               "tools/audit/**/*.py", ".claude/agents/*.md", "wiki/decisions/ADR-*.md")
 Total = Literal["skill-words", "process-lines"]
@@ -60,16 +62,16 @@ KINDS: tuple[str, ...] = get_args(Kind)
 SKILL_WORDS = re.compile(r"\.claude/skills/.+\.md")
 PROCESS_LINES = re.compile(r"(?:tools/ops|tools/agent|\.claude/hooks|tools/audit)/.+\.py")
 TESTS = re.compile(r"(?:.+/)?tests/.+")
-# the modules beside the hooks that the hooks import; they are not hooks of their own (a PR that adds a helper
-# lists it here)
-HOOK_HELPERS = frozenset({".claude/hooks/shell_parse.py"})
+SETTINGS_REL = ".claude/settings.json"
+HOOK_SCRIPT = re.compile(r"\.claude/hooks/[^/\s\"']+\.py")
+FRONTMATTER = re.compile(r"\A---\n(.*?)\n---", re.S)
+FRONT_COMMAND = re.compile(r"^\s*command:\s*(.+)$", re.M)
 KIND_FILES: dict[str, re.Pattern[str]] = {
     "skills": re.compile(r"\.claude/skills/[^/]+/SKILL\.md"),
-    "hooks": re.compile(r"\.claude/hooks/[^/]+\.py"),
     "agents": re.compile(r"\.claude/agents/[^/]+\.md"),
     "ADRs": re.compile(r"wiki/decisions/ADR-[^/]+\.md"),
 }
-KIND_DIRS = (".claude/skills", ".claude/hooks", ".claude/agents", "wiki/decisions")
+KIND_DIRS = (".claude/skills", ".claude/hooks", ".claude/agents", "wiki/decisions", SETTINGS_REL)
 BASE_REFS = (("merge-base", "HEAD", "origin/main"), ("rev-parse", "--verify", "-q", "HEAD~"))
 CUT_NUM, CUT_DEN = 9, 10            # each quarter's cap is 9/10 of the one before
 QUARTER_MONTHS = 3
@@ -177,13 +179,58 @@ def totals(root: Path, files: Iterable[str]) -> dict[str, int]:
 
 
 def kind_files(files: Iterable[str]) -> dict[str, set[str]]:
-    """The files of each file kind among `files`; checks are counted from checks.toml (step_names)."""
+    """The files of each file kind among `files`; checks and hooks are counted from what names them (step_names,
+    hook_scripts)."""
     out: dict[str, set[str]] = {kind: set() for kind in KIND_FILES}
     for rel in files:
         for kind, pattern in KIND_FILES.items():
-            if pattern.fullmatch(rel) and rel not in HOOK_HELPERS:
+            if pattern.fullmatch(rel):
                 out[kind].add(rel)
     return out
+
+
+def settings_commands(text: str, where: str) -> list[str]:
+    """The hook commands of a .claude/settings.json text: hooks -> event -> [{hooks: [{command}]}]."""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as err:
+        raise BudgetError(f"{where}: not JSON: {err}") from err
+    events = data.get("hooks", {}) if isinstance(data, dict) else None
+    if not isinstance(events, dict):
+        raise BudgetError(f"{where}: hooks must be an object of event -> list of matchers")
+    out = []
+    for event, matchers in events.items():
+        if not isinstance(matchers, list) or any(not isinstance(m, dict) or not isinstance(m.get("hooks", []), list)
+                                                 for m in matchers):
+            raise BudgetError(f"{where}: hooks.{event} must be a list of matchers, each with a list of hooks")
+        for hook in (h for m in matchers for h in m.get("hooks", [])):
+            if not isinstance(hook, dict) or not isinstance(hook.get("command", ""), str):
+                raise BudgetError(f"{where}: hooks.{event}: each hook must be an object with a command string")
+            out.append(hook.get("command", ""))
+    return out
+
+
+def frontmatter_commands(text: str) -> list[str]:
+    """The `command:` values in a named agent's frontmatter (its hooks); [] when it has no frontmatter."""
+    front = FRONTMATTER.match(text)
+    return FRONT_COMMAND.findall(front.group(1)) if front else []
+
+
+def hook_scripts(commands: Iterable[str], files: set[str]) -> set[str]:
+    """The .claude/hooks/*.py scripts the hook commands run, among the tracked `files`."""
+    return {m for command in commands for m in HOOK_SCRIPT.findall(command)} & files
+
+
+def kinds_of(names: set[str], read: Callable[[str], str], where: str) -> dict[str, set[str]]:
+    """The members of each kind among the tracked `names`, reading checks.toml, the settings and the agents with
+    `read` (a path -> its text); `where` names the tree in errors."""
+    kinds = kind_files(names)
+    kinds["checks"] = step_names(read(CHECKS_REL), f"{CHECKS_REL}{where}")
+    commands = settings_commands(read(SETTINGS_REL), f"{SETTINGS_REL}{where}") if SETTINGS_REL in names else []
+    for agent in sorted(kinds["agents"]):
+        commands += frontmatter_commands(read(agent))
+    kinds["hooks"] = hook_scripts(commands, names)
+    return kinds
 
 
 def step_names(text: str, where: str) -> set[str]:
@@ -201,11 +248,10 @@ def step_names(text: str, where: str) -> set[str]:
 def scan(root: Path) -> tuple[dict[str, int], dict[str, set[str]]]:
     """(totals, the members of each kind) in the checkout at `root`."""
     try:
-        files = tracked_files(root, *(f":(glob){g}" for g in SCAN_GLOBS))
+        files = tracked_files(root, *(f":(glob){g}" for g in SCAN_GLOBS), SETTINGS_REL)
     except GitError as err:
         raise BudgetError(str(err)) from err
-    kinds = kind_files(present(root, files))
-    kinds["checks"] = step_names(_read(root, CHECKS_REL), CHECKS_REL)
+    kinds = kinds_of(set(present(root, files)), lambda rel: _read(root, rel), "")
     return totals(root, files), kinds
 
 
@@ -233,13 +279,17 @@ def base_kinds(root: Path, base: str) -> dict[str, set[str]] | None:
             return None
         if CHECKS_REL not in names:
             raise BudgetError(f"{base[:12]} has {BASELINE_REL} but no {CHECKS_REL}")
-        # git_lines drops blank lines, which leaves the step names of a TOML file as they are
-        checks = "\n".join(git_lines(root, "show", f"{base}:{CHECKS_REL}")) + "\n"
     except ChangedFilesError as err:
         raise BudgetError(str(err)) from err
-    kinds = kind_files(names)
-    kinds["checks"] = step_names(checks, f"{CHECKS_REL} at {base[:12]}")
-    return kinds
+
+    def read(rel: str) -> str:
+        # git_lines drops blank lines, which changes no step name, hook command or frontmatter line
+        try:
+            return "\n".join(git_lines(root, "show", f"{base}:{rel}")) + "\n"
+        except ChangedFilesError as err:
+            raise BudgetError(str(err)) from err
+
+    return kinds_of(names, read, f" at {base[:12]}")
 
 
 def one_in_one_out(now: dict[str, set[str]], before: dict[str, set[str]], base: str) -> list[str]:

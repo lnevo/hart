@@ -15550,6 +15550,13 @@
    "gen": "manifest"
   },
   {
+   "from": ".claude/settings.json",
+   "to": "tools/audit/check_process_budget.py",
+   "label": "hook commands",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
    "from": ".claude/agents/archive-researcher.md",
    "to": "tools/audit/check_agent_docs.py",
    "label": "check",

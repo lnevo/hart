@@ -1023,8 +1023,9 @@ docs_only = true
 inputs = [
   "tools/audit/process_budget.json",
   { path = "tools/pipeline/checks.toml", label = "step names", side = "check" },
+  { path = ".claude/settings.json", label = "hook commands", side = "check" },
 ]
-# the skills, the process scripts, the agents and the ADRs it counts (check_process_budget.SCAN_GLOBS)
+# the skills, the process scripts, the agents (and their hook commands) and the ADRs it counts (check_process_budget.SCAN_GLOBS)
 quiet_inputs = [".claude/skills/**/*.md", "tools/ops/**/*.py", "tools/agent/**/*.py", ".claude/hooks/**/*.py",
                 "tools/audit/**/*.py", ".claude/agents/*.md", "wiki/decisions/ADR-*.md"]
 
