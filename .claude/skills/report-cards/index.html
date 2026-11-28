@@ -246,7 +246,7 @@ function renderDashboards(){
   let g='';
   for(let h=x0;h<=x1;h+=step*3600e3){const s=localStamp(h);const mid=s.endsWith('T00:00');
     g+=`<line class="grid" x1="${X(h)}" x2="${X(h)}" y1="${pad.t-4}" y2="${H-pad.b}" ${mid?'stroke-dasharray="3 3"':''}/><text x="${X(h)}" y="14" text-anchor="middle">${mid||step==24?short(s):hm(s)}</text>`}
-  DASH.forEach((x,i)=>{const y=pad.t+i*rowH,a=X(tms(x.start)),b=Math.max(X(tms(x.end)),a+4);
+  DASH.slice().reverse().forEach((x,i)=>{const y=pad.t+i*rowH,a=X(tms(x.start)),b=Math.max(X(tms(x.end)),a+4);
     g+=`<a href="#d-${x.id}"><text class="lbl" x="${pad.l-10}" y="${y+rowH/2+4}" text-anchor="end">${esc(x.title)}</text><rect x="${a}" y="${y+7}" width="${b-a}" height="${rowH-14}" rx="3" fill="${x.running?'var(--good)':'var(--blue)'}"/></a>`});
   $('#gantt').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Run times of the dashboards">${g}</svg>`;
   const peak=(x,k)=>Math.max(0,...x.samples.map(s=>s[k]||0));
