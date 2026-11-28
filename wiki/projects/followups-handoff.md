@@ -1,7 +1,9 @@
 # Follow-ups after the AX cleanup and UX part 2: hand-off (2026-11-28)
 
-Status: done
+Status: active
 Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN
+
+Reopened 2026-11-28 13:55: it closed out with #1428 (process budget) and the skills merge still open (owner: "it closed out prematurely"). hart-04 keeps the dashboard and these rows until both land; the merge queue is on [future-directions](future-directions.md).
 
 From hart-ef, which ran the merge queue overnight on 2026-11-28 after hart-4e stood down. Main is at `9d1dbaae` (#1401), the check is green, and the site is live from `2f3c6cce`. Nothing went to the Pi or Windows. Cards: agent experience 8.3 (SLIP −0.2: a stricter look, not a regression), Website UX 7.6. Master page: https://claude.ai/artifact/SSW82yeEfgbZhajUWjUiJp. AX dashboard: https://claude.ai/artifact/PzHCqE42g9vDyXrXgdWJvC.
 
@@ -29,7 +31,7 @@ From hart-ef, which ran the merge queue overnight on 2026-11-28 after hart-4e st
 A1. **Close the subagent_guard gaps.** (`.claude/hooks/subagent_guard.py`, `tools/audit/tests/test_guards.py`; `tool-fixer`, opus.)
   - A `tool-fixer` got past the guard by putting mypy's file names in a shell variable (`F="a.py b.py"; mypy $F`). Decide: block unresolved `$VAR` expansion in a guarded command, or resolve simple assignments in the same command line.
   - `git -c core.fsmonitor=<cmd> …` (and `-c core.pager`, `-c diff.external`, `-c alias.*`) runs a command; not reproduced, not covered. Block `-c` keys that execute.
-A2. **How a subagent hands back a commit.** Subagents cannot push outside `make ready`, so hart-ef applied two review-fix patches by hand (#1396, #1399). Pick one: let `make ready` take review fixes on an existing PR branch from a subagent, or a documented `git format-patch` hand-back the coordinator applies. Write the rule in `.claude/skills/handoff/SKILL.md`.
+A2. **How a subagent hands back a commit.** Subagents cannot push outside `make ready`, so hart-ef applied two review-fix patches by hand (#1396, #1399). Pick one: let `make ready` take review fixes on an existing PR branch from a subagent, or a documented `git format-patch` hand-back the coordinator applies. Write the rule in `.claude/skills/coordinate/handoff-notes.md` (then the `handoff` skill).
 A3. **Skill headroom.** dashboard, handoff and coordinate sit just under the 1,500-word cap. Trim, keeping one description of `make land` (in coordinate) and links from the others. `voice-reviewer` after.
 A4. **`worktree_sweep.py`:** its `gh pr merge` match fires on a quoted grep pattern. Match the command word, not the text; add a test.
 A5. **Split the `hosts-and-network` memory file** (owner's memory dir, not the repo) into one fact per file; keep private facts out of the repo.

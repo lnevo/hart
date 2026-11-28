@@ -3,7 +3,7 @@
 
   progress_prune.py [--dry-run]   move each done lane's file to .claude/progress/archive/<date>/ (its last change)
 
-A progress file is a .md, .log or .dash.jsonl file directly in .claude/progress/ (the `handoff` skill's lane lines
+A progress file is a .md, .log or .dash.jsonl file directly in .claude/progress/ (the `coordinate` skill's lane lines
 and dashboards). Its topic is its name without that suffix. It is archived when it is untouched for STALE (LONG_STALE
 for a dashboard, .dash.jsonl, or a file whose name holds one of LONG_WORDS, which a later session reads back) and no
 name in use matches its topic. The names in use are each worktree's folder name and branch (last part after /),

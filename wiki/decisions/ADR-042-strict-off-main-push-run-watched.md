@@ -37,4 +37,4 @@ The layout deploy gate (G0c in `tools/hosts/deploy/gate.sh`) and the website dep
 
 - An open PR no longer waits for a fresh CI run each time another PR merges.
 - A break between two PRs shows on main, not on a PR. The merger's watch, the Main red rule and the deploy gate keep it from shipping or piling up.
-- The rule text lives in `.claude/skills/coordinate/merging.md`, with short summaries in the `handoff` and `coordinate` skills and `/done` step 3.
+- The rule text lives in `.claude/skills/coordinate/merging.md`, with a short summary in the `coordinate` skill (which took in `handoff` on 2026-11-28) and `/done` step 3.

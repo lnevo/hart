@@ -1067,7 +1067,6 @@ inputs = [
   { path = ".claude/agents/voice-reviewer.md", label = "check", side = "check" },
   { path = ".claude/commands/done.md", label = "check", side = "check" },
   { path = ".claude/skills/deploy/SKILL.md", label = "check", side = "check" },
-  { path = ".claude/skills/handoff/SKILL.md", label = "check", side = "check" },
   { path = ".claude/skills/operating-flag/SKILL.md", label = "check", side = "check" },
   { path = ".claude/skills/ops-pull/SKILL.md", label = "check", side = "check" },
   { path = ".claude/skills/panel-approval/SKILL.md", label = "check", side = "check" },
