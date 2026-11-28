@@ -124,17 +124,6 @@
         {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
         {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"}
       ],
-      "all_scores": [
-        {"date": "2026-11-25", "value": 6.1, "grade": "D-", "kept": true, "label": "before the AX round, inferred"},
-        {"date": "2026-11-25", "value": 7.0, "grade": "C-", "kept": true, "label": "after the AX round, inferred"},
-        {"date": "2026-11-27", "value": 8.5, "grade": "B", "kept": true, "label": "review before the cleanup", "time": "22:00"},
-        {"date": "2026-11-28", "value": 7.5, "grade": "C", "kept": false, "label": "after #1377, six areas (dropped, owner)", "time": "00:49"},
-        {"date": "2026-11-28", "value": 8.5, "grade": "B", "kept": false, "label": "after #1388 (replaced in place)", "time": "02:25"},
-        {"date": "2026-11-28", "value": 8.3, "grade": "B", "kept": false, "label": "after #1399 (replaced in place)", "time": "04:20"},
-        {"date": "2026-11-28", "value": 8.3, "grade": "B", "kept": false, "label": "after the follow-ups (taken off, owner)", "time": "11:45"},
-        {"date": "2026-11-28", "value": 8.5, "grade": "B", "kept": false, "label": "after the AX round (taken off, owner)", "time": "13:00"},
-        {"date": "2026-11-28", "value": 8.8, "grade": "B+", "kept": true, "label": "after the process-budget round", "time": "14:35"}
-      ],
       "table": {
         "columns": ["Area (28 Nov, 14:35)", "Score", "Measured"],
         "rows": [

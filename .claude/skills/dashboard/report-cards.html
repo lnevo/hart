@@ -200,7 +200,7 @@ function historyChart(c){
   for(let v=lo;v<=hi+1e-9;v+=step){g+=`<line class="grid" x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${pad.l-8}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(step<0.1?2:step<1?1:0)}</text>`}
   if(c.target) g+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(c.target)}" y2="${Y(c.target)}" stroke="var(--good)" stroke-dasharray="5 4"/><text x="${W-pad.r}" y="${Y(c.target)-6}" text-anchor="end" style="fill:var(--good)">target ${esc(c.targetGrade||'')} ${c.target}</text>`;
   if(n>1) g+=`<polyline points="${s.map((x,i)=>X(i)+','+Y(x.value)).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
-  s.forEach((x,i)=>g+=`<circle cx="${X(i)}" cy="${Y(x.value)}" r="${i==n-1?5:3.5}" fill="${x.kept===false?'var(--panel)':'var(--accent)'}" stroke="var(--accent)" stroke-width="1.6"><title>${esc(gr(c,x))}, ${num(c,x.value)}: ${esc(x.label)}</title></circle><text x="${X(i)}" y="${Y(x.value)-9}" text-anchor="middle" style="fill:var(--fg);font-weight:600">${esc(gr(c,x))}</text><text x="${X(i)}" y="${H-pad.b+16}" text-anchor="middle">${short(x.date)}${x.time?' '+x.time:''}</text>${n<=9?`<text x="${X(i)}" y="${H-pad.b+30}" text-anchor="middle" opacity=".75">${esc(x.label.length>18?x.label.slice(0,17)+'…':x.label)}</text>`:''}`);
+  s.forEach((x,i)=>g+=`<circle cx="${X(i)}" cy="${Y(x.value)}" r="${i==n-1?5:3.5}" fill="var(--accent)"><title>${esc(gr(c,x))}, ${num(c,x.value)}: ${esc(x.label)}</title></circle><text x="${X(i)}" y="${Y(x.value)-9}" text-anchor="middle" style="fill:var(--fg);font-weight:600">${esc(gr(c,x))}</text><text x="${X(i)}" y="${H-pad.b+16}" text-anchor="middle">${short(x.date)}</text>${n<=9?`<text x="${X(i)}" y="${H-pad.b+30}" text-anchor="middle" opacity=".75">${esc(x.label.length>18?x.label.slice(0,17)+'…':x.label)}</text>`:''}`);
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)} score history">${g}</svg></div>`;
 }
 function renderCards(){
@@ -211,7 +211,6 @@ function renderCards(){
   const panels=C.map(c=>{const last=c.scores[c.scores.length-1];const t=c.table;return `<div class="panel" id="card-${c.id}">
     <div class="cardhead"><div><div class="eyebrow">${esc(c.what)}</div><h2>${esc(c.title)}</h2></div><div class="big">${esc(gr(c,last))}<small>${fmt(c,last.value)} ${unit(c)}, ${short(last.date)}</small></div></div>
     ${historyChart(c)}
-    ${c.all_scores?`<p class="note" style="margin-top:10px">Every score, the ones taken off the chart above included (hollow).</p>${historyChart({...c,scores:c.all_scores,target:null})}`:''}
     ${t?`<div class="tablewrap" style="margin-top:8px"><table><thead><tr>${t.columns.map((h,i)=>`<th${i&&t.rows.every(r=>typeof r[i]=='number'||r[i]==='')?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>
       ${t.rows.map(r=>`<tr>${r.map((v,i)=>`<td${typeof v=='number'?' class="num"':''}>${i==0?'<b>'+esc(v)+'</b>':esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
     ${(c.notes||[]).map(n=>`<p class="note" style="margin-top:6px">${esc(n)}</p>`).join('')}
