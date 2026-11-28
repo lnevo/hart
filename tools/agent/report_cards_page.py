@@ -18,6 +18,10 @@ and OUT/dash.json (one record per dashboard in the master). DIR holds the Artifa
 copies of each dashboard's store, DIR/<store>/{lanes,events,samples}/<doc>.json, where <store> is the
 dashboard's `store` value (data/ax, ...). FILE is `gh pr list --state merged --json number,mergedAt`.
 
+A dashboard with `kind: "build"` is a build sheet or scorecard kept as a Dashboard-type page
+(datasets from files, no lanes, events or samples): it has `end` (YYYY-MM-DDTHH:MM) and no `store`,
+and the page shows its run and link only.
+
 Dashboard times are HH:MM on this Mac's clock with no date. A time earlier than the dashboard's
 `start` time falls on the next day; a dashboard runs for under 24 hours.
 """
@@ -41,6 +45,7 @@ STAMP = re.compile(r"^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$")
 WAVE_ID = re.compile(r"^e?(\d)-")
 CATEGORY_KEYS = {"id", "title", "scale", "what", "wiki", "scores"}
 DASHBOARD_KEYS = {"id", "title", "start", "store", "link", "wiki", "summary"}
+BUILD_KEYS = DASHBOARD_KEYS - {"store"} | {"end"}
 LETTERS = ("A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-")
 CUTOFFS = {
     4: (4.0, 3.7, 3.3, 3.0, 2.7, 2.3, 2.0, 1.7, 1.3, 1.0, 0.7),
@@ -72,6 +77,7 @@ class Dashboard:
     wiki: str
     summary: str
     running: bool = False
+    kind: str = "wave"
     lanes: list[dict[str, Any]] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
     samples: list[Sample] = field(default_factory=list)
@@ -141,7 +147,10 @@ def validate(data: dict[str, Any]) -> None:
             raise CardsError(f"unscored {item.get('title', '?')}: bad date {item.get('date')!r}") from exc
     ids: set[str] = set()
     for dash in data.get("dashboards", []):
-        missing = DASHBOARD_KEYS - dash.keys()
+        kind = dash.get("kind", "wave")
+        if kind not in ("wave", "build"):
+            raise CardsError(f"dashboard {dash.get('id', '?')}: kind {kind!r} is not wave or build")
+        missing = (BUILD_KEYS if kind == "build" else DASHBOARD_KEYS) - dash.keys()
         if missing:
             raise CardsError(f"dashboard {dash.get('id', '?')}: missing {sorted(missing)}")
         if dash["id"] in ids:
@@ -151,6 +160,11 @@ def validate(data: dict[str, Any]) -> None:
             raise CardsError(f"dashboard {dash['id']}: running must be true or false")
         if not STAMP.match(dash["start"]):
             raise CardsError(f"dashboard {dash['id']}: start {dash['start']!r} is not YYYY-MM-DDTHH:MM")
+        if kind == "build":
+            if "store" in dash:
+                raise CardsError(f"dashboard {dash['id']}: a build dashboard has no store")
+            if not STAMP.match(dash["end"]) or dash["end"] < dash["start"]:
+                raise CardsError(f"dashboard {dash['id']}: end {dash['end']!r} is not YYYY-MM-DDTHH:MM after start")
 
 
 def stamp(start: str, hhmm: str | None) -> str | None:
@@ -192,6 +206,9 @@ def count(value: object) -> int | None:
 
 
 def build_dashboard(entry: dict[str, Any], dumps: Path, merged: list[dict[str, Any]], tz: tzinfo) -> Dashboard:
+    if entry.get("kind") == "build":
+        return Dashboard(id=entry["id"], title=entry["title"], start=entry["start"], end=entry["end"],
+                         link=entry["link"], wiki=entry["wiki"], summary=entry["summary"], kind="build")
     base = dumps / entry["store"]
     start, waves = entry["start"], bool(entry.get("waves"))
     if not base.is_dir():
