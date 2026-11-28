@@ -1,0 +1,12 @@
+column,description,type,required,key,refs,values
+id,"The track's key: pt: and the printed label in lower-case words joined by - (pt:k-6, pt:s-4), or a short name for a track with no label or an unread one (pt:east-stub-1, pt:unread-k). Given once and kept.",str,yes,yes,,
+track,"The label as the diagram prints it, handwriting included (S4, W3, Pocket). Blank on a track with no label or one too faint to read.",str,,,,
+area,The part of the diagram the track is in.,enum,yes,,,North Yard;Coke batteries;Coke plant;Aristech;Furnace and East Yard;Kosmos Cement;Wye;South Yard;West Yard;West end;Off the island
+industry_or_purpose,"What the diagram shows the track serving: an industry or place printed beside it, or the track's use (lead, runner, main track). A C track records its location only, since the diagram does not say which industry it belongs to.",str,yes,,,
+connects_to,"Where the track joins other tracks, as drawn.",str,yes,,,
+notes,"Text for people: other words printed at the track, and what other repo files say about it.",str,,,,
+legibility,"How the label reads on the diagram: clear, faint (read with care), or unread (some or all of it does not print). A track with no label is clear when its line is.",enum,yes,,,clear;faint;unread
+source,The archive item the row is read from.,str,yes,,www/scripts/archive_catalogue.csv:id,
+layout_track,"The layout track it became, by the name Operations Pro and the crew sheets give it (W-1, S-R); unsure where no file shows a match; not modeled where a file says the layout has none. The owner checks each unsure row.",str,yes,,,
+layout_block,"The layout track's block in the device master, given with every layout_track that names a track; blank on unsure and not modeled rows.",str,,,jmri/layouts/hart/data/devices.csv:id,
+layout_source,"The file and row that show the match: blank on unsure rows.",str,,,,
