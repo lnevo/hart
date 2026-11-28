@@ -307,6 +307,16 @@ class ReportTest(Repo):
         self.assertEqual(1, len(warning), out)
         self.assertIn("hart-6d on a page whose Status is done", warning[0])
 
+    def test_queue_holders_reads_what_the_report_reads(self):
+        self.assertEqual(OR.queue_holders(), [])
+        (self.main / "wiki/projects/work.md").write_text(
+            "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n")
+        (self.main / "wiki/projects/old.md").write_text(
+            "Status: done (2026-11-01)\nCoordinator: hart-6d, since 2026-11-27 18:13\n")
+        holders = OR.queue_holders()
+        self.assertEqual([(c.name, c.page) for c in holders], [("hart-4e", "work.md")],
+                         "a Coordinator line on a done page holds no queue")
+
     def test_stale_copies_in_idle_or_outside_worktrees_give_no_queue_warning(self):
         bad = "Status: done (2026-11-01)\nCoordinator: hart-6d, since 2026-11-27 18:13\n"
         old_page = self.main / "wiki/projects/old.md"
