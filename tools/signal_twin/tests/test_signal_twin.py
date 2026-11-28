@@ -113,6 +113,11 @@ class TwinProfileTest(unittest.TestCase):
         self.assertIn(str(self.tables.resolve()), xml)
         self.assertIn(twin_profile.JSON_ACTION, xml)
 
+    def test_a_scratch_path_holding_a_hardware_word_still_passes(self) -> None:
+        root = self.tmp / "mqtt-twin"
+        twin = twin_profile.write_profile(root / "jmri", root / "twin/tables.xml", 22056)
+        twin_profile.check_profile(twin)
+
     def test_refuses_a_connection_or_an_mqtt_word(self) -> None:
         twin = twin_profile.write_profile(self.tmp / "jmri", self.tables, 22056)
         xml = twin.profile / "profile/profile.xml"
@@ -163,6 +168,51 @@ class RunnerTest(unittest.TestCase):
             run_twin.block_sensor(root, "Nowhere")
         with self.assertRaisesRegex(TwinError, "no signalmast"):
             run_twin.system_name(root, "signalmast", "Mast 1")
+
+
+
+class FakeSocket:
+    """recv returns the queued chunks; None stands for a quiet spell (the socket's own timeout)."""
+
+    def __init__(self, chunks: list[bytes | None]) -> None:
+        self.chunks = chunks
+
+    def recv(self, _n: int) -> bytes:
+        chunk = self.chunks.pop(0)
+        if chunk is None:
+            raise TimeoutError
+        return chunk
+
+
+class JsonClientTest(unittest.TestCase):
+    def client(self, chunks: list[bytes | None]) -> run_twin.JsonClient:
+        client = run_twin.JsonClient.__new__(run_twin.JsonClient)
+        client.sock, client.buf = FakeSocket(chunks), ""
+        client.decoder = run_twin.json.JSONDecoder()
+        client.utf8 = run_twin.codecs.getincrementaldecoder("utf-8")()
+        return client
+
+    def test_a_quiet_spell_and_a_split_character_do_not_end_the_wait(self) -> None:
+        reply = '{"type":"signalMast","data":{"name":"Mäst","aspect":"Stop"}}'.encode("utf-8")
+        cut = reply.index("ä".encode("utf-8")) + 1  # inside the two-byte character
+        client = self.client([None, reply[:cut], None, reply[cut:]])
+        self.assertEqual(client._next(run_twin.time.monotonic() + 5)["data"]["aspect"], "Stop")
+
+
+class WatchAspectTest(unittest.TestCase):
+    def test_with_no_before_it_returns_the_aspect_the_mast_settled_on(self) -> None:
+        client = mock.Mock()
+        client.request.side_effect = [{"aspect": "Approach"}, {"aspect": "Approach"}, {"aspect": "Clear"}, {"aspect": "Clear"}]
+        clock = iter([0.0, 0.1, 0.2, 0.3, 0.4, 9.0])  # the deadline, four polls, then past it
+        with mock.patch.object(run_twin.time, "sleep"), mock.patch.object(run_twin.time, "monotonic", lambda: next(clock)):
+            self.assertEqual(run_twin.watch_aspect(client, "Mast 1", None, 1.0), "Clear")
+        self.assertEqual(client.request.call_count, 4)
+
+    def test_with_a_before_it_stops_at_the_first_change(self) -> None:
+        client = mock.Mock()
+        client.request.side_effect = [{"aspect": "Clear"}, {"aspect": "Stop"}, {"aspect": "Clear"}]
+        with mock.patch.object(run_twin.time, "sleep"):
+            self.assertEqual(run_twin.watch_aspect(client, "Mast 1", "Clear", 5), "Stop")
 
 
 if __name__ == "__main__":

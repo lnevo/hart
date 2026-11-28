@@ -14,6 +14,7 @@ Prints the timings and aspects and writes them to ``<scratch>/result.json``.
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import os
 import signal
@@ -71,6 +72,7 @@ class JsonClient:
         self.sock = socket.create_connection((HOST, port), timeout=timeout)
         self.buf = ""
         self.decoder = json.JSONDecoder()
+        self.utf8 = codecs.getincrementaldecoder("utf-8")()  # a character split across two recv chunks
 
     def close(self) -> None:
         self.sock.close()
@@ -87,10 +89,13 @@ class JsonClient:
                     pass
             if time.monotonic() > deadline:
                 raise TwinError("no reply from the JMRI JSON server in time")
-            chunk = self.sock.recv(65536)
+            try:
+                chunk = self.sock.recv(65536)
+            except TimeoutError:  # the socket's own timeout is one quiet spell; the caller's deadline decides
+                continue
             if not chunk:
                 raise TwinError("JMRI closed the JSON connection")
-            self.buf += chunk.decode("utf-8")
+            self.buf += self.utf8.decode(chunk)
 
     def request(self, kind: str, name: str, method: str = "get", wait: float = 10.0, **data: Any) -> dict[str, Any]:
         message = {"type": kind, "method": method, "data": {"name": name, **data}}
@@ -149,12 +154,13 @@ def wait_ready(proc: subprocess.Popen[bytes], port: int, mast: str, timeout: flo
 
 
 def watch_aspect(client: JsonClient, mast: str, before: str | None, wait: float) -> str | None:
-    """Poll the mast until its aspect differs from ``before`` or ``wait`` seconds pass; return the last aspect."""
+    """Poll the mast until its aspect differs from ``before`` or ``wait`` seconds pass; return the last aspect.
+    With ``before`` None it polls the whole window, so the reading is the aspect the mast settled on."""
     deadline = time.monotonic() + wait
     aspect = before
     while time.monotonic() < deadline:
         aspect = client.request("signalMast", mast).get("aspect")
-        if aspect != before:
+        if before is not None and aspect != before:
             break
         time.sleep(0.5)
     return aspect

@@ -1,6 +1,6 @@
 """The signal twin's JMRI profile and settings folder: no connection but the internal one, JSON server on one port.
 
-``write_profile`` makes ``<scratch>/settings/twin.jmri`` with an empty connection list and three startup actions: load
+``write_profile`` makes ``<scratch>/settings/twin.jmri`` with an empty connection list and two startup actions: load
 the twin tables copy, then start the JSON server. ``check_profile`` is the safety check the runner calls before JMRI
 starts: it refuses a profile that names a connection, an MQTT or other hardware class, a file other than the twin
 copy, or a startup action other than those two. JMRI is not patched; this is an ordinary profile in a scratch folder.
@@ -73,6 +73,8 @@ def check_profile(twin: TwinProfile) -> None:
     problems: list[str] = []
     for path in sorted(p for p in twin.profile.rglob("*") if p.is_file() and p.suffix in (".xml", ".properties")):
         text = path.read_text(encoding="utf-8").lower()
+        for own in (twin.tables, twin.userfiles.parent):  # the twin's own paths may hold any word (a scratch folder name)
+            text = text.replace(str(own).lower(), "")
         problems += [f"{path.name} names {w!r}" for w in FORBIDDEN_WORDS if w in text]
         if path.suffix != ".xml":
             continue
