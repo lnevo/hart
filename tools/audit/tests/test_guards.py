@@ -107,6 +107,35 @@ class MainGuard(unittest.TestCase):
             self.assertEqual(self.code(f"cd {other} && git push origin main"), 0)
             self.assertEqual(self.code(f"git -C {other} commit -m x"), 0)
 
+    def test_linked_worktree_counts_as_the_project(self) -> None:
+        """A session started in the main checkout keeps the push and commit rules in a linked worktree."""
+        git = ["git", "-C", self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        tree = os.path.join(self.repo, ".claude", "worktrees", "x")
+        subprocess.run([*git, "worktree", "add", "-q", "-b", "agent/claude/x", tree], check=True)
+
+        def code(command: str, cwd: str) -> int:
+            env = dict(os.environ, CLAUDE_PROJECT_DIR=self.repo, PATH=GIT_ONLY_PATH)
+            payload = json.dumps({"tool_input": {"command": command}, "cwd": cwd})
+            return subprocess.run([sys.executable, str(MAIN_GUARD)], input=payload,
+                                  capture_output=True, text=True, env=env).returncode
+
+        self.assertEqual(code("git push origin HEAD:main", tree), 2)
+        os.makedirs(os.path.join(tree, "sub"))
+        self.assertEqual(code("git push origin HEAD:main", os.path.join(tree, "sub")), 2)
+        self.assertEqual(code(f"cd {tree} && git push origin HEAD:main", self.repo), 2)
+        self.assertEqual(code(f"git -C {tree} push origin HEAD:main", self.repo), 2)
+        self.assertEqual(code("git push -u origin HEAD", tree), 0)
+        self.assertEqual(code(f"git -C {tree} push origin agent/claude/x", self.repo), 0)
+        subprocess.run(["git", "-C", self.repo, "checkout", "-q", "-b", "agent/claude/y"], check=True)
+        subprocess.run(["git", "-C", tree, "checkout", "-q", "main"], check=True)
+        self.assertEqual(code("git commit -m x", tree), 2)
+        self.assertEqual(code("git push", tree), 2)
+        with tempfile.TemporaryDirectory() as other:
+            subprocess.run(["git", "init", "-q", "-b", "main", other], check=True)
+            self.assertEqual(code(f"git -C {other} push origin main", tree), 0)
+            self.assertEqual(code(f"cd {other} && git commit -m x", tree), 0)
+
     def test_publish_asks(self) -> None:
         code, out = in_process(PUBLISH_CMD, self.repo)
         self.assertEqual(code, 0)
