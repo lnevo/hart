@@ -4474,3 +4474,64 @@ html.zoomer-open body {
 .level-tabs ~ .hub-group {
   scroll-margin-top: 7.5rem;
 }
+
+/* —— Tap targets: at least 40px high (links that sit alone on a line; links inside a sentence are left) ——
+   Inline-block links take padding and an equal negative margin, so the lines keep their height. */
+@media screen {
+  .site-footer a,
+  .door-links a,
+  .section-door h3 a,
+  .section-note a,
+  .home-about a,
+  .crumb a,
+  .cc-list li a,
+  td a,
+  p.small a,
+  cite a {
+    display: inline-block;
+    padding: 0.65rem 0.35rem;
+    margin: -0.65rem -0.35rem;
+  }
+
+  .door-links {
+    gap: 0.5rem 1.1rem;
+  }
+
+  .link-btn {
+    padding: 0.7rem 0;
+  }
+
+  summary {
+    padding-block: 0.6rem;
+  }
+
+  label.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding: 0 0.4rem;
+  }
+
+  .toolbar input[type="search"],
+  .toolbar select,
+  .zoom-controls input[type="range"],
+  .zoom-controls .btn {
+    min-height: 2.5rem;
+  }
+
+  .steps input {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+/* The layout map: on a phone the whole board is 9% of its size and unreadable, so the box is taller than the
+   board's shape and js/layout-explorer.js opens it at a readable zoom (Fit still shows everything). */
+@media (max-width: 600px) {
+  .map-scroll-explorer {
+    aspect-ratio: auto !important;
+    height: 70vh;
+    max-height: none;
+  }
+}

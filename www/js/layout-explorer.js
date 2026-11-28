@@ -5,6 +5,8 @@
   var ZOOM_FACTOR = 1.25; // one press of + or -, and the most one wheel event may zoom
   var HOTSPOT_PX = 14; // a dot's size on the map image (.hotspot in ops.css)
   var HOTSPOT_MIN_PX = 12; // the smallest a dot may look on screen
+  var PHONE_VIEW_PX = 600; // a view narrower than this is a phone
+  var PHONE_ZOOM = 0.45; // where the map opens on a phone: the board's labels are about 12px
   var MV = window.HARTMapView;
 
   var state = {
@@ -298,6 +300,7 @@
       $("#overview-img").src = img.src;
       $("#map-scroll").style.aspectRatio = state.naturalW + " / " + state.naturalH; // the board's own shape
       fitAll();
+      if ($("#map-scroll").clientWidth < PHONE_VIEW_PX && state.fit < PHONE_ZOOM) zoomTo(PHONE_ZOOM, 0, 0);
       paint();
     }
 
