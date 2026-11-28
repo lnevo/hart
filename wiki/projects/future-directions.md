@@ -29,7 +29,7 @@ The owner asked for an independent look at where the project could grow, then fo
 
 ## A. Process budget
 
-**What we have.** The process tooling is about 49,000 lines of the repo's 214,000 lines of Python (`tools/audit` 36,600 with its tests, `tools/ops` 6,000, `tools/agent` 4,600, hooks 2,200), about 23%. There are 12 skills holding 21,400 words with their references, 43 ADRs, 99 status files and 10 named agents. The agent experience card is 8.3, and the four items it names are all friction, not missing rules: the worktree sweep removed a worktree two land jobs ran from, the coordinator resolved merge conflicts by hand, three agents hit their turn limit, and 19 worktrees were open.
+**What we have.** The process tooling is about 49,000 lines of the repo's 214,000 lines of Python (`tools/audit` 36,600 with its tests, `tools/ops` 6,000, `tools/agent` 4,600, hooks 2,200), about 23%. Without tests the process code is about 20,000 lines. There are 12 skills holding about 12,400 words with their references, 43 ADRs, 99 status files and 10 named agents. The agent experience card is 8.3, and the four items it names are all friction, not missing rules: the worktree sweep removed a worktree two land jobs ran from, the coordinator resolved merge conflicts by hand, three agents hit their turn limit, and 19 worktrees were open.
 
 **Plan.**
 1. Fix the four AX items first (the sweep skips a worktree a land job or coordinator runs from; subagents can merge `origin/main` into their own branch; lane briefs sized under the turn limit; `dashboard` under 1,300 words). About 1 day.
