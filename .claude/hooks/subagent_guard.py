@@ -19,6 +19,19 @@ reads the command line only, so the git and gh calls ready.py makes as its child
 refuses the main checkout, other branches than agent/claude/*, pushes to another name, force and any gh call
 but `pr view` and `pr create`.
 
+Variables: a `$NAME` or `${NAME}` is replaced by the value a plain `NAME=value` earlier in the same line gives it
+(an unquoted value is split into words), and the command is checked as it would run. Only an assignment in the
+top-level sequence counts (shell_parse's `sets_line`: not in a subshell, group, branch, loop or pipeline), and only
+for the commands after it. A name counts as resolved only when that assignment is the one place the line names it,
+and its value holds only SAFE_VALUE characters. Any other expansion (a variable from the environment or an earlier
+call, `$(...)`, a backtick, `${NAME:-x}`, `$1`, `$_`, a `$'...'` with a backslash escape) is unresolved: it blocks
+the command when it stands in the program word or in a command the guard reads the arguments of
+(EXPANSION_GUARDED, the interpreters and the blocked programs). Quoted `'$x'` and escaped `\\$x` are plain text.
+
+`git -c key=value` and `--config-env` pass only with a key in GIT_SAFE_KEY; any other key may name a program to
+run or a file to read. A line that sets one of GIT_RUNNING_ENV (in front of a command, alone or by export) and runs
+git, gh, make or ready.py is blocked.
+
 Any error inside the guard blocks the command (exit 2).
 """
 import json
@@ -58,6 +71,15 @@ READY_VARS = {"FILES", "MSG", "TITLE", "BODY", "BODY_FILE", "BRANCH"}
 # this hook never sees it; the Makefile reads the values with $(value V), and a value holding one is refused here too.
 MAKE_EXPANSION = re.compile(r"\$[({]|`|\n")
 READY_OPTIONS = {"--files", "--msg", "--title", "--body", "--body-file", "--branch", "-h", "--help"}
+# The git config keys `-c` and `--config-env` may set: none names a program or a file. Matched on the lower-cased
+# key. Every other key is blocked, since many (core.fsmonitor, alias.*, uploadpack.packobjectshook...) run a program.
+GIT_SAFE_KEY = re.compile(r"user\.[a-z]+|color\..+|advice\..+|core\.(quotepath|autocrlf)|init\.defaultbranch"
+                          r"|safe\.directory|commit\.gpgsign", re.S)
+# Variables that make git (or what make and gh start) run a program, read another config, or load other code.
+GIT_RUNNING_ENV = re.compile(r"GIT_CONFIG.*|GIT_(PAGER|EDITOR|SEQUENCE_EDITOR|SSH|SSH_COMMAND|EXTERNAL_DIFF|ASKPASS"
+                             r"|EXEC_PATH|DIR|WORK_TREE|PROXY_COMMAND|TEMPLATE_DIR)|PAGER|EDITOR|VISUAL|HOME"
+                             r"|XDG_CONFIG_HOME|PATH|LD_PRELOAD|LD_LIBRARY_PATH|DYLD_.*|SSH_ASKPASS", re.S)
+RUNS_GIT = {"git", "gh", "make"}
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 SHELLS = shell_parse.SHELLS
 INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|python[\d.]*|node|perl|ruby")
@@ -65,6 +87,14 @@ INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|python[\d.]*|node|perl|ruby")
 HARMLESS_REDIRECT = re.compile(r"(?<=\s)\d?>&\d(?=\s|$|[;|&])|(?<=\s)\d?>\s*/dev/null(?=\s|$|[;|&])")
 FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
 
+# Variables (see the module text). The marks come from shell_parse.simple_commands(marked=True).
+DOLLARS = "$" + shell_parse.QUOTED_DOLLAR
+EXPANSION = re.compile(r"(?P<sigil>[" + DOLLARS + r"])(?:\{(?P<brace>[^}]*)\}|(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
+                       r"|[0-9@*#?!-]|[" + DOLLARS + "])")
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+SAFE_VALUE = re.compile(r"[A-Za-z0-9_./,:=@%+~ \t-]*")
+SETS_VARIABLES = shell_parse.SETTERS
+EXPANSION_GUARDED = {"git", "gh", "make", "ssh", "scp", "rsync", "source", "."}
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")
 # Programs a subagent may run on a layout host. None of them can write a file or run another program.
 READ_ONLY = {
@@ -124,6 +154,22 @@ def git_runs(args: list[str]) -> str:
     return ""
 
 
+def git_config_runs(args: list[str]) -> str:
+    """The `-c key=value` or `--config-env` among git's global options whose key is not in GIT_SAFE_KEY, else ''."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        opt = args[i]
+        if opt in ("-c", "--config-env"):
+            setting = args[i + 1] if i + 1 < len(args) else ""
+            if not GIT_SAFE_KEY.fullmatch(setting.split("=", 1)[0].strip().lower()):
+                return f"{opt} {setting}".strip()
+        elif opt.startswith("--config-env=") and \
+                not GIT_SAFE_KEY.fullmatch(opt.split("=", 2)[1].strip().lower()):
+            return opt
+        i += 2 if opt in GIT_VALUE_OPTIONS else 1
+    return ""
+
+
 def blocked_name(word: str) -> bool:
     name = base(word)
     return name in BLOCKED_PROGRAMS or name.startswith(BLOCKED_PREFIXES)
@@ -157,6 +203,8 @@ def blocked_local(program: str, args: list[str]) -> bool:
         return any(a in GH_WRITING for a in args[:3])
     if program != "git":
         return False
+    if git_config_runs(args):
+        return True
     sub = git_subcommand(args)
     rest = args[args.index(sub) + 1:] if sub in args else []
     if git_runs(args):
@@ -210,6 +258,108 @@ def read_only_problem(remote: str) -> str:
     return ""
 
 
+def set_here(cmd: SimpleCommand) -> list[tuple[str, str]]:
+    """The (name, value) pairs a command sets for the rest of the line: a command of assignments only, or
+    `export NAME=value` and its kin. A bare `export NAME` gives NUL, a value that never resolves."""
+    if not cmd.words:
+        return list(cmd.assigned.items())
+    if cmd.words[0] not in SETS_VARIABLES:
+        return []
+    return [(w.split("=", 1)[0], w.split("=", 1)[1] if "=" in w else "\0") for w in cmd.words[1:]
+            if NAME.match(w)]
+
+
+def settable(command: str, parsed: list[SimpleCommand]) -> set[str]:
+    """The names the line sets once, by a plain assignment, and names nowhere else: `read F`, `for F in` or a
+    second assignment leave a name out."""
+    times: dict[str, int] = {}
+    for cmd in parsed:
+        for name, _value in set_here(cmd):
+            times[name] = times.get(name, 0) + 1
+    plain = command.translate(shell_parse.UNMARK)
+    return {name for name, count in times.items() if count == 1 and name != "_"
+            and len(re.findall(r"(?<![\w${])" + name + r"(?!\w)", plain)) == 1}
+
+
+def take_assignments(cmd: SimpleCommand, variables: dict[str, str], allowed: set[str]) -> None:
+    """Add what a `sets_line` command sets to `variables`, each value resolved against those before it."""
+    if not cmd.sets_line:
+        return
+    for name, value in set_here(cmd):
+        words, unresolved = expand_word(value, variables, split=False)
+        if name in allowed and not unresolved and SAFE_VALUE.fullmatch(words[0]):
+            variables[name] = words[0]
+        else:
+            variables.pop(name, None)
+
+
+def expand_word(word: str, variables: dict[str, str], split: bool = True) -> tuple[list[str], list[str]]:
+    """A marked word with the `variables` put in: (the words it gives, unmarked; the expansions left unresolved).
+    The value of an unquoted expansion is split at spaces, as the shell does; the text around it is not."""
+    unresolved: list[str] = []
+    if shell_parse.ANSI_C in word:
+        if "\\" in word:            # $'\x70ush' is push: an escape the guard does not decode
+            unresolved.append("$'...'")
+        else:
+            word = word.replace(shell_parse.ANSI_C, "")
+    pieces: list[tuple[str, bool]] = []         # (text, split it)
+    last = 0
+    for match in EXPANSION.finditer(word):
+        name = match["name"] or match["brace"]
+        if name is not None and NAME.fullmatch(name) and name in variables:
+            pieces += [(word[last:match.start()], False), (variables[name], split and match["sigil"] == "$")]
+        else:
+            unresolved.append(match[0].translate(shell_parse.UNMARK))
+            pieces.append((word[last:match.end()], False))
+        last = match.end()
+    pieces.append((word[last:], False))
+    if "$(" in word or "`" in word:
+        unresolved.append("$(...)" if "$(" in word else "`...`")
+    if not any(splits for _text, splits in pieces):
+        return ["".join(text for text, _splits in pieces).translate(shell_parse.UNMARK)], unresolved
+    words: list[str] = []
+    current, started = "", False
+    for text, splits in pieces:
+        text = text.translate(shell_parse.UNMARK)
+        fields = re.split(r"[ \t\n]+", text) if splits else [text]
+        for k, part in enumerate(fields):
+            if k and started:
+                words.append(current)
+                current, started = "", False
+            current += part
+            started = started or bool(part)
+    if started:
+        words.append(current)
+    return words, unresolved
+
+
+def expanded(cmd: SimpleCommand, variables: dict[str, str]) -> tuple[SimpleCommand, str]:
+    """The command with the line's variables put in, and '' or why it is blocked: an unresolved expansion in its
+    program word, or in a command whose arguments the guard reads."""
+    words: list[str] = []
+    unresolved: list[str] = []
+    for i, word in enumerate(cmd.words):
+        got, left = expand_word(word, variables)
+        if left and i == 0:
+            marks = shell_parse.QUOTED_DOLLAR + shell_parse.ANSI_C
+            if "/" not in word or re.search(r"[$`()" + marks + "]", word.rsplit("/", 1)[1]):
+                return cmd, f"a program name the guard cannot resolve ({left[0]}); write the command out"
+            left = []                       # only the folder is unknown, as in $(git rev-parse --show-toplevel)/x.sh
+        words += got
+        unresolved += left
+    assigned = {}
+    for name, value in cmd.assigned.items():
+        got, left = expand_word(value, variables, split=False)
+        assigned[name] = got[0]
+        unresolved += left
+    done = SimpleCommand(tuple(words), assigned, cmd.stdin, cmd.from_input, cmd.sets_line)
+    program = base(words[0]) if words else ""
+    if unresolved and (program in EXPANSION_GUARDED or INTERPRETER.fullmatch(program) or blocked_name(program)):
+        return done, (f"{unresolved[0]} is a value the guard cannot resolve in a {program} command (set it with "
+                      f"NAME=value earlier in the same line, or write it out): {shlex.join(words)}")
+    return done, ""
+
+
 def check_command(cmd: SimpleCommand) -> str:
     """'' when one command (shell_parse.py has removed its wrappers) is allowed, else why not."""
     if not cmd.words:
@@ -257,17 +407,29 @@ def problem(command: str) -> str:
     command = strip_harmless_redirects(command)
     try:
         try:
-            parsed = shell_parse.simple_commands(command)
+            parsed = shell_parse.simple_commands(command, marked=True)
         except shell_parse.TooDeep:
             raise
         except shell_parse.ParseError:
             parsed = shell_parse.rough_commands(command)
     except shell_parse.TooDeep:
         return "nested shells"
-    for cmd in parsed:
-        found = check_command(cmd)
+    allowed = settable(command, parsed)
+    variables: dict[str, str] = {}
+    runs_git, git_env = "", ""
+    for marked in parsed:
+        cmd, found = expanded(marked, variables)
+        found = found or check_command(cmd)
         if found:
             return found
+        take_assignments(marked, variables, allowed)
+        program = base(cmd.words[0]) if cmd.words else ""
+        if program in RUNS_GIT or (cmd.words and ready_call(program, list(cmd.words[1:])) is not None):
+            runs_git = runs_git or program
+        names = list(cmd.assigned) + [name for name, _value in set_here(cmd)]
+        git_env = git_env or next((n for n in names if GIT_RUNNING_ENV.fullmatch(n)), "")
+    if runs_git and git_env:
+        return f"{git_env} set in a line that runs {runs_git} (git reads a program, config or code from it)"
     return ""
 
 

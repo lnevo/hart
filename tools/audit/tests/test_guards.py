@@ -383,6 +383,97 @@ class SubagentGuard(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
 
+    def test_variables_set_in_the_line_are_checked_as_they_expand(self) -> None:
+        for command in ('F="push origin"; git $F', "G=git; $G push", "F=push; git ${F}", "F=push; eval \"git $F\"",
+                        "F=push; bash -c 'git $F'", "S=tools/hosts/sync_hart_package.sh; $S --pi",
+                        "A=push; B=$A; git $B", 'F="a b"; make ready FILES=$F MSG=m'):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+        for command in ('F="a.py b.py"; mypy $F', "F=log; git $F --oneline", 'F="a b"; make ready FILES="$F" MSG=m',
+                        "export F=log; git $F -1", "X=1; echo $X; git log"):
+            with self.subTest(command=command):
+                done = run(SUBAGENT_GUARD, command, str(ROOT))
+                self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_unresolved_expansions_in_guarded_commands_are_blocked(self) -> None:
+        for command in ("git log $X", "git $(echo push)", "git `echo push`", "a=$(git rev-parse HEAD); git log $a",
+                        "${G} push", "sudo $X", "find . -exec $X \\;", "$(echo /usr/bin/git) push", "$0 -c 'git push'",
+                        "echo push; git $_", "F=push; git ${F:-log}", "python3 $F", "source $F", "make $T",
+                        "F=log; read F; git $F", "F=log; for F in push; do git $F; done", "F=log; F=push; git $F",
+                        "F='a;b'; git $F", "gh pr $X 5"):
+            with self.subTest(command=command):
+                done = run(SUBAGENT_GUARD, command, str(ROOT))
+                self.assertEqual(done.returncode, 2)
+        self.assertIn("cannot resolve", run(SUBAGENT_GUARD, "git log $X", str(ROOT)).stderr)
+
+    def test_only_earlier_top_level_assignments_count(self) -> None:
+        for command in ("git $F; F=log", "(F=log); git $F", "{ F=log; }; git $F", "if true; then F=log; fi; git $F",
+                        "true && F=log; git $F", "false || F=log; git $F", "F=log | cat; git $F", "F=log & git $F",
+                        "echo $(F=log); git $F", "bash -c 'F=log'; git $F"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+        for command in ("F=log && git $F -1", "F=log\ngit $F -1", "(true); F=log; git $F -1"):
+            with self.subTest(command=command):
+                done = run(SUBAGENT_GUARD, command, str(ROOT))
+                self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_ansi_c_quoting_with_an_escape_is_blocked(self) -> None:
+        for command in ("git $'\\x70ush' origin HEAD", "git $'\\160ush'", "$'\\x67it' push", "python3 $'\\x2e'"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+        for command in ("git $'log' -1", "echo $'a\\tb'", "grep $'\\t' f"):
+            with self.subTest(command=command):
+                done = run(SUBAGENT_GUARD, command, str(ROOT))
+                self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(run(SUBAGENT_GUARD, "git $'push'", str(ROOT)).returncode, 2)     # decoded, then checked
+
+    def test_only_the_value_of_an_unquoted_expansion_splits(self) -> None:
+        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_split")
+        mark = guard.shell_parse.QUOTED_DOLLAR
+        self.assertEqual(guard.expand_word("--grep=a$F", {"F": "x y"}), (["--grep=ax", "y"], []))
+        self.assertEqual(guard.expand_word("$F", {"F": ""}), ([], []))
+        self.assertEqual(guard.expand_word(f"a {mark}F", {"F": "x y"}), (["a x y"], []))
+
+    def test_quoted_dollars_and_unguarded_commands_stay_allowed(self) -> None:
+        for command in ("git log --grep='$F'", "grep -n '$HOME' x", 'grep "$HOME" x', 'grep -n "foo\\$" x',
+                        "echo $HOME", "cd $HOME && git log", "git log --format='%H $x'", "$HOME/bin/python3 x.py",
+                        "$(git rev-parse --show-toplevel)/tools/check.sh", "make ready FILES=x MSG='fix: costs $5'",
+                        "rg -n 'git \\$X' tools", "sed -n '1,$p' f"):
+            with self.subTest(command=command):
+                done = run(SUBAGENT_GUARD, command, str(ROOT))
+                self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_git_config_that_runs_a_program_is_blocked(self) -> None:
+        for command in ("git -c core.fsmonitor=x status", "git -c core.pager=less log", "git -c Core.SshCommand=x log",
+                        "git -c core.editor=vi log", "git -c core.hooksPath=/tmp/h status",
+                        "git -c diff.external=x diff",
+                        "git -c diff.foo.textconv=x diff", "git -c filter.lfs.smudge=x status",
+                        "git -c filter.a.clean=x status", "git -c filter.a.process=x status", "git -c alias.l=!sh log",
+                        "git -c credential.helper=x log", "git -c sequence.editor=x log", "git -c core.pager log",
+                        "git --config-env=core.editor=ED log", "git --config-env core.hooksPath=H status",
+                        "git -C . -c core.fsmonitor=x log", "git -c include.path=/tmp/c log", "GIT_PAGER=x git -p log",
+                        "export GIT_PAGER=x; git -p log", "GIT_CONFIG_COUNT=1 git log", "GIT_SSH_COMMAND=x; git log",
+                        "git -c uploadpack.packObjectsHook=/tmp/x ls-remote origin",
+                        "git -c protocol.ext.allow=always ls-remote ext::sh", "git -c difftool.x.cmd=y difftool",
+                        "git -c core.worktree=/tmp status", "git -c", "git --config-env=protocol.allow=E log",
+                        "PATH=./bin git log", "XDG_CONFIG_HOME=/x/cfg git log", "HOME=/tmp git log",
+                        "LD_PRELOAD=/tmp/x.so git log", "DYLD_INSERT_LIBRARIES=/tmp/x git log",
+                        "GIT_PROXY_COMMAND=x git log", "GIT_TEMPLATE_DIR=/tmp/t git log", "SSH_ASKPASS=x git log",
+                        "GIT_SSH_COMMAND=x make ready FILES=a MSG=m",
+                        "export GIT_SSH_COMMAND=x; make ready FILES=a MSG=m", "HOME=/tmp gh pr view 5",
+                        "export PATH=./bin; python3 tools/agent/ready.py --help"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+        for command in ("git -c user.name=x log", "git -c color.ui=never log --oneline", "FOO=1 git log",
+                        "git -c core.quotepath=off status --short", "GIT_PAGER=x; ls",
+                        "git -c advice.detachedHead=false log",
+                        "git -c safe.directory=/x log", "git -c commit.gpgsign=false log", "PATH=./bin ls",
+                        "make remote CMD=./tools/check.sh", "make ready FILES=a MSG=m", "git -C . log --oneline -3",
+                        "git rev-parse --show-toplevel", "git status --porcelain", "git diff --name-only origin/main"):
+            with self.subTest(command=command):
+                done = run(SUBAGENT_GUARD, command, str(ROOT))
+                self.assertEqual(done.returncode, 0, done.stderr)
+
 
 class OperatingFlag(unittest.TestCase):
     """While the operating flag is set, what reaches the Pi and Windows waits; the Mac's own work does not."""
