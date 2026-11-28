@@ -11,7 +11,7 @@ The owner follows a wave on one page, not in the chat. The coordinator keeps it 
 
 - **The coordinator owns every row and checks it.** A lane or another session may lack dashboard access, stop or forget, and its row goes stale. When a message changes a lane or PR, update that row in the same turn.
 - A steward or background coordinator may write rows too, and the coordinator checks them against GitHub (see When to update). A writer without `ArtifactData` appends `dash_rows.py` op lines (`row 3-L7 status=ci stage=remote`, `event "Merged #1371"`; no `updated` or `at`, which the helper stamps) to `.claude/progress/<topic>.dash.jsonl`, one op per line, and the coordinator runs each line through `dash_rows.py` at the next `SYNC`.
-- Results that change the page (a deploy, a merge, a failed check) come to the coordinator directly. A steward that reports to a background coordinator sends the coordinator a copy.
+- Results that change the page (a deploy, a merge, a failed check) come to the coordinator directly; a steward under a background coordinator copies it.
 
 ## Set up (once per wave)
 
@@ -20,7 +20,7 @@ The owner follows a wave on one page, not in the chat. The coordinator keeps it 
    - `dash/meta` with `{title}`, the page's title (`Wave 3 Dashboard`).
    - Three datasets, each with `source: {kind: "store", path: "data/<wave>/<name>"}`: `lanes`, `events` and `samples`.
    - `files/index.html`, whose `{text}` is [`index.html`](index.html). Before writing it, set its header for this wave: the subtitle, the start time, the wave page link, the `Coordinator:` line and the timeline chip.
-   The template's layout is the owner's default (2026-11-27): a two-row header, the tiles, the timeline, one row with the two charts and the updates feed at the same height, then the lanes table at full width; keep it unless the owner asks for another.
+   The template's layout is the owner's default (2026-11-27): two-row header, tiles, timeline, one row of two charts and the updates feed at one height, then the full-width lanes table; keep it unless the owner asks otherwise.
    The page shows the time of the last data refresh and a Refresh button.
    It opens in dark mode (owner, 2026-11-27); a reader's own Auto or Light choice is kept in their browser.
 3. Add the link to the wave's page in `wiki/projects/`, on the line under `Coordinator:`, and give it to the owner once.
@@ -67,29 +67,22 @@ Add one events doc {at, text} for each of these:
 - a blocker;
 - the end of the wave.
 
-Write them with `event "<text>"`. The id is `e<wave>-HHMM`; the helper adds a letter to an id already made in this run or written by an earlier run into the same OUT_DIR (`e3-2330b`), so keep one OUT_DIR per wave.
+Write them with `event "<text>"`. The id is `e<wave>-HHMM`; the helper adds a letter to an id already used in the same OUT_DIR (`e3-2330b`), so keep one OUT_DIR per wave.
 
 ## When to update
 
 Update on every message that changes a lane or PR: it starts, passes or fails its gates, starts or ends a remote run, opens a PR, is ready, merges, deploys, changes its ETA or is blocked.
 
-At every `SYNC`, with the samples, the coordinator syncs PR rows, so a merge by `make land` or another session shows without a message: `list` the lanes with `out_dir` right before the sync, then run `sync-prs <out_dir>/data/<wave>/lanes`. Watch `~/.cache/hart/land/events.log` with a `Monitor` (`tail -n0 -F`): each land job logs its end there. Run it again before telling the owner anything; check other rows against GitHub (`gh pr view N --json state,mergeCommit,headRefOid`) then too. Asked for status or an ETA, reply with the link and one line on the lanes running or blocked.
+At every `SYNC`, with the samples, the coordinator syncs PR rows, so a merge by `make land` or another session shows without a message: `list` the lanes with `out_dir` right before the sync, then run `sync-prs <out_dir>/data/<wave>/lanes`. Watch `~/.cache/hart/land/events.log` with a `Monitor` (`tail -n0 -F`): each land job logs its end there. Before telling the owner anything, sync again and check other rows against GitHub (`gh pr view N --json state,mergeCommit,headRefOid`). Asked for status or an ETA, reply with the link and one line on the lanes running or blocked.
 
 ## Samples
 
-`samples` docs hold {at, mac_load1, mac_cpus, win_load1, win_cpus, win_remote_runs, sessions, subagents, claude_total}, one every 2 minutes.
-
-- Run `Monitor` on `.claude/skills/dashboard/sampler.sh <scratchpad>/dash/samples.jsonl` with a 30-minute timeout. Whoever holds the Monitor starts it again when it ends.
-- The sampler prints `SYNC HH:MM` every 10 minutes. When that line appears, write the lines added since the last sync with `samples <file> --since <last SYNC HH:MM>`; each doc gets id `sHHMM` from its own `at`.
-- The sampler counts sessions (claude processes on this Mac) and subagents (task outputs written in the last 3 minutes) itself. Do not count with `ListAgents`: a steward lacks it.
-- If counts are missing for a stretch, estimate them from file times. A session runs from the first to the last write of its transcript (`~/.claude/projects/*/*.jsonl`). An agent runs from the first to the last write of its task output. Add `"estimate": true` to those samples docs (stored, not shown).
-- The session cap starts at 8 and is flexible while load is low (owner, 2026-11-27): the samples show the load, and job times against earlier runs show slowdown. Go past 8 only while both stay low, and drop back when they rise.
+`samples` docs (one every 2 minutes: load, session and agent counts) come from `Monitor` on `.claude/skills/dashboard/sampler.sh <scratchpad>/dash/samples.jsonl` with a 30-minute timeout; whoever holds the Monitor restarts it. At each `SYNC HH:MM` line, write the new lines with `samples <file> --since <last SYNC>`. Do not count sessions with `ListAgents`; the sampler does. The session cap is 8 and flexible while load is low (owner, 2026-11-27). Doc ids, estimates and the cap rule: [`samples.md`](samples.md).
 
 ## Before a /clear and at the end
 
 - Before a /clear, give the steward that takes over the dashboard link, the sampler output file path, the Monitor task id and a pointer to this skill. The project page keeps the link.
-- The steward takes the deploys, the sampler, the report card and the final report, from a hand-off file in the scratchpad. Models and efforts, as the owner asked ("appropriate models and efforts"): orchestration opus/medium; data-model refactors opus/high; bounded refactors opus/medium; small test or doc fixes sonnet/low; `finding-verifier` low.
+- The steward takes the deploys, the sampler, the report card and the final report from a hand-off file in the scratchpad. Model and effort per job: [`handoff-notes.md`](handoff-notes.md); the screenshot recipe is there too.
 - In a wave chain the owner started, rerun the report card at wave end, then start a fresh background coordinator (opus, medium); it parks owner-only items on a "Waits on owner" row instead of stopping.
-- A full-page screenshot of the dashboard: dark mode, scale 1, every column visible, stitched by scroll offset, sent as PNG; offer a .zip when it is over 8000 px tall.
 - A coordinator delegates ("I think you're doing too much yourself. Please background your tasks", owner, 2026-11-26): background agents do the per-PR work; the coordinator keeps owner decisions, review triage, merges and deploys.
 - At the end, write the final events. Set each row to merged or done, or move it to a later wave with the reason. Stop the sampler (`TaskStop` on its Monitor). Set the wave page to `Status: done`. Then add the dashboard to the master dashboard ([`report-cards`](../report-cards/SKILL.md) skill).

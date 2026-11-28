@@ -38,3 +38,38 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - A cleanup or fix lane checks its changed files against the grade habits in `AGENTS.md` (Scripts) before `make ready`; a lane that lowers the report card is not done. Parked code is not graded (`wiki/report-cards.md`, Code quality).
 - Run a test that reads the private AnyRail plan once with `ANYRAIL_PLAN` set to a missing path before the push; it must skip, not fail.
 - Review agents report to their coordinator, not to `main`.
+
+## Brief template
+
+The `make ready` setup (attribution file) is in the `handoff` skill.
+
+```
+Repo: <path>. Read AGENTS.md first and follow it.
+Worktree: your isolation worktree; its worktree-agent-* branch becomes
+  agent/claude/<topic> when make ready gets BRANCH=agent/claude/<topic>.
+Claim: <page in wiki/projects/, or none>. First, in your worktree:
+  python3 tools/ops/orient.py claim <page>; in your last commit, orient.py unclaim <page>.
+Goal: <one or two sentences>. Already ruled out: <...>.
+Scope: <paths you may change>. Do not touch: <paths other agents own>.
+Code only: read .claude/skills/handoff/brief-reference.md (the five quality rules, what
+  reviews keep finding, checks to run, the review step, the traps) and check your whole
+  diff against it before reporting.
+Gates and close: finish with, in your worktree,
+  make ready FILES="<files, by name>" MSG="<conventional message>" TITLE="<PR title>"
+    BODY_FILE=<PR body file, .md or .txt> BRANCH=agent/claude/<topic>
+  It commits, merges origin/main only when needed, regenerates, runs the "No failed
+  PRs" gates (.claude/skills/coordinate/merging.md), pushes, runs make remote only
+  when a change feeds a check that reads private files or REMOTE=1 is given (otherwise
+  the PR opens as a draft and GitHub's check is the gate), and opens the PR. If it stops, fix what it names and run the same command again.
+  Never a local full ./tools/check.sh. Do NOT merge.
+Review fixes: collect them all and ship them in ONE make ready run; every push
+  restarts the ~7-minute GitHub check.
+Progress (required): append one line per milestone, blocker or failed check to
+  <scratchpad>/progress/<topic>.log, format "HH:MM <topic> step done/total ETA note"
+  (time from date +%H:%M). Interval for this job: <start and end only | every 3 min |
+  every 5 min>; with no milestone, write "still on step X, why, new ETA". Before a
+  long command (check.sh, make remote, a build), log it and its expected duration;
+  log again when it returns.
+Report: PR number, full head SHA, remote log path, files changed, checks and where
+  they ran, what was skipped, failed, left or not checked.
+```
