@@ -587,6 +587,7 @@ inputs = [
 # it reads every tracked .py and www .js (check_hand_tables.SCAN_GLOBS) and the CSV masters for their names
 # (hartlib.hand_tables.master_files; tools/audit/tests/test_check_hand_tables.py keeps the two equal)
 quiet_inputs = ["**/*.py", "www/**/*.js",
+  "docs/data/prototype_tracks.csv",
   "docs/wiring/lcos/lcos_signal_logic.csv",
   "docs/wiring/lcos/lcos_signal_plan_notes.csv",
   "jmri/layouts/hart/data/block_lengths.csv",
@@ -783,6 +784,7 @@ inputs = [
   { path = "jmri/layouts/hart/data/schematic/masts.csv", label = "refs", side = "check" },
   { path = "docs/wiring/lcos/lcos_signal_logic.csv", label = "rules", side = "check" },
   { path = "docs/wiring/lcos/lcos_signal_plan_notes.csv", label = "rules", side = "check" },
+  { path = "docs/data/prototype_tracks.csv", label = "rules; refers to the device master and archive_catalogue.csv", side = "check" },
 ]
 # the sidecars it lists (check_data.SCAN_GLOBS)
 quiet_inputs = ["**/*.columns.csv"]

@@ -120,23 +120,24 @@
       "wiki": "wiki/projects/ax-cleanup.md",
       "scores": [
         {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
-        {"date": "2026-11-28", "value": 8.3, "label": "after the follow-ups (#1404, #1405, #1407, #1413, #1414), refreshed 11:45 at 50a8b5ea"}
+        {"date": "2026-11-28", "value": 8.3, "label": "after the follow-ups (#1404, #1405, #1407, #1413, #1414), refreshed 11:45 at 50a8b5ea"},
+        {"date": "2026-11-28", "value": 8.5, "label": "after the AX round (#1419 to #1421, #1423, #1424), 13:00 at 27f1d76c"}
       ],
       "table": {
-        "columns": ["Area (28 Nov, 11:45)", "Score", "Measured"],
+        "columns": ["Area (28 Nov, 13:00)", "Score", "Measured"],
         "rows": [
-          ["Instructions", 8.5, "Root AGENTS.md 916 words; five folder AGENTS.md files 1,315 words, unchanged; no CLAUDE.md."],
-          ["Skills and agents", 8.5, "12 skills of 201 to 1,337 words; a growth ratchet stops any skill over 1,300 growing (#1413); the make land steps only in merging.md (1,228 words). dashboard is 1,337, over 1,300 after #1412 landed before the ratchet."],
-          ["Memory", 9.5, "21 files, 4,044 words; none over 400; hosts-and-network split into six one-fact files."],
-          ["Session start", 8, "orient.py --short 1.68 s, 20 lines (0.86 s before), on a checkout 18 commits behind; 2 Coordinator warnings and one stale claim from old worktrees."],
-          ["Shipping and merging", 8, "232 land, queue, triage, guard and housekeeping tests (155 before), 222 pass, 1 error that needs a git checkout. Today: the worktree sweep removed the coordinator's worktree while two land jobs ran from it; subagents cannot merge, so the coordinator resolved two conflicts; three agents hit their turn limit."],
-          ["Housekeeping", 7.5, "19 worktrees (17), 7 agent-a* (3), four of them live; 24 progress files, none older than a day."]
+          ["Instructions", 8.5, "Root AGENTS.md 916 words; five folder AGENTS.md 1,315 words, unchanged."],
+          ["Skills and agents", 9, "12 skills of 201 to 1,197 words, none over 1,300 (dashboard 1,337 to 1,197, #1419); merging.md 1,250 is the closest to the ratchet."],
+          ["Memory", 9.5, "21 files, 4,044 words, largest 385; unchanged."],
+          ["Session start", 8, "orient --short 1.47 s, 13 lines (1.68 s, 20), 1 warning from another session's monitor-lcos worktree; the sweep the hook waits for takes 5.6 to 6.0 s with a removal due."],
+          ["Shipping and merging", 8.5, "361 land, queue, guard, triage, housekeeping, worktree and sync-main tests pass (232). The sweep never removes a busy worktree and land jobs survive a removed checkout (#1423); subagents run make sync-main (#1420); --auto is blocked while the queue is live (#1421)."],
+          ["Housekeeping", 7.5, "21 worktrees, 9 agent-a: 4 of hart-04's live lanes, 2 in the 30-minute grace, 1 due, 2 merged with only an untracked PR-body draft (hart-4e and hart-54, an owner call). The coordinator released its own 5."]
         ]
       },
       "notes": [
-        "Refreshed in place 2026-11-28 11:45 at 50a8b5ea by a repo-auditor after the follow-ups. Still 8.3: Skills and agents rose 7.5 to 8.5 and Memory 9 to 9.5; Session start, Shipping and Housekeeping fell half a point each.",
-        "Held back: SessionStart and make land-wait not timed; the guard fixes were checked by their tests, not reproduced.",
-        "Next: stop the worktree sweep removing a worktree a land job or coordinator runs from; trim dashboard under 1,300; a way for subagents to merge origin/main or a coordinator merge step; briefs sized under the turn limit."
+        "Rescored at 13:00 on 27f1d76c by a repo-auditor after the AX round; 8.3 to 8.5 adds a same-day point (owner: a higher same-day score adds a point). Skills and agents rose to 9 and Shipping to 8.5.",
+        "The main checkout was 24 commits behind main, so new sessions ran the old hooks; it was fast-forwarded at 13:05. Keeping it current is on the next list.",
+        "Next: keep the main checkout current after merges; split worktrees.py (792 of 800 lines); clear the stale monitor-lcos Coordinator line and the ux-round claim copies; the owner's call on two merged worktrees that hold only PR-body drafts."
       ]
     }
   ],

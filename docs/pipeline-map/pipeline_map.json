@@ -513,6 +513,15 @@
    "path": "docs/data/entities.csv"
   },
   {
+   "id": "docs/data/prototype_tracks.csv",
+   "label": "prototype_tracks.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "website",
+   "desc": "The Neville Island tracks as the railroad's diagram (archive item restored-img-5437) draws them, each with the layout track it became or unsure (ADR-039 master; sidecar prototype_tracks.columns.csv).",
+   "path": "docs/data/prototype_tracks.csv"
+  },
+  {
    "id": "tools/audit/habits_baseline.json",
    "label": "habits_baseline.json",
    "kind": "structured",
@@ -12053,6 +12062,13 @@
    "from": "jmri/layouts/hart/data/schematic/label_track_keys.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "docs/data/prototype_tracks.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules; refers to the device master and archive_catalogue.csv",
    "side": "check",
    "gen": "manifest"
   },

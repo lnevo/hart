@@ -48,7 +48,7 @@ Items inside a cell are separated by `;`, so the file needs no quoting
 
 - [README.md](data/README.md): Items inside a cell are separated by `;`, so the file needs no quoting
 - [sidecars.md](data/sidecars.md): A sidecar `<name>.columns.csv` sits beside a master CSV, describes each of its columns, and gives the rules `tools/ops/check_data.py` checks it against
-- Other files: [entities.csv](data/entities.csv)
+- Other files: [entities.csv](data/entities.csv), [prototype_tracks.columns.csv](data/prototype_tracks.columns.csv), [prototype_tracks.csv](data/prototype_tracks.csv)
 
 ## hosts
 
