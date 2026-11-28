@@ -8,7 +8,7 @@ Fixes from the first Website UX card ([report-cards](../report-cards.md#website-
 ## Owner's choices (2026-11-28)
 
 - The crew hub is **Crew sheets** in the nav, its title and the home page. `docs/` stays Publications.
-- ~~The five section links show inline in the header at 980 px and wider.~~ Undone on 2026-11-28 08:40: the menu button shows at every width ([follow-ups](followups-handoff.md)).
+- ~~The five section links show inline in the header at 980 px and wider.~~ Undone on 2026-11-28 08:40: the menu button shows at every width and opens the full list; the header has no section links, and Crew sheets is not a header link ([follow-ups](followups-handoff.md)).
 - Route 23 keeps "across Neville Island" (owner, 2026-11-28 08:40).
 - The home page keeps both the hero buttons and the door cards' Explore buttons. Do not flag the repeat again.
 - The parked guides leave the Operations menu; their pages stay up by link.

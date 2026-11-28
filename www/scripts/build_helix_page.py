@@ -117,11 +117,16 @@ def listed_files() -> set[str]:
     return listed
 
 
+def group_id(group: str) -> str:
+    """The anchor of an STL index group's heading row, for the jump list."""
+    return re.sub(r'[^a-z0-9]+', '-', group.lower()).strip('-')
+
+
 def stl_rows() -> list[str]:
     """The STL index's table rows: a heading row per group, then a row per file with its part's script and note."""
     rows_html = []
     for group, rows in PARTS:
-        rows_html.append(f'<tr class="grp"><th colspan="5">{group}</th></tr>')
+        rows_html.append(f'<tr class="grp" id="{group_id(group)}"><th colspan="5">{group}</th></tr>')
         for row in rows:
             cells = []
             for f in row.files:
@@ -166,13 +171,21 @@ def index_page(head: str, rows_html: list[str], n_files: int) -> str:
     plan_kb = size((DOCS / PLAN).stat().st_size)
     tmpl_kb = size((DOCS / 'lap_screw_template.pdf').stat().st_size)
     obs = ', '.join(f'<code>{f}</code>' for f in OBSOLETE)
+    jump = ''.join(f'\n          <li><a href="#{group_id(g)}">{g}</a></li>' for g, _ in PARTS)
     return head.replace('{{DESC}}', 'Neville Island helix construction plan and printed fixtures: the 13-page plan PDF, the half-lap screw template and the design handoff.').replace('{{TITLE}}', 'Neville Island helix').replace('{{PAGE}}', 'helix').replace('{{BODY}}', f'''
     <div class="page-head">
       <h1>Neville Island helix</h1>
       <p class="muted">Construction plan and the printed fixtures for the 26 / 31.75 in helix · updated 15 October 2026</p>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#instructions">Instructions</a></li>
+          <li><a href="#fixtures">Printed fixtures</a></li>{jump}
+        </ul>
+      </nav>
     </div>
     <div class="guide-body helix-wrap prose">
-      <h2>Instructions</h2>
+      <h2 id="instructions">Instructions</h2>
       <div class="card-grid">
         <a class="card" href="files/{PLAN}"><h3>Construction plan (PDF)</h3>
           <p>13 pages, {plan_kb}. Frames, braces, bracket elevations, roadbed cut sheets, build sequence, diagonal bracing. <strong>Page 13: half-lap screw template.</strong></p></a>
@@ -182,10 +195,10 @@ def index_page(head: str, rows_html: list[str], n_files: int) -> str:
           <p>Design rationale, alternatives considered, and formulas behind the locked plan.</p></a>
       </div>
 
-      <h2>Printed fixtures (STL index)</h2>
+      <h2 id="fixtures">Printed fixtures (STL index)</h2>
       <p>{n_files} files, all modelled in millimetres and checked as watertight single bodies. Extents are the bounding box as exported (X × Y × Z). Unless a part is marked <em>tested</em>, it has only been verified in software.</p>
       <p>Printing: Creality Print 7.3, 260 mm bed. Templates print router face down, 2–3 walls, 10–15% infill, no supports. For the 3MF files, if the modifier doesn't come in, import the body and its <code>_CORE100</code> STL together as one object, set the core to Modifier, and give it 100% infill.</p>
-      <div class="table-wrap">
+      <div class="table-wrap" role="region" aria-label="STL index" tabindex="0">
         <table class="roster stl-index">
           <thead><tr><th>File</th><th>Size</th><th>Extents</th><th>Script</th><th>Notes</th></tr></thead>
           <tbody>
