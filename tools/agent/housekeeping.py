@@ -11,7 +11,9 @@
 1. `tools/agent/worktrees.py sweep` with `--keep` for the folder it runs from and for every worktree whose lock
    still binds (worktrees.lock_held: its session runs, or it changed within LOCK_IDLE; of the repo and of each
    checked-out submodule), so a worktree a live session holds is never touched; a dead session's lock is judged by
-   the sweep's own rule. The sweep never removes the main checkout or a worktree with changes, and keeps a
+   the sweep's own rule. A Claude Code agent worktree (worktree_busy.is_agent_lock) is left to the sweep's rule even
+   under a live lock: the sweep removes it once its PR is merged, it is clean and nothing runs in it, and keeps it
+   otherwise. The sweep also keeps any worktree a live process or land ticket uses (worktree_busy.py). The sweep never removes the main checkout or a worktree with changes, and keeps a
    just-merged one for its 30-minute grace (a later hourly run takes it).
 2. `tools/agent/progress_prune.py`.
 3. The branch prune: `git fetch -q origin main` (it moves only origin/main), then `git branch -d` for each local
@@ -47,6 +49,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
+from worktree_busy import is_agent_lock  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "com.hartrailroad.housekeeping"
@@ -74,12 +77,16 @@ class BranchPlan:
 
 
 def locked_paths(repo: Path) -> list[str]:
-    """Every worktree of `repo` and of its checked-out submodules whose lock still binds (lock_held)."""
+    """Every worktree of `repo` and of its checked-out submodules whose lock still binds (lock_held), agent
+    worktrees left out (the sweep judges their locks)."""
+    def held(t: Worktree) -> bool:
+        return lock_held(t) and not is_agent_lock(t.path, t.lock_reason)
+
     trees: list[Worktree] = worktrees(repo)
-    found = [t.path for t in trees if lock_held(t)]
+    found = [t.path for t in trees if held(t)]
     for sub in submodule_repos(trees[0].path) if trees else []:
         try:
-            found += [t.path for t in worktrees(sub) if lock_held(t)]
+            found += [t.path for t in worktrees(sub) if held(t)]
         except GitCommandError:
             continue  # the sweep reports a broken submodule and leaves it alone
     return found

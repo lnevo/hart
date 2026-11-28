@@ -40,7 +40,8 @@ class Tickets(unittest.TestCase):
         q = queue(self.root)
         one, two = q.take(11, "hart-a"), q.take(12, "hart-b")
         self.assertEqual((1, 2), (one.number, two.number))
-        self.assertEqual({"pid": os.getpid(), "pr": 12, "session": "hart-b", "state": "queued", "head_since": None},
+        self.assertEqual({"pid": os.getpid(), "pr": 12, "session": "hart-b", "state": "queued", "head_since": None,
+                          "checkout": str(Q.ROOT)},
                          {k: v for k, v in json.loads(two.path.read_text()).items() if k not in ("since", "token")})
         self.assertNotEqual(one.token, two.token)
         q.release(one)
