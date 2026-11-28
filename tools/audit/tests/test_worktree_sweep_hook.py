@@ -1,10 +1,12 @@
 """.claude/hooks/worktree_sweep.py: the sweep's and the progress prune's lines become one summary line in the
 session context and go in full to a log; a sweep that fails, cannot start or runs out of time is one line too, and
 the memory folder check gives at most one warning line. Fake tools/agent/ scripts stand in for the sweep and the
-prune."""
+prune. is_merge decides whether a Bash call was a merge."""
 from __future__ import annotations
 
 import importlib.util
+import io
+import json
 import os
 import sys
 import tempfile
@@ -29,6 +31,48 @@ def _load(name: str, path: Path) -> ModuleType:
 
 
 HOOK = _load("worktree_sweep_hook_test", ROOT / ".claude/hooks/worktree_sweep.py")
+
+
+class IsMerge(unittest.TestCase):
+    """Only gh as the command word with pr merge as its arguments counts, not the words inside an argument."""
+
+    def test_a_real_merge_matches(self) -> None:
+        for command in ("gh pr merge 12", "cd x && gh pr merge --squash 12", "git fetch; gh pr merge 3",
+                        "ls\ngh pr merge 4", "GH_REPO=a/b gh pr merge 5 | tee log", "(gh pr merge 6)",
+                        "/opt/homebrew/bin/gh pr merge 7"):
+            with self.subTest(command=command):
+                self.assertTrue(HOOK.is_merge(command))
+
+    def test_the_words_inside_an_argument_do_not_match(self) -> None:
+        for command in ('grep "gh pr merge" log', "echo 'gh pr merge'", "cd x && grep -n 'a; gh pr merge' f",
+                        "gh pr view 12", "gh pr", "python3 -c 'print(1)\ngh pr merge 1'", ""):
+            with self.subTest(command=command):
+                self.assertFalse(HOOK.is_merge(command))
+
+    def test_unbalanced_quotes_fall_back_to_the_pattern(self) -> None:
+        self.assertTrue(HOOK.is_merge("gh pr merge 12 --body 'it's"))
+        self.assertFalse(HOOK.is_merge("echo 'gh pr merge"))
+
+
+class MainAfterABashCall(unittest.TestCase):
+    """After a Bash call the hook sweeps only when the command was a merge."""
+
+    def run_main(self, command: str) -> tuple[mock.MagicMock, str]:
+        event = {"hook_event_name": "PostToolUse", "tool_input": {"command": command}, "cwd": "/nowhere"}
+        out = io.StringIO()
+        with mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])) as sweep, \
+                mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))), mock.patch.object(sys, "stdout", out):
+            self.assertEqual(HOOK.main(), 0)
+        return sweep, out.getvalue()
+
+    def test_a_merge_sweeps(self) -> None:
+        sweep, _ = self.run_main("cd x && gh pr merge --squash 12")
+        sweep.assert_called_once()
+
+    def test_a_quoted_pattern_does_not_sweep_or_print(self) -> None:
+        sweep, out = self.run_main('grep "gh pr merge" log')
+        sweep.assert_not_called()
+        self.assertEqual(out, "")
 
 
 class SweepLines(unittest.TestCase):
