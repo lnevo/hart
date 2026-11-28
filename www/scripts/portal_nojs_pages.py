@@ -179,7 +179,7 @@ class Lineage:
         out = []
         for i, l in enumerate(lanes):
             out.append(self.lane(l, i, merge))
-            if i == last:
+            if merge and i == last:
                 out.append(self.merge_block(merge, lanes))
         return "".join(out)
 
@@ -209,7 +209,8 @@ def render_lineage(text: str, data: dict, base: str = "../") -> str | None:
     new = text
     if data.get("title"):
         new = _set_text(new, "lin-title", data["title"])
-    paras = data.get("lede") if isinstance(data.get("lede"), list) else [data.get("lede") or ""]
+    lede = data.get("lede")
+    paras: list = lede if isinstance(lede, list) else [lede or ""]
     new = _set_text(new, "lin-lede", paras[0] if paras else "")
     if len(paras) > 1:
         extra = "".join(f'<p class="section-note" data-lede>{esc(p)}</p>' for p in paras[1:])
