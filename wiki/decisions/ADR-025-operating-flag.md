@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-18 (recorded 2026-11-19)
 - **Deciders:** lnevo
-- **Amended:** 2026-11-23: the layout deploy scripts check the flag themselves (below).
+- **Amended:** 2026-11-23: the layout deploy scripts check the flag themselves (below). 2026-11-28: speed-matching runs and the on-duty dispatcher may command turnouts through JMRI (below).
 
 ## Context
 
@@ -46,3 +46,21 @@ An architecture review found the flag stopped only agent commands, so a deploy r
 - `--dry-run`, `--check-only`, `--stage-only` and the Mac-only install stay open.
 - `pi_quit_panelpro.sh`, `pi_start_panelpro.sh`, `pi_sts_update.sh` and ssh commands stay guarded by the hook only.
 - Tests: `tools/hosts/tests/test_operating.py` and `OperatingFlagRefusal` in `tools/hosts/tests/test_deploy_gates.py`.
+
+## Amendment 2026-11-28: turnout commands by speed matching and the dispatcher
+
+The owner (2026-11-28) allows two jobs to command turnouts, an exception to the rule in `AGENTS.md` that field turnouts are the owner's:
+
+- **Speed-matching runs:** a running speed-matching job may line the switches its route needs, so the owner no longer lines them by hand.
+- **The AI dispatcher, stage 4** ([future directions](../projects/future-directions.md), plan F): it may line routes once stages 1 to 3 have proven out.
+
+Scope and conditions, each time a turnout is commanded:
+
+1. Any level: main and upper (virtual JMRI turnouts, ADR-028) and staging (field turnouts).
+2. Through JMRI only: the JMRI JSON server or CATS sets the turnout, so its interlocking and Signal Mast Logic stay in charge. No agent, script or test publishes to MQTT itself; that rule in `AGENTS.md` is unchanged, and the guard hook still blocks a `track/cmd` publish.
+3. The operating flag is set. For the dispatcher the flag is not enough, since it is a deploy guard: the dispatcher service must also be on duty, started and put on duty by the owner.
+4. Never under an occupied block: the tool reads the turnout's block from JMRI just before the command and refuses if a train occupies it.
+5. Logged: every command goes in the job's log or the dispatcher's train sheet with the time, the turnout, the position and the reason.
+
+Neither job does this yet: the speed-matching tools still print the line-up for the owner, and the dispatcher has not started stage 1. The code that commands turnouts carries a test for each condition above.
+
