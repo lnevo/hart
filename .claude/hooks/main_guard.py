@@ -366,14 +366,15 @@ WORKTREE_TOOL = os.path.join("tools", "agent", "worktrees.py")
 NEW_WORKTREE = "python3 tools/agent/worktrees.py new <topic> (make wt TOPIC=<topic>)"
 
 
+def common_dir(path: str) -> str:
+    """The real git common dir of `path` (git may print it relative to `path`), shared by linked worktrees, or ""."""
+    return os.path.realpath(os.path.join(path, c)) if (c := git(path, "rev-parse", "--git-common-dir")) else ""
+
+
 def main_checkout(target: str) -> bool:
     """True when `target` is in the main checkout (not a worktree) of a repo using agent worktrees."""
-    git_dir = git(target, "rev-parse", "--absolute-git-dir")
-    common = git(target, "rev-parse", "--git-common-dir")  # relative to target on some gits
-    if not git_dir or not common:
-        return False
-    common = os.path.join(target, common) if not os.path.isabs(common) else common
-    if os.path.realpath(git_dir) != os.path.realpath(common):
+    git_dir, common = git(target, "rev-parse", "--absolute-git-dir"), common_dir(target)
+    if not git_dir or os.path.realpath(git_dir) != common:
         return False
     top = git(target, "rev-parse", "--show-toplevel")
     return bool(top) and os.path.exists(os.path.join(top, WORKTREE_TOOL))
@@ -397,27 +398,9 @@ def switch_problem(target: str, sub: str, args: Sequence[str]) -> str | None:
     return f"a {sub} to {names[0]}"
 
 
-def common_dir(path: str) -> str:
-    """The real path of the git common dir for `path`, shared by a checkout and its linked worktrees, or ""."""
-    common = git(path, "rev-parse", "--git-common-dir")  # relative to path on some gits
-    return os.path.realpath(os.path.join(path, common)) if common else ""
-
-
 def in_project(target: str, project: str) -> bool:
-    """False when `target` is in a different repo from `project` (a submodule or another clone).
-
-    A linked worktree of `project` shares its git common dir, so it counts as the project.
-    """
-    if not project:
-        return True
-    target_common = common_dir(target)
-    if not target_common:
-        return True
-    project_common = common_dir(project)
-    if project_common:
-        return target_common == project_common
-    top = git(target, "rev-parse", "--show-toplevel")  # project is not a repo: compare top levels
-    return not (top and os.path.realpath(top) != os.path.realpath(project))
+    """False when `target` is in another repo (a submodule or clone); a linked worktree shares its git common dir."""
+    return not (project and (mine := common_dir(target)) and (theirs := common_dir(project)) and mine != theirs)
 
 
 def on_main(target: str, branched: bool) -> bool:
