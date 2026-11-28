@@ -397,10 +397,27 @@ def switch_problem(target: str, sub: str, args: Sequence[str]) -> str | None:
     return f"a {sub} to {names[0]}"
 
 
+def common_dir(path: str) -> str:
+    """The real path of the git common dir for `path`, shared by a checkout and its linked worktrees, or ""."""
+    common = git(path, "rev-parse", "--git-common-dir")  # relative to path on some gits
+    return os.path.realpath(os.path.join(path, common)) if common else ""
+
+
 def in_project(target: str, project: str) -> bool:
-    """False when `target` is in a different repo from `project` (a submodule or another clone)."""
-    top = git(target, "rev-parse", "--show-toplevel")
-    return not (top and project and os.path.realpath(top) != os.path.realpath(project))
+    """False when `target` is in a different repo from `project` (a submodule or another clone).
+
+    A linked worktree of `project` shares its git common dir, so it counts as the project.
+    """
+    if not project:
+        return True
+    target_common = common_dir(target)
+    if not target_common:
+        return True
+    project_common = common_dir(project)
+    if project_common:
+        return target_common == project_common
+    top = git(target, "rev-parse", "--show-toplevel")  # project is not a repo: compare top levels
+    return not (top and os.path.realpath(top) != os.path.realpath(project))
 
 
 def on_main(target: str, branched: bool) -> bool:
