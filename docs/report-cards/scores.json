@@ -119,9 +119,10 @@
       "what": "How sessions and subagents work in the repo: memory, session start, skills, shipping and merging.",
       "wiki": "wiki/projects/ax-cleanup.md",
       "scores": [
+        {"date": "2026-11-25", "value": 6.1, "label": "before the AX round, inferred on 11-28 at 21ed847c0"},
+        {"date": "2026-11-25", "value": 7.0, "label": "after the AX round (#1104 to #1107, #1109), inferred on 11-28 at a7273fd81"},
         {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
-        {"date": "2026-11-28", "value": 8.3, "label": "after the follow-ups (#1404, #1405, #1407, #1413, #1414), refreshed 11:45 at 50a8b5ea"},
-        {"date": "2026-11-28", "value": 8.5, "label": "after the AX round (#1419 to #1421, #1423, #1424), 13:00 at 27f1d76c"}
+        {"date": "2026-11-28", "value": 8.5, "label": "after the follow-ups (#1404, #1405, #1407, #1413, #1414) and the AX round (#1419 to #1421, #1423, #1424), 13:00 at 27f1d76c; the day's 8.3 is in the wiki (owner exception)"}
       ],
       "table": {
         "columns": ["Area (28 Nov, 13:00)", "Score", "Measured"],
@@ -135,7 +136,7 @@
         ]
       },
       "notes": [
-        "Rescored at 13:00 on 27f1d76c by a repo-auditor after the AX round; 8.3 to 8.5 adds a same-day point (owner: a higher same-day score adds a point). Skills and agents rose to 9 and Shipping to 8.5.",
+        "Rescored at 13:00 on 27f1d76c by a repo-auditor after the AX round; the day's 11:45 point of 8.3 was taken off the chart, an exception for this card (owner, 2026-11-28). Skills and agents rose to 9 and Shipping to 8.5.",
         "The main checkout was 24 commits behind main, so new sessions ran the old hooks; it was fast-forwarded at 13:05. Keeping it current is on the next list.",
         "Next: keep the main checkout current after merges; split worktrees.py (792 of 800 lines); clear the stale monitor-lcos Coordinator line and the ux-round claim copies; the owner's call on two merged worktrees that hold only PR-body drafts."
       ]
@@ -146,7 +147,6 @@
      "text": "Showcase railroad built with the Operations Pro plugin: cases, faults, a fresh-session behaviour check, a recheck and known limits."},
     {"date": "2026-11-02", "title": "Railroad Plugin Scorecard", "link": "https://claude.ai/artifact/5fq6t6KN5RE5ez8ND1NPNQ",
      "text": "The same plugin on this layout: build stages, a nine-job ordered session on copies, faults, hand steps, decisions and lessons."},
-    {"date": "2026-11-25", "title": "Agent experience round", "text": "Allow rules, memory 53 to 32 files, make orient and claims, ruff F rules (#1104 to #1107). No score."},
     {"date": "2026-11-25", "title": "Data review", "text": "Seven priorities for a long-term data plan; ADR-039 took them on. No score."}
   ],
   "dashboards": [

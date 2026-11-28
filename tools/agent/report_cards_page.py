@@ -8,6 +8,11 @@
 `check` validates docs/report-cards/scores.json. `slippage` prints each category's latest score
 against the one before it and exits 1 when any category went down.
 
+Every score shows as a letter with + or -. A 4-point score takes the grade-point
+cutoffs (A 4.0, A- 3.7, B+ 3.3, B 3.0 ...); a 10-point score takes the school percent cutoffs
+(A 9.3, A- 9.0, B+ 8.7, B 8.3 ...). Under the lowest cutoff is F. `build` writes each score's
+letter into cards.json as `grade`, and a target's as `targetGrade`.
+
 `build` writes OUT/index.html (the report-cards skill's template), OUT/cards.json (the scores master)
 and OUT/dash.json (one record per dashboard in the master). DIR holds the ArtifactData `out_dir`
 copies of each dashboard's store, DIR/<store>/{lanes,events,samples}/<doc>.json, where <store> is the
@@ -36,6 +41,11 @@ STAMP = re.compile(r"^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$")
 WAVE_ID = re.compile(r"^e?(\d)-")
 CATEGORY_KEYS = {"id", "title", "scale", "what", "wiki", "scores"}
 DASHBOARD_KEYS = {"id", "title", "start", "store", "link", "wiki", "summary"}
+LETTERS = ("A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-")
+CUTOFFS = {
+    4: (4.0, 3.7, 3.3, 3.0, 2.7, 2.3, 2.0, 1.7, 1.3, 1.0, 0.7),
+    10: (9.3, 9.0, 8.7, 8.3, 8.0, 7.7, 7.3, 7.0, 6.7, 6.3, 6.0),
+}
 
 
 class CardsError(Exception):
@@ -68,6 +78,23 @@ class Dashboard:
     prs: list[int] = field(default_factory=list)
 
 
+def letter(value: float, scale: int) -> str:
+    """The letter grade, with + or -, of a score on a 4-point or 10-point scale."""
+    for grade, cut in zip(LETTERS, CUTOFFS[scale]):
+        if value >= cut - 1e-9:
+            return grade
+    return "F"
+
+
+def add_grades(data: dict[str, Any]) -> None:
+    """Write each score's letter as `grade`, and a target's as `targetGrade`, for the page."""
+    for cat in data["categories"]:
+        for score in cat["scores"]:
+            score["grade"] = letter(score["value"], cat["scale"])
+        if isinstance(cat.get("target"), (int, float)):
+            cat["targetGrade"] = letter(cat["target"], cat["scale"])
+
+
 def load_scores(path: Path = SCORES) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text())
@@ -84,6 +111,8 @@ def validate(data: dict[str, Any]) -> None:
         missing = CATEGORY_KEYS - cat.keys()
         if missing:
             raise CardsError(f"category {cat.get('id', '?')}: missing {sorted(missing)}")
+        if cat["scale"] not in CUTOFFS:
+            raise CardsError(f"category {cat['id']}: scale {cat['scale']!r} is not one of {sorted(CUTOFFS)}")
         if cat["id"] in seen:
             raise CardsError(f"category {cat['id']}: id used twice")
         seen.add(cat["id"])
@@ -196,6 +225,10 @@ def build_dashboard(entry: dict[str, Any], dumps: Path, merged: list[dict[str, A
     return dash
 
 
+def shown(score: dict[str, Any], cat: dict[str, Any]) -> str:
+    return f"{letter(score['value'], cat['scale'])} ({score['value']})"
+
+
 def slippage(data: dict[str, Any]) -> list[str]:
     """One line per category: latest score, the one before and the change; a drop starts with SLIP."""
     lines = []
@@ -203,13 +236,13 @@ def slippage(data: dict[str, Any]) -> list[str]:
         scores = cat["scores"]
         now = scores[-1]
         if len(scores) == 1:
-            lines.append(f"{cat['title']}: {now['value']} on {now['date']} (first score)")
+            lines.append(f"{cat['title']}: {shown(now, cat)} on {now['date']} (first score)")
             continue
         before = scores[-2]
         delta = round(now["value"] - before["value"], 3)
         mark = "SLIP " if delta < 0 else ""
-        lines.append(f"{mark}{cat['title']}: {now['value']} on {now['date']}, "
-                     f"{before['value']} on {before['date']} ({delta:+g})")
+        lines.append(f"{mark}{cat['title']}: {shown(now, cat)} on {now['date']}, "
+                     f"{shown(before, cat)} on {before['date']} ({delta:+g})")
     return lines
 
 
@@ -223,6 +256,7 @@ def build(dumps: Path, merged_file: Path, out: Path, scores: Path = SCORES, temp
     zone = tz or datetime.now(timezone.utc).astimezone().tzinfo or timezone.utc
     dashes = [build_dashboard(entry, dumps, merged, zone) for entry in data.get("dashboards", [])]
     dashes.sort(key=lambda d: d.start)
+    add_grades(data)
     out.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(template, out / "index.html")
     (out / "cards.json").write_text(json.dumps(data, separators=(",", ":")))
