@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Ship a lane's work from its worktree: commit, merge main when the rule says so, check, push, remote run, PR.
 
-    make ready FILES="a.py b.md" MSG="fix(x): what changed" [TITLE="..."] [BODY="..." | BODY_FILE=path]
-               [BRANCH=agent/claude/<topic>] [REMOTE=1]
+    make ready FILES="a.py b.md" MSG="fix(x): what changed" | MSG_FILE=path [TITLE="..."]
+               [BODY="..." | BODY_FILE=path] [BRANCH=agent/claude/<topic>] [REMOTE=1]
 
 Run at the top of an agent worktree (under the main checkout's .claude/worktrees/) on an `agent/claude/*` branch.
 Each step stops the run with a message when it fails:
 
 1. Refuse the main checkout, a worktree elsewhere, a subfolder, `main` and any branch not named `agent/claude/*`.
    BRANCH= renames an isolation worktree's `worktree-agent-*` branch to that name first (a subagent cannot rename
-   it itself). With no PR open yet, the PR title and body are checked here, before the long steps; BODY_FILE is a
-   .md or .txt file inside the worktree or the temp folders, never a private file.
+   it itself). The PR title and body are checked here, before the long steps; BODY_FILE and MSG_FILE (a commit
+   message with more than one line) are .md or .txt files inside the worktree or the temp folders, never private.
 2. Stage the named FILES (never `git add -A`; no directories, no .env.local, credentials or tools/cats/src-repo/)
-   and commit them with MSG and the attribution lines. A named file with no change that the branch already commits
+   and commit them with MSG and the attribution lines (the session line from the environment, see below). A named file with no change that the branch already commits
    (a rerun after a later step failed) is skipped, so the same command runs again after a fix.
 3. `git fetch origin`, then merge `origin/main` only when main changed a file the branch touches since the merge
    base (the Merge rule in the handoff skill). The merge is local, so the merge drivers in .gitattributes run. A
@@ -28,13 +28,17 @@ Each step stops the run with a message when it fails:
    output in a log file named after the branch and head (LOG_DIR) and must end ALL PASSED. Any other full change
    skips it: GitHub's check is the gate, and the PR opens as a draft that `make land` marks ready once that check
    passed.
-8. Open the PR with TITLE (default: MSG's first line) and BODY or BODY_FILE plus the attribution footer, or print
-   the open one; print its number, the full head SHA, the gate and the remote log path.
+8. Open the PR with TITLE (default: MSG's first line) and BODY or BODY_FILE plus the attribution footer. When the
+   branch's PR is open already, print it, and with BODY or BODY_FILE replace its description (review fixes pushed
+   to the same PR); the title stays. Print the number, the full head SHA, the gate and the remote log path.
 
-It never merges a PR, deploys or touches a layout host: gh is called only for `pr view` and `pr create` (GH_ALLOWED),
-and git pushes only HEAD to the branch's own name. The attribution lines come from the JSON file named by
-HART_READY_ATTRIBUTION, else .claude/ready-attribution.json in the main checkout (gitignored; the coordinator writes
-it): {"commit": [lines], "pr": [lines]}. The subagent guard sees only the `make ready` command line, not the git and
+It never merges a PR, deploys or touches a layout host: gh is called only for `pr view`, `pr create` and `pr edit
+<number of this branch's PR> --body-file` (GH_ALLOWED), and git pushes only HEAD to the branch's own name. The
+attribution lines come from the JSON file named by HART_READY_ATTRIBUTION, else .claude/ready-attribution.json in
+the main checkout (gitignored; the coordinator writes it): {"commit": [lines], "pr": [lines]}. Claude Code sets
+CLAUDE_CODE_BRIDGE_SESSION_ID in the coordinator's environment, and a subagent inherits it; when it is set, it
+replaces every session_<id> in those lines, so a file left from another session gives the right trailer. The run
+prints the session it uses and where it came from. The subagent guard sees only the `make ready` command line, not the git and
 gh calls this script makes as child processes, so the script holds the rules those calls need: the place and branch
 rule, the file rule, the push rule, the gh allowlist and the private-name check on MSG, TITLE and the body.
 """
@@ -68,7 +72,9 @@ MAP = "docs/pipeline-map/pipeline_map.json"
 DOCS_INDEX = "docs/INDEX.md"
 FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
 FORBIDDEN_PREFIX = "tools/cats/src-repo"
-GH_ALLOWED = {("pr", "view"), ("pr", "create")}
+GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit")}
+SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"      # Claude Code's claude.ai session, inherited by subagents
+SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 PRIVATE_GATE = ("tools/ci/changed_kind.py", "--git", "--private")
 DRAFT_NOTE = ("GitHub's check is the gate: no changed path feeds a check step that reads private files, so `make "
               "ready` ran no `make remote` and opened this PR as a draft; `make land` marks it ready once `check` "
@@ -118,6 +124,7 @@ class Request:
 class Attribution:
     commit: tuple[str, ...]
     pr: tuple[str, ...]
+    source: str = ""        # one line: the session the lines name and where it came from
 
 
 @dataclass(frozen=True)
@@ -128,6 +135,7 @@ class Shipped:
     log: Path | None
     gate: str = ""          # the gate's one line: why make remote ran or did not
     draft: bool = False
+    body_updated: bool = False      # an open PR's description was replaced with BODY or BODY_FILE
 
 
 class PrView(NamedTuple):
@@ -135,6 +143,8 @@ class PrView(NamedTuple):
     number: int
     url: str
     state: str
+    head: str = ""          # headRefName: the PR's branch
+    draft: bool = False
 
 
 GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
@@ -187,9 +197,14 @@ class Tools:
     say: Callable[[str], None] = field(default=say_line)
 
     def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
-        """gh, for `pr view` and `pr create` only: this script never merges, closes or edits a PR."""
+        """gh, for `pr view`, `pr create` and `pr edit <number> --body-file <file>` only: this script never merges,
+        closes, retitles or comments on a PR. update_body passes only the number of the branch's own PR."""
         if tuple(args[:2]) not in GH_ALLOWED:
             raise ReadyError(f"make ready does not run gh {shlex.join(args[:2])}")
+        if tuple(args[:2]) == ("pr", "edit") and not (len(args) == 5 and args[2].isdigit()
+                                                     and args[3] == "--body-file"):
+            raise ReadyError(f"make ready runs gh pr edit only as `pr edit <number> --body-file <file>`: "
+                             f"{shlex.join(args)}")
         return self.gh_run(repo, args)
 
 
@@ -280,20 +295,20 @@ def file_problem(repo: Path, path: str) -> str:
     return ""
 
 
-def read_body_file(repo: Path, path: str) -> str:
-    """The PR body from BODY_FILE: a .md or .txt file inside the worktree or the temp folders, never a private
-    file, since the body is published on a public PR."""
+def read_body_file(repo: Path, path: str, what: str = "BODY_FILE") -> str:
+    """The text of BODY_FILE (the PR body) or MSG_FILE (the commit message): a .md or .txt file inside the worktree
+    or the temp folders, never a private file, since both are published."""
     resolved = Path(path).expanduser().resolve()
     roots = [repo.resolve(), *{Path(t).resolve() for t in (tempfile.gettempdir(), "/tmp", "/private/tmp")}]
     if not any(resolved.is_relative_to(r) for r in roots):
-        raise ReadyError(f"BODY_FILE {path}: outside the worktree and the temp folders")
+        raise ReadyError(f"{what} {path}: outside the worktree and the temp folders")
     name = resolved.name
     if resolved.suffix not in BODY_SUFFIXES or name in FORBIDDEN_NAMES or name.startswith(".env"):
-        raise ReadyError(f"BODY_FILE {path}: the PR body is a {' or '.join(BODY_SUFFIXES)} file, never a private one")
+        raise ReadyError(f"{what} {path}: it is a {' or '.join(BODY_SUFFIXES)} file, never a private one")
     try:
         return resolved.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        raise ReadyError(f"BODY_FILE {path}: cannot read: {exc}") from exc
+        raise ReadyError(f"{what} {path}: cannot read: {exc}") from exc
 
 
 def private_name_check(repo: Path) -> Callable[[str], bool]:
@@ -323,7 +338,27 @@ def read_attribution(repo: Path) -> Attribution:
         if not (isinstance(value, list) and value and all(isinstance(v, str) for v in value)):
             raise ReadyError(f"{path}: {key!r} must be a list of lines")
         found[key] = tuple(value)
-    return Attribution(found["commit"], found["pr"])
+    return with_session(Attribution(found["commit"], found["pr"]), path, os.environ.get(SESSION_ENV, ""))
+
+
+def with_session(attribution: Attribution, path: Path, env_session: str) -> Attribution:
+    """The lines with every session_<id> set to `env_session` (CLAUDE_CODE_BRIDGE_SESSION_ID) when that is a session
+    id; `source` says which session the lines name and where it came from, so a stale file shows in the run."""
+    named = sorted(set(SESSION_ID.findall("\n".join(attribution.commit + attribution.pr))))
+    in_file = ", ".join(named) or "no session id"
+    if not SESSION_ID.fullmatch(env_session):
+        note = f"{SESSION_ENV} holds no session id" if env_session else f"{SESSION_ENV} is not set"
+        return Attribution(attribution.commit, attribution.pr,
+                           f"attribution: {in_file} from {path} ({note}; check it is this session's)")
+    if named in ([env_session], []):
+        return Attribution(attribution.commit, attribution.pr,
+                           f"attribution: {in_file} from {path}, the session {SESSION_ENV} names")
+
+    def fix(lines: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(SESSION_ID.sub(env_session, line) for line in lines)
+
+    return Attribution(fix(attribution.commit), fix(attribution.pr),
+                       f"attribution: {env_session} from {SESSION_ENV}; {path} names {in_file}, which is stale")
 
 
 def commit(repo: Path, paths: Sequence[str], message: str, attribution: Attribution) -> None:
@@ -408,21 +443,29 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
 
 
 def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
-    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state"])
+    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state,headRefName,isDraft"])
     if view.returncode != 0:
         return None
     try:
         data = json.loads(view.stdout)
-        return PrView(int(data["number"]), str(data["url"]), str(data["state"]))
+        return PrView(int(data["number"]), str(data["url"]), str(data["state"]), str(data.get("headRefName", "")),
+                      bool(data.get("isDraft", False)))
     except (ValueError, KeyError, TypeError) as exc:
         raise ReadyError(f"gh pr view gave no number, url and state: {view.stdout.strip()}") from exc
 
 
-def pr_text(req: Request, kind: str, attribution: Attribution, draft: bool = False) -> tuple[str, str]:
-    """The PR title and body as gh pr create gets them; ReadyError when either is missing."""
-    title = req.title.strip() or next(iter(req.msg.strip().splitlines()), "")
-    if not title:
-        raise ReadyError('TITLE="..." (or MSG) is needed to open the PR')
+def open_pr_of(repo: Path, tools: Tools, branch: str) -> PrView | None:
+    """The branch's open PR, or None. ReadyError when gh names a PR whose head is another branch."""
+    found = pr_view(repo, tools, branch)
+    if not (found and found.state == "OPEN"):
+        return None
+    if found.head and found.head != branch:
+        raise ReadyError(f"gh pr view {branch} found PR #{found.number} for {found.head}; make ready leaves it alone")
+    return found
+
+
+def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = False) -> str:
+    """The PR body as gh gets it: BODY or BODY_FILE, the notes and the attribution footer."""
     if not req.body.strip():
         raise ReadyError('BODY="..." or BODY_FILE=path is needed to open the PR')
     body = req.body.rstrip() + "\n"
@@ -430,31 +473,61 @@ def pr_text(req: Request, kind: str, attribution: Attribution, draft: bool = Fal
         body += "\n`make pr-kind` printed `light`.\n"
     if draft:
         body += f"\n{DRAFT_NOTE}\n"
-    return title, body + "\n" + "\n".join(attribution.pr) + "\n"
+    return body + "\n" + "\n".join(attribution.pr) + "\n"
 
 
-def open_pr(repo: Path, tools: Tools, req: Request, branch: str, kind: str, attribution: Attribution,
-            name_check: Callable[[str], bool], draft: bool = False) -> tuple[int, str]:
-    found = pr_view(repo, tools, branch)
-    if found and found.state == "OPEN":
-        tools.say(f"PR #{found.number} is already open: {found.url}")
-        return found.number, found.url
-    title, body = pr_text(req, kind, attribution, draft)
-    if name_check(title) or name_check(body):
-        raise ReadyError("the PR title or body holds the private name")
+def pr_text(req: Request, kind: str, attribution: Attribution, draft: bool = False) -> tuple[str, str]:
+    """The PR title and body as gh pr create gets them; ReadyError when either is missing."""
+    title = req.title.strip() or next(iter(req.msg.strip().splitlines()), "")
+    if not title:
+        raise ReadyError('TITLE="..." (or MSG) is needed to open the PR')
+    return title, pr_body(req, kind, attribution, draft)
+
+
+def gh_with_body(repo: Path, tools: Tools, body: str, args: Sequence[str],
+                 after: Sequence[str] = ()) -> subprocess.CompletedProcess[str]:
+    """gh `args` --body-file <a temp file holding body> `after`."""
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
         f.write(body)
     try:
-        made = tools.gh(repo, ["pr", "create", "--base", "main", "--head", branch, "--title", title,
-                               "--body-file", f.name, *(["--draft"] if draft else [])])
+        return tools.gh(repo, [*args, "--body-file", f.name, *after])
     finally:
         os.unlink(f.name)
+
+
+def update_body(repo: Path, tools: Tools, req: Request, found: PrView, kind: str, attribution: Attribution,
+                name_check: Callable[[str], bool]) -> None:
+    """Replace the description of `found` (the branch's open PR, from open_pr_of) with BODY or BODY_FILE. The draft
+    note stays while the PR is a draft."""
+    body = pr_body(req, kind, attribution, found.draft)
+    if name_check(body):
+        raise ReadyError("the PR body holds the private name")
+    done = gh_with_body(repo, tools, body, ["pr", "edit", str(found.number)])
+    if done.returncode != 0:
+        raise ReadyError(f"gh pr edit failed:\n{done.stdout}{done.stderr}")
+    tools.say(f"PR #{found.number}: description replaced with BODY/BODY_FILE")
+
+
+def open_pr(repo: Path, tools: Tools, req: Request, branch: str, kind: str, attribution: Attribution,
+            name_check: Callable[[str], bool], draft: bool = False) -> tuple[int, str, bool]:
+    """(number, url, whether an open PR's description was replaced)."""
+    found = open_pr_of(repo, tools, branch)
+    if found:
+        tools.say(f"PR #{found.number} is already open: {found.url}")
+        if req.body.strip():
+            update_body(repo, tools, req, found, kind, attribution, name_check)
+        return found.number, found.url, bool(req.body.strip())
+    title, body = pr_text(req, kind, attribution, draft)
+    if name_check(title) or name_check(body):
+        raise ReadyError("the PR title or body holds the private name")
+    made = gh_with_body(repo, tools, body, ["pr", "create", "--base", "main", "--head", branch, "--title", title],
+                        ["--draft"] if draft else [])
     if made.returncode != 0:
         raise ReadyError(f"gh pr create failed:\n{made.stdout}{made.stderr}")
-    found = pr_view(repo, tools, branch)
-    if not found:
+    created = pr_view(repo, tools, branch)
+    if not created:
         raise ReadyError("the PR was created but gh pr view cannot find it")
-    return found.number, found.url
+    return created.number, created.url, False
 
 
 def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
@@ -465,11 +538,14 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     if name_check(req.msg) or name_check(req.title):
         raise ReadyError("MSG or TITLE holds the private name")
     attribution = read_attribution(repo)
-    found = pr_view(repo, tools, branch)
-    if not (found and found.state == "OPEN"):     # the PR is opened at the end: check its text before the long steps
+    say(attribution.source)
+    # the PR is opened, or its description replaced, at the end: check the text before the long steps
+    if not open_pr_of(repo, tools, branch):
         title, body = pr_text(req, "", attribution)
         if name_check(title) or name_check(body):
             raise ReadyError("the PR title or body holds the private name")
+    elif req.body.strip() and name_check(pr_body(req, "", attribution)):
+        raise ReadyError("the PR body holds the private name")
     stage_and_commit(repo, req, attribution)
     merge_main_if_needed(repo, say)
     base = git(repo, "merge-base", "HEAD", "origin/main")
@@ -493,8 +569,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     say(gate)
     if gate.startswith("remote"):
         log = remote_run(repo, tools, branch, head)
-    number, url = open_pr(repo, tools, req, branch, kind, attribution, name_check, draft)
-    return Shipped(number, url, head, log, gate, draft)
+    number, url, updated = open_pr(repo, tools, req, branch, kind, attribution, name_check, draft)
+    return Shipped(number, url, head, log, gate, draft, updated)
 
 
 def choose_gate(repo: Path, tools: Tools, req: Request, kind: str) -> tuple[str, bool]:
@@ -516,20 +592,27 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--files", default="", help="the files to stage, separated by spaces")
     parser.add_argument("--msg", default="", help="the commit message")
+    parser.add_argument("--msg-file", default="", help="a .md or .txt file holding the commit message (in place of "
+                        "--msg, for a message of more than one line)")
     parser.add_argument("--title", default="", help="the PR title (default: the first line of --msg)")
     parser.add_argument("--body", default="", help="the PR body")
-    parser.add_argument("--body-file", default="", help="a .md or .txt file holding the PR body")
+    parser.add_argument("--body-file", default="", help="a .md or .txt file holding the PR body (with an open PR: "
+                        "its new description)")
     parser.add_argument("--branch", default="", help="agent/claude/<topic>: rename an isolation worktree's branch")
     parser.add_argument("--remote", action="store_true", help="run make remote whatever the gate says (REMOTE=1)")
     args = parser.parse_args(argv)
     try:
+        if args.msg and args.msg_file:
+            raise ReadyError("give MSG or MSG_FILE, not both")
+        msg = read_body_file(Path.cwd(), args.msg_file, "MSG_FILE") if args.msg_file else args.msg
         body = read_body_file(Path.cwd(), args.body_file) if args.body_file else args.body
-        shipped = ready(Path.cwd(), Request(tuple(args.files.split()), args.msg, args.title, body, args.branch,
+        shipped = ready(Path.cwd(), Request(tuple(args.files.split()), msg, args.title, body, args.branch,
                                             args.remote))
     except (OSError, ReadyError) as exc:
         print(f"make ready: {exc}", file=sys.stderr)
         return 1
-    print(f"PR #{shipped.pr} {shipped.url}{' (draft)' if shipped.draft else ''}")
+    print(f"PR #{shipped.pr} {shipped.url}{' (draft)' if shipped.draft else ''}"
+          f"{' (description replaced)' if shipped.body_updated else ''}")
     print(f"head {shipped.head}")
     print(f"gate {shipped.gate}")
     print(f"remote log {shipped.log if shipped.log else '(none: no make remote run)'}")
