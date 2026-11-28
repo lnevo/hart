@@ -522,6 +522,15 @@
    "path": "tools/audit/habits_baseline.json"
   },
   {
+   "id": "tools/audit/process_budget.json",
+   "label": "process_budget.json",
+   "kind": "structured",
+   "status": "live",
+   "domain": "extras",
+   "desc": "The process budget's start date and start counts (skill words, process Python lines); check_process_budget.py's caps fall 10 percent from them each full quarter, and the file is not lowered by hand.",
+   "path": "tools/audit/process_budget.json"
+  },
+  {
    "id": "tools/audit/mypy_baseline.json",
    "label": "mypy_baseline.json",
    "kind": "structured",

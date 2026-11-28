@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+"""The process budget: two caps that fall each quarter, and one in, one out for five kinds of process file.
+
+    python3 tools/audit/check_process_budget.py            fail when a total is over its cap or a kind grew
+    python3 tools/audit/check_process_budget.py --update   write the first baseline; refuses when one exists
+
+The rules are the owner's ruling recorded in wiki/projects/future-directions.md.
+
+Caps. tools/audit/process_budget.json holds a start date and a start count for each total:
+- skill-words: the words (whitespace-separated, frontmatter included, as check_agent_docs.py counts a skill) of
+  every tracked Markdown file under .claude/skills/;
+- process-lines: the lines of every tracked .py file under tools/ops/, tools/agent/, .claude/hooks/ and tools/audit/,
+  leaving out the files under a tests/ folder.
+The cap on a day is start * 0.9^k, rounded down, where k is the number of full quarters since the start date (a
+quarter ends on the same day of the month three months on, or the month's last day when it has no such day). A total
+over its cap fails with the numbers and the date of the next cut. A total under its cap passes with a note. The
+baseline is not lowered by hand (ADR-041): the cap falls by date.
+
+One in, one out. A PR that adds a skill (.claude/skills/<name>/SKILL.md), a hook (.claude/hooks/<name>.py, less the
+helpers in HOOK_HELPERS), a named agent (.claude/agents/<name>.md), a check (a [[step]] of tools/pipeline/checks.toml,
+which tools/check.sh runs) or an ADR (wiki/decisions/ADR-*.md) retires or merges one of the same kind: no kind's
+count may be higher than at the base. The base is the merge base with origin/main, or HEAD~ when there is none
+(GitHub's pull request checkout: HEAD is the merge commit, HEAD~ the base branch), as check_agent_docs.py finds it.
+The rule is skipped with a note when neither resolves, and when the base has no baseline file (the rule starts with
+the commit that adds it). The merge base uses origin/main as last fetched; `make ready` fetches first.
+"""
+from __future__ import annotations
+
+import argparse
+import calendar
+import datetime as dt
+import json
+import re
+import sys
+import tomllib
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Literal, NamedTuple, get_args
+
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.files import GitError, tracked_files  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from portal_inputs import ChangedFilesError, GitCouldNotRun, git_lines, git_paths  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+BASELINE_REL = "tools/audit/process_budget.json"
+CHECKS_REL = "tools/pipeline/checks.toml"
+# what it reads besides the baseline and checks.toml (the step's quiet_inputs in tools/pipeline/checks.toml are these)
+SCAN_GLOBS = (".claude/skills/**/*.md", "tools/ops/**/*.py", "tools/agent/**/*.py", ".claude/hooks/**/*.py",
+              "tools/audit/**/*.py", ".claude/agents/*.md", "wiki/decisions/ADR-*.md")
+Total = Literal["skill-words", "process-lines"]
+TOTALS: tuple[str, ...] = get_args(Total)
+Kind = Literal["skills", "hooks", "agents", "checks", "ADRs"]
+KINDS: tuple[str, ...] = get_args(Kind)
+SKILL_WORDS = re.compile(r"\.claude/skills/.+\.md")
+PROCESS_LINES = re.compile(r"(?:tools/ops|tools/agent|\.claude/hooks|tools/audit)/.+\.py")
+TESTS = re.compile(r"(?:.+/)?tests/.+")
+# the modules beside the hooks that the hooks import; they are not hooks of their own
+HOOK_HELPERS = frozenset({".claude/hooks/shell_parse.py"})
+KIND_FILES: dict[str, re.Pattern[str]] = {
+    "skills": re.compile(r"\.claude/skills/[^/]+/SKILL\.md"),
+    "hooks": re.compile(r"\.claude/hooks/[^/]+\.py"),
+    "agents": re.compile(r"\.claude/agents/[^/]+\.md"),
+    "ADRs": re.compile(r"wiki/decisions/ADR-[^/]+\.md"),
+}
+KIND_DIRS = (".claude/skills", ".claude/hooks", ".claude/agents", "wiki/decisions")
+BASE_REFS = (("merge-base", "HEAD", "origin/main"), ("rev-parse", "--verify", "-q", "HEAD~"))
+CUT_NUM, CUT_DEN = 9, 10            # each quarter's cap is 9/10 of the one before
+QUARTER_MONTHS = 3
+
+
+class BudgetError(Exception):
+    """The files, git or the baseline cannot be read; the message names which and why."""
+
+
+class Baseline(NamedTuple):
+    start: dt.date
+    counts: dict[str, int]
+
+
+class Cap(NamedTuple):
+    cap: int
+    cuts: int               # full quarters since the start
+    next_cap: int
+    next_cut: dt.date
+
+
+# --- the caps ---------------------------------------------------------------------------------------------------
+
+def add_months(day: dt.date, months: int) -> dt.date:
+    """`day` moved on by `months`, on the month's last day when it has no such day (31 Jan + 1 month = 28 or 29 Feb)."""
+    year, month = divmod(day.year * 12 + day.month - 1 + months, 12)
+    return dt.date(year, month + 1, min(day.day, calendar.monthrange(year, month + 1)[1]))
+
+
+def cap_on(start_count: int, start: dt.date, today: dt.date) -> Cap:
+    """The cap on `today` for a total that started at `start_count` on `start`, and the next cut."""
+    if today < start:
+        raise BudgetError(f"{BASELINE_REL}: the start date {start} is after today ({today})")
+    cuts = 0
+    while add_months(start, QUARTER_MONTHS * (cuts + 1)) <= today:
+        cuts += 1
+
+    def after(k: int) -> int:
+        num = den = 1
+        for _ in range(k):          # whole numbers: no float rounding
+            num, den = num * CUT_NUM, den * CUT_DEN
+        return start_count * num // den
+
+    return Cap(after(cuts), cuts, after(cuts + 1), add_months(start, QUARTER_MONTHS * (cuts + 1)))
+
+
+def read_baseline(path: Path) -> Baseline | None:
+    """The committed start date and counts, or None when there is no baseline file yet."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
+        raise BudgetError(f"cannot read {path}: {err}") from err
+    return parse_baseline(data, str(path))
+
+
+def parse_baseline(data: object, where: str) -> Baseline:
+    if not isinstance(data, dict) or set(data) != {"start", "counts"}:
+        raise BudgetError(f"{where}: must be an object with exactly the keys start and counts")
+    try:
+        start = dt.date.fromisoformat(data["start"])
+    except (TypeError, ValueError) as err:
+        raise BudgetError(f"{where}: start must be a date as YYYY-MM-DD, not {data['start']!r}") from err
+    counts = data["counts"]
+    if (not isinstance(counts, dict) or set(counts) != set(TOTALS)
+            or any(type(n) is not int or n < 1 for n in counts.values())):
+        raise BudgetError(f"{where}: counts must hold exactly {', '.join(TOTALS)}, each a whole number above 0")
+    return Baseline(start, dict(counts))
+
+
+def baseline_text(baseline: Baseline) -> str:
+    return json.dumps({"start": baseline.start.isoformat(), "counts": baseline.counts}, indent=1) + "\n"
+
+
+# --- counting -----------------------------------------------------------------------------------------------------
+
+def _read(root: Path, rel: str) -> str:
+    try:
+        return (root / rel).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as err:
+        raise BudgetError(f"cannot read {rel}: {err}") from err
+
+
+def line_count(text: str) -> int:
+    """Lines as wc -l and git count them: newlines, plus a last line with none (not str.splitlines, which also splits
+    on form feeds and other separators)."""
+    return text.count("\n") + (1 if text and not text.endswith("\n") else 0)
+
+
+def present(root: Path, files: Iterable[str]) -> list[str]:
+    """The tracked files that are in the checkout (one deleted but not yet staged is gone)."""
+    return [rel for rel in files if (root / rel).is_file()]
+
+
+def totals(root: Path, files: Iterable[str]) -> dict[str, int]:
+    """skill-words and process-lines over `files` (repo-relative, as git lists them)."""
+    out = dict.fromkeys(TOTALS, 0)
+    for rel in present(root, files):
+        if SKILL_WORDS.fullmatch(rel):
+            out["skill-words"] += len(_read(root, rel).split())
+        elif PROCESS_LINES.fullmatch(rel) and not TESTS.fullmatch(rel):
+            out["process-lines"] += line_count(_read(root, rel))
+    return out
+
+
+def kind_files(files: Iterable[str]) -> dict[str, set[str]]:
+    """The files of each file kind among `files`; checks are counted from checks.toml (step_names)."""
+    out: dict[str, set[str]] = {kind: set() for kind in KIND_FILES}
+    for rel in files:
+        for kind, pattern in KIND_FILES.items():
+            if pattern.fullmatch(rel) and rel not in HOOK_HELPERS:
+                out[kind].add(rel)
+    return out
+
+
+def step_names(text: str, where: str) -> set[str]:
+    """The names of the [[step]] tables of a checks.toml text."""
+    try:
+        steps = tomllib.loads(text).get("step", [])
+    except tomllib.TOMLDecodeError as err:
+        raise BudgetError(f"{where}: not TOML: {err}") from err
+    if not isinstance(steps, list) or any(not isinstance(s, dict) or not isinstance(s.get("name"), str)
+                                          for s in steps):
+        raise BudgetError(f"{where}: each [[step]] must have a name")
+    return {s["name"] for s in steps}
+
+
+def scan(root: Path) -> tuple[dict[str, int], dict[str, set[str]]]:
+    """(totals, the members of each kind) in the checkout at `root`."""
+    try:
+        files = tracked_files(root, *(f":(glob){g}" for g in SCAN_GLOBS))
+    except GitError as err:
+        raise BudgetError(str(err)) from err
+    kinds = kind_files(present(root, files))
+    kinds["checks"] = step_names(_read(root, CHECKS_REL), CHECKS_REL)
+    return totals(root, files), kinds
+
+
+# --- the base -----------------------------------------------------------------------------------------------------
+
+def find_base(root: Path) -> str | None:
+    """The merge base with origin/main, else HEAD~; None when neither resolves. BudgetError when git cannot run."""
+    for args in BASE_REFS:
+        try:
+            out: list[str] = git_lines(root, *args)
+        except GitCouldNotRun as err:
+            raise BudgetError(str(err)) from err
+        except ChangedFilesError:
+            continue
+        if out:
+            return out[0].split()[0]
+    return None
+
+
+def base_kinds(root: Path, base: str) -> dict[str, set[str]] | None:
+    """The members of each kind at commit `base`; None when the base has no baseline file (the rule is not yet on)."""
+    try:
+        names = set(git_paths(root, "ls-tree", "-r", "--name-only", base, "--", BASELINE_REL, CHECKS_REL, *KIND_DIRS))
+        if BASELINE_REL not in names:
+            return None
+        if CHECKS_REL not in names:
+            raise BudgetError(f"{base[:12]} has {BASELINE_REL} but no {CHECKS_REL}")
+        # git_lines drops blank lines, which leaves the step names of a TOML file as they are
+        checks = "\n".join(git_lines(root, "show", f"{base}:{CHECKS_REL}")) + "\n"
+    except ChangedFilesError as err:
+        raise BudgetError(str(err)) from err
+    kinds = kind_files(names)
+    kinds["checks"] = step_names(checks, f"{CHECKS_REL} at {base[:12]}")
+    return kinds
+
+
+def one_in_one_out(now: dict[str, set[str]], before: dict[str, set[str]], base: str) -> list[str]:
+    """A FAIL line for each kind with more members than at the base, naming the new ones."""
+    out = []
+    for kind in KINDS:
+        if len(now[kind]) > len(before[kind]):
+            added = ", ".join(sorted(now[kind] - before[kind]))
+            out.append(f"one in, one out: {kind} {len(before[kind])} -> {len(now[kind])} against {base[:12]} "
+                       f"(new: {added}); retire or merge one of the same kind in this PR")
+    return out
+
+
+# --- main ---------------------------------------------------------------------------------------------------------
+
+def cap_lines(now: dict[str, int], baseline: Baseline, today: dt.date) -> tuple[list[str], list[str]]:
+    """(FAIL lines, OK lines) for the two totals against their caps on `today`."""
+    fails, oks = [], []
+    for total in TOTALS:
+        start_count = baseline.counts[total]
+        cap = cap_on(start_count, baseline.start, today)
+        detail = (f"cap {cap.cap} ({start_count} on {baseline.start}, cut {cap.cuts} time(s)); "
+                  f"the next cut, to {cap.next_cap}, lands on {cap.next_cut}")
+        if now[total] > cap.cap:
+            fails.append(f"{total}: {now[total]}, over the {detail}; trim or retire to get under it")
+        else:
+            oks.append(f"{total}: {now[total]}, {cap.cap - now[total]} under the {detail}")
+    return fails, oks
+
+
+def main(argv: list[str] | None = None, root: Path = ROOT, today: dt.date | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--update", action="store_true",
+                    help="write the first baseline (today's counts, starting today); refuses when one exists")
+    args = ap.parse_args(argv)
+    today = today or dt.date.today()
+    path = root / BASELINE_REL
+    try:
+        baseline = read_baseline(path)
+        now, kinds = scan(root)
+        if args.update:
+            if baseline is not None:
+                print(f"refused: {BASELINE_REL} exists; its caps fall by date and it is not lowered by hand (ADR-041)")
+                return 1
+            try:
+                path.write_text(baseline_text(Baseline(today, now)), encoding="utf-8")
+            except OSError as err:
+                raise BudgetError(f"cannot write {BASELINE_REL}: {err}") from err
+            print(f"wrote the first baseline, {BASELINE_REL}: " + ", ".join(f"{t} {now[t]}" for t in TOTALS))
+            return 0
+        if baseline is None:
+            print(f"FAIL no baseline at {BASELINE_REL}: run {Path(__file__).name} --update once to write the first one")
+            return 1
+        fails, oks = cap_lines(now, baseline, today)
+        base = find_base(root)
+        before = base_kinds(root, base) if base else None
+    except BudgetError as err:
+        print(f"FAIL {err}")
+        return 1
+    if base is None:
+        oks.append("one in, one out skipped: no merge base with origin/main and no HEAD~")
+    elif before is None:
+        oks.append(f"one in, one out skipped: {base[:12]} has no {BASELINE_REL} (the rule starts with it)")
+    else:
+        fails += one_in_one_out(kinds, before, base)
+        oks.append("one in, one out: " + ", ".join(f"{k} {len(before[k])} -> {len(kinds[k])}" for k in KINDS))
+    for line in fails:
+        print(f"FAIL {line}")
+    for line in oks:
+        print(line)
+    if fails:
+        return 1
+    print("OK: the process budget holds")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
