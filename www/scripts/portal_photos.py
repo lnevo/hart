@@ -350,12 +350,39 @@ def _vendor_logo(logo: str, dest_root: Path) -> str:
     return rel.as_posix()
 
 
+LOGO_WEBP_BOX = (440, 192)   # the biggest a logo shows (industry cards, 220 x 96 px) at 2x; never enlarged
+
+
+def _logo_extras(rel: str, dest_root: Path) -> dict[str, object]:
+    """Size and WebP companion of one vendored PNG logo: {"logo_w", "logo_h"} (the PNG's own size, so the page can
+    reserve the space) and, when WebP is at least 15% smaller at LOGO_WEBP_BOX, {"logo_webp"}. Empty for a file that
+    is not a PNG or when Pillow is missing. The PNG stays as the fallback."""
+    png = dest_root / rel
+    if not rel or png.suffix.lower() != ".png" or not have_pillow():
+        return {}
+    from PIL import Image
+    with Image.open(png) as im:
+        size = im.size
+        alpha = "A" in im.getbands() or "transparency" in im.info
+        small = im.convert("RGBA" if alpha else "RGB")
+        small.thumbnail(LOGO_WEBP_BOX, Image.LANCZOS)
+    webp = png.with_suffix(".webp")
+    small.save(webp, "WEBP", quality=85, method=6)
+    extras: dict[str, object] = {"logo_w": size[0], "logo_h": size[1]}
+    if webp.stat().st_size < png.stat().st_size * 0.85:
+        extras["logo_webp"] = webp.relative_to(dest_root).as_posix()
+    else:
+        webp.unlink()
+    return extras
+
+
 def _vendor_logos_in(node: object, dest_root: Path) -> None:
-    """Rewrite every "logo" field under node that points into ../external/."""
+    """Rewrite every "logo" field under node that points into ../external/, and add its size and WebP companion."""
     if isinstance(node, dict):
         logo = node.get("logo")
         if isinstance(logo, str) and logo.startswith("../"):
             node["logo"] = _vendor_logo(logo, dest_root)
+            node.update(_logo_extras(node["logo"], dest_root))
         for value in node.values():
             _vendor_logos_in(value, dest_root)
     elif isinstance(node, list):
@@ -388,6 +415,12 @@ def _card_thumbs(dest_root: Path) -> None:
             if not (dest_root / thumb).is_file():
                 _web_jpeg(dest_root / image, dest_root / thumb, share_cards.THUMB_PX)
         if thumbs:
+            from PIL import Image
+            up = "../" * (len(page.relative_to(dest_root).parts) - 1)
+            for thumb in thumbs:    # the thumbnail's own size, so the band holds its place before the picture loads
+                with Image.open(dest_root / thumb) as im:
+                    new = new.replace(f'class="card-thumb" src="{up}{thumb}"',
+                                      f'class="card-thumb" src="{up}{thumb}" width="{im.width}" height="{im.height}"')
             page.write_text(new, encoding="utf-8")
 
 

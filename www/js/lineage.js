@@ -18,10 +18,17 @@
     return HARTOps.base() + path;
   }
 
+  // The built data names a WebP copy (logo_webp) and the PNG's size (logo_w, logo_h); the PNG stays the fallback.
+  function logoImg(c) {
+    var img = '<img src="' + esc(src(c.logo)) + '" alt="' + esc(c.name) + ' logo"' +
+      (c.logo_w ? ' width="' + esc(c.logo_w) + '" height="' + esc(c.logo_h) + '"' : "") + ' loading="lazy">';
+    return c.logo_webp ? '<picture><source srcset="' + esc(src(c.logo_webp)) + '" type="image/webp">' + img + "</picture>" : img;
+  }
+
   function card(c) {
     var logo = c.logo
-      ? '<img src="' + esc(src(c.logo)) + '" alt="' + esc(c.name) + ' logo" loading="lazy">'
-      : '<span class="wordmark">' + esc(c.wordmark || c.name) + "</span>";
+      ? logoImg(c)
+      :'<span class="wordmark">' + esc(c.wordmark || c.name) + "</span>";
     var maybe = c.maybe ? ' data-maybe="' + esc(c.maybe[0]) + "-" + esc(c.maybe[1]) + '"' : "";
     return (
       '<article class="lin-card" data-from="' + esc(c.from == null ? "" : c.from) + '" data-to="' +
