@@ -98,6 +98,10 @@ class HelperTest(unittest.TestCase):
         long = "Error " + "y" * 400
         self.assertEqual(job_summary.MAX_CHARS, len(job_summary.failure_lines(long)[0]))
 
+    def test_lines_that_count_no_failure_or_hold_the_word_in_a_name_are_not_the_reason(self) -> None:
+        log = "checked 12 files, 0 errors\nerror_count read\nRan 3 tests, failures=0\nFAILED: 2 rows differ\n"
+        self.assertEqual(["FAILED: 2 rows differ"], job_summary.failure_lines(log))
+
     def test_no_step_summary_means_no_output(self) -> None:
         rc, out, err = Folder(self.base, JOBS).run(None)
         self.assertEqual((0, "", ""), (rc, out, err))
@@ -144,10 +148,11 @@ class CheckShTest(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.tmp.cleanup()
 
-    def run_check(self, only: str = "^(panels-tables|one|gone)$", **ci: str) -> tuple[subprocess.CompletedProcess, Path]:
+    def run_check(self, only: str = "^(panels-tables|one|gone)$", static: str = STATIC,
+                  **ci: str) -> tuple[subprocess.CompletedProcess, Path]:
         summary = Path(self.tmp.name) / "summary.md"
         summary.unlink(missing_ok=True)
-        env = {k: v for k, v in self.s.check_sh_env(STUB_PIN="", STUB_STATIC=STATIC, STUB_OWN=OWN, FULL="1",
+        env = {k: v for k, v in self.s.check_sh_env(STUB_PIN="", STUB_STATIC=static, STUB_OWN=OWN, FULL="1",
                                                     CHECK_ONLY=only).items()
                if k not in CI_VARS}
         env |= {k: v.replace("{summary}", str(summary)) for k, v in ci.items()}
@@ -174,6 +179,21 @@ class CheckShTest(unittest.TestCase):
         md = summary.read_text(encoding="utf-8")
         self.assertRegex(md, r"\| gone \| \*\*failed\*\* \| \d+ \|\n\| panels-tables \| passed \|")
         self.assertIn("3 jobs: 1 failed, 2 passed, 0 skipped;", md)
+
+    def test_a_job_line_that_looks_like_a_workflow_command_is_not_one_in_ci(self) -> None:
+        """A job that prints ::endgroup:: or ::error:: must not close its fold or annotate the run: in CI such a line
+        gets a space first; off CI it prints as it is."""
+        self.s.write("tools/cmd.py", "print('::endgroup::')\nprint('::error::fake')\n")
+        try:
+            static = STATIC.replace("one python3 tools/a.py --check", "one python3 tools/cmd.py")
+            proc, _ = self.run_check(static=static, GITHUB_ACTIONS="true", GITHUB_STEP_SUMMARY="{summary}")
+            self.assertIn("\n ::endgroup::\n ::error::fake\n", proc.stdout)
+            self.assertNotIn("\n::error::fake", proc.stdout)
+            self.assertEqual(3, proc.stdout.count("\n::endgroup::\n"), proc.stdout)
+            proc, _ = self.run_check(static=static)
+            self.assertIn("\n::endgroup::\n::error::fake\n", proc.stdout)
+        finally:
+            (self.s.repo / "tools/cmd.py").unlink()
 
     def test_outside_ci_and_in_a_nested_run_there_is_no_ci_output(self) -> None:
         for ci in ({}, {"GITHUB_STEP_SUMMARY": "{summary}"},

@@ -375,11 +375,14 @@ early_failures() {
     rc=; (( j > COLLECTED )) && [[ -n "${pids[$j]}" && -z "${reported[$j]:-}" ]] && { read -r rc <"$JOBS/$j.rc"; } 2>/dev/null; [[ -n "$rc" ]] || continue
     reported[$j]=$rc
     [[ "$rc" == 0 ]] || { echo "EARLY FAILURE: ${names[$j]} FAILED ($(cat "$JOBS/$j.time" 2>/dev/null)s), more jobs still running"
-      cat "$JOBS/$j.log"; echo "EARLY FAILURE: end of ${names[$j]}; every job is reported in queue order once all have ended"; }
+      job_log "$j"; echo "EARLY FAILURE: end of ${names[$j]}; every job is reported in queue order once all have ended"; }
   done
 }
 await_job() {   # await_job I: until job I writes its code or is no longer running, printing early failures meanwhile
   while [[ ! -s "$JOBS/$1.rc" && $'\n'"$(jobs -rp)"$'\n' == *$'\n'"${pids[$1]}"$'\n'* ]]; do early_failures; sleep 0.2; done
+}
+job_log() {     # job_log I: job I's output; in CI a line of it that starts with :: gets a space first, so the runner
+  if (( CI_REPORT )); then sed 's/^::/ ::/' "$JOBS/$1.log"; else cat "$JOBS/$1.log"; fi   # takes it for no command
 }
 ci_group() {    # ci_group I STATUS: in CI, open job I's fold ("<name> (Ns, STATUS)"); collect closes it after the log
   (( CI_REPORT )) || return 0
@@ -408,7 +411,7 @@ collect() {
       echo "--- ${names[$i]} FAILED (${took}s)"
       results+=("${names[$i]}"$'\tfailed')
     fi
-    cat "$JOBS/$i.log"
+    job_log "$i"
     if (( CI_REPORT )); then echo "::endgroup::"; fi
   done
   # no job queued: the file stays empty (printf with no line would still write a newline), which the gate refuses

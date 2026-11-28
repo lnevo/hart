@@ -22,8 +22,10 @@ from pathlib import Path
 from typing import NamedTuple
 
 STATUSES = ("failed", "passed", "skipped")
-# a line that names a failure; the annotation takes the first MAX_LINES of them
-FAILURE = re.compile(r"FAIL|ERROR|Error|error|STOP|Traceback|not current|stale")
+# a line that names a failure (whole words: not error_count); the annotation takes the first MAX_LINES of them
+FAILURE = re.compile(r"\b(?:FAIL\w*|ERROR|Error|error|errors|STOP|Traceback|not current|stale)\b")
+# a count of none ("0 errors", "failures=0") names no failure
+NO_FAILURE = re.compile(r"\b0 (?:errors?|failures?|failed)\b|\b(?:errors|failures|failed)=0\b", re.IGNORECASE)
 MAX_LINES = 3
 MAX_CHARS = 300
 STAMPS_HEAD = "--- stamps ("     # check.sh appends a job's stamp lines under this heading, after its own output
@@ -67,14 +69,18 @@ def read_seconds(path: Path) -> int | None:
     return int(text)
 
 
+def names_failure(line: str) -> bool:
+    return bool(FAILURE.search(line)) and not NO_FAILURE.search(line)
+
+
 def failure_lines(log: str) -> list[str]:
     """The lines of a failed job's log that say why: the first ones that name a failure in its own output, else in
     its stamp lines (a declaration audit fails a job there), else the last lines of its own output."""
     lines = [line.strip() for line in log.splitlines()]
     cut = next((i for i, line in enumerate(lines) if line.startswith(STAMPS_HEAD)), len(lines))
     own = [line for line in lines[:cut] if line]
-    picked = ([line for line in own if FAILURE.search(line)]
-              or [line for line in lines[cut:] if line and FAILURE.search(line)]
+    picked = ([line for line in own if names_failure(line)]
+              or [line for line in lines[cut:] if names_failure(line)]
               or own[-MAX_LINES:])
     return [line if len(line) <= MAX_CHARS else line[:MAX_CHARS - 3] + "..." for line in picked[:MAX_LINES]]
 

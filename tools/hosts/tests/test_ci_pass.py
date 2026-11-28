@@ -284,6 +284,11 @@ class CiPassTest(GhRepoCase):
         skips = re.sub(r"##\[group\](?!panels-tables )(\S+) \(\d+s, passed\)", r"##[group]\1 (skipped)", log)
         self.assertGreater(skips.count(" (skipped)\n"), 3)
         ci_pass.check_log(skips, PIN)
+        # every title tools/check.sh's ci_group prints is a fold: a killed job's "?s", a name with parentheses
+        for title in ("one (?s, failed)", "portal skipped: x (PORTAL_CHECK=1 runs it) (0s, passed)",
+                      "portal skipped: x (PORTAL_CHECK=1 runs it) (skipped)", "unit-x test_y (12s, passed)"):
+            self.assertTrue(ci_pass.JOB_FOLD.fullmatch(f"##[group]{title}"), title)
+        self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]Run python3 tools/ci/stamp_gate.py manifest x"))
         cases = ((log.replace("ALL PASSED", "FAILED"), "does not end ALL PASSED (last line 'FAILED')"),
                  (log.replace("--- panels-tables (3s)", "--- panels-tables FAILED (3s)"), "its panels-tables job FAILED"))
         for text, reason in cases:
