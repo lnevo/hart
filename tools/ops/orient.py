@@ -287,16 +287,6 @@ def read_queue(trees: list[Tree]) -> tuple[list[Coordinator], list[str]]:
     return sorted(found.values(), key=lambda c: (c.since, c.page)), list(warnings.values())
 
 
-def queue_holders() -> list[Coordinator]:
-    """The merge queue's holders, read as the report reads them (queue_trees, then read_queue), with no warnings.
-    .claude/hooks/main_guard.py asks this before a `gh pr merge --auto`. An OrientError when the worktrees cannot be
-    read."""
-    global ROOT_MAIN
-    trees = read_trees(load_worktrees_module())
-    ROOT_MAIN = Path(trees[0].path)
-    return read_queue(queue_trees(trees))[0]
-
-
 def queue_lines(trees: list[Tree]) -> list[str]:
     """ "Queue: <name>, since <time> (<page>)", or QUEUE_NOBODY, then the warnings."""
     holders, warnings = read_queue(trees)

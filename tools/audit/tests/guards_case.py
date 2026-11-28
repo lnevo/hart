@@ -24,9 +24,8 @@ GIT_ONLY_PATH = _BIN.name
 # The guard reads the Mac's operating flag (tools/hosts/operating.sh); these tests never see the real one.
 os.environ["HART_OPERATING_FLAG"] = "/nonexistent/hart-test-operating-flag"
 os.environ.pop("HART_GUARD_OPERATING", None)
-# Nor the real merge queue: no land tickets and no Coordinator line, unless a test sets them.
+# Nor the real land queue: no tickets, unless a test sets them.
 os.environ["HART_LAND_QUEUE"] = "/nonexistent/hart-test-land-queue"
-os.environ["HART_GUARD_QUEUE_HOLDER"] = ""
 
 
 def load(path: Path, name: str):

@@ -1,6 +1,6 @@
 """The main guard's auto-merge rule (.claude/hooks/main_guard.py, auto_merge_problem): a
-`gh pr merge --auto` is blocked while the land queue holds a live ticket or another session holds the merge queue,
-and passes otherwise. The guard only reads the command text; nothing here runs gh."""
+`gh pr merge --auto` is blocked while the land queue holds a live ticket, and passes
+in any other case otherwise. The guard only reads the command text; nothing here runs gh."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -72,8 +71,8 @@ class AutoMergeQueue(unittest.TestCase):
             "token": "t", "pid": pid, "pr": pr, "session": "hart-x", "since": None, "state": "queued",
             "head_since": None}), encoding="utf-8")
 
-    def hook(self, command: str, holder: str = "") -> subprocess.CompletedProcess:
-        with mock_env(HART_LAND_QUEUE=str(self.queue), HART_GUARD_QUEUE_HOLDER=holder):
+    def hook(self, command: str) -> subprocess.CompletedProcess:
+        with mock_env(HART_LAND_QUEUE=str(self.queue)):
             return run(MAIN_GUARD, command, self.repo)
 
     def test_blocked_with_a_live_ticket(self) -> None:
@@ -98,36 +97,12 @@ class AutoMergeQueue(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self.hook(command).returncode, 0)
 
-    def test_blocked_while_another_session_holds_the_queue(self) -> None:
-        done = self.hook("gh pr merge 5 --merge --auto", holder="hart-18")
-        self.assertEqual(done.returncode, 2)
-        self.assertIn("another session holds the merge queue: hart-18", done.stderr)
-        with mock_env(HART_SESSION_NAME="hart-18"):
-            self.assertEqual(self.hook("gh pr merge 5 --merge --auto", holder="hart-18").returncode, 0,
-                             "the holder's own session")
-
-
-class OrientRead(unittest.TestCase):
-    """With no stand-in the guard asks orient.queue_holders; a read that fails blocks."""
-
-    def problem(self, orient: SimpleNamespace) -> str | None:
-        env = {k: v for k, v in os.environ.items() if k != "HART_GUARD_QUEUE_HOLDER"}
-        with mock.patch.dict(os.environ, env, clear=True), \
-                mock.patch.object(GUARD, "live_tickets", return_value=[]), \
-                mock.patch.object(GUARD, "load_module", return_value=orient):
-            os.environ.pop("HART_SESSION_NAME", None)
-            return GUARD.auto_merge_problem("gh pr merge 5 --auto")
-
-    def test_holder_from_orient(self) -> None:
-        holder = SimpleNamespace(name="hart-18", page="followups-handoff.md")
-        found = self.problem(SimpleNamespace(queue_holders=lambda: [holder]))
-        self.assertIn("hart-18 (wiki/projects/followups-handoff.md)", found or "")
-        self.assertIsNone(self.problem(SimpleNamespace(queue_holders=lambda: [])))
-
-    def test_unreadable_queue_blocks(self) -> None:
-        def broken() -> list:
-            raise OSError("git worktree list failed")
-        self.assertIn("could not be read", self.problem(SimpleNamespace(queue_holders=broken)) or "")
+class UnreadableQueue(unittest.TestCase):
+    def test_a_queue_that_cannot_be_read_blocks(self) -> None:
+        with mock.patch.object(GUARD, "load_module", side_effect=ImportError("no land_queue.py")):
+            found = GUARD.auto_merge_problem("gh pr merge 5 --auto")
+        self.assertIn("could not be read (ImportError: no land_queue.py)", found or "")
+        self.assertIsNone(GUARD.auto_merge_problem("gh pr merge 5 --merge"), "only --auto reads the queue")
 
 
 if __name__ == "__main__":
