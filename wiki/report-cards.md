@@ -78,7 +78,7 @@ How to measure again:
 
 ## Website UX
 
-Scores: D+, 6.8 (2026-11-28, first formal pass at `8515ccc7`), C, 7.3 (2026-11-28, after the [UX round](projects/ux-round.md), live at `5c392d9f`), C, 7.6 (2026-11-28, after part 2, live at `2f3c6cce`, nine areas), C+, 7.8 (2026-11-28, after the [follow-ups](projects/followups-handoff.md), live at `50a8b5ea`, colour contrast measured for the first time; the chart keeps one point per day, so 7.8 replaces the day's earlier points there). Three `site-reviewer` agents with the UX lens split the site into navigation and hubs, the railroad content pages, and the crew and behind-the-scenes pages; each slice scores eight areas. Content and value is a ninth area, scored once for the whole site per audience (owner, 2026-11-28). The card is the mean of the nine, each area rounded to a half.
+Scores: D+, 6.8 (2026-11-28, first formal pass at `8515ccc7`), C, 7.3 (2026-11-28, after the [UX round](projects/ux-round.md), live at `5c392d9f`), C, 7.6 (2026-11-28, after part 2, live at `2f3c6cce`, nine areas), C+, 7.8 (2026-11-28, after the [follow-ups](projects/followups-handoff.md), live at `50a8b5ea`, colour contrast measured for the first time; each higher same-day score adds a point on the chart). Three `site-reviewer` agents with the UX lens split the site into navigation and hubs, the railroad content pages, and the crew and behind-the-scenes pages; each slice scores eight areas. Content and value is a ninth area, scored once for the whole site per audience (owner, 2026-11-28). The card is the mean of the nine, each area rounded to a half.
 
 | Area | After part 2 | After the follow-ups | Measured after the follow-ups (2026-11-28, live at `50a8b5ea`) |
 |---|---|---|---|
@@ -117,7 +117,18 @@ How to measure again:
 
 ## Agent experience
 
-How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), then 8.5 (B) at 13:00 on `27f1d76c` after the AX round (#1419 to #1421, #1423, #1424), from a `repo-auditor` (the owner: one point per day; the 7.5 point of the same day was removed in #1390, and the 13:00 8.5 replaces the 11:45 8.3 in the chart).
+How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), then 8.5 (B) at 13:00 on `27f1d76c` after the AX round (#1419 to #1421, #1423, #1424), from a `repo-auditor` (the 7.5 point of the same day was removed in #1390; the owner took the 11:45 8.3 off the chart as an exception for this card, 2026-11-28, so 11-28 shows one point, 8.5).
+
+Inferred on 2026-11-28 by a `repo-auditor` reading the commits just before and just after the round of 2026-11-25 (#1104 to #1107, #1109), on the same six areas: D-, 6.1 before at `21ed847c0`, and C-, 7.0 after at `a7273fd81`. Both are on the chart for 11-25: the 7.0 is higher, so it adds a point. Memory words and session-start times could not be measured for the past.
+
+| Area | Before (`21ed847c0`) | After (`a7273fd81`) | Measured |
+|---|---|---|---|
+| Instructions | 6.5 | 7 | Root AGENTS.md 2,013 then 2,075 words; folder AGENTS.md in cats/ and ops/hart-ops/ only; no size cap. |
+| Skills and agents | 6.5 | 6.5 | 9 skills, deploy 2,012 words, none capped; 8 agents; allow list about 16 to 25 lines (#1104). |
+| Memory | 5.5 | 7 | 53 then 32 files, four facts into the wiki, a Now section on STATUS. |
+| Session start | 5.5 | 7.5 | Only the worktree sweep, then the sweep plus `orient.py --short` (10 s limit) with claims and worktrees. |
+| Shipping and merging | 6.5 | 7 | main_guard blocks main, force and --admin; no land, queue or ready; 101 then 146 guard, worktree and orient tests. |
+| Housekeeping | 6 | 6.5 | The sweep removes merged worktrees (60, 61 tests); Claimed lines added; no progress-file pruning. |
 
 | Area | 11-28 02:25 | 11-28 04:20 | 11-28 11:45 | 11-28 13:00 | Measured on 2026-11-28 at 13:00 |
 |---|---|---|---|---|---|
@@ -130,7 +141,7 @@ How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review befo
 
 The drop from 8.5 is a stricter look, not a regression: skill headroom and the guard bypass were measured this time.
 
-8.5 at 13:00 after the AX round, a same-day point added because it is higher (owner). Skills and agents rose to 9 and Shipping and merging to 8.5; Housekeeping stays 7.5 with four of hart-04's lanes live.
+8.5 at 13:00 after the AX round, the day's one point on the chart (owner exception). Skills and agents rose to 9 and Shipping and merging to 8.5; Housekeeping stays 7.5 with four of hart-04's lanes live.
 
 Held back on 2026-11-28 13:00:
 - The main checkout was 24 commits behind main, so new sessions ran the old session-start hooks; it was fast-forwarded at 13:05 and the sweep timed again there (5.6 to 6.0 s with one removal due). `make sync-main` was checked by its tests, not seen in a live lane.
