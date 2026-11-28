@@ -138,6 +138,8 @@ Calgon Carbon is drawn with no named track. The sheet also names the crew; those
 
 **Hardware (owner, 2026-11-28):** a Baofeng BF-88ST (FRS, Kenwood-style 2-pin jack) at the desk, connected by a BTECH APRS-K1 PRO cable: USB-C audio to the computer, and the cable keys the radio itself whenever the computer plays sound (auto PTT), so the software needs no PTT line. The radio's own VOX stays off; replies start with a short lead-in so the first word is not clipped, and the service does not listen while it transmits. First-day test: the Mac lists the cable as a sound device, a call from a second radio records cleanly, and a played phrase keys the radio.
 
+**Transmit rule (owner, 2026-11-28):** transmissions stay brief, manual and non-automated (47 CFR Part 95; 95.587(c) allows automatic FRS transmissions only for short digital data). A person starts every transmission: the dispatcher listens and logs freely, drafts each reply on a screen at the desk, and speaks it only when the person there presses send (or reads it out themselves). Stage 4 stays off the table.
+
 **Owner decisions:**
 - ~~the radio and push to talk~~ settled above; the channel and privacy code for the railroad;
 - whether it runs on the Mac or the Pi;
