@@ -4,7 +4,8 @@ about/ draws its sections from data/about.json, articles/ its cards from data/ar
 their charts from data/plants-lineage.json and data/chartiers-lineage.json (js/lineage.js), and layout/ its map from
 data/layout-index-cats.json (js/layout-explorer.js). The built copy carries the same content in the markup and classes
 the page scripts write, so a page reads the same with JavaScript off. With JavaScript the scripts redraw it as before;
-the root carries data-static, and a failed JSON load keeps the static copy instead of the error box.
+the root (on the Layout Explorer, #layout-meta) carries data-static, and a failed JSON load keeps the static copy
+instead of the error box.
 
 Left out of the static copy: the controls that need JavaScript (the year picker, the tabs and the line filter on the
 lineage charts; on the Layout Explorer the search, filters, zoom and the clickable switch and mast dots). Without
@@ -255,7 +256,7 @@ def render_layout(text: str, data: dict, base: str = "../") -> str | None:
     c = data.get("counts") or {}
     meta = (f'Digicon Master · {c.get("mapped") or 0} devices · {c.get("turnout") or 0} switches · '
             f'{c.get("signal") or 0} masts · panel photos in Photos → Control panels')
-    new = _LAYOUT_META.sub(lambda _m: f'<p class="muted" id="layout-meta">{esc(meta)}</p>', text, count=1)
+    new = _LAYOUT_META.sub(lambda _m: f'<p class="muted" id="layout-meta" data-static>{esc(meta)}</p>', text, count=1)
     image = data.get("image") or {}
     path = image.get("path") or "assets/layout/HART_cats_digicon.png"
     new = new.replace('<img id="schematic" ', f'<img id="schematic" src="{esc(base + path)}" ', 1)
@@ -282,7 +283,11 @@ def add_pages(dest: Path) -> list[str]:
         page = dest / rel
         if not page.is_file():
             continue
-        data = _read(dest, data_rel)
+        try:
+            data = _read(dest, data_rel)
+        except (json.JSONDecodeError, OSError) as e:
+            print(f"WARNING: no static content for {rel.as_posix()}: {data_rel} cannot be read ({e})")
+            continue
         text = page.read_text(encoding="utf-8")
         try:
             new = render(text, data, _base(text)) if data is not None else None

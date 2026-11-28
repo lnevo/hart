@@ -341,7 +341,8 @@ class Pages(unittest.TestCase):
         data = {"counts": {"mapped": 3, "turnout": 2, "signal": 1},
                 "image": {"path": "assets/layout/m.png", "width": 30, "height": 20}}
         out = portal_nojs_pages.render_layout(self.real(portal_nojs_pages.LAYOUT_REL), data) or ""
-        self.assertIn("Digicon Master · 3 devices · 2 switches · 1 masts", out)
+        self.assertIn('<p class="muted" id="layout-meta" data-static>Digicon Master · 3 devices · 2 switches · 1 masts',
+                      out)
         self.assertIn('<img id="schematic" src="../assets/layout/m.png" ', out)
         self.assertIn('style="aspect-ratio: 30 / 20"', out)
         self.assertNotIn("#layout-meta { display: none; }", out)
@@ -355,6 +356,25 @@ class Pages(unittest.TestCase):
             with contextlib.redirect_stdout(buf):
                 self.assertEqual(portal_nojs_pages.add_pages(dest), [])
             self.assertIn("WARNING: no static content for about/index.html: data/about.json is missing", buf.getvalue())
+
+    def test_broken_data_warns_and_the_other_pages_still_fill(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            for rel in (portal_nojs_pages.ABOUT_REL, portal_nojs_pages.ARTICLES_REL):
+                (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+                (dest / rel).write_text(self.real(rel), encoding="utf-8")
+            (dest / "data").mkdir()
+            (dest / "data" / "about.json").write_text('{"a":1,}', encoding="utf-8")
+            (dest / "data" / "articles.json").write_text('{"items": []}', encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(portal_nojs_pages.add_pages(dest), ["articles/index.html"])
+            self.assertIn("WARNING: no static content for about/index.html: data/about.json cannot be read",
+                          buf.getvalue())
+
+    def test_layout_script_keeps_the_built_meta_line(self) -> None:
+        js = (WWW / "js" / "layout-explorer.js").read_text(encoding="utf-8")
+        self.assertIn('if (meta.hasAttribute("data-static")) return;', js)
 
     def test_real_pages_render_from_the_real_data(self) -> None:
         cases = [(portal_nojs_pages.ABOUT_REL, "data/about.json", portal_nojs_pages.render_about),
