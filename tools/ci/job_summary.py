@@ -70,7 +70,8 @@ def read_seconds(path: Path) -> int | None:
 
 
 def names_failure(line: str) -> bool:
-    return bool(FAILURE.search(line)) and not NO_FAILURE.search(line)
+    """Whether the line names a failure once its counts of none are taken out ("3 errors, 0 failed" still does)."""
+    return bool(FAILURE.search(NO_FAILURE.sub("", line)))
 
 
 def failure_lines(log: str) -> list[str]:

@@ -284,6 +284,16 @@ class CiPassTest(GhRepoCase):
         skips = re.sub(r"##\[group\](?!panels-tables )(\S+) \(\d+s, passed\)", r"##[group]\1 (skipped)", log)
         self.assertGreater(skips.count(" (skipped)\n"), 3)
         ci_pass.check_log(skips, PIN)
+        # each job's log between "::stop-commands::<token>" and "::<token>::" (check.sh's job_log): a "##[group]" or
+        # "##[endgroup]" line the job printed itself is its text, not the next step or the fold's end
+        tok = "0f" * 16
+        stopped = log.replace("--- panels-tables (3s)\n", f"--- panels-tables (3s)\n::stop-commands::{tok}\n"
+                              "##[group]printed by the job\n##[endgroup]\n", 1)
+        at = stopped.index("--- stamps (panels-tables):")
+        stopped = stopped[:at] + f"::{tok}::\n" + stopped[at:]
+        ci_pass.check_log(stopped, PIN)
+        self.assertEqual(["a", "b", "::other::"], ci_pass.without_command_stops(
+            ["a", f"::stop-commands::{tok}", "b", f"::{tok}::", "::other::"]))
         # every title tools/check.sh's ci_group prints is a fold: a killed job's "?s", a name with parentheses
         for title in ("one (?s, failed)", "portal skipped: x (PORTAL_CHECK=1 runs it) (0s, passed)",
                       "portal skipped: x (PORTAL_CHECK=1 runs it) (skipped)", "unit-x test_y (12s, passed)"):

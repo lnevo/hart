@@ -101,6 +101,7 @@ class HelperTest(unittest.TestCase):
     def test_lines_that_count_no_failure_or_hold_the_word_in_a_name_are_not_the_reason(self) -> None:
         log = "checked 12 files, 0 errors\nerror_count read\nRan 3 tests, failures=0\nFAILED: 2 rows differ\n"
         self.assertEqual(["FAILED: 2 rows differ"], job_summary.failure_lines(log))
+        self.assertEqual(["3 errors, 0 failed"], job_summary.failure_lines("ok\n3 errors, 0 failed\n"))
 
     def test_no_step_summary_means_no_output(self) -> None:
         rc, out, err = Folder(self.base, JOBS).run(None)
@@ -181,17 +182,32 @@ class CheckShTest(unittest.TestCase):
         self.assertIn("3 jobs: 1 failed, 2 passed, 0 skipped;", md)
 
     def test_a_job_line_that_looks_like_a_workflow_command_is_not_one_in_ci(self) -> None:
-        """A job that prints ::endgroup:: or ::error:: must not close its fold or annotate the run: in CI such a line
-        gets a space first; off CI it prints as it is."""
-        self.s.write("tools/cmd.py", "print('::endgroup::')\nprint('::error::fake')\n")
+        """A job that prints ::endgroup::, ::error:: or ##[group] must not close its fold or annotate the run: in CI
+        its log is printed unchanged between ::stop-commands::<token> and ::<token>::, a fresh token each run; off
+        CI it prints as it is, with no stop lines."""
+        raw = "::endgroup::\n::error::x\n##[group]y\nno newline at the end"
+        self.s.write("tools/cmd.py", f"import sys\nsys.stdout.write({raw!r})\n")
+        stopped = re.compile(r"(?m)^::stop-commands::(\w+)\n" + re.escape(raw) + r"\n::\1::\n::endgroup::\n")
         try:
             static = STATIC.replace("one python3 tools/a.py --check", "one python3 tools/cmd.py")
-            proc, _ = self.run_check(static=static, GITHUB_ACTIONS="true", GITHUB_STEP_SUMMARY="{summary}")
-            self.assertIn("\n ::endgroup::\n ::error::fake\n", proc.stdout)
-            self.assertNotIn("\n::error::fake", proc.stdout)
-            self.assertEqual(3, proc.stdout.count("\n::endgroup::\n"), proc.stdout)
+            tokens = []
+            for _ in range(2):
+                proc, _ = self.run_check(static=static, GITHUB_ACTIONS="true", GITHUB_STEP_SUMMARY="{summary}")
+                found = stopped.search(proc.stdout)
+                self.assertIsNotNone(found, proc.stdout)
+                assert found is not None
+                tokens.append(found.group(1))
+                # every job's log is stopped, with the run's one token; each fold closes after its resume line
+                # (gone's early report, when it comes, is stopped too: no fold closes after it)
+                stops = proc.stdout.count(f"::stop-commands::{found.group(1)}\n")
+                self.assertGreaterEqual(stops, 3, proc.stdout)
+                self.assertEqual(stops, proc.stdout.count(f"\n::{found.group(1)}::\n"), proc.stdout)
+                self.assertEqual(3, proc.stdout.count(f"\n::{found.group(1)}::\n::endgroup::\n"), proc.stdout)
+            self.assertNotEqual(tokens[0], tokens[1])
+            self.assertGreaterEqual(len(tokens[0]), 16)
             proc, _ = self.run_check(static=static)
-            self.assertIn("\n::endgroup::\n::error::fake\n", proc.stdout)
+            self.assertIn("\n" + raw, proc.stdout)
+            self.assertNotIn("stop-commands", proc.stdout)
         finally:
             (self.s.repo / "tools/cmd.py").unlink()
 
