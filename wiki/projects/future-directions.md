@@ -12,6 +12,7 @@ Lanes and the merge queue are run by hart-04, which took the queue from hart-18 
 - The signal twin (B) and the AnyRail tool (C) wait.
 - The template (E) follows the process budget.
 - Add an AI dispatcher on the FRS radios (F) to the ideas.
+- Drop the then-and-now page (plan D step 3) after seeing a draft (14:55); keep the prototype track data.
 - Process budget caps: start at today's counts and lower them 10% each quarter; one in, one out for skills, hooks, checks and ADRs.
 - Keep all five report cards.
 - The deletion wave makes all four removals: one dashboard skill and page (dashboard, report-cards and the wave dashboards), `handoff` folded into `coordinate`, superseded ADRs archived, status entries older than a month moved to `STATUS_LOG.md`.
@@ -100,7 +101,7 @@ Calgon Carbon is drawn with no named track. The sheet also names the crew; those
 **Plan.**
 1. The owner checks the table above against the photo (30 min).
 2. Put it in a data file (`docs/data/`, one row per prototype track: area, industry, what it connects to, and the layout track it became or "not modeled"). The layout already uses some of the names (W-1, W-2, K-1, K-2, South Yard, East End), and Extra East uses others. Half a day with the owner's answers.
-3. On the site: a then-and-now page that lays the prototype diagram beside the schematic sheet, and highlights a track and its counterpart when a reader taps either. 1 day for `site-builder`.
+3. ~~On the site: a then-and-now page.~~ Dropped (owner, 2026-11-28) after a draft preview; the data file (#1431) stays.
 4. For plan C: draw the prototype track as a graph by hand from this table and run it through `schematic plan` and `draw`. It tests the plugin on a plan that did not come from AnyRail, and it gives modelers a route from a railroad's own track chart to a schematic. 1 day.
 
 ## E. The agent-workflow template and a clinic
