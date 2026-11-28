@@ -29,7 +29,7 @@ The coordinator keeps a live dashboard of every lane, every other session's PR, 
 
 ## Merge queue
 
-The rules (when to merge `origin/main` in, merge-driver files, the post-merge watch, Main red, the baseline sweep, docs-only and light PRs, batching small lanes into one PR) are in [`merging.md`](merging.md). The steps between sessions: one merge at a time, and no auto-merge while the queue runs.
+The rules (when to merge `origin/main` in, merge-driver files, the post-merge watch, Main red, the baseline sweep, docs-only and light PRs, batching small lanes into one PR) are in [`merging.md`](merging.md) and [`pr-gates.md`](pr-gates.md). The steps between sessions: one merge at a time, and no auto-merge while the queue runs.
 
 1. Finish the PR's reviews. Verify the `/code-review` findings with `make triage PR=N FINDINGS=<json>` (one `finding-verifier` each: CONFIRMED, PLAUSIBLE or WRONG) before fixing them, and fix what its `fix-brief.md` confirms (`handoff` skill, Merge and close step 1; `/done` step 3).
 2. Merge `origin/main` in only by the rule in `merging.md` (a conflict or a stale `check` run; a PR that touches a merge-driver file merges main locally), regenerate what the PR owns, push.
