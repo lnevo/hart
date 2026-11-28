@@ -173,6 +173,7 @@ const dur=(a,b)=>{const m=Math.round((tms(b)-tms(a))/60000);return `${Math.floor
 const ext=h=>h&&h.startsWith('http')?' target="_blank" rel="noopener"':'';
 const fmt=(c,v)=>c.scale==4?v.toFixed(3):String(v);
 const unit=c=>c.scale==4?'grade points':'/ '+c.scale;
+const num=(c,v)=>fmt(c,v)+(c.scale==4?' grade points':' / '+c.scale);
 
 /* ---------- report cards ---------- */
 function spark(c){
@@ -185,7 +186,8 @@ function delta(c){
   const s=c.scores; if(s.length<2) return '<span class="d flat">first score</span>';
   const d=+(s[s.length-1].value-s[s.length-2].value).toFixed(3);
   const cls=d>0?'up':d<0?'down':'flat', sign=d>0?'+':'';
-  return `<span class="d ${cls}">${d==0?'no change':sign+d} since ${short(s[s.length-2].date)}</span>`;
+  const a=s[s.length-2].grade,b=s[s.length-1].grade;
+  return `<span class="d ${cls}">${d==0?'no change':sign+d} since ${short(s[s.length-2].date)}${a!=b?`, ${a} to ${b}`:''}</span>`;
 }
 function historyChart(c){
   const s=c.scores, W=1000,H=200,pad={l:46,r:16,t:22,b:44};
@@ -195,18 +197,18 @@ function historyChart(c){
   const inset=48, n=s.length, X=i=>n==1?(W+pad.l-pad.r)/2:pad.l+inset+i*(W-pad.l-pad.r-2*inset)/(n-1), Y=v=>pad.t+(1-(v-lo)/(hi-lo))*(H-pad.t-pad.b);
   let g='';
   for(let v=lo;v<=hi+1e-9;v+=step){g+=`<line class="grid" x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${pad.l-8}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(step<0.1?2:step<1?1:0)}</text>`}
-  if(c.target) g+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(c.target)}" y2="${Y(c.target)}" stroke="var(--good)" stroke-dasharray="5 4"/><text x="${W-pad.r}" y="${Y(c.target)-6}" text-anchor="end" style="fill:var(--good)">target ${c.target}</text>`;
+  if(c.target) g+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(c.target)}" y2="${Y(c.target)}" stroke="var(--good)" stroke-dasharray="5 4"/><text x="${W-pad.r}" y="${Y(c.target)-6}" text-anchor="end" style="fill:var(--good)">target ${esc(c.targetGrade||'')} ${c.target}</text>`;
   if(n>1) g+=`<polyline points="${s.map((x,i)=>X(i)+','+Y(x.value)).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
-  s.forEach((x,i)=>g+=`<circle cx="${X(i)}" cy="${Y(x.value)}" r="${i==n-1?5:3.5}" fill="var(--accent)"><title>${esc(x.label)}</title></circle><text x="${X(i)}" y="${Y(x.value)-9}" text-anchor="middle" style="fill:var(--fg)">${fmt(c,x.value)}</text><text x="${X(i)}" y="${H-pad.b+16}" text-anchor="middle">${short(x.date)}</text>${n<=9?`<text x="${X(i)}" y="${H-pad.b+30}" text-anchor="middle" opacity=".75">${esc(x.label.length>18?x.label.slice(0,17)+'…':x.label)}</text>`:''}`);
+  s.forEach((x,i)=>g+=`<circle cx="${X(i)}" cy="${Y(x.value)}" r="${i==n-1?5:3.5}" fill="var(--accent)"><title>${esc(x.grade)}, ${num(c,x.value)}: ${esc(x.label)}</title></circle><text x="${X(i)}" y="${Y(x.value)-9}" text-anchor="middle" style="fill:var(--fg);font-weight:600">${esc(x.grade)}</text><text x="${X(i)}" y="${H-pad.b+16}" text-anchor="middle">${short(x.date)}</text>${n<=9?`<text x="${X(i)}" y="${H-pad.b+30}" text-anchor="middle" opacity=".75">${esc(x.label.length>18?x.label.slice(0,17)+'…':x.label)}</text>`:''}`);
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)} score history">${g}</svg></div>`;
 }
 function renderCards(){
   const C=CARDS.categories;
   const tiles=C.map(c=>{const last=c.scores[c.scores.length-1];return `<a class="cat" href="#card-${c.id}">
-    <div class="eyebrow">${esc(c.title)}</div><div class="v">${fmt(c,last.value)}<small>${unit(c)}</small></div>
+    <div class="eyebrow">${esc(c.title)}</div><div class="v">${esc(last.grade)}<small>${fmt(c,last.value)} ${unit(c)}</small></div>
     ${delta(c)}${spark(c)}<span class="note">Last scored ${short(last.date)}</span>${(c.notes||[]).filter(n=>/owed/i.test(n)).map(n=>`<span class="owed">${esc(n)}</span>`).join('')}</a>`}).join('');
   const panels=C.map(c=>{const last=c.scores[c.scores.length-1];const t=c.table;return `<div class="panel" id="card-${c.id}">
-    <div class="cardhead"><div><div class="eyebrow">${esc(c.what)}</div><h2>${esc(c.title)}</h2></div><div class="big">${fmt(c,last.value)}<small>${unit(c)}, ${short(last.date)}</small></div></div>
+    <div class="cardhead"><div><div class="eyebrow">${esc(c.what)}</div><h2>${esc(c.title)}</h2></div><div class="big">${esc(last.grade)}<small>${fmt(c,last.value)} ${unit(c)}, ${short(last.date)}</small></div></div>
     ${historyChart(c)}
     ${t?`<div class="tablewrap" style="margin-top:8px"><table><thead><tr>${t.columns.map((h,i)=>`<th${i&&t.rows.every(r=>typeof r[i]=='number'||r[i]==='')?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>
       ${t.rows.map(r=>`<tr>${r.map((v,i)=>`<td${typeof v=='number'?' class="num"':''}>${i==0?'<b>'+esc(v)+'</b>':esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
@@ -221,7 +223,7 @@ function renderCards(){
 function renderTimeline(){
   const E=[];
   CARDS.categories.forEach(c=>c.scores.forEach((s,i)=>{const prev=c.scores[i-1];const d=prev?+(s.value-prev.value).toFixed(3):null;
-    E.push({d:s.date,kind:'card',name:c.title,href:'#card-'+c.id,score:fmt(c,s.value)+(c.scale==4?'':' / '+c.scale),p:s.label+(d!=null&&d<0?` (down ${-d})`:''),slip:d!=null&&d<0})}));
+    E.push({d:s.date,kind:'card',name:c.title,href:'#card-'+c.id,score:s.grade+'  '+fmt(c,s.value)+(c.scale==4?'':' / '+c.scale),p:s.label+(d!=null&&d<0?` (down ${-d})`:''),slip:d!=null&&d<0})}));
   CARDS.unscored.forEach(u=>E.push({d:u.date,kind:'card',name:u.title,href:u.link||'#cards',score:'',p:u.text}));
   DASH.forEach(x=>E.push({d:x.start,kind:'dash',name:x.title,href:'#d-'+x.id,score:'',live:x.running,p:`${x.running?'Running, so far ':''}${dur(x.start,x.end)}, ${x.lanes.length} rows, ${x.prs.length} PRs merged. ${x.summary}`}));
   const by={}; E.forEach(e=>(by[e.d.slice(0,10)]??=[]).push(e));
