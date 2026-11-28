@@ -6601,7 +6601,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "agents",
-   "desc": "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the report-cards skill.",
+   "desc": "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill.",
    "path": "tools/agent/friction.py"
   },
   {
@@ -6637,7 +6637,7 @@
    "kind": "structured",
    "status": "live",
    "domain": "agents",
-   "desc": "Every report card score by category, the unscored cards and the wave dashboards the master dashboard shows; hand-kept by the report-cards skill.",
+   "desc": "Every report card score by category, the unscored cards and the wave dashboards the master dashboard shows; hand-kept by the dashboard skill.",
    "path": "docs/report-cards/scores.json"
   },
   {
@@ -6646,7 +6646,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "agents",
-   "desc": "Report-cards skill: validates the scores master, prints slippage, and builds the master dashboard's page and JSON from it and copies of the dashboard stores; output goes to a scratch folder and is published, not committed.",
+   "desc": "Dashboard skill (report cards): validates the scores master, prints slippage, and builds the master dashboard's page and JSON from it and copies of the dashboard stores; output goes to a scratch folder and is published, not committed.",
    "path": "tools/agent/report_cards_page.py"
   },
   {
@@ -15548,7 +15548,7 @@
   {
    "from": "host:mac",
    "to": "tools/agent/report_cards_page.py",
-   "label": "report-cards skill"
+   "label": "dashboard skill"
   },
   {
    "from": ".claude/agents/archive-researcher.md",
