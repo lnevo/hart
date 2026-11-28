@@ -46,6 +46,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:        # loaded by path from the Cursor hook, edit_guard.py and the tests
     sys.path.insert(0, HERE)
 import shell_parse  # noqa: E402
+from block_log import log_block  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
 
 SPLIT = shell_parse.ROUGH_SPLIT
@@ -80,6 +81,11 @@ NAME_CHECK = os.path.join(HERE, "..", "..", "ops", "hart-ops", "card_pipeline", 
 LAND_QUEUE = os.path.join(HERE, "..", "..", "tools", "agent", "land_queue.py")
 GH_VALUE_OPTS = {"-R", "--repo"}    # gh options before `pr merge` that take the next word as their value
 LAND = "make land PR=N"
+# The rule a refusal falls under in block_log's line, by a phrase its message holds; the first that matches names it.
+BLOCK_RULES = (("in the main checkout", "main checkout"), ("force-push", "force-push"),
+               ("push of every branch", "push of every branch"), ("push to main", "push to main"),
+               ("commit on main", "commit on main"), ("--auto while", "auto-merge beside the land queue"),
+               ("admin merge", "admin merge"), ("the private", "private name"))
 
 
 @dataclass(frozen=True)
@@ -532,6 +538,11 @@ def auto_merge_problem(command: str) -> str | None:
             f"queue: use {LAND} (.claude/skills/coordinate/merging.md).")
 
 
+def block_rule(message: str) -> str:
+    """The BLOCK_RULES name of a repo_problem or auto_merge_problem message; "other" for one no phrase matches."""
+    return next((rule for phrase, rule in BLOCK_RULES if phrase in message), "other")
+
+
 def main() -> int:
     data = json.load(sys.stdin)
     command = data.get("tool_input", {}).get("command", "")
@@ -540,12 +551,14 @@ def main() -> int:
     found = repo_problem(command, cwd, project) or auto_merge_problem(command)
     if found:
         print(found, file=sys.stderr)
+        log_block(data, "main_guard", lambda: block_rule(found))
         return 2
     flag = operating()
     if flag is not None:
         what = host_problem(command, flag, layout_env())
         if what:
             print(operating_message(what, flag), file=sys.stderr)
+            log_block(data, "main_guard", lambda: "operating flag")
             return 2
     if PUBLISH.search(command):
         print(json.dumps({"hookSpecificOutput": {
