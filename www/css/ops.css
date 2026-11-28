@@ -4474,3 +4474,71 @@ html.zoomer-open body {
 .level-tabs ~ .hub-group {
   scroll-margin-top: 7.5rem;
 }
+
+/* —— Tap targets: at least 40px high ——
+   Links with vertical padding and an equal negative vertical margin keep the line height; the hit area grows
+   without a layout change. Links that stand alone on a line are inline-block; links that can sit in running
+   text stay inline so they wrap. The summary, .link-btn, chip, input and checkbox rules below grow those
+   elements on purpose. */
+@media screen {
+  .site-footer a,
+  .door-links a,
+  .section-door h3 a,
+  .crumb a,
+  .cc-list li a {
+    display: inline-block;
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+
+  .section-note a,
+  .home-about a,
+  td a,
+  p.small a,
+  cite a {
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+
+  .door-links {
+    gap: 0.5rem 1.1rem;
+  }
+
+  .link-btn {
+    padding: 0.7rem 0;
+  }
+
+  summary {
+    padding-block: 0.6rem;
+  }
+
+  label.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding: 0 0.4rem;
+  }
+
+  .toolbar input[type="search"],
+  .toolbar select,
+  .zoom-controls input[type="range"],
+  .zoom-controls .btn {
+    min-height: 2.5rem;
+  }
+
+  .steps input {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+/* The layout map: on a phone the whole board is 9% of its size and unreadable, so the box is taller than the
+   board's shape and js/layout-explorer.js opens it at a readable zoom (Fit still shows everything). */
+@media (max-width: 600px) {
+  .map-scroll-explorer {
+    aspect-ratio: auto !important;
+    height: 70vh;
+    max-height: none;
+  }
+}
