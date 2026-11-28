@@ -38,12 +38,25 @@ class SimpleCommands(unittest.TestCase):
         self.assertIn(("x", "1"), programs("diff <(x 1) b"))
         self.assertNotIn(("x", "1"), programs("echo '$(x 1)'"))                 # single quotes do not expand
 
+    def test_sets_line_marks_top_level_assignments_only(self) -> None:
+        def lasting(text: str) -> list[tuple[str, ...]]:
+            return [tuple(c.assigned) or c.words for c in shell_parse.simple_commands(text) if c.sets_line]
+        # C=3 runs only when the command before && succeeds, so it does not count
+        self.assertEqual(lasting("A=1; export B=2 && C=3\nD=4; git log"), [("A",), ("export", "B=2"), ("D",)])
+        for text in ("(A=1)", "{ A=1; }", "if x; then A=1; fi", "x && A=1", "x || A=1", "A=1 | x", "A=1 &",
+                     "A=1 git log", "echo $(A=1)", "bash -c 'A=1'", "for i in 1; do A=1; done", "f() { A=1; }"):
+            with self.subTest(text=text):
+                self.assertEqual(lasting(text), [])
+        self.assertEqual(lasting("if x; then :; fi; A=1"), [("A",)])
+
     def test_marks_say_where_a_dollar_came_from(self) -> None:
         line = "echo '$a' \\$b \"$c \\$d\" $e '`f`'"
         lit, quoted, tick = shell_parse.LITERAL_DOLLAR, shell_parse.QUOTED_DOLLAR, shell_parse.LITERAL_TICK
         self.assertEqual(shell_parse.simple_commands(line, marked=True)[0].words,
                          ("echo", lit + "a", lit + "b", f"{quoted}c {lit}d", "$e", f"{tick}f{tick}"))
         self.assertEqual(programs(line), [("echo", "$a", "$b", "$c $d", "$e", "`f`")])   # unmarked by default
+        self.assertEqual(shell_parse.simple_commands("echo $'a'", marked=True)[0].words,
+                         ("echo", shell_parse.ANSI_C + "a"))
         # a shell's -c text is read again, so its own quotes count, not the outer ones
         self.assertEqual(shell_parse.simple_commands("bash -c 'git $F'", marked=True)[0].words, ("git", "$F"))
 

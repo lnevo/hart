@@ -7,13 +7,18 @@ text; `find -exec`; and the command behind a wrapper (env, nohup, time, timeout,
 xargs, watch, eval and others in WRAPPERS) or a keyword (if, then, do, while, until, `!`, `{`). Each command
 comes back with its program first and the VAR=value words in front of it apart.
 
-It never runs anything and never expands variables. With `marked=True` the words keep where a `$` or backtick
-came from: LITERAL_DOLLAR and LITERAL_TICK stand for one that is quoted or escaped (it expands nothing), and
-QUOTED_DOLLAR for a `$` inside double quotes (it expands, but its value is not split into words); a bare `$` is
-an expansion whose value the shell splits. Without it the words hold plain `$` and backticks. `#` never starts a comment, so text after it is read as
-commands. A `case` pattern's `)` splits the line as a subshell's does, so the pattern word reads as a
-command of its own. A line it cannot split (an unbalanced quote, `$(` or backtick) raises ParseError; `rough_commands` is
-the fallback split, which ignores quotes. This is a guardrail against mistakes, not a security boundary.
+It never runs anything and never expands variables. `#` never starts a comment, so text after it is read as
+commands. A `case` pattern's `)` splits the line as a subshell's does, so the pattern word reads as a command of
+its own. A line it cannot split (an unbalanced quote, `$(` or backtick) raises ParseError; `rough_commands` is the
+fallback split, which ignores quotes. This is a guardrail against mistakes, not a security boundary.
+
+With `marked=True` the words keep where a `$` or backtick came from: LITERAL_DOLLAR and LITERAL_TICK stand for one
+that is quoted or escaped (it expands nothing), QUOTED_DOLLAR for a `$` inside double quotes (it expands, but its
+value is not split into words), and ANSI_C for the `$` of a `$'...'` word; a bare `$` is an expansion whose value
+the shell splits. Without it the words hold plain `$` and backticks. A command gets `sets_line` when it sets
+variables for the rest of the line: a part of the top-level sequence (after `;`, a newline or the start, before
+`;`, `&&`, a newline or the end; outside parentheses, `{ }` and the bodies of if, while, until, for, case and
+functions) that holds only assignments, or starts with one of SETTERS.
 """
 import re
 from collections.abc import Mapping
@@ -27,6 +32,9 @@ SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}
 CLOSERS = {"fi", "done", "esac", "}", "]]"}
 LOOP_HEADS = {"for", "select", "case", "function"}      # their own part runs nothing; the body is its own part
+BLOCK_OPENERS = {"if", "while", "until", "for", "select", "case", "function", "{"}
+BLOCK_CLOSERS = {"fi", "done", "esac", "}"}
+SETTERS = {"export", "declare", "typeset", "local", "readonly"}     # builtins whose NAME=value words set variables
 # Wrappers that run the rest of their words as a command, and their options that take the next word as a value.
 WRAPPERS: dict[str, frozenset[str]] = {
     "env": frozenset({"-u", "--unset", "-C", "--chdir"}),
@@ -69,8 +77,8 @@ FLOCK_VALUE = frozenset({"-w", "--timeout", "-E", "--conflict-exit-code"})
 # A redirection word: its operator, then its target joined (2>/dev/null, 2>&1, <f) or in the next word (> f).
 REDIRECT = re.compile(r"\d*(&>>?|>&|<&|>>|>\||<>|<<<|>|<)(.*)", re.S)
 # Marks for `marked=True` (private-use characters). Text that a shell reads again (`sh -c`, eval) loses them first.
-LITERAL_DOLLAR, LITERAL_TICK, QUOTED_DOLLAR = "\ue000", "\ue001", "\ue002"
-UNMARK = str.maketrans({LITERAL_DOLLAR: "$", LITERAL_TICK: "`", QUOTED_DOLLAR: "$"})
+LITERAL_DOLLAR, LITERAL_TICK, QUOTED_DOLLAR, ANSI_C = "\ue000", "\ue001", "\ue002", "\ue003"
+UNMARK = str.maketrans({LITERAL_DOLLAR: "$", LITERAL_TICK: "`", QUOTED_DOLLAR: "$", ANSI_C: "$"})
 LITERAL = str.maketrans({"$": LITERAL_DOLLAR, "`": LITERAL_TICK})
 
 
@@ -86,11 +94,13 @@ class TooDeep(ParseError):
 class SimpleCommand:
     """One command a line runs. `words` starts with the program (empty for a line of assignments only);
     `assigned` holds the VAR=value words in front of it; `stdin` holds the heredoc bodies it reads;
-    `from_input` is True when xargs or find adds words that the text does not show (such as `{}`)."""
+    `from_input` is True when xargs or find adds words that the text does not show (such as `{}`); `sets_line` is
+    True when its assignments last for the rest of the line (see the module text)."""
     words: tuple[str, ...]
     assigned: Mapping[str, str] = field(default_factory=dict)
     stdin: str = ""
     from_input: bool = False
+    sets_line: bool = False
 
 
 def base(word: str) -> str:
@@ -102,6 +112,9 @@ def base(word: str) -> str:
 class _Part:
     words: list[str] = field(default_factory=list)
     stdin: list[str] = field(default_factory=list)
+    before: str = ""        # the separators between the last part with words and this one
+    level: int = 0          # how many parentheses are open where it starts
+    after: str = ""         # for the line's last part with words: the separators after it (a trailing `&`)
 
 
 @dataclass(frozen=True)
@@ -242,11 +255,22 @@ class _Scanner:
         self.subs: list[str] = []
         self.word: list[str] | None = None
         self.pending: list[_Heredoc] = []
+        self.seps = ""
+        self.level = 0
 
     def end_word(self) -> None:
         if self.word is not None:
-            self.parts[-1].words.append("".join(self.word))
+            part = self.parts[-1]
+            if not part.words:
+                part.before, part.level, self.seps = self.seps, self.level, ""
+            part.words.append("".join(self.word))
             self.word = None
+
+    def separator(self, c: str) -> None:
+        self.end_word()
+        self.seps += c
+        self.level += (c == "(") - (c == ")")
+        self.parts.append(_Part())
 
     def add(self, chars: str) -> None:
         if self.word is None:
@@ -286,8 +310,7 @@ class _Scanner:
                 j += 1
 
     def newline(self, i: int) -> int:
-        self.end_word()
-        self.parts.append(_Part())
+        self.separator("\n")
         j = i + 1
         for doc in self.pending:
             body, j = _heredoc_body(self.text, j, doc.delimiter, doc.strip_tabs)
@@ -316,6 +339,9 @@ class _Scanner:
                 self.subs.append(_unescape_backtick(text[i + 1:end - 1]))
                 self.add(text[i:end])
                 i = end
+            elif text.startswith("$'", i):
+                self.add(ANSI_C)        # $'...': the quoted text follows, with its backslash escapes undecoded
+                i += 1
             elif text.startswith(("$(", "<(", ">("), i):
                 i = self.substitution(i, i + 1)
             elif text.startswith("<<", i) and not text.startswith("<<<", i):
@@ -328,8 +354,7 @@ class _Scanner:
                 self.add(c)             # 2>&1, >&2 and &> redirect; they do not end a command
                 i += 1
             elif c in SEPARATORS:
-                self.end_word()
-                self.parts.append(_Part())
+                self.separator(c)
                 i += 1
             elif c in " \t\r":
                 self.end_word()
@@ -338,7 +363,10 @@ class _Scanner:
                 self.add(c)
                 i += 1
         self.end_word()
-        return [p for p in self.parts if p.words or p.stdin], self.subs
+        kept = [p for p in self.parts if p.words or p.stdin]
+        if kept:
+            kept[-1].after = self.seps
+        return kept, self.subs
 
 
 def _options(words: list[str], takes_value: frozenset[str]) -> list[str]:
@@ -443,14 +471,36 @@ def _expand(text: str, depth: int, rough: bool, from_input: bool = False,
     found: list[SimpleCommand] = []
     for sub in subs:
         found += _expand(sub, depth + 1, rough)
-    for part in parts:
-        found += _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), depth, rough)
+    lasting = _lasting(parts) if depth == 0 and not rough else set()
+    for k, part in enumerate(parts):
+        cmds = _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), depth, rough)
+        if k in lasting:
+            cmds = [SimpleCommand(c.words, c.assigned, c.stdin, c.from_input, True) for c in cmds]
+        found += cmds
+    return found
+
+
+def _lasting(parts: list[_Part]) -> set[int]:
+    """The indexes of the parts whose assignments last for the rest of the line (see the module text)."""
+    found, block = set(), 0
+    for k, part in enumerate(parts):
+        first = base(part.words[0]) if part.words else ""
+        after = parts[k + 1].before if k + 1 < len(parts) else part.after
+        if first in BLOCK_OPENERS:
+            block += 1
+        elif first in BLOCK_CLOSERS:
+            block -= 1
+        elif (block == 0 and part.level == 0 and set(part.before) <= set(";\n)")
+              and set(after.replace("&&", "", 1)) <= set(";\n)") and part.words
+              and (first in SETTERS or all(ASSIGNMENT.fullmatch(w) for w in part.words))):
+            found.add(k)
     return found
 
 
 def _unmarked(cmd: SimpleCommand) -> SimpleCommand:
     return SimpleCommand(tuple(w.translate(UNMARK) for w in cmd.words),
-                         {k: v.translate(UNMARK) for k, v in cmd.assigned.items()}, cmd.stdin, cmd.from_input)
+                         {k: v.translate(UNMARK) for k, v in cmd.assigned.items()}, cmd.stdin, cmd.from_input,
+                         cmd.sets_line)
 
 
 def simple_commands(text: str, marked: bool = False) -> list[SimpleCommand]:
