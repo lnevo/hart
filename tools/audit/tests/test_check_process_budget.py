@@ -237,6 +237,18 @@ class RepoTest(unittest.TestCase):
         self.assertIn("FAIL tools/pipeline/checks.toml at ", out)
         self.assertIn("not TOML", out)
 
+    def test_no_base_is_a_note_locally_and_a_failure_under_ci(self) -> None:
+        self.baseline()
+        self.commit()
+        with mock.patch.dict("os.environ", {"GITHUB_ACTIONS": ""}):
+            code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+        self.assertIn("one in, one out skipped", out)
+        with mock.patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}):
+            code, out = self.run_main()
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL one in, one out: no merge base", out)
+
     def test_git_that_cannot_run_is_a_budget_error(self) -> None:
         with mock.patch.object(B, "git_lines", side_effect=B.GitCouldNotRun("git could not run: gone")):
             with self.assertRaisesRegex(B.BudgetError, "could not run"):

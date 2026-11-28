@@ -13,16 +13,18 @@ Caps. tools/audit/process_budget.json holds a start date and a start count for e
   leaving out the files under a tests/ folder.
 The cap on a day is start * 0.9^k, rounded down, where k is the number of full quarters since the start date (a
 quarter ends on the same day of the month three months on, or the month's last day when it has no such day). A total
-over its cap fails with the numbers and the date of the next cut. A total under its cap passes with a note. The
-baseline is not lowered by hand (ADR-041): the cap falls by date.
+over its cap fails with the numbers and the date of the next cut. A total under its cap passes with a note. Days
+are UTC dates, so runners in other time zones agree. Lanes do not lower baselines (ADR-041), and this one needs no
+wave-end sweep either: its cap falls by date.
 
 One in, one out. A PR that adds a skill (.claude/skills/<name>/SKILL.md), a hook (.claude/hooks/<name>.py, less the
 helpers in HOOK_HELPERS), a named agent (.claude/agents/<name>.md), a check (a [[step]] of tools/pipeline/checks.toml,
 which tools/check.sh runs) or an ADR (wiki/decisions/ADR-*.md) retires or merges one of the same kind: no kind's
 count may be higher than at the base. The base is the merge base with origin/main, or HEAD~ when there is none
 (GitHub's pull request checkout: HEAD is the merge commit, HEAD~ the base branch), as check_agent_docs.py finds it.
-The rule is skipped with a note when neither resolves, and when the base has no baseline file (the rule starts with
-the commit that adds it). The merge base uses origin/main as last fetched; `make ready` fetches first.
+When neither resolves the rule is skipped with a note, except under CI (GITHUB_ACTIONS set),
+where it fails: the workflow fetches the base. It is also skipped when the base has no baseline file (the rule starts
+with the commit that adds it). The merge base uses origin/main as last fetched; `make ready` fetches first.
 """
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ import argparse
 import calendar
 import datetime as dt
 import json
+import os
 import re
 import sys
 import tomllib
@@ -57,7 +60,8 @@ KINDS: tuple[str, ...] = get_args(Kind)
 SKILL_WORDS = re.compile(r"\.claude/skills/.+\.md")
 PROCESS_LINES = re.compile(r"(?:tools/ops|tools/agent|\.claude/hooks|tools/audit)/.+\.py")
 TESTS = re.compile(r"(?:.+/)?tests/.+")
-# the modules beside the hooks that the hooks import; they are not hooks of their own
+# the modules beside the hooks that the hooks import; they are not hooks of their own (a PR that adds a helper
+# lists it here)
 HOOK_HELPERS = frozenset({".claude/hooks/shell_parse.py"})
 KIND_FILES: dict[str, re.Pattern[str]] = {
     "skills": re.compile(r"\.claude/skills/[^/]+/SKILL\.md"),
@@ -271,14 +275,14 @@ def main(argv: list[str] | None = None, root: Path = ROOT, today: dt.date | None
     ap.add_argument("--update", action="store_true",
                     help="write the first baseline (today's counts, starting today); refuses when one exists")
     args = ap.parse_args(argv)
-    today = today or dt.date.today()
+    today = today or dt.datetime.now(dt.timezone.utc).date()
     path = root / BASELINE_REL
     try:
         baseline = read_baseline(path)
         now, kinds = scan(root)
         if args.update:
             if baseline is not None:
-                print(f"refused: {BASELINE_REL} exists; its caps fall by date and it is not lowered by hand (ADR-041)")
+                print(f"refused: {BASELINE_REL} exists; its caps fall by date, and lanes do not lower it (ADR-041)")
                 return 1
             try:
                 path.write_text(baseline_text(Baseline(today, now)), encoding="utf-8")
@@ -295,7 +299,10 @@ def main(argv: list[str] | None = None, root: Path = ROOT, today: dt.date | None
     except BudgetError as err:
         print(f"FAIL {err}")
         return 1
-    if base is None:
+    if base is None and os.environ.get("GITHUB_ACTIONS"):
+        fails.append("one in, one out: no merge base with origin/main and no HEAD~ under CI; the workflow must fetch "
+                     "the base (fetch-depth 2)")
+    elif base is None:
         oks.append("one in, one out skipped: no merge base with origin/main and no HEAD~")
     elif before is None:
         oks.append(f"one in, one out skipped: {base[:12]} has no {BASELINE_REL} (the rule starts with it)")
