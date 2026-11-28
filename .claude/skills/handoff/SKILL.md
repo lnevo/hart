@@ -11,6 +11,7 @@ description: Use when the owner says go on a hand-off or a plan with several ind
 
 - When another session runs (`ListAgents`), follow the `coordinate` skill first: find the merge queue's coordinator and the files other lanes own. Merge mechanics, merge-driver files and the gates are in [`merging.md`](../coordinate/merging.md); generated files that several PRs regenerate follow the rule there.
 - Run `make orient` first: an item on a project page another branch has claimed, or in files a worktree in progress changes, waits or goes to that agent.
+- Size each brief to one PR's work and about 40 tool calls; split larger work into two lanes.
 - Up to 5 agents, launched in one message, one item each. Items that edit the same files go to one agent, or run one after another.
 - `isolation: "worktree"` branches from main, so an item that needs an unmerged branch waits for that merge.
 - Deploys, live hosts, signal logic and LE geometry decisions stay in the main session.
@@ -26,7 +27,7 @@ Setup: before any lane runs `make ready`, the coordinator writes the attribution
 
 Copy the brief template in [`brief-reference.md`](brief-reference.md#brief-template) and fill it in; keep every line.
 
-Every editing agent, named ones in `.claude/agents/` included, ships with `make ready` (`python3 tools/agent/ready.py` with the same options is allowed too): `subagent_guard.py` lets it through and blocks every other git and gh write. A subagent pushes review fixes to its own open PR the same way; `BODY_FILE` then replaces that PR's description, and `MSG_FILE` takes a commit message of more than one line. The coordinator lands every PR. A subagent cannot `git commit`, and its worktree goes when it ends with no commit, so `make ready` is its only checkpoint: a long lane runs it at the first clean point and again after each later stage, and the coordinator lands only after the lane's report. A `general-purpose` runner in the PR's own worktree is only for review fixes on an open PR whose lane agent has ended, since a named agent cannot reach that worktree.
+Every editing agent, named ones in `.claude/agents/` included, ships with `make ready` (`python3 tools/agent/ready.py` with the same options is allowed too): `subagent_guard.py` lets it through and blocks every other git and gh write. A subagent pushes review fixes to its own open PR the same way; `BODY_FILE` then replaces that PR's description, and `MSG_FILE` takes a commit message of more than one line. The coordinator lands every PR. A subagent cannot `git commit`, and its worktree goes when it ends with no commit, so `make ready` is its only checkpoint: every lane runs it after each stage, and the coordinator lands only after the lane's report. A lane whose PR conflicts with main runs `make sync-main` in its worktree, edits the files it lists, runs `make sync-main CONTINUE=1` (`ABORT=1` gives up), and pushes with `make ready`; when to merge main at all is in [`merging.md`](../coordinate/merging.md). A `general-purpose` runner in the PR's own worktree is only for review fixes on an open PR whose lane agent has ended, since a named agent cannot reach that worktree.
 
 ## While they run
 
