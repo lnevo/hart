@@ -1,6 +1,6 @@
 # ADR-031 — Signals by rule, with prototype mileposts
 
-- **Status:** Superseded by [ADR-024](ADR-024-signals-by-rule.md) (2026-11-23)
+- **Status:** Superseded by [ADR-024](../../../../wiki/decisions/ADR-024-signals-by-rule.md) (2026-11-23)
 - **Date:** 2026-11-19
 - **Deciders:** lnevo
 
@@ -25,5 +25,5 @@ The signal rule (`tools/schematic/mast_rule.py`) places every mast, and these ch
 ## Consequences
 
 - Signal Mast Logic comes from stock discovery in a sandbox, not a local model.
-- Helix-top intermediates (A75/B75) were tried and dropped by the owner; they are listed in [`not-pending.md`](../not-pending.md).
+- Helix-top intermediates (A75/B75) were tried and dropped by the owner; they are listed in [`not-pending.md`](../../../../wiki/not-pending.md).
 - The wiring plan for the staging heads and the unplaced main/upper heads is re-planned later, when the owner raises it.

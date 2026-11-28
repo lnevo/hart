@@ -58,7 +58,7 @@ Updated: 2026-10-16 — Operator portal About page rewritten as fact: HO scale N
 
 Updated: 2026-10-16 — Operator portal is also at http://www.hartrailroad.com/ (web domain `hartrailroad.com` + alias `www`; same public tree as GitHub Pages; Vesta nginx template `static-revalidate` sends `Cache-Control: no-cache` so redeploys show up without a hard refresh). Redeploy `./consolidation/ops-portal/scripts/deploy_hartrailroad.sh`. HTTP only: bare `hartrailroad.com` has no DNS A record yet, and Vesta Let's Encrypt needs it. Docs/static — not deployed to layout hosts.
 
-Updated: 2026-10-31 — Retired the custom signal sets `cats-masts`, `hart-aar` and the C&O-1980 overlay; masts are stock **basic-enhanced** and nothing referenced them. Removed from the repo and Mac. `sync_hart_package.sh --all` removes them from the Pi and Windows; both were offline, so that deploy is still owed. Stock C&O-1980 in the JMRI install stays. See [ADR-006](../../../wiki/decisions/ADR-006-co-1980-signals.md).
+Updated: 2026-10-31 — Retired the custom signal sets `cats-masts`, `hart-aar` and the C&O-1980 overlay; masts are stock **basic-enhanced** and nothing referenced them. Removed from the repo and Mac. `sync_hart_package.sh --all` removes them from the Pi and Windows; both were offline, so that deploy is still owed. Stock C&O-1980 in the JMRI install stays. See [ADR-006](decisions/ADR-006-co-1980-signals.md).
 
 Updated: 2026-09-28 — CTC Switch #1 in column 2 now carries layout Switch 1 (code button, lever, OS, Mast 2L). Switch #3 in column 3 carries layout Switch 3. They had been crossed. Reload **PanelPro** before opening the CTC editor. Deploy `--all`.
 
@@ -84,7 +84,7 @@ Updated: 2026-09-03 — C&O overlay aspectMappings restore the hart-aar 3-aspect
 
 Updated: 2026-09-03 — Layout Editor C&O icons were the 12×70 Chessie color-light drawings (overlapped track + looked like every virtual mast painted). Overlay `default` imagelinks now use AAR-1946 searchlight GIFs (12×40 / 12×17), same size as hart-aar. Folded Pi nudges for **38LB / 40LB / OS Switch 35a**. Dropped extra occupancy dots Dispatcher stacked on shared sensors (S-1…S-4, S-R, Switch 37/39). Virtuals stay `hidden="yes"`. Reload **PanelPro**. Deploy `--all`.
 
-Updated: 2026-09-03 — Digicon SHSM retargeted to stock **C&O-1980**: homes `CO-33-hi`, dwarfs and dispatcher virtuals `CO-3-dwarf`. User names and IH bindings unchanged; SML pairs kept. USS CTC GIFs added for Approach Medium / Approach Slow / Restricting. Custom `hart-aar` is unused. Reload **PanelPro** / **CATS**. Deploy `--all`. See [ADR-006](../../../wiki/decisions/ADR-006-co-1980-signals.md).
+Updated: 2026-09-03 — Digicon SHSM retargeted to stock **C&O-1980**: homes `CO-33-hi`, dwarfs and dispatcher virtuals `CO-3-dwarf`. User names and IH bindings unchanged; SML pairs kept. USS CTC GIFs added for Approach Medium / Approach Slow / Restricting. Custom `hart-aar` is unused. Reload **PanelPro** / **CATS**. Deploy `--all`. See [ADR-006](decisions/ADR-006-co-1980-signals.md).
 
 Updated: 2026-09-01 — Block-value labels stay visible: deploy runs `polish_hart_layout_editor --block-labels-only`, Mac profiles get `tables.xml`, and `sync_layout_button` lifts buried BlockContentsIcons to **level 4** at boot (Stage 1 Store resets them to 0). Reload **PanelPro**. Deploy `--all`.
 
