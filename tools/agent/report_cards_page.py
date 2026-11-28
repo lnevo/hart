@@ -8,7 +8,7 @@
 `check` validates docs/report-cards/scores.json. `slippage` prints each category's latest score
 against the one before it and exits 1 when any category went down.
 
-`build` writes OUT/index.html (the report-cards skill's template), OUT/cards.json (the scores master)
+`build` writes OUT/index.html (the dashboard skill's report-cards.html), OUT/cards.json (the scores master)
 and OUT/dash.json (one record per dashboard in the master). DIR holds the ArtifactData `out_dir`
 copies of each dashboard's store, DIR/<store>/{lanes,events,samples}/<doc>.json, where <store> is the
 dashboard's `store` value (data/ax, ...). FILE is `gh pr list --state merged --json number,mergedAt`.
@@ -30,7 +30,7 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 SCORES = REPO / "docs/report-cards/scores.json"
-TEMPLATE = REPO / ".claude/skills/report-cards/index.html"
+TEMPLATE = REPO / ".claude/skills/dashboard/report-cards.html"
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 STAMP = re.compile(r"^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$")
 WAVE_ID = re.compile(r"^e?(\d)-")

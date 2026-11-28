@@ -23,7 +23,7 @@ What each count reads:
 Merge conflicts a coordinator resolved by hand are not counted: no tool logs them (make sync-main prints its
 conflicts and logs nothing), so the output says so instead of a number.
 
---json prints {"since", "sources", "not_counted", "days": {date: counts}} for the report-cards skill. A line in a
+--json prints {"since", "sources", "not_counted", "days": {date: counts}} for the dashboard skill (report cards). A line in a
 source that cannot be read is counted under "unreadable" for that source, never dropped.
 """
 from __future__ import annotations
@@ -268,7 +268,7 @@ def since_day(text: str | None, today: datetime.date) -> datetime.date:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--since", help="first day to count, YYYY-MM-DD (default: the last 7 days)")
-    ap.add_argument("--json", action="store_true", help="JSON for the report-cards skill")
+    ap.add_argument("--json", action="store_true", help="JSON for the dashboard skill (report cards)")
     ap.add_argument("--agents", action="store_true", help="name each agent that stopped at its turn limit")
     ap.add_argument("--blocks", type=Path, help="the hooks' block log (default: block_log.py's)")
     ap.add_argument("--land", type=Path, default=LOG_DIR, help="the land jobs' folder")

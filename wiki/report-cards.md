@@ -2,7 +2,7 @@
 
 Five report cards in one place: the project as a whole, the code, the data, the website's UX and the agent experience. Each is a reviewer's judgment resting on the measurements beside it. Recommendations on these cards are kept for the next review; they are not owed work and are not listed in `wiki/status/`.
 
-The owner monitors the project through these cards and asks for updates when things change or at intervals, to catch slippage (owner, 2026-11-28). Every score is also kept in [`docs/report-cards/scores.json`](../docs/report-cards/scores.json), and the master dashboard (its link is `page` there) shows each category's latest score, its change and its history beside every wave dashboard. The [`report-cards`](../.claude/skills/report-cards/SKILL.md) skill says how to rescore, check for slippage and refresh the page.
+The owner monitors the project through these cards and asks for updates when things change or at intervals, to catch slippage (owner, 2026-11-28). Every score is also kept in [`docs/report-cards/scores.json`](../docs/report-cards/scores.json), and the master dashboard (its link is `page` there) shows each category's latest score, its change and its history beside every wave dashboard. The [`dashboard`](../.claude/skills/dashboard/SKILL.md) skill ([`report-cards.md`](../.claude/skills/dashboard/report-cards.md)) says how to rescore, check for slippage and refresh the page.
 
 ## Project overall
 

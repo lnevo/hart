@@ -1,11 +1,6 @@
----
-name: report-cards
-description: Use when a report card is scored or rescored (project, code, data, website UX, agent experience or a new category), when the owner asks for a report card update, a slippage check or how a score has moved, or when a wave dashboard ends and the master dashboard must take it in.
----
-
 # Report cards and the master dashboard
 
-The owner monitors the project through report cards and asks for updates when things change or at intervals, to catch slippage (owner, 2026-11-28). The scores live in [`docs/report-cards/scores.json`](../../../docs/report-cards/scores.json); the cards' text, measurements and "how to measure again" live in [`wiki/report-cards.md`](../../../wiki/report-cards.md). The master dashboard is one private page that shows every category's latest score and change, each score's history, and every wave dashboard: its URL is `page` in `scores.json`.
+Detail for the `dashboard` skill's "Report cards" section; not a skill. Scores: [`docs/report-cards/scores.json`](../../../docs/report-cards/scores.json); the cards' text, measurements and "how to measure again": [`wiki/report-cards.md`](../../../wiki/report-cards.md).
 
 ## Rescore a category
 
@@ -27,7 +22,7 @@ After every rescore, and when a wave dashboard starts or ends:
 4. `python3 tools/agent/report_cards_page.py build --dumps <scratchpad>/rc/dumps --merged <scratchpad>/rc/merged.json --out <scratchpad>/rc/out`
 5. Publish `<scratchpad>/rc/out/index.html` with the `Artifact` tool, `url` set to `page`, and `files` mapping `cards.json` and `dash.json` from the same folder. Read the artifact first in a new session. Give the owner the link and the slippage lines.
 
-The page template is [`index.html`](index.html) beside this skill; it is dark whatever the OS setting (owner, 2026-11-28). The build copies it and writes `cards.json` (the master as is) and `dash.json`. Dashboard times have no date: a time earlier than a dashboard's `start` falls on the next day, so a dashboard must run under 24 hours. "PRs merged" counts every PR GitHub merged while the dashboard ran, from any session.
+The page template is [`report-cards.html`](report-cards.html); it is dark whatever the OS setting (owner, 2026-11-28). The build copies it and writes `cards.json` (the master as is) and `dash.json`. Dashboard times have no date: a time earlier than a dashboard's `start` falls on the next day, so a dashboard must run under 24 hours. "PRs merged" counts every PR GitHub merged while the dashboard ran, from any session.
 
 ## Update or slippage check
 

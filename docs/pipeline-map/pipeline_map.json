@@ -6840,13 +6840,13 @@
    "gen": "agent-docs"
   },
   {
-   "id": ".claude/skills/report-cards/SKILL.md",
+   "id": ".claude/skills/dashboard/report-cards.md",
    "label": "skill: report-cards",
    "kind": "unstructured",
    "status": "live",
    "domain": "agents",
    "desc": "Use when a report card is scored or rescored (project, code, data, website UX, agent experience or a new category), when the owner asks for a report card update, a slippage check or how a score has moved, or when a wave dashboard ends and the master dashboard must take it in.",
-   "path": ".claude/skills/report-cards/SKILL.md",
+   "path": ".claude/skills/dashboard/report-cards.md",
    "gen": "agent-docs"
   },
   {
@@ -15698,7 +15698,7 @@
   },
   {
    "from": ".claude/skills/dashboard/SKILL.md",
-   "to": ".claude/skills/report-cards/SKILL.md",
+   "to": ".claude/skills/dashboard/report-cards.md",
    "label": "points to",
    "gen": "agent-docs",
    "side": "pointer"
@@ -15767,7 +15767,7 @@
    "side": "check"
   },
   {
-   "from": ".claude/skills/report-cards/SKILL.md",
+   "from": ".claude/skills/dashboard/report-cards.md",
    "to": "tools/audit/check_agent_docs.py",
    "label": "check",
    "gen": "agent-docs",

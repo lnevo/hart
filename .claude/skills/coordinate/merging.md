@@ -1,6 +1,6 @@
 # Merging PRs: the mechanics
 
-The one home for the merge rules. The `handoff` skill (alone, or splitting a plan across your own agents) and the `coordinate` skill (beside other sessions) both link here. This file is not a skill: it loads only when one of them points to it. It is the only place the `make land` steps are written; other docs mention `make land` in one line and link here (owner, 2026-11-28).
+The one home for the merge rules, linked from the `coordinate` skill; not a skill itself. It is the only place the `make land` steps are written; other docs mention `make land` in one line and link here (owner, 2026-11-28).
 
 ## Who merges, and when main goes back in
 

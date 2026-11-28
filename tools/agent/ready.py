@@ -15,7 +15,7 @@ Each step stops the run with a message when it fails:
    and commit them with MSG and the attribution lines (the session line from the environment, see below). A named file with no change that the branch already commits
    (a rerun after a later step failed) is skipped, so the same command runs again after a fix.
 3. `git fetch origin`, then merge `origin/main` only when main changed a file the branch touches since the merge
-   base (the Merge rule in the handoff skill). The merge is local, so the merge drivers in .gitattributes run. A
+   base (the merge rule in .claude/skills/coordinate/merging.md). The merge is local, so the merge drivers in .gitattributes run. A
    conflict aborts the merge and stops.
 4. After the merge (or none): regenerate the pipeline map, and the docs index when the branch changes docs/; then
    `manifest.py check` and `build_pipeline_map.py --check`.
@@ -362,7 +362,13 @@ def with_session(attribution: Attribution, path: Path, env_session: str) -> Attr
 
 
 def commit(repo: Path, paths: Sequence[str], message: str, attribution: Attribution) -> None:
-    run(repo, "git", "add", "--", *paths, env={**os.environ, "GIT_LITERAL_PATHSPECS": "1"})
+    # A path gone from both the worktree and the index is a deletion already staged (the old side of a move):
+    # `git add` refuses it, and the commit takes it as staged.
+    env = {**os.environ, "GIT_LITERAL_PATHSPECS": "1"}
+    indexed = set(git_paths(repo, "ls-files", "--cached", "--", *paths)) if paths else set()
+    to_add = [p for p in paths if (repo / p).exists() or os.path.normpath(p) in indexed]
+    if to_add:
+        run(repo, "git", "add", "--", *to_add, env=env)
     text = message.rstrip() + "\n\n" + "\n".join(attribution.commit) + "\n"
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
         f.write(text)
