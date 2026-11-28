@@ -12,7 +12,7 @@
   <main>
 <div class="page-head">
       <h1>CATS Digicon CTC</h1>
-      <p class="muted">How to dispatch from the CATS Digicon CTC panel.</p>
+      <p class="muted">How to dispatch from the Digicon panel of CATS (Crandic Automated Traffic System), the on-screen Centralized Traffic Control (CTC) display.</p>
     </div>
     <article class="guide-body">
 <h2>HART Railroad — CATS CTC Dispatcher Guide</h2>
@@ -21,9 +21,9 @@
 
 <p><strong>Publication:</strong> DS-CATS-DISP · Rev A · Eff 2026-08-19<br><strong>Railroad:</strong> HART Railroad · Pittsburgh &amp; Chartiers Valley Division · Neville Island Operations<br><strong>Scope:</strong> CATS Digicon panel (<a href="https://github.com/lnevo/hart/blob/main/cats/panels/HART_CTC.xml"><code>HART_CTC.xml</code></a>), mouse dispatching in CTC mode</p>
 
-<p>This guide is for <strong>dispatching from the CATS panel</strong>: granting authority, lining routes, and using fleeting, stacking and call-on. It does not cover menus, install, Designer or MQTT.<span data-local-only> For that, see the CATS PDF in <code>tools/cats/release3.2/catsManual.pdf</code> and <code>HART_DIGICON_SYSTEM.md</code>.</span></p>
+<p>This guide is for <strong>dispatching from the CATS panel</strong>: granting authority, lining routes, and using fleeting, stacking and call-on. It does not cover menus, install, Designer or MQTT (Message Queuing Telemetry Transport).<span data-local-only> For that, see the CATS PDF in <code>tools/cats/release3.2/catsManual.pdf</code> and <code>HART_DIGICON_SYSTEM.md</code>.</span></p>
 
-<p>HART also has a stock JMRI CTC lever panel (code buttons, N/L/R levers, 15 columns), parked since the helix-join release. Its guide is kept:</p>
+<p>HART also has a stock JMRI (Java Model Railroad Interface) CTC lever panel (code buttons, N/L/R levers, 15 columns), parked since the helix-join release. Its guide is kept:</p>
 
 <p>→ <a href="https://github.com/lnevo/hart/blob/main/jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md"><code>jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md</code></a> (DS-DISP)</p>
 
@@ -43,7 +43,7 @@
 
 <p>The schematic runs <strong>west → east</strong> (left → right): Brick → Plane → OS Barn → East End → Princess, with South Yard on the ladder and OS K-1 / OS K-2 at the east end. It is an <strong>interlocking diagram</strong>, not a scale map.</p>
 
-<div class="table-wrap"><table class="data-table"><thead><tr><th>What you see</th><th>Meaning</th></tr></thead><tbody><tr><td><strong>Track color</strong></td><td>Occupancy (from JMRI/MQTT detectors)</td></tr><tr><td><strong>Green arrows</strong></td><td>Active route through that block, direction of travel</td></tr><tr><td><strong>Signal icon color</strong></td><td>Rough mirror of field aspect: idle (white/grey), yellow (approach), green (clear path), red (stop / blocked)</td></tr><tr><td><strong>White vs grey signal</strong></td><td>White = engineer sees a mast at that CP; grey = panel-only CP</td></tr><tr><td><strong>Switch alignment</strong></td><td>Normal vs reverse on the schematic (field feedback)</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="data-table"><thead><tr><th>What you see</th><th>Meaning</th></tr></thead><tbody><tr><td><strong>Track color</strong></td><td>Occupancy (from JMRI/MQTT detectors)</td></tr><tr><td><strong>Green arrows</strong></td><td>Active route through that block, direction of travel</td></tr><tr><td><strong>Signal icon color</strong></td><td>Rough mirror of field aspect: idle (white/grey), yellow (approach), green (clear path), red (stop / blocked)</td></tr><tr><td><strong>White vs grey signal</strong></td><td>White = engineer sees a mast at that CP (control point); grey = panel-only CP</td></tr><tr><td><strong>Switch alignment</strong></td><td>Normal vs reverse on the schematic (field feedback)</td></tr></tbody></table></div>
 
 <p>On HART, <strong>CATS grants routes and throws turnouts</strong>; <strong>JMRI Signal Logic (SML)</strong> computes aspects once a mast is released from Hold. You ask; the plant decides Clear, Approach or Stop from occupancy and points.</p>
 

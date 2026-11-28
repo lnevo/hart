@@ -143,7 +143,8 @@ a:hover {
   color: var(--muted);
 }
 
-/* Below 980 px: a Menu button, and a panel that floats over the page. */
+/* One drop-down menu at every width: a Menu button, and a panel that floats over the page
+   (owner, 2026-11-28). */
 .site-header-inner {
   position: relative;
 }
@@ -235,58 +236,6 @@ a:hover {
   border-top: 1px solid var(--rule);
   border-radius: 0.3rem;
   font-size: 0.85rem;
-}
-
-/* 980 px and wider: the five section links sit in the header row and the menu button goes
-   (owner, 2026-11-28). The current section gets the menu's gold rule, along the bottom here. */
-.nav-inline {
-  display: none;
-}
-
-@media (min-width: 980px) {
-  .nav {
-    display: flex;
-    align-items: center;
-  }
-
-  .nav-inline {
-    display: flex;
-    align-items: center;
-    gap: 0.15rem;
-  }
-
-  .nav-inline a {
-    text-decoration: none;
-    white-space: nowrap;
-    color: var(--ink-soft);
-    font-size: 0.98rem;
-    font-weight: 600;
-    padding: 0.5rem 0.6rem 0.4rem;
-    border-bottom: 3px solid transparent;
-  }
-
-  .nav-inline a:hover,
-  .nav-inline a:focus-visible {
-    background: var(--paper-2);
-    color: var(--ink);
-  }
-
-  .nav-inline a[aria-current] {
-    color: var(--ink);
-    border-bottom-color: var(--accent);
-  }
-
-  .nav-inline .eng-link {
-    margin-left: 0.4rem;
-    padding: 0.28rem 0.55rem;
-    border: 1px solid var(--rule);
-    font-size: 0.75rem;
-  }
-
-  .nav-toggle,
-  .nav-panel {
-    display: none !important;
-  }
 }
 
 [hidden] {
@@ -4473,4 +4422,72 @@ html.zoomer-open body {
 .level-panel,
 .level-tabs ~ .hub-group {
   scroll-margin-top: 7.5rem;
+}
+
+/* —— Tap targets: at least 40px high ——
+   Links with vertical padding and an equal negative vertical margin keep the line height; the hit area grows
+   without a layout change. Links that stand alone on a line are inline-block; links that can sit in running
+   text stay inline so they wrap. The summary, .link-btn, chip, input and checkbox rules below grow those
+   elements on purpose. */
+@media screen {
+  .site-footer a,
+  .door-links a,
+  .section-door h3 a,
+  .crumb a,
+  .cc-list li a {
+    display: inline-block;
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+
+  .section-note a,
+  .home-about a,
+  td a,
+  p.small a,
+  cite a {
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+
+  .door-links {
+    gap: 0.5rem 1.1rem;
+  }
+
+  .link-btn {
+    padding: 0.7rem 0;
+  }
+
+  summary {
+    padding-block: 0.6rem;
+  }
+
+  label.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding: 0 0.4rem;
+  }
+
+  .toolbar input[type="search"],
+  .toolbar select,
+  .zoom-controls input[type="range"],
+  .zoom-controls .btn {
+    min-height: 2.5rem;
+  }
+
+  .steps input {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+/* The layout map: on a phone the whole board is 9% of its size and unreadable, so the box is taller than the
+   board's shape and js/layout-explorer.js opens it at a readable zoom (Fit still shows everything). */
+@media (max-width: 600px) {
+  .map-scroll-explorer {
+    aspect-ratio: auto !important;
+    height: 70vh;
+    max-height: none;
+  }
 }

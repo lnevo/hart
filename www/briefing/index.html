@@ -91,6 +91,13 @@
     // The operator sheet prints a deeper yellow; pure #FFFF00 washes out as a thin rule.
     var PRINT_HEX = { yellow: "#FFD400" };
 
+    // The built data names a WebP copy (logo_webp) and the PNG's size (logo_w, logo_h); the PNG stays the fallback.
+    function logoImg(ind, src) {
+      var img = '<img src="' + esc(src) + '" alt=""' +
+        (ind.logo_w ? ' width="' + esc(ind.logo_w) + '" height="' + esc(ind.logo_h) + '"' : "") + ' loading="lazy">';
+      return ind.logo_webp ? '<picture><source srcset="' + esc(logoSrc(ind.logo_webp)) + '" type="image/webp">' + img + "</picture>" : img;
+    }
+
     function logoSrc(logo) {
       if (!logo) return "";
       if (logo.indexOf("../external/") === 0) return logo.replace(/^\.\.\//, HARTOps.base() === "../" ? "../../" : "../");
@@ -129,7 +136,7 @@
             var src = logoSrc(ind.logo);
             return (
               '<li><a class="placard" href="' + href("crew/industries/index.html#" + ind.spot) + '">' +
-              '<span class="placard-logo">' + (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : "") + "</span>" +
+              '<span class="placard-logo">' + (src ? logoImg(ind, src) : "") + "</span>" +
               '<span class="placard-body"><strong>' + esc(ind.name) + "</strong>" +
               '<span class="placard-color">' + esc(colorText) + (cs.length > 1 ? " blocks" : " block") + "</span>" +
               '<span class="placard-goods">' + esc(line) + "</span></span>" +

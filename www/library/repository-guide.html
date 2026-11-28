@@ -33,7 +33,7 @@
     <article class="feature">
       <header class="feature-head">
         <h1>Inside the repository</h1>
-        <p class="standfirst">Everything that runs this railroad, from the JMRI tables to this website, is kept in one public git repository. This guide shows how it is laid out, where each fact lives, how the separate projects attach to it, and how a change reaches the layout.</p>
+        <p class="standfirst">Everything that runs this railroad, from the JMRI (Java Model Railroad Interface) tables to this website, is kept in one public git repository. This guide shows how it is laid out, where each fact lives, how the separate projects attach to it, and how a change reaches the layout.</p>
         <p class="byline">Behind the Scenes · November 2026</p>
       </header>
 
@@ -56,7 +56,7 @@
 
       <div class="feature-body">
         <section id="intro" aria-label="Introduction">
-          <p class="lede">The repository is <a href="https://github.com/lnevo/hart">github.com/lnevo/hart</a>. It holds the JMRI tables and panels, the CATS dispatcher desks, the car records, the wiring documents, the scripts that build and check all of them, the decision records, and the source of this website. <!--rg:submodule-count-cap-->Six<!--/rg--> smaller projects with their own repositories are attached as submodules. The computers on the layout are installed from it, and none of them is a git checkout.</p>
+          <p class="lede">The repository is <a href="https://github.com/lnevo/hart">github.com/lnevo/hart</a>. It holds the JMRI tables and panels, the CATS (Crandic Automated Traffic System) dispatcher desks, the car records, the wiring documents, the scripts that build and check all of them, the decision records, and the source of this website. <!--rg:submodule-count-cap-->Six<!--/rg--> smaller projects with their own repositories are attached as submodules. The computers on the layout are installed from it, and none of them is a git checkout.</p>
         </section>
 
         <section id="overview" aria-labelledby="h-overview">
@@ -65,7 +65,7 @@
           <figure>
             <svg class="repo-svg" viewBox="0 0 480 410" role="img" aria-labelledby="repo-o-t repo-o-d">
               <title id="repo-o-t">How the repository connects to everything else</title>
-              <desc id="repo-o-d">At the top, <!--rg:submodule-count-->six<!--/rg--> submodules, each its own repository, pinned by commit. An arrow leads down to the hart repository on the Mac, which holds the facts, the tools, the wiki and the website source. From it, deploy arrows lead down to the layout Pi, which runs JMRI, CATS, the MQTT broker and the live STS; to the Windows PC, which runs JMRI, CATS and the LCOS bridge; and a site deploy arrow leads to the website. A dashed arrow leads from the Pi back up to the repository, labelled pulls: Stores, sessions, STS backups.</desc>
+              <desc id="repo-o-d">At the top, <!--rg:submodule-count-->six<!--/rg--> submodules, each its own repository, pinned by commit. An arrow leads down to the hart repository on the Mac, which holds the facts, the tools, the wiki and the website source. From it, deploy arrows lead down to the layout Pi, which runs JMRI, CATS, the MQTT (Message Queuing Telemetry Transport) broker and the live STS; to the Windows PC, which runs JMRI, CATS and the LCOS (Layout Control Operating System) bridge; and a site deploy arrow leads to the website. A dashed arrow leads from the Pi back up to the repository, labelled pulls: Stores, sessions, STS backups.</desc>
               <defs>
                 <marker id="repo-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
                 <marker id="repo-arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-b" d="M0,0 L10,5 L0,10 z"/></marker>

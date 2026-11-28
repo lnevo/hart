@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: a dispatcher's train sheet. Header, three views (timeline, dashboards, report cards), one detail pane per dashboard. Dark first. */
+/* Layout: a dispatcher's train sheet. Header, three views (dashboards, report cards, timeline; dashboards open first), one detail pane per dashboard. Dark whatever the OS says; light only with [data-theme="light"]. */
 :root{
   --bg:#12161c; --panel:#1a2029; --panel2:#212935; --line:#2d3746; --fg:#e4e8ee; --mute:#93a0b2;
   --accent:#f0b43c; --accent-ink:#1a1405; --blue:#6fa8dc; --good:#5cbf86; --warn:#e0a13a; --bad:#e46a5f;
@@ -12,9 +12,6 @@
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   color-scheme:dark;
 }
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
-  --bg:#f3f4f6; --panel:#ffffff; --panel2:#eef0f4; --line:#d6dbe3; --fg:#18202b; --mute:#5b6779;
-  --accent:#b57a06; --accent-ink:#ffffff; --blue:#2f6db0; --good:#23874f; --warn:#a86a00; --bad:#bb3b30; color-scheme:light}}
 :root[data-theme="light"]{
   --bg:#f3f4f6; --panel:#ffffff; --panel2:#eef0f4; --line:#d6dbe3; --fg:#18202b; --mute:#5b6779;
   --accent:#b57a06; --accent-ink:#ffffff; --blue:#2f6db0; --good:#23874f; --warn:#a86a00; --bad:#bb3b30; color-scheme:light}
@@ -62,7 +59,7 @@ section.view>*,.grid2>*,.dcards>*,.cattiles>*{min-width:0}
 .entry .what p{margin:2px 0 0;color:var(--mute);font-size:.88rem}
 .entry .score{font-family:var(--f-head);font-weight:600;font-size:1.15rem;white-space:nowrap}
 .chip{display:inline-block;font-family:var(--f-mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;padding:1px 7px;border-radius:3px;border:1px solid currentColor;margin-right:6px;vertical-align:1px}
-.chip.dash{color:var(--blue)} .chip.card{color:var(--accent)}
+.chip.dash{color:var(--blue)} .chip.live{color:var(--good)} .chip.card{color:var(--accent)}
 @media (max-width:620px){.log{grid-template-columns:1fr}.log .day{padding-bottom:0}.log .items{border-top:0}.entry{grid-template-columns:1fr auto}.entry .t{grid-column:1/-1}}
 
 /* gantt */
@@ -136,9 +133,9 @@ footer{margin-top:32px;font-size:.8rem;color:var(--mute)}
       <p>Every score the reviews gave and every wave dashboard the coordinators kept, in the order they happened. The tiles show each category's latest score and the change since the one before it.</p>
     </div>
     <nav class="tabs" aria-label="Views">
+      <a href="#dashboards" data-view="dashboards">Dashboards</a>
       <a href="#cards" data-view="cards">Report cards</a>
       <a href="#timeline" data-view="timeline">Timeline</a>
-      <a href="#dashboards" data-view="dashboards">Dashboards</a>
     </nav>
   </header>
 
@@ -226,14 +223,14 @@ function renderTimeline(){
   CARDS.categories.forEach(c=>c.scores.forEach((s,i)=>{const prev=c.scores[i-1];const d=prev?+(s.value-prev.value).toFixed(3):null;
     E.push({d:s.date,kind:'card',name:c.title,href:'#card-'+c.id,score:fmt(c,s.value)+(c.scale==4?'':' / '+c.scale),p:s.label+(d!=null&&d<0?` (down ${-d})`:''),slip:d!=null&&d<0})}));
   CARDS.unscored.forEach(u=>E.push({d:u.date,kind:'card',name:u.title,href:u.link||'#cards',score:'',p:u.text}));
-  DASH.forEach(x=>E.push({d:x.start,kind:'dash',name:x.title,href:'#d-'+x.id,score:'',p:`${dur(x.start,x.end)}, ${x.lanes.length} rows, ${x.prs.length} PRs merged. ${x.summary}`}));
+  DASH.forEach(x=>E.push({d:x.start,kind:'dash',name:x.title,href:'#d-'+x.id,score:'',live:x.running,p:`${x.running?'Running, so far ':''}${dur(x.start,x.end)}, ${x.lanes.length} rows, ${x.prs.length} PRs merged. ${x.summary}`}));
   const by={}; E.forEach(e=>(by[e.d.slice(0,10)]??=[]).push(e));
   const rows=DASH.reduce((n,x)=>n+x.lanes.length,0), prs=new Set(DASH.flatMap(x=>x.prs)).size, ev=DASH.reduce((n,x)=>n+x.events.length,0);
   $('#sumTiles').innerHTML=[[CARDS.categories.length,'report card categories'],[CARDS.categories.reduce((n,c)=>n+c.scores.length,0),'scores recorded'],[DASH.length,'dashboards kept'],[rows,'lane and PR rows'],[prs,'PRs merged while a dashboard ran'],[ev,'dashboard updates']]
     .map(([b,s])=>`<div class="tile"><b class="mono">${b}</b><span>${s}</span></div>`).join('');
   $('#log').innerHTML=Object.keys(by).sort().reverse().map(d=>`<div class="day">${dayLabel(d)}</div><div class="items">${by[d].sort((a,b)=>a.d<b.d?1:-1).map(e=>`
     <div class="entry"><span class="t">${e.d.length>10?hm(e.d):''}</span>
-      <div class="what"><span class="chip ${e.kind}">${e.kind=='dash'?'dashboard':'report card'}</span><a class="name" href="${e.href}"${ext(e.href)}>${esc(e.name)}</a>${e.p?`<p${e.slip?' class="down"':''}>${esc(e.p)}</p>`:''}</div>
+      <div class="what"><span class="chip ${e.kind}">${e.kind=='dash'?'dashboard':'report card'}</span>${e.live?'<span class="chip live">running</span>':''}<a class="name" href="${e.href}"${ext(e.href)}>${esc(e.name)}</a>${e.p?`<p${e.slip?' class="down"':''}>${esc(e.p)}</p>`:''}</div>
       <span class="score">${esc(e.score)}</span></div>`).join('')}</div>`).join('');
 }
 
@@ -249,13 +246,13 @@ function renderDashboards(){
   let g='';
   for(let h=x0;h<=x1;h+=step*3600e3){const s=localStamp(h);const mid=s.endsWith('T00:00');
     g+=`<line class="grid" x1="${X(h)}" x2="${X(h)}" y1="${pad.t-4}" y2="${H-pad.b}" ${mid?'stroke-dasharray="3 3"':''}/><text x="${X(h)}" y="14" text-anchor="middle">${mid||step==24?short(s):hm(s)}</text>`}
-  DASH.forEach((x,i)=>{const y=pad.t+i*rowH,a=X(tms(x.start)),b=Math.max(X(tms(x.end)),a+4);
-    g+=`<a href="#d-${x.id}"><text class="lbl" x="${pad.l-10}" y="${y+rowH/2+4}" text-anchor="end">${esc(x.title)}</text><rect x="${a}" y="${y+7}" width="${b-a}" height="${rowH-14}" rx="3" fill="var(--blue)"/></a>`});
+  DASH.slice().reverse().forEach((x,i)=>{const y=pad.t+i*rowH,a=X(tms(x.start)),b=Math.max(X(tms(x.end)),a+4);
+    g+=`<a href="#d-${x.id}"><text class="lbl" x="${pad.l-10}" y="${y+rowH/2+4}" text-anchor="end">${esc(x.title)}</text><rect x="${a}" y="${y+7}" width="${b-a}" height="${rowH-14}" rx="3" fill="${x.running?'var(--good)':'var(--blue)'}"/></a>`});
   $('#gantt').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Run times of the dashboards">${g}</svg>`;
   const peak=(x,k)=>Math.max(0,...x.samples.map(s=>s[k]||0));
   $('#dcards').innerHTML=DASH.slice().reverse().map(x=>`<a class="dcard" href="#d-${x.id}">
-    <div class="eyebrow">${dayLabel(x.start)} ${hm(x.start)} to ${x.end.slice(0,10)!=x.start.slice(0,10)?dayLabel(x.end)+' ':''}${hm(x.end)}</div>
-    <h3>${esc(x.title)}</h3><p>${esc(x.summary)}</p>
+    <div class="eyebrow">${dayLabel(x.start)} ${hm(x.start)} to ${x.running?'now, last update ':''}${x.end.slice(0,10)!=x.start.slice(0,10)?dayLabel(x.end)+' ':''}${hm(x.end)}</div>
+    <h3>${x.running?'<span class="chip live">running</span>':''}${esc(x.title)}</h3><p>${esc(x.summary)}</p>
     <div class="nums"><span><b>${dur(x.start,x.end)}</b></span><span><b>${x.lanes.length}</b> rows</span><span><b>${x.prs.length}</b> PRs merged</span><span><b>${x.events.length}</b> updates</span><span>peak <b>${peak(x,'total')}</b> Claude</span></div></a>`).join('');
 }
 function loadChart(x){
@@ -284,7 +281,7 @@ function renderDetail(id){
   const lanes=x.lanes.filter(fl), evs=x.events.filter(fl), st={}; x.lanes.forEach(l=>st[l.status]=(st[l.status]||0)+1);
   const pk=k=>Math.max(0,...x.samples.map(s=>s[k]||0));
   v.innerHTML=`
-  <div class="panel"><div class="dhead"><div><div class="eyebrow"><a href="#dashboards">Dashboards</a> / ${dayLabel(x.start)}</div><h2>${esc(x.title)}</h2><p class="mute" style="margin:6px 0 0;max-width:75ch">${esc(x.summary)}</p></div>
+  <div class="panel"><div class="dhead"><div><div class="eyebrow"><a href="#dashboards">Dashboards</a> / ${dayLabel(x.start)}</div><h2>${x.running?'<span class="chip live">running</span>':''}${esc(x.title)}</h2><p class="mute" style="margin:6px 0 0;max-width:75ch">${esc(x.summary)}</p></div>
     <div class="links"><a class="btn primary" href="${x.link}" target="_blank" rel="noopener">Open the live dashboard</a><a class="btn" href="${GH+x.wiki}" target="_blank" rel="noopener">Project page</a></div></div>
     <div class="tiles" style="margin-top:14px">
       <div class="tile"><b class="mono">${hm(x.start)}–${hm(x.end)}</b><span>${dur(x.start,x.end)}</span></div>
@@ -307,8 +304,8 @@ function renderDetail(id){
 
 /* ---------- routing ---------- */
 function route(){
-  const h=(location.hash||'#cards').slice(1);
-  const view=h.startsWith('d-')?'detail':h.startsWith('card-')?'cards':(['timeline','dashboards','cards'].includes(h)?h:'cards');
+  const h=(location.hash||'#dashboards').slice(1);
+  const view=h.startsWith('d-')?'detail':h.startsWith('card-')?'cards':(['timeline','dashboards','cards'].includes(h)?h:'dashboards');
   document.querySelectorAll('section.view').forEach(s=>s.hidden=s.id!=='v-'+view);
   document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current',(a.dataset.view==view||(view=='detail'&&a.dataset.view=='dashboards'))?'page':'false'));
   if(view=='detail'){detailFilter='all';renderDetail(h.slice(2));window.scrollTo(0,0)}

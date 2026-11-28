@@ -12,7 +12,7 @@
   <main>
     <div class="page-head">
       <h1>How the signals work</h1>
-      <p class="section-note">HART's signals have two controllers: the LCOS radio nodes under the layout and JMRI on the computer. This page covers how the masts are placed by prototype rules, how JMRI works out the routes between them, and how control passes between the two.</p>
+      <p class="section-note">HART's signals have two controllers: the LCOS (Layout Control Operating System) radio nodes under the layout and JMRI (Java Model Railroad Interface) on the computer. This page covers how the masts are placed by prototype rules, how JMRI works out the routes between them, and how control passes between the two.</p>
     </div>
 
     <article class="explainer prose">
@@ -73,13 +73,13 @@
         <li><strong>Intermediate signals</strong> (automatic permissive block) come in pairs at a block boundary on running track where both blocks can hold a train. No signal stands in the helix; the home signals at its top and foot govern it.</li>
       </ul>
       <p>
-        The names follow the CTC machine's lever numbering. Switches have odd numbers and signals even
+        The names follow the lever numbering of the Centralized Traffic Control (CTC) machine. Switches have odd numbers and signals even
         ones, so the signals at Switch 5 are Mast 6LA and Mast 6LB. L is westbound and R eastbound, and A and B tell two
         masts on the same lever apart: Mast 6LB is the second westbound signal at Switch 5.
       </p>
       <p>
         Intermediate signals are named from their milepost, in tenths, odd westbound and even eastbound,
-        as prototype railroads number them. Mileposts start at MP 5.7 at staging Switch 1, where the P&amp;OV met
+        as prototype railroads number them. Mileposts start at MP 5.7 at staging Switch 1, where the Pittsburgh &amp; Ohio Valley (P&amp;OV) met
         the P&amp;LE at Neville interlocking, and count up through the helix and along each level. Main-level
         signals carry the line code A and upper-level ones B. The pair inside the Princess loop in staging
         is Mast 67 and 68; the main level has A83 and A84 on 107 Loop, and the upper level B92 and B93.
@@ -125,7 +125,7 @@
 
       <h2>Dispatching on top</h2>
       <p>
-        The dispatcher works from a CATS panel on screen, which sits on top of JMRI and uses its masts as
+        The dispatcher works from a CATS (Crandic Automated Traffic System) panel on screen, which sits on top of JMRI and uses its masts as
         they are. On the CTC desk every home signal is held at Stop until the dispatcher lines a route.
         Then CATS releases that signal and JMRI's logic picks the aspect. The ABS desk runs every signal
         as an automatic block signal, and with no desk open JMRI's logic runs them the same way.

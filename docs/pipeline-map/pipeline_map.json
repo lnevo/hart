@@ -3128,6 +3128,15 @@
    "path": "www/scripts/build_helix_page.py"
   },
   {
+   "id": "www/scripts/resize_page_photos.py",
+   "label": "resize_page_photos.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "website",
+   "desc": "Writes the web sizes of the photos on behind/layout-docs and ai/clinic into www/assets from the full-size originals in www/scripts/page-photo-originals/; --check.",
+   "path": "www/scripts/resize_page_photos.py"
+  },
+  {
    "id": "www/scripts/build_layout_index.py",
    "label": "build_layout_index.py",
    "kind": "generator",
@@ -10007,6 +10016,11 @@
   {
    "from": "www/scripts/build_helix_page.py",
    "to": "www/helix"
+  },
+  {
+   "from": "www/scripts/resize_page_photos.py",
+   "to": "www/assets",
+   "label": "page photos"
   },
   {
    "from": "www/scripts/build_layout_index.py",

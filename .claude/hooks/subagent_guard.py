@@ -17,7 +17,10 @@ subcommand first. scp and rsync stay blocked.
 variables in READY_VARS (or, called directly, the options in READY_OPTIONS) and no assignments in front. The hook
 reads the command line only, so the git and gh calls ready.py makes as its children are not checked here; ready.py
 refuses the main checkout, other branches than agent/claude/*, pushes to another name, force and any gh call
-but `pr view` and `pr create`.
+but `pr view`, `pr create` and `pr edit <its branch's PR> --body-file` (a new description after review fixes).
+A subagent's own `gh pr edit` stays blocked (GH_WRITING).
+
+An interpreter's code is read for what acts (INLINE_ACTS): its arguments and the heredoc bodies it reads on stdin.
 
 Variables: a `$NAME` or `${NAME}` is replaced by the value a plain `NAME=value` earlier in the same line gives it
 (an unquoted value is split into words), and the command is checked as it would run. Only an assignment in the
@@ -66,11 +69,12 @@ GH_WRITING = {"merge", "create", "close", "edit", "comment", "delete", "review",
 # make ready (tools/agent/ready.py): the one way a subagent commits, pushes and opens a PR. The guard sees only this
 # command line; the git and gh calls the script makes are child processes it never sees, so ready.py holds their rules.
 READY_SCRIPT = "tools/agent/ready.py"
-READY_VARS = {"FILES", "MSG", "TITLE", "BODY", "BODY_FILE", "BRANCH"}
+READY_VARS = {"FILES", "MSG", "MSG_FILE", "TITLE", "BODY", "BODY_FILE", "BRANCH", "REMOTE"}
 # make expands $(...) and ${...} (a $(shell ...) among them) in a command-line value before ready.py starts, where
 # this hook never sees it; the Makefile reads the values with $(value V), and a value holding one is refused here too.
 MAKE_EXPANSION = re.compile(r"\$[({]|`|\n")
-READY_OPTIONS = {"--files", "--msg", "--title", "--body", "--body-file", "--branch", "-h", "--help"}
+READY_OPTIONS = {"--files", "--msg", "--msg-file", "--title", "--body", "--body-file", "--branch", "--remote",
+                 "-h", "--help"}
 # The git config keys `-c` and `--config-env` may set: none names a program or a file. Matched on the lower-cased
 # key. Every other key is blocked, since many (core.fsmonitor, alias.*, uploadpack.packobjectshook...) run a program.
 GIT_SAFE_KEY = re.compile(r"user\.[a-z]+|color\..+|advice\..+|core\.(quotepath|autocrlf)|init\.defaultbranch"
@@ -360,6 +364,11 @@ def expanded(cmd: SimpleCommand, variables: dict[str, str]) -> tuple[SimpleComma
     return done, ""
 
 
+INLINE_ACTS = re.compile(r"\bssh\b|subprocess|os\.(system|popen|exec|spawn)|\bsystem\s*\(|\bexec\s*\(|"
+                         r"git\s+(" + "|".join(sorted(BLOCKED_GIT)) + r")\b|make\s+(deploy|redeploy)|"
+                         + r"(?<![\w.-])(" + "|".join(map(re.escape, sorted(BLOCKED_PROGRAMS))) + ")")
+
+
 def check_command(cmd: SimpleCommand) -> str:
     """'' when one command (shell_parse.py has removed its wrappers) is allowed, else why not."""
     if not cmd.words:
@@ -370,10 +379,8 @@ def check_command(cmd: SimpleCommand) -> str:
     if allowed is not None:
         return "" if allowed and not cmd.assigned else f"make ready takes only {sorted(READY_VARS)}: {shlex.join(words)}"
     if INTERPRETER.fullmatch(program) and program not in SHELLS:  # inline code: refuse it if it names what acts
-        code = " ".join(args)
-        if re.search(r"\bssh\b|subprocess|os\.(system|popen|exec|spawn)|\bsystem\s*\(|\bexec\s*\(|"
-                     r"git\s+(" + "|".join(sorted(BLOCKED_GIT)) + r")\b|make\s+(deploy|redeploy)|"
-                     + r"(?<![\w.-])(" + "|".join(map(re.escape, sorted(BLOCKED_PROGRAMS))) + ")", code):
+        code = " ".join([*args, cmd.stdin.translate(shell_parse.UNMARK)])     # `python3 - <<EOF` reads its stdin
+        if INLINE_ACTS.search(code):
             return f"{program} code that runs a blocked command"
     if program == "ssh":
         remote, wrong = remote_command(args)

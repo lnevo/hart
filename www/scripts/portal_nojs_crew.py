@@ -95,8 +95,9 @@ class Crew:
         return join(ids, lambda i: self.chip(self.color(i), small=small), " ")
 
     @staticmethod
-    def table(cls: str, heads, rows, row_html) -> str:
-        return (f'<div class="table-wrap"><table class="{cls}"><thead><tr>{join(heads, lambda h: f"<th>{h}</th>")}'
+    def table(cls: str, heads, rows, row_html, label: str = "") -> str:
+        region = f' role="region" aria-label="{esc(label)}" tabindex="0"' if label else ""
+        return (f'<div class="table-wrap"{region}><table class="{cls}"><thead><tr>{join(heads, lambda h: f"<th>{h}</th>")}'
                 f"</tr></thead><tbody>{join(rows, row_html)}</tbody></table></div>")
 
     def color_table(self) -> str:
@@ -383,7 +384,8 @@ class Crew:
                     f'<h3>{"Tracks" if i.get("trackHead") else "Tracks &amp; spots"}</h3>'
                     + self.table("data-table", [esc(h) for h in head], i.get("spots"),
                                  lambda r: "<tr>" + "".join(f'<th scope="row">{esc(c)}</th>' if ci == 0 else f"<td>{esc(c)}</td>"
-                                                            for ci, c in enumerate(r)) + "</tr>")
+                                                            for ci, c in enumerate(r)) + "</tr>",
+                                 f'{i["name"]} tracks')
                     + (f'<p class="small muted">{esc(i["spotNote"])}</p>' if i.get("spotNote") else "") + "</section>")
 
         jump = ('<nav class="jump no-print" aria-label="Jump to"><ul>'

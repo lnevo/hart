@@ -7,6 +7,9 @@
  * Tabs drawn later or redrawn by the page are picked up, since the keys are read on
  * the list and the tabindex follows aria-selected. Every role="tablist" in the
  * markup is wired when the page loads; a page may also call it, which does nothing more.
+ * A tab set whose tabs all redraw one shared view names it in data-tabpanel="<id>": that
+ * element gets role="tabpanel", labelled by the selected tab, and each tab gets an id and
+ * aria-controls pointing at it.
  *
  * HARTA11y.scroller(wrap): a .table-wrap that scrolls sideways shows the
  * .scroll-hint just before it only while its table is wider than the box. */
@@ -25,6 +28,14 @@
     var tabs = tabsOf(list);
     var sel = tabs.filter(function (t) { return t.getAttribute("aria-selected") === "true"; })[0] || tabs[0];
     tabs.forEach(function (t) { t.tabIndex = t === sel ? 0 : -1; });
+    var panel = list.dataset.tabpanel && document.getElementById(list.dataset.tabpanel);
+    if (!panel) return;
+    tabs.forEach(function (t, i) {
+      if (!t.id) t.id = (list.id || panel.id) + "-tab-" + (t.dataset.tab || t.dataset.id || i);
+      t.setAttribute("aria-controls", panel.id);
+    });
+    panel.setAttribute("role", "tabpanel");
+    if (sel) panel.setAttribute("aria-labelledby", sel.id);
   }
 
   function tabs(list) {

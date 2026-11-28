@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HART pipeline map</title>__SITEHEAD__
+<title>__TITLE__</title>__SITEHEAD__
 <meta name="description" content="The source files, scripts and generated outputs in the HART repository, drawn as boxes and arrows by lane. Pick a file to see what feeds it and what it feeds, from the schematic to the panels, tables.xml and the website.">
 <style>
 html,body{margin:0;height:100%;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111;background:#fafafa}
@@ -271,7 +271,7 @@ __SITECSS__</style>
 <script>/* dark before the first paint: the saved choice, else the system setting (app() keeps it in step after) */
 try { const d = localStorage.getItem("pipelineMapDark"); if (d === "1" || (d === null && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark"); } catch (e) {}</script>
 </head><body>__SITEHEADER__
-<div id="stage">
+__MAINOPEN__<div id="stage">
 <div id="wrap"></div>
 <div id="rulers" hidden><div id="steps"></div><div id="lanetags"></div></div>
 <label id="spreadctl" hidden title="How many steps show across the screen (drag, or turn the wheel over it); the boxes grow as fewer show, the lanes keep their full height and you pan sideways for the rest. All of them is the whole map">Steps <input type="range" id="spread" min="3" max="50" step="1" value="50"> <span id="spreadn"></span></label>
@@ -375,7 +375,7 @@ empty map, or Esc, clears the selection. A click-chain stops at deploy, host, ha
 does not run on through them.</div>
 <div style="color:#666">Built __DATE__ from docs/pipeline-map/pipeline_map.json · __COUNTS__</div></details>
 <div id="info" class="panel"></div>
-</div>
+</div>__MAINCLOSE__
 <script>const DATA = __DATA__;</script>
 <script>
 __SCRIPT__
