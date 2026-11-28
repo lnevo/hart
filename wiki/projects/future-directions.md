@@ -119,7 +119,9 @@ Calgon Carbon is drawn with no named track. The sheet also names the crew; those
 3. Try it on one fresh small project, such as the `model-railroad-skills` repo, and fix what fails in the first week.
 4. The clinic (45 minutes and a handout): what goes wrong when agents work unsupervised and the mechanism that caught each case, with real numbers from here (report-card history, findings that `finding-verifier` judged WRONG, the share of `general-purpose` launches falling from 68% to 27%, CI outcomes). Venues: an NMRA division meet, an OPSIG meeting, or a virtual clinic. 2–3 days to write, plus the owner's rehearsal.
 
-**Owner decisions:** the template's home (a public GitHub repo, or private until tried), and the first venue.
+**Started 2026-11-28 15:30 (owner).** Home: a private GitHub repo, `lnevo/claude_env`, until a real project has used it. Core adds what landed since the v2 spec: `make ready` and the land queue, the process budget and friction metrics; the report-cards page is a later option in the README. The spec's v3 section (`HANDOFF.md` §0a, commit `a2e7c74`) lists each with its source in this repo. Lanes E1 to E7 are on the dashboard.
+
+**Owner decision still open:** the clinic's first venue.
 
 ## F. An AI dispatcher on the FRS radios
 
