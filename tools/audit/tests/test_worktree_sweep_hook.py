@@ -39,13 +39,16 @@ class IsMerge(unittest.TestCase):
     def test_a_real_merge_matches(self) -> None:
         for command in ("gh pr merge 12", "cd x && gh pr merge --squash 12", "git fetch; gh pr merge 3",
                         "ls\ngh pr merge 4", "GH_REPO=a/b gh pr merge 5 | tee log", "(gh pr merge 6)",
-                        "/opt/homebrew/bin/gh pr merge 7"):
+                        "/opt/homebrew/bin/gh pr merge 7", "echo a#b && gh pr merge 5",
+                        "cd x # note\ngh pr merge 5", "gh -R lnevo/hart pr merge 1404 --squash",
+                        "gh --repo x pr merge 1", "gh --repo=x pr merge 1", "env gh pr merge 1",
+                        "command gh pr merge 1", "env A=1 gh pr merge 1"):
             with self.subTest(command=command):
                 self.assertTrue(HOOK.is_merge(command))
 
     def test_the_words_inside_an_argument_do_not_match(self) -> None:
         for command in ('grep "gh pr merge" log', "echo 'gh pr merge'", "cd x && grep -n 'a; gh pr merge' f",
-                        "gh pr view 12", "gh pr", "python3 -c 'print(1)\ngh pr merge 1'", ""):
+                        "gh pr view 12", "gh pr", "gh -R x pr view 1", "cd x # gh pr merge 5", "python3 -c 'print(1)\ngh pr merge 1'", ""):
             with self.subTest(command=command):
                 self.assertFalse(HOOK.is_merge(command))
 

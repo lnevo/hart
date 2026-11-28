@@ -47,12 +47,15 @@ ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 
 def is_merge(command: str) -> bool:
     """True when a command in `command` (split by shlex at ;, &&, ||, |, parentheses, redirects and newlines) is
-    `gh pr merge ...`: gh as the command word (after any VAR=value prefixes), pr and merge as its first arguments.
-    The words inside a quoted argument, such as grep "gh pr merge", do not count. A command with unbalanced quotes
-    falls back to MERGE."""
+    `gh pr merge ...`: gh as the command word (after any VAR=value, env and command words), pr and merge as its
+    first arguments (after any -R/--repo value). The words inside a quoted argument, such as grep "gh pr merge", do
+    not count, and # starts no comment (shlex would drop the rest of the input). A command with unbalanced quotes
+    falls back to MERGE. Known extra sweeps: a quoted separator such as echo "&&" gh pr merge, and a heredoc line
+    that reads gh pr merge."""
     lexer = shlex.shlex(command, posix=True, punctuation_chars=SEPARATORS)
     lexer.whitespace = lexer.whitespace.replace("\n", "")
     lexer.whitespace_split = True
+    lexer.commenters = ""
     try:
         tokens = list(lexer)
     except ValueError:
@@ -60,14 +63,25 @@ def is_merge(command: str) -> bool:
     words: list[str] = []
     for token in [*tokens, ";"]:
         if token and all(c in SEPARATORS for c in token):
-            while words and ASSIGNMENT.match(words[0]):
-                words.pop(0)
-            if len(words) >= 3 and os.path.basename(words[0]) == "gh" and words[1:3] == ["pr", "merge"]:
+            if gh_args(words)[:2] == ["pr", "merge"]:
                 return True
             words = []
         else:
             words.append(token)
     return False
+
+
+def gh_args(words: list[str]) -> list[str]:
+    """The arguments of one command when its command word is gh, past gh's -R/--repo flag; [] for any other."""
+    words = list(words)
+    while words and (ASSIGNMENT.match(words[0]) or words[0] in ("env", "command")):
+        words.pop(0)
+    if not words or os.path.basename(words[0]) != "gh":
+        return []
+    args = words[1:]
+    while args and (args[0] in ("-R", "--repo") or args[0].startswith("--repo=")):
+        args = args[1:] if "=" in args[0] else args[2:]
+    return args
 
 
 def main() -> int:
