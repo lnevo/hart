@@ -179,7 +179,8 @@ RETIRED = ("static", "panels")
 # The masters outside CODE that the data checks' tests read on the real checkout: those with a sidecar
 # (tools/ops/check_data.py master_files), and docs/data/entities.csv with the CSV masters it names
 # (hartlib.hand_tables.master_files). tests/test_unit_declarations.py checks each list against its source.
-SIDECAR_MASTERS = ("docs/wiring/lcos/lcos_signal_logic.csv", "docs/wiring/lcos/lcos_signal_plan_notes.csv",
+SIDECAR_MASTERS = ("docs/data/prototype_tracks.csv",
+                   "docs/wiring/lcos/lcos_signal_logic.csv", "docs/wiring/lcos/lcos_signal_plan_notes.csv",
                    "ops/hart-ops/data/HART_Spot_Waybills.csv", "ops/hart-ops/data/industries.csv",
                    "ops/hart-ops/data/industry_notes.csv", "ops/hart-ops/data/industry_sheet.csv",
                    "ops/hart-ops/data/loco_models.csv", "ops/hart-ops/data/locos.csv", "ops/hart-ops/data/roads.csv",
@@ -187,7 +188,8 @@ SIDECAR_MASTERS = ("docs/wiring/lcos/lcos_signal_logic.csv", "docs/wiring/lcos/l
                    "ops/hart-ops/data/trains.csv", "ops/hart-ops/data/waybill_empty_returns.csv",
                    "ops/hart-ops/data/waybill_loads.csv", "ops/hart-ops/data/waybill_parties.csv",
                    "www/scripts/archive_catalogue.csv", "www/scripts/layout_docs_labels.csv")
-ENTITY_MASTERS = ("docs/data/entities.csv", "docs/wiring/lcos/lcos_signal_logic.csv",
+ENTITY_MASTERS = ("docs/data/entities.csv", "docs/data/prototype_tracks.csv",
+                  "docs/wiring/lcos/lcos_signal_logic.csv",
                   "docs/wiring/lcos/lcos_signal_plan_notes.csv", "ops/hart-ops/data/HART_Spot_Waybills.csv",
                   "ops/hart-ops/data/image_metadata.csv", "ops/hart-ops/data/industries.csv",
                   "ops/hart-ops/data/industry_sheet.csv", "ops/hart-ops/data/loco_models.csv",
