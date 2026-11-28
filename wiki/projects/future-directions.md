@@ -136,8 +136,10 @@ Calgon Carbon is drawn with no named track. The sheet also names the crew; those
 3. **Give authority, with a human at the desk** (1 week). It issues verbal authority the way a dispatcher does: it asks for the route, the person at the CATS desk lines it, and it confirms when the signals clear. The person at the desk can override anything.
 4. **Line its own routes** (later, an owner ruling). Today agents may not command field turnouts or publish to MQTT (`AGENTS.md`), so the dispatcher setting CATS routes itself needs a written exception. It would also need its own safety rules: it never lines a route into an occupied block, and every route it sets is logged.
 
+**Hardware (owner, 2026-11-28):** a Baofeng BF-88ST (FRS, Kenwood-style 2-pin jack) at the desk, connected by a BTECH APRS-K1 PRO cable: USB-C audio to the computer, and the cable keys the radio itself whenever the computer plays sound (auto PTT), so the software needs no PTT line. The radio's own VOX stays off; replies start with a short lead-in so the first word is not clipped, and the service does not listen while it transmits. First-day test: the Mac lists the cable as a sound device, a call from a second radio records cleanly, and a played phrase keys the radio.
+
 **Owner decisions:**
-- the radio and channel for the dispatcher, and whether push to talk is VOX or wired;
+- ~~the radio and push to talk~~ settled above; the channel and privacy code for the railroad;
 - whether it runs on the Mac or the Pi;
 - which operating rules it follows (CTC with verbal authority, or track warrants on the parts of the layout without signals).
 
