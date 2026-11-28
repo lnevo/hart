@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: a dispatcher's train sheet. Header, three views (timeline, dashboards, report cards), one detail pane per dashboard. Dark whatever the OS says; light only with [data-theme="light"]. */
+/* Layout: a dispatcher's train sheet. Header, three views (dashboards, report cards, timeline; dashboards open first), one detail pane per dashboard. Dark whatever the OS says; light only with [data-theme="light"]. */
 :root{
   --bg:#12161c; --panel:#1a2029; --panel2:#212935; --line:#2d3746; --fg:#e4e8ee; --mute:#93a0b2;
   --accent:#f0b43c; --accent-ink:#1a1405; --blue:#6fa8dc; --good:#5cbf86; --warn:#e0a13a; --bad:#e46a5f;
@@ -133,9 +133,9 @@ footer{margin-top:32px;font-size:.8rem;color:var(--mute)}
       <p>Every score the reviews gave and every wave dashboard the coordinators kept, in the order they happened. The tiles show each category's latest score and the change since the one before it.</p>
     </div>
     <nav class="tabs" aria-label="Views">
+      <a href="#dashboards" data-view="dashboards">Dashboards</a>
       <a href="#cards" data-view="cards">Report cards</a>
       <a href="#timeline" data-view="timeline">Timeline</a>
-      <a href="#dashboards" data-view="dashboards">Dashboards</a>
     </nav>
   </header>
 
@@ -304,8 +304,8 @@ function renderDetail(id){
 
 /* ---------- routing ---------- */
 function route(){
-  const h=(location.hash||'#cards').slice(1);
-  const view=h.startsWith('d-')?'detail':h.startsWith('card-')?'cards':(['timeline','dashboards','cards'].includes(h)?h:'cards');
+  const h=(location.hash||'#dashboards').slice(1);
+  const view=h.startsWith('d-')?'detail':h.startsWith('card-')?'cards':(['timeline','dashboards','cards'].includes(h)?h:'dashboards');
   document.querySelectorAll('section.view').forEach(s=>s.hidden=s.id!=='v-'+view);
   document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current',(a.dataset.view==view||(view=='detail'&&a.dataset.view=='dashboards'))?'page':'false'));
   if(view=='detail'){detailFilter='all';renderDetail(h.slice(2));window.scrollTo(0,0)}
