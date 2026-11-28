@@ -37,6 +37,12 @@ TABLES = f"""<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+def one(parent: ET.Element, path: str) -> ET.Element:
+    found = parent.find(path)
+    assert found is not None, path
+    return found
+
+
 class TwinTablesTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
@@ -49,13 +55,13 @@ class TwinTablesTest(unittest.TestCase):
                          {"M2S100": "IS:TWIN:M2S100", "M2S10": "IS:TWIN:M2S10", "MTT100": "IT:TWIN:MTT100"})
         root = ET.parse(self.tmp / "out/tables.xml").getroot()
         self.assertEqual([e.get("class") for e in root.findall("sensors")], [INT_S])
-        self.assertEqual(len(root.find("sensors")), 3)                       # moved beside the internal one
-        turnouts = root.find("turnouts")
+        self.assertEqual(len(one(root, "sensors")), 3)                       # moved beside the internal one
+        turnouts = one(root, "turnouts")
         self.assertEqual(turnouts.get("class"), twin_tables.INTERNAL_MANAGERS["turnouts"][2])   # created
-        self.assertEqual(turnouts.find("turnout").get("sensor1"), "IS:TWIN:M2S100")
-        self.assertEqual(root.find(".//layoutblock").get("occupancysensor"), "IS:TWIN:M2S10")   # not M2S100's prefix
-        self.assertEqual(root.find(".//layoutturnout").get("turnoutname"), "IT:TWIN:MTT100")
-        self.assertEqual(root.find(".//layoutturnout").get("blockname"), "M2S1000x")             # not a whole word
+        self.assertEqual(one(turnouts, "turnout").get("sensor1"), "IS:TWIN:M2S100")
+        self.assertEqual(one(root, ".//layoutblock").get("occupancysensor"), "IS:TWIN:M2S10")   # not M2S100's prefix
+        self.assertEqual(one(root, ".//layoutturnout").get("turnoutname"), "IT:TWIN:MTT100")
+        self.assertEqual(one(root, ".//layoutturnout").get("blockname"), "M2S1000x")             # not a whole word
         self.assertEqual(twin_tables.summary(renames), "renamed 3 hardware devices to internal: 2 sensors from "
                          "MqttSensorManagerXml, 1 turnouts from OlcbTurnoutManagerXml")
 
