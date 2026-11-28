@@ -22,6 +22,7 @@ A score is a judgment resting on measurements; never raise or keep one without a
 After every rescore, and when a wave dashboard starts or ends:
 
 1. A new wave dashboard goes in when it starts, not when it ends (owner, 2026-11-28): add it to `dashboards` in `scores.json` with `id`, `title`, `start` (`YYYY-MM-DDTHH:MM` of its first event, Mac time), `store` (its datasets' `data/<wave>` path), `link`, `wiki`, `summary`, `running: true`, and `waves: true` only when its row ids carry wave numbers (`3-L1`). The page marks it running. When it ends, drop `running` and refresh again.
+   A build dashboard (a Dashboard-type build sheet or scorecard whose tables come from files, such as the two plugin builds) goes in `dashboards` too, not in `unscored`, with `kind: "build"`, `start` and `end` and no `store` (owner, 2026-11-28); the page lists it with its link and leaves it off the run-time chart.
 2. Copy each dashboard's store: for every `dashboards` entry, three `ArtifactData` `list` calls on its `link` for `<store>/lanes`, `<store>/events` and `<store>/samples` with `query.limit` 1000 and `out_dir` `<scratchpad>/rc/dumps`. A finished dashboard does not change, so its earlier copy may be reused within the session; a running one is copied fresh each time.
 3. `gh pr list --state merged --limit 1000 --json number,mergedAt > <scratchpad>/rc/merged.json`
 4. `python3 tools/agent/report_cards_page.py build --dumps <scratchpad>/rc/dumps --merged <scratchpad>/rc/merged.json --out <scratchpad>/rc/out`

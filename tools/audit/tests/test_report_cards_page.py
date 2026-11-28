@@ -173,6 +173,24 @@ class BuildTest(Case):
         with self.assertRaisesRegex(rc.CardsError, "running must be true or false"):
             rc.validate(master(dashboards=[entry | {"running": "yes"}]))
 
+    def test_build_dashboard_needs_no_store_and_keeps_its_times(self) -> None:
+        build = {"id": "b", "kind": "build", "title": "Build", "start": "2026-11-02T13:50",
+                 "end": "2026-11-02T14:12", "link": "https://example.invalid/b", "wiki": "wiki/b.md", "summary": "s"}
+        scores = self.write("scores.json", master(dashboards=[build]))
+        template = self.tmp / "index.html"
+        template.write_text("<title>t</title>")
+        merged = self.write("merged.json", [{"number": 5, "mergedAt": "2026-11-02T19:00:00Z"}])
+        dashes = rc.build(self.tmp / "dumps", merged, self.tmp / "out", scores=scores, template=template, tz=EST)
+        self.assertEqual((dashes[0].kind, dashes[0].end, dashes[0].prs, dashes[0].lanes), ("build", "2026-11-02T14:12", [], []))
+        with self.assertRaisesRegex(rc.CardsError, "a build dashboard has no store"):
+            rc.validate(master(dashboards=[build | {"store": "data/b"}]))
+        with self.assertRaisesRegex(rc.CardsError, "missing \\['end'\\]"):
+            rc.validate(master(dashboards=[{k: v for k, v in build.items() if k != "end"}]))
+        with self.assertRaisesRegex(rc.CardsError, "after start"):
+            rc.validate(master(dashboards=[build | {"end": "2026-11-02T13:00"}]))
+        with self.assertRaisesRegex(rc.CardsError, "is not wave or build"):
+            rc.validate(master(dashboards=[build | {"kind": "card"}]))
+
     def test_wave_ids_and_missing_store(self) -> None:
         self.assertEqual(rc.wave_of("3-L1", True), 3)
         self.assertEqual(rc.wave_of("e5-0307", True), 5)

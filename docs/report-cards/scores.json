@@ -143,13 +143,15 @@
     }
   ],
   "unscored": [
-    {"date": "2026-11-02", "title": "JF&N Plugin Scorecard", "link": "https://claude.ai/artifact/AwdUmPyEWz2tDxtaYA7fQS",
-     "text": "Showcase railroad built with the Operations Pro plugin: cases, faults, a fresh-session behaviour check, a recheck and known limits."},
-    {"date": "2026-11-02", "title": "Railroad Plugin Scorecard", "link": "https://claude.ai/artifact/5fq6t6KN5RE5ez8ND1NPNQ",
-     "text": "The same plugin on this layout: build stages, a nine-job ordered session on copies, faults, hand steps, decisions and lessons."},
     {"date": "2026-11-25", "title": "Data review", "text": "Seven priorities for a long-term data plan; ADR-039 took them on. No score."}
   ],
   "dashboards": [
+    {"id": "jfn-plugin", "kind": "build", "title": "JF&N plugin build", "start": "2026-11-02T13:50", "end": "2026-11-02T14:12",
+     "link": "https://claude.ai/artifact/AwdUmPyEWz2tDxtaYA7fQS", "wiki": "wiki/report-cards.md",
+     "summary": "Showcase railroad built with the Operations Pro plugin: cases, faults, a fresh-session behaviour check, a recheck and known limits."},
+    {"id": "railroad-plugin", "kind": "build", "title": "Railroad plugin build", "start": "2026-11-02T18:55", "end": "2026-11-02T19:25",
+     "link": "https://claude.ai/artifact/5fq6t6KN5RE5ez8ND1NPNQ", "wiki": "wiki/report-cards.md",
+     "summary": "The same plugin on this layout: build stages, a nine-job ordered session on copies, faults, hand steps, decisions and lessons."},
     {"id": "code-quality", "title": "Code-quality waves 2 to 6", "start": "2026-11-26T14:16", "store": "data/wave2",
      "link": "https://claude.ai/artifact/XbLG38xfSzSdbE4eoutFQ7", "wiki": "wiki/projects/code-quality-wave.md", "waves": true,
      "summary": "Five waves of code cleanup run by a background coordinator. The code card went from 3.039 after wave 1 to 3.301 (B+) after wave 6."},
