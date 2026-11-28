@@ -6092,6 +6092,15 @@
    "path": "tools/agent/worktree_rules.py"
   },
   {
+   "id": "tools/agent/worktree_busy.py",
+   "label": "worktree_busy.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "agents",
+   "desc": "The sweep's busy rules: a worktree a live process or land ticket uses is kept; a merged, clean agent-* worktree goes despite its session's lock.",
+   "path": "tools/agent/worktree_busy.py"
+  },
+  {
    "id": "tools/ops/orient.py",
    "label": "orient.py",
    "kind": "generator",
@@ -14084,6 +14093,16 @@
    "from": "tools/agent/worktrees.py",
    "to": "tools/agent/worktree_rules.py",
    "label": "imports"
+  },
+  {
+   "from": "tools/agent/worktrees.py",
+   "to": "tools/agent/worktree_busy.py",
+   "label": "imports"
+  },
+  {
+   "from": "tools/agent/worktree_busy.py",
+   "to": "tools/agent/land_queue.py",
+   "label": "reads the land tickets"
   },
   {
    "from": "host:mac",

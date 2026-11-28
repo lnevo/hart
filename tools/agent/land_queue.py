@@ -14,7 +14,8 @@ ticket has no file of its own. Every land job also appends one line to ~/.cache/
 head moves and when it ends (event_line gives the format), so a coordinator can watch that one file; status prints
 its last EVENTS_TAIL lines.
 
-Each `make land` takes a numbered ticket in QUEUE_DIR (a JSON file NNNNNN.ticket: PID, PR, session, time, state),
+Each `make land` takes a numbered ticket in QUEUE_DIR (a JSON file NNNNNN.ticket: PID, PR, session, time, state, and
+the checkout the land runs from, which the worktree sweep never removes while the ticket's PID is alive),
 written whole to a temporary name and linked to its number, so a reader never sees half a ticket. Numbers are
 reserved in QUEUE_DIR/numbers/ with O_EXCL and never handed out twice, and each ticket carries its land's token:
 update and release act only on a file that still carries it, and never make a missing ticket again. The lowest live ticket is the head of the queue and merges; the others wait behind it with no time
@@ -40,6 +41,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
 QUEUE_DIR = Path(os.environ.get("HART_LAND_QUEUE") or "/tmp/hart-land-queue")
 LOCK_PATH = Path(os.environ.get("HART_LAND_LOCK") or "/tmp/hart-land.lock")
 LOG_DIR = Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
@@ -222,6 +224,7 @@ class Ticket:
     since: float | None
     state: str
     head_since: float | None
+    checkout: str = ""      # the checkout the land runs from; "" in a ticket from older code
 
     @classmethod
     def read(cls, path: Path) -> Ticket | None:
@@ -244,11 +247,11 @@ class Ticket:
         return cls(number=int(path.name[:-len(SUFFIX)]), path=path, raw=raw, token=str(data.get("token", "")),
                    pid=None if pid is None else int(pid), pr=None if pr is None else int(pr),
                    session=str(data.get("session", "?")), since=num("since"), state=str(data.get("state", "?")),
-                   head_since=num("head_since"))
+                   head_since=num("head_since"), checkout=str(data.get("checkout") or ""))
 
     def fields(self) -> dict[str, object]:
         return {"token": self.token, "pid": self.pid, "pr": self.pr, "session": self.session, "since": self.since,
-                "state": self.state, "head_since": self.head_since}
+                "state": self.state, "head_since": self.head_since, "checkout": self.checkout}
 
     def label(self) -> str:
         return f"ticket {self.number} (PR #{self.pr}, {self.session}, PID {self.pid or '?'})"
@@ -350,11 +353,13 @@ class LandQueue:
                     (self.numbers / f"{old:06d}").unlink(missing_ok=True)
             return number
 
-    def take(self, pr: int, session: str, pid: int | None = None) -> Ticket:
-        """A new ticket, numbered after every number handed out before, for PR `pr`, held by `pid` (this process)."""
+    def take(self, pr: int, session: str, pid: int | None = None, checkout: Path | None = None) -> Ticket:
+        """A new ticket, numbered after every number handed out before, for PR `pr`, held by `pid` (this process),
+        naming `checkout` (default ROOT, the checkout of this file) as the one the land runs from."""
         self.root.mkdir(parents=True, exist_ok=True)
         text = json.dumps({"token": uuid.uuid4().hex, "pid": pid or os.getpid(), "pr": pr, "session": session,
-                           "since": self.wall(), "state": "queued", "head_since": None})
+                           "since": self.wall(), "state": "queued", "head_since": None,
+                           "checkout": str(checkout or ROOT)})
         tmp = self._write_new(text)
         try:
             target = self.root / f"{self.reserve():06d}{SUFFIX}"
