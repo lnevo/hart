@@ -1,7 +1,6 @@
 # Follow-ups after the AX cleanup and UX part 2: hand-off (2026-11-28)
 
 Status: done
-Coordinator: hart-18, since 2026-11-28 08:23
 Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN
 
 From hart-ef, which ran the merge queue overnight on 2026-11-28 after hart-4e stood down. Main is at `9d1dbaae` (#1401), the check is green, and the site is live from `2f3c6cce`. Nothing went to the Pi or Windows. Cards: agent experience 8.3 (SLIP −0.2: a stricter look, not a regression), Website UX 7.6. Master page: https://claude.ai/artifact/SSW82yeEfgbZhajUWjUiJp. AX dashboard: https://claude.ai/artifact/PzHCqE42g9vDyXrXgdWJvC.
@@ -54,4 +53,4 @@ Close: one site deploy (`./www/scripts/deploy_hartrailroad.sh` from the main che
 
 ## Result (2026-11-28 11:50)
 
-Done. 16 PRs merged (#1402 to #1416, with hart-54's #1412); the site deployed from `50a8b5ea` at 11:24 (1,449 files, was 1,436). Website UX 7.6 to 7.8, Agent experience 8.3 (unchanged). What is left is on the two cards' revisit lists in [report-cards](../report-cards.md). Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN
+Done. 15 PRs merged (#1402 to #1416, hart-54's #1412 among them); the site deployed from `50a8b5ea` at 11:24 (1,449 files, was 1,436). Website UX 7.6 to 7.8, Agent experience 8.3 (unchanged). What is left is on the two cards' revisit lists in [report-cards](../report-cards.md). Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN
