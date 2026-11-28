@@ -58,6 +58,8 @@ class TwinTablesTest(unittest.TestCase):
         self.assertEqual(len(one(root, "sensors")), 3)                       # moved beside the internal one
         turnouts = one(root, "turnouts")
         self.assertEqual(turnouts.get("class"), twin_tables.INTERNAL_MANAGERS["turnouts"][2])   # created
+        self.assertEqual(list(root).index(turnouts), 1)                    # where the OpenLCB one was, after sensors
+        self.assertEqual(one(turnouts, "defaultclosedspeed").text, "Normal")
         self.assertEqual(one(turnouts, "turnout").get("sensor1"), "IS:TWIN:M2S100")
         self.assertEqual(one(root, ".//layoutblock").get("occupancysensor"), "IS:TWIN:M2S10")   # not M2S100's prefix
         self.assertEqual(one(root, ".//layoutturnout").get("turnoutname"), "IT:TWIN:MTT100")
@@ -154,12 +156,13 @@ class RunnerTest(unittest.TestCase):
         with mock.patch.object(run_twin, "operating_status", return_value="not operating"):
             twin, renamed = run_twin.prepare(self.tmp / "run", self.src, 22056)
         self.assertIn("renamed 3", renamed)
-        sensor = run_twin.block_sensor(twin.tables, "Track K")
-        self.assertEqual(run_twin.system_name(twin.tables, "sensor", sensor), "IS:TWIN:M2S10")
+        root = ET.parse(twin.tables).getroot()
+        sensor = run_twin.block_sensor(root, "Track K")
+        self.assertEqual(run_twin.system_name(root, "sensor", sensor), "IS:TWIN:M2S10")
         with self.assertRaisesRegex(TwinError, "no layout block"):
-            run_twin.block_sensor(twin.tables, "Nowhere")
+            run_twin.block_sensor(root, "Nowhere")
         with self.assertRaisesRegex(TwinError, "no signalmast"):
-            run_twin.system_name(twin.tables, "signalmast", "Mast 1")
+            run_twin.system_name(root, "signalmast", "Mast 1")
 
 
 if __name__ == "__main__":

@@ -44,24 +44,24 @@ def operating_status() -> str:
     return lines[0] if lines else f"operating.sh status printed nothing (exit {proc.returncode})"
 
 
-def block_sensor(tables: Path, block: str) -> str:
-    """The occupancy sensor of the layout block whose user name is ``block``, in the twin copy."""
-    for lb in ET.parse(tables).getroot().iter("layoutblock"):
+def block_sensor(tables: ET.Element, block: str) -> str:
+    """The occupancy sensor of the layout block whose user name is ``block``, in the parsed twin copy."""
+    for lb in tables.iter("layoutblock"):
         if (lb.findtext("userName") or "").strip() == block:
             sensor = lb.get("occupancysensor", "")
             if not sensor:
                 raise TwinError(f"layout block {block!r} has no occupancy sensor")
             return sensor
-    raise TwinError(f"no layout block named {block!r} in {tables}")
+    raise TwinError(f"no layout block named {block!r} in the twin tables")
 
 
-def system_name(tables: Path, tag: str, name: str) -> str:
+def system_name(tables: ET.Element, tag: str, name: str) -> str:
     """The system name of the ``tag`` bean (sensor, signalmast) whose user or system name is ``name``."""
-    for bean in ET.parse(tables).getroot().iter(tag):
+    for bean in tables.iter(tag):
         system = (bean.findtext("systemName") or "").strip()
         if name in (system, (bean.findtext("userName") or "").strip()):
             return system
-    raise TwinError(f"no {tag} named {name!r} in {tables}")
+    raise TwinError(f"no {tag} named {name!r} in the twin tables")
 
 
 class JsonClient:
@@ -118,7 +118,11 @@ def stop_jmri(proc: subprocess.Popen[bytes], grace: float = 30.0) -> str:
     """Stop the launcher's process group (it and its java child) by its id; return how it ended."""
     if proc.poll() is not None:
         return f"already exited ({proc.returncode})"
-    os.killpg(proc.pid, signal.SIGTERM)
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        proc.wait(10)
+        return f"exited before the stop ({proc.returncode})"
     try:
         proc.wait(grace)
         return "stopped (SIGTERM)"
@@ -172,8 +176,9 @@ def prepare(scratch: Path, tables: Path, port: int) -> tuple[TwinProfile, str]:
 def run(args: argparse.Namespace) -> dict[str, Any]:
     t0 = time.monotonic()
     twin, renamed = prepare(args.scratch, args.tables, args.port)
-    sensor = system_name(twin.tables, "sensor", block_sensor(twin.tables, args.block))
-    mast = system_name(twin.tables, "signalmast", args.mast)
+    root = ET.parse(twin.tables).getroot()
+    sensor = system_name(root, "sensor", block_sensor(root, args.block))
+    mast = system_name(root, "signalmast", args.mast)
     result: dict[str, Any] = {"renamed": renamed, "mast": args.mast, "mast_system": mast, "block": args.block,
                               "sensor": sensor}
     t_start = time.monotonic()
@@ -188,6 +193,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         client.request("sensor", sensor, "post", state=ACTIVE)
         result["aspect_occupied"] = watch_aspect(client, mast, result["aspect_clear"], args.settle)
         client.close()
+    except OSError as exc:
+        raise TwinError(f"lost the JMRI JSON connection on port {args.port}: {exc}") from exc
     finally:
         result["stop"] = stop_jmri(proc)
     result["total_s"] = round(time.monotonic() - t0, 1)

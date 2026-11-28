@@ -70,13 +70,15 @@ def _all_system_names(root: ET.Element) -> set[str]:
         e.get("systemName", "") for e in root.iter() if e.get("systemName")}
 
 
-def _internal_manager(root: ET.Element, kind: str) -> ET.Element:
+def _internal_manager(root: ET.Element, kind: str, beside: ET.Element) -> ET.Element:
+    """The internal manager of ``kind``; a new one goes where ``beside`` is, so the load order of kinds stays."""
     _, _, cls = INTERNAL_MANAGERS[kind]
     for element in root.findall(kind):
         if element.get("class") == cls:
             return element
     element = ET.Element(kind, {"class": cls})
-    root.insert(1, element)
+    element.extend(c for c in beside if c.tag != INTERNAL_MANAGERS[kind][0])     # its settings, as JMRI stores them
+    root.insert(list(root).index(beside), element)
     return element
 
 
@@ -89,7 +91,7 @@ def move_hardware_beans(root: ET.Element) -> list[Rename]:
             raise TwinError(f"hardware manager <{manager.tag} class={manager.get('class')!r}> has no internal "
                             f"counterpart in the twin; known kinds: {', '.join(INTERNAL_MANAGERS)}")
         bean_tag, letter, _ = INTERNAL_MANAGERS[manager.tag]
-        target = _internal_manager(root, manager.tag)
+        target = _internal_manager(root, manager.tag, manager)
         for child in list(manager):
             if child.tag != bean_tag:
                 continue                       # manager settings (operations, default speeds): the internal one has its own
