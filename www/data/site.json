@@ -51,6 +51,7 @@
         "crew-scale",
         "crew-industries",
         "docs",
+        "docs-standards",
         "layout"
       ],
       "sub": [
@@ -97,6 +98,8 @@
         "build",
         "build-track-plan",
         "build-roadbed",
+        "build-plywood",
+        "build-lumber",
         "helix",
         "helix-status",
         "play",
@@ -132,6 +135,12 @@
     }
   ],
   "parents": {
+    "docs-standards": [
+      {
+        "label": "Publications",
+        "href": "docs/index.html"
+      }
+    ],
     "build-track-plan": [
       {
         "label": "The Build",

@@ -63,10 +63,22 @@
       <h1>The Tables File: One File That Is the Railroad</h1>
       <p class="section-note">Every switch, sensor, block, signal and route the railroad has told JMRI about lives in one XML file. Here is how it is laid out, and every object in it to browse.</p>
       <p class="section-note"><!--tf:parked--><strong>Parked.</strong> Since the helix-join release (November 2026) the Entry/Exit pairs, the Dispatcher System with its sections and transits and the USS CTC machine with its CTC data are not in the active file; their data is kept in <code>jmri/layouts/hart/parked/</code>. The table below lists them in their place.<!--/tf--></p>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#what">What the file is</a></li>
+          <li><a href="#layout">How the file is laid out</a></li>
+          <li><a href="#browse">Browse the tables</a></li>
+          <li><a href="#links">How the pieces link</a></li>
+          <li><a href="#writers">Who writes what</a></li>
+          <li><a href="#logixng">The LogixNGs</a></li>
+          <li><a href="#contents">What is in the file</a></li>
+        </ul>
+      </nav>
     </div>
 
     <article class="explainer prose">
-      <h2>What the file is</h2>
+      <h2 id="what">What the file is</h2>
       <p>
         JMRI, the free model-railroad software that runs this layout, keeps what it knows in "tables".
         There is a table of turnouts (the switches), a table of sensors, a table of blocks (stretches of
@@ -114,7 +126,7 @@ userName    BS K-1<!--/tf--></code></pre>
         </svg>
         <figcaption class="section-note">The file from top to bottom, left to right, drawn to scale.</figcaption>
       </figure>
-      <div class="table-wrap">
+      <div class="table-wrap" role="region" aria-label="Sections of the file" tabindex="0">
         <table class="roster jm-lamps tf-order">
           <thead><tr><th>Section</th><th>What it holds</th><th class="num">Share of the file</th></tr></thead>
           <tbody>
@@ -154,19 +166,19 @@ userName    BS K-1<!--/tf--></code></pre>
         table, type to filter, and the list narrows to the rows that contain your text in any column.
       </p>
       <div id="tb-app">
-        <div class="tb-tabs" role="tablist" aria-label="Tables" id="tb-tabs"></div>
+        <div class="tb-tabs" role="tablist" aria-label="Tables" id="tb-tabs" data-tabpanel="tb-wrap"></div>
         <select class="tb-pick" id="tb-pick" aria-label="Table"></select>
         <div class="tb-bar">
           <input id="tb-q" type="search" placeholder="Filter rows" aria-label="Filter rows" autocomplete="off">
           <span class="muted" id="tb-count" aria-live="polite">Loading…</span>
         </div>
-        <div class="table-wrap tb-wrap" id="tb-wrap">
+        <div class="table-wrap tb-wrap" id="tb-wrap" tabindex="0">
           <table class="roster" id="tb-table"><thead></thead><tbody></tbody></table>
         </div>
         <button type="button" class="btn btn-outline tb-more" id="tb-more" hidden></button>
       </div>
 
-      <h2>How the pieces link</h2>
+      <h2 id="links">How the pieces link</h2>
       <p>
         Each table points at the next by name, so a detector on the track
         ends up as a leg of a train's route. The figure follows the chain.
@@ -266,7 +278,7 @@ userName    BS K-1<!--/tf--></code></pre>
   &lt;userName&gt;Switch 35&lt;/userName&gt;
 &lt;/turnout&gt;<!--/tf--></code></pre>
 
-      <h2>Who writes what</h2>
+      <h2 id="writers">Who writes what</h2>
       <p>
         <code>build_tables.py</code> writes the file from the device master and the template. Anything you do on screen in PanelPro, such as
         renaming a mast, comes back into those sources when the Store is pulled. A few jobs are done by script, and each does one thing:
@@ -293,7 +305,7 @@ userName    BS K-1<!--/tf--></code></pre>
       <p>
         "<!--tf:logixng-name-->Hide windows on start<!--/tf-->" has <!--tf:logixng-count-->three ConditionalNGs<!--/tf-->, each with one stock action:
       </p>
-      <div class="table-wrap">
+      <div class="table-wrap" role="region" aria-label="Hide windows on start" tabindex="0">
         <table class="roster jm-lamps">
           <thead><tr><th>ConditionalNG</th><th>Stock action</th></tr></thead>
           <tbody>
@@ -319,7 +331,7 @@ userName    BS K-1<!--/tf--></code></pre>
         internal main and upper turnouts to their normal position, except <!--tf:clear-thrown-->Switches 227 and 229<!--/tf-->,
         which start thrown so the main route runs round the peninsula loop.</p>
 
-      <h2>What is in the file</h2>
+      <h2 id="contents">What is in the file</h2>
       <p>
         The file uses JMRI's standard format. The content is specific to this railroad: the names, the comments and the main and upper levels' internal turnouts. The data for the CTC lever machine is parked.
       </p>

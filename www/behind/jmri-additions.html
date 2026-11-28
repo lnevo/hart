@@ -31,10 +31,24 @@
     <div class="page-head">
       <h1>What We Added to JMRI</h1>
       <p class="section-note">Parked since the helix-join release (November 2026): Entry/Exit, the Dispatcher System and the USS CTC machine are not in the active panel, and their data is kept in <code>jmri/layouts/hart/parked/</code>. Signal masts, Signal Mast Logic and the CATS desks stay live. JMRI and CATS run here as stock installs. This page covers what we added on top: <!--ja:script-count-->seven<!--/ja--> scripts, the files deployed into the JMRI profile, and how the signal hand-over and the status lamps work.</p>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#features">The JMRI features we use</a></li>
+          <li><a href="#scripts">The scripts</a></li>
+          <li><a href="#logixng">The LogixNGs</a></li>
+          <li><a href="#profile">What goes into the profile</a></li>
+          <li><a href="#two-brains">Who drives the mast lamps</a></li>
+          <li><a href="#handover">How the hand-over works</a></li>
+          <li><a href="#topics">The topics behind the logic</a></li>
+          <li><a href="#four-lamps">Four lamps</a></li>
+          <li><a href="#upgrading">Upgrading JMRI</a></li>
+        </ul>
+      </nav>
     </div>
 
     <article class="explainer prose">
-      <h2>The JMRI features we use</h2>
+      <h2 id="features">The JMRI features we use</h2>
       <p>
         Basic signal masts, Signal Mast Logic (SML) with its Discover tool, the Layout Editor, the
         web server, the MQTT connection, LogixNG and the green and red lamp icons. CATS, the
@@ -50,7 +64,7 @@
       <p>
         <!--ja:script-count-cap-->Seven<!--/ja--> Jython scripts run inside JMRI. The first five handle the signals, the panel, the CATS desk windows, the three level panels and the remote-run hook; the last two connect the traffic simulator and the LCOS mimic page. The first two are explained further down: the signal coordinator under <a href="#two-brains">Who drives the mast lamps</a>, and the panel helper under <a href="#four-lamps">Four lamps</a>.
       </p>
-      <div class="table-wrap">
+      <div class="table-wrap" role="region" aria-label="The scripts" tabindex="0">
         <table class="roster jm-lamps">
           <thead><tr><th>Script</th><th>How it starts</th><th>What it does</th></tr></thead>
           <tbody>
@@ -91,13 +105,13 @@
         built from stock actions; see <a href="tables-file.html#logixng">The LogixNGs</a> for the details.
       </p>
 
-      <h2>What goes into the profile</h2>
+      <h2 id="profile">What goes into the profile</h2>
       <p>
         A JMRI profile is the set of user files and settings that a JMRI install loads at startup. Here is everything we deploy into one. It all lives in the project repository, and
         deploying copies it into the JMRI user files and profiles. JMRI finds each piece through its own
         <code>preference:</code> paths, so none of it touches the JMRI program folder.
       </p>
-      <div class="table-wrap">
+      <div class="table-wrap" role="region" aria-label="What goes into the profile" tabindex="0">
         <table class="roster jm-lamps jm-wrap">
           <thead><tr><th>In the profile</th><th>What it is</th></tr></thead>
           <tbody>
@@ -193,7 +207,7 @@
         <figcaption>Who drives the lamps in each mode. The filled box decides. Dashed arrows carry status or a Hold, never a signal aspect.</figcaption>
       </figure>
 
-      <h2>How the hand-over works</h2>
+      <h2 id="handover">How the hand-over works</h2>
       <p>
         The hand-over is a short routine that holds the masts while control changes, so no lamp changes
         colour under an approaching train. Switching on or off takes about four seconds.
@@ -270,11 +284,11 @@
         other windows are tucked away.
       </p>
 
-      <h2>The topics behind the logic</h2>
+      <h2 id="topics">The topics behind the logic</h2>
       <p>
         All of this runs over MQTT, a lightweight message system (see <a href="bridge.html">LCOS and the Arduino bridge</a>). JMRI, the bridge and the scripts share the topics below. The number at the end of a topic identifies one device.
       </p>
-      <div class="table-wrap">
+      <div class="table-wrap" role="region" aria-label="The topics behind the logic" tabindex="0">
         <table class="roster jm-lamps">
           <thead><tr><th>Topic</th><th>Direction</th><th>What it does</th></tr></thead>
           <tbody>
@@ -300,7 +314,7 @@
         we added is a script that makes them clickable. Amber means a change is under way. Under CATS the
         lamps are hidden, but the signals button remains.
       </p>
-      <div class="table-wrap">
+      <div class="table-wrap" role="region" aria-label="Four lamps" tabindex="0">
         <table class="roster jm-lamps">
           <thead><tr><th scope="col">Lamp</th><th scope="col">Green</th><th scope="col">Red</th><th scope="col">Amber</th><th scope="col">Click</th></tr></thead>
           <tbody>
@@ -312,7 +326,7 @@
         </table>
       </div>
 
-      <h2>Upgrading JMRI</h2>
+      <h2 id="upgrading">Upgrading JMRI</h2>
       <p>
         The web home page copy is the one file to redo at a JMRI upgrade. It is brought up to the new
         stock page.

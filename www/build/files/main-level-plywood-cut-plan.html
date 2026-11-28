@@ -2,29 +2,30 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Main Level Plywood</title>
+<title>Main level plywood cut plan — HART</title>
 <meta name="description" content="Cut plan for the main level plywood: sheet layouts for the 3/4 in and 1/2 in decks, piece names and where each piece goes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../../css/ops.css">
 <style>
 /* Shop drawing set: a sheet-goods yard. Two ply tones encode the two decks; everything else is drafting neutral. */
 :root {
-  --bg: #f6f5f1; --panel: #ffffff; --ink: #1f2326; --muted: #5f666b; --rule: #d9d6cc;
+  --bg: #f6f5f1; --panel: #ffffff; --cp-ink: #1f2326; --cp-muted: #5f666b; --cp-rule: #d9d6cc;
   --ply34: #e3c48f; --ply34-edge: #9a7434; --ply12: #a9c6c0; --ply12-edge: #3f7268;
-  --sheet: #fbfaf6; --grid: #e7e3d8; --reserve: #ece8dc; --wall: #b9b4a8; --bench: #efece3; --accent: #b4532a;
+  --sheet: #fbfaf6; --grid: #e7e3d8; --reserve: #ece8dc; --wall: #b9b4a8; --bench: #efece3; --cp-accent: #b4532a;
   --f-display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --f-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #16191b; --panel: #1e2225; --ink: #e9e7e1; --muted: #a2a8ab; --rule: #33393d;
+  --bg: #16191b; --panel: #1e2225; --cp-ink: #e9e7e1; --cp-muted: #a2a8ab; --cp-rule: #33393d;
   --ply34: #8a6a37; --ply34-edge: #e3c48f; --ply12: #3d6660; --ply12-edge: #a9d6cc;
-  --sheet: #23282b; --grid: #2e3438; --reserve: #2a2f2c; --wall: #5d625f; --bench: #25292b; --accent: #e08a5f; color-scheme: dark; } }
+  --sheet: #23282b; --grid: #2e3438; --reserve: #2a2f2c; --wall: #5d625f; --bench: #25292b; --cp-accent: #e08a5f; color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --bg: #16191b; --panel: #1e2225; --ink: #e9e7e1; --muted: #a2a8ab; --rule: #33393d;
+  --bg: #16191b; --panel: #1e2225; --cp-ink: #e9e7e1; --cp-muted: #a2a8ab; --cp-rule: #33393d;
   --ply34: #8a6a37; --ply34-edge: #e3c48f; --ply12: #3d6660; --ply12-edge: #a9d6cc;
-  --sheet: #23282b; --grid: #2e3438; --reserve: #2a2f2c; --wall: #5d625f; --bench: #25292b; --accent: #e08a5f; color-scheme: dark; }
-body { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--f-body); }
+  --sheet: #23282b; --grid: #2e3438; --reserve: #2a2f2c; --wall: #5d625f; --bench: #25292b; --cp-accent: #e08a5f; color-scheme: dark; }
+body { background: var(--bg); color: var(--cp-ink); font: 16px/1.5 var(--f-body); }
 .wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 64px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   display: grid; gap: 40px; }
@@ -33,61 +34,64 @@ h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); line-height: 1; }
 h2 { font-size: 1.9rem; line-height: 1.1; }
 h3 { font-size: 1.35rem; display: flex; align-items: center; gap: 10px; }
 p { margin: 0; max-width: 68ch; }
-.eyebrow { font: 600 .78rem/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.eyebrow { font: 600 .78rem/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cp-muted); }
 .intro { display: grid; gap: 12px; }
 .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.total { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px; display: grid; gap: 6px; }
+.total { background: var(--panel); border: 1px solid var(--cp-rule); border-radius: 6px; padding: 16px 18px; display: grid; gap: 6px; }
 .total .big { font: 700 2.6rem/1 var(--f-display); }
-.total .big small { font-size: 1.1rem; color: var(--muted); font-weight: 600; }
-.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
+.total .big small { font-size: 1.1rem; color: var(--cp-muted); font-weight: 600; }
+.cp-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
 .sw34 { background: var(--ply34); outline: 1px solid var(--ply34-edge); }
 .sw12 { background: var(--ply12); outline: 1px solid var(--ply12-edge); }
 .section { display: grid; gap: 18px; }
 .maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-figure { margin: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 12px; display: grid; gap: 8px; min-width: 0; }
-figcaption { font-size: .9rem; color: var(--muted); }
+figure { margin: 0; background: var(--panel); border: 1px solid var(--cp-rule); border-radius: 6px; padding: 12px; display: grid; gap: 8px; min-width: 0; }
+figcaption { font-size: .9rem; color: var(--cp-muted); }
 svg { width: 100%; height: auto; display: block; }
-.review { background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 6px; padding: 16px 18px; display: grid; gap: 10px; }
+.review { background: var(--panel); border: 1px solid var(--cp-rule); border-left: 4px solid var(--cp-accent); border-radius: 6px; padding: 16px 18px; display: grid; gap: 10px; }
 .review ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
 .sheets { display: grid; gap: 22px; }
-.sheet-card { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px 16px; display: grid; gap: 12px; min-width: 0; }
-.sheet-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; }
-.sheet-id { font: 700 1.1rem/1 var(--f-mono); width: 2rem; height: 2rem; display: inline-grid; place-items: center; border-radius: 4px; }
-.sheet-id.l34 { background: var(--ply34); color: var(--ink); }
-.sheet-id.l12 { background: var(--ply12); color: var(--ink); }
-.used { font: .85rem var(--f-mono); color: var(--muted); }
+.sheet-card { background: var(--panel); border: 1px solid var(--cp-rule); border-radius: 6px; padding: 14px 16px 16px; display: grid; gap: 12px; min-width: 0; }
+.cp-sheet-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; }
+.cp-sheet-id { font: 700 1.1rem/1 var(--f-mono); width: 2rem; height: 2rem; display: inline-grid; place-items: center; border-radius: 4px; }
+.cp-sheet-id.l34 { background: var(--ply34); color: var(--cp-ink); }
+.cp-sheet-id.l12 { background: var(--ply12); color: var(--cp-ink); }
+.used { font: .85rem var(--f-mono); color: var(--cp-muted); }
 .drawing { overflow-x: auto; }
 .drawing svg { min-width: 560px; }
 .tbl { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .92rem; }
-th { text-align: left; font: 600 .72rem/1.2 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--rule); }
-td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { text-align: left; font: 600 .72rem/1.2 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--cp-muted); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--cp-rule); }
+td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--cp-rule); vertical-align: top; }
 td.pid { font: 600 .9rem var(--f-mono); white-space: nowrap; }
 td.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-td.note { color: var(--muted); }
+td.note { color: var(--cp-muted); }
 .shop { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-.shop .box { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; display: grid; gap: 8px; min-width: 0; }
+.shop .box { background: var(--panel); border: 1px solid var(--cp-rule); border-radius: 6px; padding: 14px 16px; display: grid; gap: 8px; min-width: 0; }
 .shop h3 { font-size: 1.15rem; }
-.small { font-size: .9rem; color: var(--muted); }
+.small { font-size: .9rem; color: var(--cp-muted); }
 /* svg parts */
-.sheet { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.5; }
+.sheet { fill: var(--sheet); stroke: var(--cp-ink); stroke-width: 1.5; }
 .grid { stroke: var(--grid); stroke-width: 1; }
-.reserve { fill: var(--reserve); stroke: var(--muted); stroke-width: 1; stroke-dasharray: 5 4; }
-.rlbl { fill: var(--muted); font: italic 13px var(--f-body); }
-.pivot { stroke: var(--accent, #b4532a); stroke-width: 2; }
+.reserve { fill: var(--reserve); stroke: var(--cp-muted); stroke-width: 1; stroke-dasharray: 5 4; }
+.rlbl { fill: var(--cp-muted); font: italic 13px var(--f-body); }
+.pivot { stroke: var(--cp-accent, #b4532a); stroke-width: 2; }
 .pc { stroke-width: 1.4; }
 .pc.l34 { fill: var(--ply34); stroke: var(--ply34-edge); }
 .pc.l12 { fill: var(--ply12); stroke: var(--ply12-edge); }
-.plbl { fill: var(--ink); font: 700 17px var(--f-mono); }
+.plbl { fill: var(--cp-ink); font: 700 17px var(--f-mono); }
 .plbl.sm { font-size: 12px; }
-.pdim { fill: var(--ink); font: 13px var(--f-mono); opacity: .8; }
-.axis { fill: var(--muted); font: 12px var(--f-mono); }
-.bench { fill: var(--bench); stroke: var(--rule); stroke-width: 1; }
+.pdim { fill: var(--cp-ink); font: 13px var(--f-mono); opacity: .8; }
+.axis { fill: var(--cp-muted); font: 12px var(--f-mono); }
+.bench { fill: var(--bench); stroke: var(--cp-rule); stroke-width: 1; }
 .wall { fill: var(--wall); }
-.mlbl { fill: var(--ink); font: 600 11px var(--f-mono); }
-.ctr { fill: var(--accent); }
+.mlbl { fill: var(--cp-ink); font: 600 11px var(--f-mono); }
+.ctr { fill: var(--cp-accent); }
+/* Inside the page, boxes keep the content-box sizing they were drawn with (ops.css sets border-box). */
+.wrap, .wrap *, .wrap *::before, .wrap *::after { box-sizing: content-box; }
 </style>
-<div class="wrap">
+<header class="site-header" data-ops-header></header>
+<main class="wrap">
   <header class="intro">
     <p class="small"><a href="../index.html#main-level">&larr; The Build</a></p>
     <p class="eyebrow">HART main level · cut plan</p>
@@ -98,10 +102,10 @@ td.note { color: var(--muted); }
   </header>
 
   <div class="totals">
-    <div class="total"><span class="eyebrow"><span class="swatch sw34"></span>3/4 in · 0 in level deck</span>
+    <div class="total"><span class="eyebrow"><span class="cp-swatch sw34"></span>3/4 in · 0 in level deck</span>
       <span class="big">4 <small>sheets</small></span>
       <p class="small">94.3 sq ft of pieces. Includes the balloon-loop subroadbed.</p></div>
-    <div class="total"><span class="eyebrow"><span class="swatch sw12"></span>1/2 in · +4.25 level</span>
+    <div class="total"><span class="eyebrow"><span class="cp-swatch sw12"></span>1/2 in · +4.25 level</span>
       <span class="big">5 <small>sheets</small></span>
       <p class="small">111.1 sq ft of pieces. The inner main's ramp strip is ripped from the ledge boards (dashed
       lines); the rest of the offcuts are spare.</p></div>
@@ -142,7 +146,7 @@ td.note { color: var(--muted); }
 <circle class="ctr" fill="#b4532a" cx="551.1" cy="164.1" r="2.5"/>
 <circle class="ctr" fill="#b4532a" cx="567.8" cy="130.0" r="2.5"/>
 <text class="axis" fill="#5f666b" font-size="12" x="438.0" y="759.0">N up · 1 grid = 12 in</text>
-</svg><figcaption><span class="swatch sw34"></span>3/4 in at 0 in: solid deck on the north and
+</svg><figcaption><span class="cp-swatch sw34"></span>3/4 in at 0 in: solid deck on the north and
       west walls, the closet strip and the turnback; a 6 in board for the double track from the helix through both wall
       openings; 9-1/4 in subroadbed for the balloon loop on the SW peninsula. Dots mark curve centres.</figcaption></figure>
       <figure><svg viewBox="0 0 702 828" role="img" aria-label="Room plan, 12 pieces" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -182,7 +186,7 @@ td.note { color: var(--muted); }
 <circle class="ctr" fill="#b4532a" cx="568.8" cy="179.7" r="2.5"/>
 <circle class="ctr" fill="#b4532a" cx="176.1" cy="369.9" r="2.5"/>
 <text class="axis" fill="#5f666b" font-size="12" x="438.0" y="759.0">N up · 1 grid = 12 in</text>
-</svg><figcaption><span class="swatch sw12"></span>1/2 in at +4.25: the helix top over the whole
+</svg><figcaption><span class="cp-swatch sw12"></span>1/2 in at +4.25: the helix top over the whole
       peninsula, the SW top over the peninsula and W3, and the ledge for the outer main (both mains from y 139 on the west wall), with the ramp cut (dashed) and trim (dotted) lines. Dots mark the
       curve centres.</figcaption></figure>
     </div>
@@ -234,7 +238,7 @@ td.note { color: var(--muted); }
   </section>
 
   <section class="section">
-    <h2><span class="swatch sw34"></span>3/4 in sheets</h2>
+    <h2><span class="cp-swatch sw34"></span>3/4 in sheets</h2>
     <p class="small">Each sheet is laid out for the saw: the big piece sits against the factory edges, straight strips are
     full-length rips, and small pieces sit centred in the big piece's curved offcut with room for the saw. Make the
     rips first, then the curves.
@@ -248,8 +252,8 @@ td.note { color: var(--muted); }
     opening, F3 to G1, W3 to G4), sand the high side flush before the cork goes down.</p>
     <div class="sheets">
 <section class="sheet-card" id="sheet-A">
-  <header class="sheet-head">
-    <h3><span class="sheet-id l34">A</span>N1 · N2 · F3</h3>
+  <header class="cp-sheet-head">
+    <h3><span class="cp-sheet-id l34">A</span>N1 · N2 · F3</h3>
     <p class="used"><b class="stock">3/4 furniture birch</b> · 82% used</p>
   </header>
   <div class="drawing"><svg viewBox="0 0 800 440" role="img" aria-label="Sheet A cutting layout" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -288,8 +292,8 @@ td.note { color: var(--muted); }
   </table></div>
 </section>
 <section class="sheet-card" id="sheet-B">
-  <header class="sheet-head">
-    <h3><span class="sheet-id l34">B</span>W2 · W3</h3>
+  <header class="cp-sheet-head">
+    <h3><span class="cp-sheet-id l34">B</span>W2 · W3</h3>
     <p class="used"><b class="stock">3/4 furniture birch</b> · 92% used</p>
   </header>
   <div class="drawing"><svg viewBox="0 0 800 440" role="img" aria-label="Sheet B cutting layout" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -320,8 +324,8 @@ td.note { color: var(--muted); }
   </table></div>
 </section>
 <section class="sheet-card" id="sheet-C">
-  <header class="sheet-head">
-    <h3><span class="sheet-id l34">C</span>W1 · B3 · B1</h3>
+  <header class="cp-sheet-head">
+    <h3><span class="cp-sheet-id l34">C</span>W1 · B3 · B1</h3>
     <p class="used"><b class="stock">3/4 Baltic birch</b> · 57% used</p>
   </header>
   <div class="drawing"><svg viewBox="0 0 800 440" role="img" aria-label="Sheet C cutting layout" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -358,8 +362,8 @@ td.note { color: var(--muted); }
   </table></div>
 </section>
 <section class="sheet-card" id="sheet-D">
-  <header class="sheet-head">
-    <h3><span class="sheet-id l34">D</span>G2 · G3 · B2 · G4 · G1</h3>
+  <header class="cp-sheet-head">
+    <h3><span class="cp-sheet-id l34">D</span>G2 · G3 · B2 · G4 · G1</h3>
     <p class="used"><b class="stock">3/4 Baltic birch</b> · 63% used</p>
   </header>
   <div class="drawing"><svg viewBox="0 0 800 440" role="img" aria-label="Sheet D cutting layout" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -405,12 +409,12 @@ td.note { color: var(--muted); }
   </section>
 
   <section class="section">
-    <h2><span class="swatch sw12"></span>1/2 in sheets</h2>
+    <h2><span class="cp-swatch sw12"></span>1/2 in sheets</h2>
     <p class="small">Every seam needs a riser or cleat under it. The ledge ends meet square, at right angles to the track.</p>
     <div class="sheets">
 <section class="sheet-card" id="sheet-E">
-  <header class="sheet-head">
-    <h3><span class="sheet-id l12">E</span>H1 · L9</h3>
+  <header class="cp-sheet-head">
+    <h3><span class="cp-sheet-id l12">E</span>H1 · L9</h3>
     <p class="used"><b class="stock">1/2 Baltic birch</b> · 77% used</p>
   </header>
   <div class="drawing"><svg viewBox="0 0 800 440" role="img" aria-label="Sheet E cutting layout" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -440,8 +444,8 @@ td.note { color: var(--muted); }
   </table></div>
 </section>
 <section class="sheet-card" id="sheet-F">
-  <header class="sheet-head">
-    <h3><span class="sheet-id l12">F</span>S4 · L3</h3>
+  <header class="cp-sheet-head">
+    <h3><span class="cp-sheet-id l12">F</span>S4 · L3</h3>
     <p class="used"><b class="stock">1/2 Baltic birch</b> · 80% used</p>
   </header>
   <div class="drawing"><svg viewBox="0 0 800 440" role="img" aria-label="Sheet F cutting layout" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -472,8 +476,8 @@ td.note { color: var(--muted); }
   </table></div>
 </section>
 <section class="sheet-card" id="sheet-G">
-  <header class="sheet-head">
-    <h3><span class="sheet-id l12">G</span>S2 · L1</h3>
+  <header class="cp-sheet-head">
+    <h3><span class="cp-sheet-id l12">G</span>S2 · L1</h3>
     <p class="used"><b class="stock">1/2 Baltic birch</b> · 75% used</p>
   </header>
   <div class="drawing"><svg viewBox="0 0 800 440" role="img" aria-label="Sheet G cutting layout" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -503,8 +507,8 @@ td.note { color: var(--muted); }
   </table></div>
 </section>
 <section class="sheet-card" id="sheet-H">
-  <header class="sheet-head">
-    <h3><span class="sheet-id l12">H</span>L7 · L2 · H2</h3>
+  <header class="cp-sheet-head">
+    <h3><span class="cp-sheet-id l12">H</span>L7 · L2 · H2</h3>
     <p class="used"><b class="stock">1/2 Baltic birch</b> · 63% used</p>
   </header>
   <div class="drawing"><svg viewBox="0 0 800 440" role="img" aria-label="Sheet H cutting layout" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -542,8 +546,8 @@ td.note { color: var(--muted); }
   </table></div>
 </section>
 <section class="sheet-card" id="sheet-I">
-  <header class="sheet-head">
-    <h3><span class="sheet-id l12">I</span>L5 · S1 · L4</h3>
+  <header class="cp-sheet-head">
+    <h3><span class="cp-sheet-id l12">I</span>L5 · S1 · L4</h3>
     <p class="used"><b class="stock">1/2 Baltic birch</b> · 52% used</p>
   </header>
   <div class="drawing"><svg viewBox="0 0 800 440" role="img" aria-label="Sheet I cutting layout" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -621,5 +625,8 @@ td.note { color: var(--muted); }
       </div>
     </div>
   </section>
-</div>
+</main>
+<footer class="site-footer" data-ops-footer></footer>
+<script src="../../js/nav.js"></script>
+<script>HARTOps.mountChrome("build-plywood").catch(function (e) { console.error(e); });</script>
 </html>

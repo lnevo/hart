@@ -39,9 +39,10 @@
 
   const chips = (ids, opts) => join(ids, (id) => chip(colorById(id), opts), " ");
 
-  // A data table: a head row, then one row per item from rowHtml.
-  const dataTable = (cls, heads, rows, rowHtml) =>
-    `<div class="table-wrap"><table class="${cls}"><thead><tr>${join(heads, (h) => `<th>${h}</th>`)}</tr></thead>` +
+  // A data table: a head row, then one row per item from rowHtml. With a label, its scroller is a
+  // labelled region that takes keyboard focus, so arrow keys scroll it.
+  const dataTable = (cls, heads, rows, rowHtml, label) =>
+    `<div class="table-wrap"${label ? ` role="region" aria-label="${esc(label)}" tabindex="0"` : ""}><table class="${cls}"><thead><tr>${join(heads, (h) => `<th>${h}</th>`)}</tr></thead>` +
     `<tbody>${join(rows, rowHtml)}</tbody></table></div>`;
 
   function colorTable(withSpots) {
@@ -625,7 +626,8 @@
       `<p class="spot-traffic"><strong>Traffic:</strong> ${esc(i.traffic)}</p>` +
       `<h3>${i.trackHead ? "Tracks" : "Tracks &amp; spots"}</h3>` +
       dataTable("data-table", head.map(esc), i.spots,
-        (r) => `<tr>${join(r, (c, ci) => (ci === 0 ? `<th scope="row">${esc(c)}</th>` : `<td>${esc(c)}</td>`))}</tr>`) +
+        (r) => `<tr>${join(r, (c, ci) => (ci === 0 ? `<th scope="row">${esc(c)}</th>` : `<td>${esc(c)}</td>`))}</tr>`,
+        `${i.name} tracks`) +
       (i.spotNote ? `<p class="small muted">${esc(i.spotNote)}</p>` : "") +
       "</section>"
     );

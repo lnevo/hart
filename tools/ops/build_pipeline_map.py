@@ -367,12 +367,17 @@ def esc(s: str) -> str:
 # Website copy only: the site stylesheet and header, the map filling the space under the header, panels in site tokens.
 SITE_HEAD = '\n<link rel="stylesheet" href="../css/ops.css">'
 SITE_HEADER = '\n<header class="site-header" data-ops-header></header>'
+# The map sits in the page's <main> (the skip link's target), with the site footer under it.
+SITE_MAIN = ('\n<main id="main" class="full-bleed">', '\n</main>\n<footer class="site-footer" data-ops-footer></footer>')
+SITE_TITLE = "Pipeline map — HART"
 SITE_SCRIPT = ('<script src="../js/nav.js"></script>'
                '<script>HARTOps.mountChrome("behind-pipeline-map").catch(function (e) { console.error(e); });</script>')
 SITE_CSS = """
 /* site look: the page is a column of site header and map; the panels float over the map in site tokens */
 html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;font:14px/1.4 var(--font-body);background:var(--paper)}
+main#main{flex:1;min-height:0;display:flex;flex-direction:column}
+.site-footer{margin:0;padding:.35rem 1.25rem}
 #stage{position:relative;inset:auto;flex:1;min-height:0;background:var(--paper-2)}
 .panel{background:var(--card);border:1px solid var(--rule);border-radius:6px;box-shadow:var(--shadow);color:var(--ink)}
 #bar h1{font:700 1.35rem/1 var(--font-display);letter-spacing:.04em;color:var(--brand);margin:0 8px 0 0}
@@ -512,6 +517,9 @@ def render(data: Graph, back: str = "", site: bool = False) -> str:
         page_template().replace("__SITEHEAD__", SITE_HEAD if site else "")
         .replace("__SITECSS__", SITE_CSS if site else "")
         .replace("__SITEHEADER__", SITE_HEADER if site else "")
+        .replace("__TITLE__", SITE_TITLE if site else "HART pipeline map")
+        .replace("__MAINOPEN__", SITE_MAIN[0] if site else "")
+        .replace("__MAINCLOSE__", SITE_MAIN[1] if site else "")
         .replace("__SITESCRIPT__", SITE_SCRIPT if site else "")
         .replace("__BACK__", back_link)
         .replace("__LEGEND__", legend)
