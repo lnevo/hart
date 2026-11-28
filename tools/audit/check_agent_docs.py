@@ -16,7 +16,9 @@ The fifth and sixth rules are owner rulings, written with their date on the page
 A fifth rule is a growth ratchet on the same files: a file over SKILL_RATCHET_WORDS words at the
 base may not grow; a file at or under it may grow up to MAX_SKILL_WORDS. The base is the merge base with origin/main,
 or HEAD~ when there is none (GitHub's pull request checkout: HEAD is the merge commit, HEAD~ the base branch), and the
-ratchet is skipped with a note when neither resolves. A file absent at the base meets the cap alone.
+ratchet is skipped with a note when neither resolves. A file absent at the base meets the cap alone. The merge base
+uses the local origin/main as last fetched: a stale one puts the base further back, so a file that grew on main since
+counts as grown on the branch (`make ready` fetches first).
 A sixth rule keeps the `make land` steps in one place: LAND_HOME holds them. Any other agent doc or
 wiki page may mention `make land` in one line with a link to LAND_HOME, and fails when it repeats the steps: a
 fenced code block that runs `make land`, or LAND_WINDOW lines that name `make land` and two or more of the step
@@ -62,12 +64,16 @@ BASE_REFS = (("merge-base", "HEAD", "origin/main"), ("rev-parse", "--verify", "-
 LAND_HOME = ".claude/skills/coordinate/merging.md"
 RULINGS = "docs/pipeline-map/checks-and-remote.md"   # the two owner rulings, dated, under "check.sh"
 LAND_DOC_SUFFIXES = (".md", ".mdc")
-LAND_NAME = re.compile(r"make land\b|\bland\.py\b")
+LAND_NAME = re.compile(r"make land(?![-\w])|\bland\.py\b")     # `make land`, not `make land-status`
 # the step keywords, one named group each: land-wait, land-status, the queue ticket, the queue lock
-LAND_STEP_WORDS = re.compile(r"(?P<land_wait>\bland-wait\b)|(?P<land_status>\bland-status\b)|(?P<ticket>\btickets?\b)"
+# (a bare "ticket" is not one: only a queue ticket, "a ticket in the merge queue" or a numbered or land ticket)
+LAND_STEP_WORDS = re.compile(r"(?P<land_wait>\bland-wait\b)|(?P<land_status>\bland-status\b)"
+                             r"|(?P<ticket>\b(?:queue|land|numbered)\s+tickets?\b"
+                             r"|\btickets?\s+(?:in|of|from)\s+the\s+(?:merge\s+|land\s+)?queue\b)"
                              r"|(?P<queue_lock>hart-land\.lock|hart-land-queue|\bland_queue\b)", re.I)
-LAND_WINDOW = 3                   # consecutive prose lines read together for the step keywords
-LAND_FENCE_LINE = re.compile(r"^\s*(?:\$\s*)?make land\b")
+LAND_WINDOW = 3                   # consecutive prose lines read together for the step keywords; a fence breaks them
+# `make land` run in a code block: at the line's start, after a shell separator or after whitespace
+LAND_FENCE_LINE = re.compile(r"(?:^|[\s;&|])make land(?![-\w])")
 CELL_GLOBS = ("wiki/**/*.md", "AGENTS.md")
 SCAN_GLOBS = (*PATTERNS, CELL_GLOBS[0])         # CELL_GLOBS' AGENTS.md is one of PATTERNS' **/AGENTS.md
 CELL_EXEMPT_FILES = ("wiki/STATUS_LOG.md",)
@@ -438,22 +444,24 @@ def land_copies(rel: str, text: str | None = None) -> list[str]:
            f"link there")
     found = []
     fence: tuple[str, int] | None = None
-    prose: list[tuple[int, str]] = []
+    prose: list[tuple[int, int, str]] = []          # (line, prose run it belongs to, text); a fence ends a run
+    run = 0
     for no, line in enumerate(text.split("\n"), 1):
         m = FENCE.match(line)
         if fence:
             if m and m["run"][0] == fence[0] and len(m["run"]) >= fence[1] and not m["info"].strip():
                 fence = None
-            elif LAND_FENCE_LINE.match(line):
+            elif LAND_FENCE_LINE.search(line):
                 found.append(f"{rel}:{no}: a code block runs make land; {fix}")
             continue
         if m:
             fence = (m["run"][0], len(m["run"]))
+            run += 1
             continue
-        prose.append((no, line))
+        prose.append((no, run, line))
     i = 0
     while i < len(prose):
-        window = prose[i:i + LAND_WINDOW]
+        window = [(no, line) for no, r, line in prose[i:i + LAND_WINDOW] if r == prose[i][1]]
         joined = "\n".join(line for _, line in window)
         named = sorted({_step_label(m) for m in LAND_STEP_WORDS.finditer(joined)})
         if LAND_NAME.search(joined) and len(named) >= 2:
