@@ -347,6 +347,8 @@
   function failed(err) {
     var meta = $("#layout-meta");
     if (!meta) return;
+    // The built page carries the meta line and map as plain HTML (data-static, scripts/portal_nojs_pages.py): keep them.
+    if (meta.hasAttribute("data-static")) return;
     meta.textContent = "";
     var box = $("#layout-error");
     if (!box) {
