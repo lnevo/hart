@@ -137,17 +137,22 @@ class Locks(unittest.TestCase):
         return path
 
     def test_a_live_lock_is_kept_and_a_dead_idle_one_is_not(self) -> None:
-        live = self.tree("agent-live", os.getpid())
-        dead = self.tree("agent-dead", dead_pid())
+        live = self.tree("wt-live", os.getpid())
+        dead = self.tree("wt-dead", dead_pid())
         age(dead, 2 * 3600)
         self.assertEqual(HK.locked_paths(self.repo), [str(live)])
 
     def test_a_dead_lock_still_in_use_is_kept(self) -> None:
-        fresh = self.tree("agent-fresh", dead_pid())  # touched now: inside LOCK_IDLE
+        fresh = self.tree("wt-fresh", dead_pid())  # touched now: inside LOCK_IDLE
         self.assertEqual(HK.locked_paths(self.repo), [str(fresh)])
 
+    def test_a_live_agent_lock_is_left_to_the_sweep(self) -> None:
+        self.tree("agent-live", os.getpid())  # the sweep keeps it unless merged, clean and unused (worktree_busy)
+        self.assertEqual(HK.locked_paths(self.repo), [])
+
     def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
-        for rel in ("tools/agent/worktrees.py", "tools/agent/worktree_rules.py"):
+        for rel in ("tools/agent/worktrees.py", "tools/agent/worktree_rules.py", "tools/agent/worktree_busy.py",
+                    "tools/agent/land_queue.py"):
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.repo / rel)
         (self.repo / "tools/agent/progress_prune.py").write_text("", encoding="utf-8")  # nothing to prune here
@@ -172,9 +177,9 @@ class AfterLand(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.base = Path(os.path.realpath(tmp.name))
         self.root = new_repo(self.base)
-        self.locked = self.base / "agent-held"
+        self.locked = self.base / "wt-held"  # not agent-*: an agent lock is the sweep's to judge
         git("worktree", "add", "-q", "-b", "agent/claude/held", str(self.locked), cwd=self.root)
-        git("worktree", "lock", "--reason", "claude agent agent-held (pid 1)", str(self.locked), cwd=self.root)
+        git("worktree", "lock", "--reason", "claude agent wt-held (pid 1)", str(self.locked), cwd=self.root)
         self.lock = self.base / "cache/housekeeping.lock"
         self.stubs(0)
 
