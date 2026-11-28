@@ -13,6 +13,7 @@ Lanes and the merge queue are run by hart-04, which took the queue from hart-18 
 - The template (E) follows the process budget.
 - Add an AI dispatcher on the FRS radios (F) to the ideas.
 - Drop the then-and-now page (plan D step 3) after seeing a draft (14:55); keep the prototype track data.
+- Drop plan D altogether (15:20).
 - Process budget caps: start at today's counts and lower them 10% each quarter; one in, one out for skills, hooks, checks and ADRs.
 - Keep all five report cards.
 - The deletion wave makes all four removals: one dashboard skill and page (dashboard, report-cards and the wave dashboards), `handoff` folded into `coordinate`, superseded ADRs archived, status entries older than a month moved to `STATUS_LOG.md`.
@@ -26,7 +27,7 @@ The owner asked for an independent look at where the project could grow, then fo
 | A. Process budget | 2–3 days | 1 h of decisions | Start now: it fixes the AX friction and makes every later plan cheaper |
 | B. Signal twin | 1-day spike, then 4–5 days | 2 decisions, 1 h review | Start the spike now |
 | C. AnyRail to working panel | 3–4 weeks in stages | Recruit 2–3 outside testers | Docs stage now, the tables generator next |
-| D. Prototype track map | 1–2 days | 30 min checking the draft below | Start now, small |
+| ~~D. Prototype track map~~ | | | Dropped (owner, 2026-11-28); the track data from #1431 stays |
 | E. Template and clinic | 1 week for the template, 2–3 days for the clinic | Rehearsal, booking a venue | Later, after A (the template should carry the slimmer process) |
 | F. AI dispatcher on the radios | 2–3 weeks in four stages | Radio hardware, test sessions, 3 decisions | Later; the listen-only first stage could start any time |
 
@@ -79,6 +80,8 @@ The owner asked for an independent look at where the project could grow, then fo
 **Order:** docs and CLI (2 days), tables generator (1–2 weeks), outside testers, then crossings and slips.
 
 ## D. The prototype track map
+
+**Dropped (owner, 2026-11-28).** The data file from #1431 (`docs/data/prototype_tracks.csv`) stays as written; nothing more is planned here.
 
 The owner's photo of the railroad's own Neville Island track diagram (CSX, formerly the P&OV; archive item `restored-img-5437`, `media/hart-research/prototype/Neville Trackplan Clean.png`) names the island's tracks and the industries they serve. The owner's collage (`media/hart-research/desktop/track-plan-2025-07-06-maps.png`) already places pieces of it on the benchwork plan. Read from the photo at full size:
 
