@@ -117,31 +117,33 @@ How to measure again:
 
 ## Agent experience
 
-How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), from a `repo-auditor` (the owner: one point per day; the 7.5 point of the same day was removed in #1390).
+How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review before the [cleanup](projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), then 8.5 (B) at 13:00 on `27f1d76c` after the AX round (#1419 to #1421, #1423, #1424), from a `repo-auditor` (the owner: one point per day; the 7.5 point of the same day was removed in #1390).
 
-| Area | 11-28 02:25 | 11-28 04:20 | 11-28 11:45 | Measured on 2026-11-28 at 11:45 |
-|---|---|---|---|---|
-| Instructions | 8.5 | 8.5 | 8.5 | Root AGENTS.md 916 words; five folder AGENTS.md files 1,315 words, unchanged; no CLAUDE.md. |
-| Skills and agents | 8 | 7.5 | 8.5 | 12 skills of 201 to 1,337 words; a growth ratchet stops any skill over 1,300 growing (#1413); the make land steps only in merging.md (1,228 words). dashboard is 1,337, over 1,300 after #1412 landed before the ratchet. |
-| Memory | 9 | 9 | 9.5 | 21 files, 4,044 words; none over 400; hosts-and-network split into six one-fact files. |
-| Session start | 8.5 | 8.5 | 8 | orient.py --short 1.68 s, 20 lines (0.86 s before), on a checkout 18 commits behind; 2 Coordinator warnings and one stale claim from old worktrees. |
-| Shipping and merging | 8.5 | 8.5 | 8 | 232 land, queue, triage, guard and housekeeping tests (155 before), 222 pass, 1 error that needs a git checkout. Today: the worktree sweep removed the coordinator's worktree while two land jobs ran from it; subagents cannot merge, so the coordinator resolved two conflicts; three agents hit their turn limit. |
-| Housekeeping | 7.5 | 8 | 7.5 | 19 worktrees (17), 7 agent-a* (3), four of them live; 24 progress files, none older than a day. |
+| Area | 11-28 02:25 | 11-28 04:20 | 11-28 11:45 | 11-28 13:00 | Measured on 2026-11-28 at 13:00 |
+|---|---|---|---|---|---|
+| Instructions | 8.5 | 8.5 | 8.5 | 8.5 | Root AGENTS.md 916 words; five folder AGENTS.md 1,315 words, unchanged. |
+| Skills and agents | 8 | 7.5 | 8.5 | 9 | 12 skills of 201 to 1,197 words, none over 1,300 (dashboard 1,337 to 1,197, #1419); merging.md 1,250 is the closest to the ratchet. |
+| Memory | 9 | 9 | 9.5 | 9.5 | 21 files, 4,044 words, largest 385; unchanged. |
+| Session start | 8.5 | 8.5 | 8 | 8 | orient --short 1.47 s, 13 lines (1.68 s, 20), 1 warning from another session's monitor-lcos worktree; the sweep the hook waits for takes 5.6 to 6.0 s with a removal due. |
+| Shipping and merging | 8.5 | 8.5 | 8 | 8.5 | 361 land, queue, guard, triage, housekeeping, worktree and sync-main tests pass (232). The sweep never removes a busy worktree and land jobs survive a removed checkout (#1423); subagents run make sync-main (#1420); --auto is blocked while the queue is live (#1421). |
+| Housekeeping | 7.5 | 8 | 7.5 | 7.5 | 21 worktrees, 9 agent-a: 4 of hart-04's live lanes, 2 in the 30-minute grace, 1 due, 2 merged with only an untracked PR-body draft (hart-4e and hart-54, an owner call). The coordinator released its own 5. |
 
 The drop from 8.5 is a stricter look, not a regression: skill headroom and the guard bypass were measured this time.
 
-Still 8.3 at 11:45: Skills and agents rose to 8.5 and Memory to 9.5; Session start, Shipping and Housekeeping fell half a point. Against 8.5 on 11-27 it is a stricter look, not a regression.
+8.5 at 13:00 after the AX round, a same-day point added because it is higher (owner). Skills and agents rose to 9 and Shipping and merging to 8.5; Housekeeping stays 7.5 with four of hart-04's lanes live.
 
-Held back on 2026-11-28 11:45:
-- The SessionStart hook and `make land-wait` were not timed; the guard fixes (#1405) were checked by their tests, not reproduced.
+Held back on 2026-11-28 13:00:
+- The main checkout was 24 commits behind main, so new sessions ran the old session-start hooks; it was fast-forwarded at 13:05 and the sweep timed again there (5.6 to 6.0 s with one removal due). `make sync-main` was checked by its tests, not seen in a live lane.
 
 If the card is revisited, in this order:
-1. Stop the worktree sweep removing a worktree that a land job or a coordinator runs from (two land jobs died on 2026-11-28).
-2. Trim `dashboard` under 1,300 words (1,337 after #1412 landed before the ratchet).
-3. A way for subagents to merge `origin/main` into their own branch, or a coordinator merge step; the coordinator resolved two conflicts by hand.
-4. Size lane briefs under the turn limit: three agents stopped at it.
+1. Keep the main checkout current after each merge, so the hooks new sessions run are the merged ones.
+2. Split `tools/agent/worktrees.py` (792 of 800 lines) before its next feature.
+3. Clear the stale Coordinator line in the `monitor-lcos` worktree and the `ux-round` claim copies.
+4. The owner's call on `agent-a5c0d1466fd80d878` and `agent-aac4222f7d3f8004b`: merged, each holding only an untracked PR-body draft.
 
 How to measure again:
 - Brief one `repo-auditor` with the six areas above and the last measurements, reading `origin/main`.
 - `git worktree list | wc -l` and `| grep -c agent-a`; `ls .claude/progress | wc -l` and `find .claude/progress -maxdepth 1 -type f -mtime +1 | wc -l`.
 - `wc -w` on each `SKILL.md`, `AGENTS.md` and memory file; `python3 tools/ops/orient.py --short` timed; the land, queue, triage, guard and housekeeping tests in `tools/audit/tests`.
+- Friction per day: `python3 tools/agent/friction.py --since <date> --json` counts hook blocks by rule, land jobs that ended refused, main red or unwatched, and agents stopped at their turn limit; hand-resolved merge conflicts are not logged, so it does not count them.
+- Its sources: the hooks' block log (`~/.cache/hart/hooks/blocks.jsonl`, written since 2026-11-28), the land results in `~/.cache/hart/land/` and the task notifications in the session transcripts; a day before a source existed reads 0.
