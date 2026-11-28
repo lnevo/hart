@@ -4635,6 +4635,16 @@
    "gen": "manifest"
   },
   {
+   "id": "tools/audit/check_process_budget.py",
+   "label": "check_process_budget",
+   "kind": "generator",
+   "status": "live",
+   "domain": "extras",
+   "desc": "Fails when the words of .claude/skills/ or the process Python lines (tools/ops, tools/agent, .claude/hooks, tools/audit, tests left out) are over their cap in tools/audit/process_budget.json, which falls 10 percent each full quarter from its start date, or when a PR adds a skill, hook, named agent, check or ADR without retiring one of the same kind.",
+   "path": "tools/audit/check_process_budget.py",
+   "gen": "manifest"
+  },
+  {
    "id": "tools/audit/check_devices_one_path.py",
    "label": "check_devices_one_path",
    "kind": "generator",
@@ -15500,6 +15510,25 @@
    "from": "host:mac",
    "to": "tools/agent/report_cards_page.py",
    "label": "report-cards skill"
+  },
+  {
+   "from": "tools/audit/process_budget.json",
+   "to": "tools/audit/check_process_budget.py",
+   "gen": "manifest"
+  },
+  {
+   "from": "tools/pipeline/checks.toml",
+   "to": "tools/audit/check_process_budget.py",
+   "label": "step names",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "tools/audit/check_process_budget.py",
+   "to": "tools/check.sh",
+   "label": "check process-budget",
+   "side": "check",
+   "gen": "manifest"
   },
   {
    "from": ".claude/agents/archive-researcher.md",
