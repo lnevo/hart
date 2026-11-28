@@ -48,7 +48,7 @@ Rules for CPython code and the habits to avoid are in [`tools/AGENTS.md`](tools/
 ## Do not
 
 - Deploy before saving what the Pi wrote live (Operations Pro files, a Store); `HART_DISCARD_PI_CHANGES=1` is the owner's call.
-- Command field turnouts, or publish to MQTT from an agent, script launch or test, or pass a publish command through a shell, even as test input. Field turnouts are the owner's.
+- Command field turnouts, or publish to MQTT from an agent, script launch or test, or pass a publish command through a shell, even as test input. Field turnouts are the owner's; the one exception is speed-matching runs and the on-duty dispatcher, through JMRI ([ADR-025](wiki/decisions/ADR-025-operating-flag.md), 2026-11-28 amendment).
 - Patch or wrap JMRI or CATS (one exception: ADR-034). Fix the source data or the template.
 - Explode or decompile `cats.jar` (source: [Kb0oys/cats](https://bitbucket.org/Kb0oys/cats/src/master/)), or store JMRI tables from a CATS session: PanelPro owns `tables.xml`.
 - List or fix the parked features in `jmri/layouts/hart/parked/` ([`docs/parked/UNPARK.md`](docs/parked/UNPARK.md)).
