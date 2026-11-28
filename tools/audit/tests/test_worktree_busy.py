@@ -136,6 +136,22 @@ class Sweep(unittest.TestCase):
         self.assertTrue(os.path.exists(fresh), lines)
         self.assertFalse(os.path.exists(old), lines)
 
+    def test_no_process_scan_runs_when_nothing_is_due_for_removal(self) -> None:
+        path = self.tree("agent-b1", merged_ago=WB.AGENT_LOCK_AGE - timedelta(minutes=30))  # kept by its live lock
+        busy = WB.Busy.scan(self.queue)
+        with mock.patch.object(WB, "process_cwds", side_effect=AssertionError("no scan expected")):
+            lines = self.sweep(busy)
+        self.assertTrue(os.path.exists(path), lines)
+        self.assertEqual(busy.scans, 0)
+
+    def test_one_scan_serves_every_removal(self) -> None:
+        self.tree("agent-b2")
+        self.tree("agent-b3")
+        busy = WB.Busy.scan(self.queue)
+        with mock.patch.object(WB, "process_cwds", return_value=[]) as scanned:
+            self.sweep(busy)
+        self.assertEqual((busy.scans, scanned.call_count), (1, 1))
+
     def test_a_live_process_in_it_keeps_it_even_unlocked(self) -> None:
         path = self.tree("agent-a3", lock_pid=None)
         os.makedirs(path + "/sub")

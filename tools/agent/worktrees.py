@@ -305,7 +305,7 @@ def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | 
     names why such a worktree stays (None for plain open work, which is not listed). With `home` (the repository's
     own .claude/worktrees/ folder; given for submodules only) a worktree anywhere else is never removed: it may be
     another session's working copy. `busy(path)` names what runs in a worktree (worktree_busy.Busy.why), which keeps
-    it; `released(tree, merged_for)` is True when a live lock no longer keeps it (worktree_busy.agent_lock_released).
+    it; it is asked last, for a worktree that would otherwise go, so a sweep with nothing to remove scans nothing; `released(tree, merged_for)` is True when a live lock no longer keeps it (worktree_busy.agent_lock_released).
     """
     now = now or datetime.now(timezone.utc)
     remove, kept = [], []
@@ -318,8 +318,6 @@ def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | 
             continue  # open work or a fresh worktree
         if home is not None and not under(tree.path, home):
             kept.append((tree, "outside, kept (not under .claude/worktrees/ of its repository)"))
-        elif busy and (held := busy(tree.path)):
-            kept.append((tree, Waiting(held)))
         elif lock_held(tree, now) and not (released and released(tree, now - when)):
             kept.append((tree, Waiting("locked")))
         elif inside(tree.path, keep):
@@ -329,6 +327,8 @@ def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | 
                                         "removes it")))
         elif dirty(tree.path):
             kept.append((tree, "merged, but has uncommitted or untracked changes"))
+        elif busy and (held := busy(tree.path)):  # last: the process scan runs only once a removal is due
+            kept.append((tree, Waiting(held)))
         else:
             remove.append(tree)
     return remove, kept

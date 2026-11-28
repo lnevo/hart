@@ -89,23 +89,37 @@ def ticket_checkouts(queue_dir: Path = QUEUE_DIR) -> list[tuple[int, str]]:
             if t.checkout and t.pid is not None and pid_alive(t.pid)]
 
 
-class Busy:
-    """One scan of the processes and the land queue; `why(path)` says what holds a worktree, or None."""
+Scan = Callable[[], "tuple[list[tuple[int, str]] | None, list[tuple[int, str]]]"]
 
-    def __init__(self, cwds: list[tuple[int, str]] | None, tickets: list[tuple[int, str]], me: int | None = None):
+
+class Busy:
+    """One scan of the processes and the land queue; `why(path)` says what holds a worktree, or None. With `load`,
+    the scan is made at the first `why` call, so a sweep with nothing to remove makes none (`scans` counts them)."""
+
+    def __init__(self, cwds: list[tuple[int, str]] | None, tickets: list[tuple[int, str]], me: int | None = None,
+                 load: Scan | None = None):
         self.cwds = cwds
         self.tickets = tickets
         self.me = os.getpid() if me is None else me
+        self.load = load
+        self.scans = 0
 
     @classmethod
     def scan(cls, queue_dir: Path = QUEUE_DIR) -> Busy:
-        try:
-            tickets = ticket_checkouts(queue_dir)
-        except OSError:
-            tickets = []
-        return cls(process_cwds(), tickets)
+        """A Busy that scans the processes and `queue_dir` when first asked."""
+        def load() -> tuple[list[tuple[int, str]] | None, list[tuple[int, str]]]:
+            try:
+                tickets = ticket_checkouts(queue_dir)
+            except OSError:
+                tickets = []
+            return process_cwds(), tickets
+        return cls(None, [], load=load)
 
     def why(self, path: str) -> str | None:
+        if self.load is not None:
+            self.cwds, self.tickets = self.load()
+            self.load = None
+            self.scans += 1
         if self.cwds is None:
             return "in use for all the sweep knows: no process scan could be made (lsof or /proc)"
         pids = sorted({pid for pid, folder in self.cwds if pid != self.me and at_or_under(folder, path)})
