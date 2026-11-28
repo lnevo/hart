@@ -11,6 +11,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -62,6 +63,30 @@ def edited(old: str, new: str, name: str = "main_pass.txt") -> str:
     text = fixture(name)
     assert text.count(old) == 1, f"{name} holds {text.count(old)} copies of {old!r}, not one"
     return text.replace(old, new)
+
+
+def folded(log: str) -> str:
+    """The log as check.sh prints it in CI: each job heading of the check.sh step opens a fold, closed before the next
+    heading and before the step's last summary lines."""
+    out, open_fold, in_step = [], False, False
+    for raw in log.splitlines(keepends=True):
+        stamp = (ci_pass.LOG_TIME.match(raw) or re.match("", raw)).group(0)
+        line = raw[len(stamp):].rstrip("\r\n")
+        if line == f"##[group]{ci_pass.CHECK_STEP}":
+            in_step = True
+        elif in_step and line.startswith("##[group]"):
+            in_step = False
+        head = ci_pass.JOB_HEAD.fullmatch(line) if in_step and line.startswith("--- ") else None
+        if (head or (in_step and line == "ALL PASSED") or not in_step) and open_fold:
+            out.append(f"{stamp}##[endgroup]\n")
+            open_fold = False
+        if head:
+            status = "failed" if head.group("failed") else "passed"
+            secs = line.rsplit("(", 1)[1].rstrip(")")
+            out.append(f"{stamp}##[group]{head.group('name')} ({secs}, {status})\n")
+            open_fold = True
+        out.append(raw)
+    return "".join(out)
 
 
 class FakeGitHub:
@@ -247,6 +272,23 @@ class CiPassTest(GhRepoCase):
             "--- panels-hands (0s)", "--- panels (69s)")
         self.gh.log = old
         self.assert_runs_g4("0 '--- panels-tables (Ns)' job headings, not one")
+
+    def test_a_log_with_check_sh_job_folds_reads_as_the_unfolded_one(self) -> None:
+        """In CI check.sh folds each job (tools/check.sh, ci_group): "##[group]<name> (Ns, passed)" before its
+        heading, "##[endgroup]" after its log. A fold is not the next step, and its lines are not the job's."""
+        log = folded(fixture("main_pass.txt"))
+        self.assertIn("##[group]panels-tables (3s, passed)\n", log)
+        ci_pass.check_log(log, PIN)
+        # the other jobs' folds as skipped ones ("<name> (skipped)"): not the panels-tables job's lines either
+        skips = re.sub(r"##\[group\](?!panels-tables )(\S+) \(\d+s, passed\)", r"##[group]\1 (skipped)", log)
+        self.assertGreater(skips.count(" (skipped)\n"), 3)
+        ci_pass.check_log(skips, PIN)
+        cases = ((log.replace("ALL PASSED", "FAILED"), "does not end ALL PASSED (last line 'FAILED')"),
+                 (log.replace("--- panels-tables (3s)", "--- panels-tables FAILED (3s)"), "its panels-tables job FAILED"))
+        for text, reason in cases:
+            with self.subTest(reason=reason):
+                self.gh.log = text
+                self.assert_runs_g4(reason)
 
     def test_a_commit_with_another_plugin_pin_does_not_count(self) -> None:
         """CI drew with 09bcf066; a commit pinning another plugin is not what that log checked."""

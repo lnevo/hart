@@ -66,6 +66,10 @@ TABLES_JOB = "panels-tables"       # check.sh's job for panels.toml's tables ste
 TABLES_OK = "ok: jmri/layouts/hart/output/tables.xml current ("
 # check.sh's heading for a job that finished: "--- <name> (<s>s)", or "--- <name> FAILED (<s>s)"
 JOB_HEAD = re.compile(r"--- (?P<name>.+?)(?P<failed> FAILED)? \([^()]*s\)")
+# in CI check.sh folds each job's lines: "##[group]<name> (<s>s, passed|failed)" or "<name> (skipped)", then
+# "##[endgroup]" (tools/check.sh, ci_group); a fold is not the next step's group
+JOB_FOLD = re.compile(r"##\[group\].+ \((?:[^()]*s, )?(?:passed|failed|skipped)\)")
+FOLD_END = "##[endgroup]"
 SHA = re.compile(r"[0-9a-f]{40}")
 GITHUB_URL = re.compile(r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+)/([\w.-]+?)(?:\.git)?/?")
 LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?")
@@ -382,7 +386,7 @@ def check_log(text: str, pin: str) -> None:
         raise Unreadable(f"the job log has {len(starts)} check.sh steps, not one")
     step = []
     for line in lines[starts[0] + 1:]:
-        if line.startswith("##[group]"):
+        if line.startswith("##[group]") and not JOB_FOLD.fullmatch(line):
             break
         step.append(line)
     try:
@@ -405,7 +409,7 @@ def check_log(text: str, pin: str) -> None:
     if env.get("SCHEMATIC_REQUIRED") != "1":
         raise NoPass(f"its check.sh run had SCHEMATIC_REQUIRED {env.get('SCHEMATIC_REQUIRED')!r}, not 1 as G4 runs: a "
                      "missing plugin could have passed as SKIPPED")
-    out = [line for line in step[end_at + 1:] if line.strip()]
+    out = [line for line in step[end_at + 1:] if line.strip() and line != FOLD_END and not JOB_FOLD.fullmatch(line)]
     if not out or out[-1] != "ALL PASSED":
         raise NoPass(f"its check.sh log does not end ALL PASSED (last line {out[-1] if out else 'none'!r})")
     _tables_ran(_tables_job(out), pin)
