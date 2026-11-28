@@ -22,7 +22,7 @@ After every rescore, and when a wave dashboard starts or ends:
 4. `python3 tools/agent/report_cards_page.py build --dumps <scratchpad>/rc/dumps --merged <scratchpad>/rc/merged.json --out <scratchpad>/rc/out`
 5. Publish `<scratchpad>/rc/out/index.html` with the `Artifact` tool, `url` set to `page`, and `files` mapping `cards.json` and `dash.json` from the same folder. Read the artifact first in a new session. Give the owner the link and the slippage lines.
 
-The page template is [`report-cards.html`](report-cards.html); it is dark whatever the OS setting (owner, 2026-11-28). The build copies it and writes `cards.json` (the master as is) and `dash.json`. Dashboard times have no date: a time earlier than a dashboard's `start` falls on the next day, so a dashboard must run under 24 hours. "PRs merged" counts every PR GitHub merged while the dashboard ran, from any session.
+Every score shows as a letter with + or -, the number beside it (owner, 2026-11-28); the cutoffs are in `report_cards_page.py` and on the wiki page, and a full card page republished after a rescore shows letters the same way. The page template is [`report-cards.html`](report-cards.html); it is dark whatever the OS setting (owner, 2026-11-28). The build copies it and writes `cards.json` (the master as is) and `dash.json`. Dashboard times have no date: a time earlier than a dashboard's `start` falls on the next day, so a dashboard must run under 24 hours. "PRs merged" counts every PR GitHub merged while the dashboard ran, from any session.
 
 ## Update or slippage check
 

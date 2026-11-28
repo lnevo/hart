@@ -100,7 +100,7 @@ class SlippageTest(unittest.TestCase):
         data = master()
         data["categories"][0]["scores"][1]["value"] = 2.9
         lines = rc.slippage(data)
-        self.assertTrue(lines[0].startswith("SLIP Code: 2.9"), lines)
+        self.assertTrue(lines[0].startswith("SLIP Code: B- (2.9)"), lines)
         self.assertIn("(-0.1)", lines[0])
 
     def test_rise_and_first_score(self) -> None:
@@ -108,8 +108,28 @@ class SlippageTest(unittest.TestCase):
         data["categories"].append({"id": "ux", "title": "UX", "scale": 10, "what": "w", "wiki": "w",
                                    "scores": [{"date": "2026-11-28", "value": 6.8, "label": "x"}]})
         lines = rc.slippage(data)
-        self.assertEqual(lines[0], "Code: 3.2 on 2026-11-27, 3.0 on 2026-11-26 (+0.2)")
-        self.assertEqual(lines[1], "UX: 6.8 on 2026-11-28 (first score)")
+        self.assertEqual(lines[0], "Code: B (3.2) on 2026-11-27, B (3.0) on 2026-11-26 (+0.2)")
+        self.assertEqual(lines[1], "UX: D+ (6.8) on 2026-11-28 (first score)")
+
+
+class LetterTest(unittest.TestCase):
+    def test_grade_point_cutoffs(self) -> None:
+        cases = [(4.0, "A"), (3.7, "A-"), (3.301, "B+"), (3.298, "B"), (2.868, "B-"), (2.3, "C+"),
+                 (1.0, "D"), (0.7, "D-"), (0.69, "F")]
+        for value, grade in cases:
+            self.assertEqual(rc.letter(value, 4), grade, value)
+
+    def test_ten_point_cutoffs(self) -> None:
+        cases = [(10, "A"), (9.3, "A"), (9, "A-"), (8.7, "B+"), (8.5, "B"), (8.3, "B"), (8, "B-"),
+                 (7.8, "C+"), (7.3, "C"), (6.0, "D-"), (4, "F")]
+        for value, grade in cases:
+            self.assertEqual(rc.letter(value, 10), grade, value)
+
+    def test_other_scale_is_refused(self) -> None:
+        data = master()
+        data["categories"][0]["scale"] = 5
+        with self.assertRaisesRegex(rc.CardsError, "scale 5"):
+            rc.validate(data)
 
 
 class BuildTest(Case):
@@ -137,7 +157,9 @@ class BuildTest(Case):
         self.assertEqual(dash["samples"][0]["sessions"], 2)
         self.assertEqual(dash["lanes"][0]["id"], "w-L1")
         self.assertIs(dash["running"], False)
-        self.assertEqual(json.loads((out / "cards.json").read_text())["page"], "https://example.invalid/page")
+        cards = json.loads((out / "cards.json").read_text())
+        self.assertEqual(cards["page"], "https://example.invalid/page")
+        self.assertEqual([s["grade"] for s in cards["categories"][0]["scores"]], ["B", "B"])
 
     def test_running_flag_reaches_the_page_and_must_be_a_bool(self) -> None:
         entry = master()["dashboards"][0] | {"running": True}
