@@ -56,7 +56,7 @@ def main():
     print(f"Blocked: {path} is in the main checkout, which stays on main. Edit in your own worktree: "
           f"{guard.NEW_WORKTREE}, then work on the same path under .claude/worktrees/<topic>/ (AGENTS.md).",
           file=sys.stderr)
-    log_block(data, "edit_guard", "edit in the main checkout")
+    log_block(data, "edit_guard", lambda: "edit in the main checkout")
     return 2
 
 

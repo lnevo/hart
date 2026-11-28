@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Count the friction agents met, per day, from the logs the tools already write. Read-only.
 
-    friction.py [--since YYYY-MM-DD] [--json] [--agents] [--blocks FILE] [--land DIR] [--transcripts DIR]
+    friction.py [--since YYYY-MM-DD] [--json] [--agents] [--blocks FILE] [--land DIR] [--transcripts DIR ...]
 
 --since takes the first day to count (default: the last DEFAULT_DAYS days, today included). Days are local dates.
 The table has a row per day and a line per block rule; --agents adds a line per agent that stopped at its limit.
@@ -15,8 +15,9 @@ What each count reads:
   land jobs that ended, from the result files the land jobs write (~/.cache/hart/land/*.result: ticket, exit code,
   time). A PR landed by older code kept one <PR>.result, which a later land of that PR replaced.
 - turn limits: subagents that stopped at their turn limit, from the task notifications Claude Code queues for the
-  session that started them ("queue-operation" lines in the transcripts under ~/.claude/projects/-Users-lnevo-hart/,
-  sub-agents' own transcripts included). One stop counts once (task id and time), however many transcript files hold
+  session that started them ("queue-operation" lines in the transcripts under ~/.claude/projects/: the main
+  checkout's folder and each <checkout>--claude-worktrees-* folder, transcript_folders; sub-agents' own transcripts
+  included). One stop counts once (task id and time), however many transcript files hold
   a copy of it; an agent resumed after a stop that stops again counts twice.
 
 Merge conflicts a coordinator resolved by hand are not counted: no tool logs them (make sync-main prints its
@@ -46,11 +47,23 @@ from land_queue import LOG_DIR  # noqa: E402
 
 DEFAULT_DAYS = 7
 REFUSED_EXIT = 1                    # land.py: stopped before the merge, nothing merged
-TRANSCRIPTS = Path.home() / ".claude" / "projects" / "-Users-lnevo-hart"
+PROJECTS = Path.home() / ".claude" / "projects"
 TURN_MARK = "-turn limit (partial"   # every turn-limit notification's summary holds it; a cheap test per line
 TURN_LIMIT = re.compile(r'<summary>Agent "(?P<agent>.*?)" stopped at its (?P<limit>\d+)-turn limit')
 TASK_ID = re.compile(r"<task-id>(?P<id>[^<]+)</task-id>")
 NOT_COUNTED = {"hand-resolved merge conflicts": "no tool logs them; make sync-main prints its conflicts only"}
+
+
+def main_checkout(root: Path = ROOT) -> Path:
+    """The main checkout of `root`, which may be one of its worktrees under .claude/worktrees/."""
+    return root.parents[2] if root.parent.name == "worktrees" and root.parents[1].name == ".claude" else root
+
+
+def transcript_folders(projects: Path = PROJECTS, checkout: Path | None = None) -> list[Path]:
+    """Claude Code's transcript folders of the checkout and of each worktree under it: a folder is named by the
+    session's start folder with every character but a letter or digit made "-"."""
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(checkout or main_checkout()))
+    return sorted([projects / slug, *projects.glob(slug + "--claude-worktrees-*")])
 
 
 class FrictionError(Exception):
@@ -85,7 +98,8 @@ def local_day(stamp: str | float) -> str:
     """The local date of an ISO time (with an offset or Z) or a Unix time."""
     if isinstance(stamp, (int, float)) and not isinstance(stamp, bool):
         return datetime.datetime.fromtimestamp(stamp).date().isoformat()
-    when = datetime.datetime.fromisoformat(str(stamp))
+    text = str(stamp)
+    when = datetime.datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith("Z") else text)
     if when.tzinfo is None:
         raise ValueError(f"time with no offset: {stamp}")
     return when.astimezone().date().isoformat()
@@ -101,6 +115,8 @@ def read_blocks(path: Path) -> Source:
             for line in f:
                 try:
                     row = json.loads(line)
+                    if not (isinstance(row["hook"], str) and isinstance(row["rule"], str)):
+                        raise TypeError("hook and rule must be text")
                     events.append(Event(local_day(row["at"]), "block", f"{row['hook']}: {row['rule']}"))
                 except (ValueError, KeyError, TypeError):
                     bad += 1
@@ -158,11 +174,12 @@ def turn_limit(line: str) -> Event | None:
                  key=f"{task['id'] if task else found['agent']} {stamp}")
 
 
-def read_turn_limits(folder: Path, since: datetime.date) -> Source:
-    if not folder.is_dir():
-        raise FrictionError(f"no transcript folder at {folder}")
+def read_turn_limits(folders: list[Path], since: datetime.date) -> Source:
+    missing = [str(f) for f in folders if not f.is_dir()]
+    if missing or not folders:
+        raise FrictionError(f"no transcript folder at {', '.join(missing) or '(none given)'}")
     events, bad = [], 0
-    for path in transcript_files(folder, since):
+    for path in (p for folder in folders for p in transcript_files(folder, since)):
         try:
             with path.open(encoding="utf-8", errors="replace") as f:
                 lines = [line for line in f if TURN_MARK in line]
@@ -255,15 +272,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--agents", action="store_true", help="name each agent that stopped at its turn limit")
     ap.add_argument("--blocks", type=Path, help="the hooks' block log (default: block_log.py's)")
     ap.add_argument("--land", type=Path, default=LOG_DIR, help="the land jobs' folder")
-    ap.add_argument("--transcripts", type=Path, default=TRANSCRIPTS, help="the session transcripts")
+    ap.add_argument("--transcripts", type=Path, action="append",
+                    help="a transcript folder, repeatable (default: the checkout's and its worktrees')")
     a = ap.parse_args(argv)
     try:
         today = datetime.date.today()
         since = since_day(a.since, today)
         blocks_path = a.blocks or Path(block_log_path())
+        folders = a.transcripts or transcript_folders()
         sources = {"blocks": (str(blocks_path), read_blocks(blocks_path)),
                    "lands": (str(a.land), read_lands(a.land)),
-                   "turn_limits": (str(a.transcripts), read_turn_limits(a.transcripts, since))}
+                   "turn_limits": (", ".join(map(str, folders)), read_turn_limits(folders, since))}
     except FrictionError as err:
         print(f"friction.py: {err}", file=sys.stderr)
         return 2

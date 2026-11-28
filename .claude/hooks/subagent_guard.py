@@ -507,7 +507,7 @@ def main() -> int:
         found = f"the guard failed ({exc!r})"
     if found:
         print(f"Blocked for subagents: {found}. Report it to the main session instead.", file=sys.stderr)
-        log_block(payload if isinstance(payload, dict) else {}, "subagent_guard", block_rule(found))
+        log_block(payload, "subagent_guard", lambda: block_rule(found))
         return 2
     return 0
 

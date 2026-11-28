@@ -102,7 +102,16 @@ class Hooks(LogCase):
         Path(self.tmp.name, "hooks").write_text("a file where the folder goes", encoding="utf-8")
         self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name), 2)
         with mock_env(HART_BLOCK_LOG=str(self.log)):
-            self.assertFalse(BLOCK_LOG.log_block({"session_id": "s"}, "h", "r"))
+            self.assertFalse(BLOCK_LOG.log_block({"session_id": "s"}, "h", lambda: "r"))
+
+    def test_a_rule_that_raises_writes_nothing_and_raises_nothing(self) -> None:
+        def broken() -> str:
+            raise IndexError("x")
+        with mock_env(HART_BLOCK_LOG=str(self.log)):
+            self.assertFalse(BLOCK_LOG.log_block({"session_id": "s"}, "h", broken))
+            self.assertFalse(BLOCK_LOG.log_block(["not", "a", "payload"], "h", lambda: "r"))
+            self.assertTrue(BLOCK_LOG.log_block({"session_id": "s"}, "h", lambda: "r"))
+        self.assertEqual(self.rules(), [("h", "r")])
 
 
 class Rules(unittest.TestCase):

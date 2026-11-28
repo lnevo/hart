@@ -50,6 +50,7 @@ class Fixture(unittest.TestCase):
             json.dumps({"at": noon(DAY2).isoformat(), "hook": "subagent_guard", "rule": "blocked scp"}),
             "not json",
             json.dumps({"at": "2026-11-27T10:00:00", "hook": "edit_guard", "rule": "r"}),     # no offset
+            json.dumps({"at": noon(DAY2).isoformat(), "hook": "edit_guard", "rule": 5}),       # rule not text
         ]) + "\n", encoding="utf-8")
         for name, code, day in (("1-t1", 0, DAY1), ("2-t2", 1, DAY1), ("3-t3", 4, DAY2), ("4-t4", 5, DAY2),
                                 ("5-t5", 0, DAY2)):
@@ -82,7 +83,7 @@ class Counts(Fixture):
         self.assertEqual((two["blocks"], two["lands"], two["main_red"], two["unwatched"], two["turn_limits"]),
                          (1, 3, 1, 1, 2))
         self.assertEqual(two["stopped_agents"], ["L1 lane (80 turns)", "L2 lane (80 turns)"])
-        self.assertEqual(got["unreadable"], {"blocks": 2, "lands": 1, "turn_limits": 1})
+        self.assertEqual(got["unreadable"], {"blocks": 3, "lands": 1, "turn_limits": 1})
         self.assertIn("hand-resolved merge conflicts", got["not_counted"])
         self.assertEqual(got["sources"]["lands"], str(self.land))
 
@@ -105,14 +106,22 @@ class Counts(Fixture):
         self.assertEqual(lines[1].split(), [DAY1.isoformat(), "2", "2", "1", "0", "0", "1"])
         self.assertIn(f"{DAY1.isoformat()} block    2  main_guard: push to main", lines)
         self.assertNotIn("L1 lane", out)
-        self.assertIn("unreadable lines in blocks: 2", lines)
+        self.assertIn("unreadable lines in blocks: 3", lines)
         _code, out, _err = self.run_main("--since", DAY1.isoformat(), "--agents")
         self.assertIn(f"{DAY2.isoformat()} turn limit  L2 lane (80 turns)", out.splitlines())
+
+    def test_transcript_folders_take_the_checkout_and_its_worktrees(self) -> None:
+        for name in ("-Users-x-hart", "-Users-x-hart--claude-worktrees-a1", "-Users-x-hart-external-other"):
+            (self.root / name).mkdir()
+        got = friction.transcript_folders(self.root, Path("/Users/x/hart"))
+        self.assertEqual([p.name for p in got], ["-Users-x-hart", "-Users-x-hart--claude-worktrees-a1"])
+        self.assertEqual(friction.main_checkout(Path("/Users/x/hart/.claude/worktrees/a1")), Path("/Users/x/hart"))
+        self.assertEqual(friction.main_checkout(Path("/Users/x/hart")), Path("/Users/x/hart"))
 
     def test_old_transcripts_are_not_read(self) -> None:
         for path in self.transcripts.rglob("*.jsonl"):
             os.utime(path, (noon(DAY1).timestamp(),) * 2)
-        source = friction.read_turn_limits(self.transcripts, DAY2)
+        source = friction.read_turn_limits([self.transcripts], DAY2)
         self.assertEqual(source.events, [])
 
 
@@ -128,7 +137,7 @@ class Errors(Fixture):
 
     def test_a_transcript_that_cannot_be_opened_counts_as_unreadable(self) -> None:
         (self.transcripts / "dir.jsonl").mkdir()
-        source = friction.read_turn_limits(self.transcripts, DAY1)
+        source = friction.read_turn_limits([self.transcripts], DAY1)
         self.assertEqual(source.unreadable, 2)      # the folder named .jsonl and the broken line
         self.assertEqual(len(source.events), 4)
 
@@ -140,6 +149,14 @@ class Errors(Fixture):
 
     def test_a_missing_block_log_counts_none(self) -> None:
         self.assertEqual(friction.read_blocks(self.root / "none.jsonl"), friction.Source([], 0))
+
+    def test_a_z_time_reads_as_utc(self) -> None:
+        when = datetime.datetime(2026, 11, 27, 12, tzinfo=datetime.timezone.utc)
+        self.assertEqual(friction.local_day("2026-11-27T12:00:00.000Z"), when.astimezone().date().isoformat())
+
+    def test_a_missing_transcript_folder_is_refused(self) -> None:
+        with self.assertRaises(friction.FrictionError):
+            friction.read_turn_limits([self.transcripts, self.root / "gone"], DAY1)
 
     def test_a_time_with_no_offset_is_refused(self) -> None:
         with self.assertRaises(ValueError):

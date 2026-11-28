@@ -551,14 +551,14 @@ def main() -> int:
     found = repo_problem(command, cwd, project) or auto_merge_problem(command)
     if found:
         print(found, file=sys.stderr)
-        log_block(data, "main_guard", block_rule(found))
+        log_block(data, "main_guard", lambda: block_rule(found))
         return 2
     flag = operating()
     if flag is not None:
         what = host_problem(command, flag, layout_env())
         if what:
             print(operating_message(what, flag), file=sys.stderr)
-            log_block(data, "main_guard", "operating flag")
+            log_block(data, "main_guard", lambda: "operating flag")
             return 2
     if PUBLISH.search(command):
         print(json.dumps({"hookSpecificOutput": {
