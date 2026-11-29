@@ -1,7 +1,6 @@
 # Slim-down wave (2026-11-29)
 
-Status: active (S-L1 and S-L4 in the first PR)
-Coordinator: hart-f1, since 2026-11-29 14:30
+Status: done (2026-11-29)
 Dashboard: https://claude.ai/artifact/EGPD6Jyf3cxR9oGVgUkytr
 
 The project has been rated overkill in the past. On 2026-11-29 the owner asked what to cut to lower the load without losing quality. In November about 38% of non-merge commits were about the project's own process, `tools/audit/` (39k lines) outgrew `tools/schematic/` (29k), the pipeline map took about 87 commits of its own, and `wiki/STATUS.md` was edited 363 times.
@@ -25,4 +24,15 @@ The project has been rated overkill in the past. On 2026-11-29 the owner asked w
 | S-L4 | `/done` tiers | hart-f1 |
 | S-L5 | Wiki and docs consolidated | general-purpose |
 
-The lanes start once hart-2c finishes #1516 and its close-out. Until that merges, these files belong to hart-2c: `tools/signal_twin/run_twin.py`, `wiki/projects/data-review-plan.md`, `wiki/pipelines/sts.md` and `docs/report-cards/scores.json`.
+## Result
+
+| Lane | PR | Merge |
+|------|----|-------|
+| S-L1 session cap of 3, S-L4 `/done` tiers | #1517 | 6a6c0e89 |
+| S-L3 status folded into the Open work list; report cards monthly; master page caches finished dashboards and `make orient` names missing ones | #1519 | f883c5f0 |
+| S-L2 pipeline map built from `tools/pipeline/map/` declarations; the 16,919-line JSON, its merge driver and the staleness check removed; CI picks the same checks on the last 30 PRs | #1520 | 18917d7e |
+| S-L5 ADR-038, 9 finished project pages and 5 docs archived; `docs/report-cards/README.md` folded into `wiki/report-cards.md`; "Where pages live" line in `wiki/home.md` | #1521 | 4f73537e |
+
+None of the four changed a live artifact, so nothing was deployed.
+
+Left over: `followups-handoff.md`, `wave-loose-ends.md` and `docs/ctc/DIGICON_SCHEMATIC.md` can now be archived (the old map check blocked it); broken relative links that predate the wave in `docs/ctc/HART_DIGICON_SYSTEM.md`, `ops/packages/README.md` and `ops/packages/lcos-bridge/README.md`; `tools/agent/triage.py` still defaults `HART_SESSION_CAP` to 10 Claude processes; the stale branch `agent/claude/dr-r11-lcos-sample` edits the removed `pipeline_map.json`. Pruning the audit suite was proposed and not chosen.

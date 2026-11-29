@@ -184,6 +184,6 @@
      "summary": "hart-2c's hand-off from hart-40: the bumper-mast rename to Bumper <track> (ruling 47) and the review leftovers, #1513 to #1516, then a layout deploy (done 15:08)."},
     {"id": "slim-down", "title": "Slim-down wave", "start": "2026-11-29T14:31", "store": "data/S",
      "link": "https://claude.ai/artifact/EGPD6Jyf3cxR9oGVgUkytr", "wiki": "wiki/projects/slim-down.md",
-     "summary": "Lower the project's process load without losing quality: a session cap of 3, a generated pipeline map, one status list, /done tiers and consolidated docs.", "running": true}
+     "summary": "Lower the project's process load without losing quality: a session cap of 3, a generated pipeline map, one status list, /done tiers and consolidated docs. Four PRs, #1517 and #1519 to #1521, all merged the same afternoon.", "running": false}
   ]
 }
