@@ -37,7 +37,7 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - When code changes from SystemExit to a named error, update every test that asserts SystemExit (grep every test folder).
 - A `checks.toml` `quiet_inputs` list keeps the order `test_manifest_scans` expects.
 - The Windows box's venv does not follow `requirements.txt` by itself; a new package is installed there by hand.
-- A worktree-isolated subagent gets no submodules (init is blocked for it, and copying the plugin in or aiming git at another worktree is refused), so a change that needs `external/model-railroad-skills` (Layout Editor label options, `le_labels.py`) is made in the coordinator's own `make wt` worktree (which may need `git submodule update --init`), or the brief must not need the plugin.
+- A worktree-isolated subagent gets no submodules (the guard blocks init and copies), so a change that needs `external/model-railroad-skills` is made in the coordinator's own `make wt` worktree (which may need `git submodule update --init`), or the brief must not need the plugin.
 - A cleanup or fix lane checks its changed files against the grade habits in `AGENTS.md` (Scripts) before `make ready`; a lane that lowers the report card is not done. Parked code is not graded (`wiki/report-cards.md`, Code quality).
 - Run a test that reads the private AnyRail plan once with `ANYRAIL_PLAN` set to a missing path before the push; it must skip, not fail.
 - Review agents report to their coordinator, not to `main`.
@@ -67,6 +67,7 @@ Gates and close: finish with, in your worktree,
   It runs the gates, pushes and opens the PR. If it stops, fix what it names and
   run it again. Never a local full ./tools/check.sh. Do NOT merge.
 Review fixes: ship them all in ONE make ready run.
+Shell: write paths out; set variables at a line's start or after `;` (not `&&`, not `$(...)`).
 Progress (required): append one line per milestone, blocker or failed check to
   <scratchpad>/progress/<topic>.log, format "HH:MM <topic> step done/total ETA note"
   (time from date +%H:%M). Interval: <start and end only | every 3 min | every 5 min>;
