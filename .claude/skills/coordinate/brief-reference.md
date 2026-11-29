@@ -24,6 +24,8 @@ Single tests while iterating; `make static` (about 20 s) before `make ready`, wh
 
 A subagent stops at its turn limit, `maxTurns` in its `.claude/agents/*.md` frontmatter (30 to 80); `tools/agent/friction.py` counts the "stopped at its N-turn limit" stops. Each brief estimates the lane's tool calls; a lane expected to pass about 70% of its agent's limit is split in two. The lane runs `make ready` at the end of each stage, so a stop loses one stage at most, and reports at about 90% of its limit with what is left, not at the limit.
 
+A data change and the tests or expected files it breaks ship as two stages (hart-55's retro, 2026-11-28: a lane that did both used 83 of its 80 calls, and 26 of its 27 failed remote jobs were tests still pinned to the old counts). Before a remote run, run locally the tests that read the changed data files (`python3 tools/ops/pipeline_query.py node <path>` names them). Never push to a PR while it waits in the merge queue: each push restarts its check.
+
 ## Review (code only)
 
 After `make ready` opens the PR, run `/code-review medium` (high for the code `/done` step 3 names) on it, send each finding through `finding-verifier`, fix what it confirms with a test each, and ship every fix in one more `make ready` run, since every push restarts the ~7-minute GitHub check. List the findings and what you did with each in the report.
