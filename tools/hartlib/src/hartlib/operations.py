@@ -147,16 +147,18 @@ def read_loco_models(path: Path = LOCO_MODELS) -> dict[str, str]:
 
 # ---------------------------------------------------------------- the operator sheet's industry tables
 
-INDUSTRY_SHEET = HART_OPS_DATA / "industry_sheet.csv"
+INDUSTRIES = HART_OPS_DATA / "industries.csv"
 INDUSTRY_NOTES = HART_OPS_DATA / "industry_notes.csv"
+INDUSTRY_HISTORY = HART_OPS_DATA / "industry_history.csv"
+HISTORY_VERIFIED = ("yes", "sts only", "unverified")
 SPOT_USAGES = HART_OPS_DATA / "spot_usages.csv"
 
 
 @dataclass(frozen=True)
 class IndustrySheet:
-    """One industry of the operator sheet and the waybill decks (industry_sheet.csv)."""
+    """One industry of the operator sheet and the waybill decks (industries.csv)."""
     industry_id: str      # industries.csv's key
-    sheet_name: str       # the name the sheet and the waybills key it by (spot_assignments.csv's spelling)
+    sts_name: str         # the spelling STS prints, which the sheet and the waybills key it by (spot_assignments.csv's)
     sheet_order: int      # its place among the sheet's island industries
     waybill_order: int | None   # its place in the waybill decks; None: no waybills (Shenango)
     logo: str             # a file in ops/hart-ops/operator_logos/
@@ -169,15 +171,16 @@ def _whole(path: Path, line: int, col: str, cell: str) -> int:
     return int(cell)
 
 
-def read_industry_sheet(path: Path = INDUSTRY_SHEET) -> list[IndustrySheet]:
-    """The rows of industry_sheet.csv in file order. Stops on a repeated industry_id or sheet_name or a bad number."""
+def read_industry_sheet(path: Path = INDUSTRIES) -> list[IndustrySheet]:
+    """The operator sheet columns of industries.csv, in file order. Stops on a repeated industry_id or sts_name or a
+    bad number."""
     out: list[IndustrySheet] = []
-    cols = ["industry_id", "sheet_name", "sheet_order", "waybill_order", "logo", "logo_width"]
+    cols = ["industry_id", "sts_name", "sheet_order", "waybill_order", "logo", "logo_width"]
     for line, row in _rows(path, cols):
-        if not row["industry_id"] or not row["sheet_name"] or not row["logo"]:
-            raise OpsDataError(f"{path}:{line}: industry_id, sheet_name and logo are needed")
-        if any(r.industry_id == row["industry_id"] or r.sheet_name == row["sheet_name"] for r in out):
-            raise OpsDataError(f"{path}:{line}: {row['industry_id']} ({row['sheet_name']}) is listed twice")
+        if not row["industry_id"] or not row["sts_name"] or not row["logo"]:
+            raise OpsDataError(f"{path}:{line}: industry_id, sts_name and logo are needed")
+        if any(r.industry_id == row["industry_id"] or r.sts_name == row["sts_name"] for r in out):
+            raise OpsDataError(f"{path}:{line}: {row['industry_id']} ({row['sts_name']}) is listed twice")
         try:
             width = float(row["logo_width"])
         except ValueError as exc:
@@ -186,7 +189,7 @@ def read_industry_sheet(path: Path = INDUSTRY_SHEET) -> list[IndustrySheet]:
         for col in ("sheet_order", "waybill_order"):
             if row[col] and any(str(getattr(r, col)) == row[col] for r in out):
                 raise OpsDataError(f"{path}:{line}: {col} {row[col]} is another industry's too")
-        out.append(IndustrySheet(row["industry_id"], row["sheet_name"],
+        out.append(IndustrySheet(row["industry_id"], row["sts_name"],
                                  _whole(path, line, "sheet_order", row["sheet_order"]),
                                  _whole(path, line, "waybill_order", waybill) if waybill else None,
                                  row["logo"], width))
@@ -204,6 +207,51 @@ def read_industry_notes(path: Path = INDUSTRY_NOTES) -> dict[str, list[str]]:
             raise OpsDataError(f"{path}:{line}: {row['industry_id']} line {n} is listed twice")
         out[row["industry_id"]][n] = row["text"]
     return {k: [v[n] for n in sorted(v)] for k, v in out.items()}
+
+
+@dataclass(frozen=True)
+class IndustryHistory:
+    """One era of an industry's history (industry_history.csv; ruling 7 of 2026-11-28)."""
+    industry_id: str
+    line: int
+    era_from: int
+    era_to: int | None    # None: to the present (an empty cell)
+    owner_name: str
+    text: str
+    source: str
+    verified: str         # one of HISTORY_VERIFIED
+
+
+def read_industry_history(path: Path = INDUSTRY_HISTORY,
+                          industries: Path = INDUSTRIES) -> dict[str, list[IndustryHistory]]:
+    """{industry_id: its rows, by line} of industry_history.csv. Stops on an industry not in `industries`, an
+    industry of `industries` with no row, a repeated line, an empty cell (era_to may be empty: to the present), a
+    year that is not four digits, an era that ends before it starts, or a verified value outside HISTORY_VERIFIED.
+    check_data.py holds the file to its sidecar; these rules are the ones a sidecar cannot state."""
+    cols = ["industry_id", "line", "era_from", "era_to", "owner_name", "text", "source", "verified"]
+    known = [row["industry_id"] for _, row in _rows(industries, ["industry_id"])]
+    out: dict[str, dict[int, IndustryHistory]] = {}
+    for line, row in _rows(path, cols):
+        if empty := [c for c in cols if not row[c] and c != "era_to"]:
+            raise OpsDataError(f"{path}:{line}: every column but era_to needs a value ({', '.join(empty)})")
+        if row["industry_id"] not in known:
+            raise OpsDataError(f"{path}:{line}: industry {row['industry_id']!r} is not in {industries.name}")
+        for col in ("era_from", "era_to"):
+            if (row[col] or col == "era_from") and not re.fullmatch(r"[0-9]{4}", row[col]):
+                raise OpsDataError(f"{path}:{line}: {col} {row[col]!r} is not a four-digit year")
+        start, end = int(row["era_from"]), int(row["era_to"]) if row["era_to"] else None
+        if end is not None and end < start:
+            raise OpsDataError(f"{path}:{line}: the era ends ({end}) before it starts ({start})")
+        if row["verified"] not in HISTORY_VERIFIED:
+            raise OpsDataError(f"{path}:{line}: verified {row['verified']!r} is not one of {', '.join(HISTORY_VERIFIED)}")
+        n = _whole(path, line, "line", row["line"])
+        if n in out.setdefault(row["industry_id"], {}):
+            raise OpsDataError(f"{path}:{line}: {row['industry_id']} line {n} is listed twice")
+        out[row["industry_id"]][n] = IndustryHistory(row["industry_id"], n, start, end, row["owner_name"],
+                                                     row["text"], row["source"], row["verified"])
+    if missing := [i for i in known if i not in out]:
+        raise OpsDataError(f"{path}: no history row for {', '.join(missing)} ({industries.name})")
+    return {i: [v[n] for n in sorted(v)] for i, v in out.items()}
 
 
 def read_spot_usages(path: Path = SPOT_USAGES) -> dict[str, str]:

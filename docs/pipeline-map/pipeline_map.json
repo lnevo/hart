@@ -2382,13 +2382,13 @@
    "path": "ops/hart-ops/data/loco_models.csv"
   },
   {
-   "id": "ops/hart-ops/data/industry_sheet.csv",
-   "label": "industry_sheet.csv",
+   "id": "ops/hart-ops/data/industry_history.csv",
+   "label": "industry_history.csv",
    "kind": "structured",
    "status": "live",
    "domain": "ops",
-   "desc": "The operator sheet's island industries by industry_id: the name the sheet and the waybill decks key them by, their sheet and waybill order, and their logo (hartlib.operations).",
-   "path": "ops/hart-ops/data/industry_sheet.csv"
+   "desc": "Each industry's history by era (ruling 7 of 2026-11-28): owner, text, source and whether an outside source supports it (yes, sts only, unverified), by industry_id and line (hartlib.operations). Built once from crew.json's spot sheet history, industry_notes.csv and the 2026-11-29 research.",
+   "path": "ops/hart-ops/data/industry_history.csv"
   },
   {
    "id": "ops/hart-ops/data/waybill_loads.csv",
@@ -2459,7 +2459,7 @@
    "kind": "structured",
    "status": "live",
    "domain": "ops",
-   "desc": "Industry master (ADR-039): industry_id, the name the cards print, the public name, the site slug and the public blurb. Spots, waybills and industries.json refer to industry_id.",
+   "desc": "Industry master (ADR-039): industry_id, the accurate name, the name STS prints (sts_name), the public name, the site slug and the public blurb. Spots, waybills and industries.json refer to industry_id. It also holds the operator sheet's order and logo and the waybill decks' order (from industry_sheet.csv, ruling 16).",
    "path": "ops/hart-ops/data/industries.csv"
   },
   {
@@ -9090,12 +9090,12 @@
    "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
   },
   {
-   "from": "ops/hart-ops/data/industry_sheet.csv",
+   "from": "ops/hart-ops/data/industries.csv",
    "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py",
    "label": "industry order"
   },
   {
-   "from": "ops/hart-ops/data/industry_sheet.csv",
+   "from": "ops/hart-ops/data/industries.csv",
    "to": "ops/hart-ops/card_pipeline",
    "label": "operator sheet industries"
   },
@@ -12163,7 +12163,7 @@
    "gen": "manifest"
   },
   {
-   "from": "ops/hart-ops/data/industry_sheet.csv",
+   "from": "ops/hart-ops/data/industry_history.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules; refers to industries.csv",
    "side": "check",

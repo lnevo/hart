@@ -462,8 +462,10 @@ naming the file, and the line for a bad row; a spelling must be in capitals, as 
 sidecar).
 
 It also reads the operator sheet's industry tables, kept by hand beside them: `read_industry_sheet(path)` gives the
-`IndustrySheet` rows of `industry_sheet.csv` in file order (industry_id, the sheet's name for it, sheet and waybill
-order, logo and width), `read_industry_notes(path)` the history paragraphs of `industry_notes.csv` by industry_id, and
+`IndustrySheet` rows of `industries.csv` in file order (industry_id, `sts_name`, the name the sheet keys it by, sheet and
+waybill order, logo and width), `read_industry_notes(path)` the history paragraphs of `industry_notes.csv` by
+industry_id, `read_industry_history(path, industries)` the `IndustryHistory` rows of `industry_history.csv` by
+industry_id and line (era, owner, text, source and verified flag), and
 `read_spot_usages(path)` the label for each spot usage of `spot_usages.csv`. `operator_sheet_data.py`,
 `generate_operator_sheet.py` and `waybill_data.py` build their tables from them.
 

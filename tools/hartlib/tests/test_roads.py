@@ -73,19 +73,56 @@ class IndustrySheet(unittest.TestCase):
         return path
 
     def test_sheet_rows_in_file_order(self):
-        rows = roads.read_industry_sheet(self.write("s.csv", "industry_id,sheet_name,sheet_order,waybill_order,logo,"
-                                                    "logo_width\nstucki,A Stucki Co,1,1,stucki.png,1.55\n"
-                                                    "shenango,Shenango Coke Works,5,,shenango.png,0.55\n"))
-        self.assertEqual([(r.industry_id, r.sheet_order, r.waybill_order, r.logo_width) for r in rows],
-                         [("stucki", 1, 1, 1.55), ("shenango", 5, None, 0.55)])
-        for body, said in (("a,A,x,,l.png,1\n", "sheet_order 'x'"), ("a,A,0,,l.png,wide\n", "logo_width 'wide'"),
-                           ("a,A,0,,l.png,1\na,B,1,,l.png,1\n", "a (B) is listed twice"),
-                           ("a,A,0,3,l.png,1\nb,B,1,3,l.png,1\n", "waybill_order 3 is another industry's too"),
-                           ("a,A,\u00b2,,l.png,1\n", "is not a whole number")):
+        rows = roads.read_industry_sheet(self.write("s.csv", "industry_id,name,sts_name,sheet_order,waybill_order,logo,"
+                                                    "logo_width\nstucki,A. Stucki Co.,A Stucki Co,1,1,stucki.png,1.55\n"
+                                                    "shenango,Shenango Coke Works,Shenango Coke Works,5,,shenango.png,0.55\n"))
+        self.assertEqual([(r.industry_id, r.sts_name, r.sheet_order, r.waybill_order, r.logo_width) for r in rows],
+                         [("stucki", "A Stucki Co", 1, 1, 1.55), ("shenango", "Shenango Coke Works", 5, None, 0.55)])
+        for body, said in (("a,N,A,x,,l.png,1\n", "sheet_order 'x'"), ("a,N,A,0,,l.png,wide\n", "logo_width 'wide'"),
+                           ("a,N,A,0,,l.png,1\na,N,B,1,,l.png,1\n", "a (B) is listed twice"),
+                           ("a,N,A,0,3,l.png,1\nb,N,B,1,3,l.png,1\n", "waybill_order 3 is another industry's too"),
+                           ("a,N,A,\u00b2,,l.png,1\n", "is not a whole number")):
             with self.assertRaises(roads.OpsDataError) as cm:
-                roads.read_industry_sheet(self.write("s.csv", "industry_id,sheet_name,sheet_order,waybill_order,logo,"
+                roads.read_industry_sheet(self.write("s.csv", "industry_id,name,sts_name,sheet_order,waybill_order,logo,"
                                                      "logo_width\n" + body))
             self.assertIn(said, str(cm.exception))
+
+    def test_sheet_needs_an_sts_name(self):
+        with self.assertRaises(roads.OpsDataError) as cm:
+            roads.read_industry_sheet(self.write("s.csv", "industry_id,name,sts_name,sheet_order,waybill_order,logo,"
+                                                 "logo_width\na,N,,0,,l.png,1\n"))
+        self.assertIn("industry_id, sts_name and logo are needed", str(cm.exception))
+
+    HISTORY = "industry_id,line,era_from,era_to,owner_name,text,source,verified\n"
+
+    def test_history_by_industry_and_line(self):
+        ind = self.write("i.csv", "industry_id,name\na,A\nb,B\n")
+        rows = roads.read_industry_history(self.write("h.csv", self.HISTORY
+                                                      + "a,2,1990,,Owner,Later,src,yes\n"
+                                                      + 'a,1,1950,1966,Owner,"First, with a comma",src,sts only\n'
+                                                      + "b,1,1911,1911,O,T,src,unverified\n"), ind)
+        self.assertEqual([(r.line, r.era_from, r.era_to, r.text, r.verified) for r in rows["a"]],
+                         [(1, 1950, 1966, "First, with a comma", "sts only"), (2, 1990, None, "Later", "yes")])
+        self.assertEqual(sorted(rows), ["a", "b"])
+
+    def test_history_stops_on_bad_rows(self):
+        ind = self.write("i.csv", "industry_id,name\na,A\n")
+        for body, said in (("z,1,1950,1960,O,T,s,yes\n", "industry 'z' is not in i.csv"),
+                           ("a,1,195,1960,O,T,s,yes\n", "era_from '195' is not a four-digit year"),
+                           ("a,1,1950,later,O,T,s,yes\n", "era_to 'later' is not a four-digit year"),
+                           ("a,1,1960,1950,O,T,s,yes\n", "the era ends (1950) before it starts (1960)"),
+                           ("a,1,1950,1960,O,T,s,maybe\n", "verified 'maybe' is not one of"),
+                           ("a,1,1950,1960,O,T,,yes\n", "every column but era_to needs a value (source)"),
+                           ("a,1,1950,1960,O,T,s,yes\na,1,1950,1960,O,U,s,yes\n", "a line 1 is listed twice")):
+            with self.subTest(said=said), self.assertRaises(roads.OpsDataError) as cm:
+                roads.read_industry_history(self.write("h.csv", self.HISTORY + body), ind)
+            self.assertIn(said, str(cm.exception))
+
+    def test_history_needs_a_row_for_every_industry(self):
+        ind = self.write("i.csv", "industry_id,name\na,A\nb,B\n")
+        with self.assertRaises(roads.OpsDataError) as cm:
+            roads.read_industry_history(self.write("h.csv", self.HISTORY + "a,1,1950,1960,O,T,s,yes\n"), ind)
+        self.assertIn("no history row for b", str(cm.exception))
 
     def test_notes_by_line_and_usages(self):
         notes = roads.read_industry_notes(self.write("n.csv", 'industry_id,line,text\na,2,"second, with a comma"\na,1,first\n'))
