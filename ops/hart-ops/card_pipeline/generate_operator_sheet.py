@@ -107,7 +107,7 @@ TABLE_COLS_TRACK = (1.05, 0.55, 1.15, 1.15)  # Track, Cars, In, Out (no spots)
 # The label the sheet prints for each spot usage: ops/hart-ops/data/spot_usages.csv (hartlib.operations).
 USAGE_LABELS: dict[str, str] = operations.read_spot_usages()
 # The coke works has track tables, not numbered spots: its page is built from SHENANGO_TRACK_ROWS (by industry_id, so
-# a new sheet_name in industry_sheet.csv keeps the page).
+# a new sts_name in industries.csv keeps the page).
 SHENANGO = "shenango"
 
 # Spur colour names from layout `spurs` (STS location colour names) → the accent band and the text colour. The

@@ -44,13 +44,13 @@ class YardPage(TypedDict):
 
 
 # The island industries of the sheet, in their order, with their logos and history notes: ops/hart-ops/data/
-# industry_sheet.csv and industry_notes.csv (hartlib.operations), keyed here by the sheet's name for each.
+# industries.csv and industry_notes.csv (hartlib.operations), keyed here by each industry's sts_name.
 _SHEET = operations.read_industry_sheet()
 _NOTES = operations.read_industry_notes()
-INDUSTRY_LOGOS: dict[str, tuple[str, float]] = {r.sheet_name: (r.logo, r.logo_width) for r in _SHEET}
-SHEET_INDUSTRY_ORDER: dict[str, int] = {r.sheet_name: r.sheet_order for r in _SHEET}
-SHEET_INDUSTRY_IDS: dict[str, str] = {r.sheet_name: r.industry_id for r in _SHEET}   # sheet name -> industry_id
-INDUSTRY_SUMMARIES: dict[str, list[str]] = {r.sheet_name: _NOTES.get(r.industry_id, []) for r in _SHEET}
+INDUSTRY_LOGOS: dict[str, tuple[str, float]] = {r.sts_name: (r.logo, r.logo_width) for r in _SHEET}
+SHEET_INDUSTRY_ORDER: dict[str, int] = {r.sts_name: r.sheet_order for r in _SHEET}
+SHEET_INDUSTRY_IDS: dict[str, str] = {r.sts_name: r.industry_id for r in _SHEET}   # sts_name -> industry_id
+INDUSTRY_SUMMARIES: dict[str, list[str]] = {r.sts_name: _NOTES.get(r.industry_id, []) for r in _SHEET}
 
 SHENANGO_TRACK_ROWS: list[TrackRow] = [
     {

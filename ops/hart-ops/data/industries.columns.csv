@@ -1,6 +1,11 @@
 column,description,type,required,key,refs,values
 industry_id,"The industry's key: short, lower-case and never reused. Spots, waybills and the site's industries.json name an industry by it (ADR-039). Interchange is a kind of traffic, not an industry, so it has no row (owner, 2026-11-25).",str,yes,yes,,
-name,"The industry's name as Operations Pro spells it (owner, 2026-11-25). The name columns of spot_assignments.csv and HART_Spot_Waybills.csv still print A Stucki Co and Ferrel Gas, because the STS seed in external/sts-helpers has those spellings in its code; one later follow-up renames them together. Until then www/scripts/tests/test_industry_ids.py maps them through its alias list.",str,yes,,,
-public_name,"The name the website shows (the name of its entry in www/data/industries.json).",str,yes,,,
+name,The industry's accurate company name (ruling 6 of 2026-11-28): every output that need not match STS prints it. Operations Pro spells it the same way.,str,yes,,,
+sts_name,"The spelling the live STS prints for the industry (the remarks of its ops/hart-ops/data/sts_locations.csv rows: A Stucki Co, Ferrel Gas). Output that must match STS reads it: the waybill decks, the operator sheet's industry pages, and the Industry column of spot_assignments.csv and the industry column of HART_Spot_Waybills.csv, which www/scripts/tests/test_industry_ids.py checks against it. It changes when STS is redone.",str,yes,,,
+public_name,The name the website shows (the name of its entry in www/data/industries.json).,str,yes,,,
 slug,"The anchor of the industry's spot sheet on the site (crew/industries/#slug, the spot of its entry in www/data/industries.json, an id in crew.json spotsheet).",str,yes,,,
 blurb,"The short public description: the blurb of its entry in www/data/industries.json (the site search shows it) copies it. Every row has a public page, so it is required on every row. Filled from industries.json on 2026-11-25; lane L5 settles the text.",str,yes,,,
+sheet_order,The industry's place among the operator sheet's island industries (0 first). Moved from industry_sheet.csv (ruling 16).,int,yes,,,
+waybill_order,Its place in the waybill decks (0 first). Empty: the industry has no waybills (Shenango Coke Works).,int,,,,
+logo,"The operator sheet's logo, a file in ops/hart-ops/operator_logos/.",str,yes,,,
+logo_width,"The logo's width on the page, in inches.",float,yes,,,
