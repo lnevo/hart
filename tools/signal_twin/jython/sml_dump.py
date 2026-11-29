@@ -76,7 +76,12 @@ def _worker():
     deadline = time.time() + WAIT_S
     while not lbm.routingStablised():
         if time.time() > deadline:
-            raise RuntimeError("layout block routing did not settle in %s s" % WAIT_S)
+            _write(OUT[:-len(".json")] + ".partial.json", json.dumps(_snapshot(smlm), sort_keys=True))
+            editors = jmri.InstanceManager.getDefault(jmri.jmrit.display.EditorManager)
+            panels = editors.getAll(jmri.jmrit.display.layoutEditor.LayoutEditor)
+            raise RuntimeError("layout block routing did not settle in %s s (advanced routing %s, %s Layout Editor "
+                               "panels, %s layout blocks)" % (WAIT_S, lbm.isAdvancedRoutingEnabled(), panels.size(),
+                                                              lbm.getNamedBeanSet().size()))
         Thread.sleep(500)
     last, since = None, time.time()
     while True:

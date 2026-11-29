@@ -314,15 +314,15 @@ def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
     with session as s:
         if s.client is None or s.proc is None:
             raise TwinError("the twin session did not start JMRI")
-        t0 = time.monotonic()
-        pairs = read_dump(s.twin.profile, s.proc, args.timeout)
-        dump_s = round(time.monotonic() - t0, 1)
         names = Names(s.root)
         feedback = turnout_feedback(s.root, names)
         block_sensors = sorted({names.system("sensor", lb.get("occupancysensor", ""))
                                 for lb in s.root.iter("layoutblock") if lb.get("occupancysensor")})
         setter = DeviceSetter(s.client, feedback)
-        setter.set_all_known(block_sensors)
+        setter.set_all_known(block_sensors)       # layout-block routing does not settle while turnouts are UNKNOWN
+        t0 = time.monotonic()
+        pairs = read_dump(s.twin.profile, s.proc, args.timeout)
+        dump_s = round(time.monotonic() - t0, 1)
         cases = plan_cases(select(pairs, args.only, args.limit), block_sensors, sorted(feedback))
         t1 = time.monotonic()
         results = run_cases(s.client, setter, cases, args.wait, args.hold)
