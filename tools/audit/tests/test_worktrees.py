@@ -173,6 +173,20 @@ class Plan(Repo):
         remove, _ = WT.plan(self.trees(), self.merged(now - WT.GRACE - timedelta(minutes=1)), [], WT.is_dirty, now)
         self.assertEqual(len(remove), 1)
 
+    def test_the_landed_worktree_skips_only_the_grace_period(self) -> None:
+        now = datetime.now(timezone.utc)
+        just = self.merged(now - timedelta(minutes=1))
+        remove, _ = WT.plan(self.trees(), just, [], WT.is_dirty, now, landed=lambda t: True)
+        self.assertEqual([t.path for t in remove], [self.wt])
+        remove, kept = WT.plan(self.trees(), just, [], WT.is_dirty, now, landed=lambda t: False)
+        self.assertEqual((remove, len(kept)), ([], 1))
+        Path(self.wt, "new.txt").write_text("unsaved\n")
+        remove, kept = WT.plan(self.trees(), just, [], WT.is_dirty, now, landed=lambda t: True)
+        self.assertEqual((remove, kept[0][1]), ([], "merged, but has uncommitted or untracked changes"))
+        os.remove(Path(self.wt, "new.txt"))
+        remove, _ = WT.plan(self.trees(), just, [self.wt], WT.is_dirty, now, landed=lambda t: True)
+        self.assertEqual(remove, [])
+
     def test_main_checkout_is_never_planned(self) -> None:
         remove, _ = WT.plan(self.trees(), lambda tree: LONG_AGO, [], WT.is_dirty)
         self.assertNotIn(self.main, [t.path for t in remove])

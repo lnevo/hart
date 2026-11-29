@@ -290,9 +290,9 @@ class RenameReachesThePage(unittest.TestCase):
 
     def test_the_renamed_track_is_on_the_page(self):
         track = ("1", "block:17C-29C")
-        self.assertIn(f"<td>Yard track Y2</td><td>{self.new[track]}</td>", self.page)     # the section list
+        self.assertIn(f"<td>Yard track</td><td>{self.new[track]}</td>", self.page)     # the section list
         self.assertIn("South Yard " + ", ".join(self.yard), self.page)                    # the overview's label table
-        self.assertNotIn(f"<td>Yard track Y2</td><td>{self.old[track]}</td>", self.page)
+        self.assertNotIn(f"<td>Yard track</td><td>{self.old[track]}</td>", self.page)
 
     def test_the_renamed_os_block_keeps_its_parts(self):
         os19 = ("1", "os:19")
