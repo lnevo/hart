@@ -570,8 +570,8 @@ done
 BY_CLASS=" test_worktrees.py "
 BY_CLASS+=" test_panel_stamps.py "      # in tools/schematic/tests
 # in tools/hosts/tests: the deploy scripts in scratch repos took 456 s and 274 s per file, 94 s at most per class side
-# by side. CI keeps one job per file, as for unit-jmri: its cores are full, and these tests wait on timeouts.
-[[ -n "${CI:-}" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_preflight.py "
+# by side. Unsharded CI keeps one job per file (its cores are full); CHECK_SHARD splits them, for shards.py to spread.
+[[ -n "${CI:-}" && -z "$SHARD" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_preflight.py "
 # A class in BY_METHOD runs one job per test (test_panel_stamps.ShellTest: eight runs of build_panels.sh in scratch repos).
 BY_METHOD=" test_panel_stamps.ShellTest "
 for t in $(slow_first tools/hosts/tests/test*.py tools/audit/tests/test*.py tools/schematic/tests/test*.py); do
