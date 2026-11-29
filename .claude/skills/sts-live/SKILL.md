@@ -11,7 +11,7 @@ The live STS runs on the Pi at `http://RPi-JMRI.local:8980/sts/` (ADR-020). Its 
 
 Sandbox (agent tests), then UAT (the owner approves), then live. This covers code, workflows and data alike (ADR-020 amendment 2026-11-12).
 
-Data masters: `ops/hart-ops/data/sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv`, `sts_jobs.csv`. `data/sts_snapshot/` is built from the live STS (`make sts-snapshot`, GET only). Data writes go through the API client (`external/sts-helpers/lib/sts_api.py`), never SQL: the push tool `ops/hart-ops/sts/sts_push.py` shows the `diff` (read-only, the default), and `apply` asks before each write and lists what the API cannot make yet. A `not sent` change waits: #23 routes are admin (ruling 18), not called until #23 is live. Cars, waybills and workflows: `sts:sts-api` calls, the owner's yes per write.
+Data masters: `ops/hart-ops/data/sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv`, `sts_jobs.csv`. `data/sts_snapshot/` is built from the live STS (`make sts-snapshot`, GET only). Data writes go through the API client (`external/sts-helpers/lib/sts_api.py`), never SQL: the push tool `ops/hart-ops/sts/sts_push.py` shows the `diff` (read-only, the default); `apply` asks before each write, naming its token role. #23 routes use the admin token in `STS_ADMIN_TOKEN_FILE` (ruling 18), else they are `not sent`, as is a route the stack lacks. Cars, waybills and workflows: `sts:sts-api` calls, the owner's yes per write.
 
 1. **Sandbox.** Test on 8981 (`bin/sandbox_baseline.sh` in sts-docker) or a throwaway copy. Remove the sandbox stack afterwards.
 2. **Refresh UAT from the Pi** before building for production:
