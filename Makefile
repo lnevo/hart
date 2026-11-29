@@ -69,8 +69,8 @@ ready:  ## Ship a lane's work from its worktree: make ready FILES="a b" MSG="...
 	  --body '$(subst ','"'"',$(value BODY))' --body-file '$(subst ','"'"',$(value BODY_FILE))' \
 	  --branch '$(subst ','"'"',$(value BRANCH))' $(if $(filter 1 yes true,$(REMOTE)),--remote)
 
-sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [CONTINUE=1 | ABORT=1]; a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits (never pushes; make ready does)
-	@python3 tools/agent/sync_main.py $(if $(filter 1 yes true,$(CONTINUE)),--continue) $(if $(filter 1 yes true,$(ABORT)),--abort)
+sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
+	@python3 tools/agent/sync_main.py $(if $(filter 1 yes true,$(CONTINUE)),--continue) $(if $(filter 1 yes true,$(ABORT)),--abort) $(foreach k,$(KEEP),--keep '$(subst ','\'',$(k))')
 
 remote:  ## Run a command on the Windows box's WSL (pushed branch): make remote CMD="./tools/check.sh"
 	@test -n "$(CMD)" || { echo 'make remote: set CMD="..."' >&2; exit 2; }
