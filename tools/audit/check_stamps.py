@@ -97,7 +97,6 @@ FILES = tuple(Path(f).resolve().relative_to(ROOT).as_posix() for f in (__file__,
 
 STORE = Path(os.environ.get("CHECK_STAMPS_DIR") or cache_dir("check-stamps", ROOT))
 
-# The declaration tables (BY_KIND, EXTRA, the masters and the folder groups) are in stamps_tables.py.
 from stamps_tables import (AGENT_DOCS, AUDIT_SAMPLE, BY_KIND, CLAUDE_CODE, CODE, DOCS_K,  # noqa: E402,F401
                            ENTITY_MASTERS, EVERYTHING, EXTRA, LAYOUT, LISTED_ONLY, MANIFEST_CHECK, REPO_FILES, RETIRED,
                            RUNS_JOBS, RUNS_JOBS_ALSO, SIDECAR_MASTERS, SITE, TOOLS, UNIT_HART_OPS_DATA)

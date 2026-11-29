@@ -1,7 +1,5 @@
-"""check_stamps.py's declaration tables: the folder groups, what each unit job kind reads (BY_KIND), the files a
-test reads past its kind (EXTRA), the masters the data checks' tests read (SIDECAR_MASTERS, ENTITY_MASTERS) and the
-jobs that run jobs (RUNS_JOBS). check_stamps.py imports this file from its own folder and names each table as its own
-(check_stamps.BY_KIND); check_tables there checks their keys. Data only: this file imports nothing."""
+"""check_stamps.py's declaration tables (BY_KIND, EXTRA, the masters the data checks' tests read, RUNS_JOBS and the
+folder groups), which it imports from this folder and names as its own (check_stamps.BY_KIND). Data only."""
 from __future__ import annotations
 
 # Folder groups. TOOLS is the code and its tests; LAYOUT the shared source and generated data every build reads.
