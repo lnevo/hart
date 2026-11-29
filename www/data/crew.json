@@ -873,7 +873,7 @@
       "revision": "A",
       "effective": "23 July 2026",
       "img": "assets/maps/station_map_east_end.png",
-      "alt": "East End station map: Aristech Plastics on S-1, Ferrellgas and A. Stucki Co. on S-2, Kosmos Cement on S-3, Calgon Carbon on S-4, ladder switches 25 to 31, crossover 23, and switch 33 to Main East.",
+      "alt": "East End station map: Aristech Chemical on S-1, Ferrellgas and A. Stucki Co. on S-2, Kosmos Cement on S-3, Calgon Carbon on S-4, ladder switches 25 to 31, crossover 23, and switch 33 to Main East.",
       "what": "The island industries: Aristech on S-1, Ferrellgas and A. Stucki on S-2, Kosmos on S-3, and Calgon Carbon on S-4.",
       "tracks": [
         {
@@ -882,7 +882,7 @@
         },
         {
           "track": "S-1",
-          "purpose": "Aristech Plastics: pellets, chemicals, shipping",
+          "purpose": "Aristech Chemical: pellets, chemicals, shipping",
           "colors": [
             "yellow"
           ],
