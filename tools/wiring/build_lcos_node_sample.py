@@ -48,7 +48,7 @@ TURNOUT_RE = re.compile(r"Node: (\d+) Turnout: (\d+)")
 TYPE_RE = re.compile(r"shsm:basic:([a-z-]+)\(")
 ROLE = {"Top": "T", "Bottom": "B"}
 # The lamps each head shows per mast aspect: JMRI's xml/signals/basic/appearance-<type>.xml, top head first.
-APPEARANCE = {
+APPEARANCE: dict[str, dict[str, tuple[str, ...]]] = {
     "one-searchlight": {"Clear": ("green",), "Approach": ("yellow",), "Stop": ("red",)},
     "one-low": {"Clear": ("green",), "Approach": ("yellow",), "Stop": ("red",)},
     "two-searchlight": {"Clear": ("green", "red"), "Approach": ("yellow", "red"), "Stop": ("red", "red"),
@@ -166,8 +166,8 @@ class Data:
 
     def detector(self, block: str, node: int) -> str:
         row = self.detector_of.get(block)
-        m = BLOCK_RE.search(row.wiring if row else "")
-        if not m:
+        m = BLOCK_RE.search(row.wiring) if row else None
+        if row is None or m is None:
             return f"{block}: no detector"
         return f"{row.user_name} (Node: {m.group(1)} Block: {m.group(2)}) -> {checkbox(int(m.group(1)), int(m.group(2)), node)}"
 
@@ -235,7 +235,7 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
     out += ["", "**Aspects and what drives them**", "",
             "| Aspect | This head | Port lit | JMRI: route and destination |", "|---|---|---|---|"]
     dests = data.sml.get(mast["mast"], [])
-    aspects = APPEARANCE.get(mtype, {})
+    aspects: dict[str, tuple[str, ...]] = APPEARANCE.get(mtype, {})
     for aspect in [a for a in aspects if a != "Stop"] + ["Stop"]:
         lamp = aspects[aspect][head.lamp]
         if lamp == "red" and aspect != "Stop":

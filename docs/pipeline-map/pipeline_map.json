@@ -15764,6 +15764,46 @@
    "label": "twin note"
   },
   {
+   "from": "jmri/layouts/hart/data/schematic/masts.csv",
+   "to": "tools/wiring/build_lcos_node_sample.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/switches.csv",
+   "to": "tools/wiring/build_lcos_node_sample.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/wiring.csv",
+   "to": "tools/wiring/build_lcos_node_sample.py"
+  },
+  {
+   "from": "docs/wiring/lcos/lcos_signal_logic.csv",
+   "to": "tools/wiring/build_lcos_node_sample.py"
+  },
+  {
+   "from": "docs/wiring/lcos/lcos_signal_plan_notes.csv",
+   "to": "tools/wiring/build_lcos_node_sample.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/schematic/discovered_sml.xml",
+   "to": "tools/wiring/build_lcos_node_sample.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/mast_cells.csv",
+   "to": "tools/wiring/build_lcos_node_sample.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/devices_field.csv",
+   "to": "tools/wiring/build_lcos_node_sample.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/devices_generated.csv",
+   "to": "tools/wiring/build_lcos_node_sample.py"
+  },
+  {
+   "from": "tools/wiring/build_lcos_node_sample.py",
+   "to": "docs/wiring/lcos/sample/node_C4.md"
+  },
+  {
    "from": ".claude/agents/archive-researcher.md",
    "to": "tools/audit/check_agent_docs.py",
    "label": "check",
@@ -16532,46 +16572,6 @@
    "label": "points to",
    "gen": "agent-docs",
    "side": "pointer"
-  },
-  {
-   "from": "jmri/layouts/hart/data/schematic/masts.csv",
-   "to": "tools/wiring/build_lcos_node_sample.py"
-  },
-  {
-   "from": "jmri/layouts/hart/data/switches.csv",
-   "to": "tools/wiring/build_lcos_node_sample.py"
-  },
-  {
-   "from": "jmri/layouts/hart/data/wiring.csv",
-   "to": "tools/wiring/build_lcos_node_sample.py"
-  },
-  {
-   "from": "docs/wiring/lcos/lcos_signal_logic.csv",
-   "to": "tools/wiring/build_lcos_node_sample.py"
-  },
-  {
-   "from": "docs/wiring/lcos/lcos_signal_plan_notes.csv",
-   "to": "tools/wiring/build_lcos_node_sample.py"
-  },
-  {
-   "from": "jmri/layouts/hart/data/schematic/discovered_sml.xml",
-   "to": "tools/wiring/build_lcos_node_sample.py"
-  },
-  {
-   "from": "jmri/layouts/hart/data/mast_cells.csv",
-   "to": "tools/wiring/build_lcos_node_sample.py"
-  },
-  {
-   "from": "jmri/layouts/hart/data/devices_field.csv",
-   "to": "tools/wiring/build_lcos_node_sample.py"
-  },
-  {
-   "from": "jmri/layouts/hart/data/devices_generated.csv",
-   "to": "tools/wiring/build_lcos_node_sample.py"
-  },
-  {
-   "from": "tools/wiring/build_lcos_node_sample.py",
-   "to": "docs/wiring/lcos/sample/node_C4.md"
   }
  ]
 }

@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("build_lcos_node_sample", ROOT / "tools/wiring/build_lcos_node_sample.py")
+assert SPEC is not None and SPEC.loader is not None
 NS = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = NS       # its dataclasses look their module up while the module loads
 SPEC.loader.exec_module(NS)
