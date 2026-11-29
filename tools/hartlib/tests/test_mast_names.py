@@ -75,6 +75,15 @@ class Rules(unittest.TestCase):
                       M.report_text(6, 0, [], crowded))
         self.assertIn("No lever lists more than two masts.", M.report_text(2, 0, [], M.crowded_levers(rows[3:])))
 
+    def test_crowded_lever_names_a_hidden_bumper_mast_apart(self) -> None:
+        rows = [mast("Mast 120RA", dir="east"), mast("Mast 120RB", dir="east"),
+                mast("Mast 120RC", dir="east", role="hidden")]
+        crowded = M.crowded_levers(rows)
+        self.assertEqual(crowded, ["120R (real: Mast 120RA, Mast 120RB; hidden bumper: Mast 120RC)"])
+        self.assertIn("Levers that list three or more masts: 120R (real: Mast 120RA, Mast 120RB; hidden bumper: "
+                      "Mast 120RC).", M.report_text(3, 0, [], crowded))
+        self.assertIn("A hidden mast is a virtual bumper mast at a buffer stop", M.report_text(3, 0, [], crowded))
+
     def test_a_retired_name_a_live_mast_uses_is_a_break(self) -> None:
         self.assertEqual(rules([mast("Mast 2L", switch="1")], ("Mast 2L",)), [("Mast 2L", "retired")])
 

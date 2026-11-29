@@ -338,13 +338,25 @@ def name_breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ())
 
 
 def crowded_levers(masts: Iterable[Mapping[str, str]]) -> list[str]:
-    """Each lever that lists three or more masts, as `<lever> (<mast>, <mast>, ...)`, from the rows."""
-    levers: dict[tuple[int, str], list[str]] = defaultdict(list)
+    """Each lever that lists three or more masts, from the rows: `<lever> (<mast>, <mast>, ...)`, or, when some are
+    hidden (role hidden: a virtual bumper mast at a buffer stop, no real signal),
+    `<lever> (real: <mast>, ...; hidden bumper: <mast>, ...)`."""
+    levers: dict[tuple[int, str], list[tuple[bool, str]]] = defaultdict(list)
     for r in masts:
         m = LEVER.fullmatch(r["user_name"]) if r.get("role", "") != "intermediate" else None
         if m:
-            levers[(int(m.group(1)), m.group(2))].append(r["user_name"])
-    return [f"{n}{side} ({', '.join(sorted(group))})" for (n, side), group in sorted(levers.items()) if len(group) > 2]
+            levers[(int(m.group(1)), m.group(2))].append((r.get("role", "") == "hidden", r["user_name"]))
+    out = []
+    for (n, side), group in sorted(levers.items()):
+        if len(group) < 3:
+            continue
+        real = sorted(name for hidden, name in group if not hidden)
+        bumper = sorted(name for hidden, name in group if hidden)
+        if bumper:
+            out.append(f"{n}{side} (real: {', '.join(real)}; hidden bumper: {', '.join(bumper)})")
+        else:
+            out.append(f"{n}{side} ({', '.join(real)})")
+    return out
 
 
 def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequence[str] = ()) -> str:
@@ -353,7 +365,9 @@ def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequen
     head = ("# Mast names and the lever plan\n\n"
             "Every signal mast name held to the US&S lever plan: even levers, the switch number plus one, L west and "
             "R east, route letters A, B, ... only when a lever lists two or more masts. Intermediates are named by "
-            "milepost and stand outside the lever plan. A retired "
+            "milepost and stand outside the lever plan. A hidden mast is a virtual bumper mast at a buffer stop, "
+            "with no real signal or lever; the owner ruled on 2026-11-29 that hidden bumper masts are renamed outside "
+            "the lever plan once a scheme is picked (`docs/jmri/bumper-mast-names-proposal.md`). A retired "
             "mast has no direction, switch or lever left, so only its name shape and even number are checked, and that "
             "no live mast uses its name.\n\n"
             f"{crowd}\n\n"
