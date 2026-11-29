@@ -50,10 +50,9 @@ its Python processes read (step_reads; each job is one step), keeps them in the 
 does not declare in tools/pipeline/checks.toml; `audit` prints it again from the stamp against the manifest now. It
 changes no key and no verdict. It warns, or with --audit-fails (check.sh in a CHECK_AUDIT run and the weekly full run)
 fails the job, as does an audit that cannot run (STAMP AUDIT FAILED). The CHECK_AUDIT hook and audit-report above
-check the unit jobs' BY_KIND declarations instead.
-
-This file is the entry point and the CLI (FILES lists it with its parts): stamps_tables.py holds the declarations,
-stamps_cache.py the walk, the file-hash cache and the Checker, stamps_audit.py the audits; all are re-exported here.
+check the unit jobs' BY_KIND declarations instead. This file is the entry point and the CLI (FILES lists it with
+its parts): stamps_tables.py holds the declarations, stamps_cache.py the walk, the file-hash cache and the Checker,
+stamps_audit.py the audits; all are re-exported here.
 """
 from __future__ import annotations
 
@@ -96,7 +95,6 @@ from stamps_cache import (LITTER, MANIFEST, PRUNE, PRUNE_PATHS, ROOT, Checker, H
 FILES = tuple(Path(f).resolve().relative_to(ROOT).as_posix() for f in (__file__, *(m.__file__ for m in PARTS)))
 
 STORE = Path(os.environ.get("CHECK_STAMPS_DIR") or cache_dir("check-stamps", ROOT))
-
 from stamps_tables import (AGENT_DOCS, AUDIT_SAMPLE, BY_KIND, CLAUDE_CODE, CODE, DOCS_K,  # noqa: E402,F401
                            ENTITY_MASTERS, EVERYTHING, EXTRA, LAYOUT, LISTED_ONLY, MANIFEST_CHECK, REPO_FILES, RETIRED,
                            RUNS_JOBS, RUNS_JOBS_ALSO, SIDECAR_MASTERS, SITE, TOOLS, UNIT_HART_OPS_DATA)

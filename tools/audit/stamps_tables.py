@@ -1,7 +1,4 @@
-"""check_stamps.py's declaration tables (BY_KIND, EXTRA, the masters the data checks' tests read, RUNS_JOBS and the
-folder groups), which it imports from this folder and names as its own (check_stamps.BY_KIND). Data only."""
-from __future__ import annotations
-
+"""check_stamps.py's declaration tables, which it imports from this folder and re-exports (check_stamps.BY_KIND)."""
 # Folder groups. TOOLS is the code and its tests; LAYOUT the shared source and generated data every build reads.
 TOOLS = ("tools/**/*",)
 LAYOUT = ("jmri/**/*", "cats/**/*")
@@ -23,7 +20,6 @@ UNIT_HART_OPS_DATA = ("HART_MergedCarRoster.xml", "HART_Spot_Waybills.csv", "Ope
                       "OperationsEngineRoster.xml", "crew.json", "image_metadata.csv", "industries.csv",
                       "industry_history.csv", "industry_notes.csv", "loco_models.csv", "roads.csv", "spot_assignments.csv",
                       "spot_usages.csv")
-
 # job-name prefix -> patterns (tools/check.sh is always added): what a CHECK_AUDIT run saw each unit job read
 # (`check_stamps.py audit-report DIR`), widened to whole folders. Other manifest jobs fall back to MANIFEST_CHECK.
 BY_KIND: dict[str, tuple[str, ...]] = {
@@ -218,12 +214,10 @@ DOCS_K: dict[str, str] = {"unit-jmri test_speedmatch_distance": "RunnerSource.",
                           "unit-guards test_check_docs_only": "DocsUnitTests.",
                           "unit-guards test_agent_docs_map": "AgentFrontMatter."}  # RUNBOOK.md's log tags
 
-
 # "kind test" -> folders the job only lists (a bare exists-or-not look; no file in them is read), left out of the stamp.
 LISTED_ONLY: dict[str, tuple[str, ...]] = {
     "unit-hosts test_deploy_preflight": ("www",),
 }
-
 
 # The quick jobs tests/test_check_stamps.py runs under CHECK_AUDIT: one of each kind of folder a job tests.
 AUDIT_SAMPLE = ("unit-hartlib", "unit-mimic", "unit-anyrail", "unit-cats", "unit-jmri-scripts",
