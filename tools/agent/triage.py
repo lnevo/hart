@@ -50,7 +50,7 @@ from typing import Callable, Iterator, Literal
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = Path.home() / ".cache" / "hart" / "triage"
 DEFAULT_JOBS = 2
-DEFAULT_CAP = 2  # others plus verifiers; the starting session makes 3 (AGENTS.md, owner 2026-11-29)
+DEFAULT_CAP = 2  # others plus verifiers; the starting session makes 3 (the cap in AGENTS.md)
 DEFAULT_TIMEOUT = 300
 MAX_TURNS = 12
 MAX_BUDGET_USD = 0.75
