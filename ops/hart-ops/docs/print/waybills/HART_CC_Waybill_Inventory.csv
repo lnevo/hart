@@ -17,6 +17,8 @@ CALG-CHEM-IN-HOUGHTON,4,1,1,1,2,0,1,ok_s5_short_later,Process Chemicals,"Houghto
 CALG-COAL-IN-CONSOL,,0,0,0,0,0,0,not_printed,Coal,"Consol Energy (Pittsburgh, PA) to Calgon Carbon"
 CALG-COAL-IN-HILLMAN,,0,0,0,0,0,0,not_printed,Coal,"Hillman Coal (Canton Twp, PA) to Calgon Carbon"
 CALG-COAL-IN-RP,12,0,0,0,1,0,1,not_printed,Coal,"R&P Coal (Brady Twp, PA) to Calgon Carbon"
+COAL-SHEN-BAILEY,,0,0,0,0,0,0,not_printed,Coal,"Consol Bailey Mine (Greene Co, PA) to Shenango Coke Works"
+COAL-SHEN-CONSOL,,0,0,0,0,0,0,not_printed,Coal,"Consol Energy (Pittsburgh, PA) to Shenango Coke Works"
 COKE-CLEV,,0,0,0,0,0,0,not_printed,Coke,"Shenango Coke Works to LTV Steel Cleveland Works (Cleveland, OH)"
 COKE-CLEV-BULK,1,5,5,5,8,0,3,ok_s5_short_later,Coke,"Shenango Coke Works to LTV Steel Cleveland Works (Cleveland, OH)"
 COKE-RELOAD-SHEN,4,2,1,2,3,0,1,ok_s5_short_later,Coke,South Yard Scale to Shenango Coke Works

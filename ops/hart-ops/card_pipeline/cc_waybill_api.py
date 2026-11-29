@@ -1,0 +1,193 @@
+"""The CC/WB label inputs read from the STS REST API v1 (GET only), and the waybills a session still needs.
+
+``shipments_from_api`` builds the shipment rows ``generate_cc_waybill_labels.py`` prints from ``GET /shipments``
+and ``GET /locations``, with the station, commodity and car-code names from ``GET /stations``, ``GET /commodities``
+and ``GET /car-codes``. Each row has the fields the old PHP export (``sts_cc_shipments.php``) wrote. ``to_print``
+counts the open waybills of ``GET /car-orders`` per shipment code, subtracts the pairs on hand in
+``HART_CC_Waybill_Inventory.csv``, and adds one pair for each shipment the inventory has none of.
+
+The client is ``external/sts-helpers/lib/sts_api.py`` (``HART_STS_HELPERS`` names another sts-helpers checkout).
+A stack is named (``live`` is the Pi); its ``/health`` must answer with that name before anything is read.
+"""
+
+from __future__ import annotations
+
+import csv
+import os
+import sys
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from pathlib import Path
+from types import ModuleType
+from typing import Any, NamedTuple
+
+from card_errors import CardPipelineError
+
+BASE = Path(__file__).resolve().parent.parent  # ops/hart-ops
+HART_ROOT = BASE.parent.parent
+INVENTORY = BASE / "docs" / "print" / "waybills" / "HART_CC_Waybill_Inventory.csv"
+
+# The STS stacks by name: live is the Pi (the default), uat the Mac's container, sandbox the Mac's scratch stack.
+STACK_URLS = {
+    "live": "http://RPi-JMRI.local:8980/sts/api/v1",
+    "uat": "http://localhost:8980/sts/api/v1",
+    "sandbox": "http://localhost:8981/sts/api/v1",
+}
+
+GetAll = Callable[[str], list[dict[str, Any]]]
+
+
+class ToPrint(NamedTuple):
+    """One shipment that needs labels: its open waybills, the pairs on hand and the pairs to print."""
+
+    code: str
+    open_waybills: int
+    on_hand: int
+    pairs: int  # the shortfall, or 1 for a shipment with no pair on hand and no open waybill
+
+
+def helpers_root() -> Path:
+    env = os.environ.get("HART_STS_HELPERS", "").strip()
+    return Path(env) if env else HART_ROOT / "external" / "sts-helpers"
+
+
+def load_client(root: Path | None = None) -> ModuleType:
+    """The sts-helpers API client, imported from <root>/lib the way ops/hart-ops/sts/sts_snapshot.py does."""
+    root = root or helpers_root()
+    client = root / "lib" / "sts_api.py"
+    if not client.is_file():
+        raise CardPipelineError(
+            f"{client} does not exist: set HART_STS_HELPERS to an sts-helpers checkout "
+            "(the main checkout's external/sts-helpers), or run make submodules"
+        )
+    lib = str(root / "lib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    import sts_api
+
+    return sts_api
+
+
+def connect(stack: str, client: ModuleType | None = None) -> GetAll:
+    """A GET-all reader on the named stack, after its /health says it is that stack."""
+    if stack not in STACK_URLS:
+        raise CardPipelineError(f"unknown STS stack {stack!r}: one of {', '.join(STACK_URLS)}")
+    os.environ["STS_API_URL"] = STACK_URLS[stack]
+    os.environ["STS_EXPECT_STACK"] = stack
+    client = client or load_client()
+    try:
+        client.guard()
+    except (OSError, client.ApiError) as exc:
+        raise CardPipelineError(f"cannot reach the {stack} STS at {STACK_URLS[stack]}: {exc}") from exc
+
+    def get_all(path: str) -> list[dict[str, Any]]:
+        try:
+            return client.get_all(path)
+        except (OSError, client.ApiError) as exc:
+            raise CardPipelineError(f"GET {path} on the {stack} STS failed: {exc}") from exc
+
+    return get_all
+
+
+def _id(row: Mapping[str, Any], key: str) -> int | None:
+    value = row.get(key)
+    return None if value is None or value == "" else int(value)
+
+
+def _str(value: Any) -> str:
+    return "" if value is None else str(value)
+
+
+def _names(rows: Iterable[Mapping[str, Any]], field: str) -> dict[int, str]:
+    return {int(r["id"]): _str(r.get(field)) for r in rows}
+
+
+def shipments_from_api(get_all: GetAll) -> list[dict[str, str]]:
+    """Every shipment, by code, as the label script reads it: codes, names and both ends (load_* and unload_*)."""
+    stations = _names(get_all("/stations"), "name")
+    commodities = _names(get_all("/commodities"), "description")
+    car_codes = _names(get_all("/car-codes"), "code")
+    locations = {int(r["id"]): r for r in get_all("/locations")}
+
+    def end(prefix: str, loc_id: int | None) -> dict[str, str]:
+        loc = locations.get(loc_id, {}) if loc_id is not None else {}
+        sta_id = _id(loc, "station_id")
+        station = stations.get(sta_id, "") if sta_id is not None else ""
+        return {
+            f"{prefix}_loc": _str(loc.get("code")),
+            f"{prefix}_sta": station,
+            f"{prefix}_trk": _str(loc.get("track")),
+            f"{prefix}_spot": _str(loc.get("spot")),
+            f"{prefix}_rpt": _str(loc.get("rpt_station")) or station,  # the export's NULLIF(rpt_station, "")
+            f"{prefix}_color": _str(loc.get("color")),
+        }
+
+    rows: list[dict[str, str]] = []
+    for ship in get_all("/shipments"):
+        commodity_id, car_code_id = _id(ship, "commodity_id"), _id(ship, "car_code_id")
+        rows.append({
+            "code": _str(ship.get("code")),
+            "consignment": commodities.get(commodity_id, "") if commodity_id is not None else "",
+            "car_code": car_codes.get(car_code_id, "") if car_code_id is not None else "",
+            "description": _str(ship.get("description")),
+            "special": _str(ship.get("special_instructions")),
+            **end("load", _id(ship, "loading_location_id")),
+            **end("unload", _id(ship, "unloading_location_id")),
+        })
+    return sorted(rows, key=lambda r: r["code"])
+
+
+def open_waybills(orders: Iterable[Mapping[str, Any]], session: int | None = None) -> Counter[str]:
+    """The open car orders per shipment code; with a session, only waybill numbers that start with its NNN-."""
+    prefix = f"{session:03d}-" if session is not None else ""
+    return Counter(_str(o.get("shipment")) for o in orders if _str(o.get("waybill_number")).startswith(prefix))
+
+
+def read_inventory(path: Path = INVENTORY) -> dict[str, int]:
+    """{shipment_code: on_hand_pairs} of the inventory."""
+    try:
+        with path.open(newline="", encoding="utf-8") as f:
+            return {r["shipment_code"]: int(r["on_hand_pairs"] or 0) for r in csv.DictReader(f)}
+    except (OSError, KeyError, ValueError) as exc:
+        raise CardPipelineError(f"cannot read the waybill inventory {path}: {exc}") from exc
+
+
+def to_print(waybills: Mapping[str, int], on_hand: Mapping[str, int], codes: Iterable[str]) -> list[ToPrint]:
+    """The shipments short of pairs, and those with none on hand, in code order.
+
+    ``codes`` are every shipment STS has; a code of an open waybill is added when STS no longer lists it.
+    """
+    rows = []
+    for code in sorted(set(codes) | set(waybills)):
+        need, have = waybills.get(code, 0), on_hand.get(code, 0)
+        pairs = max(need - have, 1 if have == 0 else 0)
+        if pairs:
+            rows.append(ToPrint(code, need, have, pairs))
+    return rows
+
+
+def print_list(rows: Sequence[ToPrint]) -> list[str]:
+    """The shipment codes to print, each once per pair."""
+    return [row.code for row in rows for _ in range(row.pairs)]
+
+
+def record_printed(codes: Iterable[str], path: Path = INVENTORY) -> None:
+    """Add one on-hand pair per printed code to the inventory; a not_printed status becomes printed."""
+    printed = Counter(codes)
+    with path.open(newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        fields = list(reader.fieldnames or [])
+        rows = list(reader)
+    missing = sorted(set(printed) - {r["shipment_code"] for r in rows})
+    if missing:
+        raise CardPipelineError(f"{path} has no row for {', '.join(missing)}: add it before recording a print")
+    for row in rows:
+        n = printed.get(row["shipment_code"], 0)
+        if n:
+            row["on_hand_pairs"] = str(int(row["on_hand_pairs"] or 0) + n)
+            if row.get("status") == "not_printed":
+                row["status"] = "printed"
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields, lineterminator="\r\n")
+        writer.writeheader()
+        writer.writerows(rows)

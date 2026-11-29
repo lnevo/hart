@@ -2207,8 +2207,26 @@
    "kind": "generator",
    "status": "live",
    "domain": "ops",
-   "desc": "Builds CC/waybill label documents using operator logos.",
+   "desc": "Builds HART-CCWB-001 label documents from STS shipments (API, the Pi by default) and operator logos; --shipments picks codes, --to-print the session's shortfall (make waybills).",
    "path": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py"
+  },
+  {
+   "id": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "label": "cc_waybill_api.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "ops",
+   "path": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "desc": "Reads STS shipments, locations and car orders (GET only) for the CC/WB labels; counts the waybills to print against the inventory."
+  },
+  {
+   "id": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "label": "HART_CC_Waybill_Inventory.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "path": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "desc": "CC/WB label pairs on hand per shipment code; make waybills reads it, --record adds printed pairs."
   },
   {
    "id": "ops/hart-ops/card_pipeline/generate_waybill_cards.py",
@@ -8921,10 +8939,6 @@
    "from": "ops/hart-ops/data/HART_Spot_Waybills.csv",
    "to": "external/sts-helpers/seed/inputs",
    "label": "copy"
-  },
-  {
-   "from": "ops/hart-ops/data/HART_Spot_Waybills.csv",
-   "to": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py"
   },
   {
    "from": "ops/hart-ops/data/HART_Spot_Waybills.csv",
@@ -16566,6 +16580,21 @@
    "label": "points to",
    "gen": "agent-docs",
    "side": "pointer"
+  },
+  {
+   "from": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "to": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py",
+   "label": "shipments"
+  },
+  {
+   "from": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "to": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "label": "pairs on hand"
+  },
+  {
+   "from": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py",
+   "to": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "label": "--record"
   }
  ]
 }

@@ -1,43 +1,39 @@
-# Waybill generation scripts (pipelines 13 + 14)
+# Waybill scripts (pipelines 13 + 14)
 
-Keep these scripts in the repo. **Do not deploy** layout hosts from here.
+**Do not deploy** layout hosts from here.
 
-## Spot / industry waybills (pipeline 13)
+## Spot / industry waybills (HART-WB-001, retired)
 
-| Script | Output | Input SoR |
-|--------|--------|-----------|
-| `ops/hart-ops/card_pipeline/generate_waybill_cards.py` | `card_pipeline/output/HART_Spot_Waybills.docx` | `data/HART_Spot_Waybills.csv`, `data/spot_assignments.csv` |
-| `ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py` | `docs/print/waybills/` or `--output` | STS shipments JSON |
+The owner retired the spot waybill deck on 2026-11-28 (data review ruling 4); `make waybills` no longer builds it. `generate_waybill_cards.py` stays in `card_pipeline/` while `generate_operator_sheet.py` reads its spot groups, and the rule CSVs (`waybill_loads.csv`, `waybill_parties.csv`, `waybill_empty_returns.csv`) stay in `data/` while the operator sheet reads its commodities from them. Both move to `archive/` once lane R4 points the operator sheet at the STS-shaped masters.
 
-Regenerate spot deck:
+## Waybills to print (HART-CCWB-001)
+
+Printing waybills is a step of preparing a session, run when the owner asks for it; no pipeline step runs it. After STS has generated the session:
 
 ```bash
-make waybills
-# or only the spot deck:
-cd ops/hart-ops
-.venv/bin/python card_pipeline/generate_waybill_cards.py
+make waybills ARGS="--list-only"     # the shortfall only: open waybills, pairs on hand, pairs to print
+make waybills                        # the same list as a label docx
+make waybills ARGS="--record"        # the docx, then the printed pairs added to the inventory
 ```
 
-## STS session waybills — missing / not yet printed
+`make waybills` runs `ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py --to-print` from `ops/hart-ops/`. It reads `GET /shipments`, `GET /locations`, `GET /stations`, `GET /commodities`, `GET /car-codes` and `GET /car-orders` from the live STS on the Pi (`--stack live`, the default; `uat` and `sandbox` are the Mac stacks), GET only, through `external/sts-helpers/lib/sts_api.py` (`HART_STS_HELPERS` names another sts-helpers checkout; a worktree without submodules sets it to the main checkout's). Each open car order is one waybill. Per shipment code it subtracts `on_hand_pairs` of `docs/print/waybills/HART_CC_Waybill_Inventory.csv` and prints the shortfall, plus one pair for each shipment with no pair on hand. `--session N` counts only the waybill numbers `NNN-` of session N. `--record` updates the inventory when the docx is made: `on_hand_pairs` goes up by the pairs printed, and a `not_printed` status becomes `printed`.
+
+Other ways to run the label script:
+
+| Command | Output |
+|---------|--------|
+| `generate_cc_waybill_labels.py --shipments CODE,CODE,...` | A pair for each code named, in that order (a code named twice prints two pairs). This is how `HART_CC_Waybill_Labels_Session5_Missing.docx` was made. |
+| `generate_cc_waybill_labels.py --json saved.json` | The labels of a saved shipment list, no API call |
+| `generate_cc_waybill_labels.py` | Every STS shipment |
+
+`--output` names the docx (default `ops/hart-ops/archive/docs/HART_CC_Waybill_Labels.docx`). `ops/hart-ops/tests/test_cc_waybill_api.py` builds the Session 5 sheet's 18 labels from an API fixture cut from the STS snapshot and checks each label's text and shading against that docx.
+
+## STS session waybill pages
 
 | Script | When to use |
 |--------|-------------|
-| `generate_cc_waybill_labels.py --refresh` | Export live shipments from STS Docker DB → print labels for **all open shipments** |
-| `generate_cc_waybill_labels.py --json path/to/cc_shipments.json` | Reprint from saved JSON without DB |
 | `sts-helpers/diagnostics/rebuild_waybill_pages.php` | Re-render **stored session waybill pages** (sessions 1…500) after print layout changes — does not create new bills |
 | STS web UI `printable_ccwaybill.php` | In-session print (runtime; not duplicated here) |
-
-### Refresh STS shipments + print labels (local lab)
-
-```bash
-# STS must be running
-(cd external/sts-docker && docker compose up -d)
-
-cd ops/hart-ops
-.venv/bin/python card_pipeline/generate_cc_waybill_labels.py --refresh \
-  --json docs/print/waybills/cc_shipments.json \
-  --output docs/print/waybills/HART_CC_Waybill_Labels_current.docx
-```
 
 ### Rebuild session N waybill pages (already generated, not printed)
 
@@ -53,8 +49,8 @@ docker exec -u www-data sts-docker-web-1 \
 
 1. **`begin_session.sh --session N`** — creates/locks session artifacts under `sts-docker-data/backups/`
 2. **Warm-start / traffic scripts** — populate orders for session N
-3. **`generate_cc_waybill_labels.py --refresh`** — pull shipments **not yet printed** from DB (same query as STS Reports → CC/WB Waybills)
-4. **Print** sticker docx; mark printed in STS UI as needed
+3. **`make waybills`**: the waybills to print (above): the open car orders less the pairs on hand, plus shipments never printed
+4. **Print** the sticker docx; `--record` adds the printed pairs to the inventory
 5. **`rebuild_waybill_pages.php`** — fix page breaks for sessions 1…N without changing snapshot bodies
 
 ## Archived session label decks (git)
@@ -64,6 +60,7 @@ docker exec -u www-data sts-docker-web-1 \
 - `HART_CC_Waybill_Labels_Sessions_1-4.docx`
 - `HART_CC_Waybill_Labels_Duplicates_S3-S4.docx`
 - `HART_Session4_Waybill_Labels_Page.docx`
+- `HART_CC_Waybill_Labels_Session5_Missing.docx` (9 pairs picked by hand, 2026-11-08)
 - `HART_CC_Waybill_Inventory.csv` / `.json`
 
 ## Related

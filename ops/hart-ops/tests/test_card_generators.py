@@ -6,7 +6,6 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -104,26 +103,6 @@ class Labels(unittest.TestCase):
         self.assertEqual(padded[-1], gcl.FILLER)
         self.assertIsNot(padded[-1], gcl.FILLER)
         self.assertEqual(len(gcl.pad_to_page([{"BillKind": "empty"}] * 9)), 9)
-
-
-class StsExport(TempDir):
-    def test_a_failed_docker_run_is_a_named_error_with_its_cause(self) -> None:
-        failure = subprocess.CalledProcessError(1, ["docker"])
-        with mock.patch.object(gcl.subprocess, "check_output", side_effect=failure):
-            with self.assertRaisesRegex(CardPipelineError, "sts-docker-web-1") as cm:
-                gcl.refresh_shipments_from_sts(self.tmp / "cc.json")
-        self.assertIs(cm.exception.__cause__, failure)
-
-    def test_no_docker_is_a_named_error(self) -> None:
-        with mock.patch.object(gcl.subprocess, "check_output", side_effect=FileNotFoundError("docker")):
-            with self.assertRaises(CardPipelineError):
-                gcl.refresh_shipments_from_sts(self.tmp / "cc.json")
-
-    def test_an_export_that_prints_no_count_is_refused(self) -> None:
-        with mock.patch.object(gcl.subprocess, "check_output", return_value="Warning: x\n"), \
-                mock.patch.object(gcl.subprocess, "check_call"):
-            with self.assertRaisesRegex(CardPipelineError, "not a count"):
-                gcl.refresh_shipments_from_sts(self.tmp / "cc.json")
 
 
 class CcMain(TempDir):
