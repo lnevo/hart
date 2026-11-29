@@ -32,8 +32,10 @@ class RealMasters(unittest.TestCase):
             self.assertNotIn("shenango", {r["industry_id"] for r in csv.DictReader(fh)})
         with self.assertRaises(f.FactsError) as caught:
             f.spots("shenango")
-        self.assertIn("spot_assignments.csv: shenango (Shenango Inc.) has no row", str(caught.exception))
-        self.assertIn("SHEN-COKE-SHIPPING (spot 'OUT')", str(caught.exception))
+        name = f._industry("shenango").name
+        self.assertIn(f"spot_assignments.csv: shenango ({name}) has no row", str(caught.exception))
+        for loc in f.locations("shenango"):
+            self.assertIn(f"{loc['code']} (spot {loc['spot']!r})", str(caught.exception))
 
     def test_every_industry_has_an_sts_location_by_its_name(self):
         # locations() matches sts_locations.csv remarks to industries.csv name; a rename of one alone empties it
