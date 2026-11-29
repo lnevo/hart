@@ -1,6 +1,9 @@
 # Data review: the plan (2026-11-28)
 
 Status: active (approved by the owner 2026-11-28 23:50; runs overnight, gates in the morning)
+Coordinator: hart-40 (lands), coordinator 1 (lanes), since 2026-11-29 00:00
+Dashboard: https://claude.ai/artifact/2ghcQC2z524EsodeCr7FSz
+Claimed: agent/claude/dr-coord-1, /Users/lnevo/hart/.claude/worktrees/dr-coord-1, since 2026-11-28 23:57
 
 A read-only review on 2026-11-28 (`repo-auditor`, Opus) looked at every hand-kept layout and operations master, CSV or JSON, for overlap, reuse and structure, and for readers that skip hartlib. Parked features were left out. The owner went through each finding the same evening; the rulings are below, then the lanes. It follows [data masters phase 1](data-masters.md) and [ADR-039](../decisions/ADR-039-data-masters-in-git.md).
 
@@ -34,6 +37,7 @@ A read-only review on 2026-11-28 (`repo-auditor`, Opus) looked at every hand-kep
 14. **Small cleanups:** `sheets.csv` gets a sheet id and lists `station_id`s; the 30 wiring rows get ids, and the `lcos_nodes.csv` column file says its `level` is where the node sits (helix node 41 serves a level-2 block); the missing column files are written; hartlib readers are added for the ops files and the reader check covers `ops/`, `docs/wiring/` and `www/scripts/`.
 15. **Car roads (R6):** `reporting_marks` stays (what is painted on the car), `roster_road` is checked to be `roads.csv`'s code for those marks, `road_name` goes.
 16. **`industry_sheet.csv` folds into `industries.csv` (R3)** once `sheet_name` is gone.
+17. **The CCWB label workflow stays as it is (R5; owner, 2026-11-29 00:05).** `docs/print/waybills/HART_CC_Waybill_Labels_Session5_Missing.docx` is the good output, and the workflow that made it (`generate_cc_waybill_labels.py`, form HART-CCWB-001, a hand-picked shipment list) is the one to keep. R5's shipment-list option and API source must reproduce that docx's content for the same 9 shipments (same fields, layout and form), held by a test that compares the label text for those shipments against that file. Archiving touches only HART-WB-001 (`generate_waybill_cards.py` and the rule CSVs).
 
 ## STS: what the plan must respect (checked 2026-11-28)
 
@@ -86,11 +90,21 @@ Side job: `archive-researcher` checks Aristech's eras and sources (and the other
 
 ## Morning list
 
-(empty; the coordinators add each gate here)
+1. **R2a STS API routes to UAT, then the Pi.** The new routes (location PATCH and retire, shipment retire, commodity POST/PATCH, station PATCH) pass the sandbox overnight and wait in an `sts-docker` feature branch. Look at: the `sts-docker` PR and its sandbox test log; then UAT at `localhost:8980`. Choose: (a) merge, refresh UAT, try one location PATCH there, then `pi_sts_update.sh` after a Pi backup (recommended); (b) UAT only today, the Pi after a session; (c) hold the routes.
+2. **hart-55's signal twin follow-ups** ([future-directions](future-directions.md), B "Left": the 228RA/230LA to 224LA pairs that stay at Stop, the sensor reply check in `DeviceSetter.sensor`, folding `all_block_sensors` into `run_twin.py`). Look at: that section. Choose: (a) start the read-only twin probe for the two 224LA pairs next, the rest after (recommended); (b) all three as one lane after the data review; (c) park them.
+3. **The 1x3/1x2 cut list for `docs/benchwork/main_level/`** (hart-55's offer). Choose: (a) yes, make it from the benchwork files now (recommended); (b) later, with the next benchwork session; (c) no.
 
 ## Hand-offs
 
-(each coordinator writes its section here)
+### Coordinator 1 (2026-11-29 00:00 to about 02:30)
+
+- Landing: the subagent guard blocks `make land` and `make triage` for a subagent, so hart-40 lands every PR; the coordinator sends `land #N <head>` once a PR's review and fixes are in.
+- Load 11 to 14 at the start: at most 4 lane agents at once, one heavy Mac job at a time (hart-40, 00:00).
+- R2a: `sts-docker` is a submodule; a worktree-isolated agent gets no submodules and cannot push there, so R2a ships as a patch for hart-40 to commit in the submodule.
+- Lanes started 00:01: R1 (`data-lane`, branch `agent/claude/dr-r1-snapshot`), R6 (`data-lane`, `agent/claude/dr-r6-locos`), R10 schematic part (`schematic-builder`, `agent/claude/dr-r10-schematic`), industry history (`archive-researcher`, read-only).
+- Files held: R1 a new snapshot tool and built snapshot under `ops/hart-ops/`; R6 `locos.csv`, `trains.csv`, `image_metadata.csv`, `car_queue.csv`, `loco_queue.csv` and their column files and readers; R10 `sheets.csv`, `wiring.csv`, the three new layout column files and their hartlib readers. All three touch `docs/data/entities.csv` and `docs/data/sidecars.md` (each its own rows).
+- Industry history research done 00:04 (`archive-researcher`): proposed rows for six industries in [`docs/data/industry-history-research-2026-11-29.md`](../../docs/data/industry-history-research-2026-11-29.md), R3's input. Aristech: plasticizers on the island in every Aristech year; the acrylic sheet was cast at Florence, Kentucky, so `industry_notes.csv`'s line is company-level, not a different era.
+- R2a started 00:07 (`general-purpose`, opus): an `sts-docker` clone in the scratchpad, sandbox 8981 only; it hands hart-40 a branch or patch.
 
 ## Not checked
 

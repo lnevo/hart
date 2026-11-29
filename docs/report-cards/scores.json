@@ -175,6 +175,9 @@
      "summary": "Hand-off follow-ups: hook and agent fixes (A track) and website UX lanes (U track), with the merge queue held by hart-18."},
     {"id": "future-directions", "title": "Future directions: process budget and track map", "start": "2026-11-28T12:38", "store": "data/fd",
      "link": "https://claude.ai/artifact/1YpHjzUDDtPsAfkCMkZiky", "wiki": "wiki/projects/future-directions.md",
-     "summary": "The process budget (caps, one in one out, a deletion wave, friction metrics) and the prototype track map from the railroad's own diagram."}
+     "summary": "The process budget (caps, one in one out, a deletion wave, friction metrics) and the prototype track map from the railroad's own diagram."},
+    {"id": "data-review", "title": "Data review run", "start": "2026-11-28T23:59", "store": "data/dr",
+     "link": "https://claude.ai/artifact/2ghcQC2z524EsodeCr7FSz", "wiki": "wiki/projects/data-review-plan.md",
+     "summary": "Overnight run of the data review plan: STS-shaped masters and the push tool, waybill printing, names and history, Brick and Plane, mast names and layout cleanups.", "running": true}
   ]
 }
