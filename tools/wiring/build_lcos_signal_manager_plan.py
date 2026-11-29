@@ -115,9 +115,18 @@ def load_heads() -> dict[tuple[str, str], dict]:
 
 
 def mast_names(masters: Iterable[devices.MasterRow] | None = None) -> dict[str, str]:
-    """{mast device ID: user name} of the device master's mast rows (`masters`, default devices.load()). A mast ID
-    names one mast on every level."""
-    return {r.id: r.user_name for r in (devices.load() if masters is None else masters) if r.layer == "mast" and r.id}
+    """{mast device ID: user name} of the device master's mast rows (`masters`, default devices.load()). The hand
+    files name no level, so SignalPlanError when one mast ID is on two levels (the master holds an ID unique on its
+    level only)."""
+    out: dict[str, str] = {}
+    for r in devices.load() if masters is None else masters:
+        if r.layer != "mast" or not r.id:
+            continue
+        if r.id in out:
+            raise SignalPlanError(f"mast ID {r.id} names {out[r.id]} and {r.user_name} on two levels of the device "
+                                  "master; the LCOS hand files cannot tell them apart")
+        out[r.id] = r.user_name
+    return out
 
 
 def load_keyed(path: Path, names: Mapping[str, str]) -> dict[tuple[str, str], dict[str, str]]:

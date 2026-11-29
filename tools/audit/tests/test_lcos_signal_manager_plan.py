@@ -16,6 +16,7 @@ SPEC = importlib.util.spec_from_file_location("build_lcos_signal_manager_plan",
                                               ROOT / "tools/wiring/build_lcos_signal_manager_plan.py")
 PLAN = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PLAN)
+from hartlib.device_rows import MasterRow  # noqa: E402  on sys.path once the script has loaded
 
 
 class LiveIds(unittest.TestCase):
@@ -77,6 +78,12 @@ class HandFilesByMastId(unittest.TestCase):
         names = PLAN.mast_names()
         self.assertEqual(names["mast:5:B:west"], "Mast 6LB")
         self.assertNotIn("mast:5:B:west:single", names)          # the head row, not the mast
+
+    def test_a_mast_id_on_two_levels_stops(self) -> None:
+        rows = [MasterRow(1, "mast", "Mast 6LB", "home", id="mast:5:B:west"),
+                MasterRow(2, "mast", "Mast 106LB", "home", id="mast:5:B:west")]
+        with self.assertRaisesRegex(PLAN.SignalPlanError, "mast:5:B:west names Mast 6LB and Mast 106LB on two levels"):
+            PLAN.mast_names(rows)
 
     def test_the_repo_files_meet_the_wired_heads(self) -> None:
         names = PLAN.mast_names()
