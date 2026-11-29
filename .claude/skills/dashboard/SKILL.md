@@ -32,8 +32,9 @@ Beside this skill: [`ledger.md`](ledger.md) (row fields, ids, version pins), [`s
 One lanes doc per item the owner would ask about:
 
 - **Every lane**, ids `<wave>-L<n>` (`3-L7`). A lane split in two keeps one row and lists both PRs.
-- **Every PR another session sends to the queue**, ids `<wave>-P<pr>` (`3-P1271`), named for the session. Add it when the session first tells you its plan, not when it is ready.
 - **The report card** (`<wave>-RC`) and anything else with an ETA the owner waits on.
+
+No queue row (`sync-prs` needs a PR). The merge queue shows as events (`land-events ~/.cache/hart/land/events.log --since HH:MM` at each `SYNC`); the header's `Coordinator:` line follows `make orient`'s `Queue:` line.
 
 One events doc, with `event "<text>"`, for each merge (with its merge commit), deploy (host, exit code, Build counts or stamp), owner ruling, blocker and the end of the wave. Keep one OUT_DIR per wave.
 
