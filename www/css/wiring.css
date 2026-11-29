@@ -47,6 +47,34 @@
   outline-offset: -1px;
 }
 
+.wr-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem 0.6rem;
+}
+
+.wr-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.wr-filter select {
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 400;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  color: var(--ink);
+  min-width: 8.5rem;
+  max-width: 100%;
+}
+
 .wr-tabs {
   margin: 0;
   flex-wrap: nowrap;
@@ -112,6 +140,12 @@
 .wr-cell.k-lamp.c-R { background: var(--lamp-r); }
 .wr-cell.k-lamp.c-Y { background: var(--lamp-y); color: var(--ink); }
 .wr-cell.k-lamp.c-G { background: var(--lamp-g); }
+
+.wr-cell.is-planned,
+.wr-pin.is-planned {
+  opacity: 0.6;
+  border: 2px dashed var(--ink);
+}
 
 .wr-cell.is-hit {
   outline: 2px solid var(--ink);
@@ -267,6 +301,25 @@
 
 .wr-sig header .muted {
   font-size: 0.8rem;
+}
+
+.wr-status {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--rule);
+  color: var(--ink-soft);
+}
+
+.wr-status.s-planned {
+  border-style: dashed;
+}
+
+.wr-status.s-not-placed {
+  border-color: var(--lamp-r);
+  color: var(--lamp-r);
 }
 
 .wr-sig-where {

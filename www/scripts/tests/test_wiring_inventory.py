@@ -84,6 +84,24 @@ class Signals(unittest.TestCase):
         self.assertIn("Signals: head 12 upper has no Y/G pin", inv.log.warnings)
 
 
+    def test_a_planned_head_marks_its_pins_and_a_not_placed_one_has_none(self) -> None:
+        cols = ["port_id", "parent_node_id", "user_name", "mast_user_name", "disc_role", "lamp_color", "notes"]
+        dnou8 = DNOU8[:2] + [["C1-OU1-3", "C1", "Head 6LA R", "Searchlight Signal Head", "5V", "", "planned"]]
+        inv = WI.Inventory({"Nodes": NODES, "DNOU8": dnou8, "DNIN8": DNIN8, "DigiconSignals": [
+            cols,
+            ["C1-OU1-3", "C1", "Head 6LA R", "Mast 6LA", "S", "R", "planned, not connected"],
+            ["", "C1", "Head 6R T R", "Mast 6R", "T", "R", "not placed: no free pins on its node yet"]]},
+            "test_v7.xlsx", WI.BuildLog())
+        inv.read_nodes()
+        inv.read_outputs()
+        inv.read_digicon_heads(inv.digicon_tables()[0])
+        inv.read_led_heads()
+        self.assertEqual((inv.heads["6LA"]["status"], inv.heads["6LA"]["lamps"]), ("planned", {"R": "C1-OU1-3"}))
+        self.assertTrue(inv.out_pins["C1-OU1-3"]["planned"])
+        self.assertEqual((inv.heads["6R T"]["status"], inv.heads["6R T"]["lamps"]), ("not placed", {}))
+        self.assertFalse([w for w in inv.log.warnings if "6R" in w])
+
+
 class Log(unittest.TestCase):
     def test_two_logs_with_the_same_findings_are_equal(self) -> None:
         a, b = WI.BuildLog(), WI.BuildLog()

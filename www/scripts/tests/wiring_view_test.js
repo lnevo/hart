@@ -6,7 +6,7 @@ const path = require("path");
 const { loadPage, same, WWW } = require("./stub_page.js");
 
 const WIRING_JS = path.join(WWW, "js", "wiring.js");
-const IDS = ["wr-q", "wr-tabs", "wr-view", "wr-dialog", "wr-dialog-title", "wr-dialog-body", "wr-source", "wr-close"];
+const IDS = ["wr-q", "wr-tabs", "wr-view", "wr-dialog", "wr-dialog-title", "wr-dialog-body", "wr-source", "wr-close", "wr-filters"];
 
 const pin = (port, n, device, kind, extra) => Object.assign({ pin: n, port, device, kind, place: "West" }, extra || {});
 const INV = {
@@ -19,9 +19,12 @@ const INV = {
       detectors: [{ detector: "C4-B1", channels: [{ channel: "1", port: "C4-B1-1", block: "Track 1" }] }],
     },
     { id: "C35", address: "35", location: "East", type: "Client", turnouts: ["Switch 35"], signals: [], blockNames: [] },
+    { id: "C33", address: "33", location: "West - Main", type: "Client", turnouts: [], signals: [], blockNames: [] },
   ],
   signals: [
-    { head: "6LB", mast: "6LB", disc: "S", node: "C4", place: "West", type: "Digicon searchlight", lamps: { R: "C4-OU1-2" } },
+    { head: "6LB", mast: "6LB", disc: "S", node: "C4", place: "West", type: "Digicon searchlight", lamps: { R: "C4-OU1-2" }, status: "wired" },
+    { head: "6LA", mast: "6LA", disc: "S", node: "C4", place: "West", type: "Digicon searchlight", lamps: { R: "C4-OU1-3" }, status: "planned" },
+    { head: "6R T", mast: "6R", disc: "T", node: "C4", place: "West", type: "Digicon searchlight", lamps: {}, status: "not placed" },
   ],
   turnouts: [
     { name: "Switch 3", half: "", node: "C4", motorN: "C4-OU1-1", signals: { entry: "6LB" } },
@@ -50,7 +53,9 @@ async function main() {
 
   // The index: masts from the heads, pins by port, and a missing list is an error naming it.
   const ix = lib.indexInventory(INV);
-  same(ix.masts.map((m) => m.key), ["6LB"]);
+  same(ix.masts.map((m) => m.key), ["6LB", "6LA", "6R"]);
+  same(ix.masts.map((m) => m.status), ["wired", "planned", "not placed"]);
+  same(ix.places, { zones: ["East", "West"], levels: ["Staging", "Main"] });
   assert.strictEqual(ix.pinByPort["C4-IN1-1"].device, "Switch 3 N FB");
   assert.throws(() => lib.indexInventory(Object.assign({}, INV, { blocks: undefined })), /has no blocks list/);
   assert.throws(() => lib.indexInventory(Object.assign({}, INV, { source: {} })), /no source version/);
@@ -77,13 +82,33 @@ async function main() {
   assert.match(map, /Block detectors/);
   assert.strictEqual(lib.portMapHtml(INV.nodes[1], ""), '<p class="muted">This node has no output or input boards in the inventory.</p>');
 
+  // Planned and not placed masts: a badge, a note, and a not placed head with no pins.
+  const sigs = lib.viewHtml("signals", lib.matchInventory(ix, ""), INV.signals, "");
+  assert.match(sigs, /<h3>6LA<\/h3><span class="wr-status s-planned">planned<\/span>/);
+  assert.match(sigs, /<h3>6R<\/h3><span class="wr-status s-not-placed">not placed<\/span>/);
+  assert.match(sigs, /no pins yet/);
+  same(lib.matchInventory(ix, "not placed").signals.map((m) => m.key), ["6R"]);
+
+  // Filters: zone, level and node keep each tab to their nodes; the node list follows the zone and level.
+  same(lib.matchInventory(ix, "", { zone: "West" }).nodes.map((n) => n.id), ["C4", "C33"]);
+  same(lib.matchInventory(ix, "", { zone: "West", level: "Main" }).nodes.map((n) => n.id), ["C33"]);
+  same(lib.matchInventory(ix, "", { level: "Main" }).signals, []);
+  same(lib.matchInventory(ix, "", { at: "C35" }).turnouts.map((t) => t.half), ["35a", "35b"]);
+  const fh = lib.filtersHtml(ix, { zone: "West", level: "", at: "" });
+  assert.match(fh, /<option value="West" selected>West<\/option>/);
+  assert.ok(!/value="C35"/.test(fh), "a node outside the zone is not offered");
+  assert.match(fh, /id="wr-clear"/);
+  assert.ok(!/id="wr-clear"/.test(lib.filtersHtml(ix, { zone: "", level: "", at: "" })));
+
   // Typed ids: a node, a pin of a node, and nothing for an unknown node.
   same(lib.nodeQuery("c4-ou1-2", ix.nodeById), { node: "C4", pin: "C4-OU1-2" });
   same(lib.nodeQuery("c35", ix.nodeById), { node: "C35", pin: "" });
   assert.strictEqual(lib.nodeQuery("C9", ix.nodeById), null);
 
   // URL state: ?signal= is a signals search, an unknown tab is Nodes, and the URL leaves out what is default.
-  same(lib.stateFromUrl("?signal=6LB"), { tab: "signals", q: "6LB", node: "", pin: "" });
+  same(lib.stateFromUrl("?signal=6LB"), { tab: "signals", q: "6LB", node: "", pin: "", zone: "", level: "", at: "" });
+  same(lib.stateFromUrl("?zone=West&level=Staging&at=C4").at, "C4");
+  assert.strictEqual(lib.urlFor({ tab: "signals", q: "", node: "", pin: "", zone: "West", level: "Main", at: "" }), "?tab=signals&zone=West&level=Main");
   assert.strictEqual(lib.stateFromUrl("?tab=bogus").tab, "nodes");
   assert.strictEqual(lib.urlFor({ tab: "nodes", q: "", node: "", pin: "x" }), "");
   assert.strictEqual(lib.urlFor({ tab: "blocks", q: "T 1", node: "C4", pin: "C4-B1-1" }), "?tab=blocks&q=T+1&node=C4&pin=C4-B1-1");
@@ -98,6 +123,13 @@ async function main() {
   assert.match(opened.els["wr-dialog-title"].innerHTML, /^C4 <small class="muted">radio 4 · West - Staging<\/small>$/);
   assert.match(opened.els["wr-dialog-body"].innerHTML, /is-sel" data-port="C4-OU1-1"/);
   assert.strictEqual(opened.urls[opened.urls.length - 1], "/page/?node=C4&pin=C4-OU1-1");
+
+  // A filter in the URL draws its select chosen and keeps the view to it; a zone change drops a node outside it.
+  const filtered = await page("?zone=West&at=C4");
+  assert.match(filtered.els["wr-filters"].innerHTML, /<option value="C4" selected>/);
+  assert.ok(!/data-node="C35"/.test(filtered.els["wr-view"].innerHTML));
+  filtered.els["wr-filters"].listeners.change.forEach((f) => f({ target: { id: "wr-zone", value: "East" } }));
+  assert.strictEqual(filtered.urls[filtered.urls.length - 1], "/page/?zone=East");
 
   // Enter on a pin id opens its node; closing clears the node and the pin from the URL.
   const typed = await page("");

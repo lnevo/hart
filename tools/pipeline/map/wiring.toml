@@ -604,6 +604,29 @@ links = [
 ]
 
 [[node]]
+id = "docs/wiring/README.md"
+label = "wiring README head plan"
+kind = "structured"
+status = "live"
+path = "docs/wiring/README.md"
+desc = "Hand-kept Digicon head tables per node: each planned head's packed ID and R, Y, G ports, and the heads not placed yet; read by tools/wiring/head_plan.py."
+links = [
+  { to = "tools/wiring/head_plan.py" },
+]
+
+[[node]]
+id = "tools/wiring/head_plan.py"
+label = "head_plan.py"
+kind = "generator"
+status = "live"
+path = "tools/wiring/head_plan.py"
+desc = "Reads the planned and not placed Digicon heads from the wiring README for the LCOS node pages and the v86 inventory (so the wiring viewer)."
+links = [
+  { to = "tools/wiring/build_lcos_node_pages.py", label = "imports" },
+  { to = "tools/wiring/write_inventory.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/wiring/build_lcos_node_pages.py"
 label = "build_lcos_node_pages.py"
 kind = "generator"
