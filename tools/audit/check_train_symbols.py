@@ -14,8 +14,7 @@ It reads ops/hart-ops/data/trains.csv and checks three copies against it:
   editing the XML here. NOT_TRAINS lists the Operations Pro trains that are open owner questions. The staging trains
   (STG-DEMMLER, STG-SCULLY) are master rows with on_desks no.
 - cats/data/generated_desk_header.xml: the CATS desks' train list (TRAINDATA, frozen into both desks) holds the
-  master's trains on the desks (on_desks yes) in its order, with the same name, engine and font. The master's engine
-  is a roster_id (PRC 4678); the desks show its road number (4678), formatted by locos.cats_engine.
+  master's trains on the desks (on_desks yes) in its order, with the same name, engine (locos.cats_engine) and font.
 
 It prints each problem and exits 1 when there is one.
 """

@@ -94,5 +94,48 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(F.check(g, F.read_csv(F.CARS), F.read_csv(F.LOCOS)), [])
 
 
+ROADS = [{"road": "NW", "marks": "N&W", "car_spellings": "NW;N&W"}, {"road": "BO", "marks": "B&O", "car_spellings": "BO;B&O"},
+         {"road": "CR", "marks": "", "car_spellings": ""}]
+
+
+def road_car(marks: str, road: str, rid: str = "X1", photo: str = "IMG_1.png") -> dict[str, str]:
+    return {"reporting_marks": marks, "roster_road": road, "roster_id": rid, "source_image": photo}
+
+
+class CarRoads(unittest.TestCase):
+    """road_problems: roster_road is roads.csv's code for the painted reporting marks (data review, ruling 15)."""
+
+    def problems(self, cars: list[dict[str, str]]) -> list[str]:
+        gaps = [road_car("RMLI", "RMLI", "RMLI2018"), road_car("RMP", "RMP", "RMP50")]   # the reported gaps, so none is stale
+        return F.road_problems(cars + gaps, ROADS)
+
+    def test_marks_code_and_spelling_all_name_the_road(self) -> None:
+        self.assertEqual(self.problems([road_car("N&W", "NW", "NW1"), road_car("B&O", "BO", "BO1"), road_car("BO", "BO", "BO2"),
+                                        road_car("CR", "CR", "CR1")]), [])
+
+    def test_a_road_that_is_not_the_marks_code_fails(self) -> None:
+        self.assertEqual(self.problems([road_car("N&W", "BO", "BO9")]),
+                         ["car master row BO9: roster_road 'BO' for marks 'N&W'; roads.csv: NW"])
+
+    def test_roster_id_and_roster_road_go_together(self) -> None:
+        found = self.problems([road_car("B&O", "", "BO1"), road_car("B&O", "BO", "", "IMG_2.png"), road_car("B&O", "", "", "IMG_3")])
+        self.assertEqual(len(found), 2)
+        self.assertIn("BO1", found[0])
+        self.assertIn("IMG_2.png", found[1])
+
+    def test_a_repeated_roster_id_fails(self) -> None:
+        self.assertEqual(self.problems([road_car("B&O", "BO", "BO1"), road_car("B&O", "BO", "BO1", "IMG_2.png")]),
+                         ["car master: roster_id BO1 is on two rows"])
+
+    def test_a_settled_gap_fails(self) -> None:
+        self.assertEqual(F.road_problems([road_car("RMP", "RMP", "RMP50")], ROADS), ["ROAD_GAPS: RMLI2018 is settled; remove it"])
+
+    def test_the_car_master_has_no_road_name_column(self) -> None:
+        with F.CARS.open(newline="", encoding="utf-8") as fh:
+            header = fh.readline().strip().split(",")
+        self.assertNotIn("road_name", header)
+        self.assertIn("reporting_marks", header)
+
+
 if __name__ == "__main__":
     unittest.main()

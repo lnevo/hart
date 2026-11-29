@@ -26,7 +26,6 @@ PROFILE_13 = "docs/jmri/speedmatching/profile-2026-11-13"       # a later profil
 LCOS_LOGIC = "docs/wiring/lcos/lcos_signal_logic.csv"           # an LCOS master with a sidecar
 TRAINS = "ops/hart-ops/data/trains.csv"
 LOCOS = "ops/hart-ops/data/locos.csv"
-CAR_QUEUE = "ops/hart-ops/data/car_queue.csv"                   # the car intake queue: no unit job reads it
 CREW = "ops/hart-ops/data/crew.json"                            # the crew master
 
 # job -> (files it reads, files beside them it does not read): each a tracked file, from a traced run of the job
@@ -36,12 +35,12 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unit-hart-ops": (("ops/hart-ops/data/image_metadata.csv", "ops/hart-ops/data/OperationsCarRoster.xml",
                        "ops/hart-ops/operator_logos/party_logo_map.json", "ops/hart-ops/requirements-test.txt",
                        "docs/ops/HART Railroad Scale Operating Instructions.docx", "www/data/crew.json"),
-                      (ENTITIES, LCOS_LOGIC, TRAINS, LOCOS, CAR_QUEUE, "ops/packages/README.md",
+                      (ENTITIES, LCOS_LOGIC, TRAINS, LOCOS, "ops/packages/README.md",
                        "www/data/site.json")),
     "unit-schematic": ((CREW, "ops/hart-ops/data/industries.csv", "ops/hart-ops/publications/crew_master.py",
                         "docs/ops/stations/barn.svg", "www/data/publications.json",
                         "www/crew/maps/barn/index.html"),
-                       (TRAINS, CAR_QUEUE, "ops/hart-ops/data/image_metadata.csv", "www/data/site.json")),
+                       (TRAINS, "ops/hart-ops/data/image_metadata.csv", "www/data/site.json")),
     "unit-anyrail": (("www/build/track-plan.html",), (ENTITIES,)),
     "unit-guards test_check_sh_tables": (("www/assets/layout/HART_le_schematic.png",
                                           "docs/pipeline-map/pipeline_map.json"), ("www/data/site.json",)),
@@ -55,7 +54,7 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unit-guards test_docs_index": ((), (ENTITIES,)),
     "unit-guards test_name_copies": ((), (ENTITIES, LCOS_LOGIC, TRAINS, f"{PROFILE_13}/profile.csv")),
     "unit-guards test_check_data": ((LCOS_LOGIC, "docs/wiring/lcos/lcos_signal_logic.columns.csv", TRAINS),
-                                    (ENTITIES, "ops/hart-ops/data/image_metadata.csv")),
+                                    (ENTITIES, "ops/packages/README.md")),
     "unit-guards test_check_hand_tables": ((ENTITIES, LCOS_LOGIC, "ops/hart-ops/data/image_metadata.csv"),
                                            ("docs/wiring/lcos/lcos_signal_logic.columns.csv",
                                             "ops/hart-ops/data/car_queue.csv")),
@@ -78,7 +77,7 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 
 # Data files that the real declarations call light: no unit job reads them, and only make static's checks do.
-LIGHT = (f"{PROFILE_13}/profile.csv", f"{PROFILE_13}/site_labels.json", f"{PROFILE_08}/block_summary.csv", CAR_QUEUE)
+LIGHT = (f"{PROFILE_13}/profile.csv", f"{PROFILE_13}/site_labels.json", f"{PROFILE_08}/block_summary.csv")
 # Files the real declarations call full, with the reason's words: code, a master a unit job reads (trains.csv by the
 # data check's test, no longer by the ops suites), and www/, which the portal job reads whole.
 FULL = {
