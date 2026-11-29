@@ -10,7 +10,7 @@ From hart-ef, which ran the merge queue overnight on 2026-11-28 after hart-4e st
 
 ## How to run this
 
-- Commit this page as `archive/history/wiki/projects/followups-handoff.md` first (take the queue: Coordinator line above with the real time). Add it under active in `wiki/home.md`.
+- Commit this page as `wiki/projects/followups-handoff.md` first (take the queue: Coordinator line above with the real time). Add it under active in `wiki/home.md`.
 - Each numbered item is its own PR through `make ready` and `make land`. Code items: `/code-review medium`, every finding through `finding-verifier` before a fix.
 - A1 and A2 touch the same hooks; one agent or one after the other. U1 to U6 are all `www/`: run them as `site-builder` lanes that do not share pages (U1 alone first; U2+U5 one lane; U3, U4, U6 can run in parallel after U1 merges).
 - Deploys stay in the coordinator session: one site deploy after the UX lanes merge, then the UX rescore.
