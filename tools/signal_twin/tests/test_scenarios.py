@@ -168,6 +168,39 @@ class SetterTest(unittest.TestCase):
         with self.assertRaises(TwinError):
             setter.sensor("IS1", 3)
 
+    def test_a_turnout_moved_after_its_post_is_posted_again(self) -> None:
+        """The tables' start-up LogixNG sets turnout start positions; run after ``set_all_known`` it left 227 and
+        229 thrown while the setter thought them closed (probe 2026-11-29). The read-back finds and fixes that."""
+        fake = FakeJmri([])
+        setter = run_twin.DeviceSetter(fake, {"IT1": run_twin.Feedback("IS9R", "IS9N"), "IT2": None})  # type: ignore[arg-type]
+        setter.settle = 0.0
+        setter.set_all_known([])
+        fake.state[("turnout", "IT2")] = THROWN                       # the start-up LogixNG, after the twin
+        fake.state[("sensor", "IS9R")], fake.state[("sensor", "IS9N")] = ACTIVE, INACTIVE
+        fake.state[("turnout", "IT1")] = THROWN
+        fake.posts.clear()
+        setter.apply({}, {"IT1": CLOSED, "IT2": CLOSED})
+        self.assertEqual(fake.posts, [("sensor", "IS9R", INACTIVE), ("sensor", "IS9N", ACTIVE),
+                                      ("turnout", "IT1", CLOSED), ("turnout", "IT2", CLOSED)])
+        self.assertEqual((fake.state[("turnout", "IT1")], fake.state[("turnout", "IT2")]), (CLOSED, CLOSED))
+        fake.posts.clear()
+        setter.apply({}, {"IT1": CLOSED, "IT2": CLOSED})                # all true now: nothing posted
+        self.assertEqual(fake.posts, [])
+
+    def test_a_turnout_that_jmri_keeps_moving_is_refused_by_name(self) -> None:
+        class Stubborn(FakeJmri):
+            def request(self, kind: str, name: str, method: str = "get", wait: float = 10.0,
+                        **data: Any) -> dict[str, Any]:
+                reply = super().request(kind, name, method, wait, **data)
+                self.state[("turnout", "IT2")] = THROWN                 # an outside actor that always wins
+                return reply
+        fake = Stubborn([])
+        setter = run_twin.DeviceSetter(fake, {"IT2": None})  # type: ignore[arg-type]
+        setter.settle = 0.0
+        with self.assertRaisesRegex(TwinError, "after 3 posts: IT2 wanted CLOSED, JMRI shows 4"):
+            setter.apply({}, {"IT2": CLOSED})
+        self.assertEqual([p for p in fake.posts if p[1] == "IT2"], [("turnout", "IT2", CLOSED)] * 4)
+
     def test_feedback_modes(self) -> None:
         root = ET.fromstring('<l><sensors><sensor><systemName>IS1</systemName><userName>FB R</userName></sensor>'
                              '<sensor><systemName>IS2</systemName></sensor></sensors><turnouts>'
@@ -255,11 +288,9 @@ class SharedFeedbackTest(unittest.TestCase):
                               (scenarios.Item("Switch 3", "IT:SW3", THROWN, False),), (), (), ())
         _, points = scenarios.clear_state(pair, [], sorted(self.FB), shared)
         self.assertEqual(points, {"IT:DCC3": THROWN, "IT:SW3": THROWN, "IT:SW5": CLOSED, "IT:SW7": CLOSED})
-        client = mock.Mock()
-        run_twin.DeviceSetter(client, self.FB).apply({}, points)
-        posted = {}
-        for c in client.request.call_args_list:
-            posted[c.args[1]] = c.kwargs["state"]
+        client = FakeJmri([])
+        run_twin.DeviceSetter(client, self.FB).apply({}, points)  # type: ignore[arg-type]
+        posted = {name: state for _, name, state in client.posts}
         self.assertEqual((posted["IS:FB3R"], posted["IS:FB3N"]), (ACTIVE, INACTIVE))  # Switch 3 known THROWN
 
     def test_a_conflict_flips_the_twin_too(self) -> None:

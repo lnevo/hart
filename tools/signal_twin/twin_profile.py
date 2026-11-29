@@ -2,13 +2,13 @@
 
 ``write_profile`` makes ``<scratch>/settings/twin.jmri`` with an empty connection list and these startup actions:
 load the twin tables copy, run the twin's own read-only Jython scripts if asked (``ALLOWED_SCRIPTS``: the SML dump
-the scenarios read), then start the JSON server. ``check_profile`` is the safety check the runner calls before JMRI
-starts: it refuses a profile that names a connection, an MQTT or other hardware class, a file other than the twin
-copy, a script outside ``ALLOWED_SCRIPTS``, another startup action, or a user file that is not an image. A GUI JMRI
-stops at a modal dialog for a panel icon it cannot find, so ``install_images`` copies the images the twin tables name
-as ``preference:`` from the repo's ``jmri/`` folder (the source of JMRI_UserFiles' ``resources/``) into the twin's
-user files; nothing else goes there, so no Jython a LogixNG names can run. JMRI is not patched; this is an ordinary
-profile in a scratch folder.
+the scenarios read and, with their ``--probe``, the SML probe), then start the JSON server. ``check_profile`` is the
+safety check the runner calls before JMRI starts: it refuses a profile that names a connection, an MQTT or other
+hardware class, a file other than the twin copy, a script outside ``ALLOWED_SCRIPTS``, another startup action, or a
+user file that is not an image. A GUI JMRI stops at a modal dialog for a panel icon it cannot find, so
+``install_images`` copies the images the twin tables name as ``preference:`` from the repo's ``jmri/`` folder (the
+source of JMRI_UserFiles' ``resources/``) into the twin's user files; nothing else goes there, so no Jython a LogixNG
+names can run. JMRI is not patched; this is an ordinary profile in a scratch folder.
 """
 from __future__ import annotations
 
@@ -25,7 +25,8 @@ PROFILE_ID = "HART_signal_twin.5197a1d0"
 JSON_ACTION = "jmri.server.json.JsonServerAction"
 ALLOWED_ACTIONS = frozenset({JSON_ACTION})
 SML_DUMP_SCRIPT = (Path(__file__).resolve().parent / "jython" / "sml_dump.py")
-ALLOWED_SCRIPTS = frozenset({SML_DUMP_SCRIPT})
+SML_PROBE_SCRIPT = (Path(__file__).resolve().parent / "jython" / "sml_probe.py")   # scenarios.py --probe only
+ALLOWED_SCRIPTS = frozenset({SML_DUMP_SCRIPT, SML_PROBE_SCRIPT})
 AUX_NS = "http://www.netbeans.org/ns/auxiliary-configuration/1"
 CONNECTIONS_NS = "http://jmri.org/xml/schema/auxiliary-configuration/connections-2-9-6.xsd"
 STARTUP_NS = "http://jmri.org/xml/schema/auxiliary-configuration/startup-4-3-5.xsd"
