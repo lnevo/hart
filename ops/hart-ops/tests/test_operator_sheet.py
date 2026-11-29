@@ -79,7 +79,7 @@ class SheetTests(unittest.TestCase):
         out = self.tmp / "sheet.docx"
         gos.generate(out)
         text = body_text(out)
-        for name in gos.SHEET_INDUSTRY_ORDER:     # industries.csv's name (owner, 2026-11-29), not STS's old spelling
+        for name in gos.SHEET_INDUSTRY_ORDER:     # industries.csv's name (ruling 33), not STS's old spelling
             self.assertIn(name, text)
         self.assertNotIn("A Stucki Co", text)
         self.assertNotIn("Ferrel Gas", text)

@@ -402,7 +402,7 @@ def _add_industry_section(
     _add_banner(doc, industry, style)
     _accent_rule(doc, style["accent"])
     # The page names the industry by its name, the accurate company name STS prints on the waybills, under its logo
-    # as the yard pages do (R3 gate 2 of the 2026-11-28 data review; owner, 2026-11-29).
+    # as the yard pages do (ruling 33 of the data review plan).
     _add_title_heading(doc, industry, style["accent"])
 
     summary_lines = INDUSTRY_SUMMARIES.get(industry, [])

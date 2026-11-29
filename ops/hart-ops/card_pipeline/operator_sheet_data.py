@@ -48,7 +48,7 @@ class YardPage(TypedDict):
 
 # The island industries of the sheet, in their order, with their logos: ops/hart-ops/data/industries.csv
 # (hartlib.operations), keyed here by each industry's name, which the page prints (the accurate name, which STS prints
-# too once the push tool has sent sts_locations.csv; owner, 2026-11-29).
+# too once the push tool has sent sts_locations.csv; ruling 33 of the data review plan).
 # Each page's paragraphs are the industry's verified history rows (industry_history.csv) and its traffic: its STS
 # shipments and the crew master's traffic_note (crew_master.traffic).
 def _lead_lower(text: str) -> str:

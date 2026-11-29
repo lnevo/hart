@@ -20,7 +20,7 @@ SNAP = sts_snapshot.SNAPSHOT_DIR
 # Master columns that have no snapshot field of the same name, by kind. Every other column is compared.
 NOT_COMPARED: dict[str, list[str]] = {"locations": [], "shipments": [], "stations": [], "jobs": []}
 # The master's location fields that STS does not carry yet: {(code, column): what the snapshot holds}. The accurate
-# industry names and the coke customers' names (owner, 2026-11-29) wait for the push tool; after the push, a new
+# industry names and the coke customers' names (rulings 33 and 34 of the data review plan) wait for the push tool; after the push, a new
 # make sts-snapshot agrees with the master and this list is emptied.
 PENDING_PUSH: dict[tuple[str, str], str] = {
     ("SHEN-COKE-SHIPPING", "remarks"): "Shenango Coke Works",
