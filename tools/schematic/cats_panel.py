@@ -246,7 +246,7 @@ def device_name(bands: Bands, cats: ModuleType, keys: Iterable[BlockKey], F: Fac
     labels = sorted({cats.label_of(bands, k) for k in keys if k[0] == "os"} - {""}, key=bdm.natural)
     if labels:
         numbers = sorted({bdm.base(lb) for lb in labels}, key=bdm.natural)
-        key = f"OS Switch {numbers[0]}"                     # the OS block's drawing key
+        key = _half_key(bands, cats, keys) or f"OS Switch {numbers[0]}"     # the OS block's drawing key
         name = named.get(key) or key                        # a double crossover's has none: its corners do
         if len(numbers) > 1:
             log.append(f"switches {', '.join(numbers)} share one OS block on the desk ({name}): the track between "
@@ -255,6 +255,16 @@ def device_name(bands: Bands, cats: ModuleType, keys: Iterable[BlockKey], F: Fac
             raise CatsPanelError(f"{name}: no block row in {DEVICE_MAP.name}")
         return name
     return _track_name(bands, keys, F, named)
+
+
+def _half_key(bands: Bands, cats: ModuleType, keys: Iterable[BlockKey]) -> str | None:
+    """The drawing key of the OS block of a crossover half with one of its own (device_map_schematic.half_blocks:
+    119A, OS Switch 119a), when every switch of desk block keys `keys` is such a half and all name one block; else
+    None (the switch's OS Switch <n>)."""
+    own = bdm.half_blocks()
+    found = {own.get((bdm.band_level(bands[_band_of(k)][0]), cats.label_of(bands, k).rstrip("*")))
+             for k in keys if k[0] == "os"}
+    return found.pop() if len(found) == 1 and None not in found else None
 
 
 def _track_name(bands: Bands, keys: Iterable[BlockKey], F: Facts, named: Mapping[str, str]) -> str:
@@ -463,13 +473,16 @@ def level_switch_bindings(bands: Bands, F: Facts, bound_bi: int, dx_corners: Map
     crossover's one turnout moves all four of its points (the plugin: B along the through tracks, C into the X).
     `dx_corners` ({switch number: {leg: Layout Editor corner}}, build_device_map.dx_corners) gives a double crossover
     a desk block per corner, named as the Layout Editor's (OS Switch <n>a to d, by the corner each leg reaches), and
-    the middle of its X OS Switch <n>."""
+    the middle of its X OS Switch <n>. A crossover half block_overrides.csv gives an OS block of its own
+    (device_map_schematic.half_blocks: 119A, OS Switch 119a) is bound to it (`block`), as staging's halves are."""
     try:
         core = schematic_plugin()[2]
     except BuildError as exc:                   # the plugin not found, or not at its pinned commit
         raise CatsPanelError(str(exc)) from exc
     out: dict[str, SwitchBinding] = {}
-    for _bi, band, _ in level_bands(bands, bound_bi):
+    own = bdm.half_blocks()         # {(level, half's plan label): its OS block}: halves with blocks of their own
+    for bi, band, _ in level_bands(bands, bound_bi):
+        level = bdm.band_level(bands[bi][0])
         nodes = band["nodes"]
         why: list[str] = []
         half_legs = {n: got[0] for n, got in core.crossover_halves(nodes, band["strands"], why).items()}
@@ -490,6 +503,9 @@ def level_switch_bindings(bands: Bands, F: Facts, bound_bi: int, dx_corners: Map
             closed = "C" if thrown == "B" else "B"
             prefix, addr = split_system_name(system)
             out[label] = SwitchBinding(normal=closed, routes=turnout_routes(prefix, addr, user, closed, thrown))
+            block = own.get((level, label.rstrip("*")))
+            if block:                   # a half with an OS block of its own, as staging's halves (os_blocks)
+                out[label]["block"] = block
             if d["kind"] == "dx" and dx_corners is not None:
                 if num not in dx_corners:
                     raise CatsPanelError(f"double crossover {label}: no corners found for it")

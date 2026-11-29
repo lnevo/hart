@@ -19,7 +19,7 @@ the block layer of every level from the drawing: an OS block per switch (a singl
 221, 243 and 245, virtual, keyed by the plan letter of the half's switch, block ID `os:<n>:A` or `os:<n>:B`, named OS
 Switch <n>a and <n>b, half a keeping the switch's numbers in `block_numbering.csv`. Owner, 2026-11-28: "crossovers
 need at least two blocks to set up properly", and a double crossover four, one per corner, as 225's OS Switch
-225a-d are. A new main or upper single crossover gets its two rows. With one block, JMRI's SML recorded the crossing
+225a-d are. A new main or upper single crossover gets its two rows. The CATS desks bind each such half to its block (`cats_panel.level_switch_bindings`, the plugin's switch `block`), as staging's halves are. With one block, JMRI's SML recorded the crossing
 leg closed on both routes and a mast showed a sibling route's aspect), a block per track named by the plan's name, else by its end
 switches, halves from `block_overrides.csv` kind `split` (every level, the owner's choice: 227-241, staging's K-1 and K-2), helix blocks
 by the same rule (each helix track's two pieces, staging's and main or upper's, cut at the level split, carry one plan
