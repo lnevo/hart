@@ -186,7 +186,7 @@ class DocxViews(unittest.TestCase):
     def test_color_key_uses_the_sites_destinations(self):
         offline, island = cm.color_key(MASTER)
         self.assertEqual(offline, [("0000CD", "Demmler Yard; McKeesport"), ("FFA500", "Scully Yard; McKees Rocks")])
-        self.assertEqual(island[0], ("FFFF00", "Aristech Plastics"))
+        self.assertEqual(island[0], ("FFFF00", "Aristech Chemical"))
 
     def test_yard_sequence_ends_in_its_color_names(self):
         seq = dict((n, a) for n, _t, a in cm.yard_sequence(MASTER))

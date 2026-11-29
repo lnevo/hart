@@ -27,7 +27,7 @@ polygon (((166.00,384.06),(890.00,384.06),(890.00,381.06),(166.00,381.06))) {fil
 ellipse ((871.25,363.81,908.75,401.31)) {fill=(22,22,22),outline=(22,22,22)}
 text ((158,382.56),'Track S-1') {anchor='rm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
 rectangle ((389.00,348.56,417.00,376.56)) {fill=(255,255,0),outline=(22,22,22),width=1}
-text ((429.00,362.56),'Aristech Plastics') {anchor='lm',fill=(22,22,22),font=Font(Georgia Bold.ttf,28)}
+text ((429.00,362.56),'Aristech Chemical') {anchor='lm',fill=(22,22,22),font=Font(Georgia Bold.ttf,28)}
 text ((528.00,396.56),'Pellets  ·  Chemicals  ·  Shipping') {anchor='mm',fill=(22,22,22),font=Font(Georgia.ttf,16)}
 polygon (((166.00,529.92),(855.00,529.92),(855.00,526.92),(166.00,526.92))) {fill=(22,22,22)}
 ellipse ((836.25,509.67,873.75,547.17)) {fill=(22,22,22),outline=(22,22,22)}

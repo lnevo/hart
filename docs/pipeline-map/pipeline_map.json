@@ -2414,7 +2414,7 @@
    "kind": "structured",
    "status": "live",
    "domain": "ops",
-   "desc": "Industry master (ADR-039): industry_id, the accurate name, the name STS prints (sts_name), the public name, the site slug and the public blurb. Spots, waybills and industries.json refer to industry_id. It also holds the operator sheet's order and logo and the waybill decks' order (from industry_sheet.csv, ruling 16).",
+   "desc": "Industry master (ADR-039): industry_id, the accurate name (which STS prints too), the public name, the site slug and the public blurb. Spots, waybills and industries.json refer to industry_id. It also holds the operator sheet's order and logo and the waybill decks' order (from industry_sheet.csv, ruling 16).",
    "path": "ops/hart-ops/data/industries.csv"
   },
   {
@@ -9101,7 +9101,7 @@
   {
    "from": "ops/hart-ops/data/sts_locations.csv",
    "to": "ops/hart-ops/card_pipeline",
-   "label": "operator sheet spots and parties (industry_facts)"
+   "label": "operator sheet spots, parties and colours (industry_facts)"
   },
   {
    "from": "ops/hart-ops/data/sts_shipments.csv",

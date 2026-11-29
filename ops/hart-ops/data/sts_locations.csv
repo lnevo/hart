@@ -4,7 +4,7 @@ WEST-YARD,West Yard,,,,,
 EAST-YARD,East Yard,,,,,
 SOUTH-YARD,South Yard,,,,,
 SOUTH-SCALE,South Yard,West Lead,Scale,,,
-SHEN-COKE-SHIPPING,Shenango Coke Works,OUTBOUND,OUT,Neville Island,black,Shenango Coke Works
+SHEN-COKE-SHIPPING,Shenango Coke Works,OUTBOUND,OUT,Shenango Inc.,black,Shenango Inc.
 SCULLY-YARD,Scully Yard,,,,orange,POHC
 DEMMLER-YARD,Demmler Yard,,,,mediumblue,CSX
 BASF-PLST,Mckeesport-PA,Staging,IN,"BASF (Wyandotte, MI)",mediumblue,BASF
@@ -29,7 +29,7 @@ HOUGHTON-ACAR,Mckeesport-PA,Staging,OUT,"Houghton Chemical (Allston, MA)",medium
 METALSVC-MACH,Mckeesport-PA,Staging,OUT,"Metal Service Co. (Apollo, PA)",mediumblue,Metal Service Co.
 OWENSOTT-PRES,Mckeesport-PA,Staging,OUT,"Owens-Illinois (Ottawa, IL)",mediumblue,Owens-Illinois
 RYERSON-STG-OUT,Mckeesport-PA,Staging,OUT,Ryerson Steel Service,mediumblue,Ryerson Steel Service
-USSTEELE-COKE,Mckeesport-PA,Staging,OUT,U.S. Steel Edgar Thomson Works,mediumblue,U.S. Steel Edgar Thomson Works
+USSTEELE-COKE,Mckeesport-PA,Staging,OUT,"U.S. Steel Edgar Thomson Works (Braddock, PA)",mediumblue,U.S. Steel Edgar Thomson Works
 ALLEGHEN-SCRP,McKees Rocks-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",orange,Allegheny Ludlum
 ALLEGHEN-SLAB,McKees Rocks-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",orange,Allegheny Ludlum
 ALLEGHEN-STEL,McKees Rocks-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",orange,Allegheny Ludlum
@@ -48,7 +48,7 @@ REPUBLIC-STEL,McKees Rocks-PA,Staging,IN,"Republic Steel (Cleveland, OH)",orange
 REPUBLIC-BILL,McKees Rocks-PA,Staging,IN,"Republic Steel (Cleveland, OH)",orange,Republic Steel
 REPUBLIC-COIL,McKees Rocks-PA,Staging,IN,"Republic Steel (Cleveland, OH)",orange,Republic Steel
 BEMIS-PRES,McKees Rocks-PA,Staging,OUT,"Bemis Company (Flemington, NJ)",orange,Bemis Company
-CLEVWORK-COKE,McKees Rocks-PA,Staging,OUT,"USS Cleveland Works, Cleveland, OH",orange,USS Cleveland Works
+CLEVWORK-COKE,McKees Rocks-PA,Staging,OUT,"LTV Steel Cleveland Works (Cleveland, OH)",orange,LTV Steel Cleveland Works
 OWENS-PLST-MR,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",orange,Owens-Illinois
 OWENSTOL-PRES,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",orange,Owens-Illinois
 PITTSFOR-SPRG,McKees Rocks-PA,Staging,OUT,"Pittsburgh Forge (McKees Rocks, PA)",orange,Pittsburgh Forge
@@ -103,15 +103,15 @@ OWENS-PRES-MR,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Ottawa, IL)",orange,O
 STDFORGE-BILL,McKees Rocks-PA,Staging,OUT,Standard Forged Products (McKees Rocks-PA),orange,Standard Forged Products
 SHARON-FORG,McKees Rocks-PA,Staging,OUT,"Sharon Steel (Farrell, PA)",orange,Sharon Steel
 UNIVSS-SLAB,McKees Rocks-PA,Staging,OUT,"Universal Stainless & Alloy (Bridgeville, PA)",orange,Universal Stainless & Alloy
-STUK-CRANE,Neville Island,IN/OUT,1,"A Stucki Co, Crane Track",green,A Stucki Co
-STUK-TEAM,Neville Island,IN/OUT,2,"A Stucki Co, Team Track",green,A Stucki Co
-ARIS-CHEMICAL,Neville Island,INBOUND,4-5,"Aristech Plastics, Chemical Unload",yellow,Aristech Plastics
-ARIS-PELLETS,Neville Island,INBOUND,1-3,"Aristech Plastics, Pellet Unload",yellow,Aristech Plastics
-ARIS-SHIPPING,Neville Island,OUTBOUND,6,"Aristech Plastics, Shipping Door",yellow,Aristech Plastics
-CALG-CARBON,Neville Island,OUTBOUND,3,"Calgon Carbon, Carbon Load",purple,Calgon Carbon
-CALG-CHEMICAL,Neville Island,INBOUND,4,"Calgon Carbon, Chemical Unload",purple,Calgon Carbon
-CALG-COAL,Neville Island,INBOUND,1-2,"Calgon Carbon, Coal Unload",purple,Calgon Carbon
-FERR-LPG,Neville Island,INBOUND,1-2,"Ferrel Gas, LPG Unload",red,Ferrel Gas
-KOSM-AGGREGATE,Neville Island,INBOUND,4,"Kosmos Cement, Aggregate Unload",pink,Kosmos Cement
-KOSM-CEMENT,Neville Island,INBOUND,1-3,"Kosmos Cement, Cement Unload",pink,Kosmos Cement
+STUK-CRANE,Neville Island,IN/OUT,1,"A. Stucki Company, Crane Track",green,A. Stucki Company
+STUK-TEAM,Neville Island,IN/OUT,2,"A. Stucki Company, Team Track",green,A. Stucki Company
+ARIS-CHEMICAL,Neville Island,INBOUND,4-5,"Aristech Chemical Corp., Chemical Unload",yellow,Aristech Chemical Corp.
+ARIS-PELLETS,Neville Island,INBOUND,1-3,"Aristech Chemical Corp., Pellet Unload",yellow,Aristech Chemical Corp.
+ARIS-SHIPPING,Neville Island,OUTBOUND,6,"Aristech Chemical Corp., Shipping Door",yellow,Aristech Chemical Corp.
+CALG-CARBON,Neville Island,OUTBOUND,3,"Calgon Carbon Corporation, Carbon Load",purple,Calgon Carbon Corporation
+CALG-CHEMICAL,Neville Island,INBOUND,4,"Calgon Carbon Corporation, Chemical Unload",purple,Calgon Carbon Corporation
+CALG-COAL,Neville Island,INBOUND,1-2,"Calgon Carbon Corporation, Coal Unload",purple,Calgon Carbon Corporation
+FERR-LPG,Neville Island,INBOUND,1-2,"Ferrellgas, LPG Unload",red,Ferrellgas
+KOSM-AGGREGATE,Neville Island,INBOUND,4,"Kosmos Cement Co., Aggregate Unload",pink,Kosmos Cement Co.
+KOSM-CEMENT,Neville Island,INBOUND,1-3,"Kosmos Cement Co., Cement Unload",pink,Kosmos Cement Co.
 BAILEY-COAL,McKees Rocks-PA,Staging,IN,"Consol Bailey Mine (Greene Co, PA)",orange,Consol Bailey Mine
