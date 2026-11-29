@@ -1,3 +1,7 @@
+# Industry history research (2026-11-29)
+
+Proposed history rows for six layout industries, for the data review lane R3: eras, owners, sources and a verified flag. Nothing here is in a data file yet; the owner confirms each industry's rows.
+
 archive-researcher report for R3 (2026-11-29 00:04), read-only. Web facts come from search summaries and a few fetches; the data lane re-opens each source before copying. The owner confirms each industry's rows.
 
 Columns: industry_id,era_from,era_to,owner_name,text,source,verified
