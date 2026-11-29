@@ -1,0 +1,8 @@
+column,description,type,required,key,refs,values
+roster_id,"The car's roster_id in the car master image_metadata.csv. No key: car_repo.enqueue adds a second row for a car queued again after its card was printed. ops/hart-ops/card_pipeline/car_repo.py (bin/cars) writes the file.",str,yes,,ops/hart-ops/data/image_metadata.csv:roster_id,
+reason,"Why the car is queued: new car, or photo added (a new photo of a car the rosters have, which needs a card only).",str,yes,,,
+queued,"The date the car was queued (YYYY-MM-DD).",str,yes,,,
+card_built,"The date its card was built. Blank: not yet.",str,,,,
+card_printed,"The date its card was printed. Blank: not yet.",str,,,,
+sts,"The date the car reached STS. Blank: not yet. Set on queueing when the reason is photo added.",str,,,,
+ops,"The date the car reached Operations Pro. Blank: not yet. Set on queueing when the reason is photo added.",str,,,,

@@ -44,11 +44,11 @@ Car photos for STS use `CarImagesFinal/` via `HART_CAR_IMAGES_FINAL` in hart-ops
 | `ops/hart-ops/docs/print/waybills/` | Session CC/WB label decks (git) |
 | `ops/car-cards/print/` | Full `HART_All_Car_Cards.docx` mirror (~345 MB, not git) |
 
-Regenerate the blank equipment-card template and the spot waybill deck:
+Regenerate the blank equipment-card template:
 
 ```bash
-make waybills                          # runs run_generate_print.sh
-GENERATE_ALL_CARDS=1 make waybills     # also the full fleet deck (large)
+./ops/packages/car-cards/run_generate_print.sh
+GENERATE_ALL_CARDS=1 ./ops/packages/car-cards/run_generate_print.sh   # also the full fleet deck (large)
 ```
 
-**Waybill / session scripts:** see [`WAYBILL_SCRIPTS.md`](WAYBILL_SCRIPTS.md) — spot waybills, STS `--refresh`, session rebuild, not-yet-printed workflow.
+**Waybills to print** (`make waybills`) and the session scripts: [`WAYBILL_SCRIPTS.md`](WAYBILL_SCRIPTS.md).

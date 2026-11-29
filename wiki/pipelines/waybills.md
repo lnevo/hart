@@ -1,30 +1,31 @@
 # Pipeline 13 — Waybills
 
-Generate spot waybill cards and CC/waybill labels from the HART waybill matrix.
+The waybills the owner prints are HART-CCWB-001 labels, filled from STS shipments (`generate_cc_waybill_labels.py`). The spot waybill deck HART-WB-001 is retired (data review ruling 4, 2026-11-28).
 
-**Status:** Live in `ops/hart-ops/`, same tree as car cards. CSV also seeds STS (pipeline 14).
+**Status:** Live in `ops/hart-ops/`, same tree as car cards. `data/HART_Spot_Waybills.csv` stays as the frozen input of the STS seed (pipeline 14).
+
+## Waybills to print
+
+Printing waybills is a step of preparing a session, run when the owner asks for it, not part of the pipeline (ruling 5). After STS has generated the session:
+
+```bash
+make waybills ARGS="--list-only"   # the shortfall per shipment code, no docx
+make waybills                      # the shortfall and the shipments never printed, as a label docx
+make waybills ARGS="--record"      # the docx, and its pairs added to the inventory
+```
+
+The command counts the open waybills of `GET /car-orders` per shipment code on the live STS (the Pi), subtracts `on_hand_pairs` of `ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv`, and prints the shortfall plus one pair for each shipment with none on hand. Details and the other options (`--shipments`, `--json`, `--stack`, `--session`): [`ops/packages/car-cards/WAYBILL_SCRIPTS.md`](../../ops/packages/car-cards/WAYBILL_SCRIPTS.md).
 
 ## Inputs
 
-- `data/HART_Spot_Waybills.csv`
-- `data/spot_assignments.csv`
-- `data/industries.csv`: the industry master; both CSVs name an industry by its `industry_id` (ADR-039)
+- STS REST API v1 of a named stack (`live`, the Pi, by default), GET only, through `external/sts-helpers/lib/sts_api.py`: shipments, locations, stations, commodities, car codes, car orders (`card_pipeline/cc_waybill_api.py`)
+- `docs/print/waybills/HART_CC_Waybill_Inventory.csv`: the pairs on hand per shipment code
 - `operator_logos/` for labels
 
 ## Outputs
 
-- `card_pipeline/output/HART_Spot_Waybills.docx`
-- CC/waybill label docs from `generate_cc_waybill_labels.py`
+- CC/WB label docx (default `archive/docs/HART_CC_Waybill_Labels.docx`, or `--output`); the printed sheets are kept in `docs/print/waybills/`
 
-## Run
+## The retired spot deck
 
-From `ops/hart-ops/`:
-
-```bash
-.venv/bin/python card_pipeline/generate_waybill_cards.py
-.venv/bin/python card_pipeline/generate_cc_waybill_labels.py
-```
-
-`generate_waybill_cards.py` writes its deck list to `card_pipeline/output/HART_Spot_Waybills_deck.csv`, never to `data/HART_Spot_Waybills.csv`: the master is an input of the deck, and a run renumbers `card_id` from 1 and draws the parties at random, so it cannot write the master back unchanged. Live waybills and the print queue are in STS.
-
-The rules are in `data/waybill_loads.csv`, `data/waybill_parties.csv` and `data/waybill_empty_returns.csv`, and the interchange cards are the interchange rows of `data/HART_Spot_Waybills.csv`; `card_pipeline/waybill_data.py` reads them through `hartlib.waybills` and `card_pipeline/waybill_deck.py` applies them. Keep the CSV in sync with STS seed inputs under `sts-docker-helpers/seed/inputs/`.
+`generate_waybill_cards.py`, `waybill_data.py`, `waybill_deck.py` and the rule CSVs (`data/waybill_loads.csv`, `waybill_parties.csv`, `waybill_empty_returns.csv`) stay in place while `generate_operator_sheet.py` reads its spot groups and commodities through them. They move to `archive/` once lane R4 points the operator sheet at the STS-shaped masters. Nothing runs the deck any more.

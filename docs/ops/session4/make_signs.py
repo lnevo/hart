@@ -51,8 +51,12 @@ def sign_a(x, y, cp):
             t(x + w / 2, y + 5.6, f"CONTROL POINT  -  {cp['level'].upper()}", 3.6, "#fff"),
             t(x + w / 2, y + 26, cp["name"], fit(cp["name"], 56, 15)),
             t(x + w / 2, y + 36, sw_text(cp), 4, weight="normal"),
-            rect(x + w / 2 - 6, y + h + 2, 12, 8, "none", "#888", 0.2, "1,1"),
-            t(x + w / 2, y + h + 7, "stick", 3, "#888", weight="normal")]
+            rect(x + w / 2 - 6, y + h + 1, 12, 7, "none", "#888", 0.2, "1,1"),
+            t(x + w / 2, y + h + 5.8, "stick", 3, "#888", weight="normal")]
+
+
+# One letter page of plates: cell (mm), columns, rows. A plate and its stick strip take 50 mm of a 52 mm row.
+SIGN_GRID = ((66, 52), 3, 5)
 
 
 def sheets(cps, draw, cell, title, cols, rows):
@@ -60,7 +64,7 @@ def sheets(cps, draw, cell, title, cols, rows):
     for p in range(0, len(cps), per):
         body = [t(10, 8, f"{title}: print at 100 percent, cut on the outline", 3.5, anchor="start", weight="normal")]
         for i, cp in enumerate(cps[p:p + per]):
-            body += draw(10 + (i % cols) * cell[0], 14 + (i // cols) * cell[1], cp)
+            body += draw(10 + (i % cols) * cell[0], 12 + (i // cols) * cell[1], cp)
         pages.append(page(*LETTER, body))
     return pages
 
@@ -103,7 +107,7 @@ def write(name, svgs):
 
 def main():
     cps, key = facts.control_points(), facts.colour_key()
-    write("cp-signs-A-plate", sheets(cps, sign_a, (66, 56), "Control point signs", 3, 4))
+    write("cp-signs-A-plate", sheets(cps, sign_a, SIGN_GRID[0], "Control point signs", *SIGN_GRID[1:]))
     by_id = {c["id"]: c for c in key}
     jobs = [{**j, "colors": [by_id[c] for c in j["colors"]]} for j in facts.board_jobs()]
     write("crew-board-B-columns", [board_b(jobs)])

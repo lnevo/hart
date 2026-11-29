@@ -1,0 +1,8 @@
+column,description,type,required,key,refs,values
+code,"The STS location code (ARIS-PELLETS, SCULLY-YARD), its key. sts_shipments.csv loading_location and unloading_location refer to it.",str,yes,yes,,
+station_name,The STS station that holds the location.,str,yes,,ops/hart-ops/data/sts_stations.csv:name,
+track,"The track name STS gives the location (Staging, INBOUND, West Lead). Blank: none.",str,,,,
+spot,"The spot STS gives the location (IN, OUT, 1-3, Scale). Blank: none.",str,,,,
+rpt_station,"The name STS prints for the location on a waybill: the shipper or receiver with its town (Dow Chemical (Midland, MI)). Blank: STS prints none.",str,,,,
+color,"The colour STS gives the location, a CSS colour name (orange, mediumblue). The CCWB-001 label half for the location takes it (ruling 3 of 2026-11-28: McKees Rocks-PA orange, Mckeesport-PA blue). Blank: none.",str,,,,
+remarks,"STS's remarks on the location: free text (the company name, or the road at an interchange yard).",str,,,,

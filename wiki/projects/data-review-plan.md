@@ -1,9 +1,9 @@
 # Data review: the plan (2026-11-28)
 
 Status: active (approved by the owner 2026-11-28 23:50; runs overnight, gates in the morning)
-Coordinator: hart-40 (lands), coordinator 1 (lanes), since 2026-11-29 00:00
+Claimed: agent/claude/dr-coord-3, /Users/lnevo/hart/.claude/worktrees/dr-coord-3, since 2026-11-29 01:09
+Coordinator: hart-40 (lands), coordinator 3 (lanes), since 2026-11-29 01:10
 Dashboard: https://claude.ai/artifact/2ghcQC2z524EsodeCr7FSz
-Claimed: agent/claude/dr-coord-1, /Users/lnevo/hart/.claude/worktrees/dr-coord-1, since 2026-11-28 23:57
 
 A read-only review on 2026-11-28 (`repo-auditor`, Opus) looked at every hand-kept layout and operations master, CSV or JSON, for overlap, reuse and structure, and for readers that skip hartlib. Parked features were left out. The owner went through each finding the same evening; the rulings are below, then the lanes. It follows [data masters phase 1](data-masters.md) and [ADR-039](../decisions/ADR-039-data-masters-in-git.md).
 
@@ -38,6 +38,7 @@ A read-only review on 2026-11-28 (`repo-auditor`, Opus) looked at every hand-kep
 15. **Car roads (R6):** `reporting_marks` stays (what is painted on the car), `roster_road` is checked to be `roads.csv`'s code for those marks, `road_name` goes.
 16. **`industry_sheet.csv` folds into `industries.csv` (R3)** once `sheet_name` is gone.
 17. **The CCWB label workflow stays as it is (R5; owner, 2026-11-29 00:05).** `docs/print/waybills/HART_CC_Waybill_Labels_Session5_Missing.docx` is the good output, and the workflow that made it (`generate_cc_waybill_labels.py`, form HART-CCWB-001, a hand-picked shipment list) is the one to keep. R5's shipment-list option and API source must reproduce that docx's content for the same 9 shipments (same fields, layout and form), held by a test that compares the label text for those shipments against that file. Archiving touches only HART-WB-001 (`generate_waybill_cards.py` and the rule CSVs).
+18. **The six new STS routes need admin, not editor (R2a; owner, 2026-11-29 00:45):** "None of these are normal operator actions." Location PATCH and retire, shipment retire, commodity POST and PATCH, station PATCH. R2b sends those writes with an admin token, shown to the owner per write; shipment create and PATCH stay editor.
 
 ## STS: what the plan must respect (checked 2026-11-28)
 
@@ -90,13 +91,33 @@ Side job: `archive-researcher` checks Aristech's eras and sources (and the other
 
 ## Morning list
 
-1. **R2a STS API routes to UAT, then the Pi.** The new routes (location PATCH and retire, shipment retire, commodity POST/PATCH, station PATCH) pass the sandbox overnight and wait in an `sts-docker` feature branch. Look at: the `sts-docker` PR and its sandbox test log; then UAT at `localhost:8980`. Choose: (a) merge, refresh UAT, try one location PATCH there, then `pi_sts_update.sh` after a Pi backup (recommended); (b) UAT only today, the Pi after a session; (c) hold the routes.
+1. **R2a STS API routes to UAT, then the Pi.** The new routes (location PATCH and retire, shipment retire, commodity POST/PATCH, station PATCH) pass the sandbox overnight and wait in sts-docker #23 (head `3f8129cc`: the review fixes and ruling 18, so all six routes are admin-only; `tests/api` 163 OK on the sandbox; no test of the retire race itself). Look at: the `sts-docker` PR and its sandbox test log; then UAT at `localhost:8980`. Choose: (a) merge, refresh UAT, try one location PATCH there, then `pi_sts_update.sh` after a Pi backup (recommended); (b) UAT only today, the Pi after a session; (c) hold the routes.
 2. **hart-55's signal twin follow-ups** ([future-directions](future-directions.md), B "Left": the 228RA/230LA to 224LA pairs that stay at Stop, the sensor reply check in `DeviceSetter.sensor`, folding `all_block_sensors` into `run_twin.py`). Look at: that section. Choose: (a) start the read-only twin probe for the two 224LA pairs next, the rest after (recommended); (b) all three as one lane after the data review; (c) park them.
 3. **The 1x3/1x2 cut list for `docs/benchwork/main_level/`** (hart-55's offer). Choose: (a) yes, make it from the benchwork files now (recommended); (b) later, with the next benchwork session; (c) no.
+4. **CK1's engine (R6).** Ruling 9 says CK1's `engine` stays blank; `trains.csv` had 9602, now `BO 9602`, which keeps the CATS train list and both desks unchanged. Look at: `ops/hart-ops/data/trains.csv` in R6's PR. Choose: (a) keep `BO 9602` now and blank it with R8's desk rebuild, which you approve anyway (recommended); (b) blank it now and rebuild the desk header and both desks; (c) keep `BO 9602` and amend ruling 9.
+5. **RMLI and RMP have no row in `roads.csv` (R6).** Cars RMLI2018 and RMP50 are reported by the new road check, not failed. Choose: (a) add RMLI and RMP rows to `roads.csv` (recommended); (b) name the road each car belongs to.
+6. **Skipped check: `make twin` not run for R10's wiring change** (#1469; `make ready` flags a wiring change for it; about an hour on the Mac, and hart-55 holds the twin tonight). Choose: (a) run it after hart-55's twin work, before R8's panel approval (recommended); (b) run it with R8's own twin check; (c) skip it, since the change adds row ids only.
+7. **The LCOS reference sample (R11, #1470, draft; ruling 13).** One page for node C4 (Brick and Plane: every head type, and 6LB, the one head in the field), in the order the Signal Manager screens ask, each value naming its source. Look at: `docs/wiring/lcos/sample/node_C4.md` in #1470 (R8 will change C4's content, not the format). Choose for unwired heads: (a) the planned ports from `docs/wiring/README.md`, marked "plan" (recommended); (b) a dash; (c) leave them out. Aspect rows: (a) only the aspects the head lights, plus Stop (recommended); (b) every mast aspect. Layout: (a) one Markdown page per node (recommended); (b) one table per node; (c) printable HTML. Also found: the README's C4 table gives 6LB two heads where the data has one, and 6LB's notes row lists Scale as a diverge block for a head that enters from East Ext.
+8. **Site deploy of the layout docs labels (R10 site part, #1471).** Behind the Scenes, Layout documentation: the section list reads Yard track, Engine storage, Return loop and so on beside the JMRI names (S-1, K-1, W-1), without the Y1/E1/RS tags; Brick-Plane reads "Main line at the west end". Look at: `www/behind/layout-docs.html` on the site after deploy, or the PR diff. Choose: (a) deploy with the next site deploy (recommended); (b) also drop the short labels in the overview table and drawings first; (c) hold.
+9. **R9's mast-name report and 120R's letters.** `docs/jmri/MAST_NAMES.md` in #1476 lists 98 masts, 19 retired, 0 breaks of the lever rule. 120R's three masts, RA, RB and RC, are lettered in a way the ADR text does not cover. Look at: the 120R rows in that report. Choose: (a) keep RA, RB, RC and add the case to the ADR (recommended); (b) give the letters another order; (c) name them from the lever rule as written.
+10. **R8's new Plane CP sign** (a printed look). Splitting Brick and Plane (#1474) adds a CP sign for Plane in `docs/ops/session4/out/`. Look at: the sign pages in the PR, or print one. Choose: (a) approve and print with the other CP signs (recommended); (b) change the look first; (c) hold until R8's panel approval.
+11. **R5-a: inventory pairs.** The inventory shows 0 pairs for KOSM-CEMENT-IN-MEDUSA and 1 for STUK-STEEL-IN-METAL-SVC, but the Session 5 sheet printed 2 of each. R5 also added the two coal rows, COAL-SHEN-BAILEY and COAL-SHEN-CONSOL (0 pairs, not printed). Choose: (a) add the sheet's 9 pairs once you confirm they are in the box (recommended); (b) leave the CSV; (c) recount the box.
+12. **R5-b: what `--to-print` counts.** It counts every open car order (47 on the Pi tonight). Choose: (a) keep that default (recommended); (b) default to the current session.
 
 ## Hand-offs
 
-### Coordinator 1 (2026-11-29 00:00 to about 02:30)
+### Coordinator 1 (2026-11-29 00:00 to 00:35)
+
+**State at hand-off, 00:35** (the harness ended the shift early; the notes below it are the log):
+- Merged: #1462 (plan process docs, 00:11), #1464 (hart-40), #1466 (this section's first push), #1468 (hart-55). Main green at each, per hart-40.
+- Queue, held by hart-40, which lands every PR (the subagent guard blocks `make land` for a coordinator subagent): #1467 R0 (head `6035d840`, reviewed, fixes checked) lands alone first; then #1469 R10 schematic (ticket 96, `c7198f3d`), #1471 R10 site (`122873b8`), #1465 R1 (`83a844a8`, its ticket after R0 lands).
+- Lanes still running when coordinator 1 stopped (their reports now go to hart-40): R9 report (`schematic-builder`, branch `agent/claude/dr-r9-mast-names`, at its `make ready`); R2a review fixes plus ruling 18 (`general-purpose`, one new commit on `agent/claude/dr-r2a-routes` in the scratchpad clone, for hart-40 to push to sts-docker #23).
+- Waiting: R6 (uncommitted fold in `.claude/worktrees/agent-a27264c19b4880a81`, ships right after R0: merge main, `make ready` with the 11 paths `git status --short` shows, update its PR body, then review); R11 #1470 and the Morning list for the owner.
+- Next coordinator starts with: R6 once R0 is on main; R9's PR review (medium); the R2a fix commit (check it against the fix brief, hand it to hart-40); R8 once #1469 merges, asking hart-40 before any PanelPro or JMRI process; then R2 after R1 merges, R5 after R1 (with ruling 17's test), R0b after R0. Keep 4 lane agents at most while load stays 11 to 14.
+- Dashboard: hart-40's dashboard above, written only through `dash_rows.py` into `<scratchpad>/dash/out` (wave `dr`), each run saved to `<scratchpad>/dash/pending/<HHMM>.json` for the steward to apply. A second dashboard (`7cKJLeXE4naqEwEAi1cnve`) was made by mistake and is not written to; deleting it is the owner's call.
+- Skipped checks: `make twin` for R10's wiring change (Morning list 6); `/code-review` by the lane agents of R10 schematic, R10 site and R11 (the coordinator reviewed #1469 at medium and read #1471's diff; #1470's builder script is unreviewed); R1's findings were checked by its own agent, not `finding-verifier`.
+- Tooling follow-up: `orient.py claim` wants the `Claimed:` line directly under `Status:`, and the coordinate skill puts the `Coordinator:` line there too, so lane claims were refused all night. The `Coordinator:` and `Dashboard:` lines now sit after any claim; the two rules need one order.
+
 
 - Landing: the subagent guard blocks `make land` and `make triage` for a subagent, so hart-40 lands every PR; the coordinator sends `land #N <head>` once a PR's review and fixes are in.
 - Load 11 to 14 at the start: at most 4 lane agents at once, one heavy Mac job at a time (hart-40, 00:00).
@@ -104,7 +125,34 @@ Side job: `archive-researcher` checks Aristech's eras and sources (and the other
 - Lanes started 00:01: R1 (`data-lane`, branch `agent/claude/dr-r1-snapshot`), R6 (`data-lane`, `agent/claude/dr-r6-locos`), R10 schematic part (`schematic-builder`, `agent/claude/dr-r10-schematic`), industry history (`archive-researcher`, read-only).
 - Files held: R1 a new snapshot tool and built snapshot under `ops/hart-ops/`; R6 `locos.csv`, `trains.csv`, `image_metadata.csv`, `car_queue.csv`, `loco_queue.csv` and their column files and readers; R10 `sheets.csv`, `wiring.csv`, the three new layout column files and their hartlib readers. All three touch `docs/data/entities.csv` and `docs/data/sidecars.md` (each its own rows).
 - Industry history research done 00:04 (`archive-researcher`): proposed rows for six industries in [`docs/data/industry-history-research-2026-11-29.md`](../../docs/data/industry-history-research-2026-11-29.md), R3's input. Aristech: plasticizers on the island in every Aristech year; the acrylic sheet was cast at Florence, Kentucky, so `industry_notes.csv`'s line is company-level, not a different era.
+- #1462 (the plan's process docs) merged 00:11. #1466, this section's first push, opened 00:16 (docs-only).
+- R1: #1465 open, reviewed by its agent (7 findings, 5 fixed with tests, 2 nits left), head `83a844a8`; it lands after R0. Pi snapshot taken read-only 00:09 (116 locations, 72 shipments). Its agent checked findings itself, not through `finding-verifier`.
+- R6: stopped at its turn budget 00:14 with two local commits in `.claude/worktrees/agent-a27264c19b4880a81` (branch `agent/claude/dr-r6-locos`), blocked by the process budget (a new check step needs one out; process lines 97 over the cap). Resumed 00:17 to fold the car-roads check into the fleet-gallery step and carry the `SIDECAR_MASTERS` edit in `check_stamps.py` (shared file, cleared with hart-40).
+- R2a done 00:17: commit `27178ee` on branch `agent/claude/dr-r2a-routes` in the `sts-docker` clone at `<scratchpad>/dr-r2a-routes/sts-docker` (patch `r2a.patch` beside it), from submodule pointer `7040132`. Six routes, 15 new tests, full `tests/api` 162 OK on the 8981 sandbox; sandbox removed. Handed to hart-40 to push. Not done: `/code-review high` (the agent reviewed its own diff). Docker Desktop was stopped at the start; R2a started and quit it, so UAT's containers stay stopped as they were.
+- R6 after the fold (00:18): uncommitted in its worktree, 20 process lines over the cap (main sits 5 under it). It ships after R0, whose cut clears the cap: merge main, `make ready` with the 11 paths `git status --short` shows, then review. Its PR body draft still describes the removed `car-roads` step.
+- R9 report started 00:15 (`schematic-builder`, `agent/claude/dr-r9-mast-names`); R11 sample started 00:20 (`tool-fixer`, `agent/claude/dr-r11-lcos-sample`; its PR stays open for the owner).
+- R0 #1467 (hart-40's `tool-fixer`): reviewed 00:27 at high, 7 findings through `finding-verifier`; 4 confirmed and a doc fix sent back as one fix brief (the important one: `land-events` compares clock times with no date, so a wave past midnight loses events); `drop_stale` finding WRONG; the old land lock removal stands (owner, 00:25). It lands alone, then R1 (#1465) and R6.
+- R2a review: sts-docker #23 at high, 6 findings; the retire race and the shipment-retire 0 case confirmed, the station null plausible; fixes plus ruling 18 (admin role) going into one commit on the clone's branch. Left as follow-ups: the ORDER BY int concatenation, the `agent/` plugin docs and MCP tools for the new routes, shipment code PATCH checks (pre-existing).
+- Mac JMRI lock (hart-40, 00:31): before R8 or any lane starts `make panelpro-test` or any JMRI, CATS or PanelPro process on the Mac, ask hart-40 first (hart-55's owner-approved GUI twin run). `make panels CHECK=1` is fine.
+- R10 schematic part: #1469 open 00:30, head `c7198f3d`, remote ALL PASSED (log `~/hart/.cache/hart/remote-logs/agent_claude_dr-r10-schematic-62a2c1eb93-20261129-001920-10019.log`), `make panels CHECK=1` all current, approval fingerprints match. Its agent did not review; coordinator review (medium) running. `make twin` (about an hour) not run: `make ready` says the wiring change needs it before the signals are relied on. R10 site part started 00:31 (`site-builder`, `agent/claude/dr-r10-site`).
+- #1469 review follow-ups (not fixed): `test_wiring` asserts exactly 30 rows with their own id, so a new row breaks it; a `stations.csv` without `station_id` blames `sheets.csv` in its error; button ids are not checked against the switch number in their label (pre-existing).
+- R11 sample: #1470 open as a draft 00:33, head `e4792c78`; it waits for the owner (Morning list 7). Its agent did not review the builder script (`tools/wiring/build_lcos_node_sample.py`, 8 tests).
+- R10 site part: #1471 (draft) 00:34, head `122873b8`; label text only (15 rows), reviewed by reading the diff (no code changed). The claim was refused: `orient.py` wants the `Claimed:` line directly under `Status:`, and this page has the `Coordinator:` and `Dashboard:` lines there.
 - R2a started 00:07 (`general-purpose`, opus): an `sts-docker` clone in the scratchpad, sandbox 8981 only; it hands hart-40 a branch or patch.
+
+### Coordinator 2 (2026-11-29 00:35 to 01:10)
+
+- Merged: #1465 R1, #1471 R10 site, #1472 hand-off 1, #1467 R0. Sent to land: #1475 R5 (head `46b454b7`; review 8 findings through `finding-verifier`, 6 fixed with tests, 2 wrong).
+- R2a: sts-docker #23 at `3f8129cc` (Morning list 1). The fix check found the retire race, the unknown-id 404, the station null and admin on all six routes fixed; no test of the race itself. Follow-ups: the ORDER BY int concatenation, the `agent/` plugin docs and MCP tools for the new routes, shipment-code PATCH checks (pre-existing), `sts-plugins` location refs not checked.
+- R5 scope (hart-40, about 00:50): only what WB-001 alone uses was archived (the spot-deck step of `make waybills` is off). The rule CSVs, `waybill_data`, `waybill_deck`, `waybill_sheet`, the generator and the template stay until R4. Left: `HART_CC_Waybill_Inventory.json` not updated; `--record` not run on the real file; `make waybills` assumes `ops/hart-ops/.venv`; `wiki/pipelines/waybills.md` does not say that empty-car orders and shipments missing from STS are skipped.
+- R8 #1474: `interlockings.csv` gets a cp:plane row (Switch 5), ADR-024 updated, `make panels` byte-identical, fingerprints match. Skipped: `panelpro-test`, `make twin`. `www/data/crew.json` line 1391 still says "Switches 1, 3 and 5" (R4 owns `crew.json`).
+- Land order: R8, R9, R6, R2 (R6 before R2: both edit `check_stamps.py`; hart-40 merges main into R2 before its land).
+
+### Coordinator 3 (2026-11-29 from 01:10)
+
+- 01:09 took over the lanes; the sampler restarted under this coordinator (the old one was stopped by its PID). R0b held for a slot: 15 Claude processes and Mac load 10 of 8 at the start.
+- R4's brief adds: move the operator sheet's commodities to the R2 masters; then archive what R5 left (the WB-001 rule CSVs, `waybill_data`, `waybill_deck`, `waybill_sheet`, the generator and the template); update `tools/hartlib/src/hartlib/waybills.py`, its test and the `check_stamps.py` lists; fix `www/data/crew.json` line 1391.
+- Next after R2 lands: R2b (`data-lane`, opus), then R3, then R4.
 
 ## Not checked
 

@@ -22,7 +22,6 @@ class CarRow(TypedDict, total=False):
     crop_status: str
     duplicate_of: str
     reporting_marks: str
-    road_name: str
     road_number: str
     full_name: str
     car_type: str

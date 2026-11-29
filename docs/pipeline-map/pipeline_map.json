@@ -1584,7 +1584,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "layout",
-   "desc": "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.devices check validates the master and public names.",
+   "desc": "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.devices check validates the master and public names, and holds every mast name (retired ones too) to the lever plan (hartlib.level_masts; python3 -m hartlib.level_masts writes docs/jmri/MAST_NAMES.md).",
    "path": "tools/hartlib/src/hartlib/devices.py",
    "gen": "manifest"
   },
@@ -2207,8 +2207,26 @@
    "kind": "generator",
    "status": "live",
    "domain": "ops",
-   "desc": "Builds CC/waybill label documents using operator logos.",
+   "desc": "Builds HART-CCWB-001 label documents from STS shipments (API, the Pi by default) and operator logos; --shipments picks codes, --to-print the session's shortfall (make waybills).",
    "path": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py"
+  },
+  {
+   "id": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "label": "cc_waybill_api.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "ops",
+   "path": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "desc": "Reads STS shipments, locations and car orders (GET only) for the CC/WB labels; counts the waybills to print against the inventory."
+  },
+  {
+   "id": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "label": "HART_CC_Waybill_Inventory.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "path": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "desc": "CC/WB label pairs on hand per shipment code; make waybills reads it, --record adds printed pairs."
   },
   {
    "id": "ops/hart-ops/card_pipeline/generate_waybill_cards.py",
@@ -2504,7 +2522,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "ops",
-   "desc": "make waybills: runs card template and spot waybill generators (GENERATE_ALL_CARDS=1 adds full fleet).",
+   "desc": "Regenerates the blank equipment-card template (GENERATE_ALL_CARDS=1 adds the full fleet deck); make waybills no longer runs it.",
    "path": "ops/packages/car-cards/run_generate_print.sh"
   },
   {
@@ -4671,7 +4689,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "website",
-   "desc": "Checks the public rolling-stock gallery fleet-gallery.json against the car master image_metadata.csv and the loco master locos.csv: each item is a master row with its number and type, album counts match, and every photographed row is shown (ADR-039).",
+   "desc": "Checks the public rolling-stock gallery fleet-gallery.json against the car master image_metadata.csv and the loco master locos.csv: each item is a master row with its number and type, album counts match, and every photographed row is shown (ADR-039); and that each car's roster_road is roads.csv's code for its painted marks.",
    "path": "tools/ops/check_fleet_gallery.py",
    "gen": "manifest"
   },
@@ -6777,12 +6795,30 @@
    "path": "tools/agent/report_cards_page.py"
   },
   {
+   "id": "tools/agent/worktree_setup.py",
+   "label": "worktree_setup.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "agents",
+   "desc": "The steps make wt runs in a new worktree that need nothing from git: build wiki/STATUS.md and set the pipeline map's merge drivers.",
+   "path": "tools/agent/worktree_setup.py"
+  },
+  {
+   "id": "tools/ci/data_tests.py",
+   "label": "data_tests.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "extras",
+   "desc": "Runs the unit tests that read the structured data files a change touches (by this map's readers and the tests that name the file), so make ready stops on a pinned count before the push.",
+   "path": "tools/ci/data_tests.py"
+  },
+  {
    "id": "ops/hart-ops/sts/sts_snapshot.py",
    "label": "sts_snapshot.py",
    "kind": "generator",
    "status": "live",
    "domain": "ops",
-   "desc": "make sts-snapshot: GET-only pull of the live STS (locations, shipments, commodities, car codes, stations, jobs, pickup criteria, settings) through the sts-helpers client and sync_hart_seed_config.py's readers; make sts-compare: the snapshot against sts_locations.csv and sts_shipments.csv.",
+   "desc": "make sts-snapshot: GET-only pull of the live STS (locations, shipments, commodities, car codes, stations, jobs, pickup criteria, settings) through the sts-helpers client and sync_hart_seed_config.py's readers; make sts-compare: the snapshot against the masters sts_locations.csv, sts_shipments.csv, sts_stations.csv and sts_jobs.csv.",
    "path": "ops/hart-ops/sts/sts_snapshot.py"
   },
   {
@@ -6793,6 +6829,42 @@
    "domain": "ops",
    "desc": "Built snapshot of the live STS, one JSON file per kind and meta.json; never edited by hand.",
    "path": "ops/hart-ops/data/sts_snapshot"
+  },
+  {
+   "id": "ops/hart-ops/data/sts_locations.csv",
+   "label": "sts_locations.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "desc": "STS-shaped master of STS locations by code: station, track, spot, printed name, colour (data review R2; seeded from the snapshot).",
+   "path": "ops/hart-ops/data/sts_locations.csv"
+  },
+  {
+   "id": "ops/hart-ops/data/sts_shipments.csv",
+   "label": "sts_shipments.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "desc": "STS-shaped master of STS shipments by code, interchange included: from and to, commodity, car code, intervals and amounts (data review R2).",
+   "path": "ops/hart-ops/data/sts_shipments.csv"
+  },
+  {
+   "id": "ops/hart-ops/data/sts_stations.csv",
+   "label": "sts_stations.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "desc": "STS-shaped master of STS stations by name, with the station instructions (data review R2).",
+   "path": "ops/hart-ops/data/sts_stations.csv"
+  },
+  {
+   "id": "ops/hart-ops/data/sts_jobs.csv",
+   "label": "sts_jobs.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "desc": "The job descriptions STS shows, by job name (a train symbol) (data review R2).",
+   "path": "ops/hart-ops/data/sts_jobs.csv"
   },
   {
    "id": ".claude/agents/archive-researcher.md",
@@ -8942,10 +9014,6 @@
   },
   {
    "from": "ops/hart-ops/data/HART_Spot_Waybills.csv",
-   "to": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py"
-  },
-  {
-   "from": "ops/hart-ops/data/HART_Spot_Waybills.csv",
    "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
   },
   {
@@ -9122,11 +9190,7 @@
   {
    "from": "ops/packages/car-cards/run_generate_print.sh",
    "to": "ops/hart-ops/card_pipeline/generate_card_template.py",
-   "label": "make waybills"
-  },
-  {
-   "from": "ops/packages/car-cards/run_generate_print.sh",
-   "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
+   "label": "runs"
   },
   {
    "from": "ops/station_maps/maps",
@@ -10827,6 +10891,12 @@
    "gen": "manifest"
   },
   {
+   "from": "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv",
+   "to": "tools/hartlib/src/hartlib/devices.py",
+   "label": "retired mast names, via hartlib.hand_lists",
+   "gen": "manifest"
+  },
+  {
    "from": "jmri/layouts/hart/data/devices_generated.csv",
    "to": "tools/mqtt-mimic/lcos_mqtt_mimic.py"
   },
@@ -12006,7 +12076,7 @@
   {
    "from": "ops/hart-ops/data/locos.csv",
    "to": "tools/ops/check_data.py",
-   "label": "rules",
+   "label": "rules; trains.csv engine and loco_queue.csv refer to it",
    "side": "check",
    "gen": "manifest"
   },
@@ -12153,7 +12223,7 @@
   {
    "from": "jmri/layouts/hart/data/native_sml_qa.csv",
    "to": "tools/ops/check_data.py",
-   "label": "rules; refers to the device master and masts.csv",
+   "label": "rules; refers to the device master",
    "side": "check",
    "gen": "manifest"
   },
@@ -12179,6 +12249,27 @@
    "gen": "manifest"
   },
   {
+   "from": "ops/hart-ops/data/image_metadata.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules; car_queue.csv refers to it",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/car_queue.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/loco_queue.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
    "from": "jmri/layouts/hart/data/schematic/sheets.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules",
@@ -12189,6 +12280,34 @@
    "from": "jmri/layouts/hart/data/wiring.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_stations.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules; sts_locations.csv station_name refers to it",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_locations.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules; sts_shipments.csv locations refer to it",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_shipments.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_jobs.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules; refers to trains.csv",
    "side": "check",
    "gen": "manifest"
   },
@@ -14655,6 +14774,13 @@
    "gen": "manifest"
   },
   {
+   "from": "ops/hart-ops/data/roads.csv",
+   "to": "tools/ops/check_fleet_gallery.py",
+   "label": "car roads",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
    "from": "www/scripts/archive_catalogue.csv",
    "to": "www/scripts/archive_catalogue.py",
    "label": "master",
@@ -15806,6 +15932,31 @@
    "label": "twin note"
   },
   {
+   "from": "tools/agent/worktrees.py",
+   "to": "tools/agent/worktree_setup.py",
+   "label": "imports"
+  },
+  {
+   "from": "tools/agent/worktree_setup.py",
+   "to": "tools/ops/status_counts.py",
+   "label": "runs (new worktree)"
+  },
+  {
+   "from": "tools/agent/worktree_setup.py",
+   "to": "tools/ops/merge_pipeline_map.py",
+   "label": "runs --install"
+  },
+  {
+   "from": "docs/pipeline-map/pipeline_map.json",
+   "to": "tools/ci/data_tests.py",
+   "label": "structured boxes, readers"
+  },
+  {
+   "from": "tools/ci/data_tests.py",
+   "to": "tools/agent/ready.py",
+   "label": "data tests step"
+  },
+  {
    "from": "ext:sts-live",
    "to": "ops/hart-ops/sts/sts_snapshot.py",
    "label": "pull: GET only"
@@ -15824,6 +15975,41 @@
    "from": "ops/hart-ops/data/sts_snapshot",
    "to": "ops/hart-ops/sts/sts_snapshot.py",
    "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_locations.csv",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_shipments.csv",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_stations.csv",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_jobs.csv",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "to": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py",
+   "label": "shipments"
+  },
+  {
+   "from": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "to": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "label": "pairs on hand"
+  },
+  {
+   "from": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py",
+   "to": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "label": "--record"
   },
   {
    "from": ".claude/agents/archive-researcher.md",

@@ -129,14 +129,14 @@ sts-pull:  ## Copy the live STS backups and a database dump off the Pi
 sts-snapshot:  ## Read the live STS (GET only) into ops/hart-ops/data/sts_snapshot/ (STS_API_URL overrides the Pi; HART_STS_HELPERS names sts-helpers)
 	STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" python3 ops/hart-ops/sts/sts_snapshot.py pull
 
-sts-compare:  ## After a session: the STS snapshot against the masters sts_locations.csv and sts_shipments.csv
+sts-compare:  ## After a session: the STS snapshot against the masters sts_locations.csv, sts_shipments.csv, sts_stations.csv and sts_jobs.csv
 	python3 ops/hart-ops/sts/sts_snapshot.py compare
 
 publications:  ## Regenerate docs/ops from hart-ops
 	./tools/ops/rebuild_publications.sh
 
-waybills:  ## Regenerate the blank car-card template and the spot waybill deck
-	./ops/packages/car-cards/run_generate_print.sh
+waybills:  ## Waybills to print for the session: open STS car orders (Pi) less the pairs on hand, as HART-CCWB-001 labels (ARGS="--list-only", "--record", "--session N")
+	ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py --to-print $(ARGS)
 
 submodules:  ## Check out every external/ submodule at the commit hart records
 	git submodule update --init --recursive

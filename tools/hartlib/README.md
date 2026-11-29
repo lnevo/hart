@@ -232,6 +232,10 @@ anything else fails, and a `KNOWN` entry that no longer happens fails.
 
 ### `hartlib.devices`
 
+`python3 -m hartlib.devices check` also holds every mast name to the US&S lever plan (`hartlib.level_masts.name_breaks`: even
+levers, switch plus one, L west and R east, route letters only on a lever with two or more masts; a retired mast to
+its shape, even number and a name no live mast uses) and fails on a break; `python3 -m hartlib.level_masts` writes `docs/jmri/MAST_NAMES.md`.
+
 Tests and tools reach the devices files only through `hartlib.devices` (`MASTER_FILE`, `FIELD_FILE`,
 `master_path()`, `field_path()`, `load`, `index`, `field_index`, `write_field`), never by file name; the static check
 `tools/audit/check_devices_one_path.py` fails any tracked `.py` outside hartlib that names one or opens the master.
@@ -470,8 +474,9 @@ number from it.
 
 ### `hartlib.sml_qa`
 
-The native SML QA's steps, `jmri/layouts/hart/data/native_sml_qa.csv` (sidecar beside it): `read(path)` gives the
-`Step`s in run order (tag, description, `(mast, want)` checks, `Change`s before and after), and `drives(steps, rows)`
+The native SML QA's steps, `jmri/layouts/hart/data/native_sml_qa.csv` (sidecar beside it): `read(path, masters)` gives
+the `Step`s in run order (tag, description, `(mast, want)` checks, each mast keyed by its staging device ID in
+the file and given by the user name the device master holds for it, `Change`s before and after), and `drives(steps, rows)`
 the staging devices they drive, by device ID from the device master: each one's user name, LCOS MQTT address and, for
 a turnout, its feedback sensors' addresses from its `fb:<n>:N` and `fb:<n>:R` rows. `QAError` names the file and
 line, or the device. `tools/mqtt-mimic/qa/run_native_sml_qa.py` reads it; `--list` prints the steps and publishes

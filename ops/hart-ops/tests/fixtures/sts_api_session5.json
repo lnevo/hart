@@ -1,0 +1,302 @@
+{
+ "_source": "ops/hart-ops/data/sts_snapshot (pull of 2026-11-29T05:09:25Z), cut to the 7 shipments of docs/print/waybills/HART_CC_Waybill_Labels_Session5_Missing.docx, in the shape GET returns",
+ "/shipments": [
+  {
+   "id": 6,
+   "code": "ARIS-CHEM-IN-DOW-STY",
+   "description": "Dow Chemical (Midland, MI) to Aristech Plastics",
+   "commodity_id": 33,
+   "car_code_id": 10,
+   "loading_location_id": 13,
+   "unloading_location_id": 107,
+   "special_instructions": "",
+   "remarks": ""
+  },
+  {
+   "id": 8,
+   "code": "ARIS-RESIN-OUT-OI-TOLEDO",
+   "description": "Aristech Plastics to Owens-Illinois (Toledo, OH)",
+   "commodity_id": 23,
+   "car_code_id": 5,
+   "loading_location_id": 109,
+   "unloading_location_id": 52,
+   "special_instructions": "",
+   "remarks": ""
+  },
+  {
+   "id": 10,
+   "code": "STUK-STEEL-IN-METAL-SVC",
+   "description": "Metal Service Co. (Apollo, PA) to A Stucki Co",
+   "commodity_id": 29,
+   "car_code_id": 5,
+   "loading_location_id": 20,
+   "unloading_location_id": 105,
+   "special_instructions": "",
+   "remarks": ""
+  },
+  {
+   "id": 18,
+   "code": "STUK-COILS-OUT-RYERSON",
+   "description": "A Stucki Co to Ryerson Steel Service",
+   "commodity_id": 31,
+   "car_code_id": 6,
+   "loading_location_id": 106,
+   "unloading_location_id": 30,
+   "special_instructions": "",
+   "remarks": ""
+  },
+  {
+   "id": 30,
+   "code": "KOSM-CEMENT-IN-KOSMOS",
+   "description": "Kosmos Cement (Canton, OH) to Kosmos Cement",
+   "commodity_id": 5,
+   "car_code_id": 7,
+   "loading_location_id": 41,
+   "unloading_location_id": 115,
+   "special_instructions": "",
+   "remarks": ""
+  },
+  {
+   "id": 31,
+   "code": "KOSM-CEMENT-IN-MEDUSA",
+   "description": "Medusa Cement (Charlevoix, MI) to Kosmos Cement",
+   "commodity_id": 5,
+   "car_code_id": 7,
+   "loading_location_id": 19,
+   "unloading_location_id": 115,
+   "special_instructions": "",
+   "remarks": ""
+  },
+  {
+   "id": 68,
+   "code": "COKE-USS-BULK",
+   "description": "Shenango Coke Works to U.S. Steel Edgar Thomson Works",
+   "commodity_id": 7,
+   "car_code_id": 3,
+   "loading_location_id": 6,
+   "unloading_location_id": 31,
+   "special_instructions": "Outgoing: weigh at scale; record gross wt.",
+   "remarks": ""
+  }
+ ],
+ "/locations": [
+  {
+   "id": 6,
+   "code": "SHEN-COKE-SHIPPING",
+   "station_id": 12,
+   "track": "OUTBOUND",
+   "spot": "OUT",
+   "rpt_station": "Neville Island",
+   "remarks": "Shenango Coke Works",
+   "color": "black"
+  },
+  {
+   "id": 13,
+   "code": "DOWCHEM-PHOA",
+   "station_id": 14,
+   "track": "Staging",
+   "spot": "IN",
+   "rpt_station": "Dow Chemical (Midland, MI)",
+   "remarks": "Dow Chemical",
+   "color": "mediumblue"
+  },
+  {
+   "id": 19,
+   "code": "MEDUSACE-CEMT",
+   "station_id": 14,
+   "track": "Staging",
+   "spot": "IN",
+   "rpt_station": "Medusa Cement (Charlevoix, MI)",
+   "remarks": "Medusa Cement",
+   "color": "mediumblue"
+  },
+  {
+   "id": 20,
+   "code": "METALSVC-STEL",
+   "station_id": 14,
+   "track": "Staging",
+   "spot": "IN",
+   "rpt_station": "Metal Service Co. (Apollo, PA)",
+   "remarks": "Metal Service Co.",
+   "color": "mediumblue"
+  },
+  {
+   "id": 30,
+   "code": "RYERSON-STG-OUT",
+   "station_id": 14,
+   "track": "Staging",
+   "spot": "OUT",
+   "rpt_station": "Ryerson Steel Service",
+   "remarks": "Ryerson Steel Service",
+   "color": "mediumblue"
+  },
+  {
+   "id": 31,
+   "code": "USSTEELE-COKE",
+   "station_id": 14,
+   "track": "Staging",
+   "spot": "OUT",
+   "rpt_station": "U.S. Steel Edgar Thomson Works",
+   "remarks": "U.S. Steel Edgar Thomson Works",
+   "color": "mediumblue"
+  },
+  {
+   "id": 41,
+   "code": "KOSMOSCE-CEMT",
+   "station_id": 15,
+   "track": "Staging",
+   "spot": "IN",
+   "rpt_station": "Kosmos Cement (Canton, OH)",
+   "remarks": "Kosmos Cement",
+   "color": "orange"
+  },
+  {
+   "id": 52,
+   "code": "OWENSTOL-PRES",
+   "station_id": 15,
+   "track": "Staging",
+   "spot": "OUT",
+   "rpt_station": "Owens-Illinois (Toledo, OH)",
+   "remarks": "Owens-Illinois",
+   "color": "orange"
+  },
+  {
+   "id": 105,
+   "code": "STUK-CRANE",
+   "station_id": 3,
+   "track": "IN/OUT",
+   "spot": "1",
+   "rpt_station": "A Stucki Co, Crane Track",
+   "remarks": "A Stucki Co",
+   "color": "green"
+  },
+  {
+   "id": 106,
+   "code": "STUK-TEAM",
+   "station_id": 3,
+   "track": "IN/OUT",
+   "spot": "2",
+   "rpt_station": "A Stucki Co, Team Track",
+   "remarks": "A Stucki Co",
+   "color": "green"
+  },
+  {
+   "id": 107,
+   "code": "ARIS-CHEMICAL",
+   "station_id": 3,
+   "track": "INBOUND",
+   "spot": "4-5",
+   "rpt_station": "Aristech Plastics, Chemical Unload",
+   "remarks": "Aristech Plastics",
+   "color": "yellow"
+  },
+  {
+   "id": 109,
+   "code": "ARIS-SHIPPING",
+   "station_id": 3,
+   "track": "OUTBOUND",
+   "spot": "6",
+   "rpt_station": "Aristech Plastics, Shipping Door",
+   "remarks": "Aristech Plastics",
+   "color": "yellow"
+  },
+  {
+   "id": 115,
+   "code": "KOSM-CEMENT",
+   "station_id": 3,
+   "track": "INBOUND",
+   "spot": "1-3",
+   "rpt_station": "Kosmos Cement, Cement Unload",
+   "remarks": "Kosmos Cement",
+   "color": "pink"
+  }
+ ],
+ "/stations": [
+  {
+   "id": 3,
+   "name": "Neville Island"
+  },
+  {
+   "id": 12,
+   "name": "Shenango Coke Works"
+  },
+  {
+   "id": 14,
+   "name": "Mckeesport-PA"
+  },
+  {
+   "id": 15,
+   "name": "McKees Rocks-PA"
+  }
+ ],
+ "/commodities": [
+  {
+   "id": 5,
+   "code": "CEMENT",
+   "description": "Cement",
+   "remarks": ""
+  },
+  {
+   "id": 7,
+   "code": "COKE",
+   "description": "Coke",
+   "remarks": ""
+  },
+  {
+   "id": 23,
+   "code": "PLASTICRESINS",
+   "description": "Plastic Resins",
+   "remarks": ""
+  },
+  {
+   "id": 29,
+   "code": "STEEL",
+   "description": "Steel",
+   "remarks": ""
+  },
+  {
+   "id": 31,
+   "code": "STEELCOILS",
+   "description": "General Freight",
+   "remarks": ""
+  },
+  {
+   "id": 33,
+   "code": "STYRENEMONOMER",
+   "description": "Process Chemicals",
+   "remarks": "HAZMAT: Class 3 Flammable liquid; UN2054; Placard Flammable; Do not hump; 1 spacer from loco/caboose/passenger"
+  }
+ ],
+ "/car-codes": [
+  {
+   "id": 3,
+   "code": "HM",
+   "description": "hopper, open top, twin hopper, gravity discharge inside rails",
+   "remarks": ""
+  },
+  {
+   "id": 5,
+   "code": "XM",
+   "description": "boxcar, general service",
+   "remarks": ""
+  },
+  {
+   "id": 6,
+   "code": "GA",
+   "description": "gondola, open top",
+   "remarks": ""
+  },
+  {
+   "id": 7,
+   "code": "HC",
+   "description": "hopper, covered, gravity discharge",
+   "remarks": ""
+  },
+  {
+   "id": 10,
+   "code": "TA",
+   "description": "tankcar, general service",
+   "remarks": ""
+  }
+ ]
+}

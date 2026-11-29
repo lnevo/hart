@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import subprocess
+import tempfile
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
@@ -73,6 +75,60 @@ class ScanTest(unittest.TestCase):
         with self.assertRaisesRegex(COV.CoverageError, r"tools/check.sh: tools/gone.py names no file in the checkout.*"
                                                        r"fix the path in tools/check.sh"):
             scan({"tools/check.sh": "python3 tools/gone.py\n"})
+
+    def test_the_files_own_folder_and_a_sourced_files_variables_are_followed(self) -> None:
+        """gate.sh runs "$DEPLOY_STEPS_DIR/ci_pass.py", a folder its sourced common.sh sets from BASH_SOURCE."""
+        common = 'STEPS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"\nTOP="$(cd "$STEPS/.." && pwd)"\n'
+        gate = 'source "$(dirname "${BASH_SOURCE[0]}")/one.sh"\npython3 "$STEPS/two.sh"\nbash "$TOP/tools/b.sh"\n'
+        scripts, _ = scan({"deploy/one.sh": common, "deploy/two.sh": gate}, ("deploy",))
+        self.assertEqual(scripts, {"deploy/one.sh": "deploy/two.sh", "deploy/two.sh": "deploy/two.sh",
+                                   "tools/b.sh": "deploy/two.sh"})
+        with self.assertRaisesRegex(COV.CoverageError, r"deploy/two.sh: \$STEPS/gone.py names no file"):
+            scan({"deploy/one.sh": common, "deploy/two.sh": gate + 'python3 "$STEPS/gone.py"\n'}, ("deploy",))
+
+    def test_variables_reach_through_two_levels_of_sourcing_in_any_order(self) -> None:
+        """Review finding: one.sh sources two.sh, which sources tools/b.sh, listed in that order."""
+        texts = {"deploy/one.sh": 'source "$ROOT/deploy/two.sh"\npython3 "$LIB/gone.py"\n',
+                 "deploy/two.sh": 'source "$ROOT/tools/b.sh"\n', "tools/b.sh": 'LIB="$ROOT/lib"\n'}
+        with self.assertRaisesRegex(COV.CoverageError, r"deploy/one.sh: \$LIB/gone.py names no file"):
+            scan(texts, ("deploy/one.sh", "deploy/two.sh", "tools/b.sh"))
+
+    def test_a_default_after_colon_dash_is_read(self) -> None:
+        with self.assertRaisesRegex(COV.CoverageError, r"\$ROOT/tools/gone.sh names no file"):
+            scan({"tools/check.sh": 'bash "${QUIT:-$ROOT/tools/gone.sh}"\n'})
+
+    def test_land_py_paths_are_read_and_its_docstring_too(self) -> None:
+        text = '"""Loads tools/a.py at the start."""\nTOOL = ROOT / "tools/b.sh"  # tools/gone.py in a comment\n'
+        scripts, _ = scan({"tools/a.py": text}, ("tools/a.py",))
+        self.assertEqual(set(scripts), {"tools/a.py", "tools/b.sh"})
+
+    def test_removing_a_file_a_deploy_step_calls_fails_the_check_in_a_temp_tree(self) -> None:
+        """A tracked file deleted from the checkout (not yet staged) is gone too: check() reads the disk."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            texts = {"tools/hosts/deploy/common.sh": 'DEPLOY_STEPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"\n',
+                     "tools/hosts/deploy/gate.sh": 'source "$(dirname "${BASH_SOURCE[0]}")/common.sh"\n'
+                                                   'python3 "$DEPLOY_STEPS_DIR/ci_pass.py" --commit x\n',
+                     "tools/hosts/deploy/ci_pass.py": "", "docs/map.json": "{}"}
+            texts |= {rel: "" for rel in COV.ENTRY_FILES if rel != "tools/hosts/deploy"}     # the other entry files
+            texts |= {f"{out}/x.xml": "" for out in COV.OUTPUT_ROOTS}
+            for rel, text in texts.items():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(text)
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            subprocess.run(["git", "-C", tmp, "add", "."], check=True)
+            graph = {"nodes": [{"id": d, "path": d} for d in ("tools", "www", "docs", *COV.OUTPUT_ROOTS)]}
+            build = mock.Mock(load=lambda _g: graph, GraphError=ValueError)
+            build.AGENT_DOCS.glob_files.return_value = []
+            with mock.patch.multiple(COV, ROOT=root, BUILD=build, FAMILIES={"tools": "scripts", "www": "the site"}):
+                self.assertEqual(COV.check(root / "docs/map.json"), [])
+                (root / "tools/hosts/deploy/ci_pass.py").unlink()
+                with self.assertRaisesRegex(COV.CoverageError, r"gate.sh: \$DEPLOY_STEPS_DIR/ci_pass.py names no file"):
+                    COV.check(root / "docs/map.json")
+                # review finding: a deleted entry file is named, not skipped with the calls it made
+                (root / "tools/hosts/deploy/gate.sh").unlink()
+                with self.assertRaisesRegex(COV.CoverageError, r"^tools/hosts/deploy/gate.sh is in git but not on disk"):
+                    COV.check(root / "docs/map.json")
 
     def test_unreadable_entry_file_is_a_clear_error(self) -> None:
         """Review finding: a tracked entry file deleted from the working tree is named, not a traceback."""

@@ -95,7 +95,7 @@ class NameOnceTest(unittest.TestCase):
     def test_the_repo_lists_pass(self):
         t = places.table()                   # raises on a name given twice
         shared = sorted(n for n in t.by_name if sum(1 for v in t.by_id.values() if v == n) > 1)
-        self.assertEqual(shared, ["Barn", "Brick", "East End", "Princess"])     # the four staging interlockings
+        self.assertEqual(shared, ["Barn", "Brick", "East End", "Plane", "Princess"])   # the five staging interlockings
         for name in shared:
             ids = sorted(i for i, v in t.by_id.items() if v == name)
             self.assertEqual([i.split(":")[0] for i in ids], ["cp", "st"], name)
@@ -236,7 +236,7 @@ class SwitchPlaceTest(unittest.TestCase):
     def test_a_switch_in_two_stations_takes_its_desk_area(self):
         self.assertEqual(places.switch_place(1, 3), "st:brick")            # also in West Yard, of the Brick area
         self.assertEqual(places.switch_place("1", "9"), "st:engine-house")  # also in Barn; a desk area of its own
-        self.assertEqual(places.switch_place("1", "5"), "st:plane")         # staging's interlocking Brick has it
+        self.assertEqual(places.switch_place("1", "5"), "st:plane")         # staging's interlocking Plane has it
         self.assertEqual(places.switch_place("2", "101"), "")               # a local switch
 
     def test_a_copy_of_the_lists_names_its_own_turnouts(self):

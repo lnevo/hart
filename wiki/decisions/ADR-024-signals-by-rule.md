@@ -31,7 +31,7 @@ One mast process places every mast on every level (owner, 2026-11-20). The rules
 **Interlockings**
 - One file for every level since 2026-11-20: `interlockings.csv` (level, interlocking, switches, area, notes; `area` is the LCOS node area of a main or upper interlocking, blank on staging).
 - Main and upper: their control points (the level 2 and 3 rows). CP 107 now holds 107, 109, 111, 117 and 119, because the track between 107 and 109 is shorter than a train. CP 123 and CP 127 (CP 125 and CP 129 before the 2026-11-19 renumber) stay separate.
-- Staging: the level 1 rows: Brick (1, 3, 5), Barn (7), East End (23, 31, 33) and Princess (35, 37, 39). Staging's `control_points` stay the stations, because the station sheets' brackets and the panel gantries are drawn from them.
+- Staging: the level 1 rows: Brick (1, 3), Plane (5), Barn (7), East End (23, 31, 33) and Princess (35, 37, 39). Brick and Plane are two interlockings since 2026-11-29 (owner, data review ruling 10): Masts 2R and 6R are the home signals at the two ends of Track Brick-Plane, which holds a train. This replaces the 2026-11-19 ruling that 1, 3 and 5 are one interlocking. The masts, their heads and the Signal Mast Logic came out of `make panels` unchanged. Staging's `control_points` stay the stations, because the station sheets' brackets and the panel gantries are drawn from them.
 
 **Intermediate (APB) signals**
 - A pair at the block boundary of running track where both blocks can hold a train, with at least one end of the track in an interlocking (one rule for every level since 2026-11-20). West is toward the lower milepost; on a balloon loop the eastbound mast faces Loop 1.

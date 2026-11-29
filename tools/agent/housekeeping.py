@@ -14,7 +14,8 @@
    the sweep's own rule. A Claude Code agent worktree (worktree_busy.is_agent_lock) is left to the sweep's rule even
    under a live lock: the sweep removes it once its PR is merged, it is clean and nothing runs in it, and keeps it
    otherwise. The sweep also keeps any worktree a live process or land ticket uses (worktree_busy.py). The sweep never removes the main checkout or a worktree with changes, and keeps a
-   just-merged one for its 30-minute grace (a later hourly run takes it).
+   just-merged one for its 30-minute grace (a later hourly run takes it), except the one a land just merged with
+   main green, when it is unlocked and its commit is on origin/main (after_land's `landed`).
 2. `tools/agent/progress_prune.py`.
 3. The branch prune: `git fetch -q origin main` (it moves only origin/main), then `git branch -d` for each local
    branch that `git for-each-ref --merged origin/main` lists, except main and any branch checked out in a worktree.
@@ -113,26 +114,32 @@ def step(name: str, cmd: list[str], root: Path, timeout: float, run: Run) -> tup
     return True, [f"{name}: {len(lines)} line(s)", *lines]
 
 
-def tidy(root: Path, dry_run: bool, run: Run = run_cmd) -> tuple[bool, list[str]]:
-    """Steps 1 and 2 of `run`: the sweep (locked worktrees kept) and the progress prune."""
+def tidy(root: Path, dry_run: bool, run: Run = run_cmd, landed: str = "") -> tuple[bool, list[str]]:
+    """Steps 1 and 2 of `run`: the sweep (locked worktrees kept; `landed`: worktrees.py sweep --landed) and the
+    progress prune."""
     try:
         keep = locked_paths(root)
     except GitCommandError as err:
         return False, [f"worktree sweep: not run, the worktrees cannot be listed: {err}"]
     extra = ["--dry-run"] if dry_run else []
-    ok1, swept = step("worktree sweep", sweep_command(root, keep) + extra, root, SWEEP_TIMEOUT, run)
+    landing = ["--landed", landed] if landed else []
+    ok1, swept = step("worktree sweep", sweep_command(root, keep) + extra + landing, root, SWEEP_TIMEOUT, run)
+    if not dry_run:     # the claim lines of worktrees the sweep removed, or that were gone before
+        swept += step("stale claims", [sys.executable, str(root / "tools/ops/orient.py"), "drop-stale"], root,
+                      GIT_TIMEOUT, run)[1]
     ok2, pruned = step("progress prune", [sys.executable, str(root / "tools/agent/progress_prune.py"), *extra],
                        root, PRUNE_TIMEOUT, run)
     return ok1 and ok2, swept + pruned
 
 
-def after_land(root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK) -> list[str]:
-    """The land job's housekeeping after a merge: the sweep and the progress prune, as lines; never raises."""
+def after_land(root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed: str = "") -> list[str]:
+    """The land job's housekeeping after a merge: the sweep and the progress prune, as lines; never raises.
+    `landed` is the merged branch once main's push run is green: its worktree goes without the grace wait."""
     try:
         with held(lock) as got:
             if not got:
                 return ["housekeeping: another run holds the lock; the hourly run takes the rest"]
-            return ["housekeeping after the merge:", *tidy(root, False, run)[1]]
+            return ["housekeeping after the merge:", *tidy(root, False, run, landed)[1]]
     except Exception as err:  # the merge stands whatever happens here
         return [f"housekeeping after the merge not run ({type(err).__name__}: {err})"]
 

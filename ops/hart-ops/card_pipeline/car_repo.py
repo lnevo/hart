@@ -175,7 +175,6 @@ def finish_row(row: CarRow, columns: list[str]) -> str:
     from build_merged_car_roster import default_weights
     from roster_id import assign_freight_roster_id
 
-    row["road_name"] = row.get("road_name") or row.get("reporting_marks", "")
     row["roster_id"] = ""
     row["roster_road"] = ""
     assign_freight_roster_id(as_fields(row))

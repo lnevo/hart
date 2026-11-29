@@ -251,6 +251,24 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("make sts-snapshot", err.getvalue())
 
+    def test_out_is_keyword_only(self):
+        """A stream passed fourth would be taken for the stations master; compare refuses it instead."""
+        with self.assertRaises(TypeError):
+            sts_snapshot.compare(self.snap, self.loc, self.ship, io.StringIO(), None, io.StringIO())
+
+    def test_stations_and_jobs_by_name(self):
+        (self.snap / "stations.json").write_text(json.dumps([{"name": "South Yard", "instructions": "Hub"}]))
+        (self.snap / "jobs.json").write_text(json.dumps([{"name": "D749", "description": "Turn"}]))
+        stations, jobs = self.tmp / "sts_stations.csv", self.tmp / "sts_jobs.csv"
+        write_csv(stations, ["name", "instructions"], [["South Yard", "Hub, changed"]])
+        write_csv(jobs, ["name", "description"], [["D749", "Turn"]])
+        out = io.StringIO()
+        code = sts_snapshot.compare(self.snap, self.loc, self.ship, stations, jobs, out=out)
+        self.assertEqual(code, 1)
+        self.assertIn("South Yard instructions: master 'Hub, changed', STS 'Hub'", out.getvalue())
+        self.assertIn("jobs: ", out.getvalue())
+        self.assertIn("agrees with the snapshot", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerate the blank equipment-card template and the spot waybill deck.
-# Run from anywhere: make waybills (GENERATE_ALL_CARDS=1 adds the full fleet deck).
+# Regenerate the blank equipment-card template (GENERATE_ALL_CARDS=1 adds the full fleet deck).
+# Run from anywhere. The spot waybill deck (HART-WB-001) is retired; make waybills prints CCWB-001 labels.
 set -euo pipefail
 
 PKG="$(cd "$(dirname "$0")" && pwd)"
@@ -21,9 +21,6 @@ fi
 
 echo "=== equipment card template ==="
 .venv/bin/python card_pipeline/generate_card_template.py
-
-echo "=== spot waybills ==="
-.venv/bin/python card_pipeline/generate_waybill_cards.py
 
 if [[ "${GENERATE_ALL_CARDS:-0}" == "1" ]]; then
   echo "=== full fleet (large) ==="

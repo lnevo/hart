@@ -19,13 +19,15 @@ Each step stops the run with a message when it fails:
    conflict aborts the merge and stops.
 4. After the merge (or none): regenerate the pipeline map, and the docs index when the branch changes docs/; then
    `manifest.py check` and `build_pipeline_map.py --check`.
-5. The ratchets without --update (check_mypy, check_habits, check_py_sizes, check_ruff) and `make static`.
+5. The ratchets without --update (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, and the
+   unit tests that read a changed data file (tools/ci/data_tests.py: by the pipeline map), which name each failure.
 6. Commit the regenerated outputs that changed, by name; push the branch to its own name on origin (`-u`, no force).
 7. The gate, said in one line. `make pr-kind`: docs or light skips the remote run. A full change runs
    `make remote CMD="./tools/check.sh"` only when a changed path feeds a check step that reads a private file
    (`changed_kind.py --git --private`: the AnyRail plan, which only the Mac and the remote box have), or with
    REMOTE=1; the run waits for a free remote slot (tools/hosts/win_run.sh, the mac lock block), saves its whole
-   output in a log file named after the branch and head (LOG_DIR) and must end ALL PASSED. Any other full change
+   output in a log file named after the branch and head (LOG_DIR) and must end ALL PASSED; a failure's message names
+   the failed jobs, that log and the remote log win_run.sh printed, and no PR opens. Any other full change
    skips it: GitHub's check is the gate, and the PR opens as a draft that `make land` marks ready once that check
    passed.
 8. Open the PR with TITLE (default: MSG's first line) and BODY or BODY_FILE plus the attribution footer. When the
@@ -108,6 +110,7 @@ CHECKS = (
     Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
     Step("make static", ("make", "static")),
 )
+DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))   # unit tests, after the checks
 
 
 @dataclass(frozen=True)
@@ -194,6 +197,7 @@ class Tools:
     private_gate: Callable[[Path], str] = default_private_gate
     regenerate: Sequence[Step] = REGENERATE
     checks: Sequence[Step] = CHECKS
+    data_tests: Sequence[Step] = (DATA_TESTS,)
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
 
@@ -445,7 +449,10 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
     code = tools.remote(repo, log)
     text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
     if code != 0 or PASS_LINE not in (line.strip() for line in text.splitlines()):
-        raise ReadyError(f"the remote run did not end {PASS_LINE} (exit {code}); log: {log}")
+        failed = dict.fromkeys(m[1] for m in re.finditer(r"^--- (.+?) FAILED", text, re.M))
+        far = next((line[5:] for line in reversed(text.splitlines()) if line.startswith("log: ")), "(none printed)")
+        raise ReadyError(f"the remote run did not end {PASS_LINE} (exit {code}); failed jobs: "
+                         f"{', '.join(failed) or 'none named'}; log: {log}; remote log: {far}")
     return log
 
 
@@ -561,6 +568,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
     outputs = run_steps(repo, tools.regenerate, touched, say)
     run_steps(repo, tools.checks, touched, say)
+    run_steps(repo, tools.data_tests, touched, say)
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
     if changed:
         commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)

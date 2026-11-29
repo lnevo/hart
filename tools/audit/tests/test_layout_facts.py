@@ -206,6 +206,8 @@ class LayoutFactsTest(unittest.TestCase):
         data = self.data_copy()
         stations = data / "schematic" / "stations.csv"
         stations.write_text(stations.read_text().replace("1,Plane,5,", "2,Plane,5,"))
+        cps = data / "schematic" / "interlockings.csv"  # interlocking Plane may share its name only on its own level
+        cps.write_text("".join(x for x in cps.read_text().splitlines(True) if not x.startswith("cp:plane,")))
         out = self.failures(data=data)
         self.assertIn("Switch 5: switches.csv level 1, stations.csv puts Plane on level 2", out)
         self.assertIn("OS Switch 5: is in Plane (level 2), its switches in switches.csv say level 1", out)
