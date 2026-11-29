@@ -32,7 +32,6 @@ device_map_level_masts.plan_rows); build_masts.py writes masts.csv, every level,
 """
 from __future__ import annotations
 
-import re
 import sys
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
