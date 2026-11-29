@@ -496,7 +496,7 @@ def _expand(text: str, depth: int, rough: bool, from_input: bool = False,
     else:
         parts, subs = scanner.scan()
     top = depth == 0 and not rough
-    blocks = _blocks(parts) if top else [(0, ())] * len(parts)
+    blocks: list[tuple[int, tuple[Loop, ...]]] = _blocks(parts) if top else [(0, ())] * len(parts)
     lasting = _lasting(parts, blocks) if top else {}
     found: list[SimpleCommand] = []
     index = {id(part): k for k, part in enumerate(parts)}
@@ -505,11 +505,8 @@ def _expand(text: str, depth: int, rough: bool, from_input: bool = False,
         found += [replace(c, loops=loops + c.loops) for c in _expand(sub, depth + 1, rough)]
     for k, part in enumerate(parts):
         cmds = _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), depth, rough)
-        loops = blocks[k][1]
-        if k in lasting or loops:
-            sets = {"sets_if": True} if lasting.get(k) else {"sets_line": True} if k in lasting else {}
-            cmds = [replace(c, loops=loops, **sets) for c in cmds]
-        found += cmds
+        found += [replace(c, loops=blocks[k][1], sets_line=lasting.get(k) is False, sets_if=lasting.get(k) is True)
+                  for c in cmds]
     return found
 
 

@@ -330,8 +330,10 @@ def loop_values(command: str, cmd: SimpleCommand, values: Values) -> Values:
     """`values` with each `for` loop around `cmd` binding its name to its words (see the module text)."""
     scope = dict(values)
     for name, words in cmd.loops:
-        ok = words and named_once(command, name, options=True) and all(SAFE_VALUE.fullmatch(w) for w in words)
-        scope.update({name: words}) if ok else scope.pop(name, None)
+        if words and named_once(command, name, options=True) and all(SAFE_VALUE.fullmatch(w) for w in words):
+            scope[name] = words
+        else:
+            scope.pop(name, None)
     return scope
 
 
