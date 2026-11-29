@@ -43,7 +43,7 @@ tools/env/hart.env
 /www/data/layout-index.json
 /www/data/layout-index-cats.json
 /www/data/wiring-inventory.json
-# The status page, built from wiki/status/ by make status and the session-start hook (ADR-038)
+# The retired status page (ADR-038, superseded 2026-11-29): old built copies stay out of git
 /wiki/STATUS.md
 
 # STS runtime data

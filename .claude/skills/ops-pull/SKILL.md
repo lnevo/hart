@@ -20,7 +20,7 @@ A Pi deploy that finds changed Operations files runs this pull itself (after `pi
 
 1. `make ops-pull` (runs `tools/ops/pull_ops.sh`).
 2. The script copies these from `JMRI_UserFiles/operations` on the Pi into `jmri/layouts/hart/operations/`: `Operations.xml`, `OperationsCarRoster.xml`, `OperationsEngineRoster.xml`, `OperationsLocationRoster.xml`, `OperationsRouteRoster.xml`, `OperationsTrainRoster.xml`. It then writes `.deployed.sha256` on the Pi and prints `git status` for the folder.
-3. Review the diff. Settings "Add Operations to main menu" and "Close window on save" must stay true in `Operations.xml` (see `wiki/STATUS.md`).
+3. Review the diff. Settings "Add Operations to main menu" and "Close window on save" must stay true in `Operations.xml` (ADR-015).
 4. Commit the changed files by name. Deploy afterwards if the files should reach the other hosts (see the `deploy` skill).
 
 ## The DecoderPro roster: `make roster-pull`
@@ -42,4 +42,4 @@ A Pi deploy that finds a changed roster runs this pull itself (no PanelPro quit)
 ## Sources
 
 - `tools/ops/pull_ops.sh`, `tools/ops/pull_roster.sh`, the `ops-pull` and `roster-pull` targets in `Makefile`
-- `wiki/decisions/ADR-015-operations-files-in-repo.md`, the 2026-11-26 amendment of `wiki/decisions/ADR-039-data-masters-in-git.md`, `wiki/STATUS.md`
+- `wiki/decisions/ADR-015-operations-files-in-repo.md`, the 2026-11-26 amendment of `wiki/decisions/ADR-039-data-masters-in-git.md`

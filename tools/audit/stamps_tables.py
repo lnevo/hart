@@ -114,9 +114,8 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # (tools/ci/changed_kind.py) reads the pipeline map
     "unit-guards test_check_sh_tables": ("www/scripts/**/*", "www/assets/layout/*.png",
                                          "docs/pipeline-map/pipeline_map.json"),
-    # tools/ops/status_counts.py reads wiki/status/ (ADR-038); its git status only compares the tree before and after
     # the www/scripts table writers it runs are .py files
-    "unit-guards test_hart_tables_writers": ("wiki/status/**/*", "tools/ops/status_counts.py", "www/scripts/*.py"),
+    "unit-guards test_hart_tables_writers": ("www/scripts/*.py",),
     # it lists the STL folder to check every file there is classified
     "unit-guards test_helix_stl_index": ("www/scripts/*.py", "docs/benchwork/helix/stl/**/*"),
     # git ls-files "*.sh" "*.ps1" "*.py": those files anywhere in the checkout, nothing else
@@ -149,7 +148,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # it builds the committed map with both lanes, as test_agent_docs_map does
     "unit-guards test_map_lane": ("docs/pipeline-map/**/*", "www/scripts/**/*", "wiki/**/*", "docs/INDEX.md",
                                   "ops/hart-ops/AGENTS.md", ".gitmodules", *AGENT_DOCS),
-    # the agent-doc cells it checks are in the wiki (home.md, the decisions, pipelines, projects, STATUS.md)
+    # the agent-doc cells it checks are in the wiki (home.md, the decisions, pipelines, projects)
     # and check_agent_docs.py's PATTERNS hold .claude/**, the skills and subagents included
     "unit-guards test_agent_docs_cells": ("wiki/**/*", *AGENT_DOCS),
     # check_ai_speak.DEFAULT_GLOBS (a test keeps the two the same): it lists their folders and fails a glob that
@@ -158,9 +157,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
                                   "www/ap/*.html", "www/exam/index.html", "www/exam/run.html"),
     # check_public_text.py imports private_name from ops/hart-ops/card_pipeline (on sys.path)
     "unit-guards test_public_text": ("ops/hart-ops/card_pipeline/**/*",),
-    # both read the real wiki/status/ entries (ADR-038); test_status_merge also merges under .gitattributes
-    "unit-guards test_status_merge": ("wiki/status/**/*", "tools/ops/status_counts.py", ".gitattributes"),
-    "unit-guards test_status_counts": ("wiki/status/**/*", "tools/ops/status_counts.py"),
     # the merge drivers run under the repo's own .gitattributes in a scratch repo
     "unit-guards test_merge_pipeline_map": (".gitattributes",),
     "unit-guards test_portal_inputs": ("www/scripts/**/*",),
@@ -189,8 +185,9 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_pipeline_map_facets": ("docs/pipeline-map/pipeline_map.json", "docs/pipeline-map/timings.json"),
     "unit-guards test_pipeline_map_line": ("docs/pipeline-map/pipeline_map.json",),
     "unit-guards test_step_timings": ("docs/pipeline-map/timings.json",),
-    # its run of orient.py's short form on the checkout lists wiki/projects/ and reads each page's status
-    "unit-guards test_orient": ("wiki/projects/*.md",),
+    # its run of orient.py's short form on the checkout lists wiki/projects/ and reads each page's status, and the
+    # dashboard check reads the report cards' master beside them
+    "unit-guards test_orient": ("wiki/projects/*.md", "docs/report-cards/scores.json"),
     # it runs check_data_readers.py over every tracked .py (docs/, ops/ and www/ included)
     "unit-guards test_check_data_readers": ("**/*.py",),
     # the card pipeline's car tools and the host packages' files it compares with the hosts' copies

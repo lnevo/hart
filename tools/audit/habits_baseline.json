@@ -168,9 +168,6 @@
  "tools/jmri/mqtt_overlay/install_overlay.py": {
   "import-exit": 1
  },
- "tools/ops/status_counts.py": {
-  "dated-note": 1
- },
  "tools/schematic/build_staging_sets.py": {
   "dated-note": 2
  },

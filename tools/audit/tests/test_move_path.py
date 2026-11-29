@@ -30,7 +30,7 @@ FILES = {
     "docs/notes.md": "x.py is the script; helper.py too.\n",
     "docs/other.md": "index.py is another script.\n",
     "Makefile": "x:\n\tpython3 tools/a/x.py\n",
-    "wiki/STATUS_LOG.md": "Updated: tools/a/x.py was added.\n",
+    "archive/history/wiki/STATUS_LOG.md": "Updated: tools/a/x.py was added.\n",
     "archive/old.md": "tools/a/x.py, [x](../tools/a/x.py)\n",
 }
 
@@ -87,12 +87,12 @@ class MovePathTest(unittest.TestCase):
 
     def test_history_keeps_the_old_name_unless_asked(self) -> None:
         self.run_it("tools/a/x.py", "tools/b/y.py", "--apply")
-        self.assertEqual(FILES["wiki/STATUS_LOG.md"], self.read("wiki/STATUS_LOG.md"))
+        self.assertEqual(FILES["archive/history/wiki/STATUS_LOG.md"], self.read("archive/history/wiki/STATUS_LOG.md"))
         self.assertEqual(FILES["archive/old.md"], self.read("archive/old.md"))
 
     def test_history_is_rewritten_when_asked(self) -> None:
         self.run_it("tools/a/x.py", "tools/b/y.py", "--apply", "--include-history")
-        self.assertEqual("Updated: tools/b/y.py was added.\n", self.read("wiki/STATUS_LOG.md"))
+        self.assertEqual("Updated: tools/b/y.py was added.\n", self.read("archive/history/wiki/STATUS_LOG.md"))
         self.assertEqual("tools/b/y.py, [x](../tools/b/y.py)\n", self.read("archive/old.md"))
 
     def test_the_repo_root_lookup_follows_the_depth_and_others_are_reported(self) -> None:

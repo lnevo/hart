@@ -130,7 +130,7 @@ Live Digicon follows field feedback for most plants; Digicon `SELECTEDREPORT` an
 
 ### Load safety
 
-CATS is stock. A turnout report that arrives during panel load can kill `RREventManager`, which freezes occupancy until CATS restarts; see `wiki/STATUS.md`.
+CATS is stock. A turnout report that arrives during panel load can kill `RREventManager`, which freezes occupancy until CATS restarts (`requestLockClear`). Do not move turnouts while CATS starts; restart CATS if occupancy stops; after start use Appearance, Refresh Screen, never Refresh Layout.
 
 ---
 

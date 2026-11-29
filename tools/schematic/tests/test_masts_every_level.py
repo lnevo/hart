@@ -15,7 +15,7 @@ The rules the pins hold (ADR-024):
   two masts of one number and direction are lettered A and B in the plan order of the tracks they face
   (plan_tracks.letter_order), not by drawn row: Mast 210LA faces Track 209 Spur 1. Staging's 6L and 8R pairs keep
   their letters as owner names in the field file.
-wiki/STATUS_LOG.md records when each of these changed.
+archive/history/wiki/STATUS_LOG.md and git log record when each of these changed.
 """
 from __future__ import annotations
 

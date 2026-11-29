@@ -12,14 +12,14 @@ The `whats-left` skill reads this page and drops everything it excludes. Add a r
 | Warnings that come only from a parked element (launcher warnings on parked tables, refreshing `tables_parked.xml`, swapped USS icons, stale Digicon-era names in parked docs) | Do not fix or report as a finding; add to the unpark doc. | [`docs/parked/UNPARK.md`](../docs/parked/UNPARK.md) | 2026-11-21 |
 | Occupancy lamps and station clusters on the Layout Editor panel | Part of the parked Dispatcher. Never list lamp placement as a loose end; do not fix, test-pin or rework it. A lamp-offset check is skipped with that reason, not loosened. | `jmri/layouts/hart/parked/` | 2026-11-21 |
 | Five USS CTC redraw leftovers: masts 4RA, 4RB and 2L facing differently from the CATS desk; signal icons over the OS jewel edge at switches 7, 23a and 33; six pairs of touching jewels; the Windows apply skipping the Start Up retarget with a warning when no Python is found; the permission-mode notice | Accepted as they are. Never list as pending; revisit only if the owner raises one. | `FACING_EXCEPTIONS` in `test_ctc_signal_heads.py`; [`docs/parked/UNPARK.md`](../docs/parked/UNPARK.md) | 2026-11-11 |
-| The old Dispatcher "facing direction inverted" story | It was a wrong setting, not a stock bug or a mast issue. Keep it off the site and guides. | History only in [`STATUS_LOG.md`](STATUS_LOG.md) | 2026-11-12 |
+| The old Dispatcher "facing direction inverted" story | It was a wrong setting, not a stock bug or a mast issue. Keep it off the site and guides. | History only in [`STATUS_LOG.md`](../archive/history/wiki/STATUS_LOG.md) | 2026-11-12 |
 
 ## Owner decisions not to re-raise
 
 | Item | Rule | Recorded instead | Owner date |
 |------|------|------------------|------------|
 | New cars and locomotives to photograph or take in (intake) | Never list as outstanding or backlog; the owner starts intake when ready. | Runbook in [`pipelines/intake-stages.md`](pipelines/intake-stages.md) | 2026-11-09 |
-| Periodic LCOS subscription replay proposal (event 125) | Dropped. Never list or revive from old docs; check `STATUS_LOG.md` before moving old open items into live pages. | [`STATUS_LOG.md`](STATUS_LOG.md) | 2026-10-31 |
+| Periodic LCOS subscription replay proposal (event 125) | Dropped. Never list or revive from old docs; check the archived `STATUS_LOG.md` before moving old open items into live pages. | [`STATUS_LOG.md`](../archive/history/wiki/STATUS_LOG.md) | 2026-10-31 |
 | Camera car identification (OCR plus image comparison) | Written up, never a to-do. Pick up only when the owner raises it. | [`docs/ops/CAMERA_CAR_ID.md`](../docs/ops/CAMERA_CAR_ID.md) | 2026-11-16 |
 | Web server move leftovers: deleting the old server's final snapshot, the panel's own certificate, mail for one of the other hosted sites, a cloud budget alarm (names in the owner's private notes) | The move is closed. Never list these as pending; take one up only if the owner raises it. | private notes | 2026-11-23 |
 | JMRI 5.19.2 (the test release with the MQTT race fix) and removing the MQTT overlay | Never list as waiting or pending. The hosts move to the 5.20 production release, a while off; the overlay goes then. | [ADR-034](decisions/ADR-034-jmri-mqtt-race-overlay.md) | 2026-11-27 |
@@ -36,17 +36,17 @@ The `whats-left` skill reads this page and drops everything it excludes. Add a r
 | Helix-top intermediate signals (A75/B75) | Dropped; the home signals at 127 and 131 (129 and 135 before the 2026-11-19 renumber) govern the helix. Never list or re-propose them. | [ADR-024](decisions/ADR-024-signals-by-rule.md) (ADR-031 superseded) | 2026-11-19 |
 | The Main West turnback (AnyRail draft 3) | Dropped and its branch deleted. Never propose it again. | [ADR-026](decisions/ADR-026-anyrail-5-3c-master-plan.md) | 2026-11-20 |
 | Further Layout Editor text-size steps (condensed-font metrics, helix label size, step C3) | Dropped after step C1 and the 14 px station names shipped (#898). The topic is closed; never list or propose it. | None; not tracked | 2026-11-21 |
-| Stock JMRI and CATS operating risks (MQTT startup race, CATS load risk) | Leave out of any "what is pending" answer. They are standing notes, not open work. | Operating notes in [`status/current/`](status/current/) (`mqtt-startup-race.md`, `cats-load-risk.md`) | 2026-11-01 |
-| CPython repo tools in `jmri/layouts/hart/scripts/` beside the Jython scripts JMRI runs (19 of 39 files on 2026-11-23) | Leave them there; do not propose moving them. | Architecture review of 2026-11-23 (`wiki/STATUS_LOG.md`) | 2026-11-23 |
-| An audit that a Jython script never imports `hartlib` | Not needed; do not propose it. The rule stays in AGENTS.md and the scripts' comments. | Architecture review of 2026-11-23 (`wiki/STATUS_LOG.md`) | 2026-11-23 |
+| Stock JMRI and CATS operating risks (MQTT startup race, CATS load risk) | Leave out of any "what is pending" answer. They are standing notes, not open work. | [`MQTT_STARTUP_RACE.md`](../docs/jmri/MQTT_STARTUP_RACE.md); Load safety in [`HART_DIGICON_SYSTEM.md`](../docs/ctc/HART_DIGICON_SYSTEM.md) | 2026-11-01 |
+| CPython repo tools in `jmri/layouts/hart/scripts/` beside the Jython scripts JMRI runs (19 of 39 files on 2026-11-23) | Leave them there; do not propose moving them. | Architecture review of 2026-11-23 (`archive/history/wiki/STATUS_LOG.md`) | 2026-11-23 |
+| An audit that a Jython script never imports `hartlib` | Not needed; do not propose it. The rule stays in AGENTS.md and the scripts' comments. | Architecture review of 2026-11-23 (`archive/history/wiki/STATUS_LOG.md`) | 2026-11-23 |
 
 ## Future goals
 
 | Item | Rule | Recorded instead | Owner date |
 |------|------|------------------|------------|
-| Operations Pro build follow-up (R1-R8, plugin fixes P1-P19) | Side project. List only under future goals; do not raise R2 or the follow-up list in what's-next answers. | [`docs/ops/OPSPRO_FOLLOWUP.md`](../docs/ops/OPSPRO_FOLLOWUP.md); "Future goals" in [`status/future/`](status/future/) | 2026-11-21 |
-| LCOS bridge move to the Pi | Future goal, not next. | "Future goals" in [`status/future/`](status/future/) | 2026-11-21 |
-| Speed matching follow-ups (decoder read-back, loop 2 lap survey) | Future goal, not next. | "Future goals" in [`status/future/`](status/future/); [`projects/speedmatching.md`](projects/speedmatching.md) | 2026-11-21 |
+| Operations Pro build follow-up (R1-R8, plugin fixes P1-P19) | Side project. List only under future goals; do not raise R2 or the follow-up list in what's-next answers. | [`docs/ops/OPSPRO_FOLLOWUP.md`](../docs/ops/OPSPRO_FOLLOWUP.md); Open work in [`home.md`](home.md) | 2026-11-21 |
+| LCOS bridge move to the Pi | Future goal, not next. | Open work in [`home.md`](home.md) | 2026-11-21 |
+| Speed matching follow-ups (decoder read-back, loop 2 lap survey) | Future goal, not next. | Open work in [`home.md`](home.md); [`projects/speedmatching.md`](projects/speedmatching.md) | 2026-11-21 |
 
 ## Watch-only items
 

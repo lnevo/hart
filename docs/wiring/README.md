@@ -26,6 +26,8 @@ Source of truth for Digicon ports: the head rows of [`jmri/layouts/hart/data/wir
 
 **Power districts** are not mapped: the inventory's names were old, not real (owner, 2026-11-21).
 
+**Detection** depends on current draw (2026-11-12): standing locos with lights off, and cars, are often not detected (K-1, K-2, Barn and the engine house tracks), and a starting loco can make its block pulse.
+
 ## Digicon heads and OU boards
 
 Pin-level source: the head rows of [`jmri/layouts/hart/data/wiring.csv`](../../jmri/layouts/hart/data/wiring.csv), one row per disc (node, LCOS signal, board, its three ports). Each disc is one 3-pin `STOP/APPROACH/CLEAR` object wired **R then Y then G** on consecutive increasing LCOS ports (Port A Stop, B Approach, C Clear). **T** = top, **B** = bottom, blank = dwarf. Each 2-head mast uses 6 consecutive pins on one DNOU8 so that board can sit next to the mast. A neighboring dwarf uses the leftover 2; the 3rd pin spills to the adjacent cluster when the plant needs 9.
@@ -44,6 +46,8 @@ OU1 stays 12V motors Switch 1 / 3 / 5 / 13 (this box is already at the plant). P
 | OU2 | 5V | 6LB, 2R, 6LA R (Stop); **OU2-8 block-sensor cal** |
 | OU3 | 5V | 2L T+B, 6LA Y/G |
 | **OU4** | 5V **new** | 4RA, 4RB; OU4-7/8 spare |
+
+Only `IH432` (Mast 6LB) is programmed and in the field. Every other head is internal (`IH:HART:C1:*` staging, `IH:HART:C3:*` main and upper), so nothing unwired reaches MQTT; the others are planned when the owner wires them.
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
@@ -212,7 +216,7 @@ Calibration relays (the relay on each node with detectors that resets the DCC po
 
 ### Main and upper nodes
 
-The nodes, boards and pins of the main and upper levels are the device map's draft (`tools/schematic/build_device_map.py`, the shaded rows of v86), from the node list in `jmri/layouts/hart/data/schematic/lcos_nodes.csv`. A control point's wiring becomes static once it is wired and frozen (`make wiring-freeze CP="CP 123"`). The August 2026 upper-deck plan (Switches 61 to 91 on C14, C21 to C24 and C32) is gone; it is in v85, frozen history.
+The nodes, boards and pins of the main and upper levels are the device map's draft (`tools/schematic/build_device_map.py`, the shaded rows of v86), from the node list in `jmri/layouts/hart/data/schematic/lcos_nodes.csv`. A control point's wiring becomes static once it is wired and frozen (`make wiring-freeze CP="CP 123"`). The interlockings on the main route carry placeholder names "CP <lowest switch>" (main 107, 123, 127; upper 201, 211, 217, 223, 225; source `interlockings.csv`), detection is on the main line only (35 detectors), and the DCC addresses 120 to 158 are drafts until the owner freezes the wiring (owner, 2026-11-15). The August 2026 upper-deck plan (Switches 61 to 91 on C14, C21 to C24 and C32) is gone; it is in v85, frozen history.
 
 ## Finalize wiring: what is left
 

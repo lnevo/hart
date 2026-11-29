@@ -60,6 +60,6 @@ Rescore a category, refresh the master page, or answer a slippage check by [`rep
 
 - Before a /clear, give the steward that takes over the dashboard link, the sampler output path, the Monitor task id and a pointer to this skill; it takes the deploys, the sampler, the report card and the final report from a hand-off file in the scratchpad (models per job: [`handoff-notes.md`](../coordinate/handoff-notes.md)). The project page keeps the link.
 - A full-page screenshot of the dashboard: dark mode, scale 1, every column visible, stitched by scroll offset, sent as PNG; offer a .zip when it is over 8000 px tall.
-- In a wave chain the owner started, rerun the report card at wave end, then start a fresh background coordinator (opus, medium); it parks owner-only items on a "Waits on owner" row instead of stopping.
+- In a wave chain the owner started, start a fresh background coordinator (opus, medium) at wave end; it parks owner-only items on a "Waits on owner" row instead of stopping.
 - A coordinator delegates ("I think you're doing too much yourself. Please background your tasks", owner, 2026-11-26): background agents do the per-PR work; the coordinator keeps owner decisions, review triage, merges and deploys.
 - At the end, write the final events, set each row to merged or done (or move it to a later wave with the reason), stop the sampler (`TaskStop` on its Monitor), set the wave page to `Status: done`, and refresh the master page (`report-cards.md`, Refresh step 1).

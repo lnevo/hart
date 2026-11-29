@@ -59,7 +59,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when loaded by path (orient.py, the tests)
 from worktree_rules import Probe, idle_words, merged_by_branch, merged_prs, nothing_unique_since, open_branches  # noqa: E402
 from worktree_busy import AGENT_LOCK_AGE, Busy, agent_lock_released  # noqa: E402
-from worktree_setup import STATUS_PAGE, build_status_page, install_merge_drivers  # noqa: E402,F401
+from worktree_setup import install_merge_drivers  # noqa: E402,F401
 
 ROOT = Path(__file__).resolve().parents[2]
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
@@ -650,7 +650,6 @@ def new(topic: str, agent: str) -> Path:
             dst.symlink_to(src)
     init_check_submodules(path, main)
     install_merge_drivers(path)
-    build_status_page(path)
     return path
 
 

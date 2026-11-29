@@ -26,7 +26,7 @@ WRITERS = (
     (S + "export_track_lengths.py", []),
     (S + "speedmatch/build_routes.py", []),
     ("www/scripts/build_layout_index.py", []), ("www/scripts/build_tables_browser.py", []),
-    ("tools/ops/status_counts.py", []), ("tools/schematic/build_cats_panel.py", []),
+    ("tools/schematic/build_cats_panel.py", []),
     ("tools/schematic/build_signals.py", []),
     ("tools/schematic/build_tables.py", []),
 )

@@ -135,9 +135,9 @@ outputs = [
   { path = "www/library/pipeline-map.html", label = "--public" },
 ]
 # what the agent-doc lane reads (tools/ops/agent_docs_map.scan_globs()), then .gitmodules (the submodule boxes)
-quiet_inputs = ["AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/STATUS_LOG.md", "wiki/not-pending.md",
-                "wiki/STATUS.md", "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
-                "wiki/status/**", ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md",
+quiet_inputs = ["AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/not-pending.md",
+                "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
+                ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md",
                 "*/AGENTS.md", "*/*/AGENTS.md", ".gitmodules"]
 
 # Every script the Makefile, make panels and the deploys run, and every file in an output folder, is in the map agents
@@ -378,25 +378,6 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
                 "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv",
                 "jmri/layouts/hart/data/schematic/lcos_nodes.csv", "jmri/layouts/hart/data/wiring.csv"]
-
-[[step]]
-name = "status-counts"
-runner = "check"
-group = "static"
-cmd = ["python3", "tools/ops/status_counts.py", "--check"]
-git = ["head", "base"]
-domain = "extras"
-label = "status_counts.py"
-desc = "Builds wiki/STATUS.md from the entry files in wiki/status/ and the Counts line from tables.xml masts/SML and dispatcher traininfo (make status, ADR-038); --check fails an entry over 60 words and builds the page in memory."
-docs_only = true
-inputs = [
-  "jmri/layouts/hart/dispatcher/traininfo",
-  "jmri/layouts/hart/output/tables.xml",
-  { path = "wiki/status", label = "entries" },
-]
-outputs = [
-  { path = "wiki/STATUS.md", label = "built page" },
-]
 
 # Every output drawn from the schematic, checked by the steps of make panels (tools/pipeline/panels.toml), from the
 # hands to the approved fingerprints, with tables.xml among them (an output, ADR-029: a Store is never copied over
@@ -1209,9 +1190,9 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "tools/ops/pipeline_map_facets.js", "tools/ops/pipeline_map_view_lanes.js",
                 "tools/ops/pipeline_map_view_rail.js", "tools/ops/pipeline_map_view_nav.js",
                 "tools/ops/pipeline_map_view_input.js", "tools/pipeline/checks.toml", "tools/pipeline/panels.toml",
-                "AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/STATUS_LOG.md", "wiki/not-pending.md",
-                "wiki/STATUS.md", "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
-                "wiki/status/**", ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md",
+                "AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/not-pending.md",
+                "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
+                ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md",
                 ".claude/commands/*.md", "*/AGENTS.md", "*/*/AGENTS.md", ".gitmodules",
                 "jmri/layouts/hart/data/schematic/block_overrides.csv",
                 "jmri/layouts/hart/scripts/render_le_layout.py",

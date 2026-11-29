@@ -65,7 +65,7 @@ def guard_for(route: str = analyze.DEFAULT_ROUTE, tables: Path = TABLES) -> list
     """Every block sensor ("BS ..." user name) in tables.xml that is not on the route, in the
     order tables.xml lists them: what --guard default stands for. Computed, not hand-listed, so a
     new block sensor is guarded at once. McKees Rocks and McKeesport share the Switch 37 and 39
-    sensors (their own detector sections are not on a node yet, wiki/STATUS.md)."""
+    sensors (their own detector sections are not on a node yet, docs/jmri/speedmatching/RUNBOOK.md)."""
     on_route = set(analyze.route_order(route))
     key = (route, str(tables))
     if key not in _GUARD_CACHE:
