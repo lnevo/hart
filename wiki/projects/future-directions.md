@@ -1,11 +1,10 @@
 # Future directions: six plans to choose from (2026-11-28)
 
-Status: active
-Claimed: worktree-agent-adf1a56c23f5966e0, /Users/lnevo/hart/.claude/worktrees/agent-adf1a56c23f5966e0, since 2026-11-28 17:53
+Status: done (2026-11-28)
 Coordinator: hart-55, since 2026-11-28 21:55
 Dashboard: https://claude.ai/artifact/1YpHjzUDDtPsAfkCMkZiky
 
-Lanes and the merge queue are run by hart-04, which took the queue from hart-18 at 13:45.
+Lanes and the merge queue were run by hart-04 and hart-18, then by hart-55 from 21:55 until the wave closed.
 
 ## Owner's choices (2026-11-28)
 
@@ -64,6 +63,12 @@ The owner asked for an independent look at where the project could grow, then fo
 **Owner decisions (2026-11-28):** (1) the twin renames the MQTT devices to internal ones in a generated copy; no broker, so no exception to the no-MQTT-publish rule; (2) a twin failure only warns at first, and blocking merges is a later call; (3) the scenarios run on GUI JMRI (the PanelPro app on the twin's own profile, `run_twin.py --jmri gui`, the default), because `JmriFaceless` loads no Layout Editor panel and so no SML pair resolves its blocks; Xvfb on the WSL box for CI comes later; (4) the twin is a manual validation tool (`make twin`), never run in CI or `make ready`, and a change that touches what it validates prints a warning to run it ([signal-twin.md](../pipelines/signal-twin.md)). **Started 2026-11-28 18:00 (owner: "knock out signal twin tonight").**
 
 **Risks:** JMRI start time in CI (likely 30–90 s), and SML that is discovered at load rather than stored (`discovered_sml.xml` is stored, so it should load as is).
+
+**Result (2026-11-28, `make twin` on main `b7ebadfb`, 35 min):** SML pairs 168 in the tables, in `discovered_sml.xml` and in JMRI. Clear 165 pass, 2 fail; occupied 1,069 pass, 12 fail; conflict 110 pass, 57 skipped. The earlier run's 38 crossover failures and 10 shared-feedback failures are gone (#1457 two OS blocks per crossover, B2c). Merged: B2 #1451, B3 #1450, B4 #1456, crossover blocks #1457.
+
+**Left (follow-ups, not started):**
+- All 14 remaining failures are two pairs into Mast 224LA through double crossover 225: 228RA→224LA and 230LA→224LA stay at Stop on a clear route. A trace ruled out the SML entries, the twin's turnout states and #1457; the B-mast pairs over the same blocks pass. Lead: the facing blocks of the two A masts share another block's sensor (Track 227-231 uses BS Switch 231, Track 229-233 uses BS Switch 233). Next step: a read-only probe in the twin logging `isActive`, the SML check state, 224LA's aspect and the minimum path speed for both pairs and their B twins.
+- The sensor reply check in `DeviceSetter.sensor`, and folding `all_block_sensors` into `run_twin.py` (named in #1450).
 
 ## C. AnyRail plan to a working JMRI panel, for any modeler
 
