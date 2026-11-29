@@ -803,23 +803,6 @@ inputs = [
 # the sidecars it lists (check_data.SCAN_GLOBS)
 quiet_inputs = ["**/*.columns.csv"]
 
-# The industry history (ruling 7 of 2026-11-28) beyond its sidecar: years, eras in order, the verified values, and a
-# row for every industry of industries.csv (hartlib.operations.read_industry_history).
-[[step]]
-name = "industry-history"
-runner = "check"
-group = "static"
-cmd = ["python3", "tools/ops/check_industry_history.py"]
-git = ["head", "base"]
-domain = "ops"
-label = "check_industry_history.py"
-desc = "Checks industry_history.csv: four-digit years (era_to may be present), no era ending before it starts, verified is yes, sts only or unverified, and every industry of industries.csv has a row."
-inputs = [
-  { path = "ops/hart-ops/data/industry_history.csv", label = "rules", side = "check" },
-  { path = "ops/hart-ops/data/industries.csv", label = "every industry has a row", side = "check" },
-]
-outputs = []
-
 # The hand-kept JSON files that builds read, each against its schema in check_json.py (ADR-039 lane L11): the keys
 # and types their readers depend on, and that each published-files.json source is a file.
 [[step]]

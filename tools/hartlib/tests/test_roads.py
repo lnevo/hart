@@ -98,7 +98,7 @@ class IndustrySheet(unittest.TestCase):
     def test_history_by_industry_and_line(self):
         ind = self.write("i.csv", "industry_id,name\na,A\nb,B\n")
         rows = roads.read_industry_history(self.write("h.csv", self.HISTORY
-                                                      + "a,2,1990,present,Owner,Later,src,yes\n"
+                                                      + "a,2,1990,,Owner,Later,src,yes\n"
                                                       + 'a,1,1950,1966,Owner,"First, with a comma",src,sts only\n'
                                                       + "b,1,1911,1911,O,T,src,unverified\n"), ind)
         self.assertEqual([(r.line, r.era_from, r.era_to, r.text, r.verified) for r in rows["a"]],
@@ -109,10 +109,10 @@ class IndustrySheet(unittest.TestCase):
         ind = self.write("i.csv", "industry_id,name\na,A\n")
         for body, said in (("z,1,1950,1960,O,T,s,yes\n", "industry 'z' is not in i.csv"),
                            ("a,1,195,1960,O,T,s,yes\n", "era_from '195' is not a four-digit year"),
-                           ("a,1,1950,later,O,T,s,yes\n", "era_to 'later' is not a four-digit year or present"),
+                           ("a,1,1950,later,O,T,s,yes\n", "era_to 'later' is not a four-digit year"),
                            ("a,1,1960,1950,O,T,s,yes\n", "the era ends (1950) before it starts (1960)"),
                            ("a,1,1950,1960,O,T,s,maybe\n", "verified 'maybe' is not one of"),
-                           ("a,1,1950,1960,O,T,,yes\n", "every column needs a value (source)"),
+                           ("a,1,1950,1960,O,T,,yes\n", "every column but era_to needs a value (source)"),
                            ("a,1,1950,1960,O,T,s,yes\na,1,1950,1960,O,U,s,yes\n", "a line 1 is listed twice")):
             with self.subTest(said=said), self.assertRaises(roads.OpsDataError) as cm:
                 roads.read_industry_history(self.write("h.csv", self.HISTORY + body), ind)

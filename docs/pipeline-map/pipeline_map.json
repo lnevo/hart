@@ -4616,16 +4616,6 @@
    "gen": "manifest"
   },
   {
-   "id": "tools/ops/check_industry_history.py",
-   "label": "check_industry_history.py",
-   "kind": "generator",
-   "status": "live",
-   "domain": "ops",
-   "desc": "Checks industry_history.csv: four-digit years (era_to may be present), no era ending before it starts, verified is yes, sts only or unverified, and every industry of industries.csv has a row.",
-   "path": "tools/ops/check_industry_history.py",
-   "gen": "manifest"
-  },
-  {
    "id": "tools/ops/check_json.py",
    "label": "check_json.py",
    "kind": "generator",
@@ -12167,20 +12157,6 @@
    "from": "ops/hart-ops/data/industry_history.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules; refers to industries.csv",
-   "side": "check",
-   "gen": "manifest"
-  },
-  {
-   "from": "ops/hart-ops/data/industry_history.csv",
-   "to": "tools/ops/check_industry_history.py",
-   "label": "rules",
-   "side": "check",
-   "gen": "manifest"
-  },
-  {
-   "from": "ops/hart-ops/data/industries.csv",
-   "to": "tools/ops/check_industry_history.py",
-   "label": "every industry has a row",
    "side": "check",
    "gen": "manifest"
   },

@@ -215,7 +215,7 @@ class IndustryHistory:
     industry_id: str
     line: int
     era_from: int
-    era_to: int | None    # None: present
+    era_to: int | None    # None: to the present (an empty cell)
     owner_name: str
     text: str
     source: str
@@ -225,21 +225,21 @@ class IndustryHistory:
 def read_industry_history(path: Path = INDUSTRY_HISTORY,
                           industries: Path = INDUSTRIES) -> dict[str, list[IndustryHistory]]:
     """{industry_id: its rows, by line} of industry_history.csv. Stops on an industry not in `industries`, an
-    industry of `industries` with no row, a repeated line, an empty cell, a year that is not four digits (era_to may
-    be present), an era that ends before it starts, or a verified value outside HISTORY_VERIFIED."""
+    industry of `industries` with no row, a repeated line, an empty cell (era_to may be empty: to the present), a
+    year that is not four digits, an era that ends before it starts, or a verified value outside HISTORY_VERIFIED.
+    check_data.py holds the file to its sidecar; these rules are the ones a sidecar cannot state."""
     cols = ["industry_id", "line", "era_from", "era_to", "owner_name", "text", "source", "verified"]
     known = [row["industry_id"] for _, row in _rows(industries, ["industry_id"])]
     out: dict[str, dict[int, IndustryHistory]] = {}
     for line, row in _rows(path, cols):
-        if not all(row[c] for c in cols):
-            raise OpsDataError(f"{path}:{line}: every column needs a value ({', '.join(c for c in cols if not row[c])})")
+        if empty := [c for c in cols if not row[c] and c != "era_to"]:
+            raise OpsDataError(f"{path}:{line}: every column but era_to needs a value ({', '.join(empty)})")
         if row["industry_id"] not in known:
             raise OpsDataError(f"{path}:{line}: industry {row['industry_id']!r} is not in {industries.name}")
         for col in ("era_from", "era_to"):
-            if not re.fullmatch(r"[0-9]{4}", row[col]) and not (col == "era_to" and row[col] == "present"):
-                raise OpsDataError(f"{path}:{line}: {col} {row[col]!r} is not a four-digit year"
-                                   + (" or present" if col == "era_to" else ""))
-        start, end = int(row["era_from"]), None if row["era_to"] == "present" else int(row["era_to"])
+            if (row[col] or col == "era_from") and not re.fullmatch(r"[0-9]{4}", row[col]):
+                raise OpsDataError(f"{path}:{line}: {col} {row[col]!r} is not a four-digit year")
+        start, end = int(row["era_from"]), int(row["era_to"]) if row["era_to"] else None
         if end is not None and end < start:
             raise OpsDataError(f"{path}:{line}: the era ends ({end}) before it starts ({start})")
         if row["verified"] not in HISTORY_VERIFIED:
