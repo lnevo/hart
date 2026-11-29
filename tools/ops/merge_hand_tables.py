@@ -66,11 +66,11 @@ def three_way(base: object, ours: object, theirs: object) -> tuple[bool, object]
 def join_reasons(ours: str, theirs: str) -> str:
     """One reason alone when it holds the other whole (a word-break prefix, or all its "; " parts); else ours' parts
     then theirs' new ones, so a base reason both sides extended is written once."""
-    parts = [[part.strip() for part in r.split(";") if part.strip()] for r in (ours, theirs)]
-    for whole, other, pw, po in ((ours, theirs, *parts), (theirs, ours, *parts[::-1])):
+    mine, new = ([part.strip() for part in r.split(";") if part.strip()] for r in (ours, theirs))
+    for whole, other, pw, po in ((ours, theirs, mine, new), (theirs, ours, new, mine)):
         if (whole.startswith(other) and not whole[len(other):len(other) + 1].isalnum()) or set(po) <= set(pw):
             return whole
-    return "; ".join(parts[0] + [part for part in parts[1] if part not in parts[0]])
+    return "; ".join(mine + [part for part in new if part not in mine])
 
 
 def merge_row(base: Listed | None, ours: Listed, theirs: Listed) -> Listed | str:
