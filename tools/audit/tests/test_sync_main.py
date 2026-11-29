@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import Any
 
@@ -255,6 +256,55 @@ class SyncMain(unittest.TestCase):
         self.assertEqual(self.sync("--abort"), 0)
         self.assertFalse(S.record_path(self.wt).exists())
 
+    def test_a_file_deleted_on_both_sides_needs_no_keep(self) -> None:
+        """A rename on each side leaves the old name DD (absent) and each new name present as its side left it."""
+        sh("git", "mv", "b.txt", "main.txt", cwd=self.main)
+        sh("git", "commit", "-q", "-m", "rename b", cwd=self.main)
+        sh("git", "push", "-q", "origin", "main", cwd=self.main)
+        sh("git", "mv", "b.txt", "lane.txt", cwd=self.wt)
+        sh("git", "commit", "-q", "-m", "rename b", cwd=self.wt)
+        self.assertEqual(self.sync(), 1)
+        self.assertIn("b.txt: deleted on both sides", self.text())
+        self.out.clear()
+        self.assertEqual(self.sync("--continue"), 1)
+        self.assertNotIn("  b.txt:", self.text())
+        self.assertEqual(self.sync("--continue", "--keep", "main.txt", "--keep", "lane.txt"), 0, self.text())
+        self.assertNotIn("b.txt", sh("git", "ls-files", cwd=self.wt).split())
+
+    def test_a_path_with_a_space_is_named_to_the_script(self) -> None:
+        (self.main / "b c.txt").write_text("x\n")
+        sh("git", "add", "b c.txt", cwd=self.main)
+        sh("git", "commit", "-q", "-m", "add b c", cwd=self.main)
+        sh("git", "push", "-q", "origin", "main", cwd=self.main)
+        sh("git", "fetch", "-q", "origin", cwd=self.wt)
+        sh("git", "reset", "-q", "--hard", "origin/main", cwd=self.wt)
+        self.main_commit("b c.txt", "x main\n")
+        sh("git", "rm", "-q", "b c.txt", cwd=self.wt)
+        sh("git", "commit", "-q", "-m", "drop b c", cwd=self.wt)
+        self.assertEqual(self.sync(), 1)
+        self.assertEqual(self.sync("--continue"), 1)
+        self.assertIn("pass python3 tools/agent/sync_main.py --continue --keep 'b c.txt' once", self.text())
+        self.assertEqual(self.sync("--continue", "--keep", "b c.txt"), 0, self.text())
+
+    def test_a_failed_record_write_still_lists_the_conflicts(self) -> None:
+        self.conflict()
+        with unittest.mock.patch.object(S, "record", side_effect=S.SyncError("cannot use the record: disk full")):
+            self.assertEqual(self.sync(), 2)
+        self.assertIn("a.txt: changed on both sides, 1 hunk(s) at lines 2-6", self.text())
+        self.assertIn("cannot use the record: disk full", self.text())
+
+    def test_a_bare_seven_pipe_row_is_content(self) -> None:
+        self.conflict()
+        self.assertEqual(self.sync(), 1)
+        (self.wt / "a.txt").write_text("one\n|||||||\ntwo both\nthree\n")
+        self.assertEqual(self.sync("--continue"), 0, self.text())
+
+    def test_a_new_run_drops_a_stale_record(self) -> None:
+        S.record_path(self.wt).write_text('{"merge_head": "old", "files": {}}')
+        self.main_commit("b.txt", "bee main\n")
+        self.assertEqual(self.sync(), 0, self.text())
+        self.assertFalse(S.record_path(self.wt).exists())
+
     def test_keep_needs_continue(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             S.main(["--keep", "a.txt"], repo=self.wt, say=self.out.append)
@@ -265,6 +315,9 @@ class SyncMain(unittest.TestCase):
         out = subprocess.run(["make", "-n", "sync-main", "CONTINUE=1", "KEEP=x/a.txt b.txt"], cwd=ROOT,
                              capture_output=True, text=True)
         self.assertIn("--continue  --keep 'x/a.txt' --keep 'b.txt'", out.stdout)
+        out = subprocess.run(["make", "-n", "sync-main", "CONTINUE=1", "KEEP=it's.txt"], cwd=ROOT,
+                             capture_output=True, text=True)
+        self.assertIn("--keep 'it'\\''s.txt'", out.stdout)
 
 
 if __name__ == "__main__":

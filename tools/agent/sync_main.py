@@ -33,6 +33,7 @@ import argparse
 import hashlib
 import json
 import re
+import shlex
 import subprocess
 import sys
 from collections.abc import Callable
@@ -46,7 +47,7 @@ UPSTREAM = "origin/main"
 DRIVER_KEYS = ("merge.pipeline-map.driver", "merge.hand-tables.driver")  # merge_pipeline_map.DRIVERS
 DRIVER_SCRIPT = "tools/ops/merge_pipeline_map.py"
 START = re.compile(r"<{7}(?: |$)")
-BASE = re.compile(r"\|{7}(?: |$)")    # the base section of a diff3-style hunk
+BASE = re.compile(r"\|{7} \S")    # git's labelled base line of a diff3-style hunk (a bare ||||||| is a table row)
 END = re.compile(r">{7}(?: |$)")
 RECORD = "hart-sync-main-conflicts.json"  # in the worktree's git dir: each conflicted file as the merge left it
 UNMERGED = {"DD": "deleted on both sides", "AU": "added here", "UD": "deleted on main", "UA": "added on main",
@@ -99,10 +100,7 @@ def hunks(text: str) -> tuple[tuple[int, int], ...]:
 
 
 def has_markers(path: Path) -> bool:
-    try:
-        text = path.read_text(errors="replace")
-    except (FileNotFoundError, IsADirectoryError):
-        return False
+    text = path.read_text(errors="replace") if path.is_file() else ""
     return any(START.match(line) or BASE.match(line) or END.match(line) for line in text.splitlines())
 
 
@@ -119,9 +117,8 @@ def record_path(top: Path) -> Path:
 
 
 def record(top: Path, found: list[Conflict] | None = None) -> dict[str, str | None] | None:
-    """With `found`, keep each one's digest as the merge left it, keyed by MERGE_HEAD; without, the digests kept for
-    the merge in progress, or None (no RECORD, an unreadable one, or one of another merge)."""
-    path, head = record_path(top), git(top, "rev-parse", "MERGE_HEAD")
+    """With `found`, keep their digests keyed by HEAD and MERGE_HEAD; without, those digests or None (none or stale)."""
+    path, head = record_path(top), git(top, "rev-parse", "HEAD", "MERGE_HEAD")
     try:
         if found is not None:
             path.write_text(json.dumps({"merge_head": head, "files": {c.path: digest(top / c.path) for c in found}}))
@@ -136,19 +133,20 @@ def record(top: Path, found: list[Conflict] | None = None) -> dict[str, str | No
 
 
 def unresolved(top: Path, found: list[Conflict], keep: set[str]) -> list[str]:
-    """A line for each conflicted file --continue must not stage: one with markers, or one without that is unchanged
-    since the merge stopped (or has no RECORD) and is not in keep."""
+    """A line per conflicted file --continue must not stage: markers left, or none and unchanged or unrecorded."""
     kept, out = record(top), []
-    for c in found:
+    for c in found:  # make splits KEEP on whitespace: such a path is named to the script itself
+        hint = f"python3 tools/agent/sync_main.py --continue --keep {shlex.quote(c.path)}" if re.search(
+            r"\s", c.path) else f"KEEP={c.path}"
         if has_markers(top / c.path):
             out.append(f"  {c.path}: conflict markers are still in it ({c.reason})")
-        elif c.path in keep:
+        elif c.path in keep or (c.reason == UNMERGED["DD"] and not (top / c.path).exists()):
             continue
         elif kept is None or c.path not in kept:
-            out.append(f"  {c.path}: {c.reason}, no record of how the merge left it; check it, then pass KEEP={c.path}")
+            out.append(f"  {c.path}: {c.reason}, no record of how the merge left it; check it, then pass {hint}")
         elif kept[c.path] == digest(top / c.path):
             out.append(f"  {c.path}: {c.reason}, unchanged since the merge stopped; edit or delete it, or pass "
-                       f"KEEP={c.path} once it is right as it is")
+                       f"{hint} once it is right as it is")
     return out
 
 
@@ -191,11 +189,11 @@ def ensure_drivers(top: Path, say: Callable[[str], None]) -> None:
 
 def report_conflicts(top: Path, say: Callable[[str], None]) -> int:
     found = conflicts(top)
-    record(top, found)
     say(f"merge of {UPSTREAM} stopped on {len(found)} conflicted file(s):")
     for conflict in found:
         say(describe(conflict))
     say("edit them, then run make sync-main CONTINUE=1 (or ABORT=1 to give up the merge)")
+    record(top, found)  # after the list, so a failed write still shows it
     return 1
 
 
@@ -204,6 +202,7 @@ def sync(top: Path, branch: str, say: Callable[[str], None]) -> int:
         raise SyncError("a merge is in progress; run make sync-main CONTINUE=1 or ABORT=1")
     git(top, "fetch", "-q", "origin")
     ensure_drivers(top, say)
+    record_path(top).unlink(missing_ok=True)  # one left by a merge aborted outside this script
     done = subprocess.run(["git", "merge", "--no-edit", UPSTREAM], cwd=top, capture_output=True, text=True)
     if done.returncode == 0:
         if "Already up to date" in done.stdout:
