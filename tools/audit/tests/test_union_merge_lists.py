@@ -1,6 +1,6 @@
-"""The repo's .gitattributes merges tools/audit/hand_tables.csv and tools/audit/py_sizes.csv with git's union driver,
-run on a scratch repo: rows two branches add merge clean and load, and a row both branches edit comes out twice and
-the file's loader refuses it as listed twice (so union never hides a real conflict)."""
+"""The repo's .gitattributes merges tools/audit/py_sizes.csv with git's union driver, run on a scratch repo: rows two
+branches add merge clean and load, and a row both branches edit comes out twice and the file's loader refuses it as
+listed twice (so union never hides a real conflict). hand_tables.csv has its own driver: test_merge_hand_tables.py."""
 from __future__ import annotations
 
 import importlib.util
@@ -24,15 +24,13 @@ def load(name: str, rel: str):
 
 
 CPS = load("check_py_sizes", "tools/audit/check_py_sizes.py")
-CHT = load("check_hand_tables", "tools/audit/check_hand_tables.py")
-HAND = "tools/audit/hand_tables.csv"
 SIZES = "tools/audit/py_sizes.csv"
 
 
 def union_lines() -> str:
-    """The repo's own .gitattributes lines for the two lists, so the test follows what is committed."""
+    """The repo's own .gitattributes line for the list, so the test follows what is committed."""
     lines = [ln for ln in (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
-             if ln.split()[:1] in ([HAND], [SIZES])]
+             if ln.split()[:1] == [SIZES]]
     return "\n".join(lines) + "\n"
 
 
@@ -71,19 +69,8 @@ class UnionMerge(unittest.TestCase):
             read(path)
         self.assertIn(message, str(caught.exception))
 
-    def test_both_lists_have_the_union_driver(self) -> None:
-        self.assertEqual(union_lines(), f"{HAND} merge=union\n{SIZES} merge=union\n")
-
-    def test_hand_tables_rows_added_on_both_sides_merge_and_load(self) -> None:
-        head = "file,table,entries,status,reason\na.py,A,4,keep,r\n"
-        path = self.merged(HAND, head, head + "b.py,B,4,keep,r\n", head + "c.py,C,4,keep,r\n")
-        self.assertEqual(set(CHT.hand_tables.read_listed(path)), {("a.py", "A"), ("b.py", "B"), ("c.py", "C")})
-
-    def test_a_hand_tables_row_edited_on_both_sides_is_listed_twice(self) -> None:
-        head = "file,table,entries,status,reason\n"
-        path = self.merged(HAND, head + "a.py,A,9,keep,r\n", head + "a.py,A,8,keep,r\n", head + "a.py,A,7,keep,r\n")
-        self.assertEqual(path.read_text(encoding="utf-8").count("a.py,A,"), 2)
-        self.refused(CHT.hand_tables.read_listed, CHT.HandTablesError, path, "a.py A is listed twice")
+    def test_py_sizes_has_the_union_driver(self) -> None:
+        self.assertEqual(union_lines(), f"{SIZES} merge=union\n")
 
     def test_py_sizes_rows_added_on_both_sides_merge_and_load(self) -> None:
         head = "path,lines\na/big.py,900\n"

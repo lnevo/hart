@@ -4183,6 +4183,15 @@
    "path": "tools/ops/merge_pipeline_map.py"
   },
   {
+   "id": "tools/ops/merge_hand_tables.py",
+   "label": "merge_hand_tables.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "extras",
+   "desc": "git merge driver for hand_tables.csv (by file and table: a row both sides changed keeps the higher count and both reasons); merge_pipeline_map.py --install sets it.",
+   "path": "tools/ops/merge_hand_tables.py"
+  },
+  {
    "id": "tools/ops/pipeline_map_page.html",
    "label": "pipeline_map_page.html",
    "kind": "unstructured",
@@ -10809,6 +10818,16 @@
   {
    "from": "tools/ops/merge_pipeline_map.py",
    "to": "docs/pipeline-map/pipeline_map.json",
+   "label": "git merge driver"
+  },
+  {
+   "from": "tools/ops/merge_pipeline_map.py",
+   "to": "tools/ops/merge_hand_tables.py",
+   "label": "--install sets its driver"
+  },
+  {
+   "from": "tools/ops/merge_hand_tables.py",
+   "to": "tools/audit/hand_tables.csv",
    "label": "git merge driver"
   },
   {
