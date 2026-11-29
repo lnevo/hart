@@ -5,7 +5,7 @@
 What it makes, for each level drawn on a band:
 - an OS block per switch, "OS Switch <n>". A single crossover's halves are each an OS block of their own, given
   in block_overrides.csv (kind crossover_half: staging 7, 23 and 35, by their own detectors; main and upper 119,
-  211, 217, 221, 243 and 245, virtual, owner 2026-11-28); a crossover with no rows is one OS block and named OS Switch <n><its letter> (the owner's name, by its ID, wins in the device master). A double
+  211, 217, 221, 243 and 245, virtual); a crossover with no rows is one OS block and named OS Switch <n><its letter> (the owner's name, by its ID, wins in the device master). A double
   crossover's corners are device_map_schematic.xover_corners' (main and upper), not this module's; its node keeps
   "OS Switch <n>" here, as mast_plan reads it.
 - a block per track, named by name_tracks: the name store's name when it gives its strands one ("Track <name>";
@@ -45,7 +45,7 @@ tracks, a row of any level (1 staging, 2 main, 3 upper). Its kind split rows are
   the half's own OS block's ID (os:7:A-13C) and `parallel` its letter, 1 a or 2 b (hartlib.hand_lists). Both halves
   of a crossover have a row, or neither. On main and upper a row is keyed by the plan letter of the half's switch
   instead (119A, 119B): switch_b empty, `parallel` 1 A or 2 B and `block` os:<n>:<letter> (os:119:A). Every single
-  crossover on main and upper has both rows (owner, 2026-11-28: a crossover needs at least two blocks).
+  crossover on main and upper has both rows (the owner's rule: a crossover needs at least two blocks, wiki/pipelines/schematic-panels.md).
 Stops (BlockError, naming the file, line and level) on a row in no such shape, a track or half it does not find, a row
 that would apply twice, or a block that is not the OS block at its end; and on a layer that breaks its invariants
 (check): every switch node in one OS block, every strand outside a crossover in at least one block, every part's

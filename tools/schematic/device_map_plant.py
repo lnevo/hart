@@ -174,7 +174,7 @@ def os_rows(st: MapBuild, group: Group, s: str, detect: bool = True) -> None:
 
 def crossover_halves(level: int | str) -> dict[str, list[tuple[str, str]]]:
     """{switch: [(half's OS block, its device ID), half a first]} of the single crossovers block_overrides.csv gives
-    a block per half on main or upper `level` (kind crossover_half keyed by plan letter; owner, 2026-11-28: a
+    a block per half on main or upper `level` (kind crossover_half keyed by plan letter; the owner's rule: a
     crossover needs at least two blocks). MapError as block_override_rows.read_block_overrides."""
     out: dict[str, list[tuple[str, str]]] = {}
     for (lv, label), block in sorted(half_blocks().items(), key=lambda kv: kv[1]):

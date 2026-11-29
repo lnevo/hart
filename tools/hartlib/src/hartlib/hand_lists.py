@@ -107,7 +107,7 @@ def read_block_overrides(path: Path = SCHEMATIC / OVERRIDES_NAME, kinds: tuple[s
       once per crossover. On main and upper (levels 2 and 3, PLAN_LETTER_LEVELS) the plan labels each half's switch
       with its letter (119A, 119B), and a half's leg A may run to a buffer stop (243B), so a row there is keyed by
       that letter: switch_a the crossover, switch_b empty, `parallel` 1 or 2 (A or B) and `block` os:<n>:<letter>
-      (os:119:A), named OS Switch <n>a or <n>b the same way. Owner, 2026-11-28: every crossover has at least two
+      (os:119:A), named OS Switch <n>a or <n>b the same way. Every crossover has at least two
       blocks, one per half (a double crossover four, one per corner).
     HandListError naming the file and line on columns not OVERRIDE_COLUMNS, a level not 1 to 3, a kind not
     OVERRIDE_KINDS, or a row not in its kind's shape."""
