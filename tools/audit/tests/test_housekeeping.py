@@ -152,7 +152,8 @@ class Locks(unittest.TestCase):
 
     def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
         for rel in ("tools/agent/worktrees.py", "tools/agent/worktree_rules.py", "tools/agent/worktree_busy.py",
-                    "tools/agent/land_queue.py"):
+                    "tools/agent/worktree_setup.py", "tools/agent/land_queue.py", "tools/ops/orient.py",
+                    "tools/ops/orient_overlap.py", "tools/ops/orient_pages.py"):
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.repo / rel)
         (self.repo / "tools/agent/progress_prune.py").write_text("", encoding="utf-8")  # nothing to prune here
@@ -169,6 +170,7 @@ class Locks(unittest.TestCase):
         self.assertTrue(ok, lines)
         self.assertFalse(dead.exists(), lines)
         self.assertTrue(live.exists(), lines)
+        self.assertIn("no stale claim line", lines)       # the drop-stale step ran from the copied orient.py
 
 
 class AfterLand(unittest.TestCase):
@@ -185,27 +187,33 @@ class AfterLand(unittest.TestCase):
 
     def stubs(self, code: int) -> None:
         (self.root / "tools/agent").mkdir(parents=True, exist_ok=True)
-        for name in ("worktrees.py", "progress_prune.py"):
-            (self.root / "tools/agent" / name).write_text(STUB.format(code=code), encoding="utf-8")
+        (self.root / "tools/ops").mkdir(parents=True, exist_ok=True)
+        for name in ("agent/worktrees.py", "agent/progress_prune.py", "ops/orient.py"):
+            (self.root / "tools" / name).write_text(STUB.format(code=code), encoding="utf-8")
 
     def calls(self) -> list[str]:
         path = self.root / "calls.txt"
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
+    def test_a_landed_branch_goes_to_the_sweep_as_landed(self) -> None:
+        HK.after_land(self.root, lock=self.lock, landed="agent/claude/x")
+        self.assertEqual(self.calls()[0], f"worktrees.py sweep --keep {self.root} --keep {self.locked} "
+                                          "--landed agent/claude/x")
+
     def test_runs_the_sweep_keeping_locked_worktrees_then_the_prune(self) -> None:
         lines = HK.after_land(self.root, lock=self.lock)
         self.assertEqual(self.calls(), [f"worktrees.py sweep --keep {self.root} --keep {self.locked}",
-                                        "progress_prune.py "])
+                                        "orient.py drop-stale", "progress_prune.py "])
         self.assertEqual(lines, ["housekeeping after the merge:", "worktree sweep: 1 line(s)",
-                                 "stub line from worktrees.py", "progress prune: 1 line(s)",
-                                 "stub line from progress_prune.py"])
+                                 "stub line from worktrees.py", "stale claims: 1 line(s)", "stub line from orient.py",
+                                 "progress prune: 1 line(s)", "stub line from progress_prune.py"])
 
     def test_a_failing_step_is_a_line_and_the_next_still_runs(self) -> None:
         self.stubs(3)
         lines = HK.after_land(self.root, lock=self.lock)
         self.assertIn("worktree sweep: exit 3", lines)
         self.assertIn("progress prune: exit 3", lines)
-        self.assertEqual(len(self.calls()), 2)
+        self.assertEqual(len(self.calls()), 3)
 
     def test_never_raises(self) -> None:
         lines = HK.after_land(self.base / "not-a-repo", lock=self.lock)
