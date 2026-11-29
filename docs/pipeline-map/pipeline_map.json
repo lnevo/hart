@@ -2373,15 +2373,6 @@
    "path": "ops/hart-ops/data/industry_history.csv"
   },
   {
-   "id": "ops/hart-ops/data/industry_notes.csv",
-   "label": "industry_notes.csv",
-   "kind": "structured",
-   "status": "live",
-   "domain": "ops",
-   "desc": "The operator sheet's history paragraphs for each industry, by industry_id and line (hartlib.operations).",
-   "path": "ops/hart-ops/data/industry_notes.csv"
-  },
-  {
    "id": "ops/hart-ops/data/spot_usages.csv",
    "label": "spot_usages.csv",
    "kind": "structured",
@@ -12194,13 +12185,6 @@
   },
   {
    "from": "ops/hart-ops/data/industry_history.csv",
-   "to": "tools/ops/check_data.py",
-   "label": "rules; refers to industries.csv",
-   "side": "check",
-   "gen": "manifest"
-  },
-  {
-   "from": "ops/hart-ops/data/industry_notes.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules; refers to industries.csv",
    "side": "check",

@@ -61,7 +61,7 @@ docker exec -u www-data sts-docker-web-1 \
 - `HART_CC_Waybill_Labels_Duplicates_S3-S4.docx`
 - `HART_Session4_Waybill_Labels_Page.docx`
 - `HART_CC_Waybill_Labels_Session5_Missing.docx` (9 pairs picked by hand, 2026-11-08)
-- `HART_CC_Waybill_Inventory.csv` / `.json`
+- `HART_CC_Waybill_Inventory.csv` (the older `.json` copy is in `archive/data/waybill-cc-inventory/`)
 
 ## Related
 

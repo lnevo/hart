@@ -773,7 +773,6 @@ inputs = [
   { path = "ops/hart-ops/data/loco_queue.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/loco_models.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/industry_history.csv", label = "rules; refers to industries.csv", side = "check" },
-  { path = "ops/hart-ops/data/industry_notes.csv", label = "rules; refers to industries.csv", side = "check" },
   { path = "ops/hart-ops/data/spot_usages.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/trains.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/sts_stations.csv", label = "rules; sts_locations.csv station_name refers to it", side = "check" },

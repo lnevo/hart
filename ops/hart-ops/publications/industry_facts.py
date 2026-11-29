@@ -151,15 +151,28 @@ def _industry_shipments() -> list[dict[str, str]]:
 
 def spots(industry_id: str) -> list[Spot]:
     """The industry's spot table, by first spot number. A FactsError names a location whose spot disagrees with
-    spot_assignments.csv, or a usage either file gives that the other has no spot for."""
+    spot_assignments.csv, a usage either file gives that the other has no spot for, two locations of one usage, or a
+    blank or non-numeric spot cell in either file."""
     assigned: dict[str, list[dict[str, str]]] = {}
     for row in _tables()[3]:
         if row["industry_id"] == industry_id:
+            if not (row.get("Spot #") or "").strip().isdigit():
+                raise FactsError(f"{SPOTS.name}: {industry_id} {row['Usage'].strip()} has Spot # "
+                                 f"{row.get('Spot #')!r}, not a whole number")
             assigned.setdefault(row["Usage"].strip(), []).append(row)
     ships = _industry_shipments()
     out: list[Spot] = []
+    seen: dict[str, str] = {}  # usage: the location code that gave it
     for loc in locations(industry_id):
         usage = _usage(loc)
+        if usage in seen:
+            raise FactsError(f"{LOCATIONS.name}: {seen[usage]} and {loc['code']} both give {industry_id} the usage "
+                             f"{usage}; spot_assignments.csv keys spots by usage, so each needs its own")
+        seen[usage] = loc["code"]
+    for loc in locations(industry_id):
+        usage = _usage(loc)
+        if not _spot_numbers(loc["spot"]):
+            raise FactsError(f"{LOCATIONS.name}: {loc['code']} has spot {loc['spot']!r}, which names no spot number")
         rows = assigned.pop(usage, None)
         if rows is None:
             raise FactsError(f"{SPOTS.name}: {industry_id} has no spot for STS location {loc['code']} ({usage})")

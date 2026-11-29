@@ -152,13 +152,17 @@ def shipment_body(row: dict[str, str], columns: Sequence[str]) -> dict[str, Any]
 
 
 def shipment_checks(row: dict[str, str], ref: dict[str, Any], change: Change, created: set[str]) -> None:
-    """Block the change when a code it names is not in STS, or the master's consignment_id disagrees."""
+    """Block the change when a code it names is not in STS, or the master's consignment_id is blank or disagrees."""
     commodity = (row.get("commodity") or "").strip()
     if commodity not in ref["commodities"]:
         change.blocked = f"{NEEDS_23} (commodity POST): commodity {commodity!r} is not in STS"
         return
     want = (row.get("consignment_id") or "").strip()
-    if want and want != str(ref["commodities"][commodity]):
+    if not want:  # a blank id never equals STS's, so every apply would repeat the same PATCH
+        change.blocked = (f"the master's consignment_id is blank; STS's id for commodity {commodity} is "
+                          f"{ref['commodities'][commodity]}: fix the master")
+        return
+    if want != str(ref["commodities"][commodity]):
         change.blocked = (f"the master's consignment_id {want} is not STS's id {ref['commodities'][commodity]} "
                           f"for commodity {commodity}: fix the master")
         return
