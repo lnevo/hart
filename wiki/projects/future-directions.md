@@ -67,13 +67,14 @@ The owner asked for an independent look at where the project could grow, then fo
 
 **Left (follow-ups, not started):**
 - All 14 remaining failures are two pairs into Mast 224LA through double crossover 225: 228RA→224LA and 230LA→224LA stay at Stop on a clear route. A trace ruled out the SML entries, the twin's turnout states and #1457; the B-mast pairs over the same blocks pass. Lead: the facing blocks of the two A masts share another block's sensor (Track 227-231 uses BS Switch 231, Track 229-233 uses BS Switch 233). Next step: a read-only probe in the twin logging `isActive`, the SML check state, 224LA's aspect and the minimum path speed for both pairs and their B twins.
+- Small layouts with known answers for the twin: [layout fixtures](layout-fixtures.md), Phase 2 (proposed).
 - The sensor reply check in `DeviceSetter.sensor`, and folding `all_block_sensors` into `run_twin.py` (named in #1450).
 
 ## C. AnyRail plan to a working JMRI panel, for any modeler
 
 **Where the plugin stands.** `schematic-maps` 0.1.55 draws 37 of AnyRail's 38 example plans with no hints, and writes a Layout Editor panel and a CATS desk from the same solve. HART as one band draws in 57 s.
 
-**Do we need to fix the last example?** Not first. D6 (Jeff Partridge's "Heavy Rail") has 1,105 switches, about seven times the next largest sample, and timed out at 900 s. Few home layouts come near that. Give it a clean message and a split by section or level (the reader already takes a section filter and height ranges), so it draws as several sheets. Making the solver itself scale to 1,000 switches is open-ended research; park it.
+**Do we need to fix the last example?** Not first. D6 (Jeff Partridge's "Heavy Rail") has 1,105 switches, about seven times the next largest sample, and timed out at 900 s. Few home layouts come near that. Give it a clean message and a split by section or level (the reader already takes a section filter and height ranges), so it draws as several sheets. Making the solver itself scale to 1,000 switches is open-ended research; park it. Benchmarks cut from the existing exports, and twin fixtures after the tables stage: [layout fixtures](layout-fixtures.md) (proposed, 2026-11-29).
 
 **What is missing for "any modeler gets a working panel":**
 1. **The tables.** The plugin writes the panel but not the tables a panel needs to run: turnouts, blocks, occupancy sensors and masts. HART gets these from its own pipeline. A generic `schematic tables` command would write internal turnouts and sensors, one block per track section, and optional masts at the ends of each control point, then leave SML to JMRI's discovery. 1–2 weeks with tests against HART's own output.

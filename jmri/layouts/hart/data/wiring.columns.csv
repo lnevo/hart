@@ -1,0 +1,15 @@
+column,description,type,required,key,refs,values
+level,"1 staging, 2 main, 3 upper: the level of the device's track. Staging's rows are kept by hand; main and upper rows are the owner's planned pins and what freeze_wiring.py writes (check_wiring_frozen.py).",enum,yes,yes,,1;2;3
+kind,"turnout, fb (turnout feedback), head (signal head), detector (block occupancy), button (a fascia button on an input), relay (on an output) or calibration (the relay that resets the DCC power so the node's detectors calibrate).",enum,yes,,,turnout;fb;head;detector;button;relay;calibration
+id,"The row's id, unique on its level. A row with a JMRI device holds the device's ID in the device master (switch:35, fb:35:N, mast:5:B:west:single, det:block:37C-39C#1, det:os:37). A row with none holds an id of its own: button:<switch n> (button:35), relay:<words>, calibration:<node> (calibration:12), a main or upper track detector's det:track:<switch_a>-<switch_b> with :p<parallel> and #<half> when given (det:track:227-241#1), and a staging spare input's det:spare:<node>-<index> (det:spare:2-2). hartlib.wiring.read checks each form; Wire.id is the device's ID and Wire.row_id the cell.",str,yes,yes,,
+device,"A button's, relay's or calibration relay's label (Switch 35 BTN, C4 calibration relay); empty on every row with a JMRI device, whose user name is the name store's.",str,kind=button;relay;calibration,,,
+switch_a,"A main or upper track detector's track: the lower end switch number (plan_tracks.track_key). Empty on every other row.",int,,,,
+switch_b,The track's other end switch number.,int,,,,
+parallel,"1 or 2 when two tracks share both end switches (plan_tracks.plan_order); else empty.",int,,,,
+half,"1 or 2 for a half of a balloon loop or a split track; else empty.",int,,,,
+node,The LCOS radio address of the node the device is on.,int,yes,,jmri/layouts/hart/data/schematic/lcos_nodes.csv:node,
+index,"The LCOS number in the device's wiring text: Turnout, Sensor and Signal from 0, Block from 1 (1 to 8). Empty on a button, relay or calibration relay.",int,kind=turnout;fb;head;detector,,,
+board,"OU<n> or IN<n>: the board a turnout, feedback, head, button, relay or calibration relay lands on. Empty on a detector (its input is its index).",str,,,,
+ports,"The pins on the board, a comma between them; a head's pin on a second OU board is OU<n>-<pin> (7,OU3-8,OU3-7). Empty on a detector.",str,,,,
+status,"wired, or planned: a port assigned to a device not connected yet, or a main or upper pin the owner placed.",enum,yes,,,wired;planned
+notes,Text for people.,str,,,,

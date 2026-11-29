@@ -132,7 +132,9 @@ device (kinds `button`, `relay` and `calibration`, no index); main and upper's a
 given out by `build_device_map.py`'s rule. A device row is keyed by its device ID (`id`: switch:35, fb:35:N, a head's
 mast:5:B:west:single, a detector's det:<block id>; naming-layers step 5) and holds no name: `read()` gives `w.device`
 the name store's name (`devices.user_names`, a detector's its block's) and `w.id` the ID, so a rename in
-`devices_field.csv` changes no row and the frozen pins stay. Only a button's, relay's or calibration relay's label is
+`devices_field.csv` changes no row and the frozen pins stay. A row with no JMRI device has an id of its own
+(`button:35`, `calibration:12`, `det:track:227-241#1`, `det:spare:2-2`; `wiring.own_id` checks the form): `w.row_id`
+holds it and `w.id` is empty. Only a button's, relay's or calibration relay's label is
 in `device`; a main or upper track detector keeps its plan key (switch_a, switch_b, parallel, half).
 
 ### `hartlib.hand_lists`
@@ -146,7 +148,7 @@ path, names)`: `main_lines.csv`, each stop's block IDs named from the name store
 `read_uss_plants(data)`: the parked USS CTC board (`mast_cells.csv`, `uss_board_cells.csv`, `uss_board_plants.csv`);
 `layout_facts.py` re-exports them as `load_mast_cells` and the others. Step 13 added three: `read_retired_masts(path)`:
 `retired_virtual_masts.csv`, `{mast: system name}` of the dropped virtual masts, each ordinal once
-(`mast_plan.read_retired` wraps it, a `MapError`); `read_sheet_rows(path)`: `sheets.csv` as `(line, row)` pairs
+(`mast_plan.read_retired` wraps it, a `MapError`); `read_sheet_rows(path)`: `sheets.csv` (`sheet_id`, `level`, `sheet`, stations by `station_id`) as `(line, row)` pairs
 (`railroad_facts.read_rows`, a `FactsError` on a missing column; `build_staging_sets.read_sheets` checks the cells);
 `read_panel_items(path)`: `panel_items.json` parsed (`panel_items.load` checks the items, an `ItemsError`).
 `read_panel_lamps(path)`: `panel_lamps.csv`, one `PanelLamp` per status lamp keyed by system name, each value checked

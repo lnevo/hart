@@ -252,27 +252,27 @@ class TheCommand(unittest.TestCase):
                            r["ports"]) for r in got],
                          [("turnout", "switch:9", "", "", "42", "0", "OU1", "1,2"),      # the LCC alias follows it
                           ("detector", "det:os:9", "", "", "42", "1", "", ""),
-                          ("detector", "", "", "9", "42", "2", "", "")])                 # no node: not frozen
+                          ("detector", "det:track:9-11", "", "9", "42", "2", "", "")])   # its own id, the track key
         self.assertTrue(all(r["status"] == "wired" for r in got))
 
     def test_a_planned_row_turns_wired_and_a_second_freeze_adds_nothing(self):
-        planned = HEAD + "2,detector,,,9,11,,,42,2,,,planned,the owner's pin\n"
+        planned = HEAD + "2,detector,det:track:9-11,,9,11,,,42,2,,,planned,the owner's pin\n"
         rows = fw.freeze_rows("CP 9", self.ROWS, self.KEYS, set(), "2026-11-21")
         text, added, turned = fw.merge(planned, rows)
         self.assertEqual((len(added), len(turned)), (2, 1))
-        self.assertIn('2,detector,,,9,11,,,42,2,,,wired,"the owner\'s pin; frozen from', text)
+        self.assertIn('2,detector,det:track:9-11,,9,11,,,42,2,,,wired,"the owner\'s pin; frozen from', text)
         again, added, turned = fw.merge(text, rows)
         self.assertEqual((again, added, turned), (text, [], []))
 
     def test_a_planned_row_the_map_does_not_follow_stops(self):
-        planned = HEAD + "2,detector,,,9,11,,,42,5,,,planned,the owner's pin\n"
+        planned = HEAD + "2,detector,det:track:9-11,,9,11,,,42,5,,,planned,the owner's pin\n"
         rows = fw.freeze_rows("CP 9", self.ROWS, self.KEYS, set(), "2026-11-21")
         with self.assertRaisesRegex(fw.FreezeError, "wiring.csv plans node 42 input 5, the device map has node 42 "
                                                     "input 2"):
             fw.merge(planned, rows)
 
     def test_stray_spaces_are_read_as_wiring_csv_reads_them(self):
-        planned = HEAD + " 2 ,detector,,,9,11,,,42,2,,,planned ,\n"
+        planned = HEAD + " 2 ,detector,det:track:9-11,,9,11,,,42,2,,,planned ,\n"
         rows = fw.freeze_rows("CP 9", self.ROWS, self.KEYS, set(), "2026-11-21")
         _text, added, turned = fw.merge(planned, rows)
         self.assertEqual((len(added), len(turned)), (2, 1))
@@ -305,7 +305,7 @@ class TheCommand(unittest.TestCase):
         keys = {"OS Switch 9": dict(switch_a="9", switch_b="11", parallel="", half="")}
         got = fw.freeze_rows("CP 9", rows, keys, set(), "2026-11-21")
         self.assertEqual([(r["kind"], r["id"], r["switch_a"]) for r in got],
-                         [("detector", "", "9"), ("turnout", "dcc:9", "")])
+                         [("detector", "det:track:9-11", "9"), ("turnout", "dcc:9", "")])
 
     def test_a_row_with_no_role_stops(self):
         rows = [{k: v for k, v in self.ROWS[2].items() if k != "role"}]
