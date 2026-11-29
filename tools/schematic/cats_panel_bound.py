@@ -13,6 +13,7 @@ from hartlib.railroad_facts import Leg, Switch  # noqa: E402
 from hartlib.railroad_facts import half_text  # noqa: E402
 from hartlib.cats import station_plate  # noqa: E402
 from hartlib.levels import level_text  # noqa: E402
+from hartlib import level_masts  # noqa: E402
 
 from cats_panel_facts import CatsPanelError, Facts, template_by_type  # noqa: E402
 from cats_panel_shapes import (STAGING_DISCIPLINE, STAGING_SENSOR_PREFIX, STAGING_TURNOUT_PREFIX,  # noqa: E402
@@ -250,7 +251,7 @@ def mast_bindings(opts: Mapping[str, Any], F: Facts) -> dict[str, MastBinding]:
             continue
         if sg["mast"] in out:
             raise CatsPanelError(f"mast {sg['mast']} is listed twice in the staging signals")
-        name = opts.get("mast_prefix", "") + sg["mast"]
+        name = level_masts.with_prefix(sg["mast"], opts.get("mast_prefix", ""))
         template = mast_template(name, F, by_type)
         if name not in F.masts or template is None:
             raise CatsPanelError(f"{name}: not a JMRI mast, or no template for its type in signal_head_plan.csv")

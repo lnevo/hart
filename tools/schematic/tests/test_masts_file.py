@@ -275,23 +275,23 @@ class Reader(unittest.TestCase):
 
     def test_a_bad_level_name_dir_or_leg(self):
         t = self.committed()
-        self.fails(t.replace("1,Mast 2L,", "4,Mast 2L,", 1), "line 2: mast Mast 2L: level '4'")
-        self.fails(t.replace("1,Mast 2L,", "1,Signal 2L,", 1), "line 2: mast Signal 2L: the name")
-        self.fails(t.replace(",OS Switch 1,west,,", ",OS Switch 1,north,,", 1), "line 2: mast Mast 2L: dir 'north'")
-        self.fails(t.replace(",OS Switch 1,west,,", ",OS Switch 1,west,left,", 1), "line 2: mast Mast 2L: leg 'left'")
+        self.fails(t.replace("1,Mast 2L,", "4,Mast 2L,", 1), "line 6: mast Mast 2L: level '4'")
+        self.fails(t.replace("1,Mast 2L,", "1,Signal 2L,", 1), "line 6: mast Signal 2L: the name")
+        self.fails(t.replace(",OS Switch 1,west,,", ",OS Switch 1,north,,", 1), "line 6: mast Mast 2L: dir 'north'")
+        self.fails(t.replace(",OS Switch 1,west,,", ",OS Switch 1,west,left,", 1), "line 6: mast Mast 2L: leg 'left'")
 
     def test_a_name_twice_on_any_level(self):
         lines = self.committed().splitlines(keepends=True)
-        self.fails("".join(lines + [lines[1]]), "line 100: mast Mast 2L is on line 2 already")
+        self.fails("".join(lines + [lines[1]]), "line 100: mast Bumper EH-1 is on line 2 already")
 
     def test_some_plan_facts_but_not_all(self):
         self.fails(self.committed().replace(",Main West,586.7,0.0,e16,TOL34067", ",Main West,,0.0,e16,TOL34067", 1),
-                   "line 2: mast Mast 2L: plan facts")
+                   "line 6: mast Mast 2L: plan facts")
 
     def test_heads_not_its_system_names_or_another_levels_names(self):
         t = self.committed()
         self.fails(t.replace("IH:HART:C1:2L_Top=Head 2L Top", "IH:HART:C1:2L_Top=Head 2R Top", 1),
-                   "line 2: mast Mast 2L: head Head 2R Top is")
+                   "line 6: mast Mast 2L: head Head 2R Top is")
         self.fails(t.replace("=Head 2L Bottom", "", 1), "are not system=user pairs")
 
     def test_a_virtual_mast_out_of_its_levels_thousand(self):
@@ -299,9 +299,9 @@ class Reader(unittest.TestCase):
 
     def test_derived_signal_facts(self):
         rows = {r["mast"]: r for r in level_masts.read(levels=(1,))}
-        self.assertEqual([level_masts.signal_kind(rows[m]) for m in ("Mast 2L", "Mast 6LB", "Mast 4LA")],
+        self.assertEqual([level_masts.signal_kind(rows[m]) for m in ("Mast 2L", "Mast 6LB", "Bumper W-1")],
                          ["planned", "field", "virtual"])
-        self.assertEqual([level_masts.head_count(rows[m]) for m in ("Mast 2L", "Mast 6LB", "Mast 4LA")], [2, 1, 1])
+        self.assertEqual([level_masts.head_count(rows[m]) for m in ("Mast 2L", "Mast 6LB", "Bumper W-1")], [2, 1, 1])
         self.assertEqual(level_masts.signal_name("Mast 24RA"), "24RA")
 
 

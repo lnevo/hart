@@ -2,6 +2,8 @@
 
 Three naming schemes for the 29 hidden bumper masts, outside the lever plan, for the owner to pick from before any rename (data review lane R12, 2026-11-29).
 
+**Status:** the owner picked scheme C, `Bumper <track>` (data review ruling 47, 2026-11-29), and it is being built: the grammar in `hartlib.level_devices` and `hartlib.level_masts`, `mast_plan` step 3, the ADR-005 and ADR-024 amendments, and the rebuilt outputs. Each mast keeps its system name by its mast ID (`device_map_level_masts.virtual_memory`), so `retired_virtual_masts.csv` gains no row and `virtual_system_names` needs no separate old-to-new map.
+
 The owner ruled (data review ruling 9, 2026-11-29) that the hidden virtual bumper masts are renamed outside the lever plan, with a scheme of their own, as the intermediates are (Mast 67, Mast A83, Mast B92, named by milepost). A bumper mast has no real signal and no lever. JMRI needs it only as the destination of a home mast's Signal Mast Logic where a route ends at a buffer stop (ADR-024, "Virtual masts"). Today each one is named as a home mast from the switch its track leaves (`tools/schematic/mast_plan.py`, step 3). So Mast 120RC stands beside the two real home signals at Switch 119, Mast 120RA and Mast 120RB, and reads as a third lamp on lever 120R.
 
 ## The hidden bumper masts

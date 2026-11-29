@@ -44,44 +44,6 @@
     "_toward_node": "TOL34067"
    },
    {
-    "mast": "4LA",
-    "toward": "3",
-    "run": [
-     "3",
-     ""
-    ],
-    "names": [
-     "W-1"
-    ],
-    "edge_cm": 267.2,
-    "cm_from_toward": 267.2,
-    "dir": "west",
-    "kind": "virtual",
-    "heads": 1,
-    "source": "le_panel",
-    "_edge": "e7",
-    "_toward_node": "TOL33902"
-   },
-   {
-    "mast": "4LB",
-    "toward": "3",
-    "run": [
-     "3",
-     ""
-    ],
-    "names": [
-     "W-2"
-    ],
-    "edge_cm": 267.7,
-    "cm_from_toward": 267.7,
-    "dir": "west",
-    "kind": "virtual",
-    "heads": 1,
-    "source": "le_panel",
-    "_edge": "e8",
-    "_toward_node": "TOL33902"
-   },
-   {
     "mast": "4RA",
     "toward": "3",
     "run": [
@@ -251,63 +213,6 @@
     "source": "le_panel",
     "_edge": "e0",
     "_toward_node": "TOL34519"
-   },
-   {
-    "mast": "10LA",
-    "toward": "9",
-    "run": [
-     "9",
-     ""
-    ],
-    "names": [
-     "EH-2"
-    ],
-    "edge_cm": 77.0,
-    "cm_from_toward": 77.0,
-    "dir": "west",
-    "kind": "virtual",
-    "heads": 1,
-    "source": "le_panel",
-    "_edge": "e33",
-    "_toward_node": "TOL34513"
-   },
-   {
-    "mast": "10LB",
-    "toward": "9",
-    "run": [
-     "9",
-     ""
-    ],
-    "names": [
-     "EH-3"
-    ],
-    "edge_cm": 76.5,
-    "cm_from_toward": 76.5,
-    "dir": "west",
-    "kind": "virtual",
-    "heads": 1,
-    "source": "le_panel",
-    "_edge": "e34",
-    "_toward_node": "TOL34513"
-   },
-   {
-    "mast": "12L",
-    "toward": "11",
-    "run": [
-     "11",
-     ""
-    ],
-    "names": [
-     "EH-1"
-    ],
-    "edge_cm": 130.3,
-    "cm_from_toward": 130.3,
-    "dir": "west",
-    "kind": "virtual",
-    "heads": 1,
-    "source": "le_panel",
-    "_edge": "e35",
-    "_toward_node": "TOL34512"
    },
    {
     "mast": "24L",
@@ -576,6 +481,101 @@
     "source": "le_panel",
     "_edge": "e15",
     "_toward_node": "TOR29969"
+   },
+   {
+    "mast": "Bumper EH-1",
+    "toward": "11",
+    "run": [
+     "11",
+     ""
+    ],
+    "names": [
+     "EH-1"
+    ],
+    "edge_cm": 130.3,
+    "cm_from_toward": 130.3,
+    "dir": "west",
+    "kind": "virtual",
+    "heads": 1,
+    "source": "le_panel",
+    "_edge": "e35",
+    "_toward_node": "TOL34512"
+   },
+   {
+    "mast": "Bumper EH-2",
+    "toward": "9",
+    "run": [
+     "9",
+     ""
+    ],
+    "names": [
+     "EH-2"
+    ],
+    "edge_cm": 77.0,
+    "cm_from_toward": 77.0,
+    "dir": "west",
+    "kind": "virtual",
+    "heads": 1,
+    "source": "le_panel",
+    "_edge": "e33",
+    "_toward_node": "TOL34513"
+   },
+   {
+    "mast": "Bumper EH-3",
+    "toward": "9",
+    "run": [
+     "9",
+     ""
+    ],
+    "names": [
+     "EH-3"
+    ],
+    "edge_cm": 76.5,
+    "cm_from_toward": 76.5,
+    "dir": "west",
+    "kind": "virtual",
+    "heads": 1,
+    "source": "le_panel",
+    "_edge": "e34",
+    "_toward_node": "TOL34513"
+   },
+   {
+    "mast": "Bumper W-1",
+    "toward": "3",
+    "run": [
+     "3",
+     ""
+    ],
+    "names": [
+     "W-1"
+    ],
+    "edge_cm": 267.2,
+    "cm_from_toward": 267.2,
+    "dir": "west",
+    "kind": "virtual",
+    "heads": 1,
+    "source": "le_panel",
+    "_edge": "e7",
+    "_toward_node": "TOL33902"
+   },
+   {
+    "mast": "Bumper W-2",
+    "toward": "3",
+    "run": [
+     "3",
+     ""
+    ],
+    "names": [
+     "W-2"
+    ],
+    "edge_cm": 267.7,
+    "cm_from_toward": 267.7,
+    "dir": "west",
+    "kind": "virtual",
+    "heads": 1,
+    "source": "le_panel",
+    "_edge": "e8",
+    "_toward_node": "TOL33902"
    }
   ],
   "unplaced": []
@@ -621,7 +621,7 @@
     "leg": "B"
    },
    {
-    "mast": "102RA",
+    "mast": "Bumper 101 Spur 1",
     "toward": "101A",
     "run": [
      "101A",
@@ -638,7 +638,7 @@
     "_toward_node": "TO_3W33789-1"
    },
    {
-    "mast": "102RB",
+    "mast": "Bumper 101 Spur 2",
     "toward": "101B",
     "run": [
      "101B",
@@ -655,7 +655,7 @@
     "_toward_node": "TOL33790"
    },
    {
-    "mast": "104R",
+    "mast": "Bumper 103 Spur",
     "toward": "103B",
     "run": [
      "103B",
@@ -742,7 +742,7 @@
     "_toward_node": "TOR29169"
    },
    {
-    "mast": "114RA",
+    "mast": "Bumper 113 Spur 1",
     "toward": "113",
     "run": [
      "113",
@@ -759,7 +759,7 @@
     "_toward_node": "TOL30310"
    },
    {
-    "mast": "114RB",
+    "mast": "Bumper 113 Spur 2",
     "toward": "113",
     "run": [
      "113",
@@ -776,7 +776,7 @@
     "_toward_node": "TOL30310"
    },
    {
-    "mast": "116R",
+    "mast": "Bumper 115 Spur",
     "toward": "115",
     "run": [
      "115",
@@ -808,6 +808,23 @@
     "source": "masts.csv",
     "_edge": "e14",
     "_toward_node": "TOL30287"
+   },
+   {
+    "mast": "Bumper 119 Spur",
+    "toward": "119B",
+    "run": [
+     "119B",
+     ""
+    ],
+    "names": [],
+    "edge_cm": 88.9,
+    "cm_from_toward": 88.9,
+    "dir": "east",
+    "kind": "virtual",
+    "heads": 1,
+    "source": "masts.csv",
+    "_edge": "e8",
+    "_toward_node": "TOR33649"
    },
    {
     "mast": "120RA",
@@ -844,24 +861,7 @@
     "_toward_node": "TOR33649"
    },
    {
-    "mast": "120RC",
-    "toward": "119B",
-    "run": [
-     "119B",
-     ""
-    ],
-    "names": [],
-    "edge_cm": 88.9,
-    "cm_from_toward": 88.9,
-    "dir": "east",
-    "kind": "virtual",
-    "heads": 1,
-    "source": "masts.csv",
-    "_edge": "e8",
-    "_toward_node": "TOR33649"
-   },
-   {
-    "mast": "122R",
+    "mast": "Bumper 121 Spur",
     "toward": "121A",
     "run": [
      "121A",
@@ -980,7 +980,7 @@
     "_toward_node": "TOL29345"
    },
    {
-    "mast": "130LA",
+    "mast": "Bumper 129 Spur 1",
     "toward": "129",
     "run": [
      "129",
@@ -997,7 +997,7 @@
     "_toward_node": "TOR30399"
    },
    {
-    "mast": "130LB",
+    "mast": "Bumper 129 Spur 2",
     "toward": "129",
     "run": [
      "129",
@@ -1133,7 +1133,7 @@
     "_toward_node": "TOL29367"
    },
    {
-    "mast": "206L",
+    "mast": "Bumper 205 Spur",
     "toward": "205",
     "run": [
      "205",
@@ -1150,7 +1150,7 @@
     "_toward_node": "TOL30474"
    },
    {
-    "mast": "210LA",
+    "mast": "Bumper 209 Spur 1",
     "toward": "209",
     "run": [
      "209",
@@ -1167,7 +1167,7 @@
     "_toward_node": "TOL29364"
    },
    {
-    "mast": "210LB",
+    "mast": "Bumper 209 Spur 2",
     "toward": "209",
     "run": [
      "209",
@@ -1252,7 +1252,7 @@
     "_toward_node": "TOR34047"
    },
    {
-    "mast": "214L",
+    "mast": "Bumper 213 Spur",
     "toward": "213",
     "run": [
      "213",
@@ -1269,7 +1269,7 @@
     "_toward_node": "TOL29356"
    },
    {
-    "mast": "216LA",
+    "mast": "Bumper 215 Spur 1",
     "toward": "215",
     "run": [
      "215",
@@ -1286,7 +1286,7 @@
     "_toward_node": "TOL30483"
    },
    {
-    "mast": "216LB",
+    "mast": "Bumper 215 Spur 2",
     "toward": "215",
     "run": [
      "215",
@@ -1592,7 +1592,7 @@
     "_toward_node": "TOL30902"
    },
    {
-    "mast": "232L",
+    "mast": "Bumper 231 Spur",
     "toward": "231",
     "run": [
      "231",
@@ -1609,7 +1609,7 @@
     "_toward_node": "TOR31401"
    },
    {
-    "mast": "236R",
+    "mast": "Bumper 235 Spur",
     "toward": "235",
     "run": [
      "235",
@@ -1626,7 +1626,7 @@
     "_toward_node": "TOR31406"
    },
    {
-    "mast": "240L",
+    "mast": "Bumper 239 Spur",
     "toward": "239",
     "run": [
      "239",
@@ -1641,6 +1641,23 @@
     "source": "masts.csv",
     "_edge": "e53",
     "_toward_node": "TOL33601"
+   },
+   {
+    "mast": "Bumper 241 Spur",
+    "toward": "241",
+    "run": [
+     "241",
+     ""
+    ],
+    "names": [],
+    "edge_cm": 96.9,
+    "cm_from_toward": 96.9,
+    "dir": "east",
+    "kind": "virtual",
+    "heads": 1,
+    "source": "masts.csv",
+    "_edge": "e64",
+    "_toward_node": "TOR30947"
    },
    {
     "mast": "242L",
@@ -1660,24 +1677,7 @@
     "_toward_node": "TOR30947"
    },
    {
-    "mast": "242R",
-    "toward": "241",
-    "run": [
-     "241",
-     ""
-    ],
-    "names": [],
-    "edge_cm": 96.9,
-    "cm_from_toward": 96.9,
-    "dir": "east",
-    "kind": "virtual",
-    "heads": 1,
-    "source": "masts.csv",
-    "_edge": "e64",
-    "_toward_node": "TOR30947"
-   },
-   {
-    "mast": "244RA",
+    "mast": "Bumper 243 Spur 1",
     "toward": "243A",
     "run": [
      "243A",
@@ -1694,7 +1694,7 @@
     "_toward_node": "TOL31924"
    },
    {
-    "mast": "244RB",
+    "mast": "Bumper 243 Spur 2",
     "toward": "243B",
     "run": [
      "243B",
@@ -1711,7 +1711,7 @@
     "_toward_node": "TOL31925"
    },
    {
-    "mast": "246LA",
+    "mast": "Bumper 245 Spur 1",
     "toward": "245A",
     "run": [
      "245A",
@@ -1728,7 +1728,7 @@
     "_toward_node": "TOL31515"
    },
    {
-    "mast": "246LB",
+    "mast": "Bumper 245 Spur 2",
     "toward": "245B",
     "run": [
      "245B",

@@ -136,7 +136,8 @@ class MastKinds(unittest.TestCase):
         main_upper = render_le_layout.mast_kinds(render_le_layout.KINDS_FILE, "main_upper")
         self.assertTrue(staging and main_upper)
         self.assertNotEqual(staging, main_upper)
-        self.assertTrue(all(name.startswith("Mast ") for name in [*staging, *main_upper]))
+        self.assertTrue(all(name.startswith(("Mast ", "Bumper ")) for name in [*staging, *main_upper]))
+        self.assertIn("Bumper W-1", staging)            # a bumper mast's name is whole, not "Mast Bumper W-1"
         with self.assertRaisesRegex(render_le_layout.MastKindsError, "no section 'upper'"):
             render_le_layout.mast_kinds(render_le_layout.KINDS_FILE, "upper")
 

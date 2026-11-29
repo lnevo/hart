@@ -9,7 +9,7 @@ the device master (staging's beans) and the Layout Editor build (main and upper'
 refuses to write it (hartlib.tables_build.refuse_generated).
 
 The masts it holds are the masts whose user name is a mast name of any level (hartlib.level_masts.MAST_USER:
-"Mast 2L", "Mast 67", Mast <main or upper switch><L|R>, "Mast A83"), and their heads (level_masts.HEAD_USER). For each such mast in the
+"Mast 2L", "Mast 67", Mast <main or upper switch><L|R>, "Mast A83", a hidden bumper mast "Bumper W-1"), and their heads (level_masts.HEAD_USER). For each such mast in the
 file: a SignalHeadSignalMast over VirtualSignalHeads (the heads' user names from head_system_names), or a
 VirtualSignalMast for IF$vsm; an element whose system name, user name and class already match is left as it is (its
 comment, aspects and the rest carry over). Every other such mast and every such head no mast of the file uses goes,

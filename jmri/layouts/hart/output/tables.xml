@@ -2435,175 +2435,175 @@
     </signalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($1001)</systemName>
-      <userName>Mast 4LA</userName>
+      <userName>Bumper W-1</userName>
       <comment>Brick | Switch 3 | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($1002)</systemName>
-      <userName>Mast 4LB</userName>
+      <userName>Bumper W-2</userName>
       <comment>Brick | Switch 3 | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($1005)</systemName>
-      <userName>Mast 12L</userName>
+      <userName>Bumper EH-1</userName>
       <comment>Engine House | Switch 11 | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($1006)</systemName>
-      <userName>Mast 10LA</userName>
+      <userName>Bumper EH-2</userName>
       <comment>Engine House | Switch 9 | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($1007)</systemName>
-      <userName>Mast 10LB</userName>
+      <userName>Bumper EH-3</userName>
       <comment>Engine House | Switch 9 | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($2001)</systemName>
-      <userName>Mast 102RA</userName>
+      <userName>Bumper 101 Spur 1</userName>
       <comment>Peninsula | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($2002)</systemName>
-      <userName>Mast 102RB</userName>
+      <userName>Bumper 101 Spur 2</userName>
       <comment>Peninsula | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($2003)</systemName>
-      <userName>Mast 104R</userName>
+      <userName>Bumper 103 Spur</userName>
       <comment>Peninsula | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($2004)</systemName>
-      <userName>Mast 114RA</userName>
+      <userName>Bumper 113 Spur 1</userName>
       <comment>West | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($2005)</systemName>
-      <userName>Mast 114RB</userName>
+      <userName>Bumper 113 Spur 2</userName>
       <comment>West | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($2006)</systemName>
-      <userName>Mast 116R</userName>
+      <userName>Bumper 115 Spur</userName>
       <comment>West | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($2007)</systemName>
-      <userName>Mast 120RC</userName>
+      <userName>Bumper 119 Spur</userName>
       <comment>CP 107 | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($2008)</systemName>
-      <userName>Mast 122R</userName>
+      <userName>Bumper 121 Spur</userName>
       <comment>North | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($2009)</systemName>
-      <userName>Mast 130LA</userName>
+      <userName>Bumper 129 Spur 1</userName>
       <comment>North | buffer stop | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($2010)</systemName>
-      <userName>Mast 130LB</userName>
+      <userName>Bumper 129 Spur 2</userName>
       <comment>North | buffer stop | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3001)</systemName>
-      <userName>Mast 206L</userName>
+      <userName>Bumper 205 Spur</userName>
       <comment>West | buffer stop</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3002)</systemName>
-      <userName>Mast 210LB</userName>
+      <userName>Bumper 209 Spur 2</userName>
       <comment>West | buffer stop</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3003)</systemName>
-      <userName>Mast 210LA</userName>
+      <userName>Bumper 209 Spur 1</userName>
       <comment>West | buffer stop</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3004)</systemName>
-      <userName>Mast 214L</userName>
+      <userName>Bumper 213 Spur</userName>
       <comment>Peninsula | buffer stop | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3005)</systemName>
-      <userName>Mast 216LB</userName>
+      <userName>Bumper 215 Spur 2</userName>
       <comment>Peninsula | buffer stop | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3006)</systemName>
-      <userName>Mast 216LA</userName>
+      <userName>Bumper 215 Spur 1</userName>
       <comment>Peninsula | buffer stop | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3007)</systemName>
-      <userName>Mast 232L</userName>
+      <userName>Bumper 231 Spur</userName>
       <comment>Helix | buffer stop | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3008)</systemName>
-      <userName>Mast 236R</userName>
+      <userName>Bumper 235 Spur</userName>
       <comment>Helix | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3009)</systemName>
-      <userName>Mast 240L</userName>
+      <userName>Bumper 239 Spur</userName>
       <comment>Helix | buffer stop | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3010)</systemName>
-      <userName>Mast 242R</userName>
+      <userName>Bumper 241 Spur</userName>
       <comment>Helix | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3011)</systemName>
-      <userName>Mast 244RB</userName>
+      <userName>Bumper 243 Spur 2</userName>
       <comment>Helix | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3012)</systemName>
-      <userName>Mast 244RA</userName>
+      <userName>Bumper 243 Spur 1</userName>
       <comment>Helix | buffer stop | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3013)</systemName>
-      <userName>Mast 246LB</userName>
+      <userName>Bumper 245 Spur 2</userName>
       <comment>Helix | buffer stop | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($3014)</systemName>
-      <userName>Mast 246LA</userName>
+      <userName>Bumper 245 Spur 1</userName>
       <comment>Helix | buffer stop | West</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
@@ -5865,8 +5865,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 122R">
-        <destinationSignalMast>Mast 122R</destinationSignalMast>
+      <destinationMast destination="Bumper 121 Spur">
+        <destinationSignalMast>Bumper 121 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6003,8 +6003,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 4LA">
-        <destinationSignalMast>Mast 4LA</destinationSignalMast>
+      <destinationMast destination="Bumper W-1">
+        <destinationSignalMast>Bumper W-1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6013,8 +6013,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 4LB">
-        <destinationSignalMast>Mast 4LB</destinationSignalMast>
+      <destinationMast destination="Bumper W-2">
+        <destinationSignalMast>Bumper W-2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6135,8 +6135,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 12L">
-        <destinationSignalMast>Mast 12L</destinationSignalMast>
+      <destinationMast destination="Bumper EH-1">
+        <destinationSignalMast>Bumper EH-1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6145,8 +6145,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 10LA">
-        <destinationSignalMast>Mast 10LA</destinationSignalMast>
+      <destinationMast destination="Bumper EH-2">
+        <destinationSignalMast>Bumper EH-2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6155,8 +6155,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 10LB">
-        <destinationSignalMast>Mast 10LB</destinationSignalMast>
+      <destinationMast destination="Bumper EH-3">
+        <destinationSignalMast>Bumper EH-3</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6346,8 +6346,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 102RA">
-        <destinationSignalMast>Mast 102RA</destinationSignalMast>
+      <destinationMast destination="Bumper 101 Spur 1">
+        <destinationSignalMast>Bumper 101 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6356,8 +6356,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 102RB">
-        <destinationSignalMast>Mast 102RB</destinationSignalMast>
+      <destinationMast destination="Bumper 101 Spur 2">
+        <destinationSignalMast>Bumper 101 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6366,8 +6366,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 104R">
-        <destinationSignalMast>Mast 104R</destinationSignalMast>
+      <destinationMast destination="Bumper 103 Spur">
+        <destinationSignalMast>Bumper 103 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6376,8 +6376,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 114RA">
-        <destinationSignalMast>Mast 114RA</destinationSignalMast>
+      <destinationMast destination="Bumper 113 Spur 1">
+        <destinationSignalMast>Bumper 113 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6386,8 +6386,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 114RB">
-        <destinationSignalMast>Mast 114RB</destinationSignalMast>
+      <destinationMast destination="Bumper 113 Spur 2">
+        <destinationSignalMast>Bumper 113 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6396,8 +6396,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 116R">
-        <destinationSignalMast>Mast 116R</destinationSignalMast>
+      <destinationMast destination="Bumper 115 Spur">
+        <destinationSignalMast>Bumper 115 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6429,8 +6429,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 102RA">
-        <destinationSignalMast>Mast 102RA</destinationSignalMast>
+      <destinationMast destination="Bumper 101 Spur 1">
+        <destinationSignalMast>Bumper 101 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6439,8 +6439,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 102RB">
-        <destinationSignalMast>Mast 102RB</destinationSignalMast>
+      <destinationMast destination="Bumper 101 Spur 2">
+        <destinationSignalMast>Bumper 101 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6449,8 +6449,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 104R">
-        <destinationSignalMast>Mast 104R</destinationSignalMast>
+      <destinationMast destination="Bumper 103 Spur">
+        <destinationSignalMast>Bumper 103 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6459,8 +6459,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 114RA">
-        <destinationSignalMast>Mast 114RA</destinationSignalMast>
+      <destinationMast destination="Bumper 113 Spur 1">
+        <destinationSignalMast>Bumper 113 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6469,8 +6469,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 114RB">
-        <destinationSignalMast>Mast 114RB</destinationSignalMast>
+      <destinationMast destination="Bumper 113 Spur 2">
+        <destinationSignalMast>Bumper 113 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6479,8 +6479,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 116R">
-        <destinationSignalMast>Mast 116R</destinationSignalMast>
+      <destinationMast destination="Bumper 115 Spur">
+        <destinationSignalMast>Bumper 115 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6489,8 +6489,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 120RC">
-        <destinationSignalMast>Mast 120RC</destinationSignalMast>
+      <destinationMast destination="Bumper 119 Spur">
+        <destinationSignalMast>Bumper 119 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6512,8 +6512,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 130LA">
-        <destinationSignalMast>Mast 130LA</destinationSignalMast>
+      <destinationMast destination="Bumper 129 Spur 1">
+        <destinationSignalMast>Bumper 129 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6522,8 +6522,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 130LB">
-        <destinationSignalMast>Mast 130LB</destinationSignalMast>
+      <destinationMast destination="Bumper 129 Spur 2">
+        <destinationSignalMast>Bumper 129 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6545,8 +6545,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 130LA">
-        <destinationSignalMast>Mast 130LA</destinationSignalMast>
+      <destinationMast destination="Bumper 129 Spur 1">
+        <destinationSignalMast>Bumper 129 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6555,8 +6555,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 130LB">
-        <destinationSignalMast>Mast 130LB</destinationSignalMast>
+      <destinationMast destination="Bumper 129 Spur 2">
+        <destinationSignalMast>Bumper 129 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6588,8 +6588,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 122R">
-        <destinationSignalMast>Mast 122R</destinationSignalMast>
+      <destinationMast destination="Bumper 121 Spur">
+        <destinationSignalMast>Bumper 121 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6838,8 +6838,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 206L">
-        <destinationSignalMast>Mast 206L</destinationSignalMast>
+      <destinationMast destination="Bumper 205 Spur">
+        <destinationSignalMast>Bumper 205 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6848,8 +6848,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 210LB">
-        <destinationSignalMast>Mast 210LB</destinationSignalMast>
+      <destinationMast destination="Bumper 209 Spur 2">
+        <destinationSignalMast>Bumper 209 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6858,8 +6858,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 210LA">
-        <destinationSignalMast>Mast 210LA</destinationSignalMast>
+      <destinationMast destination="Bumper 209 Spur 1">
+        <destinationSignalMast>Bumper 209 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6868,8 +6868,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 214L">
-        <destinationSignalMast>Mast 214L</destinationSignalMast>
+      <destinationMast destination="Bumper 213 Spur">
+        <destinationSignalMast>Bumper 213 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6878,8 +6878,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 216LB">
-        <destinationSignalMast>Mast 216LB</destinationSignalMast>
+      <destinationMast destination="Bumper 215 Spur 2">
+        <destinationSignalMast>Bumper 215 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6888,8 +6888,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 216LA">
-        <destinationSignalMast>Mast 216LA</destinationSignalMast>
+      <destinationMast destination="Bumper 215 Spur 1">
+        <destinationSignalMast>Bumper 215 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6941,8 +6941,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 206L">
-        <destinationSignalMast>Mast 206L</destinationSignalMast>
+      <destinationMast destination="Bumper 205 Spur">
+        <destinationSignalMast>Bumper 205 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6951,8 +6951,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 210LB">
-        <destinationSignalMast>Mast 210LB</destinationSignalMast>
+      <destinationMast destination="Bumper 209 Spur 2">
+        <destinationSignalMast>Bumper 209 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6961,8 +6961,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 210LA">
-        <destinationSignalMast>Mast 210LA</destinationSignalMast>
+      <destinationMast destination="Bumper 209 Spur 1">
+        <destinationSignalMast>Bumper 209 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6971,8 +6971,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 214L">
-        <destinationSignalMast>Mast 214L</destinationSignalMast>
+      <destinationMast destination="Bumper 213 Spur">
+        <destinationSignalMast>Bumper 213 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6981,8 +6981,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 216LB">
-        <destinationSignalMast>Mast 216LB</destinationSignalMast>
+      <destinationMast destination="Bumper 215 Spur 2">
+        <destinationSignalMast>Bumper 215 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -6991,8 +6991,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 216LA">
-        <destinationSignalMast>Mast 216LA</destinationSignalMast>
+      <destinationMast destination="Bumper 215 Spur 1">
+        <destinationSignalMast>Bumper 215 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7047,8 +7047,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 232L">
-        <destinationSignalMast>Mast 232L</destinationSignalMast>
+      <destinationMast destination="Bumper 231 Spur">
+        <destinationSignalMast>Bumper 231 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7057,8 +7057,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 236R">
-        <destinationSignalMast>Mast 236R</destinationSignalMast>
+      <destinationMast destination="Bumper 235 Spur">
+        <destinationSignalMast>Bumper 235 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7067,8 +7067,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 240L">
-        <destinationSignalMast>Mast 240L</destinationSignalMast>
+      <destinationMast destination="Bumper 239 Spur">
+        <destinationSignalMast>Bumper 239 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7077,8 +7077,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 242R">
-        <destinationSignalMast>Mast 242R</destinationSignalMast>
+      <destinationMast destination="Bumper 241 Spur">
+        <destinationSignalMast>Bumper 241 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7087,8 +7087,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 244RB">
-        <destinationSignalMast>Mast 244RB</destinationSignalMast>
+      <destinationMast destination="Bumper 243 Spur 2">
+        <destinationSignalMast>Bumper 243 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7097,8 +7097,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 244RA">
-        <destinationSignalMast>Mast 244RA</destinationSignalMast>
+      <destinationMast destination="Bumper 243 Spur 1">
+        <destinationSignalMast>Bumper 243 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7107,8 +7107,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 246LB">
-        <destinationSignalMast>Mast 246LB</destinationSignalMast>
+      <destinationMast destination="Bumper 245 Spur 2">
+        <destinationSignalMast>Bumper 245 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7117,8 +7117,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 246LA">
-        <destinationSignalMast>Mast 246LA</destinationSignalMast>
+      <destinationMast destination="Bumper 245 Spur 1">
+        <destinationSignalMast>Bumper 245 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7150,8 +7150,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 232L">
-        <destinationSignalMast>Mast 232L</destinationSignalMast>
+      <destinationMast destination="Bumper 231 Spur">
+        <destinationSignalMast>Bumper 231 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7160,8 +7160,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 236R">
-        <destinationSignalMast>Mast 236R</destinationSignalMast>
+      <destinationMast destination="Bumper 235 Spur">
+        <destinationSignalMast>Bumper 235 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7170,8 +7170,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 240L">
-        <destinationSignalMast>Mast 240L</destinationSignalMast>
+      <destinationMast destination="Bumper 239 Spur">
+        <destinationSignalMast>Bumper 239 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7180,8 +7180,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 242R">
-        <destinationSignalMast>Mast 242R</destinationSignalMast>
+      <destinationMast destination="Bumper 241 Spur">
+        <destinationSignalMast>Bumper 241 Spur</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7190,8 +7190,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 244RB">
-        <destinationSignalMast>Mast 244RB</destinationSignalMast>
+      <destinationMast destination="Bumper 243 Spur 2">
+        <destinationSignalMast>Bumper 243 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7200,8 +7200,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 244RA">
-        <destinationSignalMast>Mast 244RA</destinationSignalMast>
+      <destinationMast destination="Bumper 243 Spur 1">
+        <destinationSignalMast>Bumper 243 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7210,8 +7210,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 246LB">
-        <destinationSignalMast>Mast 246LB</destinationSignalMast>
+      <destinationMast destination="Bumper 245 Spur 2">
+        <destinationSignalMast>Bumper 245 Spur 2</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -7220,8 +7220,8 @@
         <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
-      <destinationMast destination="Mast 246LA">
-        <destinationSignalMast>Mast 246LA</destinationSignalMast>
+      <destinationMast destination="Bumper 245 Spur 1">
+        <destinationSignalMast>Bumper 245 Spur 1</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -11115,11 +11115,11 @@
     <tracksegment ident="TG220" blockname="OS Switch 127" connect1name="AGE20" type1="POS_POINT" connect2name="AGE37" type2="POS_POINT" dashed="no" mainline="no" hidden="yes" class="jmri.jmrit.display.layoutEditor.configurexml.TrackSegmentXml" />
     <positionablepoint ident="AGE1" type="ANCHOR" x="2100.3" y="178.0" connect1name="TG51" connect2name="TG217" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE2" type="ANCHOR" x="2100.3" y="218.0" connect1name="TG52" connect2name="TG218" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG3" type="END_BUMPER" x="216.9" y="218.0" connect1name="TG58" westboundsignalmast="Mast 4LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG4" type="END_BUMPER" x="255.3" y="178.0" connect1name="TG57" westboundsignalmast="Mast 4LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG5" type="END_BUMPER" x="678.1" y="298.0" connect1name="TG47" westboundsignalmast="Mast 10LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG6" type="END_BUMPER" x="793.4" y="218.0" connect1name="TG50" westboundsignalmast="Mast 12L" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG7" type="END_BUMPER" x="716.5" y="258.0" connect1name="TG46" westboundsignalmast="Mast 10LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG3" type="END_BUMPER" x="216.9" y="218.0" connect1name="TG58" westboundsignalmast="Bumper W-2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG4" type="END_BUMPER" x="255.3" y="178.0" connect1name="TG57" westboundsignalmast="Bumper W-1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG5" type="END_BUMPER" x="678.1" y="298.0" connect1name="TG47" westboundsignalmast="Bumper EH-3" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG6" type="END_BUMPER" x="793.4" y="218.0" connect1name="TG50" westboundsignalmast="Bumper EH-1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG7" type="END_BUMPER" x="716.5" y="258.0" connect1name="TG46" westboundsignalmast="Bumper EH-2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG1" type="ANCHOR" x="2254.0" y="138.0" connect1name="TG12" connect2name="TG62" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG2" type="ANCHOR" x="2254.0" y="258.0" connect1name="TG15" connect2name="TG63" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG3" type="ANCHOR" x="140.0" y="418.0" connect1name="TG31" connect2name="TG65" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
@@ -11151,16 +11151,16 @@
     <positionablepoint ident="AG29" type="ANCHOR" x="2314.0" y="198.0" connect1name="TG62" connect2name="TG63" eastboundsignalmast="Mast 68" westboundsignalmast="Mast 67" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG30" type="ANCHOR" x="60.0" y="338.0" connect1name="TG64" connect2name="TG65" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE8" type="ANCHOR" x="2253.8" y="644.0" connect1name="TG121" connect2name="TG217" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG9" type="END_BUMPER" x="1946.1" y="764.0" connect1name="TG117" eastboundsignalmast="Mast 130LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG10" type="END_BUMPER" x="1451.4" y="724.0" connect1name="TG66" westboundsignalmast="Mast 122R" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG11" type="END_BUMPER" x="1106.1" y="684.0" connect1name="TG120" westboundsignalmast="Mast 120RC" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG12" type="END_BUMPER" x="1907.7" y="724.0" connect1name="TG114" eastboundsignalmast="Mast 130LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG13" type="END_BUMPER" x="952.4" y="724.0" connect1name="TG75" westboundsignalmast="Mast 116R" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG14" type="END_BUMPER" x="837.1" y="684.0" connect1name="TG70" westboundsignalmast="Mast 114RA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG15" type="END_BUMPER" x="798.6" y="724.0" connect1name="TG71" westboundsignalmast="Mast 114RB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG16" type="END_BUMPER" x="168.5" y="764.0" connect1name="TG102" westboundsignalmast="Mast 102RB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG17" type="END_BUMPER" x="206.9" y="684.0" connect1name="TG101" westboundsignalmast="Mast 104R" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG18" type="END_BUMPER" x="130.1" y="724.0" connect1name="TG94" westboundsignalmast="Mast 102RA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG9" type="END_BUMPER" x="1946.1" y="764.0" connect1name="TG117" eastboundsignalmast="Bumper 129 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG10" type="END_BUMPER" x="1451.4" y="724.0" connect1name="TG66" westboundsignalmast="Bumper 121 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG11" type="END_BUMPER" x="1106.1" y="684.0" connect1name="TG120" westboundsignalmast="Bumper 119 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG12" type="END_BUMPER" x="1907.7" y="724.0" connect1name="TG114" eastboundsignalmast="Bumper 129 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG13" type="END_BUMPER" x="952.4" y="724.0" connect1name="TG75" westboundsignalmast="Bumper 115 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG14" type="END_BUMPER" x="837.1" y="684.0" connect1name="TG70" westboundsignalmast="Bumper 113 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG15" type="END_BUMPER" x="798.6" y="724.0" connect1name="TG71" westboundsignalmast="Bumper 113 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG16" type="END_BUMPER" x="168.5" y="764.0" connect1name="TG102" westboundsignalmast="Bumper 101 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG17" type="END_BUMPER" x="206.9" y="684.0" connect1name="TG101" westboundsignalmast="Bumper 103 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG18" type="END_BUMPER" x="130.1" y="724.0" connect1name="TG94" westboundsignalmast="Bumper 101 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE19" type="ANCHOR" x="1946.1" y="604.0" connect1name="TG108" connect2name="TG219" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE20" type="ANCHOR" x="1830.8" y="604.0" connect1name="TG113" connect2name="TG220" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG31" type="ANCHOR" x="322.2" y="644.0" connect1name="TG103" connect2name="TG123" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
@@ -11185,20 +11185,20 @@
     <positionablepoint ident="AG50" type="ANCHOR" x="1876.9" y="764.0" connect1name="TG116" connect2name="TG117" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG51" type="ANCHOR" x="302.2" y="624.0" connect1name="TG122" connect2name="TG123" eastboundsignalmast="Mast A83" westboundsignalmast="Mast A84" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE21" type="ANCHOR" x="1727.1" y="1096.0" connect1name="TG212" connect2name="TG218" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG22" type="END_BUMPER" x="2111.5" y="936.0" connect1name="TG135" eastboundsignalmast="Mast 244RB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG23" type="END_BUMPER" x="1910.6" y="1056.0" connect1name="TG146" eastboundsignalmast="Mast 232L" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG24" type="END_BUMPER" x="2232.1" y="1056.0" connect1name="TG151" eastboundsignalmast="Mast 246LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG25" type="END_BUMPER" x="2071.3" y="1136.0" connect1name="TG154" eastboundsignalmast="Mast 240L" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG26" type="END_BUMPER" x="2071.3" y="896.0" connect1name="TG181" eastboundsignalmast="Mast 242R" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG27" type="END_BUMPER" x="2191.9" y="1096.0" connect1name="TG144" eastboundsignalmast="Mast 246LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG28" type="END_BUMPER" x="1991.0" y="1016.0" connect1name="TG150" eastboundsignalmast="Mast 236R" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG29" type="END_BUMPER" x="2071.3" y="976.0" connect1name="TG155" eastboundsignalmast="Mast 244RA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG30" type="END_BUMPER" x="401.1" y="1016.0" connect1name="TG211" eastboundsignalmast="Mast 206L" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG31" type="END_BUMPER" x="923.5" y="976.0" connect1name="TG200" eastboundsignalmast="Mast 216LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG32" type="END_BUMPER" x="883.3" y="1016.0" connect1name="TG197" eastboundsignalmast="Mast 216LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG33" type="END_BUMPER" x="602.0" y="936.0" connect1name="TG207" eastboundsignalmast="Mast 210LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG34" type="END_BUMPER" x="561.8" y="976.0" connect1name="TG204" eastboundsignalmast="Mast 210LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG35" type="END_BUMPER" x="762.7" y="976.0" connect1name="TG210" eastboundsignalmast="Mast 214L" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG22" type="END_BUMPER" x="2111.5" y="936.0" connect1name="TG135" eastboundsignalmast="Bumper 243 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG23" type="END_BUMPER" x="1910.6" y="1056.0" connect1name="TG146" eastboundsignalmast="Bumper 231 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG24" type="END_BUMPER" x="2232.1" y="1056.0" connect1name="TG151" eastboundsignalmast="Bumper 245 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG25" type="END_BUMPER" x="2071.3" y="1136.0" connect1name="TG154" eastboundsignalmast="Bumper 239 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG26" type="END_BUMPER" x="2071.3" y="896.0" connect1name="TG181" eastboundsignalmast="Bumper 241 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG27" type="END_BUMPER" x="2191.9" y="1096.0" connect1name="TG144" eastboundsignalmast="Bumper 245 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG28" type="END_BUMPER" x="1991.0" y="1016.0" connect1name="TG150" eastboundsignalmast="Bumper 235 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG29" type="END_BUMPER" x="2071.3" y="976.0" connect1name="TG155" eastboundsignalmast="Bumper 243 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG30" type="END_BUMPER" x="401.1" y="1016.0" connect1name="TG211" eastboundsignalmast="Bumper 205 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG31" type="END_BUMPER" x="923.5" y="976.0" connect1name="TG200" eastboundsignalmast="Bumper 215 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG32" type="END_BUMPER" x="883.3" y="1016.0" connect1name="TG197" eastboundsignalmast="Bumper 215 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG33" type="END_BUMPER" x="602.0" y="936.0" connect1name="TG207" eastboundsignalmast="Bumper 209 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG34" type="END_BUMPER" x="561.8" y="976.0" connect1name="TG204" eastboundsignalmast="Bumper 209 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG35" type="END_BUMPER" x="762.7" y="976.0" connect1name="TG210" eastboundsignalmast="Bumper 213 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE36" type="ANCHOR" x="1606.6" y="1136.0" connect1name="TG126" connect2name="TG219" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE37" type="ANCHOR" x="1405.6" y="1136.0" connect1name="TG127" connect2name="TG220" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG52" type="ANCHOR" x="160.0" y="1096.0" connect1name="TG163" connect2name="TG214" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
@@ -11700,9 +11700,11 @@
     <BlockContentsIcon blockcontents="Track 225-229" x="1710" y="998" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track 127-131 2" x="1502" y="1074" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track 223-225 2" x="1547" y="1060" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
-    <signalmasticon signalmast="Mast 10LA" x="721" y="242" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 10LB" x="682" y="282" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 12L" x="797" y="202" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper EH-1" x="797" y="202" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper EH-2" x="721" y="242" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper EH-3" x="682" y="282" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper W-1" x="259" y="162" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper W-2" x="221" y="202" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 24L" x="1375" y="162" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 24RA" x="1247" y="182" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 24RB" x="1310" y="222" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
@@ -11717,8 +11719,6 @@
     <signalmasticon signalmast="Mast 38LB" x="1925" y="216" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="316" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 40LA" x="1908" y="127" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="224" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 40LB" x="1928" y="162" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 4LA" x="259" y="162" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 4LB" x="221" y="202" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 4RA" x="334" y="182" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 4RB" x="351" y="192" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 67" x="2317" y="202" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="0" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
@@ -11730,46 +11730,54 @@
     <signalmasticon signalmast="Mast 8LB" x="645" y="402" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 8RA" x="557" y="382" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 8RB" x="517" y="422" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 102RA" x="134" y="708" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 102RB" x="172" y="748" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 104R" x="211" y="668" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 101 Spur 1" x="134" y="708" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 101 Spur 2" x="172" y="748" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 103 Spur" x="211" y="668" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 113 Spur 1" x="841" y="668" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 113 Spur 2" x="803" y="708" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 115 Spur" x="956" y="708" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 119 Spur" x="1110" y="668" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 121 Spur" x="1455" y="708" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 129 Spur 1" x="1887" y="728" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 129 Spur 2" x="1925" y="768" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 108LA" x="601" y="648" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 108LB" x="604" y="609" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="136" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 110L" x="708" y="658" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 112L" x="779" y="658" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 114RA" x="841" y="668" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 114RB" x="803" y="708" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 116R" x="956" y="708" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 118L" x="1086" y="658" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 120RA" x="1226" y="628" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 120RB" x="1266" y="668" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 120RC" x="1110" y="668" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 122R" x="1455" y="708" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 124LA" x="1545" y="648" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 124LB" x="1572" y="661" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 126RA" x="1692" y="628" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 126RB" x="1772" y="708" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 128LA" x="1700" y="648" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 130LA" x="1887" y="728" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 130LB" x="1925" y="768" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 132RA" x="2039" y="628" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast A83" x="287" y="580" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="180" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast A84" x="307" y="628" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="0" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 205 Spur" x="380" y="1020" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 209 Spur 1" x="541" y="980" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 209 Spur 2" x="581" y="940" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 213 Spur" x="742" y="980" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 215 Spur 1" x="862" y="1020" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 215 Spur 2" x="902" y="980" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 231 Spur" x="1890" y="1060" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 235 Spur" x="1970" y="1020" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 239 Spur" x="2050" y="1140" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 241 Spur" x="2050" y="900" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 243 Spur 1" x="2050" y="980" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 243 Spur 2" x="2091" y="940" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 245 Spur 1" x="2171" y="1100" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 245 Spur 2" x="2211" y="1060" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 128LB" x="1424" y="1100" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 132RB" x="1542" y="1080" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 202R" x="200" y="1061" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="225" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 204RA" x="301" y="1080" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 204RB" x="281" y="1061" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="225" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 206L" x="380" y="1020" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 210LA" x="541" y="980" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 210LB" x="581" y="940" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 212LA" x="518" y="1100" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 212LB" x="501" y="1060" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 212RA" x="606" y="1040" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 212RB" x="646" y="1080" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 214L" x="742" y="980" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 216LA" x="862" y="1020" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 216LB" x="902" y="980" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 218LA" x="839" y="1060" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 218LB" x="799" y="1100" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 218RA" x="927" y="1080" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
@@ -11787,15 +11795,7 @@
     <signalmasticon signalmast="Mast 228RB" x="1786" y="1060" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="315" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 230LA" x="1839" y="1000" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 230LB" x="1817" y="965" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="225" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 232L" x="1890" y="1060" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 236R" x="1970" y="1020" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 240L" x="2050" y="1140" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 242L" x="2013" y="880" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 242R" x="2050" y="900" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 244RA" x="2050" y="980" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 244RB" x="2091" y="940" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 246LA" x="2171" y="1100" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 246LB" x="2211" y="1060" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast B92" x="2411" y="972" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="180" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast B93" x="2435" y="1020" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="0" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <sensoricon sensor="Bridge HBLOOP" level="10" forcecontroloff="true" hidden="no" positionable="true" showtooltip="true" editable="false" momentary="false" icon="yes" class="jmri.jmrit.display.configurexml.SensorIconXml" x="2333" y="428">
@@ -12044,11 +12044,11 @@
     <tracksegment ident="TG65" blockname="Track Brick-Plane" connect1name="AG30" type1="POS_POINT" connect2name="AG3" type2="POS_POINT" dashed="no" mainline="yes" hidden="no" arc="yes" flip="yes" circle="yes" angle="90" hideConLines="yes" class="jmri.jmrit.display.layoutEditor.configurexml.TrackSegmentXml" />
     <positionablepoint ident="AGE1" type="EDGE_CONNECTOR" x="2100.3" y="218.0" connect1name="TG51" linkedpanel="Main Level" linkpointid="AGE8" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE2" type="EDGE_CONNECTOR" x="2100.3" y="258.0" connect1name="TG52" linkedpanel="Upper Level" linkpointid="AGE21" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG3" type="END_BUMPER" x="216.9" y="258.0" connect1name="TG58" westboundsignalmast="Mast 4LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG4" type="END_BUMPER" x="255.3" y="218.0" connect1name="TG57" westboundsignalmast="Mast 4LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG5" type="END_BUMPER" x="678.1" y="338.0" connect1name="TG47" westboundsignalmast="Mast 10LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG6" type="END_BUMPER" x="793.4" y="258.0" connect1name="TG50" westboundsignalmast="Mast 12L" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG7" type="END_BUMPER" x="716.5" y="298.0" connect1name="TG46" westboundsignalmast="Mast 10LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG3" type="END_BUMPER" x="216.9" y="258.0" connect1name="TG58" westboundsignalmast="Bumper W-2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG4" type="END_BUMPER" x="255.3" y="218.0" connect1name="TG57" westboundsignalmast="Bumper W-1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG5" type="END_BUMPER" x="678.1" y="338.0" connect1name="TG47" westboundsignalmast="Bumper EH-3" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG6" type="END_BUMPER" x="793.4" y="258.0" connect1name="TG50" westboundsignalmast="Bumper EH-1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG7" type="END_BUMPER" x="716.5" y="298.0" connect1name="TG46" westboundsignalmast="Bumper EH-2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG1" type="ANCHOR" x="2254.0" y="178.0" connect1name="TG12" connect2name="TG62" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG2" type="ANCHOR" x="2254.0" y="298.0" connect1name="TG15" connect2name="TG63" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG3" type="ANCHOR" x="140.0" y="458.0" connect1name="TG31" connect2name="TG65" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
@@ -12213,9 +12213,11 @@
     <BlockContentsIcon blockcontents="Track W-2" x="266" y="262" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track West Ext" x="1583" y="222" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track 9-11" x="843" y="302" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
-    <signalmasticon signalmast="Mast 10LA" x="721" y="282" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 10LB" x="682" y="322" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 12L" x="797" y="242" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper EH-1" x="797" y="242" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper EH-2" x="721" y="282" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper EH-3" x="682" y="322" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper W-1" x="259" y="202" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper W-2" x="221" y="242" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 24L" x="1375" y="202" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 24RA" x="1247" y="222" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 24RB" x="1310" y="262" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
@@ -12230,8 +12232,6 @@
     <signalmasticon signalmast="Mast 38LB" x="1925" y="256" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="316" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 40LA" x="1908" y="167" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="224" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 40LB" x="1928" y="202" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 4LA" x="259" y="202" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 4LB" x="221" y="242" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 4RA" x="334" y="222" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 4RB" x="351" y="232" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 67" x="2317" y="242" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="0" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
@@ -12471,16 +12471,16 @@
     <tracksegment ident="TG122" blockname="Track 107 Loop 2" connect1name="AG32" type1="POS_POINT" connect2name="AG51" type2="POS_POINT" dashed="yes" mainline="yes" hidden="no" arc="yes" flip="yes" circle="yes" angle="90" hideConLines="yes" class="jmri.jmrit.display.layoutEditor.configurexml.TrackSegmentXml" />
     <tracksegment ident="TG123" blockname="Track 107 Loop 1" connect1name="AG51" type1="POS_POINT" connect2name="AG31" type2="POS_POINT" dashed="yes" mainline="yes" hidden="no" arc="yes" flip="yes" circle="yes" angle="90" hideConLines="yes" class="jmri.jmrit.display.layoutEditor.configurexml.TrackSegmentXml" />
     <positionablepoint ident="AGE8" type="EDGE_CONNECTOR" x="2253.8" y="139.0" connect1name="TG121" linkedpanel="Staging Level" linkpointid="AGE1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG9" type="END_BUMPER" x="1946.1" y="259.0" connect1name="TG117" eastboundsignalmast="Mast 130LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG10" type="END_BUMPER" x="1451.4" y="219.0" connect1name="TG66" westboundsignalmast="Mast 122R" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG11" type="END_BUMPER" x="1106.1" y="179.0" connect1name="TG120" westboundsignalmast="Mast 120RC" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG12" type="END_BUMPER" x="1907.7" y="219.0" connect1name="TG114" eastboundsignalmast="Mast 130LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG13" type="END_BUMPER" x="952.4" y="219.0" connect1name="TG75" westboundsignalmast="Mast 116R" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG14" type="END_BUMPER" x="837.1" y="179.0" connect1name="TG70" westboundsignalmast="Mast 114RA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG15" type="END_BUMPER" x="798.6" y="219.0" connect1name="TG71" westboundsignalmast="Mast 114RB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG16" type="END_BUMPER" x="168.5" y="259.0" connect1name="TG102" westboundsignalmast="Mast 102RB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG17" type="END_BUMPER" x="206.9" y="179.0" connect1name="TG101" westboundsignalmast="Mast 104R" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG18" type="END_BUMPER" x="130.1" y="219.0" connect1name="TG94" westboundsignalmast="Mast 102RA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG9" type="END_BUMPER" x="1946.1" y="259.0" connect1name="TG117" eastboundsignalmast="Bumper 129 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG10" type="END_BUMPER" x="1451.4" y="219.0" connect1name="TG66" westboundsignalmast="Bumper 121 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG11" type="END_BUMPER" x="1106.1" y="179.0" connect1name="TG120" westboundsignalmast="Bumper 119 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG12" type="END_BUMPER" x="1907.7" y="219.0" connect1name="TG114" eastboundsignalmast="Bumper 129 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG13" type="END_BUMPER" x="952.4" y="219.0" connect1name="TG75" westboundsignalmast="Bumper 115 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG14" type="END_BUMPER" x="837.1" y="179.0" connect1name="TG70" westboundsignalmast="Bumper 113 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG15" type="END_BUMPER" x="798.6" y="219.0" connect1name="TG71" westboundsignalmast="Bumper 113 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG16" type="END_BUMPER" x="168.5" y="259.0" connect1name="TG102" westboundsignalmast="Bumper 101 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG17" type="END_BUMPER" x="206.9" y="179.0" connect1name="TG101" westboundsignalmast="Bumper 103 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG18" type="END_BUMPER" x="130.1" y="219.0" connect1name="TG94" westboundsignalmast="Bumper 101 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE19" type="EDGE_CONNECTOR" x="1946.1" y="99.0" connect1name="TG108" linkedpanel="Upper Level" linkpointid="AGE36" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE20" type="EDGE_CONNECTOR" x="1830.8" y="99.0" connect1name="TG113" linkedpanel="Upper Level" linkpointid="AGE37" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG31" type="ANCHOR" x="322.2" y="139.0" connect1name="TG103" connect2name="TG123" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
@@ -12640,28 +12640,28 @@
     <BlockContentsIcon blockcontents="Track 129 Spur 2" x="1857" y="263" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 111" x="769" y="67" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 113" x="870" y="119" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
-    <signalmasticon signalmast="Mast 102RA" x="134" y="203" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 102RB" x="172" y="243" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 104R" x="211" y="163" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 101 Spur 1" x="134" y="203" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 101 Spur 2" x="172" y="243" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 103 Spur" x="211" y="163" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 113 Spur 1" x="841" y="163" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 113 Spur 2" x="803" y="203" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 115 Spur" x="956" y="203" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 119 Spur" x="1110" y="163" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 121 Spur" x="1455" y="203" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 129 Spur 1" x="1887" y="223" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 129 Spur 2" x="1925" y="263" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 108LA" x="601" y="143" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 108LB" x="604" y="104" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="136" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 110L" x="708" y="153" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 112L" x="779" y="153" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 114RA" x="841" y="163" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 114RB" x="803" y="203" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 116R" x="956" y="203" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 118L" x="1086" y="153" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 120RA" x="1226" y="123" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 120RB" x="1266" y="163" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 120RC" x="1110" y="163" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 122R" x="1455" y="203" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 124LA" x="1545" y="143" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 124LB" x="1572" y="156" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 126RA" x="1692" y="123" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 126RB" x="1772" y="203" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 128LA" x="1700" y="143" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 130LA" x="1887" y="223" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 130LB" x="1925" y="263" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 132RA" x="2039" y="123" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast A83" x="287" y="75" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="180" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast A84" x="307" y="123" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="0" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
@@ -12853,20 +12853,20 @@
     <tracksegment ident="TG215" blockname="Track 227-241 2" connect1name="AG54" type1="POS_POINT" connect2name="AG95" type2="POS_POINT" dashed="no" mainline="yes" hidden="no" arc="yes" flip="no" circle="yes" angle="90" hideConLines="yes" class="jmri.jmrit.display.layoutEditor.configurexml.TrackSegmentXml" />
     <tracksegment ident="TG216" blockname="Track 227-241 1" connect1name="AG95" type1="POS_POINT" connect2name="AG55" type2="POS_POINT" dashed="no" mainline="yes" hidden="no" arc="yes" flip="no" circle="yes" angle="90" hideConLines="yes" class="jmri.jmrit.display.layoutEditor.configurexml.TrackSegmentXml" />
     <positionablepoint ident="AGE21" type="EDGE_CONNECTOR" x="1727.1" y="331.0" connect1name="TG212" linkedpanel="Staging Level" linkpointid="AGE2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG22" type="END_BUMPER" x="2111.5" y="171.0" connect1name="TG135" eastboundsignalmast="Mast 244RB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG23" type="END_BUMPER" x="1910.6" y="291.0" connect1name="TG146" eastboundsignalmast="Mast 232L" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG24" type="END_BUMPER" x="2232.1" y="291.0" connect1name="TG151" eastboundsignalmast="Mast 246LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG25" type="END_BUMPER" x="2071.3" y="371.0" connect1name="TG154" eastboundsignalmast="Mast 240L" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG26" type="END_BUMPER" x="2071.3" y="131.0" connect1name="TG181" eastboundsignalmast="Mast 242R" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG27" type="END_BUMPER" x="2191.9" y="331.0" connect1name="TG144" eastboundsignalmast="Mast 246LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG28" type="END_BUMPER" x="1991.0" y="251.0" connect1name="TG150" eastboundsignalmast="Mast 236R" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG29" type="END_BUMPER" x="2071.3" y="211.0" connect1name="TG155" eastboundsignalmast="Mast 244RA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG30" type="END_BUMPER" x="401.1" y="251.0" connect1name="TG211" eastboundsignalmast="Mast 206L" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG31" type="END_BUMPER" x="923.5" y="211.0" connect1name="TG200" eastboundsignalmast="Mast 216LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG32" type="END_BUMPER" x="883.3" y="251.0" connect1name="TG197" eastboundsignalmast="Mast 216LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG33" type="END_BUMPER" x="602.0" y="171.0" connect1name="TG207" eastboundsignalmast="Mast 210LB" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG34" type="END_BUMPER" x="561.8" y="211.0" connect1name="TG204" eastboundsignalmast="Mast 210LA" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
-    <positionablepoint ident="EBG35" type="END_BUMPER" x="762.7" y="211.0" connect1name="TG210" eastboundsignalmast="Mast 214L" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG22" type="END_BUMPER" x="2111.5" y="171.0" connect1name="TG135" eastboundsignalmast="Bumper 243 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG23" type="END_BUMPER" x="1910.6" y="291.0" connect1name="TG146" eastboundsignalmast="Bumper 231 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG24" type="END_BUMPER" x="2232.1" y="291.0" connect1name="TG151" eastboundsignalmast="Bumper 245 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG25" type="END_BUMPER" x="2071.3" y="371.0" connect1name="TG154" eastboundsignalmast="Bumper 239 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG26" type="END_BUMPER" x="2071.3" y="131.0" connect1name="TG181" eastboundsignalmast="Bumper 241 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG27" type="END_BUMPER" x="2191.9" y="331.0" connect1name="TG144" eastboundsignalmast="Bumper 245 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG28" type="END_BUMPER" x="1991.0" y="251.0" connect1name="TG150" eastboundsignalmast="Bumper 235 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG29" type="END_BUMPER" x="2071.3" y="211.0" connect1name="TG155" eastboundsignalmast="Bumper 243 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG30" type="END_BUMPER" x="401.1" y="251.0" connect1name="TG211" eastboundsignalmast="Bumper 205 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG31" type="END_BUMPER" x="923.5" y="211.0" connect1name="TG200" eastboundsignalmast="Bumper 215 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG32" type="END_BUMPER" x="883.3" y="251.0" connect1name="TG197" eastboundsignalmast="Bumper 215 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG33" type="END_BUMPER" x="602.0" y="171.0" connect1name="TG207" eastboundsignalmast="Bumper 209 Spur 2" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG34" type="END_BUMPER" x="561.8" y="211.0" connect1name="TG204" eastboundsignalmast="Bumper 209 Spur 1" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
+    <positionablepoint ident="EBG35" type="END_BUMPER" x="762.7" y="211.0" connect1name="TG210" eastboundsignalmast="Bumper 213 Spur" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE36" type="EDGE_CONNECTOR" x="1606.6" y="371.0" connect1name="TG126" linkedpanel="Main Level" linkpointid="AGE19" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AGE37" type="EDGE_CONNECTOR" x="1405.6" y="371.0" connect1name="TG127" linkedpanel="Main Level" linkpointid="AGE20" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
     <positionablepoint ident="AG52" type="ANCHOR" x="160.0" y="331.0" connect1name="TG163" connect2name="TG214" class="jmri.jmrit.display.layoutEditor.configurexml.PositionablePointXml" />
@@ -13098,21 +13098,29 @@
     <BlockContentsIcon blockcontents="Track 225-229" x="1710" y="233" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track 127-131 2" x="1502" y="309" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track 223-225 2" x="1547" y="295" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
+    <signalmasticon signalmast="Bumper 205 Spur" x="380" y="255" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 209 Spur 1" x="541" y="215" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 209 Spur 2" x="581" y="175" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 213 Spur" x="742" y="215" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 215 Spur 1" x="862" y="255" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 215 Spur 2" x="902" y="215" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 231 Spur" x="1890" y="295" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 235 Spur" x="1970" y="255" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 239 Spur" x="2050" y="375" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 241 Spur" x="2050" y="135" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 243 Spur 1" x="2050" y="215" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 243 Spur 2" x="2091" y="175" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 245 Spur 1" x="2171" y="335" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Bumper 245 Spur 2" x="2211" y="295" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 128LB" x="1424" y="335" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 132RB" x="1542" y="315" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 202R" x="200" y="296" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="225" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 204RA" x="301" y="315" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 204RB" x="281" y="296" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="225" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 206L" x="380" y="255" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 210LA" x="541" y="215" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 210LB" x="581" y="175" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 212LA" x="518" y="335" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 212LB" x="501" y="295" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 212RA" x="606" y="275" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 212RB" x="646" y="315" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 214L" x="742" y="215" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 216LA" x="862" y="255" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 216LB" x="902" y="215" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 218LA" x="839" y="295" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 218LB" x="799" y="335" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 218RA" x="927" y="315" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
@@ -13130,15 +13138,7 @@
     <signalmasticon signalmast="Mast 228RB" x="1786" y="295" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="315" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 230LA" x="1839" y="235" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 230LB" x="1817" y="200" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="225" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 232L" x="1890" y="295" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 236R" x="1970" y="255" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 240L" x="2050" y="375" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 242L" x="2013" y="115" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 242R" x="2050" y="135" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 244RA" x="2050" y="215" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 244RB" x="2091" y="175" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 246LA" x="2171" y="335" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
-    <signalmasticon signalmast="Mast 246LB" x="2211" y="295" level="9" forcecontroloff="false" hidden="yes" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast B92" x="2411" y="207" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="180" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast B93" x="2435" y="255" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="0" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
   </LayoutEditor>

@@ -329,7 +329,7 @@ def virtual_masts(band: Band, planned: MastPlan, cps: Mapping[str, str], stored:
     out = []
     for m in planned["virtual"]:
         edge, track_names = plan_edge(band, chains[(m["node"], m["leg"])], stored)
-        out.append(StagingMast(mast=f"Mast {m['name']}", cp=cps[m["switch"]], kind=VIRTUAL_KIND, heads=1,
+        out.append(StagingMast(mast=level_masts.user_name(m["name"]), cp=cps[m["switch"]], kind=VIRTUAL_KIND, heads=1,
                                toward=m["switch"], run=f"{m['switch']};", names=track_names, edge_cm=m["total"],
                                edge=edge, node=m["node"], signal_kind="virtual", switch="", facing=m["facing"],
                                protects="", cm_from_toward=m["total"], dir=m["dir"], role="hidden"))
@@ -417,7 +417,7 @@ def virtual_names(vgen: Sequence[StagingMast], ids: Mapping[str, str], old_rows:
     name is now another mast's, or an old name is no virtual mast's of a level."""
     old = {r["id"]: OldVirtual(r["user_name"], r["system_name"]) for r in old_rows
            if r["layer"] == "mast" and level_masts.virtual_ordinal(r["system_name"])}
-    now = [dmlm.NamedMast(id=ids[m["mast"]], name=m["mast"].removeprefix("Mast ")) for m in vgen]
+    now = [dmlm.NamedMast(id=ids[m["mast"]], name=level_masts.mast_key(m["mast"])) for m in vgen]
     try:
         by_level = dmlm.virtual_memory(now, old)
         others = sorted(set(by_level) - {LEVEL})
@@ -425,7 +425,7 @@ def virtual_names(vgen: Sequence[StagingMast], ids: Mapping[str, str], old_rows:
             raise RuleError(f"staging's old mast rows hold virtual system names of level {others[0]}: "
                             f"{', '.join(sorted(by_level[others[0]].values()))}")
         memory = by_level.get(LEVEL, {})
-        return {f"Mast {k}": v for k, v in mast_plan.virtual_system_names(
+        return {level_masts.user_name(k): v for k, v in mast_plan.virtual_system_names(
             [m["name"] for m in now], LEVEL, memory).items()}
     except MapError as exc:
         raise RuleError(str(exc)) from exc
@@ -536,9 +536,12 @@ def check_control_points(gen: Iterable[StagingMast], planned: MastPlan, cp_of: M
 
 
 def mast_number(name: str) -> int:
-    """The first number in a mast name (level_masts.MAST_USER gives every name one); RuleError on a name with none."""
+    """The first number in a mast name, 0 for a Bumper <track> name whose track has none (the callers' name
+    tie-break orders those); RuleError on any other name with no number."""
     m = re.search(r"\d+", name)
     if m is None:
+        if level_masts.BUMPER_USER.fullmatch(name):
+            return 0
         raise RuleError(f"mast {name!r} has no number")
     return int(m.group())
 

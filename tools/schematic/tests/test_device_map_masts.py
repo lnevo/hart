@@ -352,6 +352,8 @@ class OneNameSource(unittest.TestCase):
         self.assertEqual(dmm.mast_number("Mast 24RA"), 24)
         with self.assertRaisesRegex(dmm.RuleError, "has no number"):
             dmm.mast_number("Mast X")
+        self.assertEqual(dmm.mast_number("Bumper W-1"), 1)
+        self.assertEqual(dmm.mast_number("Bumper Brick Spur"), 0)   # a track with no number sorts by name
         self.assertEqual(dmm.mast_system_name("one-low", ["IH:HART:C1:2R"]), "IF$shsm:basic:one-low(IH:HART:C1:2R)")
 
 
