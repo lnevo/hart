@@ -37,7 +37,7 @@ The layout deploy and the Pi and Windows host scripts live in [`tools/hosts/`](.
   ```bash
   make desks   # writes HART_CTC.xml and HART_ABS.xml (all three levels)
   ```
-  - Plant map: [`archive/history/docs/ctc/DIGICON_SCHEMATIC.md`](../archive/history/docs/ctc/DIGICON_SCHEMATIC.md)
+  - Plant map: [`docs/ctc/DIGICON_SCHEMATIC.md`](../docs/ctc/DIGICON_SCHEMATIC.md)
 - Check: `make panels CHECK=1` (the desks are byte-checked against a rebuild and against the approved fingerprints)
 
 ## Install + run (macOS)
