@@ -206,7 +206,8 @@ class WalkTest(unittest.TestCase):
                          ["clear-ahead", "recovers", "stop-when-occupied"])   # Stop all along is not a drop
 
     def test_a_turnout_that_does_not_move_stops_the_walk(self) -> None:
-        with self.assertRaisesRegex(TwinError, "'Switch 1' reads 0 after it was lined CLOSED"):
+        # the start's read-back (DeviceSetter.confirm) stops it before the route is lined
+        with self.assertRaisesRegex(TwinError, "IT1 wanted CLOSED, JMRI shows 0"):
             walk(FakeJmri(deaf_turnouts=True))
 
     def test_unhandled_feedback_and_bad_length_are_errors(self) -> None:

@@ -370,7 +370,13 @@ def shared_feedback(feedback: Mapping[str, Feedback | None]) -> dict[str, tuple[
 
 class DeviceSetter:
     """Posts sensor and turnout states over JSON, only where they differ from what it last posted.
-    A turnout with feedback gets its feedback sensors set too, so its known state follows the command."""
+    A turnout with feedback gets its feedback sensors set too, so its known state follows the command.
+    Something else in JMRI can move a turnout after the twin posted it (the tables' start-up LogixNG sets each
+    turnout's start position, and it can run after ``set_all_known``), so ``apply`` reads every turnout it was
+    given back and posts again where JMRI's known state differs."""
+
+    attempts = 3          # posts of one turnout before its known state still differing is a TwinError
+    settle = 0.25         # seconds between a re-post and the next read-back
 
     def __init__(self, client: JsonClient, feedback: Mapping[str, Feedback | None]) -> None:
         self.client = client
@@ -399,11 +405,35 @@ class DeviceSetter:
             self.turnouts[name] = state
 
     def apply(self, sensors: Mapping[str, int], turnouts: Mapping[str, int]) -> None:
-        """Set every named turnout and sensor (posting only the changes)."""
+        """Set every named turnout and sensor (posting only the changes), then confirm the turnouts."""
         for name, state in turnouts.items():
             self.turnout(name, state)
         for name, state in sensors.items():
             self.sensor(name, state)
+        self.confirm(turnouts)
+
+    def confirm(self, turnouts: Mapping[str, int]) -> None:
+        """Read each turnout's known state back and post it again (feedback sensors too) where it differs; a
+        turnout still wrong after ``attempts`` posts is a TwinError naming it and the state JMRI shows."""
+        wrong = dict(turnouts)
+        for attempt in range(self.attempts + 1):
+            seen = {n: self.client.request("turnout", n).get("state") for n in wrong}
+            wrong = {n: want for n, want in wrong.items() if seen[n] != want}
+            if not wrong:
+                return
+            if attempt == self.attempts:
+                break
+            for name, want in wrong.items():
+                self.turnouts.pop(name, None)            # what JMRI shows, not what the twin last posted
+                fb = self.feedback.get(name)
+                if fb is not None:
+                    self.sensors.pop(fb.thrown, None)
+                    self.sensors.pop(fb.closed, None)
+                self.turnout(name, want)
+            time.sleep(self.settle)
+        names = {CLOSED: "CLOSED", THROWN: "THROWN"}
+        raise TwinError(f"JMRI does not keep the twin's turnout states after {self.attempts} posts: " + ", ".join(
+            f"{n} wanted {names[want]}, JMRI shows {seen[n]}" for n, want in sorted(wrong.items())))
 
     def set_all_known(self, sensors: list[str], state: int = INACTIVE, turnout_state: int = CLOSED) -> None:
         """Post a known state to every turnout in the tables and to ``sensors``, whatever was posted before."""
