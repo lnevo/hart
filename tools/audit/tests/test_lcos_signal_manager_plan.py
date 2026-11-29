@@ -49,6 +49,42 @@ class LiveIds(unittest.TestCase):
         self.assertEqual(err.getvalue(), "")
 
 
+class HandFilesByMastId(unittest.TestCase):
+    """lcos_signal_logic.csv and lcos_signal_plan_notes.csv key a head by its mast's device ID and the head; the
+    builder meets wiring.csv's heads by the user name the device master holds for that ID."""
+
+    def write(self, text: str) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "hand.csv"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_an_id_reads_as_the_masters_name(self) -> None:
+        path = self.write("mast,head,notes\nmast:5:B:west,S,a\n")
+        got = PLAN.load_keyed(path, {"mast:5:B:west": "Mast West"})
+        self.assertEqual(list(got), [("Mast West", "S")])
+        self.assertEqual(got[("Mast West", "S")]["notes"], "a")
+
+    def test_a_name_or_unknown_id_stops_naming_the_line(self) -> None:
+        for cell in ("Mast 6LB", "mast:99:A:west"):
+            with self.subTest(cell=cell):
+                path = self.write(f"mast,head\nmast:5:B:west,S\n{cell},S\n")
+                with self.assertRaisesRegex(PLAN.SignalPlanError, f"hand.csv:3: '{cell}' is no mast ID"):
+                    PLAN.load_keyed(path, {"mast:5:B:west": "Mast 6LB"})
+
+    def test_mast_names_are_the_mast_rows(self) -> None:
+        names = PLAN.mast_names()
+        self.assertEqual(names["mast:5:B:west"], "Mast 6LB")
+        self.assertNotIn("mast:5:B:west:single", names)          # the head row, not the mast
+
+    def test_the_repo_files_meet_the_wired_heads(self) -> None:
+        names = PLAN.mast_names()
+        heads = set(PLAN.load_heads())
+        self.assertEqual(set(PLAN.load_keyed(PLAN.LOGIC, names)), heads)
+        self.assertEqual(set(PLAN.load_keyed(PLAN.NOTES, names)), heads)
+
+
 class PlanErrors(unittest.TestCase):
     def test_a_malformed_port_id_raises_the_plan_error(self) -> None:
         with self.assertRaisesRegex(PLAN.SignalPlanError, "bad port_id nonsense"):

@@ -2,13 +2,14 @@
 by device ID from the device master (hartlib.devices).
 
     from hartlib import sml_qa
-    steps = sml_qa.read()             # tuple of Step, in run order
+    steps = sml_qa.read()             # tuple of Step, in run order; an expect's mast by its user name
     drives = sml_qa.drives(steps)     # {device id: Drive}: its user name, LCOS MQTT address and feedback sensors
 
 tools/mqtt-mimic/qa/run_native_sml_qa.py is the one reader. The file has one row per part of a step (`part`): the
 step's `about` row holds its description (`text`); a `before` or `after` row drives one device (`device`, a device ID
-of staging) to a `state`; an `expect` row names a mast and the aspect it must show (`want`: stop, nonstop or an
-aspect name). `tag` (qaNN_words) and `n` key a row: the steps run in the order of their NN, and a step's rows in the
+of staging) to a `state`; an `expect` row names a mast by its device ID of staging (`mast`, mast:1:A:west) and the
+aspect it must show (`want`: stop, nonstop or an aspect name). read() gives the mast by the user name the device master
+holds for that ID, so a renamed mast changes no row of the file. `tag` (qaNN_words) and `n` key a row: the steps run in the order of their NN, and a step's rows in the
 order of `n`. native_sml_qa.columns.csv beside it gives the column rules check_data.py checks.
 
 A turnout state (CLOSED, THROWN) drives a turnout row (role turnout) and an occupancy state (ACTIVE, INACTIVE) an
@@ -53,7 +54,8 @@ class Change(NamedTuple):
 
 
 class Step(NamedTuple):
-    """Drive `before`, wait, read the masts and check `expect` ((mast, want) in order), then drive `after`."""
+    """Drive `before`, wait, read the masts and check `expect` ((mast user name, want) in order), then drive
+    `after`."""
     tag: str
     desc: str
     expect: tuple[tuple[str, str], ...]
@@ -87,14 +89,19 @@ def _row_problem(row: Mapping[str, str]) -> str:
     return ""
 
 
-def read(path: Path = PATH) -> tuple[Step, ...]:
-    """The steps of the file, in run order. QAError naming the file and line on a missing file or column, a bad tag,
-    n, part or state, a cell its part does not take, a tag and n given twice, two steps with one number, a step with
-    no about row or two, and a mast expected twice in one step."""
+def read(path: Path = PATH, masters: Iterable[MasterRow] | None = None) -> tuple[Step, ...]:
+    """The steps of the file, in run order, each expect's mast by the user name of its staging mast row in the device
+    master (`masters`, default hartlib.devices.load()). QAError naming the file and line on a missing file or column, a
+    bad tag, n, part or state, a cell its part does not take, a tag and n given twice, two steps with one number, a
+    step with no about row or two, a mast ID with no staging mast row, and a mast expected twice in one step."""
     try:
         rows = read_rows(path, COLUMNS)
     except FactsError as exc:
         raise QAError(str(exc)) from exc
+    masts: dict[str, str] = {}
+    if any(row["mast"] for _, row in rows):
+        masts = {r.id: r.user_name for r in (devices.load() if masters is None else masters)
+                 if r.level == STAGING and r.layer == "mast" and r.id}
     by_tag: dict[str, list[tuple[int, int, dict[str, str]]]] = {}
     numbers: dict[int, str] = {}
     for line, row in rows:
@@ -113,12 +120,14 @@ def read(path: Path = PATH) -> tuple[Step, ...]:
         held = by_tag.setdefault(row["tag"], [])
         if any(k == n for k, _, _ in held):
             raise QAError(f"{where}: {row['tag']} n {n} is given twice")
+        if row["mast"] and row["mast"] not in masts:
+            raise QAError(f"{where}: {row['mast']} is no staging mast ID of the device master")
         held.append((n, line, row))
-    steps = [_step(path, tag, sorted(held)) for tag, held in by_tag.items()]
+    steps = [_step(path, tag, sorted(held), masts) for tag, held in by_tag.items()]
     return tuple(sorted(steps, key=lambda s: s.tag))
 
 
-def _step(path: Path, tag: str, rows: list[tuple[int, int, dict[str, str]]]) -> Step:
+def _step(path: Path, tag: str, rows: list[tuple[int, int, dict[str, str]]], masts: Mapping[str, str]) -> Step:
     about = [r["text"] for _, _, r in rows if r["part"] == "about"]
     if len(about) != 1:
         raise QAError(f"{path}: {tag} has {len(about)} about rows, not one")
@@ -126,12 +135,13 @@ def _step(path: Path, tag: str, rows: list[tuple[int, int, dict[str, str]]]) -> 
     for _, line, r in rows:
         if r["part"] == "expect":
             if r["mast"] in expect:
-                raise QAError(f"{path}:{line}: {tag} expects {r['mast']} twice")
+                raise QAError(f"{path}:{line}: {tag} expects {masts[r['mast']]} ({r['mast']}) twice")
             expect[r["mast"]] = r["want"]
 
     def changes(part: str) -> tuple[Change, ...]:
         return tuple(Change(r["device"], r["state"], line) for _, line, r in rows if r["part"] == part)
-    return Step(tag, about[0], tuple(expect.items()), changes("before"), changes("after"))
+    return Step(tag, about[0], tuple((masts[m], want) for m, want in expect.items()), changes("before"),
+                changes("after"))
 
 
 def _address(row: MasterRow, ident: str) -> str:

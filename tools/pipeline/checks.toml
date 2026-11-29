@@ -774,7 +774,7 @@ inputs = [
   { path = "ops/hart-ops/data/waybill_loads.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/waybill_parties.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/waybill_empty_returns.csv", label = "rules", side = "check" },
-  { path = "jmri/layouts/hart/data/native_sml_qa.csv", label = "rules; refers to the device master and masts.csv", side = "check" },
+  { path = "jmri/layouts/hart/data/native_sml_qa.csv", label = "rules; refers to the device master", side = "check" },
   { path = "www/scripts/archive_catalogue.csv", label = "rules", side = "check" },
   { path = "www/scripts/layout_docs_labels.csv", label = "rules", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/block_overrides.csv", label = "rules", side = "check" },
