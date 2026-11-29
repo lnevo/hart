@@ -3869,6 +3869,15 @@
    "path": "tools/signal_twin/run_twin.py"
   },
   {
+   "id": "tools/signal_twin/train.py",
+   "label": "train.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "Signal twin: walks a virtual train block by block along hand-listed SML routes (checked against the panels first), checks each mast is clear ahead, drops to Stop and recovers; writes events.jsonl (the replay format) and result.json to its scratch folder.",
+   "path": "tools/signal_twin/train.py"
+  },
+  {
    "id": "tools/signal_twin/jython/sml_dump.py",
    "label": "sml_dump.py",
    "kind": "generator",
@@ -15705,6 +15714,11 @@
    "from": "tools/signal_twin/twin_profile.py",
    "to": "tools/signal_twin/run_twin.py",
    "label": "twin profile"
+  },
+  {
+   "from": "tools/signal_twin/run_twin.py",
+   "to": "tools/signal_twin/train.py",
+   "label": "twin start and JSON"
   },
   {
    "from": "tools/signal_twin/run_twin.py",
