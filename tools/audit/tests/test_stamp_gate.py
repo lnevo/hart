@@ -381,7 +381,9 @@ class WorkflowTest(unittest.TestCase):
     def test_the_docs_path_and_no_label_trigger(self) -> None:
         """No `labeled` trigger: a run for any label would cancel the pull request's run in progress (the gate reads
         the labels live, so a re-run after adding full-ci sees it)."""
-        self.assertIn("if: github.event_name == 'pull_request' && steps.kind.outputs.kind == 'full'", self.text)
+        self.assertIn("if: github.event_name == 'pull_request' && env.KIND == 'full' && needs.shard.result == 'success'",
+                      self.text)
+        self.assertIn("if: needs.plan.outputs.kind == 'full'", self.text)       # no shard on the docs or light path
         self.assertNotIn("types:", self.text[:self.text.index("push:")])
         self.assertIn("|| labels=full-ci", self.text)
 
@@ -473,15 +475,35 @@ esac
         self.assertNotEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertNotIn("skip record(s)", done.stdout)
 
+    def test_the_gate_decides_once_in_plan_for_every_shard(self) -> None:
+        """One verdict per run: the labels, the commit messages and stamp_gate.py decide are read in `plan`, and
+        every shard takes its skip_from and note; a shard that cannot restore those exact stamps fails."""
+        plan = self.text[self.text.index("\n  plan:\n"):self.text.index("\n  shard:\n")]
+        shard = self.text[self.text.index("\n  shard:\n"):self.text.index("\n  check:\n")]
+        self.assertIn("name: Skip what main covered?", plan)
+        self.assertIn("python-version: \"3.13\"", plan)       # the shards' Python: decide compares the runner's
+        self.assertIn("skip_from: ${{ steps.gate.outputs.skip_from }}", plan)
+        self.assertNotIn("stamp_gate.py decide", shard)
+        self.assertNotIn("issues/$PR/labels", shard)
+        self.assertIn("CHECK_SKIP_FROM: ${{ needs.plan.outputs.skip_from }}", shard)
+        self.assertIn("CHECK_SKIP_NOTE: ${{ needs.plan.outputs.note }}", shard)
+        restore = shard[shard.index("name: Check stamps from main"):]
+        restore = restore[:restore.index("      - ", 1)]
+        self.assertIn("key: check-stamps-${{ needs.plan.outputs.base }}", restore)
+        self.assertIn("fail-on-cache-miss: true", restore)
+
     def test_the_weekly_guard_runs_after_a_failed_check_sh_on_the_schedule_only(self) -> None:
         step = self.text[self.text.index("name: Did a pull request skip a job that fails here?"):]
         self.assertIn("if: ${{ !cancelled() && github.event_name == 'schedule'", step[:300])
-        self.assertIn("(steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}", step[:300])
+        self.assertIn("env.KIND == 'full' && steps.results.conclusion == 'success' }}", step[:300])
+        # each shard's results reach `check` after a failed check.sh too, not when it never ran
+        self.assertIn("(steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}",
+                      self.text[self.text.index("name: check-results-") - 300:])
         self.assertIn("id: checks", self.text[self.text.index("CHECK_RESULTS_TO") - 400:])
         self.assertLess(self.text.index("run: ./tools/check.sh"), self.text.index("name: Did a pull request skip"))
         self.assertIn("CHECK_RESULTS_TO: ${{ runner.temp }}/check-results.tsv", self.text)
         rec = self.text[self.text.index("name: Record the jobs this run skipped"):]
-        self.assertIn("if: github.event_name == 'pull_request' && steps.kind.outputs.kind == 'full'", rec[:200])
+        self.assertIn("if: github.event_name == 'pull_request' && env.KIND == 'full'", rec[:200])
         self.assertIn("name: check-skips", rec[:1200])
 
     def test_a_failed_label_or_message_lookup_runs_everything(self) -> None:

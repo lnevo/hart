@@ -6345,6 +6345,24 @@
    "path": "tools/ci/job_summary.py"
   },
   {
+   "id": "tools/ci/shards.py",
+   "label": "shards.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "extras",
+   "desc": "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results and check stamps for the check job.",
+   "path": "tools/ci/shards.py"
+  },
+  {
+   "id": "tools/ci/shard_weights.tsv",
+   "label": "shard_weights.tsv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "extras",
+   "desc": "check.sh job seconds measured on one GitHub runner; shards.py balances the CI shards by them.",
+   "path": "tools/ci/shard_weights.tsv"
+  },
+  {
    "id": "tools/ci/watch_jmri_pr.sh",
    "label": "watch_jmri_pr.sh",
    "kind": "generator",
@@ -14374,6 +14392,16 @@
    "from": "tools/check.sh",
    "to": "tools/ci/job_summary.py",
    "label": "job results (CI)"
+  },
+  {
+   "from": "tools/ci/shard_weights.tsv",
+   "to": "tools/ci/shards.py",
+   "label": "job seconds"
+  },
+  {
+   "from": "tools/ci/shards.py",
+   "to": "tools/check.sh",
+   "label": "shard's jobs (CHECK_SHARD)"
   },
   {
    "from": "tools/ci/docs_checks.sh",
