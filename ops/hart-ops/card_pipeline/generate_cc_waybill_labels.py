@@ -6,8 +6,11 @@ Source: same data as Reports → CC/WB Waybills based on Shipments
 bill. Here each half is one car-card-sized label on the Apostrophe sticker
 sheet (same template as equipment cards).
 
-Data: ``archive/docs/cc_shipments.json`` (refresh from live STS with
-``--refresh`` when Docker is up).
+Form HART-CCWB-001. Data: the STS REST API of a named stack, the Pi (``--stack live``) by default, read
+by cc_waybill_api.py; ``--json`` reads a saved list instead. ``--shipments`` prints only the codes it
+lists, a pair for each time a code is named. ``--to-print`` prints what the session still needs: its
+open waybills per shipment less the pairs on hand in HART_CC_Waybill_Inventory.csv, plus a pair for
+each shipment never printed.
 """
 
 from __future__ import annotations
@@ -15,35 +18,30 @@ from __future__ import annotations
 import argparse
 import functools
 import json
-import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, cast
 
 from docx.table import _Cell
 
 import car_paths
+import cc_waybill_api as api
 import card_template_sheet
 import generate_card_template as g
 from card_errors import CardPipelineError
 from card_template_records import CcLabelRecord
 
 BASE = Path(__file__).resolve().parent.parent
-SHIPMENTS_JSON = BASE / "archive" / "docs" / "cc_shipments.json"
 OUTPUT = BASE / "archive" / "docs" / "HART_CC_Waybill_Labels.docx"
 LOGO_MAP = BASE / "operator_logos" / "party_logo_map.json"
 HART_LOGO = BASE / "operator_logos" / "hart.png"
 CARDS_PER_PAGE = card_template_sheet.CARDS_PER_PAGE
 
-EXPORT_PHP = Path(__file__).resolve().parent / "sts_cc_shipments.php"
-STS_WEB_CONTAINER = "sts-docker-web-1"  # the web service of the sts-docker compose project
-CONTAINER_JSON = "/tmp/cc_shipments.json"  # where sts_cc_shipments.php writes inside the container
-
 BillKind = Literal["empty", "freight"]
 
 
 class Shipment(TypedDict):
-    """One STS shipment as sts_cc_shipments.php exports it: its codes and both ends (load_* and unload_*).
+    """One STS shipment as cc_waybill_api.shipments_from_api builds it: its codes and both ends (load_* and unload_*).
 
     A null field reads as blank.
     """
@@ -131,35 +129,6 @@ def normalize_staging(track: str, spot: str, *, bill_kind: str) -> tuple[str, st
     elif spot.upper() in {"IN", "OUT"}:
         flow = spot.upper()
     return track, spot, flow
-
-
-def export_php(path: Path = EXPORT_PHP) -> str:
-    """The shipment export as php -r takes it: the file less its <?php line and the // header under it, from the blank line on."""
-    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-    if not lines or lines[0].strip() != "<?php":
-        raise CardPipelineError(f"{path} does not start with <?php")
-    body = lines[1:]
-    while body and body[0].startswith("//"):
-        body.pop(0)
-    return "".join(body)
-
-
-def refresh_shipments_from_sts(dest: Path = SHIPMENTS_JSON) -> int:
-    """Pull current shipments from the STS web container into JSON."""
-    php = export_php()
-    try:
-        count = subprocess.check_output(
-            ["docker", "exec", STS_WEB_CONTAINER, "php", "-r", php],
-            text=True,
-        ).strip()
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.check_call(["docker", "cp", f"{STS_WEB_CONTAINER}:{CONTAINER_JSON}", str(dest)])
-    except (OSError, subprocess.CalledProcessError) as exc:
-        raise CardPipelineError(f"could not export the shipments from the {STS_WEB_CONTAINER} container: {exc}") from exc
-    try:
-        return int(count)
-    except ValueError as exc:
-        raise CardPipelineError(f"the shipment export printed {count!r}, not a count") from exc
 
 
 def read_shipments(path: Path) -> list[Shipment]:
@@ -275,45 +244,95 @@ def count_kind(labels: Sequence[CcLabelRecord], kind: BillKind) -> int:
     return sum(1 for label in labels if label["BillKind"] == kind)
 
 
+def select_shipments(shipments: Sequence[Shipment], codes: Sequence[str]) -> list[Shipment]:
+    """The shipments ``codes`` names, in its order, once for each time a code is named."""
+    by_code = {s["code"]: s for s in shipments}
+    unknown = [c for c in dict.fromkeys(codes) if c not in by_code]
+    if unknown:
+        raise CardPipelineError(f"no STS shipment {', '.join(unknown)}")
+    return [by_code[c] for c in codes]
+
+
+def _codes(text: str) -> list[str]:
+    """--shipments' value: codes split on commas and white space."""
+    return [c for c in text.replace(",", " ").split() if c]
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """The command line: --refresh, --json and --output."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--refresh",
-        action="store_true",
-        help="Re-export shipments from the live STS Docker DB before printing",
-    )
-    parser.add_argument(
-        "--json",
-        type=Path,
-        default=SHIPMENTS_JSON,
-        help=f"Shipments JSON (default: {SHIPMENTS_JSON})",
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=OUTPUT,
-        help=f"Output docx (default: {OUTPUT})",
-    )
-    return parser.parse_args(argv)
+    """The command line: the source (--stack or --json), the shipments (--shipments or --to-print) and --output."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--stack", choices=tuple(api.STACK_URLS), default="live",
+                        help="STS stack to read through the API (default: live, the Pi)")
+    parser.add_argument("--json", type=Path, help="Read the shipments from this saved JSON list, not the API")
+    pick = parser.add_mutually_exclusive_group()
+    pick.add_argument("--shipments", type=_codes, metavar="CODE,CODE,...",
+                      help="Print only these shipment codes, a pair each time a code is named")
+    pick.add_argument("--to-print", action="store_true",
+                      help="Print the open waybills (GET /car-orders) less the pairs on hand, plus shipments never printed")
+    parser.add_argument("--session", type=int, help="With --to-print: count only the waybill numbers NNN- of this session")
+    parser.add_argument("--inventory", type=Path, default=api.INVENTORY, help=f"Pairs on hand (default: {api.INVENTORY})")
+    parser.add_argument("--list-only", action="store_true", help="With --to-print: list the shortfall, write no docx")
+    parser.add_argument("--record", action="store_true", help="After writing the docx, add its pairs to the inventory")
+    parser.add_argument("--output", type=Path, default=OUTPUT, help=f"Output docx (default: {OUTPUT})")
+    args = parser.parse_args(argv)
+    if args.to_print and args.json:
+        parser.error("--to-print reads the car orders from the API: drop --json")
+    if (args.session is not None or args.list_only) and not args.to_print:
+        parser.error("--session and --list-only go with --to-print")
+    if args.record and args.list_only:
+        parser.error("--record writes the inventory after a docx: it cannot go with --list-only")
+    return args
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def report_to_print(rows: Sequence[api.ToPrint]) -> None:
+    """The shortfall table: open waybills, pairs on hand and pairs to print, per shipment code."""
+    print(f"{'shipment':<32} {'open':>4} {'on hand':>7} {'print':>5}")
+    for row in rows:
+        note = "  (never printed)" if row.on_hand == 0 else ""
+        print(f"{row.code:<32} {row.open_waybills:>4} {row.on_hand:>7} {row.pairs:>5}{note}")
+    print(f"{sum(r.pairs for r in rows)} pairs for {len(rows)} shipments")
+
+
+def main(argv: Sequence[str] | None = None, get_all: api.GetAll | None = None) -> None:
+    """Read the shipments, pick those to print, write the docx; ``get_all`` stands in for the API in tests."""
     args = parse_args(argv)
-    if args.refresh or not args.json.exists():
-        n = refresh_shipments_from_sts(args.json)
-        print(f"Refreshed {n} shipments → {args.json}")
-
-    shipments = read_shipments(args.json)
+    if args.json:
+        shipments = read_shipments(args.json)
+    else:
+        get_all = get_all or api.connect(args.stack)
+        shipments = cast(list[Shipment], api.shipments_from_api(get_all))  # the same keys, built from the API
+    if args.to_print:
+        assert get_all is not None  # parse_args refuses --to-print with --json
+        rows = api.to_print(api.open_waybills(get_all("/car-orders"), args.session),
+                            api.read_inventory(args.inventory), (s["code"] for s in shipments))
+        report_to_print(rows)
+        if args.list_only:
+            return
+        known = {s["code"] for s in shipments}
+        orphans = [r for r in rows if r.code not in known]
+        for r in orphans:
+            print(f"Not printed: {r.code or '(blank shipment)'} has {r.open_waybills} open car orders but no STS shipment")
+        shipments = select_shipments(shipments, api.print_list([r for r in rows if r.code in known]))
+    elif args.shipments:
+        shipments = select_shipments(shipments, args.shipments)
+    if not shipments:
+        print("Nothing to print")
+        return
+    if args.record:  # before the docx, so a print is never made that cannot be recorded
+        unknown = sorted({s["code"] for s in shipments} - set(api.read_inventory(args.inventory)))
+        if unknown:
+            raise CardPipelineError(f"{args.inventory} has no row for {', '.join(unknown)}: add it, then print")
     labels = labels_from_shipments(shipments)
     generate(labels, args.output)
-
     pages = card_template_sheet.page_count(len(labels))
     print(f"Wrote {args.output}")
     print(
         f"  {len(shipments)} shipments → {count_kind(labels, 'empty')} empty + {count_kind(labels, 'freight')} freight "
         f"labels · {pages} sticker pages (9/page)"
     )
+    if args.record:
+        api.record_printed([s["code"] for s in shipments], args.inventory)
+        print(f"Recorded {len(shipments)} pairs in {args.inventory}")
 
 
 if __name__ == "__main__":
