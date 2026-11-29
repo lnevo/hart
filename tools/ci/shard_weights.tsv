@@ -1,6 +1,8 @@
 # check.sh job seconds measured on one 4-CPU GitHub runner: PR #1448's run 46202310081 (310 jobs, 1,136 s of job
 # time, 306 s wall). tools/ci/shards.py balances CHECK_SHARD's shards by them; a job not listed counts
-# DEFAULT_SECONDS. Each line: <job name><TAB><seconds>, the name as check.sh queues it.
+# DEFAULT_SECONDS. Each line: <job name><TAB><seconds>, the name as check.sh queues it. The test_deploy_gates and
+# test_deploy_preflight class rows are estimates: the file's measured seconds (151 s, 87 s) shared out by each class's
+# share of a one-class-at-a-time run of the file on the Mac.
 panels-schematic	22
 panels-cats	4
 panels-hands	1
@@ -66,8 +68,20 @@ devices-one-path	2
 agent-docs	0
 docs-index	0
 unit-jmri	30
-unit-hosts test_deploy_gates	151
-unit-hosts test_deploy_preflight	87
+unit-hosts test_deploy_gates.EveryCheckRunsBeforeAnythingShips	15
+unit-hosts test_deploy_gates.EveryGateStopsBeforeAnythingShips	22
+unit-hosts test_deploy_gates.G4TrustsCiPass	8
+unit-hosts test_deploy_gates.OnlyMergedCommitsShip	11
+unit-hosts test_deploy_gates.OperatingFlagRefusal	7
+unit-hosts test_deploy_gates.ParkedFeaturesAreNotInstalled	3
+unit-hosts test_deploy_gates.PiChangedSinceLastDeploy	15
+unit-hosts test_deploy_gates.PiChangesAreSavedByTheGate	40
+unit-hosts test_deploy_gates.ReusableOpsPullWorktree	3
+unit-hosts test_deploy_gates.StepsRunAlone	11
+unit-hosts test_deploy_gates.WhatShipsWhere	15
+unit-hosts test_deploy_preflight.CheckoutGuardTest	1
+unit-hosts test_deploy_preflight.PreflightTest	52
+unit-hosts test_deploy_preflight.SshReuseTest	34
 unit-hosts test_deploy_stage	35
 unit-hosts test_panelpro_wrappers	10
 unit-hosts test_redeploy_commit	7

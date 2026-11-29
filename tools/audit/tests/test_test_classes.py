@@ -83,6 +83,23 @@ class TestClasses(unittest.TestCase):
                 picked += _ids(loader.discover(str(path.parent), pattern=name))
             self.assertEqual(sorted(everything), sorted(picked))
 
+    def test_the_deploy_files_split_everywhere_but_unsharded_ci(self) -> None:
+        # check.sh's own BY_CLASS lines, run in bash: a sharded CI run splits the deploy files so shards.py can place
+        # their classes on different runners; unsharded CI keeps one job per file
+        lines = [x for x in CHECK.read_text(encoding="utf-8").splitlines()
+                 if re.match(r"(\[\[.*\]\] \|\| )?BY_CLASS\+?=", x)]
+        deploy = {"test_deploy_gates.py", "test_deploy_preflight.py"}
+        for ci, shard, split in (("", "", True), ("true", "2/3", True), ("true", "", False)):
+            with self.subTest(CI=ci, SHARD=shard):
+                env = {"PATH": "/usr/bin:/bin", "SHARD": shard, **({"CI": ci} if ci else {})}
+                done = subprocess.run(["bash", "-c", "\n".join([*lines, 'echo "$BY_CLASS"'])], capture_output=True,
+                                      text=True, env=env, timeout=30)
+                self.assertEqual(0, done.returncode, done.stderr)
+                got = set(done.stdout.split())
+                self.assertIn("test_worktrees.py", got)
+                self.assertEqual(split, deploy <= got, got)
+                self.assertEqual(split, bool(deploy & got), got)
+
 
 if __name__ == "__main__":
     unittest.main()
