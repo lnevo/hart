@@ -39,8 +39,7 @@ def stem(name: str) -> str:
 
 
 def _private(row: dict) -> bool:
-    found: bool = contains_private_name(" ".join(str(v) for v in row.values()))
-    return found
+    return bool(contains_private_name(" ".join(str(v) for v in row.values())))
 
 
 def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
@@ -49,14 +48,11 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
         for photo, n in sorted(Counter(stem(r["source_image"]) for r in rows if r.get("source_image")).items()):
             if n > 1:
                 problems.append(f"{n} {name} rows share the photo {photo!r}; each photo is one row")
-    car_by_photo = {stem(r["source_image"]): r for r in cars if r.get("source_image")}
-    loco_by_photo = {stem(r["source_image"]): r for r in locos if r.get("source_image")}
-    car_by_id = {r["roster_id"]: r for r in cars if r.get("roster_id")}
-    loco_by_id = {r["roster_id"]: r for r in locos if r.get("roster_id")}
+    car_by_photo, loco_by_photo = ({stem(r["source_image"]): r for r in rows if r.get("source_image")} for rows in (cars, locos))
+    car_by_id, loco_by_id = ({r["roster_id"]: r for r in rows if r.get("roster_id")} for rows in (cars, locos))
     items = gallery.get("items", [])
     shown: set[str] = set()
     type_albums: dict[str, set[str]] = {}
-
     for item in items:
         label = item.get("id") or item.get("title") or "?"
         photo = stem(item.get("src", ""))
@@ -85,14 +81,12 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
             problems.append(f"item {label}: type {item.get('type')!r} in album {item.get('album')!r}; "
                             f"{LOCO_TYPE} goes in {LOCO_ALBUM!r} and nothing else does")
         type_albums.setdefault(item.get("type", ""), set()).add(item.get("album", ""))
-
     for kind, albums in sorted(type_albums.items()):
         if len(albums) > 1:
             problems.append(f"type {kind!r} is in several albums: {', '.join(sorted(albums))}")
     counts = Counter(i.get("album") for i in items)
-    album_ids = set()
+    album_ids = {album.get("id") for album in gallery.get("albums", [])}
     for album in gallery.get("albums", []):
-        album_ids.add(album.get("id"))
         if album.get("count") != counts.get(album.get("id"), 0):
             problems.append(f"album {album.get('id')!r} count is {album.get('count')}; it has {counts.get(album.get('id'), 0)} items")
     for album in sorted(set(counts) - album_ids, key=str):
@@ -100,7 +94,6 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
     for item_id, n in sorted(Counter(i.get("id") for i in items).items(), key=lambda kv: str(kv[0])):
         if n > 1:
             problems.append(f"id {item_id!r} is given to {n} items")
-
     for name, by_photo in (("car", car_by_photo), ("loco", loco_by_photo)):
         for photo, row in sorted(by_photo.items()):
             if photo not in shown and not _private(row):
@@ -121,8 +114,12 @@ def road_problems(cars: list[operations.Car], roads: operations.Roads) -> list[s
 
 def main() -> int:
     gallery = json.loads(GALLERY.read_text(encoding="utf-8"))
-    cars, roads = operations.read_cars(CARS), operations.read_roads(ROADS)   # each stops on a row out of shape
-    locos = [dataclasses.asdict(r) for r in operations.read_locos(LOCOS).values()]
+    try:                                   # each reader stops on a row out of shape: one line, no traceback
+        cars, roads = operations.read_cars(CARS), operations.read_roads(ROADS)
+        locos = [dataclasses.asdict(r) for r in operations.read_locos(LOCOS).values()]
+    except operations.OpsDataError as exc:
+        print(f"FAIL     check_fleet_gallery: {exc}")
+        return 1
     problems = check(gallery, operations.read_car_rows(CARS, check=False), locos) + road_problems(cars, roads)
     for rid, why in ROAD_GAPS.items():
         print(f"check_fleet_gallery: reported: car {rid}: {why} (an owner question)")

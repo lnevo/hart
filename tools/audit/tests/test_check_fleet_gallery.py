@@ -2,7 +2,9 @@
 car and loco masters, and the repo's gallery passing (lane L6 of ADR-039)."""
 from __future__ import annotations
 
+import contextlib
 import dataclasses
+import io
 import importlib.util
 import json
 import unittest
@@ -149,6 +151,16 @@ class CarRoads(unittest.TestCase):
             header = fh.readline().strip().split(",")
         self.assertNotIn("road_name", header)
         self.assertIn("reporting_marks", header)
+
+
+class Main(unittest.TestCase):
+    def test_a_master_row_out_of_shape_is_one_line_and_exit_1(self) -> None:
+        """read_cars stops on a repeated roster_id: main prints it as one FAIL line, no traceback (R7b review)."""
+        bad = operations.OpsDataError("image_metadata.csv:3: roster_id NW32800 is on line 2 too")
+        out = io.StringIO()
+        with mock.patch.object(operations, "read_cars", side_effect=bad), contextlib.redirect_stdout(out):
+            self.assertEqual(F.main(), 1)
+        self.assertEqual(out.getvalue(), f"FAIL     check_fleet_gallery: {bad}\n")
 
 
 if __name__ == "__main__":

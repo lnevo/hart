@@ -46,8 +46,9 @@ HEADER_FIELDS = {"TRAIN_SYMBOL": "train_symbol", "TRAIN_NAME": "train_name", "EN
 
 
 def read_master(path: Path = MASTER) -> list[dict[str, str]]:
+    trains = operations.read_trains(path, need=("engine", "font", "opspro_name"))   # a header without one stops
     return [{"train_symbol": t.symbol, "train_name": t.name, "engine": t.engine, "font": t.font, "opspro_name":
-             t.opspro_name, "on_desks": "yes" if t.on_desks else "no"} for t in operations.read_trains(path).values()]
+             t.opspro_name, "on_desks": "yes" if t.on_desks else "no"} for t in trains.values()]
 
 
 def crew_problems(trains: list[dict[str, str]], crew: dict) -> list[str]:
@@ -107,7 +108,11 @@ def header_problems(trains: list[dict[str, str]], root: ET.Element) -> list[str]
 
 
 def main() -> int:
-    trains = read_master()
+    try:                                   # read_trains stops on a row out of shape: one line, no traceback
+        trains = read_master()
+    except operations.OpsDataError as exc:
+        print(f"FAIL     check_train_symbols: {exc}")
+        return 1
     problems = crew_problems(trains, json.loads(CREW.read_text(encoding="utf-8")))
     problems += roster_problems(trains, [t.get("name", "") for t in operations.trains(ROSTER)])
     problems += header_problems(trains, ET.parse(HEADER).getroot())

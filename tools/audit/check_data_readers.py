@@ -69,7 +69,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "ops/hart-ops/card_pipeline/process_car_images.py": {"image_metadata.csv": WRITES},
     "ops/hart-ops/publications/crew_schema.py": {"sts_shipments.csv": MESSAGE},
     "ops/hart-ops/publications/industry_facts.py": {"spot_assignments.csv": OWN},
-    "ops/hart-ops/sts/sts_snapshot.py": {n: "compares the master's columns with the live STS snapshot's" for n in
+    "ops/hart-ops/sts/sts_snapshot.py": {n: "compares its rows, cell by cell, with the live STS snapshot's" for n in
                                          ("sts_jobs.csv", "sts_locations.csv", "sts_shipments.csv", "sts_stations.csv")},
     "tools/audit/check_stamps.py": {f"{n}.csv": LISTS for n in """HART_Spot_Waybills archive_catalogue car_queue
         image_metadata industries industry_history industry_notes layout_docs_labels lcos_signal_logic loco_models
