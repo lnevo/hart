@@ -175,7 +175,6 @@
      "summary": "Hand-off follow-ups: hook and agent fixes (A track) and website UX lanes (U track), with the merge queue held by hart-18."},
     {"id": "future-directions", "title": "Future directions: process budget and track map", "start": "2026-11-28T12:38", "store": "data/fd",
      "link": "https://claude.ai/artifact/1YpHjzUDDtPsAfkCMkZiky", "wiki": "wiki/projects/future-directions.md",
-     "summary": "The process budget (caps, one in one out, a deletion wave, friction metrics) and the prototype track map from the railroad's own diagram.",
-     "running": true}
+     "summary": "The process budget (caps, one in one out, a deletion wave, friction metrics) and the prototype track map from the railroad's own diagram."}
   ]
 }
