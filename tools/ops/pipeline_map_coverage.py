@@ -9,40 +9,25 @@ so the map agents query (tools/ops/pipeline_query.py) cannot fall behind without
 
 What must be in the map:
 
-- Every script: each .py and .sh file, tracked or new and not ignored, outside EXCLUDED
-  (archive/, external/, reference/, tools/cats/src-repo/) and outside tests (a tests/ or test/ folder, test_*.py,
-  conftest.py) is a node of its own: a node whose path is the file, or a box named after it (its id is the file, as panels.toml's
-  `box` names approval.py's box, which runs check_approved.py). The only other way is a folder node FAMILIES names, a
-  library or a family of generators, each with its reason. A folder node not in FAMILIES covers no script under it,
-  and ALLOWED does not apply to scripts. A FAMILIES entry that is no folder node, or covers no script, fails, so the
-  list cannot go stale.
-- Entry-file scripts: every tracked .py, .sh or .js file the pipeline's entry files (ENTRY_FILES: the Makefile, the layout
-  deploy with its steps, the website deploy) name by path, or as
-  `PYTHONPATH=<dir>[:<dir>...] python3 -m <module>` (the module from the first entry that holds its top package, as
-  Python takes it). A plain path is read from the repo root, then from the entry file's
-  folder. A path behind $ROOT is read from the entry's own ROOT (deploy_hartrailroad.sh's is www/), and one behind a
-  variable the file sets from ROOT or REPO (`local sm="$ROOT/.../speedmatch"`) from that folder. A path behind any
-  other variable ($dest/x.py, $PI_DROP/...) or a prefix (preference:jython/x.py) is a copy destination or a host
-  path, not a call, and is not read; one inside a submodule belongs to that repo, and a module whose top package is
-  not in <dir> (unittest) is not a repo script. Any other path that names no file in the checkout (tracked, or new
-  and not ignored) fails: it is a call to a file that is gone. Comments are not read; a comment ends at its line, a
-  trailing backslash in it included (in make's own text, outside a recipe, make carries it on), and an apostrophe
-  in a word (don't) or one never closed on its line opens no quote. tools/check.sh is no entry
-  file: it runs its read-only checks from the step manifest (tools/pipeline/checks.toml, ADR-037), and the map
-  draws each step's script from there (its manifest lane, tools/pipeline/map_lane.py), so they are boxes by
-  construction. What else check.sh runs (unit tests, its stamps and scheduling helpers) is plumbing, not pipeline.
-  tools/schematic/build_panels.sh (make panels) is no entry file either: its steps are tools/pipeline/panels.toml's,
-  drawn by the same lane.
+- Every script: each .py and .sh file, tracked or new and not ignored, outside EXCLUDED and outside tests (a tests/
+  or test/ folder, test_*.py, conftest.py) is a node whose path is the file, or a box named after it (panels.toml's
+  `box`), or is under a folder node FAMILIES names (a library or a family of generators, with its reason).
+  ALLOWED does not apply to scripts; a FAMILIES entry that is no folder node or covers no script fails.
+- Entry-file scripts: every tracked .py, .sh or .js file the entry files (ENTRY_FILES) name by path, or as
+  `PYTHONPATH=<dir>[:<dir>...] python3 -m <module>` (from the first entry that holds its top package). A plain path
+  is read from the repo root, then the entry's folder; $ROOT from the entry's own ROOT (www/ for the site deploy);
+  a variable the file, or an entry file it sources, sets from ROOT, REPO or $(dirname "${BASH_SOURCE[0]}")
+  (common.sh's DEPLOY_STEPS_DIR) from that folder, a ${X:-default} included. Any other variable ($dest, $PI_DROP),
+  a prefix (preference:), a submodule path or a module from outside <dir> is not a repo call. Any other path that
+  names no file in the checkout (tracked and on disk, or new and not ignored) fails: it calls a file that is gone.
+  Comments are not read (_code_lines). tools/check.sh and tools/schematic/build_panels.sh are no entry files: the
+  map draws their steps from tools/pipeline/checks.toml and panels.toml (the manifest lane).
 - Outputs: every tracked file under OUTPUT_ROOTS, and every repo path an entry file gives to `--out`.
-- Agent docs: every file, tracked or new and not ignored, that matches GLOBS in tools/ops/agent_docs_map.py (the
-  .claude skills, subagents and commands, and the
-  AGENTS.md files one or two folders down). The map build draws each tracked one, so ALLOWED does
-  not apply to them.
+- Agent docs: every file, tracked or new and not ignored, matching GLOBS in tools/ops/agent_docs_map.py.
 
-An entry-file script or an output is known when a node's path is the file or a folder above it, except a top-level
-folder (a `www` box stands for the site, not for each script in it). A .py or .sh script the every-script rule checks
-is reported by that rule alone. ALLOWED lists the deliberate exceptions to the entry-file and output rules, each with
-its reason; an entry the scan no longer finds, or one that is also a node, fails so the list cannot go stale.
+An entry-file script or an output is known when a node's path is the file or a folder above it below the top level.
+A script the every-script rule checks is reported by that rule alone. ALLOWED lists the exceptions to the entry-file
+and output rules with reasons; an entry the scan no longer finds, or one that is also a node, fails.
 """
 from __future__ import annotations
 
@@ -70,6 +55,7 @@ ENTRY_FILES = (
     "tools/hosts/sync_hart_package.sh",      # the layout deploy
     "tools/hosts/deploy",                    # its steps (gate, stage, ship_*)
     "www/scripts/deploy_hartrailroad.sh",    # the website deploy
+    "tools/agent/land.py", "tools/agent/land_queue.py",     # make land: it loads ci_pass.py and live_paths.py
 )
 # Folders of generated files; a hand-kept file in one is in ALLOWED with its reason.
 OUTPUT_ROOTS = (
@@ -106,6 +92,9 @@ EXPANSION_RE = re.compile(r"\$\{\w+[:+=?#%-][^}]*\}")
 TARGET_RE = re.compile(r"^[\w.-]+:")         # a Makefile target line, where `##` starts its help text
 ROOT_ASSIGN_RE = re.compile(r'^\s*ROOT="\$\(cd "\$\(dirname "\$0"\)(?:/(?P<rel>[\w./]+))?" && pwd\)"')
 VAR_ASSIGN_RE = re.compile(r'^\s*(?:local\s+|export\s+|readonly\s+)?(?P<name>[A-Za-z_]\w*)="(?P<value>.*)"\s*$')
+# The file's own folder, read as ${__HERE__}; a line that sources a file (source x.sh, . x.sh)
+HERE_RE = re.compile(r'\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)')
+SOURCE_RE = re.compile(r"^\s*(?:source|\.)\s")
 OUT_RE = re.compile(r"--out[ =](?P<path>[\w./-]+)")
 
 
@@ -140,9 +129,8 @@ def entry_files(files: frozenset[str], entries: Iterable[str] = ENTRY_FILES) -> 
 def _strip_comment(line: str, quote: str = "") -> tuple[str, bool, str]:
     """(code, commented, quote) for one physical line: the code before a shell comment (a # at the start or after a
     space, outside quotes and not escaped), whether a comment ended the line, and the quote still open at its end.
-    `quote` is the one a continued line left open. A single quote between two letters (don't, it's) is an apostrophe,
-    not a quote (a double quote there still opens one); so is a quote that opens on this line and is still open at its end when the line does not continue (an
-    apostrophe in a heredoc or in make's own text): the line is scanned again with it read as a plain character."""
+    `quote` is the one a continued line left open. A single quote between two letters (don't) is an apostrophe; so
+    is a quote still open at the end of a line that does not continue (a heredoc, make's own text): rescanned as text."""
     literal: set[int] = set()
     while True:
         q, opened, i = quote, -1, 0
@@ -175,12 +163,9 @@ def _continues(code: str) -> bool:
 
 
 def _code_lines(text: str, makefile: bool) -> list[str]:
-    """The file's logical lines without comments, and in a Makefile without the `## help` text after a target.
-
-    A line whose code ends in a backslash joins the next one. A comment ends at the end of its line, as in the shell:
-    a backslash at the end of a comment is part of the comment and joins nothing, so the next line is read as code.
-    In a Makefile that holds for a recipe line (a tab first), which make hands to the shell; a comment in make's own
-    text that ends in a backslash goes on to the next line, as make reads it."""
+    """The file's logical lines without comments (and a Makefile target's `## help`); a trailing backslash on code
+    joins the next line. A comment ends at its line, as in the shell and a make recipe; in make's own text a comment
+    ending in a backslash goes on to the next line, as make reads it."""
     lines: list[str] = []
     parts: list[str] = []           # the code of the logical line so far
     quote = ""                      # the quote a continued line left open
@@ -213,7 +198,7 @@ def _shell_vars(lines: list[str], entry: str) -> dict[str, str]:
     else the repo root, as the deploy steps get it from common.sh), REPO from `git rev-parse --show-toplevel`, and each
     `NAME="$ROOT/folder"` built on one of those. Folder paths are repo-relative; "" is the repo root."""
     here = PurePosixPath(entry).parent
-    known = {"ROOT": ""}
+    known = {"ROOT": "", "__HERE__": _join("", str(here))}
     for line in lines:
         m = ROOT_ASSIGN_RE.search(line)
         if m:
@@ -227,7 +212,8 @@ def _shell_vars(lines: list[str], entry: str) -> dict[str, str]:
         if "rev-parse --show-toplevel" in m["value"]:
             known[m["name"]] = ""
             continue
-        v = re.fullmatch(r"\$\{?(\w+)\}?(?:/([\w./-]*))?", m["value"])
+        cd = re.fullmatch(r'\$\(cd "(.*)" && pwd\)', m["value"])     # DIR="$(cd "$X/.." && pwd)"
+        v = re.fullmatch(r"\$\{?(\w+)\}?(?:/([\w./-]*))?", cd[1] if cd else m["value"])
         if v and v[1] in known and not (v[2] or "").endswith((".py", ".sh", ".js")):
             known.setdefault(m["name"], _join(known[v[1]], v[2] or ""))
     return known
@@ -269,6 +255,14 @@ def _is_module_from(folder: str, module: str, files: frozenset[str]) -> bool:
     return f"{top}.py" in files or any(f.startswith(top + "/") for f in files)
 
 
+def _tries(m: re.Match[str], known: dict[str, str]) -> list[str] | None:
+    """The repo paths a PATH_RE match may name, in order; None for one behind a variable that names no repo folder."""
+    raw = (m["vpath"] or m["path"]).removeprefix("./")
+    if m["var"]:
+        return [_join(known[m["var"]], raw)] if m["var"] in known else None
+    return list(dict.fromkeys((_join("", raw), _join(known["__HERE__"], raw))))
+
+
 def scan(files: frozenset[str], submodules: tuple[str, ...], read: Callable[[str], str],
          entries: Iterable[str] = ENTRY_FILES,
          output_roots: Iterable[str] = OUTPUT_ROOTS) -> tuple[dict[str, str], dict[str, str]]:
@@ -277,23 +271,27 @@ def scan(files: frozenset[str], submodules: tuple[str, ...], read: Callable[[str
     scripts: dict[str, str] = {}
     outputs: dict[str, str] = {}
     problems = []
+    parsed: dict[str, tuple[list[str], dict[str, str]]] = {}
     for entry in entry_files(files, entries):
-        here = str(PurePosixPath(entry).parent)
         try:
             text = read(entry)
         except OSError as err:
             raise CoverageError(f"{entry} is in git but cannot be read ({err.strerror}); restore it or git rm it")
-        lines = _code_lines(text, makefile=PurePosixPath(entry).name == "Makefile")
-        known = _shell_vars(lines, entry)
+        lines = [re.sub(r":-(?=\$)", ":- ", HERE_RE.sub("${__HERE__}", line))    # ${X:-$ROOT/a.sh} is read too
+                 for line in _code_lines(text, makefile=PurePosixPath(entry).name == "Makefile")]
+        parsed[entry] = lines, _shell_vars(lines, entry)
+    for _ in parsed:    # a sourced entry file's folder variables (gate.sh gets common.sh's); a pass per sourcing depth
+        for lines, known in parsed.values():
+            for m in (m for line in lines if SOURCE_RE.match(line) for m in PATH_RE.finditer(line)):
+                hit = next((t for t in _tries(m, known) or () if t in parsed), None)
+                for name, value in parsed[hit][1].items() if hit else ():
+                    known.setdefault(name, value)
+    for entry, (lines, known) in parsed.items():
         for line in lines:
             for m in PATH_RE.finditer(line):
-                raw = (m["vpath"] or m["path"]).removeprefix("./")
-                if m["var"]:
-                    if m["var"] not in known:
-                        continue    # a copy destination or a host path
-                    tries = [_join(known[m["var"]], raw)]
-                else:
-                    tries = list(dict.fromkeys((_join("", raw), _join(here, raw))))
+                tries = _tries(m, known)
+                if tries is None:
+                    continue    # a copy destination or a host path
                 hit = next((t for t in tries if t in files), None)
                 if hit:
                     scripts.setdefault(hit, entry)
@@ -428,8 +426,11 @@ def check(graph: Path, listing: list[str] | None = None) -> list[str]:
     """The problems for this checkout. Raises GraphError or CoverageError when the graph or the scan cannot be read."""
     data = BUILD.load(graph)
     node_paths = {n["path"].rstrip("/"): n["id"] for n in data["nodes"] if n.get("path")}
-    # new files not yet added count too, so a check before the commit does not call them gone
-    files = frozenset(_git_files() + _git_files("--others", "--exclude-standard"))
+    # new files not yet added count too, so a check before the commit does not call them gone; a deleted one does not
+    tracked = _git_files()
+    if gone := [f for f in entry_files(frozenset(tracked)) if not (ROOT / f).exists()]:
+        raise CoverageError(f"{', '.join(gone)} is in git but not on disk; restore it or git rm it")
+    files = frozenset([f for f in tracked if (ROOT / f).exists()] + _git_files("--others", "--exclude-standard"))
     scripts, outputs = scan(files, _submodules(), lambda f: (ROOT / f).read_text())
     shown = graph.relative_to(ROOT) if graph.is_relative_to(ROOT) else graph
     try:

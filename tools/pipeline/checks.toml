@@ -158,7 +158,7 @@ inputs = [
   { path = "www/scripts/deploy_hartrailroad.sh", label = "entry file" },
 ]
 # the entry files it scans for scripts (its ENTRY_FILES; a folder is the .sh files in it) the map has no box for
-quiet_inputs = ["Makefile", "tools/hosts/deploy/*.sh"]
+quiet_inputs = ["Makefile", "tools/hosts/deploy/*.sh", "tools/agent/land.py", "tools/agent/land_queue.py"]
 
 [[step]]
 name = "jmri-additions"
