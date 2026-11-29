@@ -182,10 +182,8 @@ class Output(unittest.TestCase):
         from hartlib import level_masts
         for x in rows():
             if x["layer"] == "mast" and level_masts.is_level_virtual(x["jmri_name"]):
-                # a destination at a buffer stop: named from its track's switch, lettered after the visible masts
-                m = re.fullmatch(r"Mast (\d+)([LR])([A-D]?)", x["user_name"])
-                self.assertIsNotNone(m, x["user_name"])
-                self.assertEqual(int(m.group(1)) % 2, 0)
+                # a destination at a buffer stop: Bumper <track> (owner ruling 47, ADR-005)
+                self.assertIsNotNone(level_masts.BUMPER_USER.fullmatch(x["user_name"]), x["user_name"])
                 self.assertTrue(x["comment"].endswith(" | buffer stop"), x["user_name"])
             elif x["layer"] == "mast" and not x["comment"].endswith(" | intermediate"):
                 m = re.fullmatch(r"Mast (\d+)([LR])([AB]?)", x["user_name"])
