@@ -77,13 +77,13 @@ def connect(stack: str, client: Any = None) -> GetAll:
     client = client or load_client()
     try:
         client.guard()
-    except (OSError, client.ApiError) as exc:
+    except (OSError, ValueError, AttributeError, client.ApiError) as exc:  # ValueError: a body that is not JSON
         raise CardPipelineError(f"cannot reach the {stack} STS at {STACK_URLS[stack]}: {exc}") from exc
 
     def get_all(path: str) -> list[dict[str, Any]]:
         try:
             return client.get_all(path)
-        except (OSError, client.ApiError) as exc:
+        except (OSError, ValueError, AttributeError, client.ApiError) as exc:  # ValueError: a body that is not JSON
             raise CardPipelineError(f"GET {path} on the {stack} STS failed: {exc}") from exc
 
     return get_all
@@ -138,9 +138,13 @@ def shipments_from_api(get_all: GetAll) -> list[dict[str, str]]:
 
 
 def open_waybills(orders: Iterable[Mapping[str, Any]], session: int | None = None) -> Counter[str]:
-    """The open car orders per shipment code; with a session, only waybill numbers that start with its NNN-."""
+    """The open car orders per shipment code; with a session, only waybill numbers that start with its NNN-.
+
+    An empty-car order (is_empty_move, waybill NNN-E##) has no shipment and needs no CCWB label: it is left out.
+    """
     prefix = f"{session:03d}-" if session is not None else ""
-    return Counter(_str(o.get("shipment")) for o in orders if _str(o.get("waybill_number")).startswith(prefix))
+    return Counter(_str(o.get("shipment")) for o in orders
+                   if not o.get("is_empty_move") and _str(o.get("waybill_number")).startswith(prefix))
 
 
 def read_inventory(path: Path = INVENTORY) -> dict[str, int]:
@@ -172,22 +176,50 @@ def print_list(rows: Sequence[ToPrint]) -> list[str]:
 
 
 def record_printed(codes: Iterable[str], path: Path = INVENTORY) -> None:
-    """Add one on-hand pair per printed code to the inventory; a not_printed status becomes printed."""
+    """Add one on-hand pair per printed code to the inventory; a not_printed status becomes printed.
+
+    The new file goes to a temp file beside it and replaces it only once every row is written.
+    """
     printed = Counter(codes)
-    with path.open(newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        fields = list(reader.fieldnames or [])
-        rows = list(reader)
+    try:
+        with path.open(newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            fields = list(reader.fieldnames or [])
+            rows = list(reader)
+    except (OSError, csv.Error) as exc:
+        raise CardPipelineError(f"cannot read the waybill inventory {path}: {exc}") from exc
+    if "shipment_code" not in fields or "on_hand_pairs" not in fields:
+        raise CardPipelineError(f"{path} has no shipment_code or on_hand_pairs column")
+    long_rows = [r["shipment_code"] for r in rows if None in r]
+    if long_rows:
+        raise CardPipelineError(f"{path}: rows with more cells than the header: {', '.join(long_rows)}")
     missing = sorted(set(printed) - {r["shipment_code"] for r in rows})
     if missing:
         raise CardPipelineError(f"{path} has no row for {', '.join(missing)}: add it before recording a print")
+    before = sum(_pairs(r, path) for r in rows)
     for row in rows:
         n = printed.get(row["shipment_code"], 0)
         if n:
-            row["on_hand_pairs"] = str(int(row["on_hand_pairs"] or 0) + n)
+            row["on_hand_pairs"] = str(_pairs(row, path) + n)
             if row.get("status") == "not_printed":
                 row["status"] = "printed"
-    with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fields, lineterminator="\r\n")
-        writer.writeheader()
-        writer.writerows(rows)
+    after = sum(_pairs(r, path) for r in rows)
+    if after - before != sum(printed.values()):
+        raise CardPipelineError(f"{path}: recording {sum(printed.values())} pairs added {after - before}")
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        with tmp.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fields, lineterminator="\r\n")
+            writer.writeheader()
+            writer.writerows(rows)
+        os.replace(tmp, path)
+    except (OSError, ValueError) as exc:
+        tmp.unlink(missing_ok=True)
+        raise CardPipelineError(f"cannot write the waybill inventory {path}: {exc}") from exc
+
+
+def _pairs(row: Mapping[str, Any], path: Path) -> int:
+    try:
+        return int(row["on_hand_pairs"] or 0)
+    except ValueError as exc:
+        raise CardPipelineError(f"{path}: {row['shipment_code']} has on_hand_pairs {row['on_hand_pairs']!r}") from exc

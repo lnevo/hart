@@ -279,6 +279,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         parser.error("--to-print reads the car orders from the API: drop --json")
     if (args.session is not None or args.list_only) and not args.to_print:
         parser.error("--session and --list-only go with --to-print")
+    if args.record and args.list_only:
+        parser.error("--record writes the inventory after a docx: it cannot go with --list-only")
     return args
 
 
@@ -306,12 +308,20 @@ def main(argv: Sequence[str] | None = None, get_all: api.GetAll | None = None) -
         report_to_print(rows)
         if args.list_only:
             return
-        shipments = select_shipments(shipments, api.print_list(rows))
+        known = {s["code"] for s in shipments}
+        orphans = [r for r in rows if r.code not in known]
+        for r in orphans:
+            print(f"Not printed: {r.code or '(blank shipment)'} has {r.open_waybills} open car orders but no STS shipment")
+        shipments = select_shipments(shipments, api.print_list([r for r in rows if r.code in known]))
     elif args.shipments:
         shipments = select_shipments(shipments, args.shipments)
     if not shipments:
         print("Nothing to print")
         return
+    if args.record:  # before the docx, so a print is never made that cannot be recorded
+        unknown = sorted({s["code"] for s in shipments} - set(api.read_inventory(args.inventory)))
+        if unknown:
+            raise CardPipelineError(f"{args.inventory} has no row for {', '.join(unknown)}: add it, then print")
     labels = labels_from_shipments(shipments)
     generate(labels, args.output)
     pages = card_template_sheet.page_count(len(labels))

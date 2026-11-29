@@ -2522,7 +2522,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "ops",
-   "desc": "make waybills: runs card template and spot waybill generators (GENERATE_ALL_CARDS=1 adds full fleet).",
+   "desc": "Regenerates the blank equipment-card template (GENERATE_ALL_CARDS=1 adds the full fleet deck); make waybills no longer runs it.",
    "path": "ops/packages/car-cards/run_generate_print.sh"
   },
   {
@@ -9136,11 +9136,7 @@
   {
    "from": "ops/packages/car-cards/run_generate_print.sh",
    "to": "ops/hart-ops/card_pipeline/generate_card_template.py",
-   "label": "make waybills"
-  },
-  {
-   "from": "ops/packages/car-cards/run_generate_print.sh",
-   "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
+   "label": "runs"
   },
   {
    "from": "ops/station_maps/maps",

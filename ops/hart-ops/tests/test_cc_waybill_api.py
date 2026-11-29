@@ -59,6 +59,10 @@ class Shortfall(unittest.TestCase):
         self.assertEqual(api.open_waybills(self.ORDERS), Counter(A=3, B=1))
         self.assertEqual(api.open_waybills(self.ORDERS, 5), Counter(A=2, B=1))
 
+    def test_empty_car_orders_are_left_out(self) -> None:
+        empty = {"waybill_number": "005-E01", "is_empty_move": True}
+        self.assertEqual(api.open_waybills([*self.ORDERS, empty], 5), Counter(A=2, B=1))
+
     def test_shortfall_and_never_printed(self) -> None:
         rows = api.to_print(Counter(A=3, B=1), {"A": 1, "B": 2, "C": 0}, ["A", "B", "C", "D"])
         self.assertEqual(rows, [api.ToPrint("A", 3, 1, 2), api.ToPrint("C", 0, 0, 1), api.ToPrint("D", 0, 0, 1)])
@@ -74,6 +78,33 @@ class Shortfall(unittest.TestCase):
                                                b"A,2,ok,\"x, y\"\r\nC,2,printed,z\r\n")
             with self.assertRaisesRegex(CardPipelineError, "no row for Q"):
                 api.record_printed(["Q"], inv)
+
+    INV = b"shipment_code,on_hand_pairs,status\r\nA,1,ok\r\nC,0,not_printed\r\n"
+
+    def test_a_failed_write_leaves_the_inventory_whole(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            inv = Path(tmp) / "inv.csv"
+            inv.write_bytes(self.INV)
+            with mock.patch.object(api.os, "replace", side_effect=OSError("disk full")):
+                with self.assertRaisesRegex(CardPipelineError, "cannot write the waybill inventory"):
+                    api.record_printed(["A"], inv)
+            self.assertEqual(inv.read_bytes(), self.INV)
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["inv.csv"])
+
+    def test_bad_rows_are_named_errors_and_change_nothing(self) -> None:
+        for body, message in ((b"shipment_code,on_hand_pairs\r\nA,two\r\n", "A has on_hand_pairs 'two'"),
+                              (b"shipment_code,on_hand_pairs\r\nA,1,extra\r\n", "more cells than the header"),
+                              (b"code,pairs\r\nA,1\r\n", "no shipment_code or on_hand_pairs")):
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
+                inv = Path(tmp) / "inv.csv"
+                inv.write_bytes(body)
+                with self.assertRaisesRegex(CardPipelineError, message):
+                    api.record_printed(["A"], inv)
+                self.assertEqual(inv.read_bytes(), body)
+
+    def test_a_missing_inventory_is_a_named_error(self) -> None:
+        with self.assertRaisesRegex(CardPipelineError, "cannot read the waybill inventory"):
+            api.record_printed(["A"], Path("/nonexistent/inv.csv"))
 
     def test_the_real_inventory_reads(self) -> None:
         on_hand = api.read_inventory()
@@ -94,6 +125,20 @@ class Connect(unittest.TestCase):
             self.assertEqual(api.os.environ["STS_EXPECT_STACK"], "live")
         client.guard.assert_called_once()
         self.assertEqual(get_all("/shipments"), [])
+
+    def test_another_stack_is_refused_before_any_read(self) -> None:
+        client = types.SimpleNamespace(ApiError=RuntimeError, guard=mock.Mock(side_effect=SystemExit("REFUSING: uat")),
+                                       get_all=mock.Mock())
+        with mock.patch.dict(api.os.environ, {}, clear=False):
+            with self.assertRaisesRegex(SystemExit, "REFUSING"):
+                api.connect("live", client)
+        client.get_all.assert_not_called()
+
+    def test_a_health_answer_that_is_not_json_is_a_named_error(self) -> None:
+        client = types.SimpleNamespace(ApiError=RuntimeError, guard=mock.Mock(side_effect=ValueError("Expecting value")))
+        with mock.patch.dict(api.os.environ, {}, clear=False):
+            with self.assertRaisesRegex(CardPipelineError, "cannot reach the live STS"):
+                api.connect("live", client)
 
     def test_an_unreachable_stack_is_a_named_error(self) -> None:
         client = types.SimpleNamespace(ApiError=RuntimeError, guard=mock.Mock(side_effect=OSError("no route")))
