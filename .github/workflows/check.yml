@@ -53,6 +53,12 @@ jobs:
           kind="${line%%:*}"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
+      # The signal twin's note (tools/signal_twin/twin_warning.py): one line, a notice and a job summary line when the
+      # change touches what `make twin` validates, on every pull request (light and docs ones too); it never fails the job
+      - name: Signal twin note
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: python3 tools/signal_twin/twin_warning.py --base HEAD^1 --github || true
       - uses: actions/setup-python@v5
         if: github.event_name == 'pull_request' && steps.kind.outputs.kind == 'full'
         with:

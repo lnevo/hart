@@ -77,8 +77,6 @@ fi
 source "$ROOT/tools/hosts/profile_tables_guard.sh"
 pin_problem="$(hart_plugin_pin_problem "$ROOT")"
 [[ -z "$pin_problem" ]] || { echo "STOP: $pin_problem" >&2; exit 2; }
-# The signal twin's note: one line when the change touches what `make twin` validates; it never fails or runs the twin
-[[ "${CHECK_SHARD:-1/1}" != 1/* ]] || python3 tools/signal_twin/twin_warning.py ${CI:+--base HEAD^1} $( ((CI_REPORT)) && echo --github)
 (( LIGHT )) && { HOPS_PY="$HOPS_PY" bash tools/ci/light_checks.sh --git; exit $?; }
 if (( DOCS_ONLY )); then
   HOPS_PY="$HOPS_PY" bash tools/ci/docs_checks.sh && { echo "DOCS CHECKS PASSED (the docs-only path; FULL=1 runs check.sh in full)"; exit 0; }

@@ -15728,11 +15728,6 @@
   },
   {
    "from": "tools/signal_twin/twin_warning.py",
-   "to": "tools/check.sh",
-   "label": "twin note"
-  },
-  {
-   "from": "tools/signal_twin/twin_warning.py",
    "to": "tools/agent/ready.py",
    "label": "twin note"
   },
