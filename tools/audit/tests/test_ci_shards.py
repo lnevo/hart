@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
+from typing import Any, ClassVar
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
@@ -115,6 +116,8 @@ class MergeTest(unittest.TestCase):
 
 class CheckShShardTest(unittest.TestCase):
     """check.sh with CHECK_SHARD in a scratch repo (test_pipeline_manifest.scratch_check_sh) and the real shards.py."""
+    tmp: ClassVar[tempfile.TemporaryDirectory[str]]
+    s: ClassVar[Any]        # test_check_docs_only.Scratch
 
     @classmethod
     def setUpClass(cls) -> None:
