@@ -5,7 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -228,6 +228,21 @@ class CacheTest(Case):
         self.assertTrue((dumps / "data/w" / rc.FINAL).is_file())
         self.assertFalse((dumps / "data/r" / rc.FINAL).exists())       # running: copied fresh every time
         self.assertEqual([d["id"] for d in rc.to_copy(data, dumps)], ["r"])
+
+    def test_a_copy_from_before_the_end_or_an_empty_one_is_not_final(self) -> None:
+        import os
+        entries = [master()["dashboards"][0], master()["dashboards"][0] | {"id": "e", "store": "data/e"}]
+        data = master(dashboards=entries)
+        scores = self.write("scores.json", data)
+        dumps = self.tmp / "dumps"
+        stale = self.write("dumps/data/w/events/e1.json", {"at": "22:05", "text": "Running"})
+        before = datetime(2026, 11, 27, 22, 1, tzinfo=EST).timestamp()   # copied while it ran
+        os.utime(stale, (before, before))
+        (dumps / "data/e/lanes").mkdir(parents=True)                       # an interrupted, empty copy
+        template = self.tmp / "index.html"
+        template.write_text("<title>t</title>")
+        rc.build(dumps, self.write("merged.json", []), self.tmp / "out", scores=scores, template=template, tz=EST)
+        self.assertEqual([d["id"] for d in rc.to_copy(data, dumps)], ["w", "e"])
 
     def test_merged_command_starts_at_the_earliest_stored_dashboard(self) -> None:
         cmd = rc.merged_command(master(dashboards=self.entries()), limit=50)

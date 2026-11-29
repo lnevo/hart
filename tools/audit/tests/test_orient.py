@@ -172,6 +172,11 @@ class UnlistedDashboardTest(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertIn(f"wiki/projects/a.md: dashboard {new} is not in docs/report-cards/scores.json", got[0])
 
+    def test_either_link_form_names_the_same_dashboard(self):
+        root = self.tree({"a.md": "Status: active\nDashboard: https://claude.ai/code/artifact/Same1\n"},
+                         [{"id": "s", "link": "https://claude.ai/artifact/Same1"}])
+        self.assertEqual(OR.unlisted_dashboards(root), [])
+
     def test_an_unreadable_master_is_one_line(self):
         root = self.tree({"a.md": "Status: active\nDashboard: https://claude.ai/artifact/X\n"}, "{not json")
         got = OR.unlisted_dashboards(root)

@@ -21,7 +21,7 @@ dashboard's `store` value (data/ax, ...). DIR defaults to CACHE (~/.cache/hart/r
 session. FILE is the `gh pr list --state merged` output that `plan` prints the command for.
 
 `plan` says which store copies a refresh needs and prints the `gh` command for FILE. A finished dashboard does not
-change: once `build` has read its copy with the dashboard finished, it writes FINAL in that copy's folder, and `plan`
+change: once `build` has read a copy of it, finished and written after its last event, it writes FINAL in that copy's folder, and `plan`
 lists it as cached from then on. A running dashboard, or a finished one with no FINAL, is copied fresh. The `gh`
 command asks only for PRs merged since the earliest dashboard's start, up to MERGED_LIMIT; `build` warns when FILE
 holds that many, since the oldest dashboards' "PRs merged" would then be short.
@@ -278,12 +278,19 @@ def merged_warning(merged: list[dict[str, Any]], limit: int) -> str | None:
             f"\"PRs merged\" may be short; rerun gh with a higher --limit and pass it as --merged-limit")
 
 
-def mark_final(data: dict[str, Any], dumps: Path) -> list[str]:
-    """Write FINAL in the copy of each finished dashboard just built from; return their ids."""
+def mark_final(data: dict[str, Any], dumps: Path, dashes: list[Dashboard], tz: tzinfo) -> list[str]:
+    """Write FINAL in the copy of each finished dashboard just built from, and return their ids. Only a copy that
+    holds rows or events and was written after the dashboard's last event or sample counts: a copy taken while it
+    ran, or an empty one, is copied again at the next refresh."""
+    ends = {d.id: d for d in dashes}
     done = []
     for d in stored(data):
-        base = dumps / d["store"]
-        if not d.get("running") and base.is_dir() and not (base / FINAL).is_file():
+        base, dash = dumps / d["store"], ends.get(d["id"])
+        if d.get("running") or dash is None or not (dash.lanes or dash.events) or (base / FINAL).is_file():
+            continue
+        files = [p for sub in ("lanes", "events", "samples") for p in (base / sub).glob("*.json")]
+        end = datetime.fromisoformat(dash.end).replace(tzinfo=tz)
+        if files and datetime.fromtimestamp(min(p.stat().st_mtime for p in files), tz) > end:
             (base / FINAL).write_text(f"{datetime.now().isoformat(timespec='minutes')}\n")
             done.append(d["id"])
     return done
@@ -325,7 +332,7 @@ def build(dumps: Path, merged_file: Path, out: Path, scores: Path = SCORES, temp
     shutil.copyfile(template, out / "index.html")
     (out / "cards.json").write_text(json.dumps(data, separators=(",", ":")))
     (out / "dash.json").write_text(json.dumps([asdict(d) for d in dashes], separators=(",", ":")))
-    mark_final(data, dumps)
+    mark_final(data, dumps, dashes, zone)
     return dashes
 
 

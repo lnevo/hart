@@ -570,7 +570,7 @@ def capped(lines: list[str], limit: int | None) -> list[str]:
 def unlisted_dashboards(root: Path) -> list[str]:
     """One line per `Dashboard:` link on an active project page that scores.json's dashboards do not list."""
     try:
-        listed = {str(d.get("link", "")).rstrip("/") for d in
+        listed = {str(d.get("link", "")).rstrip("/").rsplit("/", 1)[-1] for d in
                   json.loads((root / SCORES).read_text(encoding="utf-8")).get("dashboards", [])}
     except (OSError, ValueError, AttributeError) as err:
         return [f"{SCORES}: not read ({err}); dashboards on active pages not checked"]
@@ -584,7 +584,7 @@ def unlisted_dashboards(root: Path) -> list[str]:
             if m:
                 out += [f"{PROJECTS / path.name}: dashboard {url} is not in {SCORES} dashboards; add it "
                         "(dashboard skill, report-cards.md)" for url in ARTIFACT_LINK.findall(m.group(1))
-                        if url not in listed]
+                        if url.rsplit("/", 1)[-1] not in listed]   # by id: either link form names it
                 break    # the page's own line, under its Status line; later mentions are prose
     return out
 

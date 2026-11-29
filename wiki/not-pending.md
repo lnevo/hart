@@ -19,7 +19,7 @@ The `whats-left` skill reads this page and drops everything it excludes. Add a r
 | Item | Rule | Recorded instead | Owner date |
 |------|------|------------------|------------|
 | New cars and locomotives to photograph or take in (intake) | Never list as outstanding or backlog; the owner starts intake when ready. | Runbook in [`pipelines/intake-stages.md`](pipelines/intake-stages.md) | 2026-11-09 |
-| Periodic LCOS subscription replay proposal (event 125) | Dropped. Never list or revive from old docs; check `STATUS_LOG.md` before moving old open items into live pages. | [`STATUS_LOG.md`](../archive/history/wiki/STATUS_LOG.md) | 2026-10-31 |
+| Periodic LCOS subscription replay proposal (event 125) | Dropped. Never list or revive from old docs; check the archived `STATUS_LOG.md` before moving old open items into live pages. | [`STATUS_LOG.md`](../archive/history/wiki/STATUS_LOG.md) | 2026-10-31 |
 | Camera car identification (OCR plus image comparison) | Written up, never a to-do. Pick up only when the owner raises it. | [`docs/ops/CAMERA_CAR_ID.md`](../docs/ops/CAMERA_CAR_ID.md) | 2026-11-16 |
 | Web server move leftovers: deleting the old server's final snapshot, the panel's own certificate, mail for one of the other hosted sites, a cloud budget alarm (names in the owner's private notes) | The move is closed. Never list these as pending; take one up only if the owner raises it. | private notes | 2026-11-23 |
 | JMRI 5.19.2 (the test release with the MQTT race fix) and removing the MQTT overlay | Never list as waiting or pending. The hosts move to the 5.20 production release, a while off; the overlay goes then. | [ADR-034](decisions/ADR-034-jmri-mqtt-race-overlay.md) | 2026-11-27 |
