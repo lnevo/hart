@@ -108,8 +108,9 @@ EXPANSION_RE = re.compile(r"\$\{\w+[:+=?#%-][^}]*\}")
 TARGET_RE = re.compile(r"^[\w.-]+:")         # a Makefile target line, where `##` starts its help text
 ROOT_ASSIGN_RE = re.compile(r'^\s*ROOT="\$\(cd "\$\(dirname "\$0"\)(?:/(?P<rel>[\w./]+))?" && pwd\)"')
 VAR_ASSIGN_RE = re.compile(r'^\s*(?:local\s+|export\s+|readonly\s+)?(?P<name>[A-Za-z_]\w*)="(?P<value>.*)"\s*$')
-# The folder of the file the line is in, read as ${__HERE__}; a line that sources a file
+# $(dirname "${BASH_SOURCE[0]}"): the folder of the file the line is in, read as the variable ${__HERE__}
 HERE_RE = re.compile(r'\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)')
+# A line that sources a file (source x.sh, . x.sh), whose folder variables the sourcing file then has
 SOURCE_RE = re.compile(r"^\s*(?:source|\.)\s")
 OUT_RE = re.compile(r"--out[ =](?P<path>[\w./-]+)")
 
@@ -300,11 +301,15 @@ def scan(files: frozenset[str], submodules: tuple[str, ...], read: Callable[[str
         lines = [re.sub(r":-(?=\$)", ":- ", HERE_RE.sub("${__HERE__}", line))    # ${X:-$ROOT/a.sh} is read too
                  for line in _code_lines(text, makefile=PurePosixPath(entry).name == "Makefile")]
         parsed[entry] = lines, _shell_vars(lines, entry)
-    for lines, known in parsed.values():     # a sourced entry file's folder variables (gate.sh gets common.sh's)
-        for m in (m for line in lines if SOURCE_RE.match(line) for m in PATH_RE.finditer(line)):
-            hit = next((t for t in _tries(m, known) or () if t in parsed), None)
-            for name, value in parsed[hit][1].items() if hit else ():
-                known.setdefault(name, value)
+    grew = True
+    while grew:     # a sourced entry file's folder variables (gate.sh gets common.sh's), through any depth of sourcing
+        grew = False
+        for lines, known in parsed.values():
+            for m in (m for line in lines if SOURCE_RE.match(line) for m in PATH_RE.finditer(line)):
+                hit = next((t for t in _tries(m, known) or () if t in parsed), None)
+                for name, value in parsed[hit][1].items() if hit else ():
+                    if name not in known:
+                        known[name], grew = value, True
     for entry, (lines, known) in parsed.items():
         for line in lines:
             for m in PATH_RE.finditer(line):
@@ -446,7 +451,10 @@ def check(graph: Path, listing: list[str] | None = None) -> list[str]:
     data = BUILD.load(graph)
     node_paths = {n["path"].rstrip("/"): n["id"] for n in data["nodes"] if n.get("path")}
     # new files not yet added count too, so a check before the commit does not call them gone; a deleted one does not
-    files = frozenset([f for f in _git_files() if (ROOT / f).exists()] + _git_files("--others", "--exclude-standard"))
+    tracked = _git_files()
+    if gone := [f for f in entry_files(frozenset(tracked)) if not (ROOT / f).exists()]:
+        raise CoverageError(f"{', '.join(gone)} is in git but not on disk; restore it or git rm it")
+    files = frozenset([f for f in tracked if (ROOT / f).exists()] + _git_files("--others", "--exclude-standard"))
     scripts, outputs = scan(files, _submodules(), lambda f: (ROOT / f).read_text())
     shown = graph.relative_to(ROOT) if graph.is_relative_to(ROOT) else graph
     try:

@@ -86,6 +86,13 @@ class ScanTest(unittest.TestCase):
         with self.assertRaisesRegex(COV.CoverageError, r"deploy/two.sh: \$STEPS/gone.py names no file"):
             scan({"deploy/one.sh": common, "deploy/two.sh": gate + 'python3 "$STEPS/gone.py"\n'}, ("deploy",))
 
+    def test_variables_reach_through_two_levels_of_sourcing_in_any_order(self) -> None:
+        """Review finding: one.sh sources two.sh, which sources tools/b.sh, listed in that order."""
+        texts = {"deploy/one.sh": 'source "$ROOT/deploy/two.sh"\npython3 "$LIB/gone.py"\n',
+                 "deploy/two.sh": 'source "$ROOT/tools/b.sh"\n', "tools/b.sh": 'LIB="$ROOT/lib"\n'}
+        with self.assertRaisesRegex(COV.CoverageError, r"deploy/one.sh: \$LIB/gone.py names no file"):
+            scan(texts, ("deploy/one.sh", "deploy/two.sh", "tools/b.sh"))
+
     def test_a_default_after_colon_dash_is_read(self) -> None:
         with self.assertRaisesRegex(COV.CoverageError, r"\$ROOT/tools/gone.sh names no file"):
             scan({"tools/check.sh": 'bash "${QUIT:-$ROOT/tools/gone.sh}"\n'})
@@ -117,6 +124,10 @@ class ScanTest(unittest.TestCase):
                 self.assertEqual(COV.check(root / "docs/map.json"), [])
                 (root / "tools/hosts/deploy/ci_pass.py").unlink()
                 with self.assertRaisesRegex(COV.CoverageError, r"gate.sh: \$DEPLOY_STEPS_DIR/ci_pass.py names no file"):
+                    COV.check(root / "docs/map.json")
+                # review finding: a deleted entry file is named, not skipped with the calls it made
+                (root / "tools/hosts/deploy/gate.sh").unlink()
+                with self.assertRaisesRegex(COV.CoverageError, r"^tools/hosts/deploy/gate.sh is in git but not on disk"):
                     COV.check(root / "docs/map.json")
 
     def test_unreadable_entry_file_is_a_clear_error(self) -> None:
