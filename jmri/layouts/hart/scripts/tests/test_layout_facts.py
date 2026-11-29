@@ -16,6 +16,7 @@ FILES = ("switches.csv", devices.MASTER_FILE, "schematic/stations.csv", "schemat
          f"schematic/{hand_lists.OVERRIDES_NAME}")
 
 STATIONS = "schematic/stations.csv"
+INTERLOCKINGS = "schematic/interlockings.csv"
 
 
 class LoaderTest(unittest.TestCase):
@@ -28,6 +29,13 @@ class LoaderTest(unittest.TestCase):
                 devices.pair_copy(self.data)
             else:
                 shutil.copy(facts.DATA / name, self.data / name)
+
+    def move_plane(self, level: str) -> None:
+        """Give station Plane `level` and drop interlocking Plane, which may share the name only on its own level."""
+        text = (self.data / STATIONS).read_text().replace("1,Plane,5,", f"{level},Plane,5,")
+        (self.data / STATIONS).write_text(text)
+        cps = self.data / INTERLOCKINGS
+        cps.write_text("".join(x for x in cps.read_text().splitlines(True) if not x.startswith("cp:plane,")))
 
     def append(self, name: str, line: str) -> None:
         with (self.data / name).open("a", encoding="utf-8") as fh:
@@ -81,14 +89,12 @@ class LoaderTest(unittest.TestCase):
         self.assertEqual(facts.staging_levels(rows=[row("")]), {})
 
     def test_a_control_point_without_a_level_is_refused(self) -> None:
-        text = (self.data / STATIONS).read_text().replace("1,Plane,5,", ",Plane,5,")
-        (self.data / STATIONS).write_text(text)
+        self.move_plane("")
         with self.assertRaisesRegex(ValueError, r"stations.csv line 4 \(Plane\): level is a whole number, not ''"):
             facts.cp_levels(self.data)
 
     def test_a_mast_follows_its_control_point_to_a_new_level(self) -> None:
-        text = (self.data / STATIONS).read_text().replace("1,Plane,5,", "2,Plane,5,")
-        (self.data / STATIONS).write_text(text)
+        self.move_plane("2")
         levels = facts.staging_levels(self.data)
         self.assertEqual(levels[("mast", "Mast 6LA")], "2")
         self.assertEqual(levels[("turnout", "Switch 5")], "1")       # switches.csv still says 1
