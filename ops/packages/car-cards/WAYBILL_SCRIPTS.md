@@ -26,7 +26,7 @@ Other ways to run the label script:
 | `generate_cc_waybill_labels.py --json saved.json` | The labels of a saved shipment list, no API call |
 | `generate_cc_waybill_labels.py` | Every STS shipment |
 
-`--output` names the docx (default `ops/hart-ops/archive/docs/HART_CC_Waybill_Labels.docx`). `ops/hart-ops/tests/test_cc_waybill_api.py` builds the Session 5 sheet's 18 labels from an API fixture cut from the STS snapshot and checks each label's text and shading against that docx.
+`--output` names the docx (default `ops/hart-ops/archive/docs/HART_CC_Waybill_Labels.docx`). `ops/hart-ops/tests/test_cc_waybill_session5.py` builds the Session 5 sheet's 18 labels from an API fixture cut from the STS snapshot and checks each label's text and shading against that docx.
 
 ## STS session waybill pages
 
