@@ -22,6 +22,7 @@ PLAN = """### C4 — Brick + Plane (radio 4, packed `4xx`)
 |------|------|--------|----------|--------------|-----------|
 | 2L | T | `IH438` | OU3-1 | OU3-2 | OU3-3 |
 | 6LA | | `IH434` | OU2-7 | OU3-8 | OU3-7 |
+| 6R | T | not placed | | | |
 
 ### LCOS Signal Manager (Unheld)
 
@@ -69,6 +70,14 @@ class PlanReader(unittest.TestCase):
         self.assertEqual(plan, {("Mast 2L", "T"): NS.PlanHead(4, 438, ("OU3-1", "OU3-2", "OU3-3")),
                                 ("Mast 6LA", "S"): NS.PlanHead(4, 434, ("OU2-7", "OU3-8", "OU3-7"))})
 
+    def test_not_placed_rows_name_their_node_and_hold_no_pins(self):
+        self.assertEqual(NS.read_unplaced(PLAN), {("Mast 6R", "T"): 4})
+        self.assertNotIn(("Mast 6R", "T"), NS.read_plan(PLAN))
+
+    def test_intermediate_or_aspect_is_approach(self):
+        self.assertEqual(NS.or_aspect({"switch": ""}), "Approach")
+        self.assertEqual(NS.or_aspect({"switch": "5"}), "Stop")
+
     def test_signal_index_from_packed(self):
         self.assertEqual(NS.PlanHead(4, 438, ("", "", "")).signal_index, 6)
         self.assertEqual(NS.PlanHead(11, 1132, ("", "", "")).signal_index, 0)
@@ -103,6 +112,17 @@ class Pages(unittest.TestCase):
         self.assertIn("| LCOS signal | plan: 6 (UID 38, packed IH438) | plan: README.md |", section)
         self.assertIn("| Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |", section)
 
+    def test_readme_heads_match_masts_csv(self):
+        """Every head masts.csv gives a staging mast has a signal on its page, except the README's not-placed 6R."""
+        for page, text in self.pages.items():
+            for section in text.split("\n### ")[1:]:
+                head = section.split("\n", 1)[0]
+                if head.startswith("Mast 6R,"):
+                    self.assertIn("as not placed (no free pins yet)", section)
+                else:
+                    self.assertNotIn("| LCOS signal | - |", section, f"{page}: {head}")
+        self.assertNotIn("Heads with no node yet", self.pages["index.md"])
+
     def test_aspect_rows_only_what_the_head_lights_and_stop(self):
         bottom = self.section("node_C4.md", "Mast 2L, head B")
         table = bottom.split("**Aspects", 1)[1].splitlines()
@@ -111,7 +131,7 @@ class Pages(unittest.TestCase):
 
     def test_every_node_and_the_index(self):
         self.assertIn("index.md", self.pages)
-        self.assertIn("7 masts, 9 heads: 1 wired, 5 planned.", self.pages["node_C4.md"])
+        self.assertIn("7 masts, 9 heads: 1 wired, 6 planned.", self.pages["node_C4.md"])
         for name in self.pages:
             if name != "index.md":
                 self.assertIn(f"]({name})", self.pages["index.md"])

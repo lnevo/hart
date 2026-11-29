@@ -49,6 +49,8 @@ PLAN_NODE_RE = re.compile(r"^### C(\d+)\b")
 # A head row of the README: | 6LB | T | `IH432` | OU2-1 | OU2-2 | OU2-3 |  (blank disc: a single head)
 PLAN_ROW_RE = re.compile(r"^\|\s*(\w+)\s*\|\s*([TB]?)\s*\|\s*`IH(\d+)`\s*\|\s*(OU\d+-\d)\s*\|\s*(OU\d+-\d)\s*\|"
                          r"\s*(OU\d+-\d)\s*\|")
+# A head the README lists on its node with no pins yet: | 6R | T | not placed | | | |
+UNPLACED_ROW_RE = re.compile(r"^\|\s*(\w+)\s*\|\s*([TB]?)\s*\|\s*not placed\s*\|")
 ROLE = {"Top": "T", "Bottom": "B"}
 # The lamps each head shows per mast aspect: JMRI's xml/signals/basic/appearance-<type>.xml, top head first.
 APPEARANCE: dict[str, dict[str, tuple[str, ...]]] = {
@@ -99,18 +101,34 @@ def read_csv(path: Path) -> list[dict[str, str]]:
 def read_plan(text: str) -> dict[tuple[str, str], PlanHead]:
     """{(mast user name, head role): PlanHead} of the README's head tables, each under its "### C<n>" node heading.
     A blank disc is a single head (S)."""
-    out: dict[tuple[str, str], PlanHead] = {}
+    return _read_rows(text)[0]
+
+
+def read_unplaced(text: str) -> dict[tuple[str, str], int]:
+    """{(mast user name, head role): node} of the README's "not placed" rows: a head listed on a node with no pins."""
+    return _read_rows(text)[1]
+
+
+def _read_rows(text: str) -> tuple[dict[tuple[str, str], PlanHead], dict[tuple[str, str], int]]:
+    plan: dict[tuple[str, str], PlanHead] = {}
+    unplaced: dict[tuple[str, str], int] = {}
     node = None
     for line in text.splitlines():
         if line.startswith("## ") or line.startswith("### "):
             m = PLAN_NODE_RE.match(line)
             node = int(m.group(1)) if m else None
             continue
+        if node is None:
+            continue
         m = PLAN_ROW_RE.match(line)
-        if m and node is not None:
+        if m:
             ports = (m.group(4), m.group(5), m.group(6))
-            out[(f"Mast {m.group(1)}", m.group(2) or "S")] = PlanHead(node, int(m.group(3)), ports)
-    return out
+            plan[(f"Mast {m.group(1)}", m.group(2) or "S")] = PlanHead(node, int(m.group(3)), ports)
+            continue
+        m = UNPLACED_ROW_RE.match(line)
+        if m:
+            unplaced[(f"Mast {m.group(1)}", m.group(2) or "S")] = node
+    return plan, unplaced
 
 
 def heads_of(mast: dict[str, str]) -> list[Head]:
@@ -146,6 +164,12 @@ def head_routes(head: Head, mtype: str, all_routes: list[Route]) -> list[Route]:
     return all_routes
 
 
+def or_aspect(mast: dict[str, str]) -> str:
+    """The OR aspect of a head with no logic row: Approach on an intermediate (a mast at no plant, Masts 67 and 68 on
+    the K-1/K-2 balloon), Stop on every other head (README.md's Signal Manager table)."""
+    return "Approach" if not mast["switch"] else "Stop"
+
+
 def checkbox(detector_node: int, block: int, node: int) -> str:
     """The Signal Manager checkbox: local B-1 on the head's own node, remote 8 + (B-1) on another (old legend)."""
     return f"Local {block - 1}" if detector_node == node else f"Remote {8 + block - 1} (Node {detector_node})"
@@ -162,7 +186,9 @@ class Data:
         names = mast_names(index)
         self.logic = load_keyed(LOGIC, names)
         self.notes = load_keyed(NOTES, names)
-        self.plan = read_plan(WIRING_README.read_text(encoding="utf-8"))
+        readme = WIRING_README.read_text(encoding="utf-8")
+        self.plan = read_plan(readme)
+        self.unplaced = read_unplaced(readme)
         self.wired: dict[tuple[str, str], dict] = {}
         for row in wiring.digicon_rows():
             entry = self.wired.setdefault((row["mast_user_name"], row["disc_role"]), {**row, "lamps": {}})
@@ -179,13 +205,16 @@ class Data:
 
     def head_node(self, mast: dict[str, str], head: Head) -> int | None:
         """The node that drives the head's lamps: wired, else the node the README plans its mast on (also when the
-        README's heads differ from masts.csv's), else its plant's turnout node."""
+        README's heads differ from masts.csv's), else the node a README "not placed" row lists it on, else its plant's
+        turnout node."""
         key = (mast["mast"], head.role)
         if key in self.wired:
             return int(self.wired[key]["parent_node_id"].lstrip("C"))
         planned = self.planned_heads(mast["mast"])
         if planned:
             return planned[0][1].node
+        if key in self.unplaced:
+            return self.unplaced[key]
         at = self.turnout_node(mast["switch"]) if mast["switch"] else None
         return at[0] if at else None
 
@@ -251,6 +280,8 @@ def port_rows(data: Data, key: tuple[str, str], node: int) -> list[str]:
         return out
     other = data.planned_heads(key[0])
     why = "no row for this head in wiring.csv or README.md"
+    if key in data.unplaced:
+        why = f"not wired; README.md lists it on C{data.unplaced[key]} as not placed (no free pins yet)"
     if other:
         why += (f"; README.md plans {key[0]} on C{other[0][1].node} as "
                 + ", ".join("single head" if r == "S" else f"head {r}" for r, _p in other))
@@ -284,7 +315,7 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
                 else "the leg the head faces from" if len(all_routes) == 1
                 else "one head, two routes: owner to pick" if all_routes else "no plant")
         out.append(f"| Aligned | {pol} | rule: {rule} |")
-        out.append("| OR aspect | Stop | rule: Stop except the balloon intermediates |")
+        out.append(f"| OR aspect | {or_aspect(mast)} | rule: Stop except the balloon intermediates |")
     out += ["", "**Screen 3: blocks that force Stop**", ""]
     if notes:
         for group in ("blocks_throat", "blocks_main", "blocks_diverge"):
