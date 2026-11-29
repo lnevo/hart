@@ -26,7 +26,7 @@ step; each field has its type and no other field is set; names are unique; the c
 (python3, env PYTHONPATH=dir python3, or bash; "{python}" only for a step in no group) and names a tracked script,
 or a -m module that is a tracked file under its PYTHONPATH; every input, output and program glob is a plain repo path
 (no ./, ../, leading / or backslash) that names a tracked file or folder, or a map node marked "local"; the domain
-and every edge side are the map's (docs/pipeline-map/pipeline_map.json); `git` names each ref at most once, from
+and every edge side are the map's (tools/pipeline/map/); `git` names each ref at most once, from
 GIT_REFS. Every problem is reported, each naming the file, the step and the field. load_both loads checks.toml and
 panels.toml and then checks them against each other: no file is an output of a step in each, unless SHARED_OUTPUTS
 (manifest_panels.py) lists it with the two steps and why (writer_problems; #1187 found crew.json with two writers).

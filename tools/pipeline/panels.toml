@@ -30,7 +30,7 @@
 #   publishes   reads main's published files through git: the merge base with origin/main is in the stamp key
 # Every path is from the repo root and names a tracked file or folder, or a map node marked "local". Inputs were
 # taken from the map's edges into each script (2026-11-25); code, the plugin and the schematic cache stay hand-kept
-# edges of docs/pipeline-map/pipeline_map.json.
+# links in tools/pipeline/map/<lane>.toml.
 
 # The plan rows' hands in switches.csv, from the plan graph.
 [[step]]

@@ -58,7 +58,7 @@ def data_files(paths: list[str], graph: dict) -> list[str]:
     structured = {n["path"].rstrip("/") for n in graph["nodes"] if n.get("kind") == "structured" and n.get("path")}
     found = [p for p in paths if p in structured]
     for p in paths:
-        folder = next((s for s in structured if p.startswith(s + "/")), None)
+        folder = max((s for s in structured if p.startswith(s + "/")), key=len, default=None)    # innermost
         if p not in structured and folder is not None and folder not in found:
             found.append(folder)
     return found

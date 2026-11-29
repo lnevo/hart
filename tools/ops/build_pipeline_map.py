@@ -52,11 +52,13 @@ exists), so it needs no layout of the whole map to open.
 from __future__ import annotations
 
 import argparse
+import atexit
 import functools
 import html
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -248,8 +250,9 @@ def graph() -> Graph:
 @functools.cache
 def graph_file() -> Path:
     """graph() as a JSON file in a temporary folder of this process, for a reader that needs a file (the node
-    scripts the tests run on the real map)."""
+    scripts the tests run on the real map). The folder is removed when the process exits."""
     out = Path(tempfile.mkdtemp(prefix="pipeline-map-")) / "pipeline_map.json"
+    atexit.register(shutil.rmtree, out.parent, ignore_errors=True)    # a killed process leaves it
     out.write_text(graph_text(graph()), encoding="utf-8")
     return out
 

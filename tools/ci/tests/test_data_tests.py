@@ -32,6 +32,13 @@ class Finds(unittest.TestCase):
     def test_structured_data_only(self) -> None:
         self.assertEqual(DT.data_files(["d/cars.csv", "out/t.xml", "x.py"], GRAPH), ["d/cars.csv"])
 
+    def test_a_file_under_folder_boxes_is_the_innermost_box_once(self) -> None:
+        boxes = [{"id": p, "path": p, "kind": "structured"} for p in ("m", "m/in", "m/in/deep", "m/i")]
+        for order in (boxes, boxes[::-1]):
+            graph = {"nodes": order, "edges": []}
+            with self.subTest(first=order[0]["id"]):
+                self.assertEqual(DT.data_files(["m/in/a.toml", "m/in/b.toml", "m/x.toml"], graph), ["m/in", "m"])
+
     def test_tests_that_name_the_file_or_test_a_map_reader(self) -> None:
         found = DT.tests_for(["d/cars.csv"], GRAPH, list(TEXTS), read=read)
         self.assertEqual(found, ["a/tests/test_build_cars.py", "a/tests/test_counts.py"])
