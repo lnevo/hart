@@ -13,11 +13,14 @@ The workbook is a view: nobody edits it (owner, 2026-11-20). It is written from 
   jmri/layouts/hart/data/wiring.csv            the fascia buttons and relays (no JMRI device).
   jmri/layouts/hart/data/schematic/lcos_nodes.csv   every node, its level and area.
   jmri/layouts/hart/output/signal_head_plan.csv     the DigiconSignals sheet's masts (its pins are wiring.csv's heads).
+  docs/wiring/README.md (head_plan.py)              the planned Digicon heads not wired yet: their pins on DNOU8 and
+                                                    their rows on DigiconSignals, marked planned; a "not placed" head
+                                                    is a DigiconSignals row with no port.
 
 One row per port, as the inventory always had: turnouts on the OU boards their wiring names, feedback on DNIN8 boards,
 heads on OU boards, detectors on B devices (two blocks each), and wiring.csv's fascia buttons, relays and
 calibration relays (the relay that resets the DCC power so a node's detectors calibrate; every node with detectors
-has one, owner 2026-11-21). Staging's rows are only what is wired, or reserved; main and upper's follow the rule's
+has one, owner 2026-11-21). Staging's rows are only what is wired, reserved, or a README head marked planned; main and upper's follow the rule's
 boards (12V boards for turnouts first, 5V boards after them, pin 8 of the first 5V board for the calibration relay)
 and are shaded light blue (owner, 2026-11-15). The workbooks before it, the imported
 v84 and the v85 written from it, are history in archive/ (owner, 2026-11-20).
@@ -44,6 +47,9 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 from hartlib import devices, paths, wiring  # noqa: E402
 from hartlib import railroad  # noqa: E402
 from hartlib.railroad import FactsError  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import head_plan  # noqa: E402
 
 class InventoryError(FactsError):
     """The device master and the node file disagree about a port or a block; the message names the row."""
@@ -236,6 +242,49 @@ def add_local(nodes: dict[int, Node], path: Path | None = None) -> None:
             n.ou[board][pin] = (w.device, "Relay", "5V", "; ".join(x for x in (planned, w.notes) if x) or None)
 
 
+PLANNED = "planned, not connected"
+NOT_PLACED = "not placed: no free pins on its node yet"
+
+
+def add_planned(nodes: dict[int, Node], wired: list[dict], plan=None) -> list[dict]:
+    """The README's planned Digicon heads that wired does not hold, put on their nodes' DNOU8 pins and marked planned;
+    returns their DigiconSignals rows, then a row with no port for each "not placed" head. plan is
+    head_plan.read()'s pair (the repo's README by default). InventoryError on a planned pin something else holds."""
+    planned, unplaced = plan if plan is not None else head_plan.read()
+    have = {(r["mast_user_name"], r["disc_role"]) for r in wired}
+    rows = []
+
+    def row(mast: str, role: str, node: int, lamp: str, port_id: str = "", packed: int | None = None, notes=""):
+        key = mast.removeprefix("Mast ")
+        n = nodes.get(node)
+        name = f"Head {key} {role}" if role != "S" else f"Head {key}"
+        return dict(port_id=port_id, parent_node_id=f"C{node}", mqtt_node=str(node),
+                    board_location=n.location if n else "", signal_index="", packed=str(packed or ""),
+                    system_name=f"IH{packed}" if packed else "", user_name=f"{name} {lamp}", mast_user_name=mast,
+                    disc_role=role, head_role=role, lamp_color=lamp, topic="", notes=notes)
+
+    for (mast, role), ph in sorted(planned.items(), key=lambda kv: (kv[1].node, natural(kv[0][0]), kv[0][1])):
+        if (mast, role) in have:
+            continue
+        if ph.node not in nodes:
+            raise InventoryError(f"{head_plan.WIRING_README.name}: {mast} {role} is planned on C{ph.node}, which "
+                                 f"{NODES.name} does not list")
+        n = nodes[ph.node]
+        for ou, lamp in zip(ph.ports, "RYG"):
+            board, pin = (int(x) for x in ou.removeprefix("OU").split("-"))
+            r = row(mast, role, ph.node, lamp, f"{n.id}-{ou}", ph.packed,
+                    f"{PLANNED}; LCOS Signal {ph.signal_index}; STOP/APPROACH/CLEAR; lamp {lamp}")
+            if pin in n.ou[board]:
+                raise InventoryError(f"{head_plan.WIRING_README.name}: {r['user_name']} is planned on {n.id}-{ou}, "
+                                     f"which {n.ou[board][pin][0]} has")
+            n.ou[board][pin] = (r["user_name"], "Searchlight Signal Head", "5V", f"IH{ph.packed}; {r['notes']}")
+            rows.append(r)
+    for (mast, role), node in sorted(unplaced.items(), key=lambda kv: (kv[1], natural(kv[0][0]), kv[0][1])):
+        if (mast, role) not in have:
+            rows.append(row(mast, role, node, "R", notes=NOT_PLACED))
+    return rows
+
+
 def rail(n: Node, board: int) -> str:
     """The rail of an empty pin: 12V on a board with turnouts; else on main and upper 5V (the rule), on staging the
     rail of what the board carries."""
@@ -426,8 +475,9 @@ def load_csv(path: Path) -> list[dict]:
 
 
 def digicon_sheet(wb, wired: list[dict], heads: list[dict]) -> None:
-    """The Digicon searchlight heads as wired (wiring.csv's heads, three pins per disc) and the mast plan
-    (signal_head_plan.csv), first in the workbook as it always was."""
+    """The Digicon searchlight heads as wired (wiring.csv's heads, three pins per disc), then the README's planned
+    and not placed heads (add_planned, their notes say which), and the mast plan (signal_head_plan.csv), first in the
+    workbook as it always was."""
     ws = wb.create_sheet("DigiconSignals", 0)
     ws["A1"] = "HART Digicon searchlight heads (from jmri/layouts/hart/data/wiring.csv)"
     ws["A1"].font = Font(bold=True, size=14)
@@ -459,6 +509,7 @@ def workbook() -> Workbook:
     nodes = gather(rows + spare_rows(), read_node_rows(), lamp_names(wired))
     add_local(nodes)
     calibration(nodes)
+    wired = wired + add_planned(nodes, wired)
     wb = Workbook()
     wb.remove(wb.active)
     nodes_sheet(wb, nodes, by_name)

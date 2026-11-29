@@ -6,6 +6,7 @@
 // the listeners. Tests: scripts/tests/wiring_view_test.js.
 //
 // Shareable URLs: ?tab=signals&q=6LB · ?node=C4 (opens its port map) · ?node=C4&pin=C4-OU2-7
+// Filters: ?zone=West&level=Staging&at=C4 keep each tab to the nodes of a zone, a level or one node.
 (function () {
   var TABS = [
     { id: "nodes", label: "Nodes" },
@@ -91,6 +92,42 @@
   var mastKey = (h) => (h.type === "Digicon searchlight" && h.mast ? h.mast : h.head);
   var nodeAddr = (n) => (n.type === "Main" ? "main node" : n.type === "DCC" ? "DCC" : "radio " + n.address);
 
+  // A Digicon mast's status from its heads': not placed when one head has no pins, else planned when one is only
+  // planned (docs/wiring/README.md), else wired. An RGB LED head has none.
+  function mastStatus(m) {
+    var ss = m.heads.map(function (h) { return h.status || ""; });
+    if (ss.indexOf("not placed") !== -1) return "not placed";
+    if (ss.indexOf("planned") !== -1) return "planned";
+    return ss.indexOf("wired") !== -1 ? "wired" : "";
+  }
+
+  // A node's zone and level from its location ("West - Staging").
+  function placeOf(n) {
+    var parts = String((n && n.location) || "").split(" - ");
+    return { zone: parts[0] || "", level: parts[1] || "" };
+  }
+
+  var LEVEL_ORDER = ["Staging", "Main", "Upper"];
+  // The zones and levels the nodes are in, for the filter lists.
+  function places(nodes) {
+    var zones = [], levels = [];
+    nodes.forEach(function (n) {
+      var pl = placeOf(n);
+      if (pl.zone && zones.indexOf(pl.zone) === -1) zones.push(pl.zone);
+      if (pl.level && levels.indexOf(pl.level) === -1) levels.push(pl.level);
+    });
+    levels.sort(function (a, b) { return LEVEL_ORDER.indexOf(a) - LEVEL_ORDER.indexOf(b); });
+    return { zones: zones.sort(), levels: levels };
+  }
+
+  // Does node id nid pass the filters f ({zone, level, at}; an empty one passes all)?
+  function nodePasses(ix, f, nid) {
+    if (!f || (!f.zone && !f.level && !f.at)) return true;
+    if (f.at && nid !== f.at) return false;
+    var pl = placeOf(ix.nodeById[nid]);
+    return (!f.zone || pl.zone === f.zone) && (!f.level || pl.level === f.level);
+  }
+
   // Pin i (1 to 8) of a board, or a spare stand-in when the board lists nothing there.
   function pinAt(b, i) {
     return b.pins.find(function (x) { return x.pin === i; }) || { pin: i, kind: "spare", port: "" };
@@ -128,8 +165,9 @@
       m.heads.sort(function (a, b) {
         return (order[a.disc] || 0) - (order[b.disc] || 0);
       });
+      m.status = mastStatus(m);
     });
-    return { inv: inv, nodeById: nodeById, pinByPort: pinByPort, masts: masts };
+    return { inv: inv, nodeById: nodeById, pinByPort: pinByPort, masts: masts, places: places(inv.nodes) };
   }
 
   // —— Search haystacks ——
@@ -148,7 +186,7 @@
     return parts.join(" | ");
   }
   function mastHay(m) {
-    var parts = [m.key, m.node, m.type];
+    var parts = [m.key, m.node, m.type, m.status];
     m.heads.forEach(function (h) {
       parts.push(h.head, h.mast, h.place, h.packed, h.cp, h.route, h.appearance);
       for (var c in h.lamps) parts.push(h.lamps[c]);
@@ -165,16 +203,39 @@
     return parts.join(" | ");
   }
 
-  // What each tab lists for the search q.
-  function matchInventory(ix, q) {
+  // What each tab lists for the search q, kept to the nodes the filters f pass (each item by its node).
+  function matchInventory(ix, q, f) {
     var ts = terms(q);
-    var match = (hay) => (x) => hit(hay(x), ts);
+    var match = (hay, nodeOf) => (x) => nodePasses(ix, f, nodeOf(x)) && hit(hay(x), ts);
+    var byNode = (x) => x.node;
     return {
-      nodes: ix.inv.nodes.filter(match(nodeHay)),
-      signals: ix.masts.filter(match(mastHay)),
-      turnouts: ix.inv.turnouts.filter(match(objHay)),
-      blocks: ix.inv.blocks.filter(match(objHay)),
+      nodes: ix.inv.nodes.filter(match(nodeHay, (n) => n.id)),
+      signals: ix.masts.filter(match(mastHay, byNode)),
+      turnouts: ix.inv.turnouts.filter(match(objHay, byNode)),
+      blocks: ix.inv.blocks.filter(match(objHay, byNode)),
     };
+  }
+
+  // The filter selects: zone and level from the nodes, and the nodes the zone and level leave.
+  function filtersHtml(ix, f) {
+    function sel(id, label, all, opts, value) {
+      return (
+        '<label class="wr-filter"><span>' + esc(label) + '</span><select id="' + id + '">' +
+        '<option value="">' + esc(all) + "</option>" +
+        opts.map(function (o) {
+          return '<option value="' + esc(o.value) + '"' + (o.value === value ? " selected" : "") + ">" + esc(o.label) + "</option>";
+        }).join("") +
+        "</select></label>"
+      );
+    }
+    var plain = (v) => ({ value: v, label: v });
+    var nodes = ix.inv.nodes.filter(function (n) { return nodePasses(ix, { zone: f.zone, level: f.level }, n.id); });
+    return (
+      sel("wr-zone", "Zone", "All zones", ix.places.zones.map(plain), f.zone) +
+      sel("wr-level", "Level", "All levels", ix.places.levels.map(plain), f.level) +
+      sel("wr-at", "Node", "All nodes", nodes.map(function (n) { return { value: n.id, label: n.id + " · " + n.location }; }), f.at) +
+      (f.zone || f.level || f.at ? '<button type="button" class="btn btn-ghost wr-filter-clear" id="wr-clear">Clear</button>' : "")
+    );
   }
 
   // —— Shared bits ——
@@ -200,6 +261,7 @@
   function cellClass(p) {
     var c = "wr-cell k-" + p.kind;
     if (p.color) c += " c-" + p.color;
+    if (p.planned) c += " is-planned";
     return c;
   }
 
@@ -212,7 +274,7 @@
     var cells = [];
     for (var i = 1; i <= 8; i++) {
       var p = pinAt(b, i);
-      var title = p.port + (p.device ? " · " + p.device : " · spare");
+      var title = p.port + (p.device ? " · " + p.device : " · spare") + (p.planned ? " (planned)" : "");
       var mark = ts.length && p.port && hit([p.port, p.device].join(" "), ts) ? " is-hit" : "";
       cells.push('<span class="' + cellClass(p) + mark + '" title="' + esc(title) + '">' + (p.color ? esc(p.color) : i) + "</span>");
     }
@@ -263,6 +325,7 @@
     '<span><span class="wr-cell k-button">1</span> pushbutton</span>' +
     '<span><span class="wr-cell k-cal">8</span> detector cal</span>' +
     '<span><span class="wr-cell k-spare">1</span> spare</span>' +
+    '<span><span class="wr-cell k-lamp c-R is-planned">R</span> planned, not wired</span>' +
     "</p>";
 
   function nodesHtml(list, signals, q) {
@@ -282,12 +345,18 @@
 
   function headRow(m, h) {
     var label = m.heads.length > 1 || h.disc === "T" || h.disc === "B" ? { T: "Top", B: "Bottom" }[h.disc] || h.head : "Head";
+    var pins = h.status === "not placed" ? '<span class="muted">no pins yet</span>' : lampRow(h);
     return (
       '<div class="wr-head"><span class="wr-head-name">' + esc(label) +
       (h.packed ? ' <small class="muted">' + esc(h.packed) + "</small>" : "") + "</span>" +
-      '<span class="wr-head-pins">' + lampRow(h) + "</span></div>"
+      '<span class="wr-head-pins">' + pins + "</span></div>"
     );
   }
+
+  var STATUS_NOTE = {
+    planned: "Planned pins from the wiring plan; not connected yet.",
+    "not placed": "Not placed: its node has no free pins for it yet. Free pins show as spare on the Nodes tab.",
+  };
 
   function mastCard(m) {
     var first = m.heads[0];
@@ -297,7 +366,9 @@
     return (
       '<article class="wr-sig card">' +
       '<header><h3>' + esc(m.key) + "</h3>" +
+      (m.status ? '<span class="wr-status s-' + esc(m.status.replace(" ", "-")) + '">' + esc(m.status) + "</span>" : "") +
       '<span class="muted">' + esc(sub.join(" · ")) + "</span></header>" +
+      (STATUS_NOTE[m.status] ? '<p class="wr-sig-where">' + esc(STATUS_NOTE[m.status]) + "</p>" : "") +
       '<p class="wr-sig-where">Node ' + nodeLink(m.node) + (first.place ? " · " + esc(first.place) : "") + "</p>" +
       (first.route ? '<p class="wr-sig-where">' + esc(first.route.replace(/^\?\s*→/, "from ? →")) + "</p>" : "") +
       m.heads.map(function (h) { return headRow(m, h); }).join("") +
@@ -489,6 +560,9 @@
       q: params.get("q") || "",
       node: params.get("node") || "",
       pin: params.get("pin") || "",
+      zone: params.get("zone") || "",
+      level: params.get("level") || "",
+      at: params.get("at") || "",
     };
     if (params.get("signal")) {
       state.tab = "signals";
@@ -501,6 +575,9 @@
     var p = new URLSearchParams();
     if (state.tab !== "nodes") p.set("tab", state.tab);
     if (state.q) p.set("q", state.q);
+    ["zone", "level", "at"].forEach(function (k) {
+      if (state[k]) p.set(k, state[k]);
+    });
     if (state.node) p.set("node", state.node);
     if (state.node && state.pin) p.set("pin", state.pin);
     var s = p.toString();
@@ -553,7 +630,8 @@
     }
 
     function render() {
-      var res = matchInventory(ix, state.q);
+      els.filters.innerHTML = filtersHtml(ix, state);
+      var res = matchInventory(ix, state.q, state);
       els.tabs.innerHTML = tabsHtml(res, state.tab, state.q);
       els.view.innerHTML = viewHtml(state.tab, res, ix.inv.signals, state.q);
       els.view.className = "wr-view view-" + state.tab;
@@ -608,6 +686,20 @@
       }
     });
 
+    // A zone or level that leaves the chosen node out drops the node filter.
+    els.filters.addEventListener("change", function (e) {
+      var k = { "wr-zone": "zone", "wr-level": "level", "wr-at": "at" }[e.target.id];
+      if (!k) return;
+      state[k] = e.target.value;
+      if (state.at && !nodePasses(ix, { zone: state.zone, level: state.level }, state.at)) state.at = "";
+      render();
+    });
+    els.filters.addEventListener("click", function (e) {
+      if (!e.target.closest("#wr-clear")) return;
+      state.zone = state.level = state.at = "";
+      render();
+    });
+
     var timer = null;
     els.q.addEventListener("input", function () {
       clearTimeout(timer);
@@ -632,7 +724,7 @@
 
   // The page's elements by id; a missing one is an error naming it.
   function pageElements() {
-    var ids = { q: "wr-q", tabs: "wr-tabs", view: "wr-view", dlg: "wr-dialog", dlgTitle: "wr-dialog-title", dlgBody: "wr-dialog-body", source: "wr-source", close: "wr-close" };
+    var ids = { q: "wr-q", tabs: "wr-tabs", view: "wr-view", dlg: "wr-dialog", dlgTitle: "wr-dialog-title", dlgBody: "wr-dialog-body", source: "wr-source", close: "wr-close", filters: "wr-filters" };
     var els = {};
     Object.keys(ids).forEach(function (k) {
       els[k] = document.getElementById(ids[k]);
@@ -650,7 +742,7 @@
     },
     lib: {
       terms: terms, hit: hit, shortDevice: shortDevice, pinAt: pinAt, indexInventory: indexInventory,
-      matchInventory: matchInventory, groupTurnouts: groupTurnouts, viewHtml: viewHtml, tabsHtml: tabsHtml,
+      matchInventory: matchInventory, filtersHtml: filtersHtml, nodePasses: nodePasses, groupTurnouts: groupTurnouts, viewHtml: viewHtml, tabsHtml: tabsHtml,
       portMapHtml: portMapHtml, pinDetail: pinDetail, nodeQuery: nodeQuery, stateFromUrl: stateFromUrl, urlFor: urlFor,
     },
   };

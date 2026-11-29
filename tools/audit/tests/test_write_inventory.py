@@ -73,12 +73,14 @@ class Inventory(unittest.TestCase):
 
     def test_staging_holds_only_what_is_wired(self):
         """Staging's ports are what is wired: its turnouts, feedback, buttons, calibration relays, the 6LB head and
-        its detectors, nothing from the old plan: no reserved pins and no old signal LEDs."""
+        its detectors, nothing from the old plan: no reserved pins and no old signal LEDs. The README's planned heads
+        are on their pins too, each marked planned."""
         kinds = {r[5] for r in V86["DNOU8"][1:] if r[1] in STAGING and r[4]}
         self.assertEqual(kinds, {"Turnout Motor", "Searchlight Signal Head", "Calibration Relay"})
         self.assertEqual({r[5] for r in V86["DNIN8"][1:] if r[1] in STAGING and r[4]}, {"Turnout Feedback", "Button"})
         heads = [r for r in V86["DNOU8"][1:] if r[1] in STAGING and r[5] == "Searchlight Signal Head"]
-        self.assertEqual([r[0] for r in heads], ["C4-OU2-1", "C4-OU2-2", "C4-OU2-3"])
+        wired = [r[0] for r in heads if WI.PLANNED not in (r[7] or "")]
+        self.assertEqual(wired, ["C4-OU2-1", "C4-OU2-2", "C4-OU2-3"])
         self.assertEqual(next(r for r in V86["DNOU8"] if r[0] == "C13-OU2-1")[4], "Switch 7 N")   # Engine House node
         spares = [r[0] for r in V86["BlockSensors"][1:] if r[4] == "Unused"]
         self.assertEqual(spares, ["C2-B1-2", "C3-B4-2"])
@@ -231,6 +233,32 @@ class Inventory(unittest.TestCase):
         self.assertEqual((nodes[0][0], nodes[0][4]), ("M1", "Main"))
         self.assertEqual((nodes[5][0], nodes[5][1], nodes[5][4]), ("D5", "D1", "DCC"))
         self.assertEqual((nodes[1][1], nodes[11][4]), ("C1", "Client"))
+
+    def test_a_planned_head_is_on_its_pins_and_marked_planned(self):
+        names = {r[0]: (r[4], r[7]) for r in V86["DNOU8"][1:]}
+        self.assertEqual([names[f"C4-OU2-{p}"][0] for p in (4, 5, 6)], ["Head 2R R", "Head 2R Y", "Head 2R G"])
+        self.assertIn(WI.PLANNED, names["C4-OU2-4"][1])
+        self.assertIn("IH433", names["C4-OU2-4"][1])
+
+    def test_add_planned_skips_a_wired_head_and_lists_a_not_placed_one(self):
+        nodes = WI.gather([], WI.read_node_rows())
+        plan = ({("Mast 6LB", "S"): WI.head_plan.PlanHead(4, 432, ("OU2-1", "OU2-2", "OU2-3")),
+                 ("Mast 6LA", "S"): WI.head_plan.PlanHead(4, 434, ("OU2-7", "OU3-8", "OU3-7"))},
+                {("Mast 6R", "T"): 4})
+        rows = WI.add_planned(nodes, [dict(mast_user_name="Mast 6LB", disc_role="S")], plan)
+        self.assertEqual([(r["user_name"], r["port_id"]) for r in rows],
+                         [("Head 6LA R", "C4-OU2-7"), ("Head 6LA Y", "C4-OU3-8"), ("Head 6LA G", "C4-OU3-7"),
+                          ("Head 6R T R", "")])
+        self.assertEqual(rows[-1]["notes"], WI.NOT_PLACED)
+        self.assertNotIn(1, nodes[4].ou[2])
+        self.assertEqual(nodes[4].ou[3][8][0], "Head 6LA Y")
+
+    def test_a_planned_head_on_a_taken_pin_stops(self):
+        nodes = WI.gather([], WI.read_node_rows())
+        nodes[4].ou[2][7] = ("Switch 99 N", "Turnout Motor", "12V", "")
+        plan = ({("Mast 6LA", "S"): WI.head_plan.PlanHead(4, 434, ("OU2-7", "OU3-8", "OU3-7"))}, {})
+        with self.assertRaisesRegex(WI.InventoryError, "Head 6LA R is planned on C4-OU2-7, which Switch 99 N has"):
+            WI.add_planned(nodes, [], plan)
 
     def test_a_head_across_two_boards_is_on_both(self):
         row = dict(next(x for x in MAP if x["layer"] == "head" and x["node"] == "4"),

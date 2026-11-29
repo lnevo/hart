@@ -37,20 +37,14 @@ from hartlib import devices, level_masts, paths, railroad_facts, tables_sml, wir
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_lcos_signal_manager_plan import LOGIC, NOTES, load_keyed, mast_names, port_index  # noqa: E402
+from head_plan import WIRING_README, PlanHead, read_plan, read_unplaced  # noqa: E402  (re-exported for the tests)
 
 ROOT = paths.REPO_ROOT
 LCOS = ROOT / "docs/wiring/lcos"
 OUT = LCOS / "nodes"
-WIRING_README = ROOT / "docs/wiring/README.md"
 BLOCK_RE = re.compile(r"Node: (\d+) Block: (\d+)")
 TURNOUT_RE = re.compile(r"Node: (\d+) Turnout: (\d+)")
 TYPE_RE = re.compile(r"shsm:basic:([a-z-]+)\(")
-PLAN_NODE_RE = re.compile(r"^### C(\d+)\b")
-# A head row of the README: | 6LB | T | `IH432` | OU2-1 | OU2-2 | OU2-3 |  (blank disc: a single head)
-PLAN_ROW_RE = re.compile(r"^\|\s*(\w+)\s*\|\s*([TB]?)\s*\|\s*`IH(\d+)`\s*\|\s*(OU\d+-\d)\s*\|\s*(OU\d+-\d)\s*\|"
-                         r"\s*(OU\d+-\d)\s*\|")
-# A head the README lists on its node with no pins yet: | 6R | T | not placed | | | |
-UNPLACED_ROW_RE = re.compile(r"^\|\s*(\w+)\s*\|\s*([TB]?)\s*\|\s*not placed\s*\|")
 ROLE = {"Top": "T", "Bottom": "B"}
 # The lamps each head shows per mast aspect: JMRI's xml/signals/basic/appearance-<type>.xml, top head first.
 APPEARANCE: dict[str, dict[str, tuple[str, ...]]] = {
@@ -84,55 +78,9 @@ class Route:
     exit_block: str           # the block the route leaves the plant into
 
 
-@dataclass(frozen=True)
-class PlanHead:
-    """A head row of docs/wiring/README.md: the node it is planned on, its packed ID and its R, Y, G ports."""
-    node: int
-    packed: int
-    ports: tuple[str, str, str]   # OU2-1, OU2-2, OU2-3
-
-    @property
-    def signal_index(self) -> int:
-        """The LCOS signal: packed = node * 100 + UID, UID = the head offset + signal (hartlib.wiring)."""
-        return self.packed - self.node * 100 - wiring.LCOS["head"].uid
-
-
 def read_csv(path: Path) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
-
-
-def read_plan(text: str) -> dict[tuple[str, str], PlanHead]:
-    """{(mast user name, head role): PlanHead} of the README's head tables, each under its "### C<n>" node heading.
-    A blank disc is a single head (S)."""
-    return _read_rows(text)[0]
-
-
-def read_unplaced(text: str) -> dict[tuple[str, str], int]:
-    """{(mast user name, head role): node} of the README's "not placed" rows: a head listed on a node with no pins."""
-    return _read_rows(text)[1]
-
-
-def _read_rows(text: str) -> tuple[dict[tuple[str, str], PlanHead], dict[tuple[str, str], int]]:
-    plan: dict[tuple[str, str], PlanHead] = {}
-    unplaced: dict[tuple[str, str], int] = {}
-    node = None
-    for line in text.splitlines():
-        if line.startswith("## ") or line.startswith("### "):
-            m = PLAN_NODE_RE.match(line)
-            node = int(m.group(1)) if m else None
-            continue
-        if node is None:
-            continue
-        m = PLAN_ROW_RE.match(line)
-        if m:
-            ports = (m.group(4), m.group(5), m.group(6))
-            plan[(f"Mast {m.group(1)}", m.group(2) or "S")] = PlanHead(node, int(m.group(3)), ports)
-            continue
-        m = UNPLACED_ROW_RE.match(line)
-        if m:
-            unplaced[(f"Mast {m.group(1)}", m.group(2) or "S")] = node
-    return plan, unplaced
 
 
 def heads_of(mast: dict[str, str]) -> list[Head]:

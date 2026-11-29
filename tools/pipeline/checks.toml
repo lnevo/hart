@@ -299,7 +299,8 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
                 "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv",
                 "jmri/layouts/hart/data/schematic/lcos_nodes.csv", "jmri/layouts/hart/data/switches.csv",
-                "jmri/layouts/hart/data/wiring.csv", "jmri/layouts/hart/output/signal_head_plan.csv"]
+                "jmri/layouts/hart/data/wiring.csv", "jmri/layouts/hart/output/signal_head_plan.csv",
+                "docs/wiring/README.md"]
 
 [[step]]
 name = "track-lengths"
@@ -475,6 +476,7 @@ inputs = [
   { path = "jmri/layouts/hart/data/schematic/lcos_nodes.csv", label = "via hartlib.railroad" },
   { path = "jmri/layouts/hart/data/switches.csv", label = "via hartlib.railroad" },
   { path = "jmri/layouts/hart/data/wiring.csv", label = "via hartlib.wiring" },
+  { path = "docs/wiring/README.md", label = "planned heads, via head_plan.py" },
 ]
 outputs = [
   "docs/wiring/LCOS_Layout_Inventory_v86.xlsx",
@@ -1207,4 +1209,4 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "cats/panels/HART_CTC.xml",
                 "cats/scripts/render_cats_panel.py", "tools/wiring/write_inventory.py",
                 "jmri/layouts/hart/data/schematic/lcos_nodes.csv", "jmri/layouts/hart/data/wiring.csv",
-                "jmri/layouts/hart/output/signal_head_plan.csv"]
+                "jmri/layouts/hart/output/signal_head_plan.csv", "docs/wiring/README.md"]

@@ -44,6 +44,7 @@ class Pin(TypedDict):
     head: NotRequired[str]
     place: NotRequired[str]
     note: NotRequired[str]
+    planned: NotRequired[bool]      # a lamp of a planned head (docs/wiring/README.md), not connected yet
     _note: NotRequired[str]
 
 
@@ -98,6 +99,7 @@ class Head(TypedDict):
     node: str
     place: str
     packed: str
+    status: NotRequired[str]        # a Digicon head's: wired, planned (README pins) or not placed (no pins yet)
     type: str
     lamps: dict[str, str]
     cp: NotRequired[str]
@@ -413,11 +415,16 @@ class Inventory:
             head = m.group("head")
             color = r.get("lamp_color") or m.group("color")
             mast = r.get("mast_user_name", "").replace("Mast ", "")
+            notes = r.get("notes", "")
+            status = "not placed" if notes.startswith("not placed") else "planned" if notes.startswith("planned") \
+                else "wired"
             h = self.heads.setdefault(head, {
                 "head": head, "mast": mast, "disc": r.get("disc_role", ""),
                 "node": r.get("parent_node_id", ""), "place": r.get("board_location", ""),
-                "packed": r.get("system_name", ""), "type": "Digicon searchlight", "lamps": {},
+                "packed": r.get("system_name", ""), "type": "Digicon searchlight", "lamps": {}, "status": status,
             })
+            if status == "not placed":    # a head the README lists on its node with no pins yet
+                continue
             if color in h["lamps"]:
                 self.log.warn(f"DigiconSignals: {head} lamp {color} on both {h['lamps'][color]} and {r['port_id']}")
             h["lamps"][color] = r.get("port_id", "")
@@ -427,6 +434,8 @@ class Inventory:
             elif dn.get("head") != head or dn.get("color") != color:
                 self.log.warn(f"DigiconSignals: {head} {color} on {r['port_id']}, "
                               f"but DNOU8 has {dn.get('device') or 'nothing'} there")
+            elif status == "planned":
+                dn["planned"] = True
 
     def read_led_heads(self) -> None:
         """The RGB LED heads of the DNOU8 lamp pins (a Digicon head's pins are only checked), then every head's lamps
@@ -452,6 +461,8 @@ class Inventory:
                 self.log.warn(f"DNOU8: {head} lamp {rec['color']} on both {h['lamps'][rec['color']]} and {pid}")
             h["lamps"][rec["color"]] = pid
         for h in self.heads.values():
+            if h.get("status") == "not placed":
+                continue
             miss = [c for c in "RYG" if c not in h["lamps"]]
             if miss:
                 self.log.warn(f"Signals: head {h['head']} has no {'/'.join(miss)} pin")
