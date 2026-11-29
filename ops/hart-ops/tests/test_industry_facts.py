@@ -27,6 +27,14 @@ class RealMasters(unittest.TestCase):
         self.assertEqual(rows[2].outbound, ("Plastic Resins",))
         self.assertEqual(rows[3].idle, "off spot")
 
+    def test_an_industry_with_no_numbered_spots_has_no_spot_table(self):
+        with f.SPOTS.open(newline="", encoding="utf-8") as fh:
+            self.assertNotIn("shenango", {r["industry_id"] for r in csv.DictReader(fh)})
+        with self.assertRaises(f.FactsError) as caught:
+            f.spots("shenango")
+        self.assertIn("spot_assignments.csv: shenango (Shenango Inc.) has no row", str(caught.exception))
+        self.assertIn("SHEN-COKE-SHIPPING (spot 'OUT')", str(caught.exception))
+
     def test_every_industry_has_an_sts_location_by_its_name(self):
         # locations() matches sts_locations.csv remarks to industries.csv name; a rename of one alone empties it
         for industry in f._tables()[0]:

@@ -63,7 +63,7 @@ class Roads(unittest.TestCase):
 
 
 class IndustrySheet(unittest.TestCase):
-    """read_industry_sheet, read_industry_notes and read_spot_usages: the operator sheet's industry tables."""
+    """read_industry_sheet, read_industry_history and read_spot_usages: the operator sheet's industry tables."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -128,11 +128,7 @@ class IndustrySheet(unittest.TestCase):
             roads.read_industry_history(self.write("h.csv", self.HISTORY + "a,1,1950,1960,O,T,s,yes\n"), ind)
         self.assertIn("no history row for b", str(cm.exception))
 
-    def test_notes_by_line_and_usages(self):
-        notes = roads.read_industry_notes(self.write("n.csv", 'industry_id,line,text\na,2,"second, with a comma"\na,1,first\n'))
-        self.assertEqual(notes, {"a": ["first", "second, with a comma"]})
-        with self.assertRaises(roads.OpsDataError):
-            roads.read_industry_notes(self.write("n.csv", "industry_id,line,text\na,1,x\na,1,y\n"))
+    def test_usages(self):
         self.assertEqual(roads.read_spot_usages(self.write("u.csv", "usage,label\npellet unload,Pellet Unloading\n")),
                          {"pellet unload": "Pellet Unloading"})
         with self.assertRaises(roads.OpsDataError):
