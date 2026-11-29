@@ -9,8 +9,9 @@ tools/mqtt-mimic/qa/run_native_sml_qa.py is the one reader. The file has one row
 step's `about` row holds its description (`text`); a `before` or `after` row drives one device (`device`, a device ID
 of staging) to a `state`; an `expect` row names a mast by its device ID of staging (`mast`, mast:1:A:west) and the
 aspect it must show (`want`: stop, nonstop or an aspect name). read() gives the mast by the user name the device master
-holds for that ID, so a renamed mast changes no row of the file. `tag` (qaNN_words) and `n` key a row: the steps run in the order of their NN, and a step's rows in the
-order of `n`. native_sml_qa.columns.csv beside it gives the column rules check_data.py checks.
+holds for that ID, so a renamed mast changes no `mast` cell (a note in `text` may still name it). `tag` (qaNN_words)
+and `n` key a row: the steps run in the order of their NN, and a step's rows in the order of `n`.
+native_sml_qa.columns.csv beside it gives the column rules check_data.py checks.
 
 A turnout state (CLOSED, THROWN) drives a turnout row (role turnout) and an occupancy state (ACTIVE, INACTIVE) an
 occupancy row. A turnout drives its feedback sensors too when the master has both of its fb rows (fb:<n>:N and

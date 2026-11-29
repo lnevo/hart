@@ -135,9 +135,11 @@ def load_keyed(path: Path, names: Mapping[str, str]) -> dict[tuple[str, str], di
     device master has no mast row for."""
     out: dict[tuple[str, str], dict[str, str]] = {}
     with path.open(newline="", encoding="utf-8") as f:
-        for line, row in enumerate(csv.DictReader(f), start=2):
+        reader = csv.DictReader(f)
+        for row in reader:
             if row["mast"] not in names:
-                raise SignalPlanError(f"{paths.rel(path)}:{line}: {row['mast']!r} is no mast ID of the device master")
+                raise SignalPlanError(f"{paths.rel(path)}:{reader.line_num}: {row['mast']!r} is no mast ID of the "
+                                      "device master")
             out[(names[row["mast"]], row["head"])] = row
     return out
 

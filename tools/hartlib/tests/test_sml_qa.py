@@ -73,6 +73,10 @@ class Read(unittest.TestCase):
         first, _ = self.read(GOOD, renamed)
         self.assertEqual(first.expect, (("Mast West", "Diverging Clear"), ("Mast 2R", "nonstop")))
 
+    def test_the_module_docstring_keeps_its_width(self) -> None:
+        long = [line for line in (sml_qa.__doc__ or "").splitlines() if len(line) > 120]
+        self.assertEqual(long, [])
+
     def test_a_mast_id_with_no_staging_mast_row(self) -> None:
         about = "qa00_x,1,about,,,,,d\n"
         for ident in ("mast:9:A:west", "mast:101:A:west", "mast:1:A:west:single", "Mast 2L"):

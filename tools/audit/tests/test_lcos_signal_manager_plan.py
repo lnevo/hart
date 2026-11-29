@@ -74,6 +74,11 @@ class HandFilesByMastId(unittest.TestCase):
                 with self.assertRaisesRegex(PLAN.SignalPlanError, f"hand.csv:3: '{cell}' is no mast ID"):
                     PLAN.load_keyed(path, {"mast:5:B:west": "Mast 6LB"})
 
+    def test_the_line_is_the_file_line_past_a_cell_of_two_lines(self) -> None:
+        path = self.write('mast,head,notes\nmast:5:B:west,S,"two\nlines"\nmast:99:A:west,S,x\n')
+        with self.assertRaisesRegex(PLAN.SignalPlanError, "hand.csv:4: 'mast:99:A:west' is no mast ID"):
+            PLAN.load_keyed(path, {"mast:5:B:west": "Mast 6LB"})
+
     def test_mast_names_are_the_mast_rows(self) -> None:
         names = PLAN.mast_names()
         self.assertEqual(names["mast:5:B:west"], "Mast 6LB")
