@@ -335,14 +335,15 @@ def name_breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ())
 def report_text(live: int, retired: int, found: list[NameBreak]) -> str:
     head = ("# Mast names and the lever plan\n\n"
             "Every signal mast name held to the US&S lever plan: even levers, the switch number plus one, L west and "
-            "R east, route letters A, B, ... only when a lever lists two or more masts (Lever 120R lists three: 120RA, 120RB "
-            "and the hidden 120RC). Intermediates are named by milepost and stand outside the lever plan. A retired "
+            "R east, route letters A, B, ... only when a lever lists two or more masts (Lever 120R lists three: "
+            "120RA, 120RB and the hidden 120RC). Intermediates are named by milepost and stand outside the lever plan. A retired "
             "mast has no direction, switch or lever left, so only its name shape and even number are checked.\n\n"
             "Written by `python3 -m hartlib.level_masts` from the device master and `retired_virtual_masts.csv`; "
             "`python3 -m hartlib.devices check` fails on a break. The rules are in `hartlib/level_masts.py` "
             "(ADR-005, ADR-024). Masts keep their names: a rename is the owner's call.\n\n")
     if not found:
-        return head + f"{live} masts and {retired} retired masts checked: none breaks a rule.\n"
+        return head + ("No mast breaks a rule. `python3 -m hartlib.devices check` fails on a break, so this holds "
+                       "while that check passes; it prints how many masts it checked.\n")
     counts: dict[str, int] = defaultdict(int)
     for b in found:
         counts[b.rule] += 1
@@ -353,15 +354,15 @@ def report_text(live: int, retired: int, found: list[NameBreak]) -> str:
     return head + "\n".join(lines) + "\n"
 
 
-def name_report() -> tuple[str, list[NameBreak]]:
-    """The report as the data stands, and its breaks."""
+def name_report() -> tuple[str, list[NameBreak], tuple[int, int]]:
+    """The report as the data stands, its breaks, and how many masts and retired masts it checked."""
     from . import devices, hand_lists     # both import this module
     masts = [r for r in devices.load() if r.layer == "mast"]
     rows = [{"user_name": r.user_name, "role": r.role, "id": r.id, "switch": r.switch, "dir": r.dir}
             for r in masts]
     retired = sorted(hand_lists.read_retired_masts())
     found = name_breaks(rows, retired)
-    return report_text(len(rows), len(retired), found), found
+    return report_text(len(rows), len(retired), found), found, (len(rows), len(retired))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -370,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="exit 1 when the report is stale")
     args = ap.parse_args(argv)
     try:
-        text, found = name_report()
+        text, found, _ = name_report()
     except HartlibError as exc:
         print(f"level_masts: {exc}", file=sys.stderr)
         return 2

@@ -1,8 +1,10 @@
-"""hartlib.level_masts' mast-name rules (name_breaks, name_report): each lever-plan rule catches its break, a good name passes, the real masts all pass and the
-committed report is current; hartlib.devices check fails on a break."""
+"""hartlib.level_masts' mast-name rules (name_breaks, name_report): each lever-plan rule catches its break, a good
+name passes, the real masts all pass, the report writer and its --check work; hartlib.devices check fails on a
+break. No test reads the committed report."""
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -62,7 +64,7 @@ class Rules(unittest.TestCase):
         text = M.report_text(3, 1, [M.NameBreak("Mast 3L", "even", "an even signal lever number")])
         self.assertIn("3 masts and 1 retired masts checked: 1 breaks (even 1).", text)
         self.assertIn("| Mast 3L | even | an even signal lever number |", text)
-        self.assertIn("none breaks a rule", M.report_text(3, 1, []))
+        self.assertIn("No mast breaks a rule.", M.report_text(3, 1, []))
 
 
 class Errors(unittest.TestCase):
@@ -76,18 +78,35 @@ class Errors(unittest.TestCase):
 
 
 class RealData(unittest.TestCase):
-    def test_every_mast_passes_and_report_is_current(self) -> None:
-        text, found = M.name_report()
+    def test_every_mast_passes(self) -> None:
+        _, found, (live, retired) = M.name_report()
         self.assertEqual(found, [])
-        self.assertEqual(M.REPORT.read_text(encoding="utf-8"), text)
+        self.assertGreater(live, 0)
+        self.assertGreater(retired, 0)
 
     def test_devices_check_fails_on_a_break(self) -> None:
         bad = M.NameBreak("Mast 3L", "even", "an even signal lever number")
-        with mock.patch.object(M, "name_report", return_value=("", [bad])), mock.patch("sys.stderr"), mock.patch("sys.stdout") as out:
-            self.assertEqual(devices.mast_name_problems(),
+        with mock.patch.object(M, "name_report", return_value=("", [bad], (1, 0))), mock.patch("sys.stderr"), \
+                mock.patch("sys.stdout") as out:
+            self.assertEqual(devices.mast_name_problems()[0],
                              ["Mast 3L: breaks the even rule, expects an even signal lever number"])
             self.assertEqual(devices.main(["check"]), 1)
             out.write.assert_not_called()
+
+
+class Report(unittest.TestCase):
+    """The writer and its --check on a report in a temporary folder (the committed one is not read by the tests)."""
+    def test_write_then_check(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "MAST_NAMES.md"
+            with mock.patch.object(M, "REPORT", report), \
+                    mock.patch.object(M.paths, "REPO_ROOT", Path(tmp)), \
+                    mock.patch.object(M, "name_report", return_value=("text\n", [], (1, 0))), \
+                    mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+                self.assertEqual(M.main(["--check"]), 1)
+                self.assertEqual(M.main([]), 0)
+                self.assertEqual(report.read_text(encoding="utf-8"), "text\n")
+                self.assertEqual(M.main(["--check"]), 0)
 
 
 if __name__ == "__main__":
