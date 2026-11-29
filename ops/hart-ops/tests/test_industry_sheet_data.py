@@ -37,10 +37,6 @@ class SheetMatchesSpots(unittest.TestCase):
                              f"{row['Industry']!r}; the sheet and the waybills key spots by this name")
             self.assertIsNotNone(r.waybill_order, f"{row['industry_id']} has spots but no waybill_order")
 
-    def test_every_sheet_industry_has_notes(self):
-        notes = operations.read_industry_notes()
-        self.assertEqual(sorted(i for i in self.sheet if not notes.get(i)), [])
-
     def test_every_spot_usage_has_a_label(self):
         labels = operations.read_spot_usages()
         self.assertEqual(sorted({r["Usage"].lower() for r in self.spots} - set(labels)), [])

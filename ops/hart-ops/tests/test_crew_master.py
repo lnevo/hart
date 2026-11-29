@@ -48,6 +48,18 @@ class Schema(unittest.TestCase):
         out = self.broken(lambda m: m["spotsheet"]["industries"][0].update(industry_id="acme"))
         self.assertIn("spot sheet industry 'acme': not in ops/hart-ops/data/industries.csv", out)
 
+    def test_spot_sheet_industry_needs_served(self):
+        out = self.broken(lambda m: m["spotsheet"]["industries"][0].pop("served"))
+        self.assertIn("spot sheet industry 'aristech': no served (the site adds the history, traffic and spots "
+                      "after it)", out)
+        out = self.broken(lambda m: m["spotsheet"]["industries"][0].update(served=" "))
+        self.assertIn("spot sheet industry 'aristech': no served (the site adds the history, traffic and spots "
+                      "after it)", out)
+
+    def test_every_industry_has_a_spot_sheet_entry(self):
+        out = self.broken(lambda m: m["spotsheet"]["industries"].pop(0))
+        self.assertIn("spot sheet: industries.csv industry 'aristech' (sheet_order 0) has no entry", out)
+
     def test_spot_sheet_name_comes_from_industries_csv(self):
         out = self.broken(lambda m: m["spotsheet"]["industries"][0].update(name="Aristech"))
         self.assertIn("spot sheet industry 'aristech': name must come from industries.csv, not the crew master", out)

@@ -102,6 +102,39 @@ class Mismatch(unittest.TestCase):
             f.spots("aristech")
         self.assertIn("Coal Unload has no STS location", str(caught.exception))
 
+    def test_a_blank_spot_number_in_spot_assignments(self):
+        def edit(rows):
+            next(r for r in rows if r["industry_id"] == "aristech")["Spot #"] = ""
+            return rows
+        self.rewrite(edit)
+        with mock.patch.object(f, "SPOTS", self.spots), self.assertRaises(f.FactsError) as caught:
+            f.spots("aristech")
+        self.assertIn("spot_assignments.csv: aristech Pellet Unload has Spot # '', not a whole number",
+                      str(caught.exception))
+
+    def edited_locations(self, edit):
+        """f._tables with edit(locations) applied to a copy of sts_locations.csv's rows."""
+        tables = list(f._tables())
+        tables[1] = copy.deepcopy(tables[1])
+        edit(tables[1])
+        return mock.patch.object(f, "_tables", lambda: tuple(tables))
+
+    def test_two_locations_with_one_usage(self):
+        def edit(locs):
+            loc = next(r for r in locs if r["code"] == "ARIS-CHEMICAL")
+            loc["rpt_station"] = "Aristech Plastics, Pellet Unload"
+        with self.edited_locations(edit), self.assertRaises(f.FactsError) as caught:
+            f.spots("aristech")
+        self.assertIn("ARIS-CHEMICAL and ARIS-PELLETS both give aristech the usage Pellet Unload",
+                      str(caught.exception))
+
+    def test_a_blank_spot_in_sts_locations(self):
+        def edit(locs):
+            next(r for r in locs if r["code"] == "ARIS-PELLETS")["spot"] = " "
+        with self.edited_locations(edit), self.assertRaises(f.FactsError) as caught:
+            f.spots("aristech")
+        self.assertIn("ARIS-PELLETS has spot ' ', which names no spot number", str(caught.exception))
+
 
 class CrewMasterView(unittest.TestCase):
     def view(self):
