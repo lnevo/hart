@@ -76,6 +76,7 @@ GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit")}
 SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"      # Claude Code's claude.ai session, inherited by subagents
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 PRIVATE_GATE = ("tools/ci/changed_kind.py", "--git", "--private")
+TWIN_NOTE = ("python3", "tools/signal_twin/twin_warning.py", "--stdin")   # a note on the gate line, never a gate
 DRAFT_NOTE = ("GitHub's check is the gate: no changed path feeds a check step that reads private files, so `make "
               "ready` ran no `make remote` and opened this PR as a draft; `make land` marks it ready once `check` "
               "passed.")
@@ -572,6 +573,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     say(f"make pr-kind: {kind}")
     log: Path | None = None
     gate, draft = choose_gate(repo, tools, req, kind)
+    twin = subprocess.run(TWIN_NOTE, cwd=repo, input="\n".join(sorted(touched)), capture_output=True, text=True)
+    gate += f"\n{twin.stdout.strip()}" if twin.returncode == 0 and twin.stdout.strip() else ""
     say(gate)
     if gate.startswith("remote"):
         log = remote_run(repo, tools, branch, head)

@@ -242,6 +242,17 @@ def stop_jmri(proc: subprocess.Popen[bytes], grace: float = 30.0) -> str:
         os.killpg(proc.pid, signal.SIGKILL)
         proc.wait(10)
         return "killed (SIGKILL)"
+    except KeyboardInterrupt:      # a second Ctrl-C during the grace wait: stop the group now, then pass it on
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait(10)
+        raise
+
+
+def _interrupt(signum: int, _frame: object) -> None:
+    raise KeyboardInterrupt(f"signal {signum}")
+
+
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP)   # raised as KeyboardInterrupt while a TwinSession runs
 
 
 def wait_ready(proc: subprocess.Popen[bytes], port: int, mast: str, timeout: float,
@@ -429,28 +440,48 @@ class TwinSession:
         self.client: JsonClient | None = None
         self.stop = ""
         self.start_to_ready_s = 0.0
+        self.handlers: dict[int, Any] = {}
+        self.held = 0
 
     def __enter__(self) -> TwinSession:
+        """From JMRI's start to the end of the ``with``, SIGTERM and SIGHUP raise KeyboardInterrupt as Ctrl-C does,
+        so any of them reaches ``__exit__``: the twin JMRI runs in a process group of its own, which a terminal's
+        Ctrl-C does not reach, and only ``stop_jmri`` stops it."""
         self.twin, self.renamed = prepare(self.scratch, self.tables, self.port, self.scripts)
         self.root = ET.parse(self.twin.tables).getroot()
         self.names = Names(self.root)
         mast = self.names.system("signalmast", self.ready_mast)
-        t0 = time.monotonic()
-        self.proc = start_jmri(self.jmri_home, self.twin, self.scratch / "jmri.log", self.mode)
+        # while start_jmri runs a stop signal (Ctrl-C too) is held: the new group must be in self.proc to be stopped
+        self.handlers = {s: signal.signal(s, self._hold) for s in (signal.SIGINT, *STOP_SIGNALS)}
         try:
+            t0 = time.monotonic()
+            self.proc = start_jmri(self.jmri_home, self.twin, self.scratch / "jmri.log", self.mode)
+            for s in STOP_SIGNALS:
+                signal.signal(s, _interrupt)
+            signal.signal(signal.SIGINT, self.handlers[signal.SIGINT])
+            if self.held:
+                raise KeyboardInterrupt(f"signal {self.held}")
             self.client = wait_ready(self.proc, self.port, mast, self.timeout, self.twin)
         except BaseException:
-            self.stop = stop_jmri(self.proc)
+            self.__exit__(None, None, None)
             raise
         self.start_to_ready_s = round(time.monotonic() - t0, 1)
         return self
 
+    def _hold(self, signum: int, _frame: object) -> None:
+        self.held = signum
+
     def __exit__(self, kind: type[BaseException] | None, exc: BaseException | None,
                  tb: TracebackType | None) -> None:
-        if self.client is not None:
-            self.client.close()
-        if self.proc is not None:
-            self.stop = stop_jmri(self.proc)
+        try:
+            if self.client is not None:
+                self.client.close()
+            if self.proc is not None:
+                self.stop = stop_jmri(self.proc)
+        finally:
+            for s, handler in self.handlers.items():
+                signal.signal(s, handler)
+            self.handlers = {}
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
