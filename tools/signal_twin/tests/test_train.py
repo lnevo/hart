@@ -235,6 +235,9 @@ class CliTest(unittest.TestCase):
         path.write_text('[{"key": "x"}]', encoding="utf-8")
         with self.assertRaisesRegex(TwinError, "cannot read routes"):
             train.load_routes(path)
+        path.write_text(json.dumps([ROUTE._asdict(), ROUTE._asdict()]), encoding="utf-8")
+        with self.assertRaisesRegex(TwinError, "repeat the key 1-3"):
+            train.load_routes(path)
 
     def test_bad_arguments_exit_1_before_jmri(self) -> None:
         busy = self.tmp / "busy"
@@ -244,7 +247,14 @@ class CliTest(unittest.TestCase):
             for argv in (["--route", "nope"], ["--length", "0"], []):
                 scratch = busy if argv == [] else self.tmp / "fresh"
                 self.assertEqual(train.main(["--scratch", str(scratch), *argv]), 1)
+            self.assertEqual(train.main(["--scratch", str(busy / "x")]), 1)     # a file, not a folder
             run.assert_not_called()
+
+    def test_a_repeated_route_is_walked_once(self) -> None:
+        with mock.patch.object(train, "run", return_value={"routes": {}, "total_s": 0}) as run, \
+                mock.patch.object(train, "ROUTES", {"1-3": ROUTE}):
+            train.main(["--scratch", str(self.tmp / "fresh"), "--route", "1-3", "--route", "1-3"])
+        self.assertEqual(run.call_args.args[1], [ROUTE])
 
     def test_run_writes_events_and_results(self) -> None:
         tables_path = self.tmp / "tables.xml"

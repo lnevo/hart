@@ -207,12 +207,17 @@ def load_routes(path: Path) -> dict[str, Route]:
     """Routes from a JSON file: a list of objects with the Route fields; masts and turnouts as pairs."""
     try:
         items = json.loads(path.read_text(encoding="utf-8"))
-        return {r.key: r for r in (Route(str(d["key"]), str(d["source"]), str(d["dest"]),
+        routes = [Route(str(d["key"]), str(d["source"]), str(d["dest"]),
                                          tuple((str(n), str(s)) for n, s in d["turnouts"]),
                                          tuple(str(b) for b in d["blocks"]),
-                                         tuple((str(m), int(i)) for m, i in d["masts"])) for d in items)}
+                                         tuple((str(m), int(i)) for m, i in d["masts"])) for d in items]
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise TwinError(f"cannot read routes from {path}: {exc}") from exc
+    keys = [r.key for r in routes]
+    repeated = sorted({k for k in keys if keys.count(k) > 1})
+    if repeated:
+        raise TwinError(f"routes in {path} repeat the key {', '.join(repeated)}")
+    return {r.key: r for r in routes}
 
 
 class Walk:
@@ -365,14 +370,14 @@ def main(argv: list[str] | None = None) -> int:
         unknown = sorted(set(args.route or []) - set(known))
         if unknown:
             raise TwinError(f"unknown route {', '.join(unknown)}; known: {', '.join(known) or 'none'}")
-        routes = [known[k] for k in args.route] if args.route else list(known.values())
+        routes = [known[k] for k in dict.fromkeys(args.route)] if args.route else list(known.values())
         if not routes:
             raise TwinError("no routes to walk")
         if args.length < 1:
             raise TwinError(f"--length {args.length} must be at least 1")
         args.scratch = args.scratch.resolve()
-        if args.scratch.exists() and any(args.scratch.iterdir()):
-            raise TwinError(f"{args.scratch} is not empty; give a fresh folder")
+        if args.scratch.exists() and (not args.scratch.is_dir() or any(args.scratch.iterdir())):
+            raise TwinError(f"{args.scratch} is not an empty folder; give a fresh one")
         args.scratch.mkdir(parents=True, exist_ok=True)
         result = run(args, routes)
     except TwinError as exc:
