@@ -316,6 +316,33 @@ class TheApply(PushCase):
         with self.assertRaisesRegex(sts_push.PushError, "operating flag"):
             self.apply(operating=lambda: "session 6")
 
+    def test_an_unreachable_stack_or_a_bad_expect_value_is_a_push_error(self):
+        def down(path):
+            raise FakeApiError("STS API GET /health -> HTTP 0 unreachable")
+        with unittest.mock.patch.object(self.fake, "get", down):
+            with self.assertRaisesRegex(sts_push.PushError, "cannot check the stack.*unreachable"):
+                self.apply()
+        def bad():
+            raise SystemExit("STS_EXPECT_STACK='prod' is not one of live, uat, sandbox.")
+        with unittest.mock.patch.object(self.fake, "expected_stack", bad):
+            with self.assertRaisesRegex(sts_push.PushError, "not one of"):
+                self.apply()
+        self.assertEqual(self.fake.writes, [])
+
+    def test_the_clients_per_write_guard_stops_the_run_with_the_count(self):
+        self.write_masters(self.fake, edit_everything)
+        real = self.fake.write
+        def guarded(method, path, body):
+            if self.fake.writes:  # the stack changed after the first write
+                raise SystemExit("REFUSING: stack 'uat' but this run expects 'sandbox'")
+            return real(method, path, body)
+        with unittest.mock.patch.object(self.fake, "write", guarded):
+            code, out = self.apply()
+        self.assertEqual(code, 2)
+        self.assertEqual(len(self.fake.writes), 1)
+        self.assertIn("stopped: REFUSING", out)
+        self.assertIn("1 write(s) sent before it", out)
+
     def test_a_refused_write_stops_the_run(self):
         self.write_masters(self.fake, edit_everything)
         self.fake.fail_on = "/shipments"

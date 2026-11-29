@@ -321,14 +321,17 @@ def check_target(api: Any, interactive: bool, operating: Callable[[], str | None
         reason = operating()
         if reason:
             raise PushError(f"the operating flag is set ({reason}); nothing is sent to {url}")
-    health = api.get("/health")
+    try:
+        health = api.get("/health")
+        want = api.expected_stack()  # sts_api exits on a STS_EXPECT_STACK it does not know
+    except (api.ApiError, SystemExit) as err:
+        raise PushError(f"cannot check the stack at {url}: {err}") from err
     stack = health.get("stack", "") if isinstance(health, dict) else ""
     expected = os.environ.get("STS_EXPECT_STACK", "")
     if stack == "live" and expected != "live":
         raise PushError(f"{url} is the live STS: set STS_EXPECT_STACK=live for this one run to write to it")
-    if stack != api.expected_stack():
-        raise PushError(f"{url} is stack '{stack or 'unknown'}' but this run expects '{api.expected_stack()}' "
-                        "(STS_EXPECT_STACK)")
+    if stack != want:
+        raise PushError(f"{url} is stack '{stack or 'unknown'}' but this run expects '{want}' (STS_EXPECT_STACK)")
     if stack == "live" and not interactive:
         raise PushError("a write to the live STS is confirmed at a terminal; stdin is not one")
     return stack
@@ -362,7 +365,7 @@ def apply(masters: list[tuple[str, Path, str]], helpers: Helpers = sts_snapshot.
         try:
             send = api.post if change.method == "POST" else api.patch
             send(change.path, change.body)
-        except api.ApiError as err:
+        except (api.ApiError, SystemExit) as err:  # sts_api's per-write guard exits when the stack changed
             print(f"stopped: {err}; {sent} write(s) sent before it", file=out)
             return 2
         if change.kind == "locations":

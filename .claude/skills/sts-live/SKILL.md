@@ -11,7 +11,7 @@ The live STS runs on the Pi at `http://RPi-JMRI.local:8980/sts/` (ADR-020). Its 
 
 Sandbox (agent tests), then UAT (the owner approves), then live. This covers code, workflows and data alike (ADR-020 amendment 2026-11-12).
 
-Data masters: `ops/hart-ops/data/sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv`, `sts_jobs.csv`. `data/sts_snapshot/` is built from the live STS (`make sts-snapshot`, GET only). Data writes go through the API client (`external/sts-helpers/lib/sts_api.py`), never SQL: the push tool `ops/hart-ops/sts/sts_push.py` shows the `diff` (read-only, the default), and `apply` asks before each write and lists what the API cannot make yet.
+Data masters: `ops/hart-ops/data/sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv`, `sts_jobs.csv`. `data/sts_snapshot/` is built from the live STS (`make sts-snapshot`, GET only). Data writes go through the API client (`external/sts-helpers/lib/sts_api.py`), never SQL: the push tool `ops/hart-ops/sts/sts_push.py` shows the `diff` (read-only, the default), and `apply` asks before each write and lists what the API cannot make yet. A change it lists as `not sent` waits: the `needs sts-docker #23` ones are admin routes (ruling 18) that are not called until #23 is live, and the `no API route` ones go to the owner. Data with no master (cars, waybills) and workflows go through the same API calls or script (the `sts:sts-api` skill), with the owner's yes for each write.
 
 1. **Sandbox.** Test on 8981 (`bin/sandbox_baseline.sh` in sts-docker) or a throwaway copy. Remove the sandbox stack afterwards.
 2. **Refresh UAT from the Pi** before building for production:
