@@ -8,13 +8,12 @@
 One section per signal head of the node, in the order the Signal Manager screens ask: the signal and its ports,
 the aligned turnout, the OR aspect, the block checkboxes, then each aspect and what drives it in JMRI.
 Sources, all read only:
-  jmri/layouts/hart/data/schematic/masts.csv           the masts, their heads, plant, facing and protected blocks
-  jmri/layouts/hart/data/switches.csv                  each plant's closed and thrown legs
+  masts.csv (hartlib.level_masts)                      the masts, their heads, plant, facing and protected blocks
+  switches.csv (hartlib.railroad_facts)                each plant's closed and thrown legs
   the device master (hartlib.devices)                  names, nodes and the Node: N Block: B of each detector
   jmri/layouts/hart/data/wiring.csv (hartlib.wiring)    the ports, LCOS signal index and UID of a wired head
   docs/wiring/lcos/lcos_signal_logic.csv, _notes.csv   the owner's logic and watch lists of a wired head
-  jmri/layouts/hart/data/schematic/discovered_sml.xml  JMRI's Signal Mast Logic destinations
-  jmri/layouts/hart/data/mast_cells.csv                the packed head the CTC board plans for a mast
+  discovered_sml.xml (hartlib.tables_sml)              JMRI's Signal Mast Logic destinations
 Values the data does not hold for an unwired head print as a dash; values the old legend's rule gives are marked
 "rule". The page has no date, so a rerun on the same data writes the same bytes.
 """
@@ -30,19 +29,14 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import devices, paths, wiring  # noqa: E402
+from hartlib import devices, level_masts, paths, railroad_facts, tables_sml, wiring  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_lcos_signal_manager_plan import port_index  # noqa: E402  C4-OU2-1 -> 8, the Signal Manager's port
 
 ROOT = paths.REPO_ROOT
-DATA = paths.LAYOUT_DATA
 LCOS = ROOT / "docs/wiring/lcos"
 SAMPLE = LCOS / "sample"
-MASTS = DATA / "schematic/masts.csv"
-SWITCHES = DATA / "switches.csv"
-SML = DATA / "schematic/discovered_sml.xml"
-CELLS = DATA / "mast_cells.csv"
 BLOCK_RE = re.compile(r"Node: (\d+) Block: (\d+)")
 TURNOUT_RE = re.compile(r"Node: (\d+) Turnout: (\d+)")
 TYPE_RE = re.compile(r"shsm:basic:([a-z-]+)\(")
@@ -120,11 +114,10 @@ class Data:
     def __init__(self) -> None:
         index = devices.load()
         self.by_name = {(r.layer, r.user_name): r for r in index if r.level == 1}
-        self.by_id = {(r.layer, r.id): r for r in index if r.level == 1}
         self.detector_of = {r.blocks: r for r in index if r.level == 1 and r.layer == "occupancy" and r.blocks}
-        self.masts = [m for m in read_csv(MASTS) if m["level"] == "1"]
-        self.switch_rows = [s for s in read_csv(SWITCHES) if s["level"] == "1"]
-        self.cells = {c["mast"]: c["uss_head"] for c in read_csv(CELLS)}
+        self.masts = [m for m in read_csv(level_masts.PATH) if m["level"] == "1"]
+        self.switch_rows = [s for s in railroad_facts.read_switch_rows(railroad_facts.Sources.under().switches)
+                            if s.level == 1 and s.os_block]
         self.logic = {(r["mast"], r["head"]): r for r in read_csv(LCOS / "lcos_signal_logic.csv")}
         self.notes = {(r["mast"], r["head"]): r for r in read_csv(LCOS / "lcos_signal_plan_notes.csv")}
         self.wired: dict[tuple[str, str], dict] = {}
@@ -132,13 +125,9 @@ class Data:
             entry = self.wired.setdefault((row["mast_user_name"], row["disc_role"]), {**row, "lamps": {}})
             entry["lamps"][row["lamp_color"]] = row["port_id"]
         self.sml: dict[str, list[str]] = {}
-        for logic in ET.parse(SML).getroot().iter("signalmastlogic"):
+        for logic in ET.parse(tables_sml.DISCOVERED).getroot().iter("signalmastlogic"):
             self.sml[logic.get("source", "")] = [d.get("destination", "") for d in logic.iter("destinationMast")
                                                  if (d.findtext("enabled") or "") == "yes"]
-
-    def block_name(self, ident: str) -> str:
-        row = self.by_id.get(("block", ident))
-        return row.user_name if row else ident
 
     def turnout_node(self, switch: str) -> tuple[int, int] | None:
         row = self.by_name.get(("turnout", f"Switch {switch}"))
@@ -147,16 +136,15 @@ class Data:
 
     def legs(self, protects: str) -> tuple[str, str] | None:
         for s in self.switch_rows:
-            if s["os_id"] and self.block_name(s["os_id"]) == protects:
-                return self.block_name(s["closed_id"]), self.block_name(s["thrown_id"])
+            if s.os_block == protects:
+                return s.closed_leg, s.thrown_leg
         return None
 
     def points(self, protects: str, legs: tuple[str, str]) -> str:
         """The block on the points side: the facing block of a mast at the same OS that is neither leg, else the OS
         of the plant whose leg leads into this one (Switch 3's points face OS Switch 1)."""
         found = {m["facing"] for m in self.masts if m["protects"] == protects and m["facing"] not in legs}
-        found |= {self.block_name(s["os_id"]) for s in self.switch_rows if s["os_id"]
-                  and protects in (self.block_name(s["closed_id"]), self.block_name(s["thrown_id"]))}
+        found |= {s.os_block for s in self.switch_rows if protects in (s.closed_leg, s.thrown_leg)}
         return " / ".join(sorted(found)) or "-"
 
     def detector_of_name(self, name: str) -> str:
@@ -204,8 +192,7 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
             pid = wired["lamps"][color]
             out.append(f"| Port {port} | {port_index(pid)} ({pid}) | wiring.csv |")
     else:
-        planned = data.cells.get(mast["mast"], "")
-        out.append(f"| LCOS signal | - (not wired; CTC board plans {planned or 'no packed head'}) | mast_cells.csv |")
+        out.append("| LCOS signal | - | no head row in wiring.csv |")
         for port in ("A (Stop)", "B (Approach)", "C (Clear)"):
             out.append(f"| Port {port} | - | no head row in wiring.csv |")
     out += ["", "**Screen 2: aligned turnout and OR aspect**", "", "| Field | Value | From |", "|---|---|---|"]

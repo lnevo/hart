@@ -28,7 +28,7 @@ Head 2L Top (`IH:HART:C1:2L_Top`), two-searchlight, faces Track Main West into O
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - (not wired; CTC board plans no packed head) | mast_cells.csv |
+| LCOS signal | - | no head row in wiring.csv |
 | Port A (Stop) | - | no head row in wiring.csv |
 | Port B (Approach) | - | no head row in wiring.csv |
 | Port C (Clear) | - | no head row in wiring.csv |
@@ -65,7 +65,7 @@ Head 2L Bottom (`IH:HART:C1:2L_Bottom`), two-searchlight, faces Track Main West 
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - (not wired; CTC board plans no packed head) | mast_cells.csv |
+| LCOS signal | - | no head row in wiring.csv |
 | Port A (Stop) | - | no head row in wiring.csv |
 | Port B (Approach) | - | no head row in wiring.csv |
 | Port C (Clear) | - | no head row in wiring.csv |
@@ -102,7 +102,7 @@ Head 2R (`IH:HART:C1:2R`), one-searchlight, faces Track Brick-Plane into OS Swit
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - (not wired; CTC board plans no packed head) | mast_cells.csv |
+| LCOS signal | - | no head row in wiring.csv |
 | Port A (Stop) | - | no head row in wiring.csv |
 | Port B (Approach) | - | no head row in wiring.csv |
 | Port C (Clear) | - | no head row in wiring.csv |
@@ -138,7 +138,7 @@ Head 4RA (`IH:HART:C1:4RA`), one-low, faces Track W-1 into OS Switch 3 (eastboun
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - (not wired; CTC board plans IH436) | mast_cells.csv |
+| LCOS signal | - | no head row in wiring.csv |
 | Port A (Stop) | - | no head row in wiring.csv |
 | Port B (Approach) | - | no head row in wiring.csv |
 | Port C (Clear) | - | no head row in wiring.csv |
@@ -175,7 +175,7 @@ Head 4RB (`IH:HART:C1:4RB`), one-low, faces Track W-2 into OS Switch 3 (eastboun
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - (not wired; CTC board plans IH437) | mast_cells.csv |
+| LCOS signal | - | no head row in wiring.csv |
 | Port A (Stop) | - | no head row in wiring.csv |
 | Port B (Approach) | - | no head row in wiring.csv |
 | Port C (Clear) | - | no head row in wiring.csv |
@@ -212,7 +212,7 @@ Head 6LA (`IH:HART:C1:6LA`), one-searchlight, faces Track Scale into OS Switch 5
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - (not wired; CTC board plans IH434) | mast_cells.csv |
+| LCOS signal | - | no head row in wiring.csv |
 | Port A (Stop) | - | no head row in wiring.csv |
 | Port B (Approach) | - | no head row in wiring.csv |
 | Port C (Clear) | - | no head row in wiring.csv |
@@ -284,7 +284,7 @@ Head 6R Top (`IH:HART:C1:6R_Top`), two-searchlight, faces Track Brick-Plane into
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - (not wired; CTC board plans no packed head) | mast_cells.csv |
+| LCOS signal | - | no head row in wiring.csv |
 | Port A (Stop) | - | no head row in wiring.csv |
 | Port B (Approach) | - | no head row in wiring.csv |
 | Port C (Clear) | - | no head row in wiring.csv |
@@ -320,7 +320,7 @@ Head 6R Bottom (`IH:HART:C1:6R_Bottom`), two-searchlight, faces Track Brick-Plan
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - (not wired; CTC board plans no packed head) | mast_cells.csv |
+| LCOS signal | - | no head row in wiring.csv |
 | Port A (Stop) | - | no head row in wiring.csv |
 | Port B (Approach) | - | no head row in wiring.csv |
 | Port C (Clear) | - | no head row in wiring.csv |
