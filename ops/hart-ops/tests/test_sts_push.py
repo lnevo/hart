@@ -5,6 +5,7 @@ import copy
 import csv
 import io
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -15,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sts"))
 
 import sts_push  # noqa: E402
 import sts_snapshot  # noqa: E402
+from sts_push import NO_SUCH_ROUTE  # noqa: E402
 
 LOC_COLS = ["code", "station_name", "track", "spot", "rpt_station", "color", "remarks"]
 SHIP_COLS = ["code", "description", "commodity", "car_code", "loading_location", "unloading_location",
@@ -25,16 +27,32 @@ JOB_COLS = ["name", "description"]
 
 
 class FakeApiError(RuntimeError):
-    pass
+    def __init__(self, text, status=422, message=""):
+        super().__init__(text)
+        self.status, self.message = status, message
+
+
+# The editor routes and the admin routes of sts-docker #23, as the stack's openapi.json lists them.
+EDITOR_ROUTES = {("POST", "/locations"), ("POST", "/shipments"), ("PATCH", "/shipments/{id}"),
+                 ("PATCH", "/jobs/{job}")}
+ADMIN_ROUTES = {("PATCH", "/locations/{location}"), ("POST", "/locations/{location}/retire"),
+                ("POST", "/shipments/{id}/retire"), ("POST", "/commodities"), ("PATCH", "/commodities/{commodity}"),
+                ("PATCH", "/stations/{id}")}
+EDITOR_TOKEN, ADMIN_TOKEN = "editor-secret-1", "admin-secret-2"
 
 
 class FakeStack:
-    """The sts_api module and the sync readers in one: snapshot-shaped rows, and a log of every write."""
+    """The sts_api module and the sync readers in one: snapshot-shaped rows, and a log of every write
+    with the token sts_api would have sent it with (STS_API_TOKEN at the time of the call)."""
 
     ApiError = FakeApiError
 
     def __init__(self, stack="sandbox", url="http://localhost:8981/sts/api/v1"):
         self.stack, self.url, self.writes, self.fail_on = stack, url, [], None
+        self.routes = EDITOR_ROUTES | ADMIN_ROUTES  # None: the stack serves no openapi.json
+        self.served = None  # the routes the calls answer; None: the same as self.routes
+        self.tokens = []
+        self.off = {}  # shipment id -> last_ship_date
         self.stations = [{"id": 1, "name": "South Yard", "station_nbr": 1, "sort_seq": 100, "color1": 0,
                           "color2": 0, "instructions": "Weigh coke."},
                          {"id": 2, "name": "Scully Yard", "station_nbr": 7, "sort_seq": 300, "color1": 0,
@@ -66,7 +84,19 @@ class FakeStack:
             return {"stack": self.stack}
         if path == "/settings":
             return []
+        if path.startswith("/shipments/"):
+            sid = int(path.rsplit("/", 1)[1])
+            return {"id": sid, "last_ship_date": self.off.get(sid, 0)}
         raise AssertionError(path)
+
+    def request_raw(self, method, path):
+        assert (method, path) == ("GET", "/openapi.json"), (method, path)
+        if self.routes is None:
+            raise FakeApiError("STS API GET /openapi.json -> HTTP 404", 404, NO_SUCH_ROUTE)
+        paths = {}
+        for verb, route in self.routes:
+            paths.setdefault(route, {})[verb.lower()] = {"summary": route}
+        return {"openapi": "3.1.0", "paths": paths}
 
     def get_all(self, path):
         return copy.deepcopy({"/stations": self.stations, "/commodities": self.commodities,
@@ -80,9 +110,29 @@ class FakeStack:
 
     def write(self, method, path, body):
         self.writes.append((method, path, copy.deepcopy(body)))
+        self.tokens.append(os.environ.get("STS_API_TOKEN"))
         if self.fail_on == path:
             raise FakeApiError(f"STS API {method} {path} -> HTTP 422")
-        if (method, path) == ("POST", "/locations"):
+        served = self.routes if self.served is None else self.served
+        template = re.sub(r"^/(locations|shipments|stations|jobs|commodities)/[^/]+",
+                          lambda m: "/" + m.group(1) + {"locations": "/{location}", "jobs": "/{job}",
+                                                        "commodities": "/{commodity}"}.get(m.group(1), "/{id}"), path)
+        if (method, template) not in (served or set()):
+            raise FakeApiError(f"STS API {method} {path} -> HTTP 404", 404, NO_SUCH_ROUTE)
+        if (method, path) == ("POST", "/commodities"):
+            self.commodities.append({"id": max(c["id"] for c in self.commodities) + 1, "description": "", **body})
+        elif method == "PATCH" and path.startswith("/locations/"):
+            row = next(r for r in self.locations if r["id"] == int(path.rsplit("/", 1)[1]))
+            row.update({k: v for k, v in body.items() if k != "station"})
+            if "station" in body:
+                row["station"] = next(s["id"] for s in self.stations if s["name"] == body["station"])
+        elif method == "POST" and path.endswith("/retire") and path.startswith("/locations/"):
+            self.locations = [r for r in self.locations if r["id"] != int(path.split("/")[2])]
+        elif method == "POST" and path.endswith("/retire"):
+            self.off[int(path.split("/")[2])] = 1000001  # STS keeps the row and turns it off
+        elif method == "PATCH" and path.startswith("/stations/"):
+            next(s for s in self.stations if s["id"] == int(path.rsplit("/", 1)[1])).update(body)
+        elif (method, path) == ("POST", "/locations"):
             station = next(s["id"] for s in self.stations if s["name"] == body["station"])
             row = {k: v for k, v in body.items() if k != "station"}
             self.locations.append({"id": len(self.locations) + 1, "station": station, **row})
@@ -138,7 +188,9 @@ class PushCase(unittest.TestCase):
         self.dir = Path(tmp.name)
         self.fake = FakeStack()
         self.write_masters(self.fake)
-        env = unittest.mock.patch.dict(os.environ, {"STS_EXPECT_STACK": "sandbox"})
+        (self.dir / "admin.token").write_text(ADMIN_TOKEN + "\n", encoding="utf-8")
+        env = unittest.mock.patch.dict(os.environ, {"STS_EXPECT_STACK": "sandbox", "STS_API_TOKEN": EDITOR_TOKEN,
+                                                    "STS_ADMIN_TOKEN_FILE": str(self.dir / "admin.token")})
         env.start()
         self.addCleanup(env.stop)
 
@@ -202,29 +254,40 @@ class TheDiff(PushCase):
         self.assertEqual((new_loc.method, new_loc.path), ("POST", "/locations"))
         self.assertEqual(new_loc.body, {"code": "SCULLY-1", "station": "Scully Yard", "track": "1", "spot": "",
                                         "rpt_station": "", "color": "orange", "remarks": ""})
-        self.assertIn("#23 (location PATCH)", self.change(plan, "locations", "SCULLY-YARD").blocked)
-        self.assertIn("#23 (location retire)", self.change(plan, "locations", "SOUTH-YARD").blocked)
+        loc_patch = self.change(plan, "locations", "SCULLY-YARD")
+        self.assertEqual((loc_patch.method, loc_patch.path, loc_patch.body, loc_patch.role),
+                         ("PATCH", "/locations/2", {"track": "OUTBOUND"}, "admin"))
+        loc_retire = self.change(plan, "locations", "SOUTH-YARD")
+        self.assertEqual((loc_retire.method, loc_retire.path, loc_retire.body, loc_retire.role),
+                         ("POST", "/locations/1/retire", {}, "admin"))
+        self.assertEqual(new_loc.role, "editor")
         patch = self.change(plan, "shipments", "COKE-OUT")
         self.assertEqual((patch.method, patch.path), ("PATCH", "/shipments/10"))
         self.assertEqual(patch.body, {"max_amount": 4, "remarks": "weigh"})
         self.assertEqual(patch.fields, [("max_amount", "3", "4"), ("remarks", "", "weigh")])
         create = self.change(plan, "shipments", "COKE-NEW")
-        self.assertEqual(create.needs, ["SCULLY-1"])
+        self.assertEqual(create.needs, [("locations", "SCULLY-1")])
         self.assertEqual(create.body["min_interval"], 1)
         self.assertIsNone(create.body["min_load_time"])
         self.assertNotIn("consignment_id", create.body)
-        self.assertIn("#23 (station PATCH)", self.change(plan, "stations", "Scully Yard").blocked)
+        station = self.change(plan, "stations", "Scully Yard")
+        self.assertEqual((station.method, station.path, station.body, station.role),
+                         ("PATCH", "/stations/2", {"instructions": "Hold for P&LE."}, "admin"))
         self.assertIn("no API route (station create)", self.change(plan, "stations", "Nowhere").blocked)
         job = self.change(plan, "jobs", "D749")
         self.assertEqual((job.method, job.path, job.body),
                          ("PATCH", "/jobs/D749", {"description": "Turn to McKeesport and back."}))
         self.assertIn("job create", self.change(plan, "jobs", "NEW1").blocked)
         self.assertEqual([(c.kind, c.action) for c in plan.sendable()],
-                         [("locations", "create"), ("shipments", "create"), ("shipments", "update"), ("jobs", "update")])
+                         [("locations", "create"), ("locations", "update"), ("shipments", "create"),
+                          ("shipments", "update"), ("jobs", "update"), ("stations", "update"),
+                          ("locations", "retire")])
 
     def test_a_shipment_naming_codes_sts_lacks_is_not_sent(self):
         def edit(locs, ships, stations, jobs):
-            ships.append({**ships[0], "code": "A", "commodity": "PELLETS"})
+            ships.append({**ships[0], "code": "A", "commodity": "PELLETS", "consignment_id": ""})
+            ships.append({**ships[0], "code": "A2", "commodity": "PELLETS"})  # consignment_id 5, COKE's
+            ships.append({**ships[0], "code": "A3", "commodity": "", "consignment_id": ""})
             ships.append({**ships[0], "code": "B", "car_code": "LO"})
             ships.append({**ships[0], "code": "C", "loading_location": "GONE"})
             ships.append({**ships[0], "code": "D", "max_interval": "2.5"})
@@ -236,7 +299,12 @@ class TheDiff(PushCase):
             ships[0]["commodity"] = "COAL"  # with consignment_id 5, COKE's id: the master disagrees with itself
         self.write_masters(self.fake, edit)
         plan = self.plan()
-        self.assertIn("#23 (commodity POST)", self.change(plan, "shipments", "A").blocked)
+        made = self.change(plan, "commodities", "PELLETS")
+        self.assertEqual((made.method, made.path, made.body, made.role),
+                         ("POST", "/commodities", {"code": "PELLETS"}, "admin"))
+        self.assertEqual(self.change(plan, "shipments", "A").needs, [("commodities", "PELLETS")])
+        self.assertIn("cannot be its id: blank it", self.change(plan, "shipments", "A2").blocked)
+        self.assertIn("commodity is blank", self.change(plan, "shipments", "A3").blocked)
         self.assertIn("car codes have no create route", self.change(plan, "shipments", "B").blocked)
         self.assertIn("'GONE' is not in STS", self.change(plan, "shipments", "C").blocked)
         self.assertIn("whole numbers only; the master has max_interval '2.5'", self.change(plan, "shipments", "D").blocked)
@@ -246,7 +314,7 @@ class TheDiff(PushCase):
         self.assertIn("only digits", self.change(plan, "locations", "123").blocked)
         self.assertIn("fix the master", self.change(plan, "shipments", "E").blocked)
         self.assertIn("fix the master", self.change(plan, "shipments", "COKE-OUT").blocked)
-        self.assertEqual(plan.sendable(), [])
+        self.assertEqual([(c.kind, c.key) for c in plan.sendable()], [("commodities", "PELLETS"), ("shipments", "A")])
 
     def test_a_commodity_change_sends_the_code_not_the_id(self):
         self.write_masters(self.fake, lambda l, s, st, j: s[0].update(commodity="COAL", consignment_id=6))
@@ -268,21 +336,130 @@ class TheDiff(PushCase):
 
 
 class TheApply(PushCase):
-    def test_apply_sends_only_editor_routes_in_order_and_reads_back(self):
+    def test_apply_sends_in_order_each_with_its_roles_token_and_reads_back(self):
         self.write_masters(self.fake, edit_everything)
-        code, out = self.apply()
+        prompts = []
+        out = io.StringIO()
+        code = sts_push.apply(self.masters, self.fake.helpers, lambda: None,
+                              confirm=lambda p: prompts.append(p) or True, interactive=True, out=out)
+        out = out.getvalue()
         self.assertEqual([(m, p) for m, p, _ in self.fake.writes],
-                         [("POST", "/locations"), ("POST", "/shipments"), ("PATCH", "/shipments/10"),
-                          ("PATCH", "/jobs/D749")])
+                         [("POST", "/locations"), ("PATCH", "/locations/2"), ("POST", "/shipments"),
+                          ("PATCH", "/shipments/10"), ("PATCH", "/jobs/D749"), ("PATCH", "/stations/2"),
+                          ("POST", "/locations/1/retire")])
+        self.assertEqual(self.fake.tokens, [EDITOR_TOKEN, ADMIN_TOKEN, EDITOR_TOKEN, EDITOR_TOKEN, EDITOR_TOKEN,
+                                            ADMIN_TOKEN, ADMIN_TOKEN])
+        self.assertEqual([p.split(":", 1)[0] for p in prompts],
+                         ["[sandbox] send with the editor token", "[sandbox] send with the admin token",
+                          "[sandbox] send with the editor token", "[sandbox] send with the editor token",
+                          "[sandbox] send with the editor token", "[sandbox] send with the admin token",
+                          "[sandbox] send with the admin token"])
+        self.assertEqual(os.environ["STS_API_TOKEN"], EDITOR_TOKEN)  # put back after each admin write
+        for text in [out, *prompts]:
+            self.assertNotIn(ADMIN_TOKEN, text)
+            self.assertNotIn(EDITOR_TOKEN, text)
+        self.assertIn("request: PATCH /locations/2 {\"track\": \"OUTBOUND\"} (admin token)", out)
         self.assertEqual(code, 0, out)
         after = self.plan()
         self.assertEqual(after.sendable(), [])
         self.assertTrue(all(c.blocked for c in after.changes))
-        self.assertIn("4 write(s) sent, 0 skipped", out)
+        self.assertIn("7 write(s) sent, 0 skipped", out)
+
+    def test_with_no_admin_token_the_admin_writes_are_listed_as_not_sent(self):
+        def edit(locs, ships, stations, jobs):
+            edit_everything(locs, ships, stations, jobs)
+            ships.append({**ships[1], "code": "PELLET-IN", "commodity": "PELLETS", "consignment_id": ""})
+        for env in ({"STS_ADMIN_TOKEN_FILE": ""}, {"STS_ADMIN_TOKEN_FILE": str(self.dir / "none.token")}):
+            self.fake = FakeStack()
+            self.write_masters(self.fake, edit)
+            with unittest.mock.patch.dict(os.environ, env):
+                code, out = self.apply()
+            self.assertEqual([(m, p) for m, p, _ in self.fake.writes],
+                             [("POST", "/locations"), ("POST", "/shipments"), ("PATCH", "/shipments/10"),
+                              ("PATCH", "/jobs/D749")])
+            self.assertEqual(code, 0, out)  # every write it could send was sent; the rest are listed
+            self.assertEqual(self.fake.tokens, [EDITOR_TOKEN] * 4)
+        self.assertIn("not sent: no admin token: cannot read STS_ADMIN_TOKEN_FILE", out)
+        self.assertIn("locations SCULLY-YARD: update", out)
+        self.assertIn("not sent: commodity PELLETS is not in STS and its create is not sent", out)
+        (self.dir / "empty.token").write_text("\n", encoding="utf-8")
+        with unittest.mock.patch.dict(os.environ, {"STS_ADMIN_TOKEN_FILE": str(self.dir / "empty.token")}):
+            self.assertIn("is empty", sts_push.admin_token()[1])
+        with unittest.mock.patch.dict(os.environ, {"STS_ADMIN_TOKEN_FILE": ""}):
+            self.assertEqual(sts_push.admin_token(), ("", "STS_ADMIN_TOKEN_FILE is not set"))
+
+    def test_a_new_commodity_is_made_before_the_shipment_that_names_it(self):
+        self.write_masters(self.fake, lambda l, s, st, j: s.append(
+            {**s[0], "code": "PELLET-IN", "commodity": "PELLETS", "consignment_id": ""}))
+        code, out = self.apply()
+        self.assertEqual([(m, p, t) for (m, p, _), t in zip(self.fake.writes, self.fake.tokens)],
+                         [("POST", "/commodities", ADMIN_TOKEN), ("POST", "/shipments", EDITOR_TOKEN)])
+        self.assertEqual(code, 1, out)  # the master's blank consignment_id now differs from STS's new id
+        self.assertIn("consignment_id: STS '7', master ''", out)
+        self.fake.writes.clear()
+        self.write_masters(self.fake, lambda l, s, st, j: s.append(
+            {**s[0], "code": "SAND-IN", "commodity": "SAND", "consignment_id": ""}))
+        code, out = self.apply(answers=[False])  # no to the commodity: the shipment is not asked
+        self.assertEqual((code, self.fake.writes), (1, []))
+        self.assertIn("skipped shipments SAND-IN: commodity SAND was not created", out)
+
+    def test_a_route_the_stack_lacks_is_listed_as_not_sent(self):
+        self.write_masters(self.fake, edit_everything)
+        self.fake.routes = EDITOR_ROUTES | {("PATCH", "/stations/{id}")}
+        code, out = self.apply()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn(("PATCH", "/locations/2"), [(m, p) for m, p, _ in self.fake.writes])
+        self.assertIn(("PATCH", "/stations/2"), [(m, p) for m, p, _ in self.fake.writes])
+        self.assertIn("not sent: the stack has no route PATCH /locations/{location}", out)
+        self.assertIn("not sent: the stack has no route POST /locations/{location}/retire", out)
+
+    def test_a_stack_with_no_openapi_sends_editor_writes_only(self):
+        self.write_masters(self.fake, edit_everything)
+        self.fake.routes, self.fake.served = None, EDITOR_ROUTES
+        code, out = self.apply()
+        self.assertEqual(len(self.fake.writes), 4)
+        self.assertTrue(all(t == EDITOR_TOKEN for t in self.fake.tokens))
+        self.assertIn("serves no openapi.json", out)
+        self.assertEqual(code, 0, out)
+
+    def test_a_404_route_on_the_call_is_not_sent_and_the_run_goes_on(self):
+        self.write_masters(self.fake, edit_everything)
+        self.fake.served = EDITOR_ROUTES | {("POST", "/locations/{location}/retire")}  # openapi lists more
+        code, out = self.apply()
+        self.assertEqual(code, 1, out)
+        self.assertIn("not sent locations SCULLY-YARD: the stack has no route PATCH /locations/{location}", out)
+        self.assertIn("not sent stations Scully Yard: the stack has no route PATCH /stations/{id}", out)
+        self.assertEqual(self.fake.writes[-1][:2], ("POST", "/locations/1/retire"))
+        self.assertIn("5 write(s) sent, 2 skipped", out)
+        self.assertEqual(os.environ["STS_API_TOKEN"], EDITOR_TOKEN)
+
+    def test_a_shipment_retire_is_sent_once(self):
+        self.write_masters(self.fake, lambda l, s, st, j: s.clear())
+        change = self.change(self.plan(), "shipments", "COKE-OUT")
+        self.assertEqual((change.method, change.path, change.role), ("POST", "/shipments/10/retire", "admin"))
+        code, out = self.apply()
+        self.assertEqual((code, self.fake.writes, self.fake.tokens),
+                         (0, [("POST", "/shipments/10/retire", {})], [ADMIN_TOKEN]))
+        self.assertEqual(self.plan().changes, [])  # STS has it off now; the snapshot row stays
+
+    def test_a_location_station_move_and_a_station_field_with_no_route(self):
+        def edit(locs, ships, stations, jobs):
+            locs[0]["station_name"] = "Scully Yard"
+            locs[1]["station_name"] = "Nowhere"
+            stations[0]["sort_seq"] = 5
+        self.fake.locations[0]["station_name"] = "South Yard"  # the real readers add it; compared then
+        self.fake.locations[1]["station_name"] = "Scully Yard"
+        self.write_masters(self.fake, edit)
+        plan = self.plan()
+        self.assertEqual(self.change(plan, "locations", "SOUTH-YARD").body, {"station": "Scully Yard"})
+        self.assertIn("'Nowhere' is not in STS", self.change(plan, "locations", "SCULLY-YARD").blocked)
+        self.assertIn("station sort_seq; the station PATCH takes instructions only",
+                      self.change(plan, "stations", "South Yard").blocked)
 
     def test_each_write_is_asked_for_and_a_no_sends_nothing(self):
         self.write_masters(self.fake, edit_everything)
-        code, out = self.apply(answers=[False, True, False])  # location no; the shipment create is not asked; PATCH yes; job no
+        # location create no, location PATCH no; the shipment create is not asked; shipment PATCH yes; the rest no
+        code, out = self.apply(answers=[False, False, True, False, False, False])
         self.assertEqual(self.fake.writes[0][:2], ("PATCH", "/shipments/10"))
         self.assertEqual(len(self.fake.writes), 1)
         self.assertIn("skipped shipments COKE-NEW: location SCULLY-1 was not created", out)
@@ -348,7 +525,7 @@ class TheApply(PushCase):
         self.fake.fail_on = "/shipments"
         code, out = self.apply()
         self.assertEqual(code, 2)
-        self.assertEqual(len(self.fake.writes), 2)
+        self.assertEqual(len(self.fake.writes), 3)
         self.assertIn("stopped: STS API POST /shipments", out)
 
 
