@@ -150,7 +150,7 @@ Held back on 2026-11-28 14:35:
 - The run budget in `coordinate/brief-reference.md` gets credit only once lanes briefed with it stop hitting the turn limit.
 - `worktrees.py` was not re-measured (792 of 800 lines on the last card).
 
-Next, in this order: 1. turn-limit stops with the run budget in use; 2. keep the main checkout current and let the sweep clear merged worktrees; 3. split `worktrees.py` at net zero under the process budget, and keep the 1,100 to 1,200-word skills from growing.
+Next, in this order: 1. turn-limit stops with the run budget in use; 2. keep the main checkout current and let the sweep clear merged worktrees; 3. split `worktrees.py` at net zero under the process budget, and keep the 1,100 to 1,200-word skills from growing; 4. after a night of lanes, count the subagent guard's "unresolved expansion" blocks in `~/.cache/hart/hooks/blocks.jsonl` against 44 on the night of 2026-11-28 (before #1496's literal loops and #1499's brief shell line); if they did not fall, fix its three over-strict cases: a loop name as a plain word in the body (`echo p:`), loops past 256 combinations, `\n` in a `tr` argument.
 
 Held back on 2026-11-28 13:00:
 - The main checkout was 24 commits behind main, so new sessions ran the old session-start hooks; it was fast-forwarded at 13:05 and the sweep timed again there (5.6 to 6.0 s with one removal due). `make sync-main` was checked by its tests, not seen in a live lane.
