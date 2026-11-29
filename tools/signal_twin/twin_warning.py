@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Print one line when a change touches what the signal twin validates; never fails, never runs the twin.
+
+The signal twin (``make twin``) is a manual validation tool: a full run takes about an hour in a GUI PanelPro on
+the Mac, so CI and ``make ready`` never run it (owner ruling, wiki/pipelines/signal-twin.md). When a changed path
+is one of TRIGGERS, this prints
+
+    signal twin: this change touches <reason>; run `make twin` (about an hour, on the Mac) before relying on the signals
+
+and nothing otherwise. The paths come from git (the branch against its merge base with origin/main, plus
+uncommitted and untracked files, as tools/ci/changed_kind.py reads them) or, with ``--stdin``, one per line on
+stdin (tools/agent/ready.py passes the branch's paths). When git cannot say what changed it prints one line saying
+so. ``--github`` (tools/check.sh in GitHub Actions) also writes the line as a notice annotation and to the job
+summary. It always exits 0: tools/check.sh runs it as an always-passing note, on one shard only.
+
+    python3 tools/signal_twin/twin_warning.py [--base origin/main] [--stdin] [--github]
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import os
+import sys
+from collections.abc import Iterable
+from pathlib import Path
+from typing import NamedTuple
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "audit"))
+from portal_inputs import ChangedFilesError, changed_files  # noqa: E402
+
+DATA = "jmri/layouts/hart/data/"
+
+
+class Trigger(NamedTuple):
+    pattern: str     # fnmatch pattern on a repo-relative path
+    reason: str
+
+
+# What the twin loads or judges: the tables file (Layout Editor panel and SML in one), the discovered SML it
+# compares against, the layer data the tables are built from, the schematic plugin that builds them, and the twin.
+TRIGGERS = (
+    Trigger("jmri/layouts/hart/output/tables.xml", "the tables and Layout Editor panel output"),
+    Trigger(DATA + "schematic/discovered_sml.xml", "the discovered SML"),
+    Trigger(DATA + "schematic/block_overrides.csv", "the block layer data"),
+    Trigger(DATA + "schematic/block_numbering.csv", "the block layer data"),
+    Trigger(DATA + "schematic/signals.json", "the signal layer data"),
+    Trigger(DATA + "schematic/plan_*.json", "the schematic plan data"),
+    Trigger(DATA + "devices_*.csv", "the device data"),
+    Trigger(DATA + "wiring.csv", "the wiring data"),
+    Trigger("external/model-railroad-skills", "the schematic plugin version"),
+    Trigger("tools/signal_twin/*", "the signal twin itself"),
+)
+
+
+def reasons(paths: Iterable[str]) -> list[str]:
+    """The distinct reasons the changed ``paths`` trigger, in TRIGGERS order."""
+    found = {t.reason for p in paths for t in TRIGGERS if fnmatch.fnmatchcase(p, t.pattern)}
+    return [r for r in dict.fromkeys(t.reason for t in TRIGGERS) if r in found]
+
+
+def note(paths: Iterable[str]) -> str:
+    """The one-line note, or "" when no path triggers."""
+    found = reasons(paths)
+    if not found:
+        return ""
+    return (f"signal twin: this change touches {', '.join(found)}; run `make twin` (about an hour, on the Mac) "
+            "before relying on the signals")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--base", default="origin/main", help="the branch to diff against (default origin/main)")
+    parser.add_argument("--stdin", action="store_true", help="read the changed paths from stdin, one per line")
+    parser.add_argument("--github", action="store_true", help="also a notice annotation and a job summary line")
+    args = parser.parse_args(argv)
+    if args.stdin:
+        paths = [line.strip() for line in sys.stdin if line.strip()]
+    else:
+        try:
+            paths = changed_files(ROOT, args.base)
+        except ChangedFilesError as exc:
+            print(f"signal twin: cannot tell what changed ({exc}); no twin note")
+            return 0
+    line = note(paths)
+    if line:
+        print(line)
+    if line and args.github:
+        print(f"::notice title=Signal twin::{line}")
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        try:
+            if summary:
+                with open(summary, "a", encoding="utf-8") as out:
+                    out.write(f"{line}\n")
+        except OSError as exc:
+            print(f"signal twin: cannot write the job summary {summary}: {exc}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

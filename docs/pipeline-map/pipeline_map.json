@@ -3887,6 +3887,15 @@
    "path": "tools/signal_twin/scenarios.py"
   },
   {
+   "id": "tools/signal_twin/twin_warning.py",
+   "label": "twin_warning.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "Signal twin note: one line when the branch's changed paths touch what the twin validates (tables, discovered SML, block, signal, plan, device and wiring data, the plugin pin, the twin); never fails and never runs the twin.",
+   "path": "tools/signal_twin/twin_warning.py"
+  },
+  {
    "id": "tools/mqtt/clear_mqtt_cmd_sensor_retain.py",
    "label": "clear_mqtt_cmd_sensor_retain.py",
    "kind": "generator",
@@ -15711,6 +15720,21 @@
    "from": "jmri/layouts/hart/data/schematic/discovered_sml.xml",
    "to": "tools/signal_twin/scenarios.py",
    "label": "discovered pairs"
+  },
+  {
+   "from": "tools/signal_twin/scenarios.py",
+   "to": "tools/signal_twin/twin_warning.py",
+   "label": "what the run validates"
+  },
+  {
+   "from": "tools/signal_twin/twin_warning.py",
+   "to": "tools/check.sh",
+   "label": "twin note"
+  },
+  {
+   "from": "tools/signal_twin/twin_warning.py",
+   "to": "tools/agent/ready.py",
+   "label": "twin note"
   },
   {
    "from": ".claude/agents/archive-researcher.md",

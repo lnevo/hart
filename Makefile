@@ -95,6 +95,13 @@ desks:  ## Rebuild the CATS desks (generated from the schematic)
 panelpro-test:  ## Load tables.xml in real PanelPro on this Mac
 	./jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh
 
+.PHONY: twin
+twin:  ## The signal twin's full scenario run, by hand only (about an hour, a twin PanelPro window on the Mac; never in CI or make ready); refuses while operating or while any JMRI or CATS runs; report in .cache/hart/twin/<date-time>/ (wiki/pipelines/signal-twin.md)
+	@dir="$$(bash -c 'source tools/hosts/profile_tables_guard.sh && hart_cache_dir "$$PWD" twin')/$$(date +%Y-%m-%d-%H%M%S)"; \
+	  echo "signal twin: run folder $$dir (about an hour; leave the twin's PanelPro window open while it runs)"; \
+	  python3 tools/signal_twin/scenarios.py --scratch "$$dir" --jmri gui; code=$$?; \
+	  echo "signal twin: report $$dir/scenarios.txt and scenarios.json, JMRI log $$dir/jmri.log"; exit $$code
+
 docs-index:  ## Rebuild docs/INDEX.md
 	python3 tools/ops/build_docs_index.py
 

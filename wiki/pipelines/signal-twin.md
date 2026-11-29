@@ -1,0 +1,25 @@
+# Signal twin
+
+The signal twin checks the Signal Mast Logic of the real `tables.xml` in a twin JMRI on the Mac, with no layout, broker or host. It is a manual validation tool: run it to validate the schematic plugin and any new layout, to see what is wrong. Once the wiring and block scenarios pass, it needs no change unless a major change breaks it (owner, 2026-11-28; [future directions](../projects/future-directions.md), part B, decision 4).
+
+## What it does
+
+- `tools/signal_twin/twin_tables.py` writes a twin copy of `jmri/layouts/hart/output/tables.xml` with every hardware device renamed to an internal one, so nothing can reach MQTT; `twin_profile.py` writes a JMRI profile that loads only that copy, with the JSON server on a loopback port.
+- `tools/signal_twin/scenarios.py` starts PanelPro on that profile (`--jmri gui`; `JmriFaceless` loads no Layout Editor panel, so no SML pair resolves), dumps every SML pair as JMRI resolved it, and checks each pair: clear route (a proceed aspect), each protected block occupied (Stop, then proceed again), and one conflicting turnout (Stop). It compares the pairs with the tables and `discovered_sml.xml`.
+- `run_twin.py` is the one-mast spike the scenarios build on. Both refuse while the operating flag is set and while any JMRI app or CATS runs, and stop the twin JMRI by its process group on exit, Ctrl-C, SIGTERM or SIGHUP.
+
+## Run
+
+```bash
+make twin     # about an hour on the Mac; the report is in .cache/hart/twin/<date-time>/scenarios.txt
+```
+
+Leave the twin's PanelPro window open while it runs: closing it ends the run. `scenarios.py --only "Mast 4RA"` or `--limit 5` runs a few pairs by hand. A failure only warns for now.
+
+## When to run it
+
+Never in CI or `make ready`: a full run takes about an hour. Run it by hand before relying on the signals after a change to what it validates. `tools/signal_twin/twin_warning.py` names those changes and prints one line, never a failure:
+
+> signal twin: this change touches the block layer data; run `make twin` (about an hour, on the Mac) before relying on the signals
+
+The line shows in `make ready`'s gate line and in `tools/check.sh` (in GitHub Actions also as a notice and in the job summary, from shard 1). The triggers (`TRIGGERS` in the script): `tables.xml` (tables, Layout Editor panel and SML), `discovered_sml.xml`, `block_overrides.csv`, `block_numbering.csv`, `signals.json`, the `plan_*.json` files, `devices_*.csv`, `wiring.csv`, the `external/model-railroad-skills` pin and `tools/signal_twin/` itself.

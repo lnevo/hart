@@ -393,6 +393,10 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as exc:
         print(f"scenarios: I/O or JMRI JSON connection error (port {args.port}): {exc}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print(f"scenarios: interrupted; the twin JMRI was stopped (its log: {args.scratch / 'jmri.log'})",
+              file=sys.stderr)
+        return 130
     (args.scratch / "scenarios.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
     text = summary_text(report, results)
     (args.scratch / "scenarios.txt").write_text(text, encoding="utf-8")
