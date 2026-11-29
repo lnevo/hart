@@ -343,6 +343,7 @@ def compare(
     shipments: Path,
     stations: Path | None = None,
     jobs: Path | None = None,
+    *,
     out: Any = sys.stdout,
 ) -> int:
     """The snapshot against each master given; stations and jobs only when their master is passed."""
