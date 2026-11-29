@@ -340,6 +340,7 @@ class MapLoadTest(unittest.TestCase):
             copy_ = Path(tmp, "merge_pipeline_map.py")
             copy_.write_text((ROOT / "tools/ops/merge_pipeline_map.py").read_text())
             spec = importlib.util.spec_from_file_location("merge_pipeline_map_alone", copy_)
+            assert spec is not None and spec.loader is not None
             alone = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(alone)  # no build_pipeline_map.py beside it: still imports
             self.assertEqual(alone._MAP, [])

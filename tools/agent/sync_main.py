@@ -142,9 +142,11 @@ def unresolved(top: Path, found: list[Conflict], keep: set[str]) -> list[str]:
     for c in found:
         if has_markers(top / c.path):
             out.append(f"  {c.path}: conflict markers are still in it ({c.reason})")
-        elif c.path not in keep and (kept is None or c.path not in kept):
+        elif c.path in keep:
+            continue
+        elif kept is None or c.path not in kept:
             out.append(f"  {c.path}: {c.reason}, no record of how the merge left it; check it, then pass KEEP={c.path}")
-        elif c.path not in keep and kept[c.path] == digest(top / c.path):
+        elif kept[c.path] == digest(top / c.path):
             out.append(f"  {c.path}: {c.reason}, unchanged since the merge stopped; edit or delete it, or pass "
                        f"KEEP={c.path} once it is right as it is")
     return out
@@ -225,9 +227,7 @@ def resume(top: Path, branch: str, say: Callable[[str], None], keep: tuple[str, 
         raise SyncError(f"--keep names a file that is not conflicted: {', '.join(stray)}")
     left = unresolved(top, found, set(keep))
     if left:
-        say(f"not resolved yet, so nothing was staged ({len(left)} of {len(found)} conflicted file(s)):")
-        for line in left:
-            say(line)
+        say(f"not resolved, so nothing was staged ({len(left)} of {len(found)} conflicted file(s)):\n" + "\n".join(left))
         return 1
     for conflict in found:
         if (top / conflict.path).exists():
