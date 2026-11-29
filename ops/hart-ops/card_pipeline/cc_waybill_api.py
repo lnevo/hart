@@ -68,8 +68,8 @@ def load_client(root: Path | None = None) -> ModuleType:
     return sts_api
 
 
-def connect(stack: str, client: ModuleType | None = None) -> GetAll:
-    """A GET-all reader on the named stack, after its /health says it is that stack."""
+def connect(stack: str, client: Any = None) -> GetAll:
+    """A GET-all reader on the named stack, after its /health says it is that stack; ``client`` stands in for sts_api."""
     if stack not in STACK_URLS:
         raise CardPipelineError(f"unknown STS stack {stack!r}: one of {', '.join(STACK_URLS)}")
     os.environ["STS_API_URL"] = STACK_URLS[stack]

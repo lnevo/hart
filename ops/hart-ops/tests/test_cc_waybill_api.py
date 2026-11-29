@@ -11,6 +11,7 @@ import types
 import unittest
 from collections import Counter
 from pathlib import Path
+from typing import Any, cast
 from unittest import mock
 
 HERE = Path(__file__).resolve().parents[1]
@@ -59,9 +60,12 @@ def render(record) -> object:
 class Session5Sheet(unittest.TestCase):
     """Ruling 17: the API source and the shipment list give the labels of the Session 5 sheet."""
 
+    labels: list[Any]
+    slots: list[Any]
+
     @classmethod
     def setUpClass(cls) -> None:
-        shipments = api.shipments_from_api(fixture_get_all())
+        shipments = cast(list[gcl.Shipment], api.shipments_from_api(fixture_get_all()))
         cls.labels = gcl.labels_from_shipments(gcl.select_shipments(shipments, SESSION5_CODES))
         cls.slots = docx_slots(SESSION5)
 
@@ -105,7 +109,7 @@ class ApiShipments(unittest.TestCase):
 class ShipmentList(unittest.TestCase):
     def test_an_unknown_code_is_named(self) -> None:
         with self.assertRaisesRegex(CardPipelineError, "NOPE"):
-            gcl.select_shipments([{"code": "A"}], ["A", "NOPE"])
+            gcl.select_shipments([cast(gcl.Shipment, {"code": "A"})], ["A", "NOPE"])
 
     def test_codes_split_on_commas_and_spaces(self) -> None:
         self.assertEqual(gcl.parse_args(["--shipments", "A, B,A"]).shipments, ["A", "B", "A"])

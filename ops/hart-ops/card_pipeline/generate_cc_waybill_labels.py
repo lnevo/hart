@@ -20,7 +20,7 @@ import functools
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, cast
 
 from docx.table import _Cell
 
@@ -298,7 +298,7 @@ def main(argv: Sequence[str] | None = None, get_all: api.GetAll | None = None) -
         shipments = read_shipments(args.json)
     else:
         get_all = get_all or api.connect(args.stack)
-        shipments = api.shipments_from_api(get_all)
+        shipments = cast(list[Shipment], api.shipments_from_api(get_all))  # the same keys, built from the API
     if args.to_print:
         assert get_all is not None  # parse_args refuses --to-print with --json
         rows = api.to_print(api.open_waybills(get_all("/car-orders"), args.session),
