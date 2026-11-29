@@ -72,27 +72,27 @@ class IndustrySheet(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return path
 
+    SHEET = "industry_id,name,sheet_order,waybill_order,logo,logo_width\n"
+
     def test_sheet_rows_in_file_order(self):
-        rows = roads.read_industry_sheet(self.write("s.csv", "industry_id,name,sts_name,sheet_order,waybill_order,logo,"
-                                                    "logo_width\nstucki,A. Stucki Co.,A Stucki Co,1,1,stucki.png,1.55\n"
-                                                    "shenango,Shenango Coke Works,Shenango Coke Works,5,,shenango.png,0.55\n"))
-        self.assertEqual([(r.industry_id, r.sts_name, r.sheet_order, r.waybill_order, r.logo_width) for r in rows],
-                         [("stucki", "A Stucki Co", 1, 1, 1.55), ("shenango", "Shenango Coke Works", 5, None, 0.55)])
-        for body, said in (("a,N,A,x,,l.png,1\n", "sheet_order 'x'"), ("a,N,A,0,,l.png,wide\n", "logo_width 'wide'"),
-                           ("a,N,A,0,,l.png,nan\n", "logo_width 'nan' is not a number"),
-                           ("a,N,A,0,,l.png,1\na,N,B,1,,l.png,1\n", "a (B) is listed twice"),
-                           ("a,N,A,0,3,l.png,1\nb,N,B,1,3,l.png,1\n", "waybill_order 3 is another industry's too"),
-                           ("a,N,A,\u00b2,,l.png,1\n", "is not a whole number")):
+        rows = roads.read_industry_sheet(self.write("s.csv", self.SHEET + "stucki,A. Stucki Company,1,1,stucki.png,1.55\n"
+                                                    "shenango,Shenango Inc.,5,,shenango.png,0.55\n"))
+        self.assertEqual([(r.industry_id, r.name, r.sheet_order, r.waybill_order, r.logo_width) for r in rows],
+                         [("stucki", "A. Stucki Company", 1, 1, 1.55), ("shenango", "Shenango Inc.", 5, None, 0.55)])
+        for body, said in (("a,A,x,,l.png,1\n", "sheet_order 'x'"), ("a,A,0,,l.png,wide\n", "logo_width 'wide'"),
+                           ("a,A,0,,l.png,nan\n", "logo_width 'nan' is not a number"),
+                           ("a,A,0,,l.png,1\na,B,1,,l.png,1\n", "a (B) is listed twice"),
+                           ("a,A,0,,l.png,1\nb,A,1,,l.png,1\n", "b (A) is listed twice"),
+                           ("a,A,0,3,l.png,1\nb,B,1,3,l.png,1\n", "waybill_order 3 is another industry's too"),
+                           ("a,A,\u00b2,,l.png,1\n", "is not a whole number")):
             with self.assertRaises(roads.OpsDataError) as cm:
-                roads.read_industry_sheet(self.write("s.csv", "industry_id,name,sts_name,sheet_order,waybill_order,logo,"
-                                                     "logo_width\n" + body))
+                roads.read_industry_sheet(self.write("s.csv", self.SHEET + body))
             self.assertIn(said, str(cm.exception))
 
-    def test_sheet_needs_an_sts_name(self):
+    def test_sheet_needs_a_name(self):
         with self.assertRaises(roads.OpsDataError) as cm:
-            roads.read_industry_sheet(self.write("s.csv", "industry_id,name,sts_name,sheet_order,waybill_order,logo,"
-                                                 "logo_width\na,N,,0,,l.png,1\n"))
-        self.assertIn("industry_id, sts_name and logo are needed", str(cm.exception))
+            roads.read_industry_sheet(self.write("s.csv", self.SHEET + "a,,0,,l.png,1\n"))
+        self.assertIn("industry_id, name and logo are needed", str(cm.exception))
 
     HISTORY = "industry_id,line,era_from,era_to,owner_name,text,source,verified\n"
 

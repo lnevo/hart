@@ -119,11 +119,11 @@ _INDUSTRY_SHEET = operations.read_industry_sheet()
 
 # The waybill decks' industries in their order: industries.csv's waybill_order (hartlib.operations).
 INDUSTRY_ORDER: dict[str, int] = dict(sorted(
-    ((r.sts_name, r.waybill_order) for r in _INDUSTRY_SHEET if r.waybill_order is not None),
+    ((r.name, r.waybill_order) for r in _INDUSTRY_SHEET if r.waybill_order is not None),
     key=lambda pair: pair[1]))
 
-# industry_id -> the name the decks key an industry by: its sts_name (spot_assignments.csv's Industry spelling)
-_DECK_NAME: dict[str, str] = {r.industry_id: r.sts_name for r in _INDUSTRY_SHEET if r.waybill_order is not None}
+# industry_id -> the name the decks key an industry by: its name (spot_assignments.csv's Industry spelling)
+_DECK_NAME: dict[str, str] = {r.industry_id: r.name for r in _INDUSTRY_SHEET if r.waybill_order is not None}
 
 
 def _deck_name(industry_id: str, where: str) -> str:

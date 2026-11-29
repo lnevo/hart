@@ -14,7 +14,7 @@ serves it and its operating note. Everything else the spot sheet and the operato
 - history(industry_id): the texts of industry_history.csv's verified rows, in line order. Public text prints only
   these; rows from STS only or unverified stay in the file (ruling 31 of 2026-11-29).
 
-An industry's locations are the ones whose STS remarks are its sts_name (industries.csv), off the Staging tracks. The commodity names are
+An industry's locations are the ones whose STS remarks are its name (industries.csv), off the Staging tracks. The commodity names are
 STS's own (description), from the snapshot's commodities.json, since STS's commodities have no master in the repo.
 
 The masters come through hartlib.operations, but spot_assignments.csv, which has no hartlib reader yet. Standard
@@ -124,9 +124,9 @@ def car_types(cell: str) -> tuple[str, ...]:
 
 
 def locations(industry_id: str) -> list[dict[str, str]]:
-    """The STS locations of the industry (remarks is its sts_name, on a track that is not a party station's
-    Staging track: Kosmos Cement (Canton, OH) is a supplier of Kosmos Cement), in sts_locations.csv's order."""
-    name = _industry(industry_id).sts_name
+    """The STS locations of the industry (remarks is its name, on a track that is not a party station's
+    Staging track: Kosmos Cement (Canton, OH) is a supplier of Kosmos Cement Co.), in sts_locations.csv's order."""
+    name = _industry(industry_id).name
     return [r for r in _tables()[1] if r["remarks"] == name and r["track"] != "Staging"]
 
 
@@ -138,7 +138,7 @@ def _usage_label(usage: str) -> str:
 
 
 def _usage(loc: dict[str, str]) -> str:
-    """'Aristech Plastics, Pellet Unload' -> 'Pellet Unload': the usage STS prints after the company."""
+    """'Aristech Chemical Corp., Pellet Unload' -> 'Pellet Unload': the usage STS prints after the company."""
     name, sep, usage = loc["rpt_station"].rpartition(", ")
     if not sep or not usage:
         raise FactsError(f"{LOCATIONS.name}: {loc['code']}'s rpt_station {loc['rpt_station']!r} names no usage")
