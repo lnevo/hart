@@ -463,11 +463,10 @@ sidecar).
 
 It also reads the operator sheet's industry tables, kept by hand beside them: `read_industry_sheet(path)` gives the
 `IndustrySheet` rows of `industries.csv` in file order (industry_id, `name`, the name the sheet keys it by, sheet and
-waybill order, logo and width), `read_industry_notes(path)` the history paragraphs of `industry_notes.csv` by
-industry_id, `read_industry_history(path, industries)` the `IndustryHistory` rows of `industry_history.csv` by
-industry_id and line (era, owner, text, source and verified flag), and
-`read_spot_usages(path)` the label for each spot usage of `spot_usages.csv`. `operator_sheet_data.py` and
-`generate_operator_sheet.py` build their tables from them.
+waybill order, logo and width), `read_industry_history(path, industries)` the `IndustryHistory` rows of
+`industry_history.csv` by industry_id and line (era, owner, text, source and verified flag), and `read_spot_usages(path)` the label
+for each spot usage of `spot_usages.csv`. `operator_sheet_data.py` and `generate_operator_sheet.py` build their tables
+from them.
 
 It also reads the train master `trains.csv`: `read_trains(path)` gives `{train_symbol: Train}` in file order (`name`,
 `road`, `card_number`, `on_desks`), stopping with `OpsDataError` on an empty or repeated symbol, a bad `on_desks`, a

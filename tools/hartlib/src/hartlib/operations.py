@@ -166,7 +166,6 @@ def read_loco_models(path: Path = LOCO_MODELS) -> dict[str, str]:
 # ---------------------------------------------------------------- the operator sheet's industry tables
 
 INDUSTRIES = HART_OPS_DATA / "industries.csv"
-INDUSTRY_NOTES = HART_OPS_DATA / "industry_notes.csv"
 INDUSTRY_HISTORY = HART_OPS_DATA / "industry_history.csv"
 HISTORY_VERIFIED = ("yes", "sts only", "unverified")
 SPOT_USAGES = HART_OPS_DATA / "spot_usages.csv"
@@ -213,19 +212,6 @@ def read_industry_sheet(path: Path = INDUSTRIES) -> list[IndustrySheet]:
                                  _whole(path, line, "waybill_order", waybill) if waybill else None,
                                  row["logo"], width, *(row[c] for c in INDUSTRY_NAMES)))
     return out
-
-
-def read_industry_notes(path: Path = INDUSTRY_NOTES) -> dict[str, list[str]]:
-    """{industry_id: its paragraphs, by line} of industry_notes.csv. Stops on an empty text or a repeated line."""
-    out: dict[str, dict[int, str]] = {}
-    for line, row in _rows(path, ["industry_id", "line", "text"]):
-        n = _whole(path, line, "line", row["line"])
-        if not row["industry_id"] or not row["text"]:
-            raise OpsDataError(f"{path}:{line}: industry_id and text are needed")
-        if n in out.setdefault(row["industry_id"], {}):
-            raise OpsDataError(f"{path}:{line}: {row['industry_id']} line {n} is listed twice")
-        out[row["industry_id"]][n] = row["text"]
-    return {k: [v[n] for n in sorted(v)] for k, v in out.items()}
 
 
 @dataclass(frozen=True)

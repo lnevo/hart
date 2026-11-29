@@ -152,7 +152,8 @@ def _industry_shipments() -> list[dict[str, str]]:
 def spots(industry_id: str) -> list[Spot]:
     """The industry's spot table, by first spot number. A FactsError names a location whose spot disagrees with
     spot_assignments.csv, a usage either file gives that the other has no spot for, two locations of one usage, or a
-    blank or non-numeric spot cell in either file."""
+    blank or non-numeric spot cell in either file. An industry with no row in spot_assignments.csv has no numbered
+    spots and no spot table (Shenango loads at Shipping 1 and 2); its FactsError names the industry and its locations."""
     assigned: dict[str, list[dict[str, str]]] = {}
     for row in _tables()[3]:
         if row["industry_id"] == industry_id:
@@ -160,6 +161,10 @@ def spots(industry_id: str) -> list[Spot]:
                 raise FactsError(f"{SPOTS.name}: {industry_id} {row['Usage'].strip()} has Spot # "
                                  f"{row.get('Spot #')!r}, not a whole number")
             assigned.setdefault(row["Usage"].strip(), []).append(row)
+    if not assigned:
+        locs = ", ".join(f"{loc['code']} (spot {loc['spot']!r})" for loc in locations(industry_id)) or "none"
+        raise FactsError(f"{SPOTS.name}: {industry_id} ({_industry(industry_id).name}) has no row, so it has no "
+                         f"numbered spots and no spot table; its STS locations: {locs}")
     ships = _industry_shipments()
     out: list[Spot] = []
     seen: dict[str, str] = {}  # usage: the location code that gave it
