@@ -10,6 +10,7 @@ one, so this one does not import it at load.
 """
 from __future__ import annotations
 
+import functools
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -148,11 +149,18 @@ def read_pins(path: Path | None = None, found: list | None = None, split: set | 
 def half_blocks() -> dict:
     """{(level, plan label of the half's switch): its OS block} of the main and upper crossover halves
     block_overrides.csv gives blocks of their own (kind crossover_half keyed by plan letter: (3, "211A"): OS Switch
-    211a); plan_lengths, le_names and device_map_plant read it."""
-    import block_override_rows
-    rows = block_override_rows.read_block_overrides(block_overrides(), ("crossover_half",))
-    return {(int(r["level"]), f"{r['switch_a']}{r['half'].upper()}"): r["block"] for r in rows
-            if not r["switch_b"]}
+    211a); plan_lengths, le_names, cats_panel, build_masts and device_map_plant read it, per desk block or mast row,
+    so the file is read once for each path and version of it (a test may patch OVERRIDES or rewrite the file)."""
+    path = block_overrides()
+    return dict(_half_blocks_of(path, path.stat().st_mtime_ns))
+
+
+@functools.lru_cache(maxsize=8)
+def _half_blocks_of(path: Path, _version: int) -> tuple:
+    """half_blocks of the block_overrides.csv at `path` as it was at `_version` (its mtime), as pairs."""
+    rows = block_override_rows.read_block_overrides(path, ("crossover_half",))
+    return tuple(((int(r["level"]), f"{r['switch_a']}{r['half'].upper()}"), r["block"]) for r in rows
+                 if not r["switch_b"])
 
 
 def loop_halves(band, runs, split: dict | None = None) -> dict:

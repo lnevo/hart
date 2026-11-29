@@ -230,6 +230,21 @@ class CrossoverHalves(unittest.TestCase):
             by_switch.setdefault(label[:-1], set()).add(label[-1])
         self.assertEqual(by_switch, {n: {"A", "B"} for n in ("119", "211", "217", "221", "243", "245")})
 
+    def test_half_blocks_reads_the_file_once_per_version(self):
+        import device_map_schematic as dms
+        dms._half_blocks_of.cache_clear()
+        with mock.patch.object(dms.block_override_rows, "read_block_overrides",
+                               wraps=dms.block_override_rows.read_block_overrides) as read:
+            first = dms.half_blocks()
+            self.assertEqual(dms.half_blocks(), first)
+            self.assertEqual(read.call_count, 1)
+            first[(9, "999A")] = "edited"                 # a caller's copy: the cached answer stays as read
+            self.assertNotIn((9, "999A"), dms.half_blocks())
+            path = dms.block_overrides()
+            with mock.patch.object(Path, "stat", return_value=mock.Mock(st_mtime_ns=path.stat().st_mtime_ns + 1)):
+                dms.half_blocks()                          # the file changed: read again
+            self.assertEqual(read.call_count, 2)
+
 
 class Tracks(unittest.TestCase):
     def lined(self, t, **over) -> rec.MapBuild:
