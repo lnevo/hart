@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 GOLDEN = ROOT / "tests/golden/NW32800.docx"
 CAR_ID = "NW32800"
+# the sticker sheet the card is printed on: a third-party download, local only and not in git (car_paths.STICKER_SHEET)
+STICKER_SHEET = ROOT / "card_pipeline/assets/Poker Size Sticker Sheet Template.docx"
 
 
 def assert_roster() -> None:
@@ -62,6 +64,7 @@ class GoldenCard(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec("docx"), "python-docx is not installed for this Python; "
                          "check.sh runs the card tests with the ops venv")
+    @unittest.skipUnless(STICKER_SHEET.is_file(), f"no {STICKER_SHEET.name}: a local download, not in git")
     def test_golden_docx(self) -> None:
         assert_golden_docx()
 
