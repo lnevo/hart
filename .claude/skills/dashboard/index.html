@@ -128,7 +128,7 @@
       <ul class="events" data-draw="events" data-source="events"></ul>
     </section>
   </div>
-  <p class="muted">Sampled every 2 minutes from the Mac and the Windows box, Claude session and agent counts included; the data syncs every 10 minutes. Dashed lines: each host's CPU count, and the starting cap of 8 Claude sessions (more may run while the load is low).</p>
+  <p class="muted">Sampled every 2 minutes from the Mac and the Windows box, Claude session and agent counts included; the data syncs every 10 minutes. Dashed lines: each host's CPU count, and the cap of 3 Claude sessions.</p>
 
   <section id="lanes-section">
     <h2>Lanes</h2>
@@ -264,8 +264,8 @@ dash.draw('load', (el)=> lineChart(el,
   'Mac and Windows load over time with each CPU count'));
 dash.draw('agents', (el)=> lineChart(el,
   [{key:'claude_total',label:'Sessions and agents',color:dash.colors[2]||dash.colors[0],area:true},{key:'win_remote_runs',label:'Remote checks on Windows',color:dash.colors[3]||dash.colors[1]}],
-  [{label:'Starting cap of 8', color:'var(--cds-chart-status-critical)', value:()=>8}],
-  'Claude sessions plus agents running over time against the starting cap of 8, and remote checks'));
+  [{label:'Cap of 3', color:'var(--cds-chart-status-critical)', value:()=>3}],
+  'Claude sessions plus agents running over time against the cap of 3, and remote checks'));
 
 (function(){
   let pick='dark'; try { pick = localStorage.getItem('w2-theme') || 'dark'; } catch(e) {}
