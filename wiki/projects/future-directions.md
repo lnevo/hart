@@ -16,6 +16,7 @@ Lanes and the merge queue were run by hart-04 and hart-18, then by hart-55 from 
 - Add plan G, fleet performance cards, tied to speed-matching the rest of the fleet (15:25). Session replay is not needed.
 - Process budget caps: start at today's counts and lower them 10% each quarter; one in, one out for skills, hooks, checks and ADRs.
 - Process-lines start count raised from 21,061 to 21,173 for the subagent guard's loop and `&&` fix (owner, 2026-11-29); the quarterly 10% cuts still apply from the 2026-11-28 start date.
+- Process-lines start count raised by 200, from 21,173 to 21,373, for the hand_tables.csv merge driver (owner, 2026-11-29).
 - Keep all five report cards.
 - The deletion wave makes all four removals: one dashboard skill and page (dashboard, report-cards and the wave dashboards), `handoff` folded into `coordinate`, superseded ADRs archived, status entries older than a month moved to `STATUS_LOG.md`.
 

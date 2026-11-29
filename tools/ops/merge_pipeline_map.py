@@ -4,7 +4,10 @@
 The git merge driver for the pipeline map: a three-way merge of docs/pipeline-map/pipeline_map.json by key.
 
     merge_pipeline_map.py BASE OURS THEIRS [PATH]          merge the graph into OURS (git passes %O %A %B %P)
-    merge_pipeline_map.py --install                        set the driver in this repo's git config
+    merge_pipeline_map.py --install                        set the drivers in this repo's git config
+
+--install also sets the driver for tools/audit/hand_tables.csv (tools/ops/merge_hand_tables.py, merged by file and
+table), so make wt and the session-start hook set both.
 
 The graph merges entry by entry: domains by id, presets by label, nodes by id, edges by their two ends (the keys
 tools/ops/build_pipeline_map.py checks), and "updated" takes the later date. For each key: what one side left alone
@@ -29,7 +32,8 @@ this branch's copy is retired, and --install removes its git config section (RET
 Exit codes: 0 merged, 1 conflict left in OURS, 2 the inputs cannot be merged by key: OURS then holds git's own
 line merge (git merge-file), so the clash still shows as conflict markers.
 --install changes the shared git config of this clone and all its worktrees, and prints only what it changed.
-In a checkout without this script (a branch from before it) the configured drivers run git's own line merge.
+In a checkout without a driver's script (a branch from before it) the configured driver runs git's own line merge
+(hand_tables.csv: its union merge, as before the driver).
 """
 from __future__ import annotations
 
@@ -64,18 +68,21 @@ MAP = _load_map()
 # own record types (build_pipeline_map.Graph, from map_lane.py) name the keys the build reads.
 Graph = dict[str, Any]
 SCRIPT = "tools/ops/merge_pipeline_map.py"
+HAND_TABLES_SCRIPT = "tools/ops/merge_hand_tables.py"
 
 
-def driver_command(flag: str) -> str:
+def driver_command(flag: str, script: str = SCRIPT, without: str = "") -> str:
     """The driver line for git config. git runs it through the shell from the top of the worktree being merged, so
-    each worktree runs its own copy. git config is shared by every worktree, and a branch from before this script
-    has no copy: there it runs git's own line merge (git merge-file, conflict markers as without a driver)."""
-    return (f"if [ -f {SCRIPT} ]; then exec python3 {SCRIPT}{flag} %O %A %B %P; "
-            f"else exec git merge-file -L ours -L base -L theirs %A %O %B; fi")
+    each worktree runs its own copy. git config is shared by every worktree, and a branch from before `script`
+    has no copy: there it runs git's own line merge (git merge-file, conflict markers as without a driver; `without`
+    adds merge-file flags, such as --union)."""
+    return (f"if [ -f {script} ]; then exec python3 {script}{flag} %O %A %B %P; "
+            f"else exec git merge-file{without} -L ours -L base -L theirs %A %O %B; fi")
 
 
 DRIVERS = {
     "pipeline-map": ("pipeline_map.json, merged by node id and edge ends", driver_command("")),
+    "hand-tables": ("hand_tables.csv, merged by file and table", driver_command("", HAND_TABLES_SCRIPT, " --union")),
 }
 # drivers this script no longer provides: --install removes their config section (the map pages' "keep ours"
 # driver, retired when the pages stopped being committed, ADR-036)
