@@ -64,7 +64,19 @@ class Rules(unittest.TestCase):
         text = M.report_text(3, 1, [M.NameBreak("Mast 3L", "even", "an even signal lever number")])
         self.assertIn("3 masts and 1 retired masts checked: 1 breaks (even 1).", text)
         self.assertIn("| Mast 3L | even | an even signal lever number |", text)
-        self.assertIn("No mast breaks a rule.", M.report_text(3, 1, []))
+        self.assertIn("No mast breaks a rule: 3 masts and 1 retired masts checked.", M.report_text(3, 1, []))
+
+    def test_report_names_crowded_levers_from_the_data(self) -> None:
+        rows = [mast("Mast 120RA", dir="east"), mast("Mast 120RB", dir="east"), mast("Mast 120RC", dir="east"),
+                mast("Mast 8LA"), mast("Mast 8LB"), mast("Mast 67", role="intermediate")]
+        crowded = M.crowded_levers(rows)
+        self.assertEqual(crowded, ["120R (Mast 120RA, Mast 120RB, Mast 120RC)"])
+        self.assertIn("Levers that list three or more masts: 120R (Mast 120RA, Mast 120RB, Mast 120RC).",
+                      M.report_text(6, 0, [], crowded))
+        self.assertIn("No lever lists more than two masts.", M.report_text(2, 0, [], M.crowded_levers(rows[3:])))
+
+    def test_a_retired_name_a_live_mast_uses_is_a_break(self) -> None:
+        self.assertEqual(rules([mast("Mast 2L", switch="1")], ("Mast 2L",)), [("Mast 2L", "retired")])
 
 
 class Errors(unittest.TestCase):
@@ -92,6 +104,13 @@ class RealData(unittest.TestCase):
                              ["Mast 3L: breaks the even rule, expects an even signal lever number"])
             self.assertEqual(devices.main(["check"]), 1)
             out.write.assert_not_called()
+
+    def test_devices_check_reports_stale_first_without_the_mast_names(self) -> None:
+        with mock.patch.object(devices, "stale", return_value=["master is stale"]), \
+                mock.patch.object(devices, "mast_name_problems") as names, mock.patch("sys.stderr"), \
+                mock.patch("sys.stdout"):
+            self.assertEqual(devices.main(["check"]), 1)
+        names.assert_not_called()
 
 
 class Report(unittest.TestCase):

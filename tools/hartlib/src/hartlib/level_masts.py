@@ -37,7 +37,7 @@ import argparse
 import re
 import sys
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -260,12 +260,13 @@ def visible_names(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -
 # - route letter: a lever that lists one mast has no letter; a lever with two or more letters them A, B, ... in turn.
 # An intermediate mast is outside the lever plan and is named by milepost (`Mast 67`, `Mast A83`, ADR-024).
 # A retired mast (retired_virtual_masts.csv) has no direction, switch or lever siblings left, so only the name shape
-# and the even number apply to it.
+# and the even number apply to it, and no live mast may use its name.
 #
 #     python3 -m hartlib.level_masts            # writes docs/jmri/MAST_NAMES.md
 #     python3 -m hartlib.level_masts --check    # exit 1 when that report is stale
 #
-# hartlib.devices check fails on a break (every mast passed when the check came in) and warns on a stale report.
+# hartlib.devices check fails on a break (every mast passed when the check came in). It does not read the report, and
+# no check runs --check: a stale report is caught only by running --check by hand.
 
 REPORT = paths.REPO_ROOT / "docs" / "jmri" / "MAST_NAMES.md"
 LEVER = re.compile(r"Mast (\d+)([LR])([A-Z]?)")
@@ -292,8 +293,10 @@ def name_breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ())
     """Every rule each mast row (user_name, role, id, switch, dir) and each retired mast name breaks, in order."""
     out: list[NameBreak] = []
     levers: dict[tuple[str, str], list[tuple[str, str]]] = defaultdict(list)
+    live: set[str] = set()
     for r in masts:
         name, role = r["user_name"], r.get("role", "")
+        live.add(name)
         if role == "intermediate":
             if not MILEPOST.fullmatch(name):
                 out.append(NameBreak(name, "name", "an intermediate is named by milepost: Mast <letter><digits>"))
@@ -329,21 +332,37 @@ def name_breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ())
             out.append(NameBreak(name, "name", "Mast <even n><L|R>[A|B] (retired)"))
         elif int(m.group(1)) % 2:
             out.append(NameBreak(name, "even", "an even signal lever number (retired)"))
+        if name in live:
+            out.append(NameBreak(name, "retired", "a retired name that no live mast still uses"))
     return out
 
 
-def report_text(live: int, retired: int, found: list[NameBreak]) -> str:
+def crowded_levers(masts: Iterable[Mapping[str, str]]) -> list[str]:
+    """Each lever that lists three or more masts, as `<lever> (<mast>, <mast>, ...)`, from the rows."""
+    levers: dict[tuple[int, str], list[str]] = defaultdict(list)
+    for r in masts:
+        m = LEVER.fullmatch(r["user_name"]) if r.get("role", "") != "intermediate" else None
+        if m:
+            levers[(int(m.group(1)), m.group(2))].append(r["user_name"])
+    return [f"{n}{side} ({', '.join(sorted(group))})" for (n, side), group in sorted(levers.items()) if len(group) > 2]
+
+
+def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequence[str] = ()) -> str:
+    crowd = ("Levers that list three or more masts: " + "; ".join(crowded) + ".") if crowded else \
+        "No lever lists more than two masts."
     head = ("# Mast names and the lever plan\n\n"
             "Every signal mast name held to the US&S lever plan: even levers, the switch number plus one, L west and "
-            "R east, route letters A, B, ... only when a lever lists two or more masts (Lever 120R lists three: "
-            "120RA, 120RB and the hidden 120RC). Intermediates are named by milepost and stand outside the lever plan. A retired "
-            "mast has no direction, switch or lever left, so only its name shape and even number are checked.\n\n"
+            "R east, route letters A, B, ... only when a lever lists two or more masts. Intermediates are named by "
+            "milepost and stand outside the lever plan. A retired "
+            "mast has no direction, switch or lever left, so only its name shape and even number are checked, and that "
+            "no live mast uses its name.\n\n"
+            f"{crowd}\n\n"
             "Written by `python3 -m hartlib.level_masts` from the device master and `retired_virtual_masts.csv`; "
             "`python3 -m hartlib.devices check` fails on a break. The rules are in `hartlib/level_masts.py` "
             "(ADR-005, ADR-024). Masts keep their names: a rename is the owner's call.\n\n")
     if not found:
-        return head + ("No mast breaks a rule. `python3 -m hartlib.devices check` fails on a break, so this holds "
-                       "while that check passes; it prints how many masts it checked.\n")
+        return head + (f"No mast breaks a rule: {live} masts and {retired} retired masts checked. "
+                       "`python3 -m hartlib.devices check` fails on a break, so this holds while that check passes.\n")
     counts: dict[str, int] = defaultdict(int)
     for b in found:
         counts[b.rule] += 1
@@ -362,7 +381,7 @@ def name_report() -> tuple[str, list[NameBreak], tuple[int, int]]:
             for r in masts]
     retired = sorted(hand_lists.read_retired_masts())
     found = name_breaks(rows, retired)
-    return report_text(len(rows), len(retired), found), found, (len(rows), len(retired))
+    return report_text(len(rows), len(retired), found, crowded_levers(rows)), found, (len(rows), len(retired))
 
 
 def main(argv: list[str] | None = None) -> int:

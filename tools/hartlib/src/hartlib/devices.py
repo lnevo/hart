@@ -1146,7 +1146,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.parse_args(argv)
     f = Files.here()
     try:
-        problems = stale(f)
+        problems, masts = stale(f), ""
         for p in problems:
             print(p, file=sys.stderr)
         if not problems:
