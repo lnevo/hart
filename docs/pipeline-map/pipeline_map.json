@@ -12214,7 +12214,7 @@
   {
    "from": "jmri/layouts/hart/data/native_sml_qa.csv",
    "to": "tools/ops/check_data.py",
-   "label": "rules; refers to the device master and masts.csv",
+   "label": "rules; refers to the device master",
    "side": "check",
    "gen": "manifest"
   },

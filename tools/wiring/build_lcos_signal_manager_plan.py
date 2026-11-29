@@ -16,6 +16,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from collections.abc import Iterable, Mapping
 from datetime import date
 from pathlib import Path
 
@@ -113,9 +114,34 @@ def load_heads() -> dict[tuple[str, str], dict]:
     }
 
 
-def load_keyed(path: Path) -> dict[tuple[str, str], dict[str, str]]:
+def mast_names(masters: Iterable[devices.MasterRow] | None = None) -> dict[str, str]:
+    """{mast device ID: user name} of the device master's mast rows (`masters`, default devices.load()). The hand
+    files name no level, so SignalPlanError when one mast ID is on two levels (the master holds an ID unique on its
+    level only)."""
+    out: dict[str, str] = {}
+    for r in devices.load() if masters is None else masters:
+        if r.layer != "mast" or not r.id:
+            continue
+        if r.id in out:
+            raise SignalPlanError(f"mast ID {r.id} names {out[r.id]} and {r.user_name} on two levels of the device "
+                                  "master; the LCOS hand files cannot tell them apart")
+        out[r.id] = r.user_name
+    return out
+
+
+def load_keyed(path: Path, names: Mapping[str, str]) -> dict[tuple[str, str], dict[str, str]]:
+    """{(mast user name, head): row} of a hand file keyed by mast device ID and head, the name from `names`
+    (mast_names), so the key meets wiring.csv's heads. SignalPlanError naming the file and line on a mast ID the
+    device master has no mast row for."""
+    out: dict[tuple[str, str], dict[str, str]] = {}
     with path.open(newline="", encoding="utf-8") as f:
-        return {(row["mast"], row["head"]): row for row in csv.DictReader(f)}
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row["mast"] not in names:
+                raise SignalPlanError(f"{paths.rel(path)}:{reader.line_num}: {row['mast']!r} is no mast ID of the "
+                                      "device master")
+            out[(names[row["mast"]], row["head"])] = row
+    return out
 
 
 def load_live_ids() -> tuple[dict[str, tuple[int, int]], dict[str, tuple[int, int]]]:
@@ -169,8 +195,9 @@ def bold_header(ws) -> None:
 
 def signal_rows(blocks, turnouts) -> tuple[list[list], set[str]]:
     heads = load_heads()
-    logic = load_keyed(LOGIC)
-    notes = load_keyed(NOTES)
+    names = mast_names()
+    logic = load_keyed(LOGIC, names)
+    notes = load_keyed(NOTES, names)
     missing = (set(heads) ^ set(logic)) | (set(heads) ^ set(notes))
     if missing:
         raise SignalPlanError(f"signals differ between wiring, logic and notes: {sorted(missing)}")
