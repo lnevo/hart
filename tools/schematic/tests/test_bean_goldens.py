@@ -213,7 +213,7 @@ class RowCellsAreTheGoldenBeans(unittest.TestCase):
             key = (layer[el.tag], tables.user_name(el))
             seen.add(key)
             got[key] = el.findtext("comment")
-        self.assertEqual(len(got), 39 + 120 + 97 + 76 + 68)
+        self.assertEqual(len(got), 39 + 126 + 103 + 76 + 68)   # blocks and sensors: six crossover halves (b) added
         bad = [f"{k}: tables.xml {got[k]!r}, row {cells.get(k)!r}" for k in sorted(got) if cells.get(k) != got[k]]
         self.assertEqual([], bad[:10], f"{len(bad)} beans")
         self.assertEqual(sorted(set(cells) - seen), [], "rows with a bean_comment and no bean")
@@ -239,7 +239,7 @@ class RowCellsAreTheGoldenBeans(unittest.TestCase):
         actions = [el for sec, el in self.beans if el.tag in ("ActionTurnout", "ActionSensor")]
         got = {a.findtext("namedBean/name"): a.findtext("state/enum") for a in actions}
         want = {r["jmri_name"]: level_devices.START_ENUM[r["start"]] for r in self.rows if r["start"]}
-        self.assertEqual(len(want), 39 + 97)
+        self.assertEqual(len(want), 39 + 103)
         self.assertEqual(want, got)
         self.assertEqual({r["user_name"] for r in self.rows if r["start"] == "thrown"}, {"Switch 227", "Switch 229"})
 

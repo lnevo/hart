@@ -165,7 +165,7 @@ from device_map_rows import (  # noqa: E402,F401  every level's rows
     Wired, bean_cells, device_row, follow_swaps, owner_over, switch_device_rows)
 from device_map_schematic import (  # noqa: E402,F401  the drawing's tracks; re-exported: callers read them here
     block_overrides, check_helix_ends, corner_blocks_of, dx_corners, helix_tracks, home_and_posts,
-    labels_by_level, line_role, loop_halves, main_upper_layer, named_tracks, overrides_keys, read_pins, split_edges,
+    half_blocks, labels_by_level, line_role, loop_halves, main_upper_layer, named_tracks, overrides_keys, read_pins, split_edges,
     split_tracks, xover_corners)
 from device_map_records import (  # noqa: E402,F401  build()'s records; re-exported: callers read them here
     Corners, DeviceMapRow, Drawing, LineMast, MapBuild, MapInputs, MapOutput, MasterCells, PlacedMast, Runs,

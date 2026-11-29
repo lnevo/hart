@@ -184,6 +184,7 @@ def bindings(bands: Bands, cats: ModuleType, F: Facts, o: DeskOptions, page: Map
     # the panel's block names once the switches name their OS blocks (and a double crossover its corners)
     named: dict[str, dict[str, Any]] = {k: {"block": v["block"]} for k, v in out_sw.items()}
     named.update({k: {"corners": v["corners"]} for k, v in level_sw.items() if "corners" in v})
+    named.update({k: {"block": v["block"]} for k, v in level_sw.items() if "block" in v})   # main and upper halves
     P = cats.panel(bands, scale=o["scale"], helix_blocks=o["helix_blocks"],   # names only: no column trimming
                    band_gap=o["band_gap"], title_gap=o["title_gap"],
                    bindings={"switches": named})

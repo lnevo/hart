@@ -21,7 +21,7 @@ from device_map_inputs import PINS, UID, loop_placeholder  # noqa: E402
 from device_map_nodes import DetectorInput  # noqa: E402
 from device_map_records import DeviceMapRow, Group, Layer, MapBuild, MasterCells, cells  # noqa: E402
 from device_map_rows import Wired, device_row, switch_device_rows  # noqa: E402
-from device_map_schematic import line_role  # noqa: E402
+from device_map_schematic import half_blocks, line_role  # noqa: E402
 from device_map_staging import helix_ends, line_cp, part_row  # noqa: E402
 from hartlib import device_ids, devices, level_devices, railroad  # noqa: E402
 from map_error import MapError  # noqa: E402
@@ -156,6 +156,10 @@ def os_rows(st: MapBuild, group: Group, s: str, detect: bool = True) -> None:
     if s in st.corner_blocks:
         corner_rows(st, group, s, detect)
         return
+    halves = crossover_halves(group.level).get(s)
+    if halves:
+        half_rows(st, group, s, halves, detect)
+        return
     lv, cp, block = group.level, group.cp, f"OS Switch {s}"
     if not detect:
         add(st, lv, cp, "block", block, comment=group.place, trial=block, notes=OFF_MAIN, role="os",
@@ -166,6 +170,37 @@ def os_rows(st: MapBuild, group: Group, s: str, detect: bool = True) -> None:
     add(st, lv, cp, "block", block, node=on[0], comment=group.place, trial=block, role="os",
         ident=device_ids.os_id(s))
     detected(st, lv, cp, block, on, role="os")
+
+
+def crossover_halves(level: int | str) -> dict[str, list[tuple[str, str]]]:
+    """{switch: [(half's OS block, its device ID), half a first]} of the single crossovers block_overrides.csv gives
+    a block per half on main or upper `level` (kind crossover_half keyed by plan letter; the owner's rule: a
+    crossover needs at least two blocks). MapError as block_override_rows.read_block_overrides."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for (lv, label), block in sorted(half_blocks().items(), key=lambda kv: kv[1]):
+        if lv == int(level):
+            out.setdefault(label[:-1], []).append((block, device_ids.os_id(label[:-1], label[-1])))
+    return out
+
+
+def half_rows(st: MapBuild, group: Group, s: str, halves: Sequence[tuple[str, str]], detect: bool) -> None:
+    """A single crossover's block per half (crossover_halves), each with its occupancy row: half a keeps the
+    switch's detector, half b is wired later (NOT_WIRED), as a double crossover's corners."""
+    lv, cp = group.level, group.cp
+    for block, ident in halves:
+        note = f"half {block[-1]} of the single crossover"
+        if not detect:
+            add(st, lv, cp, "block", block, comment=group.place, trial=block, notes=f"{note}, {OFF_MAIN}",
+                role="os", ident=ident)
+            occupancy(st, lv, cp, block, notes=NO_DETECTOR, role="os")
+        elif not block.endswith("a"):
+            add(st, lv, cp, "block", block, comment=group.place, trial=block, notes=note, role="os", ident=ident)
+            occupancy(st, lv, cp, block, notes=NOT_WIRED, role="os")
+        else:
+            on = st.nodes.detector(block, lv, group.area, st.home[s], st.os_pin_level)
+            add(st, lv, cp, "block", block, node=on[0], comment=group.place, trial=block, notes=note, role="os",
+                ident=ident)
+            detected(st, lv, cp, block, on, role="os")
 
 
 def corner_rows(st: MapBuild, group: Group, s: str, detect: bool) -> None:

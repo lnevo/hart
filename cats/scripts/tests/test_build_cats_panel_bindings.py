@@ -356,7 +356,7 @@ class MainAndUpper(unittest.TestCase):
         dm = B.load_device_map()
         occ = dm.occupancy
         self.assertEqual(set(occ), set(dm.blocks))                          # one per block
-        self.assertEqual(len(occ), 97)     # Track 227-241 two blocks (APB B92/B93); the 25 links are parts
+        self.assertEqual(len(occ), 103)    # Track 227-241 two blocks (APB B92/B93); six crossover halves b; the 25 links are parts
         self.assertTrue(all(occ[b].user_name == B.bdm.occupancy_user(b) for b in dm.blocks))
         self.assertTrue(all(occ[b].jmri_name == B.bdm.block_sensor(b) for b in dm.blocks))
         planned = {r.user_name: r.system_name for r in occ.values() if r.system_name}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -181,6 +182,68 @@ class OsBlocks(unittest.TestCase):
         plant.os_rows(st, LOCAL, "225", detect=False)
         self.assertEqual(st.rows[0]["notes"], "corner A of the double crossover, " + plant.OFF_MAIN)
         self.assertEqual(st.rows[1]["detector"], "none")
+
+
+class CrossoverHalves(unittest.TestCase):
+    """A main or upper single crossover block_overrides.csv gives a block per half (crossover_half rows)."""
+    HALVES = [("OS Switch 119a", "os:119:A"), ("OS Switch 119b", "os:119:B")]
+
+    def test_half_a_keeps_the_switchs_detector_and_half_b_is_not_wired(self):
+        st = state(home={"119": 4})
+        plant.half_rows(st, GROUP, "119", self.HALVES, detect=True)
+        got = {r["user_name"]: r for r in st.rows}
+        self.assertEqual([r["user_name"] for r in st.rows if r["layer"] == "block"],
+                         ["OS Switch 119a", "OS Switch 119b"])
+        a, b = got["OS Switch 119a"], got["OS Switch 119b"]
+        self.assertEqual((a["notes"], a["role"], a["id"], a["node"], a["trial_name"]),
+                         ("half a of the single crossover", "os", "os:119:A", 4, "OS Switch 119a"))
+        self.assertEqual((b["notes"], b["id"], b["node"]), ("half b of the single crossover", "os:119:B", ""))
+        occ_a, occ_b = got[plant.occupancy_user("OS Switch 119a")], got[plant.occupancy_user("OS Switch 119b")]
+        self.assertEqual((occ_a["detector"], occ_a["system_name"]), ("planned", "M2S402"))
+        self.assertEqual((occ_b["detector"], occ_b["notes"], occ_b["system_name"]),
+                         ("not_wired", plant.NOT_WIRED, ""))
+
+    def test_halves_off_the_main_line_have_no_detectors(self):
+        st = state()
+        plant.half_rows(st, LOCAL, "119", self.HALVES, detect=False)
+        blocks = [r for r in st.rows if r["layer"] == "block"]
+        self.assertEqual([r["notes"] for r in blocks],
+                         [f"half {x} of the single crossover, {plant.OFF_MAIN}" for x in "ab"])
+        self.assertEqual({r["detector"] for r in st.rows if r["layer"] != "block"}, {"none"})
+
+    def test_crossover_halves_groups_a_levels_rows_by_switch_half_a_first(self):
+        given = {(3, "211B"): "OS Switch 211b", (3, "211A"): "OS Switch 211a", (2, "119A"): "OS Switch 119a",
+                 (2, "119B"): "OS Switch 119b"}
+        with mock.patch.object(plant, "half_blocks", return_value=given):
+            upper = plant.crossover_halves(3)
+            self.assertEqual(list(upper), ["211"])
+            self.assertEqual([b for b, _i in upper["211"]], ["OS Switch 211a", "OS Switch 211b"])
+            self.assertEqual([b for b, _i in plant.crossover_halves("2")["119"]], ["OS Switch 119a", "OS Switch 119b"])
+
+    def test_the_committed_rows_give_the_six_main_and_upper_crossovers_two_halves(self):
+        from device_map_schematic import half_blocks
+        got = half_blocks()
+        by_switch: dict[str, set[str]] = {}
+        for (lv, label), block in got.items():
+            self.assertIn(lv, (2, 3))
+            self.assertEqual(block, f"OS Switch {label[:-1]}{label[-1].lower()}")
+            by_switch.setdefault(label[:-1], set()).add(label[-1])
+        self.assertEqual(by_switch, {n: {"A", "B"} for n in ("119", "211", "217", "221", "243", "245")})
+
+    def test_half_blocks_reads_the_file_once_per_version(self):
+        import device_map_schematic as dms
+        dms._half_blocks_of.cache_clear()
+        with mock.patch.object(dms.block_override_rows, "read_block_overrides",
+                               wraps=dms.block_override_rows.read_block_overrides) as read:
+            first = dms.half_blocks()
+            self.assertEqual(dms.half_blocks(), first)
+            self.assertEqual(read.call_count, 1)
+            first[(9, "999A")] = "edited"                 # a caller's copy: the cached answer stays as read
+            self.assertNotIn((9, "999A"), dms.half_blocks())
+            path = dms.block_overrides()
+            with mock.patch.object(Path, "stat", return_value=mock.Mock(st_mtime_ns=path.stat().st_mtime_ns + 1)):
+                dms.half_blocks()                          # the file changed: read again
+            self.assertEqual(read.call_count, 2)
 
 
 class Tracks(unittest.TestCase):

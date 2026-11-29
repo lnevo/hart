@@ -48,7 +48,7 @@ class NamesTest(unittest.TestCase):
                 "(IH:HART:C3:" in tables.system_name(el) or level_masts.is_level_virtual(tables.system_name(el))]
         users = {tables.user_name(el) for el in mine} - {""}
         lbs = [lb for lb in tables.layout_blocks(root) if tables.user_name(lb) in users]
-        self.assertEqual(len(lbs), 120)   # Track 227-241 two blocks (APB split); 121 and 125 one crossover each (2026-11-19); 131-H1 and 131-H2 went with the one-block helix (2026-11-20)
+        self.assertEqual(len(lbs), 126)   # Track 227-241 two blocks (APB split); 121 and 125 one crossover each (2026-11-19); 131-H1 and 131-H2 went with the one-block helix (2026-11-20); six single crossovers two OS blocks each
         # a hidden main or upper virtual mast is known by its ordinal (level_masts.is_level_virtual), its user name by
         # the naming rule
         names = ({tables.system_name(el) for el in mine if not level_masts.is_level_virtual(tables.system_name(el))}

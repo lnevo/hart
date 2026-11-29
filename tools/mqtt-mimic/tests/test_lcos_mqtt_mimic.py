@@ -28,6 +28,12 @@ class LcosMimicNamingTest(unittest.TestCase):
         cls.m = load_module()
         cls.layout = cls.m.load_layout()
 
+    def test_a_crossover_half_with_no_cp_takes_its_switchs_area(self) -> None:
+        # Switch 243 has no control point; its halves' blocks are grouped by the switch's area, not stopped on.
+        plant = {b["userName"]: b["plant"] for b in self.layout["blocks"]}
+        self.assertEqual((plant["BS Switch 243a"], plant["BS Switch 243b"]), ("Helix", "Helix"))
+        self.assertEqual(plant["BS Switch 119b"], "CP 107")
+
     def test_turnouts_use_ctc_numbers_and_cps(self) -> None:
         by_label = {t["label"]: t for t in self.layout["turnouts"]}
         self.assertIn("Switch 1", by_label)

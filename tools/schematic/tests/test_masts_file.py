@@ -25,6 +25,7 @@ def row(layer, user, jmri, system="", level=2, role=None, **kw):
     if r["role"] is None:
         raise ValueError(f"row {layer} {user}: give it its role")
     r.update(kw)
+    r.setdefault("id", "")                  # the master's device ID column; a mast's names its plan label
     r.setdefault("assignment", devices.assignment_of(jmri))
     return r
 
@@ -37,14 +38,14 @@ def block(user, role, level=1, ident=None):
     return row("block", user, "", level=level, role=role, id=ident)
 
 
-def home(user, switch, facing, kind="one-searchlight", level=2, protects="", physical=True, role="home"):
+def home(user, switch, facing, kind="one-searchlight", level=2, protects="", physical=True, role="home", ident=""):
     key = user.removeprefix("Mast ")
     head = level_masts.head_name(f"Head {key}", level) if level_masts.HEAD_USER.fullmatch(f"Head {key}") \
         else f"IH:HART:C3:{key}"
     lcos = "IH" + "".join(str(ord(c)) for c in key)        # a planned physical head, one per mast name
     return [row("mast", user, f"IF$shsm:basic:{kind}({head})", f"IF$shsm:basic:{kind}({lcos})"
                 if physical else "", level=level, cp="CP 1", switch=switch, facing=facing, protects=protects,
-                dir="west", role=role),
+                dir="west", role=role, id=ident),
             row("head", f"Head {key}", head, lcos if physical else "", level=level)]
 
 
@@ -122,6 +123,15 @@ class Rows(unittest.TestCase):
         self.assertEqual(r["protects"], "OS Ladder")
         (r,) = run(home("Mast 110L", "109", "Track 105-109"))
         self.assertEqual(r["protects"], "OS Switch 109")
+
+    def test_a_crossover_half_mast_protects_its_halfs_os_block(self):
+        """A mast at a main or upper crossover half (its ID names the plan label, mast:119A:...) protects that
+        half's own OS block (block_overrides.csv crossover_half), by its ID os:119:A when the master has it."""
+        mast = home("Mast 120RA", "119", "Track 119-123", ident="mast:119A:B:east")
+        (r,) = run(mast)
+        self.assertEqual(r["protects"], "OS Switch 119a")
+        (r,) = run(mast + [block("OS Half", "os", level=2, ident="os:119:A")])
+        self.assertEqual(r["protects"], "OS Half")
 
     def test_an_anchor_mast_protects_its_os_block_at_no_switch(self):
         (r,) = run(home("Mast 8RA", "", "Track Scale", level=1, protects="OS Switch 7", physical=False)

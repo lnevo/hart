@@ -232,12 +232,12 @@ class MasterBeans(unittest.TestCase):
 
     def test_the_committed_master_reads_into_a_base(self) -> None:
         """Every level's blocks (naming-layers step 11): staging's 45 and its 14 parts (owner, 2026-11-20), and main
-        and upper's 120; and the startup LogixNG of the main and upper virtual detectors and turnouts."""
+        and upper's 126; and the startup LogixNG of the main and upper virtual detectors and turnouts."""
         root = tb.base().root
-        self.assertEqual(59 + 120, len(tables.blocks(root)))
+        self.assertEqual(59 + 126, len(tables.blocks(root)))
         self.assertIsNone(root.find("LayoutEditor"))
         self.assertEqual([], tables.mast_logics(root))
-        self.assertEqual(97, len(level_devices.clear_sensors(root)))
+        self.assertEqual(103, len(level_devices.clear_sensors(root)))
         self.assertEqual(39, len(level_devices.turnout_states(root)))
 
 

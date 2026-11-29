@@ -207,7 +207,8 @@ MAIN_UPPER_TRIALS = (
     ('2', 'OS Switch 113', 'OS Switch 113'),
     ('2', 'OS Switch 115', 'OS Switch 115'),
     ('2', 'OS Switch 117', 'OS Switch 117'),
-    ('2', 'OS Switch 119', 'OS Switch 119'),
+    ('2', 'OS Switch 119a', 'OS Switch 119a'),
+    ('2', 'OS Switch 119b', 'OS Switch 119b'),
     ('2', 'OS Switch 121', 'OS Switch 121'),
     ('2', 'OS Switch 123', 'OS Switch 123'),
     ('2', 'OS Switch 125', 'OS Switch 125'),
@@ -241,12 +242,15 @@ MAIN_UPPER_TRIALS = (
     ('3', 'OS Switch 205', 'OS Switch 205'),
     ('3', 'OS Switch 207', 'OS Switch 207'),
     ('3', 'OS Switch 209', 'OS Switch 209'),
-    ('3', 'OS Switch 211', 'OS Switch 211'),
+    ('3', 'OS Switch 211a', 'OS Switch 211a'),
+    ('3', 'OS Switch 211b', 'OS Switch 211b'),
     ('3', 'OS Switch 213', 'OS Switch 213'),
     ('3', 'OS Switch 215', 'OS Switch 215'),
-    ('3', 'OS Switch 217', 'OS Switch 217'),
+    ('3', 'OS Switch 217a', 'OS Switch 217a'),
+    ('3', 'OS Switch 217b', 'OS Switch 217b'),
     ('3', 'OS Switch 219', 'OS Switch 219'),
-    ('3', 'OS Switch 221', 'OS Switch 221'),
+    ('3', 'OS Switch 221a', 'OS Switch 221a'),
+    ('3', 'OS Switch 221b', 'OS Switch 221b'),
     ('3', 'OS Switch 223', 'OS Switch 223'),
     ('3', 'OS Switch 225a', 'OS Switch 225a'),
     ('3', 'OS Switch 225b', 'OS Switch 225b'),
@@ -260,8 +264,10 @@ MAIN_UPPER_TRIALS = (
     ('3', 'OS Switch 237', 'OS Switch 237'),
     ('3', 'OS Switch 239', 'OS Switch 239'),
     ('3', 'OS Switch 241', 'OS Switch 241'),
-    ('3', 'OS Switch 243', 'OS Switch 243'),
-    ('3', 'OS Switch 245', 'OS Switch 245'),
+    ('3', 'OS Switch 243a', 'OS Switch 243a'),
+    ('3', 'OS Switch 243b', 'OS Switch 243b'),
+    ('3', 'OS Switch 245a', 'OS Switch 245a'),
+    ('3', 'OS Switch 245b', 'OS Switch 245b'),
     ('3', 'Track 127-221', 'Track 127BB-221BA'),
     ('3', 'Track 203-207', 'Track 203C-207A'),
     ('3', 'Track 203-211', 'Track 203B-211BB'),
@@ -366,7 +372,7 @@ STAGING_LAYER = {
 # above, on every level), joined by commas, one row a line, in file order. Main and upper's block rows carry
 # their jmri_name and layout_block from block_numbering.csv, assignment virtual; staging's two spare detectors have
 # detector none
-DIGESTS = {"1": (90, '13524895795db40f896526a17529683fecfc34cceabffe91310db5d52087c72c'), "2": (76, '11ec552cde7611930d48ca4862f85672735dfd547527fc2deb44290a02d32200'), "3": (118, '98683379569be6ee2435fa4c9f7836562d3efa094475658862da5628703dec3d')}
+DIGESTS = {"1": (90, '13524895795db40f896526a17529683fecfc34cceabffe91310db5d52087c72c'), "2": (78, 'dff58043ad8137ce107f4a635aa9a2742e0bb5af1ef12098f5093460443b8dd7'), "3": (128, '2d2a26eec2ad6b35982afb051a970242c9d7d89060aaf939f3c90017c28c7710')}
 # cats_discipline: the owner's CATS cell on 45 staging blocks; the pins hold what the builders make
 SKIP = {level: ("written_by", "trial_name", "part_of", "jmri_bean", "id", "start", "bean_comment", "cats_discipline")
         for level in "123"}
