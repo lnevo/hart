@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""Signal twin scenarios from the Signal Mast Logic: every SML pair checked in one headless JMRI.
+
+The pairs use the Layout Editor, so their protected blocks and turnouts exist only inside JMRI once layout-block
+routing settles. The twin profile runs ``jython/sml_dump.py`` after the tables load; it writes each pair as JMRI
+resolved it (blocks, turnouts, sensors, masts and their required states) to ``sml_dump.json``. With that one JMRI
+kept up, each pair gets these cases:
+
+- ``clear``: every block sensor inactive and every turnout closed, then the pair's turnouts, blocks and sensors set
+  to the states the logic requires. The source mast must show a Basic aspect that is not Stop (ADR-011).
+- ``occupied``: the clear state with one protected block's sensor active, for each block in turn. The mast must
+  show Stop, and come back to a proceed aspect when the block clears again.
+- ``conflict``: the clear state with one of the pair's turnouts set the other way. The mast must show Stop. A flip
+  that lines another of the source's routes is not a conflict, so the next turnout is tried; a pair with none left
+  is skipped and says so.
+
+Nothing else is expected: which proceed aspect shows (Clear, Approach, Diverging...) depends on the next mast and
+the route, so it is recorded, not judged. Results go to ``<scratch>/scenarios.json`` and ``scenarios.txt``. The
+safety checks of ``run_twin.prepare`` (twin copy, profile, operating flag) run before JMRI starts; nothing here
+reaches a broker or a host.
+
+    python3 tools/signal_twin/scenarios.py --scratch <empty folder> [--only "Mast 4RA"] [--limit 5]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from collections import Counter
+from pathlib import Path
+from typing import Any, Literal, NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run_twin import (ACTIVE, CLOSED, INACTIVE, THROWN, DeviceSetter, JsonClient, Names, TwinSession,  # noqa: E402
+                      await_aspect, turnout_feedback)
+from twin_profile import SML_DUMP_SCRIPT  # noqa: E402
+from twin_tables import TwinError, paths  # noqa: E402
+from hartlib.errors import HartlibError  # noqa: E402
+from hartlib.tables_sml import DISCOVERED, read_discovered  # noqa: E402
+
+STOP = "Stop"
+PROCEED = frozenset({"Clear", "Approach", "Diverging Clear", "Diverging Approach"})
+BASIC_ASPECTS = PROCEED | {STOP, "Unlit"}          # JMRI's xml/signals/basic/aspects.xml, checked at start
+DUMP_NAME = "sml_dump.json"
+Kind = Literal["resolve", "clear", "occupied", "conflict"]
+Expect = Literal["proceed", "stop", "skip"]
+Status = Literal["pass", "fail", "skip"]
+
+
+class Item(NamedTuple):
+    name: str
+    system: str
+    state: int
+    auto: bool
+    sensor: str | None = None      # a block's occupancy sensor
+
+
+class Pair(NamedTuple):
+    source: str
+    source_system: str
+    dest: str
+    enabled: bool
+    blocks: tuple[Item, ...]
+    turnouts: tuple[Item, ...]
+    sensors: tuple[Item, ...]
+    masts: tuple[tuple[str, str], ...]   # (mast, the aspect it must show): recorded, not set
+    problems: tuple[str, ...]
+
+    @property
+    def label(self) -> str:
+        return f"{self.source} -> {self.dest}"
+
+
+class Case(NamedTuple):
+    pair: Pair
+    kind: Kind
+    expect: Expect
+    sensors: dict[str, int]
+    turnouts: dict[str, int]
+    block: str | None = None
+    turnout: str | None = None
+    note: str = ""
+
+
+class CaseResult(NamedTuple):
+    case: Case
+    status: Status
+    aspect: str | None
+    seconds: float
+    release_aspect: str | None = None
+
+
+def check_basic_aspects(jmri_home: Path) -> None:
+    """Refuse a JMRI whose Basic aspect list is not the one this module judges (ADR-011)."""
+    path = jmri_home / "xml/signals/basic/aspects.xml"
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError) as exc:
+        raise TwinError(f"cannot read the Basic aspects {path}: {exc}") from exc
+    found = {(a.findtext("name") or "").strip() for a in root.iter("aspect")}
+    if found != BASIC_ASPECTS:
+        raise TwinError(f"{path} lists aspects {sorted(found)}, not the Basic set {sorted(BASIC_ASPECTS)}")
+
+
+def _items(raw: list[dict[str, Any]], what: str, problems: list[str], block: bool = False) -> tuple[Item, ...]:
+    out = []
+    for r in raw:
+        if "error" in r or "state" not in r:
+            problems.append(f"{what} {r.get('name', '?')}: {r.get('error', 'no state')}")
+            continue
+        if block and not r.get("sensor"):
+            problems.append(f"block {r['name']} has no occupancy sensor")
+            continue
+        out.append(Item(r["name"], r["system"], int(r["state"]), bool(r["auto"]), r.get("sensor")))
+    return tuple(out)
+
+
+def parse_dump(data: list[dict[str, Any]]) -> list[Pair]:
+    """The pairs of an ``sml_dump.json``; a pair JMRI could not resolve keeps its problems and fails its case."""
+    if not isinstance(data, list):
+        raise TwinError("the SML dump is not a list of pairs")
+    pairs = []
+    for raw in data:
+        problems: list[str] = []
+        try:
+            pair = Pair(raw["source"], raw["source_system"], raw["dest"], bool(raw["enabled"]),
+                        _items(raw["blocks"], "block", problems, block=True),
+                        _items(raw["turnouts"], "turnout", problems),
+                        _items(raw["sensors"], "sensor", problems),
+                        tuple((m["name"], str(m.get("state"))) for m in raw["masts"]), ())
+        except (KeyError, TypeError) as exc:
+            raise TwinError(f"the SML dump has a malformed pair {raw!r:.200}: {exc!r}") from exc
+        if not raw.get("use_layout_editor"):
+            problems.append("does not use the Layout Editor")
+        if not pair.blocks:
+            problems.append("JMRI resolved no protected block")
+        pairs.append(pair._replace(problems=tuple(problems)))
+    return pairs
+
+
+def read_dump(profile: Path, proc: subprocess.Popen[bytes], timeout: float) -> list[Pair]:
+    """Wait for the dump the profile's script writes once the SML settles; an error file or a JMRI exit ends it."""
+    done, error = profile / DUMP_NAME, profile / "sml_dump.error"
+    deadline = time.monotonic() + timeout
+    while not done.exists():
+        if error.exists():
+            raise TwinError(f"the SML dump failed in JMRI: {error.read_text('utf-8').strip()}")
+        code = proc.poll()
+        if code is not None:
+            raise TwinError(f"JMRI exited ({code}) before the SML dump was written")
+        if time.monotonic() > deadline:
+            raise TwinError(f"no SML dump in {profile} after {timeout:.0f} s")
+        time.sleep(1.0)
+    try:
+        return parse_dump(json.loads(done.read_text("utf-8")))
+    except json.JSONDecodeError as exc:
+        raise TwinError(f"cannot read the SML dump {done}: {exc}") from exc
+
+
+def sml_pairs(root: ET.Element) -> set[tuple[str, str]]:
+    """The (source, destination) pairs a tables or discovered-SML tree stores."""
+    return {(sml.get("source", ""), dest.get("destination", ""))
+            for sml in root.iter("signalmastlogic") for dest in sml.iter("destinationMast")}
+
+
+def pair_counts(stored: set[tuple[str, str]], discovered: set[tuple[str, str]],
+                runtime: set[tuple[str, str]]) -> dict[str, Any]:
+    def names(pairs: set[tuple[str, str]]) -> list[str]:
+        return [f"{s} -> {d}" for s, d in sorted(pairs)]
+    return {"stored": len(stored), "discovered": len(discovered), "runtime": len(runtime),
+            "stored_not_discovered": names(stored - discovered), "discovered_not_stored": names(discovered - stored),
+            "stored_not_in_jmri": names(stored - runtime), "in_jmri_not_stored": names(runtime - stored)}
+
+
+def clear_state(pair: Pair, block_sensors: list[str], turnouts: list[str]) -> tuple[dict[str, int], dict[str, int]]:
+    """Every block sensor inactive and every turnout closed, then the pair's required states on top."""
+    sensors = dict.fromkeys(block_sensors, INACTIVE)
+    sensors.update({b.sensor: b.state for b in pair.blocks if b.sensor})   # Block OCCUPIED/UNOCCUPIED = 2/4
+    sensors.update({s.system: s.state for s in pair.sensors})
+    points = dict.fromkeys(turnouts, CLOSED)
+    points.update({t.system: t.state for t in pair.turnouts})
+    return sensors, points
+
+
+def _lines(other: Pair, points: dict[str, int]) -> bool:
+    return all(points.get(t.system) == t.state for t in other.turnouts)
+
+
+def plan_cases(pairs: list[Pair], block_sensors: list[str], turnouts: list[str]) -> list[Case]:
+    """The cases of every pair, in run order (see the module text)."""
+    by_source: dict[str, list[Pair]] = {}
+    for p in pairs:
+        by_source.setdefault(p.source, []).append(p)
+    cases: list[Case] = []
+    for pair in pairs:
+        if pair.problems or not pair.enabled:
+            cases.append(Case(pair, "resolve", "skip" if not pair.problems else "proceed", {}, {},
+                              note="; ".join(pair.problems) or "pair disabled"))
+            continue
+        sensors, points = clear_state(pair, block_sensors, turnouts)
+        cases.append(Case(pair, "clear", "proceed", sensors, points))
+        for block in pair.blocks:
+            if block.state != INACTIVE or block.sensor is None:
+                continue
+            cases.append(Case(pair, "occupied", "stop", {**sensors, block.sensor: ACTIVE}, points, block=block.name))
+        others = [o for o in by_source[pair.source] if o is not pair]
+        for t in pair.turnouts:
+            flipped = {**points, t.system: THROWN if t.state == CLOSED else CLOSED}
+            lined = [o.dest for o in others if _lines(o, flipped)]
+            if not lined:
+                cases.append(Case(pair, "conflict", "stop", sensors, flipped, turnout=t.name))
+                break
+        else:
+            note = "no turnout to set against the route" if not pair.turnouts else \
+                "every turnout flip lines another route from the source"
+            cases.append(Case(pair, "conflict", "skip", sensors, points, note=note))
+    return cases
+
+
+def _matches(expect: Expect, aspect: str | None) -> bool:
+    return aspect == STOP if expect == "stop" else aspect in PROCEED
+
+
+def run_cases(client: JsonClient, setter: DeviceSetter, cases: list[Case], wait: float, hold: float) -> list[CaseResult]:
+    """Run the cases in order. A case whose expected aspect the mast already showed waits ``hold`` seconds first,
+    so the old aspect cannot pass it; an occupied case then clears its block and expects a proceed aspect again."""
+    last: dict[str, str | None] = {}
+    results = []
+    for case in cases:
+        mast = case.pair.source_system
+        if case.expect == "skip" or case.kind == "resolve":
+            status: Status = "skip" if case.expect == "skip" else "fail"
+            results.append(CaseResult(case, status, None, 0.0))
+            continue
+        t0 = time.monotonic()
+        setter.apply(case.sensors, case.turnouts)
+        expect = case.expect
+
+        def want(a: str | None, e: Expect = expect) -> bool:
+            return _matches(e, a)
+        aspect, ok = await_aspect(client, mast, want, wait, hold if mast not in last or want(last[mast]) else 0.0)
+        last[mast] = aspect
+        release = None
+        if case.kind == "occupied" and case.block is not None:
+            setter.apply({**case.sensors, **{b.sensor: b.state for b in case.pair.blocks if b.sensor}}, case.turnouts)
+            release, back = await_aspect(client, mast, lambda a: a in PROCEED, wait)
+            last[mast] = release
+            ok = ok and back
+        results.append(CaseResult(case, "pass" if ok else "fail", aspect, round(time.monotonic() - t0, 2), release))
+    return results
+
+
+def result_json(r: CaseResult) -> dict[str, Any]:
+    p = r.case.pair
+    return {"pair": p.label, "kind": r.case.kind, "status": r.status, "expect": r.case.expect, "aspect": r.aspect,
+            "release_aspect": r.release_aspect, "seconds": r.seconds, "block": r.case.block,
+            "turnout": r.case.turnout, "note": r.case.note,
+            "blocks": [b.name for b in p.blocks],
+            "turnouts": {t.name: "thrown" if t.state == THROWN else "closed" for t in p.turnouts}}
+
+
+def counts(results: list[CaseResult]) -> dict[str, dict[str, int]]:
+    out: dict[str, Counter[str]] = {}
+    for r in results:
+        out.setdefault(r.case.kind, Counter())[r.status] += 1
+    return {k: dict(v) for k, v in sorted(out.items())}
+
+
+def summary_text(report: dict[str, Any], results: list[CaseResult], shown: int = 20) -> str:
+    pc = report["pairs"]
+    lines = [f"SML pairs: {pc['stored']} stored in the tables, {pc['discovered']} in discovered_sml.xml, "
+             f"{pc['runtime']} in JMRI",
+             f"JMRI ready in {report['start_to_ready_s']} s, SML dump in {report['dump_s']} s, "
+             f"cases in {report['cases_s']} s, stop: {report['stop']}"]
+    for key in ("stored_not_discovered", "discovered_not_stored", "stored_not_in_jmri", "in_jmri_not_stored"):
+        if pc[key]:
+            lines.append(f"{key.replace('_', ' ')}: {', '.join(pc[key])}")
+    for kind, c in report["counts"].items():
+        lines.append(f"{kind}: " + ", ".join(f"{n} {s}" for s, n in sorted(c.items())))
+    failed = [r for r in results if r.status == "fail"]
+    lines.append(f"{len(failed)} failed" + (f"; the first {shown}:" if len(failed) > shown else ":" if failed else ""))
+    for r in failed[:shown]:
+        j = result_json(r)
+        what = f" block {j['block']}" if j["block"] else f" turnout {j['turnout']}" if j["turnout"] else ""
+        route = ", ".join(f"{k} {v}" for k, v in j["turnouts"].items()) or "no turnouts"
+        lines.append(f"  FAIL {j['pair']} {j['kind']}{what}: expected {j['expect']}, saw {j['aspect']}"
+                     + (f", after release {j['release_aspect']}" if j["kind"] == "occupied" else "")
+                     + f" [blocks {', '.join(j['blocks']) or '-'}; {route}]" + (f" {j['note']}" if j["note"] else ""))
+    return "\n".join(lines) + "\n"
+
+
+def select(pairs: list[Pair], only: list[str], limit: int | None) -> list[Pair]:
+    chosen = [p for p in pairs if not only or p.source in only]
+    if only and not chosen:
+        raise TwinError(f"no SML pair has a source named {', '.join(only)}")
+    return chosen[:limit] if limit else chosen
+
+
+def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
+    check_basic_aspects(args.jmri_home)
+    stored = sml_pairs(ET.parse(args.tables).getroot())
+    if not stored:
+        raise TwinError(f"{args.tables} has no Signal Mast Logic")
+    try:
+        logics, _ = read_discovered(args.discovered)
+    except HartlibError as exc:
+        raise TwinError(f"cannot read the discovered SML: {exc}") from exc
+    discovered = {(lg.get("source", ""), d.get("destination", "")) for lg in logics for d in lg.iter("destinationMast")}
+    session = TwinSession(args.scratch, args.tables, args.port, args.jmri_home, sorted(stored)[0][0],
+                          args.timeout, (SML_DUMP_SCRIPT,))
+    with session as s:
+        if s.client is None or s.proc is None:
+            raise TwinError("the twin session did not start JMRI")
+        t0 = time.monotonic()
+        pairs = read_dump(s.twin.profile, s.proc, args.timeout)
+        dump_s = round(time.monotonic() - t0, 1)
+        names = Names(s.root)
+        feedback = turnout_feedback(s.root, names)
+        block_sensors = sorted({names.system("sensor", lb.get("occupancysensor", ""))
+                                for lb in s.root.iter("layoutblock") if lb.get("occupancysensor")})
+        setter = DeviceSetter(s.client, feedback)
+        setter.set_all_known(block_sensors)
+        cases = plan_cases(select(pairs, args.only, args.limit), block_sensors, sorted(feedback))
+        t1 = time.monotonic()
+        results = run_cases(s.client, setter, cases, args.wait, args.hold)
+        cases_s = round(time.monotonic() - t1, 1)
+    runtime = {(p.source, p.dest) for p in pairs}
+    report = {"pairs": pair_counts(stored, discovered, runtime), "renamed": s.renamed,
+              "start_to_ready_s": s.start_to_ready_s, "dump_s": dump_s, "cases_s": cases_s, "stop": s.stop,
+              "counts": counts(results), "results": [result_json(r) for r in results]}
+    return report, results
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--scratch", type=Path, required=True, help="an empty or new folder for this run's files")
+    parser.add_argument("--tables", type=Path, default=paths.TABLES_XML)
+    parser.add_argument("--discovered", type=Path, default=DISCOVERED)
+    parser.add_argument("--jmri-home", type=Path, default=Path("/Applications/JMRI"))
+    parser.add_argument("--port", type=int, default=22057, help="JSON server port (not PanelPro's 2056)")
+    parser.add_argument("--timeout", type=float, default=300.0, help="seconds to wait for JMRI and the SML dump")
+    parser.add_argument("--wait", type=float, default=8.0, help="seconds a case waits for its aspect")
+    parser.add_argument("--hold", type=float, default=1.5, help="seconds a case waits when the aspect already matched")
+    parser.add_argument("--only", action="append", default=[], help="run only pairs from this source mast")
+    parser.add_argument("--limit", type=int, help="run only the first N pairs")
+    args = parser.parse_args(argv)
+    args.scratch = args.scratch.resolve()
+    if args.scratch.exists() and any(args.scratch.iterdir()):
+        print(f"scenarios: {args.scratch} is not empty; give a fresh folder", file=sys.stderr)
+        return 2
+    args.scratch.mkdir(parents=True, exist_ok=True)
+    try:
+        report, results = run(args)
+    except TwinError as exc:
+        print(f"scenarios: {exc}", file=sys.stderr)
+        return 1
+    except OSError as exc:
+        print(f"scenarios: lost the JMRI JSON connection on port {args.port}: {exc}", file=sys.stderr)
+        return 1
+    (args.scratch / "scenarios.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    text = summary_text(report, results)
+    (args.scratch / "scenarios.txt").write_text(text, encoding="utf-8")
+    print(text, end="")
+    return 0     # a twin failure only warns for now (owner, wiki/projects/future-directions.md part B)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

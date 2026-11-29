@@ -23,8 +23,10 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from types import TracebackType
+from typing import Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from twin_profile import TwinProfile, check_profile, write_profile  # noqa: E402
@@ -32,6 +34,7 @@ from twin_tables import TwinError, build_twin, check_twin_tables, paths, summary
 
 OPERATING = paths.REPO_ROOT / "tools/hosts/operating.sh"
 ACTIVE, INACTIVE = 2, 4          # JMRI JSON sensor states
+CLOSED, THROWN = 2, 4            # JMRI JSON turnout states
 HOST = "127.0.0.1"
 
 
@@ -166,17 +169,161 @@ def watch_aspect(client: JsonClient, mast: str, before: str | None, wait: float)
     return aspect
 
 
-def prepare(scratch: Path, tables: Path, port: int) -> tuple[TwinProfile, str]:
-    """Build and check the twin copy and profile; refuse when the layout is being operated."""
+def prepare(scratch: Path, tables: Path, port: int, scripts: tuple[Path, ...] = ()) -> tuple[TwinProfile, str]:
+    """Build and check the twin copy and profile; refuse when the layout is being operated. ``scripts`` are the
+    twin's own read-only Jython scripts the profile runs after the tables load (``twin_profile.ALLOWED_SCRIPTS``)."""
     copy = scratch / "twin" / "tables.xml"
     renames = build_twin(tables, copy)
-    twin = write_profile(scratch / "jmri", copy, port)
+    twin = write_profile(scratch / "jmri", copy, port, scripts)
     check_twin_tables(twin.tables)
     check_profile(twin)
     status = operating_status()
     if status != "not operating":
         raise TwinError(f"the operating flag says {status!r}; the twin does not start while the layout is operated")
     return twin, summary(renames)
+
+
+class Feedback(NamedTuple):
+    """A TWOSENSOR turnout's feedback sensors, by system name: ``thrown`` (sensor1) and ``closed`` (sensor2)."""
+    thrown: str
+    closed: str
+
+
+class Names:
+    """System names by user or system name, for one parsed tables tree, built once."""
+
+    def __init__(self, tables: ET.Element) -> None:
+        self.by_tag: dict[str, dict[str, str]] = {}
+        for tag in ("sensor", "turnout", "signalmast"):
+            index: dict[str, str] = {}
+            for bean in tables.iter(tag):
+                system = (bean.findtext("systemName") or "").strip()
+                if system:
+                    index[system] = system
+                    user = (bean.findtext("userName") or "").strip()
+                    if user:
+                        index.setdefault(user, system)
+            self.by_tag[tag] = index
+
+    def system(self, tag: str, name: str) -> str:
+        try:
+            return self.by_tag[tag][name]
+        except KeyError:
+            raise TwinError(f"no {tag} named {name!r} in the twin tables") from None
+
+
+def turnout_feedback(tables: ET.Element, names: Names) -> dict[str, Feedback | None]:
+    """Each turnout's system name and its feedback sensors: None for DIRECT, a ``Feedback`` for TWOSENSOR. Any
+    other mode (or an inverted TWOSENSOR) is refused: the twin would not know which sensor to set."""
+    out: dict[str, Feedback | None] = {}
+    for bean in tables.iter("turnout"):
+        system = (bean.findtext("systemName") or "").strip()
+        mode = bean.get("feedback", "DIRECT")
+        if mode == "DIRECT":
+            out[system] = None
+        elif mode == "TWOSENSOR" and bean.get("inverted", "false") == "false":
+            out[system] = Feedback(names.system("sensor", bean.get("sensor1", "")),
+                                   names.system("sensor", bean.get("sensor2", "")))
+        else:
+            raise TwinError(f"turnout {system}: feedback {mode} inverted={bean.get('inverted')} "
+                            "is not one the twin sets")
+    return out
+
+
+class DeviceSetter:
+    """Posts sensor and turnout states over JSON, only where they differ from what it last posted.
+    A turnout with feedback gets its feedback sensors set too, so its known state follows the command."""
+
+    def __init__(self, client: JsonClient, feedback: Mapping[str, Feedback | None]) -> None:
+        self.client = client
+        self.feedback = dict(feedback)
+        self.sensors: dict[str, int] = {}
+        self.turnouts: dict[str, int] = {}
+
+    def sensor(self, name: str, state: int) -> None:
+        if state not in (ACTIVE, INACTIVE):
+            raise TwinError(f"sensor {name}: state {state} is not ACTIVE or INACTIVE")
+        if self.sensors.get(name) != state:
+            self.client.request("sensor", name, "post", state=state)
+            self.sensors[name] = state
+
+    def turnout(self, name: str, state: int) -> None:
+        if state not in (CLOSED, THROWN):
+            raise TwinError(f"turnout {name}: state {state} is not CLOSED or THROWN")
+        if name not in self.feedback:
+            raise TwinError(f"turnout {name} is not in the twin tables")
+        fb = self.feedback[name]
+        if fb is not None:
+            self.sensor(fb.thrown, ACTIVE if state == THROWN else INACTIVE)
+            self.sensor(fb.closed, ACTIVE if state == CLOSED else INACTIVE)
+        if self.turnouts.get(name) != state:
+            self.client.request("turnout", name, "post", state=state)
+            self.turnouts[name] = state
+
+    def apply(self, sensors: Mapping[str, int], turnouts: Mapping[str, int]) -> None:
+        """Set every named turnout and sensor (posting only the changes)."""
+        for name, state in turnouts.items():
+            self.turnout(name, state)
+        for name, state in sensors.items():
+            self.sensor(name, state)
+
+    def set_all_known(self, sensors: list[str], state: int = INACTIVE, turnout_state: int = CLOSED) -> None:
+        """Post a known state to every turnout in the tables and to ``sensors``, whatever was posted before."""
+        self.sensors.clear()
+        self.turnouts.clear()
+        self.apply(dict.fromkeys(sensors, state), dict.fromkeys(self.feedback, turnout_state))
+
+
+def await_aspect(client: JsonClient, mast: str, want: Callable[[str | None], bool], wait: float,
+                 hold: float = 0.0) -> tuple[str | None, bool]:
+    """Poll ``mast`` until ``want(aspect)`` holds and at least ``hold`` seconds have passed, or ``wait`` runs out;
+    return the last aspect and whether it matched. ``hold`` covers an aspect that already matched before the change
+    (the SML logic delay): without it the old aspect would pass."""
+    start = time.monotonic()
+    while True:
+        aspect = client.request("signalMast", mast).get("aspect")
+        elapsed = time.monotonic() - start
+        if want(aspect) and elapsed >= hold:
+            return aspect, True
+        if elapsed >= wait:
+            return aspect, False
+        time.sleep(0.25)
+
+
+class TwinSession:
+    """One twin JMRI for many cases: ``with TwinSession(...) as s:`` builds and checks the copy and profile, checks
+    the operating flag, starts JMRI and waits for the JSON server; on exit it stops JMRI by its process group."""
+
+    def __init__(self, scratch: Path, tables: Path, port: int, jmri_home: Path, ready_mast: str,
+                 timeout: float = 240.0, scripts: tuple[Path, ...] = ()) -> None:
+        self.scratch, self.tables, self.port, self.jmri_home = scratch, tables, port, jmri_home
+        self.ready_mast, self.timeout, self.scripts = ready_mast, timeout, scripts
+        self.proc: subprocess.Popen[bytes] | None = None
+        self.client: JsonClient | None = None
+        self.stop = ""
+        self.start_to_ready_s = 0.0
+
+    def __enter__(self) -> TwinSession:
+        self.twin, self.renamed = prepare(self.scratch, self.tables, self.port, self.scripts)
+        self.root = ET.parse(self.twin.tables).getroot()
+        self.names = Names(self.root)
+        mast = self.names.system("signalmast", self.ready_mast)
+        t0 = time.monotonic()
+        self.proc = start_jmri(self.jmri_home, self.twin, self.scratch / "jmri.log")
+        try:
+            self.client = wait_ready(self.proc, self.port, mast, self.timeout)
+        except BaseException:
+            self.stop = stop_jmri(self.proc)
+            raise
+        self.start_to_ready_s = round(time.monotonic() - t0, 1)
+        return self
+
+    def __exit__(self, kind: type[BaseException] | None, exc: BaseException | None,
+                 tb: TracebackType | None) -> None:
+        if self.client is not None:
+            self.client.close()
+        if self.proc is not None:
+            self.stop = stop_jmri(self.proc)
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:

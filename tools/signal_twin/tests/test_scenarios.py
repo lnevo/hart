@@ -1,0 +1,229 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import run_twin  # noqa: E402
+import scenarios  # noqa: E402
+import twin_profile  # noqa: E402
+from run_twin import ACTIVE, CLOSED, INACTIVE, THROWN  # noqa: E402
+from twin_tables import TwinError  # noqa: E402
+
+
+def block(name: str, sensor: str | None, state: int = INACTIVE) -> dict[str, Any]:
+    return {"name": name, "system": "IB" + name, "auto": True, "state": state, "sensor": sensor}
+
+
+def point(name: str, state: int) -> dict[str, Any]:
+    return {"name": name, "system": name, "auto": True, "state": state}
+
+
+def raw_pair(src: str, dest: str, blocks: list[dict[str, Any]], turnouts: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"source": src, "source_system": "SYS " + src, "dest": dest, "enabled": True, "use_layout_editor": True,
+            "blocks": blocks, "turnouts": turnouts, "sensors": [], "masts": [{"name": "Mast X", "state": "Stop"}]}
+
+
+# Mast A has two routes through turnout IT1 (closed to B, thrown to C); mast D has one route with no turnout.
+DUMP = [raw_pair("Mast A", "Mast B", [block("K1", "IS1"), block("K2", "IS2")], [point("IT1", CLOSED)]),
+        raw_pair("Mast A", "Mast C", [block("K1", "IS1"), block("K3", "IS3")], [point("IT1", THROWN)]),
+        raw_pair("Mast D", "Mast E", [block("K4", "IS4")], [])]
+SENSORS = ["IS1", "IS2", "IS3", "IS4"]
+TURNOUTS = ["IT1", "IT2"]
+
+
+class FakeJmri:
+    """A JSON client whose masts follow the pairs: a proceed aspect when a route of the source is lined and clear.
+    ``ignored`` blocks are left out of the logic, as a broken table would be."""
+
+    def __init__(self, pairs: list[scenarios.Pair], ignored: frozenset[str] = frozenset()) -> None:
+        self.pairs, self.ignored = pairs, ignored
+        self.state: dict[tuple[str, str], int] = {}
+        self.posts: list[tuple[str, str, int]] = []
+
+    def aspect(self, mast: str) -> str:
+        for p in self.pairs:
+            if p.source_system != mast:
+                continue
+            lined = all(self.state.get(("turnout", t.system)) == t.state for t in p.turnouts)
+            clear = all(self.state.get(("sensor", b.sensor or "")) == b.state
+                        for b in p.blocks if b.sensor not in self.ignored)
+            if lined and clear:
+                return "Clear"
+        return "Stop"
+
+    def request(self, kind: str, name: str, method: str = "get", wait: float = 10.0, **data: Any) -> dict[str, Any]:
+        if method == "post":
+            self.state[(kind, name)] = data["state"]
+            self.posts.append((kind, name, data["state"]))
+            return {"name": name, "state": data["state"]}
+        if kind == "signalMast":
+            return {"name": name, "aspect": self.aspect(name)}
+        return {"name": name, "state": self.state.get((kind, name))}
+
+
+def run_fake(ignored: frozenset[str] = frozenset()) -> list[scenarios.CaseResult]:
+    pairs = scenarios.parse_dump(DUMP)
+    fake = FakeJmri(pairs, ignored)
+    setter = run_twin.DeviceSetter(fake, {"IT1": run_twin.Feedback("IS9R", "IS9N"), "IT2": None})  # type: ignore[arg-type]
+    setter.set_all_known(SENSORS)
+    cases = scenarios.plan_cases(pairs, SENSORS, TURNOUTS)
+    return scenarios.run_cases(fake, setter, cases, wait=0.6, hold=0.0)  # type: ignore[arg-type]
+
+
+class PlanTest(unittest.TestCase):
+    def test_parse_keeps_problems_and_states(self) -> None:
+        bad = raw_pair("Mast F", "Mast G", [block("K5", None), {"name": "K6", "error": "boom"}], [])
+        pairs = scenarios.parse_dump(DUMP + [bad])
+        self.assertEqual(pairs[0].turnouts[0].state, CLOSED)
+        self.assertEqual(pairs[0].masts, (("Mast X", "Stop"),))
+        self.assertEqual(pairs[3].problems, ("block K5 has no occupancy sensor", "block K6: boom",
+                                             "JMRI resolved no protected block"))
+
+    def test_malformed_dump_is_a_twin_error(self) -> None:
+        with self.assertRaises(TwinError):
+            scenarios.parse_dump([{"source": "Mast A"}])
+        with self.assertRaises(TwinError):
+            scenarios.parse_dump({"pairs": []})  # type: ignore[arg-type]
+
+    def test_cases_per_pair(self) -> None:
+        cases = scenarios.plan_cases(scenarios.parse_dump(DUMP), SENSORS, TURNOUTS)
+        got = [(c.pair.dest, c.kind, c.expect, c.block, c.turnout) for c in cases]
+        self.assertEqual(got, [
+            ("Mast B", "clear", "proceed", None, None), ("Mast B", "occupied", "stop", "K1", None),
+            ("Mast B", "occupied", "stop", "K2", None), ("Mast B", "conflict", "skip", None, None),
+            ("Mast C", "clear", "proceed", None, None), ("Mast C", "occupied", "stop", "K1", None),
+            ("Mast C", "occupied", "stop", "K3", None), ("Mast C", "conflict", "skip", None, None),
+            ("Mast E", "clear", "proceed", None, None), ("Mast E", "occupied", "stop", "K4", None),
+            ("Mast E", "conflict", "skip", None, None)])
+        self.assertIn("lines another route", cases[3].note)
+        self.assertEqual(cases[0].turnouts, {"IT1": CLOSED, "IT2": CLOSED})
+        self.assertEqual(cases[4].turnouts, {"IT1": THROWN, "IT2": CLOSED})
+
+    def test_conflict_flips_a_turnout_no_other_route_needs(self) -> None:
+        one = [raw_pair("Mast A", "Mast B", [block("K1", "IS1")], [point("IT1", CLOSED), point("IT2", THROWN)])]
+        cases = scenarios.plan_cases(scenarios.parse_dump(one), SENSORS, TURNOUTS)
+        conflict = cases[-1]
+        self.assertEqual((conflict.kind, conflict.expect, conflict.turnout), ("conflict", "stop", "IT1"))
+        self.assertEqual(conflict.turnouts, {"IT1": THROWN, "IT2": THROWN})
+
+
+class RunTest(unittest.TestCase):
+    def test_all_pass_on_a_faithful_logic(self) -> None:
+        results = run_fake()
+        self.assertEqual({r.status for r in results if r.case.expect != "skip"}, {"pass"})
+        self.assertEqual(scenarios.counts(results), {"clear": {"pass": 3}, "conflict": {"skip": 3},
+                                                     "occupied": {"pass": 5}})
+
+    def test_a_block_the_logic_ignores_fails_its_case(self) -> None:
+        results = run_fake(frozenset({"IS2"}))
+        failed = [(r.case.pair.label, r.case.block, r.aspect) for r in results if r.status == "fail"]
+        self.assertEqual(failed, [("Mast A -> Mast B", "K2", "Clear")])
+        report = {"pairs": scenarios.pair_counts({("Mast A", "Mast B")}, set(), {("Mast A", "Mast B")}),
+                  "start_to_ready_s": 1, "dump_s": 2, "cases_s": 3, "stop": "stopped", "counts": {}}
+        text = scenarios.summary_text(report, results)
+        self.assertIn("FAIL Mast A -> Mast B occupied block K2: expected stop, saw Clear", text)
+        self.assertIn("stored not discovered: Mast A -> Mast B", text)
+
+    def test_unresolved_pair_fails(self) -> None:
+        bad = scenarios.parse_dump([raw_pair("Mast F", "Mast G", [], [])])
+        results = scenarios.run_cases(FakeJmri(bad), None, scenarios.plan_cases(bad, [], []), 0.1, 0.0)  # type: ignore[arg-type]
+        self.assertEqual([(r.case.kind, r.status) for r in results], [("resolve", "fail")])
+
+
+class SetterTest(unittest.TestCase):
+    def test_posts_only_changes_and_sets_feedback(self) -> None:
+        fake = FakeJmri([])
+        setter = run_twin.DeviceSetter(fake, {"IT1": run_twin.Feedback("IS9R", "IS9N")})  # type: ignore[arg-type]
+        setter.turnout("IT1", THROWN)
+        setter.turnout("IT1", THROWN)
+        self.assertEqual(fake.posts, [("sensor", "IS9R", ACTIVE), ("sensor", "IS9N", INACTIVE),
+                                      ("turnout", "IT1", THROWN)])
+        with self.assertRaises(TwinError):
+            setter.turnout("IT7", CLOSED)
+        with self.assertRaises(TwinError):
+            setter.sensor("IS1", 3)
+
+    def test_feedback_modes(self) -> None:
+        root = ET.fromstring('<l><sensors><sensor><systemName>IS1</systemName><userName>FB R</userName></sensor>'
+                             '<sensor><systemName>IS2</systemName></sensor></sensors><turnouts>'
+                             '<turnout feedback="TWOSENSOR" sensor1="FB R" sensor2="IS2"><systemName>IT1</systemName>'
+                             '</turnout><turnout feedback="DIRECT"><systemName>IT2</systemName></turnout></turnouts></l>')
+        names = run_twin.Names(root)
+        self.assertEqual(run_twin.turnout_feedback(root, names), {"IT1": run_twin.Feedback("IS1", "IS2"), "IT2": None})
+        one = ET.fromstring('<l><turnout feedback="ONESENSOR" sensor1="IS1"><systemName>IT3</systemName></turnout></l>')
+        with self.assertRaises(TwinError):
+            run_twin.turnout_feedback(one, names)
+        with self.assertRaises(TwinError):
+            names.system("sensor", "nope")
+
+    def test_await_aspect_hold_and_timeout(self) -> None:
+        client = mock.Mock()
+        client.request.return_value = {"aspect": "Stop"}
+        aspect, ok = run_twin.await_aspect(client, "M", lambda a: a == "Stop", wait=2.0, hold=0.3)
+        self.assertEqual((aspect, ok), ("Stop", True))
+        self.assertGreater(client.request.call_count, 1)                       # the hold kept it polling
+        aspect, ok = run_twin.await_aspect(client, "M", lambda a: a == "Clear", wait=0.3)
+        self.assertEqual((aspect, ok), ("Stop", False))
+
+
+class InputsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def test_basic_aspects_checked(self) -> None:
+        xml = self.tmp / "xml/signals/basic/aspects.xml"
+        xml.parent.mkdir(parents=True)
+        names = "".join(f"<aspect><name>{a}</name></aspect>" for a in sorted(scenarios.BASIC_ASPECTS))
+        xml.write_text(f"<aspecttable><name>Basic</name><aspects>{names}</aspects></aspecttable>", encoding="utf-8")
+        scenarios.check_basic_aspects(self.tmp)
+        xml.write_text("<aspecttable><aspects><aspect><name>Clear</name></aspect></aspects></aspecttable>", "utf-8")
+        with self.assertRaises(TwinError):
+            scenarios.check_basic_aspects(self.tmp)
+        with self.assertRaises(TwinError):
+            scenarios.check_basic_aspects(self.tmp / "missing")
+
+    def test_read_dump_waits_and_reports_errors(self) -> None:
+        proc = mock.Mock(spec=subprocess.Popen)
+        proc.poll.return_value = None
+        (self.tmp / "sml_dump.json").write_text(json.dumps(DUMP), encoding="utf-8")
+        self.assertEqual(len(scenarios.read_dump(self.tmp, proc, 1.0)), 3)
+        (self.tmp / "sml_dump.json").unlink()
+        (self.tmp / "sml_dump.error").write_text("routing did not settle\n", encoding="utf-8")
+        with self.assertRaisesRegex(TwinError, "routing did not settle"):
+            scenarios.read_dump(self.tmp, proc, 1.0)
+        (self.tmp / "sml_dump.error").unlink()
+        proc.poll.return_value = 1
+        with self.assertRaisesRegex(TwinError, "exited"):
+            scenarios.read_dump(self.tmp, proc, 1.0)
+
+    def test_sml_pairs(self) -> None:
+        root = ET.fromstring('<x><signalmastlogic source="A"><destinationMast destination="B"/>'
+                             '<destinationMast destination="C"/></signalmastlogic></x>')
+        self.assertEqual(scenarios.sml_pairs(root), {("A", "B"), ("A", "C")})
+
+    def test_profile_runs_only_the_twin_scripts(self) -> None:
+        tables = self.tmp / "tables.xml"
+        tables.write_text("<layout-config/>", encoding="utf-8")
+        twin = twin_profile.write_profile(self.tmp / "jmri", tables, 22057, (twin_profile.SML_DUMP_SCRIPT,))
+        twin_profile.check_profile(twin)
+        xml = (twin.profile / "profile/profile.xml").read_text("utf-8")
+        self.assertLess(xml.index("tables.xml"), xml.index("sml_dump.py"))
+        self.assertLess(xml.index("sml_dump.py"), xml.index("JsonServerAction"))
+        with self.assertRaises(TwinError):
+            twin_profile.write_profile(self.tmp / "other", tables, 22057, (tables,))
+        (twin.profile / "profile/profile.xml").write_text(xml.replace(str(twin_profile.SML_DUMP_SCRIPT),
+                                                                      str(self.tmp / "evil.py")), "utf-8")
+        with self.assertRaisesRegex(TwinError, "evil.py"):
+            twin_profile.check_profile(twin)
+
+
+if __name__ == "__main__":
+    unittest.main()
