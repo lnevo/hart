@@ -27,8 +27,14 @@ class RealMasters(unittest.TestCase):
         self.assertEqual(rows[2].outbound, ("Plastic Resins",))
         self.assertEqual(rows[3].idle, "off spot")
 
+    def test_every_industry_has_an_sts_location_by_its_name(self):
+        # locations() matches sts_locations.csv remarks to industries.csv name; a rename of one alone empties it
+        for industry in f._tables()[0]:
+            with self.subTest(industry.industry_id):
+                self.assertTrue(f.locations(industry.industry_id), f"no STS location has remarks == {industry.name!r}")
+
     def test_a_supplier_of_the_same_name_is_not_a_location_of_the_industry(self):
-        # KOSMOSCE-CEMT is Kosmos Cement (Canton, OH), a McKees Rocks-PA party with the remarks Kosmos Cement
+        # KOSMOSCE-CEMT is Kosmos Cement (Canton, OH), a McKees Rocks-PA party on a Staging track
         self.assertNotIn("KOSMOSCE-CEMT", [loc["code"] for loc in f.locations("kosmos")])
 
     def test_traffic_names_each_commodity_once_with_its_car_codes(self):
@@ -40,7 +46,7 @@ class RealMasters(unittest.TestCase):
         suppliers, customers = f.parties("Mckeesport-PA")
         self.assertIn("Dow Chemical (Midland, MI)", suppliers)
         self.assertNotIn("Calgon Corp (Columbus, OH)", suppliers)   # only IX-CARBON-CORP-HOUGHTON ships from it
-        self.assertIn("U.S. Steel Edgar Thomson Works", customers)
+        self.assertIn("U.S. Steel Edgar Thomson Works (Braddock, PA)", customers)
 
     def test_unknown_station_is_a_named_error(self):
         with self.assertRaises(f.FactsError):
