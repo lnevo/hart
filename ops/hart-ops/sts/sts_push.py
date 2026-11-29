@@ -22,6 +22,13 @@ with "No such API route", is listed as not sent. The writes go through the sts-h
 (lib/sts_api.py), whose guard refuses a stack other than STS_EXPECT_STACK (default uat). A stack that calls
 itself live is refused unless STS_EXPECT_STACK=live is set for that run, and then only from a terminal and
 after the Pi backup is confirmed. After the writes it reads the stack again and prints what is left.
+A location retire that STS refuses with 409 (the location is still referenced) stops the run with
+RetireConflict: it reads GET /locations/{id} back, says whether the location is already retired (gone),
+still in use or something else, and lists the writes applied before it and the ones not applied.
+
+A shipment create or PATCH whose commodity STS has and whose master consignment_id is blank is not sent:
+the master gets STS's id first. A shipment naming a commodity STS lacks keeps a blank consignment_id, and
+the commodity POST is sent before it.
 
 A shipment only in STS is retired (turned off; STS keeps the row). The snapshot rows have no last_ship_date, so a
 diff read from a stack asks GET /shipments/{id} and leaves out a shipment that is off already; a --snapshot diff
@@ -79,6 +86,10 @@ KIND_NAMES = {"commodities": "commodity", "locations": "location"}
 
 class PushError(RuntimeError):
     """The push cannot run; the message says why."""
+
+
+class RetireConflict(PushError):
+    """STS answered a location retire with 409: the run stops after reading the location back."""
 
 
 class FieldDiff(NamedTuple):
@@ -217,10 +228,15 @@ def shipment_body(row: dict[str, str], columns: Sequence[str]) -> dict[str, Any]
     return body
 
 
+def blank_id(sts_id: Any, commodity: str) -> str:
+    return f"the master's consignment_id is blank: fill in STS's id {sts_id} for commodity {commodity}"
+
+
 def shipment_checks(row: dict[str, str], ref: dict[str, Any], change: Change, created: set[str],
                     new_commodities: set[str]) -> None:
     """Block the change when a code it names is not in STS and is not made first, or the master's
-    consignment_id disagrees. A commodity STS lacks goes into new_commodities (a commodity POST)."""
+    consignment_id is blank or disagrees while STS has the commodity. A commodity STS lacks goes into
+    new_commodities (a commodity POST); its shipment's consignment_id stays blank until STS has made it."""
     commodity = (row.get("commodity") or "").strip()
     want = (row.get("consignment_id") or "").strip()
     if commodity not in ref["commodities"]:
@@ -233,7 +249,11 @@ def shipment_checks(row: dict[str, str], ref: dict[str, Any], change: Change, cr
             return
         new_commodities.add(commodity)
         change.needs.append(("commodities", commodity))
-    elif want and want != str(ref["commodities"][commodity]):
+    elif not want:
+        # STS has the commodity, so its id is known: a create or PATCH sent now would leave the master's id blank.
+        change.blocked = blank_id(ref["commodities"][commodity], commodity)
+        return
+    elif want != str(ref["commodities"][commodity]):
         change.blocked = (f"the master's consignment_id {want} is not STS's id {ref['commodities'][commodity]} "
                           f"for commodity {commodity}: fix the master")
         return
@@ -318,9 +338,8 @@ def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
             fill = [d for d in fields if d.column == "consignment_id" and not str(d.master or "").strip()]
             if kind == "shipments" and fill and len(fill) == len(fields):
                 # STS has the commodity now (made by an earlier push, say); the master's blank id is the gap.
-                change = Change(kind, code, "update", blocked=f"the master's consignment_id is blank: fill in "
-                                                              f"STS's id {fill[0].sts} for commodity "
-                                                              f"{(mrows[code].get('commodity') or '').strip()}")
+                change = Change(kind, code, "update",
+                                blocked=blank_id(fill[0].sts, (mrows[code].get("commodity") or "").strip()))
             elif kind == "shipments":
                 cols = [c for c, _, _ in fields if c != "consignment_id"]
                 if any(c in ("commodity", "consignment_id") for c, _, _ in fields):
@@ -403,6 +422,31 @@ def already_off(api: Any, change: Change) -> bool:
         return isinstance(row, dict) and float(row.get("last_ship_date") or 0) > SHIPMENT_OFF
     except (TypeError, ValueError):
         return False
+
+
+def location_state(api: Any, change: Change) -> str:
+    """The location a retire was refused for, as GET /locations/{id} has it now."""
+    path = change.path.removesuffix("/retire")
+    try:
+        row = api.get(path)
+    except api.ApiError as err:
+        if getattr(err, "status", None) == 404:
+            return f"already retired: GET {path} finds no location"
+        return f"other: GET {path} failed: {err}"
+    if isinstance(row, dict) and str(row.get("code")) == change.key:
+        return f"still in use: GET {path} still has location {change.key}"
+    code = row.get("code") if isinstance(row, dict) else None
+    return f"other: GET {path} answers code {code!r}, not {change.key}"
+
+
+def retire_conflict(api: Any, change: Change, err: Exception, sent: list[Change],
+                    rest: list[Change]) -> RetireConflict:
+    """The stop for a 409 on a location retire: STS's reason, the location read back, and what was applied."""
+    applied = "; ".join(f"{c.kind} {c.key} {c.action}" for c in sent) or "none"
+    left = "; ".join(f"{c.kind} {c.key} {c.action}" for c in [change, *rest])
+    return RetireConflict(f"location {change.key} retire refused with 409 ({getattr(err, 'message', '') or err}); "
+                          f"{location_state(api, change)}. Applied ({len(sent)}): {applied}. "
+                          f"Not applied ({len(rest) + 1}): {left}")
 
 
 def ask(prompt: str) -> bool:
@@ -547,7 +591,8 @@ def apply(masters: list[tuple[str, Path, str]], helpers: Helpers = sts_snapshot.
         return 1
     done: set[tuple[str, str]] = set()
     sent = skipped = 0
-    for change in todo:
+    applied: list[Change] = []
+    for n, change in enumerate(todo):
         missing = [f"{KIND_NAMES.get(k, k)} {code}" for k, code in change.needs if (k, code) not in done]
         if missing:
             print(f"skipped {change.kind} {change.key}: {', '.join(missing)} was not created", file=out)
@@ -567,6 +612,10 @@ def apply(masters: list[tuple[str, Path, str]], helpers: Helpers = sts_snapshot.
                       file=out)
                 skipped += 1
                 continue
+            if getattr(err, "status", None) == 409 and (change.kind, change.action) == ("locations", "retire"):
+                # Declined, dependency-skipped and route-404 changes before it were not applied either.
+                rest = [c for c in todo[:n] if not any(c is a for a in applied)] + todo[n + 1:]
+                raise retire_conflict(api, change, err, applied, rest) from err
             print(f"stopped: {err}; {sent} write(s) sent before it", file=out)
             return 2
         except SystemExit as err:  # sts_api's per-write guard exits when the stack changed
@@ -575,6 +624,7 @@ def apply(masters: list[tuple[str, Path, str]], helpers: Helpers = sts_snapshot.
         if change.action == "create":
             done.add((change.kind, change.key))
         sent += 1
+        applied.append(change)
         print(f"sent {change.kind} {change.key} ({change.role} token)", file=out)
     print(f"{sent} write(s) sent, {skipped} skipped. The stack now:", file=out)
     after = stack_plan(masters, lambda: (api, _), operating)

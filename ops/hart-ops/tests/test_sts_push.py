@@ -54,6 +54,8 @@ class FakeStack:
         self.served = None  # the routes the calls answer; None: the same as self.routes
         self.tokens = []
         self.off = {}  # shipment id -> last_ship_date
+        self.refuse = {}  # write path -> (status, message, delete the row): STS refuses the write so
+        self.read_error = None  # (status, message): GET /locations/{id} fails so
         self.stations = [{"id": 1, "name": "South Yard", "station_nbr": 1, "sort_seq": 100, "color1": 0,
                           "color2": 0, "instructions": "Weigh coke."},
                          {"id": 2, "name": "Scully Yard", "station_nbr": 7, "sort_seq": 300, "color1": 0,
@@ -88,6 +90,14 @@ class FakeStack:
         if path.startswith("/shipments/"):
             sid = int(path.rsplit("/", 1)[1])
             return {"id": sid, "last_ship_date": self.off.get(sid, 0)}
+        if path.startswith("/locations/"):
+            if self.read_error:
+                raise FakeApiError(f"STS API GET {path} -> HTTP {self.read_error[0]}", *self.read_error)
+            lid = int(path.rsplit("/", 1)[1])
+            row = next((r for r in self.locations if r["id"] == lid), None)
+            if row is None:
+                raise FakeApiError(f"STS API GET {path} -> HTTP 404", 404, "Location not found")
+            return copy.deepcopy(row)
         raise AssertionError(path)
 
     def request_raw(self, method, path):
@@ -114,6 +124,11 @@ class FakeStack:
         self.tokens.append(os.environ.get("STS_API_TOKEN"))
         if self.fail_on == path:
             raise FakeApiError(f"STS API {method} {path} -> HTTP 422")
+        if path in self.refuse:
+            status, message, delete = self.refuse[path]
+            if delete:  # removed by someone else between the plan and the write
+                self.locations = [r for r in self.locations if r["id"] != int(path.split("/")[2])]
+            raise FakeApiError(f"STS API {method} {path} -> HTTP {status}", status, message)
         served = self.routes if self.served is None else self.served
         template = re.sub(r"^/(locations|shipments|stations|jobs|commodities)/[^/]+",
                           lambda m: "/" + m.group(1) + {"locations": "/{location}", "jobs": "/{job}",
@@ -345,6 +360,22 @@ class TheDiff(PushCase):
         self.assertIn("consignment_id is blank: fill in STS's id 5 for commodity COKE",
                       self.change(plan, "shipments", "COKE-OUT").blocked)
 
+    def test_a_create_or_a_patch_with_a_blank_consignment_id_is_refused(self):
+        def edit(locs, ships, stations, jobs):
+            ships[0].update(consignment_id="", max_amount=4)  # a PATCH with more than the blank id
+            ships.append({**ships[0], "code": "COKE-NEW", "max_amount": 3})
+        self.write_masters(self.fake, edit)
+        plan = self.plan()
+        for key in ("COKE-OUT", "COKE-NEW"):
+            change = self.change(plan, "shipments", key)
+            self.assertFalse(change.sendable, key)
+            self.assertEqual(change.blocked, "the master's consignment_id is blank: fill in STS's id 5 "
+                                             "for commodity COKE")
+            self.assertEqual((change.method, change.body), ("", {}))
+        code, out = self.apply()
+        self.assertEqual((code, self.fake.writes), (1, []))  # changes listed, none the API can make: no write
+        self.assertIn("2 change(s): 0 the API can make, 2 not sent", out)
+
     def test_a_commodity_change_sends_the_code_not_the_id(self):
         self.write_masters(self.fake, lambda l, s, st, j: s[0].update(commodity="COAL", consignment_id=6))
         change = self.change(self.plan(), "shipments", "COKE-OUT")
@@ -573,6 +604,72 @@ class TheApply(PushCase):
         self.assertEqual(code, 2)
         self.assertEqual(len(self.fake.writes), 3)
         self.assertIn("stopped: STS API POST /shipments", out)
+
+
+class TheLocationRetireConflict(PushCase):
+    IN_USE = "Location SCULLY-YARD is still referenced (1 shipments unloading at it); move or retire those first"
+
+    def setUp(self):
+        super().setUp()
+        def edit(locs, ships, stations, jobs):
+            ships[0]["max_amount"] = 4
+            del locs[:]  # both locations only in STS: two retires, SCULLY-YARD (id 2) first
+        self.write_masters(self.fake, edit)
+
+    def conflict(self):
+        with self.assertRaises(sts_push.RetireConflict) as caught:
+            self.apply()
+        self.assertIsInstance(caught.exception, sts_push.PushError)  # main prints it and exits 2
+        return str(caught.exception)
+
+    def test_a_location_still_in_use_stops_the_run_and_says_what_was_applied(self):
+        self.fake.refuse["/locations/2/retire"] = (409, self.IN_USE, False)
+        message = self.conflict()
+        self.assertEqual(message, f"location SCULLY-YARD retire refused with 409 ({self.IN_USE}); still in use: "
+                                  "GET /locations/2 still has location SCULLY-YARD. Applied (1): shipments "
+                                  "COKE-OUT update. Not applied (2): locations SCULLY-YARD retire; locations "
+                                  "SOUTH-YARD retire")
+        self.assertEqual([w[:2] for w in self.fake.writes], [("PATCH", "/shipments/10"),
+                                                             ("POST", "/locations/2/retire")])
+
+    def test_a_location_gone_since_the_plan_reads_back_as_already_retired(self):
+        self.fake.refuse["/locations/1/retire"] = (409, "in use", True)
+        self.assertIn("already retired: GET /locations/1 finds no location. Applied (2): shipments COKE-OUT "
+                      "update; locations SCULLY-YARD retire. Not applied (1): locations SOUTH-YARD retire",
+                      self.conflict())
+
+    def test_a_failed_read_back_is_other(self):
+        self.fake.refuse["/locations/2/retire"] = (409, self.IN_USE, False)
+        self.fake.read_error = (500, "boom")
+        self.assertIn("other: GET /locations/2 failed: STS API GET /locations/2 -> HTTP 500. Applied (1)",
+                      self.conflict())
+
+    def test_a_change_declined_before_the_409_is_listed_as_not_applied(self):
+        def edit(locs, ships, stations, jobs):
+            ships[0]["max_amount"] = 4
+            jobs[0]["description"] = "new"
+            del locs[1:]  # one retire: SCULLY-YARD
+        self.write_masters(self.fake, edit)
+        self.fake.refuse["/locations/2/retire"] = (409, self.IN_USE, False)
+        replies = iter([False, True, True])  # no to the shipment PATCH, yes to the job PATCH and the retire
+        with self.assertRaises(sts_push.RetireConflict) as caught:
+            sts_push.apply(self.masters, self.fake.helpers, lambda: None, confirm=lambda _p: next(replies),
+                           interactive=True, out=io.StringIO())
+        self.assertIn("Applied (1): jobs D749 update. Not applied (2): locations SCULLY-YARD retire; "
+                      "shipments COKE-OUT update", str(caught.exception))
+        self.assertEqual([w[:2] for w in self.fake.writes], [("PATCH", "/jobs/D749"),
+                                                             ("POST", "/locations/2/retire")])
+
+    def test_a_read_back_with_another_code_is_other(self):
+        change = sts_push.Change("locations", "SOUTH-YARD", "retire", path="/locations/2/retire")
+        self.assertEqual(sts_push.location_state(self.fake, change),
+                         "other: GET /locations/2 answers code 'SCULLY-YARD', not SOUTH-YARD")
+
+    def test_a_409_on_another_write_stops_as_before(self):
+        self.fake.refuse["/shipments/10"] = (409, "conflict", False)
+        code, out = self.apply()
+        self.assertEqual(code, 2)
+        self.assertIn("stopped: STS API PATCH /shipments/10 -> HTTP 409; 0 write(s) sent before it", out)
 
 
 class TheReview(PushCase):
