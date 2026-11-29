@@ -475,6 +475,23 @@ esac
         self.assertNotEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertNotIn("skip record(s)", done.stdout)
 
+    def test_the_gate_decides_once_in_plan_for_every_shard(self) -> None:
+        """One verdict per run: the labels, the commit messages and stamp_gate.py decide are read in `plan`, and
+        every shard takes its skip_from and note; a shard that cannot restore those exact stamps fails."""
+        plan = self.text[self.text.index("\n  plan:\n"):self.text.index("\n  shard:\n")]
+        shard = self.text[self.text.index("\n  shard:\n"):self.text.index("\n  check:\n")]
+        self.assertIn("name: Skip what main covered?", plan)
+        self.assertIn("python-version: \"3.13\"", plan)       # the shards' Python: decide compares the runner's
+        self.assertIn("skip_from: ${{ steps.gate.outputs.skip_from }}", plan)
+        self.assertNotIn("stamp_gate.py decide", shard)
+        self.assertNotIn("issues/$PR/labels", shard)
+        self.assertIn("CHECK_SKIP_FROM: ${{ needs.plan.outputs.skip_from }}", shard)
+        self.assertIn("CHECK_SKIP_NOTE: ${{ needs.plan.outputs.note }}", shard)
+        restore = shard[shard.index("name: Check stamps from main"):]
+        restore = restore[:restore.index("      - ", 1)]
+        self.assertIn("key: check-stamps-${{ needs.plan.outputs.base }}", restore)
+        self.assertIn("fail-on-cache-miss: true", restore)
+
     def test_the_weekly_guard_runs_after_a_failed_check_sh_on_the_schedule_only(self) -> None:
         step = self.text[self.text.index("name: Did a pull request skip a job that fails here?"):]
         self.assertIn("if: ${{ !cancelled() && github.event_name == 'schedule'", step[:300])

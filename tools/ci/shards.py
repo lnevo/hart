@@ -5,6 +5,9 @@
                                          of the jobs shard I of N runs, one per line, in queue order
     shards.py merge-stamps OUT DIR...    copy each shard's recorded check stamps (DIR/*.json) into OUT
     shards.py merge-results OUT FILE...  join the shards' CHECK_RESULTS_TO files into OUT, one line per job
+    shards.py audit FILE...              the weekly declaration audit over every shard: each FILE is a shard's
+                                         "<passed>\t<audited>" (check.sh's CHECK_RESULTS_TO.audit); exit 1 when the
+                                         shards passed step-manifest jobs and audited none of them
 
 check.sh calls `pick` when CHECK_SHARD=I/N is set (.github/workflows/check.yml runs one shard per runner); without it
 check.sh runs every job, as on the Mac, under make remote and in win_run.sh. Every shard gets the same queue (the same
@@ -17,7 +20,7 @@ commit and environment), so each computes the same split and every job lands on 
 
 merge-stamps refuses two shards that recorded one stamp file with different bytes, and merge-results refuses a
 missing or empty shard file and a job named twice: either is a split that went wrong, never a merge to keep.
-Exit 0 done, 2 a bad call or input, with the reason on stderr.
+Exit 0 done, 1 an audit that audited nothing, 2 a bad call or input, with the reason on stderr.
 """
 from __future__ import annotations
 
@@ -129,6 +132,23 @@ def merge_results(out: Path, files: Sequence[Path]) -> int:
     return len(lines)
 
 
+COUNTS = re.compile(r"(?P<passed>[0-9]+)\t(?P<audited>[0-9]+)")
+
+
+def audit_counts(files: Sequence[Path]) -> tuple[int, int]:
+    """The passing step-manifest jobs and the audited ones, summed over the shards' .audit files."""
+    passed = audited = 0
+    for f in files:
+        try:
+            m = COUNTS.fullmatch(f.read_text(encoding="utf-8").strip())
+        except OSError as e:
+            raise ShardError(f"{f}: cannot read the shard's audit counts ({e})") from e
+        if not m or int(m["audited"]) > int(m["passed"]):
+            raise ShardError(f"{f}: not '<passed><TAB><audited>' counts")
+        passed, audited = passed + int(m["passed"]), audited + int(m["audited"])
+    return passed, audited
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -141,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("merge-results")
     r.add_argument("out", type=Path)
     r.add_argument("files", type=Path, nargs="+")
+    au = sub.add_parser("audit")
+    au.add_argument("files", type=Path, nargs="+")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "pick":
@@ -149,6 +171,14 @@ def main(argv: list[str] | None = None) -> int:
                 print(k)
         elif a.cmd == "merge-stamps":
             print(f"merged {merge_stamps(a.out, a.dirs)} stamps from {len(a.dirs)} shards into {a.out}")
+        elif a.cmd == "audit":
+            passed, audited = audit_counts(a.files)
+            print(f"declaration audit: {audited} of {passed} passing step-manifest job(s) audited over "
+                  f"{len(a.files)} shards")
+            if passed > 0 and audited == 0:
+                print("declaration audit: no step-manifest job was audited, so this run does not show the "
+                      "declarations hold")
+                return 1
         else:
             print(f"merged {merge_results(a.out, a.files)} job results from {len(a.files)} shards into {a.out}")
     except (ShardError, OSError) as e:

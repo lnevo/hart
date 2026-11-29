@@ -450,7 +450,12 @@ collect() {
     if (( ${#unaudited[@]} > 0 )); then
       echo "declaration audit: ${#unaudited[@]} of $passed passing step-manifest job(s) not audited (bash, or not traced): ${unaudited[*]}"
     fi
-    if (( passed > 0 && audited == 0 )); then
+    # A shard with CHECK_RESULTS_TO leaves its counts beside its results, and check.yml's `check` job decides over all
+    # the shards (tools/ci/shards.py audit): one shard may hold only unaudited jobs.
+    if [[ -n "${CHECK_SHARD:-}" && -n "$RESULTS_TO" ]]; then
+      printf '%s\t%s\n' "$passed" "$audited" >"$RESULTS_TO.audit" || { echo "CHECK_RESULTS_TO=$RESULTS_TO: cannot write its .audit"; fail=1; }
+      echo "declaration audit: shard $CHECK_SHARD audited $audited of $passed passing step-manifest job(s); the check job decides over every shard"
+    elif (( passed > 0 && audited == 0 )); then
       echo "declaration audit: no step-manifest job was audited, so this run does not show the declarations hold"
       fail=1
     fi
@@ -635,11 +640,9 @@ if [[ -n "${CHECK_SHARD:-}" ]] && (( ${#names[@]} > 0 )); then
   keep_names=() keep_cmds=()
   for i in $picked; do
     if [[ ! "$i" =~ ^[0-9]+$ ]] || (( i >= ${#names[@]} )); then
-      echo "STOP: tools/ci/shards.py pick printed \"$i\", not a queued job's place; no check ran" >&2
-      exit 2
+      echo "STOP: tools/ci/shards.py pick printed \"$i\", not a queued job's place; no check ran" >&2; exit 2
     fi
-    keep_names+=("${names[$i]}")
-    keep_cmds+=("${cmds[$i]}")
+    keep_names+=("${names[$i]}") keep_cmds+=("${cmds[$i]}")
   done
   echo "shard $CHECK_SHARD: ${#keep_names[@]} of ${#names[@]} queued jobs"
   names=(${keep_names[@]+"${keep_names[@]}"})
