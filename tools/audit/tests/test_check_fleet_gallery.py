@@ -2,6 +2,9 @@
 car and loco masters, and the repo's gallery passing (lane L6 of ADR-039)."""
 from __future__ import annotations
 
+import contextlib
+import dataclasses
+import io
 import importlib.util
 import json
 import unittest
@@ -12,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("check_fleet_gallery", ROOT / "tools/ops/check_fleet_gallery.py")
 F = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(F)
+from hartlib import operations  # noqa: E402  (on sys.path once the check is loaded)
 
 
 def car(photo: str, number: str, kind: str = "Hopper", rid: str = "") -> dict:
@@ -92,21 +96,27 @@ class CheckTests(unittest.TestCase):
 
     def test_the_repo_gallery_matches_the_masters(self) -> None:
         g = json.loads(F.GALLERY.read_text(encoding="utf-8"))
-        self.assertEqual(F.check(g, F.read_csv(F.CARS), F.read_csv(F.LOCOS)), [])
+        locos = [dataclasses.asdict(r) for r in operations.read_locos(F.LOCOS).values()]
+        self.assertEqual(F.check(g, operations.read_car_rows(F.CARS), locos), [])
 
 
-ROADS = [{"road": "NW", "marks": "N&W", "car_spellings": "NW;N&W"}, {"road": "BO", "marks": "B&O", "car_spellings": "BO;B&O"},
-         {"road": "CR", "marks": "", "car_spellings": ""}]
+ROADS = operations.Roads(("NW", "BO", "CR"), {"NW": "N&W", "BO": "B&O"},
+                           {"NW": "NW", "N&W": "NW", "BO": "BO", "B&O": "BO"})
+CAR = operations.Car(line=2, source_image="", cropped_image="", ocr_zoom_image="", crop_status="", duplicate_of="",
+                     reporting_marks="", road_number="1", full_name="", car_type="Hopper", car_class="", color="",
+                     capy_lbs=None, ld_lmt_lbs=None, lt_wt_lbs=None, built="", roster_id="", roster_road="",
+                     roster_length_ft=None, roster_weight_oz=None, roster_weight_tons=None, ocr_text="",
+                     match_confidence="intake", notes="", out_of_service=False)
 
 
-def road_car(marks: str, road: str, rid: str = "X1", photo: str = "IMG_1.png") -> dict[str, str]:
-    return {"reporting_marks": marks, "roster_road": road, "roster_id": rid, "source_image": photo}
+def road_car(marks: str, road: str, rid: str = "X1", photo: str = "IMG_1.png") -> operations.Car:
+    return dataclasses.replace(CAR, reporting_marks=marks, roster_road=road, roster_id=rid, source_image=photo)
 
 
 class CarRoads(unittest.TestCase):
     """road_problems: roster_road is roads.csv's code for the painted reporting marks (data review, ruling 15)."""
 
-    def problems(self, cars: list[dict[str, str]]) -> list[str]:
+    def problems(self, cars: list[operations.Car]) -> list[str]:
         return F.road_problems(cars, ROADS)
 
     def test_marks_code_and_spelling_all_name_the_road(self) -> None:
@@ -117,15 +127,12 @@ class CarRoads(unittest.TestCase):
         self.assertEqual(self.problems([road_car("N&W", "BO", "BO9")]),
                          ["car master row BO9: roster_road 'BO' for marks 'N&W'; roads.csv: NW"])
 
-    def test_roster_id_and_roster_road_go_together(self) -> None:
-        found = self.problems([road_car("B&O", "", "BO1"), road_car("B&O", "BO", "", "IMG_2.png"), road_car("B&O", "", "", "IMG_3")])
-        self.assertEqual(len(found), 2)
-        self.assertIn("BO1", found[0])
-        self.assertIn("IMG_2.png", found[1])
+    def test_a_photo_with_no_roster_car_is_not_checked(self) -> None:
+        self.assertEqual(self.problems([road_car("N&W", "", "")]), [])
 
-    def test_a_repeated_roster_id_fails(self) -> None:
-        self.assertEqual(self.problems([road_car("B&O", "BO", "BO1"), road_car("B&O", "BO", "BO1", "IMG_2.png")]),
-                         ["car master: roster_id BO1 is on two rows"])
+    def test_a_road_missing_from_roads_csv_fails(self) -> None:
+        self.assertEqual(self.problems([road_car("RMP", "RMP", "RMP50")]),
+                         ["car master row RMP50: roster_road 'RMP' for marks 'RMP'; roads.csv: -"])
 
     def test_a_gap_is_reported_and_a_settled_gap_fails(self) -> None:
         gaps = {"RMLI2018": "roads.csv has no road RMLI", "RMP50": "roads.csv has no road RMP"}
@@ -137,13 +144,23 @@ class CarRoads(unittest.TestCase):
     def test_the_car_master_has_no_road_gaps(self) -> None:
         """RMLI and RMP have roads.csv rows (data review ruling 23), so every car road in the master checks."""
         self.assertEqual(F.ROAD_GAPS, {})
-        self.assertEqual(F.road_problems(F.read_csv(F.CARS), F.read_csv(F.ROADS)), [])
+        self.assertEqual(F.road_problems(operations.read_cars(F.CARS), operations.read_roads(F.ROADS)), [])
 
     def test_the_car_master_has_no_road_name_column(self) -> None:
         with F.CARS.open(newline="", encoding="utf-8") as fh:
             header = fh.readline().strip().split(",")
         self.assertNotIn("road_name", header)
         self.assertIn("reporting_marks", header)
+
+
+class Main(unittest.TestCase):
+    def test_a_master_row_out_of_shape_is_one_line_and_exit_1(self) -> None:
+        """read_cars stops on a repeated roster_id: main prints it as one FAIL line, no traceback (R7b review)."""
+        bad = operations.OpsDataError("image_metadata.csv:3: roster_id NW32800 is on line 2 too")
+        out = io.StringIO()
+        with mock.patch.object(operations, "read_cars", side_effect=bad), contextlib.redirect_stdout(out):
+            self.assertEqual(F.main(), 1)
+        self.assertEqual(out.getvalue(), f"FAIL     check_fleet_gallery: {bad}\n")
 
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ ROOT = paths.REPO_ROOT
 sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
 import locos  # noqa: E402  (cats_engine: the CATS form of a roster_id)
 
-MASTER = ROOT / "ops/hart-ops/data/trains.csv"
+MASTER = operations.TRAINS_CSV
 OUT = ROOT / "cats/data/hart_trains.csv"
 COLUMNS = ("train_name", "train_symbol", "engine", "font", "runs_job", "notes")
 

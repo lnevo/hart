@@ -34,7 +34,7 @@ ROOT = paths.REPO_ROOT
 sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
 import locos  # noqa: E402  (loco_roster_id, ops_id: the one definition of the two id forms)
 
-MASTER = ROOT / "ops/hart-ops/data/locos.csv"
+MASTER = operations.LOCOS_CSV
 ROSTERS = (operations.ROSTERS["engines"], operations.HART_OPS_DATA / "OperationsEngineRoster.xml")
 TRAINS = ROOT / "cats/data/hart_trains.csv"
 

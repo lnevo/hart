@@ -38,12 +38,9 @@ if importlib.util.find_spec("hartlib") is None:
     sys.path.insert(0, str(REPO / "tools/hartlib/src"))
 from hartlib import operations  # noqa: E402
 DATA = REPO / "ops/hart-ops/data"
-INDUSTRIES = DATA / "industries.csv"
-LOCATIONS = DATA / "sts_locations.csv"
-SHIPMENTS = DATA / "sts_shipments.csv"
+INDUSTRIES, HISTORY, USAGES = operations.INDUSTRIES, operations.INDUSTRY_HISTORY, operations.SPOT_USAGES
+LOCATIONS, SHIPMENTS = operations.STS_LOCATIONS, operations.STS_SHIPMENTS
 SPOTS = DATA / "spot_assignments.csv"
-USAGES = DATA / "spot_usages.csv"
-HISTORY = DATA / "industry_history.csv"
 COMMODITIES = DATA / "sts_snapshot/commodities.json"
 
 # The usages STS has no location for: cars wait or are stored there and carry no load.

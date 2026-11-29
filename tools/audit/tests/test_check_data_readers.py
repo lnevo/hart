@@ -69,6 +69,13 @@ class Scan(unittest.TestCase):
                          "wiring.csv", "plan_overrides.json"} <= names)
         self.assertNotIn("README.md", names)
 
+    def test_the_masters_beside_their_columns_count(self):
+        """A tracked .csv with a .columns.csv beside it under MASTER_DIRS is a master (ADR-039); the sidecar is not."""
+        names = CDR.data_names()
+        self.assertTrue({"trains.csv", "image_metadata.csv", "locos.csv", "spot_assignments.csv",
+                         "lcos_signal_logic.csv", "archive_catalogue.csv"} <= names)
+        self.assertFalse({"trains.columns.csv", "locos.columns.csv", "archive_catalogue.columns.csv"} & names)
+
 
 class Problems(unittest.TestCase):
     def run_with(self, scripts: dict[str, tuple[dict[str, int], bool]], allowed=None, jython_allowed=None):
@@ -88,6 +95,17 @@ class Problems(unittest.TestCase):
         bad = self.run_with({"tools/old.py": ({}, False)}, allowed)
         self.assertEqual(len(bad), 1)
         self.assertIn("ALLOWED lists tools/old.py naming switches.csv, which it no longer does", bad[0])
+
+    def test_a_new_reader_of_an_ops_master_fails_and_an_allowed_one_passes(self):
+        """The real names and scan: a script under ops/ that opens trains.csv itself fails until ALLOWED names it."""
+        src = 'import csv\nMASTER = "ops/hart-ops/data/trains.csv"\nrows = list(csv.DictReader(open(MASTER)))\n'
+        script = "ops/hart-ops/publications/new_reader.py"
+        with mock.patch.object(CDR, "scripts", return_value=[script]), \
+                mock.patch.object(CDR, "named", side_effect=lambda path, names: CDR.named_in(src, names)):
+            bad = CDR.problems({}, {})
+            self.assertEqual(len(bad), 1)
+            self.assertIn(f"{script}:2: names trains.csv, a data file or master", bad[0])
+            self.assertEqual(CDR.problems({script: {"trains.csv": CDR.OWN}}, {}), [])
 
     def test_jython_needs_its_own_list(self):
         allowed = {"jmri/x.py": {"wiring.csv": CDR.WRITES}}       # the CPython list does not let Jython through
@@ -124,7 +142,10 @@ class Problems(unittest.TestCase):
     def test_the_moved_readers_are_not_allowed(self):
         """naming-layers step 6 moved these onto hartlib; none may name a data file again."""
         for path in ("jmri/layouts/hart/scripts/layout_facts.py", "tools/wiring/write_inventory.py",
-                     "jmri/scripts/check_hart_phase02.py", "tools/schematic/mast_rule.py"):
+                     "jmri/scripts/check_hart_phase02.py", "tools/schematic/mast_rule.py",
+                     # data review R7b moved these onto hartlib.operations' readers and paths
+                     "tools/audit/check_train_symbols.py", "tools/ops/check_fleet_gallery.py", "tools/ops/check_locos.py",
+                     "cats/scripts/build_hart_trains.py", "ops/hart-ops/publications/crew_master.py"):
             with self.subTest(path):
                 self.assertNotIn(path, CDR.ALLOWED)
         self.assertEqual(set(CDR.ALLOWED["jmri/layouts/hart/scripts/speedmatch/analyze.py"]), {"block_lengths.csv"})
