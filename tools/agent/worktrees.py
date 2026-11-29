@@ -59,6 +59,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when loaded by path (orient.py, the tests)
 from worktree_rules import Probe, idle_words, merged_by_branch, merged_prs, nothing_unique_since, open_branches  # noqa: E402
 from worktree_busy import AGENT_LOCK_AGE, Busy, agent_lock_released  # noqa: E402
+from worktree_setup import STATUS_PAGE, build_status_page, install_merge_drivers  # noqa: E402,F401
 
 ROOT = Path(__file__).resolve().parents[2]
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
@@ -298,7 +299,7 @@ def under(path: str, folder: str) -> bool:
 
 
 def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | None = None,
-         home: str | None = None, why_open=None, busy=None, released=None) -> tuple[list, list]:
+         home: str | None = None, why_open=None, busy=None, released=None, landed=None) -> tuple[list, list]:
     """(to remove, kept with reason) for every worktree but the main checkout.
 
     `merged(tree)` returns when its work was merged, or None while it is open work; `why_open(tree)`, when given,
@@ -306,6 +307,7 @@ def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | 
     own .claude/worktrees/ folder; given for submodules only) a worktree anywhere else is never removed: it may be
     another session's working copy. `busy(path)` names what runs in a worktree (worktree_busy.Busy.why), which keeps
     it; it is asked last, for a worktree that would otherwise go, so a sweep with nothing to remove scans nothing; `released(tree, merged_for)` is True when a live lock no longer keeps it (worktree_busy.agent_lock_released).
+    `landed(tree)` is True for the worktree of a PR make land just merged with main green: it skips GRACE only.
     """
     now = now or datetime.now(timezone.utc)
     remove, kept = [], []
@@ -322,7 +324,7 @@ def plan(trees: list[Worktree], merged, keep: list[str], dirty, now: datetime | 
             kept.append((tree, Waiting("locked")))
         elif inside(tree.path, keep):
             kept.append((tree, Waiting("in use by this session; a later sweep removes it")))
-        elif now - when < GRACE:
+        elif now - when < GRACE and not (landed and landed(tree)):
             kept.append((tree, Waiting(f"merged under {int(GRACE.total_seconds() // 60)} minutes ago; a later sweep "
                                         "removes it")))
         elif dirty(tree.path):
@@ -391,7 +393,8 @@ def spent(budget: float | None, clock: Clock) -> bool:
     return budget is not None and clock.removing > budget
 
 
-def sweep(dry_run: bool = False, keep: list[str] | None = None, budget: float | None = None) -> list[str]:
+def sweep(dry_run: bool = False, keep: list[str] | None = None, budget: float | None = None,
+          landed: str = "") -> list[str]:
     """Remove merged worktrees of this repository and of its submodules; return one line per action.
 
     With `budget` (seconds of removal time only; planning and network time do not count), no removal starts once it
@@ -399,6 +402,8 @@ def sweep(dry_run: bool = False, keep: list[str] | None = None, budget: float | 
     no further submodule once its total time passes budget + SUBMODULE_SLACK: the hook runs the sweep under a hard
     timeout, and a pile of worktrees is better left for the next sweep than cut off mid-delete. Every submodule
     line ends with the submodule's path. A git call that times out in a submodule is reported and the sweep goes on.
+    `landed` (--landed BRANCH, from make land once main is green) removes that branch's worktree without the grace
+    wait when it is unlocked and its commit is on the default branch; every other rule still keeps it.
     """
     keep = keep or []
     trees = worktrees()
@@ -408,7 +413,7 @@ def sweep(dry_run: bool = False, keep: list[str] | None = None, budget: float | 
     if not shutil.which("gh"):
         return ["worktree sweep skipped: gh is not installed"]
     clock, busy = Clock(), Busy.scan()
-    lines = sweep_repo(main, trees, dry_run, keep, budget, clock, "main", None, None, busy)
+    lines = sweep_repo(main, trees, dry_run, keep, budget, clock, "main", None, None, busy, landed)
     try:
         subs = submodule_repos(main)
     except subprocess.TimeoutExpired:
@@ -433,7 +438,7 @@ def sweep(dry_run: bool = False, keep: list[str] | None = None, budget: float | 
 
 def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str], budget: float | None,
                clock: Clock, branch: str | None, home: str | None, prefix: str | None,
-               busy: Busy | None = None) -> list[str]:
+               busy: Busy | None = None, landed: str = "") -> list[str]:
     """Sweep the worktrees of one repository whose working folder is `main`; `clock` is the sweep's.
 
     `trees` is `git worktree list`: its first entry is the main checkout, which is never removed (for a submodule
@@ -488,7 +493,8 @@ def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str],
 
     busy = busy or Busy.scan()
     remove, kept = plan([Worktree(main, "", None)] + candidates, merged, keep, is_dirty, home=home,
-                        why_open=why_open, busy=busy.why, released=released)
+                        why_open=why_open, busy=busy.why, released=released,
+                        landed=lambda t: bool(landed) and t.branch == landed and not t.locked and on_base(t, main, base))
     live_lock = {t.path for t in remove if lock_held(t)}
     lines = []
     for i, tree in enumerate(remove):
@@ -648,53 +654,6 @@ def new(topic: str, agent: str) -> Path:
     return path
 
 
-STATUS_PAGE = "tools/ops/status_counts.py"  # builds the gitignored wiki/STATUS.md from wiki/status/ (ADR-038)
-
-
-def build_status_page(path: Path) -> bool:
-    """Build wiki/STATUS.md in the new worktree from its own STATUS_PAGE, so readers by path find it there too. A
-    checkout from before ADR-038 has no folder to build from. Warn on stderr and return False when it fails."""
-    script = path / STATUS_PAGE
-    if not (path / "wiki/status").is_dir() or not script.is_file():
-        return True
-    try:
-        done = subprocess.run([sys.executable, str(script), "--quiet"], cwd=path, capture_output=True, text=True,
-                              timeout=60)
-    except (OSError, subprocess.SubprocessError) as err:
-        print(f"warning: wiki/STATUS.md not built ({err}); run make status", file=sys.stderr)
-        return False
-    if done.returncode != 0:
-        print(f"warning: wiki/STATUS.md: {(done.stdout + done.stderr).strip()}; run make status", file=sys.stderr)
-        return False
-    return True
-
-
-MERGE_DRIVERS = "tools/ops/merge_pipeline_map.py"  # sets the pipeline map's git merge drivers (--install)
-
-
-def install_merge_drivers(path: Path) -> bool:
-    """Set the repo's git merge drivers from the new worktree's own copy of MERGE_DRIVERS. git config is shared by
-    every worktree, so this is a no-op once set. A checkout without the script has no driver to set. Warn on stderr
-    and return False when it fails; what it changed goes to stderr too (stdout is the worktree path)."""
-    script = path / MERGE_DRIVERS
-    if not script.is_file():
-        return True
-    try:
-        done = subprocess.run([sys.executable, str(script), "--install", "--repo", str(path)], capture_output=True,
-                              text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as err:
-        print(f"warning: could not set the git merge drivers ({err}); run python3 {MERGE_DRIVERS} --install",
-              file=sys.stderr)
-        return False
-    if done.returncode != 0:
-        print(f"warning: could not set the git merge drivers: {done.stderr.strip()}; run python3 {MERGE_DRIVERS} "
-              f"--install", file=sys.stderr)
-        return False
-    if done.stdout.strip():
-        print(done.stdout.strip(), file=sys.stderr)
-    return True
-
-
 def init_check_submodules(path: Path, main: Path) -> bool:
     """Check out each CHECK_SUBMODULES entry that is not checked out at path; warn on stderr when one fails.
     Return False when one failed."""
@@ -761,6 +720,7 @@ def main(argv: list[str] | None = None) -> int:
     p_sweep.add_argument("--dry-run", action="store_true")
     p_sweep.add_argument("--budget", type=float, help="seconds after which no further removal starts")
     p_sweep.add_argument("--keep", action="append", default=[], help="never remove the worktree holding this directory")
+    p_sweep.add_argument("--landed", default="", help="the branch make land just merged (main green): no grace wait")
     args = parser.parse_args(argv)
     try:
         return run(args)
@@ -783,7 +743,7 @@ def run(args: argparse.Namespace) -> int:
             return 1
         return 0 if init_check_submodules(Path(top), Path(found[0].path)) else 1
     else:
-        for line in sweep(args.dry_run, args.keep, args.budget) or ["no merged worktrees"]:
+        for line in sweep(args.dry_run, args.keep, args.budget, args.landed) or ["no merged worktrees"]:
             print(line)
     return 0
 

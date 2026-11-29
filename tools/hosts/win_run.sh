@@ -10,7 +10,7 @@
 # ~/wt there, with the gitignored mirrors (media, ops/car-cards, ops/hart-ops/.venv) linked and
 # every submodule checked out, so runs from several agents do not collide.
 # Every run's whole output is saved on the Mac in <cache>/remote-logs (the newest WIN_RUN_KEEP_LOGS, default 20),
-# with the remote's stderr merged into stdout; the run ends with its failed jobs, then "log: <path>".
+# with the remote's stderr merged into stdout; the run ends with its failed jobs, then "log: <path> (failed: <jobs>)".
 # --keep leaves that worktree for a look afterwards. Python is ~/hart/.venv (3.13, requirements.txt).
 #
 # Not for: make panelpro-test, screenshots, deploys, or anything that reads the Mac's
@@ -298,7 +298,8 @@ if [[ $print_script -eq 1 ]]; then remote_script; exit 0; fi
 # Every run's whole output (its stderr too) is saved, so a failed run never has to be repeated to see which job failed,
 # even when the caller keeps only the last lines: <cache>/remote-logs/<stamp name>-<YYYYmmdd-HHMMSS>-<pid>.log, the
 # newest WIN_RUN_KEEP_LOGS (default 20) kept. The run ends with every "--- <job> FAILED" line and, last, "log: <path>",
-# so even a caller's tail shows where to look. A log that cannot be written is a warning; the run goes on.
+# with "(failed: <job>, ...)" (or "(failed: exit N, no job named)") after a failure, so even a caller's last line
+# shows where to look and what failed. A log that cannot be written is a warning; the run goes on.
 start_log() {   # <folder> <name>: prints the log's path, or nothing when it cannot be made
   mkdir -p "$1" 2>/dev/null && : >"$1/$2.log" 2>/dev/null && echo "$1/$2.log"
 }
@@ -308,12 +309,17 @@ prune_logs() {   # <folder> <keep>: remove all but the newest <keep> .log files 
   while IFS= read -r f; do old+=("$f"); done < <(ls -1t "$1"/*.log 2>/dev/null | tail -n +"$(( $2 + 1 ))")
   if (( ${#old[@]} )); then rm -f -- "${old[@]}" || echo "win_run.sh: warning: could not prune old logs in $1" >&2; fi
 }
-end_log() {   # <log>: the failed jobs it holds, then where it is
-  grep -E '^--- .* FAILED' "$1" || true
-  echo "log: $1"
+end_log() {   # <log> [exit code]: the failed jobs it holds, then where it is, with those jobs or the exit code
+  local failed
+  failed="$(grep -E '^--- .* FAILED' "$1" || true)"
+  [[ -n "$failed" ]] && echo "$failed"
+  if [[ -n "$failed" ]]; then
+    echo "log: $1 (failed: $(sed -E 's/^--- (.*) FAILED.*/\1/' <<<"$failed" | paste -sd, - | sed 's/,/, /g'))"
+  elif [[ "${2:-0}" != 0 ]]; then echo "log: $1 (failed: exit $2, no job named)"
+  else echo "log: $1"; fi
 }
-finish_log() {   # <log> <folder> <keep>: on every exit of a logged run, a stopped one too
-  end_log "$1"
+finish_log() {   # <log> <folder> <keep> [exit code]: on every exit of a logged run, a stopped one too
+  end_log "$1" "${4:-0}"
   prune_logs "$2" "$3"
 }
 run_logged() {   # <log> <header> COMMAND...: remote_script into COMMAND, its stdout and stderr shown and appended to <log>;
@@ -393,7 +399,7 @@ logs="$(hart_cache_dir "$ROOT" remote-logs)"
 log="$(start_log "$logs" "$stamps-$run_id")" || log=""
 if [[ -n "$log" ]]; then
   # on every exit, a stopped or cut-off run too (Ctrl-C, a superseded run's TERM): the failed jobs, the path, the prune
-  trap 'release_lock; finish_log "$log" "$logs" "$keep_logs"' EXIT
+  trap 'rc=$?; release_lock; finish_log "$log" "$logs" "$keep_logs" "$rc"' EXIT
 else
   echo "win_run.sh: warning: could not write a log in $logs; this run's output is not saved" >&2
 fi
