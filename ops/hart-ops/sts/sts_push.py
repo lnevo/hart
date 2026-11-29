@@ -55,7 +55,8 @@ SHIPMENT_TEXT = ("description", "commodity", "car_code", "loading_location", "un
                  "special_instructions", "remarks")
 SHIPMENT_INTS = ("min_interval", "max_interval", "min_amount", "max_amount")
 SHIPMENT_NINTS = ("min_load_time", "max_load_time", "min_unload_time", "max_unload_time")
-ORDER = {("locations", "create"): 0, ("shipments", "create"): 1, ("shipments", "update"): 2, ("jobs", "update"): 3}
+# The order apply sends in: a shipment create may name a location created before it.
+SEND_ORDER = (("locations", "create"), ("shipments", "create"), ("shipments", "update"), ("jobs", "update"))
 
 
 class PushError(RuntimeError):
@@ -86,7 +87,7 @@ class Plan:
     not_compared: list[tuple[str, list[str]]]
 
     def sendable(self) -> list[Change]:
-        return sorted((c for c in self.changes if c.sendable), key=lambda c: ORDER[(c.kind, c.action)])
+        return sorted((c for c in self.changes if c.sendable), key=lambda c: SEND_ORDER.index((c.kind, c.action)))
 
 
 def whole(text: str) -> int:
