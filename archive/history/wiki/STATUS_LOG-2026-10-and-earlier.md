@@ -2,7 +2,7 @@
 
 Holds the `wiki/STATUS_LOG.md` entries dated before 2026-11-01, moved word for word (links fixed for this folder).
 
-Updated: 2026-10-31 — Deleted the pre-5.16 JMRI installs and overlay backups on all three hosts, so rollback now means reinstalling; the backup paths in the upgrade entry below are gone. Reviewed every overlay change in [`CATS_OVERLAY_REVIEW.md`](../../../docs/ctc/CATS_OVERLAY_REVIEW.md); the jar held changes its source never showed, including one that kept Refresh Layout from moving points to a stale route.
+Updated: 2026-10-31 — Deleted the pre-5.16 JMRI installs and overlay backups on all three hosts, so rollback now means reinstalling; the backup paths in the upgrade entry below are gone. Reviewed every overlay change in [`CATS_OVERLAY_REVIEW.md`](../docs/ctc/CATS_OVERLAY_REVIEW.md); the jar held changes its source never showed, including one that kept Refresh Layout from moving points to a stale route.
 
 Updated: 2026-10-31 — Removed `cats-pts-nullguard` so CATS is stock too, as the owner directed; the earlier note calling the Block test stock CATS was wrong, since this overlay was installed, though it does not touch `Track` or `BlkEdge`. On an isolated broker with no HART scripts, the MQTT race hit 2 of 3 runs with real retained state and 0 of 2 with an empty broker, so retained replay alone causes it. Stock CATS raised its load NPE in 1 of 3 runs under a heavy turnout stress test. Added JMRI Simple Server to each profile, which clears the CATS `Connection refused` warning.
 

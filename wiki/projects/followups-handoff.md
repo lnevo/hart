@@ -3,7 +3,7 @@
 Status: done (2026-11-28)
 Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN
 
-Reopened 2026-11-28 13:55: it closed out with #1428 (process budget) and the skills merge still open (owner: "it closed out prematurely"). hart-04 keeps the dashboard and these rows until both land; the merge queue is on [future-directions](future-directions.md).
+Reopened 2026-11-28 13:55: it closed out with #1428 (process budget) and the skills merge still open (owner: "it closed out prematurely"). hart-04 keeps the dashboard and these rows until both land; the merge queue is on [future-directions](../../archive/history/wiki/projects/future-directions.md).
 Closed 14:40: #1428 merged as 64f76a2d and the skills merge as #1435 (7028b743); the AX card is 8.8 (B+).
 
 From hart-ef, which ran the merge queue overnight on 2026-11-28 after hart-4e stood down. Main is at `9d1dbaae` (#1401), the check is green, and the site is live from `2f3c6cce`. Nothing went to the Pi or Windows. Cards: agent experience 8.3 (SLIP −0.2: a stricter look, not a regression), Website UX 7.6. Master page: https://claude.ai/artifact/SSW82yeEfgbZhajUWjUiJp. AX dashboard: https://claude.ai/artifact/PzHCqE42g9vDyXrXgdWJvC.
@@ -25,7 +25,7 @@ From hart-ef, which ran the merge queue overnight on 2026-11-28 after hart-4e st
 ## Owner actions (already told; do not repeat unasked)
 
 - `/clear` hart-4e and hart-54.
-- `.claude/worktrees/ax-cleanup` (hart-4e's) has an uncommitted `.claude/skills/dashboard/index.html` and an untracked `wiki/projects/ax-cleanup.md`. With the locked `agent-a87d3c34e3ba12c65` and the stale ux-round claim copy in `agent-a5c0d1466fd80d878`, it causes the `orient` warnings. Keep or discard is the owner's call; once the sessions are cleared, the locks lapse and `make housekeeping` can sweep the agent worktrees.
+- `.claude/worktrees/ax-cleanup` (hart-4e's) has an uncommitted `.claude/skills/dashboard/index.html` and an untracked `archive/history/wiki/projects/ax-cleanup.md`. With the locked `agent-a87d3c34e3ba12c65` and the stale ux-round claim copy in `agent-a5c0d1466fd80d878`, it causes the `orient` warnings. Keep or discard is the owner's call; once the sessions are cleared, the locks lapse and `make housekeeping` can sweep the agent worktrees.
 
 ## Agent experience follow-ups (in order)
 

@@ -3,7 +3,7 @@
 Status: done (2026-11-27)
 Dashboard: https://claude.ai/artifact/P7sr9F2vXPUJnWfwxfYKAZ
 
-The owner asked on 2026-11-27 to clean up the "Left after the waves" list in [code-quality-wave.md](code-quality-wave.md#left-after-the-waves). The wave's rulings still hold ([Owner's choices](code-quality-wave.md#owners-choices-2026-11-26)): deploy each merge that ships, parked code stays as it is, ruff stays on F rules only.
+The owner asked on 2026-11-27 to clean up the "Left after the waves" list in [code-quality-wave.md](../../archive/history/wiki/projects/code-quality-wave.md#left-after-the-waves). The wave's rulings still hold ([Owner's choices](../../archive/history/wiki/projects/code-quality-wave.md#owners-choices-2026-11-26)): deploy each merge that ships, parked code stays as it is, ruff stays on F rules only.
 
 ## Lanes
 
@@ -51,7 +51,7 @@ Also closed: the Windows remote clone's stale `gc.log` (owner): renamed, `git gc
 
 ### Left after the loose ends
 
-Done in the [leftovers round](leftovers-round.md) (2026-11-27), except `check_data_readers.py`'s copied helper, the Switch 7 topics after a QA run and the review nits; that page lists what is left.
+Done in the [leftovers round](../../archive/history/wiki/projects/leftovers-round.md) (2026-11-27), except `check_data_readers.py`'s copied helper, the Switch 7 topics after a QA run and the review nits; that page lists what is left.
 
 - A shared warrant scene in `www/js/track-warrant.js` (LE-L4 kept `run-modern.js`'s own copy, owner).
 - `PUBLICATION` in `rebuild_crew_instructions.py` is still read at import (the table moves did not include it).

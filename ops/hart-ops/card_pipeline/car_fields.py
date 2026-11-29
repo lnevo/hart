@@ -6,7 +6,7 @@ only when its repository column is filled in: manifest_to_car's defaults (40 or 
 weights) are not repository facts. Not compared: weight and weightTons, location, load, destination
 and position (STS owns them, ADR-016), the out-of-service flag (ADR-015, reported on its own) and the
 STS AAR code (derived from several rules, not one field). Operations Pro's car type is left out: it
-follows the STS car code, not car_type (docs/ops/OPSPRO_MAPPING.md, D14), and no writer code in the
+follows the STS car code, not car_type (archive/history/docs/ops/OPSPRO_MAPPING.md, D14), and no writer code in the
 repository derives it.
 """
 from __future__ import annotations

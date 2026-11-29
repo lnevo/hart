@@ -1011,7 +1011,7 @@ inputs = [
 # it reads every tracked .py file (check_habits.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
-# The process budget (the owner's ruling in wiki/projects/future-directions.md): skill words and process Python lines
+# The process budget (the owner's ruling in archive/history/wiki/projects/future-directions.md): skill words and process Python lines
 # under caps that fall 10 percent each full quarter, and one in, one out for skills, hooks, named agents, checks and
 # ADRs against the merge base. Skills are docs, so it runs on the docs-only path too. It reads the base with git.
 [[step]]

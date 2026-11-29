@@ -3,12 +3,12 @@
 Status: done (2026-11-28)
 Dashboard: https://claude.ai/artifact/NZ8CuEbwCs7VmhGmfLxodA
 
-Fixes from the first Website UX card ([report-cards](../report-cards.md#website-ux), 6.8 of 10 on 2026-11-28). The owner asked for the round on 2026-11-28; the rescore after the deploy closes it.
+Fixes from the first Website UX card ([report-cards](../../../../wiki/report-cards.md#website-ux), 6.8 of 10 on 2026-11-28). The owner asked for the round on 2026-11-28; the rescore after the deploy closes it.
 
 ## Owner's choices (2026-11-28)
 
 - The crew hub is **Crew sheets** in the nav, its title and the home page. `docs/` stays Publications.
-- ~~The five section links show inline in the header at 980 px and wider.~~ Undone on 2026-11-28 08:40: the menu button shows at every width and opens the full list; the header has no section links, and Crew sheets is not a header link ([follow-ups](followups-handoff.md)). Crew sheets is not in the menu either (owner, 2026-11-28).
+- ~~The five section links show inline in the header at 980 px and wider.~~ Undone on 2026-11-28 08:40: the menu button shows at every width and opens the full list; the header has no section links, and Crew sheets is not a header link ([follow-ups](../../../../wiki/projects/followups-handoff.md)). Crew sheets is not in the menu either (owner, 2026-11-28).
 - Route 23 keeps "across Neville Island" (owner, 2026-11-28 08:40).
 - The home page keeps both the hero buttons and the door cards' Explore buttons. Do not flag the repeat again.
 - The parked guides leave the Operations menu; their pages stay up by link.
@@ -25,7 +25,7 @@ Fixes from the first Website UX card ([report-cards](../report-cards.md#website-
 
 ## Result (2026-11-28)
 
-All five lanes merged: UX-L3 #1380, UX-L4 #1384, UX-L5 #1387, UX-L2 #1381, UX-L1 #1385; the round page was #1378. hart-4e deployed the site from `5c392d9f`. The rescore put the Website UX card at 7.3 (6.8 before); what is left is listed on the [card](../report-cards.md#website-ux).
+All five lanes merged: UX-L3 #1380, UX-L4 #1384, UX-L5 #1387, UX-L2 #1381, UX-L1 #1385; the round page was #1378. hart-4e deployed the site from `5c392d9f`. The rescore put the Website UX card at 7.3 (6.8 before); what is left is listed on the [card](../../../../wiki/report-cards.md#website-ux).
 
 ## Part 2 (2026-11-28)
 

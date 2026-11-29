@@ -5,7 +5,7 @@ Every run makes a fresh scratch folder with the twin tables copy (``twin_tables`
 connection (``twin_profile``), checks both and the operating flag, and only then starts JMRI from the install on that
 profile and settings folder. ``--jmri gui`` (the default) starts the PanelPro app's own launcher (``StartJMRI``), as
 ``make panelpro-test`` does, because only a GUI JMRI loads Layout Editor panels and so the layout-block routing the
-SML pairs use (owner decision 3, wiki/projects/future-directions.md part B); ``--jmri faceless`` starts ``JmriFaceless``, which loads no panel.
+SML pairs use (owner decision 3, archive/history/wiki/projects/future-directions.md part B); ``--jmri faceless`` starts ``JmriFaceless``, which loads no panel.
 
 The twin JMRI is kept apart from the owner's: it refuses to start while any other JMRI or CATS runs for this user
 (``other_jmri``), its environment drops ``JMRI_OPTIONS`` and the other launcher variables, and ``HOME`` and

@@ -4,7 +4,7 @@
     python3 tools/audit/check_process_budget.py            fail when a total is over its cap or a kind grew
     python3 tools/audit/check_process_budget.py --update   write the first baseline; refuses when one exists
 
-The rules are the owner's ruling recorded in wiki/projects/future-directions.md.
+The rules are the owner's ruling recorded in archive/history/wiki/projects/future-directions.md.
 
 Caps. tools/audit/process_budget.json holds a start date and a start count for each total:
 - skill-words: the words (whitespace-separated, frontmatter included, as check_agent_docs.py counts a skill) of

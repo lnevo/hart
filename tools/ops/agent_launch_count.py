@@ -17,7 +17,7 @@ subfolders, and session scratchpads named after it, and gives two counts:
 - every: every subagent Claude Code started, one subagents/agent-*.meta.json each, with its agentType. It adds the
   agents no session picks a type for: skill forks such as /code-review and the reviewers they start.
 
-Dates are local, and both ends are included. A subagent is dated by the first timestamp in its transcript. The health round 2 target (wiki/projects/health-round2-handoff.md, item 3) is general-purpose
+Dates are local, and both ends are included. A subagent is dated by the first timestamp in its transcript. The health round 2 target (archive/history/wiki/projects/health-round2-handoff.md, item 3) is general-purpose
 under 50% of launches; the 2026-11-21 baseline was 404 general-purpose launches, 68%.
 """
 from __future__ import annotations

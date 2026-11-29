@@ -2,9 +2,9 @@
 
 Maps each STS concept to its Operations Pro equivalent and holds the build plan for the 2026-11-02 build.
 
-Status: done (2026-11-02). Record of the build plan; the live outstanding list is [`OPSPRO_FOLLOWUP.md`](OPSPRO_FOLLOWUP.md).
+Status: done (2026-11-02). Record of the build plan; the live outstanding list is [`OPSPRO_FOLLOWUP.md`](../../../../docs/ops/OPSPRO_FOLLOWUP.md).
 
-Stage 1 output of [`OPSPRO_BUILD_PROMPT.md`](../../archive/history/docs/ops/OPSPRO_BUILD_PROMPT.md), written 2026-11-02 from the STS session 3 end state (`hart_session_post3_locked`), the seed config, the crew documents, the station maps and the car repository. Stages 2 to 5 build from this file and the three CSVs in [`archive/history/opspro-build/`](../../archive/history/opspro-build/) alone. Decisions the owner may want to reverse are numbered D1 to D30 and listed again in [`OPSPRO_OPEN_QUESTIONS.md`](OPSPRO_OPEN_QUESTIONS.md).
+Stage 1 output of [`OPSPRO_BUILD_PROMPT.md`](OPSPRO_BUILD_PROMPT.md), written 2026-11-02 from the STS session 3 end state (`hart_session_post3_locked`), the seed config, the crew documents, the station maps and the car repository. Stages 2 to 5 build from this file and the three CSVs in [`archive/history/opspro-build/`](../../opspro-build/) alone. Decisions the owner may want to reverse are numbered D1 to D30 and listed again in [`OPSPRO_OPEN_QUESTIONS.md`](OPSPRO_OPEN_QUESTIONS.md).
 
 The railroad is the same one STS runs: D749 brings the CSX block from Demmler to South Yard and takes the CSX-bound block away; NVL brings the POHC block from Scully, swaps at South Yard, works the island industries and returns to Scully; CK1 pulls coke from Shenango and sorts it at South Yard; the interchange yards swap with the offline world between sessions. Here that is expressed the Operations Pro way: custom loads and schedules carry the shipments, the router carries a car across trains, and two virtual trains do the offline swap.
 
@@ -131,7 +131,7 @@ Island order along the East End ladder (station map): Aristech Plastics, Ferrell
 
 ## 6. Industries and schedules
 
-`add_industry` makes the spur and its schedule in one step; K-2 and the Off Spot tracks are `add_track` (K-2 naming the `Shenango Coke` schedule). The lines are in [`archive/history/opspro-build/island_schedule_lines.csv`](../../archive/history/opspro-build/island_schedule_lines.csv) (28 lines over 11 spurs) and [`archive/history/opspro-build/offline_schedule_lines.csv`](../../archive/history/opspro-build/offline_schedule_lines.csv) (84 lines over the two offline spurs). A blank `ship` means the car leaves empty; the line's destination sends it back to the offline side STS used for that industry's empties. Every receive load is explicit, never blank, so a car's load alone decides which spur and which side takes it (D26). All schedules are match mode.
+`add_industry` makes the spur and its schedule in one step; K-2 and the Off Spot tracks are `add_track` (K-2 naming the `Shenango Coke` schedule). The lines are in [`archive/history/opspro-build/island_schedule_lines.csv`](../../opspro-build/island_schedule_lines.csv) (28 lines over 11 spurs) and [`archive/history/opspro-build/offline_schedule_lines.csv`](../../opspro-build/offline_schedule_lines.csv) (84 lines over the two offline spurs). A blank `ship` means the car leaves empty; the line's destination sends it back to the offline side STS used for that industry's empties. Every receive load is explicit, never blank, so a car's load alone decides which spur and which side takes it (D26). All schedules are match mode.
 
 How a shipment flows, for a cement car: CSX Offline line `E → Cement, Kosmos Cement / Cement Unload` loads it and sets the final destination; STG-DEMMLER sets it out on Demmler Interchange; D749 takes it to a South Yard yard track (router, via yards); NVL spots it at Cement Unload, where the line `Cement → (empty), McKeesport / CSX Offline` sends it back; NVL leaves it at South Yard; D749 takes it to Demmler; STG-DEMMLER delivers it to CSX Offline, where the next line loads it again.
 
@@ -171,7 +171,7 @@ Max train length 1000 ft at every stop. Trains take every car type and road (`ad
 
 ## 8. Cars and locomotives
 
-[`archive/history/opspro-build/car_start_positions.csv`](../../archive/history/opspro-build/car_start_positions.csv): 99 cars from the repository, with type, length, weight, built date, colour, out-of-service flag, STS status and location, the Operations Pro start track, the method and the load.
+[`archive/history/opspro-build/car_start_positions.csv`](../../opspro-build/car_start_positions.csv): 99 cars from the repository, with type, length, weight, built date, colour, out-of-service flag, STS status and location, the Operations Pro start track, the method and the load.
 
 - `place`: `add_car` on the track, then `update_car` with the load when it is not E.
 - `deliver`: `add_car` on the interchange of that side (Scully Interchange for McKees Rocks and the island, Demmler Interchange for McKeesport), set the load, then `ops_deliver_car` to the start track so the schedule runs and the car gets its next load and final destination, as Set Car would. The STS load is kept where a receive line exists for it; otherwise the car is delivered empty (D29).

@@ -2,7 +2,7 @@
 
 Status: proposed (owner asked for the plan 2026-11-29 00:30; not started, no date set)
 
-Two tools would gain from small layouts with known answers: the `schematic-maps` solver, which times out on its largest sample, and the signal twin, which today can test only HART's own tables. The owner ruled that no new AnyRail files are made: every fixture is cut from plans we already have. It follows [future directions](future-directions.md) C (the AnyRail tool) and B (the signal twin).
+Two tools would gain from small layouts with known answers: the `schematic-maps` solver, which times out on its largest sample, and the signal twin, which today can test only HART's own tables. The owner ruled that no new AnyRail files are made: every fixture is cut from plans we already have. It follows [future directions](../../archive/history/wiki/projects/future-directions.md) C (the AnyRail tool) and B (the signal twin).
 
 ## What we have
 

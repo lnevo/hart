@@ -52,7 +52,7 @@ An architecture review found the flag stopped only agent commands, so a deploy r
 The owner (2026-11-28) allows two jobs to command turnouts, an exception to the rule in `AGENTS.md` that field turnouts are the owner's:
 
 - **Speed-matching runs:** a running speed-matching job may line the switches its route needs, so the owner no longer lines them by hand.
-- **The AI dispatcher, stage 4** ([future directions](../projects/future-directions.md), plan F): it may line routes once stages 1 to 3 have proven out.
+- **The AI dispatcher, stage 4** ([future directions](../../archive/history/wiki/projects/future-directions.md), plan F): it may line routes once stages 1 to 3 have proven out.
 
 Scope and conditions, each time a turnout is commanded:
 
