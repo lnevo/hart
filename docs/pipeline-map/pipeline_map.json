@@ -7117,6 +7117,24 @@
    "desc": "The status entries, one file each (ADR-038); make status builds wiki/STATUS.md from them.",
    "path": "wiki/status",
    "gen": "agent-docs"
+  },
+  {
+   "id": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "sts_snapshot.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "ops",
+   "desc": "make sts-snapshot: GET-only pull of the live STS (locations, shipments, commodities, car codes, stations, jobs, pickup criteria, settings) through the sts-helpers client and sync_hart_seed_config.py's readers; make sts-compare: the snapshot against sts_locations.csv and sts_shipments.csv.",
+   "path": "ops/hart-ops/sts/sts_snapshot.py"
+  },
+  {
+   "id": "ops/hart-ops/data/sts_snapshot",
+   "label": "sts_snapshot/",
+   "kind": "output",
+   "status": "live",
+   "domain": "ops",
+   "desc": "Built snapshot of the live STS, one JSON file per kind and meta.json; never edited by hand.",
+   "path": "ops/hart-ops/data/sts_snapshot"
   }
  ],
  "edges": [
@@ -16514,6 +16532,26 @@
    "label": "points to",
    "gen": "agent-docs",
    "side": "pointer"
+  },
+  {
+   "from": "ext:sts-live",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "pull: GET only"
+  },
+  {
+   "from": "external/sts-helpers",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "lib/sts_api.py, sync_hart_seed_config.py readers"
+  },
+  {
+   "from": "ops/hart-ops/sts/sts_snapshot.py",
+   "to": "ops/hart-ops/data/sts_snapshot",
+   "label": "pull"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_snapshot",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "compare"
   }
  ]
 }
