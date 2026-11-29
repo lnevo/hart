@@ -1,6 +1,6 @@
 # Data review: the plan (2026-11-28)
 
-Status: active (approved by the owner 2026-11-28 23:50). The owner answered Morning list 1 to 12 and R3's history on 2026-11-29 (rulings 19 to 31). Left: R2a's merge, UAT and Pi update (ruling 19); R3's history load (31); R8's desk rebuild and panel approval with CK1's blank engine (22), `make twin` (24) and the Plane CP sign (28); the hidden bumper mast naming proposal (27); R11's build (25); the site deploy (26); the twin follow-up lane (20); R4, R7a, R7b; Morning list 13 to 20 wait for the owner.
+Status: active (approved by the owner 2026-11-28 23:50). Lanes done except R7b stage 2 (in review). Waits on the owner: the deploys to the layout hosts (Morning list 13), the push tool's UAT step and live apply (15, 16, 17), and the data gates (14, 18, 21 to 26).
 Claimed: agent/claude/dr-coord-3, /Users/lnevo/hart/.claude/worktrees/dr-coord-3, since 2026-11-29 01:09
 Coordinator: hart-40 (lands), coordinator 3 (lanes), since 2026-11-29 01:10
 Dashboard: https://claude.ai/artifact/2ghcQC2z524EsodeCr7FSz
@@ -107,7 +107,7 @@ Side job: `archive-researcher` checks Aristech's eras and sources (and the other
 
 ## Morning list
 
-1. **R2a STS API routes to UAT, then the Pi.** The new routes (location PATCH and retire, shipment retire, commodity POST/PATCH, station PATCH) pass the sandbox overnight and wait in sts-docker #23 (head `3f8129cc`: the review fixes and ruling 18, so all six routes are admin-only; `tests/api` 163 OK on the sandbox; no test of the retire race itself). Look at: the `sts-docker` PR and its sandbox test log; then UAT at `localhost:8980`. Choose: (a) merge, refresh UAT, try one location PATCH there, then `pi_sts_update.sh` after a Pi backup (recommended); (b) UAT only today, the Pi after a session; (c) hold the routes. **Answer: (a), ruling 19.**
+1. **R2a STS API routes to UAT, then the Pi.** The new routes (location PATCH and retire, shipment retire, commodity POST/PATCH, station PATCH) pass the sandbox overnight and wait in sts-docker #23 (head `3f8129cc`: the review fixes and ruling 18, so all six routes are admin-only; `tests/api` 163 OK on the sandbox; no test of the retire race itself). Look at: the `sts-docker` PR and its sandbox test log; then UAT at `localhost:8980`. Choose: (a) merge, refresh UAT, try one location PATCH there, then `pi_sts_update.sh` after a Pi backup (recommended); (b) UAT only today, the Pi after a session; (c) hold the routes. **Answer: (a), ruling 19.** Done 2026-11-29 02:20 to 02:40: see Done and skipped overnight.
 2. **hart-55's signal twin follow-ups** ([future-directions](future-directions.md), B "Left": the 228RA/230LA to 224LA pairs that stay at Stop, the sensor reply check in `DeviceSetter.sensor`, folding `all_block_sensors` into `run_twin.py`). Look at: that section. Choose: (a) start the read-only twin probe for the two 224LA pairs next, the rest after (recommended); (b) all three as one lane after the data review; (c) park them. **Answer: (b), ruling 20.**
 3. **The 1x3/1x2 cut list for `docs/benchwork/main_level/`** (hart-55's offer). Choose: (a) yes, make it from the benchwork files now (recommended); (b) later, with the next benchwork session; (c) no. **Answer: (c), ruling 21.**
 4. **CK1's engine (R6).** Ruling 9 says CK1's `engine` stays blank; `trains.csv` had 9602, now `BO 9602`, which keeps the CATS train list and both desks unchanged. Look at: `ops/hart-ops/data/trains.csv` in R6's PR. Choose: (a) keep `BO 9602` now and blank it with R8's desk rebuild, which you approve anyway (recommended); (b) blank it now and rebuild the desk header and both desks; (c) keep `BO 9602` and amend ruling 9. **Answer: (a), ruling 22.**
@@ -127,6 +127,54 @@ Side job: `archive-researcher` checks Aristech's eras and sources (and the other
 18. **R3's gates (#1483; full rows in its PR body).** (1) Accurate names: (a) keep the current name values (recommended); (b) prototype names; (c) only Aristech. (2) The operator sheet's industry pages: (a) print `sts_name` until STS is redone (recommended); (b) the accurate name in R4. (3) The 36 history rows (19 verified, 10 STS only, 7 unverified): answered by ruling 31. (4) Ferrellgas line 2 names the founder's son (already on the site through `crew.json`): (a) keep it word for word and let R4 choose (recommended); (b) R4 prints it without the name. Open: (1), (2) and (4).
 19. **Follow-up found in R2b's review (plausible, not proven).** A blank `consignment_id` in `sts_shipments.csv` would make `apply` ask for the same no-op PATCH on every run; none is blank today. Open; no owner choice needed unless it is to be fixed now.
 20. **Skipped checks.** The review findings of R2, R8 and R0b #1481 were checked by their own agents, not `finding-verifier`; the lane agents of R2, R8 and R9 had no Agent tool, so their reviews were self-checked (R8 had a separate high review from a coordinator; R9's runner used verifiers). `test_check_stamps` failed on remote runs for R9 and R2 while main moved during the run (looks flaky, not proven); GitHub's check gated both. Recorded; nothing to choose.
+
+21. **R3b's history rows (#1489; recommended first).** Choose, per row: Kosmos strike row era 1982-2020 (recommended), split 1982-1984 and 1984-2020, or 1984-2020. Stucki Stellex row: 2025 yes (recommended), 2025 unverified, or a year you give. Kosmos 1957-1984 row: yes (recommended) or unverified (buyer Flintkote per Wikipedia only). Aristech line 3 (sheet cast from 1969): keep unverified (recommended) or sts only. The review changed two rows: the Stucki Stellex row is stored as `sts only` (2025), since the research's `yes-weak` is not a value the file allows and `yes` would print on the public site; the Kosmos owner-chain row now starts 1984, as the research gives. Change either if you want. Open.
+22. **R4's crew sheet (recommended first).** (1) The operator sheet's industry title prints `sts_name` under the logo (recommended) or the logo only. (2) Coke customer names: as STS prints them (recommended), or fix them in `sts_locations.csv` and push with R2b's tool. (3) Spot cars come from `spot_assignments.csv` (recommended) or from STS car codes. (4) The site deploy and the printed sheet go with the next site deploy (recommended) or hold. Notes: Ferrellgas prints no history (no verified row); Shenango prints two near-duplicate rows (lines 4 and 6); Demmler drops Calgon Corp (interchange only). Open.
+23. **MR's inventory status after a print.** Choose: (a) `record_printed` recomputes `short_*` and status by the file's rule (recommended); (b) keep `printed` with stale `short_*`. Road names: Railroad Museum of Long Island and Railroad Museum of Pennsylvania (recommended), or names you give. Open.
+24. **R11's wiring README (#1485).** `docs/wiring/README.md` has the wrong head count for 6LB, 8RA, 24L, 34R and 38LA (plans T and B; `masts.csv` has one) and 40LB (plans one; has two); masts 67 and 68 have no node; 2R and 6R on C4 have no README row. Choose: (a) a data lane aligns the README's head tables with `masts.csv` (recommended); (b) the pages keep showing `-` with a note. Open.
+25. **R7b's `cars.py add` values.** `add` writes `match_confidence=questionnaire` (and intake `crop_status=review`), which the car master's rules reject. Choose: (a) add `questionnaire` to `MATCH_CONFIDENCE` and the `image_metadata.columns.csv` enum (recommended); (b) have `add` write `intake`. Until settled, intake rows do not pass `read_cars`' check (`cars.py` reads them unchecked). Open.
+26. **R12's bumper-mast scheme (#1488), A, B or C.** The owner chose to decide later. Open.
+
+### Done and skipped overnight
+
+- Done (2026-11-29 02:20 to 02:40, ruling 19): sts-docker #23 merged (`f6e0fde`). UAT refreshed from the Pi dump of 02:24 (the Mac db folder moved aside to `db.aside-20261129-0233` for the ck1 landmine; the old Mac data dumped to `backups/mac_uat_before_r2a_20261129.sql.gz`). The push tool's `diff` on UAT came back empty. One admin location PATCH was tried on UAT and reverted. `pi_sts_update.sh` ran at 02:36: live health ok, routes present, 116 locations and 72 shipments unchanged. UAT stopped; submodule bump #1487.
+- Done: hart-55 #1473 (224LA twin fix) merged `fd62f6ed`, main green. `make twin` for #1469 on main showed 14 fails, all 228RA/230LA to 224LA (the fault #1473 fixes), nothing else (report `.cache/hart/twin/2026-11-29-022520/`); the next full `make twin` on main should show 0 failures.
+- Skipped: the sts-docker browser CI failed on a Chrome console error on image pages R2a did not touch (the API job passed on rerun).
+- Skipped: R8's review findings were checked by its agent, not `finding-verifier`; the same holds for R2's, R0b #1481's and R9's lane agents (see 20).
+
+### Follow-up lanes
+
+- Tests under `ops/hart-ops` (R0): `tools/ci/data_tests.py` runs tests with `sys.executable`, but they need the ops venv (numpy, docx). MR's `make ready` failed on it; the coordinator ran it with the venv on PATH. Fix: run them with `ops/hart-ops/.venv/bin/python`.
+- R11 hardening (review, plausible): `build_lcos_node_pages.py` could stop with KeyError or IndexError on a mast type missing from `APPEARANCE`, a mast with more heads than its type, or a field head with under 3 lamps. None occurs in today's data; clear errors would harden it.
+- R4: stage 2 (archive WB-001); `industry_facts.py` to use the R7a readers; `industry_notes.csv` is now read only by `check_data` (archive it).
+- R4 hardening (review, plausible): a check that every `sheet_order` industry has a `crew.json` spotsheet entry; require `served` in `crew_schema`; `industry_facts.spots()` on two locations with one usage.
+- R4b leftovers: `industries.csv` `waybill_order` has no script reader now (only a test checks it; dropping the column changes R3's master); `check_stamps.py` `BY_KIND['unit-hartlib']` still has a `waybill_*` pattern matching no live file; `card_template_docx.bottom_rule` has no caller but its own test.
+- Twin: the other two twin follow-ups (the `DeviceSetter.sensor` reply check, folding `all_block_sensors` into `run_twin.py`) are one lane after the data review (ruling 20).
+
+## Lessons from the run
+
+Kept at the owner's request (2026-11-29).
+
+What kept bulk out of the main session's context:
+
+- Lane work, reviews (a general-purpose agent running `/code-review` plus one `finding-verifier` per finding), remote logs and test output stayed in agents; the main session saw reports.
+- Dashboard writes and master-page refreshes went to one-pass Sonnet stewards. One master refresh done in the main session cost tens of thousands of tokens of file listings; a steward pass cost one line.
+- Brief files in the scratchpad (lane rules, steward brief, the owner's answers) were written once; each new agent's brief was one line.
+- Background waits (`make land-wait`, `make ready`, `make twin`, a detached sampler) reported only results.
+
+What did not work:
+
+- Rotating coordinator subagents lasted 35, 30 and 3 minutes, because an agent's run ends once it only waits on its children. Their lanes then reported to the main session, which became the coordinator from 01:15. Most of the main session's context went to coordination: reports, merging main into branches, resolving union-merged `hand_tables.csv` rows, and running `make ready` with the ops venv.
+- Long reports (40 to 80 lines), many sent twice (message plus hand-back), and repeated "waiting on background work" notices.
+- Tool limits found mid-run, each costing a round trip: subagents cannot land, `git merge`, write dashboard rows (`dash_rows.py`) or set PATH; `schematic-builder`, `data-lane` and `tool-fixer` have no Agent tool, so they cannot launch reviewers or `finding-verifier`.
+- Two reporting errors: a status read from another PR's queue line (R0 reported landed when it had failed its check), and the session clock four hours off.
+
+Changes for the next run:
+
+1. Lane briefs cap the report at 10 lines, through one channel (the hand-back), with details in a scratchpad file.
+2. Coordination runs in a session, not a subagent, so it can land and merge; the main session only supervises.
+3. Tool fixes: `tools/ci/data_tests.py` runs `ops/hart-ops` tests with the ops venv; a merge rule for `tools/audit/hand_tables.csv` that combines two lanes' raises of one row instead of keeping both lines (union); the subagent guard fix hart-99 is landing (loop variables, `cd && VAR=`).
+4. Report a land only from its own result (`make land-wait` exit, `gh pr view` state); check the clock (`date +%H:%M`) at every status line.
 
 ## Hand-offs
 

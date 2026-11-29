@@ -34,7 +34,7 @@ from engine_lookup import (
 BASE = car_paths.ROOT
 DATA = car_paths.DATA
 OUTPUT_DIR = car_paths.OUTPUT_DIR
-METADATA_CSV = DATA / "image_metadata.csv"
+METADATA_CSV = operations.CARS_CSV
 ROSTER_XML = DATA / "OperationsCarRoster.xml"
 OUTPUT = OUTPUT_DIR / "HART_All_Car_Cards.docx"
 CARDS_PER_PAGE = card_template_sheet.CARDS_PER_PAGE

@@ -2,7 +2,10 @@
 only: unit-guards may not read ops/ or www/ (check_stamps.BY_KIND); the train-symbols step checks the repo."""
 from __future__ import annotations
 
+import contextlib
+import io
 import sys
+import tempfile
 import unittest
 from unittest import mock
 import xml.etree.ElementTree as ET
@@ -83,6 +86,25 @@ class CheckTrainSymbols(unittest.TestCase):
                                                                     rec("STG-X", "", "", ""))))
         self.assertEqual(C.header_problems(TRAINS, ET.fromstring("<DOC/>")),
                          [f"{C.HEADER.relative_to(ROOT)}: no TRAINSTORE/TRAINDATA"])
+
+
+class Main(unittest.TestCase):
+    def test_a_master_row_out_of_shape_is_one_line_and_exit_1(self) -> None:
+        """read_trains stops on a repeated symbol: main prints it as one FAIL line, no traceback (R7b review)."""
+        bad = C.operations.OpsDataError("trains.csv:3: train D749 is listed twice")
+        out = io.StringIO()
+        with mock.patch.object(C.operations, "read_trains", side_effect=bad), contextlib.redirect_stdout(out):
+            self.assertEqual(C.main(), 1)
+        self.assertEqual(out.getvalue(), f"FAIL     check_train_symbols: {bad}\n")
+
+    def test_a_master_without_the_opspro_name_column_stops(self) -> None:
+        """read_master needs engine, font and opspro_name: a renamed column stops, not every name read as ""."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "trains.csv"
+            path.write_text("train_symbol,train_name,road_name,card_number,engine,font,on_desks\n"
+                            "D749,D749,CSX,1,1993,East,yes\n", encoding="utf-8")
+            with self.assertRaisesRegex(C.operations.OpsDataError, "opspro_name"):
+                C.read_master(path)
 
 
 if __name__ == "__main__":

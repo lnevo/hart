@@ -19,7 +19,7 @@ from roster_id import manifest_car_id, road_code
 BASE = Path(__file__).resolve().parent.parent  # Car Cards project root (scripts live in card_pipeline/)
 DATA = BASE / "data"
 SOURCE_ROSTER = DATA / "OperationsCarRoster.xml"
-MANIFEST_CSV = DATA / "image_metadata.csv"
+MANIFEST_CSV = operations.CARS_CSV
 OUTPUT_ROSTER = DATA / "HART_MergedCarRoster.xml"
 
 JMRI_COLORS = [
