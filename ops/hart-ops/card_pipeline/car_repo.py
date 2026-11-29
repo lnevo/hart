@@ -73,7 +73,7 @@ def today() -> str:
 def read_rows() -> tuple[list[CarRow], list[str]]:
     """The car master's rows and header as the file gives them: write_rows writes them back, and the hartlib reader
     strips cells (some ocr_text cells end in a space). No read_cars check: intake writes rows its rules do not take
-    yet (crop_status review, match_confidence questionnaire), and every command must still read them."""
+    yet (crop_status review), and every command must still read them."""
     with METADATA.open(newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh)
         return cast("list[CarRow]", list(reader)), list(reader.fieldnames or [])

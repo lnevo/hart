@@ -13,7 +13,7 @@ this node and remote 8 + B-1 on another.
 
 ## Node C13
 
-4 masts, 6 heads: 0 wired, 5 planned. Order: by plant (switch), then mast, top head first.
+4 masts, 6 heads: 0 wired, 6 planned. Order: by plant (switch), then mast, top head first.
 
 ### Mast 8LA, head T
 
@@ -135,10 +135,10 @@ Head 8RA (`IH:HART:C1:8RA`), one-searchlight, faces Track Scale into OS Switch 7
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - | no row for this head in wiring.csv or README.md; README.md plans Mast 8RA on C13 as head T, head B |
-| Port A (Stop) | - | as LCOS signal |
-| Port B (Approach) | - | as LCOS signal |
-| Port C (Clear) | - | as LCOS signal |
+| LCOS signal | plan: 0 (UID 32, packed IH1332) | plan: README.md |
+| Port A (Stop) | plan: 0 (C13-OU1-1) | plan: README.md |
+| Port B (Approach) | plan: 1 (C13-OU1-2) | plan: README.md |
+| Port C (Clear) | plan: 2 (C13-OU1-3) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 

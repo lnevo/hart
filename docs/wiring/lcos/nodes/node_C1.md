@@ -13,7 +13,7 @@ this node and remote 8 + B-1 on another.
 
 ## Node C1
 
-4 masts, 6 heads: 0 wired, 5 planned. Order: by plant (switch), then mast, top head first.
+4 masts, 6 heads: 0 wired, 6 planned. Order: by plant (switch), then mast, top head first.
 
 ### Mast 36RA, head T
 
@@ -171,10 +171,10 @@ Head 38LA (`IH:HART:C1:38LA`), one-searchlight, faces Track Helix Inner into OS 
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - | no row for this head in wiring.csv or README.md; README.md plans Mast 38LA on C1 as head T, head B |
-| Port A (Stop) | - | as LCOS signal |
-| Port B (Approach) | - | as LCOS signal |
-| Port C (Clear) | - | as LCOS signal |
+| LCOS signal | plan: 7 (UID 39, packed IH139) | plan: README.md |
+| Port A (Stop) | plan: 24 (C1-OU4-1) | plan: README.md |
+| Port B (Approach) | plan: 25 (C1-OU4-2) | plan: README.md |
+| Port C (Clear) | plan: 26 (C1-OU4-3) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 

@@ -13,7 +13,7 @@ this node and remote 8 + B-1 on another.
 
 ## Node C4
 
-7 masts, 9 heads: 1 wired, 5 planned. Order: by plant (switch), then mast, top head first.
+7 masts, 9 heads: 1 wired, 6 planned. Order: by plant (switch), then mast, top head first.
 
 ### Mast 2L, head T
 
@@ -97,10 +97,10 @@ Head 2R (`IH:HART:C1:2R`), one-searchlight, faces Track Brick-Plane into OS Swit
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - | no row for this head in wiring.csv or README.md |
-| Port A (Stop) | - | as LCOS signal |
-| Port B (Approach) | - | as LCOS signal |
-| Port C (Clear) | - | as LCOS signal |
+| LCOS signal | plan: 1 (UID 33, packed IH433) | plan: README.md |
+| Port A (Stop) | plan: 11 (C4-OU2-4) | plan: README.md |
+| Port B (Approach) | plan: 12 (C4-OU2-5) | plan: README.md |
+| Port C (Clear) | plan: 13 (C4-OU2-6) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 
@@ -279,7 +279,7 @@ Head 6R Top (`IH:HART:C1:6R_Top`), two-searchlight, faces Track Brick-Plane into
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - | no row for this head in wiring.csv or README.md |
+| LCOS signal | - | not wired; README.md lists it on C4 as not placed (no free pins yet) |
 | Port A (Stop) | - | as LCOS signal |
 | Port B (Approach) | - | as LCOS signal |
 | Port C (Clear) | - | as LCOS signal |
@@ -315,7 +315,7 @@ Head 6R Bottom (`IH:HART:C1:6R_Bottom`), two-searchlight, faces Track Brick-Plan
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - | no row for this head in wiring.csv or README.md |
+| LCOS signal | - | not wired; README.md lists it on C4 as not placed (no free pins yet) |
 | Port A (Stop) | - | as LCOS signal |
 | Port B (Approach) | - | as LCOS signal |
 | Port C (Clear) | - | as LCOS signal |

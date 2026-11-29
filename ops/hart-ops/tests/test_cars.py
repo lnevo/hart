@@ -364,8 +364,8 @@ class PublishStsFailureTests(unittest.TestCase):
 
 
 class MidIntakeRowTests(unittest.TestCase):
-    """Rows the pipeline writes before they meet read_cars' rules (cars.py add's questionnaire row, an intake crop
-    to review) read back in every command: car_repo.read_rows and the card build take them."""
+    """Rows the pipeline writes mid intake (cars.py add's questionnaire row, an intake crop to review, which
+    read_cars' rules do not take yet) read back in every command: car_repo.read_rows and the card build take them."""
 
     def test_rows_mid_intake_read_back(self):
         from hartlib import operations

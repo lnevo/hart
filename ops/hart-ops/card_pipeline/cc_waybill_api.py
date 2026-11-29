@@ -175,8 +175,29 @@ def print_list(rows: Sequence[ToPrint]) -> list[str]:
     return [row.code for row in rows for _ in range(row.pairs)]
 
 
+# The inventory's columns its rule derives from on_hand_pairs and the two needs (inventory_rule)
+RULE_COLUMNS = ("need_through_s5", "need_peak_s1_s20", "short_through_s5", "short_peak_s20", "status")
+
+
+def inventory_rule(on_hand: int, need_s5: int, need_peak: int) -> tuple[int, int, str]:
+    """(short_through_s5, short_peak_s20, status) of an inventory row: the pairs still short of each need, and
+    not_printed with none on hand, fully_covered_s20 at the peak need, ok_s5_short_later at the Session 5 need,
+    else short_s5."""
+    if on_hand == 0:
+        status = "not_printed"
+    elif on_hand >= need_peak:
+        status = "fully_covered_s20"
+    elif on_hand >= need_s5:
+        status = "ok_s5_short_later"
+    else:
+        status = "short_s5"
+    return max(0, need_s5 - on_hand), max(0, need_peak - on_hand), status
+
+
 def record_printed(codes: Iterable[str], path: Path = INVENTORY) -> None:
-    """Add one on-hand pair per printed code to the inventory; a not_printed status becomes printed.
+    """Add one on-hand pair per printed code to the inventory. In a file with the rule's columns (RULE_COLUMNS) a
+    printed row's short_* and status are recomputed by inventory_rule; in one without them a not_printed status
+    becomes printed.
 
     The new file goes to a temp file beside it and replaces it only once every row is written.
     """
@@ -196,12 +217,17 @@ def record_printed(codes: Iterable[str], path: Path = INVENTORY) -> None:
     missing = sorted(set(printed) - {r["shipment_code"] for r in rows})
     if missing:
         raise CardPipelineError(f"{path} has no row for {', '.join(missing)}: add it before recording a print")
+    ruled = all(c in fields for c in RULE_COLUMNS)
     before = sum(_pairs(r, path) for r in rows)
     for row in rows:
         n = printed.get(row["shipment_code"], 0)
         if n:
             row["on_hand_pairs"] = str(_pairs(row, path) + n)
-            if row.get("status") == "not_printed":
+            if ruled:
+                s5, peak, status = inventory_rule(_pairs(row, path), _pairs(row, path, "need_through_s5"),
+                                                  _pairs(row, path, "need_peak_s1_s20"))
+                row["short_through_s5"], row["short_peak_s20"], row["status"] = str(s5), str(peak), status
+            elif row.get("status") == "not_printed":
                 row["status"] = "printed"
     after = sum(_pairs(r, path) for r in rows)
     if after - before != sum(printed.values()):
@@ -218,8 +244,8 @@ def record_printed(codes: Iterable[str], path: Path = INVENTORY) -> None:
         raise CardPipelineError(f"cannot write the waybill inventory {path}: {exc}") from exc
 
 
-def _pairs(row: Mapping[str, Any], path: Path) -> int:
+def _pairs(row: Mapping[str, Any], path: Path, column: str = "on_hand_pairs") -> int:
     try:
-        return int(row["on_hand_pairs"] or 0)
+        return int(row[column] or 0)
     except ValueError as exc:
-        raise CardPipelineError(f"{path}: {row['shipment_code']} has on_hand_pairs {row['on_hand_pairs']!r}") from exc
+        raise CardPipelineError(f"{path}: {row['shipment_code']} has {column} {row[column]!r}") from exc

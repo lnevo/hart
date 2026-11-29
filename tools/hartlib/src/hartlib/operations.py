@@ -338,7 +338,7 @@ CAR_COLUMNS = ["source_image", "cropped_image", "ocr_zoom_image", "crop_status",
                "ocr_text", "match_confidence", "notes", "out_of_service"]
 CAR_WHOLE = ("capy_lbs", "ld_lmt_lbs", "lt_wt_lbs")
 CAR_REAL = ("roster_length_ft", "roster_weight_oz", "roster_weight_tons")
-MATCH_CONFIDENCE = ("visual_review", "operations-pro", "intake")
+MATCH_CONFIDENCE = ("visual_review", "operations-pro", "intake", "questionnaire")
 CAR_QUEUE_COLUMNS = ["roster_id", "reason", "queued", "card_built", "card_printed", "sts", "ops"]
 LOCO_QUEUE_COLUMNS = ["roster_id", "queued", "published", "card_built", "card_printed", "jmri_roster", "cs105",
                       "traininfo"]
@@ -434,8 +434,8 @@ def read_cars(path: Path = CARS_CSV) -> list[Car]:
 def read_car_rows(path: Path = CARS_CSV, check: bool = True) -> list[dict[str, str]]:
     """The rows of image_metadata.csv as text ({column of CAR_COLUMNS: its cell, stripped}), in file order, for a
     caller that edits rows and writes the file back. `check`: read_cars' rules hold (it stops where read_cars does);
-    False for the card pipeline, whose intake writes rows those rules do not take yet (crop_status review, a
-    match_confidence of questionnaire) and must read them back."""
+    False for the card pipeline, whose intake writes rows those rules do not take yet (crop_status review) and must
+    read them back."""
     if check:
         read_cars(path)
     return [{c: row[c] for c in CAR_COLUMNS} for _, row in _rows(path, CAR_COLUMNS)]
