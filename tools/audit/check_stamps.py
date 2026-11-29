@@ -163,7 +163,8 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     "unit-hartlib": (*CODE, "**/*.py", "ops/hart-ops/data/roads.csv", "ops/hart-ops/data/loco_models.csv",
                      "ops/hart-ops/data/HART_Spot_Waybills.csv", "ops/hart-ops/data/waybill_*.csv"),
     "unit-mimic": CODE,
-    "unit-cats": CODE,
+    # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
+    "unit-cats": (*CODE, "ops/hart-ops/card_pipeline/**/*"),
     "unit-jmri-scripts": CODE,
     "unit-jmri": CODE,
     "unit-hosts": CODE,
@@ -181,9 +182,11 @@ RETIRED = ("static", "panels")
 # (hartlib.hand_tables.master_files). tests/test_unit_declarations.py checks each list against its source.
 SIDECAR_MASTERS = ("docs/data/prototype_tracks.csv",
                    "docs/wiring/lcos/lcos_signal_logic.csv", "docs/wiring/lcos/lcos_signal_plan_notes.csv",
-                   "ops/hart-ops/data/HART_Spot_Waybills.csv", "ops/hart-ops/data/industries.csv",
+                   "ops/hart-ops/data/HART_Spot_Waybills.csv", "ops/hart-ops/data/car_queue.csv",
+                   "ops/hart-ops/data/image_metadata.csv", "ops/hart-ops/data/industries.csv",
                    "ops/hart-ops/data/industry_history.csv", "ops/hart-ops/data/industry_notes.csv",
-                   "ops/hart-ops/data/loco_models.csv", "ops/hart-ops/data/locos.csv", "ops/hart-ops/data/roads.csv",
+                   "ops/hart-ops/data/loco_models.csv", "ops/hart-ops/data/loco_queue.csv",
+                   "ops/hart-ops/data/locos.csv", "ops/hart-ops/data/roads.csv",
                    "ops/hart-ops/data/spot_assignments.csv", "ops/hart-ops/data/spot_usages.csv",
                    "ops/hart-ops/data/sts_jobs.csv", "ops/hart-ops/data/sts_locations.csv",
                    "ops/hart-ops/data/sts_shipments.csv", "ops/hart-ops/data/sts_stations.csv",

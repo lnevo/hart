@@ -769,8 +769,11 @@ inputs = [
   { path = "ops/hart-ops/data/industries.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/spot_assignments.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/HART_Spot_Waybills.csv", label = "rules", side = "check" },
-  { path = "ops/hart-ops/data/locos.csv", label = "rules", side = "check" },
+  { path = "ops/hart-ops/data/locos.csv", label = "rules; trains.csv engine and loco_queue.csv refer to it", side = "check" },
   { path = "ops/hart-ops/data/roads.csv", label = "rules; locos.csv and trains.csv road_name refer to it", side = "check" },
+  { path = "ops/hart-ops/data/image_metadata.csv", label = "rules; car_queue.csv refers to it", side = "check" },
+  { path = "ops/hart-ops/data/car_queue.csv", label = "rules", side = "check" },
+  { path = "ops/hart-ops/data/loco_queue.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/loco_models.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/industry_history.csv", label = "rules; refers to industries.csv", side = "check" },
   { path = "ops/hart-ops/data/industry_notes.csv", label = "rules; refers to industries.csv", side = "check" },
@@ -882,11 +885,12 @@ cmd = ["python3", "tools/ops/check_fleet_gallery.py"]
 git = ["head", "base"]
 domain = "website"
 label = "check_fleet_gallery.py"
-desc = "Checks the public rolling-stock gallery fleet-gallery.json against the car master image_metadata.csv and the loco master locos.csv: each item is a master row with its number and type, album counts match, and every photographed row is shown (ADR-039)."
+desc = "Checks the public rolling-stock gallery fleet-gallery.json against the car master image_metadata.csv and the loco master locos.csv: each item is a master row with its number and type, album counts match, and every photographed row is shown (ADR-039); and that each car's roster_road is roads.csv's code for its painted marks."
 inputs = [
   { path = "www/data/fleet-gallery.json", label = "copy", side = "check" },
   { path = "ops/hart-ops/data/image_metadata.csv", label = "car master", side = "check" },
   { path = "ops/hart-ops/data/locos.csv", label = "loco master", side = "check" },
+  { path = "ops/hart-ops/data/roads.csv", label = "car roads", side = "check" },
 ]
 
 # archive.json and the lineage charts against the archive catalogue (ADR-039 lane L6).
