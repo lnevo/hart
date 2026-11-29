@@ -2,12 +2,12 @@
 
 Overview for clubs of how the Neville Island USS CTC lever machine was built in JMRI; the machine is now parked and the CATS desks are the live dispatcher desks.
 
-Status: historical (2026-11-17). The USS machine is parked; the live desks are generated CATS desks ([`HART_DIGICON_SYSTEM.md`](HART_DIGICON_SYSTEM.md), [`docs/parked/UNPARK.md`](../parked/UNPARK.md)).
+Status: historical (2026-11-17). The USS machine is parked; the live desks are generated CATS desks ([`HART_DIGICON_SYSTEM.md`](../../../../docs/ctc/HART_DIGICON_SYSTEM.md), [`docs/parked/UNPARK.md`](../../../../docs/parked/UNPARK.md)).
 
 Short overview for clubs and operators asking how the Neville Island (HART) CTC
 machine was implemented. For day-to-day dispatching, see
-[`DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md). For the separate CATS Digicon panel,
-see [`docs/ctc/HART_DIGICON_SYSTEM.md`](HART_DIGICON_SYSTEM.md).
+[`DISPATCHER_GUIDE.md`](../../../../jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md). For the separate CATS Digicon panel,
+see [`docs/ctc/HART_DIGICON_SYSTEM.md`](../../../../docs/ctc/HART_DIGICON_SYSTEM.md).
 
 **Parked:** the USS CTC machine described here is parked since the helix-join release (November 2026): not in the active panel; data kept in `jmri/layouts/hart/parked/`. The CATS desks are the only dispatcher desks. This document keeps the history of how the machine was built.
 

@@ -90,4 +90,4 @@ make desks   # the live desks (generated)
 python3 cats/scripts/cats_inspect.py grid cats/panels/HART_CTC.xml   # inspect any panel
 ```
 
-Cell map: [`DIGICON_SCHEMATIC.md`](DIGICON_SCHEMATIC.md).
+Cell map: [`DIGICON_SCHEMATIC.md`](../../archive/history/docs/ctc/DIGICON_SCHEMATIC.md).

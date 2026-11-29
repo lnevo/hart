@@ -29,12 +29,9 @@ Construction records for the layout benchwork: helix, main level, staging level 
 
 Documents about the CATS Digicon CTC desks, how their signals and turnouts get their state, and the earlier USS CTC machine
 
-- [CATS_OVERLAY_REVIEW.md](ctc/CATS_OVERLAY_REVIEW.md): What the removed `cats-pts-nullguard.jar` changed, compared with the stock CATS 3.2 `cats.jar` on 2026-10-31
 - [CATS_SOURCE_PAINT.md](ctc/CATS_SOURCE_PAINT.md): Explains from the CATS source why a Digicon desk paints track or leaves it blank, and how to read the launch log when it does not
-- [DIGICON_SCHEMATIC.md](ctc/DIGICON_SCHEMATIC.md): Describes the hand-wired Digicon plant map (rows, labels, lamps, switchpoints and occupancy cuts) that the generated CATS desks replaced; kept as history
 - [DISPATCHER_GUIDE_CTC.md](ctc/DISPATCHER_GUIDE_CTC.md): Dispatcher guide for the CATS CTC desk: granting authority, lining routes, fleeting, stacking and call-on
 - [HART_DIGICON_SYSTEM.md](ctc/HART_DIGICON_SYSTEM.md): End-to-end overview of the Digicon CATS panels, how they talk to JMRI and MQTT, and how LCOS signal heads are addressed
-- [HOW_WE_BUILT_CTC.md](ctc/HOW_WE_BUILT_CTC.md): Overview for clubs of how the Neville Island USS CTC lever machine was built in JMRI; the machine is now parked and the CATS desks are the live dispatcher desks
 - [MQTT_SENSOR_STATUS_ONLY.md](ctc/MQTT_SENSOR_STATUS_ONLY.md): HART never commands field sensors over MQTT
 - [README.md](ctc/README.md): Documents about the CATS Digicon CTC desks, how their signals and turnouts get their state, and the earlier USS CTC machine
 - [SIGNAL_FACING.md](ctc/SIGNAL_FACING.md): Rules for how Digicon panel signal lamps face their blocks, and the steps for attaching a Digicon lamp to an existing JMRI MQTT mast
@@ -86,10 +83,7 @@ Source of record (ADR-010) for the published crew and dispatcher Word and PowerP
 
 - [CAMERA_CAR_ID.md](ops/CAMERA_CAR_ID.md): Proposal, not built, for reading car numbers with cameras and image comparison to report car IDs to JMRI without tags
 - [CAR_CARDS_FROM_PHOTOS_PROMPT.md](ops/CAR_CARDS_FROM_PHOTOS_PROMPT.md): You give an AI coding agent a folder of phone photos of your cars and locomotives
-- [OPSPRO_DRY_RUN.md](ops/OPSPRO_DRY_RUN.md): Report of the dry runs of the Operations Pro build on 2026-11-02, covering each train and the ordered session
 - [OPSPRO_FOLLOWUP.md](ops/OPSPRO_FOLLOWUP.md): The one list of what is still outstanding for Operations Pro after the 2026-11-02 build, for the railroad and for the plugin
-- [OPSPRO_MAPPING.md](ops/OPSPRO_MAPPING.md): Maps each STS concept to its Operations Pro equivalent and holds the build plan for the 2026-11-02 build
-- [OPSPRO_OPEN_QUESTIONS.md](ops/OPSPRO_OPEN_QUESTIONS.md): Lists the decisions taken without asking during the unattended Operations Pro build, with the reason and how to reverse each
 - [README.md](ops/README.md): Source of record (ADR-010) for the published crew and dispatcher Word and PowerPoint files, with the STS to JMRI notes and the Operations Pro build record
 - [SCHEMATIC_SPEC.md](ops/SCHEMATIC_SPEC.md): This page fixes three things: the file format of each input layer, each generation rule with how it is tested, and the golden drawings the modules must...
 - [SESSION4_PUNCH_LIST.md](ops/SESSION4_PUNCH_LIST.md): Feedback from operating session #4: the dispatcher's notes on DS-01 Rev D, the owner's punch list sheet, and the yardmaster notes
@@ -111,9 +105,6 @@ Source of record (ADR-010) for the published crew and dispatcher Word and PowerP
 
 ## report-cards
 
-Every report card score, kept for the master dashboard and the slippage check. `scores.json` holds one entry per category (project, code, data, website UX...
-
-- [README.md](report-cards/README.md): Every report card score, kept for the master dashboard and the slippage check. `scores.json` holds one entry per category (project, code, data, website UX...
 - Other files: [scores.json](report-cards/scores.json)
 
 ## website
