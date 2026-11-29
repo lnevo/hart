@@ -149,7 +149,7 @@ NOTE = ("Built from ops/hart-ops/data/crew.json, industries.csv, industry_histor
         "ops/hart-ops/publications/build_crew_json.py (ADR-039). Edit those, then rebuild; never edit this file.")
 
 
-def site_view(master: dict, industries: dict[str, dict[str, str]], schematic: tuple[str, str]) -> dict:
+def site_view(master: dict, industries: dict[str, dict], schematic: tuple[str, str]) -> dict:
     """The content of www/data/crew.json. schematic is (revision, effective) from the title block."""
     m = _drop_docx(master)
     out: dict = {"_note": NOTE}

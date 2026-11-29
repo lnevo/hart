@@ -363,5 +363,41 @@ class PublishStsFailureTests(unittest.TestCase):
         self.assertIsInstance(ctx.exception.__cause__, cars.CardPipelineError)
 
 
+class MidIntakeRowTests(unittest.TestCase):
+    """Rows the pipeline writes before they meet read_cars' rules (cars.py add's questionnaire row, an intake crop
+    to review) read back in every command: car_repo.read_rows and the card build take them."""
+
+    def test_rows_mid_intake_read_back(self):
+        from hartlib import operations
+        cols = operations.CAR_COLUMNS
+        added = dict.fromkeys(cols, "") | {"reporting_marks": "NW", "road_number": "99999", "car_type": "Boxcar",
+                                           "roster_id": "NW99999", "roster_road": "NW",
+                                           "match_confidence": "questionnaire"}
+        cropped = dict.fromkeys(cols, "") | {"source_image": "IMG_1.png", "crop_status": "review",
+                                             "reporting_marks": "PRR", "road_number": "1", "car_type": "Flatcar",
+                                             "match_confidence": "intake"}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "image_metadata.csv"
+            path.write_text(",".join(cols) + "\n" + "".join(",".join(r[c] for c in cols) + "\n"
+                                                           for r in (added, cropped)), encoding="utf-8")
+            with self.assertRaises(operations.OpsDataError):
+                operations.read_cars(path)
+            with unittest.mock.patch.object(car_repo, "METADATA", path):
+                rows, header = car_repo.read_rows()
+            self.assertEqual([r["roster_id"] for r in rows], ["NW99999", ""])
+            self.assertEqual(header, cols)
+            self.assertEqual(len(operations.read_car_rows(path, check=False)), 2)
+
+    def test_main_turns_a_hartlib_stop_into_one_line(self):
+        """A master hartlib stops on ends cars.py with its message, not a traceback."""
+        from hartlib import operations
+        bad = operations.OpsDataError("loco_queue.csv:2: cs105 'x' is not a date (YYYY-MM-DD)")
+        with unittest.mock.patch.object(sys, "argv", ["cars.py", "status"]), \
+                unittest.mock.patch.object(cars, "cmd_status", side_effect=bad), \
+                self.assertRaises(SystemExit) as ctx:
+            cars.main()
+        self.assertEqual(ctx.exception.code, str(bad))
+
+
 if __name__ == "__main__":
     unittest.main()

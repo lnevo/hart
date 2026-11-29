@@ -432,10 +432,13 @@ def read_cars(path: Path = CARS_CSV) -> list[Car]:
     return out
 
 
-def read_car_rows(path: Path = CARS_CSV) -> list[dict[str, str]]:
+def read_car_rows(path: Path = CARS_CSV, check: bool = True) -> list[dict[str, str]]:
     """The rows of image_metadata.csv as text ({column of CAR_COLUMNS: its cell, stripped}), in file order, for a
-    caller that edits rows and writes the file back; read_cars' rules hold (it stops where read_cars does)."""
-    read_cars(path)
+    caller that edits rows and writes the file back. `check`: read_cars' rules hold (it stops where read_cars does);
+    False for the card pipeline, whose intake writes rows those rules do not take yet (crop_status review, a
+    match_confidence of questionnaire) and must read them back."""
+    if check:
+        read_cars(path)
     return [{c: row[c] for c in CAR_COLUMNS} for _, row in _rows(path, CAR_COLUMNS)]
 
 

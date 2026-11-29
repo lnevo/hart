@@ -137,7 +137,7 @@ def format_car_line(attrs: dict[str, str]) -> str:
 
 
 def load_manifest_freight() -> list[dict]:
-    rows: list[dict] = list(operations.read_car_rows(MANIFEST_CSV))
+    rows: list[dict] = list(operations.read_car_rows(MANIFEST_CSV, check=False))   # rows mid-intake too
     freight: list[dict] = []
     for row in rows:
         ctype = (row.get("car_type") or "").strip()

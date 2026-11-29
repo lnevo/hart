@@ -46,6 +46,7 @@ from car_ops_roster import merge_ops, ops_ids, ops_out_of_service
 from car_paths import FINAL_DIR, CardPipelineError
 from car_records import QueueItem
 from car_sync import cmd_sync
+from hartlib import operations  # car_paths put it on sys.path
 
 __all__ = ["PI_HOST", "PI_OPS_DIR", "main"]
 
@@ -418,7 +419,7 @@ def main() -> int:
     run: Command = args.run
     try:
         return run(args)
-    except CardPipelineError as exc:
+    except (CardPipelineError, operations.OpsDataError) as exc:   # a master hartlib stops on: one line, no traceback
         raise SystemExit(str(exc)) from exc
 
 

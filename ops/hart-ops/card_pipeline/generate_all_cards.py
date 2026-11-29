@@ -157,7 +157,7 @@ def load_cards() -> list[CardEntry]:
     roster = load_roster()
     _, engine_by_key = load_engine_roster()
     cards: list[CardEntry] = []
-    for row in operations.read_car_rows(METADATA_CSV):
+    for row in operations.read_car_rows(METADATA_CSV, check=False):   # rows mid-intake too (read_car_rows)
         if row.get("source_image", "") in EXCLUDE_FROM_DOC:
             continue
         if not row.get("source_image", "").strip():
