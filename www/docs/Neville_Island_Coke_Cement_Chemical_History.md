@@ -32,7 +32,7 @@ During the 1960s PC&C broke apart:
 | Ingot molds | Shenango-Penn Mold (1939) at 3100 Grand Avenue, middle of the island → foundry closed in 1990. Hot metal came from the east-end furnaces. This is not the 1962 coke-and-iron purchase. | — |
 | Cement | Green Bag → Marquette (1961) → Lone Star (1982) → Kosmos (by 1996) → Eagle Materials (2020); now a terminal | Kosmos Cement |
 | Activated carbon | PC&C Activated Carbon → Pittsburgh Activated Carbon → Calgon (1965) | Calgon Carbon |
-| Industrial chemicals | PC&C chemicals → U.S. Steel / USS Chemicals (1966) → Aristech (1986) → Mitsubishi-backed buyout (1990) → Sunoco (1 Jan 2001) → plasticizer business to BASF (2004); plant to Ashland (2007) | Aristech Plastics |
+| Industrial chemicals | PC&C chemicals → U.S. Steel / USS Chemicals (1966) → Aristech (1986) → Mitsubishi-backed buyout (1990) → Sunoco (1 Jan 2001) → plasticizer business to BASF (2004); plant to Ashland (2007) | Aristech Chemical |
 
 ---
 
@@ -222,7 +222,7 @@ After Sunoco:
 - **By 31 March 2007:** plasticizer manufacturing at Neville Island stops.
 - **December 2007:** Ashland purchases the remaining facility and uses it as a terminal for BASF product shipping, bordered east and northeast by Shenango.
 
-On HART the plant is named **Aristech Plastics**, the name it carried from 1986 through 2000. The prototype island plant made plasticizer for flexible PVC, not polypropylene pellets.
+On HART the plant is named **Aristech Chemical**, after Aristech Chemical Corp., which owned it from 1986 through 2000. The island plant made plasticizers for flexible vinyl (PVC) in batches from phthalic anhydride and 2-ethylhexanol. Aristech’s acrylic sheet and polypropylene came from other plants.
 
 ---
 
@@ -283,7 +283,7 @@ The island industries crews switch are the surviving trade names of this east-en
 - **Shenango Coke Works** — the coke-and-iron remainder. Pig iron ended in December 1990; coke ran through 6 January 2016. The mid-island ingot-mold foundry (Shenango-Penn, 1939–1990) is a different plant and is not on the railroad.
 - **Calgon Carbon** — the 1942 coal-carbon line, under the Calgon name from 1965.
 - **Kosmos Cement** — the slag-cement works, later a river terminal at 200 Neville Road.
-- **Aristech Plastics** — the phthalic, plasticizer, and resin line during the Aristech years (1986–2000).
+- **Aristech Chemical** — the plasticizer plant of the Aristech Chemical Corp. years (1986–2000).
 
 The island’s industrial railroad ancestor is American Steel & Wire’s **Pittsburgh & Ohio Valley**, interchanging with the **PC&Y** (later Pittsburgh Industrial / Ohio Central / **POHC**).
 

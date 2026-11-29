@@ -1,6 +1,6 @@
 column,description,type,required,key,refs,values
 code,"The STS shipment code (ARIS-PELLETS-IN-DOW, IX-LAMPS-GE-PENELEC), its key. Interchange traffic is a shipment like any other; its code starts IX- (ruling 3 of 2026-11-28).",str,yes,yes,,
-description,"The text STS prints for the shipment: who ships to whom (Dow Chemical (Midland, MI) to Aristech Plastics).",str,yes,,,
+description,"The text STS prints for the shipment: who ships to whom (Dow Chemical (Midland, MI) to Aristech Chemical Corp.).",str,yes,,,
 commodity,"The STS commodity code. ops/hart-ops/tests/test_sts_masters.py checks it against the snapshot's commodities.json, since STS's commodities have no master in the repo.",str,yes,,,
 car_code,"The STS car code: the car type the shipment asks for (HP, XM). ops/hart-ops/tests/test_sts_masters.py checks it against the snapshot's car_codes.json.",str,yes,,,
 loading_location,The location the load leaves from.,str,yes,,ops/hart-ops/data/sts_locations.csv:code,
