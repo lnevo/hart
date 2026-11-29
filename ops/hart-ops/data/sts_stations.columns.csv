@@ -1,0 +1,7 @@
+column,description,type,required,key,refs,values
+name,"The STS station's name (South Yard, Mckeesport-PA), its key: STS shows it on switch lists and the session pages. sts_locations.csv station_name refers to it. A tool that writes to STS finds the station by this name.",str,yes,yes,,
+station_nbr,"STS's station number. Two stations may share one: Scully Yard and McKees Rocks-PA are both 7, Demmler Yard and Mckeesport-PA both 8.",int,yes,,,
+sort_seq,"The order STS lists the stations in, lowest first.",int,yes,,,
+color1,"STS's first station colour field, a number (0 on every station as seeded).",int,yes,,,
+color2,"STS's second station colour field, a number (0 on every station as seeded).",int,yes,,,
+instructions,"The station instructions STS prints for the station: text for the crews, which may run over several lines.",str,,,,
