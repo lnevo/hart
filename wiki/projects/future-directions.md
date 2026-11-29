@@ -1,7 +1,6 @@
 # Future directions: six plans to choose from (2026-11-28)
 
 Status: done (2026-11-28)
-Coordinator: hart-55, since 2026-11-28 21:55
 Dashboard: https://claude.ai/artifact/1YpHjzUDDtPsAfkCMkZiky
 
 Lanes and the merge queue were run by hart-04 and hart-18, then by hart-55 from 21:55 until the wave closed.
