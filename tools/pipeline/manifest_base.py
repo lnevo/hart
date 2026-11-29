@@ -101,11 +101,11 @@ def tracked_files() -> frozenset[str]:
 
 
 def repo() -> Repo:
-    """This checkout: its tracked files (tracked_files) and the map, docs/pipeline-map/pipeline_map.json."""
+    """This checkout: its tracked files (tracked_files) and the map's hand-kept declarations (tools/pipeline/map/), without the lanes built from the manifest."""
     tracked = tracked_files()
     graph_map = pipeline_map()
     try:
-        graph = graph_map.read(graph_map.GRAPH)
+        graph = graph_map.hand_kept()
     except graph_map.GraphError as err:
         raise ManifestError(f"{_shown(graph_map.GRAPH)}: {err}") from err
     return repo_from(tracked, graph)

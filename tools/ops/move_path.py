@@ -280,12 +280,13 @@ def apply_plan(root: Path, plan: Plan) -> None:
 
 
 def rebuild(root: Path, plan: Plan) -> None:
-    """The generated files that list paths: the docs index, and, when the map changed, the map's agent-doc lane and
-    its local pages (one plain build_pipeline_map.py run writes all three; the pages are not committed, ADR-036)."""
+    """The generated files that list paths: the docs index, and, when a map declaration (tools/pipeline/map/)
+    changed, the map's local pages (not committed, ADR-036; the graph itself is derived at run time, ADR-037)."""
     steps = []
     if (root / "tools/ops/build_docs_index.py").is_file():
         steps.append([sys.executable, "tools/ops/build_docs_index.py"])
-    if "docs/pipeline-map/pipeline_map.json" in plan.edits and (root / "tools/ops/build_pipeline_map.py").is_file():
+    if any(e.startswith("tools/pipeline/map/") for e in plan.edits) \
+            and (root / "tools/ops/build_pipeline_map.py").is_file():
         steps.append([sys.executable, "tools/ops/build_pipeline_map.py"])
     for cmd in steps:
         done = subprocess.run(cmd, cwd=root, capture_output=True, text=True)

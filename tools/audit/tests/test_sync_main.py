@@ -99,9 +99,9 @@ class SyncMain(unittest.TestCase):
         self.assertIn("merged origin/main", self.text())
 
     def test_a_missing_hand_tables_driver_is_installed_too(self) -> None:
-        """A clone set up before the hand_tables.csv driver has only the pipeline map's key: install runs."""
+        """A clone without the hand_tables.csv driver's key: install runs."""
         sh("git", "config", "--unset", "merge.hand-tables.driver", cwd=self.wt)
-        S.ensure_drivers(self.wt, self.out.append)  # this scratch repo has no tools/ops/merge_pipeline_map.py
+        S.ensure_drivers(self.wt, self.out.append)  # this scratch repo has no tools/ops/merge_drivers.py
         self.assertEqual(self.out, [f"merge.hand-tables.driver not set and {S.DRIVER_SCRIPT} is missing; "
                                     f"merging without it"])
         self.out.clear()

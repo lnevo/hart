@@ -32,6 +32,13 @@ class Finds(unittest.TestCase):
     def test_structured_data_only(self) -> None:
         self.assertEqual(DT.data_files(["d/cars.csv", "out/t.xml", "x.py"], GRAPH), ["d/cars.csv"])
 
+    def test_a_file_under_folder_boxes_is_the_innermost_box_once(self) -> None:
+        boxes = [{"id": p, "path": p, "kind": "structured"} for p in ("m", "m/in", "m/in/deep", "m/i")]
+        for order in (boxes, boxes[::-1]):
+            graph = {"nodes": order, "edges": []}
+            with self.subTest(first=order[0]["id"]):
+                self.assertEqual(DT.data_files(["m/in/a.toml", "m/in/b.toml", "m/x.toml"], graph), ["m/in", "m"])
+
     def test_tests_that_name_the_file_or_test_a_map_reader(self) -> None:
         found = DT.tests_for(["d/cars.csv"], GRAPH, list(TEXTS), read=read)
         self.assertEqual(found, ["a/tests/test_build_cars.py", "a/tests/test_counts.py"])
@@ -43,7 +50,7 @@ class Runs(unittest.TestCase):
         real = DT.tests_for
         with mock.patch.object(DT, "changed_files", return_value=changed), \
                 mock.patch.object(DT, "git_lines", return_value=list(TEXTS)), \
-                mock.patch.object(DT.json, "loads", return_value=GRAPH), \
+                mock.patch.object(DT, "load_graph", return_value=GRAPH), \
                 mock.patch.object(DT, "tests_for", lambda d, g, t: real(d, g, t, read=read)), redirect_stdout(out):
             code = DT.main(["--git"], run=run)
         return code, out.getvalue()
@@ -160,7 +167,7 @@ class OpsVenv(unittest.TestCase):
 
         with mock.patch.object(DT, "changed_files", return_value=["ops/hart-ops/data/cars.csv"]), \
                 mock.patch.object(DT, "git_lines", return_value=["ops/hart-ops/tests/test_cars.py"]), \
-                mock.patch.object(DT.json, "loads", return_value=graph), \
+                mock.patch.object(DT, "load_graph", return_value=graph), \
                 mock.patch.object(DT, "tests_for", return_value=["ops/hart-ops/tests/test_cars.py"]), \
                 mock.patch.object(DT, "main_checkout", return_value=Path("/main")), redirect_stdout(io.StringIO()):
             self.assertEqual(DT.main(["--git"], run=run), 0)

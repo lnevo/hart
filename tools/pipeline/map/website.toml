@@ -1,0 +1,1185 @@
+# Pipeline map declarations, lane 'website': Website (www.hartrailroad.com).
+# Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
+# is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
+# Keep the file order: the layout breaks cycles in it. tools/ops/build_pipeline_map.py derives the graph from
+# these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
+
+[[node]]
+id = "docs/data/prototype_tracks.csv"
+label = "prototype_tracks.csv"
+kind = "structured"
+status = "live"
+path = "docs/data/prototype_tracks.csv"
+desc = "The Neville Island tracks as the railroad's diagram (archive item restored-img-5437) draws them, each with the layout track it became or unsure (ADR-039 master; sidecar prototype_tracks.columns.csv)."
+
+[[node]]
+id = ".deploy-manifest.json"
+label = ".deploy-manifest.json"
+kind = "output"
+status = "live"
+path = ".deploy-manifest.json"
+local = true
+desc = "Gitignored record of last deploy's counts at main checkout root; written after successful rsync."
+
+[[node]]
+id = "ext:site-dist"
+label = "built site tree"
+kind = "output"
+status = "live"
+path = ""
+desc = "Temporary built public tree with provenance JSON-LD, llms.txt, robots.txt, sitemap.xml, search-index.json, WebP, thumbs."
+links = [
+  { to = "www/scripts/check_portal_build.py", label = "--dist" },
+  { to = "www/scripts/deploy_hartrailroad.sh" },
+]
+
+[[node]]
+id = "ext:web-jpeg-cache"
+label = "<main checkout>/.cache/hart/web-jpeg"
+kind = "output"
+status = "live"
+path = ""
+desc = "Cache of resized photos keyed on original bytes, size and JPEG settings, pruned after 60 days, plus the photo-group folder that holds the photo stages' outputs with a stamp of their inputs (#861). In the main checkout, shared by every worktree (#876)."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "cached resizes; photo stages reused when the stamp fits" },
+]
+
+[[node]]
+id = "human:www-authoring"
+label = "Owner page/data edits"
+kind = "human"
+status = "live"
+path = ""
+desc = "Hand-written HTML pages, JS, CSS and hand-edited data JSON in www/."
+links = [
+  { to = "www/assets/behind/lcos-node-grid.svg", label = "owner grid xlsx" },
+  { to = "www/data/about.json" },
+  { to = "www/data/articles.json" },
+  { to = "www/data/briefing.json" },
+  { to = "www/data/chartiers-lineage.json" },
+  { to = "www/data/industries.json" },
+  { to = "www/data/invites.json" },
+  { to = "www/data/plants-lineage.json" },
+  { to = "www/data/publications.json" },
+  { to = "www/data/site.json", label = "hand edits" },
+  { to = "www/data/videos.json" },
+  { to = "www/data/voices.json" },
+  { to = "www/scripts/provenance.json" },
+  { to = "www/scripts/published-files.json" },
+  { to = "www/scripts/share-cards.json" },
+]
+
+[[node]]
+id = "www/404.html"
+label = "404.html"
+kind = "unstructured"
+status = "live"
+path = "www/404.html"
+desc = "Train-order styled not-found page served by nginx for 403/404."
+links = [
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/about-briefing-tools-plants-railroads"
+label = "about, briefing, tools, plants, railroads, docs pages"
+kind = "unstructured"
+status = "live"
+path = "www/about"
+desc = "Page group reading about.json, briefing.json, site.json, lineage JSON, publications.json."
+
+[[node]]
+id = "www/ai"
+label = "ai/ pages"
+kind = "unstructured"
+status = "live"
+path = "www/ai"
+desc = "AI section pages including speed-runs.html which reads data/speedmatch and fleet-gallery."
+
+[[node]]
+id = "www/assets"
+label = "assets (other)"
+kind = "unstructured"
+status = "live"
+path = "www/assets"
+desc = "Hand-placed images in about, ai, behind, briefing, cards, crew, gallery, history, icons, logos, media."
+links = [
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/assets/archive"
+label = "assets/archive (built)"
+kind = "output"
+status = "live"
+path = "www/assets/archive"
+local = true
+desc = "Resized historical archive images and grid thumbs created at build; missing originals dropped."
+links = [
+  { to = "ext:site-dist", label = "served" },
+]
+
+[[node]]
+id = "www/assets/behind/lcos-node-grid.svg"
+label = "lcos-node-grid.svg"
+kind = "output"
+status = "live"
+path = "www/assets/behind/lcos-node-grid.svg"
+desc = "Generated node-grid drawing shown on the bridge page."
+links = [
+  { to = "www/behind" },
+]
+
+[[node]]
+id = "www/assets/fleet"
+label = "assets/fleet (built)"
+kind = "output"
+status = "live"
+path = "www/assets/fleet"
+local = true
+desc = "Resized rolling-stock photos and ~640px thumbs created at build from mirrors; not tracked."
+links = [
+  { to = "ext:site-dist", label = "served" },
+]
+
+[[node]]
+id = "www/assets/gallery"
+label = "assets/gallery (+thumbs)"
+kind = "output"
+status = "live"
+path = "www/assets/gallery"
+desc = "Resized layout gallery photos and thumbs created at build from media mirrors."
+links = [
+  { to = "ext:site-dist", label = "served" },
+]
+
+[[node]]
+id = "www/assets/layout"
+label = "assets/layout"
+kind = "output"
+status = "live"
+path = "www/assets/layout"
+desc = "HART_le_schematic.png and HART_cats_digicon.png rendered by index builders, plus published dispatcher panel image."
+links = [
+  { to = "www/layout/ and www/roster" },
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/assets/logos"
+label = "assets/logos (built)"
+kind = "output"
+status = "live"
+path = "www/assets/logos"
+desc = "Operator and industry logos vendored from operator_logos at build."
+links = [
+  { to = "ext:site-dist", label = "served" },
+]
+
+[[node]]
+id = "www/assets/panels"
+label = "assets/panels"
+kind = "unstructured"
+status = "live"
+path = "www/assets/panels"
+desc = "Panel images: classic-ctc, digicon-abs, digicon-ctc, neville-island-le (panel evolution)."
+links = [
+  { to = "www/behind", label = "panel-evolution" },
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/assets/share"
+label = "assets/share cards"
+kind = "output"
+status = "live"
+path = "www/assets/share"
+desc = "1200x630 share thumbnails per page, plus build-time small thumbs for hub cards."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "OG tags, hub thumbs" },
+]
+
+[[node]]
+id = "www/behind"
+label = "behind/ pages"
+kind = "unstructured"
+status = "live"
+path = "www/behind"
+desc = "Behind-the-scenes pages: bridge, signals, wiring, panel-evolution, layout-docs; wiring.js reads wiring-inventory."
+
+[[node]]
+id = "www/behind/jmri-additions.html"
+label = "behind/jmri-additions.html"
+kind = "output"
+status = "live"
+path = "www/behind/jmri-additions.html"
+desc = "Page with generated counts and host lists."
+links = [
+  { to = "ext:site-dist", label = "served" },
+]
+
+[[node]]
+id = "www/behind/tables-file.html"
+label = "behind/tables-file.html"
+kind = "output"
+status = "live"
+path = "www/behind/tables-file.html"
+desc = "Page with generated regions (counts, version, excerpts) filled from tables.xml."
+links = [
+  { to = "ext:site-dist", label = "served" },
+]
+
+[[node]]
+id = "www/build"
+label = "build/ pages"
+kind = "unstructured"
+status = "live"
+path = "www/build"
+desc = "Build-section pages (staging, track plan); reads archive, gallery, fleet data on index."
+
+[[node]]
+id = "www/build/track-plan.html"
+label = "track-plan.html"
+kind = "output"
+status = "live"
+path = "www/build/track-plan.html"
+desc = "Site Build article with the level plans, lengths and helix fits; optional standalone artifact copy."
+links = [
+  { to = "www/build" },
+  { to = "www/scripts/make_share_cards.py" },
+]
+
+[[node]]
+id = "www/crew"
+label = "crew/ pages"
+kind = "unstructured"
+status = "live"
+path = "www/crew"
+desc = "Crew sheets, station maps, colors, scale, TT-23, yardmaster, dispatcher; read crew.json and publications.json."
+
+[[node]]
+id = "www/css"
+label = "www/css"
+kind = "unstructured"
+status = "live"
+path = "www/css"
+desc = "Stylesheets (ops, archive, wiring, article, etc.)."
+links = [
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/data/about.json"
+label = "about.json"
+kind = "structured"
+status = "live"
+path = "www/data/about.json"
+desc = "Hand-edited About page content."
+links = [
+  { to = "www/about-briefing-tools-plants-railroads", label = "about page" },
+  { to = "www/index.html" },
+]
+
+[[node]]
+id = "www/data/archive.json"
+label = "archive.json"
+kind = "structured"
+status = "live"
+path = "www/data/archive.json"
+desc = "Historical archive items and buckets; edited via serve_portal API and by hand; ids, files and credits are copies of archive_catalogue.csv (archive_catalogue.py checks them); images resized from media mirrors."
+links = [
+  { to = "www/build", label = "build/index reads" },
+  { to = "www/index.html" },
+  { to = "www/photos/index.html", label = "archive.js" },
+  { to = "www/scripts/prepare_github_pages.py", label = "vendor images" },
+  { to = "www/scripts/serve_portal.py", label = "read" },
+]
+
+[[node]]
+id = "www/scripts/archive_catalogue.csv"
+label = "archive_catalogue.csv"
+kind = "structured"
+status = "live"
+path = "www/scripts/archive_catalogue.csv"
+desc = "Archive catalogue (ADR-039): one row per archive item and per logo file, with id, file, title and caption, credit, source link, credit confidence, rights and origin; the one place for logo credits. archive.json and the lineage charts copy it; column rules in archive_catalogue.columns.csv."
+
+[[node]]
+id = "www/scripts/layout_docs_labels.csv"
+label = "layout_docs_labels.csv"
+kind = "structured"
+status = "live"
+path = "www/scripts/layout_docs_labels.csv"
+desc = "Layout documentation page labels (ADR-039): one row per detected section, keyed by device id, with the label the page shows; build_layout_docs.py reads it. Column rules in layout_docs_labels.columns.csv."
+
+[[node]]
+id = "www/data/articles.json"
+label = "articles.json"
+kind = "structured"
+status = "live"
+path = "www/data/articles.json"
+desc = "Hand-edited article list for Articles and History pages and search records."
+links = [
+  { to = "www/history/ and www/articles" },
+  { to = "www/index.html" },
+  { to = "www/scripts/prepare_github_pages.py", label = "search records" },
+]
+
+[[node]]
+id = "www/data/briefing.json"
+label = "briefing.json"
+kind = "structured"
+status = "live"
+path = "www/data/briefing.json"
+desc = "Hand-edited Briefing page data."
+links = [
+  { to = "www/about-briefing-tools-plants-railroads", label = "briefing page" },
+  { to = "www/index.html" },
+  { to = "docs/ops/session4/facts.py", label = "job order" },
+]
+
+[[node]]
+id = "www/data/chartiers-lineage.json"
+label = "chartiers-lineage.json"
+kind = "structured"
+status = "live"
+path = "www/data/chartiers-lineage.json"
+desc = "Who-became-who lineage chart data (Chartiers); each logo cites an archive catalogue row in logo_id."
+links = [
+  { to = "www/about-briefing-tools-plants-railroads", label = "lineage.js railroads" },
+  { to = "www/index.html" },
+  { to = "www/scripts/prepare_github_pages.py", label = "strip external" },
+]
+
+[[node]]
+id = "www/data/crew.json"
+label = "crew.json"
+kind = "output"
+status = "live"
+path = "www/data/crew.json"
+desc = "Crew pages and spot sheet data, built from the crew master by crew_master.build, its one writer: build_crew_json.py calls it, and hartlib.map_revision calls it when the title block's revision or date changes."
+links = [
+  { to = "www/crew", label = "crew.js" },
+  { to = "www/index.html" },
+  { to = "www/scripts/prepare_github_pages.py", label = "search records" },
+]
+
+[[node]]
+id = "www/data/fleet-gallery.json"
+label = "fleet-gallery.json"
+kind = "output"
+status = "live"
+path = "www/data/fleet-gallery.json"
+desc = "Rolling-stock gallery; entries added by cars.py site; a checked copy of the car and loco masters (check_fleet_gallery.py); photos resized into assets/fleet at build."
+links = [
+  { to = "www/ai", label = "speed-runs" },
+  { to = "www/build" },
+  { to = "www/index.html" },
+  { to = "www/photos/index.html", label = "fleet.js" },
+  { to = "www/scripts/prepare_github_pages.py", label = "thumbs" },
+]
+
+[[node]]
+id = "www/data/gallery.json"
+label = "gallery.json"
+kind = "structured"
+status = "live"
+path = "www/data/gallery.json"
+desc = "Layout-room photo gallery items and albums; edited via serve_portal API; thumbs generated at build."
+links = [
+  { to = "www/build" },
+  { to = "www/index.html" },
+  { to = "www/photos/index.html", label = "gallery.js" },
+  { to = "www/scripts/prepare_github_pages.py", label = "thumbs" },
+  { to = "www/scripts/serve_portal.py", label = "read" },
+]
+
+[[node]]
+id = "www/data/industries.json"
+label = "industries.json"
+kind = "structured"
+status = "live"
+path = "www/data/industries.json"
+desc = "Industry cards with logos from operator_logos; logos vendored at build."
+links = [
+  { to = "www/index.html" },
+  { to = "www/industries/ and www/operators/ and www/fleet/ and www/gallery" },
+  { to = "www/scripts/prepare_github_pages.py", label = "search records, logos" },
+]
+
+[[node]]
+id = "www/data/invites.json"
+label = "invites.json"
+kind = "structured"
+status = "live"
+path = "www/data/invites.json"
+desc = "Invitation drafts, author reference only; skipped from build."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "skipped" },
+]
+
+[[node]]
+id = "www/data/layout-index-cats.json"
+label = "layout-index-cats.json"
+kind = "output"
+status = "live"
+path = "www/data/layout-index-cats.json"
+local = true
+desc = "Generated CATS Digicon hotspot index for the layout explorer; not committed (ADR-036): the site build writes its own copy and the local preview builds this one (www/scripts/site_views.py, make site-data)."
+links = [
+  { to = "www/layout/ and www/roster", label = "layout-explorer.js" },
+]
+
+[[node]]
+id = "www/data/layout-index.json"
+label = "layout-index.json"
+kind = "output"
+status = "live"
+path = "www/data/layout-index.json"
+local = true
+desc = "Generated layout hotspot/device index read by roster and layout explorer; not committed (ADR-036): the site build writes its own copy and the local preview builds this one (www/scripts/site_views.py, make site-data)."
+links = [
+  { to = "www/layout/ and www/roster", label = "roster.js" },
+  { to = "www/scripts/make_share_cards.py" },
+]
+
+[[node]]
+id = "www/data/plants-lineage.json"
+label = "plants-lineage.json"
+kind = "structured"
+status = "live"
+path = "www/data/plants-lineage.json"
+desc = "Who-became-who lineage chart data (plants); each logo cites an archive catalogue row in logo_id."
+links = [
+  { to = "www/about-briefing-tools-plants-railroads", label = "lineage.js plants" },
+  { to = "www/index.html" },
+  { to = "www/scripts/prepare_github_pages.py", label = "strip external" },
+]
+
+[[node]]
+id = "www/data/publications.json"
+label = "www publications.json"
+kind = "structured"
+status = "live"
+path = "www/data/publications.json"
+desc = "Publication list with docs/ops sources and station-map revisions (hartlib.map_revision)."
+links = [
+  { to = "www/about-briefing-tools-plants-railroads", label = "docs/tools" },
+  { to = "www/crew" },
+  { to = "www/index.html" },
+]
+
+[[node]]
+id = "www/data/site.json"
+label = "site.json"
+kind = "structured"
+status = "live"
+path = "www/data/site.json"
+desc = "Site settings, nav, local tools list (stripped on build); read by nav.js and index."
+links = [
+  { to = "www/index.html" },
+  { to = "www/js", label = "nav.js" },
+  { to = "www/scripts/prepare_github_pages.py", label = "strip tools" },
+]
+
+[[node]]
+id = "www/data/speedmatch"
+label = "data/speedmatch"
+kind = "output"
+status = "live"
+path = "www/data/speedmatch"
+desc = "index.json plus runs/*.json and frames from exported speed-match runs; read by ai/speed-runs.html."
+links = [
+  { to = "www/ai", label = "speed-runs.html" },
+  { to = "www/scripts/make_share_cards.py", label = "run pick" },
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/data/tables-browser.json"
+label = "tables-browser.json"
+kind = "output"
+status = "live"
+path = "www/data/tables-browser.json"
+local = true
+desc = "Generated allowlisted tables rows for the tables browser; not committed (ADR-036): the site build writes its own copy and the local preview builds this one (www/scripts/site_views.py, make site-data)."
+links = [
+  { to = "www/behind", label = "tables-browser.js" },
+]
+
+[[node]]
+id = "www/data/videos.json"
+label = "videos.json"
+kind = "structured"
+status = "live"
+path = "www/data/videos.json"
+desc = "Video list for video.js (YouTube player)."
+links = [
+  { to = "www/js", label = "video.js" },
+]
+
+[[node]]
+id = "www/data/voices.json"
+label = "voices.json"
+kind = "structured"
+status = "live"
+path = "www/data/voices.json"
+desc = "Quotes shown by nav.js."
+links = [
+  { to = "www/js", label = "nav.js quotes" },
+]
+
+[[node]]
+id = "www/data/wiring-inventory.json"
+label = "wiring-inventory.json"
+kind = "output"
+status = "live"
+path = "www/data/wiring-inventory.json"
+local = true
+desc = "Generated node, port, signal head, turnout and block sensor maps for wiring viewer; not committed (ADR-036): the site build writes its own copy and the local preview builds this one (www/scripts/site_views.py, make site-data)."
+links = [
+  { to = "www/behind", label = "wiring.js" },
+]
+
+[[node]]
+id = "www/docs"
+label = "docs/ pages"
+kind = "unstructured"
+status = "live"
+path = "www/docs"
+desc = "Markdown docs viewer (view.html) and markdown sources; *.md skipped from build."
+links = [
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/exam"
+label = "www/exam deck"
+kind = "unstructured"
+status = "live"
+path = "www/exam"
+desc = "Extra East exam game: deck-data.js, run.js and the run files, answers.html (generated by build_exam_answers.js). Data lives in www, not detailed here."
+links = [
+  { to = "www/scripts/build_exam_answers.js", label = "run.js asks" },
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/exam/run-data.js"
+label = "exam/run-data.js"
+kind = "structured"
+status = "live"
+path = "www/exam/run-data.js"
+desc = "Extra East's tables (stations, regular trains, time order, sheet notes, warrant plan) and the semaphore picture; run.html loads it before run.js, and build_exam_answers.js requires it."
+links = [
+  { to = "www/scripts/build_exam_answers.js", label = "tables" },
+]
+
+[[node]]
+id = "www/exam/answers.html"
+label = "exam/answers.html"
+kind = "output"
+status = "live"
+path = "www/exam/answers.html"
+desc = "Answer key generated from the ask() calls in the run files and the tables in run-data.js."
+links = [
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/helix"
+label = "helix/ pages"
+kind = "output"
+status = "live"
+path = "www/helix"
+desc = "Generated helix package pages, STL viewers and docs."
+links = [
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/history/ and www/articles"
+label = "history/ articles/ library/ pages"
+kind = "unstructured"
+status = "live"
+path = "www/history"
+desc = "History and Articles pages reading articles.json; library articles and lineage charts."
+
+[[node]]
+id = "www/index.html"
+label = "home index.html"
+kind = "unstructured"
+status = "live"
+path = "www/index.html"
+desc = "Home page reading about, archive, articles, briefing, crew, fleet-gallery, gallery, industries, lineage, publications, site JSON."
+links = [
+  { to = "tools/promo/tiktok_promo.py", label = "site captures", side = "capture" },
+  { to = "www/scripts/make_share_cards.py", label = "page snapshots", side = "capture" },
+]
+
+[[node]]
+id = "www/industries/ and www/operators/ and www/fleet/ and www/gallery"
+label = "industries, operators, fleet, gallery pages"
+kind = "unstructured"
+status = "live"
+path = "www/industries"
+desc = "Section pages for industries, operators, fleet and gallery."
+
+[[node]]
+id = "www/js"
+label = "www/js scripts"
+kind = "unstructured"
+status = "live"
+path = "www/js"
+desc = "Page scripts: nav, search, archive, gallery, fleet, crew, roster, layout-explorer, wiring, tables-browser, video, lineage, md-view, map-view; fetch data JSON with no-cache."
+links = [
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/layout/ and www/roster"
+label = "layout/ and roster/ pages"
+kind = "unstructured"
+status = "live"
+path = "www/layout"
+desc = "Layout explorer and roster pages reading layout-index and layout-index-cats via roster.js, layout-explorer.js."
+
+[[node]]
+id = "www/library/opspro-showcase-guide.html"
+label = "opspro-showcase-guide.html"
+kind = "output"
+status = "live"
+path = "www/library/opspro-showcase-guide.html"
+desc = "Page that fetches the copied GUIDE.md and draws it with md-view.js."
+links = [
+  { to = "www/scripts/prepare_github_pages.py" },
+]
+
+[[node]]
+id = "www/library/repository-guide.html"
+label = "library/repository-guide.html"
+kind = "output"
+status = "live"
+path = "www/library/repository-guide.html"
+desc = "Page with generated repo shape lists and counts."
+links = [
+  { to = "ext:site-dist", label = "served" },
+]
+
+[[node]]
+id = "www/photos/index.html"
+label = "photos/ page"
+kind = "unstructured"
+status = "live"
+path = "www/photos/index.html"
+desc = "Photos hub: gallery, fleet and archive tabs via gallery.js, fleet.js, archive.js; edit APIs locally."
+links = [
+  { to = "www/scripts/photo_tabs.py", label = "tab map" },
+  { to = "www/scripts/serve_portal.py", label = "POST edits (local)" },
+]
+
+[[node]]
+id = "www/review-data/archive_review_log.jsonl"
+label = "archive review log"
+kind = "structured"
+status = "live"
+path = "www/review-data/archive_review_log.jsonl"
+desc = "Append-only log of owner archive edits made through the edit API. Not published."
+
+[[node]]
+id = "www/scripts/build_exam_answers.js"
+label = "build_exam_answers.js"
+kind = "generator"
+status = "live"
+path = "www/scripts/build_exam_answers.js"
+desc = "Node script reading the ask({...}) calls in exam/run.js and the run files as data (never run) and the tables in exam/run-data.js to write exam/answers.html; --check."
+links = [
+  { to = "www/exam/answers.html" },
+]
+
+[[node]]
+id = "www/scripts/build_helix_page.py"
+label = "build_helix_page.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/build_helix_page.py"
+desc = "Publishes the helix package (STL viewers, markdown docs, plan PDF) into www/helix/ using markdown and trimesh."
+links = [
+  { to = "www/helix" },
+]
+
+[[node]]
+id = "www/scripts/resize_page_photos.py"
+label = "resize_page_photos.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/resize_page_photos.py"
+desc = "Writes the web sizes of the photos on behind/layout-docs and ai/clinic into www/assets from the full-size originals in www/scripts/page-photo-originals/; --check."
+links = [
+  { to = "www/assets", label = "page photos" },
+]
+
+[[node]]
+id = "www/scripts/build_opspro_guide.py"
+label = "build_opspro_guide.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/build_opspro_guide.py"
+desc = "Byte-for-byte copy of the Ops Pro showcase GUIDE.md into the site; --check detects stale copy."
+links = [
+  { to = "www/library/opspro-showcase-guide.html", label = "copies GUIDE.md beside" },
+]
+
+[[node]]
+id = "www/scripts/wiring_inventory.py"
+label = "wiring_inventory.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/wiring_inventory.py"
+desc = "Wiring viewer part: Inventory reads the LCOS inventory sheets into the viewer's nodes, signal heads, masts, turnouts and block sensors, and warns where the sheets disagree."
+links = [
+  { to = "www/scripts/build_wiring_json.py", label = "Inventory" },
+]
+
+[[node]]
+id = "www/scripts/wiring_sheet.py"
+label = "wiring_sheet.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/wiring_sheet.py"
+desc = "Wiring viewer part: one sheet's cells as the viewer reads them (header tables, notes without rename history, port ids, pin kinds)."
+links = [
+  { to = "www/scripts/wiring_inventory.py", label = "imports" },
+]
+
+[[node]]
+id = "www/scripts/deploy_hartrailroad.sh"
+label = "deploy_hartrailroad.sh"
+kind = "generator"
+status = "live"
+path = "www/scripts/deploy_hartrailroad.sh"
+desc = "Runs build with --require-mirrors, check_portal_build, count-drop guard, then rsync --delete to the host."
+links = [
+  { to = ".deploy-manifest.json", label = "saved after rsync" },
+  { to = "host:web-server", label = "rsync --delete" },
+]
+
+[[node]]
+id = "www/assets/behind/layout-docs/drawings"
+label = "layout-docs drawings"
+kind = "unstructured"
+status = "live"
+path = "www/assets/behind/layout-docs/drawings"
+desc = "Hand-edited SVG drawings (D1-D6, P0-P5) of the layout documentation page; began as copies of the frozen SOQ's drawings (2026-11-22). D2 states the section count."
+links = [
+  { to = "www/behind", label = "shown on" },
+]
+
+[[node]]
+id = "www/scripts/make_share_cards.py"
+label = "make_share_cards.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/make_share_cards.py"
+desc = "Rebuilds drawn or composed share cards with Pillow and headless Chrome from recipes, site pages and source captures."
+links = [
+  { to = "www/assets/share", label = "drawn cards" },
+]
+
+[[node]]
+id = "www/scripts/share_card_recipes/__init__.py"
+label = "share_card_recipes/__init__.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/share_card_recipes/__init__.py"
+desc = "Package of the share-card recipes; make_share_cards.CARDS names them in the order they run."
+links = [
+  { to = "www/scripts/make_share_cards.py", label = "recipes (import)" },
+]
+
+[[node]]
+id = "www/scripts/share_card_recipes/opspro.py"
+label = "share_card_recipes/opspro.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/share_card_recipes/opspro.py"
+desc = "Share-card recipes for the Operations Pro articles: the Juniper Falls & Northern route map and a switch list."
+links = [
+  { to = "www/scripts/make_share_cards.py", label = "recipes (import)" },
+]
+
+[[node]]
+id = "www/scripts/share_card_recipes/page_figures.py"
+label = "share_card_recipes/page_figures.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/share_card_recipes/page_figures.py"
+desc = "Share-card recipes drawn from the site's own page figures and views (speed chart, repository guide, pipeline map, lineages)."
+links = [
+  { to = "www/scripts/make_share_cards.py", label = "recipes (import)" },
+]
+
+[[node]]
+id = "www/scripts/share_card_recipes/editor_view.py"
+label = "share_card_recipes/editor_view.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/share_card_recipes/editor_view.py"
+desc = "Share-card recipe ai-electronics: lines of the LCOS bridge source drawn as an editor view."
+links = [
+  { to = "www/scripts/make_share_cards.py", label = "recipes (import)" },
+]
+
+[[node]]
+id = "www/scripts/share_card_recipes/panel_image.py"
+label = "share_card_recipes/panel_image.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/share_card_recipes/panel_image.py"
+desc = "Share-card recipes from the captured panel image: JMRI additions and the roster card."
+links = [
+  { to = "www/scripts/make_share_cards.py", label = "recipes (import)" },
+]
+
+[[node]]
+id = "www/scripts/share_card_recipes/composites.py"
+label = "share_card_recipes/composites.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/share_card_recipes/composites.py"
+desc = "Share-card recipes composed from or cropped out of repo pictures and documents (panel slices, plans, title canvases, station maps, dashboards)."
+links = [
+  { to = "www/scripts/make_share_cards.py", label = "recipes (import)" },
+]
+
+[[node]]
+id = "www/scripts/share_card_recipes/forms.py"
+label = "share_card_recipes/forms.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/share_card_recipes/forms.py"
+desc = "Share-card recipes drawn as railroad paperwork: the train order, clearance and switching order cards."
+links = [
+  { to = "www/scripts/make_share_cards.py", label = "recipes (import)" },
+]
+
+[[node]]
+id = "www/scripts/photo_tabs.py"
+label = "photo_tabs.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/photo_tabs.py"
+desc = "Reads photos/index.html tab-to-chip sub-hash map for the search index builder and portal check."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "search slugs" },
+]
+
+[[node]]
+id = "www/scripts/prepare_github_pages.py"
+label = "prepare_github_pages.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/prepare_github_pages.py"
+desc = "Site build: tracked files only, skip lists, WebP and thumbs, mirror photo resize with cache, photo stages reused while their inputs are unchanged (--full runs them), logo vendoring, data scrubbing, search index, leak check, and the files built instead of committed (site_views.py, ADR-036)."
+links = [
+  { to = "ext:site-dist", label = "WebP, leak check" },
+  { to = "www/assets/archive", label = "resize + thumbs" },
+  { to = "www/assets/fleet", label = "resize + thumbs" },
+  { to = "www/assets/gallery", label = "resize + thumbs" },
+  { to = "www/assets/logos", label = "vendor logos" },
+  { to = "www/scripts/check_portal_build.py", label = "build to temp" },
+  { to = "ext:web-jpeg-cache", label = "photo cache; saves photo-stage outputs" },
+]
+
+[[node]]
+id = "www/scripts/portal_common.py"
+label = "portal_common.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_common.py"
+desc = "Site build part: the portal folder, site URL, share text, leak patterns, mirror prefixes and the published-files.json lookup the other parts share."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "shared settings (import)" },
+]
+
+[[node]]
+id = "www/scripts/portal_search_index.py"
+label = "portal_search_index.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_search_index.py"
+desc = "Site build part, stage 13: search-index.json from the built pages, glossary, industries, crew sheets and photos, with 80 px search thumbs; fails on a leak or the private name."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "search index (import)" },
+]
+
+[[node]]
+id = "www/scripts/portal_head.py"
+label = "portal_head.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_head.py"
+desc = "Site build part, stages 8 and 9: icon and share tags in every page head, provenance JSON-LD, llms.txt, robots.txt and sitemap.xml."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "head tags, provenance (import)" },
+]
+
+[[node]]
+id = "www/scripts/portal_nojs.py"
+label = "portal_nojs.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_nojs.py"
+desc = "Site build part, stage 7b: the static header (with skip link), footer and primer text a visitor without JavaScript sees, from data/site.json and data/briefing.json; the crew pages and the shelf through portal_nojs_crew.py."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "no-JavaScript fallbacks (import)" },
+]
+
+[[node]]
+id = "www/scripts/portal_nojs_crew.py"
+label = "portal_nojs_crew.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_nojs_crew.py"
+desc = "Site build part, stage 7b: the crew pages' content from data/crew.json and the Publications shelf from data/publications.json as plain HTML, in the markup js/crew.js and the shelf script write."
+links = [
+  { to = "www/scripts/portal_nojs.py", label = "crew pages and shelf without JavaScript (import)" },
+]
+
+[[node]]
+id = "www/scripts/portal_nojs_pages.py"
+label = "portal_nojs_pages.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_nojs_pages.py"
+desc = "Site build part, stage 7b: About, Articles, the Industry and Railroads lineage charts and the Layout Explorer as plain HTML from their data files, in the markup their page scripts and js/lineage.js write."
+links = [
+  { to = "www/scripts/portal_nojs.py", label = "About, Articles, lineage charts and Layout Explorer without JavaScript (import)" },
+]
+
+[[node]]
+id = "www/scripts/portal_photos.py"
+label = "portal_photos.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_photos.py"
+desc = "Site build part, stages 4, 5, 10 and 11: logo and mirror photo vendoring, resizes through the JPEG cache, hub card thumbs, WebP companions, and the photo group's saved run."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "photo stages (import)" },
+]
+
+[[node]]
+id = "www/scripts/provenance.json"
+label = "provenance.json"
+kind = "structured"
+status = "live"
+path = "www/scripts/provenance.json"
+desc = "Hand-kept classification of every published page: prototype, fiction, hobby or mixed, by path or folder."
+links = [
+  { to = "www/scripts/provenance.py" },
+]
+
+[[node]]
+id = "www/scripts/provenance.py"
+label = "provenance.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/provenance.py"
+desc = "Writes schema.org JSON-LD, llms.txt, robots.txt and sitemap.xml from page classification; fails on unclassified pages."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "JSON-LD, llms, sitemap" },
+]
+
+[[node]]
+id = "www/scripts/published-files.json"
+label = "published-files.json"
+kind = "structured"
+status = "live"
+path = "www/scripts/published-files.json"
+desc = "Map of site file path to single repo source (docs/ops, ops publications, helix, benchwork) copied into the build."
+links = [
+  { to = "www/scripts/make_share_cards.py" },
+  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/serve_portal.py", label = "serves mapped files" },
+]
+
+[[node]]
+id = "www/scripts/serve_portal.py"
+label = "serve_portal.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/serve_portal.py"
+desc = "Local preview server with archive/gallery edit APIs that write data JSON atomically and log reviews."
+links = [
+  { to = "www/data/archive.json", label = "edit API writes" },
+  { to = "www/data/gallery.json", label = "edit API writes" },
+  { to = "www/scripts/archive_catalogue.csv", label = "edit API writes" },
+  { to = "www/review-data/archive_review_log.jsonl", label = "logs edits" },
+]
+
+[[node]]
+id = "www/scripts/serve_portal.sh"
+label = "serve_portal.sh / LaunchAgent"
+kind = "generator"
+status = "live"
+path = "www/scripts/serve_portal.sh"
+desc = "Starts serve_portal.py for the local operator portal on demand (its LaunchAgent was disabled 2026-11-11); left out of the public build."
+links = [
+  { to = "www/scripts/serve_portal.py", label = "launches" },
+]
+
+[[node]]
+id = "www/scripts/share-card-sources"
+label = "share-card-sources"
+kind = "unstructured"
+status = "live"
+path = "www/scripts/share-card-sources"
+desc = "Captured source images (panel frame, station map, track scale) for composed share cards."
+links = [
+  { to = "www/scripts/make_share_cards.py" },
+]
+
+[[node]]
+id = "www/scripts/share-cards.json"
+label = "share-cards.json"
+kind = "structured"
+status = "live"
+path = "www/scripts/share-cards.json"
+desc = "Per-page share thumbnail map: image, alt, from, shared flag, and hub-card links table."
+links = [
+  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/share_cards.py" },
+]
+
+[[node]]
+id = "www/scripts/share_cards.py"
+label = "share_cards.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/share_cards.py"
+desc = "Crops pictures to 1200x630 share cards (make) and checks card gaps and repeats (check)."
+links = [
+  { to = "www/assets/share", label = "crop (make, by hand)" },
+  { to = "www/scripts/prepare_github_pages.py", label = "card_for, add_card_thumbs (import)" },
+]
+
+[[node]]
+id = "www/scripts/tables_page.py"
+label = "tables_page.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/tables_page.py"
+desc = "Computes facts about tables.xml and fills marked regions of behind/tables-file.html; also run on every site build."
+links = [
+  { to = "www/behind/tables-file.html" },
+  { to = "www/scripts/prepare_github_pages.py", label = "fills built copy" },
+]
+
+[[node]]
+id = "www/library/pipeline-map.html"
+label = "library/pipeline-map.html"
+kind = "output"
+status = "live"
+path = "www/library/pipeline-map.html"
+local = true
+desc = "Local copy of the website's pipeline map, for the site preview; not committed (ADR-036): make map builds it, and the website build writes its own copy (site_page())."
+
+[[node]]
+id = "www/assets/behind/panel-evolution"
+label = "panel-evolution films"
+kind = "output"
+status = "live"
+path = "www/assets/behind/panel-evolution"
+desc = "The four panel films and posters (schematic, CATS, LE, USS) shown on behind/panel-evolution.html; the schematic pair is written by evolution.py --site."
+links = [
+  { to = "www/behind", label = "films" },
+]
+
+[[node]]
+id = "www/scripts/site_views.py"
+label = "site_views.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/site_views.py"
+desc = "The files the site publishes that are built, not committed (ADR-036): the pipeline map page and the generated JSON, each with the builder that returns its checked text. The site build writes them into the build; make site-data and serve_portal.py write them into www/ for the local preview, removing one that cannot be built."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "VIEWS: built into the site (stage 1b)" },
+  { to = "www/scripts/serve_portal.py", label = "built into www/ at start" },
+  { to = "www/data/tables-browser.json", label = "make site-data, local preview" },
+  { to = "www/data/layout-index.json", label = "make site-data, local preview" },
+  { to = "www/data/wiring-inventory.json", label = "make site-data, local preview" },
+  { to = "www/data/layout-index-cats.json", label = "make site-data, local preview" },
+]
+
+[[node]]
+id = "www/scripts/png_stamp.py"
+label = "png_stamp.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/png_stamp.py"
+desc = "The render stamp a layout index builder writes into its committed PNG; --check compares it with the inputs' hash."
+links = [
+  { to = "www/scripts/build_layout_index.py", label = "imports" },
+  { to = "www/scripts/build_cats_layout_index.py", label = "imports" },
+]
+
+[[node]]
+id = "www/scripts/install_portal_launchagent.sh"
+label = "install_portal_launchagent.sh"
+kind = "generator"
+status = "live"
+path = "www/scripts/install_portal_launchagent.sh"
+desc = "Installs a Mac LaunchAgent that keeps the local operator portal server up (disabled 2026-11-11; started on demand)."
+links = [
+  { to = "www/scripts/serve_portal.sh", label = "LaunchAgent runs it" },
+]
+
+[[link]]
+from = "www/scripts/build_tables_browser.py"
+to = "www/scripts/tables_page.py"
+label = "calls fill"
+
+[[link]]
+from = "www/scripts/check_portal_build.py"
+to = "www/scripts/deploy_hartrailroad.sh"
+label = "manifest + guard"
+side = "check"
+
+[[link]]
+from = "www/scripts/jmri_additions_page.py"
+to = "www/scripts/prepare_github_pages.py"
+label = "fills built copy"
+
+[[link]]
+from = "www/scripts/repo_guide_page.py"
+to = "www/scripts/prepare_github_pages.py"
+label = "fills built copy"
+
+[[link]]
+from = "www/scripts/build_layout_index.py"
+to = "www/scripts/build_cats_layout_index.py"
+label = "layout-index.json joined"
+
+[[link]]
+from = "www/scripts/build_tables_browser.py"
+to = "www/scripts/site_views.py"
+label = "view()"
+
+[[link]]
+from = "www/scripts/build_layout_index.py"
+to = "www/scripts/site_views.py"
+label = "index_text(), built once"
+
+[[link]]
+from = "www/scripts/build_cats_layout_index.py"
+to = "www/scripts/site_views.py"
+label = "index_text(), joined to the layout index"
+
+[[link]]
+from = "www/scripts/build_wiring_json.py"
+to = "www/scripts/site_views.py"
+label = "view()"
+
+[[link]]
+from = "ops/hart-ops/publications/build_crew_json.py"
+to = "ops/hart-ops/publications/crew_master.py"
+label = "crew_master.build (import)"

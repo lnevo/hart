@@ -1,5 +1,5 @@
 """tools/ops/merge_hand_tables.py: the git merge driver for tools/audit/hand_tables.csv, in-process and through real
-git merges in a scratch repo (its own .gitattributes line; test_merge_pipeline_map.RepoTest checks the repo's)."""
+git merges in a scratch repo (its own .gitattributes line; test_merge_drivers.RepoTest checks the repo's)."""
 from __future__ import annotations
 
 import contextlib
@@ -26,7 +26,7 @@ def load(name: str, rel: str) -> Any:
 
 
 MH = load("merge_hand_tables", "tools/ops/merge_hand_tables.py")
-MPM = load("merge_pipeline_map_for_hand_tables", "tools/ops/merge_pipeline_map.py")
+MPM = load("merge_drivers_for_hand_tables", "tools/ops/merge_drivers.py")
 HAND = "tools/audit/hand_tables.csv"
 HEAD = "file,table,entries,status,reason\n"
 
@@ -165,7 +165,7 @@ def sh(*args: str, cwd: Path, check: bool = True) -> subprocess.CompletedProcess
 
 
 class GitMerge(unittest.TestCase):
-    """The driver as git runs it: set by merge_pipeline_map.py --install, named in .gitattributes."""
+    """The driver as git runs it: set by merge_drivers.py --install, named in .gitattributes."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()

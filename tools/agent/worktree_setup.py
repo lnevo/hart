@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-MERGE_DRIVERS = "tools/ops/merge_pipeline_map.py"  # sets the repo's git merge drivers (--install)
+MERGE_DRIVERS = "tools/ops/merge_drivers.py"  # sets the repo's git merge drivers (--install)
 
 
 def install_merge_drivers(path: Path) -> bool:

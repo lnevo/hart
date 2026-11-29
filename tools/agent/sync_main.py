@@ -10,8 +10,8 @@ main itself and a detached HEAD are refused. A plain run also needs no merge in 
 the worktree: git merges around them, and refuses on its own (its message is printed, exit 2) when the merge would
 overwrite a changed file.
 
-The merge is local, so the merge drivers in .gitattributes run; when the pipeline map's or hand_tables.csv's driver
-is not in the git config yet, `tools/ops/merge_pipeline_map.py --install` sets it first. On a conflict the merge stays in place: each
+The merge is local, so the merge drivers in .gitattributes run; when hand_tables.csv's driver
+is not in the git config yet, `tools/ops/merge_drivers.py --install` sets it first. On a conflict the merge stays in place: each
 conflicted file is printed with the line ranges of its conflict hunks (from `<<<<<<<` to `>>>>>>>`), or with git's
 reason when it has none (a file deleted on one side), and the run exits 1, keeping each file's digest (RECORD, in
 the git dir). Edit the files, then run --continue: it refuses (exit 1, naming each file) while a file holds a
@@ -44,8 +44,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ready import WORKTREES, ReadyError, git, git_paths, lines  # noqa: E402
 
 UPSTREAM = "origin/main"
-DRIVER_KEYS = ("merge.pipeline-map.driver", "merge.hand-tables.driver")  # merge_pipeline_map.DRIVERS
-DRIVER_SCRIPT = "tools/ops/merge_pipeline_map.py"
+DRIVER_KEYS = ("merge.hand-tables.driver",)  # merge_drivers.DRIVERS
+DRIVER_SCRIPT = "tools/ops/merge_drivers.py"
 START = re.compile(r"<{7}(?: |$)")
 BASE = re.compile(r"\|{7} \S")    # git's labelled base line of a diff3-style hunk (a bare ||||||| is a table row)
 END = re.compile(r">{7}(?: |$)")
@@ -184,7 +184,7 @@ def ensure_drivers(top: Path, say: Callable[[str], None]) -> None:
                           capture_output=True, text=True)
     if done.returncode != 0:
         raise SyncError(f"setting the merge drivers failed:\n{(done.stdout + done.stderr).strip()}")
-    say("set the merge drivers (merge_pipeline_map.py --install)")
+    say("set the merge drivers (merge_drivers.py --install)")
 
 
 def report_conflicts(top: Path, say: Callable[[str], None]) -> int:
