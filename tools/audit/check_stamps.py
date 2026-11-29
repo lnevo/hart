@@ -159,9 +159,13 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     # test_levels_page compares the article it builds; nothing under docs/ is read
     "unit-anyrail": (*CODE, "www/build/**/*"),
     # test_block_lengths reads every tracked .py; test_roads reads the car pipeline's roads and models;
-    # test_waybills reads the waybill rule files and the card master
+    # test_waybills reads the waybill rule files and the card master; test_ops_masters reads the car master, the two
+    # card queues, the STS masters and trains.csv, each with its .columns.csv
     "unit-hartlib": (*CODE, "**/*.py", "ops/hart-ops/data/roads.csv", "ops/hart-ops/data/loco_models.csv",
-                     "ops/hart-ops/data/HART_Spot_Waybills.csv", "ops/hart-ops/data/waybill_*.csv"),
+                     "ops/hart-ops/data/HART_Spot_Waybills.csv", "ops/hart-ops/data/waybill_*.csv",
+                     "ops/hart-ops/data/image_metadata*.csv", "ops/hart-ops/data/car_queue*.csv",
+                     "ops/hart-ops/data/loco_queue*.csv", "ops/hart-ops/data/sts_*.csv",
+                     "ops/hart-ops/data/trains*.csv"),
     "unit-mimic": CODE,
     # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
     "unit-cats": (*CODE, "ops/hart-ops/card_pipeline/**/*"),
