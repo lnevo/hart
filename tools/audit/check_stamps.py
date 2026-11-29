@@ -115,9 +115,8 @@ EVERYTHING = ("**/*",)
 # included): the rest of that folder (trains.csv, locos.csv, the queues, the sidecars) is not its input.
 UNIT_HART_OPS_DATA = ("HART_MergedCarRoster.xml", "HART_Spot_Waybills.csv", "OperationsCarRoster.xml",
                       "OperationsEngineRoster.xml", "crew.json", "image_metadata.csv", "industries.csv",
-                      "industry_history.csv", "industry_notes.csv", "loco_models.csv", "roads.csv",
-                      "spot_assignments.csv", "spot_usages.csv", "waybill_empty_returns.csv", "waybill_loads.csv",
-                      "waybill_parties.csv")
+                      "industry_history.csv", "industry_notes.csv", "loco_models.csv", "roads.csv", "spot_assignments.csv",
+                      "spot_usages.csv", "waybill_empty_returns.csv", "waybill_loads.csv", "waybill_parties.csv")
 
 # job-name prefix -> patterns (tools/check.sh is always added): what a CHECK_AUDIT run saw each unit job read
 # (`check_stamps.py audit-report DIR`), widened to whole folders. Other manifest jobs fall back to MANIFEST_CHECK.
