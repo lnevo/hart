@@ -588,6 +588,8 @@ class PipelineMap(unittest.TestCase):
     full, but for the Start presets alone, which are light with the map check; agent docs stay docs, since no
     committed lane changes beside them."""
 
+    d: changed_kind.Declarations
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.d = changed_kind.load_declarations()

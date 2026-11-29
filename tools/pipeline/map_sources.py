@@ -95,7 +95,7 @@ def read_sources(folder: Path = SOURCES, updated: str = "") -> dict[str, Any]:
             links = n.get("links", [])
             if not isinstance(links, list) or not all(isinstance(e, dict) for e in links):
                 raise SourcesError(f"{_shown(path)}: node {n.get('id')!r}: links must be a list of tables")
-            node = {k: n[k] for k in ("id", "label", "kind", "status") if k in n}
+            node: dict[str, Any] = {k: n[k] for k in ("id", "label", "kind", "status") if k in n}
             node["domain"] = dom
             node.update({k: n[k] for k in ("desc", "path", "local", "runner") if k in n})
             nodes.append(node)

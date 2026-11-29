@@ -699,7 +699,8 @@ def main(argv: list[str] | None = None) -> int:
     if not (args.check or args.json) and not args.out and args.graph.resolve() != GRAPH.resolve():
         ap.error("another --graph writes no local page in its place; give it --out")
     try:
-        data = load(args.graph)
+        # a JSON graph (--graph FILE) gets its lanes rebuilt in memory, as a declarations folder does in read()
+        data = load(args.graph) if args.graph.is_dir() else validate(regenerate(read(args.graph)))
     except GraphError as err:
         print(f"{shown(args.graph)}: the graph has problems:\n{err}", file=sys.stderr)
         return 1

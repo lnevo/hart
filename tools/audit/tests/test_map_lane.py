@@ -6,7 +6,6 @@ import contextlib
 import importlib.util
 import io
 import json
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
