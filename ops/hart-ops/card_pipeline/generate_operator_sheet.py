@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Generate an operator reference sheet for HART industries and yards.
 
-Each industry page takes its colours from the STS seed's `spurs` file (external/sts-helpers/seed/inputs/spurs), read
-when the sheet is built, and prints the industry's sts_name. Its spot table comes from the STS-shaped masters through
-industry_facts.spots (sts_locations.csv, sts_shipments.csv, spot_assignments.csv); the page text lives in
-operator_sheet_data.py.
+Each industry page takes its colour from the colour of its STS locations (sts_locations.csv, through
+industry_facts.locations) and prints the industry's name (industries.csv). Its spot table comes from the STS-shaped
+masters through industry_facts.spots (sts_locations.csv, sts_shipments.csv, spot_assignments.csv); the page text lives
+in operator_sheet_data.py.
 """
 
 from __future__ import annotations
@@ -42,19 +42,10 @@ from operator_sheet_data import (
 
 OUTPUT = car_repo.HART_ROOT / "docs/ops/HART_Operator_Sheet.docx"
 LOGO_DIR = car_paths.HART_OPS_ROOT / "operator_logos"
-SPUR_FILE = car_repo.SEED_INPUTS / "spurs"
-
-
-class SpursFileMissingError(CardPipelineError, FileNotFoundError):
-    """The STS seed's spurs file is not where SPUR_FILE says (the external/sts-helpers submodule is not checked out)."""
-
-
-class SpursLineError(CardPipelineError, ValueError):
-    """A spurs line is not ``Industry - count - Colour``."""
 
 
 class IndustryColourMissingError(CardPipelineError, KeyError):
-    """An industry on the sheet has no colour in the spurs file."""
+    """An industry on the sheet has no single colour the sheet knows on its STS locations."""
 
 
 class IndustryStyle(TypedDict):
@@ -97,10 +88,10 @@ TABLE_COLS_IN = (0.32, 0.88, 0.82, 0.95, 0.95)
 TABLE_COLS_TRACK = (1.05, 0.55, 1.15, 1.15)  # Track, Cars, In, Out (no spots)
 
 # The coke works has track tables, not numbered spots: its page is built from SHENANGO_TRACK_ROWS (by industry_id, so
-# a new sts_name in industries.csv keeps the page).
+# a new name in industries.csv keeps the page).
 SHENANGO = "shenango"
 
-# Spur colour names from layout `spurs` (STS location colour names) → the accent band and the text colour. The
+# STS location colour names (sts_locations.csv color) → the accent band and the text colour. The
 # accent is the crew master's fill for the colours it has (mediumblue is its blue); lightblue and lightgrey are
 # STS-only. Yellow prints FFD400, richer than the master's FFFF00, because pure yellow washes out as a thin rule.
 _SPUR_MASTER_ID: dict[str, str] = {
@@ -122,28 +113,28 @@ def spur_palette() -> dict[str, dict[str, str]]:
     return {name: {"accent": accent[name], "text": text} for name, text in _SPUR_TEXT.items()}
 
 
-def load_industry_styles(spur_file: Path = SPUR_FILE) -> dict[str, IndustryStyle]:
-    """Each industry's colours from `spurs` (``Industry - count - Colour`` lines), with its logo if it has one.
+def industry_colours() -> dict[str, str]:
+    """{sheet industry name: the colour of its STS locations}. An industry whose locations give no colour or more than
+    one stops with an IndustryColourMissingError naming them."""
+    out: dict[str, str] = {}
+    for name, industry_id in SHEET_INDUSTRY_IDS.items():
+        found = sorted({loc["color"].strip().lower() for loc in industry_facts.locations(industry_id)} - {""})
+        if len(found) != 1:
+            raise IndustryColourMissingError(
+                f"{name}: its STS locations in sts_locations.csv give the colours {found} (the sheet needs one)")
+        out[name] = found[0]
+    return out
 
-    Blank lines, lines with no ``-`` and colours the palette does not know are skipped.
-    """
-    if not spur_file.is_file():
-        raise SpursFileMissingError(
-            f"Missing the spurs file {spur_file} (git submodule update --init external/sts-helpers)"
-        )
+
+def load_industry_styles(colours: dict[str, str] | None = None) -> dict[str, IndustryStyle]:
+    """Each industry's colours ({name: STS colour name}, by default industry_colours()), with its logo if it has one.
+    A colour the palette does not know stops with an IndustryColourMissingError."""
     styles: dict[str, IndustryStyle] = {}
     palettes = spur_palette()
-    for raw in spur_file.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or "-" not in line:
-            continue
-        parts = [part.strip() for part in line.split("-", 2)]
-        if len(parts) != 3:
-            raise SpursLineError(f"{spur_file}: {line!r} is not 'Industry - count - Colour'")
-        industry, _, color_name = parts
+    for industry, color_name in (industry_colours() if colours is None else colours).items():
         palette = palettes.get(color_name.lower())
         if not palette:
-            continue
+            raise IndustryColourMissingError(f"{industry}: the sheet has no palette for the colour {color_name!r}")
         logo, logo_width = INDUSTRY_LOGOS.get(industry, (None, 0.0))
         styles[industry] = {"accent": palette["accent"], "text": palette["text"], "logo": logo,
                             "logo_width": logo_width}
@@ -410,8 +401,8 @@ def _add_industry_section(
 
     _add_banner(doc, industry, style)
     _accent_rule(doc, style["accent"])
-    # The page names the industry by its sts_name, the spelling STS prints on the waybills, under its logo as the
-    # yard pages do (R3 gate 2 of the 2026-11-28 data review).
+    # The page names the industry by its name, the accurate company name STS prints on the waybills, under its logo
+    # as the yard pages do (R3 gate 2 of the 2026-11-28 data review; owner, 2026-11-29).
     _add_title_heading(doc, industry, style["accent"])
 
     summary_lines = INDUSTRY_SUMMARIES.get(industry, [])
@@ -488,7 +479,7 @@ def _names(items: tuple[str, ...]) -> str:
 
 
 def _load_all_spot_rows() -> dict[str, list[SpotRow]]:
-    """Each sheet industry's spot table by sts_name (the coke works has none: it prints track rows). An off-spot
+    """Each sheet industry's spot table by name (the coke works has none: it prints track rows). An off-spot
     or storage spot carries no load: its In and Out print a dash."""
     combined: dict[str, list[SpotRow]] = {}
     for name, industry_id in SHEET_INDUSTRY_IDS.items():
@@ -508,15 +499,9 @@ def _load_all_spot_rows() -> dict[str, list[SpotRow]]:
     return combined
 
 
-def _style_for(styles: dict[str, IndustryStyle], industry: str, spur_file: Path) -> IndustryStyle:
-    if industry not in styles:
-        raise IndustryColourMissingError(f"{industry} has no colour the sheet knows in {spur_file}")
-    return styles[industry]
-
-
-def generate(output: Path = OUTPUT, spur_file: Path = SPUR_FILE) -> int:
-    """Write the operator sheet to output and return its page count."""
-    styles = load_industry_styles(spur_file)
+def generate(output: Path = OUTPUT, colours: dict[str, str] | None = None) -> int:
+    """Write the operator sheet to output and return its page count (colours: as load_industry_styles takes them)."""
+    styles = load_industry_styles(colours)
     doc = Document()
     _configure_document(doc)
 
@@ -527,7 +512,9 @@ def generate(output: Path = OUTPUT, spur_file: Path = SPUR_FILE) -> int:
     for industry in ordered:
         rows = [] if SHEET_INDUSTRY_IDS.get(industry) == SHENANGO else by_industry.get(industry, [])
         if rows or SHEET_INDUSTRY_IDS.get(industry) == SHENANGO:
-            style = _style_for(styles, industry, spur_file)
+            if industry not in styles:
+                raise IndustryColourMissingError(f"{industry} has no colour for the sheet")
+            style = styles[industry]
             _add_industry_section(doc, industry, rows, style, page_break=page_count > 0)
             page_count += 1
 

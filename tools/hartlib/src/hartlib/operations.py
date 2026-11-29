@@ -164,19 +164,18 @@ INDUSTRY_NOTES = HART_OPS_DATA / "industry_notes.csv"
 INDUSTRY_HISTORY = HART_OPS_DATA / "industry_history.csv"
 HISTORY_VERIFIED = ("yes", "sts only", "unverified")
 SPOT_USAGES = HART_OPS_DATA / "spot_usages.csv"
-INDUSTRY_NAMES = ("name", "public_name", "slug", "blurb")
+INDUSTRY_NAMES = ("public_name", "slug", "blurb")
 
 
 @dataclass(frozen=True)
 class IndustrySheet:
     """One industry of the operator sheet and the retired waybill decks (industries.csv)."""
     industry_id: str      # industries.csv's key
-    sts_name: str         # the spelling STS prints, which the sheet and the waybills key it by (spot_assignments.csv's)
+    name: str             # the accurate company name; STS prints it, and the sheet and spot_assignments.csv key by it
     sheet_order: int      # its place among the sheet's island industries
     waybill_order: int | None   # its place in the retired waybill deck; only test_industry_sheet_data.py reads it; None: no waybills (Shenango)
     logo: str             # a file in ops/hart-ops/operator_logos/
     logo_width: float     # the logo's width on the page, in inches
-    name: str = ""        # the company name every output that need not match STS prints
     public_name: str = "" # the name the website shows
     slug: str = ""        # the anchor of its spot sheet on the site (crew/industries/#slug)
     blurb: str = ""       # the short public description
@@ -189,21 +188,21 @@ def _whole(path: Path, line: int, col: str, cell: str) -> int:
 
 
 def read_industry_sheet(path: Path = INDUSTRIES) -> list[IndustrySheet]:
-    """The operator sheet columns of industries.csv, in file order, with its names (name, public_name, slug, blurb:
-    "" when the header has none). Stops on a repeated industry_id or sts_name or a bad number."""
+    """The operator sheet columns of industries.csv, in file order, with its other names (public_name, slug, blurb:
+    "" when the header has none). Stops on a repeated industry_id or name or a bad number."""
     out: list[IndustrySheet] = []
-    cols = ["industry_id", "sts_name", "sheet_order", "waybill_order", "logo", "logo_width"]
+    cols = ["industry_id", "name", "sheet_order", "waybill_order", "logo", "logo_width"]
     for line, row in _rows(path, cols, INDUSTRY_NAMES):
-        if not row["industry_id"] or not row["sts_name"] or not row["logo"]:
-            raise OpsDataError(f"{path}:{line}: industry_id, sts_name and logo are needed")
-        if any(r.industry_id == row["industry_id"] or r.sts_name == row["sts_name"] for r in out):
-            raise OpsDataError(f"{path}:{line}: {row['industry_id']} ({row['sts_name']}) is listed twice")
+        if not row["industry_id"] or not row["name"] or not row["logo"]:
+            raise OpsDataError(f"{path}:{line}: industry_id, name and logo are needed")
+        if any(r.industry_id == row["industry_id"] or r.name == row["name"] for r in out):
+            raise OpsDataError(f"{path}:{line}: {row['industry_id']} ({row['name']}) is listed twice")
         width = _number(path, line, "logo_width", row["logo_width"])
         waybill = row["waybill_order"]
         for col in ("sheet_order", "waybill_order"):
             if row[col] and any(str(getattr(r, col)) == row[col] for r in out):
                 raise OpsDataError(f"{path}:{line}: {col} {row[col]} is another industry's too")
-        out.append(IndustrySheet(row["industry_id"], row["sts_name"],
+        out.append(IndustrySheet(row["industry_id"], row["name"],
                                  _whole(path, line, "sheet_order", row["sheet_order"]),
                                  _whole(path, line, "waybill_order", waybill) if waybill else None,
                                  row["logo"], width, *(row[c] for c in INDUSTRY_NAMES)))

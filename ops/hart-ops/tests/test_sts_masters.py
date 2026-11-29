@@ -19,6 +19,37 @@ DATA = sts_snapshot.OPS_DATA
 SNAP = sts_snapshot.SNAPSHOT_DIR
 # Master columns that have no snapshot field of the same name, by kind. Every other column is compared.
 NOT_COMPARED: dict[str, list[str]] = {"locations": [], "shipments": [], "stations": [], "jobs": []}
+# The master's location fields that STS does not carry yet: {(code, column): what the snapshot holds}. The accurate
+# industry names and the coke customers' names (owner, 2026-11-29) wait for the push tool; after the push, a new
+# make sts-snapshot agrees with the master and this list is emptied.
+PENDING_PUSH: dict[tuple[str, str], str] = {
+    ("SHEN-COKE-SHIPPING", "remarks"): "Shenango Coke Works",
+    ("USSTEELE-COKE", "rpt_station"): "U.S. Steel Edgar Thomson Works",
+    ("CLEVWORK-COKE", "rpt_station"): "USS Cleveland Works, Cleveland, OH",
+    ("CLEVWORK-COKE", "remarks"): "USS Cleveland Works",
+    ("STUK-CRANE", "rpt_station"): "A Stucki Co, Crane Track",
+    ("STUK-CRANE", "remarks"): "A Stucki Co",
+    ("STUK-TEAM", "rpt_station"): "A Stucki Co, Team Track",
+    ("STUK-TEAM", "remarks"): "A Stucki Co",
+    ("ARIS-CHEMICAL", "rpt_station"): "Aristech Plastics, Chemical Unload",
+    ("ARIS-CHEMICAL", "remarks"): "Aristech Plastics",
+    ("ARIS-PELLETS", "rpt_station"): "Aristech Plastics, Pellet Unload",
+    ("ARIS-PELLETS", "remarks"): "Aristech Plastics",
+    ("ARIS-SHIPPING", "rpt_station"): "Aristech Plastics, Shipping Door",
+    ("ARIS-SHIPPING", "remarks"): "Aristech Plastics",
+    ("CALG-CARBON", "rpt_station"): "Calgon Carbon, Carbon Load",
+    ("CALG-CARBON", "remarks"): "Calgon Carbon",
+    ("CALG-CHEMICAL", "rpt_station"): "Calgon Carbon, Chemical Unload",
+    ("CALG-CHEMICAL", "remarks"): "Calgon Carbon",
+    ("CALG-COAL", "rpt_station"): "Calgon Carbon, Coal Unload",
+    ("CALG-COAL", "remarks"): "Calgon Carbon",
+    ("FERR-LPG", "rpt_station"): "Ferrel Gas, LPG Unload",
+    ("FERR-LPG", "remarks"): "Ferrel Gas",
+    ("KOSM-AGGREGATE", "rpt_station"): "Kosmos Cement, Aggregate Unload",
+    ("KOSM-AGGREGATE", "remarks"): "Kosmos Cement",
+    ("KOSM-CEMENT", "rpt_station"): "Kosmos Cement, Cement Unload",
+    ("KOSM-CEMENT", "remarks"): "Kosmos Cement",
+}
 
 
 def snapshot_rows(kind: str) -> list[dict]:
@@ -31,11 +62,11 @@ def master_rows(name: str) -> list[dict]:
 
 
 class TheMastersAgreeWithTheSnapshot(unittest.TestCase):
-    def test_compare_is_empty(self):
+    def test_compare_shows_only_the_pending_push(self):
         out = io.StringIO()
         code = sts_snapshot.compare(SNAP, sts_snapshot.LOCATIONS_MASTER, sts_snapshot.SHIPMENTS_MASTER,
                                     sts_snapshot.STATIONS_MASTER, sts_snapshot.JOBS_MASTER, out=out)
-        self.assertEqual(code, 0, out.getvalue())
+        self.assertEqual(code, 1 if PENDING_PUSH else 0, out.getvalue())
         for kind in NOT_COMPARED:
             self.assertIn(f"{kind}: ", out.getvalue())
         self.assertNotIn("no master yet", out.getvalue())
@@ -46,7 +77,9 @@ class TheMastersAgreeWithTheSnapshot(unittest.TestCase):
                 report = sts_snapshot.compare_kind(kind, master, snapshot_rows(kind), key)
                 self.assertFalse(report.missing_master)
                 self.assertEqual(report.not_compared, NOT_COMPARED[kind])
-                self.assertFalse(report.differs, (report.only_master, report.only_sts, report.diffs[:5]))
+                self.assertEqual((report.only_master, report.only_sts), ([], []))
+                want = PENDING_PUSH if kind == "locations" else {}
+                self.assertEqual({(c, col): sts for c, col, _, sts in report.diffs}, want)
 
     def test_each_master_has_every_snapshot_row(self):
         for kind, master, key in sts_snapshot.master_kinds():

@@ -47,7 +47,8 @@ class YardPage(TypedDict):
 
 
 # The island industries of the sheet, in their order, with their logos: ops/hart-ops/data/industries.csv
-# (hartlib.operations), keyed here by each industry's sts_name, which the page prints (STS's spelling, R3 gate 2).
+# (hartlib.operations), keyed here by each industry's name, which the page prints (the accurate name, which STS prints
+# too once the push tool has sent sts_locations.csv; owner, 2026-11-29).
 # Each page's paragraphs are the industry's verified history rows (industry_history.csv) and its traffic: its STS
 # shipments and the crew master's traffic_note (crew_master.traffic).
 def _lead_lower(text: str) -> str:
@@ -57,11 +58,11 @@ def _lead_lower(text: str) -> str:
 
 _SHEET = operations.read_industry_sheet()
 _CREW = crew_master.load()
-INDUSTRY_LOGOS: dict[str, tuple[str, float]] = {r.sts_name: (r.logo, r.logo_width) for r in _SHEET}
-SHEET_INDUSTRY_ORDER: dict[str, int] = {r.sts_name: r.sheet_order for r in _SHEET}
-SHEET_INDUSTRY_IDS: dict[str, str] = {r.sts_name: r.industry_id for r in _SHEET}   # sts_name -> industry_id
+INDUSTRY_LOGOS: dict[str, tuple[str, float]] = {r.name: (r.logo, r.logo_width) for r in _SHEET}
+SHEET_INDUSTRY_ORDER: dict[str, int] = {r.name: r.sheet_order for r in _SHEET}
+SHEET_INDUSTRY_IDS: dict[str, str] = {r.name: r.industry_id for r in _SHEET}   # name -> industry_id
 INDUSTRY_SUMMARIES: dict[str, list[str]] = {
-    r.sts_name: [*industry_facts.history(r.industry_id),
+    r.name: [*industry_facts.history(r.industry_id),
                  "Traffic: " + _lead_lower(crew_master.traffic(crew_master.spot_industry(_CREW, r.industry_id)))]
     for r in _SHEET}
 
