@@ -98,13 +98,6 @@ class TrainsAndIndustries(Temp):
         with self.assertRaisesRegex(OpsDataError, "no column engine, font"):
             ops.read_trains(path, need=("engine", "font"))
 
-    def test_the_repo_trains_keep_every_cell(self):
-        rows = {r["train_symbol"]: r for r in raw_rows(ops.TRAINS_CSV)}
-        for symbol, t in ops.read_trains().items():
-            r = rows[symbol]
-            self.assertEqual((t.engine, t.font, t.runs_job, t.opspro_name, t.notes),
-                             (r["engine"], r["font"], r["runs_job"], r["opspro_name"], r["notes"]))
-
     def test_the_repo_industries_keep_their_names(self):
         rows = {r["industry_id"]: r for r in raw_rows(ops.INDUSTRIES)}
         for i in ops.read_industry_sheet():

@@ -161,7 +161,7 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     # every tracked .py (test_block_lengths), and the car pipeline's masters its tests read, with their .columns.csv
     "unit-hartlib": (*CODE, "**/*.py", *(f"ops/hart-ops/data/{n}.csv" for n in (
         "roads", "loco_models", "HART_Spot_Waybills", "waybill_*", "image_metadata*", "car_queue*", "loco_queue*",
-        "sts_*", "industries", "trains", "locos*"))),
+        "sts_*", "industries", "locos*"))),
     "unit-mimic": CODE,
     # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
     "unit-cats": (*CODE, "ops/hart-ops/card_pipeline/**/*"),
