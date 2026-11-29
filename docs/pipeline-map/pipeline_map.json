@@ -6759,6 +6759,24 @@
    "path": "tools/agent/report_cards_page.py"
   },
   {
+   "id": "tools/agent/worktree_setup.py",
+   "label": "worktree_setup.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "agents",
+   "desc": "The steps make wt runs in a new worktree that need nothing from git: build wiki/STATUS.md and set the pipeline map's merge drivers.",
+   "path": "tools/agent/worktree_setup.py"
+  },
+  {
+   "id": "tools/ci/data_tests.py",
+   "label": "data_tests.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "extras",
+   "desc": "Runs the unit tests that read the structured data files a change touches (by this map's readers and the tests that name the file), so make ready stops on a pinned count before the push.",
+   "path": "tools/ci/data_tests.py"
+  },
+  {
    "id": ".claude/agents/archive-researcher.md",
    "label": "agent: archive-researcher",
    "kind": "unstructured",
@@ -15744,6 +15762,31 @@
    "from": "tools/signal_twin/twin_warning.py",
    "to": "tools/agent/ready.py",
    "label": "twin note"
+  },
+  {
+   "from": "tools/agent/worktrees.py",
+   "to": "tools/agent/worktree_setup.py",
+   "label": "imports"
+  },
+  {
+   "from": "tools/agent/worktree_setup.py",
+   "to": "tools/ops/status_counts.py",
+   "label": "runs (new worktree)"
+  },
+  {
+   "from": "tools/agent/worktree_setup.py",
+   "to": "tools/ops/merge_pipeline_map.py",
+   "label": "runs --install"
+  },
+  {
+   "from": "docs/pipeline-map/pipeline_map.json",
+   "to": "tools/ci/data_tests.py",
+   "label": "structured boxes, readers"
+  },
+  {
+   "from": "tools/ci/data_tests.py",
+   "to": "tools/agent/ready.py",
+   "label": "data tests step"
   },
   {
    "from": ".claude/agents/archive-researcher.md",

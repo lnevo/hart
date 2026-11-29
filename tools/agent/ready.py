@@ -109,8 +109,8 @@ CHECKS = (
     Step("py sizes", ("python3", "tools/audit/check_py_sizes.py")),
     Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
     Step("make static", ("make", "static")),
-    Step("data tests", ("python3", "tools/ci/data_tests.py", "--git")),
 )
+DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))   # unit tests, after the checks
 
 
 @dataclass(frozen=True)
@@ -197,6 +197,7 @@ class Tools:
     private_gate: Callable[[Path], str] = default_private_gate
     regenerate: Sequence[Step] = REGENERATE
     checks: Sequence[Step] = CHECKS
+    data_tests: Sequence[Step] = (DATA_TESTS,)
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
 
@@ -567,6 +568,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
     outputs = run_steps(repo, tools.regenerate, touched, say)
     run_steps(repo, tools.checks, touched, say)
+    run_steps(repo, tools.data_tests, touched, say)
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
     if changed:
         commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)

@@ -115,7 +115,7 @@ class ReadyCase(unittest.TestCase):
                     private_gate=lambda repo: self.gate,
                     regenerate=(R.Step("gen", ("python3", "-c", "open('gen.txt','w').write('made\\n')"),
                                        ("gen.txt",)),),
-                    checks=(R.Step("ok", ("true",)),), log_dir=self.tmp / "logs", say=lambda text: None)
+                    checks=(R.Step("ok", ("true",)),), data_tests=(), log_dir=self.tmp / "logs", say=lambda text: None)
         made.update(over)
         return R.Tools(**made)
 
@@ -311,7 +311,7 @@ class MsgFile(ReadyCase):
         self.assertIn(f"log: {self.tmp / 'logs'}", text)
 
     def test_data_tests_run_before_the_push(self) -> None:
-        self.assertIn(("python3", "tools/ci/data_tests.py", "--git"), [s.argv for s in R.CHECKS])
+        self.assertEqual([R.DATA_TESTS], list(R.Tools().data_tests))
 
     def test_a_failed_check_stops_before_the_push(self) -> None:
         self.change()
