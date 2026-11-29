@@ -167,42 +167,7 @@
         "map": "east-end",
         "track": "S-1",
         "served": "NVL",
-        "history": [
-          "Founded 1986 as Aristech Chemical, spun off from U.S. Steel's USS Chemicals division with headquarters in Pittsburgh.",
-          "The Neville Island plant made plasticizers for flexible vinyl (PVC): flooring, wall coverings, wire insulation, and auto trim. They were made in batches from phthalic anhydride and 2-ethylhexanol. Aristech's acrylic sheet and polypropylene came from other plants.",
-          "Phthalic and maleic anhydride were made on the island by Pittsburgh Coke & Chemical in the 1950s, before USS Chemicals (1966). HART keeps the Aristech name the plant carried from 1986 through 2000. The pellets and resins it receives on the layout are HART's own traffic, not the prototype mix."
-        ],
-        "traffic": "Plastic pellets (HC) and process chemicals (TA) in; plastic resins (XM) out. NVL serves the plant.",
-        "spots": [
-          [
-            "1-3",
-            "Pellet Unloading",
-            "Covered Hopper",
-            "Plastic Pellets",
-            "Empty cars"
-          ],
-          [
-            "4-5",
-            "Chemical Unloading",
-            "Tank Car",
-            "Process Chemicals",
-            "Empty cars"
-          ],
-          [
-            "6",
-            "Shipping",
-            "Boxcar",
-            "Empty cars",
-            "Plastic Resins"
-          ],
-          [
-            "7",
-            "Off Spot",
-            "Covered Hopper, Tank Car, Boxcar",
-            "None: cars wait here off spot",
-            "None"
-          ]
-        ]
+        "traffic_note": "NVL serves the plant."
       },
       {
         "industry_id": "stucki",
@@ -210,35 +175,7 @@
         "map": "east-end",
         "track": "S-2",
         "served": "NVL",
-        "history": [
-          "Founded 1911 by Swiss engineer Arnold Stucki in the Pittsburgh area.",
-          "Stucki's roller side-bearing design stabilized freight cars and became a North American industry standard by the 1950s.",
-          "Grew through the 20th century as a supplier of railcar components, springs, bearings, and machined steel."
-        ],
-        "traffic": "Steel (FM/GA/XM) on the crane; general freight (XM/FM/GA) on the team track. Empties and outbound parts leave after spotting. NVL serves the plant.",
-        "spots": [
-          [
-            "1",
-            "Steel Unloading",
-            "Flat Car, Gondola, Boxcar",
-            "Steel",
-            "Empty cars"
-          ],
-          [
-            "2",
-            "Team Track",
-            "Boxcar, Flat Car, Gondola",
-            "General Freight",
-            "General Freight"
-          ],
-          [
-            "3",
-            "Off Spot",
-            "Boxcar, Flat Car, Gondola, Coil Car",
-            "None: cars wait here off spot",
-            "None"
-          ]
-        ]
+        "traffic_note": "NVL serves the plant."
       },
       {
         "industry_id": "calgon",
@@ -246,42 +183,7 @@
         "map": "east-end",
         "track": "S-4",
         "served": "NVL",
-        "history": [
-          "Traces to 1942, when Pittsburgh Coke & Chemical developed coal-based activated carbon for U.S. military gas masks during World War II.",
-          "Pioneered granular activated carbon for municipal drinking-water treatment in the 1960s; headquartered in the Pittsburgh area.",
-          "Became an independent public company in 1987; one of the world's leading activated-carbon producers by the 1990s."
-        ],
-        "traffic": "Coal (HM) and process chemicals (TA) in; activated carbon (HC) out. NVL serves the plant.",
-        "spots": [
-          [
-            "1-2",
-            "Coal Unloading",
-            "Hopper",
-            "Coal",
-            "Empty cars"
-          ],
-          [
-            "3",
-            "Carbon Loading",
-            "Covered Hopper",
-            "Empty cars",
-            "Activated Carbon"
-          ],
-          [
-            "4",
-            "Chemical Unloading",
-            "Tank Car",
-            "Process Chemicals",
-            "Empty cars"
-          ],
-          [
-            "5",
-            "Off Spot",
-            "Hopper, Covered Hopper, Tank Car",
-            "None: cars wait here off spot",
-            "None"
-          ]
-        ]
+        "traffic_note": "NVL serves the plant."
       },
       {
         "industry_id": "ferrellgas",
@@ -289,28 +191,7 @@
         "map": "east-end",
         "track": "S-2",
         "served": "NVL",
-        "history": [
-          "Founded 1939 as A.C. Ferrell Butane Gas Company in Atchison, Kansas.",
-          "James E. Ferrell took over in 1965 when the business had just four employees, then rebuilt it through Midwest propane dealer acquisitions.",
-          "Bulk propane storage and rail deliveries expanded through the 1970s and 1980s as residential and farm demand grew."
-        ],
-        "traffic": "LPG (TA) in at the unload racks; empty tanks out. NVL serves the plant.",
-        "spots": [
-          [
-            "1-2",
-            "LPG Unloading",
-            "Tank Car",
-            "LPG",
-            "Empty cars"
-          ],
-          [
-            "3",
-            "Storage",
-            "Tank Car",
-            "None: cars are stored here",
-            "None"
-          ]
-        ]
+        "traffic_note": "NVL serves the plant."
       },
       {
         "industry_id": "kosmos",
@@ -318,35 +199,7 @@
         "map": "east-end",
         "track": "S-3",
         "served": "NVL",
-        "history": [
-          "Portland cement plant at Kosmosdale, Kentucky, shipping from the same site since 1905; founded by Samuel Horner Jr. as Kosmos Portland Cement Company.",
-          "Supplied cement for early Ohio River lock and dam construction; a fleet of company towboats with names beginning in “K” moved cement and quarry stone.",
-          "The company town of Kosmosdale grew around the mill; Horner heirs sold the operation in 1957 and the plant was rebuilt in the early 1970s."
-        ],
-        "traffic": "Cement (HC) and aggregate (HM/GA) in; empty hoppers out. NVL serves the plant.",
-        "spots": [
-          [
-            "1-3",
-            "Cement Unloading",
-            "Covered Hopper",
-            "Cement",
-            "Empty cars"
-          ],
-          [
-            "4",
-            "Aggregate Unloading",
-            "Hopper, Gondola",
-            "Aggregate",
-            "Empty cars"
-          ],
-          [
-            "5",
-            "Off Spot",
-            "Covered Hopper, Hopper, Gondola",
-            "None: cars wait here off spot",
-            "None"
-          ]
-        ]
+        "traffic_note": "NVL serves the plant."
       },
       {
         "industry_id": "shenango",
@@ -354,12 +207,7 @@
         "map": "shenango",
         "track": "K-1 / K-2",
         "served": "CK1 (NVL may set out deliveries)",
-        "history": [
-          "Davison Coke & Iron (incorporated 1928) bought the old American Steel & Wire blast furnace on the eastern end of Neville Island in 1929 and built new coke ovens beside it. Reorganized in 1936 as Pittsburgh Coke & Iron, the company took the name Pittsburgh Coke & Chemical (PC&C) about 1942. The coke ovens and chemical works that later became Shenango date to about 1930.",
-          "PC&C was more than a coke plant: on the island it also made cement, industrial chemicals, and activated carbon. Those other branches became the Kosmos, Aristech, and Calgon operations still switched today.",
-          "In 1962 Shenango Furnace bought PC&C's coke-and-iron works, not the whole company. That division became Shenango Inc. and kept making coke and coke by-products on the same site for decades after the PC&C name disappeared."
-        ],
-        "traffic": "HM coke on Shipping 1 and Shipping 2 (no numbered spots). CK1 lifts for South Yard scale. Loads to U.S. Steel Edgar Thomson Works (Braddock, PA) via CSX and LTV Steel Cleveland Works (Cleveland, OH) via POHC. NVL may set out deliveries; no Shenango empty pickup on the NVL return.",
+        "traffic_note": "Coke loads leave from Shipping 1 and Shipping 2 (no numbered spots); CK1 lifts them for the South Yard scale. NVL may set out deliveries; no Shenango empty pickup on the NVL return.",
         "trackHead": [
           "Track",
           "Cars",
@@ -390,30 +238,10 @@
         "color": "orange",
         "map": "shenango",
         "tag": "POHC interchange · McKees Rocks offline",
+        "party_station": "McKees Rocks-PA",
         "about": [
           "POHC gateway. NVL takes its session-start block here. McKees Rocks-PA party tracks hold offline suppliers and customers.",
           "Connections beyond the offline tracks are typically POHC and NS."
-        ],
-        "inbound": [
-          "Allegheny Ludlum (Brackenridge, PA)",
-          "Exxon Chemical (Bayonne, NJ)",
-          "Ferrellgas Co (Taneytown, MD)",
-          "General Chemical (Parsippany, NJ)",
-          "Hillman Coal (Canton Twp, PA)",
-          "Houghton Chemical (Allston, MA)",
-          "Kosmos Cement (Canton, OH)",
-          "Lehigh Cement (Mitchell, IN)",
-          "McConway & Torley (Pittsburgh, PA)",
-          "Michigan Limestone (Rogers City, MI)",
-          "Novacor (Indian Orchard, MA)",
-          "Republic Steel (Cleveland, OH)"
-        ],
-        "outbound": [
-          "LTV Steel Cleveland Works (Cleveland, OH) — coke",
-          "Owens-Illinois (Toledo, OH)",
-          "Bemis Company (Flemington, NJ)",
-          "Pittsburgh Forge (McKees Rocks, PA)",
-          "Univar (Salem, MA)"
         ],
         "inLabel": "McKees Rocks — inbound (suppliers)",
         "outLabel": "McKees Rocks — outbound (customers)",
@@ -427,31 +255,10 @@
         "color": "blue",
         "map": "shenango",
         "tag": "CSX interchange · McKeesport offline",
+        "party_station": "Mckeesport-PA",
         "about": [
           "CSX gateway. D749 lifts its inbound block here at session start. McKeesport-PA party tracks hold offline suppliers and customers.",
           "Connections beyond the offline tracks are typically CSX (URR territory historically adjacent at McKeesport)."
-        ],
-        "inbound": [
-          "BASF (Wyandotte, MI)",
-          "Consol Energy (Pittsburgh, PA)",
-          "Dow Chemical (Midland, MI)",
-          "Ferrellgas pipeline terminal",
-          "Martin Marietta (Clairton, PA)",
-          "Medusa Cement (Charlevoix, MI)",
-          "Metal Service Co. (Apollo, PA)",
-          "R&P Coal (Brady Twp, PA)",
-          "Ryerson Steel Service",
-          "US Aggregates (Indianapolis, IN)",
-          "Washington Steel (Washington, PA)",
-          "Calgon Corp (Columbus, OH)"
-        ],
-        "outbound": [
-          "U.S. Steel Edgar Thomson Works (Braddock, PA) — coke",
-          "Calgon Corp (Columbus, OH)",
-          "Houghton Chemical (Allston, MA)",
-          "Metal Service Co. (Apollo, PA)",
-          "Owens-Illinois (Ottawa, IL)",
-          "Ryerson Steel Service"
         ],
         "inLabel": "McKeesport — inbound (suppliers)",
         "outLabel": "McKeesport — outbound (customers)",
@@ -1410,7 +1217,7 @@
   "sheets": {
     "brick-and-plane": [
       "Brick and Plane",
-      "Switches 1, 3 and 5"
+      "Brick: Switches 1 and 3; Plane: Switch 5"
     ],
     "south-yard": [
       "South Yard",

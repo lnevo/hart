@@ -1,0 +1,224 @@
+"""Each island industry's spots, traffic, parties and history, from the masters (rulings 7 and 8 of 2026-11-28).
+
+The crew master (ops/hart-ops/data/crew.json) keeps only its own fields for an industry: colour, map, track, who
+serves it and its operating note. Everything else the spot sheet and the operator sheet print comes from here:
+
+- spots(industry_id): one row per STS location of the industry (sts_locations.csv: its spot and usage), then its
+  off-spot and storage spots (spot_assignments.csv, which STS has no location for). A row's cars are
+  spot_assignments.csv's for that usage; what comes in and goes out is the STS commodity of each shipment
+  (sts_shipments.csv) that unloads or loads there.
+- traffic(industry_id): the industry's commodities in and out with their STS car codes, as one sentence.
+- parties(station): the offline shippers and receivers of the island industries at one STS party station
+  (McKees Rocks-PA, Mckeesport-PA), as STS prints them (rpt_station). Interchange (IX-) shipments are left out:
+  they pass the island and are no island industry's suppliers or customers.
+- history(industry_id): the texts of industry_history.csv's verified rows, in line order. Public text prints only
+  these; rows from STS only or unverified stay in the file (ruling 31 of 2026-11-29).
+
+An industry's locations are the ones whose STS remarks are its sts_name (industries.csv), off the Staging tracks. The commodity names are
+STS's own (description), from the snapshot's commodities.json, since STS's commodities have no master in the repo.
+
+TODO(R7a, #1484): read sts_locations.csv and sts_shipments.csv through hartlib.operations once its readers merge.
+Standard library only: crew_master imports this module, and hartlib.map_revision imports crew_master.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import NamedTuple
+
+REPO = Path(__file__).resolve().parents[3]
+DATA = REPO / "ops/hart-ops/data"
+INDUSTRIES = DATA / "industries.csv"
+LOCATIONS = DATA / "sts_locations.csv"
+SHIPMENTS = DATA / "sts_shipments.csv"
+SPOTS = DATA / "spot_assignments.csv"
+USAGES = DATA / "spot_usages.csv"
+HISTORY = DATA / "industry_history.csv"
+COMMODITIES = DATA / "sts_snapshot/commodities.json"
+
+# The usages STS has no location for: cars wait or are stored there and carry no load.
+IDLE_USAGES = ("off spot", "storage")
+
+
+class FactsError(ValueError):
+    """A master does not give a fact the sheets need; the message names the file and the record."""
+
+
+class Spot(NamedTuple):
+    """One row of an industry's spot table. inbound and outbound are STS commodity names; () for none."""
+    spot: str
+    usage: str             # the label spot_usages.csv gives the usage (Pellet Unloading)
+    cars: tuple[str, ...]
+    inbound: tuple[str, ...]
+    outbound: tuple[str, ...]
+    idle: str              # "" for a working spot, else the usage of IDLE_USAGES (off spot, storage)
+
+
+def _read(path: Path) -> list[dict[str, str]]:
+    with Path(path).open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+@lru_cache(maxsize=None)
+def _tables() -> tuple:
+    return (_read(INDUSTRIES), _read(LOCATIONS), _read(SHIPMENTS), _read(SPOTS), _read(USAGES),
+            _read(HISTORY), json.loads(COMMODITIES.read_text(encoding="utf-8")))
+
+
+def _industry(industry_id: str) -> dict[str, str]:
+    for row in _tables()[0]:
+        if row["industry_id"] == industry_id:
+            return row
+    raise FactsError(f"{INDUSTRIES.name}: no industry {industry_id!r}")
+
+
+def _commodity(code: str) -> str:
+    for c in _tables()[6]:
+        if c["code"] == code:
+            return c["description"]
+    raise FactsError(f"{COMMODITIES.relative_to(REPO)}: no commodity {code!r}")
+
+
+def _unique(items) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(i for i in items if i))
+
+
+def _spot_numbers(text: str) -> list[int]:
+    out: list[int] = []
+    for part in text.replace(" ", "").split(","):
+        lo, _, hi = part.partition("-")
+        if lo.isdigit():
+            out += list(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+def format_spots(nums: list[int]) -> str:
+    """[1, 2, 3, 5] -> '1-3, 5'."""
+    nums = sorted(set(nums))
+    parts: list[str] = []
+    for n in nums:
+        if parts and n == int(parts[-1].split("-")[-1]) + 1:
+            parts[-1] = f"{parts[-1].split('-')[0]}-{n}"
+        else:
+            parts.append(str(n))
+    return ", ".join(parts)
+
+
+def car_types(cell: str) -> tuple[str, ...]:
+    """spot_assignments.csv's Cars Applicable as the sheets print it: a loaded, empty or coal hopper is a Hopper."""
+    def one(raw: str) -> str:
+        name = " ".join(raw.split())
+        low = name.lower()
+        return "Hopper" if "hopper" in low and any(k in low for k in ("loaded", "empty", "coal")) else name
+    return _unique(one(p) for p in cell.split(";"))
+
+
+def locations(industry_id: str) -> list[dict[str, str]]:
+    """The STS locations of the industry (remarks is its sts_name, on a track that is not a party station's
+    Staging track: Kosmos Cement (Canton, OH) is a supplier of Kosmos Cement), in sts_locations.csv's order."""
+    name = _industry(industry_id)["sts_name"]
+    return [r for r in _tables()[1] if r["remarks"] == name and r["track"] != "Staging"]
+
+
+def _usage_label(usage: str) -> str:
+    for row in _tables()[4]:
+        if row["usage"] == usage.lower():
+            return row["label"]
+    raise FactsError(f"{USAGES.name}: no label for the usage {usage!r}")
+
+
+def _usage(loc: dict[str, str]) -> str:
+    """'Aristech Plastics, Pellet Unload' -> 'Pellet Unload': the usage STS prints after the company."""
+    name, sep, usage = loc["rpt_station"].rpartition(", ")
+    if not sep or not usage:
+        raise FactsError(f"{LOCATIONS.name}: {loc['code']}'s rpt_station {loc['rpt_station']!r} names no usage")
+    return usage
+
+
+def _industry_shipments() -> list[dict[str, str]]:
+    return [s for s in _tables()[2] if not s["code"].startswith("IX-")]
+
+
+def spots(industry_id: str) -> list[Spot]:
+    """The industry's spot table, by first spot number. A FactsError names a location whose spot disagrees with
+    spot_assignments.csv, or a usage either file gives that the other has no spot for."""
+    assigned: dict[str, list[dict[str, str]]] = {}
+    for row in _tables()[3]:
+        if row["industry_id"] == industry_id:
+            assigned.setdefault(row["Usage"].strip(), []).append(row)
+    ships = _industry_shipments()
+    out: list[Spot] = []
+    for loc in locations(industry_id):
+        usage = _usage(loc)
+        rows = assigned.pop(usage, None)
+        if rows is None:
+            raise FactsError(f"{SPOTS.name}: {industry_id} has no spot for STS location {loc['code']} ({usage})")
+        nums = _spot_numbers(loc["spot"])
+        if sorted(nums) != sorted(int(r["Spot #"]) for r in rows):
+            raise FactsError(f"{LOCATIONS.name}: {loc['code']} is spot {loc['spot']!r}, but {SPOTS.name} gives "
+                             f"{industry_id} {usage} spots {format_spots([int(r['Spot #']) for r in rows])}")
+        out.append(Spot(loc["spot"], _usage_label(usage), _unique(c for r in rows for c in car_types(r["Cars Applicable"])),
+                        _unique(_commodity(s["commodity"]) for s in ships if s["unloading_location"] == loc["code"]),
+                        _unique(_commodity(s["commodity"]) for s in ships if s["loading_location"] == loc["code"]),
+                        ""))
+    for usage, rows in assigned.items():
+        if usage.lower() not in IDLE_USAGES:
+            raise FactsError(f"{SPOTS.name}: {industry_id} {usage} has no STS location in {LOCATIONS.name}")
+        out.append(Spot(format_spots([int(r["Spot #"]) for r in rows]), _usage_label(usage),
+                        _unique(c for r in rows for c in car_types(r["Cars Applicable"])), (), (), usage.lower()))
+    return sorted(out, key=lambda s: _spot_numbers(s.spot)[0])
+
+
+def _and(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def _lower(name: str) -> str:
+    """'Plastic Pellets' -> 'plastic pellets'; a word in capitals (LPG) keeps them."""
+    return " ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in name.split())
+
+
+def traffic(industry_id: str) -> str:
+    """'Plastic pellets (HP) and process chemicals (TA) in; plastic resins (XM) out.' from the industry's STS
+    shipments: each commodity once, with the car codes STS asks for it, in sts_shipments.csv's order. An industry
+    that ships nothing sends its empties out."""
+    codes = {loc["code"] for loc in locations(industry_id)}
+    ships = _industry_shipments()
+
+    def side(col: str) -> list[str]:
+        cars: dict[str, list[str]] = {}
+        for s in ships:
+            if s[col] in codes:
+                cars.setdefault(_commodity(s["commodity"]), [])
+                if s["car_code"] not in cars[_commodity(s["commodity"])]:
+                    cars[_commodity(s["commodity"])].append(s["car_code"])
+        return [f"{_lower(name)} ({'/'.join(c)})" for name, c in cars.items()]
+
+    inbound, outbound = side("unloading_location"), side("loading_location")
+    text = f"{_and(inbound)} in; {_and(outbound) if outbound else 'empties'} out." if inbound else \
+        f"{_and(outbound)} out."
+    return text[0].upper() + text[1:]
+
+
+def parties(station: str) -> tuple[list[str], list[str]]:
+    """(suppliers, customers) of the island industries at one STS station, as STS prints them, sorted by name."""
+    locs = {r["code"]: r for r in _tables()[1]}
+    island = {loc["code"] for row in _tables()[0] for loc in locations(row["industry_id"])}
+    if not any(r["station_name"] == station for r in locs.values()):
+        raise FactsError(f"{LOCATIONS.name}: no location at the station {station!r}")
+
+    def names(here: str, there: str) -> list[str]:
+        found = _unique(locs[s[here]]["rpt_station"] or locs[s[here]]["remarks"] for s in _industry_shipments()
+                        if s[there] in island and locs[s[here]]["station_name"] == station)
+        return sorted(found, key=lambda n: re.sub(r"[^a-z0-9 ]", "", n.lower()))
+    return names("loading_location", "unloading_location"), names("unloading_location", "loading_location")
+
+
+def history(industry_id: str) -> list[str]:
+    """The texts of the industry's verified history rows, in line order."""
+    _industry(industry_id)
+    rows = [r for r in _tables()[5] if r["industry_id"] == industry_id and r["verified"] == "yes"]
+    return [r["text"] for r in sorted(rows, key=lambda r: int(r["line"]))]

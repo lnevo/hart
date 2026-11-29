@@ -7,7 +7,8 @@ TT-23 timetable, the spot sheet, EQ-01 and the station map text. Two kinds of re
   hartlib.map_revision (the schematic step of make panels, after a title block change) both call it. Its text is
   site_view(): the master less every `docx` object, with the spot
   sheet's industry names and anchors from ops/hart-ops/data/industries.csv, a job's `site_note` (a sentence only the
-  site prints) and the yardmaster and dispatcher rules appended to their summaries, each lineup row's route put before its action, and the schematic's revision and date
+  site prints) and the yardmaster and dispatcher rules appended to their summaries, each industry's history, traffic
+  and spots and each interchange yard's suppliers and customers from industry_facts (rulings 7 and 8 of 2026-11-28), each lineup row's route put before its action, and the schematic's revision and date
   from the title block, which the caller passes in (hartlib.map_revision.fields), so this module imports nothing from
   hartlib and hartlib.map_revision can import it.
 - the rebuild_*.py docx scripts read the jobs, colors and timetable through the functions below. A `docx` object in
@@ -24,6 +25,8 @@ import json
 import re
 from pathlib import Path
 from typing import NamedTuple
+
+import industry_facts   # a sibling module: its folder is on sys.path for every caller
 
 PUB = Path(__file__).resolve().parent
 REPO = PUB.parents[2]
@@ -69,7 +72,73 @@ def _site_job(j: dict) -> dict:
     return out
 
 
-NOTE = ("Built from ops/hart-ops/data/crew.json and ops/hart-ops/data/industries.csv by "
+IDLE_TEXT = {"off spot": ("None: cars wait here off spot", "None"), "storage": ("None: cars are stored here", "None")}
+
+
+def _names(items: tuple[str, ...]) -> str:
+    return ", ".join(items) or "Empty cars"
+
+
+def site_spots(industry_id: str) -> list[list[str]]:
+    """The spot table the site prints: spot, usage, cars, in, out (industry_facts.spots)."""
+    return [[s.spot, s.usage, ", ".join(s.cars), *(IDLE_TEXT[s.idle] if s.idle else (_names(s.inbound), _names(s.outbound)))]
+            for s in industry_facts.spots(industry_id)]
+
+
+def traffic(ind: dict) -> str:
+    """A spot sheet industry's traffic: what its STS shipments bring and take, then the master's traffic_note."""
+    return " ".join(t for t in (industry_facts.traffic(ind["industry_id"]), ind.get("traffic_note", "")) if t)
+
+
+def spot_industry(master: dict, industry_id: str) -> dict:
+    """The master's spot sheet entry of one industry; a KeyError names it when the master has none."""
+    for ind in master["spotsheet"]["industries"]:
+        if ind["industry_id"] == industry_id:
+            return ind
+    raise KeyError(f"{MASTER.name}: no spot sheet industry {industry_id!r}")
+
+
+def party_station(master: dict, name: str) -> str:
+    """The STS party station of the interchange yard the master names `name` (Scully Yard: McKees Rocks-PA)."""
+    for o in master["spotsheet"]["offline"]:
+        if o["name"] == name:
+            return o["party_station"]
+    raise KeyError(f"{MASTER.name}: no interchange yard {name!r}")
+
+
+def _site_industry(ind: dict) -> dict:
+    """A spot sheet industry of the site: the master's own fields, with its verified history, its traffic (the
+    STS shipments, then the master's traffic_note) and, unless the master gives its tracks (trackHead), its spots."""
+    iid = ind["industry_id"]
+    out: dict = {}
+    for k, v in ind.items():
+        if k in ("industry_id", "traffic_note"):
+            continue
+        if k == "served":
+            out[k] = v
+            out["history"] = industry_facts.history(iid)
+            out["traffic"] = traffic(ind)
+            if "trackHead" not in ind:
+                out["spots"] = site_spots(iid)
+            continue
+        out[k] = v
+    return out
+
+
+def _site_offline(o: dict) -> dict:
+    """An interchange yard of the site: its suppliers and customers come from STS's party station (party_station)."""
+    out: dict = {}
+    for k, v in o.items():
+        if k == "party_station":
+            continue
+        out[k] = v
+        if k == "about":
+            out["inbound"], out["outbound"] = industry_facts.parties(o["party_station"])
+    return out
+
+
+NOTE = ("Built from ops/hart-ops/data/crew.json, industries.csv, industry_history.csv, sts_locations.csv, "
+        "sts_shipments.csv and spot_assignments.csv by "
         "ops/hart-ops/publications/build_crew_json.py (ADR-039). Edit those, then rebuild; never edit this file.")
 
 
@@ -87,9 +156,9 @@ def site_view(master: dict, industries: dict[str, dict[str, str]], schematic: tu
                 row = industries.get(ind["industry_id"])
                 if row is None:
                     raise ValueError(f"{MASTER.name}: spot sheet industry {ind['industry_id']!r} is not in {INDUSTRIES.name}")
-                rows.append({"id": row["slug"], "name": row["name"],
-                             **{k: v for k, v in ind.items() if k != "industry_id"}})
+                rows.append({"id": row["slug"], "name": row["name"], **_site_industry(ind)})
             value["industries"] = rows
+            value["offline"] = [_site_offline(o) for o in value["offline"]]
         elif key == "jobs":
             value = [_site_job(j) for j in value]
         elif key == "schematic":
@@ -128,6 +197,8 @@ def build(schematic: tuple[str, str], master: Path | None = None, industries: Pa
         view = site_view(m, ind, schematic)
     except (KeyError, TypeError) as e:
         raise ValueError(f"{_rel(master)}: does not build ({type(e).__name__}: {e})") from e
+    except industry_facts.FactsError as e:
+        raise ValueError(str(e)) from e
     return dump(view)
 
 

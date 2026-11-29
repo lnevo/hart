@@ -133,6 +133,10 @@ def _desk(desk) -> list[str]:
     return out
 
 
+# A spot sheet industry's fields that the site build takes from the masters (rulings 7 and 8 of 2026-11-28).
+FROM_MASTERS = {"history": "industry_history.csv (verified rows)", "traffic": "sts_shipments.csv"}
+
+
 def _spotsheet(sheet: dict, industries: dict[str, dict], color_ids: set, map_ids: set) -> list[str]:
     out: list[str] = []
     for ind in sheet["industries"]:
@@ -141,8 +145,18 @@ def _spotsheet(sheet: dict, industries: dict[str, dict], color_ids: set, map_ids
         if iid not in industries:
             out.append(f"{where}: not in ops/hart-ops/data/industries.csv")
         out += [f"{where}: {f} must come from industries.csv, not the crew master" for f in ("id", "name") if f in ind]
+        out += [f"{where}: {f} comes from {src}, not the crew master" for f, src in FROM_MASTERS.items() if f in ind]
+        if "spots" in ind and "trackHead" not in ind:
+            out.append(f"{where}: spots come from sts_locations.csv and spot_assignments.csv; the crew master gives "
+                       "only a track table (trackHead and spots)")
         if ind.get("color") not in color_ids:
             out.append(f"{where}: color {ind.get('color')!r} is no color")
+    for o in sheet.get("offline", []):
+        where = f"spot sheet interchange {o.get('id')!r}"
+        out += [f"{where}: {f} come from the STS party station's shipments, not the crew master"
+                for f in ("inbound", "outbound") if f in o]
+        if not o.get("party_station"):
+            out.append(f"{where}: no party_station (the STS station of its offline shippers and receivers)")
     out += _desk(sheet.get("desk"))
     desk = [d for d in sheet.get("desk") or [] if isinstance(d, dict)]
     for entry in sheet["industries"] + sheet.get("offline", []) + desk:
