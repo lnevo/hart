@@ -8,7 +8,9 @@ The changed paths are this checkout's against its merge base with --base, plus u
 docs/pipeline-map/pipeline_map.json is `structured`. Its tests are the tracked tests/test_*.py files that name the
 file (its file name in their text) and the test_<name>.py files of the scripts the map says read it. Each test file
 runs as `python3 -m unittest discover -b -q -s <its folder> -p <its name>`, up to WORKERS at once, for up to
-TIMEOUT seconds (a timeout fails).
+TIMEOUT seconds (a timeout fails). A test under ops/hart-ops/ runs with ops/hart-ops/.venv's Python instead (it has
+numpy, python-docx and the other packages those tests import): this checkout's venv, else the main checkout's (an
+isolation worktree has none of its own), else python3, and a failure then says no venv was found.
 
 Prints one line per test file (`ok` or `FAILED`, with the last TAIL lines of a failure's output) and exits 1
 naming the failed ones; --list prints the files only.
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -32,6 +35,8 @@ WORKERS = 8
 TIMEOUT = 600         # seconds one test file may run
 TAIL = 30             # output lines shown under a FAILED line
 LEFT_OUT = ("external/", "reference/", "jmri/layouts/hart/parked/")
+OPS = "ops/hart-ops/"
+OPS_PY = "ops/hart-ops/.venv/bin/python"
 
 
 def data_files(paths: list[str], graph: dict) -> list[str]:
@@ -58,15 +63,48 @@ def tests_for(data: list[str], graph: dict, test_files: list[str], read=lambda p
     return found
 
 
-def run_test(rel: str, root: Path = ROOT, timeout: float = TIMEOUT) -> tuple[bool, str]:
-    """(passed, its output); a run past `timeout` seconds fails."""
-    path = Path(rel)
+def main_checkout(root: Path) -> Path | None:
+    """The main checkout of the repo `root` is a worktree of (git's common dir's parent), or None when git cannot
+    say."""
     try:
-        done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-b", "-q", "-s", str(path.parent), "-p",
+        common = git_lines(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    except (ChangedFilesError, OSError):
+        return None
+    return Path(common[0]).parent if common else None
+
+
+def ops_python(root: Path, main: Path | None) -> str | None:
+    """OPS_PY under `root`, else under `main`, as an absolute path (not resolved: a venv's Python finds its packages
+    by the path it runs as); None when neither has one."""
+    for top in (root, main):
+        if top is not None and os.access(top / OPS_PY, os.X_OK):
+            return str((top / OPS_PY).absolute())
+    return None
+
+
+def python_for(rel: str, root: Path, main: Path | None) -> tuple[str, str]:
+    """The Python a test file runs with, and the note a failure carries ("" when none)."""
+    if not rel.startswith(OPS):
+        return sys.executable, ""
+    venv = ops_python(root, main)
+    if venv is None:
+        return sys.executable, f"(no {OPS_PY} in this checkout or the main one: ran with {sys.executable})"
+    return venv, ""
+
+
+def run_test(rel: str, root: Path = ROOT, timeout: float = TIMEOUT, main: Path | None = None) -> tuple[bool, str]:
+    """(passed, its output); a run past `timeout` seconds fails. `main` is the main checkout, for python_for."""
+    path = Path(rel)
+    python, note = python_for(rel, root, main)
+    try:
+        done = subprocess.run([python, "-m", "unittest", "discover", "-b", "-q", "-s", str(path.parent), "-p",
                                path.name], cwd=root, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return False, f"timed out after {timeout:g} s"
-    return done.returncode == 0, done.stdout + done.stderr
+    output = done.stdout + done.stderr
+    if done.returncode != 0 and note:
+        output += "\n" + note
+    return done.returncode == 0, output
 
 
 def main(argv: list[str] | None = None, root: Path = ROOT, run=run_test) -> int:
@@ -91,8 +129,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=run_test) -> int:
     if args.list:
         print("\n".join(tests))
         return 0
+    main_root = main_checkout(root) if any(t.startswith(OPS) for t in tests) else None
     with ThreadPoolExecutor(WORKERS) as pool:
-        passed = list(pool.map(lambda t: run(t, root), tests))
+        passed = list(pool.map(lambda t: run(t, root, main=main_root), tests))
     for rel, (ok, output) in zip(tests, passed):
         print(f"{'ok' if ok else 'FAILED'} {rel}")
         if not ok:

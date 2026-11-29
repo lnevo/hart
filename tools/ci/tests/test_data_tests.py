@@ -48,7 +48,7 @@ class Runs(unittest.TestCase):
         return code, out.getvalue()
 
     def test_a_failure_exits_1_and_names_the_test(self) -> None:
-        code, out = self.run_main(["d/cars.csv"], lambda t, root: (t != "a/tests/test_counts.py", "AssertionError: 41 != 42"))
+        code, out = self.run_main(["d/cars.csv"], lambda t, root, main=None: (t != "a/tests/test_counts.py", "AssertionError: 41 != 42"))
         self.assertEqual(code, 1, out)
         self.assertIn("FAILED a/tests/test_counts.py\n    AssertionError: 41 != 42", out)
         self.assertIn("ok a/tests/test_build_cars.py", out)
@@ -56,7 +56,7 @@ class Runs(unittest.TestCase):
 
     def test_no_data_change_runs_nothing(self) -> None:
         ran: list[str] = []
-        def run(test: str, root: Path) -> tuple[bool, str]:
+        def run(test: str, root: Path, main: Path | None = None) -> tuple[bool, str]:
             ran.append(test)
             return True, ""
 
@@ -81,6 +81,78 @@ class RunTest(unittest.TestCase):
             self.assertFalse(ok)
             self.assertIn("41 != 42", output)
             self.assertEqual((False, "timed out after 0.5 s"), DT.run_test("t/test_slow.py", root, timeout=0.5))
+
+
+def fake_venv(top: Path, code: str) -> Path:
+    """An ops/hart-ops/.venv/bin/python under `top` that is a shell script running `code` before python3."""
+    py = top / DT.OPS_PY
+    py.parent.mkdir(parents=True)
+    py.write_text(f"#!/bin/sh\n{code}\nexec {DT.sys.executable} \"$@\"\n", encoding="utf-8")
+    py.chmod(0o755)
+    return py
+
+
+class OpsVenv(unittest.TestCase):
+    """Tests under ops/hart-ops/ run with its venv's Python: this checkout's, else the main checkout's."""
+
+    def test_other_tests_use_this_python(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_venv(Path(tmp), "")
+            self.assertEqual(DT.python_for("tools/x/tests/test_a.py", Path(tmp), None), (DT.sys.executable, ""))
+
+    def test_this_checkouts_venv_then_the_main_checkouts(self) -> None:
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            here, main = Path(a), Path(b)
+            main_py = fake_venv(main, "")
+            rel = "ops/hart-ops/tests/test_cards.py"
+            self.assertEqual(DT.python_for(rel, here, main), (str(main_py.absolute()), ""))
+            here_py = fake_venv(here, "")
+            self.assertEqual(DT.python_for(rel, here, main), (str(here_py.absolute()), ""))
+
+    def test_no_venv_runs_python3_and_a_failure_says_so(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ops/hart-ops/tests").mkdir(parents=True)
+            (root / "ops/hart-ops/tests/test_bad.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): self.fail('x')\n", encoding="utf-8")
+            self.assertEqual(DT.python_for("ops/hart-ops/tests/test_bad.py", root, None)[0], DT.sys.executable)
+            ok, output = DT.run_test("ops/hart-ops/tests/test_bad.py", root)
+            self.assertFalse(ok)
+            self.assertIn(f"no {DT.OPS_PY} in this checkout or the main one", output)
+
+    def test_run_test_runs_the_venv_python(self) -> None:
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            root, main = Path(a), Path(b)
+            (root / "ops/hart-ops/tests").mkdir(parents=True)
+            (root / "ops/hart-ops/tests/test_venv.py").write_text(
+                "import os, unittest\nclass T(unittest.TestCase):\n"
+                "    def test_a(self): self.assertEqual(os.environ.get('FAKE_VENV'), '1')\n", encoding="utf-8")
+            self.assertFalse(DT.run_test("ops/hart-ops/tests/test_venv.py", root, main=main)[0])
+            fake_venv(main, "FAKE_VENV=1; export FAKE_VENV")
+            self.assertEqual(DT.run_test("ops/hart-ops/tests/test_venv.py", root, main=main), (True, mock.ANY))
+
+    def test_main_checkout_is_the_common_dirs_parent(self) -> None:
+        with mock.patch.object(DT, "git_lines", return_value=["/r/hart/.git"]):
+            self.assertEqual(DT.main_checkout(Path("/r/hart/wt")), Path("/r/hart"))
+        with mock.patch.object(DT, "git_lines", side_effect=DT.ChangedFilesError("no git")):
+            self.assertIsNone(DT.main_checkout(Path("/nowhere")))
+
+    def test_main_passes_the_main_checkout_only_for_ops_tests(self) -> None:
+        graph = {"nodes": [{"id": "ops/hart-ops/data/cars.csv", "path": "ops/hart-ops/data/cars.csv",
+                            "kind": "structured"}], "edges": []}
+        seen: list[tuple[str, Path | None]] = []
+
+        def run(test: str, root: Path, main: Path | None = None) -> tuple[bool, str]:
+            seen.append((test, main))
+            return True, ""
+
+        with mock.patch.object(DT, "changed_files", return_value=["ops/hart-ops/data/cars.csv"]), \
+                mock.patch.object(DT, "git_lines", return_value=["ops/hart-ops/tests/test_cars.py"]), \
+                mock.patch.object(DT.json, "loads", return_value=graph), \
+                mock.patch.object(DT, "tests_for", return_value=["ops/hart-ops/tests/test_cars.py"]), \
+                mock.patch.object(DT, "main_checkout", return_value=Path("/main")), redirect_stdout(io.StringIO()):
+            self.assertEqual(DT.main(["--git"], run=run), 0)
+        self.assertEqual(seen, [("ops/hart-ops/tests/test_cars.py", Path("/main"))])
 
 
 if __name__ == "__main__":
