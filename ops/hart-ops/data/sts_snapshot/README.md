@@ -14,7 +14,7 @@ Every `.json` file in this folder is built by `ops/hart-ops/sts/sts_snapshot.py 
 | `settings.json` | `GET /settings` | the core settings |
 | `meta.json` | `GET /health` | source URL, stack, time taken (UTC), row counts |
 
-The pull leaves out owners (a personal name), tokens and backups, and drops any key named `owner`, `owner_id`, `owner_name`, `owners`, `token`, `api_token` or `password`. The `jmri_ops` plugin settings are not in the API; `jmri/layouts/hart/data/sts_jmri_ops_settings.json` stays their hand backup.
+The pull leaves out owners (a personal name), tokens and backups, and drops any key, and any `GET /settings` row, whose name is `owner`, `owner_id`, `owner_name` or `owners` or holds `token`, `password` or `secret`. The `jmri_ops` plugin settings are not in the API; `jmri/layouts/hart/data/sts_jmri_ops_settings.json` stays their hand backup.
 
 This folder takes only a pull from the stack `/health` calls `live`. `--out <folder>` writes a pull of UAT or the sandbox elsewhere.
 

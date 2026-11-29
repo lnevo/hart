@@ -39,7 +39,9 @@ class FakeApi:
         if path == "/health":
             return {"stack": self.stack}
         if path == "/settings":
-            return {"session_nbr": "5", "api_token": "secret"}
+            return [{"name": "session_nbr", "description": "Session Number", "value": "5"},
+                    {"name": "api_token", "description": "x", "value": "abc"},
+                    {"name": "smtp_password", "description": "x", "value": "abc"}]
         if path.startswith("/stations/"):
             sid = int(path.rsplit("/", 1)[1])
             return {"id": sid, "name": "x", "instructions": f"detail {sid}"}
@@ -114,8 +116,15 @@ class PullTests(unittest.TestCase):
     def test_leaves_out_owners_and_tokens(self):
         self.pull()
         self.assertNotIn("owner", json.dumps(self.load("stations")))
-        self.assertNotIn("api_token", self.load("settings"))
-        self.assertEqual(self.load("settings")["session_nbr"], "5")
+        self.assertEqual([s["name"] for s in self.load("settings")], ["session_nbr"])
+        self.assertEqual(self.load("meta")["counts"]["settings"], 1)
+
+    def test_a_write_that_stops_leaves_no_meta(self):
+        self.pull()
+        with unittest.mock.patch.object(sts_snapshot, "dump", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                sts_snapshot.write_snapshot(self.out, {k: [] for k in sts_snapshot.KINDS}, {})
+        self.assertFalse((self.out / "meta.json").exists())
 
     def test_reads_station_detail_when_the_list_has_no_instructions(self):
         self.api = FakeApi(station_instructions=False)
@@ -140,6 +149,12 @@ class PullTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
         self.pull(out=self.tmp / "uat")  # another folder takes any stack
         self.assertEqual(json.loads((self.tmp / "uat/meta.json").read_text())["stack"], "uat")
+
+    def test_row_without_an_id_stops_the_pull(self):
+        self.api.stations.append({"name": "no id"})
+        with self.assertRaisesRegex(sts_snapshot.SnapshotError, "without a whole-number id"):
+            self.pull()
+        self.assertFalse(self.out.exists())
 
     def test_api_error_becomes_snapshot_error(self):
         def boom(path):
@@ -221,6 +236,12 @@ class CompareTests(unittest.TestCase):
         write_csv(self.loc, ["id", "track"], [["1", "1"]])
         with self.assertRaisesRegex(sts_snapshot.SnapshotError, "no 'code' column"):
             self.run_compare()
+
+    def test_repeated_or_blank_master_code_stops(self):
+        for rows, word in (([["A", "1"], ["A", "2"]], "repeated"), ([["", "1"]], "blank")):
+            write_csv(self.loc, ["code", "track"], rows)
+            with self.assertRaisesRegex(sts_snapshot.SnapshotError, f"{word} code"):
+                self.run_compare()
 
     def test_missing_snapshot_exits_2(self):
         err = io.StringIO()

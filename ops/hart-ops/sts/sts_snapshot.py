@@ -99,17 +99,27 @@ def read_only_requests(seconds: int = READ_TIMEOUT) -> Iterator[None]:
         urllib.request.urlopen = real  # type: ignore[assignment]
 
 
+def secret_name(name: Any) -> bool:
+    """A key or a setting name that names a person or a credential."""
+    text = str(name).lower()
+    return text in DROPPED_KEYS or any(word in text for word in ("token", "password", "secret"))
+
+
 def scrub(value: Any) -> Any:
-    """The value without DROPPED_KEYS at any depth."""
+    """The value without secret-named keys, and without name/value rows (GET /settings) of such a name."""
     if isinstance(value, dict):
-        return {k: scrub(v) for k, v in value.items() if k not in DROPPED_KEYS}
+        return {k: scrub(v) for k, v in value.items() if not secret_name(k)}
     if isinstance(value, list):
-        return [scrub(v) for v in value]
+        return [scrub(v) for v in value if not (isinstance(v, dict) and secret_name(v.get("name", "")))]
     return value
 
 
 def by_id(rows: list[Any]) -> list[Any]:
-    return sorted(rows, key=lambda r: int(r["id"]) if isinstance(r, dict) and str(r.get("id", "")).isdigit() else 0)
+    """The rows in id order; a row that is not an object with a whole-number id stops the pull."""
+    bad = [r for r in rows if not (isinstance(r, dict) and str(r.get("id", "")).isdigit())]
+    if bad:
+        raise SnapshotError(f"STS gave {len(bad)} row(s) without a whole-number id, such as {bad[0]!r}")
+    return sorted(rows, key=lambda r: int(r["id"]))
 
 
 def read_stations(api: Any) -> list[dict[str, Any]]:
@@ -140,22 +150,26 @@ def read_all(api: Any, sync: Any) -> dict[str, Any]:
     }
 
 
-def operating_reason() -> str | None:
-    """The operating flag's reason when it is set (car_live_sts reads tools/hosts/operating.sh)."""
+def car_live_sts() -> ModuleType:
+    """The car workflow's live-STS module, for its operating-flag and local-target helpers."""
     if str(CARD_PIPELINE) not in sys.path:
         sys.path.insert(0, str(CARD_PIPELINE))
-    import car_live_sts
+    import car_live_sts as module
 
+    return module
+
+
+def operating_reason() -> str | None:
+    """The operating flag's reason when it is set (car_live_sts reads tools/hosts/operating.sh)."""
+    module = car_live_sts()
     try:
-        return car_live_sts.operating_reason()
-    except car_live_sts.LiveStsError as err:
+        return module.operating_reason()  # type: ignore[no-any-return]
+    except module.LiveStsError as err:
         raise SnapshotError(str(err)) from err
 
 
 def target_is_local(url: str) -> bool:
-    from urllib.parse import urlsplit
-
-    return (urlsplit(url).hostname or "") in ("localhost", "127.0.0.1", "::1")
+    return car_live_sts().target_is_local(url)  # type: ignore[no-any-return]
 
 
 def dump(value: Any) -> str:
@@ -163,8 +177,10 @@ def dump(value: Any) -> str:
 
 
 def write_snapshot(out: Path, kinds: dict[str, Any], meta: dict[str, Any]) -> None:
-    """Each kind's file, then meta.json; a file is replaced only once its new text is written."""
+    """Each kind's file, then meta.json; a file is replaced only once its new text is written. The old meta.json
+    goes first, so a write that stops part-way leaves no meta.json and compare refuses the mixed folder."""
     out.mkdir(parents=True, exist_ok=True)
+    (out / "meta.json").unlink(missing_ok=True)
     for name, text in [*((k, dump(scrub(kinds[k]))) for k in KINDS), ("meta", dump(meta))]:
         tmp = out / f".{name}.json.tmp"
         tmp.write_text(text, encoding="utf-8")
@@ -193,11 +209,14 @@ def pull(
                     f"{url} is stack '{stack or 'unknown'}', not live; the snapshot folder holds only the "
                     "live STS (pass --out for another folder)"
                 )
-            kinds = read_all(api, sync)
+            kinds = scrub(read_all(api, sync))
     except api.ApiError as err:
         raise SnapshotError(f"STS at {url} refused the read: {err}") from err
     except (OSError, ValueError, TypeError, KeyError) as err:
-        raise SnapshotError(f"cannot read STS at {url}: {type(err).__name__}: {err}") from err
+        raise SnapshotError(
+            f"cannot read STS at {url} (a timeout, or a row missing a field the readers need): "
+            f"{type(err).__name__}: {err}"
+        ) from err
     counts = {k: len(v) if isinstance(v, (list, dict)) else 0 for k, v in kinds.items()}
     meta = {
         "source": url,
@@ -269,8 +288,10 @@ def compare_kind(kind: str, master: Path, sts_rows: list[dict[str, Any]], key: s
     compared = [c for c in columns if c != key and c in fields]
     report.not_compared = [c for c in columns if c != key and c not in fields]
     seen: set[str] = set()
-    for row in rows:
+    for line, row in enumerate(rows, start=2):
         code = (row.get(key) or "").strip()
+        if not code or code in seen:
+            raise SnapshotError(f"{master} line {line}: {'blank' if not code else 'repeated'} {key} {code!r}")
         seen.add(code)
         live = sts.get(code)
         if live is None:
