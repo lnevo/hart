@@ -229,13 +229,21 @@ class TheDiff(PushCase):
             ships.append({**ships[0], "code": "C", "loading_location": "GONE"})
             ships.append({**ships[0], "code": "D", "max_interval": "2.5"})
             ships.append({**ships[0], "code": "E", "consignment_id": 6})
+            ships.append({**ships[0], "code": "F", "min_interval": ""})
+            ships.append({**ships[0], "code": "G", "max_amount": "inf"})
+            ships.append({**ships[0], "code": "77"})
+            locs.append({**locs[0], "code": "123"})
             ships[0]["commodity"] = "COAL"  # with consignment_id 5, COKE's id: the master disagrees with itself
         self.write_masters(self.fake, edit)
         plan = self.plan()
         self.assertIn("#23 (commodity POST)", self.change(plan, "shipments", "A").blocked)
         self.assertIn("car codes have no create route", self.change(plan, "shipments", "B").blocked)
         self.assertIn("'GONE' is not in STS", self.change(plan, "shipments", "C").blocked)
-        self.assertIn("whole numbers only", self.change(plan, "shipments", "D").blocked)
+        self.assertIn("whole numbers only; the master has max_interval '2.5'", self.change(plan, "shipments", "D").blocked)
+        self.assertIn("min_interval ''", self.change(plan, "shipments", "F").blocked)
+        self.assertIn("max_amount 'inf'", self.change(plan, "shipments", "G").blocked)
+        self.assertIn("only digits", self.change(plan, "shipments", "77").blocked)
+        self.assertIn("only digits", self.change(plan, "locations", "123").blocked)
         self.assertIn("fix the master", self.change(plan, "shipments", "E").blocked)
         self.assertIn("fix the master", self.change(plan, "shipments", "COKE-OUT").blocked)
         self.assertEqual(plan.sendable(), [])
@@ -322,16 +330,17 @@ class TheReview(PushCase):
         self.write_masters(self.fake, lambda l, s, st, j: s[0].update(max_amount=9))
         out = io.StringIO()
         code = sts_push.review(self.masters, self.dir / "snap", self.fake.helpers, lambda: None, out=out)
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)  # a review with differences is still a review done
         self.assertTrue((self.dir / "snap/meta.json").is_file())
         self.assertIn("max_amount: STS '3', master '9'", out.getvalue())
         self.assertEqual(self.fake.writes, [])
 
 
 class TheCommittedMasters(unittest.TestCase):
-    def test_the_committed_snapshot_needs_no_change(self):
+    def test_the_committed_masters_and_snapshot_make_a_plan(self):
+        # Whether they agree is test_sts_masters.py's check; a difference there is the owner's to decide.
         plan = sts_push.plan_from(sts_snapshot.SNAPSHOT_DIR, sts_snapshot.master_kinds())
-        self.assertEqual([(c.kind, c.key) for c in plan.changes], [])
+        self.assertTrue(all(c.sendable or c.blocked for c in plan.changes))
 
 
 if __name__ == "__main__":

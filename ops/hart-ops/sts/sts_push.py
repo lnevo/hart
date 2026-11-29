@@ -23,9 +23,10 @@ change STS has no route for at all (station create or removal, job create or rem
 Both are listed with their reason.
 
 review pulls the live STS into ops/hart-ops/data/sts_snapshot/ (sts_snapshot.py pull, GET only) and prints
-the diff from it (ruling 2 of 2026-11-28): the owner decides each difference.
+the diff from it (ruling 2 of the data review): the owner decides each difference.
 
-Exit 0: no changes (diff, review) or every confirmed write sent (apply); 1: changes listed; 2: an error.
+Exit 0: no changes (diff), every confirmed write sent (apply), or the review written and printed (review);
+1: changes listed (diff) or a write skipped (apply); 2: an error.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ import urllib.parse
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -63,12 +64,23 @@ class PushError(RuntimeError):
     """The push cannot run; the message says why."""
 
 
+class FieldDiff(NamedTuple):
+    column: str
+    sts: str
+    master: str
+
+
+class NotCompared(NamedTuple):
+    kind: str
+    columns: list[str]
+
+
 @dataclass
 class Change:
     kind: str
     key: str
     action: str  # create, update, retire
-    fields: list[tuple[str, str, str]] = field(default_factory=list)  # column, STS, master
+    fields: list[FieldDiff] = field(default_factory=list)
     method: str = ""
     path: str = ""
     body: dict[str, Any] = field(default_factory=dict)
@@ -84,18 +96,26 @@ class Change:
 class Plan:
     header: str
     changes: list[Change]
-    not_compared: list[tuple[str, list[str]]]
+    not_compared: list[NotCompared]
 
     def sendable(self) -> list[Change]:
         return sorted((c for c in self.changes if c.sendable), key=lambda c: SEND_ORDER.index((c.kind, c.action)))
 
 
-def whole(text: str) -> int:
-    """A master number as the whole number the API takes; a ValueError when it is not one."""
-    value = float(text)
-    if value != int(value):
-        raise ValueError(text)
-    return int(value)
+def whole(column: str, text: str) -> int:
+    """A master number as the whole number the API takes; a ValueError naming the column when it is not one."""
+    try:
+        value = float(text)
+        if value == int(value):
+            return int(value)
+    except (ValueError, OverflowError):
+        pass
+    raise ValueError(f"{column} {text!r}")
+
+
+def digits_only(code: str) -> str:
+    """The reason a create is not sent when STS would refuse its code (it reads a code of digits as an id)."""
+    return f"the code {code!r} is only digits, which STS refuses" if code.isdigit() else ""
 
 
 def read_master(path: Path, key: str) -> dict[str, dict[str, str]]:
@@ -106,6 +126,9 @@ def read_master(path: Path, key: str) -> dict[str, dict[str, str]]:
 def location_create(code: str, row: dict[str, str], stations: set[str]) -> Change:
     change = Change("locations", code, "create")
     station = (row.get("station_name") or "").strip()
+    change.blocked = digits_only(code)
+    if change.blocked:
+        return change
     if station not in stations:
         change.blocked = f"{NO_ROUTE}: station {station!r} is not in STS and stations have no create route"
         return change
@@ -120,9 +143,9 @@ def shipment_body(row: dict[str, str], columns: Sequence[str]) -> dict[str, Any]
     for col in columns:
         text = (row.get(col) or "").strip()
         if col in SHIPMENT_INTS:
-            body[col] = whole(text)
+            body[col] = whole(col, text)
         elif col in SHIPMENT_NINTS:
-            body[col] = whole(text) if text else None
+            body[col] = whole(col, text) if text else None
         elif col in SHIPMENT_TEXT:
             body[col] = row.get(col) or ""
     return body
@@ -157,13 +180,16 @@ def shipment_checks(row: dict[str, str], ref: dict[str, Any], change: Change, cr
 def shipment_change(code: str, row: dict[str, str], action: str, cols: list[str], ref: dict[str, Any],
                     created: set[str]) -> Change:
     change = Change("shipments", code, action)
-    shipment_checks(row, ref, change, created)
+    if action == "create":
+        change.blocked = digits_only(code)
+    if not change.blocked:
+        shipment_checks(row, ref, change, created)
     if change.blocked:
         return change
     try:
         change.body = shipment_body(row, cols)
     except ValueError as err:
-        change.blocked = f"the API takes whole numbers only, the master has {err}"
+        change.blocked = f"the API takes whole numbers only; the master has {err}"
         return change
     if action == "create":
         change.method, change.path = "POST", "/shipments"
@@ -190,18 +216,18 @@ def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
     }
     stations = {str(r.get("name")) for r in rows["stations"]}
     changes: list[Change] = []
-    not_compared: list[tuple[str, list[str]]] = []
+    not_compared: list[NotCompared] = []
     created: set[str] = set()
     for kind, master, key in masters:
         report = sts_snapshot.compare_kind(kind, master, rows[kind], key)
         if report.missing_master:
             raise PushError(f"{master} does not exist")
         if report.not_compared:
-            not_compared.append((kind, report.not_compared))
+            not_compared.append(NotCompared(kind, report.not_compared))
         mrows = read_master(master, key)
         diffs: dict[str, list[tuple[str, str, str]]] = {}
         for code, col, want, got in report.diffs:
-            diffs.setdefault(code, []).append((col, got, want))
+            diffs.setdefault(code, []).append(FieldDiff(column=col, sts=got, master=want))
         for code in report.only_master:
             if kind == "locations":
                 change = location_create(code, mrows[code], stations)
@@ -248,8 +274,8 @@ def print_plan(plan: Plan, out: Any) -> None:
         print("no changes: the stack agrees with the masters", file=out)
     for change in plan.changes:
         print(f"{change.kind} {change.key}: {change.action}", file=out)
-        for col, got, want in change.fields:
-            print(f"  {col}: STS {got!r}, master {want!r}", file=out)
+        for diff in change.fields:
+            print(f"  {diff.column}: STS {diff.sts!r}, master {diff.master!r}", file=out)
         if change.sendable:
             print(f"  request: {describe(change)}", file=out)
         else:
@@ -356,7 +382,7 @@ def review(masters: list[tuple[str, Path, str]], snapshot: Path = sts_snapshot.S
     print(f"wrote {snapshot}", file=out)
     plan = plan_from(snapshot, masters)
     print_plan(plan, out)
-    return 1 if plan.changes else 0
+    return 0  # a review is a report: the snapshot is written and the diff printed
 
 
 def main(argv: Sequence[str] | None = None) -> int:
