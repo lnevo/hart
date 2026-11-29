@@ -79,6 +79,34 @@ class ProberTest(unittest.TestCase):
         self.assertEqual(probe.Prober(stopped, 5.0, 0.01).ask("A", "B"),
                          {"error": "the probe script stopped: listdir failed"})
 
+    def test_a_reply_without_the_probe_shape_is_a_named_error(self) -> None:
+        """check_reply: a reply probe_text cannot read is a ProbeError naming the file, never passed on."""
+        broken = [({"enabled": True}, "reply-1.json is not a probe reply: it has no source, dest, active"),
+                  ({"error": 3}, "reply-1.json: its error is not text"),
+                  (dict(REPLY, dest="Mast 224LA"), "reply-1.json: dest is not a mast object"),
+                  (dict(REPLY, checks={"kind": "block"}), "reply-1.json: checks is not a list of objects"),
+                  (dict(REPLY, destinations=["Mast 224LB"]), "reply-1.json: destinations is not a list of objects"),
+                  (dict(REPLY, checks=[{"name": "OS Switch 225", "want": 4}]), "reply-1.json: check 1 has no kind"),
+                  (dict(REPLY, checks=[{"kind": "block", "have": 2}]), "check 1 has no kind, or neither a want")]
+        for data, needle in broken:
+            with self.subTest(needle=needle), self.assertRaisesRegex(probe.ProbeError, needle):
+                probe.check_reply("reply-1.json", data)
+        self.assertTrue(issubclass(probe.ProbeError, run_twin.TwinError))
+        self.assertIs(probe.check_reply("r", REPLY), REPLY)
+        self.assertEqual(probe.check_reply("r", {"error": "no signal mast named X"}),
+                         {"error": "no signal mast named X"})
+
+    def test_a_malformed_reply_becomes_the_pairs_error_entry(self) -> None:
+        thread = answer(self.folder, json.dumps({"checks": []}), [])
+        prober = probe.Prober(self.folder, 5.0, 0.01)
+        got = prober.ask("A", "B")
+        thread.join()
+        self.assertEqual(got, {"error": "reply-0001.json is not a probe reply: it has no source, dest, enabled, "
+                                        "active, valid, destinations"})
+        self.assertIsNone(prober.down)                   # the script answered: later pairs are still asked
+        self.assertIn("probe error: reply-0001.json is not a probe reply",
+                      probe.probe_text([probe.entry("A -> B", "fail", "Stop", got)]))
+
     def test_after_one_timeout_later_requests_do_not_wait(self) -> None:
         prober = probe.Prober(self.folder, 0.05, 0.01)
         self.assertIn("no probe reply", prober.ask("A", "B")["error"])

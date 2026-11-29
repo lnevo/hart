@@ -52,18 +52,6 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _load_map() -> ModuleType:
-    """build_pipeline_map.py, loaded by path."""
-    path = Path(__file__).resolve().with_name("build_pipeline_map.py")
-    spec = importlib.util.spec_from_file_location("build_pipeline_map", path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-MAP = _load_map()
 # The driver merges every top-level key and list by its name, so it holds a side as plain JSON data; the graph's
 # own record types (build_pipeline_map.Graph, from map_lane.py) name the keys the build reads.
 Graph = dict[str, Any]
@@ -102,6 +90,26 @@ class MergeError(Exception):
     """The inputs cannot be merged at all (exit 2)."""
 
 
+MAP_SCRIPT = Path(__file__).resolve().with_name("build_pipeline_map.py")
+_MAP: list[ModuleType] = []  # build_pipeline_map, once pipeline_map() has loaded it
+
+
+def pipeline_map() -> ModuleType:
+    """build_pipeline_map.py (MAP_SCRIPT), loaded by path on first use, so a missing or broken copy is a MergeError
+    the merge turns into git's line merge, and --install still runs without it."""
+    if not _MAP:
+        spec = importlib.util.spec_from_file_location("build_pipeline_map", MAP_SCRIPT)
+        if not MAP_SCRIPT.is_file() or spec is None or spec.loader is None:
+            raise MergeError(f"cannot load the graph checks: no {MAP_SCRIPT}")
+        module = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(module)
+        except Exception as err:  # noqa: BLE001  any fault in that script is the merge's error, not a traceback
+            raise MergeError(f"cannot load the graph checks from {MAP_SCRIPT}: {type(err).__name__}: {err}") from err
+        _MAP.append(module)
+    return _MAP[0]
+
+
 class _Absent:
     """An entry or key missing on one side (a JSON null is a value, so None cannot stand for this)."""
     def __repr__(self) -> str:
@@ -122,9 +130,9 @@ class Conflict:
 def key_of(name: str, entry: Mapping[str, Any]) -> str | tuple[str, str]:
     key: str | tuple[str, str]
     if name == "nodes":
-        key = MAP.node_key(entry)
+        key = pipeline_map().node_key(entry)
     elif name == "edges":
-        key = MAP.edge_key(entry)
+        key = pipeline_map().edge_key(entry)
     else:
         key = entry[KEY_FIELDS[name][0]]
     return key
@@ -137,9 +145,10 @@ def show(name: str, key: str | tuple[str, str]) -> str:
 
 def load_side(path: Path, side: str) -> Graph:
     """One side of the merge as data, every list entry checked to have its key and no key twice."""
+    graphs = pipeline_map()
     try:
-        data: Graph = MAP.read(path)
-    except MAP.GraphError as err:
+        data: Graph = graphs.read(path)
+    except graphs.GraphError as err:
         raise MergeError(f"{side} ({path}): {err}") from err
     if SENTINEL_STEM in path.read_text(encoding="utf-8"):
         raise MergeError(f"{side} ({path}) already holds a conflict entry from this driver; resolve it first")
@@ -276,7 +285,7 @@ def render(data: Graph, conflicts: list[Conflict]) -> str:
             return SENTINEL.format(numbered[id(value)])
         return value
 
-    text = MAP.graph_text({k: swap(v) for k, v in data.items()})
+    text = pipeline_map().graph_text({k: swap(v) for k, v in data.items()})
     done: set[int] = set()
 
     def block(m: re.Match[str]) -> str:
@@ -333,9 +342,10 @@ def merge(base_path: Path, ours_path: Path, theirs_path: Path, name: str) -> int
     if json.loads(text) != data:
         raise MergeError("internal: the written file does not read back as the merged graph")
     ours_path.write_text(text, encoding="utf-8")
+    graphs = pipeline_map()
     try:
-        MAP.validate(json.loads(text), tracked=False)
-    except MAP.GraphError as err:
+        graphs.validate(json.loads(text), tracked=False)
+    except graphs.GraphError as err:
         print(f"{name}: merged by key, but the result fails the graph checks:\n{err}\n"
               f"The merged file is in place: fix it, check it with {CHECK}, and git add it.", file=sys.stderr)
         return 1

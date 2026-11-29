@@ -41,7 +41,7 @@ BASE = graph([node("x"), node("y")], [edge("x", "y")])
 
 
 def text(data: dict) -> str:
-    return MERGE.MAP.graph_text(data)
+    return MERGE.pipeline_map().graph_text(data)
 
 
 class Files:
@@ -319,6 +319,50 @@ def sh(*args: str, cwd: str | Path, check: bool = True) -> subprocess.CompletedP
     if check and done.returncode != 0:
         raise AssertionError(f"{' '.join(args)} failed: {done.stdout}{done.stderr}")
     return done
+
+
+class MapLoadTest(unittest.TestCase):
+    """build_pipeline_map.py is loaded on first use: the module imports without it, and a merge without a usable
+    copy names the file and falls back to git's line merge."""
+
+    def merge_with(self, script: Path) -> tuple[int, str, str]:
+        ours = graph([node("x", desc="ours"), node("y")], [edge("x", "y")])
+        theirs = graph([node("x", desc="theirs"), node("y")], [edge("x", "y")])
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Files(tmp, BASE, ours, theirs)  # written with the real graph_text, before the patch
+            with unittest.mock.patch.object(MERGE, "MAP_SCRIPT", script), \
+                    unittest.mock.patch.object(MERGE, "_MAP", []):
+                rc, err = f.run()
+            return rc, err, f.result
+
+    def test_import_does_not_load_the_map(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            copy_ = Path(tmp, "merge_pipeline_map.py")
+            copy_.write_text((ROOT / "tools/ops/merge_pipeline_map.py").read_text())
+            spec = importlib.util.spec_from_file_location("merge_pipeline_map_alone", copy_)
+            alone = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(alone)  # no build_pipeline_map.py beside it: still imports
+            self.assertEqual(alone._MAP, [])
+            with self.assertRaisesRegex(alone.MergeError, "no .*build_pipeline_map.py"):
+                alone.pipeline_map()
+
+    def test_missing_map_script_is_a_line_merge(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, err, result = self.merge_with(Path(tmp, "build_pipeline_map.py"))
+        self.assertEqual(rc, 2)
+        self.assertIn("cannot load the graph checks: no ", err)
+        self.assertNotIn("Traceback", err)
+        self.assertIn("<<<<<<< ours", result)
+
+    def test_broken_map_script_is_a_line_merge(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp, "build_pipeline_map.py")
+            bad.write_text("def broken(:\n")
+            rc, err, result = self.merge_with(bad)
+        self.assertEqual(rc, 2)
+        self.assertIn(f"cannot load the graph checks from {bad}: SyntaxError", err)
+        self.assertNotIn("Traceback", err)
+        self.assertIn("<<<<<<< ours", result)
 
 
 class GitMergeTest(unittest.TestCase):

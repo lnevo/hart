@@ -195,9 +195,76 @@ class SyncMain(unittest.TestCase):
         self.assertEqual(self.sync("--continue"), 0, self.text())
         self.assertFalse(self.merging())
 
+    def unmerged(self) -> str:
+        """The paths git still holds as unmerged: --continue staged none of them."""
+        entries = sh("git", "ls-files", "-u", cwd=self.wt).splitlines()
+        return " ".join(sorted({e.split("\t")[1] for e in entries}))
+
+    def delete_conflict(self) -> None:
+        """b.txt deleted here and changed on main: git leaves main's copy in place, with no markers."""
+        self.main_commit("b.txt", "bee main\n")
+        sh("git", "rm", "-q", "b.txt", cwd=self.wt)
+        sh("git", "commit", "-q", "-m", "drop b", cwd=self.wt)
+        self.assertEqual(self.sync(), 1)
+        self.assertTrue((self.wt / "b.txt").is_file())
+
+    def test_continue_refuses_a_markerless_file_left_as_the_merge_left_it(self) -> None:
+        self.delete_conflict()
+        self.assertEqual(self.sync("--continue"), 1)
+        self.assertIn("b.txt: deleted here, unchanged since the merge stopped", self.text())
+        self.assertTrue(self.merging())
+        self.assertEqual(self.unmerged(), "b.txt")       # nothing staged on a refusal
+        (self.wt / "b.txt").write_text("bee both\n")
+        self.assertEqual(self.sync("--continue"), 0, self.text())
+        self.assertEqual(sh("git", "show", "HEAD:b.txt", cwd=self.wt), "bee both")
+        self.assertFalse(S.record_path(self.wt).exists())
+
+    def test_keep_stages_a_markerless_file_as_it_is(self) -> None:
+        self.delete_conflict()
+        self.assertEqual(self.sync("--continue", "--keep", "a.txt"), 2)
+        self.assertIn("--keep names a file that is not conflicted: a.txt", self.text())
+        self.assertEqual(self.sync("--continue", "--keep", "b.txt"), 0, self.text())
+        self.assertEqual(sh("git", "show", "HEAD:b.txt", cwd=self.wt), "bee main")
+
+    def test_keep_never_passes_markers(self) -> None:
+        self.conflict()
+        self.assertEqual(self.sync(), 1)
+        self.assertEqual(self.sync("--continue", "--keep", "a.txt"), 1)
+        self.assertIn("a.txt: conflict markers are still in it", self.text())
+        self.assertEqual(self.unmerged(), "a.txt")
+
+    def test_a_diff3_base_marker_is_a_leftover(self) -> None:
+        self.conflict()
+        self.assertEqual(self.sync(), 1)
+        (self.wt / "a.txt").write_text("one\n||||||| base\ntwo\nthree\n")
+        self.assertEqual(self.sync("--continue"), 1)
+        self.assertIn("a.txt: conflict markers are still in it", self.text())
+
+    def test_without_a_record_a_markerless_file_needs_keep(self) -> None:
+        self.delete_conflict()
+        (self.wt / "b.txt").write_text("bee both\n")
+        S.record_path(self.wt).unlink()                  # as after a merge this script did not start
+        self.assertEqual(self.sync("--continue"), 1)
+        self.assertIn("b.txt: deleted here, no record of how the merge left it", self.text())
+        self.assertEqual(self.sync("--continue", "--keep", "b.txt"), 0, self.text())
+
+    def test_abort_drops_the_record(self) -> None:
+        self.conflict()
+        self.assertEqual(self.sync(), 1)
+        self.assertTrue(S.record_path(self.wt).is_file())
+        self.assertEqual(self.sync("--abort"), 0)
+        self.assertFalse(S.record_path(self.wt).exists())
+
+    def test_keep_needs_continue(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            S.main(["--keep", "a.txt"], repo=self.wt, say=self.out.append)
+
     def test_the_make_target_runs_the_script(self) -> None:
         out = subprocess.run(["make", "-n", "sync-main", "CONTINUE=1"], cwd=ROOT, capture_output=True, text=True)
         self.assertIn("tools/agent/sync_main.py --continue", out.stdout)
+        out = subprocess.run(["make", "-n", "sync-main", "CONTINUE=1", "KEEP=x/a.txt b.txt"], cwd=ROOT,
+                             capture_output=True, text=True)
+        self.assertIn("--continue  --keep 'x/a.txt' --keep 'b.txt'", out.stdout)
 
 
 if __name__ == "__main__":

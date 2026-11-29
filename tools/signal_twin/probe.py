@@ -12,9 +12,13 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from twin_tables import TwinError  # noqa: E402
 
 PROBE_DIR = "probe"
 SERVE_ERROR = "serve.error"    # jython/sml_probe.py's ERROR: its request loop failed and no reply will come
@@ -24,10 +28,44 @@ NAMES = {"block": {1: "unknown", 2: "occupied", 3: "any", 4: "unoccupied", 8: "i
          "sensor": {1: "unknown", 2: "active", 4: "inactive", 8: "inconsistent"}}
 
 
+REPLY_KEYS = ("source", "dest", "enabled", "active", "valid", "destinations", "checks")  # what probe_text reads
+
+
+class ProbeError(TwinError):
+    """A probe request got no reply, or a reply that is not one jython/sml_probe.py writes."""
+
+
+def check_reply(name: str, data: Any) -> dict[str, Any]:
+    """``data`` read from reply file ``name``, once it has the shape jython/sml_probe.py writes: the script's own
+    ``{"error": text}``, or an object with REPLY_KEYS whose masts are objects and whose destinations and checks are
+    lists of objects, each check with a ``kind`` and either an ``error`` or a ``want``. Anything else is a
+    ProbeError naming the file and what is wrong."""
+    if not isinstance(data, dict):
+        raise ProbeError(f"{name} is not an object")
+    if "error" in data:
+        if not isinstance(data["error"], str):
+            raise ProbeError(f"{name}: its error is not text: {data['error']!r}")
+        return data
+    missing = [k for k in REPLY_KEYS if k not in data]
+    if missing:
+        raise ProbeError(f"{name} is not a probe reply: it has no {', '.join(missing)}")
+    for k in ("source", "dest"):
+        if not isinstance(data[k], dict) or "name" not in data[k]:
+            raise ProbeError(f"{name}: {k} is not a mast object with a name: {data[k]!r}")
+    for k in ("destinations", "checks"):
+        if not isinstance(data[k], list) or not all(isinstance(x, dict) for x in data[k]):
+            raise ProbeError(f"{name}: {k} is not a list of objects")
+    for n, c in enumerate(data["checks"], 1):
+        if not isinstance(c.get("kind"), str) or not ("error" in c or "want" in c):
+            raise ProbeError(f"{name}: check {n} has no kind, or neither a want nor an error: {c!r}")
+    return data
+
+
 class Prober:
     """Writes one request file per pair and waits up to ``wait`` seconds for the script's reply. Once a request
     gets no reply (a timeout, or the script's ``serve.error``), the script is taken as down: later requests return
-    that error at once instead of waiting again."""
+    that error at once instead of waiting again. Each failure is a ProbeError inside the prober; ``ask`` turns it
+    into the pair's ``{"error": text}`` entry, so one bad pair never ends the run."""
 
     def __init__(self, folder: Path, wait: float, poll: float = 0.2) -> None:
         self.folder, self.wait, self.poll = folder, wait, poll
@@ -39,6 +77,8 @@ class Prober:
             return {"error": f"probe skipped: {self.down}"}
         try:
             return self._ask(source, dest)
+        except ProbeError as exc:
+            return {"error": str(exc)}
         except OSError as exc:
             self.down = f"cannot use the probe folder {self.folder}: {exc}"
             return {"error": self.down}
@@ -56,16 +96,16 @@ class Prober:
             failed = self.folder / SERVE_ERROR
             if failed.exists():
                 self.down = f"the probe script stopped: {failed.read_text('utf-8').strip()}"
-                return {"error": self.down}
+                raise ProbeError(self.down)
             if time.monotonic() > deadline:
                 self.down = f"no probe reply in {self.wait:.0f} s ({reply.name})"
-                return {"error": self.down}
+                raise ProbeError(self.down)
             time.sleep(self.poll)
         try:
             data = json.loads(reply.read_text("utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            return {"error": f"cannot read {reply.name}: {exc}"}
-        return data if isinstance(data, dict) else {"error": f"{reply.name} is not an object"}
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise ProbeError(f"cannot read {reply.name}: {exc}") from exc
+        return check_reply(reply.name, data)
 
 
 def state_name(kind: str, value: Any) -> str:
