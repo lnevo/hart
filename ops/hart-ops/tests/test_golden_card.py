@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 import sys
+import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -50,6 +52,18 @@ def assert_golden_docx() -> None:
         raise AssertionError("generated docx suspiciously small")
     if GOLDEN.stat().st_size < 1000:
         raise AssertionError("golden docx suspiciously small")
+
+
+class GoldenCard(unittest.TestCase):
+    """The same smoke as main(), so `unittest discover` (tools/ci/data_tests.py) runs it instead of finding no tests."""
+
+    def test_roster(self) -> None:
+        assert_roster()
+
+    @unittest.skipUnless(importlib.util.find_spec("docx"), "python-docx is not installed for this Python; "
+                         "check.sh runs the card tests with the ops venv")
+    def test_golden_docx(self) -> None:
+        assert_golden_docx()
 
 
 def main() -> int:
