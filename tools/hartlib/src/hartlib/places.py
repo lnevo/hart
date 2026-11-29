@@ -19,16 +19,16 @@ cell. `tools/ops/check_data.py` holds each id of those files to a `station_id` o
 An id is its prefix, a colon and lower-case words joined by '-' (st:west-yard, cp:107). It is given once and stays
 when the name changes. A main or upper control point "CP 107" is cp:107.
 
-Four staging interlockings (Brick, Barn, East End and Princess) have the name of a station. A staging `cp` cell names
+Five staging interlockings (Brick, Plane, Barn, East End and Princess) have the name of a station. A staging `cp` cell names
 the desk area, which is a station, so such a name is written as the station's id (st:brick). No cp cell names one of
-those four interlockings today; tests/test_places.py fails when a file's cells stop reading back as they are.
+those five interlockings today; tests/test_places.py fails when a file's cells stop reading back as they are.
 
 A turnout row of the device pair has no `cp` cell: the switch lists of the two files are the one
 place for the switch-to-place link, and `switch_place` gives a switch's place from them. On staging (level 1) it is
 the desk area that holds the switch (railroad_facts.read_desk_areas), written as the id of the station that names the
 area: Switches 1 and 3 are st:brick (Switch 3 also lies in West Yard, a station of the Brick desk area), 5 is
-st:plane, 9 is st:engine-house (nested in Barn, a desk area of its own). Staging's interlockings, which group 1, 3
-and 5 as Brick, are the signal rule's and give no turnout's place. On main and upper it is the interlocking that holds
+st:plane, 9 is st:engine-house (nested in Barn, a desk area of its own). Staging's interlockings, which group 1 and 3
+as Brick and 5 as Plane, are the signal rule's and give no turnout's place. On main and upper it is the interlocking that holds
 the switch (cp:107); a local switch of a yard or spur is in none and has no place.
 
 Each function takes the folder of the lists to read (`schematic`, default the repo's); lists_beside gives a copied
@@ -126,7 +126,7 @@ def _rows(name: str, data: bytes, id_col: str, name_col: str) -> list[tuple[int,
 def _table(stations: bytes, interlockings: bytes) -> Table:
     """The Table of the two files' bytes. A name is one place on the railroad, on every level: ids() turns a name
     into an id with no level to choose by. The one exception is a staging interlocking named as a station of its own
-    level (Brick, Barn, East End, Princess: the module text), whose name stays the station's. FactsError naming the
+    level (Brick, Plane, Barn, East End, Princess: the module text), whose name stays the station's. FactsError naming the
     file and line on a malformed id, an id or name given twice (both rows), or an empty name."""
     by_id: dict[str, str] = {}
     by_name: dict[str, str] = {}

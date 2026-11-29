@@ -415,7 +415,7 @@ class Readers(Copy):
         self.assertEqual({i.level for i in rr.interlockings}, {1, 2, 3})
         self.assertEqual({i.level for i in rr.level_control_points}, {2, 3})
         self.assertEqual([i.name for i in R.read_interlockings(self.src.interlockings, (1,))],
-                         ["Brick", "Barn", "East End", "Princess"])
+                         ["Brick", "Plane", "Barn", "East End", "Princess"])
         self.edit("interlockings", "3,CP 211,211,", '2,CP 211,"211,107",')
         self.fails(read, "switch 107 is in CP 107 and CP 211")
         self.edit("interlockings", '2,CP 211,"211,107",', "4,CP 211,211,")
@@ -430,9 +430,19 @@ class Readers(Copy):
         self.edit("interlockings", "1,Barn,7,Barn,", "1,Barn,x,,")
         self.fails(read, "switches is a list of switch numbers")
 
+    def test_brick_and_plane_are_two_interlockings(self) -> None:
+        # cp:brick holds Switches 1 and 3, cp:plane Switch 5 (ADR-024); Masts 2R and 6R are the home signals at
+        # the two ends of Track Brick-Plane, so a train may wait on it
+        got = {i.name: [str(s) for s in i.switches] for i in R.read_interlockings(REPO.interlockings, (1,))}
+        self.assertEqual((got["Brick"], got["Plane"]), (["1", "3"], ["5"]))
+        with REPO.masts.open(newline="") as f:
+            masts = {r["mast"]: r for r in csv.DictReader(f) if r["level"] == "1"}
+        self.assertEqual([(masts[m]["cp"], masts[m]["switch"], masts[m]["facing"]) for m in ("Mast 2R", "Mast 6R")],
+                         [("st:brick", "1", "Track Brick-Plane"), ("st:plane", "5", "Track Brick-Plane")])
+
     def test_join_main_upper_refuses_a_staging_interlocking(self) -> None:
         rr = R.Railroad(self.src, upto="inputs")
-        with self.assertRaisesRegex(R.FactsError, "Brick, Barn, East End, Princess are not main or upper"):
+        with self.assertRaisesRegex(R.FactsError, "Brick, Plane, Barn, East End, Princess are not main or upper"):
             R.join_main_upper(rr.interlockings, [])
 
     def test_local_switches_and_nodes(self) -> None:
@@ -519,7 +529,7 @@ class Invariants(Copy):
         # switches.csv itself refuses a number on two levels (read_switch_rows); a control point can still list one
         self.edit("interlockings", "3,CP 217,217,", '3,CP 217,"217,9",')
         self.edit("interlockings", "3,CP 211,", "3,CP 212,")
-        self.edit("interlockings", '1,Brick,"1,3,5"', '1,Brick,"1,3,5,99"')
+        self.edit("interlockings", '1,Brick,"1,3"', '1,Brick,"1,3,99"')
         got = self.problems("switch-numbers")
         self.assertIn("Switch 9 is a switch of levels 1 (switches.csv) and 3 (interlockings.csv)", got)
         self.assertTrue(any("CP 212 is named CP 211 by its lowest switch" in p for p in got), got)
