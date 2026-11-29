@@ -351,7 +351,7 @@ class LandQueue:
 # ------------------------------------------------------------ the events log
 
 def event_line(when: str, ticket: int | None, pr: int, session: str, code: int | None, reason: str) -> str:
-    """One events.log line: "HH:MM:SS ticket T PR #N SESSION exit C: REASON" ("running" in place of "exit C" for a
+    """One events.log line: "YYYY-MM-DD HH:MM:SS ticket T PR #N SESSION exit C: REASON" ("running" in place of "exit C" for a
     job that goes on, such as a head that moved). The reason is one line."""
     end = "running" if code is None else f"exit {code}"
     return f"{when} ticket {'?' if ticket is None else ticket} PR #{pr} {session_name(session)} {end}: " + \

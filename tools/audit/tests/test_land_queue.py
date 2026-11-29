@@ -361,9 +361,9 @@ class Events(unittest.TestCase):
         lnd.event(12, code, LAND.end_reason(lnd.out, code))
         lines = (self.logs / Q.EVENTS).read_text(encoding="utf-8").splitlines()
         self.assertEqual(2, len(lines))
-        self.assertRegex(lines[0], r"^\d\d:\d\d:\d\d ticket 1 PR #12 hart-4e running: head moved from "
+        self.assertRegex(lines[0], r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ticket 1 PR #12 hart-4e running: head moved from "
                                    f"{T.HEAD[:12]} to {T.NEW_HEAD[:12]}; waiting for its check$")
-        self.assertRegex(lines[1], rf"^\d\d:\d\d:\d\d ticket 1 PR #12 hart-4e exit 1: STOP: `check` on "
+        self.assertRegex(lines[1], rf"^\d{{4}}-\d\d-\d\d \d\d:\d\d:\d\d ticket 1 PR #12 hart-4e exit 1: STOP: `check` on "
                                    rf"{T.NEW_HEAD[:12]} ended failure \(https://example.test/check/7\)")
         for n in range(12):
             Q.append_event(f"line {n}", self.logs)

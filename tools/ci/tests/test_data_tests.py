@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -47,21 +48,39 @@ class Runs(unittest.TestCase):
         return code, out.getvalue()
 
     def test_a_failure_exits_1_and_names_the_test(self) -> None:
-        code, out = self.run_main(["d/cars.csv"], lambda t, root: t != "a/tests/test_counts.py")
+        code, out = self.run_main(["d/cars.csv"], lambda t, root: (t != "a/tests/test_counts.py", "AssertionError: 41 != 42"))
         self.assertEqual(code, 1, out)
-        self.assertIn("FAILED a/tests/test_counts.py", out)
+        self.assertIn("FAILED a/tests/test_counts.py\n    AssertionError: 41 != 42", out)
         self.assertIn("ok a/tests/test_build_cars.py", out)
         self.assertTrue(out.strip().endswith("a/tests/test_counts.py"), out)
 
     def test_no_data_change_runs_nothing(self) -> None:
         ran: list[str] = []
-        def run(test: str, root: Path) -> bool:
+        def run(test: str, root: Path) -> tuple[bool, str]:
             ran.append(test)
-            return True
+            return True, ""
 
         code, out = self.run_main(["x.py"], run)
         self.assertEqual((code, ran), (0, []))
         self.assertIn("no changed data file", out)
+
+
+class RunTest(unittest.TestCase):
+    def test_a_pass_a_failure_with_its_output_and_a_timeout(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "t").mkdir()
+            (root / "t/test_ok.py").write_text("import unittest\nclass T(unittest.TestCase):\n"
+                                               "    def test_a(self): pass\n", encoding="utf-8")
+            (root / "t/test_bad.py").write_text("import unittest\nclass T(unittest.TestCase):\n"
+                                                "    def test_a(self): self.assertEqual(41, 42)\n", encoding="utf-8")
+            (root / "t/test_slow.py").write_text("import time, unittest\nclass T(unittest.TestCase):\n"
+                                                 "    def test_a(self): time.sleep(5)\n", encoding="utf-8")
+            self.assertTrue(DT.run_test("t/test_ok.py", root)[0])
+            ok, output = DT.run_test("t/test_bad.py", root)
+            self.assertFalse(ok)
+            self.assertIn("41 != 42", output)
+            self.assertEqual((False, "timed out after 0.5 s"), DT.run_test("t/test_slow.py", root, timeout=0.5))
 
 
 if __name__ == "__main__":

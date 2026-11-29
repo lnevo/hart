@@ -25,9 +25,10 @@ OPs, any number, in order:
                                did not reach. A failed list call writes nothing (exit 2). A PR a view call cannot
                                read, a pr that is not PR numbers, or a file that is not a JSON object skips that
                                row with a warning on stderr; the other rows still sync.
-  land-events FILE [--since HH:MM]
+  land-events FILE --since "YYYY-MM-DD HH:MM" | --since HH:MM
                                one `event` per line of FILE (the land queue's events.log, which make land-status
-                               tails), "Queue: <line>" at the line's HH:MM; --since keeps only the lines after HH:MM.
+                               tails) stamped at or after --since, "Queue: <line>" at the line's HH:MM. A bare HH:MM
+                               (in --since or an older line with no date) is its last occurrence at or before now.
                                The merge queue shows as these events, not as a row.
   ledger-sync FILE             seed or correct the ledger from FILE, a JSON {doc_id: version} map (null removes
                                an entry). A doc_id with a "/" is a full collection/doc_id; a bare one is a lanes row
@@ -56,7 +57,7 @@ import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal, TypeGuard
 
@@ -241,14 +242,16 @@ class Builder:
         doc_id = self._unique(collection, f"e{self.wave}-{(at or self.now).replace(':', '')}")
         self.add("set", collection, doc_id, {"at": at or self.now, "text": text}, self.pin(collection, doc_id))
 
-    def land_events(self, path: Path, since: str | None) -> None:
+    def land_events(self, path: Path, since: datetime, now: datetime | None = None) -> None:
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
         except OSError as exc:
             raise DashError(f"land-events {path}: cannot read it") from exc
+        now = now or datetime.now()
         for line in lines:
-            if (m := re.match(r"(\d\d:\d\d)(?::\d\d)? (.+)", line)) and (since is None or m[1] > since):
-                self.event(f"Queue: {m[2]}", m[1])
+            m = re.match(r"(\d{4}-\d\d-\d\d )?(\d\d:\d\d)(?::\d\d)? (.+)", line)
+            if m and stamp_of((m[1] or "") + m[2], now) >= since:
+                self.event(f"Queue: {m[3]}", m[2])
 
     def samples(self, path: Path, since: str | None) -> None:
         try:
@@ -434,6 +437,17 @@ def sync_prs(builder: Builder, rows_dir: Path, versions_file: Path | None,
         builder.row(doc_id, [f"status={status}", f"stage={stage}"])
 
 
+def stamp_of(text: str, now: datetime) -> datetime:
+    """`YYYY-MM-DD HH:MM` as written, or `HH:MM` as its last occurrence at or before `now`."""
+    try:
+        if len(text) > 5:
+            return datetime.strptime(text, "%Y-%m-%d %H:%M")
+        at = datetime.combine(now.date(), datetime.strptime(check_hhmm(text, "--since"), "%H:%M").time())
+    except ValueError as exc:
+        raise DashError(f"{text!r}: not YYYY-MM-DD HH:MM or HH:MM") from exc
+    return at if at <= now else at - timedelta(days=1)
+
+
 def split_ops(tokens: list[str]) -> list[list[str]]:
     """Cut the op tokens at each op word; the first token must be one."""
     ops: list[list[str]] = []
@@ -474,13 +488,17 @@ def build(builder: Builder, ops: list[list[str]]) -> None:
             elif len(args) != 1:
                 raise DashError("sync-prs: needs ROWS_DIR [--versions FILE]")
             sync_prs(builder, Path(args[0]), versions)
+        elif word == "land-events":
+            if len(args) != 3 or args[1] != "--since":
+                raise DashError('land-events: needs FILE --since "YYYY-MM-DD HH:MM" or HH:MM')
+            builder.land_events(Path(args[0]), stamp_of(args[2], datetime.now()))
         else:
             since = None
             if len(args) == 3 and args[1] == "--since":
                 since = check_hhmm(args[2], "--since")
             elif len(args) != 1:
-                raise DashError(f"{word}: needs FILE [--since HH:MM]")
-            (builder.samples if word == "samples" else builder.land_events)(Path(args[0]), since)
+                raise DashError("samples: needs FILE [--since HH:MM]")
+            builder.samples(Path(args[0]), since)
 
 
 def emit(writes: list[Write], out_dir: Path) -> list[dict[str, object]]:

@@ -564,6 +564,7 @@ class Housekeeping(unittest.TestCase):
             return []
 
         _, out, lnd = self.run_land(FakeGitHub(), tidy)
+        self.assertFalse(lnd.main_green, "no watch (watch_main=False) is never main green")
         lnd.after_merge(main_green=True)
         self.assertEqual(got, [{}, {"landed": lnd.merged_branch}])
         self.assertTrue(lnd.merged_branch, out)

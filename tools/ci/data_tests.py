@@ -7,9 +7,11 @@ The changed paths are this checkout's against its merge base with --base, plus u
 (portal_inputs.changed_files, as changed_kind.py --git reads them). A data file is a changed path whose box in
 docs/pipeline-map/pipeline_map.json is `structured`. Its tests are the tracked tests/test_*.py files that name the
 file (its file name in their text) and the test_<name>.py files of the scripts the map says read it. Each test file
-runs as `python3 -m unittest discover -b -q -s <its folder> -p <its name>`, up to WORKERS at once.
+runs as `python3 -m unittest discover -b -q -s <its folder> -p <its name>`, up to WORKERS at once, for up to
+TIMEOUT seconds (a timeout fails).
 
-Prints one line per test file (`ok` or `FAILED`) and exits 1 naming the failed ones; --list prints the files only.
+Prints one line per test file (`ok` or `FAILED`, with the last TAIL lines of a failure's output) and exits 1
+naming the failed ones; --list prints the files only.
 No data file changed, or none has a test: one line, exit 0. Git unable to say what changed: exit 2.
 """
 from __future__ import annotations
@@ -27,6 +29,8 @@ from portal_inputs import ChangedFilesError, changed_files, git_lines  # noqa: E
 
 MAP = "docs/pipeline-map/pipeline_map.json"
 WORKERS = 8
+TIMEOUT = 600         # seconds one test file may run
+TAIL = 30             # output lines shown under a FAILED line
 LEFT_OUT = ("external/", "reference/", "jmri/layouts/hart/parked/")
 
 
@@ -54,11 +58,15 @@ def tests_for(data: list[str], graph: dict, test_files: list[str], read=lambda p
     return found
 
 
-def run_test(rel: str, root: Path = ROOT) -> bool:
+def run_test(rel: str, root: Path = ROOT, timeout: float = TIMEOUT) -> tuple[bool, str]:
+    """(passed, its output); a run past `timeout` seconds fails."""
     path = Path(rel)
-    done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-b", "-q", "-s", str(path.parent), "-p",
-                           path.name], cwd=root, capture_output=True, text=True)
-    return done.returncode == 0
+    try:
+        done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-b", "-q", "-s", str(path.parent), "-p",
+                               path.name], cwd=root, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return False, f"timed out after {timeout:g} s"
+    return done.returncode == 0, done.stdout + done.stderr
 
 
 def main(argv: list[str] | None = None, root: Path = ROOT, run=run_test) -> int:
@@ -85,9 +93,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=run_test) -> int:
         return 0
     with ThreadPoolExecutor(WORKERS) as pool:
         passed = list(pool.map(lambda t: run(t, root), tests))
-    for rel, ok in zip(tests, passed):
+    for rel, (ok, output) in zip(tests, passed):
         print(f"{'ok' if ok else 'FAILED'} {rel}")
-    failed = [t for t, ok in zip(tests, passed) if not ok]
+        if not ok:
+            print("\n".join(f"    {line}" for line in output.strip().splitlines()[-TAIL:]))
+    failed = [t for t, (ok, _) in zip(tests, passed) if not ok]
     if failed:
         print(f"data tests: {len(failed)} of {len(tests)} failed, reading {', '.join(data)}: {' '.join(failed)}")
         return 1

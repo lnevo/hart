@@ -218,6 +218,7 @@ class Lander:
     _last_read: float | None = field(default=None, repr=False)
     merged_sha: str | None = None
     merged_branch: str = ""
+    main_green: bool = False      # watch_main saw main's push run green
     housekeeping: Callable[..., list[str]] | None = None   # step 9; main() sets it, the tests leave it off
     _ci_pass: ModuleType | None = field(default=None, repr=False)
     _shipped: list[str] | None = field(default=None, repr=False)
@@ -244,7 +245,7 @@ class Lander:
         if self.events_dir is None:
             return
         try:
-            append_event(event_line(time.strftime("%H:%M:%S"), self.ticket_number, pr, "", code, reason),
+            append_event(event_line(time.strftime("%Y-%m-%d %H:%M:%S"), self.ticket_number, pr, "", code, reason),
                          self.events_dir)
         except OSError as e:
             self.say(f"events.log not written: {e}")
@@ -618,6 +619,7 @@ class Lander:
         self.merged_sha, self.merged_branch = sha, pr.branch
         mark("watching main's push run")
         code = self.watch_main(sha) if watch_main else 0
+        self.main_green = watch_main and code == 0
         # The PR has merged: a failure from here on is one line, never a traceback, and never exit 1 ("nothing merged").
         steps: tuple[tuple[str, Callable[[], None]], ...] = (
             ("overlap", lambda: self.report_overlap(pr, overlap_module)),
@@ -733,7 +735,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as e:
         print(f"result not written for make land-wait: {e}")
     lander.event(a.pr, code, end_reason(lander.out, code))
-    lander.after_merge(main_green=code == 0)
+    lander.after_merge(main_green=lander.main_green)
     print(f"land of #{a.pr} ended with exit {code}")
     return code
 

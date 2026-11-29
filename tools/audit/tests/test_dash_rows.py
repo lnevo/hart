@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -350,10 +351,6 @@ class TestSyncPrs(DashRowsCase):
         self.assertEqual(self.calls(), [])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 def load_dash_rows() -> Any:
     import importlib.util
     spec = importlib.util.spec_from_file_location("hart_dash_rows_test", SCRIPT)
@@ -368,15 +365,39 @@ DR = load_dash_rows()
 
 
 class LandEventsTest(unittest.TestCase):
-    def test_each_events_log_line_after_since_is_a_queue_event_at_its_time(self) -> None:
+    """land-events: each events.log line stamped at or after --since is a "Queue:" event at its HH:MM."""
+
+    def events(self, text: str, since: str, now: datetime) -> list[tuple[str, dict[str, object]]]:
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "events.log"
-            log.write_text("21:02:10 ticket 3 PR #12 hart-a exit 0: merged abc, main green\n"
-                           "22:15:01 ticket 4 PR #13 hart-b running: head moved\nnoise\n", encoding="utf-8")
-            builder = DR.Builder("3", "23:00", {})
-            DR.build(builder, DR.split_ops(["land-events", str(log), "--since", "21:30"]))
-            self.assertEqual([(w.doc_id, w.data) for w in builder.writes],
-                             [("e3-2215", {"at": "22:15", "text": "Queue: ticket 4 PR #13 hart-b running: head moved"})])
-            builder = DR.Builder("3", "23:00", {})
-            DR.build(builder, DR.split_ops(["land-events", str(log)]))
-            self.assertEqual(len(builder.writes), 2)
+            log.write_text(text, encoding="utf-8")
+            builder = DR.Builder("3", "00:30", {})
+            builder.land_events(log, DR.stamp_of(since, now), now)
+            return [(w.doc_id, w.data) for w in builder.writes]
+
+    def test_a_bare_since_after_midnight_wraps_to_yesterday(self) -> None:
+        now = datetime(2026, 11, 29, 0, 30)
+        text = ("2026-11-28 23:40:00 ticket 3 PR #12 hart-a exit 0: merged abc, main green\n"
+                "2026-11-29 00:10:05 ticket 4 PR #13 hart-b running: head moved\nnoise\n")
+        got = self.events(text, "23:50", now)
+        self.assertEqual(got, [("e3-0010", {"at": "00:10", "text": "Queue: ticket 4 PR #13 hart-b running: head moved"})])
+        self.assertEqual(len(self.events(text, "23:30", now)), 2)
+
+    def test_a_line_from_an_older_day_is_left_out(self) -> None:
+        now = datetime(2026, 11, 29, 9, 0)
+        text = "2026-11-27 08:00:00 ticket 1 PR #9 hart-a exit 0: merged\n2026-11-29 08:00:00 ticket 2 PR #10 hart-a exit 0: m\n"
+        self.assertEqual([d for d, _ in self.events(text, "2026-11-28 07:00", now)], ["e3-0800"])
+
+    def test_the_same_minute_counts_and_an_undated_line_still_reads(self) -> None:
+        now = datetime(2026, 11, 29, 9, 0)
+        text = "08:15:30 ticket 5 PR #14 hart-c exit 1: refused\n"
+        self.assertEqual(len(self.events(text, "08:15", now)), 1)
+        self.assertEqual(self.events(text, "08:16", now), [])
+
+    def test_since_is_required(self) -> None:
+        with self.assertRaises(DR.DashError):
+            DR.build(DR.Builder("3", "00:30", {}), DR.split_ops(["land-events", "events.log"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
