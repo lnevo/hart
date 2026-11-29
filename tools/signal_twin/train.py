@@ -10,8 +10,9 @@ in the tables, each
 pair of neighbouring blocks touches on a Layout Editor panel, and each mast stands on the boundary between the
 block before it and the block it protects (on a turnout leg the side is checked too).
 
-The walk lines the turnouts (and sets a TWOSENSOR turnout's feedback sensors, so its known state follows), clears
-every layout block's occupancy sensor, occupies ``blocks[0]``, then for each next block: reads the settled aspect of
+The walk posts a known state to every turnout (closed) and layout block occupancy sensor (clear) through
+``run_twin.DeviceSetter``, lines the route's turnouts (a TWOSENSOR turnout's feedback sensors follow, and a turnout
+sharing them is set with it), occupies ``blocks[0]``, then for each next block: reads the settled aspect of
 any mast at that boundary, occupies the block, clears the block ``--length`` behind the head, and watches the mast
 drop. Three checks per mast:
 
@@ -58,10 +59,10 @@ from typing import Any, Callable, Literal, NamedTuple, TextIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_twin  # noqa: E402
-from run_twin import ACTIVE, INACTIVE, JsonClient, block_sensor, system_name  # noqa: E402
+from run_twin import (ACTIVE, CLOSED, INACTIVE, THROWN, DeviceSetter, JsonClient, Names, await_aspect,  # noqa: E402
+                      block_sensor, shared_feedback, system_name, turnout_feedback)
 from twin_tables import TwinError, paths  # noqa: E402
 
-CLOSED, THROWN = 2, 4                      # JMRI JSON turnout states
 TURNOUT_STATES = {"CLOSED": CLOSED, "THROWN": THROWN}
 STOP = "Stop"
 LEGS = "abcd"
@@ -214,18 +215,6 @@ def load_routes(path: Path) -> dict[str, Route]:
         raise TwinError(f"cannot read routes from {path}: {exc}") from exc
 
 
-def poll_aspect(client: JsonClient, mast: str, done: Callable[[str | None], bool], wait: float,
-                interval: float = 0.25) -> str | None:
-    """Read ``mast`` until ``done(aspect)`` or ``wait`` seconds pass; return the last aspect. A ``done`` that never
-    holds polls the whole window, so the reading is the aspect the mast settled on."""
-    deadline = time.monotonic() + wait
-    while True:
-        aspect = client.request("signalMast", mast).get("aspect")
-        if done(aspect) or time.monotonic() >= deadline:
-            return aspect
-        time.sleep(interval)
-
-
 class Walk:
     """One route walked over one JSON connection; events go to ``log`` as they happen."""
 
@@ -233,10 +222,14 @@ class Walk:
                  settle: float) -> None:
         if length < 1:
             raise TwinError(f"train length {length} must be at least one block")
-        self.client, self.root, self.route, self.log = client, root, route, log
+        self.client, self.route, self.log = client, route, log
         self.length, self.settle = length, settle
-        self.sensor = {b: system_name(root, "sensor", block_sensor(root, b)) for b in route.blocks}
-        self.mast = {m: system_name(root, "signalmast", m) for m, _ in route.masts}   # JSON replies by system name
+        self.names = Names(root)
+        feedback = turnout_feedback(root, self.names)
+        self.setter = DeviceSetter(client, feedback)
+        self.shared = shared_feedback(feedback)
+        self.sensor = {b: self.names.system("sensor", block_sensor(root, b)) for b in route.blocks}
+        self.mast = {m: self.names.system("signalmast", m) for m, _ in route.masts}   # JSON replies by system name
         self.t0 = time.monotonic()
         self.checks: list[Check] = []
         self.aspects: dict[str, dict[str, str | None]] = {m: {} for m, _ in route.masts}
@@ -247,27 +240,16 @@ class Walk:
         self.log.write(json.dumps(line) + "\n")
         self.log.flush()
 
-    def set_sensor(self, system: str, state: int) -> None:
-        reply = self.client.request("sensor", system, "post", state=state)
-        if reply.get("state") != state:
-            raise TwinError(f"sensor {system} reads {reply.get('state')} after it was set to {state}")
-
     def set_block(self, block: str, occupied: bool) -> None:
-        self.set_sensor(self.sensor[block], ACTIVE if occupied else INACTIVE)
+        self.setter.sensor(self.sensor[block], ACTIVE if occupied else INACTIVE)
         self.event("block", block, "occupied" if occupied else "clear")
 
     def line_turnout(self, name: str, state_name: str) -> None:
+        """Line ``name`` and every turnout sharing its feedback sensors, then wait for its known state."""
         want = TURNOUT_STATES[state_name]
-        system = system_name(self.root, "turnout", name)
-        bean = next(t for t in self.root.iter("turnout") if (t.findtext("systemName") or "").strip() == system)
-        self.client.request("turnout", system, "post", state=want)
-        if bean.get("feedback") == "TWOSENSOR":      # sensor1 reports thrown, sensor2 closed
-            thrown = system_name(self.root, "sensor", bean.get("sensor1", ""))
-            closed = system_name(self.root, "sensor", bean.get("sensor2", ""))
-            self.set_sensor(thrown, ACTIVE if want == THROWN else INACTIVE)
-            self.set_sensor(closed, ACTIVE if want == CLOSED else INACTIVE)
-        elif bean.get("feedback", "DIRECT") != "DIRECT":
-            raise TwinError(f"turnout {name!r}: feedback {bean.get('feedback')!r} is not handled")
+        system = self.names.system("turnout", name)
+        for t in (system, *self.shared.get(system, ())):
+            self.setter.turnout(t, want)
         deadline = time.monotonic() + self.settle
         while (got := self.client.request("turnout", system).get("state")) != want:
             if time.monotonic() >= deadline:
@@ -280,7 +262,7 @@ class Walk:
         self.event("check", mast, "pass" if ok else "fail", rule=rule, detail=aspect)
 
     def read(self, mast: str, phase: str, block: str, done: Callable[[str | None], bool]) -> str | None:
-        aspect = poll_aspect(self.client, self.mast[mast], done, self.settle)
+        aspect, _ = await_aspect(self.client, self.mast[mast], done, self.settle)
         self.aspects[mast][phase] = aspect
         self.event("aspect", mast, aspect, phase=phase, block=block)
         return aspect
@@ -299,8 +281,7 @@ class Walk:
     def run(self, all_sensors: list[str]) -> bool:
         route = self.route
         self.event("start", route.source, route.dest, length=self.length)
-        for system in all_sensors:
-            self.set_sensor(system, INACTIVE)
+        self.setter.set_all_known(all_sensors)
         for name, state in route.turnouts:
             self.line_turnout(name, state)
         at = dict((i, m) for m, i in route.masts)
@@ -329,8 +310,9 @@ class Walk:
 
 def all_block_sensors(root: ET.Element) -> list[str]:
     """Every layout block's occupancy sensor, by system name, so a walk starts from an empty layout."""
+    names = Names(root)
     found = {lb.get("occupancysensor", "") for lb in root.iter("layoutblock")} - {""}
-    return sorted(system_name(root, "sensor", s) for s in found)
+    return sorted({names.system("sensor", s) for s in found})
 
 
 def run(args: argparse.Namespace, routes: list[Route]) -> dict[str, Any]:
@@ -346,8 +328,8 @@ def run(args: argparse.Namespace, routes: list[Route]) -> dict[str, Any]:
     proc = run_twin.start_jmri(args.jmri_home, twin, args.scratch / "jmri.log")
     result["pid"] = proc.pid
     try:
-        first = system_name(root, "signalmast", routes[0].source)
-        client = run_twin.wait_ready(proc, args.port, first, args.timeout)
+        first = Names(root).system("signalmast", routes[0].source)
+        client = run_twin.wait_ready(proc, args.port, first, args.timeout, twin)
         result["start_to_ready_s"] = round(time.monotonic() - t0, 1)
         time.sleep(args.settle)
         with (args.scratch / "events.jsonl").open("w", encoding="utf-8") as log:

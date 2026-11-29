@@ -29,7 +29,8 @@ TABLES = """<?xml version="1.0" encoding="UTF-8"?>
     <turnout feedback="DIRECT"><systemName>IT1</systemName><userName>Switch 1</userName></turnout>
     <turnout feedback="TWOSENSOR" sensor1="FB thrown" sensor2="FB closed"><systemName>IT2</systemName>
       <userName>Switch 2</userName></turnout>
-    <turnout feedback="ONESENSOR" sensor1="IS5"><systemName>IT3</systemName><userName>Switch 3</userName></turnout>
+    <turnout feedback="TWOSENSOR" sensor1="IS:FB:T" sensor2="IS:FB:C"><systemName>IT4</systemName>
+      <userName>DCC Switch 2</userName></turnout>
   </turnouts>
   <layoutblocks>
     <layoutblock occupancysensor="BS A"><systemName>ILB1</systemName><userName>A</userName></layoutblock>
@@ -108,12 +109,17 @@ class FakeJmri:
         return {"name": name, "aspect": "Clear" if lined and clear else "Stop"}
 
 
-def tables() -> ET.Element:
-    return ET.fromstring(TABLES.split("\n", 1)[1])
+ONESENSOR = """    <turnout feedback="ONESENSOR" sensor1="IS5"><systemName>IT3</systemName><userName>Switch 3</userName></turnout>
+"""
 
 
-def walk(fake: FakeJmri, length: int = 1, route: train.Route = ROUTE) -> tuple[bool, train.Walk, list[dict[str, Any]]]:
-    root = tables()
+def tables(extra_turnouts: str = "") -> ET.Element:
+    return ET.fromstring(TABLES.split("\n", 1)[1].replace("  </turnouts>", extra_turnouts + "  </turnouts>"))
+
+
+def walk(fake: FakeJmri, length: int = 1, route: train.Route = ROUTE,
+         root: ET.Element | None = None) -> tuple[bool, train.Walk, list[dict[str, Any]]]:
+    root = tables() if root is None else root
     log = io.StringIO()
     w = train.Walk(fake, root, route, log, length, 0.0)  # type: ignore[arg-type]
     ok = w.run(train.all_block_sensors(root))
@@ -204,16 +210,18 @@ class WalkTest(unittest.TestCase):
             walk(FakeJmri(deaf_turnouts=True))
 
     def test_unhandled_feedback_and_bad_length_are_errors(self) -> None:
-        with self.assertRaisesRegex(TwinError, "ONESENSOR"):
-            walk(FakeJmri(), route=ROUTE._replace(turnouts=(("Switch 3", "CLOSED"),)))
+        with self.assertRaisesRegex(TwinError, "IT3: feedback ONESENSOR"):    # refused before any post
+            walk(FakeJmri(), root=tables(ONESENSOR))
         with self.assertRaisesRegex(TwinError, "at least one block"):
             walk(FakeJmri(), length=0)
 
-    def test_a_sensor_that_does_not_take_its_state_is_an_error(self) -> None:
+    def test_every_turnout_starts_closed_and_shared_feedback_moves_together(self) -> None:
         fake = FakeJmri()
-        fake.request = lambda kind, name, method="get", **data: {"name": name, "state": 0}  # type: ignore[method-assign]
-        with self.assertRaisesRegex(TwinError, "reads 0 after it was set to 4"):
-            walk(fake)
+        walk(fake)
+        turnouts = [(n, v) for k, n, v in fake.posts if k == "turnout"]
+        self.assertEqual(sorted(turnouts[:3]), [("IT1", 2), ("IT2", 2), ("IT4", 2)])   # known state first
+        self.assertEqual(sorted(turnouts[3:]), [("IT2", 4), ("IT4", 4)])   # Switch 2 and DCC Switch 2: one set of points
+        self.assertEqual(fake.sensors["IS:FB:T"], 2)
 
 
 class CliTest(unittest.TestCase):
@@ -245,12 +253,13 @@ class CliTest(unittest.TestCase):
         proc = mock.Mock(pid=42)
         with mock.patch.object(train.run_twin, "prepare", return_value=(profile, "0 renamed")), \
                 mock.patch.object(train.run_twin, "start_jmri", return_value=proc), \
-                mock.patch.object(train.run_twin, "wait_ready", return_value=FakeJmri()), \
+                mock.patch.object(train.run_twin, "wait_ready", return_value=FakeJmri()) as ready, \
                 mock.patch.object(train.run_twin, "stop_jmri", return_value="stopped") as stop, \
                 mock.patch.object(train, "ROUTES", {"1-3": ROUTE}), mock.patch.object(train.time, "sleep"):
             code = train.main(["--scratch", str(self.tmp / "run"), "--settle", "0"])
         self.assertEqual(code, 0)
         stop.assert_called_once_with(proc)
+        self.assertIs(ready.call_args.args[4], profile)          # the launch check runs on the twin profile
         result = json.loads((self.tmp / "run/result.json").read_text(encoding="utf-8"))
         self.assertEqual(result["routes"]["1-3"]["ok"], True)
         self.assertEqual(result["routes"]["1-3"]["checks"], 6)
