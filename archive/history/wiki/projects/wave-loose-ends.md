@@ -3,7 +3,7 @@
 Status: done (2026-11-27)
 Dashboard: https://claude.ai/artifact/P7sr9F2vXPUJnWfwxfYKAZ
 
-The owner asked on 2026-11-27 to clean up the "Left after the waves" list in [code-quality-wave.md](../../archive/history/wiki/projects/code-quality-wave.md#left-after-the-waves). The wave's rulings still hold ([Owner's choices](../../archive/history/wiki/projects/code-quality-wave.md#owners-choices-2026-11-26)): deploy each merge that ships, parked code stays as it is, ruff stays on F rules only.
+The owner asked on 2026-11-27 to clean up the "Left after the waves" list in [code-quality-wave.md](code-quality-wave.md#left-after-the-waves). The wave's rulings still hold ([Owner's choices](code-quality-wave.md#owners-choices-2026-11-26)): deploy each merge that ships, parked code stays as it is, ruff stays on F rules only.
 
 ## Lanes
 
@@ -34,7 +34,7 @@ Every lane merged; the last at 14:21. Agents and models as run (the plan table a
 | LE-L5 Jython | #1343 | tool-fixer, opus | 36146975 | Pi, Windows (`jmri/scripts/sml_lcos.py`), site |
 | LE-L6 Site pages | #1342 | site-builder, sonnet | 6363ae01 | site |
 | LE-L7 Tests and errors | #1346 | tool-fixer, sonnet | 49d3073f | nothing; `unit-portal` stays whole (node and bash reads are untraced) |
-| LE-L8 WiThrottle client | none | panel-tracer, sonnet | | finding: this Mac's own netmon.py cron probes port 12090 every 5 minutes; owner: leave it ([not-pending](../not-pending.md)) |
+| LE-L8 WiThrottle client | none | panel-tracer, sonnet | | finding: this Mac's own netmon.py cron probes port 12090 every 5 minutes; owner: leave it ([not-pending](../../../../wiki/not-pending.md)) |
 | LE-L9 Table moves A | #1350 | data-lane, opus | b0cb9d00 | Pi, Windows: train card roads and numbers from `trains.csv` (a `HART` row in `roads.csv`), mimic plants from `stations.csv`, native SML QA steps in `native_sml_qa.csv`; QA Switch 7 now drives its feedback sensors (owner) |
 | LE-L10 Waybill master | #1349 | data-lane, opus | c92acec1 | site: spot rules, parties and empty returns in data files, interchange cards read from `HART_Spot_Waybills.csv`; the generator writes its deck list to the output folder, never the master; the report balance line is CSX 11, POHC 13 (owner) |
 | LE-L11 Table moves B | #1348, #1352 | schematic-builder, opus; site-builder, opus | 6509b7c3, 83a27225 | site: status lamps in `panel_lamps.csv`, layout docs labels in `layout_docs_labels.csv`, roster card rows in `share-cards.json` |
@@ -51,7 +51,7 @@ Also closed: the Windows remote clone's stale `gc.log` (owner): renamed, `git gc
 
 ### Left after the loose ends
 
-Done in the [leftovers round](../../archive/history/wiki/projects/leftovers-round.md) (2026-11-27), except `check_data_readers.py`'s copied helper, the Switch 7 topics after a QA run and the review nits; that page lists what is left.
+Done in the [leftovers round](leftovers-round.md) (2026-11-27), except `check_data_readers.py`'s copied helper, the Switch 7 topics after a QA run and the review nits; that page lists what is left.
 
 - A shared warrant scene in `www/js/track-warrant.js` (LE-L4 kept `run-modern.js`'s own copy, owner).
 - `PUBLICATION` in `rebuild_crew_instructions.py` is still read at import (the table moves did not include it).
@@ -70,7 +70,7 @@ Nothing. The eight table moves and the waybill master were decided at 11:15 to 1
 ## How to run this
 
 - At most 4 lanes at once, so the coordinator, its lanes, the merge runner and other sessions stay under the 8-session cap. LE-L4 waits for LE-L3.
-- Each lane passes the "no failed PRs" gates in [`merging.md`](../../.claude/skills/coordinate/merging.md) before its PR opens: one full `make remote` per PR, a second only to confirm a fix, no `FULL=1`.
+- Each lane passes the "no failed PRs" gates in [`merging.md`](../../../../.claude/skills/coordinate/merging.md) before its PR opens: one full `make remote` per PR, a second only to confirm a fix, no `FULL=1`.
 - Every code finding goes through `finding-verifier` before it is fixed. Review fixes on an open PR go to the general-purpose merge runner in that PR's worktree, not to a named agent.
 - One merge at a time; the coordinator deploys each merge that ships (`deploy` skill) and keeps every dashboard row current.
 

@@ -207,6 +207,11 @@ class Concurrency(unittest.TestCase):
         self.assertEqual(results[0].reason, "waited 60 s at the session cap of 10 Claude processes")
         self.assertEqual(slept, [15] * 8)  # 4 polls each, then the deadline
 
+    def test_defaults_keep_the_session_cap_of_three(self) -> None:
+        # The starting session is left out of the count, so a cap of 2 others makes 3 sessions (AGENTS.md).
+        self.assertEqual(triage.DEFAULT_CAP, 2)
+        self.assertLessEqual(triage.DEFAULT_JOBS, triage.DEFAULT_CAP)
+
     def test_the_count_leaves_out_this_run_and_its_ancestors(self) -> None:
         ps = "\n".join(("    1     0 /sbin/launchd", "  100     1 /usr/local/bin/claude", "  200   100 /bin/zsh",
                         "  300   200 make", "  400   300 python3", "  500   400 claude", "  600     1 claude",

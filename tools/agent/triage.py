@@ -10,11 +10,12 @@ JSON list of {file, line, summary, failure_scenario, severity}. The run:
    checks that the SHA is a commit here, and checks it out in a detached worktree in a temporary folder
    (`git worktree add --detach`). The worktree is removed when the run ends.
 2. Starts one `claude -p ... --agent finding-verifier` per finding with its cwd in that worktree, at most TRIAGE_JOBS
-   (default 3) at once, each with a timeout, --max-turns and --max-budget-usd. The only tools are Read, Grep and
+   (default 2) at once, each with a timeout, --max-turns and --max-budget-usd. The only tools are Read, Grep and
    Glob: no Bash, so text from the PR's findings cannot make a verifier write a file or run a command. Before each
    start it counts the `claude` processes on the Mac, leaving out this run's own ancestors (the session that
-   started it), and waits, with a line, while they are at or above HART_SESSION_CAP (default 10). A finding that
-   waits longer than HART_TRIAGE_MAX_WAIT seconds (default 1800) is not verified.
+   started it), and waits, with a line, while they are at or above HART_SESSION_CAP (default 2, which with the
+   starting session is the cap of 3 Claude sessions in AGENTS.md). A finding that waits longer than
+   HART_TRIAGE_MAX_WAIT seconds (default 1800) is not verified.
 3. Writes to DIR (default ~/.cache/hart/triage/<PR>/): one JSON per finding (the finding, the verdict, the evidence
    text, cost and duration), summary.json, and fix-brief.md: CONFIRMED findings with evidence and fix, PLAUSIBLE ones
    marked "check against the code", WRONG ones with a one-line reason, the verifiers that errored or timed out as
@@ -48,8 +49,8 @@ from typing import Callable, Iterator, Literal
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = Path.home() / ".cache" / "hart" / "triage"
-DEFAULT_JOBS = 3
-DEFAULT_CAP = 10
+DEFAULT_JOBS = 2
+DEFAULT_CAP = 2  # others plus verifiers; the starting session makes 3 (the cap in AGENTS.md)
 DEFAULT_TIMEOUT = 300
 MAX_TURNS = 12
 MAX_BUDGET_USD = 0.75

@@ -309,7 +309,7 @@ label = "triage.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/triage.py"
-desc = "make triage PR=N FINDINGS=<json>: the coordinator verifies /code-review findings, one headless finding-verifier each (3 at once, under the session cap), and writes fix-brief.md in ~/.cache/hart/triage/<N>/."
+desc = "make triage PR=N FINDINGS=<json>: the coordinator verifies /code-review findings, one headless finding-verifier each (2 at once, under the session cap of 3), and writes fix-brief.md in ~/.cache/hart/triage/<N>/."
 
 [[node]]
 id = "docs/report-cards/scores.json"
