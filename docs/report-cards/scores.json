@@ -178,6 +178,9 @@
      "summary": "The process budget (caps, one in one out, a deletion wave, friction metrics) and the prototype track map from the railroad's own diagram."},
     {"id": "data-review", "title": "Data review run", "start": "2026-11-28T23:59", "store": "data/dr",
      "link": "https://claude.ai/artifact/2ghcQC2z524EsodeCr7FSz", "wiki": "wiki/projects/data-review-plan.md",
-     "summary": "Overnight run of the data review plan: STS-shaped masters and the push tool, waybill printing, names and history, Brick and Plane, mast names and layout cleanups.", "running": false}
+     "summary": "Overnight run of the data review plan: STS-shaped masters and the push tool, waybill printing, names and history, Brick and Plane, mast names and layout cleanups.", "running": false},
+    {"id": "dr-leftovers", "title": "Bumper masts and data review leftovers", "start": "2026-11-29T12:20", "store": "data/df",
+     "link": "https://claude.ai/artifact/9CeEw6aaXQBzxN19RPcsHq", "wiki": "wiki/projects/data-review-plan.md",
+     "summary": "hart-2c's hand-off from hart-40: the bumper-mast rename to Bumper <track> (ruling 47) and the review leftovers, #1513 to #1516, then a layout deploy (done 15:08)."}
   ]
 }
