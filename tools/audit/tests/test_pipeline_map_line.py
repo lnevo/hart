@@ -102,11 +102,11 @@ class MainLineTest(unittest.TestCase):
     def test_each_preset_line_runs_through_its_file_on_drawn_links(self) -> None:
         """On the real map every preset's line is a run of links through its file, each box inside the steps drawn on
         its side."""
-        data = json.loads(MAP.GRAPH.read_text(encoding="utf-8"))
+        data = json.loads(MAP.graph_text(MAP.graph()))
         live = {n["id"] for n in data["nodes"] if n.get("status", "live") == "live"}
         edges = [e for e in data["edges"] if e["from"] in live and e["to"] in live and not e.get("side")]
         cases = [{"focus": pr["focus"], "up": pr["up"], "down": pr["down"]} for pr in data["presets"]]
-        got = run(REAL, {"edges": edges, "cases": cases}, str(MAP.GRAPH))
+        got = run(REAL, {"edges": edges, "cases": cases}, str(MAP.graph_file()))
         lines = [g["line"] for g in got]
         for pr, g, line in zip(data["presets"], got, lines):
             with self.subTest(preset=pr["label"]):
@@ -160,20 +160,20 @@ class PresetLineCheckTest(unittest.TestCase):
             self.assertEqual(self.problems(bad), ["line must be a list of node ids"])
 
     def test_load_reports_a_bad_line_by_preset(self) -> None:
-        data = json.loads(MAP.GRAPH.read_text(encoding="utf-8"))
+        data = json.loads(MAP.graph_text(MAP.graph()))
         pr = data["presets"][0]
         pr["line"] = list(reversed(pr["line"]))
         with self.assertRaisesRegex(MAP.GraphError, f"preset {pr['label']!r}: line: no link from"):
-            MAP.validate(data, tracked=False)
+            MAP.validate(data)
 
     def test_two_lines_may_not_share_a_focus(self) -> None:
-        data = json.loads(MAP.GRAPH.read_text(encoding="utf-8"))
+        data = json.loads(MAP.graph_text(MAP.graph()))
         data["presets"].append(dict(data["presets"][0], label="Copy"))
         with self.assertRaisesRegex(MAP.GraphError, "preset 'Copy': focus .* already has a line in preset"):
-            MAP.validate(data, tracked=False)
+            MAP.validate(data)
 
     def test_every_preset_on_the_real_map_names_a_valid_line(self) -> None:
-        data = json.loads(MAP.GRAPH.read_text(encoding="utf-8"))
+        data = json.loads(MAP.graph_text(MAP.graph()))
         ids = {n["id"] for n in data["nodes"]}
         edges = {(e["from"], e["to"]) for e in data["edges"]}
         for pr in data["presets"]:

@@ -54,7 +54,7 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     # step under its own audit hook (untraced here too). Outside CODE those steps read only what the schematic step
     # does: docs/ops, the crew master and industries.csv through the publications code, the station map pages and
     # the site's crew.json and publications.json (tools/pipeline/panels.toml, step "schematic")
-    "unit-schematic": (*CODE, "docs/ops/**/*", "docs/pipeline-map/pipeline_map.json", "wiki/pipelines/**/*",
+    "unit-schematic": (*CODE, "docs/ops/**/*", "tools/pipeline/map/**/*", "wiki/pipelines/**/*",
                        "www/crew/maps/**/*", "www/data/crew.json", "www/data/publications.json",
                        "ops/hart-ops/data/crew.json", "ops/hart-ops/data/industries.csv",
                        "ops/hart-ops/publications/**/*"),
@@ -113,7 +113,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # build_layout_index.py --check (the PNG stamp of the schematic) and check.sh's start, whose verdict
     # (tools/ci/changed_kind.py) reads the pipeline map
     "unit-guards test_check_sh_tables": ("www/scripts/**/*", "www/assets/layout/*.png",
-                                         "docs/pipeline-map/pipeline_map.json"),
+                                         "tools/pipeline/map/**/*"),
     # tools/ops/status_counts.py reads wiki/status/ (ADR-038); its git status only compares the tree before and after
     # the www/scripts table writers it runs are .py files
     "unit-guards test_hart_tables_writers": ("wiki/status/**/*", "tools/ops/status_counts.py", "www/scripts/*.py"),
@@ -123,7 +123,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_jmri_process_patterns": ("**/*.sh", "**/*.ps1", "**/*.py"),
     # the map build draws the agent-doc lane from the wiki and docs/INDEX.md too (tools/ops/agent_docs_map.py)
     # the map build also reads .gitmodules (the submodule nodes) and lists ops/hart-ops/card_pipeline (a folder node
-    # of the map, docs/pipeline-map/pipeline_map.json)
+    # of the map, declared in tools/pipeline/map/)
     "unit-guards test_pipeline_map": ("docs/pipeline-map/**/*", "www/scripts/**/*", "wiki/**/*",
                                       "docs/INDEX.md", "ops/hart-ops/AGENTS.md", ".gitmodules",
                                       "ops/hart-ops/card_pipeline/**/*", *AGENT_DOCS),
@@ -131,18 +131,18 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_pipeline_map_coverage": ("docs/pipeline-map/**/*", "www/scripts/**/*", "wiki/**/*",
                                                "docs/INDEX.md", "ops/hart-ops/AGENTS.md", *AGENT_DOCS),
     # the step manifest's loader checks domains, edge sides and local nodes against the map (manifest.repo())
-    "unit-guards test_pipeline_manifest": ("docs/pipeline-map/pipeline_map.json",),
+    "unit-guards test_pipeline_manifest": ("tools/pipeline/map/**/*",),
     # and its DocsUnitTests list every tracked file under .claude/ (CLAUDE_CODE or AGENT_DOCS, never neither)
-    "unit-guards test_check_docs_only": ("docs/pipeline-map/pipeline_map.json", ".claude/**/*"),
+    "unit-guards test_check_docs_only": ("tools/pipeline/map/**/*", ".claude/**/*"),
     # check_sh_problems takes the steps' scripts from manifest.repo(), which reads the map
-    "unit-guards test_stamp_gate": ("docs/pipeline-map/pipeline_map.json",),
+    "unit-guards test_stamp_gate": ("tools/pipeline/map/**/*",),
     # it loads changed_kind's declarations, the map's boxes among them
-    "unit-guards test_unit_declarations": ("docs/pipeline-map/pipeline_map.json",),
+    "unit-guards test_unit_declarations": ("tools/pipeline/map/**/*",),
     # SkipConditionTest reads every tracked tests/test*.py (git ls-files), ops/ and www/ included: .py files only
     "unit-guards test_stamps_keys": ("**/*.py",),
     # the scanners' scan lists against the manifest: the map (manifest.repo()), the site build's sources and imports
     # and check_hand_tables' scan list, whose CSV masters entities.csv names (hartlib.hand_tables.master_files)
-    "unit-guards test_manifest_scans": ("docs/pipeline-map/pipeline_map.json", "docs/data/entities.csv",
+    "unit-guards test_manifest_scans": ("tools/pipeline/map/**/*", "docs/data/entities.csv",
                                         "www/scripts/**/*", "ops/hart-ops/card_pipeline/**/*", *AGENT_DOCS),
     "unit-guards test_agent_docs_map": ("docs/pipeline-map/**/*", "www/scripts/**/*", "wiki/**/*", "docs/INDEX.md",
                                         "ops/hart-ops/AGENTS.md", ".gitmodules", *AGENT_DOCS),
@@ -161,8 +161,8 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # both read the real wiki/status/ entries (ADR-038); test_status_merge also merges under .gitattributes
     "unit-guards test_status_merge": ("wiki/status/**/*", "tools/ops/status_counts.py", ".gitattributes"),
     "unit-guards test_status_counts": ("wiki/status/**/*", "tools/ops/status_counts.py"),
-    # the merge drivers run under the repo's own .gitattributes in a scratch repo
-    "unit-guards test_merge_pipeline_map": (".gitattributes",),
+    # the hand_tables.csv driver's install, and the repo's own .gitattributes
+    "unit-guards test_merge_drivers": (".gitattributes",),
     "unit-guards test_portal_inputs": ("www/scripts/**/*",),
     # the drawings it compares in docs/ops, and hartlib.map_revision's pages: www/data/crew.json from the crew master
     # (ops/hart-ops/data/crew.json through ops/hart-ops/publications), publications.json and the map pages
@@ -171,7 +171,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_site_device_names": ("www/assets/layout/*.png", "www/scripts/**/*"),  # the PNG stamp, ADR-036
     "unit-guards test_write_inventory": ("docs/wiring/LCOS_Layout_Inventory_v*.xlsx",),  # write_inventory.OUT
     # TheRepo checks every sidecar git lists (check_data.SCAN_GLOBS) against its master, and builds the map's step
-    "unit-guards test_check_data": ("**/*.columns.csv", *SIDECAR_MASTERS, "docs/pipeline-map/pipeline_map.json"),
+    "unit-guards test_check_data": ("**/*.columns.csv", *SIDECAR_MASTERS, "tools/pipeline/map/**/*"),
     # Repo runs check_hand_tables.py on the checkout: entities.csv and the CSV masters it names
     "unit-guards test_check_hand_tables": ENTITY_MASTERS,
     # the gallery against the loco master and the photo metadata
@@ -183,11 +183,11 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_check_roster": ("ops/hart-ops/data/locos.csv",),
     "unit-guards test_check_json": ("www/scripts/published-files.json",),
     # the step manifest's writers against the map's boxes (manifest.repo())
-    "unit-guards test_manifest_writers": ("docs/pipeline-map/pipeline_map.json",),
+    "unit-guards test_manifest_writers": ("tools/pipeline/map/**/*",),
     # the map's lines, facets and step times on the committed map and docs/pipeline-map/timings.json
-    "unit-guards test_pipeline_map_eff": ("docs/pipeline-map/pipeline_map.json", "docs/pipeline-map/timings.json"),
-    "unit-guards test_pipeline_map_facets": ("docs/pipeline-map/pipeline_map.json", "docs/pipeline-map/timings.json"),
-    "unit-guards test_pipeline_map_line": ("docs/pipeline-map/pipeline_map.json",),
+    "unit-guards test_pipeline_map_eff": ("tools/pipeline/map/**/*", "docs/pipeline-map/timings.json"),
+    "unit-guards test_pipeline_map_facets": ("tools/pipeline/map/**/*", "docs/pipeline-map/timings.json"),
+    "unit-guards test_pipeline_map_line": ("tools/pipeline/map/**/*",),
     "unit-guards test_step_timings": ("docs/pipeline-map/timings.json",),
     # its run of orient.py's short form on the checkout lists wiki/projects/ and reads each page's status
     "unit-guards test_orient": ("wiki/projects/*.md",),

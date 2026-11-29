@@ -9,7 +9,7 @@
 
 The repo tracks about 810 CSV, JSON and XML files. About 270 are frozen under `archive/`, and most of the 390 JMRI XML files under `jmri/layouts/hart` are build outputs. The live STS keeps a session's state in MariaDB on the Pi (ADR-020), backed up nightly (ADR-035). So the repo already has a database. What it lacks is a rule for the rest of the data.
 
-Some of the work is done. `docs/pipeline-map/pipeline_map.json` records who writes and reads each file. `hartlib.devices` is the one view of the devices, `switches.csv` holds the switch facts (ADR-021), `image_metadata.csv` is the car master (ADR-013), and generated views are not committed (ADR-036). `devices.columns.csv` and `switches.columns.csv` describe their columns.
+Some of the work is done. The pipeline map (declared in `tools/pipeline/map/`) records who writes and reads each file. `hartlib.devices` is the one view of the devices, `switches.csv` holds the switch facts (ADR-021), `image_metadata.csv` is the car master (ADR-013), and generated views are not committed (ADR-036). `devices.columns.csv` and `switches.columns.csv` describe their columns.
 
 The gaps are about kinds of record, not files. A review on 2026-11-25 found:
 

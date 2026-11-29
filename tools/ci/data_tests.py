@@ -5,7 +5,7 @@
 
 The changed paths are this checkout's against its merge base with --base, plus uncommitted and untracked files
 (portal_inputs.changed_files, as changed_kind.py --git reads them). A data file is a changed path whose box in
-docs/pipeline-map/pipeline_map.json is `structured`. Its tests are the tracked tests/test_*.py files that name the
+the pipeline map (derived at run time, load_graph) is `structured`. Its tests are the tracked tests/test_*.py files that name the
 file (its file name in their text) and the test_<name>.py files of the scripts the map says read it. Each test file
 runs as `python3 -m unittest discover -b -q -s <its folder> -p <its name>`, up to WORKERS at once, for up to
 TIMEOUT seconds (a timeout fails). A test under ops/hart-ops/ runs with ops/hart-ops/.venv's Python instead (it has
@@ -19,7 +19,7 @@ No data file changed, or none has a test: one line, exit 0. Git unable to say wh
 from __future__ import annotations
 
 import argparse
-import json
+import importlib.util
 import os
 import subprocess
 import sys
@@ -30,7 +30,20 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "audit"))
 from portal_inputs import ChangedFilesError, changed_files, git_lines  # noqa: E402
 
-MAP = "docs/pipeline-map/pipeline_map.json"
+MAP = "tools/pipeline/map"      # the map's declarations; load_graph derives the map from them
+
+
+def load_graph(root: Path = ROOT) -> dict:
+    """The pipeline map, derived at run time (tools/ops/build_pipeline_map.py graph()). Only this checkout's."""
+    if root.resolve() != ROOT:
+        raise ValueError(f"the map is derived from {ROOT}, not {root}")
+    spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "tools/ops/build_pipeline_map.py")
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load tools/ops/build_pipeline_map.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    graph: dict = module.graph()
+    return graph
 WORKERS = 8
 TIMEOUT = 600         # seconds one test file may run
 TAIL = 30             # output lines shown under a FAILED line
@@ -40,15 +53,21 @@ OPS_PY = "ops/hart-ops/.venv/bin/python"
 
 
 def data_files(paths: list[str], graph: dict) -> list[str]:
-    """The paths whose pipeline-map box is structured data."""
-    structured = {n["path"] for n in graph["nodes"] if n.get("kind") == "structured" and n.get("path")}
-    return [p for p in paths if p in structured]
+    """The paths whose pipeline-map box is structured data, and the folder box of structured data a path is under
+    (tools/pipeline/map for a change to one of the map's declarations), once each."""
+    structured = {n["path"].rstrip("/") for n in graph["nodes"] if n.get("kind") == "structured" and n.get("path")}
+    found = [p for p in paths if p in structured]
+    for p in paths:
+        folder = next((s for s in structured if p.startswith(s + "/")), None)
+        if p not in structured and folder is not None and folder not in found:
+            found.append(folder)
+    return found
 
 
 def tests_for(data: list[str], graph: dict, test_files: list[str], read=lambda p: p.read_text("utf-8")) -> list[str]:
     """The test files that name a data file, or are named test_<reader>.py for a script the map says reads one."""
     readers = {Path(e["to"]).stem for e in graph["edges"] if e["from"] in data and e["to"].endswith(".py")}
-    names = {Path(d).name for d in data}
+    names = {Path(d).name for d in data if Path(d).suffix}    # a folder box's name ("map") is no file name
     found = []
     for rel in test_files:
         if Path(rel).stem.removeprefix("test_") in readers:
@@ -118,7 +137,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=run_test) -> int:
     except ChangedFilesError as e:
         print(f"data tests: git cannot say what changed ({e})", file=sys.stderr)
         return 2
-    graph = json.loads((root / MAP).read_text(encoding="utf-8"))
+    graph = load_graph(root)
     data = data_files(paths, graph)
     all_tests = [t for t in git_lines(root, "ls-files", "*tests/test_*.py") if not t.startswith(LEFT_OUT)]
     tests = tests_for(data, graph, all_tests) if data else []

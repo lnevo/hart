@@ -17,7 +17,7 @@ Each step stops the run with a message when it fails:
 3. `git fetch origin`, then merge `origin/main` only when main changed a file the branch touches since the merge
    base (the merge rule in .claude/skills/coordinate/merging.md). The merge is local, so the merge drivers in .gitattributes run. A
    conflict aborts the merge and stops.
-4. After the merge (or none): regenerate the pipeline map, and the docs index when the branch changes docs/; then
+4. After the merge (or none): regenerate the docs index when the branch changes docs/; then
    `manifest.py check` and `build_pipeline_map.py --check`.
 5. The ratchets without --update (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, and the
    unit tests that read a changed data file (tools/ci/data_tests.py: by the pipeline map), which name each failure.
@@ -70,7 +70,6 @@ ATTRIBUTION_FILE = ".claude/ready-attribution.json"
 WORKTREES = ".claude/worktrees"
 NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
 PASS_LINE = "ALL PASSED"
-MAP = "docs/pipeline-map/pipeline_map.json"
 DOCS_INDEX = "docs/INDEX.md"
 FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
 FORBIDDEN_PREFIX = "tools/cats/src-repo"
@@ -98,7 +97,6 @@ class Step:
 
 
 REGENERATE = (
-    Step("pipeline map", ("python3", "tools/ops/build_pipeline_map.py"), (MAP,)),
     Step("docs index", ("python3", "tools/ops/build_docs_index.py"), (DOCS_INDEX,), only_if_changed="docs/"),
 )
 CHECKS = (

@@ -13,7 +13,7 @@
 #   cmd         argv. "{python}" is check.sh's $HOPS_PY (ops/hart-ops/.venv's Python, which has pypdf). A
 #               "PYTHONPATH=dir" word after "env" keeps the caller's PYTHONPATH after dir, as check.sh does (the trace
 #               hook is on it); the -m module must be a file under dir
-#   domain      the map lane (a domain of docs/pipeline-map/pipeline_map.json); label and desc are the map box's
+#   domain      the map lane (a domain of tools/pipeline/map/domains.toml); label and desc are the map box's
 #               name and text: the map draws each step's script as a box, with its inputs, outputs and an edge to
 #               tools/check.sh, from this file (tools/pipeline/map_lane.py, "gen": "manifest" in the map); one box
 #               per script, so two steps may not run one script; each input and output must be a box of the map
@@ -112,10 +112,10 @@ cmd = ["python3", "tools/ops/build_pipeline_map.py", "--check"]
 git = ["head", "base"]
 domain = "extras"
 label = "build_pipeline_map.py"
-desc = "Checks pipeline_map.json is current and that both map pages build; --check writes nothing. The pages are built, not committed (ADR-036): make map locally, the site build for the website."
+desc = "Derives the map from its declarations (tools/pipeline/map) and the generated lanes, and checks both map pages build; --check writes nothing and warns on a box whose path git does not track. Neither the graph nor the pages are committed (ADR-036, ADR-037): make map locally, the site build for the website."
 docs_only = true
 inputs = [
-  "docs/pipeline-map/pipeline_map.json",
+  { path = "tools/pipeline/map", label = "declarations" },
   { path = "docs/pipeline-map/timings.json", label = "step times" },
   { path = "tools/ops/pipeline_map_page.html", label = "template" },
   { path = "tools/ops/pipeline_map_layout.js", label = "inlined" },
@@ -140,9 +140,10 @@ quiet_inputs = ["AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/STATUS_
                 "wiki/status/**", ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md",
                 "*/AGENTS.md", "*/*/AGENTS.md", ".gitmodules"]
 
-# Every script the Makefile, make panels and the deploys run, and every file in an output folder, is in the map agents
-# query (tools/ops/pipeline_query.py); the deliberate exceptions are ALLOWED in the script. The scripts this file runs
-# are boxes by construction (the map's manifest lane).
+# Every script the Makefile, make panels and the deploys run, and every file in an output folder, should be in the map
+# agents query (tools/ops/pipeline_query.py); a gap is a warning, an entry file calling a file that is gone fails. The
+# deliberate exceptions are ALLOWED in the script. The scripts this file runs are boxes by construction (the map's
+# manifest lane).
 [[step]]
 name = "pipeline-map-coverage"
 runner = "check"
@@ -151,14 +152,20 @@ cmd = ["python3", "tools/ops/pipeline_map_coverage.py"]
 git = ["head", "base"]
 domain = "extras"
 label = "pipeline_map_coverage.py"
-desc = "check.sh pipeline-map-coverage: fails when a script the Makefile, make panels or a deploy runs, or a file in an output folder or an agent doc, is not in pipeline_map.json (check.sh's checks are boxes by construction: the manifest lane)."
+desc = "check.sh pipeline-map-coverage: warns when a script the Makefile, make panels or a deploy runs, or a file in an output folder or an agent doc, is in no box of the map (check.sh's checks are boxes by construction: the manifest lane); fails when an entry file calls a file that is gone."
 inputs = [
-  "docs/pipeline-map/pipeline_map.json",
+  { path = "tools/pipeline/map", label = "declarations" },
   { path = "tools/hosts/sync_hart_package.sh", label = "entry file" },
   { path = "www/scripts/deploy_hartrailroad.sh", label = "entry file" },
 ]
-# the entry files it scans for scripts (its ENTRY_FILES; a folder is the .sh files in it) the map has no box for
-quiet_inputs = ["Makefile", "tools/hosts/deploy/*.sh", "tools/agent/land.py", "tools/agent/land_queue.py"]
+# the entry files it scans for scripts (its ENTRY_FILES; a folder is the .sh files in it) the map has no box for,
+# then what deriving the map reads: the step manifests and the agent-doc lane's docs (as the pipeline-map step's)
+quiet_inputs = ["Makefile", "tools/hosts/deploy/*.sh", "tools/agent/land.py", "tools/agent/land_queue.py",
+                "tools/pipeline/checks.toml", "tools/pipeline/panels.toml",
+                "AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/STATUS_LOG.md", "wiki/not-pending.md",
+                "wiki/STATUS.md", "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
+                "wiki/status/**", ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md",
+                "*/AGENTS.md", "*/*/AGENTS.md", ".gitmodules"]
 
 [[step]]
 name = "jmri-additions"
@@ -1202,7 +1209,7 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "jmri/layouts/hart/scripts/panel_status.py", "jmri/layouts/hart/scripts/panel_status_turnouts.py",
                 "jmri/layouts/hart/scripts/panel_status_clicks.py", "tools/hosts/pi/jython_scripts.txt",
                 "tools/hosts/pi/jython_list.sh", "tools/hosts/windows/apply_hart_package_local.ps1",
-                "docs/pipeline-map/pipeline_map.json", "docs/pipeline-map/timings.json",
+                "tools/pipeline/map", "docs/pipeline-map/timings.json",
                 "tools/ops/pipeline_map_page.html",
                 "tools/ops/pipeline_map_layout.js", "tools/ops/pipeline_map_helpers.js",
                 "tools/ops/pipeline_map_view.js", "tools/ops/pipeline_map_view_frame.js",

@@ -61,4 +61,4 @@ Rules for CPython code and the habits to avoid are in [`tools/AGENTS.md`](tools/
 
 ## Pointers
 
-Pipelines: [`wiki/pipelines/README.md`](wiki/pipelines/README.md) · pipeline map: [`docs/pipeline-map/pipeline_map.json`](docs/pipeline-map/pipeline_map.json) · git and worktrees: [`wiki/AGENTS_GIT.md`](wiki/AGENTS_GIT.md) · submodules: [`wiki/REPOS.md`](wiki/REPOS.md) · public names: [ADR-005](wiki/decisions/ADR-005-public-equipment-names.md) · devices: `hartlib.devices` · never list as pending: [`wiki/not-pending.md`](wiki/not-pending.md). New documents go in `docs/` (ADR-010).
+Pipelines: [`wiki/pipelines/README.md`](wiki/pipelines/README.md) · pipeline map declarations: [`tools/pipeline/map/`](tools/pipeline/map/) · git and worktrees: [`wiki/AGENTS_GIT.md`](wiki/AGENTS_GIT.md) · submodules: [`wiki/REPOS.md`](wiki/REPOS.md) · public names: [ADR-005](wiki/decisions/ADR-005-public-equipment-names.md) · devices: `hartlib.devices` · never list as pending: [`wiki/not-pending.md`](wiki/not-pending.md). New documents go in `docs/` (ADR-010).

@@ -1,0 +1,1237 @@
+# Pipeline map declarations, lane 'ops': Operations: cars, cards, STS, Operations Pro, roster.
+# Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
+# is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
+# Keep the file order: the layout breaks cycles in it. tools/ops/build_pipeline_map.py derives the graph from
+# these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
+
+[[node]]
+id = "docs/ops"
+label = "docs/ops publications"
+kind = "output"
+status = "live"
+path = "docs/ops"
+desc = "Crew, dispatcher, yardmaster, station map, primer DOCX, TT-23 pptx, Operator Sheet and Publication Standards. Linked from the website."
+links = [
+  { to = "www/data/publications.json", label = "source links; source docx links" },
+  { to = "www/exam", label = "TT-23 / ops content" },
+  { to = "www/scripts/make_share_cards.py", label = "TT-23, east-end svg" },
+  { to = "www/scripts/published-files.json", label = "mapped sources" },
+]
+
+[[node]]
+id = "external/jmri-cs105-roster-sync"
+label = "jmri-cs105-roster-sync"
+kind = "external"
+status = "live"
+path = "external/jmri-cs105-roster-sync"
+desc = "Public submodule holding cs105_roster_sync.py, the generic roster to CS-105 script."
+links = [
+  { to = "tools/ops/cs105.sh", label = "script" },
+]
+
+[[node]]
+id = "external/sts-docker"
+label = "sts-docker (STS app)"
+kind = "external"
+status = "live"
+path = "external/sts-docker"
+desc = "Submodule: Shipper-driven Traffic Simulator PHP/MySQL docker stack. A Mac copy for UAT and a sandbox copy."
+links = [
+  { to = "external/sts-docker-data/backups", label = "web app backup" },
+  { to = "tools/hosts/pi_sts_update.sh" },
+]
+
+[[node]]
+id = "external/sts-docker-data"
+label = "sts-docker-data"
+kind = "unstructured"
+status = "live"
+path = "external/sts-docker-data"
+desc = "STS data volume: database, backups, Rolling Stock photos, config, images, pi/ copies of live backups and dumps."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "fleet photos" },
+]
+
+[[node]]
+id = "external/sts-docker-data/Rolling Stock photos"
+label = "STS Rolling Stock photos"
+kind = "output"
+status = "live"
+path = "external/sts-docker-data/Rolling Stock photos"
+desc = "{car id}.jpg photos served by STS; written by add_hart_cars, tracked in hart repo."
+links = [
+  { to = "ext:sts-live", label = "serves car photos" },
+]
+
+[[node]]
+id = "external/sts-docker-data/backups"
+label = "STS backups"
+kind = "output"
+status = "live"
+path = "external/sts-docker-data/backups"
+local = true
+desc = "Mac STS backups; publish gate requires one under 12h old. Restored on the Pi to deliver prepared data."
+links = [
+  { to = "ext:sts-live", label = "restore on Pi" },
+  { to = "ops/hart-ops/card_pipeline/publish_gate.py", label = "backup age" },
+]
+
+[[node]]
+id = "external/sts-docker-data/pi"
+label = "pi/ backups and dumps"
+kind = "output"
+status = "live"
+path = "external/sts-docker-data/pi"
+local = true
+desc = "Copies of the live Pi STS backups and database dumps (gitignored), kept apart from Mac backups."
+links = [
+  { to = "tools/hosts/backup_win_push.sh", label = "copied" },
+]
+
+[[node]]
+id = "external/sts-helpers"
+label = "sts-helpers"
+kind = "generator"
+status = "live"
+path = "external/sts-helpers"
+desc = "Seed, warm start, session scripts, diagnostics, switchlist tooling for STS."
+links = [
+  { to = "external/sts-helpers/seed/generate_hart_seed.py" },
+  { to = "ops/hart-ops/sts/sts_snapshot.py", label = "lib/sts_api.py, sync_hart_seed_config.py readers" },
+  { to = "ops/hart-ops/sts/sts_push.py", label = "lib/sts_api.py writes, stack guard" },
+]
+
+[[node]]
+id = "external/sts-helpers/seed/generate_hart_seed.py"
+label = "seed generators"
+kind = "generator"
+status = "live"
+path = "external/sts-helpers/seed/generate_hart_seed.py"
+local = true
+desc = "generate_hart_seed.py, balance_shipment_yards, job matrix import; run via apply_hart_seed.sh, apply_warm_start.sh, begin_session.sh."
+links = [
+  { to = "external/sts-docker", label = "hart_seed DB" },
+]
+
+[[node]]
+id = "external/sts-helpers/seed/hart_seed_config.json"
+label = "hart_seed_config.json"
+kind = "structured"
+status = "live"
+path = "external/sts-helpers/seed/hart_seed_config.json"
+local = true
+desc = "STS seed configuration: yards, pools, shipments, jobs. Also hart_job_criteria_matrix.xlsx."
+links = [
+  { to = "external/sts-helpers/seed/generate_hart_seed.py" },
+]
+
+[[node]]
+id = "external/sts-helpers/seed/inputs"
+label = "STS seed inputs"
+kind = "structured"
+status = "live"
+path = "external/sts-helpers/seed/inputs"
+local = true
+desc = "Roster XML, waybill CSV, spot assignments, image_metadata, sts_added_cars.csv, shipping map proposals copied from hart-ops at publish."
+links = [
+  { to = "external/sts-helpers/seed/generate_hart_seed.py" },
+  { to = "external/sts-helpers/tools/add_hart_cars.py" },
+  { to = "ops/hart-ops/bin/cars", label = "compare reads seed copies", side = "check" },
+]
+
+[[node]]
+id = "external/sts-helpers/tools/add_hart_cars.py"
+label = "add_hart_cars.py"
+kind = "generator"
+status = "live"
+path = "external/sts-helpers/tools/add_hart_cars.py"
+local = true
+desc = "Adds new cars to hart_seed and running STS DB: South Yard, Empty, pools of same car code; writes photos."
+links = [
+  { to = "external/sts-docker", label = "insert into DB" },
+  { to = "external/sts-docker-data/Rolling Stock photos" },
+  { to = "external/sts-helpers/seed/inputs", label = "sts_added_cars.csv" },
+]
+
+[[node]]
+id = "external/sts-plugins"
+label = "sts-plugins (hart_layout, jmri_ops, track_scale)"
+kind = "external"
+status = "live"
+path = "external/sts-plugins"
+desc = "STS plugins; jmri_ops pushes car positions, loads and destinations from STS to JMRI Operations (ADR-016)."
+links = [
+  { to = "ext:sts-live", label = "jmri_ops plugin" },
+  { to = "tools/hosts/pi_sts_update.sh" },
+]
+
+[[node]]
+id = "human:operating-session"
+label = "Operating sessions"
+kind = "human"
+status = "live"
+path = ""
+desc = "Operators run sessions on STS and Operations Pro on the Pi, changing car positions, loads and train state."
+links = [
+  { to = "ext:operations-pro", label = "moves, trains" },
+  { to = "ext:sts-live", label = "play session" },
+]
+
+[[node]]
+id = "human:owner-photos"
+label = "Owner photos and hand edits"
+kind = "human"
+status = "live"
+path = ""
+desc = "Owner takes car and loco photos, answers bin/cars prompts, approves review sheets, edits data CSVs and hand-sets loco details."
+links = [
+  { to = "ops/car-cards/incoming", label = "drop photos" },
+  { to = "ops/hart-ops/data/HART_Spot_Waybills.csv", label = "edit" },
+  { to = "ops/hart-ops/data/car_queue.csv", label = "mark-printed" },
+  { to = "ops/hart-ops/data/locos.csv", label = "locos set" },
+  { to = "ops/hart-ops/industries", label = "edit" },
+  { to = "ops/intake", label = "approve, edit sheet" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/data/new_locos.json"
+label = "new_locos.json"
+kind = "output"
+status = "live"
+path = "jmri/layouts/hart/data/new_locos.json"
+desc = "List of locos to create in DecoderPro, written by bin/cars locos publish."
+links = [
+  { to = "tools/ops/loco_roster_import.sh" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
+label = "sts_jmri_ops_settings.json"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
+desc = "HART copy of jmri_ops plugin settings: JMRI URL and map of STS locations/tracks to Operations Pro names."
+links = [
+  { to = "external/sts-plugins", label = "settings copy" },
+  { to = "www/library/repository-guide.html", label = "linked" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/dispatcher/traininfo"
+label = "dispatcher traininfo"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/dispatcher/traininfo"
+desc = "374 transit template files; no per-loco edit needed, loco picked in Dispatcher dialog."
+links = [
+  { to = "ext:decoderpro-roster", label = "templates, pick loco" },
+  { to = "jmri/layouts/hart/scripts/fix_traininfo_detection.py", label = "traininfo files" },
+  { to = "jmri/layouts/hart/parked/retarget_dispatcher_traininfo_transits.py", label = "traininfo files" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/operations"
+label = "hart/operations (Ops Pro files)"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/operations"
+desc = "Operations.xml and Car/Engine/Location/Route/Train rosters. Repo is master (ADR-015); backups subfolder."
+links = [
+  { to = "ops/hart-ops/card_pipeline/publish_gate.py", label = "Pi equals repo" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "repo master (ADR-015)" },
+  { to = "cats/scripts/install_ops_files.sh", label = "six files" },
+  { to = "ops/hart-ops/bin/cars", label = "compare, sync read" },
+  { to = "tools/hosts/deploy/stage.sh", label = "operations/*.xml" },
+  { to = "tools/hosts/deploy/ship_mac.sh", label = "install_ops_files.sh" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py"
+label = "ensure_dispatcher_roster_profiles.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py"
+desc = "Adds speed profile to roster files so Dispatcher can use the loco (JMRI closed)."
+links = [
+  { to = "ext:decoderpro-roster", label = "speed profile" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/loco_roster_import.py"
+label = "loco_roster_import.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/loco_roster_import.py"
+desc = "JMRI-side Jython creating roster entries with photo and icon; run via loco_roster_import.sh."
+links = [
+  { to = "tools/ops/loco_roster_import.sh" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/sts_car_sync.py"
+label = "sts_car_sync.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/sts_car_sync.py"
+desc = "JMRI Start Up script on Pi and Mac receiving STS car positions from jmri_ops and updating Operations Pro cars."
+links = [
+  { to = "ext:operations-pro", label = "refresh cars" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/resources/roster"
+label = "jmri/resources/roster photos"
+kind = "output"
+status = "live"
+path = "jmri/resources/roster"
+desc = "Loco photos <number>.jpg installed on hosts for DecoderPro roster entries."
+links = [
+  { to = "tools/hosts/sync_hart_package.sh", label = "installs" },
+  { to = "tools/hosts/deploy/stage.sh", label = "roster photos" },
+  { to = "tools/hosts/deploy/ship_mac.sh", label = "roster photos" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py", label = "loco photos for the page" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/server.py", label = "ROSTER_PHOTOS" },
+]
+
+[[node]]
+id = "ops/car-cards"
+label = "ops/car-cards (gitignored)"
+kind = "unstructured"
+status = "live"
+path = "ops/car-cards"
+local = true
+desc = "Car card images and car photos, gitignored mirror in main checkout; originals for fleet photos and share cards."
+links = [
+  { to = "ops/hart-ops/card_pipeline/site_gallery.py", label = "new cars" },
+  { to = "www/scripts/make_share_cards.py", label = "loco image" },
+  { to = "www/scripts/prepare_github_pages.py", label = "fleet originals" },
+  { to = "tools/hosts/backup_win_push.sh", label = "copied" },
+]
+
+[[node]]
+id = "ops/car-cards/CarImages"
+label = "CarImages / OcrZoom"
+kind = "unstructured"
+status = "live"
+path = "ops/car-cards/CarImages"
+local = true
+desc = "Intermediate cropped and OCR-zoom images (gitignored workspace) from the crop pipeline."
+links = [
+  { to = "ops/car-cards/car-images/CarImagesFinal" },
+]
+
+[[node]]
+id = "ops/car-cards/CarImagesCardFillPrint"
+label = "CarImagesCardFillPrint"
+kind = "output"
+status = "live"
+path = "ops/car-cards/CarImagesCardFillPrint"
+local = true
+desc = "Sharpened print copies of car photos; preferred over CarImagesFinal by the card builder."
+links = [
+  { to = "ops/hart-ops/card_pipeline/generate_all_cards.py", label = "preferred photos" },
+]
+
+[[node]]
+id = "ops/car-cards/Images"
+label = "Images (originals)"
+kind = "unstructured"
+status = "live"
+path = "ops/car-cards/Images"
+local = true
+desc = "Original photo set; process_car_images.py rewrites the repo from it (do not run)."
+links = [
+  { to = "ops/car-cards/CarImages" },
+]
+
+[[node]]
+id = "ops/car-cards/car-images/CarImagesFinal"
+label = "CarImagesFinal"
+kind = "unstructured"
+status = "live"
+path = "ops/car-cards/car-images/CarImagesFinal"
+local = true
+desc = "Final cropped car and loco photos, one per roster id. Feeds cards, STS seed photos and website fleet gallery."
+links = [
+  { to = "external/sts-helpers/tools/add_hart_cars.py", label = "photos" },
+  { to = "jmri/resources/roster", label = "loco photo" },
+  { to = "ops/car-cards/CarImagesCardFillPrint", label = "sharpen" },
+  { to = "ops/hart-ops/card_pipeline/generate_all_cards.py" },
+  { to = "www/data/fleet-gallery.json", label = "image path refs" },
+]
+
+[[node]]
+id = "ops/car-cards/data"
+label = "car-cards/data (link)"
+kind = "structured"
+status = "live"
+path = "ops/car-cards/data"
+local = true
+desc = "Workspace copy/link of hart-ops data CSV and XML created by setup_car_cards_workspace.sh."
+
+[[node]]
+id = "ops/car-cards/incoming"
+label = "incoming photos"
+kind = "unstructured"
+status = "live"
+path = "ops/car-cards/incoming"
+local = true
+desc = "Gitignored drop folder for raw phone photos of cars and locos (stage 1 intake)."
+links = [
+  { to = "ops/hart-ops/card_pipeline/intake_stages.py", label = "bin/cars review" },
+]
+
+[[node]]
+id = "ops/car-cards/print"
+label = "car-cards/print"
+kind = "output"
+status = "live"
+path = "ops/car-cards/print"
+local = true
+desc = "Printable queued-car card DOCX (HART_New_Car_Cards_<date>.docx) and full-fleet deck."
+links = [
+  { to = "human:owner-photos", label = "print, mark-printed" },
+]
+
+[[node]]
+id = "ops/hart-ops/bin/apply_hart_seed.sh"
+label = "apply_hart_seed.sh (wrapper)"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/bin/apply_hart_seed.sh"
+desc = "hart-ops wrapper (with sts_helpers_root.sh) running sts-helpers apply_hart_seed.sh to generate seed DB."
+links = [
+  { to = "external/sts-helpers/seed/generate_hart_seed.py", label = "wraps" },
+]
+
+[[node]]
+id = "ops/hart-ops/bin/cars"
+label = "bin/cars"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/bin/cars"
+desc = "Car workflow CLI (ADR-013/018): review, approve, records, publish, locos, cards, site, compare, fix-ops, service, seed-copy, sync. Wraps card_pipeline/cars.py. compare reports field differences against Operations Pro, the STS seed copies and (--live-sts) the live STS over GET; sync (dry run unless --apply) writes the identity fields into the Operations roster, the seed copies and (--live-sts --sts-url) the live STS by PATCH."
+links = [
+  { to = "external/sts-helpers/tools/add_hart_cars.py", label = "publish" },
+  { to = "jmri/layouts/hart/data/new_locos.json", label = "locos publish" },
+  { to = "jmri/resources/roster", label = "loco photos" },
+  { to = "ops/hart-ops/card_pipeline", label = "wraps" },
+  { to = "ops/hart-ops/data/loco_queue.csv", label = "review, mark-printed" },
+  { to = "jmri/layouts/hart/operations", label = "publish: add cars, out-of-service; sync --apply: identity fields" },
+  { to = "external/sts-helpers/seed/inputs", label = "seed-copy, sync --apply: seed copies" },
+  { to = "ext:sts-live", label = "compare/sync --live-sts: GET, PATCH" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline"
+label = "card_pipeline/"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline"
+desc = "Python: crop/OCR, intake_stages, publish_gate, cars.py, locos.py, card and waybill generators, site_gallery, export_operations_roster."
+links = [
+  { to = "ops/hart-ops/card_pipeline/intake_stages.py" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/assets"
+label = "card assets"
+kind = "unstructured"
+status = "live"
+path = "ops/hart-ops/card_pipeline/assets"
+desc = "Sticker sheet template DOCX, icons, NW32800 sample, train_card prompt for card layout."
+links = [
+  { to = "ops/hart-ops/card_pipeline/generate_all_cards.py", label = "template" },
+  { to = "ops/hart-ops/card_pipeline/generate_card_template.py" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/build_merged_car_roster.py"
+label = "build_merged_car_roster.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/build_merged_car_roster.py"
+desc = "Rebuilds HART_MergedCarRoster.xml from repository data and Operations roster; run during publish."
+links = [
+  { to = "ops/hart-ops/data/HART_MergedCarRoster.xml" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/crop_car_image.py"
+label = "crop/OCR helpers"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/crop_car_image.py"
+desc = "crop_car_image (with crop_runs, crop_span, crop_level, crop_settings), crop_picker, loco_backdrop, sharpen_card_fill_images, finalize_car_images: photo to card-ready image."
+links = [
+  { to = "ops/hart-ops/card_pipeline/intake_stages.py", label = "crop and OCR" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/export_operations_roster.py"
+label = "export_operations_roster.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/export_operations_roster.py"
+desc = "Exports Operations roster from repository for merge and compare steps."
+links = [
+  { to = "ops/hart-ops/data/OperationsCarRoster.xml", label = "export" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/generate_all_cards.py"
+label = "generate_all_cards.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/generate_all_cards.py"
+desc = "Builds full-fleet 9-per-page equipment card sticker sheet from roster XML, metadata and photos."
+links = [
+  { to = "ops/car-cards/print", label = "bin/cars cards" },
+  { to = "ops/hart-ops/card_pipeline/output", label = "mirror, large deck" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/generate_card_template.py"
+label = "generate_card_template.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/generate_card_template.py"
+desc = "Builds blank equipment-card template DOCX."
+links = [
+  { to = "ops/hart-ops/card_pipeline/output" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py"
+label = "generate_cc_waybill_labels.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py"
+desc = "Builds HART-CCWB-001 label documents from STS shipments (API, the Pi by default) and operator logos; --shipments picks codes, --to-print the session's shortfall (make waybills)."
+links = [
+  { to = "ops/hart-ops/card_pipeline/output", label = "CC labels" },
+  { to = "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv", label = "--record" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/cc_waybill_api.py"
+label = "cc_waybill_api.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/cc_waybill_api.py"
+desc = "Reads STS shipments, locations and car orders (GET only) for the CC/WB labels; counts the waybills to print against the inventory."
+links = [
+  { to = "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py", label = "shipments" },
+]
+
+[[node]]
+id = "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv"
+label = "HART_CC_Waybill_Inventory.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv"
+desc = "CC/WB label pairs on hand per shipment code; make waybills reads it, --record adds printed pairs."
+links = [
+  { to = "ops/hart-ops/card_pipeline/cc_waybill_api.py", label = "pairs on hand" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/intake_stages.py"
+label = "intake_stages.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/intake_stages.py"
+desc = "Stage 1 review: crop, straighten, OCR photos; writes review.csv and review.html; sheet-import, fill, approve."
+links = [
+  { to = "ops/car-cards/car-images/CarImagesFinal", label = "card images" },
+  { to = "ops/intake", label = "review.csv/html" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/output"
+label = "card_pipeline/output"
+kind = "output"
+status = "live"
+path = "ops/hart-ops/card_pipeline/output"
+desc = "HART_All_Car_Cards.docx, HART_Equipment_Card_Template.docx, single cards, ops_merge scratch."
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/publish_gate.py"
+label = "publish_gate.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/publish_gate.py"
+desc = "Stage 3 checks before publish: batches recorded, repo committed, Pi ops equal repo, STS backup under 12h."
+links = [
+  { to = "ops/hart-ops/bin/cars", label = "gate checks", side = "check" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/site_gallery.py"
+label = "site_gallery.py (bin/cars site)"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/site_gallery.py"
+desc = "Stage 5 of the car-card pipeline: adds newly photographed cars and locos to fleet-gallery.json; also imported by site build."
+links = [
+  { to = "www/data/fleet-gallery.json", label = "bin/cars site --apply; cars.py site --apply" },
+  { to = "www/scripts/prepare_github_pages.py", label = "imported by build" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/train_cards.py"
+label = "train_cards.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/train_cards.py"
+desc = "Six train cards (D749, NVL, CK1, Route 23, OCS-1, EXTRA) appended to the last sheet by bin/cars cards --trains; road and number from trains.csv, wording in code."
+links = [
+  { to = "ops/car-cards/print", label = "--trains" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/HART_MergedCarRoster.xml"
+label = "HART_MergedCarRoster.xml"
+kind = "output"
+status = "live"
+path = "ops/hart-ops/data/HART_MergedCarRoster.xml"
+desc = "Merged car roster rebuilt from repository (build_merged_car_roster.py); input to cards and copied to STS seed inputs."
+links = [
+  { to = "external/sts-helpers/seed/inputs", label = "copy at publish" },
+  { to = "ops/hart-ops/card_pipeline/generate_all_cards.py" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/HART_Spot_Waybills.csv"
+label = "HART_Spot_Waybills.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/HART_Spot_Waybills.csv"
+desc = "Spot waybill matrix by industry spot, commodity, car type. Feeds waybill cards and STS seed."
+links = [
+  { to = "external/sts-helpers/seed/inputs", label = "copy" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/OperationsCarRoster.xml"
+label = "hart-ops OperationsCarRoster.xml"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/OperationsCarRoster.xml"
+desc = "Operations car roster snapshot used by card builders and compare."
+links = [
+  { to = "ops/hart-ops/card_pipeline/build_merged_car_roster.py" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/OperationsEngineRoster.xml"
+label = "hart-ops OperationsEngineRoster.xml"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/OperationsEngineRoster.xml"
+desc = "Operations engine roster snapshot used for engine lookup on cards."
+links = [
+  { to = "ops/hart-ops/card_pipeline/generate_all_cards.py", label = "engine lookup" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/car_queue.csv"
+label = "car_queue.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/car_queue.csv"
+desc = "Queue of new cars awaiting publish and card printing."
+links = [
+  { to = "ops/car-cards/print", label = "queued cars" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/image_metadata.csv"
+label = "image_metadata.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/image_metadata.csv"
+desc = "Car repository: per-photo marks, number, type, roster id. Source of truth for the car fleet (ADR-013)."
+links = [
+  { to = "external/sts-helpers/seed/inputs", label = "copy" },
+  { to = "ops/hart-ops/bin/cars", label = "publish" },
+  { to = "ops/hart-ops/card_pipeline/build_merged_car_roster.py" },
+  { to = "ops/hart-ops/card_pipeline/generate_all_cards.py" },
+  { to = "ops/hart-ops/card_pipeline/site_gallery.py" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/loco_queue.csv"
+label = "loco_queue.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/loco_queue.csv"
+desc = "Queue of locos awaiting card print or publish."
+links = [
+  { to = "ops/car-cards/print", label = "queued locos" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/locos.csv"
+label = "locos.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/locos.csv"
+desc = "Locomotive repository: road, number, model, DCC address, length, maker, decoder. Feeds loco cards and JMRI import."
+links = [
+  { to = "ops/car-cards/print", label = "loco cards" },
+  { to = "ops/hart-ops/bin/cars", label = "locos publish" },
+  { to = "ops/hart-ops/card_pipeline/site_gallery.py" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/roads.csv"
+label = "roads.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/roads.csv"
+desc = "The roster road codes the car pipeline names: the marks a card shows and the spellings the car photo and loco matchers turn into the code (hartlib.operations). locos.csv's and trains.csv's road_name refer to it."
+links = [
+  { to = "ops/hart-ops/card_pipeline/generate_all_cards.py", label = "road marks and spellings" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/loco_models.csv"
+label = "loco_models.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/loco_models.csv"
+desc = "Each locomotive model and its builder, in the order engine_lookup.manufacturer_for_model reads them (hartlib.operations)."
+links = [
+  { to = "ops/hart-ops/card_pipeline/generate_all_cards.py", label = "loco builders" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/industry_history.csv"
+label = "industry_history.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/industry_history.csv"
+desc = "Each industry's history by era (ruling 7 of 2026-11-28): owner, text, source and whether an outside source supports it (yes, sts only, unverified), by industry_id and line (hartlib.operations). Built once from crew.json's spot sheet history, industry_notes.csv and the 2026-11-29 research."
+links = [
+  { to = "ops/hart-ops/card_pipeline", label = "operator sheet history, verified rows (industry_facts)" },
+  { to = "ops/hart-ops/publications", label = "spot sheet history, verified rows (industry_facts.py)" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/spot_usages.csv"
+label = "spot_usages.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/spot_usages.csv"
+desc = "The label the operator sheet prints for each spot usage of spot_assignments.csv (hartlib.operations)."
+links = [
+  { to = "ops/hart-ops/card_pipeline", label = "operator sheet usage labels" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/trains.csv"
+label = "trains.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/trains.csv"
+desc = "Train master keyed on train_symbol (ADR-039): CATS name, the road and card number of the train cards, engine, font, runs_job, on_desks (no for the Operations Pro staging trains), the Operations Pro name when it differs; column rules in trains.columns.csv."
+links = [
+  { to = "ops/hart-ops/card_pipeline/train_cards.py", label = "road, card number" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/crew.json"
+label = "crew master crew.json"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/crew.json"
+desc = "Crew master (ADR-039): crew jobs keyed on code, destination colors, TT-23, the spot sheet, EQ-01 and the station map text; docx-only fields in docx objects; checked by crew_schema.py."
+links = [
+  { to = "ops/hart-ops/publications", label = "crew_master.py" },
+  { to = "tools/hartlib/src/hartlib/map_revision.py", label = "crew master, via crew_master.build" },
+  { to = "docs/ops/session4/facts.py", label = "job colours" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/industries.csv"
+label = "industries.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/industries.csv"
+desc = "Industry master (ADR-039): industry_id, the accurate name (which STS prints too), the public name, the site slug and the public blurb. Spots, waybills and industries.json refer to industry_id. It also holds the operator sheet's order and logo and the waybill decks' order (from industry_sheet.csv, ruling 16)."
+links = [
+  { to = "ops/hart-ops/data/spot_assignments.csv", label = "industry_id", side = "check" },
+  { to = "ops/hart-ops/data/HART_Spot_Waybills.csv", label = "industry_id", side = "check" },
+  { to = "www/data/industries.json", label = "industry_id", side = "check" },
+  { to = "ops/hart-ops/card_pipeline", label = "operator sheet industries" },
+  { to = "tools/hartlib/src/hartlib/map_revision.py", label = "spot sheet names, via crew_master.build" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/spot_assignments.csv"
+label = "spot_assignments.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/spot_assignments.csv"
+desc = "Spot to car assignments used by waybills and STS seed."
+links = [
+  { to = "external/sts-helpers/seed/inputs", label = "copy" },
+  { to = "ops/hart-ops/card_pipeline", label = "operator sheet spot cars (industry_facts)" },
+  { to = "ops/hart-ops/publications", label = "spot sheet spot cars (industry_facts.py)" },
+]
+
+[[node]]
+id = "ops/hart-ops/industries"
+label = "industries/ OPSIG list"
+kind = "structured"
+status = "retired"
+path = "ops/hart-ops/industries"
+desc = "The OPSIG industries list (industries.txt) moved to archive/data/ops-industries/ on 2026-11-25; nothing reads it. The routing matrix and its scripts were retired the same day (archive/data/industry-routing/)."
+links = [
+  { to = "ops/hart-ops/data/HART_Spot_Waybills.csv", label = "manual sync when lanes change" },
+]
+
+[[node]]
+id = "ops/hart-ops/operator_logos"
+label = "operator_logos/"
+kind = "unstructured"
+status = "live"
+path = "ops/hart-ops/operator_logos"
+desc = "Industry/operator logo images; deploy refuses to run without them since rsync --delete would remove logos."
+links = [
+  { to = "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py", label = "logos" },
+  { to = "www/scripts/deploy_hartrailroad.sh", label = "required guard", side = "check" },
+  { to = "www/scripts/prepare_github_pages.py", label = "logos" },
+]
+
+[[node]]
+id = "ops/hart-ops/publications"
+label = "publications/ rebuild_*.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/publications"
+desc = "Rebuild scripts for EQ-01, DS-01, YM-01, CI, SM, HB-01 plus update_tt23_station_map.py and hart_pub_helpers; the crew, YM, DS and EQ-01 text comes from the crew master through crew_master.py."
+links = [
+  { to = "docs/ops", label = "rebuild_*.py" },
+  { to = "tools/ops/rebuild_publications.sh" },
+]
+
+[[node]]
+id = "ops/hart-ops/publications/assets"
+label = "publications/assets"
+kind = "unstructured"
+status = "live"
+path = "ops/hart-ops/publications/assets"
+desc = "Station-map and dispatcher-panel PNGs mapped into assets/layout and assets/maps via published-files.json."
+links = [
+  { to = "tools/ops/rebuild_publications.sh" },
+  { to = "www/scripts/published-files.json", label = "mapped sources" },
+]
+
+[[node]]
+id = "ops/intake"
+label = "ops/intake/<batch>"
+kind = "output"
+status = "live"
+path = "ops/intake"
+desc = "Per-batch review.csv, review.html, crops (gitignored) and committed manifest.csv recording each intake photo."
+links = [
+  { to = "ops/hart-ops/card_pipeline/intake_stages.py", label = "sheet-import, approve" },
+  { to = "ops/hart-ops/data/car_queue.csv", label = "records" },
+  { to = "ops/hart-ops/data/image_metadata.csv", label = "records" },
+  { to = "ops/hart-ops/data/locos.csv", label = "records locos" },
+]
+
+[[node]]
+id = "ops/packages/car-cards/run_generate_print.sh"
+label = "run_generate_print.sh"
+kind = "generator"
+status = "live"
+path = "ops/packages/car-cards/run_generate_print.sh"
+desc = "Regenerates the blank equipment-card template (GENERATE_ALL_CARDS=1 adds the full fleet deck); make waybills no longer runs it."
+links = [
+  { to = "ops/hart-ops/card_pipeline/generate_card_template.py", label = "runs" },
+]
+
+[[node]]
+id = "ops/station_maps/maps"
+label = "station maps PNGs"
+kind = "unstructured"
+status = "live"
+path = "ops/station_maps/maps"
+desc = "Station map images copied into assets/maps through published-files.json."
+links = [
+  { to = "ops/hart-ops/publications/assets", label = "map images" },
+  { to = "ops/station_maps/scripts" },
+  { to = "www/scripts/published-files.json", label = "mapped sources" },
+]
+
+[[node]]
+id = "ops/station_maps/scripts"
+label = "station_maps/scripts"
+kind = "generator"
+status = "live"
+path = "ops/station_maps/scripts"
+desc = "render_barn/south_yard/shenango_station_map.py redraw local station map PNGs."
+links = [
+  { to = "ops/station_maps/maps", label = "redraw PNGs" },
+]
+
+[[node]]
+id = "tools/hosts/pi_sts_pull_backups.sh"
+label = "pi_sts_pull_backups.sh (make sts-pull)"
+kind = "generator"
+status = "live"
+path = "tools/hosts/pi_sts_pull_backups.sh"
+desc = "Copies live STS backups and SQL dump off the Pi onto the Mac data folder after a session."
+links = [
+  { to = "external/sts-docker-data/pi", label = "backups + dump" },
+]
+
+[[node]]
+id = "tools/hosts/pi_sts_update.sh"
+label = "pi_sts_update.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/pi_sts_update.sh"
+desc = "git pulls sts-docker and sts-plugins on the Pi and rebuilds the release stack; data volume untouched (ADR-020)."
+links = [
+  { to = "ext:sts-live", label = "git pull, rebuild" },
+  { to = "host:pi" },
+]
+
+[[node]]
+id = "tools/ops/cs105.sh"
+label = "cs105.sh {reboot,consist,roster-sync}"
+kind = "generator"
+status = "live"
+path = "tools/ops/cs105.sh"
+desc = "Drops a Jython script into the Pi's JMRI to restart the CS-105, attach, detach or query an LCC consist (refused while operating), or sync the roster into CS-105 train entries."
+links = [
+  { to = "ext:cs105", label = "via Pi JMRI" },
+  { to = "jmri/layouts/hart/scripts/cs105_consist.py", label = "drops (consist)" },
+  { to = "jmri/layouts/hart/scripts/cs105_reboot.py", label = "drops (reboot)" },
+]
+
+[[node]]
+id = "tools/ops/loco_roster_import.sh"
+label = "loco_roster_import.sh"
+kind = "generator"
+status = "live"
+path = "tools/ops/loco_roster_import.sh"
+desc = "Embeds new_locos.json in loco_roster_import.py, drops via jmri_cmd_watcher to Pi JMRI; plan then --apply creates DecoderPro entries."
+links = [
+  { to = "ext:decoderpro-roster", label = "via jmri_cmd_watcher" },
+]
+
+[[node]]
+id = "tools/ops/pull_ops.sh"
+label = "pull_ops.sh (make ops-pull)"
+kind = "generator"
+status = "live"
+path = "tools/ops/pull_ops.sh"
+desc = "Quits-checked scp of the Pi's six Operations files into repo; writes .deployed.sha256 on the Pi."
+links = [
+  { to = "jmri/layouts/hart/operations", label = "overwrites repo copy" },
+]
+
+[[node]]
+id = "tools/ops/setup_car_cards_workspace.sh"
+label = "setup_car_cards_workspace.sh"
+kind = "generator"
+status = "live"
+path = "tools/ops/setup_car_cards_workspace.sh"
+desc = "Creates symlinks and empty dirs for the car-cards workspace (incoming, CarImages, OcrZoom, Final)."
+links = [
+  { to = "ops/car-cards/data", label = "symlinks" },
+  { to = "ops/car-cards/incoming", label = "creates dirs" },
+  { to = "ops/packages/car-cards/run_generate_print.sh", label = "called by" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/build_car_roster_sor.py"
+label = "build_car_roster_sor.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/build_car_roster_sor.py"
+desc = "Rebuilds the merged car roster and exports the Operations roster from it; run by the publish step."
+links = [
+  { to = "ops/hart-ops/card_pipeline/export_operations_roster.py", label = "imports" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/cars.py"
+label = "cars.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/cars.py"
+desc = "Python behind bin/cars: review, approve, records, publish, cards, site, compare, seed-copy, sync and the other steps."
+links = [
+  { to = "ops/hart-ops/card_pipeline/build_car_roster_sor.py", label = "publish" },
+]
+
+[[node]]
+id = "ops/hart-ops/publications/crew_master.py"
+label = "crew_master.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/publications/crew_master.py"
+desc = "The crew master's views; build() is the one writer of www/data/crew.json, called by build_crew_json.py and hartlib.map_revision."
+
+[[node]]
+id = "tools/hosts/backup_launchagents.sh"
+label = "backup_launchagents.sh (make backup-status)"
+kind = "generator"
+status = "live"
+path = "tools/hosts/backup_launchagents.sh"
+desc = "Installs and checks the Mac LaunchAgents that run the daily Pi pull and the weekly Windows push (ADR-035)."
+links = [
+  { to = "tools/hosts/backup_pi_pull.sh", label = "daily" },
+  { to = "tools/hosts/backup_win_push.sh", label = "weekly" },
+]
+
+[[node]]
+id = "tools/hosts/backup_pi_pull.sh"
+label = "backup_pi_pull.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/backup_pi_pull.sh"
+desc = "Daily: snapshots the Pi's ~/.jmri, JMRI user files, ~/speedmatch, ~/Desktop, ~/.java, app launchers and ~/jmrihelp into ~/Backups/hart/pi on the Mac, then runs the STS pull (ADR-035)."
+links = [
+  { to = "tools/hosts/pi_sts_pull_backups.sh", label = "runs" },
+]
+
+[[node]]
+id = "tools/hosts/backup_win_push.sh"
+label = "backup_win_push.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/backup_win_push.sh"
+desc = "Weekly: mirrors the Mac's gitignored data, the Pi snapshots and the AnyRail plans into WSL on the Windows box (ADR-035)."
+
+[[node]]
+id = "jmri/layouts/hart/scripts/cs105_consist.py"
+label = "cs105_consist.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/cs105_consist.py"
+desc = "Jython on the Pi: query, attach or detach an LCC consist on the CS-105; dropped by tools/ops/cs105.sh consist, refused while operating."
+links = [
+  { to = "jmri/layouts/hart/scripts/speedmatch/speedmatch.py", label = "packed for pom" },
+  { to = "ext:cs105", label = "LCC consist" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/cs105_reboot.py"
+label = "cs105_reboot.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/cs105_reboot.py"
+desc = "Jython on the Pi: restarts the CS-105 over LCC and lists the nodes that come back; dropped by tools/ops/cs105.sh reboot."
+links = [
+  { to = "ext:cs105", label = "LCC reboot" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/roster_rename_road_ids.py"
+label = "roster_rename_road_ids.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/roster_rename_road_ids.py"
+desc = "Jython on the Pi: renames each roster ID to road name and number; dropped through jmri_cmd_watcher."
+links = [
+  { to = "ext:decoderpro-roster", label = "renames roster IDs" },
+  { to = "jmri/layouts/hart/scripts/jmri_cmd_watcher.py", label = "dropped through" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py"
+label = "apply_dispatcher_roster_profiles.py"
+kind = "generator"
+status = "parked"
+path = "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py"
+desc = "Jython: gives every roster entry without one the synthetic speed profile the Dispatcher System uses; parked with it."
+links = [
+  { to = "ext:decoderpro-roster", label = "speed profiles" },
+]
+
+[[node]]
+id = "ops/hart-ops/bin/sts_helpers_root.sh"
+label = "sts_helpers_root.sh"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/bin/sts_helpers_root.sh"
+desc = "Prints the sts-helpers checkout apply_hart_seed.sh uses (HART_STS_HELPERS or the submodule)."
+links = [
+  { to = "ops/hart-ops/bin/apply_hart_seed.sh", label = "sts-helpers folder" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/roster"
+label = "hart/roster (DecoderPro roster)"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/roster"
+desc = "roster.xml and the 17 entry files it names; repo master (ADR-039 amendment 2026-11-26). The deploy installs it on every host; make roster-pull brings a Pi session back."
+links = [
+  { to = "tools/hosts/sync_hart_package.sh", label = "repo master (ADR-039)" },
+  { to = "tools/hosts/pi/install_roster.sh", label = "roster.xml and entries" },
+]
+
+[[node]]
+id = "tools/ops/pull_roster.sh"
+label = "pull_roster.sh"
+kind = "generator"
+status = "live"
+path = "tools/ops/pull_roster.sh"
+desc = "make roster-pull: copies the Pi's roster.xml and the files it names into the repo master (read-only on the Pi), then fills locos.csv's addresses (check_roster.py --write)."
+links = [
+  { to = "jmri/layouts/hart/roster", label = "overwrites repo copy" },
+  { to = "ops/hart-ops/data/locos.csv", label = "dcc_address (check_roster.py --write)" },
+]
+
+[[node]]
+id = "tools/hosts/pi/roster_sha.sh"
+label = "roster_sha.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/pi/roster_sha.sh"
+desc = "The one DecoderPro roster hash: roster.xml and the files it names. The gate, the Pi check, the install and the pull use it."
+links = [
+  { to = "tools/hosts/pi/unpulled_changes.sh", label = "roster hash" },
+  { to = "tools/hosts/pi/install_roster.sh", label = "roster hash" },
+  { to = "tools/ops/pull_roster.sh", label = "roster hash" },
+]
+
+[[node]]
+id = "tools/hosts/pi/install_roster.sh"
+label = "install_roster.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/pi/install_roster.sh"
+desc = "Installs the roster master into JMRI_UserFiles on the Pi and the Mac, with a backup of what it replaces, and writes .roster_deployed.sha256."
+links = [
+  { to = "ext:decoderpro-roster", label = "installs" },
+]
+
+[[node]]
+id = "docs/ops/session4/facts.py"
+label = "facts"
+kind = "generator"
+status = "live"
+path = "docs/ops/session4/facts.py"
+desc = "Reads the control points, crew board jobs and colours for the session 4 design drafts."
+links = [
+  { to = "docs/ops/session4/make_signs.py", label = "facts" },
+]
+
+[[node]]
+id = "docs/ops/session4/make_signs.py"
+label = "make_signs"
+kind = "generator"
+status = "live"
+path = "docs/ops/session4/make_signs.py"
+desc = "Draws the session 4 draft control point signs and crew boards (SVG and PDF)."
+links = [
+  { to = "docs/ops/session4/out", label = "signs and boards" },
+]
+
+[[node]]
+id = "docs/ops/session4/out"
+label = "session 4 design drafts"
+kind = "output"
+status = "live"
+path = "docs/ops/session4/out"
+desc = "Draft control point signs, crew boards and mock signals for the owner to choose from; not published."
+
+[[node]]
+id = "ops/hart-ops/sts/sts_snapshot.py"
+label = "sts_snapshot.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/sts/sts_snapshot.py"
+desc = "make sts-snapshot: GET-only pull of the live STS (locations, shipments, commodities, car codes, stations, jobs, pickup criteria, settings) through the sts-helpers client and sync_hart_seed_config.py's readers; make sts-compare: the snapshot against the masters sts_locations.csv, sts_shipments.csv, sts_stations.csv and sts_jobs.csv."
+links = [
+  { to = "ops/hart-ops/data/sts_snapshot", label = "pull" },
+  { to = "ops/hart-ops/sts/sts_push.py", label = "pull and compare_kind" },
+]
+
+[[node]]
+id = "ops/hart-ops/sts/sts_push.py"
+label = "sts_push.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/sts/sts_push.py"
+desc = "The push of the STS masters (sts_locations.csv, sts_shipments.csv, sts_stations.csv, sts_jobs.csv) to an STS stack through the sts-helpers client: diff (read-only, through sts_snapshot.py's pull and compare), apply (editor routes, one confirmed write at a time, the stack guard; lists the changes that need sts-docker #23 and sends none of them), review (make sts-review: a fresh snapshot of the live STS, then the diff)."
+links = [
+  { to = "ext:sts-live", label = "apply: editor routes, owner's yes per write" },
+  { to = "ops/hart-ops/data/sts_snapshot", label = "review" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/sts_snapshot"
+label = "sts_snapshot/"
+kind = "output"
+status = "live"
+path = "ops/hart-ops/data/sts_snapshot"
+desc = "Built snapshot of the live STS, one JSON file per kind and meta.json; never edited by hand."
+links = [
+  { to = "ops/hart-ops/card_pipeline", label = "STS commodity names, commodities.json (industry_facts)" },
+  { to = "ops/hart-ops/publications", label = "STS commodity names, commodities.json (industry_facts.py)" },
+  { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/sts_locations.csv"
+label = "sts_locations.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/sts_locations.csv"
+desc = "STS-shaped master of STS locations by code: station, track, spot, printed name, colour (data review R2; seeded from the snapshot)."
+links = [
+  { to = "ops/hart-ops/card_pipeline", label = "operator sheet spots, parties and colours (industry_facts)" },
+  { to = "ops/hart-ops/publications", label = "spot sheet spots and parties (industry_facts.py)" },
+  { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
+  { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/sts_shipments.csv"
+label = "sts_shipments.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/sts_shipments.csv"
+desc = "STS-shaped master of STS shipments by code, interchange included: from and to, commodity, car code, intervals and amounts (data review R2)."
+links = [
+  { to = "ops/hart-ops/card_pipeline", label = "operator sheet traffic and parties (industry_facts)" },
+  { to = "ops/hart-ops/publications", label = "spot sheet traffic and parties (industry_facts.py)" },
+  { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
+  { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/sts_stations.csv"
+label = "sts_stations.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/sts_stations.csv"
+desc = "STS-shaped master of STS stations by name, with the station instructions (data review R2)."
+links = [
+  { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
+  { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/sts_jobs.csv"
+label = "sts_jobs.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/sts_jobs.csv"
+desc = "The job descriptions STS shows, by job name (a train symbol) (data review R2)."
+links = [
+  { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
+  { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
+]

@@ -1,0 +1,1035 @@
+# Pipeline map declarations, lane 'extras': Docs, checks, benchwork and media.
+# Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
+# is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
+# Keep the file order: the layout breaks cycles in it. tools/ops/build_pipeline_map.py derives the graph from
+# these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
+
+[[node]]
+id = "docs"
+label = "docs/ tree"
+kind = "unstructured"
+status = "live"
+path = "docs"
+desc = "Tracked documents under docs/ (ap, benchwork, ctc, jmri, ops, website, wiring) listed by the index builder."
+
+[[node]]
+id = "docs/benchwork"
+label = "docs/benchwork (main/staging)"
+kind = "unstructured"
+status = "live"
+path = "docs/benchwork"
+desc = "Main-level and staging-level benchwork PDFs referenced by published-files.json and share cards."
+links = [
+  { to = "www/scripts/make_share_cards.py", label = "joist PDF" },
+  { to = "www/scripts/published-files.json", label = "mapped sources" },
+]
+
+[[node]]
+id = "docs/benchwork/helix"
+label = "helix stl/pdf"
+kind = "output"
+status = "live"
+path = "docs/benchwork/helix"
+desc = "Helix STL models, construction plan PDF, build-status markdown and other docs published on the helix page."
+links = [
+  { to = "www/scripts/build_helix_page.py", label = "STL, docs, PDF" },
+  { to = "www/scripts/published-files.json", label = "mapped sources" },
+]
+
+[[node]]
+id = "docs/benchwork/main_level"
+label = "main level cut plans"
+kind = "output"
+status = "live"
+path = "docs/benchwork/main_level"
+desc = "Plywood cut plan and lumber cut list HTML, joist construction and marking sheet PDFs, BOM."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "published-files.json" },
+]
+
+[[node]]
+id = "docs/benchwork/station_maps_3d/build.sh"
+label = "station maps build.sh"
+kind = "generator"
+status = "live"
+path = "docs/benchwork/station_maps_3d/build.sh"
+desc = "Runs OpenSCAD per colour part then check_stl.py."
+links = [
+  { to = "docs/benchwork/station_maps_3d/stl" },
+  { to = "archive/code/benchwork-tools/station_maps_3d/check_stl.py" },
+]
+
+[[node]]
+id = "docs/benchwork/station_maps_3d/station_map_barn.scad"
+label = "station map scad"
+kind = "structured"
+status = "live"
+path = "docs/benchwork/station_maps_3d/station_map_barn.scad"
+desc = "OpenSCAD sources (station_map_barn.scad, toggle_test_sw13.scad) for station map plates and toggle test panels."
+links = [
+  { to = "docs/benchwork/station_maps_3d/build.sh" },
+]
+
+[[node]]
+id = "docs/benchwork/station_maps_3d/stl"
+label = "station map stl"
+kind = "output"
+status = "live"
+path = "docs/benchwork/station_maps_3d/stl"
+local = true
+desc = "One STL per colour (barn white/black/teal/gold, sw13 body/ink)."
+
+[[node]]
+id = "docs/ctc/history"
+label = "docs/ctc/history"
+kind = "output"
+status = "live"
+path = "docs/ctc/history"
+desc = "CTC_Panel_Evolution.mp4/gif, CATS panel evolution video, poster, LE panel PNGs."
+
+[[node]]
+id = "media"
+label = "media/ mirror"
+kind = "unstructured"
+status = "live"
+path = "media"
+local = true
+desc = "Gitignored photo mirrors: layout photos, archive f-root, archive-incoming, hart-research, promo; originals for gallery and archive."
+links = [
+  { to = "media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx", label = "mirror", side = "mirror" },
+  { to = "media/promo/voice/ref.wav", label = "mirror", side = "mirror" },
+  { to = "tools/promo/tiktok_promo.py", label = "clips" },
+  { to = "www/scripts/prepare_github_pages.py", label = "gallery/archive originals" },
+  { to = "tools/hosts/backup_win_push.sh", label = "copied" },
+]
+
+[[node]]
+id = "media/promo"
+label = "promo videos and shots"
+kind = "output"
+status = "live"
+path = "media/promo"
+local = true
+desc = "Promo mp4 variants, shots PNGs, transcript and srt in the media mirror; written by tools/promo, not read by any site file."
+
+[[node]]
+id = "media/promo/vo"
+label = "promo vo wavs"
+kind = "output"
+status = "live"
+path = "media/promo/vo"
+local = true
+desc = "Per-line voiceover WAVs by voice (owner, generic), gitignored media mirror."
+links = [
+  { to = "tools/promo/tiktok_promo.py" },
+]
+
+[[node]]
+id = "media/promo/voice/ref.wav"
+label = "promo voice reference"
+kind = "unstructured"
+status = "live"
+path = "media/promo/voice/ref.wav"
+local = true
+desc = "Owner's 5 to 10 second reference clip for voice cloning in the media mirror."
+links = [
+  { to = "tools/promo/voiceover.py" },
+]
+
+[[node]]
+id = "media/screenshots"
+label = "media/screenshots"
+kind = "unstructured"
+status = "live"
+path = "media/screenshots"
+local = true
+desc = "Dated panel screenshots (gitignored) used as frames for the evolution videos."
+links = [
+  { to = "tools/ctc_history/films.py", label = "reads" },
+  { to = "tools/ctc_history/film_cats.py", label = "dated screenshots" },
+  { to = "tools/ctc_history/film_ctc.py", label = "history screenshots" },
+]
+
+[[node]]
+id = "tools/audit/layout_facts_xml.py"
+label = "layout_facts_xml.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/layout_facts_xml.py"
+desc = "check_layout_facts.py's XML readers: desks, GUIObjects.xml and tables.xml parsed once per file version, and the elements and attributes the checks need."
+links = [
+  { to = "tools/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "tools/audit/layout_facts_base.py"
+label = "layout_facts_base.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/layout_facts_base.py"
+desc = "check_layout_facts.py's shared part: the sources it reads (tables.xml, the desks, GUIObjects.xml, masts.csv, the device master) and the report its checks write to."
+links = [
+  { to = "tools/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "tools/audit/layout_facts_tables.py"
+label = "layout_facts_tables.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/layout_facts_tables.py"
+desc = "check_layout_facts.py's Layout Editor part: tables.xml read once, and each switch's turnout, layout turnout, legs and stored block paths against switches.csv."
+links = [
+  { to = "tools/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "tools/audit/layout_facts_desks.py"
+label = "layout_facts_desks.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/layout_facts_desks.py"
+desc = "check_layout_facts.py's CATS desk part: staging plants against switches.csv, main and upper plants, masts and block sensors against tables.xml and masts.csv."
+links = [
+  { to = "tools/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "tools/audit/layout_facts_uss.py"
+label = "layout_facts_uss.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/layout_facts_uss.py"
+desc = "check_layout_facts.py's USS CTC part: code buttons in tables.xml and the USS panel in GUIObjects.xml and tables.xml against switches.csv and the board's grid."
+links = [
+  { to = "tools/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "tools/audit/layout_facts_levels.py"
+label = "layout_facts_levels.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/layout_facts_levels.py"
+desc = "check_layout_facts.py's data and levels part: switches.csv against stations.csv and the device master, staging masts against mast_cells.csv, one level per control point, mast and block."
+links = [
+  { to = "tools/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "tools/audit/py_sizes.csv"
+label = "py_sizes.csv"
+kind = "structured"
+status = "live"
+path = "tools/audit/py_sizes.csv"
+desc = "The line count each .py or .js file over 800 lines, or .sh file over 500, may not pass (owner, 2026-11-25); check_py_sizes.py --update tightens it, --accept raises a row by name."
+
+[[node]]
+id = "tools/audit/hand_tables.csv"
+label = "hand_tables.csv"
+kind = "structured"
+status = "live"
+path = "tools/audit/hand_tables.csv"
+desc = "The tables in code that hold railroad data, each with its entries, a status (move, unreviewed or keep) and the reason (owner, 2026-11-26: anything kept by hand goes in a CSV); check_hand_tables.py --update drops rows of tables gone and lowers entries, never adds one."
+
+[[node]]
+id = "docs/data/entities.csv"
+label = "entities.csv"
+kind = "structured"
+status = "live"
+path = "docs/data/entities.csv"
+desc = "Each kind of record on the layout, its key and the one repo file that is its master (ADR-039); hartlib.hand_tables reads the CSV masters it names for the railroad's names."
+
+[[node]]
+id = "tools/audit/habits_baseline.json"
+label = "habits_baseline.json"
+kind = "structured"
+status = "live"
+path = "tools/audit/habits_baseline.json"
+desc = "Per-file counts of five code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded parts) that may only go down; check_habits.py --update lowers them and refuses a rise."
+
+[[node]]
+id = "tools/audit/process_budget.json"
+label = "process_budget.json"
+kind = "structured"
+status = "live"
+path = "tools/audit/process_budget.json"
+desc = "The process budget's start date and start counts (skill words, process Python lines); check_process_budget.py's caps fall 10 percent from them each full quarter, and the file is not lowered by hand."
+
+[[node]]
+id = "tools/audit/mypy_baseline.json"
+label = "mypy_baseline.json"
+kind = "structured"
+status = "live"
+path = "tools/audit/mypy_baseline.json"
+desc = "mypy's error count per CPython file outside hartlib, which may only go down; check_mypy.py --update lowers it and refuses a rise."
+
+[[node]]
+id = "archive/code/benchwork-tools/helix"
+label = "helix fixture scripts"
+kind = "generator"
+status = "live"
+path = "archive/code/benchwork-tools/helix"
+desc = "make_* scripts for helix brackets, shims, templates, spacers and entry pages; output via stl_out.py."
+links = [
+  { to = "docs/benchwork/helix" },
+  { to = "www/scripts/published-files.json", label = "mapped sources" },
+]
+
+[[node]]
+id = "archive/code/benchwork-tools/main_level"
+label = "main level benchwork scripts"
+kind = "generator"
+status = "live"
+path = "archive/code/benchwork-tools/main_level"
+desc = "Geometry, plywood cut plan, lumber cut list, joist construction PDF and plywood page generators."
+links = [
+  { to = "docs/benchwork/main_level" },
+]
+
+[[node]]
+id = "archive/code/benchwork-tools/station_maps_3d/check_stl.py"
+label = "check_stl.py"
+kind = "generator"
+status = "live"
+path = "archive/code/benchwork-tools/station_maps_3d/check_stl.py"
+desc = "Validates the exported station map STLs."
+links = [
+  { to = "docs/benchwork/station_maps_3d/stl", label = "check", side = "check" },
+]
+
+[[node]]
+id = "tools/check.sh"
+label = "tools/check.sh"
+kind = "generator"
+status = "live"
+path = "tools/check.sh"
+runner = true
+desc = "Pre-commit runner executing every --check and audit as parallel jobs; skips a job whose stamped inputs are unchanged; runs its read-only checks from the step manifest (tools/pipeline/checks.toml); HART_TABLES overrides the tables file."
+links = [
+  { to = "ext:check-stamps", label = "records a pass" },
+  { to = "tools/ci/job_summary.py", label = "job results (CI)" },
+]
+
+[[node]]
+id = "tools/ctc_history/films.py"
+label = "films.py {ctc,cats,le}"
+kind = "generator"
+status = "live"
+path = "tools/ctc_history/films.py"
+desc = "Builds the stop-motion films of the CTC, CATS and Layout Editor panels from dated screenshots (film_ctc.py, film_cats.py, film_le.py)."
+links = [
+  { to = "docs/ctc/history", label = "mp4, gif, poster" },
+  { to = "tools/ctc_history/film_cats.py", label = "runs" },
+  { to = "tools/ctc_history/film_ctc.py", label = "runs" },
+  { to = "tools/ctc_history/film_le.py", label = "runs" },
+]
+
+[[node]]
+id = "tools/promo/diverging_vo.json"
+label = "diverging_vo.json"
+kind = "structured"
+status = "live"
+path = "tools/promo/diverging_vo.json"
+desc = "Voiceover script lines for the Diverging Route promo, keyed per line."
+links = [
+  { to = "tools/promo/tiktok_promo.py" },
+  { to = "tools/promo/voiceover.py" },
+]
+
+[[node]]
+id = "tools/promo/soundtrack.py"
+label = "soundtrack.py"
+kind = "generator"
+status = "live"
+path = "tools/promo/soundtrack.py"
+desc = "Generates the promo music bed."
+links = [
+  { to = "tools/promo/tiktok_promo.py", label = "music bed" },
+]
+
+[[node]]
+id = "tools/promo/promo_shots.py"
+label = "promo_shots.py"
+kind = "generator"
+status = "live"
+path = "tools/promo/promo_shots.py"
+desc = "The promo cuts' tables: site pages captured, build-cut photos and site-cut page regions in capture pixels."
+links = [
+  { to = "tools/promo/tiktok_promo.py", label = "shot tables" },
+]
+
+[[node]]
+id = "tools/promo/tiktok_promo.py"
+label = "tiktok_promo.py"
+kind = "generator"
+status = "live"
+path = "tools/promo/tiktok_promo.py"
+desc = "Builds promo videos: screenshots site pages (behind, ai) into shots, mixes vo and music, writes mp4 and srt."
+links = [
+  { to = "media", label = "writes promo to media/promo" },
+  { to = "media/promo" },
+]
+
+[[node]]
+id = "tools/promo/voiceover.py"
+label = "voiceover.py"
+kind = "generator"
+status = "live"
+path = "tools/promo/voiceover.py"
+desc = "F5-TTS (MLX) speaks the promo lines, one WAV per line; runs in its own venv."
+links = [
+  { to = "media/promo/vo" },
+]
+
+[[node]]
+id = "tools/schematic/evolution.py"
+label = "evolution.py"
+kind = "generator"
+status = "live"
+path = "tools/schematic/evolution.py"
+desc = "Renders every committed version of the published schematic SVG from git history into frames (media/schematic-evolution) and an animated GIF; --site also writes the site film and poster into www/assets/behind/panel-evolution and the version count and dates on behind/panel-evolution.html; --check compares them with history."
+links = [
+  { to = "media/schematic-evolution", label = "frames + GIF" },
+  { to = "www/assets/behind/panel-evolution", label = "--site: mp4 + poster" },
+  { to = "www/behind", label = "--site: version count and dates" },
+]
+
+[[node]]
+id = "tools/pipeline/map_lane.py"
+label = "map_lane.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/map_lane.py"
+desc = "The map's manifest lane: a box for each check.sh step's script, its inputs and outputs and its link to check.sh, from the step manifest (gen: manifest); build_pipeline_map.py draws it after the agent-doc lane."
+links = [
+  { to = "tools/ops/build_pipeline_map.py", label = "manifest lane" },
+]
+
+[[node]]
+id = "tools/ops/pipeline_map_eff.py"
+label = "pipeline_map_eff.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/pipeline_map_eff.py"
+desc = "Works out what the map page shows beside the graph: how each step runs (stamped or guard), writers per output, one summary per lane with the links between lanes counted, and step times from docs/pipeline-map/timings.json when it exists."
+links = [
+  { to = "tools/ops/build_pipeline_map.py", label = "lane summaries, step marks" },
+]
+
+[[node]]
+id = "tools/ops/merge_drivers.py"
+label = "merge_drivers.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/merge_drivers.py"
+desc = "Sets the repo's git merge drivers in git config (--install: hand_tables.csv's); make wt and the session-start hook run it."
+links = [
+  { to = "tools/ops/merge_hand_tables.py", label = "sets its git driver" },
+]
+
+[[node]]
+id = "tools/ops/merge_hand_tables.py"
+label = "merge_hand_tables.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/merge_hand_tables.py"
+desc = "git merge driver for hand_tables.csv (by file and table: a row both sides changed keeps the higher count and both reasons); merge_drivers.py --install sets it."
+links = [
+  { to = "tools/audit/hand_tables.csv", label = "git merge driver" },
+]
+
+[[node]]
+id = "tools/ops/pipeline_map_page.html"
+label = "pipeline_map_page.html"
+kind = "unstructured"
+status = "live"
+path = "tools/ops/pipeline_map_page.html"
+desc = "Page template for both pipeline map pages: the toolbar, panels and styles around the map."
+
+[[node]]
+id = "tools/ops/pipeline_map_layout.js"
+label = "pipeline_map_layout.js"
+kind = "unstructured"
+status = "live"
+path = "tools/ops/pipeline_map_layout.js"
+desc = "Layout script (pure functions) inlined into both pipeline map pages; the unit tests run it under node."
+
+[[node]]
+id = "tools/ops/pipeline_map_helpers.js"
+label = "pipeline_map_helpers.js"
+kind = "unstructured"
+status = "live"
+path = "tools/ops/pipeline_map_helpers.js"
+desc = "The layout's helpers (pure functions: lane tags, picking, chains, fitting, folding), inlined after it; node loads them through the layout."
+
+[[node]]
+id = "tools/ops/pipeline_map_view.js"
+label = "pipeline_map_view.js"
+kind = "unstructured"
+status = "live"
+path = "tools/ops/pipeline_map_view.js"
+desc = "Viewer script (the page's state, drawing and input) inlined into both pipeline map pages after the layout: the start of app(), which goes on in pipeline_map_view_frame.js, pipeline_map_view_lanes.js, pipeline_map_view_rail.js, pipeline_map_view_nav.js and pipeline_map_view_input.js, joined in that order."
+
+[[node]]
+id = "tools/ops/pipeline_map_view_frame.js"
+label = "pipeline_map_view_frame.js"
+kind = "unstructured"
+status = "live"
+path = "tools/ops/pipeline_map_view_frame.js"
+desc = "The middle of the viewer's app() (overview, headers, dark mode, lane zoom, pan and zoom), inlined straight after pipeline_map_view.js; not a script on its own."
+
+[[node]]
+id = "tools/ops/pipeline_map_view_lanes.js"
+label = "pipeline_map_view_lanes.js"
+kind = "unstructured"
+status = "live"
+path = "tools/ops/pipeline_map_view_lanes.js"
+desc = "Part of the viewer's app() (the lane overview the page opens on, open lanes, the efficiency overlay), inlined after pipeline_map_view_frame.js and before pipeline_map_view_rail.js; not a script on its own."
+
+[[node]]
+id = "tools/ops/pipeline_map_view_rail.js"
+label = "pipeline_map_view_rail.js"
+kind = "unstructured"
+status = "live"
+path = "tools/ops/pipeline_map_view_rail.js"
+desc = "Part of the viewer's app() (the filter rail, its chips, fading what the filters do not match, the list of boxes shown, the info panel's long lists), inlined after pipeline_map_view_lanes.js; not a script on its own."
+
+[[node]]
+id = "tools/ops/pipeline_map_view_nav.js"
+label = "pipeline_map_view_nav.js"
+kind = "unstructured"
+status = "live"
+path = "tools/ops/pipeline_map_view_nav.js"
+desc = "Part of the viewer's app() (browser history, the trail, search with its result list, the keys, Start over, the address), inlined after pipeline_map_view_rail.js and before pipeline_map_view_input.js; not a script on its own."
+
+[[node]]
+id = "tools/ops/pipeline_map_facets.js"
+label = "pipeline_map_facets.js"
+kind = "unstructured"
+status = "live"
+path = "tools/ops/pipeline_map_facets.js"
+desc = "The map page's filters, search ranking, trail and status line as pure functions, inlined after pipeline_map_helpers.js; node loads it for the unit tests."
+
+[[node]]
+id = "tools/ops/pipeline_map_view_input.js"
+label = "pipeline_map_view_input.js"
+kind = "unstructured"
+status = "live"
+path = "tools/ops/pipeline_map_view_input.js"
+desc = "The end of the viewer's app() (magnifier, selection, the file box, Browse, Start, menus, tour, share, View's options), inlined straight after pipeline_map_view_nav.js; it closes app() and calls it."
+
+[[node]]
+id = "tools/pipeline/map"
+label = "tools/pipeline/map"
+kind = "structured"
+status = "live"
+path = "tools/pipeline/map"
+desc = "This map's declarations: one TOML file per lane with its hand-kept boxes and the links out of them, plus the lanes and the Start presets; build_pipeline_map.py derives the graph from them and the generated lanes at run time."
+links = [
+  { to = "tools/ops/pipeline_query.py" },
+  { to = "tools/pipeline/manifest.py", label = "domains, edge sides, local nodes", side = "check" },
+  { to = "tools/ci/changed_kind.py", label = "boxes and writers" },
+  { to = "tools/ci/data_tests.py", label = "structured boxes, readers" },
+  { to = "tools/pipeline/map_sources.py", label = "read" },
+]
+
+[[node]]
+id = "tools/pipeline/map_sources.py"
+label = "map_sources.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/map_sources.py"
+desc = "Reads the map's declarations (tools/pipeline/map/) into the hand-kept part of the graph and orders the boxes lane by lane; build_pipeline_map.py adds the generated lanes."
+links = [
+  { to = "tools/ops/build_pipeline_map.py", label = "hand-kept boxes and links" },
+]
+
+[[node]]
+id = "docs/pipeline-map/index.html"
+label = "docs/pipeline-map/index.html"
+kind = "output"
+status = "live"
+path = "docs/pipeline-map/index.html"
+local = true
+desc = "The repo copy of the pipeline map page; not committed (ADR-036): make map builds it, check.sh and CI build it in memory (--check)."
+
+[[node]]
+id = "tools/ops/pipeline_query.py"
+label = "pipeline_query.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/pipeline_query.py"
+desc = "Prints what writes or reads a file, from the pipeline map derived at run time, for agents and people."
+
+[[node]]
+id = "tools/pipeline/checks.toml"
+label = "checks.toml"
+kind = "structured"
+status = "live"
+path = "tools/pipeline/checks.toml"
+desc = "The step manifest (ADR-037): one [[step]] per check.sh read-only check, with its command, lane and the files it reads and writes. check.sh and docs_checks.sh run their checks from it (ADR-037)."
+links = [
+  { to = "tools/pipeline/manifest.py", label = "loads" },
+  { to = "tools/pipeline/manifest_checks.py", label = "reads" },
+  { to = "tools/pipeline/manifest_jobs.py", label = "reads" },
+  { to = "tools/ci/changed_kind.py", label = "what each check reads" },
+  { to = "tools/ci/docs_checks.sh", label = "docs_only steps" },
+  { to = "tools/pipeline/timings.py", label = "step names" },
+]
+
+[[node]]
+id = "tools/pipeline/panels.toml"
+label = "panels.toml"
+kind = "structured"
+status = "live"
+path = "tools/pipeline/panels.toml"
+desc = "The panels manifest (ADR-037 stage 5): one [[step]] per make panels step or guard, in run order, with its command, check_args, outputs (the stamps') and the files it reads; build_panels.sh runs them, panel_stamps.py takes the outputs, and the map draws each step's box from it."
+links = [
+  { to = "tools/pipeline/manifest.py", label = "loads" },
+  { to = "tools/schematic/panel_stamps.py", label = "step keys" },
+  { to = "tools/pipeline/manifest_panels.py", label = "reads" },
+  { to = "tools/pipeline/timings.py", label = "step names" },
+]
+
+[[node]]
+id = "tools/pipeline/manifest.py"
+label = "manifest.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/manifest.py"
+desc = "Loads and checks the step manifest against git and the map (names, commands, paths, lanes); prints each runner's job lines (jobs) and the steps (list); check.sh and docs_checks.sh run those lines, and the job stamps key on each job's entry and git refs (job_keys); every step is a job of its own."
+links = [
+  { to = "tools/ops/pipeline_map_eff.py", label = "load_both: the steps" },
+  { to = "tools/pipeline/map_lane.py", label = "load: the steps" },
+  { to = "tools/schematic/build_panels.sh", label = "jobs panels: the steps in order" },
+  { to = "tools/check.sh", label = "jobs check: the static group and its own jobs" },
+  { to = "tools/audit/check_stamps.py", label = "job keys (pipeline_manifest)" },
+]
+
+[[node]]
+id = "media/schematic-evolution"
+label = "media/schematic-evolution"
+kind = "output"
+status = "live"
+path = "media/schematic-evolution"
+local = true
+desc = "Folder of schematic frames and the evolution GIF in the main checkout's gitignored media/ (a worktree links it)."
+
+[[node]]
+id = "tools/hartlib/src/hartlib/film_pace.py"
+label = "film_pace.py"
+kind = "generator"
+status = "live"
+path = "tools/hartlib/src/hartlib/film_pace.py"
+desc = "The pace shared by the four panel films on behind/panel-evolution.html: 0.4 s a version, the last held 2 s (#858)."
+links = [
+  { to = "tools/schematic/evolution.py", label = "pace" },
+  { to = "tools/ctc_history/films.py", label = "pace (ctc, cats, le)" },
+]
+
+[[node]]
+id = "ext:check-stamps"
+label = "<main checkout>/.cache/hart/check-stamps"
+kind = "output"
+status = "live"
+path = ""
+desc = "tools/check.sh job stamps (check_stamps.py): content hashes of a job's declared inputs; a job whose inputs match its last pass is skipped (not in CI, not with FULL=1) (#880). On the Windows box each ref of make remote has its own copy (check-stamps-by-ref/, win_run.sh)."
+links = [
+  { to = "tools/check.sh", label = "skips a current job" },
+]
+
+[[node]]
+id = "ext:github-ci"
+label = "GitHub Actions CI"
+kind = "external"
+status = "live"
+desc = "The check workflow (.github/workflows/check.yml) running tools/check.sh on pushes and PRs; its run log and stamp cache are read by the deploy gate and stamp_gate.py."
+links = [
+  { to = "tools/hosts/deploy/ci_pass.py", label = "run log of the commit's full pass" },
+  { to = "tools/check.sh", label = "runs in CI" },
+  { to = "tools/ci/light_checks.sh", label = "Light checks job" },
+  { to = "tools/ci/stamp_gate.py", label = "decide, record-skips" },
+  { to = "tools/ci/docs_checks.sh", label = "Quick docs checks job" },
+  { to = "tools/ci/watch_jmri_pr.sh", label = "watch-jmri-pr workflow" },
+  { to = "tools/agent/land.py", label = "check runs and main's push run" },
+]
+
+[[node]]
+id = "tools/audit/check_stamps.py"
+label = "check_stamps.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/check_stamps.py"
+desc = "Traced stamps of check.sh's jobs: a job whose recorded reads are unchanged since its last pass is skipped."
+links = [
+  { to = "tools/check.sh", label = "current, record" },
+  { to = "ext:check-stamps", label = "writes" },
+  { to = "tools/ci/changed_kind.py", label = "imports (stamp declarations)" },
+  { to = "tools/ci/docs_unit_tests.py", label = "imports (stamp declarations)" },
+]
+
+[[node]]
+id = "tools/audit/stamps_cache.py"
+label = "stamps_cache.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/stamps_cache.py"
+desc = "check_stamps.py's shared ground: the walk of a pattern set, the file-hash cache and the Checker."
+links = [
+  { to = "tools/audit/check_stamps.py", label = "re-exported" },
+  { to = "tools/audit/stamps_audit.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/audit/stamps_audit.py"
+label = "stamps_audit.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/stamps_audit.py"
+desc = "check_stamps.py's audits: the CHECK_AUDIT folder's reads and the declaration audit of the step-manifest jobs."
+links = [
+  { to = "tools/audit/check_stamps.py", label = "re-exported" },
+]
+
+[[node]]
+id = "tools/audit/stamps_tables.py"
+label = "stamps_tables.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/stamps_tables.py"
+desc = "check_stamps.py's declaration tables: what each unit job kind and test reads, and the masters the data checks' tests read."
+links = [
+  { to = "tools/audit/check_stamps.py", label = "re-exported" },
+]
+
+[[node]]
+id = "tools/audit/traced.py"
+label = "traced.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/traced.py"
+desc = "Traced stamps' shared half: records what a step's Python processes read; used by panel_stamps.py and check_stamps.py."
+links = [
+  { to = "tools/schematic/panel_stamps.py", label = "imports" },
+  { to = "tools/audit/check_stamps.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/audit/traced_read.py"
+label = "traced_read.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/traced_read.py"
+desc = "traced.py's reading half: parses a trace log, makes the read set and the stamp, and compares a stamp with the checkout."
+links = [
+  { to = "tools/audit/traced.py", label = "re-exported" },
+]
+
+[[node]]
+id = "tools/audit/trace_hook/sitecustomize.py"
+label = "sitecustomize.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/trace_hook/sitecustomize.py"
+desc = "Starts traced.py's hook in a Python process when HART_TRACE_LOG is set, then the next sitecustomize."
+links = [
+  { to = "tools/audit/traced.py", label = "starts the hook" },
+]
+
+[[node]]
+id = "tools/audit/trace_hook/hook_chain.py"
+label = "hook_chain.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/trace_hook/hook_chain.py"
+desc = "Runs the next sitecustomize on sys.path after the trace hook or the stamp-audit hook, which would hide it."
+links = [
+  { to = "tools/audit/trace_hook/sitecustomize.py", label = "loaded by path" },
+  { to = "tools/audit/stamp_audit/sitecustomize.py", label = "loaded by path" },
+]
+
+[[node]]
+id = "tools/audit/stamp_audit/sitecustomize.py"
+label = "sitecustomize.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/stamp_audit/sitecustomize.py"
+desc = "Logs the repo files a Python process opens or lists, for check_stamps.py's trace audit (CHECK_AUDIT)."
+links = [
+  { to = "tools/audit/check_stamps.py", label = "trace audit log" },
+]
+
+[[node]]
+id = "tools/audit/portal_inputs.py"
+label = "portal_inputs.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/portal_inputs.py"
+desc = "Says whether this checkout changes anything the public site build reads; check.sh skips the portal build check when not."
+links = [
+  { to = "tools/check.sh", label = "portal build skip" },
+]
+
+[[node]]
+id = "tools/ci/changed_kind.py"
+label = "changed_kind.py"
+kind = "generator"
+status = "live"
+path = "tools/ci/changed_kind.py"
+desc = "Says whether a change needs the full checks, the light checks (docs, or data that only static checks read, from checks.toml, the stamp declarations and this map) or only the quick docs checks (CI, check.sh and make pr-kind)."
+links = [
+  { to = "tools/check.sh", label = "docs, light or full" },
+  { to = "tools/ci/light_checks.sh", label = "--jobs" },
+]
+
+[[node]]
+id = "tools/ci/docs_checks.sh"
+label = "docs_checks.sh"
+kind = "generator"
+status = "live"
+path = "tools/ci/docs_checks.sh"
+desc = "The quick docs checks: the docs_only steps of checks.toml, run in CI and by check.sh's docs-only path."
+links = [
+  { to = "tools/check.sh", label = "docs-only path" },
+  { to = "tools/ci/light_checks.sh", label = "quick docs checks" },
+]
+
+[[node]]
+id = "tools/ci/light_checks.sh"
+label = "light_checks.sh"
+kind = "generator"
+status = "live"
+path = "tools/ci/light_checks.sh"
+desc = "The light checks: make static's jobs and the static jobs that read the changed files (through check.sh), then the quick docs checks; run in CI and by check.sh's light path."
+links = [
+  { to = "tools/check.sh", label = "light path" },
+]
+
+[[node]]
+id = "tools/ci/stamp_gate.py"
+label = "stamp_gate.py"
+kind = "generator"
+status = "live"
+path = "tools/ci/stamp_gate.py"
+desc = "Decides whether a PR's CI run may skip the check.sh jobs main's last full pass covered; writes and reads the stamps manifest."
+links = [
+  { to = "tools/check.sh", label = "jobs CI may skip" },
+]
+
+[[node]]
+id = "tools/ci/job_summary.py"
+label = "job_summary.py"
+kind = "generator"
+status = "live"
+path = "tools/ci/job_summary.py"
+desc = "In GitHub Actions: writes check.sh's job table (failed first, totals, wall time) to the run's step summary and one error annotation per failed job."
+
+[[node]]
+id = "tools/ci/shards.py"
+label = "shards.py"
+kind = "generator"
+status = "live"
+path = "tools/ci/shards.py"
+desc = "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results and check stamps for the check job."
+links = [
+  { to = "tools/check.sh", label = "shard's jobs (CHECK_SHARD)" },
+]
+
+[[node]]
+id = "tools/ci/shard_weights.tsv"
+label = "shard_weights.tsv"
+kind = "structured"
+status = "live"
+path = "tools/ci/shard_weights.tsv"
+desc = "check.sh job seconds measured on one GitHub runner; shards.py balances the CI shards by them."
+links = [
+  { to = "tools/ci/shards.py", label = "job seconds" },
+]
+
+[[node]]
+id = "tools/ci/watch_jmri_pr.sh"
+label = "watch_jmri_pr.sh"
+kind = "generator"
+status = "live"
+path = "tools/ci/watch_jmri_pr.sh"
+desc = "GitHub Actions job: watches JMRI/JMRI#16004 and #16003 and comments on a tracking issue when something is new."
+
+[[node]]
+id = "tools/pipeline/manifest_base.py"
+label = "manifest_base.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/manifest_base.py"
+desc = "What both step manifests are read and checked with: ManifestError, Edge, Repo, the glob and path rules."
+links = [
+  { to = "tools/pipeline/manifest.py", label = "re-exported" },
+  { to = "tools/pipeline/manifest_checks.py", label = "imports" },
+  { to = "tools/pipeline/manifest_panels.py", label = "imports" },
+  { to = "tools/pipeline/manifest_jobs.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/pipeline/manifest_checks.py"
+label = "manifest_checks.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/manifest_checks.py"
+desc = "checks.toml's fields, Step and loader, and check.sh's jobs lines."
+links = [
+  { to = "tools/pipeline/manifest.py", label = "re-exported" },
+]
+
+[[node]]
+id = "tools/pipeline/manifest_jobs.py"
+label = "manifest_jobs.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/manifest_jobs.py"
+desc = "What check_stamps.py reads of checks.toml per job: stamp keys and the trace audit's declarations."
+links = [
+  { to = "tools/pipeline/manifest.py", label = "re-exported" },
+]
+
+[[node]]
+id = "tools/pipeline/manifest_panels.py"
+label = "manifest_panels.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/manifest_panels.py"
+desc = "panels.toml's fields, PanelStep, loaders, the order rule and build_panels.sh's lines."
+links = [
+  { to = "tools/pipeline/manifest.py", label = "re-exported" },
+]
+
+[[node]]
+id = "tools/pipeline/step_timings.sh"
+label = "step_timings.sh"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/step_timings.sh"
+desc = "Sourced by check.sh and build_panels.sh: appends one line per step run (seconds, ok/failed/skipped, cold/warm) to the local step-timings log; a log it cannot write fails nothing."
+links = [
+  { to = "tools/check.sh", label = "sourced" },
+  { to = "tools/schematic/build_panels.sh", label = "sourced" },
+  { to = "ext:step-timings", label = "appends" },
+]
+
+[[node]]
+id = "ext:step-timings"
+label = ".cache/hart/step-timings.tsv (local)"
+kind = "output"
+status = "live"
+path = ""
+desc = "The local step-timings log in the shared cache (gitignored): one line per make panels or check.sh step run."
+links = [
+  { to = "tools/pipeline/timings.py", label = "reads" },
+]
+
+[[node]]
+id = "tools/pipeline/timings.py"
+label = "timings.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/timings.py"
+desc = "make timings: summarizes the step-timings log into timings.json (median warm and cold seconds, skip rate, last run per step); --check fails on a step the manifests no longer name."
+links = [
+  { to = "docs/pipeline-map/timings.json", label = "make timings" },
+]
+
+[[node]]
+id = "docs/pipeline-map/timings.json"
+label = "timings.json"
+kind = "output"
+status = "live"
+path = "docs/pipeline-map/timings.json"
+desc = "Step timings for the pipeline map: per step, runs, median warm and cold seconds, skip rate and last run day; step names and numbers only. Written by make timings."
+
+[[node]]
+id = "tools/ctc_history/film_cats.py"
+label = "film_cats.py"
+kind = "generator"
+status = "live"
+path = "tools/ctc_history/film_cats.py"
+desc = "Builds the CATS Dispatcher Panel evolution video from dated screenshots (films.py cats)."
+links = [
+  { to = "docs/ctc/history", label = "video" },
+]
+
+[[node]]
+id = "tools/ctc_history/film_ctc.py"
+label = "film_ctc.py"
+kind = "generator"
+status = "live"
+path = "tools/ctc_history/film_ctc.py"
+desc = "Builds the USS CTC panel evolution video and GIF from history screenshots (films.py ctc)."
+links = [
+  { to = "docs/ctc/history", label = "video" },
+]
+
+[[node]]
+id = "tools/ctc_history/film_le.py"
+label = "film_le.py"
+kind = "generator"
+status = "live"
+path = "tools/ctc_history/film_le.py"
+desc = "Builds the Layout Editor panel evolution video from le_panel_*.png (films.py le)."
+links = [
+  { to = "docs/ctc/history", label = "video" },
+]
+
+[[node]]
+id = "tools/ctc_history/film_common.py"
+label = "film_common.py"
+kind = "generator"
+status = "live"
+path = "tools/ctc_history/film_common.py"
+desc = "The films' shared font loader, ffmpeg concat list and ffmpeg runner; FfmpegError carries ffmpeg's stderr."
+links = [
+  { to = "tools/ctc_history/film_ctc.py", label = "shared helpers" },
+  { to = "tools/ctc_history/film_cats.py", label = "shared helpers" },
+  { to = "tools/ctc_history/film_le.py", label = "shared helpers" },
+]
+
+[[node]]
+id = "tools/ci/docs_unit_tests.py"
+label = "docs_unit_tests.py"
+kind = "generator"
+status = "live"
+path = "tools/ci/docs_unit_tests.py"
+desc = "Lists the unit tests a docs-only change runs, from check_stamps.py's declarations of what reads docs/ or wiki/; docs_checks.sh runs them."
+links = [
+  { to = "tools/ci/docs_checks.sh", label = "unit test lines" },
+]
+
+[[node]]
+id = ".claude/skills/dashboard/sampler.sh"
+label = "dashboard sampler.sh"
+kind = "generator"
+status = "live"
+path = ".claude/skills/dashboard/sampler.sh"
+desc = "Live-dashboard sampler: every 2 minutes one JSON line with Mac and Windows load, remote runs, Claude sessions and agents, for the coordinator's dashboard (dashboard skill)."
+links = [
+  { to = "tools/env/load_env.sh" },
+]
+
+[[node]]
+id = "tools/ci/data_tests.py"
+label = "data_tests.py"
+kind = "generator"
+status = "live"
+path = "tools/ci/data_tests.py"
+desc = "Runs the unit tests that read the structured data files a change touches (by this map's readers and the tests that name the file), so make ready stops on a pinned count before the push."
+links = [
+  { to = "tools/agent/ready.py", label = "data tests step" },
+]
+
+[[link]]
+from = "tools/audit/check_agent_docs.py"
+to = "tools/ops/agent_docs_map.py"
+label = "references()"
+
+[[link]]
+from = "tools/ops/build_pipeline_map.py"
+to = "www/scripts/site_views.py"
+label = "site_page(): library/pipeline-map.html"

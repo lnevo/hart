@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """pipeline_map_coverage.py
 
-Fail when the repo runs a script, or keeps a generated output, that docs/pipeline-map/pipeline_map.json does not know,
-so the map agents query (tools/ops/pipeline_query.py) cannot fall behind without a check saying so.
+Warn when the repo runs a script, or keeps a generated output, that the pipeline map (derived from
+tools/pipeline/map/ and the generated lanes) does not know, so the map agents query (tools/ops/pipeline_query.py)
+cannot fall behind without a line saying so. A gap is a warning, not a failure (ADR-037, 2026-11-29 amendment): a
+file in no box only makes tools/ci/changed_kind.py choose the full checks. An entry file that calls a file that is
+gone, or a graph that cannot be derived, still fails (exit 1).
 
-    python3 tools/ops/pipeline_map_coverage.py          exit 1 and name each file the map lacks
+    python3 tools/ops/pipeline_map_coverage.py          name each file the map lacks, as warnings (exit 0)
+    python3 tools/ops/pipeline_map_coverage.py --strict exit 1 on such a file too
     python3 tools/ops/pipeline_map_coverage.py --list   also print every file the scan found and what covers it
 
 What must be in the map:
@@ -449,6 +453,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[2])
     ap.add_argument("--graph", type=Path, default=BUILD.GRAPH)
     ap.add_argument("--list", action="store_true", help="also print every file the scan found and what covers it")
+    ap.add_argument("--strict", action="store_true", help="exit 1 on a file the map does not cover, not only warn")
     args = ap.parse_args(argv)
     listing: list[str] | None = [] if args.list else None
     try:
@@ -459,10 +464,11 @@ def main(argv: list[str] | None = None) -> int:
     for line in listing or []:
         print(line)
     if problems:
-        print(f"pipeline map coverage: {len(problems)} problem(s)", file=sys.stderr)
+        print(f"pipeline map coverage: warning: {len(problems)} file(s) or entries the map does not cover; "
+              f"declare them in tools/pipeline/map/<lane>.toml", file=sys.stderr)
         for p in problems:
             print(f"  {p}", file=sys.stderr)
-        return 1
+        return 1 if args.strict else 0
     return 0
 
 

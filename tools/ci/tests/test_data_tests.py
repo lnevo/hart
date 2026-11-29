@@ -43,7 +43,7 @@ class Runs(unittest.TestCase):
         real = DT.tests_for
         with mock.patch.object(DT, "changed_files", return_value=changed), \
                 mock.patch.object(DT, "git_lines", return_value=list(TEXTS)), \
-                mock.patch.object(DT.json, "loads", return_value=GRAPH), \
+                mock.patch.object(DT, "load_graph", return_value=GRAPH), \
                 mock.patch.object(DT, "tests_for", lambda d, g, t: real(d, g, t, read=read)), redirect_stdout(out):
             code = DT.main(["--git"], run=run)
         return code, out.getvalue()
@@ -160,7 +160,7 @@ class OpsVenv(unittest.TestCase):
 
         with mock.patch.object(DT, "changed_files", return_value=["ops/hart-ops/data/cars.csv"]), \
                 mock.patch.object(DT, "git_lines", return_value=["ops/hart-ops/tests/test_cars.py"]), \
-                mock.patch.object(DT.json, "loads", return_value=graph), \
+                mock.patch.object(DT, "load_graph", return_value=graph), \
                 mock.patch.object(DT, "tests_for", return_value=["ops/hart-ops/tests/test_cars.py"]), \
                 mock.patch.object(DT, "main_checkout", return_value=Path("/main")), redirect_stdout(io.StringIO()):
             self.assertEqual(DT.main(["--git"], run=run), 0)

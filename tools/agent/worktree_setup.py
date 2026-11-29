@@ -27,7 +27,7 @@ def build_status_page(path: Path) -> bool:
     return True
 
 
-MERGE_DRIVERS = "tools/ops/merge_pipeline_map.py"  # sets the repo's git merge drivers (--install)
+MERGE_DRIVERS = "tools/ops/merge_drivers.py"  # sets the repo's git merge drivers (--install)
 
 
 def install_merge_drivers(path: Path) -> bool:

@@ -5,7 +5,6 @@ example path lists, on the real declarations and on stand-ins, and light_checks.
 from __future__ import annotations
 
 import importlib.util
-import json
 import os
 import re
 import shutil
@@ -409,14 +408,6 @@ class DocsUnitTests(unittest.TestCase):
 
 # ---- changed_kind.py on example path lists, and the light path (light_checks.sh)
 
-MAP = changed_kind.MAP
-# The Start menu's labels shortened and two presets added, nothing else in the map
-START_MENU_PRESETS = [
-    {"label": "Schematic", "focus": "docs/ops/schematic-system-draft.svg", "up": 3, "down": 1},
-    {"label": "Layout Editor", "focus": "tools/schematic/build_layout_le.py", "up": 1, "down": 2},
-    {"label": "tables.xml", "focus": "jmri/layouts/hart/output/tables.xml", "up": 2, "down": 1},
-]
-
 
 class Kinds(unittest.TestCase):
     def test_docs_only(self):
@@ -454,8 +445,8 @@ class Kinds(unittest.TestCase):
         self.assertEqual("full: .claude/commands/done.md is under .claude/, where every file is code, JMRI or CATS "
                          "data, or agent rules", v.line)
 
-    def test_pipeline_map_is_full_without_a_base_to_compare(self):
-        self.assertEqual(kind_of([MAP]), "full")
+    def test_the_map_declarations_and_its_folder_are_full(self):
+        self.assertEqual(kind_of(["tools/pipeline/map/layout.toml"]), "full")
         self.assertEqual(kind_of(["docs/pipeline-map/x.md"]), "full")
 
     def test_python_is_full(self):
@@ -593,120 +584,51 @@ def _glob(path: str, pattern: str) -> bool:
 
 
 class PipelineMap(unittest.TestCase):
-    """The map is light when only its presets change, compared with the base copy in git."""
+    """The map is derived at run time from tools/pipeline/map/ (ADR-037, 2026-11-29 amendment): its declarations are
+    full, but for the Start presets alone, which are light with the map check; agent docs stay docs, since no
+    committed lane changes beside them."""
 
-    def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.repo = Path(tmp.name)
-        git(self.repo, "init", "-q", "-b", "main")
-        git(self.repo, "config", "user.email", "test@example.invalid")
-        git(self.repo, "config", "user.name", "test")
-        self.map = self.repo / MAP
-        self.map.parent.mkdir(parents=True)
-        shutil.copy(ROOT / MAP, self.map)
-        git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-qm", "base")
-        self.graph = json.loads(self.map.read_text(encoding="utf-8"))
-        self.d = changed_kind.load_declarations()
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.d = changed_kind.load_declarations()
 
-    def edit(self, **changes) -> changed_kind.Verdict:
-        self.map.write_text(json.dumps({**self.graph, **changes}, indent=1), encoding="utf-8")
-        return changed_kind.verdict([MAP], root=self.repo, compare="HEAD", load=lambda _r: self.d)
+    def verdict(self, *paths: str) -> changed_kind.Verdict:
+        return changed_kind.verdict(list(paths), load=lambda _r: self.d)
 
     def test_start_menu_presets_only_is_light_and_runs_the_map_check(self) -> None:
-        v = self.edit(presets=START_MENU_PRESETS + self.graph["presets"][1:])
+        v = self.verdict(changed_kind.PRESETS)
         self.assertEqual("light", v.kind, v.why)
         self.assertIn("pipeline-map", v.jobs)
         self.assertEqual(self.d.static, v.jobs[:len(self.d.static)])
+        self.assertIn(changed_kind.PRESETS, v.why)
 
-    def test_a_box_label_or_any_other_key_is_full(self) -> None:
-        nodes = [dict(n) for n in self.graph["nodes"]]
-        nodes[0]["label"] = "renamed"
-        for changes, key in (({"nodes": nodes}, "'nodes'"), ({"updated": "2099-01-01"}, "'updated'"),
-                             ({"presets": [], "edges": []}, "'edges'")):
-            with self.subTest(key):
-                v = self.edit(**changes)
-                self.assertEqual("full", v.kind)
-                self.assertIn(f"it changes {key}", v.why)
+    def test_presets_with_docs_are_light_and_with_code_full(self) -> None:
+        self.assertEqual("light", self.verdict(changed_kind.PRESETS, "wiki/a.md").kind)
+        self.assertEqual("full: tools/x.py is code or configuration (.py)",
+                         self.verdict(changed_kind.PRESETS, "tools/x.py").line)
 
-    def test_a_map_whose_keys_do_not_change_is_full(self) -> None:
-        # the same JSON, laid out another way: not a presets change, so not the light case
-        v = self.edit()
-        self.assertNotEqual((ROOT / MAP).read_text(encoding="utf-8"), self.map.read_text(encoding="utf-8"))
+    def test_a_lane_or_the_lanes_file_is_full(self) -> None:
+        for p in ("tools/pipeline/map/layout.toml", "tools/pipeline/map/domains.toml"):
+            with self.subTest(p):
+                self.assertEqual(f"full: {p} is code or configuration (.toml)", self.verdict(p).line)
+
+    def test_an_agent_doc_edit_alone_is_docs(self) -> None:
+        self.assertEqual("docs", self.verdict(".claude/skills/coordinate/SKILL.md", "AGENTS.md").kind)
+
+    def test_a_data_file_a_generator_writes_is_full_and_names_the_writer(self) -> None:
+        v = self.verdict("www/data/crew.json")
         self.assertEqual("full", v.kind)
-        self.assertIn("its keys are the base's, presets included", v.why)
+        self.assertIn("is written by", v.why)
 
-    def test_map_change(self) -> None:
-        lane = {"id": "s", "gen": "agent-docs"}
-        base = json.dumps({"nodes": [{"id": "a"}, lane], "presets": [1]})
-        change = changed_kind.map_change
-        self.assertEqual("light", change(base, json.dumps({"nodes": [{"id": "a"}, lane], "presets": [2]})))
-        self.assertEqual("light", change(base, json.dumps({"nodes": [{"id": "a"}], "presets": [2]})))
-        self.assertEqual("docs", change(base, json.dumps({"nodes": [{"id": "a"}, {**lane, "desc": "d"}],
-                                                          "presets": [1]})))
-        self.assertIn("its keys are the base's", change(base, base))
-        self.assertIn("it changes 'nodes'", change(base, json.dumps({"presets": [1]})))
-        # an entry that leaves the lane, or joins it, changes the rest of the map
-        self.assertIn("it changes 'nodes'", change(base, json.dumps({"nodes": [{"id": "a", "gen": "agent-docs"},
-                                                                               lane], "presets": [1]})))
-        self.assertEqual("the map is gone", change(base, None))
-        self.assertEqual("a copy of the map is not a JSON object", change("[]", base))
+    def test_a_data_file_in_no_box_is_full(self) -> None:
+        v = self.verdict("nowhere/new.csv")
+        self.assertEqual(f"full: nowhere/new.csv is in no box of {changed_kind.MAP}, so whether a build writes it "
+                         f"is unknown", v.line)
 
-    def regenerated(self, rel: str, text: str) -> dict:
-        """The map as make map writes it after `rel` is edited to `text`: the real agent-doc lane generator, reading
-        the edited file and the rest from this checkout."""
-        gen = changed_kind.AGENT_LANE
-        assert gen == AGENT_DOCS_MAP.GEN
-        real = AGENT_DOCS_MAP._read_file
-        graph = AGENT_DOCS_MAP.regenerate(json.loads(json.dumps(self.graph)),
-                                          read=lambda r: text if r == rel else real(r))
-        self.map.write_text(json.dumps(graph, indent=1), encoding="utf-8")
-        target = self.repo / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return graph
-
-    def test_a_skill_front_matter_edit_and_its_regenerated_map_are_docs(self) -> None:
-        rel = ".claude/skills/deploy/SKILL.md"
-        text = (ROOT / rel).read_text(encoding="utf-8").replace("description: Use when", "description: Use whenever", 1)
-        graph = self.regenerated(rel, text)
-        self.assertNotEqual(graph["nodes"], self.graph["nodes"], "the edit changes the agent-doc lane")
-        v = changed_kind.verdict([rel, MAP], root=self.repo, compare="HEAD", load=lambda _r: self.d)
-        self.assertEqual("docs: 2 changed paths, Markdown docs and the pipeline map's agent-doc lane", v.line)
-        # the same with the map's Start presets changed too: light, with the map check
-        self.map.write_text(json.dumps({**graph, "presets": START_MENU_PRESETS + self.graph["presets"][1:]}),
-                            encoding="utf-8")
-        v = changed_kind.verdict([rel, MAP], root=self.repo, compare="HEAD", load=lambda _r: self.d)
-        self.assertEqual("light", v.kind, v.why)
-        self.assertIn("pipeline-map", v.jobs)
-
-    def test_an_agent_doc_edit_with_any_other_map_change_is_full(self) -> None:
-        rel = ".claude/skills/deploy/SKILL.md"
-        text = (ROOT / rel).read_text(encoding="utf-8").replace("description: Use when", "description: Use whenever", 1)
-        graph = self.regenerated(rel, text)
-        hand = next(i for i, n in enumerate(graph["nodes"]) if n.get("gen") is None)
-        nodes = [dict(n) for n in graph["nodes"]]
-        nodes[hand]["label"] = "renamed"
-        for changes, key in (({"nodes": nodes}, "'nodes'"), ({"updated": "2099-01-01"}, "'updated'"),
-                             ({"edges": [e for e in graph["edges"] if e.get("gen") == "agent-docs"]}, "'edges'")):
-            with self.subTest(key):
-                self.map.write_text(json.dumps({**graph, **changes}), encoding="utf-8")
-                v = changed_kind.verdict([rel, MAP], root=self.repo, compare="HEAD", load=lambda _r: self.d)
-                self.assertEqual("full", v.kind)
-                self.assertIn(f"it changes {key}", v.why)
-        # the map's lane change beside a path that is not docs stays full on that path
-        self.map.write_text(json.dumps(graph), encoding="utf-8")
-        v = changed_kind.verdict([rel, MAP, "tools/x.py"], root=self.repo, compare="HEAD", load=lambda _r: self.d)
-        self.assertEqual("full: tools/x.py is code or configuration (.py)", v.line)
-
-    def test_no_base_copy_or_bad_json_is_full(self) -> None:
-        self.assertIn("no base copy", changed_kind.verdict([MAP], root=self.repo, compare=None,
-                                                           load=lambda _r: self.d).why)
-        self.map.write_text("{", encoding="utf-8")
-        v = changed_kind.verdict([MAP], root=self.repo, compare="HEAD", load=lambda _r: self.d)
-        self.assertEqual("full", v.kind)
-        self.assertIn("not JSON", v.why)
+    def test_the_old_graph_file_is_full(self) -> None:
+        """A branch from before the amendment that still edits it gets the full checks (and the map check's
+        refusal of a tracked copy)."""
+        self.assertEqual("full", self.verdict("docs/pipeline-map/pipeline_map.json").kind)
 
 
 class LightCli(unittest.TestCase):

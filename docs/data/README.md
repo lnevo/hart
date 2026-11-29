@@ -49,4 +49,4 @@ text and the tables the owner kept because no other file re-uses them. Tables th
 Chartiers stations of `www/play/road-engine.js` ST, `pir.js` POINTS and `warrant.js`' form choices
 (`www/scripts/tests/play_through_test.js`).
 
-Which script writes or reads a given file is in `docs/pipeline-map/pipeline_map.json`. The rule is in [ADR-039](../../wiki/decisions/ADR-039-data-masters-in-git.md).
+Which script writes or reads a given file is in the pipeline map: `python3 tools/ops/pipeline_query.py node <path>`. The rule is in [ADR-039](../../wiki/decisions/ADR-039-data-masters-in-git.md).

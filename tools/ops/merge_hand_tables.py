@@ -5,7 +5,7 @@ The git merge driver for tools/audit/hand_tables.csv: a three-way merge by (file
 
     merge_hand_tables.py BASE OURS THEIRS [PATH]          merge the rows into OURS (git passes %O %A %B %P)
 
-tools/ops/merge_pipeline_map.py --install sets it in git config (make wt and the session-start hook run it). Each side
+tools/ops/merge_drivers.py --install sets it in git config (make wt and the session-start hook run it). Each side
 is read with hartlib.hand_tables.read_listed; a side the loader refuses (a row listed twice) is not merged by key.
 
 Per (file, table), what one side left alone takes the other's row, and an add or a delete on one side is kept. A row

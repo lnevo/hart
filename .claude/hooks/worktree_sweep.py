@@ -7,7 +7,7 @@ on GitHub is caught at the next session start. The sweep also covers the worktre
 (agent/* branches only). The sweep runs under TIMEOUT (keep it below the hook's own 60 s in
 .claude/settings.json); no removal starts and no submodule is looked at after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
 backlog waits for the next sweep, or `make wt-sweep`, instead of being cut off mid-delete. At session start it
-also sets the pipeline map's git merge drivers (tools/ops/merge_pipeline_map.py --install, silent once set; a
+also sets the repo's git merge drivers (tools/ops/merge_drivers.py --install, silent once set; a
 failure is shown in the session context), starts the build of wiki/STATUS.md in the session's checkout and the
 project's beside the sweep (tools/ops/status_counts.py --quiet, under STATUS_TIMEOUT; ADR-038: the page is gitignored,
 so readers by path find it; a problem with the entries is one line), and starts tools/ops/orient.py --short (open claims and worktrees in
@@ -339,18 +339,18 @@ def memory_line(folder: Path) -> list[str]:
 
 
 def merge_drivers(project: str) -> list[str]:
-    """Set the repo's git merge drivers (tools/ops/merge_pipeline_map.py --install; git config is shared by every
+    """Set the repo's git merge drivers (tools/ops/merge_drivers.py --install; git config is shared by every
     worktree, so a no-op once set). Return the lines to show: what it changed, or why it failed; none when set."""
-    script = Path(project) / "tools" / "ops" / "merge_pipeline_map.py"
+    script = Path(project) / "tools" / "ops" / "merge_drivers.py"
     if not script.exists():  # a checkout from before the driver: nothing to set
         return []
     try:
         done = subprocess.run([sys.executable, str(script), "--install", "--repo", project],
                               capture_output=True, text=True, timeout=DRIVER_TIMEOUT)
     except (OSError, subprocess.SubprocessError) as err:
-        return [f"Merge drivers not set ({err}); run python3 tools/ops/merge_pipeline_map.py --install"]
+        return [f"Merge drivers not set ({err}); run python3 tools/ops/merge_drivers.py --install"]
     if done.returncode != 0:
-        return [f"Merge drivers not set: {done.stderr.strip()}; run python3 tools/ops/merge_pipeline_map.py --install"]
+        return [f"Merge drivers not set: {done.stderr.strip()}; run python3 tools/ops/merge_drivers.py --install"]
     return ["Merge drivers:", *done.stdout.splitlines()] if done.stdout.strip() else []
 
 

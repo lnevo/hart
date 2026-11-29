@@ -1,0 +1,36 @@
+# The map's lanes, top to bottom: each lane's boxes are declared in tools/pipeline/map/<id>.toml.
+
+[[domain]]
+id = "layout"
+label = "Layout control: schematic, tables.xml, panels, CATS"
+color = "#2563eb"
+
+[[domain]]
+id = "wiring"
+label = "Wiring, LCOS and MQTT"
+color = "#0d9488"
+
+[[domain]]
+id = "ops"
+label = "Operations: cars, cards, STS, Operations Pro, roster"
+color = "#d97706"
+
+[[domain]]
+id = "website"
+label = "Website (www.hartrailroad.com)"
+color = "#7c3aed"
+
+[[domain]]
+id = "extras"
+label = "Docs, checks, benchwork and media"
+color = "#64748b"
+
+[[domain]]
+id = "hosts"
+label = "Deploy, hosts and runtime"
+color = "#dc2626"
+
+[[domain]]
+id = "agents"
+label = "Agent docs: instructions, skills, agents, indexes"
+color = "#be185d"
