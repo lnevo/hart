@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths  # noqa: E402
+from hartlib import operations, paths  # noqa: E402
 ROOT = paths.REPO_ROOT
 sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
 import locos  # noqa: E402  (cats_engine: the CATS form of a roster_id)
@@ -36,22 +36,18 @@ class TrainsError(ValueError):
 
 
 def build(master: Path = MASTER) -> str:
-    """The text of the CATS train list built from the master. TrainsError on a missing column or a bad on_desks."""
-    with master.open(newline="", encoding="utf-8") as fh:
-        reader = csv.DictReader(fh)
-        missing = [c for c in (*COLUMNS, "on_desks") if c not in (reader.fieldnames or ())]
-        if missing:
-            raise TrainsError(f"build_hart_trains: {master} has no column {', '.join(missing)}")
-        rows = list(reader)
-    bad = [row["train_symbol"] for row in rows if row["on_desks"] not in ("yes", "no")]
-    if bad:
-        raise TrainsError(f"build_hart_trains: on_desks must be yes or no: {', '.join(bad)}")
-    rows = [row for row in rows if row["on_desks"] == "yes"]
+    """The text of the CATS train list built from the master (hartlib.operations.read_trains). TrainsError on a
+    master the reader stops on: a missing column, a bad on_desks."""
+    try:
+        trains = operations.read_trains(master, need=("engine", "font", "runs_job"))
+    except operations.OpsDataError as exc:
+        raise TrainsError(f"build_hart_trains: {exc}") from exc
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
     writer.writerow(COLUMNS)
-    for row in rows:
-        writer.writerow([locos.cats_engine(row[c]) if c == "engine" else row[c] for c in COLUMNS])
+    for t in trains.values():
+        if t.on_desks:
+            writer.writerow([t.name, t.symbol, locos.cats_engine(t.engine), t.font, t.runs_job, t.notes])
     return buf.getvalue()
 
 

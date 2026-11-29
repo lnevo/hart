@@ -15,8 +15,8 @@ writes, these files:
 The archive pages (www/crew/maps/archive/) and the archive fields of each map in crew.json (`revision`,
 `effective`) describe the earlier hand-drawn sheets and come from the crew master unchanged.
 
-tools/schematic/publish_draft.py calls it after it publishes, and in its --check. crew_master imports nothing from
-hartlib (its callers pass the title block's values in), so importing it here makes no cycle; it is ops code and stays
+tools/schematic/publish_draft.py calls it after it publishes, and in its --check. crew_master imports only
+hartlib.operations from hartlib (its callers pass the title block's values in), so importing it here makes no cycle; it is ops code and stays
 in ops/hart-ops/publications, loaded from there when planned() runs.
 """
 from __future__ import annotations

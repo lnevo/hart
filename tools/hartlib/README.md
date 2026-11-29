@@ -472,7 +472,10 @@ industry_id and line (era, owner, text, source and verified flag), and
 It also reads the train master `trains.csv`: `read_trains(path)` gives `{train_symbol: Train}` in file order (`name`,
 `road`, `card_number`, `on_desks`), stopping with `OpsDataError` on an empty or repeated symbol, a bad `on_desks`, a
 train on the desks with no `road_name` and a `card_number` given twice. `train_cards.py` takes each card's road and
-number from it.
+number from it. A `Train` also holds `engine`, `font`, `runs_job`, `opspro_name` and `notes` ("" when the header has
+none); `read_trains(path, need=("engine", ...))` stops when the header lacks a column the caller needs
+(`cats/scripts/build_hart_trains.py`). `read_industry_sheet` gives each industry's `name`, `public_name`, `slug` and
+`blurb` too (`crew_master.py`).
 
 It also reads the car master, the card queues and the STS masters of `ops/hart-ops/data/`, each to the
 `.columns.csv` beside it (the column lists, the required columns and the types; `test_ops_masters.py` holds them to
@@ -483,6 +486,8 @@ it), stopping with `OpsDataError` naming the file and line:
 | `read_cars(path)` | `image_metadata.csv` | the `Car` rows in file order; numbers typed, blank is `None` |
 | `read_car_queue(path)` | `car_queue.csv` | the `QueueItem` rows in file order (a car may be queued again once printed) |
 | `read_loco_queue(path)` | `loco_queue.csv` | `{roster_id: QueueItem}` |
+| `read_locos(path)` | `locos.csv` | `{roster_id: Loco}`; every cell text (a new loco's row fills in over the intake, so only a blank or repeated `roster_id` stops) |
+| `read_car_rows(path)` | `image_metadata.csv` | the rows as text, stripped, after `read_cars`' rules; `queue_row(item, cols)` gives a queue row as text |
 | `read_sts_stations(path)` | `sts_stations.csv` | `{name: StsStation}` |
 | `read_sts_locations(path)` | `sts_locations.csv` | `{code: StsLocation}` |
 | `read_sts_shipments(path)` | `sts_shipments.csv` | `{code: StsShipment}`; a blank load or unload time is `None` |

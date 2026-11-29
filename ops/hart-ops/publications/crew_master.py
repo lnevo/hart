@@ -9,24 +9,28 @@ TT-23 timetable, the spot sheet, EQ-01 and the station map text. Two kinds of re
   sheet's industry names and anchors from ops/hart-ops/data/industries.csv, a job's `site_note` (a sentence only the
   site prints) and the yardmaster and dispatcher rules appended to their summaries, each industry's history, traffic
   and spots and each interchange yard's suppliers and customers from industry_facts (rulings 7 and 8 of 2026-11-28), each lineup row's route put before its action, and the schematic's revision and date
-  from the title block, which the caller passes in (hartlib.map_revision.fields), so this module imports nothing from
-  hartlib and hartlib.map_revision can import it.
+  from the title block, which the caller passes in (hartlib.map_revision.fields). The masters come through
+  hartlib.operations only, which imports no hartlib.map_revision, so hartlib.map_revision can import this module.
 - the rebuild_*.py docx scripts read the jobs, colors and timetable through the functions below. A `docx` object in
   the master holds what only the printed sheet uses (a photo) or wording the sheet prints differently from the site
   (a crew job's intro, engine line or steps, a sequence row's action, EQ-01's lead items); each such wording is an open
   owner question. Colors and the timetable have none: the sheet prints the site's words.
 
-Standard library only, so the site build and the checks import it without python-docx.
+Standard library and hartlib only, so the site build and the checks import it without python-docx.
 """
 from __future__ import annotations
 
 import csv
+import dataclasses
+import errno
 import json
+import os
 import re
 from pathlib import Path
 from typing import NamedTuple
 
-import industry_facts   # a sibling module: its folder is on sys.path for every caller
+import industry_facts   # a sibling module: its folder is on sys.path for every caller; it puts hartlib there too
+from hartlib import operations
 
 PUB = Path(__file__).resolve().parent
 REPO = PUB.parents[2]
@@ -38,9 +42,12 @@ def load(path: Path = MASTER) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def read_industries(path: Path = INDUSTRIES) -> dict[str, dict[str, str]]:
-    with Path(path).open(newline="", encoding="utf-8") as fh:
-        return {row["industry_id"]: row for row in csv.DictReader(fh)}
+def read_industries(path: Path = INDUSTRIES) -> dict[str, dict]:
+    """{industry_id: its industries.csv fields} through hartlib.operations.read_industry_sheet. A missing file raises
+    FileNotFoundError, as build() says."""
+    if not Path(path).is_file():
+        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(path))
+    return {i.industry_id: dataclasses.asdict(i) for i in operations.read_industry_sheet(Path(path))}
 
 
 def job(master: dict, job_id: str) -> dict:
@@ -142,7 +149,7 @@ NOTE = ("Built from ops/hart-ops/data/crew.json, industries.csv, industry_histor
         "ops/hart-ops/publications/build_crew_json.py (ADR-039). Edit those, then rebuild; never edit this file.")
 
 
-def site_view(master: dict, industries: dict[str, dict[str, str]], schematic: tuple[str, str]) -> dict:
+def site_view(master: dict, industries: dict[str, dict], schematic: tuple[str, str]) -> dict:
     """The content of www/data/crew.json. schematic is (revision, effective) from the title block."""
     m = _drop_docx(master)
     out: dict = {"_note": NOTE}
@@ -188,7 +195,7 @@ def build(schematic: tuple[str, str], master: Path | None = None, industries: Pa
         raise ValueError(f"{_rel(master)}: not JSON ({e})") from e
     try:
         ind = read_industries(industries)
-    except (KeyError, csv.Error) as e:
+    except (KeyError, csv.Error, operations.OpsDataError) as e:
         raise ValueError(f"{_rel(industries)}: unreadable ({type(e).__name__}: {e})") from e
     bad = problems(m, ind)
     if bad:
