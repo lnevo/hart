@@ -16,17 +16,19 @@ Test the error paths. Check your whole diff against these five before reporting.
 
 Single tests while iterating; `make static` (about 20 s) before `make ready`, which runs the gates ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./tools/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); every new script or file in an output folder gets a map box through `make map` (pipeline-map-coverage); Python files stay under their size limit (py-sizes); plain writing (ai-speak, public-text).
 
-**Remote run budget** (owner, 2026-11-25, "Do we need to run so many?" after six runs in one stage). One full `make remote CMD="./tools/check.sh"` per PR; a second only to confirm a fix or to prove a skip change (the same commit twice). No `FULL=1` unless no other run ran every job. Stop a superseded run instead of letting it finish. The box has 2 slots shared by every session, and CI runs `check.sh` anyway. Put this budget in every brief that may run `make remote`.
+**Remote run budget** (owner, 2026-11-25, "Do we need to run so many?" after six runs in one stage). One full `make remote CMD="./tools/check.sh"` per PR; a second only to confirm a fix or to prove a skip change (the same commit twice). No `FULL=1` unless no other run ran every job. Stop a superseded run instead of letting it finish. Put this budget in every brief that may run `make remote`.
 
-**Keep the whole log** (owner, 2026-11-25, "let's not have a remote run not leave us details"). Save the output of `make remote`, a full `check.sh` and `make panels` to a file (`> <scratchpad>/<lane>-remote.log 2>&1`), then grep it for `--- .* FAILED` and `ALL PASSED`; never keep only the tail. Name the log path in the report. A run that kept 6 lines left the failing job unknown and the 20-minute run was repeated. `make remote` also saves its own copy (`docs/pipeline-map/checks-and-remote.md`).
+**Keep the whole log** (owner, 2026-11-25, "let's not have a remote run not leave us details"). Save the output of `make remote`, a full `check.sh` and `make panels` to a file (`> <scratchpad>/<lane>-remote.log 2>&1`), then grep it for `--- .* FAILED` and `ALL PASSED`; never keep only the tail. Name the log path in the report. `make remote` also saves its own copy (`docs/pipeline-map/checks-and-remote.md`).
 
 ## Run budget
 
-A subagent stops at its turn limit, `maxTurns` in its `.claude/agents/*.md` frontmatter (30 to 80); `tools/agent/friction.py` counts the "stopped at its N-turn limit" stops. Each brief estimates the lane's tool calls; a lane expected to pass about 70% of its agent's limit is split in two. The lane runs `make ready` at the end of each stage, so a stop loses one stage at most, and reports at about 90% of its limit with what is left, not at the limit.
+A subagent stops at its turn limit, `maxTurns` in its `.claude/agents/*.md` frontmatter (30 to 80); Each brief estimates the lane's tool calls; a lane expected to pass about 70% of its agent's limit is split in two. The lane runs `make ready` at the end of each stage, so a stop loses one stage at most, and reports at about 90% of its limit with what is left, not at the limit.
+
+A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-11-28).
 
 ## Review (code only)
 
-After `make ready` opens the PR, run `/code-review medium` (high for the code `/done` step 3 names) on it, send each finding through `finding-verifier`, fix what it confirms with a test each, and ship every fix in one more `make ready` run, since every push restarts the ~7-minute GitHub check. List the findings and what you did with each in the report.
+After `make ready` opens the PR, run `/code-review medium` (high for the code `/done` step 3 names) on it, send each finding through `finding-verifier`, fix what it confirms with a test each, and ship every fix in one more `make ready` run; never push to a PR waiting in the queue, since every push restarts its check. List the findings and what you did with each in the report.
 
 ## Traps every code brief names
 
