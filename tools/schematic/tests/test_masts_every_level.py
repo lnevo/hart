@@ -81,8 +81,8 @@ MAIN_UPPER_VISIBLE = (
     ("110L", "two-low", 2, "109", "Track 105-109", "OS Switch 109", "west"),
     ("112L", "two-low", 2, "111", "Track 101-111", "OS Switch 111", "west"),
     ("118L", "two-low", 2, "117", "Track 115-117", "OS Switch 117", "west"),
-    ("120RA", "two-searchlight", 2, "119", "Track 119-123", "OS Switch 119", "east"),
-    ("120RB", "two-searchlight", 2, "119", "Track 119-121", "OS Switch 119", "east"),
+    ("120RA", "two-searchlight", 2, "119", "Track 119-123", "OS Switch 119a", "east"),
+    ("120RB", "two-searchlight", 2, "119", "Track 119-121", "OS Switch 119b", "east"),
     ("124LA", "two-searchlight", 2, "123", "Track 119-123", "OS Switch 123", "west"),
     ("124LB", "two-searchlight", 2, "123", "Track 121-123", "OS Switch 123", "west"),
     ("126RA", "two-searchlight", 2, "125", "Track 125-127", "OS Switch 125", "east"),
@@ -96,18 +96,18 @@ MAIN_UPPER_VISIBLE = (
     ("202R", "two-low", 2, "201", "Track 201-205", "OS Switch 201", "east"),
     ("204RA", "two-searchlight", 2, "203", "Track 203-211", "OS Switch 203", "east"),
     ("204RB", "two-low", 2, "203", "Track 203-207", "OS Switch 203", "east"),
-    ("212LA", "one-searchlight", 1, "211", "Track 203-211", "OS Switch 211", "west"),
-    ("212LB", "two-low", 2, "211", "Track 207-211", "OS Switch 211", "west"),
-    ("212RA", "one-searchlight", 1, "211", "Track 211-217 1", "OS Switch 211", "east"),
-    ("212RB", "two-searchlight", 2, "211", "Track 211-217 2", "OS Switch 211", "east"),
-    ("218LA", "one-searchlight", 1, "217", "Track 211-217 1", "OS Switch 217", "west"),
-    ("218LB", "two-searchlight", 2, "217", "Track 211-217 2", "OS Switch 217", "west"),
-    ("218RA", "one-searchlight", 1, "217", "Track 217-221", "OS Switch 217", "east"),
-    ("218RB", "two-searchlight", 2, "217", "Track 217-219", "OS Switch 217", "east"),
+    ("212LA", "one-searchlight", 1, "211", "Track 203-211", "OS Switch 211b", "west"),
+    ("212LB", "two-low", 2, "211", "Track 207-211", "OS Switch 211a", "west"),
+    ("212RA", "one-searchlight", 1, "211", "Track 211-217 1", "OS Switch 211a", "east"),
+    ("212RB", "two-searchlight", 2, "211", "Track 211-217 2", "OS Switch 211b", "east"),
+    ("218LA", "one-searchlight", 1, "217", "Track 211-217 1", "OS Switch 217b", "west"),
+    ("218LB", "two-searchlight", 2, "217", "Track 211-217 2", "OS Switch 217a", "west"),
+    ("218RA", "one-searchlight", 1, "217", "Track 217-221", "OS Switch 217a", "east"),
+    ("218RB", "two-searchlight", 2, "217", "Track 217-219", "OS Switch 217b", "east"),
     ("220R", "two-searchlight", 2, "219", "Track 217-219", "OS Switch 219", "east"),
-    ("222LA", "one-searchlight", 1, "221", "Track 217-221", "OS Switch 221", "west"),
-    ("222LB", "two-searchlight", 2, "221", "Track 221-223", "OS Switch 221", "west"),
-    ("222R", "two-searchlight", 2, "221", "Track 127-221", "OS Switch 221", "east"),
+    ("222LA", "one-searchlight", 1, "221", "Track 217-221", "OS Switch 221b", "west"),
+    ("222LB", "two-searchlight", 2, "221", "Track 221-223", "OS Switch 221a", "west"),
+    ("222R", "two-searchlight", 2, "221", "Track 127-221", "OS Switch 221b", "east"),
     ("224LA", "one-searchlight", 1, "223", "Track 223-225 1", "OS Switch 223", "west"),
     ("224LB", "one-searchlight", 1, "223", "Track 223-225 2", "OS Switch 223", "west"),
     ("224R", "two-searchlight", 2, "223", "Track 221-223", "OS Switch 223", "east"),
@@ -292,7 +292,11 @@ class RuleOutput(RepoReadOnly, unittest.TestCase):
                 m["protects"] or f"OS Switch {m['switch']}", m["dir"]) for m in self.planned["home"]]
         got += [(m["name"], "one-searchlight", 1, "", m["facing"], m["protects"], m["dir"])
                 for m in self.planned["intermediates"]]
-        self.assertEqual(sorted(got), sorted(MAIN_UPPER_VISIBLE))
+        # the rule names a crossover half's switch; build_masts finds the half's own OS block from the mast's ID
+        # (test_masts_file), so here a half block (block_overrides.csv crossover_half) reads as its switch's
+        halves = set(bdm.half_blocks().values())
+        want = [r[:5] + (f"OS Switch {r[3]}" if r[5] in halves else r[5], r[6]) for r in MAIN_UPPER_VISIBLE]
+        self.assertEqual(sorted(got), sorted(want))
 
     def test_main_and_upper_virtual(self):
         got = [(m["name"], "", m["facing"], "", m["dir"]) for m in self.planned["virtual"]]

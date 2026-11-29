@@ -128,8 +128,9 @@ class Output(unittest.TestCase):
         cp_sw = [s for c in BD.load_cps() for s in c.switches]
         local = [row.switch for row in R.read_local_switches(BD.SWITCHES)]
         dx = {"225"}                            # the double crossover: an OS block and a detector per corner
+        halves = {label[:-1] for _level, label in BD.half_blocks()}     # a single crossover: an OS block per half
         for s in cp_sw + local:
-            os = [f"{s}{c}" for c in "abcd"] if s in dx else [s]
+            os = [f"{s}{c}" for c in "abcd"] if s in dx else [f"{s}a", f"{s}b"] if s in halves else [s]
             kinds = sorted(x["layer"] for x in have if x["user_name"] in
                            [f"Switch {s}", f"DCC Switch {s}", f"FB Switch {s} N", f"FB Switch {s} R"]
                            + [f"OS Switch {o}" for o in os] + [f"BS Switch {o}" for o in os])
