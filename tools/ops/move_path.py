@@ -3,7 +3,7 @@
 
     python3 tools/ops/move_path.py OLD NEW              show what would change; change nothing
     python3 tools/ops/move_path.py OLD NEW --apply      move it (git mv) and rewrite the references
-        [--include-history]   also rewrite archive/ and wiki/STATUS_LOG.md (they keep the old name by default)
+        [--include-history]   also rewrite archive/ (it keeps the old name by default)
         [--no-rebuild]        skip rebuilding the docs index and the pipeline-map pages afterwards
 
 OLD and NEW are paths from the repo root. OLD is a tracked file or a folder of tracked files; NEW must not exist.
@@ -37,7 +37,6 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 from hartlib import files  # noqa: E402
 
 HISTORY_PREFIXES = ("archive/",)
-HISTORY_FILES = ("wiki/STATUS_LOG.md",)
 LINK_SUFFIXES = (".md", ".html", ".htm")
 MAX_BYTES = 4 * 1024 * 1024
 # a markdown link target, or an HTML href/src value
@@ -106,7 +105,7 @@ def plan_moves(root: Path, old: str, new: str, files: list[str]) -> dict[str, st
 
 
 def is_history(path: str) -> bool:
-    return path.startswith(HISTORY_PREFIXES) or path in HISTORY_FILES
+    return path.startswith(HISTORY_PREFIXES)
 
 
 def read_text(path: Path) -> str | None:
@@ -300,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("old")
     ap.add_argument("new")
     ap.add_argument("--apply", action="store_true", help="move it and write the edits")
-    ap.add_argument("--include-history", action="store_true", help="also rewrite archive/ and wiki/STATUS_LOG.md")
+    ap.add_argument("--include-history", action="store_true", help="also rewrite archive/")
     ap.add_argument("--no-rebuild", action="store_true", help="skip the docs index and pipeline-map rebuild")
     args = ap.parse_args(argv)
     try:

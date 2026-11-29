@@ -5,7 +5,7 @@ is too long or grew, or a doc repeats the `make land` steps.
 Covers the files agents load first, so a move or retirement cannot leave them
 stale. Checks relative Markdown links and backticked paths under a known root.
 A second rule keeps wiki/ and AGENTS.md tables readable: a table cell over MAX_CELL_WORDS words fails, naming file,
-line and count (wiki/STATUS_LOG.md and wiki/archive/ hold history and are exempt). Long detail goes in a section
+line and count (wiki/archive/ holds history and is exempt). Long detail goes in a section
 below the table, linked from the cell.
 A third rule caps the root AGENTS.md, which every session loads whole: over MAX_ROOT_LINES lines or MAX_ROOT_WORDS
 words fails. Detail goes in a skill, /done, or the AGENTS.md of the folder it applies to.
@@ -76,7 +76,6 @@ LAND_WINDOW = 3                   # consecutive prose lines read together for th
 LAND_FENCE_LINE = re.compile(r"(?:^|[\s;&|])make land(?![-\w])")
 CELL_GLOBS = ("wiki/**/*.md", "AGENTS.md")
 SCAN_GLOBS = (*PATTERNS, CELL_GLOBS[0])         # CELL_GLOBS' AGENTS.md is one of PATTERNS' **/AGENTS.md
-CELL_EXEMPT_FILES = ("wiki/STATUS_LOG.md",)
 CELL_EXEMPT_DIRS = ("wiki/archive/",)
 FENCE = re.compile(r"^\s*(?P<run>`{3,}(?=[^`]*$)|~{3,})(?P<info>.*)$")   # a backtick fence has no backtick after it
 BR = re.compile(r"<br\s*/?>", re.I)
@@ -300,7 +299,7 @@ def cell_files() -> list[str]:
 
 def is_cell_exempt(rel: str) -> bool:
     norm = posixpath.normpath(rel)      # repo paths use /; os.path would turn them into \ on Windows
-    return norm in CELL_EXEMPT_FILES or norm.startswith(CELL_EXEMPT_DIRS)
+    return norm.startswith(CELL_EXEMPT_DIRS)
 
 
 def long_cells(rel: str, text: str | None = None) -> list[str]:

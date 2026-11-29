@@ -185,7 +185,7 @@ class LandDocFilesTest(unittest.TestCase):
     def test_scope(self) -> None:
         files = [DOCS.LAND_HOME, ".claude/skills/coordinate/SKILL.md", ".claude/hooks/guard.py",
                  ".cursor/rules/close-out.mdc", "AGENTS.md", "jmri/AGENTS.md", "wiki/projects/p.md",
-                 "wiki/STATUS_LOG.md", "wiki/archive/old.md", "docs/note.md"]
+                 "archive/history/wiki/STATUS_LOG.md", "wiki/archive/old.md", "docs/note.md"]
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         for rel in files:
             path = self.root / rel

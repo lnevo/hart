@@ -123,14 +123,11 @@ class FrontMatterTest(unittest.TestCase):
 
 FILES = {
     "AGENTS.md": "Read [home](wiki/home.md). Agents: `panel-tracer`. `/done` closes. [`x` skill](.claude/skills/x/SKILL.md)",
-    "wiki/home.md": "Back to [AGENTS](../AGENTS.md); projects in [p](projects/a.md); status `wiki/STATUS.md`",
+    "wiki/home.md": "Back to [AGENTS](../AGENTS.md); projects in [p](projects/a.md); docs `docs/INDEX.md`",
     "wiki/AGENTS_GIT.md": "See `AGENTS.md`.",
-    "wiki/STATUS_LOG.md": "old",
-    "wiki/not-pending.md": "[s](STATUS.md)",
-    "wiki/STATUS.md": "[log](STATUS_LOG.md) [np](not-pending.md) [git](AGENTS_GIT.md)",
+    "wiki/not-pending.md": "[h](home.md) [git](AGENTS_GIT.md)",
     "wiki/decisions/README.md": "[h](../home.md)", "wiki/pipelines/README.md": "[h](../home.md)",
     "wiki/projects/a.md": "[d](../decisions/README.md) [pl](../pipelines/README.md)",
-    "wiki/status/now/a.md": "**A:** see [log](../../STATUS_LOG.md)",
     ".cursor/rules/r.mdc": "[a](../../AGENTS.md)",
     ".claude/skills/x/SKILL.md": "---\ndescription: Use for x.\n---\n",
     ".claude/agents/panel-tracer.md": "---\ndescription: Traces.\n---\n",
@@ -164,7 +161,7 @@ class RegenerateTest(unittest.TestCase):
                      ("AGENTS.md", ".claude/agents/panel-tracer.md", "points to"),   # backticked subagent name
                      ("AGENTS.md", ".claude/commands/done.md", "points to"),         # backticked /command
                      ("wiki/home.md", "wiki/projects", "points to"),                 # into a folder box
-                     ("wiki/home.md", "wiki/STATUS.md", "points to"),                # a hand-kept box
+                     ("wiki/home.md", "docs/INDEX.md", "points to"),                 # a hand-kept box
                      ("wiki/projects", "wiki/decisions", "points to"),
                      (".cursor", GEN.CHECKER, "check"), ("AGENTS.md", GEN.CHECKER, "check")):
             self.assertIn(want, links)
@@ -174,7 +171,7 @@ class RegenerateTest(unittest.TestCase):
     def test_regenerate_replaces_only_generated_parts(self) -> None:
         hand_edge = {"from": "docs/INDEX.md", "to": GEN.CHECKER, "label": "hand"}
         first = regen(edges=[hand_edge])
-        stale_nodes = [n for n in first["nodes"] if n["id"] != "wiki/STATUS_LOG.md"]
+        stale_nodes = [n for n in first["nodes"] if n["id"] != "wiki/not-pending.md"]
         stale_edges = [e for e in first["edges"] if e.get("gen")][1:] + [hand_edge]
         again = regen(nodes=stale_nodes, edges=stale_edges)
         self.assertEqual(again["nodes"], first["nodes"])
@@ -202,7 +199,7 @@ class RegenerateTest(unittest.TestCase):
 
 class IgnoredBoxTest(unittest.TestCase):
     def test_an_ignored_box_is_not_read_and_an_untracked_one_is(self) -> None:
-        """wiki/STATUS.md is built and gitignored (ADR-038): a link target only. A doc box not yet committed still
+        """A built, gitignored page (wiki/STATUS.md here) is a link target only. A doc box not yet committed still
         adds its links."""
         files = {"AGENTS.md": "[n](wiki/new.md) [s](wiki/STATUS.md)", "wiki/new.md": "[g](AGENTS_GIT.md)",
                  "wiki/STATUS.md": "[g](AGENTS_GIT.md)", "wiki/AGENTS_GIT.md": ""}

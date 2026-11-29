@@ -2,6 +2,8 @@
 
 Construction records for the layout benchwork: helix, main level, staging level and the 3D-printed station maps.
 
+Build state: the helix is complete; the main level resumes after Thanksgiving.
+
 | Folder | What it holds | State |
 |--------|---------------|-------|
 | `helix/` | Neville Island helix: fabrication plan PDF, half-lap screw template, `stl/` fixtures, the design handoff and `HART_Neville_Helix_BUILD_STATUS.md` (the living status file, which wins on conflict) | Current; design handoff is rationale only |

@@ -1,31 +1,10 @@
-"""The steps `make wt` runs in a new worktree that need nothing from git: the status page and the merge
-drivers. tools/agent/worktrees.py imports both and calls them from `new`."""
+"""The step `make wt` runs in a new worktree that needs nothing from git: the merge drivers.
+tools/agent/worktrees.py imports it and calls it from `new`."""
 from __future__ import annotations
 
 import subprocess
 import sys
 from pathlib import Path
-
-STATUS_PAGE = "tools/ops/status_counts.py"  # builds the gitignored wiki/STATUS.md from wiki/status/ (ADR-038)
-
-
-def build_status_page(path: Path) -> bool:
-    """Build wiki/STATUS.md in the new worktree from its own STATUS_PAGE, so readers by path find it there too. A
-    checkout from before ADR-038 has no folder to build from. Warn on stderr and return False when it fails."""
-    script = path / STATUS_PAGE
-    if not (path / "wiki/status").is_dir() or not script.is_file():
-        return True
-    try:
-        done = subprocess.run([sys.executable, str(script), "--quiet"], cwd=path, capture_output=True, text=True,
-                              timeout=60)
-    except (OSError, subprocess.SubprocessError) as err:
-        print(f"warning: wiki/STATUS.md not built ({err}); run make status", file=sys.stderr)
-        return False
-    if done.returncode != 0:
-        print(f"warning: wiki/STATUS.md: {(done.stdout + done.stderr).strip()}; run make status", file=sys.stderr)
-        return False
-    return True
-
 
 MERGE_DRIVERS = "tools/ops/merge_drivers.py"  # sets the repo's git merge drivers (--install)
 

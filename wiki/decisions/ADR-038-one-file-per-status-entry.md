@@ -1,6 +1,6 @@
 # ADR-038 — One file per STATUS entry
 
-- **Status:** Accepted
+- **Status:** Superseded 2026-11-29 (amendment below)
 - **Date:** 2026-11-25
 - **Deciders:** lnevo
 - **Amends:** ADR-036, point 4 (`wiki/STATUS.md` leaves the committed list)
@@ -11,7 +11,7 @@
 
 The file has also grown past its own rule ("one or two sentences"). It is 3,719 words in 79 bold entries, and four entries run over 600 characters.
 
-`wiki/STATUS_LOG.md` does not have the problem. It is append-only, so the union merge is correct for it.
+`archive/history/wiki/STATUS_LOG.md` does not have the problem. It is append-only, so the union merge is correct for it.
 
 ## Decision
 
@@ -29,3 +29,13 @@ The file has also grown past its own rule ("one or two sentences"). It is 3,719 
 - On GitHub there is no single STATUS page any more, only the folder. A reader who wants one page runs `make status`, or a later step adds the page to the website build.
 - The Counts line stops causing churn: it is computed when the page is built, not committed.
 - 6 of the 85 entries are over 60 words today (4 in Current state, 1 in Owed, 1 in Future goals). The migration PR shortens them and moves their detail to the linked pages first, in its own commit.
+
+## Amendment 2026-11-29: superseded, no status layer
+
+The owner folded the status layers into one (2026-11-29). In November 478 commits touched `wiki/STATUS.md`, `wiki/status/` or the log, and most entries restated an ADR or a docs page, so the same fact was kept twice and drifted.
+
+- `wiki/status/` and its build (`tools/ops/status_counts.py`, `make status`, the session-start hook's build, `make wt`'s build and the `status-counts` check) are gone. An entry whose fact was already in its linked ADR or doc was dropped; a fact that lived nowhere else moved to the page it belongs on.
+- Open work is one short list in `wiki/home.md`, next to the active projects, each line linking its page. `wiki/not-pending.md` stays.
+- The log moved to `archive/history/wiki/STATUS_LOG.md` and lost its union merge driver; history is `git log` and the PRs.
+- The Counts line (masts, SML pairs and dispatcher trains, computed from `tables.xml` and traininfo) goes: nothing else read it.
+- A decision goes in its ADR; work in its project page and the open-work list (`.claude/commands/done.md`, step 1).

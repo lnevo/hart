@@ -18,7 +18,7 @@ The plan lists one line per roster entry: CREATE (the CS-105 has no train for th
 
 ## How it works
 
-- The roster is read on the Pi, from JMRI's own roster index and locomotive files. The Pi roster is the master copy; the Mac and Windows copies are refreshed from it.
+- The roster is read on the Pi, from JMRI's own roster index and locomotive files. The repo roster `jmri/layouts/hart/roster/` is the master since 2026-11-26 (17 locomotives, ADR-039 amendment), and the deploy installs it on the Pi. Re-run the sync after label changes. CSX 2121 leads an LCC consist with CSX 2738.
 - Each roster entry maps to a CS-105 virtual train node. Short address n is node `06.01.00.00.00.nn`; long address n is `06.01.00.00.(C0+high).low`. JMRI uses the same mapping.
 - A missing train is created with the OpenLCB Train Search Protocol: an Identify Producer message for event `09.00.99.FF` + the address digits + flags Allocate, Exact, Address-only, DCC and (for long addresses) Force-long. The CS-105 answers by creating the train node.
 - Labels are written through the train node's configuration (CDI), the same fields JMRI's DecoderPro menu "File > Export > Roster entry to TCS CS-105" writes: `Train.User Description`, and for F1 to F28 `Train.Functions(n).Display`, `Momentary` and `Description` (n = function number minus one; F0 is the headlight). A label JMRI knows as an icon (Bell, Horn, Dimmer and so on) becomes the icon code; any other text is sent as plain text.

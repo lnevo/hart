@@ -11,7 +11,7 @@ The main and upper levels are in JMRI and on the CATS desks before their plant i
 
 ## Decision
 
-Every main and upper turnout, block sensor, signal head and mast in JMRI is an internal device named from what it is (owner, 2026-11-17, [status entry](../status/current/main-and-upper-devices-are-virtual.md), "Main and upper devices are virtual").
+Every main and upper turnout, block sensor, signal head and mast in JMRI is an internal device named from what it is (owner, 2026-11-17).
 
 **Names**
 - Turnout: `IT:HART:C3:<switch number>`.
@@ -39,7 +39,7 @@ Every main and upper turnout, block sensor, signal head and mast in JMRI is an i
 
 - The physical plant for both levels is not reviewed, and no device has been swapped in.
 - The user names and control point names are placeholders until the owner names the levels.
-- Occupancy detection for these levels (35 detectors, main line only, in `STATUS.md`) is not installed.
+- Occupancy detection for these levels (35 detectors, main line only, in [`docs/wiring/README.md`](../../docs/wiring/README.md)) is not installed.
 
 **Amended by ADR-033, naming-layers step 7 (2026-11-25):** a main or upper device takes the owner's name from its field row, as staging's do; its virtual JMRI name stays the generated one (`hartlib.level_devices`), the device's identity.
 

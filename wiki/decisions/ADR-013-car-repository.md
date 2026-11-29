@@ -19,5 +19,6 @@ Operations Pro, STS and hart-ops held different cars and fields, because not eve
 
 ## Consequences
 
+- Counts (2026-11-29): 99 cars in the repository and in the Operations roster on every host, 28 of them with no photo yet and unplaced. STS has 80, without those 28 or HART 1776.
 - Differences between the tools are reported by `bin/cars compare`. Resolving them is later work.
 - Out-of-service flags reach STS and Operations Pro (ADR-015). Other corrections to existing cars do not yet.

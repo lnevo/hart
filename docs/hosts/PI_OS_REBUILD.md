@@ -23,7 +23,8 @@ Bookworm is one release behind. Raspberry Pi OS moved to Debian 13 (trixie) in O
 
 ## How the card differs from Steve's setup
 
-- **Network:** the Pi isn't a hotspot. It joins the house Wi-Fi by DHCP and gets 10.0.0.150. The `RPi-JMRI` hotspot profile is still there but doesn't connect on its own.
+- **Network:** the Pi isn't a hotspot. It joins the house Wi-Fi by DHCP and gets 10.0.0.150. The `RPi-JMRI` hotspot profile is still there but doesn't connect on its own. The Pi runs Mosquitto: its own profile and the LCOS bridge (the Nano on its USB, the `lcos-bridge` service) reach it at `127.0.0.1`, Windows and the Mac at 10.0.0.150. LCOS MASTER stays on Windows (COM7); Windows is not the broker.
+- **Throttle Wi-Fi:** a GL.iNet MT300 router broadcasts the `RPi-JMRI` SSID, announces `RPi-JMRI.local` to throttles and forwards JMRI web 12080, WiThrottle 12090 and STS 8980 to the Pi. Do not share the Mac's internet over Ethernet into it.
 - **PanelPro:** it starts with the fixed `TCS_MQTT` profile, launched by the deploy scripts (`pi_start_panelpro.sh`), not at login and not through AutoIdentify.
 - **These exist only on this card, not in the repo:**
   - the Wi-Fi watchdog in `/usr/local/sbin`

@@ -16,7 +16,7 @@ The order was set by the owner on 2026-11-27: PR A (ADR-041: the baseline sweep 
 1. **`strict` goes off after PR A and PR B** (owner). `check` stays required on the PR's head.
 2. **A PR merges once `check` passes on its head** and, beside other sessions, the queue holder gives go. It does not merge `main` in again because main moved.
 3. **Merge `main` in only when GitHub shows a conflict**, or when the PR's last `check` run is older than the latest change on main to a file the PR touches.
-4. **Files with merge drivers merge locally only.** The union merge (`tools/audit/py_sizes.csv`, `wiki/STATUS_LOG.md`, `docs/INDEX.md`) and the hand-tables driver (`tools/audit/hand_tables.csv`) run in a local `git merge origin/main`, never in GitHub's merge button, update-branch or the web conflict editor. A PR that touches one of them merges main locally and pushes. `.gitattributes` holds the full list.
+4. **Files with merge drivers merge locally only.** The union merge (`tools/audit/py_sizes.csv`, `docs/INDEX.md`; `archive/history/wiki/STATUS_LOG.md` until 2026-11-29) and the hand-tables driver (`tools/audit/hand_tables.csv`) run in a local `git merge origin/main`, never in GitHub's merge button, update-branch or the web conflict editor. A PR that touches one of them merges main locally and pushes. `.gitattributes` holds the full list.
 5. **Whoever merged watches main's push run** of `check.yml` for the merge commit and reports how it ended. A red run falls under the Main red rule in `.claude/skills/coordinate/merging.md`.
 
 ### Deploys (owner rulings, 2026-11-27)

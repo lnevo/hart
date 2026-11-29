@@ -164,9 +164,8 @@ class ErrorTest(unittest.TestCase):
 
 
 class ExemptTest(unittest.TestCase):
-    def test_status_log_and_archive_are_exempt(self) -> None:
+    def test_archive_is_exempt(self) -> None:
         text = f"{HEAD}| a | {LONG} |\n"
-        self.assertEqual(problems(text, "wiki/STATUS_LOG.md"), [])
         self.assertEqual(problems(text, "wiki/archive/old.md"), [])
         self.assertEqual(problems(text, "wiki/archive/sub/old.md"), [])
 
@@ -174,12 +173,11 @@ class ExemptTest(unittest.TestCase):
         text = f"{HEAD}| a | {LONG} |\n"
         self.assertEqual(problems(text, "./wiki/archive/old.md"), [])
         self.assertEqual(problems(text, "wiki/pipelines/../archive/old.md"), [])
-        self.assertEqual(problems(text, "wiki/./STATUS_LOG.md"), [])
 
     def test_exemption_keeps_forward_slashes_on_windows(self) -> None:
         import ntpath
         with mock.patch("os.path", ntpath):
-            self.assertTrue(DOCS.is_cell_exempt("wiki/./STATUS_LOG.md"))
+            self.assertTrue(DOCS.is_cell_exempt("wiki/./archive/old.md"))
             self.assertTrue(DOCS.is_cell_exempt("wiki/archive/old.md"))
 
     def test_lookalike_names_are_not_exempt(self) -> None:
@@ -197,7 +195,6 @@ class RepoTest(unittest.TestCase):
         files = DOCS.cell_files()
         self.assertIn("AGENTS.md", files)
         self.assertIn("wiki/home.md", files)
-        self.assertNotIn("wiki/STATUS_LOG.md", files)
         self.assertFalse([f for f in files if f.startswith("wiki/archive/")])
         self.assertTrue(all(f.endswith(".md") for f in files))
 

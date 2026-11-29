@@ -88,7 +88,6 @@
  "tools/audit/tests/test_stamp_gate.py": 25,
  "tools/audit/tests/test_stamps_audit.py": 1,
  "tools/audit/tests/test_stamps_keys.py": 1,
- "tools/audit/tests/test_status_counts.py": 14,
  "tools/audit/tests/test_test_classes.py": 3,
  "tools/audit/tests/test_traced.py": 3,
  "tools/audit/tests/test_watch_discard.py": 3,

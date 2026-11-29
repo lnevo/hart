@@ -13,7 +13,7 @@
 ## JMRI pin
 
 Use **CATS 3.2** with **JMRI 4.24–5.16** ([downloads](http://cats4ctc.wikidot.com/main:downloads)).  
-HART runs JMRI **5.16**, the newest version 3.2 supports.
+HART runs JMRI **5.16**, the newest version 3.2 supports. JMRI 5.16 and CATS 3.2 run unpatched on all three hosts since 2026-10-31; compensate around them. JMRI Simple Server (port 2048) starts with each profile so CATS finds its operations server.
 
 ```bash
 ./tools/cats/fetch_cats_src.sh   # Bitbucket source → tools/cats/src-repo/ (gitignored)
