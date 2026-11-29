@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import run_twin  # noqa: E402
+import scenarios  # noqa: E402
 import twin_profile  # noqa: E402
 import twin_tables  # noqa: E402
 from twin_tables import TwinError, paths  # noqa: E402
@@ -434,6 +436,40 @@ class InterruptTest(unittest.TestCase):
             with self.session():
                 self.fail("the session must not start")
         self.assertIsNotNone(self.procs[-1].poll())
+
+    def test_a_signal_while_start_jmri_spawns_is_held_until_the_group_can_be_stopped(self) -> None:
+        import signal
+        before = signal.getsignal(signal.SIGINT)
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            def spawn_then_signal(*args: object, signum: int = signum) -> subprocess.Popen[bytes]:
+                proc = self.fake_jmri(*args)
+                os.kill(os.getpid(), signum)     # lands before start_jmri returns, so before self.proc is set
+                return proc
+            with self.patched(), mock.patch.object(run_twin, "start_jmri", side_effect=spawn_then_signal), \
+                    self.assertRaises(KeyboardInterrupt):
+                with self.session():
+                    self.fail("the session must not start")
+            self.assertIsNotNone(self.procs[-1].poll(), signum)
+        self.assertIs(signal.getsignal(signal.SIGINT), before)
+
+    def test_an_interrupted_run_writes_no_report_and_does_not_name_one(self) -> None:
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(scenarios, "run", side_effect=KeyboardInterrupt), \
+                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err):
+            code = scenarios.main(["--scratch", str(self.tmp / "run")])
+        self.assertEqual(code, 130)
+        self.assertNotIn("report", out.getvalue())
+        self.assertIn("no report written", err.getvalue())
+        self.assertFalse((self.tmp / "run" / "scenarios.txt").exists())
+
+    def test_a_finished_run_names_its_report(self) -> None:
+        out = io.StringIO()
+        with mock.patch.object(scenarios, "run", return_value=({}, [])), \
+                mock.patch.object(scenarios, "summary_text", return_value="summary\n"), \
+                mock.patch.object(sys, "stdout", out):
+            code = scenarios.main(["--scratch", str(self.tmp / "run")])
+        self.assertEqual(code, 0)
+        self.assertIn(f"scenarios: report {(self.tmp / 'run').resolve() / 'scenarios.txt'}", out.getvalue())
 
     def test_a_second_interrupt_during_the_stop_still_ends_the_group(self) -> None:
         proc = mock.Mock(pid=4321, returncode=None)

@@ -100,7 +100,7 @@ twin:  ## The signal twin's full scenario run, by hand only (about an hour, a tw
 	@dir="$$(bash -c 'source tools/hosts/profile_tables_guard.sh && hart_cache_dir "$$PWD" twin')/$$(date +%Y-%m-%d-%H%M%S)"; \
 	  echo "signal twin: run folder $$dir (about an hour; leave the twin's PanelPro window open while it runs)"; \
 	  python3 tools/signal_twin/scenarios.py --scratch "$$dir" --jmri gui; code=$$?; \
-	  echo "signal twin: report $$dir/scenarios.txt and scenarios.json, JMRI log $$dir/jmri.log"; exit $$code
+	  echo "signal twin: JMRI log $$dir/jmri.log (scenarios.py names the report when it wrote one)"; exit $$code
 
 docs-index:  ## Rebuild docs/INDEX.md
 	python3 tools/ops/build_docs_index.py

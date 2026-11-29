@@ -58,15 +58,15 @@ TRIGGERS = (
 )
 
 
-def reasons(paths: Iterable[str]) -> list[str]:
-    """The distinct reasons the changed ``paths`` trigger, in TRIGGERS order."""
-    found = {t.reason for p in paths for t in TRIGGERS if fnmatch.fnmatchcase(p, t.pattern)}
+def reasons(changed: Iterable[str]) -> list[str]:
+    """The distinct reasons the ``changed`` paths trigger, in TRIGGERS order."""
+    found = {t.reason for p in changed for t in TRIGGERS if fnmatch.fnmatchcase(p, t.pattern)}
     return [r for r in dict.fromkeys(t.reason for t in TRIGGERS) if r in found]
 
 
-def note(paths: Iterable[str]) -> str:
+def note(changed: Iterable[str]) -> str:
     """The one-line note, or "" when no path triggers."""
-    found = reasons(paths)
+    found = reasons(changed)
     if not found:
         return ""
     return (f"signal twin: this change touches {', '.join(found)}; run `make twin` (about an hour, on the Mac) "
@@ -80,14 +80,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--github", action="store_true", help="also a notice annotation and a job summary line")
     args = parser.parse_args(argv)
     if args.stdin:
-        paths = [line.strip() for line in sys.stdin if line.strip()]
+        changed = [line.strip() for line in sys.stdin if line.strip()]
     else:
         try:
-            paths = changed_files(ROOT, args.base)
+            changed = changed_files(ROOT, args.base)
         except ChangedFilesError as exc:
             print(f"signal twin: cannot tell what changed ({exc}); no twin note")
             return 0
-    line = note(paths)
+    line = note(changed)
     if line:
         print(line)
     if line and args.github:

@@ -441,6 +441,7 @@ class TwinSession:
         self.stop = ""
         self.start_to_ready_s = 0.0
         self.handlers: dict[int, Any] = {}
+        self.held = 0
 
     def __enter__(self) -> TwinSession:
         """From JMRI's start to the end of the ``with``, SIGTERM and SIGHUP raise KeyboardInterrupt as Ctrl-C does,
@@ -450,16 +451,25 @@ class TwinSession:
         self.root = ET.parse(self.twin.tables).getroot()
         self.names = Names(self.root)
         mast = self.names.system("signalmast", self.ready_mast)
-        self.handlers = {s: signal.signal(s, _interrupt) for s in STOP_SIGNALS}
+        # while start_jmri runs a stop signal (Ctrl-C too) is held: the new group must be in self.proc to be stopped
+        self.handlers = {s: signal.signal(s, self._hold) for s in (signal.SIGINT, *STOP_SIGNALS)}
         try:
             t0 = time.monotonic()
             self.proc = start_jmri(self.jmri_home, self.twin, self.scratch / "jmri.log", self.mode)
+            for s in STOP_SIGNALS:
+                signal.signal(s, _interrupt)
+            signal.signal(signal.SIGINT, self.handlers[signal.SIGINT])
+            if self.held:
+                raise KeyboardInterrupt(f"signal {self.held}")
             self.client = wait_ready(self.proc, self.port, mast, self.timeout, self.twin)
         except BaseException:
             self.__exit__(None, None, None)
             raise
         self.start_to_ready_s = round(time.monotonic() - t0, 1)
         return self
+
+    def _hold(self, signum: int, _frame: object) -> None:
+        self.held = signum
 
     def __exit__(self, kind: type[BaseException] | None, exc: BaseException | None,
                  tb: TracebackType | None) -> None:
