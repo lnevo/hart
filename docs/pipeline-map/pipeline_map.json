@@ -615,16 +615,6 @@
    "gen": "manifest"
   },
   {
-   "id": "tools/ops/status_counts.py",
-   "label": "status_counts.py",
-   "kind": "generator",
-   "status": "live",
-   "domain": "extras",
-   "desc": "Builds wiki/STATUS.md from the entry files in wiki/status/ and the Counts line from tables.xml masts/SML and dispatcher traininfo (make status, ADR-038); --check fails an entry over 60 words and builds the page in memory.",
-   "path": "tools/ops/status_counts.py",
-   "gen": "manifest"
-  },
-  {
    "id": "tools/promo/diverging_vo.json",
    "label": "diverging_vo.json",
    "kind": "structured",
@@ -677,16 +667,6 @@
    "domain": "extras",
    "desc": "Renders every committed version of the published schematic SVG from git history into frames (media/schematic-evolution) and an animated GIF; --site also writes the site film and poster into www/assets/behind/panel-evolution and the version count and dates on behind/panel-evolution.html; --check compares them with history.",
    "path": "tools/schematic/evolution.py"
-  },
-  {
-   "id": "wiki/STATUS.md",
-   "label": "wiki/STATUS.md",
-   "kind": "output",
-   "status": "live",
-   "domain": "agents",
-   "desc": "Project status page, built from the entry files in wiki/status/ by make status and the session-start hook, with the Counts line computed at build time; gitignored (ADR-038).",
-   "path": "wiki/STATUS.md",
-   "local": true
   },
   {
    "id": "cats/scripts/rewrite_button_icon_paths.py",
@@ -6228,15 +6208,6 @@
    "path": "tools/ops/screenshot.py"
   },
   {
-   "id": "archive/code/status-split/split_status.py",
-   "label": "split_status.py",
-   "kind": "generator",
-   "status": "live",
-   "domain": "agents",
-   "desc": "Splits a one-file wiki/STATUS.md into entry files under wiki/status/ (ADR-038) and checks the result.",
-   "path": "archive/code/status-split/split_status.py"
-  },
-  {
    "id": "tools/ops/agent_launch_count.py",
    "label": "agent_launch_count.py",
    "kind": "generator",
@@ -7148,16 +7119,6 @@
    "gen": "agent-docs"
   },
   {
-   "id": "wiki/STATUS_LOG.md",
-   "label": "wiki/STATUS_LOG.md",
-   "kind": "unstructured",
-   "status": "live",
-   "domain": "agents",
-   "desc": "History moved out of wiki/STATUS.md.",
-   "path": "wiki/STATUS_LOG.md",
-   "gen": "agent-docs"
-  },
-  {
    "id": "wiki/decisions",
    "label": "wiki/decisions/ (ADRs)",
    "kind": "unstructured",
@@ -7173,7 +7134,7 @@
    "kind": "unstructured",
    "status": "live",
    "domain": "agents",
-   "desc": "Wiki entry page: where decisions, status, pipelines and projects live.",
+   "desc": "Wiki entry page: where decisions, open work, pipelines and projects live.",
    "path": "wiki/home.md",
    "gen": "agent-docs"
   },
@@ -7205,16 +7166,6 @@
    "domain": "agents",
    "desc": "Project pages and hand-offs.",
    "path": "wiki/projects",
-   "gen": "agent-docs"
-  },
-  {
-   "id": "wiki/status",
-   "label": "wiki/status/",
-   "kind": "unstructured",
-   "status": "live",
-   "domain": "agents",
-   "desc": "The status entries, one file each (ADR-038); make status builds wiki/STATUS.md from them.",
-   "path": "wiki/status",
    "gen": "agent-docs"
   }
  ],
@@ -8364,11 +8315,6 @@
    "label": "templates, pick loco"
   },
   {
-   "from": "jmri/layouts/hart/dispatcher/traininfo",
-   "to": "tools/ops/status_counts.py",
-   "gen": "manifest"
-  },
-  {
    "from": "jmri/layouts/hart/operations",
    "to": "ops/hart-ops/card_pipeline/publish_gate.py",
    "label": "Pi equals repo"
@@ -8445,11 +8391,6 @@
   {
    "from": "jmri/layouts/hart/output/tables.xml",
    "to": "tools/mqtt-mimic/lcos_mqtt_mimic.py"
-  },
-  {
-   "from": "jmri/layouts/hart/output/tables.xml",
-   "to": "tools/ops/status_counts.py",
-   "gen": "manifest"
   },
   {
    "from": "jmri/layouts/hart/output/tables.xml",
@@ -9727,25 +9668,6 @@
    "from": "tools/ops/setup_car_cards_workspace.sh",
    "to": "ops/packages/car-cards/run_generate_print.sh",
    "label": "called by"
-  },
-  {
-   "from": "tools/ops/status_counts.py",
-   "to": "tools/check.sh",
-   "label": "check status-counts",
-   "side": "check",
-   "gen": "manifest"
-  },
-  {
-   "from": "tools/ops/status_counts.py",
-   "to": "wiki/STATUS.md",
-   "label": "built page",
-   "gen": "manifest"
-  },
-  {
-   "from": "wiki/status",
-   "to": "tools/ops/status_counts.py",
-   "label": "entries",
-   "gen": "manifest"
   },
   {
    "from": "tools/promo/diverging_vo.json",
@@ -14459,16 +14381,6 @@
    "label": "make shot"
   },
   {
-   "from": "wiki/STATUS.md",
-   "to": "archive/code/status-split/split_status.py",
-   "label": "one-file page"
-  },
-  {
-   "from": "archive/code/status-split/split_status.py",
-   "to": "wiki/status",
-   "label": "entry files"
-  },
-  {
    "from": "host:mac",
    "to": "tools/ops/agent_launch_count.py",
    "label": "~/.claude/projects transcripts"
@@ -16027,11 +15939,6 @@
   },
   {
    "from": "tools/agent/worktree_setup.py",
-   "to": "tools/ops/status_counts.py",
-   "label": "runs (new worktree)"
-  },
-  {
-   "from": "tools/agent/worktree_setup.py",
    "to": "tools/ops/merge_pipeline_map.py",
    "label": "runs --install"
   },
@@ -16237,27 +16144,6 @@
    "side": "check"
   },
   {
-   "from": ".claude/commands/done.md",
-   "to": "wiki/STATUS.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": ".claude/commands/done.md",
-   "to": "wiki/STATUS_LOG.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": ".claude/commands/done.md",
-   "to": "wiki/status",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
    "from": ".claude/skills/coordinate/SKILL.md",
    "to": ".claude/skills/dashboard/SKILL.md",
    "label": "points to",
@@ -16298,13 +16184,6 @@
    "label": "check",
    "gen": "agent-docs",
    "side": "check"
-  },
-  {
-   "from": ".claude/skills/ops-pull/SKILL.md",
-   "to": "wiki/STATUS.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
   },
   {
    "from": ".claude/skills/ops-pull/SKILL.md",
@@ -16424,27 +16303,6 @@
    "label": "check",
    "gen": "agent-docs",
    "side": "check"
-  },
-  {
-   "from": ".cursor",
-   "to": "wiki/STATUS.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": ".cursor",
-   "to": "wiki/STATUS_LOG.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": ".cursor",
-   "to": "wiki/status",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
   },
   {
    "from": "AGENTS.md",
@@ -16685,27 +16543,6 @@
    "side": "check"
   },
   {
-   "from": "wiki/AGENTS_GIT.md",
-   "to": "wiki/STATUS.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/AGENTS_GIT.md",
-   "to": "wiki/STATUS_LOG.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/AGENTS_GIT.md",
-   "to": "wiki/status",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
    "from": "wiki/decisions",
    "to": ".claude/agents/schematic-builder.md",
    "label": "points to",
@@ -16741,27 +16578,6 @@
    "side": "pointer"
   },
   {
-   "from": "wiki/decisions",
-   "to": "wiki/STATUS.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/decisions",
-   "to": "wiki/STATUS_LOG.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/decisions",
-   "to": "wiki/status",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
    "from": "wiki/home.md",
    "to": "docs/INDEX.md",
    "label": "points to",
@@ -16776,50 +16592,8 @@
    "side": "check"
   },
   {
-   "from": "wiki/home.md",
-   "to": "wiki/STATUS.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/home.md",
-   "to": "wiki/status",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/not-pending.md",
-   "to": "wiki/STATUS_LOG.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/not-pending.md",
-   "to": "wiki/status",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
    "from": "wiki/pipelines",
    "to": "ops/hart-ops/AGENTS.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/pipelines",
-   "to": "wiki/STATUS.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/pipelines",
-   "to": "wiki/status",
    "label": "points to",
    "gen": "agent-docs",
    "side": "pointer"
@@ -16890,27 +16664,6 @@
   {
    "from": "wiki/projects",
    "to": "docs/INDEX.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/projects",
-   "to": "wiki/STATUS.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/projects",
-   "to": "wiki/STATUS_LOG.md",
-   "label": "points to",
-   "gen": "agent-docs",
-   "side": "pointer"
-  },
-  {
-   "from": "wiki/projects",
-   "to": "wiki/status",
    "label": "points to",
    "gen": "agent-docs",
    "side": "pointer"
