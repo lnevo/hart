@@ -3887,6 +3887,24 @@
    "path": "tools/signal_twin/jython/sml_dump.py"
   },
   {
+   "id": "tools/signal_twin/jython/sml_probe.py",
+   "label": "sml_probe.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "Signal twin (Jython in the twin JMRI, scenarios.py --probe only): answers request files in the twin profile's probe/ folder with one SML pair's flags, maximum speed, mast aspects, facing and protecting blocks and each required state against the state it has. Reads only.",
+   "path": "tools/signal_twin/jython/sml_probe.py"
+  },
+  {
+   "id": "tools/signal_twin/probe.py",
+   "label": "probe.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "Signal twin SML probe (scenarios.py --probe): writes a request per clear case for jython/sml_probe.py, reads its reply and writes probe.json and probe.txt to the run folder.",
+   "path": "tools/signal_twin/probe.py"
+  },
+  {
    "id": "tools/signal_twin/scenarios.py",
    "label": "scenarios.py",
    "kind": "generator",
@@ -15729,6 +15747,16 @@
    "from": "tools/signal_twin/jython/sml_dump.py",
    "to": "tools/signal_twin/scenarios.py",
    "label": "SML dump"
+  },
+  {
+   "from": "tools/signal_twin/jython/sml_probe.py",
+   "to": "tools/signal_twin/probe.py",
+   "label": "SML probe replies"
+  },
+  {
+   "from": "tools/signal_twin/probe.py",
+   "to": "tools/signal_twin/scenarios.py",
+   "label": "--probe"
   },
   {
    "from": "jmri/layouts/hart/data/schematic/discovered_sml.xml",

@@ -14,12 +14,16 @@ kept up, each pair gets these cases:
   that lines another of the source's routes is not a conflict, so the next turnout is tried; a pair with none left
   is skipped and says so.
 
+With ``--probe`` the profile also runs ``jython/sml_probe.py``, and after each clear case the run asks it for the
+pair's Signal Mast Logic state (``probe.py``); the answers go to ``probe.json`` and ``probe.txt``. Without it the
+run is the same as before.
+
 Nothing else is expected: which proceed aspect shows (Clear, Approach, Diverging...) depends on the next mast and
 the route, so it is recorded, not judged. Results go to ``<scratch>/scenarios.json`` and ``scenarios.txt``. The
 safety checks of ``run_twin.prepare`` (twin copy, profile, operating flag) run before JMRI starts; nothing here
 reaches a broker or a host.
 
-    python3 tools/signal_twin/scenarios.py --scratch <empty folder> [--only "Mast 4RA"] [--limit 5]
+    python3 tools/signal_twin/scenarios.py --scratch <empty folder> [--only "Mast 4RA"] [--limit 5] [--probe]
 """
 from __future__ import annotations
 
@@ -31,13 +35,14 @@ import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, Literal, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run_twin import (ACTIVE, CLOSED, INACTIVE, LAUNCHERS, THROWN, DeviceSetter, JsonClient, Names,  # noqa: E402
                       TwinSession, await_aspect, shared_feedback, turnout_feedback)
-from twin_profile import SML_DUMP_SCRIPT  # noqa: E402
+from probe import PROBE_DIR, Prober, entry, probe_text  # noqa: E402
+from twin_profile import SML_DUMP_SCRIPT, SML_PROBE_SCRIPT  # noqa: E402
 from twin_tables import TwinError, paths  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
 from hartlib.tables_sml import DISCOVERED, read_discovered  # noqa: E402
@@ -250,9 +255,11 @@ def _matches(expect: Expect, aspect: str | None) -> bool:
     return aspect == STOP if expect == "stop" else aspect in PROCEED
 
 
-def run_cases(client: JsonClient, setter: DeviceSetter, cases: list[Case], wait: float, hold: float) -> list[CaseResult]:
+def run_cases(client: JsonClient, setter: DeviceSetter, cases: list[Case], wait: float, hold: float,
+              after_clear: Callable[[CaseResult], None] | None = None) -> list[CaseResult]:
     """Run the cases in order. A case whose expected aspect the mast already showed waits ``hold`` seconds first,
-    so the old aspect cannot pass it; an occupied case then clears its block and expects a proceed aspect again."""
+    so the old aspect cannot pass it; an occupied case then clears its block and expects a proceed aspect again.
+    ``after_clear`` (the ``--probe`` hook) gets each clear case's result while its devices are still set."""
     last: dict[str, str | None] = {}
     results = []
     for case in cases:
@@ -276,6 +283,8 @@ def run_cases(client: JsonClient, setter: DeviceSetter, cases: list[Case], wait:
             last[mast] = release
             ok = ok and back
         results.append(CaseResult(case, "pass" if ok else "fail", aspect, round(time.monotonic() - t0, 2), release))
+        if after_clear is not None and case.kind == "clear":
+            after_clear(results[-1])
     return results
 
 
@@ -339,7 +348,7 @@ def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
         raise TwinError(f"cannot read the discovered SML: {exc}") from exc
     discovered = {(lg.get("source", ""), d.get("destination", "")) for lg in logics for d in lg.iter("destinationMast")}
     session = TwinSession(args.scratch, args.tables, args.port, args.jmri_home, sorted(stored)[0][0],
-                          args.timeout, (SML_DUMP_SCRIPT,), args.jmri)
+                          args.timeout, scripts(args.probe), args.jmri)
     with session as s:
         if s.client is None or s.proc is None:
             raise TwinError("the twin session did not start JMRI")
@@ -354,14 +363,43 @@ def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
         dump_s = round(time.monotonic() - t0, 1)
         cases = plan_cases(select(pairs, args.only, args.limit), block_sensors, sorted(feedback),
                            shared_feedback(feedback))
+        probed: list[dict[str, Any]] = []
+        hook = probe_hook(Prober(s.twin.profile / PROBE_DIR, args.probe_wait), probed) if args.probe else None
         t1 = time.monotonic()
-        results = run_cases(s.client, setter, cases, args.wait, args.hold)
+        results = run_cases(s.client, setter, cases, args.wait, args.hold, hook)
         cases_s = round(time.monotonic() - t1, 1)
     runtime = {(p.source, p.dest) for p in pairs}
     report = {"pairs": pair_counts(stored, discovered, runtime), "renamed": s.renamed,
               "start_to_ready_s": s.start_to_ready_s, "dump_s": dump_s, "cases_s": cases_s, "stop": s.stop,
               "counts": counts(results), "results": [result_json(r) for r in results]}
+    if args.probe:
+        report["probe"] = probed       # main writes it to probe.json, not scenarios.json
     return report, results
+
+
+def scripts(probe: bool) -> tuple[Path, ...]:
+    """The twin's Jython scripts: the SML dump, and the SML probe with ``--probe``."""
+    return (SML_DUMP_SCRIPT, SML_PROBE_SCRIPT) if probe else (SML_DUMP_SCRIPT,)
+
+
+def probe_hook(prober: Prober, out: list[dict[str, Any]]) -> Callable[[CaseResult], None]:
+    """The ``run_cases`` hook that asks the probe for each clear case's pair and keeps the answer in ``out``."""
+    def hook(r: CaseResult) -> None:
+        p = r.case.pair
+        out.append(entry(p.label, r.status, r.aspect, prober.ask(p.source_system, p.dest)))
+    return hook
+
+
+def write_report(scratch: Path, report: dict[str, Any], results: list[CaseResult]) -> str:
+    """Write scenarios.json and scenarios.txt, and probe.json and probe.txt when the report holds probe answers."""
+    probed = report.pop("probe", None)
+    (scratch / "scenarios.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    text = summary_text(report, results)
+    (scratch / "scenarios.txt").write_text(text, encoding="utf-8")
+    if probed is not None:
+        (scratch / "probe.json").write_text(json.dumps(probed, indent=1) + "\n", encoding="utf-8")
+        (scratch / "probe.txt").write_text(probe_text(probed), encoding="utf-8")
+    return text
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -379,7 +417,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hold", type=float, default=1.5, help="seconds a case waits when the aspect already matched")
     parser.add_argument("--only", action="append", default=[], help="run only pairs from this source mast")
     parser.add_argument("--limit", type=int, help="run only the first N pairs")
+    parser.add_argument("--probe", action="store_true",
+                        help="after each clear case, read the pair's SML state in JMRI; writes probe.json, probe.txt")
+    parser.add_argument("--probe-wait", type=float, default=15.0, help="seconds to wait for each probe reply")
     args = parser.parse_args(argv)
+    if args.probe_wait <= 0:
+        parser.error("--probe-wait must be more than 0 seconds")
     args.scratch = args.scratch.resolve()
     if args.scratch.exists() and any(args.scratch.iterdir()):
         print(f"scenarios: {args.scratch} is not empty; give a fresh folder", file=sys.stderr)
@@ -396,11 +439,11 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("scenarios: interrupted, no report written; a twin JMRI it had started was stopped", file=sys.stderr)
         return 130
-    (args.scratch / "scenarios.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
-    text = summary_text(report, results)
-    (args.scratch / "scenarios.txt").write_text(text, encoding="utf-8")
+    probing = "probe" in report
+    text = write_report(args.scratch, report, results)
     print(text, end="")
-    print(f"scenarios: report {args.scratch / 'scenarios.txt'} and scenarios.json")
+    print(f"scenarios: report {args.scratch / 'scenarios.txt'} and scenarios.json"
+          + (f"; SML probe {args.scratch / 'probe.txt'} and probe.json" if probing else ""))
     return 0     # a twin failure only warns for now (owner, wiki/projects/future-directions.md part B)
 
 

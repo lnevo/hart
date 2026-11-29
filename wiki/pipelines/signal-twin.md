@@ -16,6 +16,8 @@ make twin     # about an hour on the Mac; the report is in .cache/hart/twin/<dat
 
 Leave the twin's PanelPro window open while it runs: closing it ends the run. `scenarios.py --only "Mast 4RA"` or `--limit 5` runs a few pairs by hand. A failure only warns for now.
 
+`--probe` adds a read-only look at each pair's Signal Mast Logic after its clear case, for a run narrowed with `--only`. JMRI's JSON server reports a mast's aspect but not its logic, so the twin profile also runs `tools/signal_twin/jython/sml_probe.py`, which answers request files in the profile's `probe/` folder through stock getters. `probe.txt` and `probe.json` in the run folder give, per pair: the destination's enabled, active and valid flags, the source's active destination, the path's maximum speed, both masts' aspects, the facing and protecting layout blocks with their sensors (and the other layout blocks on the same sensor), and each required block, turnout, sensor and mast state that does not hold. Without `--probe` the run is unchanged.
+
 ## When to run it
 
 Never in CI or `make ready`: a full run takes about an hour. Run it by hand before relying on the signals after a change to what it validates. `tools/signal_twin/twin_warning.py` names those changes and prints one line, never a failure:
