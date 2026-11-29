@@ -300,8 +300,9 @@ def load_levels(root: ET.Element, rr: railroad.Railroad | None = None) -> Layout
         if r.cp:
             return first_place(r.cp)
         for num in re.findall(r"\d+[a-z]?", r.user_name):
-            if region.get(num):
-                return region[num]
+            for key in (num, num.rstrip("ab")):     # a crossover half's block, BS Switch 243a, is its switch's
+                if region.get(key):
+                    return region[key]
         sw = re.search(r"\| Switch (\d+)", r.comment or "")     # a spur exit dwarf at a local switch (ADR-024)
         if sw and region.get(sw.group(1)):
             return region[sw.group(1)]

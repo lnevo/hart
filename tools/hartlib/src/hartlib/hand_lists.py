@@ -63,6 +63,8 @@ OVERRIDE_COLUMNS = ["level", "kind"] + TRACK_KEY_COLUMNS + ["end", "block", "cm"
 OVERRIDE_KINDS = ("split", "track", "crossover_half")
 SWITCH_NUMBER = re.compile(r"\d+")
 HALF_LETTERS = "ab"           # a crossover_half row's parallel 1 or 2: the half's letter
+PLAN_LETTERS = "AB"           # on main and upper, the same: the plan letter of the half's switch (119A, 119B)
+PLAN_LETTER_LEVELS = ("2", "3")   # the levels whose crossover halves are keyed by their plan letter
 OS_ID = re.compile(r"os:(?P<n>\d+)(?::A-(?P<to>\d+)[A-Z]?[A-D]|:(?P<corner>[A-D]))?")
 
 
@@ -102,7 +104,11 @@ def read_block_overrides(path: Path = SCHEMATIC / OVERRIDES_NAME, kinds: tuple[s
       by it (7A, 7B) and the generator names the half OS Switch <n><letter>, so the owner's name for it
       (devices_field.csv, by its ID) is free and nothing reads a letter off a name. The row comes back with `id` the
       ID, `half` the letter and `block` the generated name, as a track row does. No end, cm or inside; each letter
-      once per crossover.
+      once per crossover. On main and upper (levels 2 and 3, PLAN_LETTER_LEVELS) the plan labels each half's switch
+      with its letter (119A, 119B), and a half's leg A may run to a buffer stop (243B), so a row there is keyed by
+      that letter: switch_a the crossover, switch_b empty, `parallel` 1 or 2 (A or B) and `block` os:<n>:<letter>
+      (os:119:A), named OS Switch <n>a or <n>b the same way. Every crossover has at least two
+      blocks, one per half (a double crossover four, one per corner).
     HandListError naming the file and line on columns not OVERRIDE_COLUMNS, a level not 1 to 3, a kind not
     OVERRIDE_KINDS, or a row not in its kind's shape."""
     unknown = sorted(set(kinds) - set(OVERRIDE_KINDS))
@@ -200,6 +206,14 @@ def override_problem(r: dict) -> str:
     if kind == "track" and not OS_ID.fullmatch(r["block"]):
         return (f"block {r['block']!r} is no OS block ID (a piece of track is part of a switch's OS block: os:<switch>, "
                 "a crossover half's os:<switch>:A-<end>, or a double crossover corner's os:<switch>:<leg>)")
+    if kind == "crossover_half" and r["level"] in PLAN_LETTER_LEVELS:
+        m = OS_ID.fullmatch(r["block"])
+        letter = PLAN_LETTERS[int(r["parallel"]) - 1] if r["parallel"] in ("1", "2") else ""
+        if not (m and m.group("corner") and m.group("n") == r["switch_a"] and m.group("corner") == letter) or \
+                r["switch_b"] or r["end"] or r["cm"] or r["inside"]:
+            return ("a main or upper crossover half is switch_a (the crossover), no switch_b, parallel 1 or 2 (its "
+                    "plan letter A or B, 119A, 119B) and block os:<switch>:<that letter>, with no end, cm or inside")
+        return ""
     if kind == "crossover_half":
         m = OS_ID.fullmatch(r["block"])
         if not (m and m.group("to")):

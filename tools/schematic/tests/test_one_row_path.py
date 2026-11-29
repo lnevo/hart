@@ -188,7 +188,7 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
     def test_a_block_rows_bean_names_come_from_block_numbering(self):
         """Step 8: build_device_map writes each main and upper block row's jmri_name and layout_block from
         block_numbering.csv (hartlib.block_numbering). In a copy of the file, Track 227-241 1 (block:227C-241B#1)
-        loses the loop's old sort place (numbered_as) and is appended after the five appended blocks instead: its row
+        loses the loop's old sort place (numbered_as) and is appended after the eleven appended blocks instead: its row
         takes the last number, the blocks after its old place move up one, and a helix block gets none."""
         bn = bdm.block_numbering
         rows = [devices.master_row(o, bdm.WRITER) for o in self.main_rows] + [dict(p) for p in self.parts]
@@ -205,7 +205,7 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         text = bn.PATH.read_text(encoding="utf-8")
         old = "block:227C-241B#1,Track 227-241,,,"
         self.assertIn(old, text)
-        path.write_text(text.replace(old, "block:227C-241B#1,,6,,"), encoding="utf-8")
+        path.write_text(text.replace(old, "block:227C-241B#1,,12,,"), encoding="utf-8")
         self.addCleanup(os.remove, path)        # by full path, as copy()'s
         moved = {(r["level"], r["id"]): r["jmri_name"] for r in bdm.block_beans(rows, path)
                  if r["layer"] == "block"}

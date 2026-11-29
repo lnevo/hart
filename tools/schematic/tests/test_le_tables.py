@@ -112,10 +112,10 @@ class CheckLevelBlocks(unittest.TestCase):
         text = le_tables.NUMBERING.read_text(encoding="utf-8")
         old = "block:227C-241B#1,Track 227-241,,,"
         self.assertIn(old, text)
-        path.write_text(text.replace(old, "block:227C-241B#1,,6,,"), encoding="utf-8")
+        path.write_text(text.replace(old, "block:227C-241B#1,,12,,"), encoding="utf-8")
         self.addCleanup(os.remove, path)
         stale = le_tables.stale_block_beans(numbering_path=path)
-        self.assertIn("Track 227-241 1 (IB:C3:0108, not IB:C3:0122)", stale)
+        self.assertIn("Track 227-241 1 (IB:C3:0108, not IB:C3:0128)", stale)
 
 
 class CheckBound(unittest.TestCase):

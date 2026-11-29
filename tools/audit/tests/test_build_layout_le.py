@@ -930,26 +930,32 @@ class FinalReview(unittest.TestCase):
         self.assertIn("Track 11-13", opts["Staging"]["optional_block_contents"])
 
 class LoopAndCrossover(unittest.TestCase):
-    """The 107 Loop as two blocks and double crossover 225 as four, on appended numbers."""
+    """The 107 Loop as two blocks, double crossover 225 as four and each main and upper single crossover as two
+    (the owner's rule), on appended numbers."""
 
     def test_appended_blocks_number_after_the_rest_and_shift_nothing(self) -> None:
+        crossovers = [f"OS Switch {n}" for n in ("119", "211", "217", "221", "243", "245")]
         before = ["OS Switch 107", "OS Switch 225", "Track 105-109", "Track 107 Loop", "Track 107-109",
-                  "Track 227-241", "Track 9-9"]
-        after = [b for b in before if b not in ("Track 107 Loop", "OS Switch 225", "Track 227-241")] + \
+                  "Track 227-241", "Track 9-9", *crossovers]
+        after = [b for b in before if b not in ("Track 107 Loop", "OS Switch 225", "Track 227-241", *crossovers)] + \
             ["Track 107 Loop 1", "Track 107 Loop 2", "OS Switch 225a", "OS Switch 225b", "OS Switch 225c",
-             "OS Switch 225d", "Track 227-241 1", "Track 227-241 2"]                 # split 2026-11-19
+             "OS Switch 225d", "Track 227-241 1", "Track 227-241 2"] + \
+            [f"{x}{h}" for x in crossovers for h in "ab"]               # split 2026-11-19
         old = B.numbered_blocks(before)
         new = B.numbered_blocks(after)
         renamed = {"Track 107 Loop": "Track 107 Loop 1", "OS Switch 225": "OS Switch 225a",
-                   "Track 227-241": "Track 227-241 1"}
+                   "Track 227-241": "Track 227-241 1", **{x: f"{x}a" for x in crossovers}}
         self.assertEqual(new[:len(old)], [renamed.get(b, b) for b in old])      # every old number kept
         self.assertEqual(new[len(old):], list(B.numbering().appended))
 
     def test_the_numbering_is_read_from_its_csv(self) -> None:
+        halves = ("119", "211", "217", "221", "243", "245")       # the single crossovers' halves
         self.assertEqual(dict(B.numbering().numbered_as), {"Track 107 Loop 1": "Track 107 Loop", "OS Switch 225a": "OS Switch 225",
-                                               "Track 227-241 1": "Track 227-241"})
+                                               "Track 227-241 1": "Track 227-241",
+                                               **{f"OS Switch {n}a": f"OS Switch {n}" for n in halves}})
         self.assertEqual(B.numbering().appended, ("Track 107 Loop 2", "OS Switch 225b", "OS Switch 225c",
-                                             "OS Switch 225d", "Track 227-241 2"))
+                                             "OS Switch 225d", "Track 227-241 2",
+                                             *(f"OS Switch {n}b" for n in halves)))
         self.assertEqual(B.numbering().retired, ("Track 131-H1", "Track 131-H2"))
 
     def test_a_bad_numbering_file_stops_with_its_line(self) -> None:
@@ -1014,7 +1020,7 @@ class LevelMasts(unittest.TestCase):
 
     def test_the_rows_the_build_adds(self) -> None:
         rows = B.read_level_masts()
-        self.assertEqual((LEVEL_BLOCKS, len(rows), sum(len(r["heads"]) for r in rows)), (120, 68, 76))
+        self.assertEqual((LEVEL_BLOCKS, len(rows), sum(len(r["heads"]) for r in rows)), (126, 68, 76))   # six crossover halves b
         r = next(r for r in rows if r["mast"] == "Mast 108LB")
         self.assertEqual((r["facing"], r["protects"]), ("Track 107 Loop 2", "OS Switch 107"))
         self.assertEqual(r["system_name"], "IF$shsm:basic:two-searchlight(IH:HART:C3:108LB_Top)(IH:HART:C3:108LB_Bottom)")

@@ -183,6 +183,7 @@ class Blocks(unittest.TestCase):
         named = {key: {"block": v["block"]} for key, v in out_sw.items()}
         level_sw = self.level_switches()
         named.update({key: {"corners": v["corners"]} for key, v in level_sw.items() if "corners" in v})
+        named.update({key: {"block": v["block"]} for key, v in level_sw.items() if "block" in v})
         o = k["o"]
         self.P = k["cats"].panel(k["bands"], scale=o["scale"], helix_blocks=o["helix_blocks"],
                                  band_gap=o["band_gap"], title_gap=o["title_gap"], bindings={"switches": named})
@@ -212,6 +213,19 @@ class Blocks(unittest.TestCase):
         want = {key: e for key, e in self.k["committed"]["switches"].items() if not staging_turnout(e)}
         self.assertEqual(self.level_switches(), want)
         self.assertEqual({e["routes"]["B"]["ROUTECOMMAND"]["JMRIPREFIX"] for e in want.values()}, {"IT"})
+
+    def test_a_main_or_upper_half_with_its_own_block_is_bound_to_it_and_drawn_as_it(self):
+        """A single crossover half block_overrides.csv gives an OS block of its own (crossover_half rows, as staging's
+        7, 23 and 35) is bound to that block, and the desk draws it as a block of its own under that name."""
+        halves = B.bdm.half_blocks()
+        level_sw = self.level_switches()
+        bound = {label: e["block"] for label, e in level_sw.items() if "block" in e}
+        self.assertEqual(bound, {label: block for (_lv, label), block in halves.items()})
+        k = self.k
+        dark, *_ = B.dark_bindings(k["bands"], k["cats"], self.P, k["F"], k["bi"], self.stored)
+        self.assertLessEqual(set(halves.values()), set(dark))
+        for block in halves.values():
+            self.assertEqual(dark[block]["occupied"]["USER_NAME"], "BS " + block.removeprefix("OS "))
 
     def test_a_switch_takes_the_turnout_tables_xml_holds_for_it(self):
         """A main or upper switch binds whatever turnout its row gives tables.xml (a swap to a physical turnout is

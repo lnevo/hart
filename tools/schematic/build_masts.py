@@ -213,7 +213,12 @@ def _mast_row(r: MasterCells, idx: _Master, plan: Facts, bad: list[str]) -> Mast
     if problem := _physical_problem(r, names, where, idx):
         bad.append(problem)
     # the OS block of its switch by its id (os:<n>), so an owner's name for it is the one written here
-    own = protects[0] if protects else idx.os_of.get((level, f"os:{switch}"), f"OS Switch {switch}")
+    # (a crossover half with a block of its own: os:<n>:<plan letter>, by the label in the mast's ID, mast:119A:B:east)
+    label = r["id"].split(":")[1] if r["id"].count(":") == 3 else ""
+    half = bdm.half_blocks().get((int(level), label)) if level in ("2", "3") else None
+    own = protects[0] if protects else (
+        idx.os_of.get((level, f"os:{label[:-1]}:{label[-1]}"), half) if half else
+        idx.os_of.get((level, f"os:{switch}"), f"OS Switch {switch}"))
     row["protects"] = own
     row["head_system_names"] = level_masts.LIST.join(f"{h}={idx.heads[(level, h)]['user_name']}" for h in names)
     return row
