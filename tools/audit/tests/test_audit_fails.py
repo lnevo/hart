@@ -12,6 +12,7 @@ import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
+from typing import Any, ClassVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -142,6 +143,9 @@ QUIET = "^(one|two|panels-tables|shell|skippy)$"
 
 
 class CheckShTest(unittest.TestCase):
+    tmp: ClassVar[tempfile.TemporaryDirectory[str]]
+    s: ClassVar[Any]        # test_check_docs_only.Scratch
+    out: ClassVar[Path]
     @classmethod
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.TemporaryDirectory()
@@ -198,6 +202,32 @@ class CheckShTest(unittest.TestCase):
                 done = self.run_check(CHECK_AUDIT=str(self.out / "audit"), CHECK_ONLY=only)
                 self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
                 self.assertIn("declaration audit: no step-manifest job was audited", done.stdout)
+
+    def test_a_shard_leaves_its_counts_and_check_decides_over_all(self) -> None:
+        """A shard (CHECK_SHARD with CHECK_RESULTS_TO) that audited none of its jobs does not fail on that: it writes
+        "<passed>\\t<audited>" beside its results, and tools/ci/shards.py audit fails only when no shard audited."""
+        self.s.write("tools/ci/shards.py", (cs.ROOT / "tools/ci/shards.py").read_text(encoding="utf-8"))
+        self.s.write("tools/ci/shard_weights.tsv", "")
+        results = self.out / "shard-results.tsv"
+        for only, counts in (("^shell$", "1\t0\n"), ("^(two|shell)$", "2\t1\n")):
+            with self.subTest(only=only):
+                done = self.run_check(CHECK_AUDIT=str(self.out / "audit"), CHECK_ONLY=only, CHECK_SHARD="1/1",
+                                      CHECK_RESULTS_TO=str(results))
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertNotIn("no step-manifest job was audited", done.stdout)
+                self.assertIn("the check job decides over every shard", done.stdout)
+                self.assertEqual(counts, Path(f"{results}.audit").read_text())
+        sys.path.insert(0, str(cs.ROOT / "tools/ci"))
+        import shards  # noqa: PLC0415
+        none, some = self.out / "none.audit", self.out / "some.audit"
+        none.write_text("1\t0\n")
+        some.write_text("2\t1\n")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(1, shards.main(["audit", str(none), str(none)]))
+            self.assertEqual(0, shards.main(["audit", str(none), str(some)]))
+        self.assertIn("declaration audit: no step-manifest job was audited", out.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(2, shards.main(["audit", str(none), str(self.out / "gone.audit")]))
 
     def test_a_failing_audit_that_cannot_audit_is_refused_before_any_job(self) -> None:
         for env, said in (({"CI": "true", "FULL": "", "CHECK_AUDIT_FAILS": "1"}, "records no stamp"),

@@ -2,7 +2,7 @@
 
 Status: active
 Claimed: worktree-agent-adf1a56c23f5966e0, /Users/lnevo/hart/.claude/worktrees/agent-adf1a56c23f5966e0, since 2026-11-28 17:53
-Coordinator: hart-18, since 2026-11-28 16:36
+Coordinator: hart-55, since 2026-11-28 21:55
 Dashboard: https://claude.ai/artifact/1YpHjzUDDtPsAfkCMkZiky
 
 Lanes and the merge queue are run by hart-04, which took the queue from hart-18 at 13:45.
@@ -61,7 +61,7 @@ The owner asked for an independent look at where the project could grow, then fo
 5. CI (1 day): run on the WSL box through `make remote` for PRs that touch tables or signals, and nightly. Failures print the pair, the blocks and the aspect seen.
 6. CATS cross-check, later: compare the CATS route ends in `HART_CTC.xml` with the SML pairs statically, since CATS needs a desktop to run.
 
-**Owner decisions (2026-11-28):** (1) the twin renames the MQTT devices to internal ones in a generated copy; no broker, so no exception to the no-MQTT-publish rule; (2) a twin failure only warns at first, and blocking merges is a later call. **Started 2026-11-28 18:00 (owner: "knock out signal twin tonight").**
+**Owner decisions (2026-11-28):** (1) the twin renames the MQTT devices to internal ones in a generated copy; no broker, so no exception to the no-MQTT-publish rule; (2) a twin failure only warns at first, and blocking merges is a later call; (3) the scenarios run on GUI JMRI (the PanelPro app on the twin's own profile, `run_twin.py --jmri gui`, the default), because `JmriFaceless` loads no Layout Editor panel and so no SML pair resolves its blocks; Xvfb on the WSL box for CI comes later. **Started 2026-11-28 18:00 (owner: "knock out signal twin tonight").**
 
 **Risks:** JMRI start time in CI (likely 30–90 s), and SML that is discovered at load rather than stored (`discovered_sml.xml` is stored, so it should load as is).
 

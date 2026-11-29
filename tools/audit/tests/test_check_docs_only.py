@@ -230,7 +230,7 @@ class OneList(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
         step = workflow[workflow.index("      - name: Quick docs checks\n"):]
         step = step[:step.index("\n      - ", 1)]
-        self.assertIn("if: steps.kind.outputs.kind == 'docs'", step)
+        self.assertIn("if: env.KIND == 'docs'", step)
         self.assertIn("run: bash tools/ci/docs_checks.sh", step)
         self.assertNotIn("python3 ", step, "a docs check listed in the workflow, not in tools/ci/docs_checks.sh")
         # check.sh's docs-only path runs the same script: CheckSh.test_a_docs_only_branch_takes_the_quick_path_...

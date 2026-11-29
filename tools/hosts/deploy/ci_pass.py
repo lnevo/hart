@@ -24,16 +24,19 @@ names the reason:
    plugin enters tables.xml by its pinned commit);
 2. the commit pins the schematic-maps plugin (a gitlink at external/model-railroad-skills): G4 draws with it;
 3. GitHub has a push run of .github/workflows/check.yml on main for SHA, the newest one completed with success;
-4. its one job "check" passed, with its "Run ./tools/check.sh" step a success;
+4. its one job "check" (the required status check, which needs the shards) passed, and so did each of its check.sh
+   shards: the jobs "check shard <i>/<n>", every i from 1 to n present once with one n, each with its
+   "Run ./tools/check.sh" step a success. A missing shard, or a run of the shape before the shards (one job "check"
+   that ran check.sh itself), is no pass: G4 runs;
 5. main's check stamps for SHA (the actions/cache entry check-stamps-SHA on refs/heads/main, which that run saves only
    after check.sh passed; tools/ci/stamp_gate.py "main's last full pass") are in CI's cache;
-6. the job's log shows a full run that did what G4 does. G4 is `SCHEMATIC_REQUIRED=1 build_tables.py --check` with the
+6. the shards' logs together show a full run that did what G4 does. G4 is `SCHEMATIC_REQUIRED=1 build_tables.py --check` with the
    plugin at the commit's pin; in CI that is check.sh's "panels-tables" job (the "tables" step of
-   tools/pipeline/panels.toml run with its check_args, one job per panels step since ADR-037 stage 6). So the log must
-   show: the check.sh step with SCHEMATIC_REQUIRED 1, stamps recorded (CHECK_RECORD_TO set), none skipped on older
-   ones (CHECK_SKIP_FROM empty) and no CHECK_ONLY; its last line "ALL PASSED"; one "--- panels-tables (Ns)" job
-   heading, not FAILED, and no "panels-tables: ..., skipped" line; in that job's own output (up to its "--- stamps"
-   block or the next job) "plugin: submodule at <the pin>" (no other plugin line) and
+   tools/pipeline/panels.toml run with its check_args, one job per panels step since ADR-037 stage 6). So each shard's
+   log must show: the check.sh step with CHECK_SHARD <i>/<n> (its own shard), SCHEMATIC_REQUIRED 1, stamps recorded
+   (CHECK_RECORD_TO set), none skipped on older ones (CHECK_SKIP_FROM empty) and no CHECK_ONLY; its last line
+   "ALL PASSED"; no "panels-tables: ..., skipped" line in any; and across the shards one "--- panels-tables (Ns)" job
+   heading, not FAILED; in that job's own output (up to its "--- stamps" block or the next job) "plugin: submodule at <the pin>" (no other plugin line) and
    "ok: jmri/layouts/hart/output/tables.xml current (...)", and no SKIPPED, "skipped" or FAILED. A log of the shape
    before stage 6 (one "panels" job) has no such heading: G4 runs.
 
@@ -60,6 +63,8 @@ from typing import NoReturn
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ".github/workflows/check.yml"
 JOB = "check"
+# check.yml's check.sh shards: "check shard <i>/<n>" (its matrix job's name)
+SHARD_JOB = re.compile(r"check shard (?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)")
 CHECK_STEP = "Run ./tools/check.sh"
 PLUGIN = "external/model-railroad-skills"
 TABLES_JOB = "panels-tables"       # check.sh's job for panels.toml's tables step (manifest_panels.PANEL_JOB_PREFIX)
@@ -325,25 +330,48 @@ def find_run(slug: str, sha: str, gh: Gh) -> int:
     return run.id
 
 
-def find_job(slug: str, sha: str, run_id: int, gh: Gh) -> int:
-    """The id of the run's one "check" job, which passed with its check.sh step."""
-    what = f"run {run_id}'s jobs"
-    data = _json(gh(["api", "-X", "GET", f"repos/{slug}/actions/runs/{run_id}/jobs", "-f", "filter=latest",
-                     "-f", "per_page=100"], GH_TIMEOUT), what)
-    jobs = [Job.parse(j, run_id) for j in _entries(data, "jobs", what) if j.get("name") == JOB]
-    if len(jobs) != 1:
-        raise Unreadable(f"{what} hold {len(jobs)} jobs named {JOB!r}, not one")
-    job = jobs[0]
+def _passed_job(job: Job, sha: str) -> None:
     if job.head_sha != sha:
         raise Unreadable(f"job {job.id} names commit {str(job.head_sha)[:12]}, not {sha[:12]}")
     if job.conclusion != "success":
         raise NoPass(f"CI's job {job.id} ended {job.conclusion}")
-    steps = [step for step in job.steps if step.name == CHECK_STEP]
-    if len(steps) != 1:
-        raise Unreadable(f"job {job.id} has {len(steps)} steps named {CHECK_STEP!r}, not one")
-    if steps[0].conclusion != "success":
-        raise NoPass(f"CI's check.sh step in job {job.id} ended {steps[0].conclusion}")
-    return job.id
+
+
+def find_jobs(slug: str, sha: str, run_id: int, gh: Gh) -> list[tuple[str, int]]:
+    """The run's check.sh shards as (their CHECK_SHARD "<i>/<n>", job id), in shard order: every shard passed with its
+    check.sh step, and so did the one "check" job that needs them."""
+    what = f"run {run_id}'s jobs"
+    data = _json(gh(["api", "-X", "GET", f"repos/{slug}/actions/runs/{run_id}/jobs", "-f", "filter=latest",
+                     "-f", "per_page=100"], GH_TIMEOUT), what)
+    entries = _entries(data, "jobs", what)
+    checks = [Job.parse(j, run_id) for j in entries if j.get("name") == JOB]
+    if len(checks) != 1:
+        raise Unreadable(f"{what} hold {len(checks)} jobs named {JOB!r}, not one")
+    shards: dict[tuple[int, int], Job] = {}
+    for j in entries:
+        m = SHARD_JOB.fullmatch(str(j.get("name")))
+        if m:
+            at = (int(m["i"]), int(m["n"]))
+            if at in shards:
+                raise Unreadable(f"{what} hold two jobs named 'check shard {at[0]}/{at[1]}'")
+            shards[at] = Job.parse(j, run_id)
+    counts = {n for _, n in shards}
+    if not shards:
+        raise NoPass(f"{what} hold no 'check shard <i>/<n>' job: not a sharded check.sh run")
+    if len(counts) != 1 or sorted(shards) != [(i, n) for n in counts for i in range(1, n + 1)]:
+        raise NoPass(f"{what} hold the shards {', '.join(f'{i}/{n}' for i, n in sorted(shards))}: one is missing "
+                     "or counted another way")
+    _passed_job(checks[0], sha)
+    out = []
+    for (i, n), job in sorted(shards.items()):
+        _passed_job(job, sha)
+        steps = [step for step in job.steps if step.name == CHECK_STEP]
+        if len(steps) != 1:
+            raise Unreadable(f"job {job.id} has {len(steps)} steps named {CHECK_STEP!r}, not one")
+        if steps[0].conclusion != "success":
+            raise NoPass(f"CI's check.sh step in job {job.id} ended {steps[0].conclusion}")
+        out.append((f"{i}/{n}", job.id))
+    return out
 
 
 def check_stamps(slug: str, sha: str, gh: Gh) -> None:
@@ -392,8 +420,9 @@ def _tables_ran(job: list[str], pin: str) -> None:
         raise NoPass(f"its {TABLES_JOB} job did not print that tables.xml is current")
 
 
-def check_log(text: str, pin: str) -> None:
-    """The check.sh step's log shows a full run that passed and ran G4's tables check (the module docstring, 6)."""
+def check_log(text: str, shard: str) -> list[str]:
+    """One shard's check.sh step log shows a full run of that shard that passed (the module docstring, 6); its
+    output lines, for the tables check across the shards."""
     lines = [ANSI.sub("", LOG_TIME.sub("", raw)).rstrip("\r") for raw in text.splitlines()]
     starts = [i for i, line in enumerate(lines) if line == f"##[group]{CHECK_STEP}"]
     if len(starts) != 1:
@@ -420,6 +449,8 @@ def check_log(text: str, pin: str) -> None:
         k, sep, v = line.strip().partition(":")
         if sep:
             env[k] = v.strip()
+    if env.get("CHECK_SHARD") != shard:
+        raise NoPass(f"its check.sh shard {shard} ran with CHECK_SHARD {env.get('CHECK_SHARD')!r}, not {shard!r}")
     if env.get("CHECK_SKIP_FROM"):
         raise NoPass("its check.sh run skipped jobs on older stamps (CHECK_SKIP_FROM set)")
     if not env.get("CHECK_RECORD_TO"):
@@ -432,8 +463,23 @@ def check_log(text: str, pin: str) -> None:
     out = [line for line in without_command_stops(step[end_at + 1:])
            if line.strip() and line != FOLD_END and not JOB_FOLD.fullmatch(line)]
     if not out or out[-1] != "ALL PASSED":
-        raise NoPass(f"its check.sh log does not end ALL PASSED (last line {out[-1] if out else 'none'!r})")
-    _tables_ran(_tables_job(out), pin)
+        raise NoPass(f"its check.sh log of shard {shard} does not end ALL PASSED "
+                     f"(last line {out[-1] if out else 'none'!r})")
+    return out
+
+
+def check_logs(outs: list[list[str]], pin: str) -> None:
+    """Across the shards' outputs, the one panels-tables job ran G4's tables check and passed."""
+    for out in outs:
+        if any(re.fullmatch(rf"{TABLES_JOB}: .*, skipped", line) for line in out):
+            raise NoPass(f"its check.sh run skipped the {TABLES_JOB} job (current on older stamps): G4's tables check "
+                         "did not run in it")
+    has = [out for out in outs if any((m := JOB_HEAD.fullmatch(line)) and m.group("name") == TABLES_JOB
+                                      for line in out)]
+    if len(has) != 1:
+        raise NoPass(f"its check.sh shards' logs hold {len(has)} '--- {TABLES_JOB} (Ns)' job headings in all, not one"
+                     if len(has) > 1 else f"its check.sh log has 0 '--- {TABLES_JOB} (Ns)' job headings, not one")
+    _tables_ran(_tables_job(has[0]), pin)
 
 
 def decide(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> int:
@@ -442,9 +488,10 @@ def decide(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> int:
     pin = plugin_pin(root, sha)
     slug = repo_slug(root)
     run_id = find_run(slug, sha, gh)
-    job_id = find_job(slug, sha, run_id, gh)
+    jobs = find_jobs(slug, sha, run_id, gh)
     check_stamps(slug, sha, gh)
-    check_log(gh(["api", f"repos/{slug}/actions/jobs/{job_id}/logs"], LOG_TIMEOUT), pin)
+    check_logs([check_log(gh(["api", f"repos/{slug}/actions/jobs/{job_id}/logs"], LOG_TIMEOUT), shard)
+                for shard, job_id in jobs], pin)
     return run_id
 
 

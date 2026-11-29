@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -132,8 +135,38 @@ class TwinProfileTest(unittest.TestCase):
         text = xml.read_text("utf-8").replace(str(self.tables.resolve()), "preference:tables.xml")
         xml.write_text(text.replace(twin_profile.JSON_ACTION, "jmri.web.server.WebServerAction"), "utf-8")
         (twin.userfiles / "jython").mkdir()
-        with self.assertRaisesRegex(TwinError, "(?s)loads preference:tables.xml.*starts jmri.web.*not empty"):
+        with self.assertRaisesRegex(TwinError, "(?s)loads preference:tables.xml.*starts jmri.web.*holds jython"):
             twin_profile.check_profile(twin)
+
+    def test_refuses_a_profile_that_could_store_on_quit(self) -> None:
+        twin = twin_profile.write_profile(self.tmp / "jmri", self.tables, 22056)
+        props = twin.profile / "profile/profile.properties"
+        props.write_text(props.read_text("utf-8").replace(twin_profile.STORE_CHECK_OFF,
+                                                          "jmri-configurexml.displayDialog=SkipDialog"), "utf-8")
+        with self.assertRaisesRegex(TwinError, "a quit could Store"):
+            twin_profile.check_profile(twin)
+
+    def test_installs_the_named_images_and_nothing_else(self) -> None:
+        src = self.tmp / "src"
+        (src / "resources/misc").mkdir(parents=True)
+        (src / "resources/misc/bg.jpg").write_bytes(b"jpg")
+        (src / "jython").mkdir()
+        (src / "jython/hide.py").write_text("x")
+        self.tables.parent.mkdir(parents=True)
+        self.tables.write_text('<a url="preference:resources/misc/bg.jpg" s="preference:jython/hide.py"/>', "utf-8")
+        twin = twin_profile.write_profile(self.tmp / "jmri", self.tables, 22056)
+        self.assertEqual(twin_profile.install_images(twin, src), ["resources/misc/bg.jpg"])
+        self.assertFalse((twin.userfiles / "jython").exists())
+        twin_profile.check_profile(twin)
+        (twin.userfiles / "resources/misc/run.py").write_text("x")
+        with self.assertRaisesRegex(TwinError, "holds resources/misc/run.py, not an image"):
+            twin_profile.check_profile(twin)
+        self.tables.write_text('<a url="preference:resources/misc/gone.png"/>', "utf-8")
+        with self.assertRaisesRegex(TwinError, "does not hold"):
+            twin_profile.install_images(twin, src)
+        self.tables.write_text('<a url="preference:../escape.png"/>', "utf-8")
+        with self.assertRaisesRegex(TwinError, "outside the user files"):
+            twin_profile.install_images(twin, src)
 
     def test_refuses_a_used_folder_and_a_bad_port(self) -> None:
         (self.tmp / "jmri").mkdir()
@@ -171,6 +204,73 @@ class RunnerTest(unittest.TestCase):
 
 
 
+class LaunchTest(unittest.TestCase):
+    """The GUI launch: twin folders only, the caller's launcher variables dropped, no start beside another JMRI."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.home = self.tmp / "jmri_home"
+        for launcher in run_twin.LAUNCHERS.values():
+            (self.home / launcher).parent.mkdir(parents=True, exist_ok=True)
+            (self.home / launcher).write_text("#!/bin/sh\n")
+        tables = self.tmp / "t.xml"
+        tables.write_text("<layout-config/>", encoding="utf-8")
+        self.twin = twin_profile.write_profile(self.tmp / "jmri", tables, 22057)
+
+    def test_gui_args_and_env_name_only_the_twin(self) -> None:
+        with mock.patch.dict(os.environ, {"JMRI_OPTIONS": "-Dorg.jmri.profile=My_JMRI_Railroad.3ef75bfd",
+                                          "DEBUG": "yes"}):
+            args, env = run_twin.launch_command(self.home, self.twin, "gui")
+        self.assertTrue(args[0].endswith("PanelPro.app/Contents/MacOS/StartJMRI"))
+        self.assertIn(f"--settingsdir={self.twin.settings}", args)
+        self.assertIn(f"--profile={self.twin.profile}", args)
+        self.assertNotIn("JMRI_OPTIONS", env)
+        self.assertNotIn("DEBUG", env)
+        self.assertEqual(env["HOME"], str(self.twin.userfiles.parent / "home"))
+        self.assertIn(f"-Duser.home={env['HOME']}", args)
+        with self.assertRaisesRegex(TwinError, "not one of"):
+            run_twin.launch_command(self.home, self.twin, "headless")
+
+    def test_refuses_the_owners_settings_folder(self) -> None:
+        owner = self.twin._replace(settings=run_twin.OWNER_SETTINGS)
+        with self.assertRaisesRegex(TwinError, "owner's JMRI folder"):
+            run_twin.launch_command(self.home, owner, "gui")
+
+    def test_refuses_to_start_beside_another_jmri(self) -> None:
+        with mock.patch.object(run_twin, "other_jmri", return_value=["123 java apps.PanelPro.PanelPro"]), \
+                mock.patch.object(run_twin.subprocess, "Popen") as popen:
+            with self.assertRaisesRegex(TwinError, "another JMRI or CATS runs"):
+                run_twin.start_jmri(self.home, self.twin, self.tmp / "log", "gui")
+            popen.assert_not_called()
+
+    def test_pgrep_failure_is_a_refusal(self) -> None:
+        done = subprocess.CompletedProcess([], 3, "", "bad pattern")
+        with mock.patch.object(run_twin.subprocess, "run", return_value=done):
+            with self.assertRaisesRegex(TwinError, "cannot tell whether another JMRI runs"):
+                run_twin.other_jmri()
+
+    def test_java_command_skips_the_launcher_and_the_version_check(self) -> None:
+        lines = {"11": "/bin/bash StartJMRI --settingsdir=/s",
+                 "12": "java -Djmri.prefsdir=/s -cp lib/JavaVersionCheckWindow.jar apps.JavaVersionCheckWindow",
+                 "13": "java -Djmri.prefsdir=/s -cp .:lib/JavaVersionCheckWindow.jar:lib/x.jar apps.PanelPro.PanelPro"}
+
+        def run(args: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+            out = "11\n12\n13\n" if args[0] == "pgrep" else lines[args[-1]]
+            return subprocess.CompletedProcess(args, 0, out, "")
+        with mock.patch.object(run_twin.subprocess, "run", side_effect=run):
+            self.assertEqual(run_twin.java_command(mock.Mock(pid=11)), lines["13"])
+
+    def test_check_launch(self) -> None:
+        home = self.twin.userfiles.parent / "home"
+        good = (f"java -Djmri.prefsdir={self.twin.settings} -Dorg.jmri.profile={self.twin.profile} "
+                f"-Duser.home={home} -cp x apps.PanelPro.PanelPro")
+        run_twin.check_launch(good, self.twin)
+        with self.assertRaisesRegex(TwinError, "missing"):
+            run_twin.check_launch(good.replace(f"-Dorg.jmri.profile={self.twin.profile}",
+                                               "-Dorg.jmri.profile=My_JMRI_Railroad.3ef75bfd"), self.twin)
+
+
+
 class FakeSocket:
     """recv returns the queued chunks; None stands for a quiet spell (the socket's own timeout)."""
 
@@ -184,10 +284,59 @@ class FakeSocket:
         return chunk
 
 
+class FakeJsonServer:
+    """JMRI 5.16's JSON socket server as the client sees it, one per connection. It opens with ``hello``; each read
+    takes every byte sent, answers the first message (echoing a positive ``id``) and drops the rest. A get or post
+    subscribes the connection to that bean. A sensor post turns every mast Clear, and a subscribed mast's push is
+    written from the signal logic's thread while the post's reply is being written, so its bytes land inside it."""
+
+    def __init__(self, shared: dict[str, str]) -> None:
+        self.shared = shared              # the layout state, which outlives a connection
+        self.inbox, self.outbox = b"", b'{"type":"hello","data":{}}'
+        self.subscribed: set[tuple[str, str]] = set()
+        self.dropped: list[str] = []
+        self.closed = False
+
+    def sendall(self, data: bytes) -> None:
+        self.inbox += data
+
+    def close(self) -> None:
+        self.closed = True
+
+    def recv(self, _n: int) -> bytes:
+        if not self.outbox and self.inbox:
+            first, *rest = [line for line in self.inbox.decode("utf-8").splitlines() if line.strip()]
+            self.inbox = b""
+            self.dropped += rest
+            self.answer(run_twin.json.loads(first))
+        out, self.outbox = self.outbox, b""
+        if not out:
+            raise TimeoutError
+        return out
+
+    def answer(self, msg: dict) -> None:
+        kind, data = msg["type"], msg["data"]
+        rid = msg.get("id", 0)
+        reply = run_twin.json.dumps({"type": kind, "data": {**data, "aspect": self.shared["aspect"]},
+                                     **({"id": rid} if rid > 0 else {})}).encode("utf-8")
+        pushes = b""
+        if kind == "sensor" and self.shared["aspect"] != "Clear":
+            self.shared["aspect"] = "Clear"
+            pushes = b"".join(run_twin.json.dumps({"type": k, "data": {"name": n, "aspect": "Clear"}}).encode("utf-8")
+                              for k, n in sorted(self.subscribed) if k == "signalMast")
+        half = len(reply) // 2
+        self.outbox += reply[:half] + pushes + reply[half:]
+        self.subscribed.add((kind, data["name"]))
+
+
 class JsonClientTest(unittest.TestCase):
     def client(self, chunks: list[bytes | None]) -> run_twin.JsonClient:
+        return self.on(lambda: FakeSocket(chunks))
+
+    def on(self, connect: Any) -> run_twin.JsonClient:
         client = run_twin.JsonClient.__new__(run_twin.JsonClient)
-        client.sock, client.buf = FakeSocket(chunks), ""
+        client._connect = connect  # type: ignore[method-assign]
+        client.sock, client.buf, client.skipped, client.last_id = connect(), "", [], 0
         client.decoder = run_twin.json.JSONDecoder()
         client.utf8 = run_twin.codecs.getincrementaldecoder("utf-8")()
         return client
@@ -197,6 +346,30 @@ class JsonClientTest(unittest.TestCase):
         cut = reply.index("ä".encode("utf-8")) + 1  # inside the two-byte character
         client = self.client([None, reply[:cut], None, reply[cut:]])
         self.assertEqual(client._next(run_twin.time.monotonic() + 5)["data"]["aspect"], "Stop")
+
+    def test_a_push_written_inside_a_reply_does_not_stall_the_client(self) -> None:
+        # The scenario run's stop: the mast's push, written by another JMRI thread, landed inside the sensor post's
+        # reply; on one long connection that text never parses, so every later reply waits behind it.
+        shared = {"aspect": "Stop"}
+        servers: list[FakeJsonServer] = []
+        def connect() -> FakeJsonServer:
+            servers.append(FakeJsonServer(shared))
+            return servers[-1]
+        client = self.on(connect)
+        servers.clear()
+        client.request("signalMast", "IF$4RA", wait=0.2)
+        self.assertEqual(client.request("sensor", "IS:TWIN:M2S401", "post", wait=0.2, state=2)["state"], 2)
+        self.assertEqual(client.request("signalMast", "IF$4RA", wait=0.2)["aspect"], "Clear")
+        self.assertEqual(len(servers), 3)
+        self.assertTrue(all(s.closed and not s.dropped for s in servers))
+        self.assertEqual(client.skipped, ["hello None"] * 3)
+
+    def test_on_one_connection_the_split_reply_never_arrives(self) -> None:
+        server = FakeJsonServer({"aspect": "Stop"})
+        client = self.on(lambda: server)
+        client.request("signalMast", "IF$4RA", wait=0.2)
+        with self.assertRaisesRegex(TwinError, "post sensor 'IS:TWIN:M2S401'.*unparsed"):
+            client.request("sensor", "IS:TWIN:M2S401", "post", wait=0.2, state=2)
 
 
 class WatchAspectTest(unittest.TestCase):

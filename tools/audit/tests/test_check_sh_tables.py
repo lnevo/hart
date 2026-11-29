@@ -90,8 +90,9 @@ class CheckShTables(unittest.TestCase):
         self.assertIn("bash tools/schematic/build_panels.sh --check --full", text[warm:])
         # only on the full path and when the exact cache missed: no time added to a run whose key hit, nor to a
         # docs-only or light run
-        self.assertIn("if: steps.kind.outputs.kind == 'full' && steps.schematic-cache.outputs.cache-hit != 'true'\n",
-                      text[warm:])
+        # (the shards run only on the full path; shard 1 saves the cache, the others restore it)
+        self.assertIn("if: (matrix.shard == 1 && steps.schematic-cache.outputs.cache-hit != 'true') || "
+                      "(matrix.shard != 1 && steps.schematic-cache-ro.outputs.cache-hit != 'true')\n", text[warm:])
         self.assertLess(warm, text.index("run: ./tools/check.sh"))
 
     def test_check_sh_turns_on_the_builds_schematic_cache(self) -> None:
