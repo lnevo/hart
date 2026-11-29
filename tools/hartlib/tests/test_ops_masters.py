@@ -196,11 +196,20 @@ class Queues(Temp):
                 read(self.write(name, [c for c in cols], {c: row.get(c, "") for c in cols}))
 
 
+def sts_copy(folder: Path) -> None:
+    """The four repo STS masters copied into `folder`, with a trains.csv of their job names only: whether each job is
+    a real train is check_data.py's (sts_jobs.columns.csv refs), and the unit job does not read trains.csv."""
+    for path in (ops.STS_STATIONS, ops.STS_LOCATIONS, ops.STS_SHIPMENTS, ops.STS_JOBS):
+        shutil.copy(path, folder / path.name)
+    trains = [dict.fromkeys(ops.TRAIN_COLUMNS, "") | {"train_symbol": name, "on_desks": "no"}
+              for name in ops.read_sts_jobs(folder / ops.STS_JOBS.name)]
+    (folder / ops.TRAINS_CSV.name).write_text(csv_text(ops.TRAIN_COLUMNS, *trains), encoding="utf-8")
+
+
 class StsMasters(Temp):
     def setUp(self) -> None:
         super().setUp()
-        for path in (ops.STS_STATIONS, ops.STS_LOCATIONS, ops.STS_SHIPMENTS, ops.STS_JOBS, ops.TRAINS_CSV):
-            shutil.copy(path, self.dir / path.name)
+        sts_copy(self.dir)
 
     def test_the_masters_read_together(self):
         masters = ops.read_sts_masters(self.dir)
@@ -239,7 +248,9 @@ class RepoFiles(unittest.TestCase):
         self.assertTrue(cars)
         ops.read_car_queue()
         ops.read_loco_queue()
-        masters = ops.read_sts_masters()
+        with tempfile.TemporaryDirectory() as tmp:
+            sts_copy(Path(tmp))
+            masters = ops.read_sts_masters(Path(tmp))
         self.assertTrue(masters.shipments and masters.jobs)
 
     def test_only_the_unsettled_car_roads_are_off_their_marks(self):

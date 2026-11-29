@@ -159,9 +159,9 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     # test_levels_page compares the article it builds; nothing under docs/ is read
     "unit-anyrail": (*CODE, "www/build/**/*"),
     # every tracked .py (test_block_lengths), and the car pipeline's masters its tests read, with their .columns.csv
-    "unit-hartlib": (*CODE, "**/*.py", *(f"ops/hart-ops/data/{n}*.csv" for n in (
-        "roads", "loco_models", "HART_Spot_Waybills", "waybill_", "image_metadata", "car_queue", "loco_queue", "sts_",
-        "trains"))),
+    "unit-hartlib": (*CODE, "**/*.py", *(f"ops/hart-ops/data/{n}.csv" for n in (
+        "roads", "loco_models", "HART_Spot_Waybills", "waybill_*", "image_metadata*", "car_queue*", "loco_queue*",
+        "sts_*"))),
     "unit-mimic": CODE,
     # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
     "unit-cats": (*CODE, "ops/hart-ops/card_pipeline/**/*"),
