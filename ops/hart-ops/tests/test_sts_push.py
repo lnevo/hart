@@ -4,6 +4,7 @@ import contextlib
 import copy
 import csv
 import io
+import json
 import os
 import re
 import sys
@@ -247,6 +248,25 @@ class TheDiff(PushCase):
         self.assertIn("no changes", out.getvalue())
         self.assertEqual(self.fake.writes, [])
 
+    def test_diff_lists_what_apply_would_not_send(self):
+        self.write_masters(self.fake, edit_everything)
+        self.fake.routes = EDITOR_ROUTES | {("PATCH", "/stations/{id}")}
+        plan = sts_push.diff_plan(self.masters, None, self.fake.helpers, lambda: None)
+        self.assertIn("the stack has no route PATCH /locations/{location}",
+                      self.change(plan, "locations", "SCULLY-YARD").blocked)
+        self.assertTrue(self.change(plan, "stations", "Scully Yard").sendable)
+        with unittest.mock.patch.dict(os.environ, {"STS_ADMIN_TOKEN_FILE": ""}):
+            plan = sts_push.diff_plan(self.masters, None, self.fake.helpers, lambda: None)
+        self.assertIn("no admin token", self.change(plan, "stations", "Scully Yard").blocked)
+        self.assertEqual(self.fake.writes, [])
+
+    def test_an_openapi_that_is_not_json_stops_the_run(self):
+        def not_json(method, path):
+            raise json.JSONDecodeError("Expecting value", "<html>", 0)
+        self.fake.request_raw = not_json
+        with self.assertRaisesRegex(sts_push.PushError, "not JSON"):
+            sts_push.stack_routes(self.fake)
+
     def test_each_change_names_its_request_or_why_none_is_sent(self):
         self.write_masters(self.fake, edit_everything)
         plan = self.plan()
@@ -394,14 +414,31 @@ class TheApply(PushCase):
         code, out = self.apply()
         self.assertEqual([(m, p, t) for (m, p, _), t in zip(self.fake.writes, self.fake.tokens)],
                          [("POST", "/commodities", ADMIN_TOKEN), ("POST", "/shipments", EDITOR_TOKEN)])
-        self.assertEqual(code, 1, out)  # the master's blank consignment_id now differs from STS's new id
+        self.assertEqual(code, 0, out)  # the blank consignment_id left is a fill-in, not a write
         self.assertIn("consignment_id: STS '7', master ''", out)
+        self.assertIn("not sent: the master's consignment_id is blank: fill in STS's id 7 for commodity PELLETS", out)
         self.fake.writes.clear()
         self.write_masters(self.fake, lambda l, s, st, j: s.append(
             {**s[0], "code": "SAND-IN", "commodity": "SAND", "consignment_id": ""}))
         code, out = self.apply(answers=[False])  # no to the commodity: the shipment is not asked
         self.assertEqual((code, self.fake.writes), (1, []))
         self.assertIn("skipped shipments SAND-IN: commodity SAND was not created", out)
+
+    def test_a_blocked_shipment_makes_no_commodity(self):
+        def edit(locs, ships, stations, jobs):
+            ships.append({**ships[0], "code": "PELLET-IN", "commodity": "PELLETS", "consignment_id": "",
+                          "unloading_location": "NOWHERE"})
+            ships.append({**ships[0], "code": "SAND-IN", "commodity": "SAND", "consignment_id": "", "max_amount": "x"})
+        self.write_masters(self.fake, edit)
+        plan = self.plan()
+        for code in ("PELLETS", "SAND"):
+            self.assertEqual(self.change(plan, "commodities", code).blocked, "no shipment this push sends names it")
+        self.fake.routes = (EDITOR_ROUTES | ADMIN_ROUTES) - {("POST", "/shipments")}  # a route the stack lacks
+        self.write_masters(self.fake, lambda l, s, st, j: s.append(
+            {**s[0], "code": "PELLET-IN", "commodity": "PELLETS", "consignment_id": ""}))
+        code, out = self.apply()
+        self.assertEqual(self.fake.writes, [])
+        self.assertIn("not sent: no shipment this push sends names it", out)
 
     def test_a_route_the_stack_lacks_is_listed_as_not_sent(self):
         self.write_masters(self.fake, edit_everything)

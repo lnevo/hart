@@ -8,7 +8,8 @@
 diff reads the stack at STS_API_URL (GET only, through sts_snapshot.py's pull into a temporary folder),
 compares it with the masters sts_locations.csv, sts_shipments.csv, sts_stations.csv and sts_jobs.csv
 (sts_snapshot.py's compare_kind) and prints each change per record, with the request that makes it or the
-reason none is sent. --snapshot DIR compares a snapshot folder instead and reads no stack.
+reason none is sent, by the same not-sent rules as apply (admin token, the stack's routes). --snapshot DIR
+compares a snapshot folder instead, reads no stack and so does not check routes.
 
 apply builds the same list from the stack, then sends each change it can make, in SEND_ORDER (commodity
 creates first, retires last), printing the request and the token role and asking before each one.
@@ -314,7 +315,13 @@ def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
                 change = Change(kind, code, "create", blocked=f"{NO_ROUTE} ({route})")
             changes.append(change)
         for code, fields in diffs.items():
-            if kind == "shipments":
+            fill = [d for d in fields if d.column == "consignment_id" and not str(d.master or "").strip()]
+            if kind == "shipments" and fill and len(fill) == len(fields):
+                # STS has the commodity now (made by an earlier push, say); the master's blank id is the gap.
+                change = Change(kind, code, "update", blocked=f"the master's consignment_id is blank: fill in "
+                                                              f"STS's id {fill[0].sts} for commodity "
+                                                              f"{(mrows[code].get('commodity') or '').strip()}")
+            elif kind == "shipments":
                 cols = [c for c, _, _ in fields if c != "consignment_id"]
                 if any(c in ("commodity", "consignment_id") for c, _, _ in fields):
                     cols = list(dict.fromkeys(["commodity", *cols]))
@@ -336,6 +343,7 @@ def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
     for code in sorted(new_commodities):
         changes.append(Change("commodities", code, "create").send("POST", "/commodities", "/commodities",
                                                                    {"code": code}, ADMIN))
+    drop_unneeded_commodities(changes)
     return Plan(header, changes, not_compared)
 
 
@@ -468,21 +476,25 @@ def stack_routes(api: Any) -> set[tuple[str, str]] | None:
         if getattr(err, "status", None) == 404:
             return None
         raise PushError(f"cannot read the stack's openapi.json: {err}") from err
+    except ValueError as err:  # a 200 that is not JSON (a proxy page, say)
+        raise PushError(f"the stack's openapi.json is not JSON: {err}") from err
     paths = spec.get("paths") if isinstance(spec, dict) else None
     if not isinstance(paths, dict):
         return None
     return {(m.upper(), p) for p, ops in paths.items() if isinstance(ops, dict) for m in ops if m in HTTP_METHODS}
 
 
-def hold_back(plan: Plan, routes: set[tuple[str, str]] | None, admin_reason: str) -> None:
+def hold_back(plan: Plan, routes: set[tuple[str, str]] | None, admin_reason: str,
+              check_routes: bool = True) -> None:
     """Mark as not sent each change whose route the stack lacks, each admin change when there is no admin
-    token, and each change that needs a create that is not sent."""
+    token, and each change that needs a create that is not sent. check_routes False (a --snapshot diff, no
+    stack read) skips the route check."""
     for change in plan.changes:
         if not change.sendable:
             continue
-        if routes is None and change.role == ADMIN:
+        if check_routes and routes is None and change.role == ADMIN:
             change.blocked = "the stack serves no openapi.json, so its admin routes (sts-docker #23) are not known"
-        elif routes is not None and (change.method, change.route) not in routes:
+        elif check_routes and routes is not None and (change.method, change.route) not in routes:
             change.blocked = f"the stack has no route {change.method} {change.route} (its openapi.json)"
         elif change.role == ADMIN and admin_reason:
             change.blocked = f"no admin token: {admin_reason} (admin route, ruling 18)"
@@ -491,6 +503,30 @@ def hold_back(plan: Plan, routes: set[tuple[str, str]] | None, admin_reason: str
         missing = [f"{KIND_NAMES.get(k, k)} {code}" for k, code in change.needs if (k, code) not in made]
         if change.sendable and missing:
             change.blocked = f"{', '.join(missing)} is not in STS and its create is not sent"
+    drop_unneeded_commodities(plan.changes)
+
+
+def drop_unneeded_commodities(changes: list[Change]) -> None:
+    """A commodity POST is sent only for a commodity a sendable change names: a shipment blocked for
+    another reason (an unknown location, a route or token the stack lacks) makes no commodity."""
+    wanted = {code for c in changes if c.sendable for k, code in c.needs if k == "commodities"}
+    for change in changes:
+        if change.sendable and (change.kind, change.action) == ("commodities", "create") and change.key not in wanted:
+            change.blocked = "no shipment this push sends names it"
+
+
+def diff_plan(masters: list[tuple[str, Path, str]], snapshot: Path | None,
+              helpers: Helpers = sts_snapshot.load_helpers,
+              operating: Callable[[], str | None] = sts_snapshot.operating_reason) -> Plan:
+    """The plan diff prints: the same not-sent rules as apply (admin token, the stack's routes, a create
+    not sent). A --snapshot diff reads no stack, so it does not check routes."""
+    if snapshot is not None:
+        plan = plan_from(snapshot, masters)
+        hold_back(plan, None, admin_token()[1], check_routes=False)
+        return plan
+    plan = stack_plan(masters, helpers, operating)
+    hold_back(plan, stack_routes(helpers()[0]), admin_token()[1])
+    return plan
 
 
 def apply(masters: list[tuple[str, Path, str]], helpers: Helpers = sts_snapshot.load_helpers,
@@ -582,10 +618,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.cmd == "review":
             return review(masters, args.out)
         snapshot = getattr(args, "snapshot", None)
-        if snapshot is not None:
-            plan = plan_from(snapshot, masters)
-        else:
-            plan = stack_plan(masters, sts_snapshot.load_helpers, sts_snapshot.operating_reason)
+        plan = diff_plan(masters, snapshot)
         print_plan(plan, sys.stdout)
         return 1 if plan.changes else 0
     except (PushError, SnapshotError) as err:
