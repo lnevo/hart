@@ -10,8 +10,8 @@ main itself and a detached HEAD are refused. A plain run also needs no merge in 
 the worktree: git merges around them, and refuses on its own (its message is printed, exit 2) when the merge would
 overwrite a changed file.
 
-The merge is local, so the merge drivers in .gitattributes run; when the pipeline map's driver is not in the git
-config yet, `tools/ops/merge_pipeline_map.py --install` sets it first. On a conflict the merge stays in place: each
+The merge is local, so the merge drivers in .gitattributes run; when the pipeline map's or hand_tables.csv's driver
+is not in the git config yet, `tools/ops/merge_pipeline_map.py --install` sets it first. On a conflict the merge stays in place: each
 conflicted file is printed with the line ranges of its conflict hunks (from `<<<<<<<` to `>>>>>>>`), or with git's
 reason when it has none (a file deleted on one side), and the run exits 1. Edit the files, then run --continue: it
 refuses while a file still holds a `<<<<<<<` or `>>>>>>>` line, stages each conflicted file by name (`git add`, or `git rm
@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ready import WORKTREES, ReadyError, git, git_paths, lines  # noqa: E402
 
 UPSTREAM = "origin/main"
-DRIVER_KEY = "merge.pipeline-map.driver"
+DRIVER_KEYS = ("merge.pipeline-map.driver", "merge.hand-tables.driver")  # merge_pipeline_map.DRIVERS
 DRIVER_SCRIPT = "tools/ops/merge_pipeline_map.py"
 START = re.compile(r"<{7}(?: |$)")
 END = re.compile(r">{7}(?: |$)")
@@ -120,12 +120,14 @@ def describe(conflict: Conflict) -> str:
 
 
 def ensure_drivers(top: Path, say: Callable[[str], None]) -> None:
-    """Set the pipeline map's merge driver when the git config lacks it (the session-start hook normally has)."""
-    if subprocess.run(["git", "config", "--get", DRIVER_KEY], cwd=top, capture_output=True).returncode == 0:
+    """Set the merge drivers when the git config lacks one of DRIVER_KEYS (the session-start hook normally has)."""
+    unset = [key for key in DRIVER_KEYS
+             if subprocess.run(["git", "config", "--get", key], cwd=top, capture_output=True).returncode != 0]
+    if not unset:
         return
     script = top / DRIVER_SCRIPT
     if not script.is_file():
-        say(f"{DRIVER_KEY} is not set and {DRIVER_SCRIPT} is missing; merging without it")
+        say(f"{' and '.join(unset)} not set and {DRIVER_SCRIPT} is missing; merging without it")
         return
     done = subprocess.run([sys.executable, str(script), "--install", "--repo", str(top)], cwd=top,
                           capture_output=True, text=True)
