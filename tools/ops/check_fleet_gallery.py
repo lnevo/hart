@@ -31,7 +31,7 @@ CARS = ROOT / "ops/hart-ops/data/image_metadata.csv"
 LOCOS = ROOT / "ops/hart-ops/data/locos.csv"
 ROADS = ROOT / "ops/hart-ops/data/roads.csv"
 # roster_id -> a car road the owner has yet to settle (data review R6): printed, not failed; a settled one fails.
-ROAD_GAPS = {"RMLI2018": "roads.csv has no road RMLI", "RMP50": "roads.csv has no road RMP"}
+ROAD_GAPS: dict[str, str] = {}
 LOCO_TYPE = "Locomotive"
 LOCO_ALBUM = "locos"
 
