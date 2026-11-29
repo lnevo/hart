@@ -14,9 +14,9 @@ Design source: train_card.prompt
 Sticker sheet: Poker Size Sticker Sheet Template.docx (9 cards per 8.5x11 page)
 
 Layout constants (card_template_layout), OOXML helpers (card_template_docx), the sections every card shares
-(card_template_parts), the waybill builders (card_template_waybill, card_template_cc_label) and the sheet assembly (card_template_sheet) live
-beside this file. This module holds the equipment card, its image paths and the wrappers that pass those paths to the
-waybill builders.
+(card_template_parts), the CC/WB label builder (card_template_cc_label) and the sheet assembly (card_template_sheet) live
+beside this file. This module holds the equipment card, its image paths and the wrapper that passes those paths to the
+label builder.
 """
 from __future__ import annotations
 
@@ -33,7 +33,6 @@ from docx.text.paragraph import Paragraph
 
 from car_paths import ASSETS, OUTPUT_DIR, require_sticker_sheet
 import card_template_cc_label
-import card_template_waybill
 from card_template_docx import (
     borders,
     grid,
@@ -68,7 +67,7 @@ from card_template_parts import (
     ruled_title,
     section,
 )
-from card_template_records import CardRecord, CcLabelRecord, WaybillSource
+from card_template_records import CardRecord, CcLabelRecord
 from card_template_sheet import CARDS_PER_PAGE, write_sticker_deck
 
 LOGO = ASSETS / "Logo.png"
@@ -196,11 +195,6 @@ def _record_value(record: Mapping[str, object], name: str) -> str:
 def _card_images() -> CardImages:
     """The logo and icon paths as this module holds them now (tests patch them here)."""
     return CardImages(logo=LOGO, road_name=ICON_ROAD_NAME, road_num=ICON_ROAD_NUM, desc=ICON_DESC)
-
-
-def build_waybill_card(cell: _Cell, *, idx: int, record: WaybillSource) -> None:
-    """Place one spot waybill card into a sticker-sheet slot (card_template_waybill)."""
-    card_template_waybill.build_waybill_card(cell, idx=idx, record=record, images=_card_images())
 
 
 def build_cc_waybill_label(cell: _Cell, *, idx: int, record: CcLabelRecord) -> None:

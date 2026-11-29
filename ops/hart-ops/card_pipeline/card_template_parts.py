@@ -1,8 +1,8 @@
 """The sections every HART sticker card shares: the rounded frame, the one-column body table, a section row, the
 ruled title box, the bordered inset box, the icon field table and the form footer.
 
-The equipment card (generate_card_template.build_card), the spot waybill and the CC/WB label
-(card_template_waybill, card_template_cc_label) are built from these, so a change here reaches all three. Each helper writes its cell
+The equipment card (generate_card_template.build_card) and the CC/WB label (card_template_cc_label) are built from
+these, so a change here reaches both. Each helper writes its cell
 properties in one fixed order, as Word stores them in that order.
 """
 from __future__ import annotations

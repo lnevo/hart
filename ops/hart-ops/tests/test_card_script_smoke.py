@@ -5,7 +5,6 @@ directory, so nothing is written into the checkout. The sticker sheet is Apostro
 and is not in git, so a small stand-in (a 3x3 table) replaces it.
 """
 import contextlib
-import csv
 import dataclasses
 import io
 import sys
@@ -20,9 +19,7 @@ sys.path.insert(0, str(HERE / "publications"))
 
 from docx import Document  # noqa: E402
 
-import car_paths  # noqa: E402
 import generate_card_template as gct  # noqa: E402
-import generate_waybill_cards as gwc  # noqa: E402
 import rebuild_local_station_maps as rlsm  # noqa: E402
 
 
@@ -52,29 +49,6 @@ class CardTemplateSmoke(unittest.TestCase):
             self.assertTrue(out.is_file())
             self.assertIn("Wrote", text)
             Document(out)  # opens as a Word file
-
-
-class WaybillSmoke(unittest.TestCase):
-    def test_main_writes_waybill_docx_and_csv(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            sheet = fake_sticker_sheet(tmp / "sheet.docx")
-            out = tmp / "out" / "waybills.docx"
-            csv_out = tmp / "out" / "waybills.csv"
-            out.parent.mkdir()
-            with mock.patch.object(car_paths, "STICKER_SHEET", sheet), \
-                    mock.patch.object(car_paths, "require_sticker_sheet", lambda: sheet), \
-                    mock.patch.object(gwc, "BASE", tmp), \
-                    mock.patch.object(gwc, "OUTPUT_DIR", out.parent), \
-                    mock.patch.object(gwc, "OUTPUT", out), \
-                    mock.patch.object(gwc, "WAYBILL_CSV", csv_out):
-                text = run_quietly(gwc.main)
-            self.assertTrue(out.is_file())
-            self.assertIn("Wrote", text)
-            with csv_out.open(newline="") as f:
-                rows = list(csv.DictReader(f))
-            self.assertTrue(rows)
-            self.assertTrue(Document(out).tables)
 
 
 class StationMapsSmoke(unittest.TestCase):

@@ -2229,15 +2229,6 @@
    "desc": "CC/WB label pairs on hand per shipment code; make waybills reads it, --record adds printed pairs."
   },
   {
-   "id": "ops/hart-ops/card_pipeline/generate_waybill_cards.py",
-   "label": "generate_waybill_cards.py",
-   "kind": "generator",
-   "status": "live",
-   "domain": "ops",
-   "desc": "Builds spot waybill card deck DOCX from the waybill CSV and rule tables.",
-   "path": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
-  },
-  {
    "id": "ops/hart-ops/card_pipeline/intake_stages.py",
    "label": "intake_stages.py",
    "kind": "generator",
@@ -2252,7 +2243,7 @@
    "kind": "output",
    "status": "live",
    "domain": "ops",
-   "desc": "HART_All_Car_Cards.docx, HART_Spot_Waybills.docx, HART_Equipment_Card_Template.docx, single cards, ops_merge scratch.",
+   "desc": "HART_All_Car_Cards.docx, HART_Equipment_Card_Template.docx, single cards, ops_merge scratch.",
    "path": "ops/hart-ops/card_pipeline/output"
   },
   {
@@ -2281,15 +2272,6 @@
    "domain": "ops",
    "desc": "Six train cards (D749, NVL, CK1, Route 23, OCS-1, EXTRA) appended to the last sheet by bin/cars cards --trains; road and number from trains.csv, wording in code.",
    "path": "ops/hart-ops/card_pipeline/train_cards.py"
-  },
-  {
-   "id": "ops/hart-ops/card_pipeline/waybill_data.py",
-   "label": "waybill_data.py / waybill_deck.py",
-   "kind": "structured",
-   "status": "live",
-   "domain": "ops",
-   "desc": "The waybill card types and the rules the deck is built from, read through hartlib.waybills: loads, parties and empty returns from the rule CSVs, the interchange cards from the master's interchange rows.",
-   "path": "ops/hart-ops/card_pipeline/waybill_data.py"
   },
   {
    "id": "ops/hart-ops/data/HART_MergedCarRoster.xml",
@@ -2389,33 +2371,6 @@
    "domain": "ops",
    "desc": "Each industry's history by era (ruling 7 of 2026-11-28): owner, text, source and whether an outside source supports it (yes, sts only, unverified), by industry_id and line (hartlib.operations). Built once from crew.json's spot sheet history, industry_notes.csv and the 2026-11-29 research.",
    "path": "ops/hart-ops/data/industry_history.csv"
-  },
-  {
-   "id": "ops/hart-ops/data/waybill_loads.csv",
-   "label": "waybill_loads.csv",
-   "kind": "structured",
-   "status": "live",
-   "domain": "ops",
-   "desc": "Each spot usage's waybill loads in and out, by industry_id and usage (hartlib.waybills).",
-   "path": "ops/hart-ops/data/waybill_loads.csv"
-  },
-  {
-   "id": "ops/hart-ops/data/waybill_parties.csv",
-   "label": "waybill_parties.csv",
-   "kind": "structured",
-   "status": "live",
-   "domain": "ops",
-   "desc": "The suppliers and customers each spot usage's waybills draw from, with their roads and per-card loads (hartlib.waybills).",
-   "path": "ops/hart-ops/data/waybill_parties.csv"
-  },
-  {
-   "id": "ops/hart-ops/data/waybill_empty_returns.csv",
-   "label": "waybill_empty_returns.csv",
-   "kind": "structured",
-   "status": "live",
-   "domain": "ops",
-   "desc": "The yard and road each industry's outbound empty waybills return by (hartlib.waybills).",
-   "path": "ops/hart-ops/data/waybill_empty_returns.csv"
   },
   {
    "id": "ops/hart-ops/data/industry_notes.csv",
@@ -8984,11 +8939,6 @@
    "label": "CC labels"
   },
   {
-   "from": "ops/hart-ops/card_pipeline/generate_waybill_cards.py",
-   "to": "ops/hart-ops/card_pipeline/output",
-   "label": "HART_Spot_Waybills.docx and _deck.csv"
-  },
-  {
    "from": "ops/hart-ops/card_pipeline/intake_stages.py",
    "to": "ops/car-cards/car-images/CarImagesFinal",
    "label": "card images"
@@ -9020,30 +8970,6 @@
    "label": "--trains"
   },
   {
-   "from": "ops/hart-ops/data/waybill_loads.csv",
-   "to": "ops/hart-ops/card_pipeline/waybill_data.py",
-   "label": "spot loads"
-  },
-  {
-   "from": "ops/hart-ops/data/waybill_parties.csv",
-   "to": "ops/hart-ops/card_pipeline/waybill_data.py",
-   "label": "suppliers and customers"
-  },
-  {
-   "from": "ops/hart-ops/data/waybill_empty_returns.csv",
-   "to": "ops/hart-ops/card_pipeline/waybill_data.py",
-   "label": "empty returns"
-  },
-  {
-   "from": "ops/hart-ops/data/HART_Spot_Waybills.csv",
-   "to": "ops/hart-ops/card_pipeline/waybill_data.py",
-   "label": "interchange cards"
-  },
-  {
-   "from": "ops/hart-ops/card_pipeline/waybill_data.py",
-   "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
-  },
-  {
    "from": "ops/hart-ops/data/HART_MergedCarRoster.xml",
    "to": "external/sts-helpers/seed/inputs",
    "label": "copy at publish"
@@ -9056,10 +8982,6 @@
    "from": "ops/hart-ops/data/HART_Spot_Waybills.csv",
    "to": "external/sts-helpers/seed/inputs",
    "label": "copy"
-  },
-  {
-   "from": "ops/hart-ops/data/HART_Spot_Waybills.csv",
-   "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
   },
   {
    "from": "ops/hart-ops/data/OperationsCarRoster.xml",
@@ -9138,15 +9060,6 @@
    "from": "ops/hart-ops/data/spot_assignments.csv",
    "to": "external/sts-helpers/seed/inputs",
    "label": "copy"
-  },
-  {
-   "from": "ops/hart-ops/data/spot_assignments.csv",
-   "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
-  },
-  {
-   "from": "ops/hart-ops/data/industries.csv",
-   "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py",
-   "label": "industry order"
   },
   {
    "from": "ops/hart-ops/data/industries.csv",
@@ -12284,27 +12197,6 @@
   },
   {
    "from": "www/scripts/layout_docs_labels.csv",
-   "to": "tools/ops/check_data.py",
-   "label": "rules",
-   "side": "check",
-   "gen": "manifest"
-  },
-  {
-   "from": "ops/hart-ops/data/waybill_loads.csv",
-   "to": "tools/ops/check_data.py",
-   "label": "rules",
-   "side": "check",
-   "gen": "manifest"
-  },
-  {
-   "from": "ops/hart-ops/data/waybill_parties.csv",
-   "to": "tools/ops/check_data.py",
-   "label": "rules",
-   "side": "check",
-   "gen": "manifest"
-  },
-  {
-   "from": "ops/hart-ops/data/waybill_empty_returns.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules",
    "side": "check",
