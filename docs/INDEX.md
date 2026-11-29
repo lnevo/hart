@@ -30,7 +30,6 @@ Construction records for the layout benchwork: helix, main level, staging level 
 Documents about the CATS Digicon CTC desks, how their signals and turnouts get their state, and the earlier USS CTC machine
 
 - [CATS_SOURCE_PAINT.md](ctc/CATS_SOURCE_PAINT.md): Explains from the CATS source why a Digicon desk paints track or leaves it blank, and how to read the launch log when it does not
-- [DIGICON_SCHEMATIC.md](ctc/DIGICON_SCHEMATIC.md): Describes the hand-wired Digicon plant map (rows, labels, lamps, switchpoints and occupancy cuts) that the generated CATS desks replaced; kept as history
 - [DISPATCHER_GUIDE_CTC.md](ctc/DISPATCHER_GUIDE_CTC.md): Dispatcher guide for the CATS CTC desk: granting authority, lining routes, fleeting, stacking and call-on
 - [HART_DIGICON_SYSTEM.md](ctc/HART_DIGICON_SYSTEM.md): End-to-end overview of the Digicon CATS panels, how they talk to JMRI and MQTT, and how LCOS signal heads are addressed
 - [MQTT_SENSOR_STATUS_ONLY.md](ctc/MQTT_SENSOR_STATUS_ONLY.md): HART never commands field sensors over MQTT
