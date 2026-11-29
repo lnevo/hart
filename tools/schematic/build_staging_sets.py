@@ -8,8 +8,9 @@ edits (jmri/layouts/hart/data/schematic/):
                  block IDs of its tracks, ";" between (block:3B-end), written to station_tracks by the name store's
                  names (hartlib.railroad_facts.station_tracks); `desk_code` names the
                  station's desk area
-  sheets.csv     level,sheet,stations,notes                       the station detail sheets of every level, each the
-                 stations named in `stations` (";" between), its switches the sorted union of theirs
+  sheets.csv     sheet_id,level,sheet,stations,notes              the station detail sheets of every level, each the
+                 stations whose station_id is in `stations` (";" between), its switches the sorted union of theirs;
+                 sheet_id is sheet: and the name in lower-case words joined by - (sheet:south-yard)
 
 The control points (the limits the drawings bracket and the CATS desk names, plan_generated.json's control_points)
 are the desk areas: the stations that share a desk code, named by the first of them, each holding its stations' own
@@ -69,13 +70,18 @@ class Station:
     name: str
     switches: tuple[str, ...]
     tracks: tuple[str, ...] | None       # None: the tracks that run from its switches
+    station_id: str = ""                 # its station_id (st:barn), which a sheet names it by
+
+
+SHEET_ID = re.compile(r"sheet:[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
 @dataclass(frozen=True)
 class Sheet:
     line: int
     name: str
-    stations: tuple[str, ...]
+    stations: tuple[str, ...]            # the names of its stations
+    sheet_id: str = ""
 
 
 def _where(path: Path, line: int) -> str:
@@ -115,18 +121,22 @@ def read_masters(path: Path = STATIONS, switches: set[str] | None = None) -> tup
             _staging_row(_where(path, st.line), st.name, str(st.level))
         areas = rf.desk_areas(rows, path, known)
         named = rf.station_tracks(rows, path)        # the tracks' names, by their block IDs, from the name store
+        ids = {r["station"]: r["station_id"] for _line, r in rf.read_rows(path, ("station",), optional=("station_id",))}
     except FactsError as exc:
         raise SetsError(str(exc)) from exc
     stations = [Station(st.line, st.name, st.switches,
-                        None if st.track_ids is None else tuple(n.removeprefix("Track ") for n in named.get(st.name, ())))
+                        None if st.track_ids is None else tuple(n.removeprefix("Track ") for n in named.get(st.name, ())),
+                        ids.get(st.name, ""))
                 for st in rows]
     return areas, stations
 
 
 def read_sheets(stations: list[Station], path: Path = SHEETS, stations_path: Path = STATIONS) -> list[Sheet]:
-    """The detail sheets in file order. Stops on a name given twice or a sheet naming no station or an unknown one."""
-    known = {s.name for s in stations}
-    out, names = [], {}
+    """The detail sheets in file order, each with its stations' names. Stops on a sheet_id that is not
+    sheet:<lower-case words joined by ->, a sheet_id or name given twice, or a sheet naming no station or an item that
+    is no station_id of the stations."""
+    known = {s.station_id: s.name for s in stations if s.station_id}
+    out, names, sheet_ids = [], {}, {}
     try:
         rows = hand_lists.read_sheet_rows(path)
     except FactsError as exc:
@@ -137,13 +147,17 @@ def read_sheets(stations: list[Station], path: Path = SHEETS, stations_path: Pat
         if not r["sheet"] or r["sheet"] in names:
             raise SetsError(f"{where}: sheet {r['sheet']!r} is empty or also on line {names.get(r['sheet'])}")
         names[r["sheet"]] = line
+        if not SHEET_ID.fullmatch(r["sheet_id"]) or r["sheet_id"] in sheet_ids:
+            raise SetsError(f"{where} ({r['sheet']}): sheet_id {r['sheet_id']!r} is not sheet:<lower-case words joined "
+                            f"by -> or is also on line {sheet_ids.get(r['sheet_id'])}")
+        sheet_ids[r["sheet_id"]] = line
         st = _split(r["stations"])
         if not st:
             raise SetsError(f"{where} ({r['sheet']}): no stations")
         bad = [s for s in st if s not in known]
         if bad:
-            raise SetsError(f"{where} ({r['sheet']}): {', '.join(bad)} is no station in {stations_path.name}")
-        out.append(Sheet(line, r["sheet"], st))
+            raise SetsError(f"{where} ({r['sheet']}): {', '.join(bad)} is no station_id in {stations_path.name}")
+        out.append(Sheet(line, r["sheet"], tuple(known[s] for s in st), r["sheet_id"]))
     return out
 
 

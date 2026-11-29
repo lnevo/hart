@@ -44,7 +44,7 @@ class Readers(TempFiles):
         det:block:131AA-helix) found in the helix map, so a renamed helix track keeps its detector."""
         p = self.file("wiring.csv", WIRING_HEAD
                       + "2,detector,det:block:131AA-helix,,,,,,41,2,,,planned,\n"
-                        "2,detector,,,107,109,,,42,1,,,planned,\n"
+                        "2,detector,det:track:107-109,,107,109,,,42,1,,,planned,\n"
                         "2,detector,det:os:107,,,,,,42,2,,,planned,\n"
                         "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n")
         self.assertEqual(bdm.helix_pins(p), {"block:39B-helix": (41, 1)})
