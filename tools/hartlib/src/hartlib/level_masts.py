@@ -353,7 +353,8 @@ def crowded_levers(masts: Iterable[Mapping[str, str]]) -> list[str]:
         real = sorted(name for hidden, name in group if not hidden)
         bumper = sorted(name for hidden, name in group if hidden)
         if bumper:
-            out.append(f"{n}{side} (real: {', '.join(real)}; hidden bumper: {', '.join(bumper)})")
+            lead = f"real: {', '.join(real)}; " if real else ""
+            out.append(f"{n}{side} ({lead}hidden bumper: {', '.join(bumper)})")
         else:
             out.append(f"{n}{side} ({', '.join(real)})")
     return out

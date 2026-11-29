@@ -84,6 +84,12 @@ class Rules(unittest.TestCase):
                       "Mast 120RC).", M.report_text(3, 0, [], crowded))
         self.assertIn("A hidden mast is a virtual bumper mast at a buffer stop", M.report_text(3, 0, [], crowded))
 
+    def test_crowded_lever_of_hidden_masts_leaves_out_the_empty_real_part(self) -> None:
+        rows = [mast(f"Mast 120R{c}", dir="east", role="hidden") for c in "ABC"]
+        self.assertEqual(M.crowded_levers(rows), ["120R (hidden bumper: Mast 120RA, Mast 120RB, Mast 120RC)"])
+        rows = [mast("Mast 120RA", dir="east")] + rows[1:]
+        self.assertEqual(M.crowded_levers(rows), ["120R (real: Mast 120RA; hidden bumper: Mast 120RB, Mast 120RC)"])
+
     def test_a_retired_name_a_live_mast_uses_is_a_break(self) -> None:
         self.assertEqual(rules([mast("Mast 2L", switch="1")], ("Mast 2L",)), [("Mast 2L", "retired")])
 
