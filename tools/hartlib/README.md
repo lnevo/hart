@@ -230,6 +230,10 @@ anything else fails, and a `KNOWN` entry that no longer happens fails.
 
 ### `hartlib.devices`
 
+`python3 -m hartlib.devices check` also holds every mast name to the US&S lever plan (`hartlib.mast_names`: even
+levers, switch plus one, L west and R east, route letters only on a lever with two or more masts; a retired mast to
+its shape and even number) and fails on a break; `python3 -m hartlib.mast_names` writes `docs/jmri/MAST_NAMES.md`.
+
 Tests and tools reach the devices files only through `hartlib.devices` (`MASTER_FILE`, `FIELD_FILE`,
 `master_path()`, `field_path()`, `load`, `index`, `field_index`, `write_field`), never by file name; the static check
 `tools/audit/check_devices_one_path.py` fails any tracked `.py` outside hartlib that names one or opens the master.

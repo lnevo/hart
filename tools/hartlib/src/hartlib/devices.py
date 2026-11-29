@@ -60,6 +60,7 @@ from .levels import LevelText
 if TYPE_CHECKING:
     from . import device_changes as device_changes_mod
 from .device_rows import row_cells
+from .errors import HartlibError
 from .railroad_facts import DEVICE_COLUMNS, DEVICE_LIST, MASTER_COLUMNS, NAME_LAYERS, MasterRow, FactsError
 
 # The one place the master's file names and paths are written (T6a): every other module asks for them here, and
@@ -1130,6 +1131,16 @@ def stale(files: Files | None = None) -> list[str]:
     return out
 
 
+def mast_name_problems() -> list[str]:
+    """The lever-plan breaks of the masts' names (hartlib.mast_names), as problems: every mast passed when the check
+    came in (data review ruling 11). A stale docs/jmri/MAST_NAMES.md is a warning only."""
+    from . import mast_names
+    text, found = mast_names.current()
+    if not mast_names.REPORT.exists() or mast_names.REPORT.read_text(encoding="utf-8") != text:
+        print("warning: docs/jmri/MAST_NAMES.md is stale: run python3 -m hartlib.mast_names", file=sys.stderr)
+    return [f"{b.mast}: breaks the {b.rule} rule, expects {b.expects}" for b in found]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m hartlib.devices", description=__doc__.split("\n")[0])
     ap.add_argument("action", choices=("check",))
@@ -1142,10 +1153,14 @@ def main(argv: list[str] | None = None) -> int:
         if not problems:
             for w in redundant(generated_rows(f), field_rows(f)):
                 print(f"warning: {w}", file=sys.stderr)
+            problems = mast_name_problems()
+            for p in problems:
+                print(p, file=sys.stderr)
+        if not problems:
             field = f.field.name if f.field is not None else "no field file"
-            print(f"{f.master.name} with {field}: {len(load(f))} rows; its dictionary agrees")
+            print(f"{f.master.name} with {field}: {len(load(f))} rows; its dictionary agrees; mast names pass")
         return 1 if problems else 0
-    except DevicesError as exc:
+    except HartlibError as exc:          # DevicesError, or hand_lists' HandListError from the mast-name check
         print(f"devices.py: {exc}", file=sys.stderr)
         return 2
 

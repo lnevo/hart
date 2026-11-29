@@ -729,11 +729,13 @@ cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.devices"
 git = []
 domain = "layout"
 label = "hartlib devices.py (and railroad*, wiring, layer_files)"
-desc = "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.devices check validates the master and public names."
+desc = "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.devices check validates the master and public names, and holds every mast name (retired ones too) to the lever plan (hartlib.mast_names; warns when docs/jmri/MAST_NAMES.md is stale)."
 inputs = [
   { path = "jmri/layouts/hart/data/devices.columns.csv", label = "column dictionary" },
   { path = "jmri/layouts/hart/data/devices_field.csv", label = "loads" },
   { path = "jmri/layouts/hart/data/devices_generated.csv", label = "loads" },
+  { path = "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv", label = "retired mast names, via hartlib.hand_lists" },
+  { path = "docs/jmri/MAST_NAMES.md", label = "mast-name report, warns when stale", side = "check" },
 ]
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv"]

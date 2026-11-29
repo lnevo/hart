@@ -1,0 +1,94 @@
+"""hartlib.mast_names: each lever-plan rule catches its break, a good name passes, the real masts all pass and the
+committed report is current; hartlib.devices check fails on a break."""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "src"))
+from hartlib import devices, mast_names as M  # noqa: E402
+
+
+def mast(name: str, role: str = "home", switch: str = "", dir: str = "west", ident: str = "") -> dict[str, str]:
+    return {"user_name": name, "role": role, "switch": switch, "dir": dir, "id": ident}
+
+
+def rules(rows: list[dict[str, str]], retired: tuple[str, ...] = ()) -> list[tuple[str, str]]:
+    return [(b.mast, b.rule) for b in M.breaks(rows, retired)]
+
+
+class Rules(unittest.TestCase):
+    def test_good_names_pass(self) -> None:
+        rows = [mast("Mast 2L", switch="1"), mast("Mast 2R", switch="1", dir="east"),
+                mast("Mast 8LA", switch="7"), mast("Mast 8LB", switch="7"),
+                mast("Mast 10LA", role="hidden", ident="mast:block:9B-end:west"),
+                mast("Mast 10LB", role="hidden", ident="mast:block:9C-end:west"),
+                mast("Mast 67", role="intermediate"), mast("Mast A83", role="intermediate"),
+                mast("Mast 2035", role="intermediate")]
+        self.assertEqual(rules(rows), [])
+
+    def test_each_break(self) -> None:
+        self.assertEqual(rules([mast("Mast 2X", switch="1")]), [("Mast 2X", "name")])
+        self.assertEqual(rules([mast("Mast 3L", switch="2")]), [("Mast 3L", "even")])
+        self.assertEqual(rules([mast("Mast 4L", switch="1")]), [("Mast 4L", "switch")])
+        self.assertEqual(rules([mast("Mast 2R", switch="1", dir="west")]), [("Mast 2R", "direction")])
+        self.assertEqual(rules([mast("Mast 4L", role="hidden", ident="mast:block:5B-end:west")]),
+                         [("Mast 4L", "switch")])
+        self.assertEqual(rules([mast("Mast 3-1", role="intermediate")]), [("Mast 3-1", "name")])
+
+    def test_missing_switch_or_direction_is_a_break(self) -> None:
+        self.assertEqual(rules([mast("Mast 2L", role="hidden", ident="mast:9B-end:west")]), [("Mast 2L", "switch")])
+        self.assertEqual(rules([mast("Mast 2L", switch="1", dir="")]), [("Mast 2L", "direction")])
+
+    def test_route_letters(self) -> None:
+        self.assertEqual(rules([mast("Mast 2LA", switch="1")]), [("Mast 2LA", "route letter")])
+        self.assertEqual(rules([mast("Mast 2L", switch="1"), mast("Mast 2LB", switch="1")]),
+                         [("Mast 2L", "route letter"), ("Mast 2LB", "route letter")])
+        self.assertEqual(rules([mast("Mast 2LA", switch="1"), mast("Mast 2LC", switch="1")]),
+                         [("Mast 2LA", "route letter"), ("Mast 2LC", "route letter")])
+        three = [mast(f"Mast 120R{x}", switch="119", dir="east") for x in "ABC"]
+        self.assertEqual(rules(three), [])
+        # L and R are separate levers
+        self.assertEqual(rules([mast("Mast 2L", switch="1"), mast("Mast 2R", switch="1", dir="east")]), [])
+
+    def test_retired_shape_and_even_only(self) -> None:
+        self.assertEqual(rules([], ("Mast 38RA", "Mast 14R")), [])
+        self.assertEqual(rules([], ("Mast 13R", "Mast X")), [("Mast 13R", "even"), ("Mast X", "name")])
+
+    def test_report_table(self) -> None:
+        text = M.report_text(3, 1, [M.Break("Mast 3L", "even", "an even signal lever number")])
+        self.assertIn("3 masts and 1 retired masts checked: 1 breaks (even 1).", text)
+        self.assertIn("| Mast 3L | even | an even signal lever number |", text)
+        self.assertIn("none breaks a rule", M.report_text(3, 1, []))
+
+
+class Errors(unittest.TestCase):
+    def test_a_bad_data_file_is_a_message_not_a_traceback(self) -> None:
+        from hartlib.hand_lists import HandListError
+        with mock.patch.object(M, "current", side_effect=HandListError("retired_virtual_masts.csv line 2: bad")), \
+                mock.patch("sys.stderr") as err:
+            self.assertEqual(M.main(["--check"]), 2)
+            self.assertEqual(devices.main(["check"]), 2)
+        self.assertIn("line 2: bad", "".join(c.args[0] for c in err.write.call_args_list))
+
+
+class RealData(unittest.TestCase):
+    def test_every_mast_passes_and_report_is_current(self) -> None:
+        text, found = M.current()
+        self.assertEqual(found, [])
+        self.assertEqual(M.REPORT.read_text(encoding="utf-8"), text)
+
+    def test_devices_check_fails_on_a_break(self) -> None:
+        bad = M.Break("Mast 3L", "even", "an even signal lever number")
+        with mock.patch.object(M, "current", return_value=("", [bad])), mock.patch("sys.stderr"), mock.patch("sys.stdout") as out:
+            self.assertEqual(devices.mast_name_problems(),
+                             ["Mast 3L: breaks the even rule, expects an even signal lever number"])
+            self.assertEqual(devices.main(["check"]), 1)
+            out.write.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
