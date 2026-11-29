@@ -15855,6 +15855,21 @@
    "label": "compare"
   },
   {
+   "from": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "to": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py",
+   "label": "shipments"
+  },
+  {
+   "from": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "to": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "label": "pairs on hand"
+  },
+  {
+   "from": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py",
+   "to": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "label": "--record"
+  },
+  {
    "from": ".claude/agents/archive-researcher.md",
    "to": "tools/audit/check_agent_docs.py",
    "label": "check",
@@ -16623,21 +16638,6 @@
    "label": "points to",
    "gen": "agent-docs",
    "side": "pointer"
-  },
-  {
-   "from": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
-   "to": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py",
-   "label": "shipments"
-  },
-  {
-   "from": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
-   "to": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
-   "label": "pairs on hand"
-  },
-  {
-   "from": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py",
-   "to": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
-   "label": "--record"
   }
  ]
 }
