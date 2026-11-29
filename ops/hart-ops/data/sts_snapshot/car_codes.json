@@ -1,0 +1,86 @@
+[
+  {
+    "id": 1,
+    "code": "FC",
+    "description": "flatcar, center beam",
+    "remarks": ""
+  },
+  {
+    "id": 2,
+    "code": "FM",
+    "description": "flatcar, general service",
+    "remarks": ""
+  },
+  {
+    "id": 3,
+    "code": "HM",
+    "description": "hopper, open top, twin hopper, gravity discharge inside rails",
+    "remarks": ""
+  },
+  {
+    "id": 4,
+    "code": "HK",
+    "description": "hopper, open top, triple hopper, gravity discharge outside rails",
+    "remarks": ""
+  },
+  {
+    "id": 5,
+    "code": "XM",
+    "description": "boxcar, general service",
+    "remarks": ""
+  },
+  {
+    "id": 6,
+    "code": "GA",
+    "description": "gondola, open top",
+    "remarks": ""
+  },
+  {
+    "id": 7,
+    "code": "HC",
+    "description": "hopper, covered, gravity discharge",
+    "remarks": ""
+  },
+  {
+    "id": 8,
+    "code": "HT",
+    "description": "hopper, open top, crosswise dump between rails",
+    "remarks": ""
+  },
+  {
+    "id": 9,
+    "code": "HP",
+    "description": "hopper, covered, pneumatic discharge",
+    "remarks": ""
+  },
+  {
+    "id": 10,
+    "code": "TA",
+    "description": "tankcar, general service",
+    "remarks": ""
+  },
+  {
+    "id": 11,
+    "code": "RM",
+    "description": "refrigerator, mechanical",
+    "remarks": ""
+  },
+  {
+    "id": 12,
+    "code": "WF",
+    "description": "work flatcar, MOW service",
+    "remarks": ""
+  },
+  {
+    "id": 13,
+    "code": "WC",
+    "description": "work crane car, MOW service",
+    "remarks": ""
+  },
+  {
+    "id": 14,
+    "code": "MS",
+    "description": "scale test car, MOW service",
+    "remarks": ""
+  }
+]

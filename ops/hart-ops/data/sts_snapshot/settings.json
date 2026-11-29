@@ -1,0 +1,32 @@
+[
+  {
+    "name": "auto_gen_exclude_shipment_prefixes",
+    "description": "Exclude shipment code prefixes from AUTOMATIC generate (CSV)",
+    "value": "COKE-"
+  },
+  {
+    "name": "max_history",
+    "description": "Max History Entries Per Car",
+    "value": "24"
+  },
+  {
+    "name": "print_width",
+    "description": "Print Width",
+    "value": "7.5in"
+  },
+  {
+    "name": "railroad_initials",
+    "description": "Initials of the railroad",
+    "value": "HART"
+  },
+  {
+    "name": "railroad_name",
+    "description": "Name of the railroad",
+    "value": "HART Railroad, Pittsburgh & Chartiers Valley Division"
+  },
+  {
+    "name": "session_nbr",
+    "description": "Session Number",
+    "value": "5"
+  }
+]

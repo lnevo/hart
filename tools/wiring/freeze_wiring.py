@@ -149,7 +149,7 @@ def detector_row(r: DeviceRow, base: WiringRow, keys: Mapping[str, TrackKey], he
     if is_os or block in helix:                  # its role is its block's
         return row | dict(id=r["id"])
     if block in keys:
-        return row | keys[block]
+        return row | keys[block] | dict(id=wiring.track_detector_id(**keys[block]))
     raise Skip(f"{r['user_name']}: no track key for {block}")
 
 

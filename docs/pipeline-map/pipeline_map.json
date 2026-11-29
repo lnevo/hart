@@ -6769,6 +6769,42 @@
    "path": "tools/agent/report_cards_page.py"
   },
   {
+   "id": "tools/agent/worktree_setup.py",
+   "label": "worktree_setup.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "agents",
+   "desc": "The steps make wt runs in a new worktree that need nothing from git: build wiki/STATUS.md and set the pipeline map's merge drivers.",
+   "path": "tools/agent/worktree_setup.py"
+  },
+  {
+   "id": "tools/ci/data_tests.py",
+   "label": "data_tests.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "extras",
+   "desc": "Runs the unit tests that read the structured data files a change touches (by this map's readers and the tests that name the file), so make ready stops on a pinned count before the push.",
+   "path": "tools/ci/data_tests.py"
+  },
+  {
+   "id": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "sts_snapshot.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "ops",
+   "desc": "make sts-snapshot: GET-only pull of the live STS (locations, shipments, commodities, car codes, stations, jobs, pickup criteria, settings) through the sts-helpers client and sync_hart_seed_config.py's readers; make sts-compare: the snapshot against sts_locations.csv and sts_shipments.csv.",
+   "path": "ops/hart-ops/sts/sts_snapshot.py"
+  },
+  {
+   "id": "ops/hart-ops/data/sts_snapshot",
+   "label": "sts_snapshot/",
+   "kind": "output",
+   "status": "live",
+   "domain": "ops",
+   "desc": "Built snapshot of the live STS, one JSON file per kind and meta.json; never edited by hand.",
+   "path": "ops/hart-ops/data/sts_snapshot"
+  },
+  {
    "id": ".claude/agents/archive-researcher.md",
    "label": "agent: archive-researcher",
    "kind": "unstructured",
@@ -12050,7 +12086,7 @@
   {
    "from": "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
    "to": "tools/ops/check_data.py",
-   "label": "refs (switches.csv area)",
+   "label": "rules; refs (switches.csv area, wiring.csv node)",
    "side": "check",
    "gen": "manifest"
   },
@@ -12168,6 +12204,20 @@
   },
   {
    "from": "ops/hart-ops/data/loco_queue.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "jmri/layouts/hart/data/schematic/sheets.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "jmri/layouts/hart/data/wiring.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules",
    "side": "check",
@@ -15796,6 +15846,51 @@
    "label": "check car-roads",
    "side": "check",
    "gen": "manifest"
+  },
+  {
+   "from": "tools/agent/worktrees.py",
+   "to": "tools/agent/worktree_setup.py",
+   "label": "imports"
+  },
+  {
+   "from": "tools/agent/worktree_setup.py",
+   "to": "tools/ops/status_counts.py",
+   "label": "runs (new worktree)"
+  },
+  {
+   "from": "tools/agent/worktree_setup.py",
+   "to": "tools/ops/merge_pipeline_map.py",
+   "label": "runs --install"
+  },
+  {
+   "from": "docs/pipeline-map/pipeline_map.json",
+   "to": "tools/ci/data_tests.py",
+   "label": "structured boxes, readers"
+  },
+  {
+   "from": "tools/ci/data_tests.py",
+   "to": "tools/agent/ready.py",
+   "label": "data tests step"
+  },
+  {
+   "from": "ext:sts-live",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "pull: GET only"
+  },
+  {
+   "from": "external/sts-helpers",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "lib/sts_api.py, sync_hart_seed_config.py readers"
+  },
+  {
+   "from": "ops/hart-ops/sts/sts_snapshot.py",
+   "to": "ops/hart-ops/data/sts_snapshot",
+   "label": "pull"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_snapshot",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "compare"
   },
   {
    "from": ".claude/agents/archive-researcher.md",

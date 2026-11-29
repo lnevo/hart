@@ -13,8 +13,13 @@ Columns (COLUMNS):
   so the node's block detectors calibrate; every node with detectors has one reserved). Buttons
   and relays are wired on the nodes but have no JMRI device (live today, more to come); their
   index is blank. A calibration row's status is wired where the relay is in, planned where the port is reserved.
-- id: the device's ID in the device master (hartlib.device_ids): switch:<n>, fb:<n>:N|R, a
-  head's <mast id>:top|bottom|single, a detector's det:<block id> (det:block:17C-29C, det:os:19). The row holds no
+- id: every row has one, unique on its level. A row with a JMRI device holds the device's ID in the device master
+  (hartlib.device_ids): switch:<n>, fb:<n>:N|R, a head's <mast id>:top|bottom|single, a detector's det:<block id>
+  (det:block:17C-29C, det:os:19). A row with no device of the master holds an id of its own (own_id), which is no
+  device's: a button's button:<switch n> (button:35), a relay's relay:<words>, a calibration relay's
+  calibration:<node> (calibration:12), a main or upper track detector's its key (track_detector_id:
+  det:track:227-241#1), and a staging spare input's det:spare:<node>-<index> (spare_detector_id: det:spare:2-2).
+  Wire.id is the device's ID and is empty on such a row; Wire.row_id is the cell. The row holds no
   name: `read` gives each Wire the device's user name from the name store (hartlib.devices.user_names; a detector's
   is its block's), so a rename in devices_field.csv changes no row here and the frozen pins stay as they are. A main
   or upper detector on a track is named by switch_a, switch_b, parallel and half instead (plan_tracks.track_key: lower
@@ -94,8 +99,9 @@ class Wire(NamedTuple):
     status: str
     notes: str
     boards: tuple[str, ...] = ()          # each port's board (a head's may span two OU boards); `board` if empty
-    id: str = ""                          # the device's ID (a detector's det:<block id>); empty on a local or spare row
+    id: str = ""                          # the device's ID (a detector's det:<block id>); empty on a row with an own id
     mast: str = ""                        # a head's mast's user name (the name store's of its id less the place)
+    row_id: str = ""                      # the row's id cell: the device's ID, or the row's own id (own_id)
 
     @property
     def place(self) -> str:
@@ -154,6 +160,21 @@ class Wire(NamedTuple):
 
 
 ID_PREFIX = {"turnout": "switch:", "fb": "fb:", "head": "mast:", "detector": "det:"}    # a row's id by its kind
+OWN_WORDS = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")      # the tail of a button's or relay's own id
+TRACK_DETECTOR = "det:track:"       # a main or upper track detector's own id (track_detector_id)
+SPARE_DETECTOR = "det:spare:"       # a staging spare input's own id (spare_detector_id)
+
+
+def track_detector_id(switch_a: str, switch_b: str, parallel: str = "", half: str = "") -> str:
+    """The own id of a main or upper detector named by its track's key: det:track:<a>-<b>, then :p<parallel> and
+    #<half> when given (det:track:227-241#1). freeze_wiring.py writes it on the rows it adds."""
+    return (f"{TRACK_DETECTOR}{switch_a}-{switch_b}" + (f":p{parallel}" if parallel else "")
+            + (f"#{half}" if half else ""))
+
+
+def spare_detector_id(node: int, index: int) -> str:
+    """The own id of a staging detector input with no block: det:spare:<node>-<index> (det:spare:3-8)."""
+    return f"{SPARE_DETECTOR}{node}-{index}"
 
 
 def names_beside(path: Path) -> Mapping[tuple[str, str], str]:
@@ -310,6 +331,43 @@ def _numbers(r: Mapping[str, str], kind: Kind, at: str) -> _Numbers:
     return _Numbers(node, index, ports, boards, spans)
 
 
+def own_id(r: Mapping[str, str], kind: Kind, keyed: bool, node: int, index: int | None, at: str = "") -> str:
+    """The row's device ID: its id cell, or "" when the cell is the row's own id (a button's, relay's or calibration
+    relay's, a main or upper track detector's, a staging spare input's; the module text). ValueError naming `at` on
+    an empty id or an own id not in its form."""
+    ident = r["id"]
+    if not ident:
+        raise ValueError(f"{at}: every row has an id (a {kind} with no JMRI device has one of its own: the module "
+                         "text of hartlib.wiring)")
+    if kind in LOCAL:
+        tail = ident[len(kind) + 1:] if ident.startswith(f"{kind}:") else ""
+        want = f"calibration:{node}" if kind == "calibration" else ""
+        if not OWN_WORDS.fullmatch(tail) or (want and ident != want):
+            raise ValueError(f"{at}: a {kind}'s id is {want or kind + ':<lower-case words joined by ->'}, not "
+                             f"{ident!r}")
+        return ""
+    if kind != "detector":
+        return ident
+    if keyed:
+        want = track_detector_id(r["switch_a"], r["switch_b"], r["parallel"], r["half"])
+        if r["level"] == "1":
+            raise ValueError(f"{at}: a staging detector is named by its block's id alone, not by switches")
+        if not ident.startswith(TRACK_DETECTOR):
+            raise ValueError(f"{at}: a detector is named by its id or, on main and upper, by its switches, not both "
+                             f"(its id is then {want})")
+        if ident != want:
+            raise ValueError(f"{at}: a detector named by its track's switches has the id {want}, not {ident!r}")
+        return ""
+    if ident.startswith(TRACK_DETECTOR):
+        raise ValueError(f"{at}: {ident} is a track detector's id: give its switch_a and switch_b (main and upper)")
+    if ident.startswith(SPARE_DETECTOR):
+        want = spare_detector_id(node, index) if index is not None else "det:spare:<node>-<index>"
+        if r["level"] != "1" or ident != want:
+            raise ValueError(f"{at}: a spare input is a staging detector's, with the id {want}, not {ident!r}")
+        return ""
+    return ident
+
+
 def _check_naming(r: Mapping[str, str], kind: Kind, keyed: bool, at: str) -> None:
     """A local device has a label and nothing else; any other is named by its id, which starts with its kind's
     prefix."""
@@ -420,16 +478,18 @@ def _row(raw: Mapping[str | None, object], line: int, where: str, store_name: _N
     kind = cast(Kind, r["kind"])
     nums = _numbers(r, kind, at)
     keyed = any(r[c] for c in ("switch_a", "switch_b", "parallel", "half"))
+    try:
+        ident = own_id(r, kind, keyed, nums.node, nums.lcos, at)
+    except ValueError as exc:
+        raise _BadRow(str(exc)) from exc
+    row_id, r = r["id"], {**r, "id": ident}         # the checks below see the device's ID ("" for an own id)
     _check_naming(r, kind, keyed, at)
     _check_pins(r, kind, keyed, nums, at)
     level = cast(Level, int(r["level"]))
-    ident = r["id"]
-    name = ident or r["device"] or (",".join(r[c] for c in ("switch_a", "switch_b", "parallel", "half"))
-                                    if keyed else "")
     device, mast = _device_names(r, kind, level, store_name, wanted, where, at)
-    claims.claim(line, level, kind, name, nums, r["ports"], at)
+    claims.claim(line, level, kind, row_id, nums, r["ports"], at)
     return Wire(line, level, kind, device, r["switch_a"], r["switch_b"], r["parallel"], r["half"], nums.node,
-                nums.lcos, r["board"], nums.ports, r["status"], r["notes"], nums.boards, ident, mast)
+                nums.lcos, r["board"], nums.ports, r["status"], r["notes"], nums.boards, ident, mast, row_id)
 
 
 def read(path: Path | None = None, names: Mapping[tuple[str, str], str] | None = None,

@@ -9,6 +9,7 @@
                                              session-start hook)
     python3 tools/ops/orient.py claim PAGE   write this worktree's Claimed line under PAGE's Status line
     python3 tools/ops/orient.py unclaim PAGE [--branch B]   remove it (this branch's, or B's)
+    python3 tools/ops/orient.py drop-stale   remove the Claimed lines whose worktree is gone (housekeeping runs it)
 
 A claim is one line directly under the `Status:` line of a page in wiki/projects/ (more claims follow each other):
 
@@ -695,6 +696,33 @@ def unclaim(page_path: Path, branch: str) -> str:
     return f"unclaimed {page_path.name} ({len(drop)} line{'s' if len(drop) > 1 else ''} by {branch})"
 
 
+def drop_stale(trees: list[Tree], wt: ModuleType) -> list[str]:
+    """Remove each Claimed line whose worktree is gone from the worktree copies of its page, as unclaim writes: in
+    the file, never a commit. A copy in the main checkout, or one whose committed page holds the line, needs a
+    commit, so it gives an "action" line and stays."""
+    out = []
+    for c, state in read_claims(trees, wt)[0]:
+        if not state.startswith("STALE: no worktree"):
+            continue
+        line = f"Claimed: {c.branch}, {c.path}, since {c.since}"
+        for t in trees:
+            path = Path(t.path) / PROJECTS / c.page
+            text = path.read_text(encoding="utf-8") if path.is_file() else ""
+            if line not in text.splitlines():
+                continue
+            try:
+                committed = line in git("show", f"HEAD:{PROJECTS / c.page}", cwd=t.path).splitlines()
+            except OrientError:
+                committed = False
+            if t is trees[0] or committed:
+                out.append(f"action: remove the stale claim line '{line}' from {path} and commit it")
+                continue
+            path.write_text("".join(x for x in text.splitlines(keepends=True) if x.rstrip("\n") != line),
+                            encoding="utf-8")
+            out.append(f"removed the stale claim line '{line}' from {path}")
+    return out
+
+
 # ---------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
@@ -706,9 +734,14 @@ def main(argv: list[str] | None = None) -> int:
     u = sub.add_parser("unclaim", help="remove a Claimed line from PAGE")
     u.add_argument("page")
     u.add_argument("--branch", help="whose claim to remove (default: this worktree's branch)")
+    sub.add_parser("drop-stale", help="remove Claimed lines whose worktree is gone (the sweep runs it)")
     args = ap.parse_args(argv)
     cwd = os.getcwd()
     try:
+        if args.cmd == "drop-stale":
+            wt = load_worktrees_module()
+            print("\n".join(drop_stale(read_trees(wt), wt)) or "no stale claim line")
+            return 0
         if args.cmd in ("claim", "unclaim"):
             if args.short:
                 raise OrientError("--short is for the report, not for claim or unclaim")
