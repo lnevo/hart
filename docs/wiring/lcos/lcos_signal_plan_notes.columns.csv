@@ -1,5 +1,5 @@
 column,description,type,required,key,refs,values
-mast,"The mast's user name. With head it keys the row, matched to the wired heads of wiring.csv and to lcos_signal_logic.csv (build_lcos_signal_manager_plan.py stops when they differ).",str,yes,yes,jmri/layouts/hart/data/schematic/masts.csv:mast,
+mast,"The mast's device ID (mast:5:B:west). With head it keys the row, matched to the wired heads of wiring.csv and to lcos_signal_logic.csv (build_lcos_signal_manager_plan.py stops when they differ). The plan shows the user name the device master holds for the ID.",str,yes,yes,jmri/layouts/hart/data/devices.csv:id,
 head,"The head of the mast, as wiring.csv's disc_role gives it.",str,yes,yes,,
 plant,"The switch plant the head stands at (Switch 5), copied to the plan's Plant column.",str,,,,
 turnouts,"The switches the head watches, by user name, separated by |. Each must be a turnout in tables.xml with a Node:Turnout comment, or the build stops.",str,,,,
