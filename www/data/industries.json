@@ -4,7 +4,7 @@
   "industries": [
     {
       "industry_id": "aristech",
-      "name": "Aristech Plastics",
+      "name": "Aristech Chemical",
       "blurb": "Plastic pellets arrive by covered hopper and process chemicals by tank car; plastic resins leave by boxcar. The prototype island plant made plasticizers for flexible PVC. On HART, the yellow block, served by NVL.",
       "commodities": [
         "Ethyl Acrylate",

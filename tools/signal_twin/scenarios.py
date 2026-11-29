@@ -40,7 +40,7 @@ from typing import Any, Literal, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run_twin import (ACTIVE, CLOSED, INACTIVE, LAUNCHERS, THROWN, DeviceSetter, JsonClient, Names,  # noqa: E402
-                      TwinSession, await_aspect, shared_feedback, turnout_feedback)
+                      TwinSession, all_block_sensors, await_aspect, shared_feedback, turnout_feedback)
 from probe import PROBE_DIR, Prober, entry, probe_text  # noqa: E402
 from twin_profile import SML_DUMP_SCRIPT, SML_PROBE_SCRIPT  # noqa: E402
 from twin_tables import TwinError, paths  # noqa: E402
@@ -354,8 +354,7 @@ def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
             raise TwinError("the twin session did not start JMRI")
         names = Names(s.root)
         feedback = turnout_feedback(s.root, names)
-        block_sensors = sorted({names.system("sensor", lb.get("occupancysensor", ""))
-                                for lb in s.root.iter("layoutblock") if lb.get("occupancysensor")})
+        block_sensors = all_block_sensors(s.root)
         setter = DeviceSetter(s.client, feedback)
         setter.set_all_known(block_sensors)       # every case starts from known states, as the layout does
         t0 = time.monotonic()

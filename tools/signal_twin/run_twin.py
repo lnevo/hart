@@ -338,6 +338,13 @@ class Names:
             raise TwinError(f"no {tag} named {name!r} in the twin tables") from None
 
 
+def all_block_sensors(root: ET.Element) -> list[str]:
+    """Every layout block's occupancy sensor, by system name, so a run starts from an empty layout."""
+    names = Names(root)
+    found = {lb.get("occupancysensor", "") for lb in root.iter("layoutblock")} - {""}
+    return sorted({names.system("sensor", s) for s in found})
+
+
 def turnout_feedback(tables: ET.Element, names: Names) -> dict[str, Feedback | None]:
     """Each turnout's system name and its feedback sensors: None for DIRECT, a ``Feedback`` for TWOSENSOR. Any
     other mode (or an inverted TWOSENSOR) is refused: the twin would not know which sensor to set."""
@@ -369,7 +376,8 @@ def shared_feedback(feedback: Mapping[str, Feedback | None]) -> dict[str, tuple[
 
 
 class DeviceSetter:
-    """Posts sensor and turnout states over JSON, only where they differ from what it last posted.
+    """Posts sensor and turnout states over JSON, only where they differ from what it last posted. A sensor post
+    whose reply does not carry the state that was set is a TwinError.
     A turnout with feedback gets its feedback sensors set too, so its known state follows the command.
     Something else in JMRI can move a turnout after the twin posted it (the tables' start-up LogixNG sets each
     turnout's start position, and it can run after ``set_all_known``), so ``apply`` reads every turnout it was
@@ -385,10 +393,13 @@ class DeviceSetter:
         self.turnouts: dict[str, int] = {}
 
     def sensor(self, name: str, state: int) -> None:
+        """Post ``state`` unless it was the last one posted; JMRI's reply must carry the state that was set."""
         if state not in (ACTIVE, INACTIVE):
             raise TwinError(f"sensor {name}: state {state} is not ACTIVE or INACTIVE")
         if self.sensors.get(name) != state:
-            self.client.request("sensor", name, "post", state=state)
+            reply = self.client.request("sensor", name, "post", state=state)
+            if reply.get("state") != state:
+                raise TwinError(f"sensor {name} reads {reply.get('state')} after it was set to {state}")
             self.sensors[name] = state
 
     def turnout(self, name: str, state: int) -> None:

@@ -16,7 +16,7 @@
       "label": "YELLOW",
       "hex": "#FFFF00",
       "ink": "#000",
-      "dest": "Aristech Plastics",
+      "dest": "Aristech Chemical",
       "train": "NVL local",
       "group": "island",
       "spot": "aristech"
@@ -163,13 +163,14 @@
     "industries": [
       {
         "id": "aristech",
-        "name": "Aristech Plastics",
+        "name": "Aristech Chemical Corp.",
         "color": "yellow",
         "map": "east-end",
         "track": "S-1",
         "served": "NVL",
         "history": [
           "The Neville Island chemical works was operated by US Steel's USS Chemicals Division, which USX formed in 1966.",
+          "Continuous-cast acrylic sheet production began in 1970; chemical operations draw on the former USS Chemicals heritage dating to the 1960s.",
           "The first customer shipment of continuous-cast acrylic sheet was in 1970.",
           "Company-wide, Aristech sold acrylic sheet, but the sheet was cast at Florence, Kentucky, not on Neville Island. The acrylic division became Aristech Acrylics LLC in Oct 1997.",
           "Founded 1986 as Aristech Chemical, spun off from U.S. Steel's USS Chemicals division with headquarters in Pittsburgh.",
@@ -214,13 +215,14 @@
       },
       {
         "id": "stucki",
-        "name": "A. Stucki Co.",
+        "name": "A. Stucki Company",
         "color": "green",
         "map": "east-end",
         "track": "S-2",
         "served": "NVL",
         "history": [
-          "A Pittsburgh-based rail parts supplier dating from 1911."
+          "A Pittsburgh-based rail parts supplier dating from 1911.",
+          "All divisions operate under the A. Stucki Company name from 1 Jan 2025."
         ],
         "traffic": "Steel (XM/FM/GA), general freight (XM), steel plate (FM) and steel billets (GA) in; general freight (XM/FM/GA) out. NVL serves the plant.",
         "spots": [
@@ -249,7 +251,7 @@
       },
       {
         "id": "calgon",
-        "name": "Calgon Carbon",
+        "name": "Calgon Carbon Corporation",
         "color": "purple",
         "map": "east-end",
         "track": "S-4",
@@ -321,7 +323,7 @@
       },
       {
         "id": "kosmos",
-        "name": "Kosmos Cement",
+        "name": "Kosmos Cement Co.",
         "color": "pink",
         "map": "east-end",
         "track": "S-3",
@@ -359,7 +361,7 @@
       },
       {
         "id": "shenango",
-        "name": "Shenango Coke Works",
+        "name": "Shenango Inc.",
         "color": "black",
         "map": "shenango",
         "track": "K-1 / K-2",
@@ -420,10 +422,10 @@
         ],
         "outbound": [
           "Bemis Company (Flemington, NJ)",
+          "LTV Steel Cleveland Works (Cleveland, OH)",
           "Owens-Illinois (Toledo, OH)",
           "Pittsburgh Forge (McKees Rocks, PA)",
-          "Univar (Salem, MA)",
-          "USS Cleveland Works, Cleveland, OH"
+          "Univar (Salem, MA)"
         ],
         "inLabel": "McKees Rocks — inbound (suppliers)",
         "outLabel": "McKees Rocks — outbound (customers)",
@@ -460,7 +462,7 @@
           "Metal Service Co. (Apollo, PA)",
           "Owens-Illinois (Ottawa, IL)",
           "Ryerson Steel Service",
-          "U.S. Steel Edgar Thomson Works"
+          "U.S. Steel Edgar Thomson Works (Braddock, PA)"
         ],
         "inLabel": "McKeesport — inbound (suppliers)",
         "outLabel": "McKeesport — outbound (customers)",
@@ -871,7 +873,7 @@
       "revision": "A",
       "effective": "23 July 2026",
       "img": "assets/maps/station_map_east_end.png",
-      "alt": "East End station map: Aristech Plastics on S-1, Ferrellgas and A. Stucki Co. on S-2, Kosmos Cement on S-3, Calgon Carbon on S-4, ladder switches 25 to 31, crossover 23, and switch 33 to Main East.",
+      "alt": "East End station map: Aristech Chemical on S-1, Ferrellgas and A. Stucki Co. on S-2, Kosmos Cement on S-3, Calgon Carbon on S-4, ladder switches 25 to 31, crossover 23, and switch 33 to Main East.",
       "what": "The island industries: Aristech on S-1, Ferrellgas and A. Stucki on S-2, Kosmos on S-3, and Calgon Carbon on S-4.",
       "tracks": [
         {
@@ -880,7 +882,7 @@
         },
         {
           "track": "S-1",
-          "purpose": "Aristech Plastics: pellets, chemicals, shipping",
+          "purpose": "Aristech Chemical: pellets, chemicals, shipping",
           "colors": [
             "yellow"
           ],

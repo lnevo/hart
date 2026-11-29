@@ -201,6 +201,33 @@ class SetterTest(unittest.TestCase):
             setter.apply({}, {"IT2": CLOSED})
         self.assertEqual([p for p in fake.posts if p[1] == "IT2"], [("turnout", "IT2", CLOSED)] * 4)
 
+    def test_a_sensor_reply_without_the_state_set_is_refused(self) -> None:
+        class Deaf(FakeJmri):
+            def request(self, kind: str, name: str, method: str = "get", wait: float = 10.0,
+                        **data: Any) -> dict[str, Any]:
+                reply = super().request(kind, name, method, wait, **data)
+                return {**reply, "state": INACTIVE} if kind == "sensor" else reply     # never goes ACTIVE
+        fake = Deaf([])
+        setter = run_twin.DeviceSetter(fake, {})  # type: ignore[arg-type]
+        setter.sensor("IS1", INACTIVE)
+        with self.assertRaisesRegex(TwinError, f"sensor IS1 reads {INACTIVE} after it was set to {ACTIVE}"):
+            setter.sensor("IS1", ACTIVE)
+        self.assertEqual(setter.sensors, {"IS1": INACTIVE})           # the refused state is not remembered
+        with self.assertRaisesRegex(TwinError, "sensor IS9R reads"):  # a feedback sensor too
+            run_twin.DeviceSetter(fake, {"IT1": run_twin.Feedback("IS9R", "IS9N")}).turnout(  # type: ignore[arg-type]
+                "IT1", THROWN)
+
+    def test_all_block_sensors_by_system_name(self) -> None:
+        root = ET.fromstring(
+            "<layout><sensors><sensor><systemName>IS1</systemName><userName>BS A</userName></sensor>"
+            "<sensor><systemName>IS2</systemName></sensor></sensors>"
+            "<layoutblock occupancysensor='BS A'/><layoutblock occupancysensor='IS2'/>"
+            "<layoutblock occupancysensor='IS1'/><layoutblock occupancysensor=''/><layoutblock/></layout>")
+        self.assertEqual(run_twin.all_block_sensors(root), ["IS1", "IS2"])
+        root.append(ET.fromstring("<layoutblock occupancysensor='BS Gone'/>"))
+        with self.assertRaisesRegex(TwinError, "no sensor named 'BS Gone'"):
+            run_twin.all_block_sensors(root)
+
     def test_feedback_modes(self) -> None:
         root = ET.fromstring('<l><sensors><sensor><systemName>IS1</systemName><userName>FB R</userName></sensor>'
                              '<sensor><systemName>IS2</systemName></sensor></sensors><turnouts>'

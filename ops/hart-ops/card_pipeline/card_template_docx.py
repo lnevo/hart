@@ -224,7 +224,7 @@ def keep_address_together(s: str) -> str:
 def split_on_commas(s: str) -> list[str]:
     """Split display text on commas outside parentheses.
 
-    Example: ``Aristech Plastics, Chemical Unload`` → two lines.
+    Example: ``Aristech Chemical Corp., Chemical Unload`` → two lines.
     ``Dow Chemical (Midland, MI)`` stays one line.
     """
     if not s:
