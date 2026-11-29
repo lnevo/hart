@@ -135,7 +135,7 @@ class CarRoads(unittest.TestCase):
                              ["ROAD_GAPS: RMLI2018 is settled; remove it"])
 
     def test_the_car_master_has_no_road_gaps(self) -> None:
-        """RMLI and RMP have roads.csv rows (owner, 2026-11-29, ruling 23), so every car road in the master checks."""
+        """RMLI and RMP have roads.csv rows (data review ruling 23), so every car road in the master checks."""
         self.assertEqual(F.ROAD_GAPS, {})
         self.assertEqual(F.road_problems(F.read_csv(F.CARS), F.read_csv(F.ROADS)), [])
 
