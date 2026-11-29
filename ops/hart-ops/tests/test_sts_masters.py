@@ -19,36 +19,83 @@ DATA = sts_snapshot.OPS_DATA
 SNAP = sts_snapshot.SNAPSHOT_DIR
 # Master columns that have no snapshot field of the same name, by kind. Every other column is compared.
 NOT_COMPARED: dict[str, list[str]] = {"locations": [], "shipments": [], "stations": [], "jobs": []}
-# The master's location fields that STS does not carry yet: {(code, column): what the snapshot holds}. The accurate
-# industry names and the coke customers' names (rulings 33 and 34 of the data review plan) wait for the push tool; after the push, a new
-# make sts-snapshot agrees with the master and this list is emptied.
-PENDING_PUSH: dict[tuple[str, str], str] = {
-    ("SHEN-COKE-SHIPPING", "remarks"): "Shenango Coke Works",
-    ("USSTEELE-COKE", "rpt_station"): "U.S. Steel Edgar Thomson Works",
-    ("CLEVWORK-COKE", "rpt_station"): "USS Cleveland Works, Cleveland, OH",
-    ("CLEVWORK-COKE", "remarks"): "USS Cleveland Works",
-    ("STUK-CRANE", "rpt_station"): "A Stucki Co, Crane Track",
-    ("STUK-CRANE", "remarks"): "A Stucki Co",
-    ("STUK-TEAM", "rpt_station"): "A Stucki Co, Team Track",
-    ("STUK-TEAM", "remarks"): "A Stucki Co",
-    ("ARIS-CHEMICAL", "rpt_station"): "Aristech Plastics, Chemical Unload",
-    ("ARIS-CHEMICAL", "remarks"): "Aristech Plastics",
-    ("ARIS-PELLETS", "rpt_station"): "Aristech Plastics, Pellet Unload",
-    ("ARIS-PELLETS", "remarks"): "Aristech Plastics",
-    ("ARIS-SHIPPING", "rpt_station"): "Aristech Plastics, Shipping Door",
-    ("ARIS-SHIPPING", "remarks"): "Aristech Plastics",
-    ("CALG-CARBON", "rpt_station"): "Calgon Carbon, Carbon Load",
-    ("CALG-CARBON", "remarks"): "Calgon Carbon",
-    ("CALG-CHEMICAL", "rpt_station"): "Calgon Carbon, Chemical Unload",
-    ("CALG-CHEMICAL", "remarks"): "Calgon Carbon",
-    ("CALG-COAL", "rpt_station"): "Calgon Carbon, Coal Unload",
-    ("CALG-COAL", "remarks"): "Calgon Carbon",
-    ("FERR-LPG", "rpt_station"): "Ferrel Gas, LPG Unload",
-    ("FERR-LPG", "remarks"): "Ferrel Gas",
-    ("KOSM-AGGREGATE", "rpt_station"): "Kosmos Cement, Aggregate Unload",
-    ("KOSM-AGGREGATE", "remarks"): "Kosmos Cement",
-    ("KOSM-CEMENT", "rpt_station"): "Kosmos Cement, Cement Unload",
-    ("KOSM-CEMENT", "remarks"): "Kosmos Cement",
+# The master's fields that STS does not carry yet, by kind: {(key, column): what the snapshot holds}. The accurate
+# industry names and the coke customers' names (rulings 33 and 34 of the data review plan) wait for the push
+# tool; after the push, a new make sts-snapshot agrees with the master and this list is emptied.
+PENDING_PUSH: dict[str, dict[tuple[str, str], str]] = {
+    "locations": {
+        ("SHEN-COKE-SHIPPING", "rpt_station"): "Neville Island",
+        ("SHEN-COKE-SHIPPING", "remarks"): "Shenango Coke Works",
+        ("USSTEELE-COKE", "rpt_station"): "U.S. Steel Edgar Thomson Works",
+        ("CLEVWORK-COKE", "rpt_station"): "USS Cleveland Works, Cleveland, OH",
+        ("CLEVWORK-COKE", "remarks"): "USS Cleveland Works",
+        ("STUK-CRANE", "rpt_station"): "A Stucki Co, Crane Track",
+        ("STUK-CRANE", "remarks"): "A Stucki Co",
+        ("STUK-TEAM", "rpt_station"): "A Stucki Co, Team Track",
+        ("STUK-TEAM", "remarks"): "A Stucki Co",
+        ("ARIS-CHEMICAL", "rpt_station"): "Aristech Plastics, Chemical Unload",
+        ("ARIS-CHEMICAL", "remarks"): "Aristech Plastics",
+        ("ARIS-PELLETS", "rpt_station"): "Aristech Plastics, Pellet Unload",
+        ("ARIS-PELLETS", "remarks"): "Aristech Plastics",
+        ("ARIS-SHIPPING", "rpt_station"): "Aristech Plastics, Shipping Door",
+        ("ARIS-SHIPPING", "remarks"): "Aristech Plastics",
+        ("CALG-CARBON", "rpt_station"): "Calgon Carbon, Carbon Load",
+        ("CALG-CARBON", "remarks"): "Calgon Carbon",
+        ("CALG-CHEMICAL", "rpt_station"): "Calgon Carbon, Chemical Unload",
+        ("CALG-CHEMICAL", "remarks"): "Calgon Carbon",
+        ("CALG-COAL", "rpt_station"): "Calgon Carbon, Coal Unload",
+        ("CALG-COAL", "remarks"): "Calgon Carbon",
+        ("FERR-LPG", "rpt_station"): "Ferrel Gas, LPG Unload",
+        ("FERR-LPG", "remarks"): "Ferrel Gas",
+        ("KOSM-AGGREGATE", "rpt_station"): "Kosmos Cement, Aggregate Unload",
+        ("KOSM-AGGREGATE", "remarks"): "Kosmos Cement",
+        ("KOSM-CEMENT", "rpt_station"): "Kosmos Cement, Cement Unload",
+        ("KOSM-CEMENT", "remarks"): "Kosmos Cement",
+    },
+    "shipments": {
+        ("ARIS-PELLETS-IN-DOW", "description"): "Dow Chemical (Midland, MI) to Aristech Plastics",
+        ("ARIS-PELLETS-IN-BASF", "description"): "BASF (Wyandotte, MI) to Aristech Plastics",
+        ("ARIS-PELLETS-IN-NOVACOR", "description"): "Novacor (Indian Orchard, MA) to Aristech Plastics",
+        ("ARIS-CHEM-IN-DOW-EA", "description"): "Dow Chemical (Midland, MI) to Aristech Plastics",
+        ("ARIS-CHEM-IN-EXXON", "description"): "Exxon Chemical (Bayonne, NJ) to Aristech Plastics",
+        ("ARIS-CHEM-IN-DOW-STY", "description"): "Dow Chemical (Midland, MI) to Aristech Plastics",
+        ("ARIS-RESIN-OUT-BEMIS", "description"): "Aristech Plastics to Bemis Company (Flemington, NJ)",
+        ("ARIS-RESIN-OUT-OI-TOLEDO", "description"): "Aristech Plastics to Owens-Illinois (Toledo, OH)",
+        ("ARIS-RESIN-OUT-OI-OTTAWA", "description"): "Aristech Plastics to Owens-Illinois (Ottawa, IL)",
+        ("STUK-STEEL-IN-METAL-SVC", "description"): "Metal Service Co. (Apollo, PA) to A Stucki Co",
+        ("STUK-STEEL-IN-ALLEGHENY", "description"): "Allegheny Ludlum (Brackenridge, PA) to A Stucki Co",
+        ("STUK-STEEL-IN-REP-STEEL", "description"): "Republic Steel (Cleveland, OH) to A Stucki Co",
+        ("STUK-COILS-IN-RYERSON", "description"): "Ryerson Steel Service to A Stucki Co",
+        ("STUK-PLATE-IN-WASH-STL", "description"): "Washington Steel (Washington, PA) to A Stucki Co",
+        ("STUK-BILLETS-IN-MCCONWAY", "description"): "McConway & Torley (Pittsburgh, PA) to A Stucki Co",
+        ("STUK-PARTS-OUT-METAL-SVC", "description"): "A Stucki Co to Metal Service Co. (Apollo, PA)",
+        ("STUK-SPRINGS-OUT-PITTS-FORGE", "description"): "A Stucki Co to Pittsburgh Forge (McKees Rocks, PA)",
+        ("STUK-COILS-OUT-RYERSON", "description"): "A Stucki Co to Ryerson Steel Service",
+        ("CALG-COAL-IN-CONSOL", "description"): "Consol Energy (Pittsburgh, PA) to Calgon Carbon",
+        ("CALG-COAL-IN-RP", "description"): "R&P Coal (Brady Twp, PA) to Calgon Carbon",
+        ("CALG-COAL-IN-HILLMAN", "description"): "Hillman Coal (Canton Twp, PA) to Calgon Carbon",
+        ("CALG-CARBON-OUT-UNIVAR", "description"): "Calgon Carbon to Univar (Salem, MA)",
+        ("CALG-CARBON-OUT-CORP", "description"): "Calgon Carbon to Calgon Corp (Columbus, OH)",
+        ("CALG-CARBON-OUT-HOUGHTON", "description"): "Calgon Carbon to Houghton Chemical (Allston, MA)",
+        ("CALG-CHEM-IN-HOUGHTON", "description"): "Houghton Chemical (Allston, MA) to Calgon Carbon",
+        ("CALG-CHEM-IN-GEN-CHEM", "description"): "General Chemical (Parsippany, NJ) to Calgon Carbon",
+        ("CALG-CHEM-IN-DOW", "description"): "Dow Chemical (Midland, MI) to Calgon Carbon",
+        ("FERR-LPG-IN-TANEYTOWN", "description"): "Ferrellgas Co (Taneytown, MD) to Ferrel Gas",
+        ("FERR-LPG-IN-PIPE", "description"): "Ferrellgas pipeline terminal to Ferrel Gas",
+        ("KOSM-CEMENT-IN-KOSMOS", "description"): "Kosmos Cement (Canton, OH) to Kosmos Cement",
+        ("KOSM-CEMENT-IN-MEDUSA", "description"): "Medusa Cement (Charlevoix, MI) to Kosmos Cement",
+        ("KOSM-CEMENT-IN-LEHIGH", "description"): "Lehigh Cement (Mitchell, IN) to Kosmos Cement",
+        ("KOSM-AGG-IN-MI-LIME", "description"): "Michigan Limestone (Rogers City, MI) to Kosmos Cement",
+        ("KOSM-AGG-IN-US-AGG", "description"): "US Aggregates (Indianapolis, IN) to Kosmos Cement",
+        ("KOSM-AGG-IN-MARTIN", "description"): "Martin Marietta (Clairton, PA) to Kosmos Cement",
+        ("COKE-USS", "description"): "Shenango Coke Works to U.S. Steel Edgar Thomson Works",
+        ("COKE-CLEV", "description"): "Shenango Coke Works to Cleveland Works, Cleveland, OH",
+        ("COKE-USS-BULK", "description"): "Shenango Coke Works to U.S. Steel Edgar Thomson Works",
+        ("COKE-CLEV-BULK", "description"): "Shenango Coke Works to Cleveland Works, Cleveland, OH",
+        ("COKE-RELOAD-SHEN", "description"): "South Yard Scale to Shenango Coke Works",
+        ("COAL-SHEN-CONSOL", "description"): "Consol Energy (Pittsburgh, PA) to Shenango Coke Works",
+        ("COAL-SHEN-BAILEY", "description"): "Consol Bailey Mine (Greene Co, PA) to Shenango Coke Works",
+    },
 }
 
 
@@ -78,7 +125,7 @@ class TheMastersAgreeWithTheSnapshot(unittest.TestCase):
                 self.assertFalse(report.missing_master)
                 self.assertEqual(report.not_compared, NOT_COMPARED[kind])
                 self.assertEqual((report.only_master, report.only_sts), ([], []))
-                want = PENDING_PUSH if kind == "locations" else {}
+                want = PENDING_PUSH.get(kind, {})
                 self.assertEqual({(c, col): sts for c, col, _, sts in report.diffs}, want)
 
     def test_each_master_has_every_snapshot_row(self):

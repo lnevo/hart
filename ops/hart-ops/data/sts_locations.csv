@@ -4,7 +4,7 @@ WEST-YARD,West Yard,,,,,
 EAST-YARD,East Yard,,,,,
 SOUTH-YARD,South Yard,,,,,
 SOUTH-SCALE,South Yard,West Lead,Scale,,,
-SHEN-COKE-SHIPPING,Shenango Coke Works,OUTBOUND,OUT,Neville Island,black,Shenango Inc.
+SHEN-COKE-SHIPPING,Shenango Coke Works,OUTBOUND,OUT,Shenango Inc.,black,Shenango Inc.
 SCULLY-YARD,Scully Yard,,,,orange,POHC
 DEMMLER-YARD,Demmler Yard,,,,mediumblue,CSX
 BASF-PLST,Mckeesport-PA,Staging,IN,"BASF (Wyandotte, MI)",mediumblue,BASF
