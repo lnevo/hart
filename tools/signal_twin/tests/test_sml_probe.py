@@ -46,7 +46,9 @@ class SmlProbeTest(unittest.TestCase):
         sensor.getSystemName.return_value = "ILB1107"
         facing = bean("Track 227-231", getOccupancy=4, getOccupancySensor=sensor, getOccupancySensorName="ILB1107")
         facing.getBlock.return_value = bean("Track 227-231 block", getState=4)
+        sensor.getUserName.return_value = "BS 231 sensor"
         other = bean("BS Switch 231", getOccupancySensorName="ILB1107")
+        by_user_name = bean("Track 229", getOccupancySensorName="BS 231 sensor")  # the same sensor, by user name
         self.block = bean("OS Switch 225", getState=2, getSensor=sensor)
         self.turnout = bean("Switch 225", getKnownState=4)
         self.source = bean("Mast 228RA", getAspect="Stop", getHeld=False, getLit=True)
@@ -73,7 +75,7 @@ class SmlProbeTest(unittest.TestCase):
         logics = mock.Mock(name="smlm")
         logics.getSignalMastLogic.return_value = sml
         blocks = mock.Mock(name="lbm")
-        blocks.getNamedBeanSet.return_value = [facing, other]
+        blocks.getNamedBeanSet.return_value = [facing, other, by_user_name]
         managers = {id(self.jmri.SignalMastManager): masts, id(self.jmri.SignalMastLogicManager): logics,
                     id(self.jmri.jmrit.display.layoutEditor.LayoutBlockManager): blocks}
         self.jmri.InstanceManager.getDefault.side_effect = lambda cls: managers[id(cls)]
@@ -83,7 +85,7 @@ class SmlProbeTest(unittest.TestCase):
         json.dumps(out)
         self.assertEqual((out["enabled"], out["active"], out["valid"], out["max_speed"]), (True, False, True, 0.0))
         self.assertEqual(out["protecting_block"], {"error": "getProtectingBlock: no such getter"})
-        self.assertEqual(out["facing_block"]["sensor_shared_with"], ["BS Switch 231"])
+        self.assertEqual(out["facing_block"]["sensor_shared_with"], ["BS Switch 231", "Track 229"])
         self.assertEqual(out["source"], {"name": "Mast 228RA", "aspect": "Stop", "held": False, "lit": True})
         checks = [(c["kind"], c.get("name"), c.get("want"), c.get("have")) for c in out["checks"]]
         self.assertEqual(checks[:2], [("block", "OS Switch 225", 4, 2), ("turnout", "Switch 225", 4, 4)])

@@ -67,9 +67,12 @@ def _layout_block(sml, getter, users, *args):
     if sensor is not None:
         out["sensor"] = sensor.getSystemName()
         out["sensor_state"] = sensor.getKnownState()
+        shared = set()
         for key in (sensor.getSystemName(), sensor.getUserName()):
-            if key in users:
-                out["sensor_shared_with"] = sorted(n for n in users[key] if n != lb.getDisplayName())
+            shared.update(users.get(key, []))
+        shared.discard(lb.getDisplayName())
+        if shared:
+            out["sensor_shared_with"] = sorted(shared)
     block = lb.getBlock()
     if block is not None:
         out["block_state"] = block.getState()

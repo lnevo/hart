@@ -25,13 +25,25 @@ NAMES = {"block": {1: "unknown", 2: "occupied", 3: "any", 4: "unoccupied", 8: "i
 
 
 class Prober:
-    """Writes one request file per pair and waits up to ``wait`` seconds for the script's reply."""
+    """Writes one request file per pair and waits up to ``wait`` seconds for the script's reply. Once a request
+    gets no reply (a timeout, or the script's ``serve.error``), the script is taken as down: later requests return
+    that error at once instead of waiting again."""
 
     def __init__(self, folder: Path, wait: float, poll: float = 0.2) -> None:
         self.folder, self.wait, self.poll = folder, wait, poll
         self.count = 0
+        self.down: str | None = None
 
     def ask(self, source: str, dest: str) -> dict[str, Any]:
+        if self.down is not None:
+            return {"error": f"probe skipped: {self.down}"}
+        try:
+            return self._ask(source, dest)
+        except OSError as exc:
+            self.down = f"cannot use the probe folder {self.folder}: {exc}"
+            return {"error": self.down}
+
+    def _ask(self, source: str, dest: str) -> dict[str, Any]:
         self.count += 1
         self.folder.mkdir(parents=True, exist_ok=True)
         stem = f"{self.count:04d}.json"
@@ -43,9 +55,11 @@ class Prober:
         while not reply.exists():
             failed = self.folder / SERVE_ERROR
             if failed.exists():
-                return {"error": f"the probe script stopped: {failed.read_text('utf-8').strip()}"}
+                self.down = f"the probe script stopped: {failed.read_text('utf-8').strip()}"
+                return {"error": self.down}
             if time.monotonic() > deadline:
-                return {"error": f"no probe reply in {self.wait:.0f} s ({reply.name})"}
+                self.down = f"no probe reply in {self.wait:.0f} s ({reply.name})"
+                return {"error": self.down}
             time.sleep(self.poll)
         try:
             data = json.loads(reply.read_text("utf-8"))

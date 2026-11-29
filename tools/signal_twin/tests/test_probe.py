@@ -79,6 +79,21 @@ class ProberTest(unittest.TestCase):
         self.assertEqual(probe.Prober(stopped, 5.0, 0.01).ask("A", "B"),
                          {"error": "the probe script stopped: listdir failed"})
 
+    def test_after_one_timeout_later_requests_do_not_wait(self) -> None:
+        prober = probe.Prober(self.folder, 0.05, 0.01)
+        self.assertIn("no probe reply", prober.ask("A", "B")["error"])
+        t0 = time.monotonic()
+        self.assertEqual(prober.ask("C", "D"), {"error": "probe skipped: no probe reply in 0 s (reply-0001.json)"})
+        self.assertLess(time.monotonic() - t0, 0.04)
+        self.assertFalse((self.folder / "request-0002.json").exists())
+
+    def test_an_unusable_folder_is_an_error_entry_not_a_failure(self) -> None:
+        self.folder.parent.mkdir(parents=True, exist_ok=True)
+        self.folder.write_text("a file where the folder should be", "utf-8")
+        prober = probe.Prober(self.folder, 5.0, 0.01)
+        self.assertIn("cannot use the probe folder", prober.ask("A", "B")["error"])
+        self.assertIn("probe skipped: cannot use", prober.ask("A", "B")["error"])
+
     def test_probe_wait_must_be_positive(self) -> None:
         with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
             scenarios.main(["--scratch", str(self.folder.parent / "x"), "--probe", "--probe-wait", "0"])
