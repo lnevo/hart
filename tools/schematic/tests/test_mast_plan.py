@@ -494,31 +494,35 @@ class Virtual(unittest.TestCase):
     CM = {"Track 101 Spur 1": 80.0, "Track 101 Spur 2": 90.0, "Track 119 Spur": 70.0, "Track 101-119": 50.0}
     HOME = [dict(name="120RA", band=0, node="N5", leg="A")]
 
-    def virtual(self, taken=("120RA",), runs=None, home=None):
+    def virtual(self, runs=None, home=None):
         return mp.virtual_masts(self.bands(), {}, self.HOME if home is None else home, runs or self.RUNS, self.CM,
-                                set(taken), {"Main level": 2})
+                                {"Main level": 2})
 
     def test_a_bumper_mast_where_a_route_reaches_a_buffer_stop_first(self):
         got = {m["name"]: (m["facing"], m["switch"], m["dir"], m["total"], m["needed_by"]) for m in self.virtual()}
-        self.assertEqual(got, {"102RA": ("Track 101 Spur 1", "101", "east", 80.0, ["120RA"]),
-                               "102RB": ("Track 101 Spur 2", "101", "east", 90.0, ["120RA"]),
-                               "120RB": ("Track 119 Spur", "119", "east", 70.0, ["120RA"])})
+        self.assertEqual(got, {"Bumper 101 Spur 1": ("Track 101 Spur 1", "101", "east", 80.0, ["120RA"]),
+                               "Bumper 101 Spur 2": ("Track 101 Spur 2", "101", "east", 90.0, ["120RA"]),
+                               "Bumper 119 Spur": ("Track 119 Spur", "119", "east", 70.0, ["120RA"])})
 
-    def test_a_clash_with_a_visible_name_takes_the_next_letter(self):
-        self.assertIn("120RC", {m["name"] for m in self.virtual(taken=("120RA", "120RB"))})
+    def test_bumper_masts_keep_the_lever_plan_order(self):
+        self.assertEqual([m["name"] for m in self.virtual()],
+                         ["Bumper 101 Spur 1", "Bumper 101 Spur 2", "Bumper 119 Spur"])
 
-    def test_a_visible_mast_with_the_bare_name_stops(self):
-        with self.assertRaisesRegex(MapError, "Mast 120R stands already"):
-            self.virtual(taken=("120R",))
+    def test_a_facing_block_that_is_not_a_track_stops(self):
+        runs = {0: [(("N5", "C"), ["Spur X"], ("E3", "E"))] + self.RUNS[0][:2]}
+        with self.assertRaisesRegex(MapError, "buffer stop E3 on 'Main level': .*'Spur X' is not one"):
+            mp.virtual_masts(self.bands(), {}, self.HOME, runs, {**self.CM, "Spur X": 1.0}, {"Main level": 2})
 
-    def test_more_than_four_of_one_number_and_letter_stops(self):
-        with self.assertRaisesRegex(MapError, "Mast 120R: 5 masts of one number and letter"):
-            self.virtual(taken=("120RA", "120RB", "120RC", "120RD"))
+    def test_two_buffer_stops_named_from_one_track_stop(self):
+        runs = {0: [(("N5", "C"), ["Track 101 Spur 1"], ("E3", "E"))] + self.RUNS[0][:2]}
+        with self.assertRaisesRegex(MapError, "two buffer stops would give one bumper mast name: Bumper 101 Spur 1"):
+            self.virtual(runs=runs)
 
     def test_a_route_that_meets_a_visible_mast_needs_none_beyond_it(self):
         home = self.HOME + [dict(name="102L", band=0, node="N1", leg="A")]     # a mast at Switch 101 stops 120RA there
-        got = {m["name"]: m["needed_by"] for m in self.virtual(taken=("120RA", "102L"), home=home)}
-        self.assertEqual(got, {"102RA": ["102L"], "102RB": ["102L"], "120RB": ["120RA"]})
+        got = {m["name"]: m["needed_by"] for m in self.virtual(home=home)}
+        self.assertEqual(got, {"Bumper 101 Spur 1": ["102L"], "Bumper 101 Spur 2": ["102L"],
+                               "Bumper 119 Spur": ["120RA"]})
 
     def test_a_buffer_stop_no_track_from_a_switch_reaches_stops(self):
         runs = {0: [r for r in self.RUNS[0] if r[2][0] != "E3"]}

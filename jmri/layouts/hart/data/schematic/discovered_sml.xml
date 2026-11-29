@@ -515,8 +515,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 122R">
-      <destinationSignalMast>Mast 122R</destinationSignalMast>
+    <destinationMast destination="Bumper 121 Spur">
+      <destinationSignalMast>Bumper 121 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -653,8 +653,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 4LA">
-      <destinationSignalMast>Mast 4LA</destinationSignalMast>
+    <destinationMast destination="Bumper W-1">
+      <destinationSignalMast>Bumper W-1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -663,8 +663,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 4LB">
-      <destinationSignalMast>Mast 4LB</destinationSignalMast>
+    <destinationMast destination="Bumper W-2">
+      <destinationSignalMast>Bumper W-2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -785,8 +785,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 12L">
-      <destinationSignalMast>Mast 12L</destinationSignalMast>
+    <destinationMast destination="Bumper EH-1">
+      <destinationSignalMast>Bumper EH-1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -795,8 +795,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 10LA">
-      <destinationSignalMast>Mast 10LA</destinationSignalMast>
+    <destinationMast destination="Bumper EH-2">
+      <destinationSignalMast>Bumper EH-2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -805,8 +805,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 10LB">
-      <destinationSignalMast>Mast 10LB</destinationSignalMast>
+    <destinationMast destination="Bumper EH-3">
+      <destinationSignalMast>Bumper EH-3</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -996,8 +996,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 102RA">
-      <destinationSignalMast>Mast 102RA</destinationSignalMast>
+    <destinationMast destination="Bumper 101 Spur 1">
+      <destinationSignalMast>Bumper 101 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1006,8 +1006,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 102RB">
-      <destinationSignalMast>Mast 102RB</destinationSignalMast>
+    <destinationMast destination="Bumper 101 Spur 2">
+      <destinationSignalMast>Bumper 101 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1016,8 +1016,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 104R">
-      <destinationSignalMast>Mast 104R</destinationSignalMast>
+    <destinationMast destination="Bumper 103 Spur">
+      <destinationSignalMast>Bumper 103 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1026,8 +1026,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 114RA">
-      <destinationSignalMast>Mast 114RA</destinationSignalMast>
+    <destinationMast destination="Bumper 113 Spur 1">
+      <destinationSignalMast>Bumper 113 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1036,8 +1036,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 114RB">
-      <destinationSignalMast>Mast 114RB</destinationSignalMast>
+    <destinationMast destination="Bumper 113 Spur 2">
+      <destinationSignalMast>Bumper 113 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1046,8 +1046,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 116R">
-      <destinationSignalMast>Mast 116R</destinationSignalMast>
+    <destinationMast destination="Bumper 115 Spur">
+      <destinationSignalMast>Bumper 115 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1079,8 +1079,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 102RA">
-      <destinationSignalMast>Mast 102RA</destinationSignalMast>
+    <destinationMast destination="Bumper 101 Spur 1">
+      <destinationSignalMast>Bumper 101 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1089,8 +1089,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 102RB">
-      <destinationSignalMast>Mast 102RB</destinationSignalMast>
+    <destinationMast destination="Bumper 101 Spur 2">
+      <destinationSignalMast>Bumper 101 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1099,8 +1099,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 104R">
-      <destinationSignalMast>Mast 104R</destinationSignalMast>
+    <destinationMast destination="Bumper 103 Spur">
+      <destinationSignalMast>Bumper 103 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1109,8 +1109,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 114RA">
-      <destinationSignalMast>Mast 114RA</destinationSignalMast>
+    <destinationMast destination="Bumper 113 Spur 1">
+      <destinationSignalMast>Bumper 113 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1119,8 +1119,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 114RB">
-      <destinationSignalMast>Mast 114RB</destinationSignalMast>
+    <destinationMast destination="Bumper 113 Spur 2">
+      <destinationSignalMast>Bumper 113 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1129,8 +1129,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 116R">
-      <destinationSignalMast>Mast 116R</destinationSignalMast>
+    <destinationMast destination="Bumper 115 Spur">
+      <destinationSignalMast>Bumper 115 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1139,8 +1139,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 120RC">
-      <destinationSignalMast>Mast 120RC</destinationSignalMast>
+    <destinationMast destination="Bumper 119 Spur">
+      <destinationSignalMast>Bumper 119 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1162,8 +1162,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 130LA">
-      <destinationSignalMast>Mast 130LA</destinationSignalMast>
+    <destinationMast destination="Bumper 129 Spur 1">
+      <destinationSignalMast>Bumper 129 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1172,8 +1172,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 130LB">
-      <destinationSignalMast>Mast 130LB</destinationSignalMast>
+    <destinationMast destination="Bumper 129 Spur 2">
+      <destinationSignalMast>Bumper 129 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1195,8 +1195,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 130LA">
-      <destinationSignalMast>Mast 130LA</destinationSignalMast>
+    <destinationMast destination="Bumper 129 Spur 1">
+      <destinationSignalMast>Bumper 129 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1205,8 +1205,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 130LB">
-      <destinationSignalMast>Mast 130LB</destinationSignalMast>
+    <destinationMast destination="Bumper 129 Spur 2">
+      <destinationSignalMast>Bumper 129 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1238,8 +1238,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 122R">
-      <destinationSignalMast>Mast 122R</destinationSignalMast>
+    <destinationMast destination="Bumper 121 Spur">
+      <destinationSignalMast>Bumper 121 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1488,8 +1488,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 206L">
-      <destinationSignalMast>Mast 206L</destinationSignalMast>
+    <destinationMast destination="Bumper 205 Spur">
+      <destinationSignalMast>Bumper 205 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1498,8 +1498,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 210LB">
-      <destinationSignalMast>Mast 210LB</destinationSignalMast>
+    <destinationMast destination="Bumper 209 Spur 2">
+      <destinationSignalMast>Bumper 209 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1508,8 +1508,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 210LA">
-      <destinationSignalMast>Mast 210LA</destinationSignalMast>
+    <destinationMast destination="Bumper 209 Spur 1">
+      <destinationSignalMast>Bumper 209 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1518,8 +1518,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 214L">
-      <destinationSignalMast>Mast 214L</destinationSignalMast>
+    <destinationMast destination="Bumper 213 Spur">
+      <destinationSignalMast>Bumper 213 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1528,8 +1528,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 216LB">
-      <destinationSignalMast>Mast 216LB</destinationSignalMast>
+    <destinationMast destination="Bumper 215 Spur 2">
+      <destinationSignalMast>Bumper 215 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1538,8 +1538,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 216LA">
-      <destinationSignalMast>Mast 216LA</destinationSignalMast>
+    <destinationMast destination="Bumper 215 Spur 1">
+      <destinationSignalMast>Bumper 215 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1591,8 +1591,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 206L">
-      <destinationSignalMast>Mast 206L</destinationSignalMast>
+    <destinationMast destination="Bumper 205 Spur">
+      <destinationSignalMast>Bumper 205 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1601,8 +1601,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 210LB">
-      <destinationSignalMast>Mast 210LB</destinationSignalMast>
+    <destinationMast destination="Bumper 209 Spur 2">
+      <destinationSignalMast>Bumper 209 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1611,8 +1611,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 210LA">
-      <destinationSignalMast>Mast 210LA</destinationSignalMast>
+    <destinationMast destination="Bumper 209 Spur 1">
+      <destinationSignalMast>Bumper 209 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1621,8 +1621,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 214L">
-      <destinationSignalMast>Mast 214L</destinationSignalMast>
+    <destinationMast destination="Bumper 213 Spur">
+      <destinationSignalMast>Bumper 213 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1631,8 +1631,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 216LB">
-      <destinationSignalMast>Mast 216LB</destinationSignalMast>
+    <destinationMast destination="Bumper 215 Spur 2">
+      <destinationSignalMast>Bumper 215 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1641,8 +1641,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 216LA">
-      <destinationSignalMast>Mast 216LA</destinationSignalMast>
+    <destinationMast destination="Bumper 215 Spur 1">
+      <destinationSignalMast>Bumper 215 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1697,8 +1697,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 232L">
-      <destinationSignalMast>Mast 232L</destinationSignalMast>
+    <destinationMast destination="Bumper 231 Spur">
+      <destinationSignalMast>Bumper 231 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1707,8 +1707,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 236R">
-      <destinationSignalMast>Mast 236R</destinationSignalMast>
+    <destinationMast destination="Bumper 235 Spur">
+      <destinationSignalMast>Bumper 235 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1717,8 +1717,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 240L">
-      <destinationSignalMast>Mast 240L</destinationSignalMast>
+    <destinationMast destination="Bumper 239 Spur">
+      <destinationSignalMast>Bumper 239 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1727,8 +1727,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 242R">
-      <destinationSignalMast>Mast 242R</destinationSignalMast>
+    <destinationMast destination="Bumper 241 Spur">
+      <destinationSignalMast>Bumper 241 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1737,8 +1737,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 244RB">
-      <destinationSignalMast>Mast 244RB</destinationSignalMast>
+    <destinationMast destination="Bumper 243 Spur 2">
+      <destinationSignalMast>Bumper 243 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1747,8 +1747,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 244RA">
-      <destinationSignalMast>Mast 244RA</destinationSignalMast>
+    <destinationMast destination="Bumper 243 Spur 1">
+      <destinationSignalMast>Bumper 243 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1757,8 +1757,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 246LB">
-      <destinationSignalMast>Mast 246LB</destinationSignalMast>
+    <destinationMast destination="Bumper 245 Spur 2">
+      <destinationSignalMast>Bumper 245 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1767,8 +1767,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 246LA">
-      <destinationSignalMast>Mast 246LA</destinationSignalMast>
+    <destinationMast destination="Bumper 245 Spur 1">
+      <destinationSignalMast>Bumper 245 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1800,8 +1800,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 232L">
-      <destinationSignalMast>Mast 232L</destinationSignalMast>
+    <destinationMast destination="Bumper 231 Spur">
+      <destinationSignalMast>Bumper 231 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1810,8 +1810,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 236R">
-      <destinationSignalMast>Mast 236R</destinationSignalMast>
+    <destinationMast destination="Bumper 235 Spur">
+      <destinationSignalMast>Bumper 235 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1820,8 +1820,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 240L">
-      <destinationSignalMast>Mast 240L</destinationSignalMast>
+    <destinationMast destination="Bumper 239 Spur">
+      <destinationSignalMast>Bumper 239 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1830,8 +1830,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 242R">
-      <destinationSignalMast>Mast 242R</destinationSignalMast>
+    <destinationMast destination="Bumper 241 Spur">
+      <destinationSignalMast>Bumper 241 Spur</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1840,8 +1840,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 244RB">
-      <destinationSignalMast>Mast 244RB</destinationSignalMast>
+    <destinationMast destination="Bumper 243 Spur 2">
+      <destinationSignalMast>Bumper 243 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1850,8 +1850,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 244RA">
-      <destinationSignalMast>Mast 244RA</destinationSignalMast>
+    <destinationMast destination="Bumper 243 Spur 1">
+      <destinationSignalMast>Bumper 243 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1860,8 +1860,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 246LB">
-      <destinationSignalMast>Mast 246LB</destinationSignalMast>
+    <destinationMast destination="Bumper 245 Spur 2">
+      <destinationSignalMast>Bumper 245 Spur 2</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1870,8 +1870,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 246LA">
-      <destinationSignalMast>Mast 246LA</destinationSignalMast>
+    <destinationMast destination="Bumper 245 Spur 1">
+      <destinationSignalMast>Bumper 245 Spur 1</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>

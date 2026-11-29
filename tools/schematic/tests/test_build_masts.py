@@ -191,7 +191,7 @@ class CommittedData(RepoReadOnly, unittest.TestCase):
 
     def test_the_file_holds_every_level_in_level_number_and_name_order_the_placed_ones_with_plan_facts(self):
         rows = rows_of(self.want[bsm.MASTS])
-        key = lambda r: (int(r["level"]), int("".join(c for c in r["mast"][5:] if c.isdigit())), r["mast"])  # noqa: E731
+        key = lambda r: (int(r["level"]), bsm.dmm.mast_number(r["mast"]), r["mast"])  # noqa: E731
         self.assertEqual(rows, sorted(rows, key=key))
         self.assertEqual({r["level"] for r in rows}, {"1", "2", "3"})
         placed = {m["mast"] for m in self.gen + self.virtual}

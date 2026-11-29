@@ -77,7 +77,7 @@ class LoaderTest(unittest.TestCase):
         self.assertEqual(levels[("turnout", "Switch 9")], "1")       # switches.csv
         self.assertEqual(levels[("fb", "FB Switch 9 N")], "1")       # its switch
         self.assertEqual(levels[("block", "Track Main East")], "1")  # a leg of Switch 7 and 33
-        self.assertEqual(levels[("mast", "Mast 10LA")], "1")         # cp Engine House
+        self.assertEqual(levels[("mast", "Bumper EH-2")], "1")       # cp Engine House
         self.assertEqual(levels[("block", "Track Main West")], "1")  # its cp, Brick;East End, both level 1
 
     def test_a_line_block_takes_its_places_level_only_when_every_place_has_one(self) -> None:

@@ -67,11 +67,11 @@ STAGING_VISIBLE = (
 )
 # (mast, switch, facing, protects, dir) of the virtual masts (IF$vsm, one-low, no heads)
 STAGING_VIRTUAL = (
-    ("4LA", "", "Track W-1", "", "west"),
-    ("4LB", "", "Track W-2", "", "west"),
-    ("10LA", "", "Track EH-2", "", "west"),
-    ("10LB", "", "Track EH-3", "", "west"),
-    ("12L", "", "Track EH-1", "", "west"),
+    ("Bumper W-1", "", "Track W-1", "", "west"),
+    ("Bumper W-2", "", "Track W-2", "", "west"),
+    ("Bumper EH-2", "", "Track EH-2", "", "west"),
+    ("Bumper EH-3", "", "Track EH-3", "", "west"),
+    ("Bumper EH-1", "", "Track EH-1", "", "west"),
 )
 MAIN_UPPER_VISIBLE = (
     ("A83", "one-searchlight", 1, "", "Track 107 Loop 2", "Track 107 Loop 1", "west"),
@@ -121,31 +121,31 @@ MAIN_UPPER_VISIBLE = (
 )
 MAIN_UPPER_VIRTUAL = (
     # main (10)
-    ("102RA", "", "Track 101 Spur 1", "", "east"),
-    ("102RB", "", "Track 101 Spur 2", "", "east"),
-    ("104R", "", "Track 103 Spur", "", "east"),
-    ("114RA", "", "Track 113 Spur 1", "", "east"),
-    ("114RB", "", "Track 113 Spur 2", "", "east"),
-    ("116R", "", "Track 115 Spur", "", "east"),
-    ("120RC", "", "Track 119 Spur", "", "east"),
-    ("122R", "", "Track 121 Spur", "", "east"),
-    ("130LA", "", "Track 129 Spur 1", "", "west"),
-    ("130LB", "", "Track 129 Spur 2", "", "west"),
+    ("Bumper 101 Spur 1", "", "Track 101 Spur 1", "", "east"),
+    ("Bumper 101 Spur 2", "", "Track 101 Spur 2", "", "east"),
+    ("Bumper 103 Spur", "", "Track 103 Spur", "", "east"),
+    ("Bumper 113 Spur 1", "", "Track 113 Spur 1", "", "east"),
+    ("Bumper 113 Spur 2", "", "Track 113 Spur 2", "", "east"),
+    ("Bumper 115 Spur", "", "Track 115 Spur", "", "east"),
+    ("Bumper 119 Spur", "", "Track 119 Spur", "", "east"),
+    ("Bumper 121 Spur", "", "Track 121 Spur", "", "east"),
+    ("Bumper 129 Spur 1", "", "Track 129 Spur 1", "", "west"),
+    ("Bumper 129 Spur 2", "", "Track 129 Spur 2", "", "west"),
     # upper (14)
-    ("206L", "", "Track 205 Spur", "", "west"),
-    ("210LA", "", "Track 209 Spur 1", "", "west"),
-    ("210LB", "", "Track 209 Spur 2", "", "west"),
-    ("214L", "", "Track 213 Spur", "", "west"),
-    ("216LA", "", "Track 215 Spur 1", "", "west"),
-    ("216LB", "", "Track 215 Spur 2", "", "west"),
-    ("232L", "", "Track 231 Spur", "", "west"),
-    ("236R", "", "Track 235 Spur", "", "east"),
-    ("240L", "", "Track 239 Spur", "", "west"),
-    ("242R", "", "Track 241 Spur", "", "east"),
-    ("244RA", "", "Track 243 Spur 1", "", "east"),
-    ("244RB", "", "Track 243 Spur 2", "", "east"),
-    ("246LA", "", "Track 245 Spur 1", "", "west"),
-    ("246LB", "", "Track 245 Spur 2", "", "west"),
+    ("Bumper 205 Spur", "", "Track 205 Spur", "", "west"),
+    ("Bumper 209 Spur 1", "", "Track 209 Spur 1", "", "west"),
+    ("Bumper 209 Spur 2", "", "Track 209 Spur 2", "", "west"),
+    ("Bumper 213 Spur", "", "Track 213 Spur", "", "west"),
+    ("Bumper 215 Spur 1", "", "Track 215 Spur 1", "", "west"),
+    ("Bumper 215 Spur 2", "", "Track 215 Spur 2", "", "west"),
+    ("Bumper 231 Spur", "", "Track 231 Spur", "", "west"),
+    ("Bumper 235 Spur", "", "Track 235 Spur", "", "east"),
+    ("Bumper 239 Spur", "", "Track 239 Spur", "", "west"),
+    ("Bumper 241 Spur", "", "Track 241 Spur", "", "east"),
+    ("Bumper 243 Spur 1", "", "Track 243 Spur 1", "", "east"),
+    ("Bumper 243 Spur 2", "", "Track 243 Spur 2", "", "east"),
+    ("Bumper 245 Spur 1", "", "Track 245 Spur 1", "", "west"),
+    ("Bumper 245 Spur 2", "", "Track 245 Spur 2", "", "west"),
 )
 INTERMEDIATES = {"67", "68", "A83", "A84", "B92", "B93"}
 # masts the rule must not place: 126L faces Track 121-125 into Switch 125, and every route it would clear ends at

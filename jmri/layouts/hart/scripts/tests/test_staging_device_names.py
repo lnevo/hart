@@ -18,7 +18,7 @@ CSV_PATH = HART_ROOT / "data" / devices.MASTER_FILE
 TABLES_PATH = HART_ROOT / "output" / "tables.xml"
 
 # ADR-024 adds milepost intermediates (Mast 67, Mast A84): a bare number, lettered by level off staging.
-MAST_PROPOSED_RE = re.compile(r"^Mast (?:\d{1,3}[LR][ABC]?|\d{4}|[A-Z]?\d{2,3})$")
+MAST_PROPOSED_RE = re.compile(r"^(?:Mast (?:\d{1,3}[LR][ABC]?|\d{4}|[A-Z]?\d{2,3})|Bumper [A-Z0-9][\w -]*)$")
 HEAD_PROPOSED_RE = re.compile(
     r"^Head (?:\d{1,3}[LR][AB]?|\d{4}|[A-Z]?\d{2,3})(?:\s+(Top|Bottom))?$"
 )

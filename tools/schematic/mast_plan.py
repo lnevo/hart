@@ -18,11 +18,11 @@ the level's block layer:
    eastbound mast faces Loop 1 (the half from leg B).
 3. Virtual masts only as destinations: every route of each kept home mast is walked (mast_routes.route_ends) to the
    first visible mast; a route that reaches a buffer stop first gets a hidden bumper mast there, facing it. Nothing
-   else gets one. A bumper mast is named as a home mast is, from the switch the track to the buffer stop leaves (its
-   number + 1) and the letter a train heading for the buffer stop reads; masts of one number and letter take A, B ...
-   in the plan order of their tracks (the switch leg each leaves: hartlib.track_names.end_order, as home masts follow
-   plan_tracks.letter_order), after the letters the visible masts use (120RA and 120RB stand,
-   so the bumper mast is 120RC); a visible mast with the bare name stops the build.
+   else gets one. A bumper mast is named Bumper and the track it faces at the buffer stop, less "Track " (Bumper W-1,
+   Bumper 119 Spur: hartlib.level_masts.bumper_name; owner ruling 47, 2026-11-29, ADR-024), outside the lever plan;
+   its key is that whole name, where every other mast's key leaves out "Mast " (level_masts.user_name). The masts
+   keep the order they had under the lever names: by the switch the track leaves, the direction, then the plan order
+   of their tracks (the switch leg each leaves: hartlib.track_names.end_order).
 
 The block layer is each level's own: staging's from its device map's block rows and
 block_lengths.csv (device_map_masts.py), main and upper's generated one block per track, loop and split halves
@@ -134,7 +134,7 @@ class VirtualFields(TypedDict):
 
 
 class VirtualMast(VirtualFields):
-    """A virtual mast (virtual_masts): VirtualFields and its name (no "Mast "); `id` is filled by the device map's
+    """A virtual mast (virtual_masts): VirtualFields and its name, Bumper <track> (its key and user name); `id` is filled by the device map's
     build."""
     name: str
     id: NotRequired[str]
@@ -358,16 +358,16 @@ def _buffer_stop_tracks(bands: Bands,
 
 
 def virtual_masts(bands: Bands, joined: plan_tracks.Joined, home: Sequence[mr.HomeMast],
-                  runs_by_band: Mapping[int, list[Run]], cm: Mapping[str, float], taken: set[str],
+                  runs_by_band: Mapping[int, list[Run]], cm: Mapping[str, float],
                   levels: Mapping[str, int]) -> list[VirtualMast]:
     """Step 3 (module text): each VirtualMast; node and leg are the switch leg the track to the buffer stop leaves,
     switch its number, bumper the buffer stop's node, facing the block next to the buffer stop, seq the blocks from
-    the switch to the buffer stop, total their cm and needed_by the visible masts whose routes end there. `taken`: the
-    visible masts' names. MapError on a buffer stop no track from a switch reaches, a name a visible mast has bare, or
-    more than four masts of one number and letter."""
+    the switch to the buffer stop, total their cm and needed_by the visible masts whose routes end there; name is
+    Bumper <track> (level_masts.bumper_name). MapError on a buffer stop no track from a switch reaches, a facing block
+    that is not a Track, or two masts named from one track."""
     need = _buffer_stop_needs(bands, joined, home)
     reach = _buffer_stop_tracks(bands, runs_by_band)
-    groups: defaultdict[tuple[int, str], list[tuple[tuple, VirtualFields]]] = defaultdict(list)
+    placed: list[tuple[tuple, VirtualMast]] = []
     for e, who in sorted(need.items()):
         if e not in reach:
             raise MapError(f"the routes of {', '.join(sorted(who, key=mr.natural))} end at buffer stop {e[1]} on "
@@ -381,26 +381,22 @@ def virtual_masts(bands: Bands, joined: plan_tracks.Joined, home: Sequence[mr.Ho
         if level is None:
             raise MapError(f"band {bands[bi][0]!r} has a buffer stop mast but no level")
         _needs_lengths(seq, cm)
-        # lettered in the plan order of the track to the buffer stop, by the switch leg it leaves (end_order of its
-        # end_leg: Track 209 Spur 1 from 209B before Spur 2 from 209C), as the home masts are
-        groups[(int(sw) + 1, letter)].append((end_order(plan_tracks.end_leg(bands, joined, bi, (n, p))), VirtualFields(
-            level=level, band=bi, node=n, leg=p, switch=sw,
-            bumper=e[1], dir="west" if letter == "L" else "east", facing=seq[-1], seq=seq,
-            total=round(sum(cm[b] for b in seq), 1), needed_by=sorted(who, key=mr.natural))))
-    out: list[tuple[int, VirtualMast]] = []
-    for (number, letter), ms in sorted(groups.items()):
-        stem = f"{number}{letter}"
-        used = sorted(t.removeprefix(stem) for t in taken if t == stem or re.fullmatch(re.escape(stem) + "[A-Z]", t))
-        if "" in used:
-            raise MapError(f"Mast {stem} stands already; the virtual mast(s) at its buffer stop(s) cannot be "
-                              "lettered")
-        ms.sort(key=lambda x: x[0])
-        letters = [c for c in "ABCD" if c not in used] if used or len(ms) > 1 else [""]
-        if len(ms) > len(letters):
-            raise MapError(f"Mast {stem}: {len(used) + len(ms)} masts of one number and letter, more than A to D")
-        for (_row, fields), suffix in zip(ms, letters):
-            out.append((number, {**fields, "name": stem + suffix}))
-    return [m for _n, m in sorted(out, key=lambda x: (x[0], x[1]["name"]))]
+        try:
+            name = level_masts.bumper_name(seq[-1])
+        except ValueError as exc:
+            raise MapError(f"buffer stop {e[1]} on {bands[bi][0]!r}: {exc}") from exc
+        # ordered by switch, direction, then the plan order of the track to the buffer stop, by the switch leg it
+        # leaves (end_order of its end_leg: Track 209 Spur 1 from 209B before Spur 2 from 209C)
+        order = (int(sw), letter, end_order(plan_tracks.end_leg(bands, joined, bi, (n, p))))
+        placed.append((order, {"name": name, "level": level, "band": bi, "node": n, "leg": p, "switch": sw,
+                               "bumper": e[1], "dir": "west" if letter == "L" else "east", "facing": seq[-1],
+                               "seq": seq, "total": round(sum(cm[b] for b in seq), 1),
+                               "needed_by": sorted(who, key=mr.natural)}))
+    names = [m["name"] for _o, m in placed]
+    twice = sorted({x for x in names if names.count(x) > 1}, key=mr.natural)
+    if twice:
+        raise MapError(f"two buffer stops would give one bumper mast name: {', '.join(twice)}")
+    return [m for _o, m in sorted(placed, key=lambda x: x[0])]
 
 
 def read_retired(path: Path = RETIRED) -> dict[str, str]:
@@ -423,8 +419,9 @@ def _ordinal(system: str) -> int:
 
 def virtual_system_names(masts: Sequence[str], level: int, old: Mapping[str, str],
                          retired: Mapping[str, str] | None = None) -> dict[str, str]:
-    """{mast: system name} of a level's virtual masts (names without "Mast "): each keeps the name `old` ({"Mast
-    <name>": system name}, the device master's) gives it, and a new one takes the next ordinal in its level's thousand
+    """{mast: system name} of a level's virtual masts (their keys: Bumper W-1, level_masts.user_name): each keeps the
+    name `old` ({user name: system name}, the device master's by mast ID, device_map_level_masts.virtual_memory) gives
+    it, and a new one takes the next ordinal in its level's thousand
     (hartlib.level_masts.VIRTUAL_BASE) after every one `old` and `retired` (read_retired) use there, so no system name
     shifts and a dropped mast's ordinal is never given again. A mast being dropped may still be in `old` (the rebuild
     takes it out), with the system name `retired` gives it. MapError on a mast in `old` the rule no longer places
@@ -432,14 +429,15 @@ def virtual_system_names(masts: Sequence[str], level: int, old: Mapping[str, str
     its row out, and its old ordinal back, to restore it), a dropped mast whose retired name is not its old one, an
     old name outside the level's thousand, a name that is not a virtual mast's, or a thousand used up."""
     retired = read_retired() if retired is None else retired
-    back = sorted(f"Mast {m}" for m in masts if f"Mast {m}" in retired)
+    users = {m: level_masts.user_name(m) for m in masts}
+    back = sorted(u for u in users.values() if u in retired)
     if back:
         raise MapError(f"{RETIRED.name} lists {', '.join(back)}, which the rule places again; take the row out "
                           "and give the mast its retired ordinal back")
     moved = sorted(m for m in set(old) & set(retired) if old[m] != retired[m])
     if moved:
         raise MapError(f"{RETIRED.name} gives {', '.join(moved)} another system name than the device master")
-    gone = sorted((m for m in old if m.removeprefix("Mast ") not in masts and m not in retired), key=mr.natural)
+    gone = sorted((m for m in old if m not in users.values() and m not in retired), key=mr.natural)
     if gone:
         raise MapError(f"the rule no longer places {', '.join(gone)}: add each to {RETIRED.name} with its system "
                           "name, so its ordinal is never given to another mast")
@@ -452,7 +450,7 @@ def virtual_system_names(masts: Sequence[str], level: int, old: Mapping[str, str
     nxt = max(used, default=low) + 1
     out = {}
     for m in masts:
-        system = old.get(f"Mast {m}")
+        system = old.get(users[m])
         if system is None:
             if nxt >= low + 1000:
                 raise MapError(f"level {level} has no virtual mast ordinal left after {low + 999}")
@@ -495,7 +493,7 @@ def plan(bands: Bands, joined: plan_tracks.Joined, found: list[plan_tracks.Track
                           split=split)
     inter = intermediates(bands, found, runs_by_band, layer, cm, cp_of, running, levels)
     visible = [m["name"] for m in home] + [m["name"] for m in inter]
-    virtual = virtual_masts(bands, joined, home, runs_by_band, cm, set(visible), levels)
+    virtual = virtual_masts(bands, joined, home, runs_by_band, cm, levels)
     names = visible + [m["name"] for m in virtual]
     twice = sorted({n for n in names if names.count(n) > 1}, key=mr.natural)
     if twice:

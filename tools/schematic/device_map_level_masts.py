@@ -90,7 +90,7 @@ def owner_mast_names(files: devices.Files) -> dict[str, str]:
 
 
 class NamedMast(TypedDict):
-    """What virtual_memory reads of a planned virtual mast: its ID and its final name (no "Mast "); a
+    """What virtual_memory reads of a planned virtual mast: its ID and its final key (level_masts.user_name); a
     mast_plan.VirtualMast is one, its `id` filled by the device map's build."""
     id: NotRequired[str]
     name: str
@@ -98,11 +98,11 @@ class NamedMast(TypedDict):
 
 def virtual_memory(virtual: Iterable[NamedMast], old: Mapping[str, OldVirtual]
                    ) -> dict[int, dict[str, str]]:
-    """{level: {"Mast <name>": system name}} of the virtual masts' old system names (`old`: master_virtual_names,
+    """{level: {user name: system name}} of the virtual masts' old system names (`old`: master_virtual_names,
     by ID), each under its mast's name now (`virtual`: the planned virtual masts, each with its `id` and final
     `name`), an old ID the rule no longer places under its old name (mast_plan.virtual_system_names asks for it in
     retired_virtual_masts.csv). MapError when that old name is now another mast's."""
-    now = {m["id"]: f"Mast {m['name']}" for m in virtual}
+    now = {m["id"]: level_masts.user_name(m["name"]) for m in virtual}
     out: dict[int, dict[str, str]] = {}
     bad: list[str] = []
     for ident, (user, system) in old.items():
@@ -172,9 +172,9 @@ def owner_renames(masts: Iterable[tuple[PlacedMast, str]], owner: Mapping[str, s
     renamed = {}
     for mast, ident in masts:
         mast["id"] = ident
-        name = owner_name(ident, f"Mast {mast['name']}", owner.get(ident, ""))
+        name = owner_name(ident, level_masts.user_name(mast["name"]), owner.get(ident, ""))
         if name:
-            renamed[mast["name"]] = mast["name"] = name.removeprefix("Mast ")
+            renamed[mast["name"]] = mast["name"] = level_masts.mast_key(name)
     return renamed
 
 
@@ -190,7 +190,7 @@ def name_masts(st: MapBuild, home: list[HomeMast], line: list[LineMast], virtual
     taken = [m["name"] for m in placed]
     twice = sorted({x for x in taken if taken.count(x) > 1}, key=railroad.natural)
     if twice:
-        raise MapError(f"two masts are named {', '.join('Mast ' + x for x in twice)} (an owner's name in "
+        raise MapError(f"two masts are named {', '.join(level_masts.user_name(x) for x in twice)} (an owner's name in "
                        f"{devices.FIELD_FILE} takes a generated one?)")
     for m in virtual:
         m["needed_by"] = [renamed.get(x, x) for x in m["needed_by"]]
@@ -279,7 +279,7 @@ def virtual_mast_rows(st: MapBuild, virtual: Iterable[VirtualMast], vnames: Mapp
     for m in virtual:
         sw = st.switches[m["switch"]]
         system = vnames[m["name"]]
-        add(st, m["level"], sw.cp, "mast", f"Mast {m['name']}", system=system,
+        add(st, m["level"], sw.cp, "mast", level_masts.user_name(m["name"]), system=system,
             comment=f"{sw.cp or sw.area} | buffer stop",
             notes=f"virtual bumper mast facing {m['facing']} at its buffer stop: the destination of "
                   f"{', '.join('Mast ' + x for x in m['needed_by'])}",

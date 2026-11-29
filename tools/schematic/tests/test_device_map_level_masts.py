@@ -147,6 +147,33 @@ class VirtualMemory(unittest.TestCase):
         with self.assertRaisesRegex(MapError, "Mast 208R: the virtual mast of id mast:block:x:east had that name"):
             lm.virtual_memory(virtual, {"mast:block:x:east": ("Mast 208R", self.OLD)})
 
+    def test_a_rename_to_bumper_keeps_every_ordinal_and_retires_none(self):
+        """Ruling 47: Mast 4LA -> Bumper W-1 and Mast 120RC -> Bumper 119 Spur keep $1001 and $2007 by their IDs, and
+        virtual_system_names asks for no retired_virtual_masts.csv row (it would stop on a dropped name)."""
+        old = {"mast:block:3B-end:west": ("Mast 4LA", "IF$vsm:basic:one-low($1001)"),
+               "mast:block:3C-end:west": ("Mast 4LB", "IF$vsm:basic:one-low($1002)"),
+               "mast:block:119BB-end:east": ("Mast 120RC", "IF$vsm:basic:one-low($2007)")}
+        virtual = [{"id": "mast:block:3B-end:west", "name": "Bumper W-1"},
+                   {"id": "mast:block:3C-end:west", "name": "Bumper W-2"},
+                   {"id": "mast:block:119BB-end:east", "name": "Bumper 119 Spur"}]
+        memory = lm.virtual_memory(virtual, old)
+        self.assertEqual(memory, {1: {"Bumper W-1": "IF$vsm:basic:one-low($1001)",
+                                      "Bumper W-2": "IF$vsm:basic:one-low($1002)"},
+                                  2: {"Bumper 119 Spur": "IF$vsm:basic:one-low($2007)"}})
+        retired = {"Mast 16L": "IF$vsm:basic:one-low($1016)"}
+        names = mast_plan.virtual_system_names(["Bumper W-1", "Bumper W-2"], 1, memory[1], retired)
+        self.assertEqual(names, {"Bumper W-1": "IF$vsm:basic:one-low($1001)",
+                                 "Bumper W-2": "IF$vsm:basic:one-low($1002)"})
+        self.assertEqual(retired, {"Mast 16L": "IF$vsm:basic:one-low($1016)"})     # no row added
+        self.assertEqual(mast_plan.virtual_system_names(["Bumper 119 Spur"], 2, memory[2], {}),
+                         {"Bumper 119 Spur": "IF$vsm:basic:one-low($2007)"})
+
+    def test_a_rename_by_name_alone_would_ask_for_retired_rows(self):
+        """Without the ID memory the old lever names read as dropped: the build stops rather than hand out new
+        ordinals."""
+        with self.assertRaisesRegex(MapError, "the rule no longer places Mast 4LA: add each to"):
+            mast_plan.virtual_system_names(["Bumper W-1"], 1, {"Mast 4LA": "IF$vsm:basic:one-low($1001)"}, {})
+
     def test_master_virtual_names_are_records(self):
         old = rec.OldVirtual("Mast 208R", self.OLD)
         self.assertEqual((old.user, old.system), ("Mast 208R", self.OLD))

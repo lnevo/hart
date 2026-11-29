@@ -27,7 +27,8 @@ signal_coordinator.py enrols and publishes a head only when its name is IH and d
 internal head reaches MQTT or the field.
 
 A virtual mast (a hidden VirtualSignalMast, IF$vsm:basic:one-low($<n>)) stands where a visible
-mast's route reaches a buffer stop, as the destination of that route; it has no heads. Its ordinal is fixed once given
+mast's route reaches a buffer stop, as the destination of that route; it has no heads. It is named Bumper and the
+track it ends (Bumper W-1: bumper_name; user_name and mast_key turn mast_plan's keys into user names and back). Its ordinal is fixed once given
 and comes from its level's own thousand: staging $1001 up, main $2001 up and upper $3001 up, so no level's new mast
 can take another's number and a main or upper one is known by its name alone (is_level_virtual).
 """
@@ -44,6 +45,7 @@ from typing import Any, NamedTuple
 from . import paths, places
 from .errors import HartlibError
 from .level_devices import HEAD, HEAD_PREFIX  # noqa: F401  the main and upper head names, re-exported here
+from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER  # noqa: F401  the bumper mast names, re-exported
 
 PATH = paths.LAYOUT_DATA / "schematic" / "masts.csv"
 LEVELS = (1, 2, 3)                   # staging, main, upper
@@ -58,8 +60,9 @@ LEGS = {"A": "normal", "B": "diverging"}
 # level's builder names its heads by head_name
 HEAD_PREFIXES = {1: "IH:HART:C1:", 2: HEAD_PREFIX, 3: HEAD_PREFIX}
 # a mast's user name on any level: a home signal's (Mast 2L), a staging intermediate's by milepost
-# (Mast 67) or a main or upper one's with its line code (Mast A83); a head's is its mast's key
-MAST_USER = re.compile(r"Mast (\d+[LR]?[A-Z]?|[AB]\d+)")
+# (Mast 67), a main or upper one's with its line code (Mast A83), or a hidden bumper mast's by the track it ends
+# (Bumper W-1, level_devices.BUMPER_USER); a head's is its mast's key (group 1; a bumper mast has no heads)
+MAST_USER = re.compile(r"Mast (\d+[LR]?[A-Z]?|[AB]\d+)|" + BUMPER_PREFIX + BUMPER_TRACK)
 HEAD_USER = re.compile(r"Head (\d+[LR]?[A-Z]?|[AB]\d+)(?: (Top|Bottom))?")
 WIRED_HEAD = re.compile(r"IH\d+")    # an LCOS head: signal_coordinator.py publishes IH and digits to MQTT
 # A masts.csv row may name a wired (LCOS) head only where it is the row's planned physical head at its place (its
@@ -132,6 +135,35 @@ def head_problem(system: str, user: str, level: int, wired_ok: bool) -> str | No
         return None if wired_ok else (f"head {user} is the wired LCOS head {system!r}, but a level {level} head is "
                                       f"internal ({internal}) until it is a field head, so nothing reaches MQTT")
     return f"head {user} is {system!r}, neither its internal name {internal} nor a wired IH<digits>"
+
+
+def with_prefix(key: str, prefix: str) -> str:
+    """A mast's user name from its key and a signals file's mast prefix (mast_prefix, "Mast "): `prefix` + key, except
+    a bumper mast's key, which is its user name already (Bumper W-1). ValueError on an empty key."""
+    if not key:
+        raise ValueError("a mast key is empty")
+    return key if key.startswith(BUMPER_PREFIX) else prefix + key
+
+
+def user_name(key: str) -> str:
+    """A mast's user name from its key as mast_plan names masts (no "Mast "): "2L" -> Mast 2L, Bumper W-1 stays
+    (with_prefix). ValueError on an empty key."""
+    return with_prefix(key, "Mast ")
+
+
+def mast_key(user: str) -> str:
+    """A mast's key from its user name, the inverse of user_name: Mast 2L -> 2L, Bumper W-1 -> Bumper W-1."""
+    return user.removeprefix("Mast ")
+
+
+def bumper_name(track: str) -> str:
+    """A hidden bumper mast's user name from the track it faces at its buffer stop: Track W-1 -> Bumper W-1 (owner
+    ruling 47, 2026-11-29; ADR-024). ValueError on a name that is not Track <name> or a name out of BUMPER_USER."""
+    rest = (track or "").removeprefix("Track ")
+    name = BUMPER_PREFIX + rest
+    if rest == track or not BUMPER_USER.fullmatch(name):
+        raise ValueError(f"a bumper mast is named from the track it ends, Track <name>; {track!r} is not one")
+    return name
 
 
 def signal_name(mast: str) -> str:
@@ -252,13 +284,14 @@ def visible_names(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -
 # ---------------------------------------------------------------- mast names and the lever plan
 # Mast names against the US&S lever plan (ADR-005, ADR-024; data review ruling 11). Read-only: masts keep their names.
 #
-# A home or hidden mast is `Mast <n><L|R>[A|B|...]`:
+# A home mast is `Mast <n><L|R>[A|B|...]`:
 # - even: signal levers are even (switches are odd);
-# - switch: a mast at Switch s is on lever s + 1 (a hidden mast's switch is the leading number of its facing block's
-#   ID, mast:block:9B-end:west is at Switch 9);
+# - switch: a mast at Switch s is on lever s + 1 (the switch column, or the leading number of a mast:block: ID);
 # - direction: L faces west, R faces east;
 # - route letter: a lever that lists one mast has no letter; a lever with two or more letters them A, B, ... in turn.
 # An intermediate mast is outside the lever plan and is named by milepost (`Mast 67`, `Mast A83`, ADR-024).
+# A hidden mast (a virtual bumper mast) is outside the lever plan and is named Bumper and the track it faces, less
+# "Track " (`Bumper W-1`, owner ruling 47, ADR-024).
 # A retired mast (retired_virtual_masts.csv) has no direction, switch or lever siblings left, so only the name shape
 # and the even number apply to it, and no live mast may use its name.
 #
@@ -290,13 +323,26 @@ def _switch(row: Mapping[str, str]) -> int | None:
 
 
 def name_breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ()) -> list[NameBreak]:
-    """Every rule each mast row (user_name, role, id, switch, dir) and each retired mast name breaks, in order."""
+    """Every rule each mast row (user_name, role, id, switch, dir, facing) and each retired mast name breaks, in order.
+    A hidden mast (a bumper mast) is held to its track, outside the lever plan; a retired name keeps the lever form."""
     out: list[NameBreak] = []
     levers: dict[tuple[str, str], list[tuple[str, str]]] = defaultdict(list)
     live: set[str] = set()
     for r in masts:
         name, role = r["user_name"], r.get("role", "")
         live.add(name)
+        if role == "hidden":
+            if not BUMPER_USER.fullmatch(name):
+                out.append(NameBreak(name, "name", "a hidden bumper mast is named Bumper <the track it ends>"))
+                continue
+            try:
+                want = bumper_name(r.get("facing", ""))
+            except ValueError:
+                out.append(NameBreak(name, "track", "a facing of Track <name>, the track it ends"))
+                continue
+            if name != want:
+                out.append(NameBreak(name, "track", f"{want}, from the track it faces"))
+            continue
         if role == "intermediate":
             if not MILEPOST.fullmatch(name):
                 out.append(NameBreak(name, "name", "an intermediate is named by milepost: Mast <letter><digits>"))
@@ -367,8 +413,8 @@ def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequen
             "Every signal mast name held to the US&S lever plan: even levers, the switch number plus one, L west and "
             "R east, route letters A, B, ... only when a lever lists two or more masts. Intermediates are named by "
             "milepost and stand outside the lever plan. A hidden mast is a virtual bumper mast at a buffer stop, "
-            "with no real signal or lever; the owner ruled on 2026-11-29 that hidden bumper masts are renamed outside "
-            "the lever plan once a scheme is picked (`docs/jmri/bumper-mast-names-proposal.md`). A retired "
+            "with no real signal or lever, named Bumper and the track it ends (Bumper W-1), outside the lever plan "
+            "(owner ruling 47, 2026-11-29; ADR-024). A retired "
             "mast has no direction, switch or lever left, so only its name shape and even number are checked, and that "
             "no live mast uses its name.\n\n"
             f"{crowd}\n\n"
@@ -392,7 +438,7 @@ def name_report() -> tuple[str, list[NameBreak], tuple[int, int]]:
     """The report as the data stands, its breaks, and how many masts and retired masts it checked."""
     from . import devices, hand_lists     # both import this module
     masts = [r for r in devices.load() if r.layer == "mast"]
-    rows = [{"user_name": r.user_name, "role": r.role, "id": r.id, "switch": r.switch, "dir": r.dir}
+    rows = [{"user_name": r.user_name, "role": r.role, "id": r.id, "switch": r.switch, "dir": r.dir, "facing": r.facing}
             for r in masts]
     retired = sorted(hand_lists.read_retired_masts())
     found = name_breaks(rows, retired)

@@ -164,6 +164,49 @@ class ReadTest(unittest.TestCase):
                 L.read(self.path)
 
 
+class BumperNameTest(unittest.TestCase):
+    """Hidden bumper masts are Bumper <track> (owner ruling 47, 2026-11-29)."""
+
+    def test_the_grammar_takes_bumper_names_beside_lever_and_milepost_names(self):
+        for name in ("Bumper W-1", "Bumper EH-2", "Bumper 101 Spur 1", "Bumper 243 Spur 2", "Mast 2L", "Mast A83"):
+            self.assertTrue(L.MAST_USER.fullmatch(name), name)
+        for name in ("Bumper ", "Bumper  W-1", "Bumper W-1 ", "Mast Bumper W-1", "Bumper w-1"):
+            self.assertFalse(L.MAST_USER.fullmatch(name), name)
+
+    def test_the_level_rule_puts_a_bumper_on_its_tracks_level(self):
+        from hartlib import level_devices
+        self.assertTrue(level_devices.is_level_name("Bumper 101 Spur 1"))
+        self.assertTrue(level_devices.is_level_name("Bumper 245 Spur 2"))
+        self.assertFalse(level_devices.is_level_name("Bumper W-1"))
+        self.assertTrue(level_devices.MAST_USER.fullmatch("Bumper 119 Spur"))
+
+    def test_bumper_name_is_the_track_less_track(self):
+        self.assertEqual(L.bumper_name("Track W-1"), "Bumper W-1")
+        self.assertEqual(L.bumper_name("Track 119 Spur"), "Bumper 119 Spur")
+        for bad in ("W-1", "", "Track ", "OS Switch 3"):
+            with self.assertRaisesRegex(ValueError, "Track <name>"):
+                L.bumper_name(bad)
+
+    def test_keys_and_user_names_go_both_ways(self):
+        for key, user in (("2L", "Mast 2L"), ("A83", "Mast A83"), ("Bumper W-1", "Bumper W-1")):
+            self.assertEqual(L.user_name(key), user)
+            self.assertEqual(L.mast_key(user), key)
+        self.assertEqual(L.with_prefix("Bumper W-1", "Mast "), "Bumper W-1")
+        self.assertEqual(L.with_prefix("4RA", ""), "4RA")
+        with self.assertRaisesRegex(ValueError, "empty"):
+            L.user_name("")
+
+    def test_a_hidden_mast_is_held_to_its_track_not_a_lever(self):
+        row = {"role": "hidden", "id": "mast:block:3B-end:west", "switch": "", "dir": "west", "facing": "Track W-1"}
+        self.assertEqual(L.name_breaks([dict(row, user_name="Bumper W-1")]), [])
+        self.assertEqual([b.rule for b in L.name_breaks([dict(row, user_name="Bumper W-2")])], ["track"])
+        self.assertEqual([b.rule for b in L.name_breaks([dict(row, user_name="Mast 4LA")])], ["name"])
+        self.assertEqual([b.rule for b in L.name_breaks([dict(row, user_name="Bumper W-1", facing="")])], ["track"])
+
+    def test_retired_names_keep_the_lever_form(self):
+        self.assertEqual([b.rule for b in L.name_breaks([], ["Bumper W-1"])], ["name"])
+
+
 class CommittedTest(unittest.TestCase):
     def test_the_committed_file(self):
         """One row per visible main or upper mast in the released tables (44 since the 2026-11-19 plan), by system

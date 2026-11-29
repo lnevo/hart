@@ -335,7 +335,7 @@ def main_upper_rows() -> list[SignalRow]:
     plan = main_upper_plan()
     rows = []
     for r in level_masts.read(levels=plan.levels):
-        name = r["mast"].removeprefix("Mast ")
+        name = level_masts.mast_key(r["mast"])
         if level_masts.is_level_virtual(r["system_name"]):
             rows.append(virtual_row(plan, r, name))
         elif r["switch"]:
