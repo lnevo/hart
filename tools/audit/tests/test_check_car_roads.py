@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("check_car_roads", ROOT / "tools/ops/check_car_roads.py")
+assert SPEC is not None and SPEC.loader is not None
 C = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(C)
 operations = C.operations

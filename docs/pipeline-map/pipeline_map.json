@@ -4638,6 +4638,16 @@
    "gen": "manifest"
   },
   {
+   "id": "tools/ops/check_car_roads.py",
+   "label": "check_car_roads.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "ops",
+   "desc": "Checks that each car's roster_road in the car master image_metadata.csv is the roads.csv code for its painted reporting marks, and that no roster_id repeats (data review ruling 15).",
+   "path": "tools/ops/check_car_roads.py",
+   "gen": "manifest"
+  },
+  {
    "id": "tools/ops/check_roster.py",
    "label": "check_roster.py",
    "kind": "generator",
@@ -11970,7 +11980,7 @@
   {
    "from": "ops/hart-ops/data/locos.csv",
    "to": "tools/ops/check_data.py",
-   "label": "rules",
+   "label": "rules; trains.csv engine and loco_queue.csv refer to it",
    "side": "check",
    "gen": "manifest"
   },
@@ -12139,6 +12149,27 @@
    "from": "docs/data/prototype_tracks.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules; refers to the device master and archive_catalogue.csv",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/image_metadata.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules; car_queue.csv refers to it",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/car_queue.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/loco_queue.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
    "side": "check",
    "gen": "manifest"
   },
@@ -15744,6 +15775,27 @@
    "from": "tools/signal_twin/twin_warning.py",
    "to": "tools/agent/ready.py",
    "label": "twin note"
+  },
+  {
+   "from": "ops/hart-ops/data/image_metadata.csv",
+   "to": "tools/ops/check_car_roads.py",
+   "label": "car master",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/roads.csv",
+   "to": "tools/ops/check_car_roads.py",
+   "label": "roads",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "tools/ops/check_car_roads.py",
+   "to": "tools/check.sh",
+   "label": "check car-roads",
+   "side": "check",
+   "gen": "manifest"
   },
   {
    "from": ".claude/agents/archive-researcher.md",
