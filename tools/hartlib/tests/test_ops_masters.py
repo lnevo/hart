@@ -3,6 +3,7 @@ the .columns.csv beside its file (columns, required columns, types, values), and
 from __future__ import annotations
 
 import csv
+import importlib.util
 import io
 import shutil
 import sys
@@ -185,7 +186,10 @@ class Queues(Temp):
     def test_a_step_that_is_not_a_date_stops(self):
         cases = [("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, ops.read_loco_queue, {"card_built": "n/a"}, "card_built"),
                  ("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, ops.read_loco_queue, {"queued": "11/8/26"}, "queued"),
-                 ("car_queue.csv", ops.CAR_QUEUE_COLUMNS, ops.read_car_queue, {"sts": "yes"}, "sts")]
+                 ("car_queue.csv", ops.CAR_QUEUE_COLUMNS, ops.read_car_queue, {"sts": "yes"}, "sts"),
+                 ("car_queue.csv", ops.CAR_QUEUE_COLUMNS, ops.read_car_queue, {"card_built": "2026-11-31"},
+                  "card_built"),
+                 ("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, ops.read_loco_queue, {"queued": "2026-13-01"}, "queued")]
         for name, cols, read, cells, col in cases:
             row = {"roster_id": "X1", "reason": "new car", "queued": "2026-11-08"} | cells
             with self.subTest(f"{name} {col}"), self.assertRaisesRegex(OpsDataError, rf"{name}:2: {col} .* a date"):
@@ -239,9 +243,14 @@ class RepoFiles(unittest.TestCase):
         self.assertTrue(masters.shipments and masters.jobs)
 
     def test_only_the_unsettled_car_roads_are_off_their_marks(self):
-        # the two roads roads.csv has yet to hold (tools/ops/check_fleet_gallery.py ROAD_GAPS); a settled one leaves
+        # only the roads roads.csv has yet to hold, which check_fleet_gallery.py lists in ROAD_GAPS; a settled one
+        # leaves both
+        spec = importlib.util.spec_from_file_location("check_fleet_gallery",
+                                                      ops.paths.REPO_ROOT / "tools/ops/check_fleet_gallery.py")
+        gallery = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gallery)
         mismatched = {c.roster_id for c in ops.road_mismatches(ops.read_cars(), ops.read_roads())}
-        self.assertLessEqual(mismatched, {"RMLI2018", "RMP50"})
+        self.assertLessEqual(mismatched, set(gallery.ROAD_GAPS))
 
 
 if __name__ == "__main__":

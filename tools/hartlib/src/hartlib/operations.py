@@ -34,6 +34,7 @@ follow it, and its required columns are the ones a reader stops on when blank.
 """
 from __future__ import annotations
 
+import datetime
 import math
 import re
 import xml.etree.ElementTree as ET
@@ -186,10 +187,7 @@ def read_industry_sheet(path: Path = INDUSTRY_SHEET) -> list[IndustrySheet]:
             raise OpsDataError(f"{path}:{line}: industry_id, sheet_name and logo are needed")
         if any(r.industry_id == row["industry_id"] or r.sheet_name == row["sheet_name"] for r in out):
             raise OpsDataError(f"{path}:{line}: {row['industry_id']} ({row['sheet_name']}) is listed twice")
-        try:
-            width = float(row["logo_width"])
-        except ValueError as exc:
-            raise OpsDataError(f"{path}:{line}: logo_width {row['logo_width']!r} is not a number") from exc
+        width = _number(path, line, "logo_width", row["logo_width"])
         waybill = row["waybill_order"]
         for col in ("sheet_order", "waybill_order"):
             if row[col] and any(str(getattr(r, col)) == row[col] for r in out):
@@ -269,7 +267,7 @@ def read_trains(path: Path = TRAINS_CSV) -> dict[str, Train]:
 CARS_CSV = HART_OPS_DATA / "image_metadata.csv"
 CAR_QUEUE = HART_OPS_DATA / "car_queue.csv"
 LOCO_QUEUE = HART_OPS_DATA / "loco_queue.csv"
-# Each list is its file's columns in the order of the .columns.csv beside it; test_operations holds them to it.
+# Each list is its file's columns in the order of the .columns.csv beside it; test_ops_masters holds them to it.
 CAR_COLUMNS = ["source_image", "cropped_image", "ocr_zoom_image", "crop_status", "duplicate_of", "reporting_marks",
                "road_number", "full_name", "car_type", "car_class", "color", "capy_lbs", "ld_lmt_lbs", "lt_wt_lbs",
                "built", "roster_id", "roster_road", "roster_length_ft", "roster_weight_oz", "roster_weight_tons",
@@ -338,8 +336,8 @@ def _needed(path: Path, line: int, row: dict[str, str], cols: list[str]) -> None
 
 def read_cars(path: Path = CARS_CSV) -> list[Car]:
     """The rows of image_metadata.csv in file order. Stops on a blank reporting_marks, road_number, car_type or
-    match_confidence; a crop_status other than ok or blank; a photo row (ok) with no source_image, or a row with no
-    photo and no roster_id; a repeated source_image or roster_id; a roster_id without a roster_road or the other way
+    match_confidence; a crop_status other than ok or blank; a photo row (ok) with no source_image, or a row with crop_status
+    blank and no roster_id; a repeated source_image or roster_id; a roster_id without a roster_road or the other way
     round, or one that is not roster_road and road_number run together; and a bad number, match_confidence or
     out_of_service. Whether roster_road is roads.csv's road for the marks is road_mismatches' question."""
     out: list[Car] = []
@@ -404,6 +402,17 @@ class QueueItem:
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
+def _is_date(cell: str) -> bool:
+    """YYYY-MM-DD and a day the calendar has (not 2026-11-31)."""
+    if not _DATE.fullmatch(cell):
+        return False
+    try:
+        datetime.date.fromisoformat(cell)
+    except ValueError:
+        return False
+    return True
+
+
 def _queue(path: Path, cols: list[str], may_be_not_needed: tuple[str, ...]) -> list[QueueItem]:
     out: list[QueueItem] = []
     steps = cols[cols.index("queued") + 1:]
@@ -413,7 +422,7 @@ def _queue(path: Path, cols: list[str], may_be_not_needed: tuple[str, ...]) -> l
             cell = row[col]
             if col in steps and (not cell or (cell == NOT_NEEDED and col in may_be_not_needed)):
                 continue
-            if not _DATE.fullmatch(cell):
+            if not _is_date(cell):
                 also = f" or {NOT_NEEDED}" if col in may_be_not_needed else ""
                 raise OpsDataError(f"{path}:{line}: {col} {cell!r} is not a date (YYYY-MM-DD){also}")
         out.append(QueueItem(line, row["roster_id"], row["queued"], row.get("reason", ""),
