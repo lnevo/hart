@@ -122,6 +122,14 @@ def ops_id(road: str, number: str) -> str:
     return re.sub(r"[^A-Za-z0-9]", "", road) + re.sub(r"[^A-Za-z0-9]", "", number)
 
 
+def cats_engine(roster_id: str) -> str:
+    """The CATS train list shows a train's engine by road number: "PRC 4678" -> "4678", "" -> "".
+
+    trains.csv ``engine`` holds a roster_id (road name, a space, road number; check_locos.py holds the master to
+    that form), so the number is the text after the last space."""
+    return roster_id.strip().rsplit(" ", 1)[-1] if roster_id.strip() else ""
+
+
 def missing_fields(row: Mapping[str, str]) -> list[str]:
     return [f for f in REQUIRED if not row.get(f, "").strip()]
 

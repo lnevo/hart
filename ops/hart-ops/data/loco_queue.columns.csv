@@ -1,0 +1,9 @@
+column,description,type,required,key,refs,values
+roster_id,"The loco's roster_id in the loco master locos.csv (CSX 2121), the key: one row per loco with work to do. ops/hart-ops/card_pipeline/locos.py (bin/cars locos) writes the file.",str,yes,yes,ops/hart-ops/data/locos.csv:roster_id,
+queued,"The date the loco was queued (YYYY-MM-DD).",str,yes,,,
+published,"The date bin/cars locos publish sent it to DecoderPro and Operations Pro. Blank: not yet.",str,,,,
+card_built,"The date its card was built. Blank: not yet.",str,,,,
+card_printed,"The date its card was printed. Blank: not yet.",str,,,,
+jmri_roster,"The date it reached the DecoderPro roster. Blank: not yet.",str,,,,
+cs105,"The date it reached the CS-105 roster (external/jmri-cs105-roster-sync). Blank: not yet.",str,,,,
+traininfo,"n/a: the dispatcher's train info needs nothing per loco (wiki/pipelines/intake-stages.md, stage 4).",str,,,,

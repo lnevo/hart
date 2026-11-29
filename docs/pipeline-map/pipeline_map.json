@@ -4671,7 +4671,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "website",
-   "desc": "Checks the public rolling-stock gallery fleet-gallery.json against the car master image_metadata.csv and the loco master locos.csv: each item is a master row with its number and type, album counts match, and every photographed row is shown (ADR-039).",
+   "desc": "Checks the public rolling-stock gallery fleet-gallery.json against the car master image_metadata.csv and the loco master locos.csv: each item is a master row with its number and type, album counts match, and every photographed row is shown (ADR-039); and that each car's roster_road is roads.csv's code for its painted marks.",
    "path": "tools/ops/check_fleet_gallery.py",
    "gen": "manifest"
   },
@@ -12058,7 +12058,7 @@
   {
    "from": "ops/hart-ops/data/locos.csv",
    "to": "tools/ops/check_data.py",
-   "label": "rules",
+   "label": "rules; trains.csv engine and loco_queue.csv refer to it",
    "side": "check",
    "gen": "manifest"
   },
@@ -12227,6 +12227,27 @@
    "from": "docs/data/prototype_tracks.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules; refers to the device master and archive_catalogue.csv",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/image_metadata.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules; car_queue.csv refers to it",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/car_queue.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/loco_queue.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
    "side": "check",
    "gen": "manifest"
   },
@@ -14731,6 +14752,13 @@
    "from": "tools/ops/check_fleet_gallery.py",
    "to": "tools/check.sh",
    "label": "check fleet-gallery",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/roads.csv",
+   "to": "tools/ops/check_fleet_gallery.py",
+   "label": "car roads",
    "side": "check",
    "gen": "manifest"
   },
