@@ -59,6 +59,21 @@ class AssignTest(unittest.TestCase):
         self.assertEqual([1, 2, 2], shards.assign(["big", "a", "b"], 2, {"big": 10.0}))
         self.assertEqual([1, 2], shards.assign(["a", "b"], 2, {}), "ties go by name, then to the lowest shard")
 
+    def test_names_that_would_shift_the_places_are_refused(self) -> None:
+        """Line k of the names file is job k: a name with a line break makes more lines than jobs, a tab is the
+        results files' separator."""
+        for names, count, why in ((["a", "b\tc"], 2, "holds a tab"), (["a", ""], 2, "is empty"),
+                                  (["a", "b", "c"], 2, "3 job names for 2 queued jobs")):
+            with self.subTest(why=why), self.assertRaisesRegex(shards.ShardError, why):
+                shards.pick("1/2", names, {}, count)
+        self.assertEqual([0], shards.pick("1/2", ["a", "b"], {}, 2))
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, redirect_stderr(err):
+            f = Path(d) / "names"
+            f.write_text("a\nb\n", encoding="utf-8")
+            self.assertEqual(2, shards.main(["pick", "1/2", str(f), "--count", "3"]))
+        self.assertIn("2 job names for 3 queued jobs", err.getvalue())
+
     def test_a_bad_spec_is_refused(self) -> None:
         for spec in ("", "1", "0/3", "4/3", "1/4", "a/b", "1/3 "):
             with self.subTest(spec=spec), self.assertRaises(shards.ShardError):
@@ -153,6 +168,15 @@ class CheckShShardTest(unittest.TestCase):
             every += self.jobs(done)
         self.assertEqual(sorted(self.jobs(whole)), sorted(every))
         self.assertEqual(len(every), len(set(every)), "a job ran on two shards")
+
+    def test_no_job_sees_check_shard(self) -> None:
+        """A job's own test runs check.sh in a scratch repo: CHECK_SHARD must not reach it, or that inner run would
+        keep only one shard of its own jobs."""
+        self.s.write("tools/e.py", "import os\nprint('job sees CHECK_SHARD=' + str(os.environ.get('CHECK_SHARD')))\n")
+        done = self.run_check(CHECK_SHARD="1/1", STUB_STATIC=STATIC + "envy python3 tools/e.py\n",
+                              CHECK_ONLY=STATIC_ONLY.replace("odd)", "odd|envy)"))
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("job sees CHECK_SHARD=None\n", done.stdout)
 
     def test_a_bad_shard_stops_the_run_before_any_job(self) -> None:
         done = self.run_check(CHECK_SHARD="4/2")

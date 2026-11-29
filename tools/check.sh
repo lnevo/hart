@@ -134,7 +134,8 @@ if [[ -n "${CHECK_RECORD_TO:-}" || -n "${CHECK_SKIP_FROM:-}" ]]; then
     echo "A job whose inputs match the stamps in $dir is skipped ($SKIP_NOTE)"
   fi
 fi
-unset CHECK_RECORD_TO CHECK_SKIP_FROM CHECK_SKIP_NOTE
+SHARD="${CHECK_SHARD:-}"   # CHECK_SHARD=I/N, below; never in a job's environment (a job's test runs check.sh)
+unset CHECK_RECORD_TO CHECK_SKIP_FROM CHECK_SKIP_NOTE CHECK_SHARD
 # CHECK_RESULTS_TO=<file>: once every job is done, "<name><TAB>passed|failed|skipped" per queued job, for
 # tools/ci/stamp_gate.py (.github/workflows/check.yml). Emptied here, so a run that stops early leaves it empty (which
 # the gate refuses); unset, so a job never inherits it.
@@ -452,9 +453,9 @@ collect() {
     fi
     # A shard with CHECK_RESULTS_TO leaves its counts beside its results, and check.yml's `check` job decides over all
     # the shards (tools/ci/shards.py audit): one shard may hold only unaudited jobs.
-    if [[ -n "${CHECK_SHARD:-}" && -n "$RESULTS_TO" ]]; then
+    if [[ -n "$SHARD" && -n "$RESULTS_TO" ]]; then
       printf '%s\t%s\n' "$passed" "$audited" >"$RESULTS_TO.audit" || { echo "CHECK_RESULTS_TO=$RESULTS_TO: cannot write its .audit"; fail=1; }
-      echo "declaration audit: shard $CHECK_SHARD audited $audited of $passed passing step-manifest job(s); the check job decides over every shard"
+      echo "declaration audit: shard $SHARD audited $audited of $passed passing step-manifest job(s); the check job decides over every shard"
     elif (( passed > 0 && audited == 0 )); then
       echo "declaration audit: no step-manifest job was audited, so this run does not show the declarations hold"
       fail=1
@@ -633,10 +634,10 @@ done
 # CHECK_SHARD=I/N (.github/workflows/check.yml, one shard per runner): keep only shard I's share of the queued jobs,
 # in queue order (tools/ci/shards.py pick: the panels jobs together on shard 1, the rest balanced by their measured
 # seconds; every job on exactly one shard). Unset, every queued job runs, as on the Mac, make remote and win_run.sh.
-if [[ -n "${CHECK_SHARD:-}" ]] && (( ${#names[@]} > 0 )); then
+if [[ -n "$SHARD" ]] && (( ${#names[@]} > 0 )); then
   printf '%s\n' "${names[@]}" >"$JOBS/all-names"
-  picked="$(python3 tools/ci/shards.py pick "$CHECK_SHARD" "$JOBS/all-names")" ||
-    { echo "STOP: tools/ci/shards.py pick $CHECK_SHARD failed (its error is above); no check ran" >&2; exit 2; }
+  picked="$(python3 tools/ci/shards.py pick "$SHARD" "$JOBS/all-names" --count "${#names[@]}")" ||
+    { echo "STOP: tools/ci/shards.py pick $SHARD failed (its error is above); no check ran" >&2; exit 2; }
   keep_names=() keep_cmds=()
   for i in $picked; do
     if [[ ! "$i" =~ ^[0-9]+$ ]] || (( i >= ${#names[@]} )); then
@@ -644,7 +645,7 @@ if [[ -n "${CHECK_SHARD:-}" ]] && (( ${#names[@]} > 0 )); then
     fi
     keep_names+=("${names[$i]}") keep_cmds+=("${cmds[$i]}")
   done
-  echo "shard $CHECK_SHARD: ${#keep_names[@]} of ${#names[@]} queued jobs"
+  echo "shard $SHARD: ${#keep_names[@]} of ${#names[@]} queued jobs"
   names=(${keep_names[@]+"${keep_names[@]}"})
   cmds=(${keep_cmds[@]+"${keep_cmds[@]}"})
 fi

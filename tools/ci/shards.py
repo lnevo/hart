@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Split tools/check.sh's jobs across GitHub runners, and merge what the shards leave for the `check` job.
 
-    shards.py pick I/N NAMES             the 0-based places in NAMES (one queued job name per line, in queue order)
+    shards.py pick I/N NAMES [--count N] the 0-based places in NAMES (one queued job name per line, in queue order)
                                          of the jobs shard I of N runs, one per line, in queue order
     shards.py merge-stamps OUT DIR...    copy each shard's recorded check stamps (DIR/*.json) into OUT
     shards.py merge-results OUT FILE...  join the shards' CHECK_RESULTS_TO files into OUT, one line per job
@@ -90,8 +90,15 @@ def assign(names: Sequence[str], n: int, weights: dict[str, float]) -> list[int]
     return shard
 
 
-def pick(spec: str, names: Sequence[str], weights: dict[str, float]) -> list[int]:
+def pick(spec: str, names: Sequence[str], weights: dict[str, float], count: int | None = None) -> list[int]:
+    """Shard `spec`'s places in `names`. A name with a tab or a newline in it, an empty one, or a list of another
+    length than `count` (check.sh's queue) is refused: the places would point at other jobs."""
     i, n = parse_spec(spec)
+    if count is not None and len(names) != count:
+        raise ShardError(f"{len(names)} job names for {count} queued jobs: a name holds a newline, or the list is short")
+    for k, name in enumerate(names):
+        if not name or "\t" in name or "\n" in name or "\r" in name:
+            raise ShardError(f"job {k}: name {name!r} is empty or holds a tab or a line break")
     return [k for k, s in enumerate(assign(names, n, weights)) if s == i]
 
 
@@ -155,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("pick")
     p.add_argument("spec")
     p.add_argument("names", type=Path)
+    p.add_argument("--count", type=int, help="how many jobs check.sh queued: the names must be as many")
     s = sub.add_parser("merge-stamps")
     s.add_argument("out", type=Path)
     s.add_argument("dirs", type=Path, nargs="+")
@@ -167,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if a.cmd == "pick":
             names = a.names.read_text(encoding="utf-8").splitlines()     # line k is job k: none dropped
-            for k in pick(a.spec, names, read_weights()):
+            for k in pick(a.spec, names, read_weights(), a.count):
                 print(k)
         elif a.cmd == "merge-stamps":
             print(f"merged {merge_stamps(a.out, a.dirs)} stamps from {len(a.dirs)} shards into {a.out}")
