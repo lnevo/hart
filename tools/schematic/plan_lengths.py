@@ -340,6 +340,8 @@ def main_upper_os(bands, graph: dict, parts: list, threeways: list[int]) -> dict
     out, bad = defaultdict(float), []
     three = defaultdict(list)
     corners = None
+    from device_map_schematic import half_blocks
+    halves = half_blocks()
     for title, band, _o in bands:
         if not bdm.band_level(title):
             continue
@@ -363,6 +365,8 @@ def main_upper_os(bands, graph: dict, parts: list, threeways: list[int]) -> dict
                 blocks = sorted(corners[number].values())
                 for b in blocks:
                     out[b] += part_span_inches(part) / len(blocks)
+            elif (bdm.band_level(title), d["label"]) in halves:     # a crossover half with a block of its own
+                out[halves[(bdm.band_level(title), d["label"])]] += turnout_inches(part)
             else:
                 out[f"OS Switch {number}"] += turnout_inches(part)
     if len(three) != len(threeways):

@@ -210,8 +210,10 @@ class LevelNames(NamedTuple):
 
 
 def _switch_names(title: str, key: str, band: Mapping[str, Any], le_mod: Any, page: Mapping[str, Any] | None,
-                  bdm: Any) -> dict[str, Any]:
-    """One band's turnouts, OS blocks and double crossovers' corner blocks, by node; `blocks` left empty."""
+                  bdm: Any, halves: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """One band's turnouts, OS blocks and double crossovers' corner blocks, by node; `blocks` left empty. `halves`:
+    {switch label: OS block} of the crossover halves with blocks of their own (device_map_schematic.half_blocks:
+    "211A" -> OS Switch 211a)."""
     names: dict[str, Any] = dict(turnouts={}, os={}, blocks={}, xover_blocks={})
     for n, d in sorted(band["nodes"].items()):
         if d["kind"] == "dx":
@@ -223,7 +225,8 @@ def _switch_names(title: str, key: str, band: Mapping[str, Any], le_mod: Any, pa
                 raise BuildError(f"{title}: {exc}") from exc
         elif d["kind"] == "switch":
             names["turnouts"][n] = f"Switch {bare(d['label'])}"
-            names["os"][n] = "OS Switch " + re.sub(r"[AB]$", "", bare(d["label"]))
+            names["os"][n] = (halves or {}).get(bare(d["label"])) or \
+                "OS Switch " + re.sub(r"[AB]$", "", bare(d["label"]))
     return names
 
 
@@ -263,6 +266,9 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
     out: dict[str, dict[str, Any]] = {}
     lengths: defaultdict[str, float] = defaultdict(float)
     counted: set[tuple[str, Any]] = set()
+    halves: dict[Any, dict[str, str]] = defaultdict(dict)    # {level: {half's switch label: its OS block}}
+    for (lv, label), blk in bdm.half_blocks().items():
+        halves[lv][label] = blk
     for bi, ((title, band, _), level) in enumerate(zip(bands, band_levels(bands))):
         if level in STAGING_LEVELS:
             continue
@@ -271,7 +277,7 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
             loop_half = bdm.loop_halves(band, runs)      # a balloon loop is two blocks, parted at its turnback
         except bdm.MapError as exc:
             raise BuildError(f"{title}: {exc}") from exc
-        names = _switch_names(title, key, band, le_mod, page, bdm)
+        names = _switch_names(title, key, band, le_mod, page, bdm, halves.get(level, {}))
         try:
             refs = sdm.band_refs(bands, joined, bi)
         except sdm.StagingMapError as exc:
@@ -280,7 +286,8 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
             a, b = (_end_label(bands, joined, bi, n) for n, _ in (start, end))
             for sid, _ in chain:
                 s = band["strands"][sid]
-                block = f"OS Switch {a[:-1]}" if inside_crossover(a, b) else sdm.strand_placeholders(refs[sid])[0]
+                block = (halves[level].get(min(a, b), f"OS Switch {a[:-1]}") if inside_crossover(a, b) else
+                         sdm.strand_placeholders(refs[sid])[0])     # a crossover with halves: the crossing in half a
                 names["blocks"][sid] = [block]
                 # a turnback's two tracks each carry their whole edge's length (count it once, or half each for a
                 # balloon loop's two blocks); a connector or helix cut leaves a piece on each band (e36x, e36y):

@@ -14,8 +14,13 @@ sheet (`staging`, `main_upper`, the input names in `publish_draft.INPUTS`). The 
 format in one place and stops on a missing section or an old `<sheet>.<kind>.json` left beside the file.
 
 **One block process (level unification step 5 parts 1 and 2, owner 2026-11-20):** `tools/schematic/block_layer.py` makes
-the block layer of every level from the drawing: an OS block per switch (a single crossover's halves each their own
-when they have their own detectors, staging 7, 23 and 35), a block per track named by the plan's name, else by its end
+the block layer of every level from the drawing: an OS block per switch (a single crossover's halves each their own,
+`block_overrides.csv` kind `crossover_half`: staging 7, 23 and 35 by their own detectors; main and upper 119, 211, 217,
+221, 243 and 245, virtual, keyed by the plan letter of the half's switch, block ID `os:<n>:A` or `os:<n>:B`, named OS
+Switch <n>a and <n>b, half a keeping the switch's numbers in `block_numbering.csv`. Owner, 2026-11-28: "crossovers
+need at least two blocks to set up properly", and a double crossover four, one per corner, as 225's OS Switch
+225a-d are. A new main or upper single crossover gets its two rows. With one block, JMRI's SML recorded the crossing
+leg closed on both routes and a mast showed a sibling route's aspect), a block per track named by the plan's name, else by its end
 switches, halves from `block_overrides.csv` kind `split` (every level, the owner's choice: 227-241, staging's K-1 and K-2), helix blocks
 by the same rule (each helix track's two pieces, staging's and main or upper's, cut at the level split, carry one plan
 name, Helix Outer or Helix Inner, so they are one block, "Track <plan name>"; `plan_overrides.json` gives the names,

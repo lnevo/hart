@@ -150,12 +150,14 @@ class MastPlan(TypedDict):
 def run_blocks(band: Band, names: Mapping[str, Mapping[str, list[str]]]) -> list[Run]:
     """Each run of the band (le_names.runs: tracks joined through turnbacks, crossover insides left out) with its
     blocks from `names` ({"blocks": {strand: [block, ...]}}) in order from its start; a block that runs on through a
-    turnback (Brick-Plane) counted once."""
+    turnback (Brick-Plane) counted once. A strand drawn between two crossover halves with blocks of their own (main
+    and upper, whose half labels differ, 119A and 119B, so le_names keeps it in the run) is in no block: the run goes
+    from one half's OS block straight into the other's."""
     out = []
     for start, chain, end in ln.runs(band, ln.crossover_strands(band)):
         seq: list[str] = []
         for sid, rev in chain:
-            bl = names["blocks"][sid]
+            bl = names["blocks"].get(sid, [])
             for b in (bl[::-1] if rev else bl):
                 if not seq or seq[-1] != b:
                     seq.append(b)

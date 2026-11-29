@@ -145,6 +145,16 @@ def read_pins(path: Path | None = None, found: list | None = None, split: set | 
 
 
 
+def half_blocks() -> dict:
+    """{(level, plan label of the half's switch): its OS block} of the main and upper crossover halves
+    block_overrides.csv gives blocks of their own (kind crossover_half keyed by plan letter: (3, "211A"): OS Switch
+    211a); plan_lengths, le_names and device_map_plant read it."""
+    import block_override_rows
+    rows = block_override_rows.read_block_overrides(block_overrides(), ("crossover_half",))
+    return {(int(r["level"]), f"{r['switch_a']}{r['half'].upper()}"): r["block"] for r in rows
+            if not r["switch_b"]}
+
+
 def loop_halves(band, runs, split: dict | None = None) -> dict:
     """{strand id: 1 or 2} of each balloon loop and split track of a main or upper `band` (block_layer.loop_halves);
     `split`: split_edges (default: block_overrides.csv's)."""

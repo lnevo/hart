@@ -3,9 +3,9 @@
     from block_layer import layer, name_tracks
 
 What it makes, for each level drawn on a band:
-- an OS block per switch, "OS Switch <n>". A single crossover is one OS block, unless its halves have their own
-  detectors: then each half is an OS block of its own, given in block_overrides.csv (kind crossover_half; staging 7,
-  23 and 35) and named OS Switch <n><its letter> (the owner's name, by its ID, wins in the device master). A double
+- an OS block per switch, "OS Switch <n>". A single crossover's halves are each an OS block of their own, given
+  in block_overrides.csv (kind crossover_half: staging 7, 23 and 35, by their own detectors; main and upper 119,
+  211, 217, 221, 243 and 245, virtual, owner 2026-11-28); a crossover with no rows is one OS block and named OS Switch <n><its letter> (the owner's name, by its ID, wins in the device master). A double
   crossover's corners are device_map_schematic.xover_corners' (main and upper), not this module's; its node keeps
   "OS Switch <n>" here, as mast_plan reads it.
 - a block per track, named by name_tracks: the name store's name when it gives its strands one ("Track <name>";
@@ -43,7 +43,9 @@ tracks, a row of any level (1 staging, 2 main, 3 upper). Its kind split rows are
   empty for the rule, a part that is a JMRI block of its own.
 - kind crossover_half: switch_a the crossover's number, switch_b the switch its half's leg A track runs to, `block`
   the half's own OS block's ID (os:7:A-13C) and `parallel` its letter, 1 a or 2 b (hartlib.hand_lists). Both halves
-  of a crossover have a row, or neither.
+  of a crossover have a row, or neither. On main and upper a row is keyed by the plan letter of the half's switch
+  instead (119A, 119B): switch_b empty, `parallel` 1 A or 2 B and `block` os:<n>:<letter> (os:119:A). Every single
+  crossover on main and upper has both rows (owner, 2026-11-28: a crossover needs at least two blocks).
 Stops (BlockError, naming the file, line and level) on a row in no such shape, a track or half it does not find, a row
 that would apply twice, or a block that is not the OS block at its end; and on a layer that breaks its invariants
 (check): every switch node in one OS block, every strand outside a crossover in at least one block, every part's
@@ -251,7 +253,7 @@ def read_exceptions(found: Sequence[Track], bands: Bands, levels: Levels, path: 
         if int(r["level"]) not in wanted:
             continue
         if r["kind"] == "crossover_half":
-            problem = _crossover_half_row(r, found, bands, out)
+            problem = _crossover_half_row(r, found, bands, levels, out)
         else:
             problem = _track_row(r, found, out)
         if problem:
@@ -261,12 +263,26 @@ def read_exceptions(found: Sequence[Track], bands: Bands, levels: Levels, path: 
     return out
 
 
-def _crossover_half_row(r: block_override_rows.OverrideRow, found: Sequence[Track], bands: Bands,
+def _crossover_half_row(r: block_override_rows.OverrideRow, found: Sequence[Track], bands: Bands, levels: Levels,
                         out: Exceptions) -> str:
     """Put a crossover_half row's block in out.halves under the half (band, node) whose leg A track runs from
-    switch_a to switch_b; the problem ("" when none) when no one half matches or the half is given twice."""
+    switch_a to switch_b, or, with no switch_b (main and upper), whose switch the plan labels <switch_a><letter>
+    on a band of the row's level (`levels`); the problem ("" when none) when no one half matches or the half is
+    given twice."""
     level = int(r["level"])
     hits = []
+    if not r["switch_b"]:           # main and upper: the half whose switch the plan labels <n><letter> (119A)
+        label = f"{r['switch_a']}{r['parallel'] and 'AB'[int(r['parallel']) - 1]}"
+        for bi, (title, band, _o) in enumerate(bands):
+            if plan_bands.band_level(title, levels) != level:
+                continue
+            hits += [(bi, n) for n in crossover_pairs(band) if band["nodes"][n].get("label") == label]
+        if len(hits) != 1:
+            return f"{len(hits) or 'no'} crossover half of Switch {r['switch_a']} is labelled {label} on level {level}"
+        if hits[0] in out.halves:
+            return f"that half is given its block on line {out.halves[hits[0]][1]} too"
+        out.halves[hits[0]] = (r["block"], r["line"])
+        return ""
     for t in found:
         if t["level"] != level:
             continue
