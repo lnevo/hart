@@ -1584,7 +1584,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "layout",
-   "desc": "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.devices check validates the master and public names.",
+   "desc": "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.devices check validates the master and public names, and holds every mast name (retired ones too) to the lever plan (hartlib.mast_names; warns when docs/jmri/MAST_NAMES.md is stale).",
    "path": "tools/hartlib/src/hartlib/devices.py",
    "gen": "manifest"
   },
@@ -10788,6 +10788,12 @@
    "from": "jmri/layouts/hart/data/devices_field.csv",
    "to": "tools/hartlib/src/hartlib/devices.py",
    "label": "loads",
+   "gen": "manifest"
+  },
+  {
+   "from": "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv",
+   "to": "tools/hartlib/src/hartlib/devices.py",
+   "label": "retired mast names, via hartlib.hand_lists",
    "gen": "manifest"
   },
   {

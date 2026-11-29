@@ -735,10 +735,10 @@ inputs = [
   { path = "jmri/layouts/hart/data/devices_field.csv", label = "loads" },
   { path = "jmri/layouts/hart/data/devices_generated.csv", label = "loads" },
   { path = "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv", label = "retired mast names, via hartlib.hand_lists" },
-  { path = "docs/jmri/MAST_NAMES.md", label = "mast-name report, warns when stale", side = "check" },
 ]
+# docs/jmri/MAST_NAMES.md: the mast-name report, compared to warn when it is stale
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
-                "jmri/layouts/hart/data/schematic/stations.csv"]
+                "jmri/layouts/hart/data/schematic/stations.csv", "docs/jmri/MAST_NAMES.md"]
 
 # Every master CSV against the column sidecar beside it (ADR-039 decision 3, docs/data/sidecars.md). It lists the
 # sidecars with git ls-files, so a new sidecar is checked with no edit here; the inputs are today's masters and the
