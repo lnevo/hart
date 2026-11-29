@@ -1,0 +1,117 @@
+code,station_name,track,spot,rpt_station,color,remarks
+NORTH-YARD,North Yard,,,,,
+WEST-YARD,West Yard,,,,,
+EAST-YARD,East Yard,,,,,
+SOUTH-YARD,South Yard,,,,,
+SOUTH-SCALE,South Yard,West Lead,Scale,,,
+SHEN-COKE-SHIPPING,Shenango Coke Works,OUTBOUND,OUT,Neville Island,black,Shenango Coke Works
+SCULLY-YARD,Scully Yard,,,,orange,POHC
+DEMMLER-YARD,Demmler Yard,,,,mediumblue,CSX
+BASF-PLST,Mckeesport-PA,Staging,IN,"BASF (Wyandotte, MI)",mediumblue,BASF
+CONSOLEN-COAL,Mckeesport-PA,Staging,IN,"Consol Energy (Pittsburgh, PA)",mediumblue,Consol Energy
+DOWCHEM-ETAC,Mckeesport-PA,Staging,IN,"Dow Chemical (Midland, MI)",mediumblue,Dow Chemical
+DOWCHEM-IGAS,Mckeesport-PA,Staging,IN,"Dow Chemical (Midland, MI)",mediumblue,Dow Chemical
+DOWCHEM-PHOA,Mckeesport-PA,Staging,IN,"Dow Chemical (Midland, MI)",mediumblue,Dow Chemical
+DOWCHEM-PLST,Mckeesport-PA,Staging,IN,"Dow Chemical (Midland, MI)",mediumblue,Dow Chemical
+DOWCHEM-PRES,Mckeesport-PA,Staging,IN,"Dow Chemical (Midland, MI)",mediumblue,Dow Chemical
+DOWCHEM-STYR,Mckeesport-PA,Staging,IN,"Dow Chemical (Midland, MI)",mediumblue,Dow Chemical
+FERRELLPI-LPG,Mckeesport-PA,Staging,IN,Ferrellgas pipeline terminal,mediumblue,Ferrellgas pipeline terminal
+MARTINMR-AGGR,Mckeesport-PA,Staging,IN,"Martin Marietta (Clairton, PA)",mediumblue,Martin Marietta
+MEDUSACE-CEMT,Mckeesport-PA,Staging,IN,"Medusa Cement (Charlevoix, MI)",mediumblue,Medusa Cement
+METALSVC-STEL,Mckeesport-PA,Staging,IN,"Metal Service Co. (Apollo, PA)",mediumblue,Metal Service Co.
+RPCOAL-COAL,Mckeesport-PA,Staging,IN,"R&P Coal (Brady Twp, PA)",mediumblue,R&P Coal
+RYERSON-COIL,Mckeesport-PA,Staging,IN,Ryerson Steel Service,mediumblue,Ryerson Steel Service
+USAGG-AGGR,Mckeesport-PA,Staging,IN,"US Aggregates (Indianapolis, IN)",mediumblue,US Aggregates
+WASHSTL-PLAT,Mckeesport-PA,Staging,IN,"Washington Steel (Washington, PA)",mediumblue,Washington Steel
+CALGON-IN,Mckeesport-PA,Staging,IN,"Calgon Corp (Columbus, OH)",mediumblue,Calgon Corp
+CALGON-ACAR,Mckeesport-PA,Staging,OUT,"Calgon Corp (Columbus, OH)",mediumblue,Calgon Corp
+HOUGHTON-ACAR,Mckeesport-PA,Staging,OUT,"Houghton Chemical (Allston, MA)",mediumblue,Houghton Chemical
+METALSVC-MACH,Mckeesport-PA,Staging,OUT,"Metal Service Co. (Apollo, PA)",mediumblue,Metal Service Co.
+OWENSOTT-PRES,Mckeesport-PA,Staging,OUT,"Owens-Illinois (Ottawa, IL)",mediumblue,Owens-Illinois
+RYERSON-STG-OUT,Mckeesport-PA,Staging,OUT,Ryerson Steel Service,mediumblue,Ryerson Steel Service
+USSTEELE-COKE,Mckeesport-PA,Staging,OUT,U.S. Steel Edgar Thomson Works,mediumblue,U.S. Steel Edgar Thomson Works
+ALLEGHEN-SCRP,McKees Rocks-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",orange,Allegheny Ludlum
+ALLEGHEN-SLAB,McKees Rocks-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",orange,Allegheny Ludlum
+ALLEGHEN-STEL,McKees Rocks-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",orange,Allegheny Ludlum
+EXXONCH-MMA,McKees Rocks-PA,Staging,IN,"Exxon Chemical (Bayonne, NJ)",orange,Exxon Chemical
+FERRELLGA-LPG,McKees Rocks-PA,Staging,IN,"Ferrellgas Co (Taneytown, MD)",orange,Ferrellgas Co
+GENLCHEM-HCLA,McKees Rocks-PA,Staging,IN,"General Chemical (Parsippany, NJ)",orange,General Chemical
+GENLC-PHOS-MR,McKees Rocks-PA,Staging,IN,"General Chemical (Parsippany, NJ)",orange,General Chemical
+HILLMAN-COAL,McKees Rocks-PA,Staging,IN,"Hillman Coal (Canton Twp, PA)",orange,Hillman Coal
+HOUGHTON-CAUS,McKees Rocks-PA,Staging,IN,"Houghton Chemical (Allston, MA)",orange,Houghton Chemical
+KOSMOSCE-CEMT,McKees Rocks-PA,Staging,IN,"Kosmos Cement (Canton, OH)",orange,Kosmos Cement
+LEHIGHCE-CEMT,McKees Rocks-PA,Staging,IN,"Lehigh Cement (Mitchell, IN)",orange,Lehigh Cement
+MCCONWAY-BILL,McKees Rocks-PA,Staging,IN,"McConway & Torley (Pittsburgh, PA)",orange,McConway & Torley
+MICHIGAN-AGGR,McKees Rocks-PA,Staging,IN,"Michigan Limestone (Rogers City, MI)",orange,Michigan Limestone
+NOVACOR-PLST,McKees Rocks-PA,Staging,IN,"Novacor (Indian Orchard, MA)",orange,Novacor
+REPUBLIC-STEL,McKees Rocks-PA,Staging,IN,"Republic Steel (Cleveland, OH)",orange,Republic Steel
+REPUBLIC-BILL,McKees Rocks-PA,Staging,IN,"Republic Steel (Cleveland, OH)",orange,Republic Steel
+REPUBLIC-COIL,McKees Rocks-PA,Staging,IN,"Republic Steel (Cleveland, OH)",orange,Republic Steel
+BEMIS-PRES,McKees Rocks-PA,Staging,OUT,"Bemis Company (Flemington, NJ)",orange,Bemis Company
+CLEVWORK-COKE,McKees Rocks-PA,Staging,OUT,"USS Cleveland Works, Cleveland, OH",orange,USS Cleveland Works
+OWENS-PLST-MR,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",orange,Owens-Illinois
+OWENSTOL-PRES,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",orange,Owens-Illinois
+PITTSFOR-SPRG,McKees Rocks-PA,Staging,OUT,"Pittsburgh Forge (McKees Rocks, PA)",orange,Pittsburgh Forge
+UNIVAR-ACAR,McKees Rocks-PA,Staging,OUT,"Univar (Salem, MA)",orange,Univar
+ALLEGHEN-SLAB-MK,Mckeesport-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",mediumblue,Allegheny Ludlum
+BETHLEHM-PLAT,Mckeesport-PA,Staging,IN,"Bethlehem Steel (Bethlehem, PA)",mediumblue,Bethlehem Steel
+DUBUQUE-MEAT,Mckeesport-PA,Staging,IN,"Dubuque Packing Co (Dubuque, IA)",mediumblue,Dubuque Packing Co
+GENLCHEM-PHOS,Mckeesport-PA,Staging,IN,"General Chemical (Parsippany, NJ)",mediumblue,General Chemical
+REPUBLIC-BILL-MK,Mckeesport-PA,Staging,IN,"Republic Steel (Cleveland, OH)",mediumblue,Republic Steel
+REPUBLIC-COIL-MK,Mckeesport-PA,Staging,IN,"Republic Steel (Cleveland, OH)",mediumblue,Republic Steel
+STDFORGE-FORG,Mckeesport-PA,Staging,IN,Standard Forged Products (McKees Rocks-PA),mediumblue,Standard Forged Products
+UNIVSS-SBAR,Mckeesport-PA,Staging,IN,"Universal Stainless & Alloy (Bridgeville, PA)",mediumblue,Universal Stainless & Alloy
+WEIRTON-SLAB,Mckeesport-PA,Staging,IN,"Weirton Steel (Weirton, WV)",mediumblue,Weirton Steel
+WEIRTON-COIL,Mckeesport-PA,Staging,IN,"Weirton Steel (Weirton, WV)",mediumblue,Weirton Steel
+ARMCO-SLAB,Mckeesport-PA,Staging,OUT,"Armco Steel (Middletown, OH)",mediumblue,Armco Steel
+CATERPIL-FORG,Mckeesport-PA,Staging,OUT,"Caterpillar (Peoria, IL)",mediumblue,Caterpillar
+JOHNDEER-COIL,Mckeesport-PA,Staging,OUT,"John Deere (Moline, IL)",mediumblue,John Deere
+DUPONT-MMA,Mckeesport-PA,Staging,OUT,"DuPont (Wilmington, DE)",mediumblue,DuPont
+GE-ARGN,Mckeesport-PA,Staging,OUT,"GE (Bridgeville, PA)",mediumblue,GE
+GRAYBAR-TUBE,Mckeesport-PA,Staging,OUT,"Graybar Electric (St. Louis, MO)",mediumblue,Graybar Electric
+HEINZ-PHOS,Mckeesport-PA,Staging,OUT,"Heinz (Pittsburgh, PA)",mediumblue,Heinz
+HEINZ-TINP,Mckeesport-PA,Staging,OUT,"Heinz (Pittsburgh, PA)",mediumblue,Heinz
+HOLCIM-CEMT,Mckeesport-PA,Staging,OUT,"Holcim (Buffalo, NY)",mediumblue,Holcim
+KNOUSE-CEMT,Mckeesport-PA,Staging,OUT,"Knouse Foods (Orrtanna, PA)",mediumblue,Knouse Foods
+KNOUSE-IGAS,Mckeesport-PA,Staging,OUT,"Knouse Foods (Orrtanna, PA)",mediumblue,Knouse Foods
+MCCONWAY-SCRP,Mckeesport-PA,Staging,OUT,"McConway & Torley (Pittsburgh, PA)",mediumblue,McConway & Torley
+OWENSTOL-PLST,Mckeesport-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",mediumblue,Owens-Illinois
+PENELEC-LAMP,Mckeesport-PA,Staging,OUT,"Penelec (Erie, PA)",mediumblue,Penelec
+RYERSON-SBAR,Mckeesport-PA,Staging,OUT,"Ryerson Steel (Chicago, IL)",mediumblue,Ryerson Steel
+SUBURBAN-LPG,Mckeesport-PA,Staging,OUT,"Suburban Propane (Buffalo, NY)",mediumblue,Suburban Propane
+SYSCO-FRZN,Mckeesport-PA,Staging,OUT,"Sysco Foods (Harrisburg, PA)",mediumblue,Sysco Foods
+AIRPROD-ARGN,McKees Rocks-PA,Staging,IN,"Air Products (Allentown, PA)",orange,Air Products
+BASF-PLST-MR,McKees Rocks-PA,Staging,IN,"BASF (Wyandotte, MI)",orange,BASF
+GE-LAMP,McKees Rocks-PA,Staging,IN,"GE (Bridgeville, PA)",orange,GE
+GE-TUBE,McKees Rocks-PA,Staging,IN,"GE (Bridgeville, PA)",orange,GE
+HEINZ-FRZN,McKees Rocks-PA,Staging,IN,"Heinz (Pittsburgh, PA)",orange,Heinz
+MAPCO-LPG,McKees Rocks-PA,Staging,IN,"Mapco LP (Memphis, TN)",orange,Mapco LP
+MEDUS-CEMT-MR,McKees Rocks-PA,Staging,IN,"Medusa Cement (Charlevoix, MI)",orange,Medusa Cement
+STDFO-FORG-MR,McKees Rocks-PA,Staging,IN,Standard Forged Products (McKees Rocks-PA),orange,Standard Forged Products
+UNIVS-SBAR-MR,McKees Rocks-PA,Staging,IN,"Universal Stainless & Alloy (Bridgeville, PA)",orange,Universal Stainless & Alloy
+WEIRTON-SLAB-MR,McKees Rocks-PA,Staging,IN,"Weirton Steel (Weirton, WV)",orange,Weirton Steel
+WHEELING-TINP,McKees Rocks-PA,Staging,IN,"Wheeling-Pittsburgh Steel (Wheeling, WV)",orange,Wheeling-Pittsburgh Steel
+AMERICAN-COAL,McKees Rocks-PA,Staging,OUT,"American Electric Power (Columbus, OH)",orange,American Electric Power
+CARPENTR-SBAR,McKees Rocks-PA,Staging,OUT,"Carpenter Steel (Reading, PA)",orange,Carpenter Steel
+GE-PHOS,McKees Rocks-PA,Staging,OUT,"GE (Bridgeville, PA)",orange,GE
+GIANTEAG-MEAT,McKees Rocks-PA,Staging,OUT,"Giant Eagle (Pittsburgh, PA)",orange,Giant Eagle
+HOUGH-ACAR-MR,McKees Rocks-PA,Staging,OUT,"Houghton Chemical (Allston, MA)",orange,Houghton Chemical
+KNOUSE-IGAS-MR,McKees Rocks-PA,Staging,OUT,"Knouse Foods (Orrtanna, PA)",orange,Knouse Foods
+MCCONWAY-STG-MR,McKees Rocks-PA,Staging,OUT,"McConway & Torley (Pittsburgh, PA)",orange,McConway & Torley
+RYERSON-STG-MR,McKees Rocks-PA,Staging,OUT,Ryerson Steel Service,orange,Ryerson Steel Service
+OWENS-PRES-MR,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Ottawa, IL)",orange,Owens-Illinois
+STDFORGE-BILL,McKees Rocks-PA,Staging,OUT,Standard Forged Products (McKees Rocks-PA),orange,Standard Forged Products
+SHARON-FORG,McKees Rocks-PA,Staging,OUT,"Sharon Steel (Farrell, PA)",orange,Sharon Steel
+UNIVSS-SLAB,McKees Rocks-PA,Staging,OUT,"Universal Stainless & Alloy (Bridgeville, PA)",orange,Universal Stainless & Alloy
+STUK-CRANE,Neville Island,IN/OUT,1,"A Stucki Co, Crane Track",green,A Stucki Co
+STUK-TEAM,Neville Island,IN/OUT,2,"A Stucki Co, Team Track",green,A Stucki Co
+ARIS-CHEMICAL,Neville Island,INBOUND,4-5,"Aristech Plastics, Chemical Unload",yellow,Aristech Plastics
+ARIS-PELLETS,Neville Island,INBOUND,1-3,"Aristech Plastics, Pellet Unload",yellow,Aristech Plastics
+ARIS-SHIPPING,Neville Island,OUTBOUND,6,"Aristech Plastics, Shipping Door",yellow,Aristech Plastics
+CALG-CARBON,Neville Island,OUTBOUND,3,"Calgon Carbon, Carbon Load",purple,Calgon Carbon
+CALG-CHEMICAL,Neville Island,INBOUND,4,"Calgon Carbon, Chemical Unload",purple,Calgon Carbon
+CALG-COAL,Neville Island,INBOUND,1-2,"Calgon Carbon, Coal Unload",purple,Calgon Carbon
+FERR-LPG,Neville Island,INBOUND,1-2,"Ferrel Gas, LPG Unload",red,Ferrel Gas
+KOSM-AGGREGATE,Neville Island,INBOUND,4,"Kosmos Cement, Aggregate Unload",pink,Kosmos Cement
+KOSM-CEMENT,Neville Island,INBOUND,1-3,"Kosmos Cement, Cement Unload",pink,Kosmos Cement
+BAILEY-COAL,McKees Rocks-PA,Staging,IN,"Consol Bailey Mine (Greene Co, PA)",orange,Consol Bailey Mine

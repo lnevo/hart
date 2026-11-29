@@ -1,0 +1,73 @@
+code,description,commodity,car_code,loading_location,unloading_location,min_interval,max_interval,min_amount,max_amount,min_load_time,max_load_time,min_unload_time,max_unload_time,special_instructions,remarks,consignment_id
+ARIS-PELLETS-IN-DOW,"Dow Chemical (Midland, MI) to Aristech Plastics",PLASTICPELLETS,HP,DOWCHEM-PHOA,ARIS-PELLETS,1.0,1.0,1,2,0,0,0,0,,,22
+ARIS-PELLETS-IN-BASF,"BASF (Wyandotte, MI) to Aristech Plastics",PLASTICPELLETS,HP,BASF-PLST,ARIS-PELLETS,1.0,1.0,1,2,0,0,0,0,,,22
+ARIS-PELLETS-IN-NOVACOR,"Novacor (Indian Orchard, MA) to Aristech Plastics",PLASTICPELLETS,HP,NOVACOR-PLST,ARIS-PELLETS,1.0,1.0,1,2,0,0,0,0,,,22
+ARIS-CHEM-IN-DOW-EA,"Dow Chemical (Midland, MI) to Aristech Plastics",ETHYLACRYLATE,TA,DOWCHEM-PHOA,ARIS-CHEMICAL,2.0,3.0,1,2,0,0,0,0,,,8
+ARIS-CHEM-IN-EXXON,"Exxon Chemical (Bayonne, NJ) to Aristech Plastics",METHYLMETHACRYLATE,TA,EXXONCH-MMA,ARIS-CHEMICAL,1.0,1.0,1,2,0,0,0,0,,,18
+ARIS-CHEM-IN-DOW-STY,"Dow Chemical (Midland, MI) to Aristech Plastics",STYRENEMONOMER,TA,DOWCHEM-PHOA,ARIS-CHEMICAL,2.0,3.0,1,2,0,0,0,0,,,33
+ARIS-RESIN-OUT-BEMIS,"Aristech Plastics to Bemis Company (Flemington, NJ)",PLASTICRESINS,XM,ARIS-SHIPPING,BEMIS-PRES,0.0,2.0,1,2,0,0,0,0,,,23
+ARIS-RESIN-OUT-OI-TOLEDO,"Aristech Plastics to Owens-Illinois (Toledo, OH)",PLASTICRESINS,XM,ARIS-SHIPPING,OWENSTOL-PRES,0.0,2.0,1,2,0,0,0,0,,,23
+ARIS-RESIN-OUT-OI-OTTAWA,"Aristech Plastics to Owens-Illinois (Ottawa, IL)",PLASTICRESINS,XM,ARIS-SHIPPING,OWENSOTT-PRES,1.0,3.0,1,2,0,0,0,0,,,23
+STUK-STEEL-IN-METAL-SVC,"Metal Service Co. (Apollo, PA) to A Stucki Co",STEEL,XM,METALSVC-STEL,STUK-CRANE,1.0,3.0,1,2,0,0,0,0,,,29
+STUK-STEEL-IN-ALLEGHENY,"Allegheny Ludlum (Brackenridge, PA) to A Stucki Co",STEEL,FM,ALLEGHEN-STEL,STUK-CRANE,1.0,3.0,1,2,0,0,0,0,,,29
+STUK-STEEL-IN-REP-STEEL,"Republic Steel (Cleveland, OH) to A Stucki Co",STEEL,GA,REPUBLIC-STEL,STUK-CRANE,2.0,3.0,1,2,0,0,0,0,,,29
+STUK-COILS-IN-RYERSON,Ryerson Steel Service to A Stucki Co,STEELCOILS,XM,RYERSON-COIL,STUK-TEAM,1.0,3.0,1,2,0,0,0,0,,,31
+STUK-PLATE-IN-WASH-STL,"Washington Steel (Washington, PA) to A Stucki Co",STEELPLATE,FM,WASHSTL-PLAT,STUK-TEAM,1.0,3.0,1,2,0,0,0,0,,,32
+STUK-BILLETS-IN-MCCONWAY,"McConway & Torley (Pittsburgh, PA) to A Stucki Co",STEELBILLETS,GA,MCCONWAY-BILL,STUK-TEAM,2.0,3.0,1,2,0,0,0,0,,,30
+STUK-PARTS-OUT-METAL-SVC,"A Stucki Co to Metal Service Co. (Apollo, PA)",MACHINEDPARTS,XM,STUK-TEAM,METALSVC-MACH,1.0,3.0,1,2,0,0,0,0,,,17
+STUK-SPRINGS-OUT-PITTS-FORGE,"A Stucki Co to Pittsburgh Forge (McKees Rocks, PA)",RAILWAYSPRINGS,FM,STUK-TEAM,PITTSFOR-SPRG,1.0,3.0,1,2,0,0,0,0,,,25
+STUK-COILS-OUT-RYERSON,A Stucki Co to Ryerson Steel Service,STEELCOILS,GA,STUK-TEAM,RYERSON-STG-OUT,2.0,3.0,1,2,0,0,0,0,,,31
+CALG-COAL-IN-CONSOL,"Consol Energy (Pittsburgh, PA) to Calgon Carbon",COAL,HK,CONSOLEN-COAL,CALG-COAL,1.0,3.0,1,2,0,0,0,0,,,6
+CALG-COAL-IN-RP,"R&P Coal (Brady Twp, PA) to Calgon Carbon",COAL,HK,RPCOAL-COAL,CALG-COAL,1.0,3.0,1,2,0,0,0,0,,,6
+CALG-COAL-IN-HILLMAN,"Hillman Coal (Canton Twp, PA) to Calgon Carbon",COAL,HT,HILLMAN-COAL,CALG-COAL,1.0,3.0,1,2,0,0,0,0,,,6
+CALG-CARBON-OUT-UNIVAR,"Calgon Carbon to Univar (Salem, MA)",ACTIVATEDCARBON,HC,CALG-CARBON,UNIVAR-ACAR,1.0,1.0,1,2,0,0,0,0,,,1
+CALG-CARBON-OUT-CORP,"Calgon Carbon to Calgon Corp (Columbus, OH)",ACTIVATEDCARBON,HC,CALG-CARBON,CALGON-ACAR,1.0,1.0,1,2,0,0,0,0,,,1
+CALG-CARBON-OUT-HOUGHTON,"Calgon Carbon to Houghton Chemical (Allston, MA)",ACTIVATEDCARBON,HC,CALG-CARBON,HOUGHTON-ACAR,1.0,1.0,1,2,0,0,0,0,,,1
+CALG-CHEM-IN-HOUGHTON,"Houghton Chemical (Allston, MA) to Calgon Carbon",CAUSTICSODA,TA,HOUGHTON-CAUS,CALG-CHEMICAL,1.0,1.0,1,2,0,0,0,0,,,4
+CALG-CHEM-IN-GEN-CHEM,"General Chemical (Parsippany, NJ) to Calgon Carbon",HYDROCHLORICACID,TA,GENLCHEM-HCLA,CALG-CHEMICAL,1.0,1.0,1,2,0,0,0,0,,,14
+CALG-CHEM-IN-DOW,"Dow Chemical (Midland, MI) to Calgon Carbon",PHOSPHORICACID,TA,DOWCHEM-PHOA,CALG-CHEMICAL,2.0,3.0,1,2,0,0,0,0,,,21
+FERR-LPG-IN-TANEYTOWN,"Ferrellgas Co (Taneytown, MD) to Ferrel Gas",LPG,TA,FERRELLGA-LPG,FERR-LPG,1.0,1.0,1,2,0,0,0,0,,,16
+FERR-LPG-IN-PIPE,Ferrellgas pipeline terminal to Ferrel Gas,LPG,TA,FERRELLPI-LPG,FERR-LPG,2.0,3.0,1,2,0,0,0,0,,,16
+KOSM-CEMENT-IN-KOSMOS,"Kosmos Cement (Canton, OH) to Kosmos Cement",CEMENT,HC,KOSMOSCE-CEMT,KOSM-CEMENT,1.0,1.0,1,2,0,0,0,0,,,5
+KOSM-CEMENT-IN-MEDUSA,"Medusa Cement (Charlevoix, MI) to Kosmos Cement",CEMENT,HC,MEDUSACE-CEMT,KOSM-CEMENT,1.0,1.0,1,2,0,0,0,0,,,5
+KOSM-CEMENT-IN-LEHIGH,"Lehigh Cement (Mitchell, IN) to Kosmos Cement",CEMENT,HC,LEHIGHCE-CEMT,KOSM-CEMENT,1.0,1.0,1,2,0,0,0,0,,,5
+KOSM-AGG-IN-MI-LIME,"Michigan Limestone (Rogers City, MI) to Kosmos Cement",AGGREGATE,GA,MICHIGAN-AGGR,KOSM-AGGREGATE,2.0,3.0,1,2,0,0,0,0,,,2
+KOSM-AGG-IN-US-AGG,"US Aggregates (Indianapolis, IN) to Kosmos Cement",AGGREGATE,GA,USAGG-AGGR,KOSM-AGGREGATE,2.0,3.0,1,2,0,0,0,0,,,2
+KOSM-AGG-IN-MARTIN,"Martin Marietta (Clairton, PA) to Kosmos Cement",AGGREGATE,HC,MARTINMR-AGGR,KOSM-AGGREGATE,1.0,1.0,1,2,0,0,0,0,,,2
+IX-LAMPS-GE-PENELEC,"GE (Bridgeville, PA) to Penelec (Erie, PA)",FLUORESCENTLAMPS,XM,GE-LAMP,PENELEC-LAMP,1.0,4.0,1,2,0,0,0,0,,,9
+IX-TUBES-GE-GRAYBAR,"GE (Bridgeville, PA) to Graybar Electric (St. Louis, MO)",FLUORESCENTTUBES,XM,GE-TUBE,GRAYBAR-TUBE,1.0,4.0,1,2,0,0,0,0,,,10
+IX-RESIN-DOW-OI-OTT,"Dow Chemical (Midland, MI) to Owens-Illinois (Ottawa, IL)",PLASTICRESINS,XM,DOWCHEM-PRES,OWENS-PRES-MR,1.0,4.0,1,2,0,0,0,0,,,23
+IX-COILS-REP-DEERE,"Republic Steel (Cleveland, OH) to John Deere (Moline, IL)",STEELCOILS,FC,REPUBLIC-COIL,JOHNDEER-COIL,0.0,2.0,1,2,0,0,0,0,,,31
+IX-COILS-WEIRTON-RYERSON,"Weirton Steel (Weirton, WV) to Ryerson Steel Service (Pittsburgh, PA)",STEELCOILS,FC,WEIRTON-COIL,RYERSON-STG-MR,0.0,2.0,1,2,0,0,0,0,,,31
+IX-TINPLATE-WHEELING-HEINZ,"Wheeling-Pittsburgh Steel (Wheeling, WV) to Heinz (Pittsburgh, PA)",TINPLATE,FC,WHEELING-TINP,HEINZ-TINP,0.0,2.0,1,2,0,0,0,0,,,34
+IX-CARBON-CORP-HOUGHTON,"Calgon Corp (Columbus, OH) to Houghton Chemical (Allston, MA)",ACTIVATEDCARBON,HC,CALGON-IN,HOUGH-ACAR-MR,4.0,6.0,1,2,0,0,0,0,,,1
+IX-CEMENT-LEHIGH-HOLCIM,"Lehigh Cement (Mitchell, IN) to Holcim (Buffalo, NY)",CEMENT,HC,LEHIGHCE-CEMT,HOLCIM-CEMT,4.0,6.0,1,2,0,0,0,0,,,5
+IX-CEMENT-MEDUSA-KNOUSE,"Medusa Cement (Charlevoix, MI) to Knouse Foods (Orrtanna, PA)",CEMENT,HC,MEDUS-CEMT-MR,KNOUSE-CEMT,4.0,6.0,1,2,0,0,0,0,,,5
+IX-PHOSPHOR-GEN-GE,"General Chemical (Parsippany, NJ) to GE (Bridgeville, PA)",PHOSPHORCOMPOUNDS,HC,GENLCHEM-PHOS,GE-PHOS,4.0,6.0,1,2,0,0,0,0,,,20
+IX-PHOSPHOR-GEN-HEINZ,"General Chemical (Parsippany, NJ) to Heinz (Pittsburgh, PA)",PHOSPHORCOMPOUNDS,HC,GENLC-PHOS-MR,HEINZ-PHOS,4.0,6.0,1,2,0,0,0,0,,,20
+IX-PELLETS-BASF-OI-TOL,"BASF (Wyandotte, MI) to Owens-Illinois (Toledo, OH)",PLASTICPELLETS,HP,BASF-PLST-MR,OWENSTOL-PLST,4.0,8.0,1,2,0,0,0,0,,,22
+IX-PELLETS-BASF-OI-TOL-CSX,"BASF (Wyandotte, MI) to Owens-Illinois (Toledo, OH)",PLASTICPELLETS,HP,BASF-PLST,OWENS-PLST-MR,4.0,8.0,1,2,0,0,0,0,,,22
+IX-FORGINGS-SFP-CAT,"Standard Forged Products (McKees Rocks, PA) to Caterpillar (Peoria, IL)",FORGEDCOMPONENTS,FM,STDFO-FORG-MR,CATERPIL-FORG,1.0,4.0,1,2,0,0,0,0,,,11
+IX-FORGINGS-SFP-SHARON,"Standard Forged Products (McKees Rocks, PA) to Sharon Steel (Farrell, PA)",FORGEDCOMPONENTS,FM,STDFORGE-FORG,SHARON-FORG,1.0,4.0,1,2,0,0,0,0,,,11
+IX-STAINLESS-USA-RYERSON,"Universal Stainless & Alloy (Bridgeville, PA) to Ryerson Steel (Chicago, IL)",STAINLESSBAR,FM,UNIVS-SBAR-MR,RYERSON-SBAR,1.0,4.0,1,2,0,0,0,0,,,27
+IX-STAINLESS-USA-CARPENTER,"Universal Stainless & Alloy (Bridgeville, PA) to Carpenter Steel (Reading, PA)",STAINLESSBAR,FM,UNIVSS-SBAR,CARPENTR-SBAR,1.0,4.0,1,2,0,0,0,0,,,27
+IX-SLAB-ALLEGHENY-USA,"Allegheny Ludlum (Brackenridge, PA) to Universal Stainless & Alloy (Bridgeville, PA)",STAINLESSSLAB,FM,ALLEGHEN-SLAB-MK,UNIVSS-SLAB,1.0,4.0,1,2,0,0,0,0,,,28
+IX-SLAB-WEIRTON-ARMCO,"Weirton Steel (Weirton, WV) to Armco Steel (Middletown, OH)",STAINLESSSLAB,FM,WEIRTON-SLAB-MR,ARMCO-SLAB,1.0,4.0,1,2,0,0,0,0,,,28
+IX-BILLETS-REP-SFP,"Republic Steel (Cleveland, OH) to Standard Forged Products (McKees Rocks, PA)",STEELBILLETS,FM,REPUBLIC-BILL-MK,STDFORGE-BILL,1.0,4.0,1,2,0,0,0,0,,,30
+IX-BILLETS-REP-MCCONWAY,"Republic Steel (Cleveland, OH) to McConway & Torley (Pittsburgh, PA)",STEELBILLETS,FM,REPUBLIC-BILL-MK,MCCONWAY-STG-MR,1.0,4.0,1,2,0,0,0,0,,,30
+IX-PLATE-BETHLEHEM-RYERSON,"Bethlehem Steel (Bethlehem, PA) to Ryerson Steel Service (Pittsburgh, PA)",STEELPLATE,FM,BETHLEHM-PLAT,RYERSON-STG-MR,1.0,4.0,1,2,0,0,0,0,,,32
+IX-SCRAP-ALLEGHENY-MCCONWAY,"Allegheny Ludlum (Brackenridge, PA) to McConway & Torley (Pittsburgh, PA)",SCRAPSTEEL,GA,ALLEGHEN-SCRP,MCCONWAY-SCRP,8.0,12.0,1,2,0,0,0,0,,,26
+IX-COAL-CONSOL-AEP,"Consol Energy (Pittsburgh, PA) to American Electric Power (Columbus, OH)",COAL,HK,CONSOLEN-COAL,AMERICAN-COAL,4.0,8.0,1,2,0,0,0,0,,,6
+IX-REEFER-HEINZ-SYSCO,"Heinz (Pittsburgh, PA) to Sysco Foods (Harrisburg, PA)",FROZENFOODS,RM,HEINZ-FRZN,SYSCO-FRZN,4.0,8.0,1,2,0,0,0,0,,,12
+IX-REEFER-DUBUQUE-GIANT,"Dubuque Packing Co (Dubuque, IA) to Giant Eagle (Pittsburgh, PA)",PACKAGEDMEATS,RM,DUBUQUE-MEAT,GIANTEAG-MEAT,4.0,8.0,1,2,0,0,0,0,,,19
+IX-ARGON-AIRPROD-GE,"Air Products (Allentown, PA) to GE (Bridgeville, PA)",ARGON,TA,AIRPROD-ARGN,GE-ARGN,3.0,6.0,1,2,0,0,0,0,,,3
+IX-CHEM-DOW-KNOUSE,"Dow Chemical (Midland, MI) to Knouse Foods (Orrtanna, PA)",INDUSTRIALGASES,TA,DOWCHEM-IGAS,KNOUSE-IGAS-MR,3.0,6.0,1,2,0,0,0,0,,,15
+IX-LPG-MAPCO-SUBURBAN,"Mapco LP (Memphis, TN) to Suburban Propane (Buffalo, NY)",LPG,TA,MAPCO-LPG,SUBURBAN-LPG,3.0,6.0,1,2,0,0,0,0,,,16
+IX-CHEM-EXXON-DUPONT,"Exxon Chemical (Bayonne, NJ) to DuPont (Wilmington, DE)",METHYLMETHACRYLATE,TA,EXXONCH-MMA,DUPONT-MMA,3.0,6.0,1,2,0,0,0,0,,,18
+COKE-USS,Shenango Coke Works to U.S. Steel Edgar Thomson Works,COKE,HM,SHEN-COKE-SHIPPING,USSTEELE-COKE,50.0,50.0,1,1,0,0,0,0,Outgoing: weigh at scale; record gross wt.,,7
+COKE-CLEV,"Shenango Coke Works to Cleveland Works, Cleveland, OH",COKE,HM,SHEN-COKE-SHIPPING,CLEVWORK-COKE,50.0,50.0,1,1,0,0,0,0,Outgoing: weigh at scale; record gross wt.,,7
+COKE-USS-BULK,Shenango Coke Works to U.S. Steel Edgar Thomson Works,COKE,HM,SHEN-COKE-SHIPPING,USSTEELE-COKE,1.0,2.0,3,5,0,0,0,0,Outgoing: weigh at scale; record gross wt.,,7
+COKE-CLEV-BULK,"Shenango Coke Works to Cleveland Works, Cleveland, OH",COKE,HM,SHEN-COKE-SHIPPING,CLEVWORK-COKE,1.0,2.0,3,5,0,0,0,0,Outgoing: weigh at scale; record gross wt.,,7
+COKE-RELOAD-SHEN,South Yard Scale to Shenango Coke Works,COKE,HM,SOUTH-SCALE,SHEN-COKE-SHIPPING,50.0,50.0,1,1,0,0,0,0,,,7
+COAL-SHEN-CONSOL,"Consol Energy (Pittsburgh, PA) to Shenango Coke Works",COAL,HM,CONSOLEN-COAL,SHEN-COKE-SHIPPING,1.0,2.0,1,2,,,,,Inbound coking coal: unload at the coke works.,,6
+COAL-SHEN-BAILEY,"Consol Bailey Mine (Greene Co, PA) to Shenango Coke Works",COAL,HM,BAILEY-COAL,SHEN-COKE-SHIPPING,1.0,2.0,1,2,,,,,Inbound coking coal: unload at the coke works.,,6
