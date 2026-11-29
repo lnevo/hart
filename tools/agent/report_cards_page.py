@@ -2,7 +2,8 @@
 """Build the report-cards history page from the scores master and copies of the dashboard stores.
 
     report_cards_page.py check
-    report_cards_page.py build --dumps DIR --merged FILE --out DIR
+    report_cards_page.py plan [--dumps DIR]
+    report_cards_page.py build [--dumps DIR] --merged FILE --out DIR [--merged-limit N]
     report_cards_page.py slippage
 
 `check` validates docs/report-cards/scores.json. `slippage` prints each category's latest score
@@ -16,7 +17,14 @@ letter into cards.json as `grade`, and a target's as `targetGrade`.
 `build` writes OUT/index.html (the dashboard skill's report-cards.html), OUT/cards.json (the scores master)
 and OUT/dash.json (one record per dashboard in the master). DIR holds the ArtifactData `out_dir`
 copies of each dashboard's store, DIR/<store>/{lanes,events,samples}/<doc>.json, where <store> is the
-dashboard's `store` value (data/ax, ...). FILE is `gh pr list --state merged --json number,mergedAt`.
+dashboard's `store` value (data/ax, ...). DIR defaults to CACHE (~/.cache/hart/rc/dumps), which outlives a
+session. FILE is the `gh pr list --state merged` output that `plan` prints the command for.
+
+`plan` says which store copies a refresh needs and prints the `gh` command for FILE. A finished dashboard does not
+change: once `build` has read its copy with the dashboard finished, it writes FINAL in that copy's folder, and `plan`
+lists it as cached from then on. A running dashboard, or a finished one with no FINAL, is copied fresh. The `gh`
+command asks only for PRs merged since the earliest dashboard's start, up to MERGED_LIMIT; `build` warns when FILE
+holds that many, since the oldest dashboards' "PRs merged" would then be short.
 
 A dashboard with `kind: "build"` is a build sheet or scorecard kept as a Dashboard-type page
 (datasets from files, no lanes, events or samples): it has `end` (YYYY-MM-DDTHH:MM) and no `store`,
@@ -40,6 +48,9 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[2]
 SCORES = REPO / "docs/report-cards/scores.json"
 TEMPLATE = REPO / ".claude/skills/dashboard/report-cards.html"
+CACHE = Path.home() / ".cache/hart/rc/dumps"   # store copies kept across sessions; finished ones are reused
+FINAL = ".final"        # in a store copy's folder: copied after its dashboard finished, so it is not copied again
+MERGED_LIMIT = 2000     # the gh --limit plan prints; build warns when the merged list reaches it
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 STAMP = re.compile(r"^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$")
 WAVE_ID = re.compile(r"^e?(\d)-")
@@ -242,6 +253,42 @@ def build_dashboard(entry: dict[str, Any], dumps: Path, merged: list[dict[str, A
     return dash
 
 
+def stored(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """The dashboards with a store to copy (build sheets have none)."""
+    return [d for d in data.get("dashboards", []) if d.get("kind") != "build" and d.get("store")]
+
+
+def to_copy(data: dict[str, Any], dumps: Path) -> list[dict[str, Any]]:
+    """The dashboards a refresh copies: every running one, and every finished one whose copy has no FINAL."""
+    return [d for d in stored(data) if d.get("running") or not (dumps / d["store"] / FINAL).is_file()]
+
+
+def merged_command(data: dict[str, Any], limit: int = MERGED_LIMIT) -> list[str]:
+    """`gh pr list` for the PRs merged since the earliest stored dashboard's start day."""
+    starts = [d["start"][:10] for d in stored(data)]
+    cmd = ["gh", "pr", "list", "--state", "merged", "--limit", str(limit), "--json", "number,mergedAt"]
+    return cmd + ["--search", f"merged:>={min(starts)}"] if starts else cmd
+
+
+def merged_warning(merged: list[dict[str, Any]], limit: int) -> str | None:
+    """A warning when the merged list reached the gh limit, so older PRs may be missing from it."""
+    if len(merged) < limit:
+        return None
+    return (f"WARN the merged list holds {len(merged)} PRs, the gh --limit of {limit}: the oldest dashboards' "
+            f"\"PRs merged\" may be short; rerun gh with a higher --limit and pass it as --merged-limit")
+
+
+def mark_final(data: dict[str, Any], dumps: Path) -> list[str]:
+    """Write FINAL in the copy of each finished dashboard just built from; return their ids."""
+    done = []
+    for d in stored(data):
+        base = dumps / d["store"]
+        if not d.get("running") and base.is_dir() and not (base / FINAL).is_file():
+            (base / FINAL).write_text(f"{datetime.now().isoformat(timespec='minutes')}\n")
+            done.append(d["id"])
+    return done
+
+
 def shown(score: dict[str, Any], cat: dict[str, Any]) -> str:
     return f"{letter(score['value'], cat['scale'])} ({score['value']})"
 
@@ -278,6 +325,7 @@ def build(dumps: Path, merged_file: Path, out: Path, scores: Path = SCORES, temp
     shutil.copyfile(template, out / "index.html")
     (out / "cards.json").write_text(json.dumps(data, separators=(",", ":")))
     (out / "dash.json").write_text(json.dumps([asdict(d) for d in dashes], separators=(",", ":")))
+    mark_final(data, dumps)
     return dashes
 
 
@@ -286,10 +334,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
     sub.add_parser("slippage")
+    p = sub.add_parser("plan")
+    p.add_argument("--dumps", type=Path, default=CACHE)
     b = sub.add_parser("build")
-    b.add_argument("--dumps", type=Path, required=True)
+    b.add_argument("--dumps", type=Path, default=CACHE)
     b.add_argument("--merged", type=Path, required=True)
     b.add_argument("--out", type=Path, required=True)
+    b.add_argument("--merged-limit", type=int, default=MERGED_LIMIT)
     args = parser.parse_args(argv)
     try:
         if args.cmd == "check":
@@ -300,7 +351,20 @@ def main(argv: list[str] | None = None) -> int:
             lines = slippage(load_scores())
             print("\n".join(lines))
             return 1 if any(line.startswith("SLIP") for line in lines) else 0
-        for d in build(args.dumps, args.merged, args.out):
+        if args.cmd == "plan":
+            data = load_scores(SCORES)
+            copy = to_copy(data, args.dumps)
+            for d in copy:
+                print(f"copy {d['id']}: {d['link']} {d['store']} -> {args.dumps}" + (" (running)" if d.get("running") else ""))
+            cached = [d["id"] for d in stored(data) if d not in copy]
+            print(f"cached ({len(cached)}): {', '.join(cached) or 'none'}")
+            print("merged: " + " ".join(f'"{a}"' if " " in a or ">" in a else a for a in merged_command(data)))
+            return 0
+        dashes = build(args.dumps, args.merged, args.out, scores=SCORES)
+        warning = merged_warning(json.loads(args.merged.read_text()), args.merged_limit)
+        if warning:
+            print(warning, file=sys.stderr)
+        for d in dashes:
             print(f"{d.id}: {d.start} to {d.end}, {len(d.lanes)} rows, {len(d.events)} events, "
                   f"{len(d.samples)} samples, {len(d.prs)} PRs merged")
         print(f"wrote {args.out}/index.html, cards.json, dash.json")

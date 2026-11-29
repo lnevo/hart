@@ -110,7 +110,6 @@ tools/ops/check_json.py,PLAN_OVERRIDES,4,keep,"schema keys of the preferences fi
 tools/ops/check_json.py,PLAN_SECTION_KEYS,9,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/ops/check_json.py,PREFERENCES,4,keep,"schema keys of the preferences file; the railroad-name hits are its section names (owner, wave 4)"
 tools/ops/pipeline_map_coverage.py,FAMILIES,5,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
-tools/ops/status_counts.py,SECTIONS,5,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/pipeline/timings.py,SEED_COLD_S,5,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/promo/promo_shots.py,BUILD_QUICK,7,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/promo/promo_shots.py,PAGES,19,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)

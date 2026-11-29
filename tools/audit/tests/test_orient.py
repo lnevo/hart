@@ -146,6 +146,39 @@ class ParsePageTest(unittest.TestCase):
         self.assertEqual(got.status, "parked")
 
 
+class UnlistedDashboardTest(unittest.TestCase):
+    """An active page's Dashboard: link that scores.json's dashboards lack is named, so the master page gets it."""
+
+    def tree(self, pages: dict[str, str], dashboards: list[dict] | str) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / "wiki/projects").mkdir(parents=True)
+        for name, text in pages.items():
+            (root / "wiki/projects" / name).write_text(text, encoding="utf-8")
+        (root / "docs/report-cards").mkdir(parents=True)
+        body = dashboards if isinstance(dashboards, str) else json.dumps({"dashboards": dashboards})
+        (root / "docs/report-cards/scores.json").write_text(body, encoding="utf-8")
+        return root
+
+    def test_only_active_pages_and_their_own_line_are_read(self):
+        known, new, old = (f"https://claude.ai/artifact/{x}" for x in ("Known1", "New2", "Old3"))
+        root = self.tree({
+            "a.md": f"# A\n\nStatus: active\nDashboard: {known} (run); {new} (fixes)\n\nDashboard: {old} in prose\n",
+            "b.md": f"# B\n\nStatus: done (2026-11-28)\nDashboard: {old}\n",
+            "c.md": "# C\n\nStatus: active\n",
+        }, [{"id": "k", "link": known}])
+        got = OR.unlisted_dashboards(root)
+        self.assertEqual(len(got), 1)
+        self.assertIn(f"wiki/projects/a.md: dashboard {new} is not in docs/report-cards/scores.json", got[0])
+
+    def test_an_unreadable_master_is_one_line(self):
+        root = self.tree({"a.md": "Status: active\nDashboard: https://claude.ai/artifact/X\n"}, "{not json")
+        got = OR.unlisted_dashboards(root)
+        self.assertEqual(len(got), 1)
+        self.assertIn("not read", got[0])
+
+
 class CoordinatorLineTest(unittest.TestCase):
     """The merge queue's holder: a Coordinator line in the run directly under an active Status line."""
 

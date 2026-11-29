@@ -87,7 +87,7 @@ New `basis` values record where each length came from:
    `docs/jmri/TRACK_LENGTHS.md`, regenerate, and bring the lengths into `tables.xml`. That
    changes tables, so it needs `./tools/check.sh`, `make panelpro-test` and a deploy. Dispatcher
    reads these lengths for stopping distances and shortest paths, so also say so in
-   `wiki/STATUS.md`.
+   the PR.
 
 ## Part B: tool changes
 
@@ -169,7 +169,7 @@ the Pi, and the owner not operating. Only the test loco moves.
 6. Write the measured profiles into each roster entry's speed profile, which Dispatcher uses,
    then sync the roster.
 7. Record the results in a new dated folder next to `profile-2026-11-08/`, and update
-   `wiki/projects/speedmatching.md` and `wiki/STATUS.md`.
+   `wiki/projects/speedmatching.md` and its Open work line in `wiki/home.md`.
 
 ## Not in this plan
 

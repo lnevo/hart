@@ -9,6 +9,7 @@ Schematic → `tools/schematic/build_cats_panel.py` → the CATS CTC and CATS AB
 - The solved schematic (as `tools/schematic/publish_draft.py`), the device map for main and upper
 - Switch facts (closed and thrown legs, inversion): [switch-facts.md](switch-facts.md); occupancy bindings, mast templates
 - `cats/data/generated_desk_header.xml` (fonts, templates, stores, plate; frozen from the hand-wired desk)
+- `preferences.json`'s `main_upper` section: `host_screen` sets the window, 1920 x 1032 (the layout hosts' 1920 x 1080 screen less a 48 px taskbar, owner 2026-11-21), as for the Layout Editor panel's window; the other desk choices are its `cats_*` keys
 
 ## Outputs
 

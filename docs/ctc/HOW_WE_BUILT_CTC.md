@@ -93,7 +93,7 @@ mouse clicks.
 debugging (especially TRL/SML interactions and Barn ladder exceptions), but it
 didn’t “draw the panel” in one shot — we still defined the plant column-by-column,
 ran everything against real hardware, and reworked geometry many times (see
-`wiki/STATUS.md` track-plan v2→v8 notes). Without programmatic generation, fifteen
+`archive/history/wiki/STATUS_LOG.md` track-plan v2→v8 notes). Without programmatic generation, fifteen
 columns would have been painful even with AI; with it, AI made the approach practical.
 
 ---

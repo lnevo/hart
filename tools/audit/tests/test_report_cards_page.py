@@ -206,5 +206,55 @@ class BuildTest(Case):
         self.assertIn(rc.main(["slippage"]), (0, 1))
 
 
+class CacheTest(Case):
+    """A finished dashboard's store copy is cached: build marks it FINAL and plan stops asking for it."""
+
+    def entries(self) -> list[dict[str, Any]]:
+        base = master()["dashboards"][0]
+        return [base, base | {"id": "r", "store": "data/r", "running": True, "start": "2026-11-29T09:00"},
+                {"id": "b", "title": "B", "kind": "build", "start": "2026-11-02T13:50", "end": "2026-11-02T15:00",
+                 "link": "https://example.invalid/b", "wiki": "wiki/b.md", "summary": "s"}]
+
+    def test_finished_copy_is_marked_once_built_and_then_reused(self) -> None:
+        data = master(dashboards=self.entries())
+        scores = self.write("scores.json", data)
+        dumps = self.tmp / "dumps"
+        self.assertEqual([d["id"] for d in rc.to_copy(data, dumps)], ["w", "r"])   # nothing copied yet
+        self.write("dumps/data/w/events/e1.json", {"at": "22:05", "text": "Done"})
+        self.write("dumps/data/r/events/e1.json", {"at": "09:05", "text": "Started"})
+        template = self.tmp / "index.html"
+        template.write_text("<title>t</title>")
+        rc.build(dumps, self.write("merged.json", []), self.tmp / "out", scores=scores, template=template, tz=EST)
+        self.assertTrue((dumps / "data/w" / rc.FINAL).is_file())
+        self.assertFalse((dumps / "data/r" / rc.FINAL).exists())       # running: copied fresh every time
+        self.assertEqual([d["id"] for d in rc.to_copy(data, dumps)], ["r"])
+
+    def test_merged_command_starts_at_the_earliest_stored_dashboard(self) -> None:
+        cmd = rc.merged_command(master(dashboards=self.entries()), limit=50)
+        self.assertEqual(cmd[-2:], ["--search", "merged:>=2026-11-27"])   # the build sheet's 11-02 is not a store
+        self.assertEqual(cmd[cmd.index("--limit") + 1], "50")
+
+
+class MergedLimitTest(Case):
+    def test_warns_only_when_the_list_reaches_the_limit(self) -> None:
+        prs = [{"number": n, "mergedAt": "2026-11-28T03:05:00Z"} for n in range(3)]
+        self.assertIsNone(rc.merged_warning(prs[:2], 3))
+        self.assertIn("gh --limit of 3", rc.merged_warning(prs, 3) or "")
+
+    def test_main_build_prints_the_warning(self) -> None:
+        from contextlib import redirect_stderr, redirect_stdout
+        from io import StringIO
+        from unittest import mock
+        scores = self.write("scores.json", master())
+        self.write("dumps/data/w/events/e1.json", {"at": "22:05", "text": "Done"})
+        merged = self.write("merged.json", [{"number": 1, "mergedAt": "2026-11-28T03:05:00Z"}])
+        err = StringIO()
+        with mock.patch.object(rc, "SCORES", scores), redirect_stderr(err), redirect_stdout(StringIO()):
+            code = rc.main(["build", "--dumps", str(self.tmp / "dumps"), "--merged", str(merged),
+                            "--out", str(self.tmp / "out"), "--merged-limit", "1"])
+        self.assertEqual(code, 0)
+        self.assertIn("WARN the merged list holds 1 PRs", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

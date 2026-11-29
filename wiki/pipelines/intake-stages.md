@@ -55,7 +55,7 @@ Run from `ops/hart-ops`.
 
 ## 4. Locomotives into JMRI
 
-1. `bin/cars locos publish` (refuses a loco with missing fields). It adds the engine to `jmri/layouts/hart/operations/OperationsEngineRoster.xml`, keeping session state, writes the photo to `jmri/resources/roster/<number>.jpg`, and adds the loco to `jmri/layouts/hart/data/new_locos.json`.
+1. `bin/cars locos publish` (refuses a loco with missing fields). It adds the engine to `jmri/layouts/hart/operations/OperationsEngineRoster.xml`, keeping session state, writes the photo to `jmri/resources/roster/<number>.jpg`, and adds the loco to `jmri/layouts/hart/data/new_locos.json`. 13 locomotives have a DecoderPro photo; NWR 06 (Percy), 4536, 5300 and 5496 have none yet. Operations Pro in JMRI 5.16 shows no car or engine pictures.
 2. Commit and deploy: `./tools/hosts/sync_hart_package.sh --all` (installs the photo and engine roster).
 3. With JMRI up on the Pi: `tools/ops/loco_roster_import.sh` shows the plan, `--apply` creates the DecoderPro entries (ID is road plus number, so the rename script is not needed). An entry that already exists is kept as built, and only gets the photo and icon if it has none. Stop PanelPro on the Pi first for `make ops-pull` and the deploy, and start it again before the import.
 4. `ensure_dispatcher_roster_profiles.py` for the speed profile, then `tools/ops/cs105.sh roster-sync --apply`. `cs105.sh reboot` only when nothing is moving.
@@ -68,7 +68,7 @@ The Pi-side import is untested against live JMRI. Run the plan first and watch t
 - `bin/cars cards` builds one print file for cars and locomotives; print, then `bin/cars cards --mark-printed`. `--trains` appends six train cards (D749, NVL, CK1, Route 23, OCS-1 (office car special, the top-priority passenger train), EXTRA; `card_pipeline/train_cards.py`) to fill the last sheet; they are not in the queue. Loco cards come from `data/locos.csv` (road, number, model, length, maker), so they can be built before stage 4 publishes the engine.
 - `bin/cars site` shows the new photographed cars and locos missing from the public gallery (`www/data/fleet-gallery.json`); `--apply` adds them, with captions from the card text. It never adds an entry containing the private name. A clean run means the gallery is up to date. A description that only repeats the car type is left out of the caption (`CSX · Hopper · 40'`).
 - Merge the gallery to `main`, update the main checkout, then run `./www/scripts/deploy_hartrailroad.sh` **from the main checkout**: the build needs the photo mirrors (`www/README.md`), which a worktree lacks, and without them the Rolling stock albums drop out. The build prints the fleet item count (83 to 93 for ten cars); check one new image on the live site.
-- Update `wiki/STATUS.md`.
+- Update the car counts in [ADR-013](../decisions/ADR-013-car-repository.md) (Consequences).
 
 ## 6. Programming and speed matching
 

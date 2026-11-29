@@ -11,6 +11,8 @@ Public names grew as geographic sentences (`West Yard West East Main Ext`) becau
 
 > **Amended 2026-11-20 by ADR-029.** The mapping source of record is `jmri/layouts/hart/data/devices.csv`. A rename is made in a row's `user_name`; `public_name_map.csv` was retired (R9e): its hardware, DCC, control point and wiring comment sit in the `pnm_` columns of `devices.csv`. The alias history (the `current` != `proposed` rows) is dropped, and `apply_public_names.py`, `apply_public_names_tree.py` and `sync_public_name_map.py` are retired with it. The sections below record how the names were first applied.
 
+> **Amended 2026-11-22 (owner, PR #950):** bean comments in `tables.xml` read data first. A mast names East or West after its place, a wired head carries its mast's place before its node, and a block's detector leads (`Block 1-1 / M2S100; …`).
+
 ## Decision — one grammar
 
 | Kind | Pattern | Example |
@@ -116,7 +118,7 @@ Cutover from `public_name_map.csv` via `apply_public_names.py` (text-safe, longe
 
 **Do not convert**
 
-MQTT `M2T*` / `M2S*` / `IH*` / `IF$shsm`, occupancy sensor userNames (`Block 13-5`), FB userNames (`Switch 13-1 FB N`), CTC `IS*:`, `wiki/STATUS.md` history. Station label **West Yard** on the CTC gold band stays (the yard, not a CP).
+MQTT `M2T*` / `M2S*` / `IH*` / `IF$shsm`, occupancy sensor userNames (`Block 13-5`), FB userNames (`Switch 13-1 FB N`), CTC `IS*:`, status history (`archive/history/wiki/STATUS_LOG.md`). Station label **West Yard** on the CTC gold band stays (the yard, not a CP).
 
 ## Consequences
 

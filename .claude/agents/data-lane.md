@@ -30,5 +30,5 @@ Rules:
 - Heavy jobs one or two at a time (the owner, 2026-11-25): a full `./tools/check.sh`, `make panels`, `make remote`, PanelPro and SML discovery runs.
 - Finish with `make ready FILES="<the files, by name>" MSG="<commit message>" BODY_FILE=<PR body file>` (add `BRANCH=agent/claude/<topic>` in an isolation worktree, whose `worktree-agent-*` branch it renames) in your worktree (on its `agent/claude/*` branch): it commits, merges `origin/main` only when needed, checks, pushes, runs `make remote` only when a change feeds a check that reads private files or REMOTE=1 is given (otherwise the PR opens as a draft and GitHub's check is the gate) and opens the PR. Report the PR number, the full head SHA and the remote log path; do not merge. If it stops, fix what it names and run it again.
 - Run `/code-review medium` on your PR and send each finding through `finding-verifier` before fixing it; fix what it confirms.
-- Do not edit `wiki/projects/`, ADR-039 or `wiki/status/`. Write status lines to the progress file your brief names.
+- Do not edit `wiki/projects/`, ADR-039 or the Open work list in `wiki/home.md`. Write status lines to the progress file your brief names.
 - Write comments and docs as plain facts. Run `python3 tools/audit/check_ai_speak.py` on text you add.

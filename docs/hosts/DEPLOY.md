@@ -68,5 +68,5 @@ The gate's `tables.xml` regeneration (`build_tables.py --check`, G4) is skipped 
 
 - `tools/hosts/sync_hart_package.sh`, `tools/hosts/deploy/` (the steps), `tools/hosts/redeploy_commit.sh`, `tools/hosts/deploy_status.sh`, `tools/env/load_env.sh`, `www/scripts/deploy_hartrailroad.sh`
 - `www/README.md` (Deploy safety, server notes)
-- `.claude/commands/done.md` (step 5), `wiki/STATUS.md`
+- `.claude/commands/done.md` (step 5)
 - [ADR-014](../../wiki/decisions/ADR-014-jmri-user-files.md), [ADR-015](../../wiki/decisions/ADR-015-operations-files-in-repo.md)

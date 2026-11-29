@@ -205,7 +205,7 @@ computed from `tables.xml` for the route (`guard_for()` in `make_job.py`), so a 
 guarded at once; the tests check it per route. A loco leaving the route for any of them ends the
 run. **Not covered yet:** Track McKees
 Rocks and Track McKeesport, now the helix tracks. Their detector sections are not on a node yet
-(`wiki/STATUS.md`, 2026-11-13), so the tables give them no sensor (`BS Switch 39` and `BS Switch 37` are
+(they are planned on node 41; JMRI binds each helix block to a virtual sensor until it is wired), so the tables give them no field sensor (`BS Switch 39` and `BS Switch 37` are
 the OS sections only, loop sensors), and they cannot be guarded until those sections go live.
 Until then keep the turnouts at Switches 37 and 39 lined for the loop. Steps are whole numbers 1 to 126; anything else is
 refused. Every job (steps, move and preflight) holds `/tmp/speedrun.active`, so none starts

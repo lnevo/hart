@@ -36,6 +36,10 @@ a Store, Operations Pro files, the DecoderPro roster) and tools/ops/pull_tables.
 live STS is not checked:
 its database keeps no change marker, so only a dump (make sts-pull) shows a change; the line gives the last dump's
 time. A Pi that does not answer is one line per source ("Pi unreachable, not checked").
+
+Both views warn when an active page in this checkout's wiki/projects/ has a `Dashboard:` link that is not a
+dashboard's `link` in docs/report-cards/scores.json, so the master report-card page does not miss a new wave
+(dashboard skill, report-cards.md, Refresh step 1).
 """
 from __future__ import annotations
 
@@ -65,6 +69,9 @@ GIT_TIMEOUT = 20
 FETCH_TIMEOUT = 20
 NET_TIMEOUT = 40  # gh, the deploy stamps and the ingest checks (their ssh ConnectTimeout is 10 s per host)
 SHORT_LIMIT = 10  # lines per section in --short, then "and N more"
+SCORES = Path("docs/report-cards/scores.json")  # the report cards' master; its `dashboards` feed the master page
+DASHBOARD_LINE = re.compile(r"^Dashboard:(.*)$")
+ARTIFACT_LINK = re.compile(r"https://claude\.ai/(?:code/)?artifact/[\w-]+")
 if TYPE_CHECKING:
     from tools.agent.worktrees import Worktree
 
@@ -560,6 +567,28 @@ def capped(lines: list[str], limit: int | None) -> list[str]:
     return lines[:limit] + [f"  and {len(lines) - limit} more: make orient"]
 
 
+def unlisted_dashboards(root: Path) -> list[str]:
+    """One line per `Dashboard:` link on an active project page that scores.json's dashboards do not list."""
+    try:
+        listed = {str(d.get("link", "")).rstrip("/") for d in
+                  json.loads((root / SCORES).read_text(encoding="utf-8")).get("dashboards", [])}
+    except (OSError, ValueError, AttributeError) as err:
+        return [f"{SCORES}: not read ({err}); dashboards on active pages not checked"]
+    out = []
+    for path in sorted((root / PROJECTS).glob("*.md")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if parse_page(path.name, text).status != "active":
+            continue
+        for line in text.splitlines():
+            m = DASHBOARD_LINE.match(line)
+            if m:
+                out += [f"{PROJECTS / path.name}: dashboard {url} is not in {SCORES} dashboards; add it "
+                        "(dashboard skill, report-cards.md)" for url in ARTIFACT_LINK.findall(m.group(1))
+                        if url not in listed]
+                break    # the page's own line, under its Status line; later mentions are prose
+    return out
+
+
 def report(short: bool, here: str) -> list[str]:
     """The report's lines. The local parts come first, so a failure to read the worktrees stops the run before any
     network call starts; the full view then asks gh, the hosts and the flag side by side."""
@@ -588,6 +617,10 @@ def report(short: bool, here: str) -> list[str]:
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
     out += queue_lines(queue_trees(trees))
+    unlisted = unlisted_dashboards(ROOT)
+    if unlisted:
+        out.append(f"Dashboards missing from the master page ({len(unlisted)}):")
+        out += capped(["  " + line for line in unlisted], limit)
     out.append(f"Claims ({len(claims)})" + (":" if claims else ": none"))
     out += capped([claim_line(c, state) for c, state in claims], limit)
     if problems:

@@ -35,4 +35,4 @@ Mac-only work stays open: tables pull, Mac install, the Mac's PanelPro, `make pa
 ## Sources
 
 - `tools/hosts/operating.sh`, `.claude/hooks/main_guard.py`
-- `wiki/STATUS.md` (Operating flag, 2026-11-18), `docs/jmri/speedmatching/RUNBOOK.md` (`drop_job.sh`)
+- [ADR-025](../../../wiki/decisions/ADR-025-operating-flag.md), `docs/jmri/speedmatching/RUNBOOK.md` (`drop_job.sh`)

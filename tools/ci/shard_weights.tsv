@@ -35,7 +35,6 @@ track-lengths	0
 speedmatch-routes	0
 panel-contracts	1
 digicon-disabled	0
-status-counts	0
 levels-svg	0
 levels-page	0
 wiring-v86	1
@@ -251,8 +250,6 @@ unit-guards test_stamps_batch	3
 unit-guards test_stamps_keys	1
 unit-guards test_stamps_parts	1
 unit-guards test_stamps_record	1
-unit-guards test_status_counts	0
-unit-guards test_status_merge	0
 unit-guards test_step_timings	0
 unit-guards test_sync_main	1
 unit-guards test_sync_mqtt_turnouts	0
