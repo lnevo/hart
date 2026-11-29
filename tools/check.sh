@@ -37,7 +37,7 @@ HOPS_PY=python3
 DOCS_ONLY=0 LIGHT=0
 if [[ -z "${CI:-}" && "${FULL:-}" != 1 && -z "${CHECK_ONLY:-}" && -z "${CHECK_AUDIT:-}" && -z "${HART_TABLES:-}" \
       && "${PORTAL_CHECK:-}" != 1 && -z "${CHECK_RECORD_TO:-}" && -z "${CHECK_SKIP_FROM:-}" \
-      && -z "${CHECK_AUDIT_FAILS:-}" ]]; then
+      && -z "${CHECK_AUDIT_FAILS:-}" && -z "${CHECK_SHARD:-}" ]]; then
   if verdict="$(python3 tools/ci/changed_kind.py --git 2>&1)"; then
     case "$verdict" in
       docs:*) DOCS_ONLY=1
@@ -625,6 +625,26 @@ for line in "${OWN_LINES[@]}"; do
     eval "later $line"
   fi
 done
+# CHECK_SHARD=I/N (.github/workflows/check.yml, one shard per runner): keep only shard I's share of the queued jobs,
+# in queue order (tools/ci/shards.py pick: the panels jobs together on shard 1, the rest balanced by their measured
+# seconds; every job on exactly one shard). Unset, every queued job runs, as on the Mac, make remote and win_run.sh.
+if [[ -n "${CHECK_SHARD:-}" ]] && (( ${#names[@]} > 0 )); then
+  printf '%s\n' "${names[@]}" >"$JOBS/all-names"
+  picked="$(python3 tools/ci/shards.py pick "$CHECK_SHARD" "$JOBS/all-names")" ||
+    { echo "STOP: tools/ci/shards.py pick $CHECK_SHARD failed (its error is above); no check ran" >&2; exit 2; }
+  keep_names=() keep_cmds=()
+  for i in $picked; do
+    if [[ ! "$i" =~ ^[0-9]+$ ]] || (( i >= ${#names[@]} )); then
+      echo "STOP: tools/ci/shards.py pick printed \"$i\", not a queued job's place; no check ran" >&2
+      exit 2
+    fi
+    keep_names+=("${names[$i]}")
+    keep_cmds+=("${cmds[$i]}")
+  done
+  echo "shard $CHECK_SHARD: ${#keep_names[@]} of ${#names[@]} queued jobs"
+  names=(${keep_names[@]+"${keep_names[@]}"})
+  cmds=(${keep_cmds[@]+"${keep_cmds[@]}"})
+fi
 if (( ${#names[@]} == 0 )); then
   echo "--- no job to run${CHECK_ONLY:+: CHECK_ONLY=$CHECK_ONLY matches none}"
   fail=1

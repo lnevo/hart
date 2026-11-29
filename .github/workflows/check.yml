@@ -19,20 +19,26 @@ permissions:
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('check-pr-{0}', github.event.pull_request.number) || format('check-push-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# Three jobs: `plan` says which path the change takes; on the full path `shard` runs tools/check.sh on three runners,
+# each with CHECK_SHARD=<i>/3 (tools/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
+# balanced by their measured seconds); `check`, the required status check, passes only when every shard passed. A
+# docs-only or light change starts no shard: `check` runs its quick checks itself. One check.sh run took 306 s of
+# wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
 jobs:
-  check:
+  # Docs-only pull requests (tools/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
+  # schematic cache and its hand-off. Light pull requests (docs, or data that only static checks read) run
+  # tools/ci/light_checks.sh instead of the full check.sh, with the schematic cache restored but not warmed and
+  # no stamp gate. A push to main and the weekly run always take the full path (they save the cache and the stamps).
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      kind: ${{ steps.kind.outputs.kind }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2        # a pull request's merge commit and its first parent (the base): the changed paths
       # the plugin before the verdict: changed_kind.py reads the stamp declarations, which load it
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      # Docs-only pull requests (tools/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
-      # schematic cache and its hand-off. Light pull requests (docs, or data that only static checks read) run
-      # tools/ci/light_checks.sh instead of the full check.sh, with the schematic cache restored but not warmed and
-      # no stamp gate. This stays one job named "check", the required status check, so either still gets a passing
-      # "check". A push to main always takes the full path (it saves the cache).
       - name: What changed
         id: kind
         run: |
@@ -44,6 +50,20 @@ jobs:
           kind="${line%%:*}"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
+  shard:
+    name: check shard ${{ matrix.shard }}/3     # tools/hosts/deploy/ci_pass.py reads these names
+    needs: plan
+    if: needs.plan.outputs.kind == 'full'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false        # each shard reports all its jobs; `check` fails unless all three passed
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -52,21 +72,18 @@ jobs:
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for check.sh's pyflakes job, at the version requirements.txt pins (check_ruff.py --pin reads it the way
       # the check does, and fails the step when there is no pin)
-      - if: steps.kind.outputs.kind == 'full'
-        run: |
+      - run: |
           set -euo pipefail
           pin="$(python3 tools/audit/check_ruff.py --pin)"
           pip install "$pin"
       # mypy for check.sh's mypy job, at the version requirements.txt pins
-      - if: steps.kind.outputs.kind == 'full'
-        run: |
+      - run: |
           set -euo pipefail
           pip install "mypy==$(python3 -c 'import sys; sys.path.insert(0, "tools/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
       # The plugin commit this run pins, and whether it differs from the base's (a pull request's merge commit has
       # the base as its first parent; a push to main compares with the commit before it).
       - name: Plugin pin
         id: pin
-        if: steps.kind.outputs.kind != 'docs'
         run: |
           set -euo pipefail
           pin="$(git rev-parse HEAD:external/model-railroad-skills)"
@@ -75,14 +92,15 @@ jobs:
           echo "changed=$([ "$pin" != "$base" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "plugin pinned at $pin (base $base)"
       # Main's check stamps (tools/ci/stamp_gate.py): a push run of main runs every job and saves the stamps of the
-      # ones that passed, keyed on its commit. A pull request run restores the ones for its merge base (the merge
-      # commit's first parent) and skips a job whose inputs are byte-identical to that pass; any doubt (no stamps for
-      # that exact commit, another runner or Python, the plugin pin or the stamp machinery changed, the full-ci label,
-      # or [full-ci] in any of the pull request's commit messages) runs everything, with the reason in the log. The
-      # labels are read when the step runs: add full-ci, then re-run the job (or push a commit with [full-ci]).
+      # ones that passed, keyed on its commit (each shard records its own jobs' stamps, and `check` merges and saves
+      # them once). A pull request run restores the ones for its merge base (the merge commit's first parent) on every
+      # shard and skips a job whose inputs are byte-identical to that pass; any doubt (no stamps for that exact
+      # commit, another runner or Python, the plugin pin or the stamp machinery changed, the full-ci label, or
+      # [full-ci] in any of the pull request's commit messages) runs everything, with the reason in the log. The
+      # labels are read when the step runs: add full-ci, then re-run the jobs (or push a commit with [full-ci]).
       - name: Merge base
         id: base
-        if: github.event_name == 'pull_request' && steps.kind.outputs.kind == 'full'
+        if: github.event_name == 'pull_request'
         run: echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
       - name: Check stamps from main
         if: steps.base.outputs.sha != ''
@@ -121,7 +139,8 @@ jobs:
       # on everything its solve reads, so an old one is never used for changed inputs; this key only decides when a
       # run saves a new copy (the plugin, the builders or their data changed). The key starts with the plugin pin, so
       # a run restores a cache solved with its own plugin first, and main's latest (another pin) only when none is.
-      - if: steps.kind.outputs.kind != 'docs'
+      # Every shard restores it; shard 1, which runs the panels jobs, is the one that saves it (one save per key).
+      - if: matrix.shard == 1
         id: schematic-cache
         uses: actions/cache@v4
         with:
@@ -130,15 +149,24 @@ jobs:
           restore-keys: |
             schematic-${{ steps.pin.outputs.pin }}-
             schematic-
+      - if: matrix.shard != 1
+        id: schematic-cache-ro
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/hart/schematic
+          key: schematic-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'tools/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          restore-keys: |
+            schematic-${{ steps.pin.outputs.pin }}-
+            schematic-
       # A push run cannot restore a pull request run's cache (GitHub keeps each cache to its own ref), so the push
       # of a merge solved again what the pull request's run had just solved (408 s, then 406 s). The pull request
-      # run hands its cache folder on as an artifact (the last step), and the push run adds the entries of the run
-      # for the merged pull request's last commit to the ones restored above. Each entry is keyed on its inputs, so
-      # one solved from other inputs is never read. The entries are pickles, read back as code: only a pull request
-      # from this repository counts, never a fork's. Without one (a direct push, an expired artifact) the run solves
-      # as before.
+      # run hands its cache folders on as artifacts (schematic-cache-<shard>, the last step), and the push run adds
+      # the entries of the run for the merged pull request's last commit to the ones restored above. Each entry is
+      # keyed on its inputs, so one solved from other inputs is never read. The entries are pickles, read back as
+      # code: only a pull request from this repository counts, never a fork's. Without one (a direct push, an expired
+      # artifact) the run solves as before.
       - name: Schematic cache from the merged pull request
-        if: github.event_name == 'push' && steps.kind.outputs.kind != 'docs'
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -161,27 +189,25 @@ jobs:
             exit 0
           fi
           got="$(mktemp -d)"
-          if ! gh run download "$run" -R "$repo" -n schematic-cache -D "$got"; then
+          if ! gh run download "$run" -R "$repo" -p 'schematic-cache*' -D "$got"; then
             echo "pull request #$number, run $run: no schematic-cache artifact to download: only the cache restored above"
             exit 0
           fi
           dir="$GITHUB_WORKSPACE/.cache/hart/schematic"
           mkdir -p "$dir"
           chmod 700 "$dir"
-          find "$got" -maxdepth 1 -type f -name '*.pickle' -exec cp -f {} "$dir"/ \;
-          echo "added $(find "$got" -maxdepth 1 -type f -name '*.pickle' | wc -l) entries from pull request #$number, run $run"
-      - name: Quick docs checks
-        if: steps.kind.outputs.kind == 'docs'
-        run: bash tools/ci/docs_checks.sh     # the one list, shared with tools/check.sh's docs-only path
+          # one folder per artifact; an entry's name is its key, so two shards' copies of one entry are the same
+          find "$got" -maxdepth 2 -type f -name '*.pickle' -exec cp -f {} "$dir"/ \;
+          echo "added $(find "$dir" -maxdepth 1 -type f -name '*.pickle' | wc -l) entries in all after pull request #$number, run $run"
       # A run whose exact cache key missed (the plugin pin, the builders or their data changed) restores a cache
       # solved from other inputs: it misses the entries for the new ones, and check.sh's parallel jobs (one per panels
       # step since ADR-037 stage 6, beside the Layout Editor job) would each solve the sheet cold at once (12-34 min
-      # runs with a new pin). A run whose key hit skips this step (no added time), and so do the docs-only and light
-      # paths: neither runs check.sh's full job set, and the warm-up alone is the whole panels pipeline.
+      # runs with a new pin). A run whose key hit skips this step (no added time). Each shard warms its own copy: the
+      # Layout Editor and schematic unit jobs on the other shards read the cache too.
       # The panels pipeline in --check mode solves it once, one step after another (the first step solves, the rest
       # read the cache), so the jobs after it start warm. Its verdict is not this step's: check.sh runs the same checks.
       - name: Warm the schematic cache when its exact key missed
-        if: steps.kind.outputs.kind == 'full' && steps.schematic-cache.outputs.cache-hit != 'true'
+        if: (matrix.shard == 1 && steps.schematic-cache.outputs.cache-hit != 'true') || (matrix.shard != 1 && steps.schematic-cache-ro.outputs.cache-hit != 'true')
         env:
           SCHEMATIC_REQUIRED: "1"
         run: |
@@ -189,39 +215,129 @@ jobs:
           bash tools/schematic/build_panels.sh --check --full > /tmp/warm.log 2>&1 || echo "panels --check reported stale or failed steps; check.sh reports them"
           grep -E '^== |: (ok|FAILED)' /tmp/warm.log || true
           echo "cache warmed in $((SECONDS - start)) s: $(find .cache/hart/schematic -name '*.pickle' | wc -l) entries"
-      - name: Light checks
-        if: steps.kind.outputs.kind == 'light'
-        env:
-          SCHEMATIC_REQUIRED: "1"
-        # with the restored cache (no warm-up); the script tools/check.sh's light path runs, on the changed paths above
-        run: git diff -z --no-renames --name-only HEAD^1 HEAD | bash tools/ci/light_checks.sh -z --compare HEAD^1
-      # CHECK_RESULTS_TO: each job's result (passed, failed or skipped), for the skip record and the weekly guard below.
-      # The weekly run fails a job that read a file its step does not declare in tools/pipeline/checks.toml
+      # CHECK_RESULTS_TO: each job's result (passed, failed or skipped), for the skip record and the weekly guard in
+      # `check`. The weekly run fails a job that read a file its step does not declare in tools/pipeline/checks.toml
       # (CHECK_AUDIT_FAILS, ADR-037 stage 4c; pull request and push runs only warn). The audit runs when a job records
       # its stamp, so that run records into a folder of its own, which nothing saves: a job with no stamp anywhere is
-      # audited from its own trace in that run.
-      - if: steps.kind.outputs.kind == 'full'
-        id: checks
+      # audited from its own trace in that run. Each shard writes its own job table to the run page.
+      - id: checks
         run: ./tools/check.sh
         env:
+          CHECK_SHARD: ${{ matrix.shard }}/3
           SCHEMATIC_REQUIRED: "1"
           CHECK_SKIP_FROM: ${{ steps.gate.outputs.skip_from }}
           CHECK_SKIP_NOTE: ${{ steps.gate.outputs.note }}
           CHECK_RECORD_TO: ${{ github.event_name == 'push' && format('{0}/.cache/ci/main-stamps', github.workspace) || github.event_name == 'schedule' && format('{0}/weekly-stamps', runner.temp) || '' }}
           CHECK_AUDIT_FAILS: ${{ github.event_name == 'schedule' && '1' || '' }}
           CHECK_RESULTS_TO: ${{ runner.temp }}/check-results.tsv
+      # after a failed check.sh too (the weekly guard reads failures), not when check.sh never ran
+      - if: ${{ !cancelled() && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-results-${{ matrix.shard }}
+          path: ${{ runner.temp }}/check-results.tsv
+          retention-days: 3
+          overwrite: true       # a re-run of the job uploads it again
+          if-no-files-found: error
+      # Only a push run whose check.sh passed gets here: `check` merges the three shards' stamps and saves them.
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-stamps-${{ matrix.shard }}
+          path: .cache/ci/main-stamps/*.json
+          include-hidden-files: true
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: error
+      - name: Hand the schematic cache to the push run of the merge
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@v4
+        with:
+          name: schematic-cache-${{ matrix.shard }}
+          path: .cache/hart/schematic/*.pickle
+          include-hidden-files: true
+          retention-days: 7
+          overwrite: true       # a re-run of the job uploads it again
+          if-no-files-found: warn
+  # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
+  # skipped shard or plan is a failed `check`, never a skipped one (which a required check would let through).
+  check:
+    needs: [plan, shard]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      KIND: ${{ needs.plan.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - if: env.KIND == 'docs' || env.KIND == 'light'
+        run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
+      # on the full path too: stamp_gate.py's manifest names this runner's Python, which the shards' must match
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: ops/hart-ops/requirements-test.txt
+      - if: env.KIND == 'docs' || env.KIND == 'light'
+        run: pip install -r ops/hart-ops/requirements-test.txt
+      - name: Quick docs checks
+        if: env.KIND == 'docs'
+        run: bash tools/ci/docs_checks.sh     # the one list, shared with tools/check.sh's docs-only path
+      # The light path: the schematic cache restored (and saved for its key), not warmed, as on the full path's shard 1.
+      - name: Plugin pin
+        id: pin
+        if: env.KIND == 'light'
+        run: echo "pin=$(git rev-parse HEAD:external/model-railroad-skills)" >> "$GITHUB_OUTPUT"
+      - if: env.KIND == 'light'
+        uses: actions/cache@v4
+        with:
+          path: .cache/hart/schematic
+          key: schematic-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'tools/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          restore-keys: |
+            schematic-${{ steps.pin.outputs.pin }}-
+            schematic-
+      - name: Light checks
+        if: env.KIND == 'light'
+        env:
+          SCHEMATIC_REQUIRED: "1"
+        # with the restored cache (no warm-up); the script tools/check.sh's light path runs, on the changed paths above
+        run: git diff -z --no-renames --name-only HEAD^1 HEAD | bash tools/ci/light_checks.sh -z --compare HEAD^1
+      - name: Hand the schematic cache to the push run of the merge
+        if: env.KIND == 'light' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@v4
+        with:
+          name: schematic-cache-light
+          path: .cache/hart/schematic/*.pickle
+          include-hidden-files: true
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: warn
+      # The full path: the shards' job results as one list, every job once (tools/ci/shards.py merge-results refuses a
+      # missing shard and a job on two), for the skip record and the weekly guard.
+      - if: ${{ !cancelled() && env.KIND == 'full' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: check-results-*
+          path: ${{ runner.temp }}/shard-results
+      - name: The shards' job results
+        id: results
+        if: ${{ !cancelled() && env.KIND == 'full' }}
+        run: |
+          d="$RUNNER_TEMP/shard-results"
+          python3 tools/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" \
+            "$d/check-results-1/check-results.tsv" "$d/check-results-2/check-results.tsv" "$d/check-results-3/check-results.tsv"
       # A pull request run that passed keeps the names of the jobs it skipped on main's stamps (tools/ci/stamp_gate.py
       # record-skips), every run of the full path, an empty list when it skipped none: the weekly run below reads them.
       - name: Record the jobs this run skipped
-        if: github.event_name == 'pull_request' && steps.kind.outputs.kind == 'full'
+        if: github.event_name == 'pull_request' && env.KIND == 'full' && needs.shard.result == 'success'
         env:
           PR: ${{ github.event.pull_request.number }}
-          BASE: ${{ steps.base.outputs.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 tools/ci/stamp_gate.py record-skips "$RUNNER_TEMP/check-results.tsv" --pr "$PR" \
-            --run "$GITHUB_RUN_ID" --base "$BASE" --head "$HEAD_SHA" --out "$RUNNER_TEMP/check-skips/skips.json"
-      - if: github.event_name == 'pull_request' && steps.kind.outputs.kind == 'full'
+            --run "$GITHUB_RUN_ID" --base "$(git rev-parse HEAD^1)" --head "$HEAD_SHA" --out "$RUNNER_TEMP/check-skips/skips.json"
+      - if: github.event_name == 'pull_request' && env.KIND == 'full' && needs.shard.result == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: check-skips
@@ -230,13 +346,13 @@ jobs:
           overwrite: true       # a re-run of the job uploads it again
           if-no-files-found: error
       # The weekly full run: fail when a job that a pull request run of the last 8 days skipped fails here, so a wrong
-      # skip (a stamp key that leaves an input out) shows within a week, named as one. It runs after a failed
-      # check.sh too (that is when it matters), but not when check.sh never ran (an earlier step failed): then there are
-      # no results to read. A job named here failed in full after a pull request skipped it: the place to look first, not
-      # proof the skip was wrong. A run listed with no check-skips artifact took the docs-only or light path or
+      # skip (a stamp key that leaves an input out) shows within a week, named as one. It runs after a failed shard
+      # too (that is when it matters), but not when a shard's check.sh never ran (then its results are missing and the
+      # step above failed). A job named here failed in full after a pull request skipped it: the place to look first,
+      # not proof the skip was wrong. A run listed with no check-skips artifact took the docs-only or light path or
       # predates the record; one whose artifact cannot be listed or downloaded fails this step.
       - name: Did a pull request skip a job that fails here?
-        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.kind.outputs.kind != 'docs' && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}
+        if: ${{ !cancelled() && github.event_name == 'schedule' && env.KIND == 'full' && steps.results.conclusion == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -258,22 +374,34 @@ jobs:
           done
           echo "pull request runs since $since that passed: $all; without a skip record: $none"
           python3 tools/ci/stamp_gate.py check-skips "$RUNNER_TEMP/check-results.tsv" "$dir"
-      # Only a push run that passed gets here: its stamps are saved for the pull requests whose merge base it is.
+      # Only a push run whose three shards passed gets here: the shards' stamps, merged (tools/ci/shards.py
+      # merge-stamps refuses a missing shard and one stamp recorded twice with other bytes), are saved once for the
+      # pull requests whose merge base this commit is.
+      - if: github.event_name == 'push' && env.KIND == 'full' && needs.shard.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: check-stamps-*
+          path: ${{ runner.temp }}/shard-stamps
       - name: Save the check stamps for pull requests on this commit
-        if: github.event_name == 'push' && steps.kind.outputs.kind != 'docs'
-        run: python3 tools/ci/stamp_gate.py manifest .cache/ci/main-stamps --sha "$GITHUB_SHA"
-      - if: github.event_name == 'push' && steps.kind.outputs.kind != 'docs'
+        if: github.event_name == 'push' && env.KIND == 'full' && needs.shard.result == 'success'
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/shard-stamps"
+          python3 tools/ci/shards.py merge-stamps .cache/ci/main-stamps "$d/check-stamps-1" "$d/check-stamps-2" "$d/check-stamps-3"
+          python3 tools/ci/stamp_gate.py manifest .cache/ci/main-stamps --sha "$GITHUB_SHA"
+      - if: github.event_name == 'push' && env.KIND == 'full' && needs.shard.result == 'success'
         uses: actions/cache/save@v4
         with:
           path: .cache/ci/main-stamps
           key: check-stamps-${{ github.sha }}
-      - name: Hand the schematic cache to the push run of the merge
-        if: steps.kind.outputs.kind != 'docs' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/upload-artifact@v4
-        with:
-          name: schematic-cache
-          path: .cache/hart/schematic/*.pickle
-          include-hidden-files: true
-          retention-days: 7
-          overwrite: true       # a re-run of the job uploads it again
-          if-no-files-found: warn
+      - name: Every shard passed
+        if: always()
+        env:
+          PLAN: ${{ needs.plan.result }}
+          SHARDS: ${{ needs.shard.result }}
+        run: |
+          case "$KIND:$PLAN:$SHARDS" in
+            full:success:success) echo "the full path: all three shards passed" ;;
+            docs:success:skipped|light:success:skipped) echo "the $KIND path: no shard needed" ;;
+            *) echo "::error::not a pass: path '$KIND', plan $PLAN, shards $SHARDS"; exit 1 ;;
+          esac

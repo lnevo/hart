@@ -1,0 +1,313 @@
+# check.sh job seconds measured on one 4-CPU GitHub runner: PR #1448's run 46202310081 (310 jobs, 1,136 s of job
+# time, 306 s wall). tools/ci/shards.py balances CHECK_SHARD's shards by them; a job not listed counts
+# DEFAULT_SECONDS. Each line: <job name><TAB><seconds>, the name as check.sh queues it.
+panels-schematic	22
+panels-cats	4
+panels-hands	1
+panels-staging-sets	1
+panels-main-route	0
+panels-device-map	0
+panels-plan-lengths	1
+panels-masts	0
+panels-panel-items	0
+panels-signals	1
+panels-head-plan	0
+panels-sml-current	2
+panels-tables	1
+panels-signals-sync	0
+panels-device-master	1
+panels-approved-desks	1
+panels-approved-live	0
+unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)	6
+phase02	0
+tables-browser	0
+repo-guide	0
+pipeline-map	1
+pipeline-map-coverage	0
+jmri-additions	0
+layout-index	0
+layout-docs	0
+layout-index-cats	1
+wiring-json	1
+track-lengths	0
+speedmatch-routes	0
+panel-contracts	1
+digicon-disabled	0
+status-counts	0
+levels-svg	0
+levels-page	0
+wiring-v86	1
+sml-invariants	0
+parked	0
+mqtt-static	0
+data-readers	2
+hand-tables	1
+wiring-crosswalk	0
+wiring-frozen	0
+layout-facts	1
+railroad-facts	1
+devices	1
+data-schemas	0
+json-schemas	0
+loco-refs	0
+roster-locos	0
+fleet-gallery	0
+archive-catalogue	0
+hart-trains	0
+train-symbols	0
+crew-json	0
+name-copies	2
+ai-speak	0
+tracked-policy	0
+py-sizes	0
+habits	13
+process-budget	0
+devices-one-path	2
+agent-docs	0
+docs-index	0
+unit-jmri	30
+unit-hosts test_deploy_gates	151
+unit-hosts test_deploy_preflight	87
+unit-hosts test_deploy_stage	35
+unit-hosts test_panelpro_wrappers	10
+unit-hosts test_redeploy_commit	7
+unit-guards test_worktrees.Detached	1
+unit-guards test_worktrees.GitErrors	0
+unit-guards test_worktrees.MainCheckoutRules	2
+unit-guards test_worktrees.MergedAt	1
+unit-guards test_worktrees.New	1
+unit-guards test_worktrees.Plan	1
+unit-guards test_worktrees.SubmodulePlanTest	0
+unit-guards test_worktrees.SubmoduleSweepTest	2
+unit-guards test_worktrees.Sweep	3
+unit-guards test_worktrees.SweepGoesOn	0
+unit-schematic test_build_panels	13
+unit-schematic test_build_tables	9
+unit-schematic test_panel_stamps.AuditTest	18
+unit-schematic test_panel_stamps.BrokenManifestTest	0
+unit-schematic test_panel_stamps.DeclarationTest	0
+unit-schematic test_panel_stamps.ShellTest.test_a_failed_step_forgets_its_stamp	5
+unit-schematic test_panel_stamps.ShellTest.test_a_plugin_off_its_pin_turns_the_stamps_off	1
+unit-schematic test_panel_stamps.ShellTest.test_a_step_that_printed_skipped_is_never_stamped	6
+unit-schematic test_panel_stamps.ShellTest.test_a_step_with_an_untraceable_subprocess_always_runs	6
+unit-schematic test_panel_stamps.ShellTest.test_an_edit_reruns_only_the_step_that_read_it	6
+unit-schematic test_panel_stamps.ShellTest.test_an_input_change_reruns_its_step_and_not_the_others	6
+unit-schematic test_panel_stamps.ShellTest.test_check_mode_may_skip_a_step_whose_stamp_matches	5
+unit-schematic test_panel_stamps.ShellTest.test_full_ignores_the_stamps	7
+unit-schematic test_panel_stamps.ShellTest.test_hart_tables_turns_the_stamps_off_and_says_so_once	5
+unit-schematic test_panel_stamps.ShellTest.test_second_run_skips_every_step_but_runs_the_guards	5
+unit-schematic test_panel_stamps.SmlCurrentTest	4
+unit-schematic test_panel_stamps.StampTest	1
+unit-schematic test_panel_stamps.UnstampableTest	0
+unit-hosts test_apply_no_retired_names	0
+unit-hosts test_backups	4
+unit-hosts test_ci_pass	3
+unit-hosts test_coordinator_shipping	2
+unit-hosts test_cs105_cli	1
+unit-hosts test_deploy_main_red	27
+unit-hosts test_deploy_status	1
+unit-hosts test_hart_tables_refused	0
+unit-hosts test_host_copies	0
+unit-hosts test_ingest_status	1
+unit-hosts test_jmri_profile_match	0
+unit-hosts test_jython_list	8
+unit-hosts test_live_paths	4
+unit-hosts test_load_env	0
+unit-hosts test_mqtt_overlay_install	0
+unit-hosts test_operating	0
+unit-hosts test_package_contents	1
+unit-hosts test_panel_snapshot	0
+unit-hosts test_panel_window_sizes	1
+unit-hosts test_panelpro_profile	0
+unit-hosts test_panelpro_roundtrip	1
+unit-hosts test_panelpro_wrappers_cleanup	18
+unit-hosts test_patch_windows_mqtt	4
+unit-hosts test_pi_apply	7
+unit-hosts test_pi_os_build_image	0
+unit-hosts test_pi_quit_panelpro	3
+unit-hosts test_pi_restart_after_deploy	0
+unit-hosts test_pi_ssh_scripts	1
+unit-hosts test_pi_sts_pull_backups	0
+unit-hosts test_pi_unpulled_changes	14
+unit-hosts test_profile_tables_guard	1
+unit-hosts test_pull_tables	2
+unit-hosts test_roster_master	37
+unit-hosts test_win_run	29
+unit-guards test_agent_docs_cells	0
+unit-guards test_agent_docs_growth	0
+unit-guards test_agent_docs_map	2
+unit-guards test_agent_docs_size	0
+unit-guards test_agent_docs_skill_size	0
+unit-guards test_agent_launch_count	0
+unit-guards test_ai_speak	0
+unit-guards test_audit_fails	4
+unit-guards test_build_device_map	1
+unit-guards test_build_hands	0
+unit-guards test_check_data	1
+unit-guards test_check_data_readers	1
+unit-guards test_check_device_master	2
+unit-guards test_check_devices_one_path	1
+unit-guards test_check_docs_only	16
+unit-guards test_check_fleet_gallery	0
+unit-guards test_check_habits	12
+unit-guards test_check_hand_tables	2
+unit-guards test_check_json	0
+unit-guards test_check_locos	1
+unit-guards test_check_mqtt_no_static_lists	0
+unit-guards test_check_mypy	2
+unit-guards test_check_process_budget	1
+unit-guards test_check_py_sizes	1
+unit-guards test_check_roster	1
+unit-guards test_check_ruff	0
+unit-guards test_check_sh_early_failure	2
+unit-guards test_check_sh_job_status	1
+unit-guards test_check_sh_paths	1
+unit-guards test_check_sh_tables	4
+unit-guards test_check_sml_invariants	0
+unit-guards test_check_stamps	49
+unit-guards test_check_train_symbols	0
+unit-guards test_clear_mqtt_retain	0
+unit-guards test_dash_rows	3
+unit-guards test_docs_index	1
+unit-guards test_film_common	0
+unit-guards test_film_compose	0
+unit-guards test_films_cli	0
+unit-guards test_friction	0
+unit-guards test_generated_tables_writers	0
+unit-guards test_guards	27
+unit-guards test_guards_after_edit	1
+unit-guards test_guards_auto_merge	3
+unit-guards test_guards_block_log	2
+unit-guards test_guards_names	1
+unit-guards test_guards_shell_parse	1
+unit-guards test_hart_hosts	0
+unit-guards test_hart_tables_writers	2
+unit-guards test_hash_cache	0
+unit-guards test_helix_blocks	1
+unit-guards test_helix_stl_index	0
+unit-guards test_housekeeping	3
+unit-guards test_jmri_process_patterns	0
+unit-guards test_job_summary	8
+unit-guards test_land	0
+unit-guards test_land_queue	1
+unit-guards test_layout_facts	12
+unit-guards test_layout_facts_errors	1
+unit-guards test_layout_facts_xml	0
+unit-guards test_lcos_signal_manager_plan	1
+unit-guards test_le_build_steps	1
+unit-guards test_level_signal_comments	0
+unit-guards test_manifest_scans	1
+unit-guards test_manifest_writers	0
+unit-guards test_map_lane	3
+unit-guards test_merge_pipeline_map	1
+unit-guards test_mosquitto_cli	0
+unit-guards test_move_path	2
+unit-guards test_name_copies	1
+unit-guards test_orient	2
+unit-guards test_orient_overlap	2
+unit-guards test_panel_items	0
+unit-guards test_panels_jobs	1
+unit-guards test_pipeline_manifest	2
+unit-guards test_pipeline_manifest_check_sh	7
+unit-guards test_pipeline_manifest_refusals	0
+unit-guards test_pipeline_map	49
+unit-guards test_pipeline_map_coverage	0
+unit-guards test_pipeline_map_eff	2
+unit-guards test_pipeline_map_facets	2
+unit-guards test_pipeline_map_line	1
+unit-guards test_pipeline_map_parts	0
+unit-guards test_pipeline_query	0
+unit-guards test_portal_inputs	1
+unit-guards test_private_reads	0
+unit-guards test_progress_prune	0
+unit-guards test_promo_diverging	0
+unit-guards test_promo_format	0
+unit-guards test_public_text	1
+unit-guards test_publish_draft	2
+unit-guards test_ready	8
+unit-guards test_report_cards_page	0
+unit-guards test_schematic_required_default	1
+unit-guards test_site_device_names	0
+unit-guards test_staging_device_map	2
+unit-guards test_staging_wired_heads	0
+unit-guards test_stamp_audit_hook	0
+unit-guards test_stamp_gate	35
+unit-guards test_stamps_audit	0
+unit-guards test_stamps_batch	3
+unit-guards test_stamps_keys	1
+unit-guards test_stamps_parts	1
+unit-guards test_stamps_record	1
+unit-guards test_status_counts	0
+unit-guards test_status_merge	0
+unit-guards test_step_timings	0
+unit-guards test_sync_main	1
+unit-guards test_sync_mqtt_turnouts	0
+unit-guards test_test_classes	0
+unit-guards test_traced	2
+unit-guards test_tracked_policy	0
+unit-guards test_triage	4
+unit-guards test_turnout_startup	1
+unit-guards test_union_merge_lists	0
+unit-guards test_unit_declarations	3
+unit-guards test_watch_discard	0
+unit-guards test_wiring_crosswalk	1
+unit-guards test_wiring_csv_readers	0
+unit-guards test_wiring_schematic_ppt	2
+unit-guards test_worktree_busy	1
+unit-guards test_worktree_extras	1
+unit-guards test_worktree_rules	1
+unit-guards test_worktree_sweep_hook	1
+unit-guards test_write_inventory	1
+unit-schematic test_approval	0
+unit-schematic test_band_find	1
+unit-schematic test_band_levels	0
+unit-schematic test_band_panels	2
+unit-schematic test_bean_goldens	0
+unit-schematic test_block_layer	4
+unit-schematic test_block_pieces	0
+unit-schematic test_blocks_every_level	1
+unit-schematic test_build_cats_panel	0
+unit-schematic test_build_main_route	1
+unit-schematic test_build_masts	0
+unit-schematic test_build_signals	1
+unit-schematic test_build_staging_sets	0
+unit-schematic test_builders_read_field	0
+unit-schematic test_cats_panel	4
+unit-schematic test_device_map_helpers	1
+unit-schematic test_device_map_level_masts	0
+unit-schematic test_device_map_master	0
+unit-schematic test_device_map_masts	0
+unit-schematic test_device_map_plant	0
+unit-schematic test_device_map_rows	1
+unit-schematic test_device_map_staging	0
+unit-schematic test_evolution	0
+unit-schematic test_host_screen	0
+unit-schematic test_le_names	0
+unit-schematic test_le_tables	1
+unit-schematic test_mast_plan	0
+unit-schematic test_mast_rule	0
+unit-schematic test_masts_every_level	0
+unit-schematic test_masts_file	0
+unit-schematic test_one_row_path	3
+unit-schematic test_override_refs	0
+unit-schematic test_plan_lengths	0
+unit-schematic test_plugin_needed	0
+unit-schematic test_repo_read_only	0
+unit-schematic test_split_store	0
+unit-schematic test_staging_device_map_rules	0
+unit-schematic test_swap_by_row	4
+unit-schematic test_swap_head_by_row	4
+unit-schematic test_sync_signals	0
+unit-schematic test_template_edit	1
+unit-schematic test_wiring_freeze	2
+unit-jmri-scripts	0
+unit-cats	10
+unit-mimic	5
+unit-hartlib	19
+unit-anyrail	0
+unit-portal	39
+unit-hart-ops	10
+public-text	16
+ruff	1
+mypy	13
+portal skipped in CI	0
