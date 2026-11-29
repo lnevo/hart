@@ -762,8 +762,11 @@ inputs = [
   { path = "ops/hart-ops/data/industries.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/spot_assignments.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/HART_Spot_Waybills.csv", label = "rules", side = "check" },
-  { path = "ops/hart-ops/data/locos.csv", label = "rules", side = "check" },
+  { path = "ops/hart-ops/data/locos.csv", label = "rules; trains.csv engine and loco_queue.csv refer to it", side = "check" },
   { path = "ops/hart-ops/data/roads.csv", label = "rules; locos.csv and trains.csv road_name refer to it", side = "check" },
+  { path = "ops/hart-ops/data/image_metadata.csv", label = "rules; car_queue.csv refers to it", side = "check" },
+  { path = "ops/hart-ops/data/car_queue.csv", label = "rules", side = "check" },
+  { path = "ops/hart-ops/data/loco_queue.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/loco_models.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/industry_sheet.csv", label = "rules; refers to industries.csv", side = "check" },
   { path = "ops/hart-ops/data/industry_notes.csv", label = "rules; refers to industries.csv", side = "check" },
@@ -825,6 +828,22 @@ inputs = [
   { path = "jmri/layouts/hart/operations", label = "engine roster", side = "check" },
   { path = "ops/hart-ops/data/OperationsEngineRoster.xml", label = "snapshot roster", side = "check" },
   { path = "cats/data/hart_trains.csv", label = "train list", side = "check" },
+]
+
+# The car master's roads against roads.csv (data review ruling 15): roster_road is roads.csv's code for the painted
+# reporting_marks, set exactly when roster_id is, and no roster_id repeats. Known gaps are reported by name.
+[[step]]
+name = "car-roads"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/ops/check_car_roads.py"]
+git = ["head", "base"]
+domain = "ops"
+label = "check_car_roads.py"
+desc = "Checks that each car's roster_road in the car master image_metadata.csv is the roads.csv code for its painted reporting marks, and that no roster_id repeats (data review ruling 15)."
+inputs = [
+  { path = "ops/hart-ops/data/image_metadata.csv", label = "car master", side = "check" },
+  { path = "ops/hart-ops/data/roads.csv", label = "roads", side = "check" },
 ]
 
 # The DecoderPro roster master (ADR-039 amendment 2026-11-26, lane N8): it parses, roster.xml names exactly the entry

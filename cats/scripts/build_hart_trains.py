@@ -5,7 +5,9 @@
     python3 cats/scripts/build_hart_trains.py --check   write nothing; exit 1 when the file differs from a fresh build
 
 The CATS file keeps its own columns and order (train_name, train_symbol, engine, font, runs_job, notes), one row per
-train on the desks (on_desks yes) in the master's order, UTF-8 with LF line ends. The master's other columns
+train on the desks (on_desks yes) in the master's order, UTF-8 with LF line ends. The master's engine is a roster_id
+(PRC 4678, blank for none); the CATS file shows its road number (4678), formatted by locos.cats_engine in
+ops/hart-ops/card_pipeline/locos.py. The master's other columns
 (on_desks, opspro_name) and its Operations Pro only trains (on_desks no, the staging trains) stay out of it. Edit the
 master, never the CATS file.
 """
@@ -21,6 +23,9 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
 ROOT = paths.REPO_ROOT
+sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
+import locos  # noqa: E402  (cats_engine: the CATS form of a roster_id)
+
 MASTER = ROOT / "ops/hart-ops/data/trains.csv"
 OUT = ROOT / "cats/data/hart_trains.csv"
 COLUMNS = ("train_name", "train_symbol", "engine", "font", "runs_job", "notes")
@@ -46,7 +51,7 @@ def build(master: Path = MASTER) -> str:
     writer = csv.writer(buf, lineterminator="\n")
     writer.writerow(COLUMNS)
     for row in rows:
-        writer.writerow([row[c] for c in COLUMNS])
+        writer.writerow([locos.cats_engine(row[c]) if c == "engine" else row[c] for c in COLUMNS])
     return buf.getvalue()
 
 

@@ -14,7 +14,8 @@ It reads ops/hart-ops/data/trains.csv and checks three copies against it:
   editing the XML here. NOT_TRAINS lists the Operations Pro trains that are open owner questions. The staging trains
   (STG-DEMMLER, STG-SCULLY) are master rows with on_desks no.
 - cats/data/generated_desk_header.xml: the CATS desks' train list (TRAINDATA, frozen into both desks) holds the
-  master's trains on the desks (on_desks yes) in its order, with the same name, engine and font.
+  master's trains on the desks (on_desks yes) in its order, with the same name, engine and font. The master's engine
+  is a roster_id (PRC 4678); the desks show its road number (4678), formatted by locos.cats_engine.
 
 It prints each problem and exits 1 when there is one.
 """
@@ -31,6 +32,9 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 from hartlib import operations, paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
+sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
+import locos  # noqa: E402  (cats_engine: the CATS form of a roster_id)
+
 MASTER = ROOT / "ops/hart-ops/data/trains.csv"
 CREW = ROOT / "ops/hart-ops/data/crew.json"  # the crew master (ADR-039, lane L5)
 ROSTER = operations.ROSTERS["trains"]
@@ -94,7 +98,8 @@ def header_problems(trains: list[dict[str, str]], root: ET.Element) -> list[str]
     if data is None:
         return [f"{rel}: no TRAINSTORE/TRAINDATA"]
     records = [{col: rec.get(attr, "") for attr, col in HEADER_FIELDS.items()} for rec in data.findall("DATARECORD")]
-    want = [{col: t[col] for col in HEADER_FIELDS.values()} for t in trains if t.get("on_desks") == "yes"]
+    want = [{col: locos.cats_engine(t[col]) if col == "engine" else t[col] for col in HEADER_FIELDS.values()}
+            for t in trains if t.get("on_desks") == "yes"]
     if records == want:
         return []
     problems = [f"{rel}: the CATS train list differs from {MASTER.relative_to(ROOT)}"]

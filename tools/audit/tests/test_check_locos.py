@@ -73,11 +73,25 @@ class RepoTests(unittest.TestCase):
         with (data / "loco_queue.csv").open(newline="", encoding="utf-8") as fh:   # bin/cars cards: the same queue
             self.assertEqual([q["roster_id"] for q in csv.DictReader(fh) if not q["card_printed"]], [])
 
-    def test_the_master_is_keyed_on_road_name_and_road_number(self) -> None:
+    def test_the_master_is_keyed_on_roster_id(self) -> None:
         with (ROOT / "ops/hart-ops/data/locos.columns.csv").open(newline="", encoding="utf-8") as fh:
             keys = [r["column"] for r in csv.DictReader(fh) if r["key"] == "yes"]
-        self.assertEqual(keys, ["road_name", "road_number"])
+        self.assertEqual(keys, ["roster_id"])
         self.assertEqual((locos.loco_roster_id("CSX", "2121"), locos.ops_id("CSX", "2121")), ("CSX 2121", "CSX2121"))
+
+    def test_each_system_formats_the_roster_id(self) -> None:
+        self.assertEqual([locos.cats_engine(v) for v in ("PRC 4678", "NWR 06", " CR 1993 ", "")],
+                         ["4678", "06", "1993", ""])
+
+    def test_every_train_engine_is_a_roster_id_or_blank(self) -> None:
+        with (ROOT / "ops/hart-ops/data/locos.csv").open(newline="", encoding="utf-8") as fh:
+            ids = {r["roster_id"] for r in csv.DictReader(fh)}
+        with (ROOT / "ops/hart-ops/data/trains.csv").open(newline="", encoding="utf-8") as fh:
+            engines = [r["engine"] for r in csv.DictReader(fh)]
+        self.assertEqual([e for e in engines if e and e not in ids], [])
+        with (ROOT / "ops/hart-ops/data/trains.columns.csv").open(newline="", encoding="utf-8") as fh:
+            rule = next(r for r in csv.DictReader(fh) if r["column"] == "engine")
+        self.assertEqual((rule["required"], rule["refs"]), ("", "ops/hart-ops/data/locos.csv:roster_id"))
 
     def test_two_rows_with_one_operations_pro_id(self) -> None:
         found = L.gaps([row("BO", "572"), row("B-O", "572")], {}, {})
