@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -132,8 +134,38 @@ class TwinProfileTest(unittest.TestCase):
         text = xml.read_text("utf-8").replace(str(self.tables.resolve()), "preference:tables.xml")
         xml.write_text(text.replace(twin_profile.JSON_ACTION, "jmri.web.server.WebServerAction"), "utf-8")
         (twin.userfiles / "jython").mkdir()
-        with self.assertRaisesRegex(TwinError, "(?s)loads preference:tables.xml.*starts jmri.web.*not empty"):
+        with self.assertRaisesRegex(TwinError, "(?s)loads preference:tables.xml.*starts jmri.web.*holds jython"):
             twin_profile.check_profile(twin)
+
+    def test_refuses_a_profile_that_could_store_on_quit(self) -> None:
+        twin = twin_profile.write_profile(self.tmp / "jmri", self.tables, 22056)
+        props = twin.profile / "profile/profile.properties"
+        props.write_text(props.read_text("utf-8").replace(twin_profile.STORE_CHECK_OFF,
+                                                          "jmri-configurexml.displayDialog=SkipDialog"), "utf-8")
+        with self.assertRaisesRegex(TwinError, "a quit could Store"):
+            twin_profile.check_profile(twin)
+
+    def test_installs_the_named_images_and_nothing_else(self) -> None:
+        src = self.tmp / "src"
+        (src / "resources/misc").mkdir(parents=True)
+        (src / "resources/misc/bg.jpg").write_bytes(b"jpg")
+        (src / "jython").mkdir()
+        (src / "jython/hide.py").write_text("x")
+        self.tables.parent.mkdir(parents=True)
+        self.tables.write_text('<a url="preference:resources/misc/bg.jpg" s="preference:jython/hide.py"/>', "utf-8")
+        twin = twin_profile.write_profile(self.tmp / "jmri", self.tables, 22056)
+        self.assertEqual(twin_profile.install_images(twin, src), ["resources/misc/bg.jpg"])
+        self.assertFalse((twin.userfiles / "jython").exists())
+        twin_profile.check_profile(twin)
+        (twin.userfiles / "resources/misc/run.py").write_text("x")
+        with self.assertRaisesRegex(TwinError, "holds resources/misc/run.py, not an image"):
+            twin_profile.check_profile(twin)
+        self.tables.write_text('<a url="preference:resources/misc/gone.png"/>', "utf-8")
+        with self.assertRaisesRegex(TwinError, "does not hold"):
+            twin_profile.install_images(twin, src)
+        self.tables.write_text('<a url="preference:../escape.png"/>', "utf-8")
+        with self.assertRaisesRegex(TwinError, "outside the user files"):
+            twin_profile.install_images(twin, src)
 
     def test_refuses_a_used_folder_and_a_bad_port(self) -> None:
         (self.tmp / "jmri").mkdir()
@@ -168,6 +200,73 @@ class RunnerTest(unittest.TestCase):
             run_twin.block_sensor(root, "Nowhere")
         with self.assertRaisesRegex(TwinError, "no signalmast"):
             run_twin.system_name(root, "signalmast", "Mast 1")
+
+
+
+class LaunchTest(unittest.TestCase):
+    """The GUI launch: twin folders only, the caller's launcher variables dropped, no start beside another JMRI."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.home = self.tmp / "jmri_home"
+        for launcher in run_twin.LAUNCHERS.values():
+            (self.home / launcher).parent.mkdir(parents=True, exist_ok=True)
+            (self.home / launcher).write_text("#!/bin/sh\n")
+        tables = self.tmp / "t.xml"
+        tables.write_text("<layout-config/>", encoding="utf-8")
+        self.twin = twin_profile.write_profile(self.tmp / "jmri", tables, 22057)
+
+    def test_gui_args_and_env_name_only_the_twin(self) -> None:
+        with mock.patch.dict(os.environ, {"JMRI_OPTIONS": "-Dorg.jmri.profile=My_JMRI_Railroad.3ef75bfd",
+                                          "DEBUG": "yes"}):
+            args, env = run_twin.launch_command(self.home, self.twin, "gui")
+        self.assertTrue(args[0].endswith("PanelPro.app/Contents/MacOS/StartJMRI"))
+        self.assertIn(f"--settingsdir={self.twin.settings}", args)
+        self.assertIn(f"--profile={self.twin.profile}", args)
+        self.assertNotIn("JMRI_OPTIONS", env)
+        self.assertNotIn("DEBUG", env)
+        self.assertEqual(env["HOME"], str(self.twin.userfiles.parent / "home"))
+        self.assertIn(f"-Duser.home={env['HOME']}", args)
+        with self.assertRaisesRegex(TwinError, "not one of"):
+            run_twin.launch_command(self.home, self.twin, "headless")
+
+    def test_refuses_the_owners_settings_folder(self) -> None:
+        owner = self.twin._replace(settings=run_twin.OWNER_SETTINGS)
+        with self.assertRaisesRegex(TwinError, "owner's JMRI folder"):
+            run_twin.launch_command(self.home, owner, "gui")
+
+    def test_refuses_to_start_beside_another_jmri(self) -> None:
+        with mock.patch.object(run_twin, "other_jmri", return_value=["123 java apps.PanelPro.PanelPro"]), \
+                mock.patch.object(run_twin.subprocess, "Popen") as popen:
+            with self.assertRaisesRegex(TwinError, "another JMRI or CATS runs"):
+                run_twin.start_jmri(self.home, self.twin, self.tmp / "log", "gui")
+            popen.assert_not_called()
+
+    def test_pgrep_failure_is_a_refusal(self) -> None:
+        done = subprocess.CompletedProcess([], 3, "", "bad pattern")
+        with mock.patch.object(run_twin.subprocess, "run", return_value=done):
+            with self.assertRaisesRegex(TwinError, "cannot tell whether another JMRI runs"):
+                run_twin.other_jmri()
+
+    def test_java_command_skips_the_launcher_and_the_version_check(self) -> None:
+        lines = {"11": "/bin/bash StartJMRI --settingsdir=/s",
+                 "12": "java -Djmri.prefsdir=/s -cp lib/JavaVersionCheckWindow.jar apps.JavaVersionCheckWindow",
+                 "13": "java -Djmri.prefsdir=/s -cp .:lib/JavaVersionCheckWindow.jar:lib/x.jar apps.PanelPro.PanelPro"}
+
+        def run(args: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+            out = "11\n12\n13\n" if args[0] == "pgrep" else lines[args[-1]]
+            return subprocess.CompletedProcess(args, 0, out, "")
+        with mock.patch.object(run_twin.subprocess, "run", side_effect=run):
+            self.assertEqual(run_twin.java_command(mock.Mock(pid=11)), lines["13"])
+
+    def test_check_launch(self) -> None:
+        home = self.twin.userfiles.parent / "home"
+        good = (f"java -Djmri.prefsdir={self.twin.settings} -Dorg.jmri.profile={self.twin.profile} "
+                f"-Duser.home={home} -cp x apps.PanelPro.PanelPro")
+        run_twin.check_launch(good, self.twin)
+        with self.assertRaisesRegex(TwinError, "missing"):
+            run_twin.check_launch(good.replace(f"-Dorg.jmri.profile={self.twin.profile}",
+                                               "-Dorg.jmri.profile=My_JMRI_Railroad.3ef75bfd"), self.twin)
 
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Signal twin scenarios from the Signal Mast Logic: every SML pair checked in one headless JMRI.
+"""Signal twin scenarios from the Signal Mast Logic: every SML pair checked in one twin JMRI.
 
 The pairs use the Layout Editor, so their protected blocks and turnouts exist only inside JMRI once layout-block
 routing settles. The twin profile runs ``jython/sml_dump.py`` after the tables load; it writes each pair as JMRI
@@ -34,8 +34,8 @@ from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run_twin import (ACTIVE, CLOSED, INACTIVE, THROWN, DeviceSetter, JsonClient, Names, TwinSession,  # noqa: E402
-                      await_aspect, turnout_feedback)
+from run_twin import (ACTIVE, CLOSED, INACTIVE, LAUNCHERS, THROWN, DeviceSetter, JsonClient, Names,  # noqa: E402
+                      TwinSession, await_aspect, turnout_feedback)
 from twin_profile import SML_DUMP_SCRIPT  # noqa: E402
 from twin_tables import TwinError, paths  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
@@ -310,7 +310,7 @@ def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
         raise TwinError(f"cannot read the discovered SML: {exc}") from exc
     discovered = {(lg.get("source", ""), d.get("destination", "")) for lg in logics for d in lg.iter("destinationMast")}
     session = TwinSession(args.scratch, args.tables, args.port, args.jmri_home, sorted(stored)[0][0],
-                          args.timeout, (SML_DUMP_SCRIPT,))
+                          args.timeout, (SML_DUMP_SCRIPT,), args.jmri)
     with session as s:
         if s.client is None or s.proc is None:
             raise TwinError("the twin session did not start JMRI")
@@ -319,7 +319,7 @@ def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
         block_sensors = sorted({names.system("sensor", lb.get("occupancysensor", ""))
                                 for lb in s.root.iter("layoutblock") if lb.get("occupancysensor")})
         setter = DeviceSetter(s.client, feedback)
-        setter.set_all_known(block_sensors)       # layout-block routing does not settle while turnouts are UNKNOWN
+        setter.set_all_known(block_sensors)       # every case starts from known states, as the layout does
         t0 = time.monotonic()
         pairs = read_dump(s.twin.profile, s.proc, args.timeout)
         dump_s = round(time.monotonic() - t0, 1)
@@ -341,6 +341,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--discovered", type=Path, default=DISCOVERED)
     parser.add_argument("--jmri-home", type=Path, default=Path("/Applications/JMRI"))
     parser.add_argument("--port", type=int, default=22057, help="JSON server port (not PanelPro's 2056)")
+    parser.add_argument("--jmri", choices=sorted(LAUNCHERS), default="gui",
+                        help="gui: the PanelPro app (loads the Layout Editor panels the SML pairs need); "
+                        "faceless: JmriFaceless (no panel, so no pair resolves)")
     parser.add_argument("--timeout", type=float, default=300.0, help="seconds to wait for JMRI and the SML dump")
     parser.add_argument("--wait", type=float, default=8.0, help="seconds a case waits for its aspect")
     parser.add_argument("--hold", type=float, default=1.5, help="seconds a case waits when the aspect already matched")
