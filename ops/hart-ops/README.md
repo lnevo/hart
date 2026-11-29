@@ -48,14 +48,12 @@ Golden car: **NW32800**
 |------|------|
 | `card_pipeline/assets/Poker Size Sticker Sheet Template.docx` | Apostrophe Games 9-up sticker master. Not in git: download it once (link in `operator_logos/SOURCES.md`) |
 | `card_pipeline/output/HART_Equipment_Card_Template.docx` | Equipment card mail-merge template |
-| `card_pipeline/output/HART_Spot_Waybills.docx` | Spot waybill deck |
 | `docs/print/waybills/` | Session CC/WB label sheets |
 
 Full fleet print (`HART_All_Car_Cards.docx`, ~345 MB) is kept at `ops/car-cards/print/` (not in git); see [`ops/packages/car-cards/`](../packages/car-cards/README.md).
 
 ```bash
 python card_pipeline/generate_card_template.py
-python card_pipeline/generate_waybill_cards.py
 python card_pipeline/generate_all_cards.py   # optional; large output
 ```
 

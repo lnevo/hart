@@ -4,7 +4,7 @@
 
 ## Spot / industry waybills (HART-WB-001, retired)
 
-The owner retired the spot waybill deck on 2026-11-28 (data review ruling 4); `make waybills` no longer builds it. `generate_waybill_cards.py` stays in `card_pipeline/` while `generate_operator_sheet.py` reads its spot groups, and the rule CSVs (`waybill_loads.csv`, `waybill_parties.csv`, `waybill_empty_returns.csv`) stay in `data/` while the operator sheet reads its commodities from them. Both move to `archive/` once lane R4 points the operator sheet at the STS-shaped masters.
+The owner retired the spot waybill deck on 2026-11-28 (data review ruling 4); `make waybills` no longer builds it. Its scripts are in `archive/code/waybill-wb001/` and its rule CSVs (`waybill_loads.csv`, `waybill_parties.csv`, `waybill_empty_returns.csv`) in `archive/data/waybill-wb001/`.
 
 ## Waybills to print (HART-CCWB-001)
 

@@ -169,11 +169,11 @@ INDUSTRY_NAMES = ("name", "public_name", "slug", "blurb")
 
 @dataclass(frozen=True)
 class IndustrySheet:
-    """One industry of the operator sheet and the waybill decks (industries.csv)."""
+    """One industry of the operator sheet and the retired waybill decks (industries.csv)."""
     industry_id: str      # industries.csv's key
     sts_name: str         # the spelling STS prints, which the sheet and the waybills key it by (spot_assignments.csv's)
     sheet_order: int      # its place among the sheet's island industries
-    waybill_order: int | None   # its place in the waybill decks; None: no waybills (Shenango)
+    waybill_order: int | None   # its place in the retired waybill deck; only test_industry_sheet_data.py reads it; None: no waybills (Shenango)
     logo: str             # a file in ops/hart-ops/operator_logos/
     logo_width: float     # the logo's width on the page, in inches
     name: str = ""        # the company name every output that need not match STS prints
