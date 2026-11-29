@@ -2,7 +2,7 @@
 """A read-only snapshot of the live STS, and a comparison of it against the STS-shaped masters.
 
     python3 ops/hart-ops/sts/sts_snapshot.py pull      # GET only; writes ops/hart-ops/data/sts_snapshot/
-    python3 ops/hart-ops/sts/sts_snapshot.py compare   # snapshot against sts_locations.csv, sts_shipments.csv
+    python3 ops/hart-ops/sts/sts_snapshot.py compare   # snapshot against the sts_*.csv masters
 
 pull reads the STS REST API v1 at STS_API_URL (make sts-snapshot sets the Pi) through the sts-helpers
 client (lib/sts_api.py) and the readers of tools/sync_hart_seed_config.py, both loaded from
@@ -12,8 +12,8 @@ car codes, stations, jobs, pickup criteria, settings) and meta.json. It reads no
 backups. The snapshot folder takes only a pull from the stack /health calls "live"; --out writes
 another folder from any stack. A non-local STS is not read while the operating flag is set.
 
-compare reads the snapshot and the masters (--locations, --shipments) and prints, per kind, the codes
-only in the master, the codes only in STS and each field that differs. A master column is compared
+compare reads the snapshot and the masters (--locations, --shipments by code; --stations, --jobs by name)
+and prints, per kind, the keys only in the master, the keys only in STS and each field that differs. A master column is compared
 when the snapshot row has a field of the same name; the other columns are listed as not compared.
 A missing master is reported as "no master yet", not skipped. Exit 0: no differences; 1: differences;
 2: the snapshot cannot be read.
@@ -41,6 +41,8 @@ OPS_DATA = HART_ROOT / "ops/hart-ops/data"
 SNAPSHOT_DIR = OPS_DATA / "sts_snapshot"
 LOCATIONS_MASTER = OPS_DATA / "sts_locations.csv"
 SHIPMENTS_MASTER = OPS_DATA / "sts_shipments.csv"
+STATIONS_MASTER = OPS_DATA / "sts_stations.csv"
+JOBS_MASTER = OPS_DATA / "sts_jobs.csv"
 CARD_PIPELINE = HART_ROOT / "ops/hart-ops/card_pipeline"
 READ_TIMEOUT = 20
 # Keys left out wherever they appear: a personal name, credentials.
@@ -323,7 +325,27 @@ def print_report(report: KindReport, out: Any) -> None:
         print(f"  not compared (no such field in the snapshot): {', '.join(report.not_compared)}", file=out)
 
 
-def compare(snapshot: Path, locations: Path, shipments: Path, out: Any = sys.stdout) -> int:
+def master_kinds(
+    locations: Path = LOCATIONS_MASTER,
+    shipments: Path = SHIPMENTS_MASTER,
+    stations: Path | None = STATIONS_MASTER,
+    jobs: Path | None = JOBS_MASTER,
+) -> list[tuple[str, Path, str]]:
+    """(snapshot kind, master, key column) for each master compared; a None master is left out."""
+    kinds = [("locations", locations, "code"), ("shipments", shipments, "code"),
+             ("stations", stations, "name"), ("jobs", jobs, "name")]
+    return [(kind, master, key) for kind, master, key in kinds if master is not None]
+
+
+def compare(
+    snapshot: Path,
+    locations: Path,
+    shipments: Path,
+    stations: Path | None = None,
+    jobs: Path | None = None,
+    out: Any = sys.stdout,
+) -> int:
+    """The snapshot against each master given; stations and jobs only when their master is passed."""
     meta_path = snapshot / "meta.json"
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -331,8 +353,8 @@ def compare(snapshot: Path, locations: Path, shipments: Path, out: Any = sys.std
         raise SnapshotError(f"cannot read {meta_path}: {err} (run make sts-snapshot first)") from err
     print(f"snapshot of {meta.get('source', '?')} ({meta.get('stack', '?')}), taken {meta.get('taken_at', '?')}", file=out)
     reports = [
-        compare_kind("locations", locations, read_snapshot_kind(snapshot, "locations")),
-        compare_kind("shipments", shipments, read_snapshot_kind(snapshot, "shipments")),
+        compare_kind(kind, master, read_snapshot_kind(snapshot, kind), key)
+        for kind, master, key in master_kinds(locations, shipments, stations, jobs)
     ]
     for report in reports:
         print_report(report, out)
@@ -348,13 +370,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_cmp.add_argument("--snapshot", type=Path, default=SNAPSHOT_DIR)
     p_cmp.add_argument("--locations", type=Path, default=LOCATIONS_MASTER)
     p_cmp.add_argument("--shipments", type=Path, default=SHIPMENTS_MASTER)
+    p_cmp.add_argument("--stations", type=Path, default=STATIONS_MASTER)
+    p_cmp.add_argument("--jobs", type=Path, default=JOBS_MASTER)
     args = parser.parse_args(argv)
     try:
         if args.cmd == "pull":
             counts = pull(args.out)
             print(f"wrote {args.out}: " + ", ".join(f"{k} {n}" for k, n in counts.items()))
             return 0
-        return compare(args.snapshot, args.locations, args.shipments)
+        return compare(args.snapshot, args.locations, args.shipments, args.stations, args.jobs)
     except SnapshotError as err:
         print(f"sts_snapshot: {err}", file=sys.stderr)
         return 2
