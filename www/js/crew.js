@@ -624,8 +624,11 @@
       `<section class="panel spot-sheet" id="${esc(i.id)}"><div class="spot-head">${chip(colorById(i.color))}` +
       `<h2>${esc(i.name)}</h2></div><p class="spot-meta">Track ${esc(i.track)} · ${where(i)}` +
       ` · Served by ${esc(i.served)}</p>` +
-      // The company history from the operator sheet, open under the header; off the printed card.
-      `<details class="spot-history no-print" open><summary>About the company</summary><ul>${listItems(i.history)}</ul></details>` +
+      // The company history (industry_history.csv's verified rows), open under the header; off the printed card.
+      // An industry with no verified row shows none.
+      ((i.history || []).length
+        ? `<details class="spot-history no-print" open><summary>About the company</summary><ul>${listItems(i.history)}</ul></details>`
+        : "") +
       `<p class="spot-traffic"><strong>Traffic:</strong> ${esc(i.traffic)}</p>` +
       `<h3>${i.trackHead ? "Tracks" : "Tracks &amp; spots"}</h3>` +
       dataTable("data-table", head.map(esc), i.spots,

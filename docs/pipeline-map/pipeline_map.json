@@ -4718,7 +4718,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "website",
-   "desc": "Writes www/data/crew.json from the crew master ops/hart-ops/data/crew.json after its schema check, with the spot sheet's industry names from industries.csv and the schematic's revision from the title block (ADR-039); --check.",
+   "desc": "Writes www/data/crew.json from the crew master ops/hart-ops/data/crew.json after its schema check, with the spot sheet's industry names from industries.csv, each industry's spots, traffic, parties and verified history from the STS-shaped masters and industry_history.csv (industry_facts.py), and the schematic's revision from the title block (ADR-039); --check.",
    "path": "ops/hart-ops/publications/build_crew_json.py",
    "gen": "manifest"
   },
@@ -9154,9 +9154,54 @@
    "label": "operator sheet industries"
   },
   {
-   "from": "ops/hart-ops/data/industry_notes.csv",
+   "from": "ops/hart-ops/data/industry_history.csv",
    "to": "ops/hart-ops/card_pipeline",
-   "label": "operator sheet notes"
+   "label": "operator sheet history, verified rows (industry_facts)"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_locations.csv",
+   "to": "ops/hart-ops/card_pipeline",
+   "label": "operator sheet spots and parties (industry_facts)"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_shipments.csv",
+   "to": "ops/hart-ops/card_pipeline",
+   "label": "operator sheet traffic and parties (industry_facts)"
+  },
+  {
+   "from": "ops/hart-ops/data/spot_assignments.csv",
+   "to": "ops/hart-ops/card_pipeline",
+   "label": "operator sheet spot cars (industry_facts)"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_snapshot",
+   "to": "ops/hart-ops/card_pipeline",
+   "label": "STS commodity names, commodities.json (industry_facts)"
+  },
+  {
+   "from": "ops/hart-ops/data/industry_history.csv",
+   "to": "ops/hart-ops/publications",
+   "label": "spot sheet history, verified rows (industry_facts.py)"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_locations.csv",
+   "to": "ops/hart-ops/publications",
+   "label": "spot sheet spots and parties (industry_facts.py)"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_shipments.csv",
+   "to": "ops/hart-ops/publications",
+   "label": "spot sheet traffic and parties (industry_facts.py)"
+  },
+  {
+   "from": "ops/hart-ops/data/spot_assignments.csv",
+   "to": "ops/hart-ops/publications",
+   "label": "spot sheet spot cars (industry_facts.py)"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_snapshot",
+   "to": "ops/hart-ops/publications",
+   "label": "STS commodity names, commodities.json (industry_facts.py)"
   },
   {
    "from": "ops/hart-ops/data/spot_usages.csv",
@@ -14122,6 +14167,42 @@
    "gen": "manifest"
   },
   {
+   "from": "ops/hart-ops/data/industry_history.csv",
+   "to": "tools/schematic/publish_draft.py",
+   "label": "verified history rows (crew_master.build, industry_facts)",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_locations.csv",
+   "to": "tools/schematic/publish_draft.py",
+   "label": "spots and party stations (crew_master.build, industry_facts)",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_shipments.csv",
+   "to": "tools/schematic/publish_draft.py",
+   "label": "traffic and parties (crew_master.build, industry_facts)",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/spot_assignments.csv",
+   "to": "tools/schematic/publish_draft.py",
+   "label": "spot cars, off-spot rows (crew_master.build, industry_facts)",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/spot_usages.csv",
+   "to": "tools/schematic/publish_draft.py",
+   "label": "spot usage labels (crew_master.build, industry_facts)",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_snapshot",
+   "to": "tools/schematic/publish_draft.py",
+   "label": "STS commodity names, commodities.json (crew_master.build, industry_facts)",
+   "gen": "manifest"
+  },
+  {
    "from": "tools/schematic/cats_panel_facts.py",
    "to": "tools/schematic/build_cats_panel.py",
    "label": "imports"
@@ -15024,6 +15105,42 @@
    "from": "ops/hart-ops/publications/build_crew_json.py",
    "to": "ops/hart-ops/publications/crew_master.py",
    "label": "crew_master.build (import)"
+  },
+  {
+   "from": "ops/hart-ops/data/industry_history.csv",
+   "to": "ops/hart-ops/publications/build_crew_json.py",
+   "label": "verified history rows (industry_facts)",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_locations.csv",
+   "to": "ops/hart-ops/publications/build_crew_json.py",
+   "label": "spots and party stations (industry_facts)",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_shipments.csv",
+   "to": "ops/hart-ops/publications/build_crew_json.py",
+   "label": "traffic and parties (industry_facts)",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/spot_assignments.csv",
+   "to": "ops/hart-ops/publications/build_crew_json.py",
+   "label": "spot cars, off-spot rows (industry_facts)",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/spot_usages.csv",
+   "to": "ops/hart-ops/publications/build_crew_json.py",
+   "label": "spot usage labels (industry_facts)",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_snapshot",
+   "to": "ops/hart-ops/publications/build_crew_json.py",
+   "label": "STS commodity names, commodities.json (industry_facts)",
+   "gen": "manifest"
   },
   {
    "from": "jmri/layouts/hart/data/schematic/plan_overrides.json",

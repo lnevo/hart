@@ -378,9 +378,9 @@ class Crew:
             return (f'<section class="panel spot-sheet" id="{esc(i["id"])}"><div class="spot-head">{self.chip(self.color(i.get("color")))}'
                     f'<h2>{esc(i["name"])}</h2></div><p class="spot-meta">Track {esc(i.get("track"))} · {where(i)}'
                     f' · Served by {esc(i.get("served"))}</p>'
-                    f'<details class="spot-history no-print" open><summary>About the company</summary><ul>'
-                    f'{join(i.get("history"), lambda x: f"<li>{esc(x)}</li>")}</ul></details>'
-                    f'<p class="spot-traffic"><strong>Traffic:</strong> {esc(i.get("traffic"))}</p>'
+                    + (f'<details class="spot-history no-print" open><summary>About the company</summary><ul>'
+                       f'{join(i.get("history"), lambda x: f"<li>{esc(x)}</li>")}</ul></details>' if i.get("history") else "")
+                    + f'<p class="spot-traffic"><strong>Traffic:</strong> {esc(i.get("traffic"))}</p>'
                     f'<h3>{"Tracks" if i.get("trackHead") else "Tracks &amp; spots"}</h3>'
                     + self.table("data-table", [esc(h) for h in head], i.get("spots"),
                                  lambda r: "<tr>" + "".join(f'<th scope="row">{esc(c)}</th>' if ci == 0 else f"<td>{esc(c)}</td>"

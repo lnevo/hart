@@ -1,5 +1,5 @@
 {
-  "_note": "Built from ops/hart-ops/data/crew.json and ops/hart-ops/data/industries.csv by ops/hart-ops/publications/build_crew_json.py (ADR-039). Edit those, then rebuild; never edit this file.",
+  "_note": "Built from ops/hart-ops/data/crew.json, industries.csv, industry_history.csv, sts_locations.csv, sts_shipments.csv and spot_assignments.csv by ops/hart-ops/publications/build_crew_json.py (ADR-039). Edit those, then rebuild; never edit this file.",
   "colors": [
     {
       "id": "blue",
@@ -169,11 +169,18 @@
         "track": "S-1",
         "served": "NVL",
         "history": [
+          "The Neville Island chemical works was operated by US Steel's USS Chemicals Division, which USX formed in 1966.",
+          "The first customer shipment of continuous-cast acrylic sheet was in 1970.",
+          "Company-wide, Aristech sold acrylic sheet, but the sheet was cast at Florence, Kentucky, not on Neville Island. The acrylic division became Aristech Acrylics LLC in Oct 1997.",
           "Founded 1986 as Aristech Chemical, spun off from U.S. Steel's USS Chemicals division with headquarters in Pittsburgh.",
-          "The Neville Island plant made plasticizers for flexible vinyl (PVC): flooring, wall coverings, wire insulation, and auto trim. They were made in batches from phthalic anhydride and 2-ethylhexanol. Aristech's acrylic sheet and polypropylene came from other plants.",
-          "Phthalic and maleic anhydride were made on the island by Pittsburgh Coke & Chemical in the 1950s, before USS Chemicals (1966). HART keeps the Aristech name the plant carried from 1986 through 2000. The pellets and resins it receives on the layout are HART's own traffic, not the prototype mix."
+          "Aristech Chemical was incorporated on 14 Oct 1986 as a USX subsidiary and took over the USS Chemicals Division's assets on 4 Dec 1986.",
+          "The Neville Island plant made plasticizers for flexible vinyl (PVC). Aristech's acrylic sheet and polypropylene came from other plants.",
+          "Mitsubishi Corporation and Aristech management bought Aristech on 7 Mar 1990. Through 2000 the island plant made plasticizers, about 210 million lb a year in 1997, by batch process.",
+          "Sunoco bought Aristech Chemical Corp. from Mitsubishi in Nov 2000 for $695 million; Neville Island was one of five Aristech plants in the deal.",
+          "Sunoco sold its plasticizer business to BASF in 2003 and stopped making plasticizers at Neville Island by March 2007.",
+          "The facility was sold to Ashland in Dec 2007 and used as a terminal for BASF shipping."
         ],
-        "traffic": "Plastic pellets (HC) and process chemicals (TA) in; plastic resins (XM) out. NVL serves the plant.",
+        "traffic": "Plastic pellets (HP) and process chemicals (TA) in; plastic resins (XM) out. NVL serves the plant.",
         "spots": [
           [
             "1-3",
@@ -213,11 +220,9 @@
         "track": "S-2",
         "served": "NVL",
         "history": [
-          "Founded 1911 by Swiss engineer Arnold Stucki in the Pittsburgh area.",
-          "Stucki's roller side-bearing design stabilized freight cars and became a North American industry standard by the 1950s.",
-          "Grew through the 20th century as a supplier of railcar components, springs, bearings, and machined steel."
+          "A Pittsburgh-based rail parts supplier dating from 1911."
         ],
-        "traffic": "Steel (FM/GA/XM) on the crane; general freight (XM/FM/GA) on the team track. Empties and outbound parts leave after spotting. NVL serves the plant.",
+        "traffic": "Steel (XM/FM/GA), general freight (XM), steel plate (FM) and steel billets (GA) in; general freight (XM/FM/GA) out. NVL serves the plant.",
         "spots": [
           [
             "1",
@@ -230,7 +235,7 @@
             "2",
             "Team Track",
             "Boxcar, Flat Car, Gondola",
-            "General Freight",
+            "General Freight, Steel Plate, Steel Billets",
             "General Freight"
           ],
           [
@@ -251,10 +256,12 @@
         "served": "NVL",
         "history": [
           "Traces to 1942, when Pittsburgh Coke & Chemical developed coal-based activated carbon for U.S. military gas masks during World War II.",
-          "Pioneered granular activated carbon for municipal drinking-water treatment in the 1960s; headquartered in the Pittsburgh area.",
-          "Became an independent public company in 1987; one of the world's leading activated-carbon producers by the 1990s."
+          "Calgon Corporation bought Pittsburgh Activated Carbon in 1965.",
+          "Merck bought Calgon Corporation in 1968 and its carbon division became Calgon Carbon.",
+          "A management buyout in 1985 created Calgon Carbon Corporation, which went public in 1987.",
+          "Kuraray acquired Calgon Carbon in March 2018."
         ],
-        "traffic": "Coal (HM) and process chemicals (TA) in; activated carbon (HC) out. NVL serves the plant.",
+        "traffic": "Coal (HK/HT) and process chemicals (TA) in; activated carbon (HC) out. NVL serves the plant.",
         "spots": [
           [
             "1-2",
@@ -293,12 +300,8 @@
         "map": "east-end",
         "track": "S-2",
         "served": "NVL",
-        "history": [
-          "Founded 1939 as A.C. Ferrell Butane Gas Company in Atchison, Kansas.",
-          "James E. Ferrell took over in 1965 when the business had just four employees, then rebuilt it through Midwest propane dealer acquisitions.",
-          "Bulk propane storage and rail deliveries expanded through the 1970s and 1980s as residential and farm demand grew."
-        ],
-        "traffic": "LPG (TA) in at the unload racks; empty tanks out. NVL serves the plant.",
+        "history": [],
+        "traffic": "LPG (TA) in; empties out. NVL serves the plant.",
         "spots": [
           [
             "1-2",
@@ -324,11 +327,12 @@
         "track": "S-3",
         "served": "NVL",
         "history": [
-          "Portland cement plant at Kosmosdale, Kentucky, shipping from the same site since 1905; founded by Samuel Horner Jr. as Kosmos Portland Cement Company.",
-          "Supplied cement for early Ohio River lock and dam construction; a fleet of company towboats with names beginning in “K” moved cement and quarry stone.",
-          "The company town of Kosmosdale grew around the mill; Horner heirs sold the operation in 1957 and the plant was rebuilt in the early 1970s."
+          "Kentucky's only Portland cement maker shipped from Kosmosdale from 1905; K-named boats towed cement and rock.",
+          "The Horner heirs sold the company in 1957; a new kiln line came in 1974.",
+          "A two-year strike hit the plant in 1982.",
+          "Eagle Materials bought Kosmos Cement in 2020."
         ],
-        "traffic": "Cement (HC) and aggregate (HM/GA) in; empty hoppers out. NVL serves the plant.",
+        "traffic": "Cement (HC) and aggregate (GA/HC) in; empties out. NVL serves the plant.",
         "spots": [
           [
             "1-3",
@@ -361,11 +365,10 @@
         "track": "K-1 / K-2",
         "served": "CK1 (NVL may set out deliveries)",
         "history": [
-          "Davison Coke & Iron (incorporated 1928) bought the old American Steel & Wire blast furnace on the eastern end of Neville Island in 1929 and built new coke ovens beside it. Reorganized in 1936 as Pittsburgh Coke & Iron, the company took the name Pittsburgh Coke & Chemical (PC&C) about 1942. The coke ovens and chemical works that later became Shenango date to about 1930.",
-          "PC&C was more than a coke plant: on the island it also made cement, industrial chemicals, and activated carbon. Those other branches became the Kosmos, Aristech, and Calgon operations still switched today.",
-          "In 1962 Shenango Furnace bought PC&C's coke-and-iron works, not the whole company. That division became Shenango Inc. and kept making coke and coke by-products on the same site for decades after the PC&C name disappeared."
+          "In 1962 Shenango Furnace purchased PC&C. The coke-and-iron division became Shenango Inc. and kept making coke and coke by-products on the same site for decades after the PC&C name disappeared.",
+          "Shenango Furnace bought Pittsburgh Coke & Chemical in 1962 and kept making coke on the island until early 2016."
         ],
-        "traffic": "HM coke on Shipping 1 and Shipping 2 (no numbered spots). CK1 lifts for South Yard scale. Loads to U.S. Steel Edgar Thomson Works (Braddock, PA) via CSX and LTV Steel Cleveland Works (Cleveland, OH) via POHC. NVL may set out deliveries; no Shenango empty pickup on the NVL return.",
+        "traffic": "Coke (HM) and coal (HM) in; coke (HM) out. Coke loads leave from Shipping 1 and Shipping 2 (no numbered spots); CK1 lifts them for the South Yard scale. NVL may set out deliveries; no Shenango empty pickup on the NVL return.",
         "trackHead": [
           "Track",
           "Cars",
@@ -402,6 +405,7 @@
         ],
         "inbound": [
           "Allegheny Ludlum (Brackenridge, PA)",
+          "Consol Bailey Mine (Greene Co, PA)",
           "Exxon Chemical (Bayonne, NJ)",
           "Ferrellgas Co (Taneytown, MD)",
           "General Chemical (Parsippany, NJ)",
@@ -415,11 +419,11 @@
           "Republic Steel (Cleveland, OH)"
         ],
         "outbound": [
-          "LTV Steel Cleveland Works (Cleveland, OH) — coke",
-          "Owens-Illinois (Toledo, OH)",
           "Bemis Company (Flemington, NJ)",
+          "Owens-Illinois (Toledo, OH)",
           "Pittsburgh Forge (McKees Rocks, PA)",
-          "Univar (Salem, MA)"
+          "Univar (Salem, MA)",
+          "USS Cleveland Works, Cleveland, OH"
         ],
         "inLabel": "McKees Rocks — inbound (suppliers)",
         "outLabel": "McKees Rocks — outbound (customers)",
@@ -448,16 +452,15 @@
           "R&P Coal (Brady Twp, PA)",
           "Ryerson Steel Service",
           "US Aggregates (Indianapolis, IN)",
-          "Washington Steel (Washington, PA)",
-          "Calgon Corp (Columbus, OH)"
+          "Washington Steel (Washington, PA)"
         ],
         "outbound": [
-          "U.S. Steel Edgar Thomson Works (Braddock, PA) — coke",
           "Calgon Corp (Columbus, OH)",
           "Houghton Chemical (Allston, MA)",
           "Metal Service Co. (Apollo, PA)",
           "Owens-Illinois (Ottawa, IL)",
-          "Ryerson Steel Service"
+          "Ryerson Steel Service",
+          "U.S. Steel Edgar Thomson Works"
         ],
         "inLabel": "McKeesport — inbound (suppliers)",
         "outLabel": "McKeesport — outbound (customers)",
@@ -1388,7 +1391,7 @@
   "sheets": {
     "brick-and-plane": [
       "Brick and Plane",
-      "Switches 1, 3 and 5"
+      "Brick: Switches 1 and 3; Plane: Switch 5"
     ],
     "south-yard": [
       "South Yard",

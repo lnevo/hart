@@ -276,6 +276,12 @@ inputs = [
   { path = "jmri/layouts/hart/data/schematic/label_track_keys.csv", label = "the label options whose tracks preferences.json names by block id (hartlib.track_names, in the merged view)" },
   { path = "ops/hart-ops/data/crew.json", label = "crew master (map_revision rebuilds www/data/crew.json)" },
   { path = "ops/hart-ops/data/industries.csv", label = "spot sheet names (crew_master.build)" },
+  { path = "ops/hart-ops/data/industry_history.csv", label = "verified history rows (crew_master.build, industry_facts)" },
+  { path = "ops/hart-ops/data/sts_locations.csv", label = "spots and party stations (crew_master.build, industry_facts)" },
+  { path = "ops/hart-ops/data/sts_shipments.csv", label = "traffic and parties (crew_master.build, industry_facts)" },
+  { path = "ops/hart-ops/data/spot_assignments.csv", label = "spot cars, off-spot rows (crew_master.build, industry_facts)" },
+  { path = "ops/hart-ops/data/spot_usages.csv", label = "spot usage labels (crew_master.build, industry_facts)" },
+  { path = "ops/hart-ops/data/sts_snapshot", label = "STS commodity names, commodities.json (crew_master.build, industry_facts)" },
 ]
 outputs = [
   "docs/ops/schematic-system-draft.*",

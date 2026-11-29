@@ -5,10 +5,13 @@ from __future__ import annotations
 
 from typing import NotRequired, TypedDict
 
+import car_paths  # noqa: F401  (puts ops/hart-ops/publications on sys.path)
 import hartlib_path  # noqa: E402
 
 hartlib_path.ensure_on_path()
 from hartlib import operations  # noqa: E402
+import crew_master  # noqa: E402
+import industry_facts  # noqa: E402
 
 
 class TrackRow(TypedDict):
@@ -43,33 +46,40 @@ class YardPage(TypedDict):
     jobs: NotRequired[list[str]]
 
 
-# The island industries of the sheet, in their order, with their logos and history notes: ops/hart-ops/data/
-# industries.csv and industry_notes.csv (hartlib.operations), keyed here by each industry's sts_name.
+# The island industries of the sheet, in their order, with their logos: ops/hart-ops/data/industries.csv
+# (hartlib.operations), keyed here by each industry's sts_name, which the page prints (STS's spelling, R3 gate 2).
+# Each page's paragraphs are the industry's verified history rows (industry_history.csv) and its traffic: its STS
+# shipments and the crew master's traffic_note (crew_master.traffic).
+def _lead_lower(text: str) -> str:
+    """'Plastic pellets (HP) ...' -> 'plastic pellets (HP) ...' after the sheet's 'Traffic:'; 'LPG (TA) ...' keeps it."""
+    return text if text.split(" ", 1)[0].isupper() else text[:1].lower() + text[1:]
+
+
 _SHEET = operations.read_industry_sheet()
-_NOTES = operations.read_industry_notes()
+_CREW = crew_master.load()
 INDUSTRY_LOGOS: dict[str, tuple[str, float]] = {r.sts_name: (r.logo, r.logo_width) for r in _SHEET}
 SHEET_INDUSTRY_ORDER: dict[str, int] = {r.sts_name: r.sheet_order for r in _SHEET}
 SHEET_INDUSTRY_IDS: dict[str, str] = {r.sts_name: r.industry_id for r in _SHEET}   # sts_name -> industry_id
-INDUSTRY_SUMMARIES: dict[str, list[str]] = {r.sts_name: _NOTES.get(r.industry_id, []) for r in _SHEET}
+INDUSTRY_SUMMARIES: dict[str, list[str]] = {
+    r.sts_name: [*industry_facts.history(r.industry_id),
+                 "Traffic: " + _lead_lower(crew_master.traffic(crew_master.spot_industry(_CREW, r.industry_id)))]
+    for r in _SHEET}
 
+# The coke works' track table: the crew master's (its trackHead is Track, Cars, In, Out).
 SHENANGO_TRACK_ROWS: list[TrackRow] = [
-    {
-        "track": "Shipping 1",
-        "cars": "HM",
-        "inbound": "Empty / reload coke",
-        "outbound": "Coke",
-    },
-    {
-        "track": "Shipping 2",
-        "cars": "HM",
-        "inbound": "Empty / reload coke",
-        "outbound": "Coke",
-    },
-]
+    {"track": t, "cars": c, "inbound": i, "outbound": o}
+    for t, c, i, o in crew_master.spot_industry(_CREW, "shenango")["spots"]]
+
+
+def _parties(title: str) -> tuple[list[str], list[str]]:
+    """The suppliers and customers of the island industries at an interchange yard's STS party station."""
+    return industry_facts.parties(crew_master.party_station(_CREW, title))
+
+
+_SCULLY, _DEMMLER = _parties("Scully Yard"), _parties("Demmler Yard")
 
 # Yard / desk reference pages (after island industries).
-# Offline company lists from hart_scully_nville_shipping_map_proposed.csv
-# (party tracks at McKees Rocks-PA / Mckeesport-PA — not Neville Island plants).
+# The offline company lists are the STS party stations' (McKees Rocks-PA, Mckeesport-PA) suppliers and customers.
 YARD_PAGES: list[YardPage] = [
     {
         "title": "Scully Yard",
@@ -86,30 +96,11 @@ YARD_PAGES: list[YardPage] = [
         "sections": [
             (
                 "McKees Rocks — inbound (suppliers)",
-                [
-                    "Allegheny Ludlum (Brackenridge, PA)",
-                    "Exxon Chemical (Bayonne, NJ)",
-                    "Ferrellgas Co (Taneytown, MD)",
-                    "General Chemical (Parsippany, NJ)",
-                    "Hillman Coal (Canton Twp, PA)",
-                    "Houghton Chemical (Allston, MA)",
-                    "Kosmos Cement (Canton, OH)",
-                    "Lehigh Cement (Mitchell, IN)",
-                    "McConway & Torley (Pittsburgh, PA)",
-                    "Michigan Limestone (Rogers City, MI)",
-                    "Novacor (Indian Orchard, MA)",
-                    "Republic Steel (Cleveland, OH)",
-                ],
+                _SCULLY[0],
             ),
             (
                 "McKees Rocks — outbound (customers)",
-                [
-                    "LTV Steel Cleveland Works (Cleveland, OH) — coke",
-                    "Owens-Illinois (Toledo, OH)",
-                    "Bemis Company (Flemington, NJ)",
-                    "Pittsburgh Forge (McKees Rocks, PA)",
-                    "Univar (Salem, MA)",
-                ],
+                _SCULLY[1],
             ),
         ],
         "jobs": [
@@ -132,31 +123,11 @@ YARD_PAGES: list[YardPage] = [
         "sections": [
             (
                 "Mckeesport — inbound (suppliers)",
-                [
-                    "BASF (Wyandotte, MI)",
-                    "Consol Energy (Pittsburgh, PA)",
-                    "Dow Chemical (Midland, MI)",
-                    "Ferrellgas pipeline terminal",
-                    "Martin Marietta (Clairton, PA)",
-                    "Medusa Cement (Charlevoix, MI)",
-                    "Metal Service Co. (Apollo, PA)",
-                    "R&P Coal (Brady Twp, PA)",
-                    "Ryerson Steel Service",
-                    "US Aggregates (Indianapolis, IN)",
-                    "Washington Steel (Washington, PA)",
-                    "Calgon Corp (Columbus, OH)",
-                ],
+                _DEMMLER[0],
             ),
             (
                 "Mckeesport — outbound (customers)",
-                [
-                    "U.S. Steel Edgar Thomson Works (Braddock, PA) — coke",
-                    "Calgon Corp (Columbus, OH)",
-                    "Houghton Chemical (Allston, MA)",
-                    "Metal Service Co. (Apollo, PA)",
-                    "Owens-Illinois (Ottawa, IL)",
-                    "Ryerson Steel Service",
-                ],
+                _DEMMLER[1],
             ),
         ],
         "jobs": [

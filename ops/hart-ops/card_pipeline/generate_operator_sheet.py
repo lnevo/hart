@@ -2,13 +2,13 @@
 """Generate an operator reference sheet for HART industries and yards.
 
 Each industry page takes its colours from the STS seed's `spurs` file (external/sts-helpers/seed/inputs/spurs), read
-when the sheet is built. The page text lives in operator_sheet_data.py.
+when the sheet is built, and prints the industry's sts_name. Its spot table comes from the STS-shaped masters through
+industry_facts.spots (sts_locations.csv, sts_shipments.csv, spot_assignments.csv); the page text lives in
+operator_sheet_data.py.
 """
 
 from __future__ import annotations
 
-import csv
-from collections import defaultdict
 from pathlib import Path
 from typing import TypedDict
 
@@ -23,16 +23,10 @@ from docx.shared import Inches, Pt, RGBColor
 from docx.table import Table, _Cell, _Row
 from docx.text.paragraph import Paragraph
 
-import generate_waybill_cards as gw
-import hartlib_path  # noqa: E402
-
-hartlib_path.ensure_on_path()
-from hartlib import operations  # noqa: E402
-import car_paths  # noqa: E402  (loaded by generate_waybill_cards)
+import car_paths  # noqa: E402,F401  (puts ops/hart-ops/publications on sys.path)
 import car_repo  # noqa: E402
-import waybill_data as wdata  # noqa: E402
-import waybill_deck as wdeck  # noqa: E402
 import crew_master
+import industry_facts
 from card_errors import CardPipelineError
 from hart_ooxml import shade_cell
 from operator_sheet_data import (
@@ -45,12 +39,10 @@ from operator_sheet_data import (
     TrackRow,
     YardPage,
 )
-from waybill_data import WaybillSpec
 
 OUTPUT = car_repo.HART_ROOT / "docs/ops/HART_Operator_Sheet.docx"
 LOGO_DIR = car_paths.HART_OPS_ROOT / "operator_logos"
 SPUR_FILE = car_repo.SEED_INPUTS / "spurs"
-EMPTY = wdata.EMPTY
 
 
 class SpursFileMissingError(CardPipelineError, FileNotFoundError):
@@ -104,8 +96,6 @@ COLOR_PANEL = "FAFAFA"
 TABLE_COLS_IN = (0.32, 0.88, 0.82, 0.95, 0.95)
 TABLE_COLS_TRACK = (1.05, 0.55, 1.15, 1.15)  # Track, Cars, In, Out (no spots)
 
-# The label the sheet prints for each spot usage: ops/hart-ops/data/spot_usages.csv (hartlib.operations).
-USAGE_LABELS: dict[str, str] = operations.read_spot_usages()
 # The coke works has track tables, not numbered spots: its page is built from SHENANGO_TRACK_ROWS (by industry_id, so
 # a new sts_name in industries.csv keeps the page).
 SHENANGO = "shenango"
@@ -381,19 +371,6 @@ def _style_data_table(table: Table, accent: str, *, center_first: bool = True) -
         _set_row_cant_split(row)
 
 
-def _usage_label(usage: str) -> str:
-    return USAGE_LABELS.get(usage.lower(), usage).lstrip()
-
-
-def _format_inbound(spec: WaybillSpec) -> str:
-    return wdeck.inbound_commodity_label(spec)
-
-
-def _format_outbound(spec: WaybillSpec) -> str:
-    load = spec["outbound_load"]
-    return "Empty cars" if load == EMPTY else load
-
-
 def _add_spot_table(doc: DocxDocument, rows: list[SpotRow], accent: str) -> None:
     table = doc.add_table(rows=1, cols=5)
     for i, text in enumerate(("Spot", "Track", "Cars", "In", "Out")):
@@ -431,14 +408,11 @@ def _add_industry_section(
     if page_break:
         doc.add_page_break()
 
-    logo = style["logo"]
-    logo_path = LOGO_DIR / logo if logo else None
-    has_logo = bool(logo_path and logo_path.exists())
-
     _add_banner(doc, industry, style)
     _accent_rule(doc, style["accent"])
-    if not has_logo:
-        _add_title_heading(doc, industry, style["accent"])
+    # The page names the industry by its sts_name, the spelling STS prints on the waybills, under its logo as the
+    # yard pages do (R3 gate 2 of the 2026-11-28 data review).
+    _add_title_heading(doc, industry, style["accent"])
 
     summary_lines = INDUSTRY_SUMMARIES.get(industry, [])
     for i, line in enumerate(summary_lines):
@@ -509,61 +483,28 @@ def _add_yard_section(doc: DocxDocument, page: YardPage, *, page_break: bool) ->
             _add_bullet(doc, item)
 
 
-def _load_off_spot_rows() -> dict[str, list[SpotRow]]:
-    spots: dict[tuple[str, str], list[int]] = defaultdict(list)
-    cars: dict[tuple[str, str], str] = {}
-
-    with gw.SPOT_CSV.open(newline="", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            industry = wdata.norm(row.get("Industry"))
-            usage = wdata.norm(row.get("Usage"))
-            if not industry or usage.lower() not in wdata.SKIP_USAGES:
-                continue
-            spot = wdeck.parse_spot_num(row.get("Spot #", ""))
-            if spot:
-                key = (industry, usage)
-                spots[key].append(spot)
-                cars[key] = row.get("Cars Applicable", "").replace(";", ", ")
-
-    by_industry: dict[str, list[SpotRow]] = defaultdict(list)
-    for (industry, usage), nums in spots.items():
-        by_industry[industry].append(
-            {
-                "spot": wdeck.format_spots(nums),
-                "usage": _usage_label(usage),
-                "cars": cars[(industry, usage)],
-                "inbound": "—",
-                "outbound": "—",
-                "sort": min(nums),
-            }
-        )
-    for industry in by_industry:
-        by_industry[industry].sort(key=lambda r: r["sort"])
-    return dict(by_industry)
+def _names(items: tuple[str, ...]) -> str:
+    return ", ".join(items) or "Empty cars"
 
 
 def _load_all_spot_rows() -> dict[str, list[SpotRow]]:
-    combined: dict[str, list[SpotRow]] = {name: [] for name in wdata.INDUSTRY_ORDER}
-
-    for group in gw.load_spot_groups():
-        industry = group["Industry"]
-        spec = wdeck.waybill_spec(industry, group["Usage"])
-        combined[industry].append(
+    """Each sheet industry's spot table by sts_name (the coke works has none: it prints track rows). An off-spot
+    or storage spot carries no load: its In and Out print a dash."""
+    combined: dict[str, list[SpotRow]] = {}
+    for name, industry_id in SHEET_INDUSTRY_IDS.items():
+        if industry_id == SHENANGO:
+            continue
+        combined[name] = [
             {
-                "spot": group["Spots"],
-                "usage": _usage_label(group["Usage"]),
-                "cars": ", ".join(group["CarTypes"]),
-                "inbound": _format_inbound(spec),
-                "outbound": _format_outbound(spec),
-                "sort": int(group["Spots"].split("-")[0].split(",")[0]),
+                "spot": s.spot,
+                "usage": s.usage,
+                "cars": ", ".join(s.cars),
+                "inbound": "—" if s.idle else _names(s.inbound),
+                "outbound": "—" if s.idle else _names(s.outbound),
+                "sort": int(s.spot.split("-")[0].split(",")[0]),
             }
-        )
-
-    off_spot = _load_off_spot_rows()
-    for industry in wdata.INDUSTRY_ORDER:
-        combined[industry].extend(off_spot.get(industry, []))
-        combined[industry].sort(key=lambda r: r["sort"])
-
+            for s in industry_facts.spots(industry_id)
+        ]
     return combined
 
 
