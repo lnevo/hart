@@ -1,7 +1,7 @@
 """The copies of ops/hart-ops/data/industries.csv agree with it (ADR-039).
 
 check_data.py checks each industry_id exists. This checks what a single-column ref cannot: that a row's name
-matches its id's row (through the alias list while the old spellings last), that a waybill's spots are spots of its industry, and that the site's industries.json
+is its id's sts_name (the spelling STS prints; ruling 6 of 2026-11-28), that a waybill's spots are spots of its industry, and that the site's industries.json
 carries each industry once, under its public name, slug and blurb, with the waybill count and commodities the waybill
 list gives.
 """
@@ -14,19 +14,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "ops" / "hart-ops" / "data"
 INTERCHANGE_HEADER = "INTERCHANGE"  # waybill_data.INTERCHANGE_HEADER: the card header of the through cards
-
-# Old spellings the spot and waybill name columns still print, because the STS seed (external/sts-helpers) has
-# them in its code. industries.csv uses the Operations Pro spelling (owner, 2026-11-25). The follow-up that renames
-# those columns together with sts-helpers deletes this list.
-OLD_SPELLINGS = {
-    "A Stucki Co": "A. Stucki Co.",
-    "Ferrel Gas": "Ferrellgas",
-}
-
-
-def _master_name(printed: str) -> str:
-    return OLD_SPELLINGS.get(printed, printed)
-
 
 def _rows(path: Path) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as f:
@@ -62,7 +49,7 @@ class IndustryCopies(unittest.TestCase):
 
     def test_spot_names_match_their_id(self):
         bad = [(r["industry_id"], r["Industry"]) for r in self.spots
-               if self.master[r["industry_id"]]["name"] != _master_name(r["Industry"])]
+               if self.master[r["industry_id"]]["sts_name"] != r["Industry"]]
         self.assertEqual(bad, [])
 
     def test_waybill_names_match_their_id(self):
@@ -70,7 +57,7 @@ class IndustryCopies(unittest.TestCase):
         def ok(r: dict[str, str]) -> bool:
             if r["traffic"] == "interchange":
                 return r["industry_id"] == "" and r["industry"] == INTERCHANGE_HEADER
-            return self.master[r["industry_id"]]["name"] == _master_name(r["industry"])
+            return self.master[r["industry_id"]]["sts_name"] == r["industry"]
 
         bad = [(r["card_id"], r["traffic"], r["industry_id"], r["industry"]) for r in self.waybills if not ok(r)]
         self.assertEqual(bad, [])

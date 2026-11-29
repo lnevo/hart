@@ -158,7 +158,7 @@ inputs = [
   { path = "www/scripts/deploy_hartrailroad.sh", label = "entry file" },
 ]
 # the entry files it scans for scripts (its ENTRY_FILES; a folder is the .sh files in it) the map has no box for
-quiet_inputs = ["Makefile", "tools/hosts/deploy/*.sh"]
+quiet_inputs = ["Makefile", "tools/hosts/deploy/*.sh", "tools/agent/land.py", "tools/agent/land_queue.py"]
 
 [[step]]
 name = "jmri-additions"
@@ -607,8 +607,8 @@ quiet_inputs = ["**/*.py", "www/**/*.js",
   "jmri/layouts/hart/data/wiring.csv",
   "ops/hart-ops/data/HART_Spot_Waybills.csv",
   "ops/hart-ops/data/image_metadata.csv",
-  "ops/hart-ops/data/industry_sheet.csv",
   "ops/hart-ops/data/industries.csv",
+  "ops/hart-ops/data/industry_history.csv",
   "ops/hart-ops/data/loco_models.csv",
   "ops/hart-ops/data/locos.csv",
   "ops/hart-ops/data/roads.csv",
@@ -775,7 +775,7 @@ inputs = [
   { path = "ops/hart-ops/data/car_queue.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/loco_queue.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/loco_models.csv", label = "rules", side = "check" },
-  { path = "ops/hart-ops/data/industry_sheet.csv", label = "rules; refers to industries.csv", side = "check" },
+  { path = "ops/hart-ops/data/industry_history.csv", label = "rules; refers to industries.csv", side = "check" },
   { path = "ops/hart-ops/data/industry_notes.csv", label = "rules; refers to industries.csv", side = "check" },
   { path = "ops/hart-ops/data/spot_usages.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/trains.csv", label = "rules", side = "check" },

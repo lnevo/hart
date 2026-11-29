@@ -2382,13 +2382,13 @@
    "path": "ops/hart-ops/data/loco_models.csv"
   },
   {
-   "id": "ops/hart-ops/data/industry_sheet.csv",
-   "label": "industry_sheet.csv",
+   "id": "ops/hart-ops/data/industry_history.csv",
+   "label": "industry_history.csv",
    "kind": "structured",
    "status": "live",
    "domain": "ops",
-   "desc": "The operator sheet's island industries by industry_id: the name the sheet and the waybill decks key them by, their sheet and waybill order, and their logo (hartlib.operations).",
-   "path": "ops/hart-ops/data/industry_sheet.csv"
+   "desc": "Each industry's history by era (ruling 7 of 2026-11-28): owner, text, source and whether an outside source supports it (yes, sts only, unverified), by industry_id and line (hartlib.operations). Built once from crew.json's spot sheet history, industry_notes.csv and the 2026-11-29 research.",
+   "path": "ops/hart-ops/data/industry_history.csv"
   },
   {
    "id": "ops/hart-ops/data/waybill_loads.csv",
@@ -2459,7 +2459,7 @@
    "kind": "structured",
    "status": "live",
    "domain": "ops",
-   "desc": "Industry master (ADR-039): industry_id, the name the cards print, the public name, the site slug and the public blurb. Spots, waybills and industries.json refer to industry_id.",
+   "desc": "Industry master (ADR-039): industry_id, the accurate name, the name STS prints (sts_name), the public name, the site slug and the public blurb. Spots, waybills and industries.json refer to industry_id. It also holds the operator sheet's order and logo and the waybill decks' order (from industry_sheet.csv, ruling 16).",
    "path": "ops/hart-ops/data/industries.csv"
   },
   {
@@ -6804,6 +6804,15 @@
    "path": "ops/hart-ops/sts/sts_snapshot.py"
   },
   {
+   "id": "ops/hart-ops/sts/sts_push.py",
+   "label": "sts_push.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "ops",
+   "desc": "The push of the STS masters (sts_locations.csv, sts_shipments.csv, sts_stations.csv, sts_jobs.csv) to an STS stack through the sts-helpers client: diff (read-only, through sts_snapshot.py's pull and compare), apply (editor routes, one confirmed write at a time, the stack guard; lists the changes that need sts-docker #23 and sends none of them), review (make sts-review: a fresh snapshot of the live STS, then the diff).",
+   "path": "ops/hart-ops/sts/sts_push.py"
+  },
+  {
    "id": "ops/hart-ops/data/sts_snapshot",
    "label": "sts_snapshot/",
    "kind": "output",
@@ -9081,12 +9090,12 @@
    "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
   },
   {
-   "from": "ops/hart-ops/data/industry_sheet.csv",
+   "from": "ops/hart-ops/data/industries.csv",
    "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py",
    "label": "industry order"
   },
   {
-   "from": "ops/hart-ops/data/industry_sheet.csv",
+   "from": "ops/hart-ops/data/industries.csv",
    "to": "ops/hart-ops/card_pipeline",
    "label": "operator sheet industries"
   },
@@ -12154,7 +12163,7 @@
    "gen": "manifest"
   },
   {
-   "from": "ops/hart-ops/data/industry_sheet.csv",
+   "from": "ops/hart-ops/data/industry_history.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules; refers to industries.csv",
    "side": "check",
@@ -15967,6 +15976,51 @@
    "from": "ops/hart-ops/data/sts_jobs.csv",
    "to": "ops/hart-ops/sts/sts_snapshot.py",
    "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/sts/sts_snapshot.py",
+   "to": "ops/hart-ops/sts/sts_push.py",
+   "label": "pull and compare_kind"
+  },
+  {
+   "from": "external/sts-helpers",
+   "to": "ops/hart-ops/sts/sts_push.py",
+   "label": "lib/sts_api.py writes, stack guard"
+  },
+  {
+   "from": "ext:sts-live",
+   "to": "ops/hart-ops/sts/sts_push.py",
+   "label": "diff: GET only"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_locations.csv",
+   "to": "ops/hart-ops/sts/sts_push.py",
+   "label": "master"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_shipments.csv",
+   "to": "ops/hart-ops/sts/sts_push.py",
+   "label": "master"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_stations.csv",
+   "to": "ops/hart-ops/sts/sts_push.py",
+   "label": "master"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_jobs.csv",
+   "to": "ops/hart-ops/sts/sts_push.py",
+   "label": "master"
+  },
+  {
+   "from": "ops/hart-ops/sts/sts_push.py",
+   "to": "ext:sts-live",
+   "label": "apply: editor routes, owner's yes per write"
+  },
+  {
+   "from": "ops/hart-ops/sts/sts_push.py",
+   "to": "ops/hart-ops/data/sts_snapshot",
+   "label": "review"
   },
   {
    "from": "ops/hart-ops/card_pipeline/cc_waybill_api.py",

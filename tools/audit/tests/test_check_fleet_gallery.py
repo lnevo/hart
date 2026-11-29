@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -106,8 +107,7 @@ class CarRoads(unittest.TestCase):
     """road_problems: roster_road is roads.csv's code for the painted reporting marks (data review, ruling 15)."""
 
     def problems(self, cars: list[dict[str, str]]) -> list[str]:
-        gaps = [road_car("RMLI", "RMLI", "RMLI2018"), road_car("RMP", "RMP", "RMP50")]   # the reported gaps, so none is stale
-        return F.road_problems(cars + gaps, ROADS)
+        return F.road_problems(cars, ROADS)
 
     def test_marks_code_and_spelling_all_name_the_road(self) -> None:
         self.assertEqual(self.problems([road_car("N&W", "NW", "NW1"), road_car("B&O", "BO", "BO1"), road_car("BO", "BO", "BO2"),
@@ -127,8 +127,17 @@ class CarRoads(unittest.TestCase):
         self.assertEqual(self.problems([road_car("B&O", "BO", "BO1"), road_car("B&O", "BO", "BO1", "IMG_2.png")]),
                          ["car master: roster_id BO1 is on two rows"])
 
-    def test_a_settled_gap_fails(self) -> None:
-        self.assertEqual(F.road_problems([road_car("RMP", "RMP", "RMP50")], ROADS), ["ROAD_GAPS: RMLI2018 is settled; remove it"])
+    def test_a_gap_is_reported_and_a_settled_gap_fails(self) -> None:
+        gaps = {"RMLI2018": "roads.csv has no road RMLI", "RMP50": "roads.csv has no road RMP"}
+        with mock.patch.object(F, "ROAD_GAPS", gaps):
+            self.assertEqual(F.road_problems([road_car("RMLI", "RMLI", "RMLI2018"), road_car("RMP", "RMP", "RMP50")], ROADS), [])
+            self.assertEqual(F.road_problems([road_car("RMP", "RMP", "RMP50")], ROADS),
+                             ["ROAD_GAPS: RMLI2018 is settled; remove it"])
+
+    def test_the_car_master_has_no_road_gaps(self) -> None:
+        """RMLI and RMP have roads.csv rows (data review ruling 23), so every car road in the master checks."""
+        self.assertEqual(F.ROAD_GAPS, {})
+        self.assertEqual(F.road_problems(F.read_csv(F.CARS), F.read_csv(F.ROADS)), [])
 
     def test_the_car_master_has_no_road_name_column(self) -> None:
         with F.CARS.open(newline="", encoding="utf-8") as fh:
