@@ -7,6 +7,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -283,10 +284,59 @@ class FakeSocket:
         return chunk
 
 
+class FakeJsonServer:
+    """JMRI 5.16's JSON socket server as the client sees it, one per connection. It opens with ``hello``; each read
+    takes every byte sent, answers the first message (echoing a positive ``id``) and drops the rest. A get or post
+    subscribes the connection to that bean. A sensor post turns every mast Clear, and a subscribed mast's push is
+    written from the signal logic's thread while the post's reply is being written, so its bytes land inside it."""
+
+    def __init__(self, shared: dict[str, str]) -> None:
+        self.shared = shared              # the layout state, which outlives a connection
+        self.inbox, self.outbox = b"", b'{"type":"hello","data":{}}'
+        self.subscribed: set[tuple[str, str]] = set()
+        self.dropped: list[str] = []
+        self.closed = False
+
+    def sendall(self, data: bytes) -> None:
+        self.inbox += data
+
+    def close(self) -> None:
+        self.closed = True
+
+    def recv(self, _n: int) -> bytes:
+        if not self.outbox and self.inbox:
+            first, *rest = [line for line in self.inbox.decode("utf-8").splitlines() if line.strip()]
+            self.inbox = b""
+            self.dropped += rest
+            self.answer(run_twin.json.loads(first))
+        out, self.outbox = self.outbox, b""
+        if not out:
+            raise TimeoutError
+        return out
+
+    def answer(self, msg: dict) -> None:
+        kind, data = msg["type"], msg["data"]
+        rid = msg.get("id", 0)
+        reply = run_twin.json.dumps({"type": kind, "data": {**data, "aspect": self.shared["aspect"]},
+                                     **({"id": rid} if rid > 0 else {})}).encode("utf-8")
+        pushes = b""
+        if kind == "sensor" and self.shared["aspect"] != "Clear":
+            self.shared["aspect"] = "Clear"
+            pushes = b"".join(run_twin.json.dumps({"type": k, "data": {"name": n, "aspect": "Clear"}}).encode("utf-8")
+                              for k, n in sorted(self.subscribed) if k == "signalMast")
+        half = len(reply) // 2
+        self.outbox += reply[:half] + pushes + reply[half:]
+        self.subscribed.add((kind, data["name"]))
+
+
 class JsonClientTest(unittest.TestCase):
     def client(self, chunks: list[bytes | None]) -> run_twin.JsonClient:
+        return self.on(lambda: FakeSocket(chunks))
+
+    def on(self, connect: Any) -> run_twin.JsonClient:
         client = run_twin.JsonClient.__new__(run_twin.JsonClient)
-        client.sock, client.buf = FakeSocket(chunks), ""
+        client._connect = connect  # type: ignore[method-assign]
+        client.sock, client.buf, client.skipped, client.last_id = connect(), "", [], 0
         client.decoder = run_twin.json.JSONDecoder()
         client.utf8 = run_twin.codecs.getincrementaldecoder("utf-8")()
         return client
@@ -296,6 +346,30 @@ class JsonClientTest(unittest.TestCase):
         cut = reply.index("ä".encode("utf-8")) + 1  # inside the two-byte character
         client = self.client([None, reply[:cut], None, reply[cut:]])
         self.assertEqual(client._next(run_twin.time.monotonic() + 5)["data"]["aspect"], "Stop")
+
+    def test_a_push_written_inside_a_reply_does_not_stall_the_client(self) -> None:
+        # The scenario run's stop: the mast's push, written by another JMRI thread, landed inside the sensor post's
+        # reply; on one long connection that text never parses, so every later reply waits behind it.
+        shared = {"aspect": "Stop"}
+        servers: list[FakeJsonServer] = []
+        def connect() -> FakeJsonServer:
+            servers.append(FakeJsonServer(shared))
+            return servers[-1]
+        client = self.on(connect)
+        servers.clear()
+        client.request("signalMast", "IF$4RA", wait=0.2)
+        self.assertEqual(client.request("sensor", "IS:TWIN:M2S401", "post", wait=0.2, state=2)["state"], 2)
+        self.assertEqual(client.request("signalMast", "IF$4RA", wait=0.2)["aspect"], "Clear")
+        self.assertEqual(len(servers), 3)
+        self.assertTrue(all(s.closed and not s.dropped for s in servers))
+        self.assertEqual(client.skipped, ["hello None"] * 3)
+
+    def test_on_one_connection_the_split_reply_never_arrives(self) -> None:
+        server = FakeJsonServer({"aspect": "Stop"})
+        client = self.on(lambda: server)
+        client.request("signalMast", "IF$4RA", wait=0.2)
+        with self.assertRaisesRegex(TwinError, "post sensor 'IS:TWIN:M2S401'.*unparsed"):
+            client.request("sensor", "IS:TWIN:M2S401", "post", wait=0.2, state=2)
 
 
 class WatchAspectTest(unittest.TestCase):

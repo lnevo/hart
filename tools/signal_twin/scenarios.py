@@ -31,11 +31,12 @@ import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Any, Literal, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run_twin import (ACTIVE, CLOSED, INACTIVE, LAUNCHERS, THROWN, DeviceSetter, JsonClient, Names,  # noqa: E402
-                      TwinSession, await_aspect, turnout_feedback)
+                      TwinSession, await_aspect, shared_feedback, turnout_feedback)
 from twin_profile import SML_DUMP_SCRIPT  # noqa: E402
 from twin_tables import TwinError, paths  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
@@ -175,13 +176,22 @@ def pair_counts(stored: set[tuple[str, str]], discovered: set[tuple[str, str]],
             "stored_not_in_jmri": names(stored - runtime), "in_jmri_not_stored": names(runtime - stored)}
 
 
-def clear_state(pair: Pair, block_sensors: list[str], turnouts: list[str]) -> tuple[dict[str, int], dict[str, int]]:
-    """Every block sensor inactive and every turnout closed, then the pair's required states on top."""
+def _set(points: dict[str, int], name: str, state: int, shared: Mapping[str, tuple[str, ...]]) -> None:
+    """Set a turnout and every turnout that shares its feedback sensors (``run_twin.shared_feedback``)."""
+    for n in (name, *shared.get(name, ())):
+        points[n] = state
+
+
+def clear_state(pair: Pair, block_sensors: list[str], turnouts: list[str],
+                shared: Mapping[str, tuple[str, ...]] | None = None) -> tuple[dict[str, int], dict[str, int]]:
+    """Every block sensor inactive and every turnout closed, then the pair's required states on top; a turnout
+    that shares a route turnout's feedback sensors takes the route turnout's state."""
     sensors = dict.fromkeys(block_sensors, INACTIVE)
     sensors.update({b.sensor: b.state for b in pair.blocks if b.sensor})   # Block OCCUPIED/UNOCCUPIED = 2/4
     sensors.update({s.system: s.state for s in pair.sensors})
     points = dict.fromkeys(turnouts, CLOSED)
-    points.update({t.system: t.state for t in pair.turnouts})
+    for t in pair.turnouts:
+        _set(points, t.system, t.state, shared or {})
     return sensors, points
 
 
@@ -189,8 +199,9 @@ def _lines(other: Pair, points: dict[str, int]) -> bool:
     return all(points.get(t.system) == t.state for t in other.turnouts)
 
 
-def plan_cases(pairs: list[Pair], block_sensors: list[str], turnouts: list[str]) -> list[Case]:
-    """The cases of every pair, in run order (see the module text)."""
+def plan_cases(pairs: list[Pair], block_sensors: list[str], turnouts: list[str],
+               shared: Mapping[str, tuple[str, ...]] | None = None) -> list[Case]:
+    """The cases of every pair, in run order (see the module text). ``shared``: ``run_twin.shared_feedback``."""
     by_source: dict[str, list[Pair]] = {}
     for p in pairs:
         by_source.setdefault(p.source, []).append(p)
@@ -200,7 +211,7 @@ def plan_cases(pairs: list[Pair], block_sensors: list[str], turnouts: list[str])
             cases.append(Case(pair, "resolve", "skip" if not pair.problems else "proceed", {}, {},
                               note="; ".join(pair.problems) or "pair disabled"))
             continue
-        sensors, points = clear_state(pair, block_sensors, turnouts)
+        sensors, points = clear_state(pair, block_sensors, turnouts, shared)
         cases.append(Case(pair, "clear", "proceed", sensors, points))
         for block in pair.blocks:
             if block.state != INACTIVE or block.sensor is None:
@@ -208,7 +219,8 @@ def plan_cases(pairs: list[Pair], block_sensors: list[str], turnouts: list[str])
             cases.append(Case(pair, "occupied", "stop", {**sensors, block.sensor: ACTIVE}, points, block=block.name))
         others = [o for o in by_source[pair.source] if o is not pair]
         for t in pair.turnouts:
-            flipped = {**points, t.system: THROWN if t.state == CLOSED else CLOSED}
+            flipped = dict(points)
+            _set(flipped, t.system, THROWN if t.state == CLOSED else CLOSED, shared or {})
             lined = [o.dest for o in others if _lines(o, flipped)]
             if not lined:
                 cases.append(Case(pair, "conflict", "stop", sensors, flipped, turnout=t.name))
@@ -323,7 +335,8 @@ def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
         t0 = time.monotonic()
         pairs = read_dump(s.twin.profile, s.proc, args.timeout)
         dump_s = round(time.monotonic() - t0, 1)
-        cases = plan_cases(select(pairs, args.only, args.limit), block_sensors, sorted(feedback))
+        cases = plan_cases(select(pairs, args.only, args.limit), block_sensors, sorted(feedback),
+                           shared_feedback(feedback))
         t1 = time.monotonic()
         results = run_cases(s.client, setter, cases, args.wait, args.hold)
         cases_s = round(time.monotonic() - t1, 1)

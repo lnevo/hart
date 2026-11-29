@@ -225,5 +225,33 @@ class InputsTest(unittest.TestCase):
             twin_profile.check_profile(twin)
 
 
+class SharedFeedbackTest(unittest.TestCase):
+    """Two turnouts on one feedback pair (``DCC Switch 3`` and ``Switch 3`` in the tables) are one set of points."""
+
+    FB = {"IT:DCC3": run_twin.Feedback("IS:FB3R", "IS:FB3N"), "IT:SW3": run_twin.Feedback("IS:FB3R", "IS:FB3N"),
+          "IT:SW5": run_twin.Feedback("IS:FB5R", "IS:FB5N"), "IT:SW7": None}
+
+    def test_the_twin_of_a_route_turnout_follows_it_so_the_feedback_posts_agree(self) -> None:
+        shared = run_twin.shared_feedback(self.FB)
+        self.assertEqual(shared, {"IT:DCC3": ("IT:SW3",), "IT:SW3": ("IT:DCC3",)})
+        pair = scenarios.Pair("Mast A", "IF$A", "Mast B", True, (),
+                              (scenarios.Item("Switch 3", "IT:SW3", THROWN, False),), (), (), ())
+        _, points = scenarios.clear_state(pair, [], sorted(self.FB), shared)
+        self.assertEqual(points, {"IT:DCC3": THROWN, "IT:SW3": THROWN, "IT:SW5": CLOSED, "IT:SW7": CLOSED})
+        client = mock.Mock()
+        run_twin.DeviceSetter(client, self.FB).apply({}, points)
+        posted = {}
+        for c in client.request.call_args_list:
+            posted[c.args[1]] = c.kwargs["state"]
+        self.assertEqual((posted["IS:FB3R"], posted["IS:FB3N"]), (ACTIVE, INACTIVE))  # Switch 3 known THROWN
+
+    def test_a_conflict_flips_the_twin_too(self) -> None:
+        shared = run_twin.shared_feedback(self.FB)
+        pair = scenarios.Pair("Mast A", "IF$A", "Mast B", True, (),
+                              (scenarios.Item("Switch 3", "IT:SW3", THROWN, False),), (), (), ())
+        conflict = [c for c in scenarios.plan_cases([pair], [], sorted(self.FB), shared) if c.kind == "conflict"]
+        self.assertEqual((conflict[0].turnouts["IT:SW3"], conflict[0].turnouts["IT:DCC3"]), (CLOSED, CLOSED))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -84,17 +84,31 @@ def system_name(tables: ET.Element, tag: str, name: str) -> str:
 
 
 class JsonClient:
-    """A JMRI JSON socket client: one object per message, replies read back by type and name."""
+    """A JMRI JSON socket client: one connection per request, the reply matched by the request's ``id``.
+
+    JMRI 5.16's JSON socket server pushes an update for every bean a connection has named (the listener
+    ``JsonNamedBeanSocketService`` adds after its reply) from whichever thread changed the bean, and
+    ``JmriConnection.sendMessage`` writes a socket message with ``DataOutputStream.writeBytes`` and no lock, so a
+    push can land in the middle of a reply and leave text that never parses. ``JsonServer.handleClient`` also reads
+    each message with a fresh Jackson ``readTree``, which drops a second message that arrives in the same read.
+    A connection that sends one request and closes after its reply gets no pushes (closing removes the listeners),
+    and a positive root ``id``, which JMRI echoes, tells the reply from JMRI's opening ``hello``."""
 
     def __init__(self, port: int, timeout: float) -> None:
-        self.sock = socket.create_connection((HOST, port), timeout=timeout)
+        self.port, self.timeout = port, timeout
+        self._connect().close()           # an OSError here: the server is not up yet
+        self.sock: Any = None
         self.buf = ""
         self.decoder = json.JSONDecoder()
         self.utf8 = codecs.getincrementaldecoder("utf-8")()  # a character split across two recv chunks
         self.skipped: list[str] = []      # replies that did not answer the request waited on, for the error text
+        self.last_id = 0
+
+    def _connect(self) -> Any:
+        return socket.create_connection((HOST, self.port), timeout=self.timeout)
 
     def close(self) -> None:
-        self.sock.close()
+        """Nothing stays open between requests."""
 
     def _next(self, deadline: float, what: str = "a request") -> Any:
         while True:
@@ -108,7 +122,7 @@ class JsonClient:
                     pass
             if time.monotonic() > deadline:
                 raise TwinError(f"no reply from the JMRI JSON server in time to {what} (last other replies: "
-                                f"{', '.join(self.skipped[-5:]) or 'none'})")
+                                f"{', '.join(self.skipped[-5:]) or 'none'}; unparsed: {text[:160]!r})")
             try:
                 chunk = self.sock.recv(65536)
             except TimeoutError:  # the socket's own timeout is one quiet spell; the caller's deadline decides
@@ -118,15 +132,24 @@ class JsonClient:
             self.buf += self.utf8.decode(chunk)
 
     def request(self, kind: str, name: str, method: str = "get", wait: float = 10.0, **data: Any) -> dict[str, Any]:
-        message = {"type": kind, "method": method, "data": {"name": name, **data}}
-        self.sock.sendall((json.dumps(message) + "\n").encode("utf-8"))
-        deadline = time.monotonic() + wait
+        self.last_id += 1
+        rid = self.last_id
+        message = {"type": kind, "method": method, "id": rid, "data": {"name": name, **data}}
+        self.sock, self.buf = self._connect(), ""
+        self.utf8.reset()
+        try:
+            self.sock.sendall((json.dumps(message) + "\n").encode("utf-8"))
+            return self._reply(rid, kind, name, method, time.monotonic() + wait)
+        finally:
+            self.sock.close()
+
+    def _reply(self, rid: int, kind: str, name: str, method: str, deadline: float) -> dict[str, Any]:
         while True:
             reply = self._next(deadline, f"{method} {kind} {name!r}")
             for item in reply if isinstance(reply, list) else [reply]:
-                if item.get("type") == "error":
+                if item.get("type") == "error" and item.get("id") in (None, rid):
                     raise TwinError(f"JMRI JSON error for {method} {kind} {name!r}: {item.get('data')}")
-                if item.get("type") == kind and item.get("data", {}).get("name") == name:
+                if item.get("id") == rid and item.get("type") == kind and item.get("data", {}).get("name") == name:
                     return dict(item["data"])
                 self.skipped.append(f"{item.get('type')} {item.get('data', {}).get('name')!r}"[:80])
                 del self.skipped[:-20]
@@ -320,6 +343,18 @@ def turnout_feedback(tables: ET.Element, names: Names) -> dict[str, Feedback | N
             raise TwinError(f"turnout {system}: feedback {mode} inverted={bean.get('inverted')} "
                             "is not one the twin sets")
     return out
+
+
+def shared_feedback(feedback: Mapping[str, Feedback | None]) -> dict[str, tuple[str, ...]]:
+    """Each turnout whose feedback sensors another turnout also uses, and those other turnouts. Two names on one
+    sensor pair (``DCC Switch 3`` and ``Switch 3``) are one set of points, so the twin sets them together: set
+    apart, the second one's feedback posts overwrite the first's and its known state no longer follows its command."""
+    by_pair: dict[Feedback, list[str]] = {}
+    for name, fb in feedback.items():
+        if fb is not None:
+            by_pair.setdefault(fb, []).append(name)
+    return {name: tuple(n for n in names if n != name) for names in by_pair.values() if len(names) > 1
+            for name in names}
 
 
 class DeviceSetter:
