@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import dataclasses
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -92,10 +93,11 @@ class RosterEntry(TypedDict):
 
 
 def read_locos() -> list[LocoRow]:
+    """The rows of locos.csv as text, through hartlib.operations.read_locos; [] when there is no file."""
     if not LOCOS.is_file():
         return []
-    with LOCOS.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
+    from hartlib import operations   # here: every caller has hartlib on sys.path by now, and car_paths must come last
+    return [dataclasses.asdict(loco) for loco in operations.read_locos(LOCOS).values()]
 
 
 def write_table(path: Path, columns: list[str], rows: list[LocoRow]) -> None:
@@ -106,10 +108,11 @@ def write_table(path: Path, columns: list[str], rows: list[LocoRow]) -> None:
 
 
 def read_queue() -> list[LocoRow]:
+    """The rows of loco_queue.csv as text, through hartlib.operations.read_loco_queue; [] when there is no file."""
     if not LOCO_QUEUE.is_file():
         return []
-    with LOCO_QUEUE.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
+    from hartlib import operations
+    return [operations.queue_row(q, QUEUE_COLUMNS) for q in operations.read_loco_queue(LOCO_QUEUE).values()]
 
 
 def loco_roster_id(road: str, number: str) -> str:

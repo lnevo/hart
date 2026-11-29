@@ -17,19 +17,26 @@ serves it and its operating note. Everything else the spot sheet and the operato
 An industry's locations are the ones whose STS remarks are its sts_name (industries.csv), off the Staging tracks. The commodity names are
 STS's own (description), from the snapshot's commodities.json, since STS's commodities have no master in the repo.
 
-TODO(R7a, #1484): read sts_locations.csv and sts_shipments.csv through hartlib.operations once its readers merge.
-Standard library only: crew_master imports this module, and hartlib.map_revision imports crew_master.
+The masters come through hartlib.operations, but spot_assignments.csv, which has no hartlib reader yet. Standard
+library and hartlib only: crew_master imports this module, and hartlib.map_revision imports crew_master; importing it
+puts tools/hartlib/src on sys.path when no hartlib is importable.
 """
 from __future__ import annotations
 
 import csv
+import dataclasses
+import importlib.util
 import json
 import re
+import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
 REPO = Path(__file__).resolve().parents[3]
+if importlib.util.find_spec("hartlib") is None:
+    sys.path.insert(0, str(REPO / "tools/hartlib/src"))
+from hartlib import operations  # noqa: E402
 DATA = REPO / "ops/hart-ops/data"
 INDUSTRIES = DATA / "industries.csv"
 LOCATIONS = DATA / "sts_locations.csv"
@@ -64,13 +71,16 @@ def _read(path: Path) -> list[dict[str, str]]:
 
 @lru_cache(maxsize=None)
 def _tables() -> tuple:
-    return (_read(INDUSTRIES), _read(LOCATIONS), _read(SHIPMENTS), _read(SPOTS), _read(USAGES),
-            _read(HISTORY), json.loads(COMMODITIES.read_text(encoding="utf-8")))
+    return (operations.read_industry_sheet(INDUSTRIES),
+            [dataclasses.asdict(r) for r in operations.read_sts_locations(LOCATIONS).values()],
+            [dataclasses.asdict(r) for r in operations.read_sts_shipments(SHIPMENTS).values()],
+            _read(SPOTS), operations.read_spot_usages(USAGES), operations.read_industry_history(HISTORY, INDUSTRIES),
+            json.loads(COMMODITIES.read_text(encoding="utf-8")))
 
 
-def _industry(industry_id: str) -> dict[str, str]:
+def _industry(industry_id: str) -> operations.IndustrySheet:
     for row in _tables()[0]:
-        if row["industry_id"] == industry_id:
+        if row.industry_id == industry_id:
             return row
     raise FactsError(f"{INDUSTRIES.name}: no industry {industry_id!r}")
 
@@ -119,14 +129,14 @@ def car_types(cell: str) -> tuple[str, ...]:
 def locations(industry_id: str) -> list[dict[str, str]]:
     """The STS locations of the industry (remarks is its sts_name, on a track that is not a party station's
     Staging track: Kosmos Cement (Canton, OH) is a supplier of Kosmos Cement), in sts_locations.csv's order."""
-    name = _industry(industry_id)["sts_name"]
+    name = _industry(industry_id).sts_name
     return [r for r in _tables()[1] if r["remarks"] == name and r["track"] != "Staging"]
 
 
 def _usage_label(usage: str) -> str:
-    for row in _tables()[4]:
-        if row["usage"] == usage.lower():
-            return row["label"]
+    label = _tables()[4].get(usage.lower())
+    if label is not None:
+        return label
     raise FactsError(f"{USAGES.name}: no label for the usage {usage!r}")
 
 
@@ -206,7 +216,7 @@ def traffic(industry_id: str) -> str:
 def parties(station: str) -> tuple[list[str], list[str]]:
     """(suppliers, customers) of the island industries at one STS station, as STS prints them, sorted by name."""
     locs = {r["code"]: r for r in _tables()[1]}
-    island = {loc["code"] for row in _tables()[0] for loc in locations(row["industry_id"])}
+    island = {loc["code"] for row in _tables()[0] for loc in locations(row.industry_id)}
     if not any(r["station_name"] == station for r in locs.values()):
         raise FactsError(f"{LOCATIONS.name}: no location at the station {station!r}")
 
@@ -220,5 +230,4 @@ def parties(station: str) -> tuple[list[str], list[str]]:
 def history(industry_id: str) -> list[str]:
     """The texts of the industry's verified history rows, in line order."""
     _industry(industry_id)
-    rows = [r for r in _tables()[5] if r["industry_id"] == industry_id and r["verified"] == "yes"]
-    return [r["text"] for r in sorted(rows, key=lambda r: int(r["line"]))]
+    return [r.text for r in _tables()[5].get(industry_id, []) if r.verified == "yes"]

@@ -7,7 +7,6 @@ cropped_image), sticker-sheet layout (9 cards per page), and writes a single rev
 
 from __future__ import annotations
 
-import csv
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple, TypedDict
@@ -158,14 +157,13 @@ def load_cards() -> list[CardEntry]:
     roster = load_roster()
     _, engine_by_key = load_engine_roster()
     cards: list[CardEntry] = []
-    with METADATA_CSV.open(newline="") as f:
-        for row in csv.DictReader(f):
-            if row.get("source_image", "") in EXCLUDE_FROM_DOC:
-                continue
-            if not row.get("source_image", "").strip():
-                continue  # No photo yet; cars.py queues these cards.
-            record, image = row_to_card(row, roster, engine_by_key)
-            cards.append(CardEntry(record, image, row))
+    for row in operations.read_car_rows(METADATA_CSV):
+        if row.get("source_image", "") in EXCLUDE_FROM_DOC:
+            continue
+        if not row.get("source_image", "").strip():
+            continue  # No photo yet; cars.py queues these cards.
+        record, image = row_to_card(row, roster, engine_by_key)
+        cards.append(CardEntry(record, image, row))
     return cards
 
 

@@ -21,6 +21,7 @@ Pi's, and phase 2 of ADR-039 reconciles them.
 from __future__ import annotations
 
 import csv
+import dataclasses
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -49,8 +50,7 @@ def rel(path: Path) -> str:
 
 
 def read_master(path: Path = MASTER) -> list[dict]:
-    with path.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
+    return [dataclasses.asdict(loco) for loco in operations.read_locos(path).values()]
 
 
 def roster_ids(path: Path) -> list[str]:
@@ -95,7 +95,7 @@ def main() -> int:
     try:
         rows = read_master()
         found = gaps(rows, {rel(p): roster_ids(p) for p in ROSTERS}, {rel(TRAINS): train_engines()})
-    except (OSError, ET.ParseError, KeyError) as exc:
+    except (OSError, ET.ParseError, KeyError, operations.OpsDataError) as exc:
         print(f"FAIL     check_locos: a file it reads is missing or unreadable: {exc}")
         return 1
     failed = reported = 0

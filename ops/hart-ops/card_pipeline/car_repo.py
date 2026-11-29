@@ -21,6 +21,7 @@ os.environ.setdefault("HART_CAR_CARDS_ROOT", str(HART_ROOT / "ops/car-cards"))
 
 from car_paths import DATA, ROOT, CardPipelineError  # noqa: E402
 from car_records import CarMerge, CarRow, MergeOutcome, QueueItem  # noqa: E402
+from hartlib import operations  # noqa: E402  (car_paths put it on sys.path)
 
 METADATA = DATA / "image_metadata.csv"
 QUEUE = DATA / "car_queue.csv"
@@ -70,6 +71,9 @@ def today() -> str:
 
 
 def read_rows() -> tuple[list[CarRow], list[str]]:
+    """The car master's rows and header as the file gives them: write_rows writes them back, and the hartlib reader
+    strips cells (some ocr_text cells end in a space). hartlib.operations.read_cars' rules hold first."""
+    operations.read_cars(METADATA)
     with METADATA.open(newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh)
         return cast("list[CarRow]", list(reader)), list(reader.fieldnames or [])
@@ -85,10 +89,10 @@ def write_rows(rows: list[CarRow], columns: list[str]) -> None:
 
 
 def read_queue() -> list[QueueItem]:
+    """car_queue.csv's rows as text, through hartlib.operations.read_car_queue; [] when there is no file."""
     if not QUEUE.is_file():
         return []
-    with QUEUE.open(newline="", encoding="utf-8") as fh:
-        return cast("list[QueueItem]", list(csv.DictReader(fh)))
+    return cast("list[QueueItem]", [operations.queue_row(q, QUEUE_COLUMNS) for q in operations.read_car_queue(QUEUE)])
 
 
 def write_queue(queue: list[QueueItem]) -> None:

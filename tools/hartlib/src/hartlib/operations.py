@@ -30,7 +30,9 @@ image_metadata.csv (read_cars; road_mismatches checks roster_road against roads.
 and loco_queue.csv (read_car_queue, read_loco_queue: what each step was done on, and what is open), and the four STS
 masters (read_sts_stations, read_sts_locations, read_sts_shipments, read_sts_jobs; read_sts_masters reads them
 together and checks the codes they share). The .columns.csv beside each file is its contract: the column lists here
-follow it, and its required columns are the ones a reader stops on when blank.
+follow it, and its required columns are the ones a reader stops on when blank. The loco master locos.csv (read_locos)
+keeps its cells as text, and read_car_rows and queue_row give the car master and a queue row as text, for the card
+pipeline scripts that edit a master and write it back.
 """
 from __future__ import annotations
 
@@ -106,10 +108,11 @@ class Roads:
     engine_aliases: dict[str, str] = field(default_factory=dict)   # spelling -> code (engine_lookup)
 
 
-def _rows(path: Path, required: list[str]) -> list[tuple[int, dict[str, str]]]:
+def _rows(path: Path, required: list[str], optional: tuple[str, ...] = ()) -> list[tuple[int, dict[str, str]]]:
+    """(line, row) of a CSV: the `required` columns, then `optional` and notes ("" when the header has none)."""
     from .railroad_facts import FactsError, read_rows   # here, so reading a roster loads no layout modules
     try:
-        return read_rows(path, required, optional=["notes"])
+        return read_rows(path, required, optional=[*optional, "notes"])
     except FactsError as exc:
         raise OpsDataError(str(exc)) from exc
 
@@ -161,6 +164,7 @@ INDUSTRY_NOTES = HART_OPS_DATA / "industry_notes.csv"
 INDUSTRY_HISTORY = HART_OPS_DATA / "industry_history.csv"
 HISTORY_VERIFIED = ("yes", "sts only", "unverified")
 SPOT_USAGES = HART_OPS_DATA / "spot_usages.csv"
+INDUSTRY_NAMES = ("name", "public_name", "slug", "blurb")
 
 
 @dataclass(frozen=True)
@@ -172,6 +176,10 @@ class IndustrySheet:
     waybill_order: int | None   # its place in the waybill decks; None: no waybills (Shenango)
     logo: str             # a file in ops/hart-ops/operator_logos/
     logo_width: float     # the logo's width on the page, in inches
+    name: str = ""        # the company name every output that need not match STS prints
+    public_name: str = "" # the name the website shows
+    slug: str = ""        # the anchor of its spot sheet on the site (crew/industries/#slug)
+    blurb: str = ""       # the short public description
 
 
 def _whole(path: Path, line: int, col: str, cell: str) -> int:
@@ -181,11 +189,11 @@ def _whole(path: Path, line: int, col: str, cell: str) -> int:
 
 
 def read_industry_sheet(path: Path = INDUSTRIES) -> list[IndustrySheet]:
-    """The operator sheet columns of industries.csv, in file order. Stops on a repeated industry_id or sts_name or a
-    bad number."""
+    """The operator sheet columns of industries.csv, in file order, with its names (name, public_name, slug, blurb:
+    "" when the header has none). Stops on a repeated industry_id or sts_name or a bad number."""
     out: list[IndustrySheet] = []
     cols = ["industry_id", "sts_name", "sheet_order", "waybill_order", "logo", "logo_width"]
-    for line, row in _rows(path, cols):
+    for line, row in _rows(path, cols, INDUSTRY_NAMES):
         if not row["industry_id"] or not row["sts_name"] or not row["logo"]:
             raise OpsDataError(f"{path}:{line}: industry_id, sts_name and logo are needed")
         if any(r.industry_id == row["industry_id"] or r.sts_name == row["sts_name"] for r in out):
@@ -198,7 +206,7 @@ def read_industry_sheet(path: Path = INDUSTRIES) -> list[IndustrySheet]:
         out.append(IndustrySheet(row["industry_id"], row["sts_name"],
                                  _whole(path, line, "sheet_order", row["sheet_order"]),
                                  _whole(path, line, "waybill_order", waybill) if waybill else None,
-                                 row["logo"], width))
+                                 row["logo"], width, *(row[c] for c in INDUSTRY_NAMES)))
     return out
 
 
@@ -276,6 +284,7 @@ def read_spot_usages(path: Path = SPOT_USAGES) -> dict[str, str]:
 
 TRAINS_CSV = HART_OPS_DATA / "trains.csv"
 TRAIN_COLUMNS = ["train_symbol", "train_name", "road_name", "card_number", "on_desks"]
+TRAIN_MORE = ("engine", "font", "runs_job", "opspro_name")   # "" when the header has none, unless a caller needs them
 
 
 @dataclass(frozen=True)
@@ -286,14 +295,21 @@ class Train:
     road: str             # road_name, the railroad that runs it (CSX, POHC, PRC, HART)
     card_number: str      # the number its train card shows; empty: it has no card of its own
     on_desks: bool
+    engine: str = ""      # the lead engine's locos.csv roster_id (PRC 4678); "" for none
+    font: str = ""        # the CATS label font: East, West or FONT_TRAIN
+    runs_job: str = ""    # true or false, as CATS writes it
+    opspro_name: str = "" # the Operations Pro name when it is not the symbol
+    notes: str = ""
 
 
-def read_trains(path: Path = TRAINS_CSV) -> dict[str, Train]:
+def read_trains(path: Path = TRAINS_CSV, need: tuple[str, ...] = ()) -> dict[str, Train]:
     """{train_symbol: Train} of trains.csv in file order. Stops on an empty or repeated symbol, an on_desks that is not
-    yes or no, a train on the desks with no road_name, and a card_number given to two trains."""
+    yes or no, a train on the desks with no road_name, and a card_number given to two trains. `need`: the columns of
+    TRAIN_MORE the caller needs, which the header must then hold."""
     out: dict[str, Train] = {}
     cards: dict[str, str] = {}
-    for line, row in _rows(path, TRAIN_COLUMNS):
+    for line, row in _rows(path, TRAIN_COLUMNS + [c for c in TRAIN_MORE if c in need],
+                           tuple(c for c in TRAIN_MORE if c not in need)):
         symbol = row["train_symbol"]
         if not symbol:
             raise OpsDataError(f"{path}:{line}: train_symbol is empty")
@@ -306,7 +322,8 @@ def read_trains(path: Path = TRAINS_CSV) -> dict[str, Train]:
         card = row["card_number"]
         if card and cards.setdefault(card, symbol) != symbol:
             raise OpsDataError(f"{path}:{line}: card_number {card} is {cards[card]}'s too")
-        out[symbol] = Train(symbol, row["train_name"], row["road_name"], card, row["on_desks"] == "yes")
+        out[symbol] = Train(symbol, row["train_name"], row["road_name"], card, row["on_desks"] == "yes",
+                            *(row[c] for c in (*TRAIN_MORE, "notes")))
     return out
 
 
@@ -415,6 +432,13 @@ def read_cars(path: Path = CARS_CSV) -> list[Car]:
     return out
 
 
+def read_car_rows(path: Path = CARS_CSV) -> list[dict[str, str]]:
+    """The rows of image_metadata.csv as text ({column of CAR_COLUMNS: its cell, stripped}), in file order, for a
+    caller that edits rows and writes the file back; read_cars' rules hold (it stops where read_cars does)."""
+    read_cars(path)
+    return [{c: row[c] for c in CAR_COLUMNS} for _, row in _rows(path, CAR_COLUMNS)]
+
+
 def marks_road(roads: Roads, marks: str) -> str:
     """roads.csv's road code for reporting marks as painted: the road whose marks they are, a road code itself, or the
     road whose car_spellings hold them (in capitals); "" for none."""
@@ -499,6 +523,55 @@ def read_loco_queue(path: Path = LOCO_QUEUE) -> dict[str, QueueItem]:
         if item.roster_id in out:
             raise OpsDataError(f"{path}:{item.line}: {item.roster_id} is on line {out[item.roster_id].line} too")
         out[item.roster_id] = item
+    return out
+
+
+def queue_row(item: QueueItem, cols: list[str]) -> dict[str, str]:
+    """A queue row as text again, {column of `cols`: its cell} (CAR_QUEUE_COLUMNS or LOCO_QUEUE_COLUMNS), for a caller
+    that edits the queue and writes it back."""
+    cells = {"roster_id": item.roster_id, "reason": item.reason, "queued": item.queued, **item.steps}
+    return {c: cells[c] for c in cols}
+
+
+# ---------------------------------------------------------------- the loco master
+
+LOCOS_CSV = HART_OPS_DATA / "locos.csv"
+# locos.columns.csv's columns in its order; test_ops_masters holds the list to it.
+LOCO_COLUMNS = ["roster_id", "road_name", "road_number", "dcc_address", "long_address", "mfg", "model", "loco_type",
+                "length_ft", "weight_tons", "hp", "decoder", "sound", "source_image", "notes"]
+
+
+@dataclass(frozen=True)
+class Loco:
+    """A row of the loco master locos.csv. Every cell stays text as the file gives it (NWR 06 keeps its zero, a
+    length of 59 stays 59): the card pipeline writes the rows back."""
+    roster_id: str        # road_name, a space, road_number (CSX 2121); tools/ops/check_locos.py checks the form
+    road_name: str
+    road_number: str
+    dcc_address: str      # whole, or ""
+    long_address: str     # yes, no or ""
+    mfg: str
+    model: str
+    loco_type: str        # Diesel, Steam or Electric
+    length_ft: str        # a number, or ""
+    weight_tons: str      # a number, or ""
+    hp: str               # whole, or ""
+    decoder: str
+    sound: str            # yes, no or ""
+    source_image: str
+    notes: str
+
+
+def read_locos(path: Path = LOCOS_CSV) -> dict[str, Loco]:
+    """{roster_id: Loco} of locos.csv in file order. Stops on a blank or repeated roster_id only: a new loco's row is
+    filled in over the intake, so its other cells are held by publish (ops/hart-ops/card_pipeline/locos.py) and by
+    check_data.py against locos.columns.csv, not here."""
+    out: dict[str, Loco] = {}
+    for line, row in _rows(path, LOCO_COLUMNS):
+        _needed(path, line, row, ["roster_id"])
+        if row["roster_id"] in out:
+            raise OpsDataError(f"{path}:{line}: roster_id {row['roster_id']} is listed twice")
+        out[row["roster_id"]] = Loco(**{c: row[c] for c in LOCO_COLUMNS})
     return out
 
 
