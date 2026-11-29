@@ -118,7 +118,7 @@ class Pending(NamedTuple):
 
 
 class VirtualFields(TypedDict):
-    """A virtual mast before it is lettered (virtual_masts)."""
+    """A virtual mast before it is named from its track (virtual_masts)."""
     level: int
     band: int
     node: str

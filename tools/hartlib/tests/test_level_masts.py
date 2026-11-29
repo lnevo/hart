@@ -128,7 +128,7 @@ class ReadTest(unittest.TestCase):
             self.stops(HEADER + MAST.replace(",west,", f",{bad},"),
                        f"m.csv line 2: mast Mast 108LA: dir {bad!r} is not east or west")
         self.stops(HEADER + MAST + OTHER.replace("Mast 108LB", ""), "m.csv line 3: mast (none): the name '' is not "
-                   "Mast <number>[L|R][letter] or Mast <A|B><milepost number>")
+                   "Mast <number>[L|R][letter], Mast <A|B><milepost number> or Bumper <track>")
         self.stops(HEADER + MAST.replace("2,Mast", "4,Mast"), "m.csv line 2: mast Mast 108LA: level '4' is not one of 1, 2, 3")
         self.stops(HEADER + MAST + OTHER.replace("=Head 108LB", ""),
                    "m.csv line 3: mast Mast 108LB: heads 'IH:HART:C3:108LB' are not system=user pairs of its system "

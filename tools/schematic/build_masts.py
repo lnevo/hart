@@ -192,7 +192,7 @@ def _mast_row(r: MasterCells, idx: _Master, plan: Facts, bad: list[str]) -> Mast
     level, name, switch = r["level"], r["user_name"], r["switch"]
     where = f"{DEVICE_MAP.name}: level {level} mast {name}"
     if not level_masts.MAST_USER.fullmatch(name):
-        bad.append(f"{where}: the name is not Mast <number>[L|R][letter] or Mast <A|B><milepost number>")
+        bad.append(f"{where}: the name is not Mast <number>[L|R][letter], Mast <A|B><milepost number> or Bumper <track>")
         return None
     protects = railroad.device_list(r["protects"])
     row = _base_row(r, plan)

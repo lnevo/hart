@@ -536,9 +536,12 @@ def check_control_points(gen: Iterable[StagingMast], planned: MastPlan, cp_of: M
 
 
 def mast_number(name: str) -> int:
-    """The first number in a mast name (level_masts.MAST_USER gives every name one); RuleError on a name with none."""
+    """The first number in a mast name, 0 for a Bumper <track> name whose track has none (the callers' name
+    tie-break orders those); RuleError on any other name with no number."""
     m = re.search(r"\d+", name)
     if m is None:
+        if level_masts.BUMPER_USER.fullmatch(name):
+            return 0
         raise RuleError(f"mast {name!r} has no number")
     return int(m.group())
 

@@ -69,7 +69,7 @@ def owner_name(ident: str, generated: str, name: str) -> str | None:
     if not name or name == generated:
         return None
     if not level_masts.MAST_USER.fullmatch(name):
-        raise MapError(f"{devices.FIELD_FILE}: mast {ident} named {name!r}, not Mast <number>[L|R][letter]")
+        raise MapError(f"{devices.FIELD_FILE}: mast {ident} named {name!r}, not Mast <number>[L|R][letter] or Bumper <track>")
     return name
 
 

@@ -237,7 +237,7 @@ def row_problems(r: dict) -> str:
         return f"level {r['level']!r} is not one of {', '.join(map(str, LEVELS))}"
     level = int(r["level"])
     if not MAST_USER.fullmatch(r["mast"]):
-        return f"the name {r['mast']!r} is not Mast <number>[L|R][letter] or Mast <A|B><milepost number>"
+        return f"the name {r['mast']!r} is not Mast <number>[L|R][letter], Mast <A|B><milepost number> or Bumper <track>"
     if r["dir"] not in ("east", "west"):
         return f"dir {r['dir']!r} is not east or west"
     if r["leg"] not in ("", *LEGS.values()):
