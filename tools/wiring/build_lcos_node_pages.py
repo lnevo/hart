@@ -298,7 +298,8 @@ def check_head(mast: dict[str, str], head: Head, wired: dict | None) -> None:
     without its R, Y and G lamps."""
     mtype = mast_type(mast)
     if mtype not in APPEARANCE:
-        raise PageError(f"{mast['mast']}: mast type {mtype or '(none)'!r} in {mast['system_name']!r} is not one of "
+        shown = repr(mtype) if mtype else "(none)"
+        raise PageError(f"{mast['mast']}: mast type {shown} in {mast['system_name']!r} is not one of "
                         f"{', '.join(sorted(APPEARANCE))}")
     count = len(APPEARANCE[mtype]["Stop"])
     if head.lamp >= count:
@@ -355,7 +356,7 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
     out += ["", "**Aspects this head lights, and Stop**", "",
             "| Aspect | This head | Port lit | JMRI: route and destination |", "|---|---|---|---|"]
     dests = data.sml.get(mast["mast"], [])
-    aspects: dict[str, tuple[str, ...]] = APPEARANCE.get(mtype, {})
+    aspects: dict[str, tuple[str, ...]] = APPEARANCE[mtype]       # check_head stopped on any other type
     for aspect in [a for a in aspects if a != "Stop"] + ["Stop"]:
         lamp = aspects[aspect][head.lamp]
         if lamp == "red" and aspect != "Stop":

@@ -69,6 +69,9 @@ class HeadCheck(unittest.TestCase):
         m = {**mast("Track Scale"), "system_name": "IF$shsm:basic:three-searchlight(IH1)"}
         with self.assertRaisesRegex(NS.PageError, r"^Mast X: mast type 'three-searchlight' in .* is not one of "):
             NS.check_head(m, NS.heads_of(m)[0], None)
+        m = {**mast("Track Scale"), "system_name": "IF$vsm:basic:one-low(IH1)"}      # no type: (none), unquoted
+        with self.assertRaisesRegex(NS.PageError, r"^Mast X: mast type \(none\) in 'IF\$vsm:basic:one-low\(IH1\)' is "):
+            NS.check_head(m, NS.heads_of(m)[0], None)
 
     def test_a_head_past_the_type_head_count_stops(self):
         m = mast("Track Scale", "IH1=Head X Top;IH2=Head X Bottom")

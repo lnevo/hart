@@ -292,7 +292,7 @@ def check_sh_list(name: str) -> set[str]:
 
 class DocsUnitTests(unittest.TestCase):
     """The unit tests docs_checks.sh runs: tools/ci/docs_unit_tests.py makes them from the stamp declarations of what
-    reads docs (tools/audit/check_stamps.py), so every declaration on docs is run or left out with a reason."""
+    reads docs (tools/audit/stamps_tables.py), so every declaration on docs is run or left out with a reason."""
 
     def test_the_real_list_runs_as_check_sh_names_its_tests(self) -> None:
         tests = docs_unit_tests.tests()

@@ -3,7 +3,7 @@
 
     python3 tools/ci/docs_unit_tests.py      one shell line per test file: its name, then its unittest command
 
-A unit test whose stamp declaration (tools/audit/check_stamps.py: BY_KIND, EXTRA, the manifest checks' fallback,
+A unit test whose stamp declaration (tools/audit/stamps_tables.py: BY_KIND, EXTRA, the manifest checks' fallback,
 RUNS_JOBS) covers a Markdown file under docs/, wiki/, .claude/skills/ or .claude/agents/ can break on a docs-only
 change, so the docs-only path runs it, unless LEFT_OUT says why not (a short list: whole suites that only partly read
 docs stay out). Its -k filter, when only one class reads docs, is check_stamps.DOCS_K's. A line is the stamp name with a hyphen

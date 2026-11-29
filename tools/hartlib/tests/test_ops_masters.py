@@ -74,7 +74,7 @@ class ColumnFileContract(Temp):
             for col in (r["column"] for r in sidecar(path) if r["required"] == "yes"):
                 with self.subTest(f"{path.name} {col}"):
                     row = first_row(path) | {col: ""}
-                    # the line is the record's last (read_rows): a job's description runs over several
+                    # the line is the record's first (read_rows): a job's description runs over several
                     with self.assertRaisesRegex(OpsDataError, rf"{path.name}:[0-9]+: .*{col}"):
                         read(self.write(path.name, cols, row))
 

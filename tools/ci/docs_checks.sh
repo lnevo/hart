@@ -4,7 +4,7 @@
 # they cannot drift. Each check runs, a failure does not stop the rest, and the exit is 1 when any failed.
 # The checks are the steps marked docs_only in the step manifest, tools/pipeline/checks.toml (ADR-037), each also in
 # check.sh's full run, then the unit tests that read Markdown docs or the wiki in the repo itself, listed by
-# tools/ci/docs_unit_tests.py from the stamp declarations (tools/audit/check_stamps.py) of what reads docs/ or wiki/:
+# tools/ci/docs_unit_tests.py from the stamp declarations (tools/audit/stamps_tables.py) of what reads docs/ or wiki/:
 # only the test or class that reads them, so a docs-only change cannot break them unseen. Both lists are made before
 # any check runs; one that does not load, or holds no line, stops here with exit 2 and runs nothing.
 # HOPS_PY is the Python for the public text check (tools/check.sh passes ops/hart-ops/.venv's, which has pypdf; CI

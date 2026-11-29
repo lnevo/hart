@@ -52,8 +52,8 @@ changes no key and no verdict. It warns, or with --audit-fails (check.sh in a CH
 fails the job, as does an audit that cannot run (STAMP AUDIT FAILED). The CHECK_AUDIT hook and audit-report above
 check the unit jobs' BY_KIND declarations instead.
 
-This file is the entry point, the CLI and the declarations (FILES lists it with its parts): stamps_cache.py holds the
-walk, the file-hash cache and the Checker, stamps_audit.py the audits; both are re-exported here.
+This file is the entry point and the CLI (FILES lists it with its parts): stamps_tables.py holds the declarations,
+stamps_cache.py the walk, the file-hash cache and the Checker, stamps_audit.py the audits; all are re-exported here.
 """
 from __future__ import annotations
 

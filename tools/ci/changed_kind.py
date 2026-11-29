@@ -28,7 +28,7 @@ repo-relative with "/" separators (git diff --name-only).
 
 Which checks read a data file comes from the declarations, never a list here: each check.sh job's step in
 tools/pipeline/checks.toml (inputs, quiet_inputs, outputs, programs; manifest.declarations), the unit jobs' stamp
-declarations in tools/audit/check_stamps.py (BY_KIND, EXTRA, RUNS_JOBS: check_stamps.declared), and the writers of
+declarations in tools/audit/stamps_tables.py (BY_KIND, EXTRA, RUNS_JOBS: check_stamps.declared), and the writers of
 each box of docs/pipeline-map/pipeline_map.json. A path those cannot settle is full, with the reason.
 
 With --git the paths are the branch against its merge base with --base, plus uncommitted and untracked files, read
@@ -58,7 +58,7 @@ ROOT_AGENTS = "AGENTS.md"
 # Generated from the repo and compared by tests that only the full run executes.
 GENERATED = ("docs/pipeline-map/",)
 # The folders under .claude/ whose Markdown is docs: the skills and the subagents. The unit suites that read them
-# declare them (tools/audit/check_stamps.py AGENT_DOCS) and the docs path runs those (tools/ci/docs_unit_tests.py).
+# declare them (tools/audit/stamps_tables.py AGENT_DOCS) and the docs path runs those (tools/ci/docs_unit_tests.py).
 # Every other file under .claude/ (hooks, settings, commands) is code or agent rules.
 CLAUDE_DOCS = (".claude/skills/", ".claude/agents/")
 # Code, for the light rule: the suffixes of programs, configuration and JMRI or CATS files, and the folders whose every
