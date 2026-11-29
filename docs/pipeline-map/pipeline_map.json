@@ -3856,7 +3856,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "wiring",
-   "desc": "Signal twin: writes a scratch JMRI profile with no connection, only the twin copy and the JSON server at startup; check_profile refuses anything else.",
+   "desc": "Signal twin: writes a scratch JMRI profile with no connection, only the twin copy, the twin's own read-only Jython scripts and the JSON server at startup; check_profile refuses anything else.",
    "path": "tools/signal_twin/twin_profile.py"
   },
   {
@@ -3865,8 +3865,26 @@
    "kind": "generator",
    "status": "live",
    "domain": "wiring",
-   "desc": "Signal twin: checks the copy, the profile and the operating flag, runs JmriFaceless on them, occupies one block and reads one mast over JSON on loopback, stops JMRI by its process group; writes result.json to its scratch folder.",
+   "desc": "Signal twin: checks the copy, the profile and the operating flag, runs JmriFaceless on them, occupies one block and reads one mast over JSON on loopback, stops JMRI by its process group; writes result.json to its scratch folder. Its TwinSession, DeviceSetter and await_aspect keep one JMRI up for many cases.",
    "path": "tools/signal_twin/run_twin.py"
+  },
+  {
+   "id": "tools/signal_twin/jython/sml_dump.py",
+   "label": "sml_dump.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "Signal twin (Jython in the twin JMRI): once layout-block routing settles, writes every Signal Mast Logic pair with the blocks, turnouts, sensors and masts JMRI resolved and their required states to sml_dump.json in the twin profile. Reads only.",
+   "path": "tools/signal_twin/jython/sml_dump.py"
+  },
+  {
+   "id": "tools/signal_twin/scenarios.py",
+   "label": "scenarios.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "Signal twin scenarios: with one twin JMRI, for every SML pair sets the route and clear blocks (expects a Basic aspect that is not Stop), occupies each protected block and sets one turnout against the route (expects Stop); writes scenarios.json and scenarios.txt to its scratch folder.",
+   "path": "tools/signal_twin/scenarios.py"
   },
   {
    "id": "tools/mqtt/clear_mqtt_cmd_sensor_retain.py",
@@ -15678,6 +15696,21 @@
    "from": "tools/signal_twin/twin_profile.py",
    "to": "tools/signal_twin/run_twin.py",
    "label": "twin profile"
+  },
+  {
+   "from": "tools/signal_twin/run_twin.py",
+   "to": "tools/signal_twin/scenarios.py",
+   "label": "twin session"
+  },
+  {
+   "from": "tools/signal_twin/jython/sml_dump.py",
+   "to": "tools/signal_twin/scenarios.py",
+   "label": "SML dump"
+  },
+  {
+   "from": "jmri/layouts/hart/data/schematic/discovered_sml.xml",
+   "to": "tools/signal_twin/scenarios.py",
+   "label": "discovered pairs"
   },
   {
    "from": ".claude/agents/archive-researcher.md",
