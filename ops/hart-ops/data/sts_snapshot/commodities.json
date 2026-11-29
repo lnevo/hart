@@ -1,0 +1,206 @@
+[
+  {
+    "id": 1,
+    "code": "ACTIVATEDCARBON",
+    "description": "Activated Carbon",
+    "remarks": ""
+  },
+  {
+    "id": 2,
+    "code": "AGGREGATE",
+    "description": "Aggregate",
+    "remarks": ""
+  },
+  {
+    "id": 3,
+    "code": "ARGON",
+    "description": "Process Chemicals",
+    "remarks": "HAZMAT: Class 2.2 Non-flammable gas; UN1006; Placard Non-Flammable Gas; 1 spacer from loco/caboose/passenger"
+  },
+  {
+    "id": 4,
+    "code": "CAUSTICSODA",
+    "description": "Process Chemicals",
+    "remarks": "HAZMAT: Class 8 Corrosive; UN1824; Placard Corrosive; Do not place adjacent to food or reefers"
+  },
+  {
+    "id": 5,
+    "code": "CEMENT",
+    "description": "Cement",
+    "remarks": ""
+  },
+  {
+    "id": 6,
+    "code": "COAL",
+    "description": "Coal",
+    "remarks": ""
+  },
+  {
+    "id": 7,
+    "code": "COKE",
+    "description": "Coke",
+    "remarks": ""
+  },
+  {
+    "id": 8,
+    "code": "ETHYLACRYLATE",
+    "description": "Process Chemicals",
+    "remarks": "HAZMAT: Class 3 Flammable liquid; UN1919; Placard Flammable; Do not hump; 1 spacer from loco/caboose/passenger"
+  },
+  {
+    "id": 9,
+    "code": "FLUORESCENTLAMPS",
+    "description": "Fluorescent Lamps",
+    "remarks": ""
+  },
+  {
+    "id": 10,
+    "code": "FLUORESCENTTUBES",
+    "description": "Fluorescent Tubes",
+    "remarks": ""
+  },
+  {
+    "id": 11,
+    "code": "FORGEDCOMPONENTS",
+    "description": "Forged Components",
+    "remarks": ""
+  },
+  {
+    "id": 12,
+    "code": "FROZENFOODS",
+    "description": "Frozen Foods",
+    "remarks": ""
+  },
+  {
+    "id": 13,
+    "code": "GENFREIGHT",
+    "description": "General Freight",
+    "remarks": ""
+  },
+  {
+    "id": 14,
+    "code": "HYDROCHLORICACID",
+    "description": "Process Chemicals",
+    "remarks": "HAZMAT: Class 8 Corrosive; UN1789; Placard Corrosive; Do not place adjacent to food or reefers"
+  },
+  {
+    "id": 15,
+    "code": "INDUSTRIALGASES",
+    "description": "Process Chemicals",
+    "remarks": "HAZMAT: Class 2.2 Non-flammable gas; UN2187; Placard Non-Flammable Gas; 1 spacer from loco/caboose/passenger"
+  },
+  {
+    "id": 16,
+    "code": "LPG",
+    "description": "LPG",
+    "remarks": ""
+  },
+  {
+    "id": 17,
+    "code": "MACHINEDPARTS",
+    "description": "General Freight",
+    "remarks": ""
+  },
+  {
+    "id": 18,
+    "code": "METHYLMETHACRYLATE",
+    "description": "Process Chemicals",
+    "remarks": "HAZMAT: Class 3 Flammable liquid; UN1247; Placard Flammable; Do not hump; 1 spacer from loco/caboose/passenger"
+  },
+  {
+    "id": 19,
+    "code": "PACKAGEDMEATS",
+    "description": "Packaged Meats",
+    "remarks": ""
+  },
+  {
+    "id": 20,
+    "code": "PHOSPHORCOMPOUNDS",
+    "description": "Process Chemicals",
+    "remarks": "HAZMAT: Class 4.1 Flammable solid; UN1381; Placard Flammable Solid; Do not hump; 2 spacers from occupied equipment"
+  },
+  {
+    "id": 21,
+    "code": "PHOSPHORICACID",
+    "description": "Process Chemicals",
+    "remarks": "HAZMAT: Class 8 Corrosive; UN1805; Placard Corrosive; Do not place adjacent to food or reefers"
+  },
+  {
+    "id": 22,
+    "code": "PLASTICPELLETS",
+    "description": "Plastic Pellets",
+    "remarks": ""
+  },
+  {
+    "id": 23,
+    "code": "PLASTICRESINS",
+    "description": "Plastic Resins",
+    "remarks": ""
+  },
+  {
+    "id": 24,
+    "code": "PROCCHEM",
+    "description": "Process Chemicals",
+    "remarks": "HAZMAT: See specific chemical commodity code for UN/placard and handling restrictions"
+  },
+  {
+    "id": 25,
+    "code": "RAILWAYSPRINGS",
+    "description": "General Freight",
+    "remarks": ""
+  },
+  {
+    "id": 26,
+    "code": "SCRAPSTEEL",
+    "description": "Scrap Steel",
+    "remarks": ""
+  },
+  {
+    "id": 27,
+    "code": "STAINLESSBAR",
+    "description": "Stainless Bar",
+    "remarks": ""
+  },
+  {
+    "id": 28,
+    "code": "STAINLESSSLAB",
+    "description": "Stainless Slab",
+    "remarks": ""
+  },
+  {
+    "id": 29,
+    "code": "STEEL",
+    "description": "Steel",
+    "remarks": ""
+  },
+  {
+    "id": 30,
+    "code": "STEELBILLETS",
+    "description": "Steel Billets",
+    "remarks": ""
+  },
+  {
+    "id": 31,
+    "code": "STEELCOILS",
+    "description": "General Freight",
+    "remarks": ""
+  },
+  {
+    "id": 32,
+    "code": "STEELPLATE",
+    "description": "Steel Plate",
+    "remarks": ""
+  },
+  {
+    "id": 33,
+    "code": "STYRENEMONOMER",
+    "description": "Process Chemicals",
+    "remarks": "HAZMAT: Class 3 Flammable liquid; UN2054; Placard Flammable; Do not hump; 1 spacer from loco/caboose/passenger"
+  },
+  {
+    "id": 34,
+    "code": "TINPLATE",
+    "description": "General Freight",
+    "remarks": ""
+  }
+]

@@ -1,0 +1,457 @@
+[
+  {
+    "id": 1,
+    "name": "D749",
+    "description": "Turn from Neville Island to McKeesport.\n\nDeparture Instructions:\n1. Retrieve power from engine terminal. Top off fuel and sand.\n2. Pickup train from West Yard with consist from previous shift.\n3. Interchange cars at South Yard following yardmaster instructions.\n4. Depart Neville Island. Wait for dispatcher clearance to cross the bridge.\n\nArrival Instructions:\n1. Return from McKeesport with inbound cars.\n2. Follow yardmaster instructions for arrival in West Yard or South Yard.\n3. Park engine in terminal.",
+    "steps": [
+      {
+        "step_number": 10,
+        "station": 8,
+        "pickup": true,
+        "setout": false,
+        "remarks": "South Yard — Pick up for Demmler Yard"
+      },
+      {
+        "step_number": 20,
+        "station": 8,
+        "pickup": true,
+        "setout": false,
+        "remarks": "South Yard — Pick up for Mckeesport-PA"
+      },
+      {
+        "step_number": 30,
+        "station": 8,
+        "pickup": false,
+        "setout": true,
+        "remarks": "South Yard — Set out at South Yard"
+      },
+      {
+        "step_number": 40,
+        "station": 10,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Demmler Yard — Pick up for Scully Yard"
+      },
+      {
+        "step_number": 50,
+        "station": 10,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Demmler Yard — Pick up for McKees Rocks-PA"
+      },
+      {
+        "step_number": 60,
+        "station": 10,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Demmler Yard — Pick up for Shenango Coke Works"
+      },
+      {
+        "step_number": 70,
+        "station": 10,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Demmler Yard — Pick up for Neville Island"
+      },
+      {
+        "step_number": 80,
+        "station": 10,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Demmler Yard — Pick up for South Yard"
+      },
+      {
+        "step_number": 90,
+        "station": 10,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Demmler Yard — Pick up for Demmler Yard; Set out at Demmler Yard"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "NVL",
+    "description": "POHC Neville Island Local\n\nDeliver inbound cars and interchange with CSX\n\n\nDURING SESSION:\n1. After D749 clears the bridge, run to South Yard with dispatcher clearance.\n2. Interchange cars at South Yard following yardmaster instructions.\n3. Work the local Neville Island industries and Shenango Coke Works.\n4. Return to South Yard; Perform final interchange following yardmaster instructions.\n5. Depart Neville Island. Wait for dispatcher clearance to cross the bridge.",
+    "steps": [
+      {
+        "step_number": 10,
+        "station": 9,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Scully Yard — Pick up for Scully Yard; Set out at Scully Yard"
+      },
+      {
+        "step_number": 100,
+        "station": 3,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Neville Island — Pick up for Neville Island; Set out at Neville Island"
+      },
+      {
+        "step_number": 110,
+        "station": 3,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Neville Island — Pick up for Mckeesport-PA"
+      },
+      {
+        "step_number": 120,
+        "station": 3,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Neville Island — Pick up for Demmler Yard"
+      },
+      {
+        "step_number": 130,
+        "station": 3,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Neville Island — Pick up for McKees Rocks-PA"
+      },
+      {
+        "step_number": 140,
+        "station": 3,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Neville Island — Pick up for South Yard"
+      },
+      {
+        "step_number": 150,
+        "station": 8,
+        "pickup": true,
+        "setout": false,
+        "remarks": "South Yard — Pick up for Scully Yard"
+      },
+      {
+        "step_number": 160,
+        "station": 8,
+        "pickup": true,
+        "setout": false,
+        "remarks": "South Yard — Pick up for McKees Rocks-PA"
+      },
+      {
+        "step_number": 170,
+        "station": 8,
+        "pickup": true,
+        "setout": false,
+        "remarks": "South Yard — Pick up for Neville Island"
+      },
+      {
+        "step_number": 180,
+        "station": 8,
+        "pickup": false,
+        "setout": true,
+        "remarks": "South Yard — Set out at South Yard"
+      },
+      {
+        "step_number": 20,
+        "station": 9,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Scully Yard — Pick up for Shenango Coke Works"
+      },
+      {
+        "step_number": 30,
+        "station": 9,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Scully Yard — Pick up for Neville Island"
+      },
+      {
+        "step_number": 40,
+        "station": 9,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Scully Yard — Pick up for Mckeesport-PA"
+      },
+      {
+        "step_number": 50,
+        "station": 9,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Scully Yard — Pick up for Demmler Yard"
+      },
+      {
+        "step_number": 60,
+        "station": 9,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Scully Yard — Pick up for South Yard"
+      },
+      {
+        "step_number": 70,
+        "station": 3,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Neville Island — Pick up for Scully Yard"
+      },
+      {
+        "step_number": 80,
+        "station": 3,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Neville Island — Pick up for Shenango Coke Works"
+      },
+      {
+        "step_number": 90,
+        "station": 12,
+        "pickup": false,
+        "setout": true,
+        "remarks": "Shenango Coke Works — Set out at Shenango Coke Works"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "name": "CK1",
+    "description": "Coke Transfer\n\n1. Calibrate track scale using the scale test car.\n2. Pick up cars to be reloaded at Shenango Coke Works\n1. Set out reloads and pick up outgoing coke cars from shipping tracks.\n2. Run to South Yard Scale located on the West Lead of South Yard.\n3. Weigh track string via CIM scale at a continuous, steady 4 MPH—keep cars fully stretched and do not apply brakes.\n4. Record the actual weight and reassign imbalanced cars to RELOAD car orders.   \n4. Set out all cars in South Yard to be classified.\n\nRefer to HART Railroad Scale Operating Instructions for calibration and usage details.",
+    "steps": [
+      {
+        "step_number": 10,
+        "station": 11,
+        "pickup": true,
+        "setout": true,
+        "remarks": "North Yard — Pick up for North Yard; Set out at North Yard"
+      },
+      {
+        "step_number": 100,
+        "station": 8,
+        "pickup": false,
+        "setout": true,
+        "remarks": "South Yard Scale — Weigh coke cars; assign outbound or reload orders"
+      },
+      {
+        "step_number": 110,
+        "station": 8,
+        "pickup": true,
+        "setout": false,
+        "remarks": "South Yard — Pick up reload coke for Shenango Coke Works (after scale weigh)"
+      },
+      {
+        "step_number": 150,
+        "station": 8,
+        "pickup": false,
+        "setout": true,
+        "remarks": "South Yard — Set out at South Yard"
+      },
+      {
+        "step_number": 20,
+        "station": 11,
+        "pickup": true,
+        "setout": false,
+        "remarks": "North Yard — Pick up for McKees Rocks-PA"
+      },
+      {
+        "step_number": 30,
+        "station": 11,
+        "pickup": true,
+        "setout": false,
+        "remarks": "North Yard — Pick up for Shenango Coke Works"
+      },
+      {
+        "step_number": 40,
+        "station": 11,
+        "pickup": true,
+        "setout": false,
+        "remarks": "North Yard — Pick up for South Yard"
+      },
+      {
+        "step_number": 50,
+        "station": 11,
+        "pickup": true,
+        "setout": false,
+        "remarks": "North Yard — Pick up for Mckeesport-PA"
+      },
+      {
+        "step_number": 60,
+        "station": 12,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Shenango Coke Works — Pick up for North Yard"
+      },
+      {
+        "step_number": 70,
+        "station": 12,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Shenango Coke Works — Pick up for McKees Rocks-PA"
+      },
+      {
+        "step_number": 80,
+        "station": 12,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Shenango Coke Works — Pick up for Shenango Coke Works; Set out at Shenango Coke Works"
+      },
+      {
+        "step_number": 90,
+        "station": 12,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Shenango Coke Works — Pick up for South Yard"
+      },
+      {
+        "step_number": 95,
+        "station": 12,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Shenango Coke Works — Pick up for Mckeesport-PA"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "name": "STG-SCULLY",
+    "description": "Scully Yard staging \n\nSwap cars between offline staging and online staging.",
+    "steps": [
+      {
+        "step_number": 10,
+        "station": 9,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Scully Yard — Pick up for McKees Rocks-PA"
+      },
+      {
+        "step_number": 100,
+        "station": 9,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Scully Yard — Pick up for Scully Yard; Set out at Scully Yard"
+      },
+      {
+        "step_number": 20,
+        "station": 15,
+        "pickup": false,
+        "setout": true,
+        "remarks": "McKees Rocks-PA — Set out at McKees Rocks-PA"
+      },
+      {
+        "step_number": 30,
+        "station": 15,
+        "pickup": true,
+        "setout": true,
+        "remarks": "McKees Rocks-PA — Pick up for McKees Rocks-PA; Set out at McKees Rocks-PA"
+      },
+      {
+        "step_number": 40,
+        "station": 15,
+        "pickup": true,
+        "setout": true,
+        "remarks": "McKees Rocks-PA — Pick up for Scully Yard; Set out at McKees Rocks-PA"
+      },
+      {
+        "step_number": 50,
+        "station": 15,
+        "pickup": true,
+        "setout": true,
+        "remarks": "McKees Rocks-PA — Pick up for Shenango Coke Works; Set out at McKees Rocks-PA"
+      },
+      {
+        "step_number": 60,
+        "station": 15,
+        "pickup": true,
+        "setout": true,
+        "remarks": "McKees Rocks-PA — Pick up for Neville Island; Set out at McKees Rocks-PA"
+      },
+      {
+        "step_number": 70,
+        "station": 15,
+        "pickup": true,
+        "setout": true,
+        "remarks": "McKees Rocks-PA — Pick up for Mckeesport-PA; Set out at McKees Rocks-PA"
+      },
+      {
+        "step_number": 80,
+        "station": 15,
+        "pickup": true,
+        "setout": true,
+        "remarks": "McKees Rocks-PA — Pick up for Demmler Yard; Set out at McKees Rocks-PA"
+      },
+      {
+        "step_number": 90,
+        "station": 15,
+        "pickup": true,
+        "setout": true,
+        "remarks": "McKees Rocks-PA — Pick up for South Yard; Set out at McKees Rocks-PA"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "name": "STG-DEMMLER",
+    "description": "Demmler Yard staging \n\nSwap cars between offline staging and online staging.",
+    "steps": [
+      {
+        "step_number": 10,
+        "station": 10,
+        "pickup": true,
+        "setout": false,
+        "remarks": "Demmler Yard — Pick up for Mckeesport-PA"
+      },
+      {
+        "step_number": 100,
+        "station": 10,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Demmler Yard — Pick up for Demmler Yard; Set out at Demmler Yard"
+      },
+      {
+        "step_number": 20,
+        "station": 14,
+        "pickup": false,
+        "setout": true,
+        "remarks": "Mckeesport-PA — Set out at Mckeesport-PA"
+      },
+      {
+        "step_number": 30,
+        "station": 14,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Mckeesport-PA — Pick up for Mckeesport-PA; Set out at Mckeesport-PA"
+      },
+      {
+        "step_number": 40,
+        "station": 14,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Mckeesport-PA — Pick up for Scully Yard; Set out at Mckeesport-PA"
+      },
+      {
+        "step_number": 50,
+        "station": 14,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Mckeesport-PA — Pick up for Shenango Coke Works; Set out at Mckeesport-PA"
+      },
+      {
+        "step_number": 60,
+        "station": 14,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Mckeesport-PA — Pick up for Neville Island; Set out at Mckeesport-PA"
+      },
+      {
+        "step_number": 70,
+        "station": 14,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Mckeesport-PA — Pick up for McKees Rocks-PA; Set out at Mckeesport-PA"
+      },
+      {
+        "step_number": 80,
+        "station": 14,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Mckeesport-PA — Pick up for Demmler Yard; Set out at Mckeesport-PA"
+      },
+      {
+        "step_number": 90,
+        "station": 14,
+        "pickup": true,
+        "setout": true,
+        "remarks": "Mckeesport-PA — Pick up for South Yard; Set out at Mckeesport-PA"
+      }
+    ]
+  }
+]
