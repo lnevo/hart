@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import Any
 
@@ -113,6 +114,39 @@ class Driver(unittest.TestCase):
                                          csv("a.py,A,5,keep,z"))
         self.assertEqual(code, 2)
         self.assertIn("listed twice", err)
+        self.assertIn("<<<<<<< ours", out)
+
+    def test_a_substring_that_is_not_a_whole_reason_is_kept(self) -> None:
+        """"data" sits inside "metadata ..." but is not held whole: both reasons are joined."""
+        code, out, _ = self.run_driver(csv("a.py,A,9,keep,r"), csv("a.py,A,8,keep,data"),
+                                       csv("a.py,A,7,keep,metadata for it"))
+        self.assertEqual((code, out), (0, csv("a.py,A,8,keep,data; metadata for it")))
+
+    def test_a_base_reason_both_sides_extended_is_written_once(self) -> None:
+        code, out, _ = self.run_driver(csv("a.py,A,9,keep,r"), csv("a.py,A,8,keep,r; x"), csv("a.py,A,7,keep,r; y"))
+        self.assertEqual((code, out), (0, csv("a.py,A,8,keep,r; x; y")))
+
+    def test_a_clean_line_fallback_says_the_file_has_no_markers(self) -> None:
+        base = csv("a.py,A,3,keep,x", "a.py,A,3,keep,x", "m.py,M,1,keep,m", "z.py,Z,1,keep,z")
+        code, out, err = self.run_driver(base, base, base.replace("z.py,Z,1", "z.py,Z,2"))
+        self.assertEqual(code, 2)
+        self.assertNotIn("<<<<<<<", out)
+        self.assertIn("no conflict markers", err)
+        self.assertIn("check_hand_tables.py", err)
+
+    def test_a_failed_line_merge_says_ours_only(self) -> None:
+        failed = subprocess.CompletedProcess([], 255, "", "boom")
+        with unittest.mock.patch.object(MH.subprocess, "run", return_value=failed):
+            code, _, err = self.run_driver(csv("a.py,A,3,keep,x", "a.py,A,3,keep,x"), csv(), csv())
+        self.assertEqual(code, 2)
+        self.assertIn("still holds ours only", err)
+
+    def test_hartlib_that_does_not_load_still_leaves_markers(self) -> None:
+        with unittest.mock.patch.object(MH, "IMPORT_ERROR", "hartlib could not be loaded: ImportError: x"):
+            code, out, err = self.run_driver(csv("a.py,A,3,keep,x"), csv("a.py,A,4,keep,x"),
+                                             csv("a.py,A,5,keep,x"))
+        self.assertEqual(code, 2)
+        self.assertIn("hartlib could not be loaded", err)
         self.assertIn("<<<<<<< ours", out)
 
     def test_quoted_cells_are_written_as_write_listed_writes_them(self) -> None:
