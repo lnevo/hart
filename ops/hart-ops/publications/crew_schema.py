@@ -4,7 +4,7 @@ The master is nested JSON (jobs with steps, sequences and lineups; maps with tra
 (docs/data/sidecars.md) cannot describe, so this checks it instead: the keys are unique, the required fields are
 there (every map has its tracks and the spot sheet its desk notes, which the site pages draw), every reference names
 a record that exists (a job's colors and maps, a map's connections and sheets, the spot
-sheet's industries in industries.csv), and each `docx` object holds only the fields the docx scripts read (colors and the timetable hold none).
+sheet's industries in industries.csv, each with its served line, and every industries.csv industry on the spot sheet), and each `docx` object holds only the fields the docx scripts read (colors and the timetable hold none).
 build_crew_json.py runs it before it builds; ops/hart-ops/tests/test_crew_master.py tests it.
 """
 from __future__ import annotations
@@ -144,6 +144,8 @@ def _spotsheet(sheet: dict, industries: dict[str, dict], color_ids: set, map_ids
         where = f"spot sheet industry {iid!r}"
         if iid not in industries:
             out.append(f"{where}: not in ops/hart-ops/data/industries.csv")
+        if not (isinstance(ind.get("served"), str) and ind["served"].strip()):
+            out.append(f"{where}: no served (the site adds the history, traffic and spots after it)")
         out += [f"{where}: {f} must come from industries.csv, not the crew master" for f in ("id", "name") if f in ind]
         out += [f"{where}: {f} comes from {src}, not the crew master" for f, src in FROM_MASTERS.items() if f in ind]
         if "spots" in ind and "trackHead" not in ind:
@@ -163,6 +165,9 @@ def _spotsheet(sheet: dict, industries: dict[str, dict], color_ids: set, map_ids
         if entry.get("map") and entry["map"] not in map_ids:
             out.append(f"spot sheet {entry.get('industry_id') or entry.get('id')!r}: map {entry['map']!r} is no map")
     out += [f"spot sheet: industry {v!r} is given twice" for v in _dupes(i.get("industry_id") for i in sheet["industries"])]
+    listed = {i.get("industry_id") for i in sheet["industries"]}
+    out += [f"spot sheet: industries.csv industry {iid!r} (sheet_order {row.get('sheet_order')}) has no entry"
+            for iid, row in industries.items() if iid not in listed]
     return out
 
 

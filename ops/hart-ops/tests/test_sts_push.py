@@ -336,6 +336,15 @@ class TheDiff(PushCase):
         self.assertIn("fix the master", self.change(plan, "shipments", "COKE-OUT").blocked)
         self.assertEqual([(c.kind, c.key) for c in plan.sendable()], [("commodities", "PELLETS"), ("shipments", "A")])
 
+    def test_a_blank_consignment_id_is_refused(self):
+        def edit(locs, ships, stations, jobs):
+            ships[0]["consignment_id"] = ""
+            ships.append({**ships[0], "code": "COKE-NEW"})
+        self.write_masters(self.fake, edit)
+        plan = self.plan()
+        self.assertIn("consignment_id is blank: fill in STS's id 5 for commodity COKE",
+                      self.change(plan, "shipments", "COKE-OUT").blocked)
+
     def test_a_commodity_change_sends_the_code_not_the_id(self):
         self.write_masters(self.fake, lambda l, s, st, j: s[0].update(commodity="COAL", consignment_id=6))
         change = self.change(self.plan(), "shipments", "COKE-OUT")
