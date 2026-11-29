@@ -528,7 +528,7 @@ class SubagentGuard(unittest.TestCase):
         done = run(SUBAGENT_GUARD, f"for a in {words}; do for b in {words}; do git $a $b; done; done", str(ROOT))
         self.assertEqual(done.returncode, 2)
         self.assertIn("too many loop combinations", done.stderr)
-        self.assertEqual(guard.block_rule(done.stderr), "loop combinations")
+        self.assertEqual(guard.block_rule(done.stderr), "unresolved expansion")
 
     def test_assignments_after_and_and_stay_unresolved(self) -> None:
         guard = load(SUBAGENT_GUARD, "hart_subagent_guard_and")

@@ -488,7 +488,7 @@ def problem(command: str) -> str:
     for marked in parsed:
         each = combinations(command, marked, variables)
         if not each:
-            return f"too many loop combinations (over {MAX_COMBINATIONS}); split the loop: {shlex.join(marked.words)}"
+            return f"too many loop combinations: the guard cannot resolve over {MAX_COMBINATIONS}; split the loop"
         for scope in each:
             cmd, found = expanded(marked, scope)
             found = found or check_command(cmd)
@@ -510,8 +510,7 @@ def problem(command: str) -> str:
 BLOCK_RULES = (("make ready takes only", "make ready options"), ("make sync-main takes only", "make sync-main options"),
                ("code that runs a blocked command", "interpreter code"), ("ssh is for read-only", "ssh not read-only"),
                ("nested shells", "nested shells"), ("the guard cannot resolve", "unresolved expansion"),
-               (" set in a line that runs ", "git environment"), ("too many loop combinations", "loop combinations"),
-               ("the guard failed", "guard error"))
+               (" set in a line that runs ", "git environment"), ("the guard failed", "guard error"))
 
 
 def block_rule(found: str) -> str:
