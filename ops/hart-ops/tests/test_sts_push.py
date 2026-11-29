@@ -644,6 +644,22 @@ class TheLocationRetireConflict(PushCase):
         self.assertIn("other: GET /locations/2 failed: STS API GET /locations/2 -> HTTP 500. Applied (1)",
                       self.conflict())
 
+    def test_a_change_declined_before_the_409_is_listed_as_not_applied(self):
+        def edit(locs, ships, stations, jobs):
+            ships[0]["max_amount"] = 4
+            jobs[0]["description"] = "new"
+            del locs[1:]  # one retire: SCULLY-YARD
+        self.write_masters(self.fake, edit)
+        self.fake.refuse["/locations/2/retire"] = (409, self.IN_USE, False)
+        replies = iter([False, True, True])  # no to the shipment PATCH, yes to the job PATCH and the retire
+        with self.assertRaises(sts_push.RetireConflict) as caught:
+            sts_push.apply(self.masters, self.fake.helpers, lambda: None, confirm=lambda _p: next(replies),
+                           interactive=True, out=io.StringIO())
+        self.assertIn("Applied (1): jobs D749 update. Not applied (2): locations SCULLY-YARD retire; "
+                      "shipments COKE-OUT update", str(caught.exception))
+        self.assertEqual([w[:2] for w in self.fake.writes], [("PATCH", "/jobs/D749"),
+                                                             ("POST", "/locations/2/retire")])
+
     def test_a_read_back_with_another_code_is_other(self):
         change = sts_push.Change("locations", "SOUTH-YARD", "retire", path="/locations/2/retire")
         self.assertEqual(sts_push.location_state(self.fake, change),

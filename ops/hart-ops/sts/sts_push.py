@@ -613,7 +613,9 @@ def apply(masters: list[tuple[str, Path, str]], helpers: Helpers = sts_snapshot.
                 skipped += 1
                 continue
             if getattr(err, "status", None) == 409 and (change.kind, change.action) == ("locations", "retire"):
-                raise retire_conflict(api, change, err, applied, todo[n + 1:]) from err
+                # Declined, dependency-skipped and route-404 changes before it were not applied either.
+                rest = [c for c in todo[:n] if not any(c is a for a in applied)] + todo[n + 1:]
+                raise retire_conflict(api, change, err, applied, rest) from err
             print(f"stopped: {err}; {sent} write(s) sent before it", file=out)
             return 2
         except SystemExit as err:  # sts_api's per-write guard exits when the stack changed
