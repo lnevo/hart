@@ -11,7 +11,7 @@ The live STS runs on the Pi at `http://RPi-JMRI.local:8980/sts/` (ADR-020). Its 
 
 Sandbox (agent tests), then UAT (the owner approves), then live. This covers code, workflows and data alike (ADR-020 amendment 2026-11-12).
 
-Data masters: `ops/hart-ops/data/sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv`, `sts_jobs.csv`. `data/sts_snapshot/` is built from the live STS (`make sts-snapshot`, GET only). Data writes go through the API client (`external/sts-helpers/lib/sts_api.py`), never SQL: the push tool `ops/hart-ops/sts/sts_push.py` shows the `diff` (read-only, the default), and `apply` asks before each write and lists what the API cannot make yet. A change it lists as `not sent` waits: the `needs sts-docker #23` ones are admin routes (ruling 18) that are not called until #23 is live, and the `no API route` ones go to the owner. Data with no master (cars, waybills) and workflows go through the same API calls or script (the `sts:sts-api` skill), with the owner's yes for each write.
+Data masters: `ops/hart-ops/data/sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv`, `sts_jobs.csv`. `data/sts_snapshot/` is built from the live STS (`make sts-snapshot`, GET only). Data writes go through the API client (`external/sts-helpers/lib/sts_api.py`), never SQL: the push tool `ops/hart-ops/sts/sts_push.py` shows the `diff` (read-only, the default), and `apply` asks before each write and lists what the API cannot make yet. A `not sent` change waits: #23 routes are admin (ruling 18), not called until #23 is live. Cars, waybills and workflows: `sts:sts-api` calls, the owner's yes per write.
 
 1. **Sandbox.** Test on 8981 (`bin/sandbox_baseline.sh` in sts-docker) or a throwaway copy. Remove the sandbox stack afterwards.
 2. **Refresh UAT from the Pi** before building for production:
@@ -21,22 +21,22 @@ Data masters: `ops/hart-ops/data/sts_locations.csv`, `sts_shipments.csv`, `sts_s
 3. **Apply to UAT the way it will go live**: the same commit for code (rebuild the Mac image from it), `sts_push.py apply` for data. Start the Mac STS for this (`docker start sts-docker-db-1 sts-docker-web-1`). Tell the owner what to look at and wait for an approval that names UAT.
 4. **Live**:
    - Code: `tools/hosts/pi_sts_update.sh`, only for a commit the Mac ran during the review. It does a `git pull --ff-only` of `~/sts/sts-docker` (branch `active`) and `~/sts/sts-plugins` (`main`) on the Pi, then rebuilds the release stack. `--status` shows commits and containers only. Nothing is ever copied into a running container.
-   - Data: take a Pi backup first, then `sts_push.py apply` with the owner's yes for each write. Set `STS_API_URL=http://RPi-JMRI.local:8980/sts/api/v1` and `STS_EXPECT_STACK=live` for that one run only, never as a session default; the client refuses `live` without it. Simulations and sweeps run only on the sandbox.
+   - Data: take a Pi backup first, then `sts_push.py apply` with the owner's yes for each write. Set `STS_API_URL=http://RPi-JMRI.local:8980/sts/api/v1` and `STS_EXPECT_STACK=live` for that one run only, never as a session default; the client refuses `live` without it. Simulations and sweeps: sandbox only.
 5. **Shut down** the Mac STS once the change is live.
 
 ## Before you run it
 
-- Do not rebuild on the Pi while the owner is operating. A rebuild loads the Pi (JMRI, Mosquitto, Apache and MariaDB run there) for some minutes.
+- Do not rebuild on the Pi while the owner is operating: it loads the Pi (JMRI, Mosquitto, Apache, MariaDB) for minutes.
 - The sts-helpers never run on the Pi.
 - Docker on the Pi comes from Docker's apt repository on 64-bit trixie since 2026-11-23 (ADR-032); `apt upgrade` updates it.
 
 ## After a session
 
-Run `make sts-pull` so the live data is not only on the SD card, then `make sts-review`: a fresh snapshot and its diff against the masters. The owner decides each difference. Dumps are plain SQL: to look at one, load it into the sandbox, never into the Pi.
+Run `make sts-pull` (so the data is not only on the SD card), then `make sts-review`: a fresh snapshot and its diff against the masters. The owner decides each difference. To read a dump, load it into the sandbox, never the Pi.
 
 ## Landmine
 
-The Mac database lives in a macOS folder (`lower_case_table_names=2`). Dropping and recreating job tables there can leave "Table 'ck1' already exists". Fix: stop the stack, move `db` aside, start it, load the dump.
+The Mac database lives in a macOS folder (`lower_case_table_names=2`). Recreating job tables can leave "Table 'ck1' already exists". Fix: stop the stack, move `db` aside, start it, load the dump.
 
 ## Report
 
