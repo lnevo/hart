@@ -115,6 +115,11 @@ class Cars(Temp):
                          (2, 54000, 52.0, False))
         self.assertEqual((cars[1].capy_lbs, cars[1].roster_weight_oz, cars[1].out_of_service), (None, None, True))
 
+    def test_a_questionnaire_row_reads(self):
+        """cars.py add writes match_confidence questionnaire on a car with no photo yet (owner, 2026-11-29)."""
+        (added,) = self.read(car(source_image="", crop_status="", match_confidence="questionnaire"))
+        self.assertEqual((added.roster_id, added.match_confidence), ("NW32800", "questionnaire"))
+
     def test_a_photo_with_no_roster_car_reads(self):
         (photo,) = self.read(car(roster_id="", roster_road="", car_type="Locomotive"))
         self.assertEqual((photo.source_image, photo.roster_id), ("IMG_1.png", ""))

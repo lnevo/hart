@@ -30,7 +30,9 @@ Source of truth for Digicon ports: the head rows of [`jmri/layouts/hart/data/wir
 
 Pin-level source: the head rows of [`jmri/layouts/hart/data/wiring.csv`](../../jmri/layouts/hart/data/wiring.csv), one row per disc (node, LCOS signal, board, its three ports). Each disc is one 3-pin `STOP/APPROACH/CLEAR` object wired **R then Y then G** on consecutive increasing LCOS ports (Port A Stop, B Approach, C Clear). **T** = top, **B** = bottom, blank = dwarf. Each 2-head mast uses 6 consecutive pins on one DNOU8 so that board can sit next to the mast. A neighboring dwarf uses the leftover 2; the 3rd pin spills to the adjacent cluster when the plant needs 9.
 
-New 5V **OU4** on C1 / C4 / C13 only.
+New 5V **OU4** on C1 / C4 / C11 / C13 only.
+
+The head tables follow the heads of [`masts.csv`](../../jmri/layouts/hart/data/schematic/masts.csv): 6LB, 8RA, 24L, 34R and 38LA are single heads and 40LB has two (aligned 2026-11-29; the pins a dropped bottom head held are spare). Rows marked "not placed" have no free pins on their node yet.
 
 ### C4 — Brick + Plane (radio 4, packed `4xx`)
 
@@ -39,21 +41,23 @@ OU1 stays 12V motors Switch 1 / 3 / 5 / 13 (this box is already at the plant). P
 | Board | Rail | Assignment |
 |-------|------|------------|
 | OU1 | 12V | Switch 1, 3, 5, 13 motors |
-| OU2 | 5V | 6LB T+B, 6LA R (Stop); **OU2-8 block-sensor cal** |
+| OU2 | 5V | 6LB, 2R, 6LA R (Stop); **OU2-8 block-sensor cal** |
 | OU3 | 5V | 2L T+B, 6LA Y/G |
 | **OU4** | 5V **new** | 4RA, 4RB; OU4-7/8 spare |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
-| 6LB | T | `IH432` | OU2-1 | OU2-2 | OU2-3 |
-| 6LB | B | `IH433` | OU2-4 | OU2-5 | OU2-6 |
+| 6LB | | `IH432` | OU2-1 | OU2-2 | OU2-3 |
+| 2R | | `IH433` | OU2-4 | OU2-5 | OU2-6 |
+| 6R | T | not placed | | | |
+| 6R | B | not placed | | | |
 | 6LA | | `IH434` | OU2-7 | OU3-8 | OU3-7 |
 | 2L | T | `IH438` | OU3-1 | OU3-2 | OU3-3 |
 | 2L | B | `IH439` | OU3-4 | OU3-5 | OU3-6 |
 | 4RA | | `IH436` | OU4-1 | OU4-2 | OU4-3 |
 | 4RB | | `IH437` | OU4-4 | OU4-5 | OU4-6 |
 
-`IH435` stays an unused packed hole.
+`IH435` stays an unused packed hole. 2R takes the OU2-4 to OU2-6 trio 6LB's bottom head held (working value, 2026-11-29). 6R's two heads need six pins on one board; after 2R, C4 has two spare 5V pins (OU4-7/8) and all four boards in use, so 6R is not placed (an owner question).
 
 ### C13 — Barn (radio 13)
 
@@ -61,15 +65,14 @@ Place **OU1** with 8RA (left), **OU4** with 8RB (left), **OU3** with 8LA+8LB (ri
 
 | Board | Rail | Assignment |
 |-------|------|------------|
-| OU1 | 5V | 8RA T+B; OU1-7 spare; **OU1-8 block-sensor cal** |
+| OU1 | 5V | 8RA; OU1-4 to OU1-7 spare; **OU1-8 block-sensor cal** |
 | OU2 | 12V | Switch 7, 11, 9 motors; OU2-7/8 spare |
 | OU3 | 5V | 8LA T+B, 8LB R/Y |
 | **OU4** | 5V **new** | 8RB T+B, 8LB G; OU4-8 spare |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
-| 8RA | T | `IH1332` | OU1-1 | OU1-2 | OU1-3 |
-| 8RA | B | `IH1333` | OU1-4 | OU1-5 | OU1-6 |
+| 8RA | | `IH1332` | OU1-1 | OU1-2 | OU1-3 |
 | 8RB | T | `IH1335` | OU4-1 | OU4-2 | OU4-3 |
 | 8RB | B | `IH1336` | OU4-4 | OU4-5 | OU4-6 |
 | 8LA | T | `IH1337` | OU3-1 | OU3-2 | OU3-3 |
@@ -84,7 +87,7 @@ Same box as Switch 25–33. Place **OU2+OU3** at 34. 32R leftover sits on these 
 |-------|------|------------|
 | OU1 | 12V | Switch 25, 27, 29, 31 motors |
 | OU2 | 5V | 34L T+B, 32R R (Stop); **OU2-8 block-sensor cal** |
-| OU3 | 5V | 34R T+B, 32R Y/G |
+| OU3 | 5V | 34R, 32R Y/G; OU3-4 to OU3-6 spare |
 | OU4 | 12V | Switch 23, 33 motors |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
@@ -92,8 +95,7 @@ Same box as Switch 25–33. Place **OU2+OU3** at 34. 32R leftover sits on these 
 | 34L | T | `IH1232` | OU2-1 | OU2-2 | OU2-3 |
 | 34L | B | `IH1233` | OU2-4 | OU2-5 | OU2-6 |
 | 32R | | `IH1234` | OU2-7 | OU3-8 | OU3-7 |
-| 34R | T | `IH1235` | OU3-1 | OU3-2 | OU3-3 |
-| 34R | B | `IH1236` | OU3-4 | OU3-5 | OU3-6 |
+| 34R | | `IH1235` | OU3-1 | OU3-2 | OU3-3 |
 
 Old East End `2xx` holes `IH235`–`IH237` / `IH240`–`IH241` are unused.
 
@@ -104,7 +106,7 @@ C2 sits on the **west end of East End** — 24RA / 24L / 24RB only. 24RB lives o
 | Board | Rail | Assignment |
 |-------|------|------------|
 | OU1 | 5V | 24RA T+B; OU1-7 spare; **OU1-8 block-sensor cal** |
-| OU2 | 5V | 24L T+B; OU2-7 spare; **OU2-8 relay** |
+| OU2 | 5V | 24L; OU2-4 to OU2-7 spare; **OU2-8 relay** |
 | OU3 | 5V | spare 1–5; **24RB R/Y/G on 6–8** |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
@@ -112,8 +114,7 @@ C2 sits on the **west end of East End** — 24RA / 24L / 24RB only. 24RB lives o
 | 24RA | T | `IH232` | OU1-1 | OU1-2 | OU1-3 |
 | 24RA | B | `IH238` | OU1-4 | OU1-5 | OU1-6 |
 | 24RB | | `IH234` | OU3-6 | OU3-7 | OU3-8 |
-| 24L | T | `IH233` | OU2-1 | OU2-2 | OU2-3 |
-| 24L | B | `IH239` | OU2-4 | OU2-5 | OU2-6 |
+| 24L | | `IH233` | OU2-1 | OU2-2 | OU2-3 |
 
 ### C1 — Princess west (radio 1, packed `1xx`)
 
@@ -124,7 +125,7 @@ Place **OU2+OU3** at Switch 35 (36RA / 36RB), **OU4** at Switch 37 (38LA). 38LB 
 | OU1 | 12V | Switch 35, 37, 39 motors; OU1-7/8 reserved |
 | OU2 | 5V | 36RA T+B, 38LB G (Clear); **OU2-8 block-sensor cal** |
 | OU3 | 5V | 36RB T+B, 38LB R/Y |
-| **OU4** | 5V **new** | 38LA T+B; OU4-7/8 spare |
+| **OU4** | 5V **new** | 38LA; OU4-4 to OU4-8 spare |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
@@ -132,27 +133,28 @@ Place **OU2+OU3** at Switch 35 (36RA / 36RB), **OU4** at Switch 37 (38LA). 38LB 
 | 36RA | B | `IH136` | OU2-4 | OU2-5 | OU2-6 |
 | 36RB | T | `IH132` | OU3-1 | OU3-2 | OU3-3 |
 | 36RB | B | `IH133` | OU3-4 | OU3-5 | OU3-6 |
-| 38LA | T | `IH139` | OU4-1 | OU4-2 | OU4-3 |
-| 38LA | B | `IH140` | OU4-4 | OU4-5 | OU4-6 |
+| 38LA | | `IH139` | OU4-1 | OU4-2 | OU4-3 |
 | 38LB | | `IH143` | OU3-7 | OU3-8 | OU2-7 |
 
 ### C11 — Princess east + balloon (radio 11, packed `11xx`)
 
-Place **OU2** at Switch 39 (40LA), **OU3** at 40LB + balloon. 2035/2036 are separate dwarfs; 2035 takes the leftover trio.
+Place **OU2** at Switch 39 (40LA), **OU4** at 40LB, **OU3** at the balloon. Masts 67 and 68 (named 2035 and 2036 before the staging signal rule, 2026-11-19) are separate one-head intermediates on K-1/K-2; 67 takes the leftover trio. `wiring.csv` has no head row for either, so their node is this plan's C11. 40LB's two heads need six pins on one board, so they go on a new OU4 (working value, 2026-11-29, an owner question) and OU3-1 to OU3-3 are spare.
 
 | Board | Rail | Assignment |
 |-------|------|------------|
 | OU1 | 12V | Switch 67 / 63 / 65 motors (was SW129 / SW127 / SW138); OU1-7/8 spare |
-| OU2 | 5V | 40LA T+B, 2035 G (Clear); **OU2-8 block-sensor cal** |
-| OU3 | 5V | 40LB, 2036, 2035 R/Y |
+| OU2 | 5V | 40LA T+B, 67 G (Clear); **OU2-8 block-sensor cal** |
+| OU3 | 5V | OU3-1 to OU3-3 spare; 68, 67 R/Y |
+| **OU4** | 5V **new** | 40LB T+B; OU4-7/8 spare |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
 | 40LA | T | `IH1132` | OU2-1 | OU2-2 | OU2-3 |
 | 40LA | B | `IH1135` | OU2-4 | OU2-5 | OU2-6 |
-| 40LB | | `IH1136` | OU3-1 | OU3-2 | OU3-3 |
-| 2036 | | `IH1133` | OU3-4 | OU3-5 | OU3-6 |
-| 2035 | | `IH1134` | OU3-7 | OU3-8 | OU2-7 |
+| 40LB | T | `IH1136` | OU4-1 | OU4-2 | OU4-3 |
+| 40LB | B | `IH1137` | OU4-4 | OU4-5 | OU4-6 |
+| 68 | | `IH1133` | OU3-4 | OU3-5 | OU3-6 |
+| 67 | | `IH1134` | OU3-7 | OU3-8 | OU2-7 |
 
 `signals_split_v8.xlsx` is archived (2026-11-25); the signals come from the generated mast plan and signal rule.
 
@@ -168,15 +170,16 @@ Occupied blocks still force **STOP**. Packed MQTT IDs are unchanged; this is wir
 
 | Mast | Head | Aligned | OR | Plant |
 |------|------|---------|----|-------|
-| 6LB | T | Main | Stop | Switch 5 |
-| 6LB | B | Diverged | Stop | Switch 5 |
+| 6LB | | Main | Stop | Switch 5 |
 | 6LA | | Diverged | Stop | Switch 5 Scale dwarf |
 | 2L | T | Main | Stop | Switch 1 |
 | 2L | B | Diverged | Stop | Switch 1 |
 | 4RA | | Main | Stop | Switch 3 W-1 |
 | 4RB | | Diverged | Stop | Switch 3 W-2 |
-| 8RA | T | Main | Stop | Switch 7 |
-| 8RA | B | Diverged | Stop | Switch 7 |
+| 2R | | Diverged | Stop | Switch 1 Brick-Plane |
+| 6R | T | Main | Stop | Switch 5 |
+| 6R | B | Diverged | Stop | Switch 5 |
+| 8RA | | Main | Stop | Switch 7 Scale |
 | 8RB | T | Main | Stop | Switch 7 |
 | 8RB | B | Diverged | Stop | Switch 7 |
 | 8LA | T | Main | Stop | Switch 7 |
@@ -184,26 +187,24 @@ Occupied blocks still force **STOP**. Packed MQTT IDs are unchanged; this is wir
 | 8LB | | Diverged | Stop | Switch 7 Barn dwarf |
 | 24RA | T | Main | Stop | Switch 23 |
 | 24RA | B | Diverged | Stop | Switch 23 |
-| 24L | T | Main | Stop | Switch 23 |
-| 24L | B | Diverged | Stop | Switch 23 |
+| 24L | | Main | Stop | Switch 23 |
 | 24RB | | Diverged | Stop | Switch 23 S-R |
 | 32R | | Diverged | Stop | Switch 31 ladder |
 | 34L | T | Main | Stop | Switch 33 |
 | 34L | B | Diverged | Stop | Switch 33 |
-| 34R | T | Main | Stop | Switch 33 |
-| 34R | B | Diverged | Stop | Switch 33 |
+| 34R | | Diverged | Stop | Switch 33 Main East |
 | 36RA | T | Main | Stop | Switch 35 |
 | 36RA | B | Diverged | Stop | Switch 35 |
 | 36RB | T | Main | Stop | Switch 35 |
 | 36RB | B | Diverged | Stop | Switch 35 |
-| 38LA | T | Main | Stop | Switch 37 |
-| 38LA | B | Diverged | Stop | Switch 37 |
+| 38LA | | Main | Stop | Switch 37 Helix Inner |
 | 38LB | | Diverged | Stop | Switch 37 McKeesport |
 | 40LA | T | Main | Stop | Switch 39 |
 | 40LA | B | Diverged | Stop | Switch 39 |
-| 40LB | | Diverged | Stop | Switch 39 McKees Rocks |
-| 2035 | | — | Approach | K-1 balloon |
-| 2036 | | — | Approach | K-2 balloon |
+| 40LB | T | Main | Stop | Switch 39 Helix Outer |
+| 40LB | B | Main | Stop | Switch 39 Helix Outer (unused-head marker) |
+| 67 | | — | Approach | K-1 balloon |
+| 68 | | — | Approach | K-2 balloon |
 
 Two-head **B** is the unused-head marker (red on a lined main). Do not OR Approach on a home or dwarf — that paints yellow when the turnout is against the signal.
 

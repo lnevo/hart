@@ -13,7 +13,7 @@ this node and remote 8 + B-1 on another.
 
 ## Node C12
 
-3 masts, 4 heads: 0 wired, 3 planned. Order: by plant (switch), then mast, top head first.
+3 masts, 4 heads: 0 wired, 4 planned. Order: by plant (switch), then mast, top head first.
 
 ### Mast 32R, single head
 
@@ -135,10 +135,10 @@ Head 34R (`IH:HART:C1:34R`), one-searchlight, faces Track Main East into OS Swit
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - | no row for this head in wiring.csv or README.md; README.md plans Mast 34R on C12 as head T, head B |
-| Port A (Stop) | - | as LCOS signal |
-| Port B (Approach) | - | as LCOS signal |
-| Port C (Clear) | - | as LCOS signal |
+| LCOS signal | plan: 3 (UID 35, packed IH1235) | plan: README.md |
+| Port A (Stop) | plan: 16 (C12-OU3-1) | plan: README.md |
+| Port B (Approach) | plan: 17 (C12-OU3-2) | plan: README.md |
+| Port C (Clear) | plan: 18 (C12-OU3-3) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 

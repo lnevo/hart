@@ -79,6 +79,38 @@ class Shortfall(unittest.TestCase):
             with self.assertRaisesRegex(CardPipelineError, "no row for Q"):
                 api.record_printed(["Q"], inv)
 
+    RULED = (b"shipment_code,on_hand_pairs,need_through_s5,need_peak_s1_s20,short_through_s5,short_peak_s20,status\r\n"
+             b"A,0,2,3,2,3,not_printed\r\nB,1,2,3,1,2,short_s5\r\nC,0,0,0,0,0,not_printed\r\n"
+             b"D,1,2,3,1,2,short_s5\r\n")
+
+    def test_record_recomputes_short_and_status_by_the_rule(self) -> None:
+        """Owner, 2026-11-29: a print recomputes short_* and status; a row not printed is left as it is."""
+        with tempfile.TemporaryDirectory() as tmp:
+            inv = Path(tmp) / "inv.csv"
+            inv.write_bytes(self.RULED)
+            api.record_printed(["A", "B", "B", "C"], inv)
+            self.assertEqual(inv.read_bytes().split(b"\r\n")[1:], [
+                b"A,1,2,3,1,2,short_s5", b"B,3,2,3,0,0,fully_covered_s20", b"C,1,0,0,0,0,fully_covered_s20",
+                b"D,1,2,3,1,2,short_s5", b""])
+            with self.assertRaisesRegex(CardPipelineError, "A has need_through_s5 'x'"):
+                inv.write_bytes(self.RULED.replace(b"A,0,2,", b"A,0,x,"))
+                api.record_printed(["A"], inv)
+
+    def test_the_rule_at_each_status(self) -> None:
+        self.assertEqual(api.inventory_rule(0, 2, 3), (2, 3, "not_printed"))
+        self.assertEqual(api.inventory_rule(1, 2, 3), (1, 2, "short_s5"))
+        self.assertEqual(api.inventory_rule(2, 2, 3), (0, 1, "ok_s5_short_later"))
+        self.assertEqual(api.inventory_rule(3, 2, 3), (0, 0, "fully_covered_s20"))
+
+    def test_the_real_inventory_follows_the_rule(self) -> None:
+        import csv
+        with api.INVENTORY.open(newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                want = api.inventory_rule(int(row["on_hand_pairs"]), int(row["need_through_s5"]),
+                                          int(row["need_peak_s1_s20"]))
+                got = (int(row["short_through_s5"]), int(row["short_peak_s20"]), row["status"])
+                self.assertEqual(got, want, row["shipment_code"])
+
     INV = b"shipment_code,on_hand_pairs,status\r\nA,1,ok\r\nC,0,not_printed\r\n"
 
     def test_a_failed_write_leaves_the_inventory_whole(self) -> None:
