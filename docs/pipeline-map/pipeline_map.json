@@ -6764,7 +6764,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "ops",
-   "desc": "make sts-snapshot: GET-only pull of the live STS (locations, shipments, commodities, car codes, stations, jobs, pickup criteria, settings) through the sts-helpers client and sync_hart_seed_config.py's readers; make sts-compare: the snapshot against sts_locations.csv and sts_shipments.csv.",
+   "desc": "make sts-snapshot: GET-only pull of the live STS (locations, shipments, commodities, car codes, stations, jobs, pickup criteria, settings) through the sts-helpers client and sync_hart_seed_config.py's readers; make sts-compare: the snapshot against the masters sts_locations.csv, sts_shipments.csv, sts_stations.csv and sts_jobs.csv.",
    "path": "ops/hart-ops/sts/sts_snapshot.py"
   },
   {
@@ -6775,6 +6775,42 @@
    "domain": "ops",
    "desc": "Built snapshot of the live STS, one JSON file per kind and meta.json; never edited by hand.",
    "path": "ops/hart-ops/data/sts_snapshot"
+  },
+  {
+   "id": "ops/hart-ops/data/sts_locations.csv",
+   "label": "sts_locations.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "desc": "STS-shaped master of STS locations by code: station, track, spot, printed name, colour (data review R2; seeded from the snapshot).",
+   "path": "ops/hart-ops/data/sts_locations.csv"
+  },
+  {
+   "id": "ops/hart-ops/data/sts_shipments.csv",
+   "label": "sts_shipments.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "desc": "STS-shaped master of STS shipments by code, interchange included: from and to, commodity, car code, intervals and amounts (data review R2).",
+   "path": "ops/hart-ops/data/sts_shipments.csv"
+  },
+  {
+   "id": "ops/hart-ops/data/sts_stations.csv",
+   "label": "sts_stations.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "desc": "STS-shaped master of STS stations by name, with the station instructions (data review R2).",
+   "path": "ops/hart-ops/data/sts_stations.csv"
+  },
+  {
+   "id": "ops/hart-ops/data/sts_jobs.csv",
+   "label": "sts_jobs.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "desc": "The job descriptions STS shows, by job name (a train symbol) (data review R2).",
+   "path": "ops/hart-ops/data/sts_jobs.csv"
   },
   {
    "id": ".claude/agents/archive-researcher.md",
@@ -12175,6 +12211,34 @@
    "gen": "manifest"
   },
   {
+   "from": "ops/hart-ops/data/sts_stations.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules; sts_locations.csv station_name refers to it",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_locations.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules; sts_shipments.csv locations refer to it",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_shipments.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_jobs.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules; refers to trains.csv",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
    "from": "ops/hart-ops/data/locos.csv",
    "to": "tools/ops/check_locos.py",
    "label": "master",
@@ -15794,6 +15858,26 @@
   },
   {
    "from": "ops/hart-ops/data/sts_snapshot",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_locations.csv",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_shipments.csv",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_stations.csv",
+   "to": "ops/hart-ops/sts/sts_snapshot.py",
+   "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/data/sts_jobs.csv",
    "to": "ops/hart-ops/sts/sts_snapshot.py",
    "label": "compare"
   },
