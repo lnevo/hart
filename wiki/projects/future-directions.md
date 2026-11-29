@@ -69,7 +69,7 @@ The owner asked for an independent look at where the project could grow, then fo
 **Left (follow-ups, not started):**
 - All 14 remaining failures are two pairs into Mast 224LA through double crossover 225: 228RA→224LA and 230LA→224LA stay at Stop on a clear route. A trace ruled out the SML entries, the twin's turnout states and #1457; the B-mast pairs over the same blocks pass. Lead: the facing blocks of the two A masts share another block's sensor (Track 227-231 uses BS Switch 231, Track 229-233 uses BS Switch 233). Next step: a read-only probe in the twin logging `isActive`, the SML check state, 224LA's aspect and the minimum path speed for both pairs and their B twins.
 - Small layouts with known answers for the twin: [layout fixtures](layout-fixtures.md), Phase 2 (proposed).
-- The sensor reply check in `DeviceSetter.sensor`, and folding `all_block_sensors` into `run_twin.py` (named in #1450).
+- Done: the sensor reply check in `DeviceSetter.sensor`, and `all_block_sensors` in `run_twin.py` for both `scenarios.py` and `train.py` (named in #1450). Not yet checked on a GUI twin run.
 
 ## C. AnyRail plan to a working JMRI panel, for any modeler
 

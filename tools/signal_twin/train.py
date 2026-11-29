@@ -59,8 +59,8 @@ from typing import Any, Callable, Literal, NamedTuple, TextIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_twin  # noqa: E402
-from run_twin import (ACTIVE, CLOSED, INACTIVE, THROWN, DeviceSetter, JsonClient, Names, await_aspect,  # noqa: E402
-                      block_sensor, shared_feedback, system_name, turnout_feedback)
+from run_twin import (ACTIVE, CLOSED, INACTIVE, THROWN, DeviceSetter, JsonClient, Names,  # noqa: E402
+                      all_block_sensors, await_aspect, block_sensor, shared_feedback, system_name, turnout_feedback)
 from twin_tables import TwinError, paths  # noqa: E402
 
 TURNOUT_STATES = {"CLOSED": CLOSED, "THROWN": THROWN}
@@ -311,13 +311,6 @@ class Walk:
         ok = all(c.ok for c in self.checks)
         self.event("end", route.source, "pass" if ok else "fail")
         return ok
-
-
-def all_block_sensors(root: ET.Element) -> list[str]:
-    """Every layout block's occupancy sensor, by system name, so a walk starts from an empty layout."""
-    names = Names(root)
-    found = {lb.get("occupancysensor", "") for lb in root.iter("layoutblock")} - {""}
-    return sorted({names.system("sensor", s) for s in found})
 
 
 def run(args: argparse.Namespace, routes: list[Route]) -> dict[str, Any]:
