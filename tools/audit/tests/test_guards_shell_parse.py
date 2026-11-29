@@ -123,17 +123,13 @@ class SimpleCommands(unittest.TestCase):
             line = f"echo $({line})"
         self.assertRaises(shell_parse.TooDeep, shell_parse.simple_commands, line)
 
-    def test_sets_if_marks_top_level_assignments_after_and_and(self) -> None:
-        def marks(text: str) -> list[tuple[str, bool, bool]]:
-            return [(",".join(c.assigned) or c.words[0], c.sets_line, c.sets_if)
-                    for c in shell_parse.simple_commands(text) if c.assigned or c.words[:1] == ("export",)]
-        self.assertEqual(marks("cd /x && F=1; git log"), [("F", False, True)])
-        self.assertEqual(marks("cd /x && export F=1\ngit log"), [("export", False, True)])
-        self.assertEqual(marks("a && F=1 && G=2; b"), [("F", False, True), ("G", False, True)])
-        for text in ("a || F=1; b", "a && F=1 || b", "a && F=1 &", "(a && F=1); b", "{ a && F=1; }; b",
-                     "if a && F=1; then b; fi", "a && F=1 b", "a | F=1; b"):
+    def test_reread_text_is_marked_and_gets_no_loops(self) -> None:
+        for text in ("for p in a; do bash -c 'x $p'; done", "for p in a; do eval 'x $p'; done",
+                     "for p in a; do echo $(sh -c 'x $p'); done", "for p in a; do bash <<E\nx $p\nE\ndone"):
             with self.subTest(text=text):
-                self.assertEqual([m for m in marks(text) if m[1] or m[2]], [])
+                x = [c for c in shell_parse.simple_commands(text) if c.words[:1] == ("x",)]
+                self.assertEqual([(c.reparsed, c.loops) for c in x], [(True, ())])
+        self.assertFalse(any(c.sets_line for c in shell_parse.simple_commands("cd /x && F=1; git log")))
 
     def test_loop_bodies_carry_their_loops(self) -> None:
         def loops(text: str) -> list[tuple[str, tuple]]:

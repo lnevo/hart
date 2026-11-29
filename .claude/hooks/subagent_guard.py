@@ -30,10 +30,10 @@ An interpreter's code is read for what acts (INLINE_ACTS): its arguments and the
 Variables: a `$NAME` or `${NAME}` is replaced by the value a plain `NAME=value` earlier in the same line gives it
 (an unquoted value is split into words), and the command is checked as it would run. Only an assignment in the
 top-level sequence counts (shell_parse's `sets_line`: not in a subshell, group, branch, loop or pipeline), and only
-for the commands after it. One after `&&` (`sets_if`: `cd DIR && F=x; ...`) gives two values, its own and the one
-left when the left side fails (empty, or unresolved when the guard's environment holds the name). In the body of a
-`for` loop over literal SAFE_VALUE words the name takes each word. A command is checked with every combination of
-its names' values (MAX_COMBINATIONS at most), and any one that blocks blocks the line. A name counts as resolved
+for the commands after it (not after `&&`: when the left side fails the name keeps a value the line does not show).
+In the body of a `for` loop over literal SAFE_VALUE words the name takes each word, but not in text a shell reads
+again (`bash -c`, eval). A command is checked with every combination of its loop names' words (MAX_COMBINATIONS at
+most, past which it blocks), and any one that blocks blocks the line. A name counts as resolved
 only when that assignment or `for` header is the one place the line names it, and its value holds only SAFE_VALUE
 characters. Any other expansion (a variable from the environment or an earlier
 call, `$(...)`, a backtick, `${NAME:-x}`, `$1`, `$_`, a `$'...'` with a backslash escape) is unresolved: it blocks
@@ -322,48 +322,32 @@ def settable(command: str, parsed: list[SimpleCommand]) -> set[str]:
     return {name for name, count in times.items() if count == 1 and named_once(command, name)}
 
 
-# The values a name may have where a command runs; None is a value the guard cannot resolve.
-Values = dict[str, tuple[str | None, ...]]
-
-
-def loop_values(command: str, cmd: SimpleCommand, values: Values) -> Values:
-    """`values` with each `for` loop around `cmd` binding its name to its words (see the module text)."""
-    scope = dict(values)
+def combinations(command: str, cmd: SimpleCommand, variables: dict[str, str]) -> list[dict[str, str]]:
+    """`variables` once for each combination of the words of the `for` loops around `cmd` whose names it uses, each
+    loop bound where its words are literal and SAFE_VALUE and its header is the one place the line names it; any
+    other loop name is unresolved. [] past MAX_COMBINATIONS."""
+    used = {match["name"] or match["brace"] for text in (*cmd.words, *cmd.assigned.values())
+            for match in EXPANSION.finditer(text)}
+    found = [dict(variables)]
     for name, words in cmd.loops:
-        if words and named_once(command, name, options=True) and all(SAFE_VALUE.fullmatch(w) for w in words):
-            scope[name] = words
-        else:
-            scope.pop(name, None)
-    return scope
-
-
-def combinations(texts: list[str], values: Values) -> list[dict[str, str]]:
-    """Every assignment of a value to each name in `values` that the marked `texts` use; a None value is left out,
-    so the name stays unresolved. Raises OverflowError past MAX_COMBINATIONS, which main() blocks."""
-    used = sorted({name for text in texts for match in EXPANSION.finditer(text)
-                   if (name := match["name"] or match["brace"]) in values})
-    found: list[dict[str, str]] = [{}]
-    for name in used:
-        found = [{**got, name: value} if value is not None else got for got in found for value in values[name]]
+        bound = words and named_once(command, name, options=True) and all(SAFE_VALUE.fullmatch(w) for w in words)
+        found = [{**got, name: w} for got in found for w in words or ()] if bound and name in used else \
+            [{k: v for k, v in got.items() if k != name} for got in found]
         if len(found) > MAX_COMBINATIONS:
-            raise OverflowError(f"${name} and the other names give more than {MAX_COMBINATIONS} values")
+            return []
     return found
 
 
-def take_assignments(cmd: SimpleCommand, values: Values, allowed: set[str]) -> None:
-    """Add what a `sets_line` or `sets_if` command sets to `values`, each value resolved against those before it."""
-    if not (cmd.sets_line or cmd.sets_if):
+def take_assignments(cmd: SimpleCommand, variables: dict[str, str], allowed: set[str]) -> None:
+    """Add what a `sets_line` command sets to `variables`, each value resolved against those before it."""
+    if not cmd.sets_line:
         return
     for name, value in set_here(cmd):
-        options: list[str | None] = [None if name in os.environ else ""] if cmd.sets_if else []
-        for variables in combinations([value], values):
-            words, unresolved = expand_word(value, variables, split=False)
-            options.append(words[0] if not unresolved and SAFE_VALUE.fullmatch(words[0]) else None)
-        options = list(dict.fromkeys(options))
-        if name in allowed and options != [None]:
-            values[name] = tuple(options)
+        words, unresolved = expand_word(value, variables, split=False)
+        if name in allowed and not unresolved and SAFE_VALUE.fullmatch(words[0]):
+            variables[name] = words[0]
         else:
-            values.pop(name, None)
+            variables.pop(name, None)
 
 
 def expand_word(word: str, variables: dict[str, str], split: bool = True) -> tuple[list[str], list[str]]:
@@ -433,8 +417,8 @@ def expanded(cmd: SimpleCommand, variables: dict[str, str]) -> tuple[SimpleComma
     return done, ""
 
 
-RESOLVES = ("What passes: the value written out; NAME=value at the start of the line or after `;` or `&&` "
-            "(`cd DIR && NAME=value; ...`); a `for NAME in` loop over written-out words. $(...) or a glob blocks.")
+RESOLVES = ("What passes: the value written out; NAME=value at the start of the line or after `;` (not after "
+            "`&&`); a `for NAME in` loop over written-out words. $(...), a glob or a loop name in `bash -c` blocks.")
 
 
 INLINE_ACTS = re.compile(r"\bssh\b|subprocess|os\.(system|popen|exec|spawn)|\bsystem\s*\(|\bexec\s*\(|"
@@ -499,11 +483,14 @@ def problem(command: str) -> str:
     except shell_parse.TooDeep:
         return "nested shells"
     allowed = settable(command, parsed)
-    values: Values = {}
+    variables: dict[str, str] = {}
     runs_git, git_env = "", ""
     for marked in parsed:
-        for variables in combinations([*marked.words, *marked.assigned.values()], loop_values(command, marked, values)):
-            cmd, found = expanded(marked, variables)
+        each = combinations(command, marked, variables)
+        if not each:
+            return f"too many loop combinations (over {MAX_COMBINATIONS}); split the loop: {shlex.join(marked.words)}"
+        for scope in each:
+            cmd, found = expanded(marked, scope)
             found = found or check_command(cmd)
             if found:
                 return found
@@ -513,7 +500,7 @@ def problem(command: str) -> str:
                 runs_git = runs_git or program
             names = list(cmd.assigned) + [name for name, _value in set_here(cmd)] + [lp.name for lp in cmd.loops]
             git_env = git_env or next((n for n in names if GIT_RUNNING_ENV.fullmatch(n)), "")
-        take_assignments(marked, values, allowed)
+        take_assignments(marked, variables, allowed)
     if runs_git and git_env:
         return f"{git_env} set in a line that runs {runs_git} (git reads a program, config or code from it)"
     return ""
@@ -523,7 +510,8 @@ def problem(command: str) -> str:
 BLOCK_RULES = (("make ready takes only", "make ready options"), ("make sync-main takes only", "make sync-main options"),
                ("code that runs a blocked command", "interpreter code"), ("ssh is for read-only", "ssh not read-only"),
                ("nested shells", "nested shells"), ("the guard cannot resolve", "unresolved expansion"),
-               (" set in a line that runs ", "git environment"), ("the guard failed", "guard error"))
+               (" set in a line that runs ", "git environment"), ("too many loop combinations", "loop combinations"),
+               ("the guard failed", "guard error"))
 
 
 def block_rule(found: str) -> str:

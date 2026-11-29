@@ -19,13 +19,14 @@ the shell splits. Without it the words hold plain `$` and backticks. A command g
 variables for the rest of the line: a part of the top-level sequence (after `;`, a newline or the start, before
 `;`, `&&`, a newline or the end; outside parentheses, `{ }` and the bodies of if, while, until, for, case and
 functions; block keywords count after `do`, `then`, `else` or `!` too) that holds only assignments, or starts with
-one of SETTERS. Such a part after `&&` (`cd DIR && F=x; ...`) gets `sets_if` instead: its names are set only when
-the commands before the `&&` succeed, and keep their old values when they fail.
+one of SETTERS. A part after `&&` never gets it: when the left side fails, its names keep values the line does
+not show.
 
 A command in the body of `for NAME in WORDS; do ...; done`, or in a substitution there, carries the loop in
 `loops` (outermost first): the name and the words, or None for the words when the list is empty or missing or a
 word may expand (a `$` or backtick, quoted or not, a glob or brace character, a leading `~`). Loops count in the
-line's own text only, not inside a substitution or a shell's -c text.
+line's own text only. A command from text a shell reads again (a shell's -c text or heredoc, eval, watch, parallel,
+flock -c) gets `reparsed` and no `loops`, since that shell may not see the loop's name.
 """
 import re
 from collections.abc import Mapping
@@ -112,14 +113,14 @@ class SimpleCommand:
     """One command a line runs. `words` starts with the program (empty for a line of assignments only);
     `assigned` holds the VAR=value words in front of it; `stdin` holds the heredoc bodies it reads;
     `from_input` is True when xargs or find adds words that the text does not show (such as `{}`); `sets_line` is
-    True when its assignments last for the rest of the line, `sets_if` when they may (`a && F=x`); `loops` holds
-    the `for` loops around it (see the module text)."""
+    True when its assignments last for the rest of the line; `loops` holds the `for` loops around it, and
+    `reparsed` is True for a command from text a shell reads again (see the module text)."""
     words: tuple[str, ...]
     assigned: Mapping[str, str] = field(default_factory=dict)
     stdin: str = ""
     from_input: bool = False
     sets_line: bool = False
-    sets_if: bool = False
+    reparsed: bool = False
     loops: tuple[Loop, ...] = ()
 
 
@@ -440,7 +441,7 @@ def _unwrap(words: list[str], assigned: dict[str, str], from_input: bool, stdin:
     if head in LINE_WRAPPERS:
         rest = _options(words[1:], LINE_WRAPPERS[head])
         rest = rest[:next((i for i, w in enumerate(rest) if w in (":::", "::::")), len(rest))]
-        return _expand(" ".join(rest), depth + 1, rough, from_input or head == "parallel", assigned) if rest else []
+        return _again(" ".join(rest), depth, rough, from_input or head == "parallel", assigned) if rest else []
     if head in RUNNERS and len(words) > 1:
         rest = _options(words[1:], RUNNERS[head])
         if rest[:1] == ["run"]:
@@ -453,13 +454,13 @@ def _unwrap(words: list[str], assigned: dict[str, str], from_input: bool, stdin:
                 rest.pop(0)
             elif opt.startswith("-") and not opt.startswith("--") and "c" in opt[1:]:
                 inline = next((w for w in rest if not w.startswith("-")), "")
-                return _expand(inline, depth + 1, rough, from_input, assigned)
+                return _again(inline, depth, rough, from_input, assigned)
         rest = rest[1:] if rest[:1] == ["--"] else rest
         if rest:
             return _unwrap(rest, assigned, from_input, stdin, depth + 1, rough)
         # a shell with no script or -c text runs its heredoc body
         return [SimpleCommand((words[0],), assigned, stdin, from_input),
-                *(_expand(stdin, depth + 1, rough, from_input, assigned) if stdin else [])]
+                *(_again(stdin, depth, rough, from_input, assigned) if stdin else [])]
     found = [SimpleCommand(tuple(words), assigned, stdin, from_input)]
     if head == "find":
         for i, word in enumerate(words):
@@ -476,11 +477,16 @@ def _flock(args: list[str], assigned: dict[str, str], from_input: bool, stdin: s
     while args and args[0].startswith("-") and args[0] != "--":
         opt = args.pop(0)
         if opt in ("-c", "--command") and args:
-            return _expand(args[0], depth + 1, rough, from_input, assigned)
+            return _again(args[0], depth, rough, from_input, assigned)
         if opt in FLOCK_VALUE and args:
             args.pop(0)
     args = args[1:] if args[:1] == ["--"] else args
     return _unwrap(args[1:], assigned, from_input, stdin, depth + 1, rough) if len(args) > 1 else []
+
+
+def _again(text: str, depth: int, rough: bool, from_input: bool, assigned: Mapping[str, str]) -> list[SimpleCommand]:
+    """The commands of text a shell reads again, one level deeper, marked `reparsed`."""
+    return [replace(c, reparsed=True) for c in _expand(text, depth + 1, rough, from_input, assigned)]
 
 
 def _expand(text: str, depth: int, rough: bool, from_input: bool = False,
@@ -497,16 +503,15 @@ def _expand(text: str, depth: int, rough: bool, from_input: bool = False,
         parts, subs = scanner.scan()
     top = depth == 0 and not rough
     blocks: list[tuple[int, tuple[Loop, ...]]] = _blocks(parts) if top else [(0, ())] * len(parts)
-    lasting = _lasting(parts, blocks) if top else {}
+    lasting = _lasting(parts, blocks) if top else set()
     found: list[SimpleCommand] = []
     index = {id(part): k for k, part in enumerate(parts)}
     for k, sub in enumerate(subs):
         loops = blocks[index[id(scanner.owners[k])]][1] if top and id(scanner.owners[k]) in index else ()
-        found += [replace(c, loops=loops + c.loops) for c in _expand(sub, depth + 1, rough)]
+        found += [replace(c, loops=() if c.reparsed else loops + c.loops) for c in _expand(sub, depth + 1, rough)]
     for k, part in enumerate(parts):
         cmds = _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), depth, rough)
-        found += [replace(c, loops=blocks[k][1], sets_line=lasting.get(k) is False, sets_if=lasting.get(k) is True)
-                  for c in cmds]
+        found += [replace(c, loops=() if c.reparsed else blocks[k][1], sets_line=k in lasting) for c in cmds]
     return found
 
 
@@ -541,20 +546,17 @@ def _blocks(parts: list[_Part]) -> list[tuple[int, tuple[Loop, ...]]]:
     return found
 
 
-def _lasting(parts: list[_Part], blocks: list[tuple[int, tuple[Loop, ...]]]) -> dict[int, bool]:
-    """The parts whose assignments last for the rest of the line: index to True for `sets_if`, False otherwise."""
-    found = {}
+def _lasting(parts: list[_Part], blocks: list[tuple[int, tuple[Loop, ...]]]) -> set[int]:
+    """The indexes of the parts whose assignments last for the rest of the line (see the module text)."""
+    found = set()
     for k, part in enumerate(parts):
         first = base(part.words[0]) if part.words else ""
         after = parts[k + 1].before if k + 1 < len(parts) else part.after
         open_before = blocks[k - 1][0] if k else 0
-        if (open_before == 0 and blocks[k][0] == 0 and part.level == 0 and part.words
-                and set(after.replace("&&", "", 1)) <= set(";\n)")
+        if (open_before == 0 and blocks[k][0] == 0 and part.level == 0 and set(part.before) <= set(";\n)")
+                and set(after.replace("&&", "", 1)) <= set(";\n)") and part.words
                 and (first in SETTERS or all(ASSIGNMENT.fullmatch(w) for w in part.words))):
-            if set(part.before) <= set(";\n)"):
-                found[k] = False
-            elif "&&" in part.before and set(part.before.replace("&&", "", 1)) <= set("\n)"):
-                found[k] = True
+            found.add(k)
     return found
 
 
