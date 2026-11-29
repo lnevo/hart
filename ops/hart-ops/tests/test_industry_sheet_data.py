@@ -46,5 +46,27 @@ class SheetMatchesSpots(unittest.TestCase):
         self.assertEqual(sorted({r["Usage"].lower() for r in self.spots} - set(labels)), [])
 
 
+class HistoryOfTheRealFile(unittest.TestCase):
+    """industry_history.csv as committed: check_data.py holds it to its sidecar, and the reader's own rules (an era
+    that ends before it starts, an industry with no row, a year that is not four digits) are held here."""
+
+    def test_the_reader_takes_the_file(self):
+        rows = operations.read_industry_history()
+        self.assertEqual(sorted(rows), sorted(self.industries()))
+
+    def test_a_row_its_own_source_doubts_is_not_yes(self):
+        doubt = ("in no source", "against it:", "sources differ")
+        for rows in operations.read_industry_history().values():
+            for r in rows:
+                if r.verified == "yes":
+                    said = [d for d in doubt if d in r.source or d in r.owner_name]
+                    self.assertEqual(said, [], f"{r.industry_id} line {r.line} is yes, but its cells say {said}")
+
+    @staticmethod
+    def industries() -> list[str]:
+        with operations.INDUSTRIES.open(newline="", encoding="utf-8") as fh:
+            return [row["industry_id"] for row in csv.DictReader(fh)]
+
+
 if __name__ == "__main__":
     unittest.main()
