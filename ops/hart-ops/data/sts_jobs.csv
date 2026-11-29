@@ -1,0 +1,41 @@
+name,description
+D749,"Turn from Neville Island to McKeesport.
+
+Departure Instructions:
+1. Retrieve power from engine terminal. Top off fuel and sand.
+2. Pickup train from West Yard with consist from previous shift.
+3. Interchange cars at South Yard following yardmaster instructions.
+4. Depart Neville Island. Wait for dispatcher clearance to cross the bridge.
+
+Arrival Instructions:
+1. Return from McKeesport with inbound cars.
+2. Follow yardmaster instructions for arrival in West Yard or South Yard.
+3. Park engine in terminal."
+NVL,"POHC Neville Island Local
+
+Deliver inbound cars and interchange with CSX
+
+
+DURING SESSION:
+1. After D749 clears the bridge, run to South Yard with dispatcher clearance.
+2. Interchange cars at South Yard following yardmaster instructions.
+3. Work the local Neville Island industries and Shenango Coke Works.
+4. Return to South Yard; Perform final interchange following yardmaster instructions.
+5. Depart Neville Island. Wait for dispatcher clearance to cross the bridge."
+CK1,"Coke Transfer
+
+1. Calibrate track scale using the scale test car.
+2. Pick up cars to be reloaded at Shenango Coke Works
+1. Set out reloads and pick up outgoing coke cars from shipping tracks.
+2. Run to South Yard Scale located on the West Lead of South Yard.
+3. Weigh track string via CIM scale at a continuous, steady 4 MPH—keep cars fully stretched and do not apply brakes.
+4. Record the actual weight and reassign imbalanced cars to RELOAD car orders.   
+4. Set out all cars in South Yard to be classified.
+
+Refer to HART Railroad Scale Operating Instructions for calibration and usage details."
+STG-SCULLY,"Scully Yard staging 
+
+Swap cars between offline staging and online staging."
+STG-DEMMLER,"Demmler Yard staging 
+
+Swap cars between offline staging and online staging."

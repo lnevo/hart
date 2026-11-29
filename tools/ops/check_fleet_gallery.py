@@ -1,22 +1,13 @@
 #!/usr/bin/env python3
-"""Check the public rolling-stock gallery against the car and loco masters (ADR-039, lane L6).
+"""Check the public rolling-stock gallery against the car and loco masters (ADR-039, lane L6), and the car roads.
 
-``www/data/fleet-gallery.json`` is a copy: ``bin/cars site --apply`` adds an entry for each photographed
-car or loco from the card text, and the Photos page reads it (``www/js/fleet.js``). The masters are
-``ops/hart-ops/data/image_metadata.csv`` (cars, ADR-013) and ``ops/hart-ops/data/locos.csv`` (locos). This
-check reads all three and fails when the copy disagrees:
-
-- each item names one master row: its photo is the row's ``source_image`` (the same file name, any
-  extension), or, for a photo from elsewhere, its ``roster_id`` is a car or loco ``roster_id``;
-- an item's ``number``, when it gives one, is that row's road number, and its ``type`` is the car row's
-  ``car_type`` (``Locomotive`` for a loco that only the loco master has);
-- ``Locomotive`` items are in the ``locos`` album and nothing else is; every item of one type is in one album;
-- each album's ``count`` is the number of its items, and item ids are unique;
-- each master row with a ``source_image`` is in the gallery, unless its text holds the private name, which
-  ``bin/cars site`` never publishes.
-
-Captions and road names are the card's wording (a relettered car shows the road it wears), so they are
-not compared. It writes nothing: ``bin/cars site --apply`` adds what is missing.
+``www/data/fleet-gallery.json`` is a copy (``bin/cars site --apply`` adds each photographed car or loco; the Photos
+page reads it). The masters are ``image_metadata.csv`` (cars, ADR-013) and ``locos.csv``. It fails when: an item names
+no master row (by ``source_image`` stem, else ``roster_id``); an item's ``number`` or ``type`` is not its row's
+(``Locomotive`` for a loco only the loco master has); ``Locomotive`` items are not exactly the ``locos`` album, or one
+type spans albums; an album ``count`` is wrong or an item id repeats; a row with a ``source_image`` is missing, unless
+its text holds the private name. Captions and road names are the card's wording and are not compared. It also holds
+each car's ``roster_road`` to roads.csv (road_problems). It writes nothing.
 
     python3 tools/ops/check_fleet_gallery.py
 """
@@ -38,6 +29,9 @@ from private_name import contains_private_name  # noqa: E402  (the rule bin/cars
 GALLERY = ROOT / "www/data/fleet-gallery.json"
 CARS = ROOT / "ops/hart-ops/data/image_metadata.csv"
 LOCOS = ROOT / "ops/hart-ops/data/locos.csv"
+ROADS = ROOT / "ops/hart-ops/data/roads.csv"
+# roster_id -> a car road the owner has yet to settle (data review R6): printed, not failed; a settled one fails.
+ROAD_GAPS = {"RMLI2018": "roads.csv has no road RMLI", "RMP50": "roads.csv has no road RMP"}
 LOCO_TYPE = "Locomotive"
 LOCO_ALBUM = "locos"
 
@@ -122,9 +116,34 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
     return problems
 
 
+def road_problems(cars: list[dict], roads: list[dict]) -> list[str]:
+    """Ruling 15 of the data review: a car's roster_road is roads.csv's road for its painted reporting_marks (by the
+    road's marks, its code or a car spelling), set exactly when roster_id is, and no roster_id is on two rows."""
+    by_marks = {r["marks"] or r["road"]: r["road"] for r in roads}
+    spelled = {s: r["road"] for r in roads for s in r["car_spellings"].split(";") if s}
+    problems: list[str] = []
+    seen, gaps = set(), set()
+    for row in cars:
+        rid, road, marks = row["roster_id"], row["roster_road"], row["reporting_marks"]
+        want = by_marks.get(marks) or (marks if marks in by_marks.values() else "") or spelled.get(marks.upper(), "")
+        if rid and rid in seen:
+            problems.append(f"car master: roster_id {rid} is on two rows")
+        seen.add(rid)
+        if bool(rid) != bool(road):
+            problems.append(f"car master row {rid or row['source_image']}: roster_id and roster_road go together")
+        elif road and road != want and rid in ROAD_GAPS:
+            gaps.add(rid)
+        elif road and road != want:
+            problems.append(f"car master row {rid}: roster_road {road!r} for marks {marks!r}; roads.csv: {want or '-'}")
+    return problems + [f"ROAD_GAPS: {rid} is settled; remove it" for rid in sorted(set(ROAD_GAPS) - gaps)]
+
+
 def main() -> int:
     gallery = json.loads(GALLERY.read_text(encoding="utf-8"))
-    problems = check(gallery, read_csv(CARS), read_csv(LOCOS))
+    cars = read_csv(CARS)
+    problems = check(gallery, cars, read_csv(LOCOS)) + road_problems(cars, read_csv(ROADS))
+    for rid, why in ROAD_GAPS.items():
+        print(f"check_fleet_gallery: reported: car {rid}: {why} (an owner question)")
     for p in problems:
         print(f"check_fleet_gallery: {p}", file=sys.stderr)
     if problems:

@@ -3,7 +3,7 @@ build_device_map.py, so one writer makes every level's mast and head rows. build
 (staging_masts) for the plan facts it writes to masts.csv.
 
 The rule (ADR-024): home masts, running track and exit dwarfs by rule, intermediates and virtual
-masts only as destinations, over staging's interlockings (interlockings.csv, level 1: Brick 1, 3, 5; Barn 7; East
+masts only as destinations, over staging's interlockings (interlockings.csv, level 1: Brick 1, 3; Plane 5; Barn 7; East
 End 23, 31, 33; Princess 35, 37, 39) and its block layer, read from the block rows build_device_map.py makes in the
 same run (not from its last output) with block_lengths.csv. A mast's cp names the control point of its switch (the
 stations the drawings group by). One anchor rule on every level:
