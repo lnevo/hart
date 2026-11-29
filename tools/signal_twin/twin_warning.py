@@ -28,9 +28,7 @@ from typing import NamedTuple
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools" / "audit"), str(ROOT / "tools/hartlib/src")]
 from portal_inputs import ChangedFilesError, changed_files  # noqa: E402
-from hartlib import devices  # noqa: E402
-
-DATA = "jmri/layouts/hart/data/"
+from hartlib import block_numbering, devices, hand_lists, layer_files, paths, tables_sml  # noqa: E402
 
 
 class Trigger(NamedTuple):
@@ -38,18 +36,23 @@ class Trigger(NamedTuple):
     reason: str
 
 
+def _rel(path: Path) -> str:
+    return path.relative_to(paths.REPO_ROOT).as_posix()
+
+
 # What the twin loads or judges: the tables file (Layout Editor panel and SML in one), the discovered SML it
 # compares against, the layer data the tables are built from, the schematic plugin that builds them, and the twin.
 TRIGGERS = (
-    Trigger("jmri/layouts/hart/output/tables.xml", "the tables and Layout Editor panel output"),
-    Trigger(DATA + "schematic/discovered_sml.xml", "the discovered SML"),
-    Trigger(DATA + "schematic/block_overrides.csv", "the block layer data"),
-    Trigger(DATA + "schematic/block_numbering.csv", "the block layer data"),
-    Trigger(DATA + "schematic/signals.json", "the signal layer data"),
-    Trigger(DATA + "schematic/plan_*.json", "the schematic plan data"),
-    Trigger(DATA + devices.MASTER_FILE, "the device data"),
-    Trigger(DATA + devices.FIELD_FILE, "the device data"),
-    Trigger(DATA + "wiring.csv", "the wiring data"),
+    Trigger(_rel(paths.REPO_TABLES_XML), "the tables and Layout Editor panel output"),
+    Trigger(_rel(tables_sml.DISCOVERED), "the discovered SML"),
+    Trigger(_rel(layer_files.SCHEMATIC / hand_lists.OVERRIDES_NAME), "the block layer data"),
+    Trigger(_rel(block_numbering.PATH), "the block layer data"),
+    Trigger(_rel(layer_files.path("signals")), "the signal layer data"),
+    Trigger(_rel(layer_files.path("plan_overrides")), "the schematic plan data"),
+    Trigger(_rel(layer_files.path(layer_files.GENERATED)), "the schematic plan data"),
+    Trigger(_rel(devices.master_path()), "the device data"),
+    Trigger(_rel(devices.field_path()), "the device data"),
+    Trigger(_rel(paths.WIRING), "the wiring data"),
     Trigger("external/model-railroad-skills", "the schematic plugin version"),
     Trigger("tools/signal_twin/*", "the signal twin itself"),
 )

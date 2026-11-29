@@ -126,6 +126,7 @@ tools/schematic/panel_items.py,POINTS,9,keep,its values are used only by this sc
 tools/schematic/panel_stamps.py,CODE,9,keep,"shared in code, so already one source: check_stamps.py and manifest_jobs.py import it (review fix after the code review)"
 tools/schematic/pi_dialog.py,DIALOG,6,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/schematic/template_edit.py,SPEEDS,11,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
+tools/signal_twin/twin_warning.py,TRIGGERS,12,keep,"the paths whose change prints the run-the-twin note, each named through hartlib, with its reason: the twin's own trigger list, not railroad data (marked by claude)"
 tools/wiring/build_lcos_signal_manager_plan.py,LEGEND,33,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/wiring/build_lcos_signal_manager_plan.py,SIGNAL_HEADERS,23,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/wiring/write_inventory.py,BLOCK_COLUMNS,9,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
