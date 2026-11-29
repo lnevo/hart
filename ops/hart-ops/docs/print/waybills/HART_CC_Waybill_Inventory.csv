@@ -1,13 +1,13 @@
 shipment_code,first_seen_session,on_hand_pairs,need_through_s4,need_through_s5,need_peak_s1_s20,short_through_s5,short_peak_s20,status,consignment,description
 ARIS-CHEM-IN-DOW-EA,,0,0,0,0,0,0,not_printed,Process Chemicals,"Dow Chemical (Midland, MI) to Aristech Plastics"
-ARIS-CHEM-IN-DOW-STY,,0,0,0,0,0,0,not_printed,Process Chemicals,"Dow Chemical (Midland, MI) to Aristech Plastics"
+ARIS-CHEM-IN-DOW-STY,,1,0,0,0,0,0,fully_covered_s20,Process Chemicals,"Dow Chemical (Midland, MI) to Aristech Plastics"
 ARIS-CHEM-IN-EXXON,4,2,2,2,2,0,0,fully_covered_s20,Process Chemicals,"Exxon Chemical (Bayonne, NJ) to Aristech Plastics"
 ARIS-PELLETS-IN-BASF,3,1,1,1,4,0,3,ok_s5_short_later,Plastic Pellets,"BASF (Wyandotte, MI) to Aristech Plastics"
 ARIS-PELLETS-IN-DOW,,0,0,0,0,0,0,not_printed,Plastic Pellets,"Dow Chemical (Midland, MI) to Aristech Plastics"
 ARIS-PELLETS-IN-NOVACOR,4,3,3,3,3,0,0,fully_covered_s20,Plastic Pellets,"Novacor (Indian Orchard, MA) to Aristech Plastics"
 ARIS-RESIN-OUT-BEMIS,3,1,1,1,1,0,0,fully_covered_s20,Plastic Resins,"Aristech Plastics to Bemis Company (Flemington, NJ)"
 ARIS-RESIN-OUT-OI-OTTAWA,2,2,2,2,3,0,1,ok_s5_short_later,Plastic Resins,"Aristech Plastics to Owens-Illinois (Ottawa, IL)"
-ARIS-RESIN-OUT-OI-TOLEDO,13,0,0,0,2,0,2,not_printed,Plastic Resins,"Aristech Plastics to Owens-Illinois (Toledo, OH)"
+ARIS-RESIN-OUT-OI-TOLEDO,13,1,0,0,2,0,1,ok_s5_short_later,Plastic Resins,"Aristech Plastics to Owens-Illinois (Toledo, OH)"
 CALG-CARBON-OUT-CORP,4,4,2,4,4,0,0,fully_covered_s20,Activated Carbon,"Calgon Carbon to Calgon Corp (Columbus, OH)"
 CALG-CARBON-OUT-HOUGHTON,,0,0,0,0,0,0,not_printed,Activated Carbon,"Calgon Carbon to Houghton Chemical (Allston, MA)"
 CALG-CARBON-OUT-UNIVAR,2,1,1,1,1,0,0,fully_covered_s20,Activated Carbon,"Calgon Carbon to Univar (Salem, MA)"
@@ -23,7 +23,7 @@ COKE-CLEV,,0,0,0,0,0,0,not_printed,Coke,"Shenango Coke Works to LTV Steel Clevel
 COKE-CLEV-BULK,1,5,5,5,8,0,3,ok_s5_short_later,Coke,"Shenango Coke Works to LTV Steel Cleveland Works (Cleveland, OH)"
 COKE-RELOAD-SHEN,4,2,1,2,3,0,1,ok_s5_short_later,Coke,South Yard Scale to Shenango Coke Works
 COKE-USS,,0,0,0,0,0,0,not_printed,Coke,Shenango Coke Works to U.S. Steel Edgar Thomson Works
-COKE-USS-BULK,1,7,6,7,7,0,0,fully_covered_s20,Coke,Shenango Coke Works to U.S. Steel Edgar Thomson Works
+COKE-USS-BULK,1,8,6,7,7,0,0,fully_covered_s20,Coke,Shenango Coke Works to U.S. Steel Edgar Thomson Works
 FERR-LPG-IN-PIPE,,0,0,0,0,0,0,not_printed,LPG,Ferrellgas pipeline terminal to Ferrel Gas
 FERR-LPG-IN-TANEYTOWN,11,0,0,0,1,0,1,not_printed,LPG,"Ferrellgas Co (Taneytown, MD) to Ferrel Gas"
 IX-ARGON-AIRPROD-GE,7,1,0,0,1,0,0,fully_covered_s20,Process Chemicals,"Air Products (Allentown, PA) to GE (Bridgeville, PA)"
@@ -59,15 +59,15 @@ IX-TUBES-GE-GRAYBAR,2,1,1,1,1,0,0,fully_covered_s20,Fluorescent Tubes,"GE (Bridg
 KOSM-AGG-IN-MARTIN,7,0,0,0,2,0,2,not_printed,Aggregate,"Martin Marietta (Clairton, PA) to Kosmos Cement"
 KOSM-AGG-IN-MI-LIME,6,1,0,0,1,0,0,fully_covered_s20,Aggregate,"Michigan Limestone (Rogers City, MI) to Kosmos Cement"
 KOSM-AGG-IN-US-AGG,4,1,1,1,1,0,0,fully_covered_s20,Aggregate,"US Aggregates (Indianapolis, IN) to Kosmos Cement"
-KOSM-CEMENT-IN-KOSMOS,,0,0,0,0,0,0,not_printed,Cement,"Kosmos Cement (Canton, OH) to Kosmos Cement"
+KOSM-CEMENT-IN-KOSMOS,,1,0,0,0,0,0,fully_covered_s20,Cement,"Kosmos Cement (Canton, OH) to Kosmos Cement"
 KOSM-CEMENT-IN-LEHIGH,,0,0,0,0,0,0,not_printed,Cement,"Lehigh Cement (Mitchell, IN) to Kosmos Cement"
-KOSM-CEMENT-IN-MEDUSA,12,0,0,0,1,0,1,not_printed,Cement,"Medusa Cement (Charlevoix, MI) to Kosmos Cement"
+KOSM-CEMENT-IN-MEDUSA,12,2,0,0,1,0,0,fully_covered_s20,Cement,"Medusa Cement (Charlevoix, MI) to Kosmos Cement"
 STUK-BILLETS-IN-MCCONWAY,10,0,0,0,2,0,2,not_printed,Steel Billets,"McConway & Torley (Pittsburgh, PA) to A Stucki Co"
 STUK-COILS-IN-RYERSON,4,1,1,1,1,0,0,fully_covered_s20,General Freight,Ryerson Steel Service to A Stucki Co
-STUK-COILS-OUT-RYERSON,,0,0,0,0,0,0,not_printed,General Freight,A Stucki Co to Ryerson Steel Service
+STUK-COILS-OUT-RYERSON,,1,0,0,0,0,0,fully_covered_s20,General Freight,A Stucki Co to Ryerson Steel Service
 STUK-PARTS-OUT-METAL-SVC,1,2,2,2,2,0,0,fully_covered_s20,General Freight,"A Stucki Co to Metal Service Co. (Apollo, PA)"
 STUK-PLATE-IN-WASH-STL,2,2,1,2,3,0,1,ok_s5_short_later,Steel Plate,"Washington Steel (Washington, PA) to A Stucki Co"
 STUK-SPRINGS-OUT-PITTS-FORGE,1,2,2,2,2,0,0,fully_covered_s20,General Freight,"A Stucki Co to Pittsburgh Forge (McKees Rocks, PA)"
 STUK-STEEL-IN-ALLEGHENY,3,1,1,1,1,0,0,fully_covered_s20,Steel,"Allegheny Ludlum (Brackenridge, PA) to A Stucki Co"
-STUK-STEEL-IN-METAL-SVC,3,1,1,1,2,0,1,ok_s5_short_later,Steel,"Metal Service Co. (Apollo, PA) to A Stucki Co"
+STUK-STEEL-IN-METAL-SVC,3,3,1,1,2,0,0,fully_covered_s20,Steel,"Metal Service Co. (Apollo, PA) to A Stucki Co"
 STUK-STEEL-IN-REP-STEEL,5,2,0,2,2,0,0,fully_covered_s20,Steel,"Republic Steel (Cleveland, OH) to A Stucki Co"
