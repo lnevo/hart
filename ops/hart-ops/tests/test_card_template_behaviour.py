@@ -233,10 +233,6 @@ class OoxmlHelpers(unittest.TestCase):
 
     def test_cell_rules(self):
         _, cell = fresh_cell()
-        ctd.bottom_rule(cell, size=4)
-        b = cell._tc.tcPr.find(qn("w:tcBorders"))
-        self.assertEqual(b.find(qn("w:bottom")).get(qn("w:val")), "single")
-        self.assertEqual(b.find(qn("w:top")).get(qn("w:val")), "nil")
         ctd.box(cell)
         b = cell._tc.tcPr.find(qn("w:tcBorders"))
         self.assertEqual([e.get(qn("w:val")) for e in b], ["single"] * 4)

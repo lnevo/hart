@@ -19,7 +19,6 @@ from docx.text.run import Run
 import car_paths  # noqa: F401  (puts publications/ on sys.path for hart_ooxml)
 from hart_ooxml import set_cell_margins as pad, set_cell_width as width, shade_cell as shade, tc_pr as _tc_pr  # noqa: F401  (card builders import shade, width from here)
 from card_template_layout import (
-    DIVIDER_CLR,
     FONT,
     FRAME_ARCSIZE,
     FRAME_STROKE_PT,
@@ -146,26 +145,6 @@ def borders(table: Table, *, outer: int = 18, inner_h: int = 0, inner_v: int = 0
             el.set(qn("w:val"), "nil")
         b.append(el)
     pr.append(b)
-
-
-def bottom_rule(cell: _Cell, size: int = 4, color: str = DIVIDER_CLR) -> None:
-    """Soft divider line under a cell."""
-    tc_pr = _tc_pr(cell)
-    old = tc_pr.find(qn("w:tcBorders"))
-    if old is not None:
-        tc_pr.remove(old)
-    b = OxmlElement("w:tcBorders")
-    for edge in ("top", "left", "right"):
-        el = OxmlElement(f"w:{edge}")
-        el.set(qn("w:val"), "nil")
-        b.append(el)
-    el = OxmlElement("w:bottom")
-    el.set(qn("w:val"), "single")
-    el.set(qn("w:sz"), str(size))
-    el.set(qn("w:color"), color)
-    el.set(qn("w:space"), "0")
-    b.append(el)
-    tc_pr.append(b)
 
 
 def box(cell: _Cell, size: int = 8, color: str = "808080") -> None:
