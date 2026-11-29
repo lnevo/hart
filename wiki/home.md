@@ -12,7 +12,7 @@ Chat is a scratchpad. Decisions that count live here.
 | Website | [`../www/README.md`](../www/README.md) |
 | Pipelines | [`pipelines/README.md`](pipelines/README.md) |
 | Report cards (project, code, data, website UX, agent experience) and the master dashboard | [`report-cards.md`](report-cards.md) |
-| Pipeline map | [`../docs/pipeline-map/pipeline_map.json`](../docs/pipeline-map/pipeline_map.json) |
+| Pipeline map | `python3 tools/ops/pipeline_query.py`; declarations in [`../tools/pipeline/map/`](../tools/pipeline/map/) |
 
 **Active projects:** [data review](projects/data-review-plan.md) · [slim-down wave](projects/slim-down.md) · [cleanup and streamlining](projects/cleanup-streamline-handoff.md) · [every script in the pipeline](projects/pipeline-coverage-handoff.md) · [speed matching](projects/speedmatching.md) · [CATS integration](projects/cats-integration.md) · [future directions](projects/future-directions.md)  
 **Open work** (one line each; history is in `git log` and the PRs; the owner's items first):
@@ -39,7 +39,7 @@ Chat is a scratchpad. Decisions that count live here.
 
 ## For agents
 
-- **What writes or reads a file:** query [`../docs/pipeline-map/pipeline_map.json`](../docs/pipeline-map/pipeline_map.json), the graph of every source, generator and output. Each node has `id`, `path`, `kind`, `status` and `desc`; each edge runs `from` a node `to` the node it feeds. A file's writers are the nodes with an edge into it; its readers are the nodes its edges lead to.
+- **What writes or reads a file:** `python3 tools/ops/pipeline_query.py node <path>` (or `python3 tools/ops/build_pipeline_map.py --json`), the graph, derived from [`../tools/pipeline/map/`](../tools/pipeline/map/) of every source, generator and output. Each node has `id`, `path`, `kind`, `status` and `desc`; each edge runs `from` a node `to` the node it feeds. A file's writers are the nodes with an edge into it; its readers are the nodes its edges lead to.
 - **Routes and aspects:** CATS owns routes (`HART_CTC.xml`, `HOLD_ONLY`); JMRI Signal Mast Logic owns aspects (stock Basic appearances, ADR-011). `cats/` is the CTC overlay only.
 - **Gitignored data:** `media/`, `ops/car-cards/`, `docs/wiring/bench/`, and the STS database and backups. Git does not protect these.
 - **Older context:** linear4 and NextTrain history is in [`../archive/history/docs/AI_CONTEXT_history.md`](../archive/history/docs/AI_CONTEXT_history.md).

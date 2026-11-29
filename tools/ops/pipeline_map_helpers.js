@@ -287,7 +287,7 @@ function mainLine(edges, focus, { stops = () => false, up = null, down = null } 
   return [...upRun, ...downRun.slice(1)];
 }
 
-/* The main line a preset names for a Start button on box focus ("line" in pipeline_map.json: box ids in order, which
+/* The main line a preset names for a Start button on box focus ("line" on a preset in tools/pipeline/map/presets.toml: box ids in order, which
    build_pipeline_map.py checks), or null when no preset on focus names one (the page then lights mainLine). */
 function presetLine(presets, focus) {
   const pr = (presets || []).find(p => p.focus === focus && Array.isArray(p.line) && p.line.length);

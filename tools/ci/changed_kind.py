@@ -6,7 +6,7 @@ checks (tools/ci/docs_checks.sh).
                                       print "docs", "light" or "full" for the paths on stdin (CI; -z: NUL-separated,
                                       as git prints a name outside printable ASCII unquoted only with -z); --why
                                       prints the verdict with its reason; --compare is the ref the changed files are
-                                      compared with (the pipeline map's light case needs it)
+                                      compared with (accepted; no rule reads it now)
     changed_kind.py --git [--base origin/main]
                                       the same for this checkout's changes (tools/check.sh, make pr-kind): print
                                       "docs: <why>", "light: <why>", "full: <why>" or "unknown: <why>"
@@ -19,9 +19,8 @@ checks (tools/ci/docs_checks.sh).
 
 "docs" only when every path is prose that the quick docs checks cover: Markdown outside the agent rules (CLAUDE.md
 and the folders' AGENTS.md; the root AGENTS.md is docs, ROOT_AGENTS) and the generated map folder, and under .claude/
-only the skills' and subagents' (CLAUDE_DOCS); the pipeline map beside them is docs too when it changes only in its
-agent-doc lane (AGENT_LANE). "light"
-when every path is docs or a data file that no code, host or full-only test depends on (light_problem says each
+only the skills' and subagents' (CLAUDE_DOCS). "light"
+when every path is docs, the map's Start presets (PRESETS), or a data file that no code, host or full-only test depends on (light_problem says each
 rule), so make static, the static checks that read it and the quick docs checks cover it. Anything else, and an
 empty list, is "full". The paths are
 repo-relative with "/" separators (git diff --name-only).
@@ -29,7 +28,7 @@ repo-relative with "/" separators (git diff --name-only).
 Which checks read a data file comes from the declarations, never a list here: each check.sh job's step in
 tools/pipeline/checks.toml (inputs, quiet_inputs, outputs, programs; manifest.declarations), the unit jobs' stamp
 declarations in tools/audit/stamps_tables.py (BY_KIND, EXTRA, RUNS_JOBS: check_stamps.declared), and the writers of
-each box of docs/pipeline-map/pipeline_map.json. A path those cannot settle is full, with the reason.
+each box of the pipeline map (derived from tools/pipeline/map/ at run time). A path those cannot settle is full, with the reason.
 
 With --git the paths are the branch against its merge base with --base, plus uncommitted and untracked files, read
 the way the portal job reads them (tools/audit/portal_inputs.changed_files). "unknown" means git could not say what
@@ -39,11 +38,13 @@ from __future__ import annotations
 
 import argparse
 import ast
-import json
+import functools
+import importlib.util
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import Literal, NamedTuple, TypedDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -70,18 +71,15 @@ CODE_FILES = {"Makefile"}
 # Data files a light change may hold; any other suffix (a page, an image, a binary) is full.
 DATA_SUFFIXES = (".json", ".csv", ".tsv", ".txt", ".md")
 LIVE_PATHS = "tools/hosts/live_paths.txt"
-MAP = "docs/pipeline-map/pipeline_map.json"
-# The map's keys that only the map pages read: the Start menu's presets. build_pipeline_map.py checks each (its focus
-# is a box) and hands the list to the page (pipeline_map_view_input.js); the graph's readers (manifest.repo(),
-# pipeline_query.py, the map lanes, the coverage check, the tests on the real map) read domains, nodes and edges only.
-# The pipeline-map check (build_pipeline_map.py --check, static and docs_only) builds both pages from it.
-MAP_DISPLAY_KEYS = ("presets",)
+# The pipeline map is derived at run time from its declarations (tools/ops/build_pipeline_map.py graph(); ADR-037,
+# 2026-11-29 amendment). MAP names the declarations in messages; they are .toml, so a change to them is full, since
+# this file reads them to choose the checks. The one exception is PRESETS, the Start menu's presets, which only the
+# map pages read: build_pipeline_map.py checks each (its focus is a box) and hands the list to the page
+# (pipeline_map_view_input.js), and map_sources.py refuses any other key in it. A change to it alone is light, with
+# the pipeline-map check (MAP_READER) that builds both pages from it.
+MAP = "tools/pipeline/map"
+PRESETS = "tools/pipeline/map/presets.toml"
 MAP_READER = "pipeline-map"
-# The agent-doc lane's mark ("gen") on its boxes and links (tools/ops/agent_docs_map.py GEN), built from the agent docs
-# alone. A map change limited to them is docs: the docs path runs the pipeline-map check
-# (build_pipeline_map.py --check rebuilds the lane from the files) and the agent-docs check.
-AGENT_LANE = "agent-docs"
-MapChange = Literal["docs", "light"]
 # The private-reads rule (private_line, make ready's gate): a box of the map with no repo path whose id starts
 # "ext:" holds data from outside the repo (the owner's AnyRail plan, a host's roster), unless its kind is "output":
 # a cache or built tree the repo's own tools write, which a clean clone builds or does without.
@@ -159,6 +157,17 @@ def is_docs(path: str) -> bool:
     return p.endswith(".md")
 
 
+@functools.cache
+def _map_module() -> ModuleType:
+    """tools/ops/build_pipeline_map.py, loaded once: it derives the map (graph())."""
+    spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "tools/ops/build_pipeline_map.py")
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load tools/ops/build_pipeline_map.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def load_declarations(root: Path = ROOT) -> Declarations:
     """The declarations from the files themselves. Raises (ImportError, OSError, ValueError, the manifest's error)
     when one cannot be read: the caller makes that a full verdict with the reason. They are this checkout's (ROOT):
@@ -183,40 +192,8 @@ def load_declarations(root: Path = ROOT) -> Declarations:
         units[name] = tuple(p for p in (check_stamps.declared(name) or ()) if p != "tools/check.sh")
     live = tuple(line.strip() for line in (root / LIVE_PATHS).read_text(encoding="utf-8").splitlines()
                  if line.strip() and not line.lstrip().startswith("#"))
-    graph = json.loads((root / MAP).read_text(encoding="utf-8"))
+    graph = _map_module().graph()
     return Declarations(jobs, static, units, live, graph["nodes"], graph["edges"], pm.covers)
-
-
-def _less_agent_lane(graph: dict[str, object]) -> dict[str, object]:
-    """The map without the agent-doc lane's boxes and links (AGENT_LANE)."""
-    out = dict(graph)
-    for key in ("nodes", "edges"):
-        entries = out.get(key)
-        if isinstance(entries, list):
-            out[key] = [e for e in entries if not (isinstance(e, dict) and e.get("gen") == AGENT_LANE)]
-    return out
-
-
-def map_change(base_text: str | None, head_text: str | None) -> MapChange | str:
-    """How the map's head differs from its base: "docs" when only in the agent-doc lane's boxes and links, "light"
-    when only in MAP_DISPLAY_KEYS (with or without that lane), otherwise why it is neither."""
-    if base_text is None or head_text is None:
-        return "no base copy of the map to compare with" if base_text is None else "the map is gone"
-    try:
-        base, head = json.loads(base_text), json.loads(head_text)
-    except ValueError as err:
-        return f"a copy of the map is not JSON ({err})"
-    if not isinstance(base, dict) or not isinstance(head, dict):
-        return "a copy of the map is not a JSON object"
-    if base == head:
-        return f"its keys are the base's, {', '.join(MAP_DISPLAY_KEYS)} included: only the file's text differs"
-    base, head = _less_agent_lane(base), _less_agent_lane(head)
-    changed = [k for k in sorted(set(base) | set(head)) if base.get(k) != head.get(k)]
-    rest = [k for k in changed if k not in MAP_DISPLAY_KEYS]
-    if rest:
-        return (f"it changes {', '.join(repr(k) for k in rest)}, not only {', '.join(MAP_DISPLAY_KEYS)} or the "
-                f"agent-doc lane ('gen': '{AGENT_LANE}')")
-    return "light" if changed else "docs"
 
 
 def first_rule(p: str) -> str | None:
@@ -261,41 +238,25 @@ def light_problem(p: str, d: Declarations) -> tuple[str | None, tuple[str, ...]]
     return None, tuple(j for j in readers if j.startswith("panels-"))
 
 
-def _base_copy(root: Path, ref: str | None, path: str) -> str | None:
-    """`path` as `ref` holds it, or None (no ref, or not there)."""
-    if ref is None:
-        return None
-    try:
-        return "\n".join(git_lines(root, "show", f"{ref}:{path}"))
-    except ChangedFilesError:
-        return None
-
-
-def _head_copy(root: Path, path: str) -> str | None:
-    try:
-        return (root / path).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None
-
-
 def verdict(paths: list[str], root: Path = ROOT, compare: str | None = None,
             load: Callable[[Path], Declarations] = load_declarations) -> Verdict:
-    """The verdict for `paths`. `compare` is the git ref holding the base copies (the pipeline map's light case
-    reads the map's); None leaves the map full."""
+    """The verdict for `paths`. `compare` (the base ref) is accepted for the callers that pass it; no rule reads a
+    base copy since the map is no longer committed."""
     paths = [p for p in paths if p.strip()]
     if not paths:
         return Verdict("full", "no changed paths")
     n = f"{len(paths)} changed path{'s' if len(paths) != 1 else ''}"
     if all(is_docs(p) for p in paths):
         return Verdict("docs", f"{n}, all Markdown docs")
-    if [plain(p) for p in paths if not is_docs(p)] == [MAP] \
-            and map_change(_base_copy(root, compare, MAP), _head_copy(root, MAP)) == "docs":
-        return Verdict("docs", f"{n}, Markdown docs and the pipeline map's agent-doc lane")
     data: list[str] = []
+    extra: list[str] = []
     for raw in (p for p in paths if not is_docs(p)):
         p = plain(raw)
         if p is None:
             return Verdict("full", f"{raw.strip()} is not a plain repo path")
+        if p == PRESETS:        # only the map pages read it; the pipeline-map check builds them
+            extra.append(MAP_READER)
+            continue
         why = first_rule(p)
         if why:
             return Verdict("full", f"{p} {why}")
@@ -304,19 +265,13 @@ def verdict(paths: list[str], root: Path = ROOT, compare: str | None = None,
         d = load(root)
     except Exception as err:   # noqa: BLE001 - a declaration that cannot be read makes the run full, with the reason
         return Verdict("full", f"the declarations cannot be read ({type(err).__name__}: {err})")
-    extra: list[str] = []
     for p in data:
-        if p == MAP:
-            change = map_change(_base_copy(root, compare, p), _head_copy(root, p))
-            if change not in ("docs", "light"):
-                return Verdict("full", f"{p}: {change}")
-            extra.append(MAP_READER)
-            continue
         why, jobs = light_problem(p, d)
         if why:
             return Verdict("full", f"{p} {why}")
         extra += jobs
-    shown = ", ".join(data[:3]) + (f" and {len(data) - 3} more" if len(data) > 3 else "")
+    named = [*data, *([PRESETS] if PRESETS in map(plain, paths) else [])]
+    shown = ", ".join(named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
     return Verdict("light", f"{n}, docs or data that only static checks read: {shown}",
                    tuple(dict.fromkeys((*d.static, *extra))))
 

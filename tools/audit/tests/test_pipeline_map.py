@@ -41,10 +41,12 @@ class GraphChecksTest(unittest.TestCase):
         with self.assertRaisesRegex(MAP.GraphError, "kind 'script'.*\n.*domain 'c'"):
             load([node("x", kind="script", domain="c")], [])
 
-    def test_missing_tracked_path_fails_unless_local(self) -> None:
-        with self.assertRaisesRegex(MAP.GraphError, "does not exist"):
-            load([node("x", path="no/such/file.csv")], [])
-        load([node("x", path="no/such/file.csv", local=True), node("y")], [{"from": "x", "to": "y"}])
+    def test_missing_tracked_path_is_a_warning_unless_local(self) -> None:
+        data = load([node("x", path="no/such/file.csv"), node("y", path="no/such/y.csv", local=True)],
+                    [{"from": "x", "to": "y"}])
+        warned = MAP.path_warnings(data)
+        self.assertEqual(len(warned), 1)
+        self.assertIn("node 'x': path no/such/file.csv does not exist in git", warned[0])
 
     def test_isolated_node_and_shared_path(self) -> None:
         with self.assertRaisesRegex(MAP.GraphError, "node 'z' has no links"):
@@ -95,15 +97,12 @@ class GraphChecksTest(unittest.TestCase):
         with self.assertRaisesRegex(MAP.GraphError, "edge x -> y is listed twice"):
             load([node("x"), node("y")], [{"from": "x", "to": "y"}, {"from": "x", "to": "y"}])
 
-    def test_tracked_false_leaves_out_only_the_tracked_check(self) -> None:
-        data = {"domains": DOMAINS, "nodes": [node("x", path="no/such/file.csv"), node("y")],
-                "edges": [{"from": "x", "to": "y"}]}
-        MAP.validate(data, tracked=False)
-        with self.assertRaisesRegex(MAP.GraphError, "does not exist in git"):
-            MAP.validate(data)
-        data["edges"].append({"from": "x", "to": "gone"})
-        with self.assertRaisesRegex(MAP.GraphError, "to end is not a node"):
-            MAP.validate(data, tracked=False)
+    def test_check_warns_on_an_untracked_path_and_passes(self) -> None:
+        with unittest.mock.patch.object(MAP, "path_warnings", return_value=["node 'x': path a does not exist"]):
+            rc, out, err = run_main(["--check"])
+        self.assertEqual(rc, 0, err)
+        self.assertIn("pipeline map: warning: node 'x': path a does not exist", err)
+        self.assertIn("1 warnings", out)
 
 
 NODE = shutil.which("node")
@@ -157,7 +156,7 @@ class LayoutTest(unittest.TestCase):
             self.assertAlmostEqual((n["y"] + n["h"] / 2 - bt["y"]) / bt["h"], (p["y"] + p["h"] / 2 - bp["y"]) / bp["h"], places=6)
 
     def test_nodes_stay_in_their_lane_without_overlap(self) -> None:
-        for graph in (self.graph(), json.loads(MAP.GRAPH.read_text())):
+        for graph in (self.graph(), json.loads(MAP.graph_text(MAP.graph()))):
             lay = js_layout(graph)
             bands = {b["id"]: b for b in lay["bands"]}
             by_col: dict[float, list[dict]] = {}
@@ -295,7 +294,7 @@ for (const geo of ['NARROW', 'WIDE']) {
   out[geo] = [...bad].slice(0, 5);
 }
 process.stdout.write(JSON.stringify(out));"""
-        out = json.loads(subprocess.run([NODE, "-e", script, str(MAP.LAYOUT_JS), str(MAP.GRAPH)], capture_output=True,
+        out = json.loads(subprocess.run([NODE, "-e", script, str(MAP.LAYOUT_JS), str(MAP.graph_file())], capture_output=True,
                                         text=True, check=True).stdout)
         self.assertEqual(out, {"NARROW": [], "WIDE": []})
 
@@ -342,7 +341,7 @@ process.stdout.write(JSON.stringify(out));"""
                 " return [...m.linkChain(g.edges, 'jmri/layouts/hart/data/schematic/inputs/staging.json',"
                 " 'tools/schematic/publish_draft.py', id => m.stopsChain(by[id])).boxes]; })"
                 "(JSON.parse(require('fs').readFileSync(a, 'utf8')))")
-        lit = self.run_js(call, str(MAP.GRAPH))
+        lit = self.run_js(call, str(MAP.graph_file()))
         self.assertIn("ext:schematic-cache", lit)  # the cache itself still lights, as an end
         self.assertIn("docs/ops/schematic-system-draft.pdf", lit)  # publish_draft's own output
         for past in ("tools/schematic/build_tables.py", "jmri/layouts/hart/output/tables.xml"):
@@ -361,7 +360,7 @@ process.stdout.write(JSON.stringify(out));"""
                 " return [[...hub], [...m.linkChain(g.edges, 'jmri/layouts/hart/data/schematic/inputs/staging.json',"
                 " 'tools/schematic/build_main_route.py', id => m.stopsChain(by[id]) || hub.has(id)).boxes]]; })"
                 "(JSON.parse(require('fs').readFileSync(a, 'utf8')))")
-        hub, lit = self.run_js(call, str(MAP.GRAPH))
+        hub, lit = self.run_js(call, str(MAP.graph_file()))
         self.assertIn("jmri/layouts/hart/output/tables.xml", hub)
         self.assertIn("jmri/layouts/hart/data/schematic/plan_generated.json", lit)  # build_main_route's output
         self.assertTrue(set(hub) & set(lit))  # the hub the chain meets lights, as an end (the device master)
@@ -404,7 +403,7 @@ process.stdout.write(JSON.stringify(out));"""
         self.assertEqual(self.run_js("a.map(e => m.hoverWalks(e, id => id === 'h'))",
                                      [{"side": "check"}, {"via": ["q", "h"]}, {"via": ["q"]}, {}]),
                          [False, False, True, True])
-        graph = json.loads(MAP.GRAPH.read_text())
+        graph = json.loads(MAP.graph_text(MAP.graph()))
         self.assertLessEqual({e["side"] for e in graph["edges"] if "side" in e}, set(MAP.SIDES))
         self.assertEqual(sorted(n["id"] for n in graph["nodes"] if n.get("runner")),
                          ["tools/check.sh", "tools/schematic/build_panels.sh"])
@@ -414,7 +413,7 @@ process.stdout.write(JSON.stringify(out));"""
                 " return [...m.linkChain(live.filter(e => m.hoverWalks(e, stop)), 'tools/schematic/build_signals.py',"
                 " 'jmri/layouts/hart/data/schematic/signals.json', stop).boxes]; })"
                 "(JSON.parse(require('fs').readFileSync(a, 'utf8')))")
-        lit = self.run_js(call, str(MAP.GRAPH))
+        lit = self.run_js(call, str(MAP.graph_file()))
         page = MAP.render(graph)  # the page carries both marks, or the hover cannot see them
         self.assertIn('"side":"pull"', page)
         self.assertIn('"runner":true', page)
@@ -770,13 +769,13 @@ class PageTest(unittest.TestCase):
         self.assertIn("data-ops-header", page)
         self.assertIn(f'href="{MAP.SITE_BACK}"', page)
 
-    def test_site_page_refuses_a_stale_graph(self) -> None:
-        data = json.loads(MAP.GRAPH.read_text())
-        data["edges"] = [e for e in data["edges"] if not e.get("gen")]
+    def test_site_page_refuses_a_broken_graph(self) -> None:
+        data = json.loads(MAP.graph_text(MAP.graph()))
+        data["edges"].append({"from": data["nodes"][0]["id"], "to": "gone"})
         with tempfile.TemporaryDirectory() as tmp:
             graph = Path(tmp, "g.json")
             graph.write_text(json.dumps(data))
-            with self.assertRaisesRegex(MAP.GraphError, "lanes are generated from the files"):
+            with self.assertRaisesRegex(MAP.GraphError, "to end is not a node"):
                 MAP.site_page(graph)
 
     def test_a_page_that_lost_its_parts_fails_its_check(self) -> None:
@@ -819,11 +818,23 @@ class PageTest(unittest.TestCase):
     def test_another_graph_needs_an_out_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             graph = Path(tmp, "g.json")
-            graph.write_text(MAP.GRAPH.read_text())
+            graph.write_text(MAP.graph_text(MAP.graph()))
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
                 MAP.main(["--graph", str(graph)])
             self.assertEqual(stop.exception.code, 2)
-            self.assertIn("--out <page>", MAP.rebuild_command(graph))
+
+    def test_json_prints_the_derived_graph(self) -> None:
+        rc, out, err = run_main(["--json"])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(json.loads(out), json.loads(MAP.graph_text(MAP.graph())))
+
+    def test_check_refuses_a_tracked_copy_of_the_old_graph_file(self) -> None:
+        tracked = MAP.tracked_paths() | {"docs/pipeline-map/pipeline_map.json"}
+        with unittest.mock.patch.object(MAP, "tracked_paths", return_value=tracked):
+            rc, _, err = run_main(["--check"])
+        self.assertEqual(rc, 1)
+        self.assertIn("git rm --cached docs/pipeline-map/pipeline_map.json", err)
+        self.assertIn("into tools/pipeline/map/<lane>.toml", err)
 
     def test_a_write_that_fails_is_a_graph_error_and_exit_1(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

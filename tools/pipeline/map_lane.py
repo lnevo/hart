@@ -4,8 +4,8 @@
 The manifest lane of the pipeline map (ADR-037 stages 3 and 5): a box for each script check.sh or make panels runs and
 its links, read from the step manifests, tools/pipeline/checks.toml and tools/pipeline/panels.toml, so the map cannot
 drift from what they run.
-tools/ops/build_pipeline_map.py calls regenerate() after the agent-doc lane and writes the result into
-docs/pipeline-map/pipeline_map.json; its --check fails when the committed graph differs.
+tools/ops/build_pipeline_map.py calls regenerate() after the agent-doc lane when it derives the map at run time;
+nothing is written back (ADR-037, 2026-11-29 amendment).
 
     python3 tools/pipeline/map_lane.py     print the boxes and links it would generate
 
@@ -36,7 +36,6 @@ and from tools/check.sh into a script stay hand-kept.
 """
 
 import importlib.util
-import json
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -55,8 +54,8 @@ if "pipeline_manifest" not in sys.modules:      # once per process: check_stamps
     _spec.loader.exec_module(sys.modules["pipeline_manifest"])
 MANIFEST = sys.modules["pipeline_manifest"]
 
-# The graph's record types (docs/pipeline-map/pipeline_map.json): build_pipeline_map.py and merge_pipeline_map.py
-# use them too, and validate() checks a kind, status or side against these fixed sets.
+# The graph's record types (the derived pipeline map): build_pipeline_map.py
+# uses them too, and validate() checks a kind, status or side against these fixed sets.
 NodeKind = Literal["structured", "unstructured", "generator", "output", "external", "host", "human"]
 Status = Literal["live", "parked", "retired"]
 Side = Literal["check", "pointer", "pull", "mirror", "capture", "history"]   # why a link carries no content
@@ -380,11 +379,14 @@ def regenerate(data: Graph, steps: Sequence["Step"] | None = None,
 
 
 def main() -> int:
-    graph_file = ROOT / "docs/pipeline-map/pipeline_map.json"
+    spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "tools/ops/build_pipeline_map.py")
+    assert spec is not None and spec.loader is not None
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
     try:
-        graph = json.loads(graph_file.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
-        print(f"manifest map lane: cannot read {graph_file.relative_to(ROOT)}: {err}", file=sys.stderr)
+        graph = build.AGENT_DOCS.regenerate(build.hand_kept())     # the declarations and the agent-doc lane
+    except (build.GraphError, build.AGENT_DOCS.AgentDocsMapError) as err:
+        print(f"manifest map lane: cannot derive the map: {err}", file=sys.stderr)
         return 1
     try:
         fresh = regenerate(graph)

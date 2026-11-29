@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """pipeline_query.py
 
-Ask the pipeline map (docs/pipeline-map/pipeline_map.json) what writes a file, what reads it and what is downstream.
+Ask the pipeline map (derived from tools/pipeline/map/ at run time) what writes a file, what reads it and what is downstream.
 
     python3 tools/ops/pipeline_query.py find <text>             nodes whose id, path, label or desc contain the text
     python3 tools/ops/pipeline_query.py node <path-or-id>       the node, its inputs (writers) and outputs (readers)
@@ -124,8 +124,15 @@ class Graph:
 
 
 def load_graph(path: Path) -> dict[str, Any]:
-    """Read the graph with a structure check only: a stale path elsewhere in the map must not block a query."""
-    data = json.loads(path.read_text())
+    """The graph derived from a declarations folder (build_pipeline_map.read: the lanes added, not validated), or a
+    graph JSON file, with a structure check only: a stale path elsewhere in the map must not block a query."""
+    if path.is_dir():
+        try:
+            data: Any = BUILD.read(path)
+        except BUILD.GraphError as err:
+            raise QueryError(f"{path}: the map cannot be derived: {err}") from err
+    else:
+        data = json.loads(path.read_text())
     if not isinstance(data, dict) or not all(isinstance(data.get(k), list) for k in ("nodes", "edges")):
         raise QueryError(f"{path} needs 'nodes' and 'edges' lists")
     ids: set[str] = set()
@@ -184,7 +191,7 @@ def cmd_walk(g: Graph, a: argparse.Namespace) -> tuple[str, object]:
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--graph", type=Path, default=BUILD.GRAPH, help="graph file (default: the repo's)")
+    p.add_argument("--graph", type=Path, default=BUILD.GRAPH, help="declarations folder or graph JSON file (default: the repo's declarations)")
     p.add_argument("--json", action="store_true", help="print JSON")
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("find", help="search id, path, label and desc")

@@ -1,12 +1,11 @@
 """tools/pipeline/map_lane.py: the pipeline map's manifest lane (ADR-037 stage 3), what it draws from the steps, where
-it puts new boxes and links, what it refuses, and the map build failing on a stale or hand-edited lane."""
+it puts new boxes and links, what it refuses, and the map derived with it (an edited generated entry is rebuilt)."""
 from __future__ import annotations
 
 import contextlib
 import importlib.util
 import io
 import json
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -72,7 +71,7 @@ class DrawTest(Fixture):
         two_in = next(e for e in out["edges"] if e["to"] == "tools/two.py")
         self.assertEqual(two_in, {"from": "data/x.csv", "to": "tools/two.py", "label": "check", "side": "check",
                                   "gen": "manifest"})
-        MAP.validate(out, tracked=False)
+        MAP.validate(out)
 
     def test_quiet_inputs_are_not_drawn(self) -> None:
         loud = step("one", "tools/one.py", inputs=[("data/x.csv", "reads", "")])
@@ -196,20 +195,11 @@ class RefuseTest(Fixture):
 
 
 class BuildTest(unittest.TestCase):
-    """The map build with both lanes, on the committed graph."""
+    """The map derived with both lanes from the declarations."""
 
-    def run_check(self, data: dict) -> tuple[int, str, dict]:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp, "g.json")
-            path.write_text(json.dumps(data))
-            err = io.StringIO()
-            with contextlib.redirect_stderr(err):
-                rc = MAP.main(["--graph", str(path), "--check"])
-            return rc, err.getvalue(), json.loads(path.read_text())
-
-    def test_the_committed_graph_holds_the_lane_for_every_step(self) -> None:
+    def test_the_derived_graph_holds_the_lane_for_every_step(self) -> None:
         data = MAP.read(MAP.GRAPH)
-        self.assertEqual(MAP.graph_text(MAP.validate(MAP.regenerate(data))), MAP.GRAPH.read_text())
+        self.assertEqual(MAP.graph_text(MAP.validate(MAP.regenerate(data))), MAP.graph_text(data))
         drawn = {n["id"] for n in data["nodes"] if n.get("gen") == LANE.GEN}
         steps = M.load()
         panels = M.load_panels()
@@ -227,48 +217,20 @@ class BuildTest(unittest.TestCase):
             else:
                 self.assertTrue(any(a == s.box and b == M.PANELS_RUNNER and s.name in lbl for a, b, lbl in runs), s.name)
 
-    def test_a_hand_edit_to_a_generated_entry_fails_check_naming_it(self) -> None:
+    def test_an_edited_dropped_or_extra_generated_entry_is_rebuilt(self) -> None:
         data = MAP.read(MAP.GRAPH)
-        box_ = next(n for n in data["nodes"] if n.get("gen") == LANE.GEN)
+        edited = json.loads(MAP.graph_text(data))
+        box_ = next(n for n in edited["nodes"] if n.get("gen") == LANE.GEN)
         box_["desc"] = "edited by hand"
-        link = next(e for e in data["edges"] if e.get("gen") == LANE.GEN)
-        link["label"] = "edited"
-        rc, err, kept = self.run_check(data)
-        self.assertEqual(rc, 1)
-        self.assertIn(f"node {box_['id']!r} (manifest lane): desc differ from what is generated", err)
-        self.assertIn(f"edge {link['from']} -> {link['to']} (manifest lane): label differ", err)
-        self.assertIn("A hand edit to a generated entry is overwritten: change its source instead", err)
-        self.assertEqual(kept, data)                         # --check writes nothing
-
-    def test_a_dropped_or_extra_generated_entry_fails_check(self) -> None:
-        data = MAP.read(MAP.GRAPH)
-        gone = next(e for e in data["edges"] if e.get("gen") == LANE.GEN and e["to"] == LANE.RUNNER)
-        data["edges"].remove(gone)
-        data["edges"].append({"from": gone["from"], "to": "tools/ops/build_pipeline_map.py", "gen": LANE.GEN})
-        rc, err, _ = self.run_check(data)
-        self.assertEqual(rc, 1)
-        self.assertIn(f"edge {gone['from']} -> {gone['to']} (manifest lane): missing from the file", err)
-        self.assertIn(f"edge {gone['from']} -> tools/ops/build_pipeline_map.py (manifest lane): in the file, but no "
-                      f"lane generates it", err)
-
-    def test_a_reordered_file_or_other_format_is_named(self) -> None:
-        data = MAP.read(MAP.GRAPH)
-        fresh = MAP.regenerate(data)
-        self.assertEqual(MAP.differences(data, fresh), [])
-        swapped = dict(data, edges=[data["edges"][1], data["edges"][0], *data["edges"][2:]])
-        self.assertEqual(MAP.differences(swapped, data), ["the order of the edges differs from what is generated"])
-        self.assertEqual(MAP.differences(dict(data, updated="x"), data), ["a top-level key differs from what is "
-                                                                          "generated"])
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp, "g.json")
-            path.write_text(json.dumps(fresh))          # no indent: same data, not the file's own format
-            _, stale = MAP.current(path)
-        self.assertIn("the file is not in the graph's own format", stale)
+        gone = next(e for e in edited["edges"] if e.get("gen") == LANE.GEN and e["to"] == LANE.RUNNER)
+        edited["edges"].remove(gone)
+        edited["edges"].append({"from": gone["from"], "to": "tools/ops/build_pipeline_map.py", "gen": LANE.GEN})
+        self.assertEqual(MAP.graph_text(MAP.regenerate(edited)), MAP.graph_text(data))
 
     def test_a_broken_manifest_is_a_graph_error(self) -> None:
         with mock.patch.object(M, "load", side_effect=M.ManifestError("checks.toml: step 'x': cmd: broken")):
             with self.assertRaisesRegex(MAP.GraphError, "manifest lane: checks.toml: step 'x': cmd: broken"):
-                MAP.regenerate(MAP.read(MAP.GRAPH))
+                MAP.read(MAP.GRAPH)
 
 
 if __name__ == "__main__":

@@ -171,8 +171,8 @@ class FileAndRepoTest(unittest.TestCase):
 
     def test_a_broken_map_is_an_error(self) -> None:
         graph_map = M.pipeline_map()
-        with mock.patch.object(graph_map, "read", side_effect=graph_map.GraphError("the graph is not valid JSON")):
-            with self.assertRaisesRegex(M.ManifestError, "pipeline_map.json: the graph is not valid JSON"):
+        with mock.patch.object(graph_map, "hand_kept", side_effect=graph_map.GraphError("domains.toml is not valid TOML")):
+            with self.assertRaisesRegex(M.ManifestError, "tools/pipeline/map: domains.toml is not valid TOML"):
                 M.repo()
         with self.assertRaisesRegex(M.ManifestError, "no domains"):
             M.repo_from(TRACKED, {"domains": [], "nodes": []})

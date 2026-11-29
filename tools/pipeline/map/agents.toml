@@ -1,0 +1,366 @@
+# Pipeline map declarations, lane 'agents': Agent docs: instructions, skills, agents, indexes.
+# Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
+# is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
+# Keep the file order: the layout breaks cycles in it. tools/ops/build_pipeline_map.py derives the graph from
+# these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
+
+[[node]]
+id = "docs/INDEX.md"
+label = "docs/INDEX.md"
+kind = "output"
+status = "live"
+path = "docs/INDEX.md"
+desc = "Generated index of every tracked document under docs/, newest change first."
+links = [
+  { to = "tools/check.sh", label = "docs-index --check", side = "check" },
+]
+
+
+[[node]]
+id = "tools/ops/agent_docs_map.py"
+label = "agent_docs_map.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/agent_docs_map.py"
+desc = "Draws the agent-doc lane of this map from the files: a box per agent doc and the links between them, in reading order from AGENTS.md; build_pipeline_map.py runs it and its --check fails when the graph differs."
+links = [
+  { to = "tools/ops/build_pipeline_map.py", label = "agent-doc lane" },
+]
+
+[[node]]
+id = "tools/ops/move_path.py"
+label = "move_path.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/move_path.py"
+desc = "Moves or renames a tracked file or folder (git mv) and rewrites every repo-root path, relative link and a moved script's repo-root depth that names it; lists name-only mentions to check by hand; rebuilds the docs index and map pages."
+links = [
+  { to = "tools/ops/build_docs_index.py", label = "runs" },
+  { to = "tools/ops/build_pipeline_map.py", label = "runs" },
+]
+
+[[node]]
+id = ".claude/settings.json"
+label = "settings.json"
+kind = "structured"
+status = "live"
+path = ".claude/settings.json"
+desc = "Claude Code project settings: the hooks each tool call and session runs, and permissions."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "hook" },
+  { to = ".claude/hooks/edit_guard.py", label = "hook" },
+  { to = ".claude/hooks/check_after_edit.py", label = "hook" },
+  { to = ".claude/hooks/worktree_sweep.py", label = "hook" },
+]
+
+[[node]]
+id = ".claude/hooks/main_guard.py"
+label = "main_guard.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/main_guard.py"
+desc = "PreToolUse hook: blocks a commit or push on main, a force-push and an admin merge, asks before a track/cmd publish, and holds the operating-flag host gates."
+links = [
+  { to = ".claude/hooks/edit_guard.py", label = "imports" },
+  { to = ".cursor/hooks/main_guard.py", label = "loads" },
+]
+
+[[node]]
+id = ".claude/hooks/edit_guard.py"
+label = "edit_guard.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/edit_guard.py"
+desc = "PreToolUse hook: blocks Edit and Write in the main checkout (agents edit in their own worktree); uses main_guard's test."
+
+[[node]]
+id = ".claude/hooks/subagent_guard.py"
+label = "subagent_guard.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/subagent_guard.py"
+desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad."
+
+[[node]]
+id = ".claude/hooks/shell_parse.py"
+label = "shell_parse.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/shell_parse.py"
+desc = "Shared shell-command parser of main_guard and subagent_guard: splits a command line into the programs it runs, through $(…), pipes, xargs and wrappers; refuses a line it cannot split."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "imports" },
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+]
+
+[[node]]
+id = ".claude/hooks/block_log.py"
+label = "block_log.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/block_log.py"
+desc = "Shared by main_guard, edit_guard and subagent_guard: one JSONL line per refused command (time, hook, rule, session) in ~/.cache/hart/hooks/blocks.jsonl."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "imports" },
+  { to = ".claude/hooks/edit_guard.py", label = "imports" },
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+  { to = "tools/agent/friction.py", label = "block log" },
+]
+
+[[node]]
+id = ".claude/hooks/check_after_edit.py"
+label = "check_after_edit.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/check_after_edit.py"
+desc = "PostToolUse hook: after an edit to the tables or signal files, runs check.sh's quick checks and ruff on the file."
+links = [
+  { to = "tools/audit/check_ruff.py", label = "runs on the edited file" },
+]
+
+[[node]]
+id = ".claude/hooks/worktree_sweep.py"
+label = "worktree_sweep.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/worktree_sweep.py"
+desc = "Hook at session start and after gh pr merge: worktree sweep and progress prune as one summary line; memory folder check."
+links = [
+  { to = "tools/agent/worktrees.py", label = "runs sweep" },
+  { to = "tools/agent/progress_prune.py", label = "runs prune" },
+]
+
+[[node]]
+id = ".cursor/hooks/main_guard.py"
+label = "main_guard.py"
+kind = "generator"
+status = "live"
+path = ".cursor/hooks/main_guard.py"
+desc = "Cursor beforeShellExecution hook: runs .claude/hooks/main_guard.py's rules on the command and answers Cursor."
+
+[[node]]
+id = "tools/agent/progress_prune.py"
+label = "progress_prune.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/progress_prune.py"
+desc = "Session-start hook, land job and hourly housekeeping: moves done lanes' .claude/progress files (1+ day old, topic unused, or the lane merged) to archive/."
+links = [
+  { to = "tools/agent/worktrees.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/agent/worktrees.py"
+label = "worktrees.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktrees.py"
+desc = "make wt: makes an agent worktree per task, sets the map merge driver, and sweeps merged ones; no pipeline file."
+links = [
+  { to = "tools/agent/worktree_rules.py", label = "imports" },
+  { to = "tools/agent/worktree_busy.py", label = "imports" },
+  { to = "tools/ops/merge_drivers.py", label = "sets the merge driver" },
+  { to = "tools/ops/orient.py", label = "worktrees in progress" },
+  { to = "tools/agent/worktree_setup.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/agent/worktree_rules.py"
+label = "worktree_rules.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_rules.py"
+desc = "The sweep's GitHub reads (merged and open PRs) and its rule for a clean, idle worktree with nothing beyond origin/main."
+
+[[node]]
+id = "tools/agent/worktree_busy.py"
+label = "worktree_busy.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_busy.py"
+desc = "The sweep's busy rules: a worktree a live process or land ticket uses is kept; a merged, clean agent-* worktree goes despite its session's lock."
+links = [
+  { to = "tools/agent/land_queue.py", label = "reads the land tickets" },
+]
+
+[[node]]
+id = "tools/ops/orient.py"
+label = "orient.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/orient.py"
+desc = "make orient: claims, worktrees in progress, the operating flag, last deploys, open PRs, files changed in two places and what waits to be pulled in from the hosts, on one screen."
+
+[[node]]
+id = "tools/ops/orient_pages.py"
+label = "orient_pages.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/orient_pages.py"
+desc = "orient.py's Markdown half: the Claimed line's form and reading a project page's Status and Claimed lines."
+links = [
+  { to = "tools/ops/orient.py", label = "re-exported" },
+]
+
+[[node]]
+id = "tools/ops/screenshot.py"
+label = "screenshot.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/screenshot.py"
+desc = "make shot: screenshots a page at desktop and phone width for a check by eye; writes only scratch images."
+
+
+[[node]]
+id = "tools/ops/agent_launch_count.py"
+label = "agent_launch_count.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/agent_launch_count.py"
+desc = "Counts the subagents sessions launched for this repo, by type, from the Claude Code transcripts."
+
+[[node]]
+id = "tools/agent/ready.py"
+label = "ready.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ready.py"
+desc = "make ready: a lane ships its worktree: commits the named files, merges main when needed, regenerates and checks, pushes, runs make remote unless light, opens the PR; never merges or deploys."
+links = [
+  { to = "tools/hosts/win_run.sh", label = "make remote" },
+]
+
+[[node]]
+id = "tools/agent/sync_main.py"
+label = "sync_main.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/sync_main.py"
+desc = "make sync-main: a lane merges origin/main into its own worktree's branch with the merge drivers; a conflict stays for the lane to edit, then CONTINUE=1 stages those files by name and commits, ABORT=1 gives up; never pushes."
+links = [
+  { to = "tools/ops/merge_drivers.py", label = "--install when the driver is unset" },
+]
+
+[[node]]
+id = "tools/ops/orient_overlap.py"
+label = "orient_overlap.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/orient_overlap.py"
+desc = "orient.py's overlap half: files changed in two or more worktrees or open PRs, merge-driver paths apart; overlaps_for for a check before a push."
+links = [
+  { to = "tools/ops/orient.py", label = "overlap section" },
+]
+
+[[node]]
+id = "tools/agent/dash_rows.py"
+label = "dash_rows.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/dash_rows.py"
+desc = "Dashboard skill: writes lane rows, events and samples as JSON files stamped from this Mac's clock and prints the ArtifactData batch writes; no pipeline file."
+
+[[node]]
+id = "tools/agent/land.py"
+label = "land.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/land.py"
+desc = "make land PR=N: the coordinator queues one PR and a background job merges it (check on the head, its turn in the merge queue, merge, main's push run, overlap and ships lines); never deploys."
+links = [
+  { to = "tools/agent/housekeeping.py", label = "after the merge" },
+]
+
+[[node]]
+id = "tools/agent/friction.py"
+label = "friction.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/friction.py"
+desc = "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill."
+
+[[node]]
+id = "tools/agent/housekeeping.py"
+label = "housekeeping.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/housekeeping.py"
+desc = "make housekeeping (hourly launchd agent, make housekeeping-install) and the land job after a merge: worktree sweep, progress prune, merged local branches deleted with git branch -d."
+links = [
+  { to = "tools/agent/worktrees.py", label = "runs sweep" },
+  { to = "tools/agent/progress_prune.py", label = "runs prune" },
+]
+
+[[node]]
+id = "tools/agent/land_queue.py"
+label = "land_queue.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/land_queue.py"
+desc = "make land's merge queue: numbered tickets in /tmp/hart-land-queue, first come first merged, dead tickets skipped; make land-status lists it with each land log's last lines."
+links = [
+  { to = "tools/agent/friction.py", label = "land results" },
+  { to = "tools/agent/land.py", label = "merge queue" },
+]
+
+[[node]]
+id = "tools/agent/triage.py"
+label = "triage.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/triage.py"
+desc = "make triage PR=N FINDINGS=<json>: the coordinator verifies /code-review findings, one headless finding-verifier each (3 at once, under the session cap), and writes fix-brief.md in ~/.cache/hart/triage/<N>/."
+
+[[node]]
+id = "docs/report-cards/scores.json"
+label = "report card scores"
+kind = "structured"
+status = "live"
+path = "docs/report-cards/scores.json"
+desc = "Every report card score by category, the unscored cards and the wave dashboards the master dashboard shows; hand-kept by the dashboard skill."
+links = [
+  { to = "tools/agent/report_cards_page.py" },
+]
+
+[[node]]
+id = "tools/agent/report_cards_page.py"
+label = "report_cards_page.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/report_cards_page.py"
+desc = "Dashboard skill (report cards): validates the scores master, prints slippage, and builds the master dashboard's page and JSON from it and copies of the dashboard stores; output goes to a scratch folder and is published, not committed."
+
+[[node]]
+id = "tools/agent/worktree_setup.py"
+label = "worktree_setup.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_setup.py"
+desc = "The steps make wt runs in a new worktree that need nothing from git: set the repo's git merge drivers."
+links = [
+  { to = "tools/ops/merge_drivers.py", label = "runs --install" },
+]
+
+[[link]]
+from = ".cursor"
+to = ".cursor/hooks/main_guard.py"
+label = "hooks.json"
+
+[[link]]
+from = ".claude/agents/panel-tracer.md"
+to = ".claude/hooks/subagent_guard.py"
+label = "hook in each subagent"
+
+[[link]]
+from = "wiki/projects"
+to = "tools/ops/orient.py"
+label = "Claimed: lines"
+
+[[link]]
+from = ".claude/skills/dashboard/SKILL.md"
+to = ".claude/skills/dashboard/sampler.sh"
+
+[[link]]
+from = ".claude/agents/finding-verifier.md"
+to = "tools/agent/triage.py"
+label = "headless verifier"

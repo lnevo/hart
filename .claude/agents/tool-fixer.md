@@ -23,7 +23,7 @@ Rules for a split or move:
 - The new files go under the limits in `tools/audit/py_sizes.csv` (`python3 tools/audit/check_py_sizes.py`). Never raise a row to make room, and leave the row of a file that shrank: a row is a cap with 10 percent headroom and is never lowered.
 - A file that ships to a host must still ship: check `tools/hosts/live_paths.txt` and the host lists the deploy reads, and name every new file the deploy must copy.
 - Jython scripts that run inside JMRI never import `hartlib`. A sibling module of a Jython script is listed where the script loads its parts.
-- Update `docs/pipeline-map/pipeline_map.json` for new or moved files (`python3 tools/ops/build_pipeline_map.py --check`).
+- Declare new or moved files in `tools/pipeline/map/<lane>.toml` (`python3 tools/ops/build_pipeline_map.py --check`).
 
 Rules for a tool or check fix:
 - Fix the cause, not the symptom. A check that fails stays failing until the data or code it checks is right; never loosen a check or add an exclusion to make it pass unless the brief says so.

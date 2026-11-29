@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
 """build_pipeline_map.py
 
-Build the pipeline map, a zoomable page of every source, generator and output in the repo, from the graph in
-docs/pipeline-map/pipeline_map.json. The pages are views built where they are used, not committed (ADR-036).
+Build the pipeline map, a zoomable page of every source, generator and output in the repo, from the graph derived
+at run time from its declarations (tools/pipeline/map/, read by tools/pipeline/map_sources.py) and the generated
+lanes. No graph file is committed (ADR-037, 2026-11-29 amendment), and the pages are views built where they are
+used, not committed either (ADR-036).
 
-    python3 tools/ops/build_pipeline_map.py            (make map) refresh the graph's agent-doc lane, then write both
-                                                       local pages: docs/pipeline-map/index.html and the website copy
-                                                       www/library/pipeline-map.html (both gitignored)
+    python3 tools/ops/build_pipeline_map.py            (make map) write both local pages: docs/pipeline-map/index.html
+                                                       and the website copy www/library/pipeline-map.html (gitignored)
     python3 tools/ops/build_pipeline_map.py --check    build both pages in memory and write nothing; exit 1 when the
-                                                       graph is broken or stale, or a page fails its checks (check.sh, CI)
+                                                       graph cannot be derived or a page fails its checks (check.sh,
+                                                       CI); a box whose path git does not track is a warning
+    python3 tools/ops/build_pipeline_map.py --json     print the derived graph (domains, presets, nodes, edges)
     python3 tools/ops/build_pipeline_map.py --out FILE                 the repo page to FILE
     python3 tools/ops/build_pipeline_map.py --public --out FILE [--back HREF]   the website copy to FILE
+
+--graph takes another declarations folder, or a graph as one JSON file (the tests' fixtures); its lanes are rebuilt
+in memory and nothing is written back.
 
 The website build (www/scripts/prepare_github_pages.py) calls site_page() and writes the website copy into its output.
 Every page is checked after it is drawn (check_page: no template placeholder left, the graph's every box and link in
@@ -20,15 +26,14 @@ back to the page that links to it.
 
 Two lanes are generated from the files (GENERATED): the agent-doc lane (domain "agents": boxes and links marked
 "gen": "agent-docs") by tools/ops/agent_docs_map.py, and the manifest lane (each check.sh step's script box and its
-links, "gen": "manifest") by tools/pipeline/map_lane.py from tools/pipeline/checks.toml. A plain run rewrites them in
-the graph file, and --check fails when the committed graph differs, naming each entry that differs; a hand edit to a
-generated entry is such a difference. Everything else in the graph is hand-kept. The order of the nodes is kept as
-it is: the layout breaks cycles in node order, so a sorted file draws a much wider map, and the manifest lane keeps
-its boxes where the file has them. Locally the file merges itself: tools/ops/merge_pipeline_map.py is its git merge
-driver.
+links, "gen": "manifest") by tools/pipeline/map_lane.py from tools/pipeline/checks.toml and panels.toml. Everything
+else is declared by hand in tools/pipeline/map/<lane>.toml. The derived graph lists the boxes lane by lane in the
+declarations' order, then each generated lane's (map_sources.order): the layout breaks cycles in node order, so a
+sorted list draws a much wider map.
 
-The graph file holds domains (the horizontal lanes), nodes and edges. A node's `path` must exist in the checkout
-unless the node says `"local": true` (a gitignored mirror or a file made on a host). A node marked `"runner": true`
+The graph holds domains (the horizontal lanes), presets, nodes and edges. A node's `path` should exist in the
+checkout unless the node says `"local": true` (a gitignored mirror or a file made on a host); --check warns on one
+that does not. A node marked `"runner": true`
 only runs other steps (tools/check.sh, build_panels.sh). An edge may carry `"side"`, one of SIDES, for a link that
 carries no content on to the next step: "check" (a check or comparison reads it), "pointer" (a doc names another),
 "pull" (a Store pull back into the sources), "mirror" (a folder holds a copy), "capture" (a page screenshot),
@@ -47,21 +52,25 @@ exists), so it needs no layout of the whole map to open.
 from __future__ import annotations
 
 import argparse
+import atexit
 import functools
 import html
 import importlib.util
 import json
 import re
-import shlex
+import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Hashable, Mapping
+import tempfile
+from collections.abc import Callable, Hashable
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 ROOT = Path(__file__).resolve().parents[2]
-GRAPH = ROOT / "docs" / "pipeline-map" / "pipeline_map.json"
+GRAPH = ROOT / "tools" / "pipeline" / "map"       # the declarations the graph is derived from
+# the graph file this map once committed: a copy git still tracks is a branch's leftover (check_untracked)
+OLD_GRAPH = ROOT / "docs" / "pipeline-map" / "pipeline_map.json"
 PAGE = ROOT / "docs" / "pipeline-map" / "index.html"
 # the page around the map (placeholders __NAME__, PLACEHOLDERS) and the scripts it inlines, in this order, as one script:
 # the layout (pure functions; node loads it for the unit tests), its helpers (pure; the layout's node exports include
@@ -119,6 +128,7 @@ def _load(name: str, path: Path) -> ModuleType:
 
 AGENT_DOCS = _load("agent_docs_map", Path(__file__).resolve().with_name("agent_docs_map.py"))
 MANIFEST_LANE = _load("map_lane", ROOT / "tools" / "pipeline" / "map_lane.py")
+SOURCES = _load("map_sources", ROOT / "tools" / "pipeline" / "map_sources.py")
 # what the page shows beside the graph: how each step runs, writers per output, lane summaries, step times
 EFF = _load("pipeline_map_eff", Path(__file__).resolve().with_name("pipeline_map_eff.py"))
 # the graph's record types and fixed sets live in map_lane.py
@@ -134,7 +144,6 @@ if tuple(KINDS) != MANIFEST_LANE.NODE_KINDS:
 # each generated lane's "gen" mark -> the file that generates it
 GENERATED = {AGENT_DOCS.GEN: "tools/ops/agent_docs_map.py",
              MANIFEST_LANE.GEN: "tools/pipeline/map_lane.py, from tools/pipeline/checks.toml"}
-STALE_SHOWN = 12        # entries a stale-graph message names before it counts the rest
 
 
 @functools.cache
@@ -148,8 +157,27 @@ def tracked_paths() -> frozenset[str]:
     return frozenset(paths)
 
 
+def _updated(folder: Path) -> str:
+    """The date of the last commit that changed the declarations in `folder` (YYYY-MM-DD), or "" when git cannot say:
+    the page's "updated" line."""
+    try:
+        done = subprocess.run(["git", "log", "-1", "--format=%cs", "--", "."], cwd=folder, capture_output=True,
+                              text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
 def read(path: Path) -> Graph:
-    """The graph file as data, with its three lists; not yet checked further (validate does that)."""
+    """The graph: derived from a declarations folder (the hand-kept part, map_sources.read_sources, with the
+    generated lanes added by regenerate()), or read from one JSON file (a test fixture) as it is. Not yet checked
+    further: validate does that."""
+    if path.is_dir():
+        try:
+            hand = cast(Graph, SOURCES.read_sources(path, _updated(path)))
+        except SOURCES.SourcesError as err:
+            raise GraphError(str(err)) from err
+        return regenerate(hand)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except OSError as err:
@@ -170,6 +198,15 @@ def read(path: Path) -> Graph:
     return cast(Graph, data)    # JSON: the lists are checked here, their entries by validate()
 
 
+def hand_kept(path: Path = GRAPH) -> Graph:
+    """The hand-kept part of the graph alone (no generated lane): what the step manifest checks its domains and local
+    boxes against, without the lanes that are built from the manifest."""
+    try:
+        return cast(Graph, SOURCES.read_sources(path))
+    except SOURCES.SourcesError as err:
+        raise GraphError(str(err)) from err
+
+
 def node_key(n: Node) -> str:
     """What names a node: its id."""
     return n["id"]
@@ -181,65 +218,57 @@ def edge_key(e: Edge) -> tuple[str, str]:
 
 
 def graph_text(data: Graph) -> str:
-    """The graph as the committed file holds it."""
+    """The graph as JSON (--json)."""
     return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
 
 
 def regenerate(data: Graph) -> Graph:
-    """The graph with its generated lanes (GENERATED) rebuilt from the files: the agent-doc lane first, since the
-    manifest lane leaves to it the links it already draws."""
+    """The graph with its generated lanes (GENERATED) rebuilt from the files, in map_sources.order's order: the
+    agent-doc lane first, since the manifest lane leaves to it the links it already draws."""
     try:
         data = AGENT_DOCS.regenerate(data)
     except AGENT_DOCS.AgentDocsMapError as err:
         raise GraphError(f"agent-doc lane: {err}") from err
     try:
         fresh: Graph = MANIFEST_LANE.regenerate(data)
-        return fresh
     except MANIFEST_LANE.MapLaneError as err:
         raise GraphError(f"manifest lane: {err}") from err
+    return cast(Graph, SOURCES.order(fresh))
 
 
-def _lane_of(*entries: Mapping[str, Any] | None) -> str:
-    gens = sorted({e["gen"] for e in entries if isinstance(e, dict) and e.get("gen")})
-    return f" ({', '.join(gens)} lane)" if gens else " (hand-kept)"
-
-
-def differences(old: Graph, new: Graph) -> list[str]:
-    """Each node and edge that `new` adds, drops or changes against `old`, named with its lane, then any other change
-    (order, the top-level keys). Both are graphs as read() gives them."""
-    out: list[str] = []
-    lists: tuple[tuple[Literal["nodes", "edges"], Callable[[Any], Hashable], Callable[[Any], str]], ...] = (
-        ("nodes", node_key, "node {!r}".format), ("edges", edge_key, lambda k: f"edge {k[0]} -> {k[1]}"))
-    for name, key, show in lists:
-        before = {key(e): e for e in old.get(name, []) if isinstance(e, dict)}
-        after = {key(e): e for e in new.get(name, []) if isinstance(e, dict)}
-        for k in dict.fromkeys([*before, *after]):
-            a, b = before.get(k), after.get(k)
-            if a == b:
-                continue
-            if a is None:
-                out.append(f"{show(k)}{_lane_of(b)}: missing from the file")
-            elif b is None:
-                out.append(f"{show(k)}{_lane_of(a)}: in the file, but no lane generates it")
-            else:
-                fields = sorted(f for f in {*a, *b} if a.get(f) != b.get(f))
-                out.append(f"{show(k)}{_lane_of(a, b)}: {', '.join(fields)} differ from what is generated")
-        if not out and [key(e) for e in old.get(name, [])] != [key(e) for e in new.get(name, [])]:
-            out.append(f"the order of the {name} differs from what is generated")
-    if not out and {k: v for k, v in old.items() if k not in ("nodes", "edges")} != \
-            {k: v for k, v in new.items() if k not in ("nodes", "edges")}:
-        out.append("a top-level key differs from what is generated")
-    return out
-
-
-def load(path: Path) -> Graph:
+def load(path: Path = GRAPH) -> Graph:
+    """The checked graph: derived from the declarations by default (read, validate)."""
     return validate(read(path))
 
 
-def validate(data: Graph, tracked: bool = True) -> Graph:
-    """The graph, or GraphError naming every problem. tracked=False leaves out only the check that each node's path
-    is tracked in git: the merge driver (tools/ops/merge_pipeline_map.py) runs before git has written the merged
-    tree, so the paths the other branch adds are not tracked yet; tools/check.sh checks them after the merge."""
+@functools.cache
+def graph() -> Graph:
+    """This checkout's checked graph, derived once per process. Readers must not change it."""
+    return load(GRAPH)
+
+
+@functools.cache
+def graph_file() -> Path:
+    """graph() as a JSON file in a temporary folder of this process, for a reader that needs a file (the node
+    scripts the tests run on the real map). The folder is removed when the process exits."""
+    out = Path(tempfile.mkdtemp(prefix="pipeline-map-")) / "pipeline_map.json"
+    atexit.register(shutil.rmtree, out.parent, ignore_errors=True)    # a killed process leaves it
+    out.write_text(graph_text(graph()), encoding="utf-8")
+    return out
+
+
+def path_warnings(data: Graph) -> list[str]:
+    """One line per box whose path git does not track and that is not marked "local": a declaration left behind
+    by a move or a delete. A warning, not a failure (ADR-037, 2026-11-29 amendment)."""
+    return [f"node {n['id']!r}: path {n['path']} does not exist in git (fix or drop its declaration in "
+            f"tools/pipeline/map/{n.get('domain')}.toml, or mark it local = true if it is a gitignored mirror, a "
+            f"submodule file or made on a host)"
+            for n in data["nodes"] if n.get("path") and not n.get("local")
+            and n["path"].rstrip("/") not in tracked_paths()]
+
+
+def validate(data: Graph) -> Graph:
+    """The graph, or GraphError naming every problem. Whether each path is tracked is path_warnings', not this."""
     for key in ("domains", "nodes", "edges"):
         if not isinstance(data.get(key), list):
             raise GraphError(f"the graph needs a {key!r} list")
@@ -278,8 +307,6 @@ def validate(data: Graph, tracked: bool = True) -> Graph:
             problems.append(f"node {nid!r}: path {p} is already node {paths[p.rstrip('/')]!r}")
         if p:
             paths[p.rstrip("/")] = nid
-        if tracked and p and not n.get("local") and p.rstrip("/") not in tracked_paths():
-            problems.append(f"node {nid!r}: path {p} does not exist in git (mark it \"local\": true if it is a gitignored mirror, a submodule file or made on a host)")
     seen_edges = set()
     linked: set[str] = set()
     for e in data["edges"]:
@@ -633,43 +660,21 @@ def write_page(out: Path, page: str) -> None:
 
 
 def check_untracked() -> None:
-    """GraphError when git tracks a page that is built, not committed (ADR-036): a branch from before it that kept its
-    copy in a modify/delete conflict, or a git add -f. The site build would stop on it at deploy time."""
-    tracked = [shown(p) for p in (PAGE, SITE_PAGE) if shown(p) in tracked_paths()]
+    """GraphError when git tracks a file that is built, not committed: a map page (ADR-036) or the old graph file
+    (ADR-037, 2026-11-29 amendment), from a branch from before that kept its copy in a modify/delete conflict, or a
+    git add -f. The site build would stop on a page at deploy time, and edits to the old graph file reach nothing."""
+    tracked = [shown(p) for p in (PAGE, SITE_PAGE, OLD_GRAPH) if shown(p) in tracked_paths()]
     if tracked:
-        raise GraphError(f"git tracks {', '.join(tracked)}, which are built, not committed (ADR-036): "
-                         f"git rm --cached {' '.join(tracked)}")
-
-
-def rebuild_command(graph: Path) -> str:
-    if graph.resolve() == GRAPH.resolve():
-        return f"{BUILD} (make map)"
-    return f"{BUILD} --graph {shlex.quote(str(graph))} --out <page>"
-
-
-def current(graph: Path) -> tuple[Graph, str | None]:
-    """The checked graph with its generated lanes rebuilt, and why the file is stale (None when it is current)."""
-    committed = read(graph)
-    data = validate(regenerate(committed))
-    if graph.read_text(encoding="utf-8") == graph_text(data):
-        return data, None
-    found = differences(committed, data) or ["the file is not in the graph's own format (JSON, indent 1)"]
-    shown = "\n".join(f"  {line}" for line in found[:STALE_SHOWN])
-    more = f"\n  ... and {len(found) - STALE_SHOWN} more" if len(found) > STALE_SHOWN else ""
-    lanes = "; ".join(f"{gen}: {src}" for gen, src in GENERATED.items())
-    return data, (f"{graph} is out of date (its lanes are generated from the files, {lanes}):\n{shown}{more}\n"
-                  f"A hand edit to a generated entry is overwritten: change its source instead. Run "
-                  f"{rebuild_command(graph)} and commit the graph")
+        old = (f"; carry any change made to {shown(OLD_GRAPH)} into tools/pipeline/map/<lane>.toml first"
+               if shown(OLD_GRAPH) in tracked else "")
+        raise GraphError(f"git tracks {', '.join(tracked)}, which are built, not committed (ADR-036, ADR-037): "
+                         f"git rm --cached {' '.join(tracked)}{old}")
 
 
 def site_page(graph: Path = GRAPH) -> str:
     """The website copy for the site build (prepare_github_pages.py), as the page at SITE_REL with its back link.
-    GraphError when the graph is broken or stale or the page fails a check: a deploy never publishes a map that
-    does not match the committed graph."""
-    data, stale = current(graph)
-    if stale:
-        raise GraphError(stale)
-    return build(data, public=True, back=SITE_BACK)
+    GraphError when the graph cannot be derived or the page fails a check: a deploy never publishes a broken map."""
+    return build(load(graph), public=True, back=SITE_BACK)
 
 
 def shown(path: Path) -> str:
@@ -681,43 +686,46 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[2])
     ap.add_argument("--check", action="store_true",
                     help="build both pages in memory and write nothing; fail when the graph or a page has a problem")
-    ap.add_argument("--graph", type=Path, default=GRAPH)
+    ap.add_argument("--json", action="store_true", help="print the derived graph as JSON and write nothing")
+    ap.add_argument("--graph", type=Path, default=GRAPH,
+                    help="a declarations folder, or a graph as one JSON file (default: tools/pipeline/map)")
     ap.add_argument("--out", type=Path, help="write one page here instead of both local pages")
     ap.add_argument("--public", action="store_true", help="the website copy (mirror paths renamed); needs --out")
     ap.add_argument("--back", default="", help="link at the top left of the page, back to the page that links to it")
     args = ap.parse_args(argv)
-    if args.check and (args.out or args.public or args.back):
-        ap.error("--check builds both pages in memory and writes nothing; it takes no --out, --public or --back")
+    if (args.check or args.json) and (args.out or args.public or args.back):
+        ap.error("--check and --json write no page; they take no --out, --public or --back")
+    if args.check and args.json:
+        ap.error("--check and --json are two questions; ask one")
     if args.public and not args.out:
         ap.error("--public writes the website copy; give it --out")
-    if not args.check and not args.out and args.graph.resolve() != GRAPH.resolve():
+    if not (args.check or args.json) and not args.out and args.graph.resolve() != GRAPH.resolve():
         ap.error("another --graph writes no local page in its place; give it --out")
     try:
-        data, stale = current(args.graph)
+        # a JSON graph (--graph FILE) gets its lanes rebuilt in memory, as a declarations folder does in read()
+        data = load(args.graph) if args.graph.is_dir() else validate(regenerate(read(args.graph)))
     except GraphError as err:
-        print(f"{args.graph}: the graph has problems:\n{err}", file=sys.stderr)
+        print(f"{shown(args.graph)}: the graph has problems:\n{err}", file=sys.stderr)
         return 1
-    # Only the plain build writes the graph, so a website build or a --check never changes a tracked source.
-    if stale and (args.check or args.public):
-        print(stale, file=sys.stderr)
-        return 1
+    if args.json:
+        sys.stdout.write(graph_text(data))
+        return 0
     try:
         if args.check:
             check_untracked()
             build(data, public=False)
             build(data, public=True, back=SITE_BACK)
-            print(f"pipeline map: the graph is current and both pages build ({len(data['nodes'])} nodes, "
-                  f"{len(data['edges'])} edges)")
+            warnings = path_warnings(data) if args.graph.is_dir() else []
+            for line in warnings:
+                print(f"pipeline map: warning: {line}", file=sys.stderr)
+            print(f"pipeline map: the graph derives and both pages build ({len(data['nodes'])} nodes, "
+                  f"{len(data['edges'])} edges" + (f", {len(warnings)} warnings" if warnings else "") + ")")
             return 0
         if args.out:
             pages = [(args.out, build(data, args.public, args.back))]
         else:
             pages = [(PAGE, build(data, public=False, back=args.back)),
                      (SITE_PAGE, build(data, public=True, back=SITE_BACK))]
-        if stale:
-            args.graph.write_text(graph_text(data), encoding="utf-8")
-            print(f"updated {args.graph.name}: the generated lanes (agent-doc, manifest), from the files; "
-                  f"commit it")
         for out, page in pages:
             write_page(out, page)
             print(f"wrote {shown(out)}: {len(data['nodes'])} nodes, {len(data['edges'])} edges")
@@ -725,7 +733,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"pipeline map: {err}", file=sys.stderr)
         return 1
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

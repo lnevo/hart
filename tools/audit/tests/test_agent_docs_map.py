@@ -133,7 +133,7 @@ FILES = {
     ".claude/agents/panel-tracer.md": "---\ndescription: Traces.\n---\n",
     ".claude/commands/done.md": "---\ndescription: Close out.\n---\n",
     "cats/AGENTS.md": "cats rules",
-    "docs/INDEX.md": "", "docs/pipeline-map/pipeline_map.json": "", "tools/ops/pipeline_query.py": "",
+    "docs/INDEX.md": "", "tools/pipeline/map/extras.toml": "", "tools/ops/pipeline_query.py": "",
     "tools/audit/check_agent_docs.py": "",
 }
 HAND = [{"id": p, "label": p, "kind": "output", "status": "live", "domain": "extras", "desc": "", "path": p}
@@ -213,33 +213,18 @@ class IgnoredBoxTest(unittest.TestCase):
 
 
 class BuildCheckTest(unittest.TestCase):
-    def test_check_fails_when_the_generated_lane_is_stale(self) -> None:
-        data = json.loads(MAP.GRAPH.read_text())
-        data["edges"] = [e for e in data["edges"] if not (e.get("gen") == "agent-docs" and e["label"] == "check")]
+    def test_a_json_graph_gets_its_lane_in_memory_and_is_never_written(self) -> None:
+        data = MAP.graph()
+        stale = dict(data, edges=[e for e in data["edges"]
+                                  if not (e.get("gen") == "agent-docs" and e["label"] == "check")])
         with tempfile.TemporaryDirectory() as tmp:
             graph = Path(tmp) / "g.json"
-            graph.write_text(json.dumps(data))
-            err = io.StringIO()
-            with contextlib.redirect_stderr(err):
-                self.assertEqual(MAP.main(["--graph", str(graph), "--check"]), 1)
-            self.assertIn("lanes are generated from the files", err.getvalue())
-            self.assertEqual(json.loads(graph.read_text()), data)    # --check writes nothing
-
-    def test_only_the_plain_build_writes_the_graph(self) -> None:
-        data = json.loads(MAP.GRAPH.read_text())
-        data["edges"] = [e for e in data["edges"] if not (e.get("gen") == "agent-docs" and e["label"] == "check")]
-        with tempfile.TemporaryDirectory() as tmp:
-            graph, out = Path(tmp) / "g.json", Path(tmp) / "m.html"
-            graph.write_text(json.dumps(data))
-            err = io.StringIO()
-            with contextlib.redirect_stderr(err):
-                self.assertEqual(MAP.main(["--graph", str(graph), "--public", "--out", str(out)]), 1)
-            self.assertEqual(json.loads(graph.read_text()), data)
-            self.assertFalse(out.exists())
-            self.assertIn(f"python3 tools/ops/build_pipeline_map.py --graph {graph}", err.getvalue())
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(MAP.main(["--graph", str(graph), "--out", str(out)]), 0)
-            self.assertEqual(graph.read_text(), MAP.GRAPH.read_text())
+            graph.write_text(json.dumps(stale))
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(MAP.main(["--graph", str(graph), "--check"]), 0)
+            self.assertEqual(json.loads(graph.read_text()), stale)    # nothing is written back
+        fresh = MAP.validate(MAP.regenerate(stale))
+        self.assertEqual({(e["from"], e["to"]) for e in fresh["edges"]}, {(e["from"], e["to"]) for e in data["edges"]})
 
     def test_malformed_entries_are_graph_errors(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -250,8 +235,9 @@ class BuildCheckTest(unittest.TestCase):
                 with self.subTest(why=why), self.assertRaisesRegex(MAP.GraphError, why):
                     MAP.read(bad)
 
-    def test_committed_graph_is_current(self) -> None:
-        self.assertEqual(MAP.graph_text(MAP.validate(MAP.regenerate(MAP.read(MAP.GRAPH)))), MAP.GRAPH.read_text())
+    def test_the_derived_graph_rebuilds_to_itself(self) -> None:
+        data = MAP.graph()
+        self.assertEqual(MAP.graph_text(MAP.validate(MAP.regenerate(data))), MAP.graph_text(data))
 
     def test_unreadable_graph_is_a_graph_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
