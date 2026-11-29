@@ -55,7 +55,11 @@ class Runs(unittest.TestCase):
 
     def test_no_data_change_runs_nothing(self) -> None:
         ran: list[str] = []
-        code, out = self.run_main(["x.py"], lambda t, root: ran.append(t) or True)
+        def run(test: str, root: Path) -> bool:
+            ran.append(test)
+            return True
+
+        code, out = self.run_main(["x.py"], run)
         self.assertEqual((code, ran), (0, []))
         self.assertIn("no changed data file", out)
 
