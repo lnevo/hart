@@ -1,7 +1,7 @@
 {
   "source": "http://RPi-JMRI.local:8980/sts/api/v1",
   "stack": "live",
-  "taken_at": "2026-11-29T05:09:25Z",
+  "taken_at": "2026-11-29T16:45:03Z",
   "counts": {
     "locations": 116,
     "shipments": 72,
