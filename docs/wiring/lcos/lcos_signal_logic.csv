@@ -1,2 +1,2 @@
 mast,head,turnout_polarity,or_aspect,notes
-Mast 6LB,S,Main,Stop,Plane main exit; Switch 5 Normal
+mast:5:B:west,S,Main,Stop,Plane main exit; Switch 5 Normal
