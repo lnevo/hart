@@ -1132,12 +1132,12 @@ def stale(files: Files | None = None) -> list[str]:
 
 
 def mast_name_problems() -> list[str]:
-    """The lever-plan breaks of the masts' names (hartlib.mast_names), as problems: every mast passed when the check
+    """The lever-plan breaks of the masts' names (hartlib.level_masts.name_report), as problems: every mast passed when the check
     came in (data review ruling 11). A stale docs/jmri/MAST_NAMES.md is a warning only."""
-    from . import mast_names
-    text, found = mast_names.current()
-    if not mast_names.REPORT.exists() or mast_names.REPORT.read_text(encoding="utf-8") != text:
-        print("warning: docs/jmri/MAST_NAMES.md is stale: run python3 -m hartlib.mast_names", file=sys.stderr)
+    from . import level_masts
+    text, found = level_masts.name_report()
+    if not level_masts.REPORT.exists() or level_masts.REPORT.read_text(encoding="utf-8") != text:
+        print("warning: docs/jmri/MAST_NAMES.md is stale: run python3 -m hartlib.level_masts", file=sys.stderr)
     return [f"{b.mast}: breaks the {b.rule} rule, expects {b.expects}" for b in found]
 
 

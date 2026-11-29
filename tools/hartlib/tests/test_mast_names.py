@@ -1,4 +1,4 @@
-"""hartlib.mast_names: each lever-plan rule catches its break, a good name passes, the real masts all pass and the
+"""hartlib.level_masts' mast-name rules (name_breaks, name_report): each lever-plan rule catches its break, a good name passes, the real masts all pass and the
 committed report is current; hartlib.devices check fails on a break."""
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
-from hartlib import devices, mast_names as M  # noqa: E402
+from hartlib import devices, level_masts as M  # noqa: E402
 
 
 def mast(name: str, role: str = "home", switch: str = "", dir: str = "west", ident: str = "") -> dict[str, str]:
@@ -17,7 +17,7 @@ def mast(name: str, role: str = "home", switch: str = "", dir: str = "west", ide
 
 
 def rules(rows: list[dict[str, str]], retired: tuple[str, ...] = ()) -> list[tuple[str, str]]:
-    return [(b.mast, b.rule) for b in M.breaks(rows, retired)]
+    return [(b.mast, b.rule) for b in M.name_breaks(rows, retired)]
 
 
 class Rules(unittest.TestCase):
@@ -59,7 +59,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules([], ("Mast 13R", "Mast X")), [("Mast 13R", "even"), ("Mast X", "name")])
 
     def test_report_table(self) -> None:
-        text = M.report_text(3, 1, [M.Break("Mast 3L", "even", "an even signal lever number")])
+        text = M.report_text(3, 1, [M.NameBreak("Mast 3L", "even", "an even signal lever number")])
         self.assertIn("3 masts and 1 retired masts checked: 1 breaks (even 1).", text)
         self.assertIn("| Mast 3L | even | an even signal lever number |", text)
         self.assertIn("none breaks a rule", M.report_text(3, 1, []))
@@ -68,7 +68,7 @@ class Rules(unittest.TestCase):
 class Errors(unittest.TestCase):
     def test_a_bad_data_file_is_a_message_not_a_traceback(self) -> None:
         from hartlib.hand_lists import HandListError
-        with mock.patch.object(M, "current", side_effect=HandListError("retired_virtual_masts.csv line 2: bad")), \
+        with mock.patch.object(M, "name_report", side_effect=HandListError("retired_virtual_masts.csv line 2: bad")), \
                 mock.patch("sys.stderr") as err:
             self.assertEqual(M.main(["--check"]), 2)
             self.assertEqual(devices.main(["check"]), 2)
@@ -77,13 +77,13 @@ class Errors(unittest.TestCase):
 
 class RealData(unittest.TestCase):
     def test_every_mast_passes_and_report_is_current(self) -> None:
-        text, found = M.current()
+        text, found = M.name_report()
         self.assertEqual(found, [])
         self.assertEqual(M.REPORT.read_text(encoding="utf-8"), text)
 
     def test_devices_check_fails_on_a_break(self) -> None:
-        bad = M.Break("Mast 3L", "even", "an even signal lever number")
-        with mock.patch.object(M, "current", return_value=("", [bad])), mock.patch("sys.stderr"), mock.patch("sys.stdout") as out:
+        bad = M.NameBreak("Mast 3L", "even", "an even signal lever number")
+        with mock.patch.object(M, "name_report", return_value=("", [bad])), mock.patch("sys.stderr"), mock.patch("sys.stdout") as out:
             self.assertEqual(devices.mast_name_problems(),
                              ["Mast 3L: breaks the even rule, expects an even signal lever number"])
             self.assertEqual(devices.main(["check"]), 1)
