@@ -13,7 +13,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "card_pipeline"))
 from docx import Document  # noqa: E402
 
 import card_template_sheet as cts  # noqa: E402
-import generate_cc_waybill_labels as gcl  # noqa: E402
 import hartlib_path  # noqa: E402
 from card_errors import CardPipelineError  # noqa: E402
 
@@ -87,28 +86,6 @@ class HartlibPath(TempDir):
             hartlib_path.find_hartlib_src(start)
         self.assertIsInstance(cm.exception, CardPipelineError)
         self.assertIn("hart checkout", str(cm.exception))
-
-
-class ShipmentExport(TempDir):
-    def test_the_export_is_the_file_body_without_its_php_header(self):
-        code = gcl.export_php()
-        self.assertNotIn("<?php", code)
-        self.assertFalse(any(line.startswith("//") for line in code.splitlines()))
-        self.assertTrue(code.startswith("\nrequire "))
-        self.assertTrue(code.endswith("echo count($out);\n"))
-
-    def test_a_file_without_the_open_tag_is_refused(self):
-        with self.assertRaisesRegex(CardPipelineError, "does not start with <\\?php"):
-            gcl.export_php(self.write("x.php", "echo 1;\n"))
-
-    def test_refresh_runs_the_export_in_the_web_container_and_copies_the_file_out(self):
-        dest = self.tmp / "docs" / "cc.json"
-        with mock.patch.object(gcl.subprocess, "check_output", return_value="12\n") as run, \
-                mock.patch.object(gcl.subprocess, "check_call") as copy:
-            self.assertEqual(gcl.refresh_shipments_from_sts(dest), 12)
-        self.assertEqual(run.call_args.args[0], ["docker", "exec", "sts-docker-web-1", "php", "-r", gcl.export_php()])
-        self.assertEqual(copy.call_args.args[0], ["docker", "cp", "sts-docker-web-1:/tmp/cc_shipments.json", str(dest)])
-        self.assertTrue(dest.parent.is_dir())
 
 
 if __name__ == "__main__":

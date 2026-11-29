@@ -2207,8 +2207,26 @@
    "kind": "generator",
    "status": "live",
    "domain": "ops",
-   "desc": "Builds CC/waybill label documents using operator logos.",
+   "desc": "Builds HART-CCWB-001 label documents from STS shipments (API, the Pi by default) and operator logos; --shipments picks codes, --to-print the session's shortfall (make waybills).",
    "path": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py"
+  },
+  {
+   "id": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "label": "cc_waybill_api.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "ops",
+   "path": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "desc": "Reads STS shipments, locations and car orders (GET only) for the CC/WB labels; counts the waybills to print against the inventory."
+  },
+  {
+   "id": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "label": "HART_CC_Waybill_Inventory.csv",
+   "kind": "structured",
+   "status": "live",
+   "domain": "ops",
+   "path": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "desc": "CC/WB label pairs on hand per shipment code; make waybills reads it, --record adds printed pairs."
   },
   {
    "id": "ops/hart-ops/card_pipeline/generate_waybill_cards.py",
@@ -2504,7 +2522,7 @@
    "kind": "generator",
    "status": "live",
    "domain": "ops",
-   "desc": "make waybills: runs card template and spot waybill generators (GENERATE_ALL_CARDS=1 adds full fleet).",
+   "desc": "Regenerates the blank equipment-card template (GENERATE_ALL_CARDS=1 adds the full fleet deck); make waybills no longer runs it.",
    "path": "ops/packages/car-cards/run_generate_print.sh"
   },
   {
@@ -8942,10 +8960,6 @@
   },
   {
    "from": "ops/hart-ops/data/HART_Spot_Waybills.csv",
-   "to": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py"
-  },
-  {
-   "from": "ops/hart-ops/data/HART_Spot_Waybills.csv",
    "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
   },
   {
@@ -9122,11 +9136,7 @@
   {
    "from": "ops/packages/car-cards/run_generate_print.sh",
    "to": "ops/hart-ops/card_pipeline/generate_card_template.py",
-   "label": "make waybills"
-  },
-  {
-   "from": "ops/packages/car-cards/run_generate_print.sh",
-   "to": "ops/hart-ops/card_pipeline/generate_waybill_cards.py"
+   "label": "runs"
   },
   {
    "from": "ops/station_maps/maps",
@@ -15867,6 +15877,21 @@
    "from": "ops/hart-ops/data/sts_snapshot",
    "to": "ops/hart-ops/sts/sts_snapshot.py",
    "label": "compare"
+  },
+  {
+   "from": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "to": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py",
+   "label": "shipments"
+  },
+  {
+   "from": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "to": "ops/hart-ops/card_pipeline/cc_waybill_api.py",
+   "label": "pairs on hand"
+  },
+  {
+   "from": "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py",
+   "to": "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+   "label": "--record"
   },
   {
    "from": ".claude/agents/archive-researcher.md",
