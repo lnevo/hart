@@ -6273,6 +6273,15 @@
    "path": "tools/audit/stamps_audit.py"
   },
   {
+   "id": "tools/audit/stamps_tables.py",
+   "label": "stamps_tables.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "extras",
+   "desc": "check_stamps.py's declaration tables: what each unit job kind and test reads, and the masters the data checks' tests read.",
+   "path": "tools/audit/stamps_tables.py"
+  },
+  {
    "id": "tools/audit/traced.py",
    "label": "traced.py",
    "kind": "generator",
@@ -14531,6 +14540,11 @@
   },
   {
    "from": "tools/audit/stamps_audit.py",
+   "to": "tools/audit/check_stamps.py",
+   "label": "re-exported"
+  },
+  {
+   "from": "tools/audit/stamps_tables.py",
    "to": "tools/audit/check_stamps.py",
    "label": "re-exported"
   },

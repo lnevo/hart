@@ -1,4 +1,4 @@
-"""The unit jobs' stamp declarations (tools/audit/check_stamps.py BY_KIND and EXTRA) name the files each suite reads,
+"""The unit jobs' stamp declarations (tools/audit/stamps_tables.py BY_KIND and EXTRA) name the files each suite reads,
 not whole folders, so a data edit no suite reads is light (tools/ci/changed_kind.py). For each narrowed declaration:
 a file the suite reads is still covered and makes the change full, and a file beside it that the suite does not read
 is not covered. With that job's declaration the only one loaded, an edit to the file beside it is not full because of

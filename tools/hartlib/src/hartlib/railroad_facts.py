@@ -8,7 +8,7 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from typing import Any
 
 from . import layer_files, level_devices, level_masts, paths, tables, track_names
@@ -101,12 +101,31 @@ def master_at(path: Path, user_name: str, level: int | str, layer: str) -> str:
     return where if ": " in where else f"{where}: {devices.row_text(row)}"
 
 
+class _Lines:
+    """The lines of an open file, counted: `first` is the number of the first line that is not blank since it was
+    last set to 0, which is where the row the csv reader returns next starts (a quoted field can span lines)."""
+
+    def __init__(self, fh: Iterator[str], count: int) -> None:
+        self.fh, self.count, self.first = fh, count, 0
+
+    def __iter__(self) -> "_Lines":
+        return self
+
+    def __next__(self) -> str:
+        text = next(self.fh)
+        self.count += 1
+        if not self.first and text.strip("\r\n"):
+            self.first = self.count
+        return text
+
+
 def read_rows(path: Path, required: Iterable[str], *, optional: Iterable[str] = (),
               note: bool = False) -> list[tuple[int, dict[str, str]]]:
     """(line, row) for each row of a CSV: the `required` and `optional` columns only, values stripped. The header
     must hold every required column; other columns are allowed and left out. An optional column missing from the
     header, or from the end of a short row, reads as "". `note`: the first line is a `# ` note saying where the file
-    came from. A row with more fields than the header, or without a required field, stops."""
+    came from. A row with more fields than the header, or without a required field, stops. A row's line is its first
+    line, for a row whose quoted field spans lines."""
     required, optional = list(required), [c for c in optional if c not in required]
     try:
         fh = path.open(newline="", encoding="utf-8")
@@ -115,14 +134,16 @@ def read_rows(path: Path, required: Iterable[str], *, optional: Iterable[str] = 
     with fh:
         if note and not fh.readline().startswith("# "):
             raise FactsError(f"{_where(path, 1)}: the note line (# ...) saying where the file came from")
-        reader = csv.DictReader(fh)
+        lines = _Lines(fh, 1 if note else 0)
+        reader = csv.DictReader(lines)
         header = list(reader.fieldnames or [])
+        lines.first = 0
         missing = [c for c in required if c not in header]
         if missing:
             raise FactsError(f"{path.name}: no column {', '.join(missing)} (the header is {','.join(header)})")
         out = []
         for row in reader:
-            line = reader.line_num + (1 if note else 0)
+            line, lines.first = lines.first, 0
             short = [c for c in required if row.get(c) is None]
             if None in row or short:
                 raise FactsError(f"{_where(path, line)}: {len(header)} fields ({','.join(header)}), not "

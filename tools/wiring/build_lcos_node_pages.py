@@ -64,6 +64,10 @@ TWO_HEAD = {"two-searchlight", "two-low"}   # top head Main, bottom head Diverge
 PORT_OF = {"red": "A (Stop)", "yellow": "B (Approach)", "green": "C (Clear)"}
 
 
+class PageError(ValueError):
+    """A mast or head the pages cannot describe; the message names the mast and what is wrong."""
+
+
 @dataclass
 class Head:
     mast: str
@@ -289,7 +293,26 @@ def port_rows(data: Data, key: tuple[str, str], node: int) -> list[str]:
     return out + [f"| Port {port} | - | as LCOS signal |" for port in ("A (Stop)", "B (Approach)", "C (Clear)")]
 
 
+def check_head(mast: dict[str, str], head: Head, wired: dict | None) -> None:
+    """Stops on a mast type APPEARANCE does not hold, a head past the type's head count, or a wiring.csv head
+    without its R, Y and G lamps."""
+    mtype = mast_type(mast)
+    if mtype not in APPEARANCE:
+        shown = repr(mtype) if mtype else "(none)"
+        raise PageError(f"{mast['mast']}: mast type {shown} in {mast['system_name']!r} is not one of "
+                        f"{', '.join(sorted(APPEARANCE))}")
+    count = len(APPEARANCE[mtype]["Stop"])
+    if head.lamp >= count:
+        raise PageError(f"{mast['mast']}: {head.name} is head {head.lamp + 1}, and a {mtype} mast has {count}")
+    lamps = wired["lamps"] if wired else {}
+    missing = [c for c in ("R", "Y", "G") if c not in lamps] if wired else []
+    if missing:
+        raise PageError(f"{mast['mast']}, head {head.role}: wiring.csv has no {', '.join(missing)} lamp "
+                        f"(it has {', '.join(sorted(lamps)) or 'none'})")
+
+
 def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> list[str]:
+    check_head(mast, head, data.wired.get((mast["mast"], head.role)))
     mtype = mast_type(mast)
     legs = data.legs(mast["protects"])
     all_routes = routes(mast, legs, data.points(mast["protects"], legs)) if legs else []
@@ -333,7 +356,7 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
     out += ["", "**Aspects this head lights, and Stop**", "",
             "| Aspect | This head | Port lit | JMRI: route and destination |", "|---|---|---|---|"]
     dests = data.sml.get(mast["mast"], [])
-    aspects: dict[str, tuple[str, ...]] = APPEARANCE.get(mtype, {})
+    aspects: dict[str, tuple[str, ...]] = APPEARANCE[mtype]       # check_head stopped on any other type
     for aspect in [a for a in aspects if a != "Stop"] + ["Stop"]:
         lamp = aspects[aspect][head.lamp]
         if lamp == "red" and aspect != "Stop":
@@ -421,7 +444,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args(argv)
-    want = pages(Data())
+    try:
+        want = pages(Data())
+    except PageError as exc:
+        print(f"build_lcos_node_pages.py: {exc}", file=sys.stderr)
+        return 1
     have = {p.name for p in OUT.glob("*.md")} if OUT.is_dir() else set()
     if args.check:
         bad = sorted(n for n in want if not (OUT / n).is_file() or (OUT / n).read_text(encoding="utf-8") != want[n])

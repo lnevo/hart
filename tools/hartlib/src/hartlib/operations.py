@@ -122,9 +122,11 @@ def _spellings(cell: str) -> list[str]:
 
 
 def read_roads(path: Path = ROADS_CSV) -> Roads:
-    """The roads of roads.csv. Stops on an empty or repeated road, or a spelling given to two roads."""
+    """The roads of roads.csv. Stops on an empty or repeated road, marks two roads show (a road with no marks shows
+    its code; marks_road could not tell them apart), or a spelling given to two roads."""
     codes: list[str] = []
     display: dict[str, str] = {}
+    shown: dict[str, str] = {}                                      # marks a road shows -> its code
     aliases: dict[str, dict[str, str]] = {"car_spellings": {}, "engine_spellings": {}}
     for line, row in _rows(path, ROAD_COLUMNS):
         code = row["road"]
@@ -133,6 +135,10 @@ def read_roads(path: Path = ROADS_CSV) -> Roads:
         if code in codes:
             raise OpsDataError(f"{path}:{line}: road {code} is listed twice")
         codes.append(code)
+        marks = row["marks"] or code
+        if marks in shown:
+            raise OpsDataError(f"{path}:{line}: marks {marks} are already road {shown[marks]}'s")
+        shown[marks] = code
         if row["marks"]:
             display[code] = row["marks"]
         for col, table in aliases.items():
