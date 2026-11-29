@@ -1,0 +1,121 @@
+"""build_lcos_node_pages.py: the LCOS Signal Manager reference, one page per node, from the live data. The route rule
+(points side Main and Diverged, a leg one polarity), the two-head split, the checkbox numbers, the README plan reader,
+and that a rebuild gives the committed pages."""
+from __future__ import annotations
+
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+SPEC = importlib.util.spec_from_file_location("build_lcos_node_pages", ROOT / "tools/wiring/build_lcos_node_pages.py")
+assert SPEC is not None and SPEC.loader is not None
+NS = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = NS       # its dataclasses look their module up while the module loads
+SPEC.loader.exec_module(NS)
+
+LEGS = ("Track East Ext", "Track Scale")
+PLAN = """### C4 — Brick + Plane (radio 4, packed `4xx`)
+
+| Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
+|------|------|--------|----------|--------------|-----------|
+| 2L | T | `IH438` | OU3-1 | OU3-2 | OU3-3 |
+| 6LA | | `IH434` | OU2-7 | OU3-8 | OU3-7 |
+
+### LCOS Signal Manager (Unheld)
+
+| 9X | | `IH999` | OU1-1 | OU1-2 | OU1-3 |
+"""
+
+
+def mast(facing: str, heads: str = "IH1=Head X") -> dict[str, str]:
+    return {"mast": "Mast X", "facing": facing, "head_system_names": heads,
+            "system_name": "IF$shsm:basic:one-searchlight(IH1)"}
+
+
+class RouteRule(unittest.TestCase):
+    def test_from_the_points_both_legs(self):
+        got = NS.routes(mast("Track Brick-Plane"), LEGS, "Track Brick-Plane")
+        self.assertEqual([(r.polarity, r.exit_block) for r in got],
+                         [("Main", "Track East Ext"), ("Diverged", "Track Scale")])
+
+    def test_from_a_leg_one_polarity_to_the_points(self):
+        self.assertEqual(NS.routes(mast("Track Scale"), LEGS, "Track Brick-Plane"),
+                         [NS.Route("Diverged", "Track Brick-Plane")])
+        self.assertEqual(NS.routes(mast("Track East Ext"), LEGS, "Track Brick-Plane"),
+                         [NS.Route("Main", "Track Brick-Plane")])
+
+    def test_two_head_top_main_bottom_diverged(self):
+        heads = NS.heads_of(mast("Track Brick-Plane", "IH1=Head 6R Top;IH2=Head 6R Bottom"))
+        self.assertEqual([h.role for h in heads], ["T", "B"])
+        both = NS.routes(mast("Track Brick-Plane"), LEGS, "Track Brick-Plane")
+        for mtype in ("two-searchlight", "two-low"):
+            self.assertEqual(NS.head_routes(heads[0], mtype, both), [both[0]])
+            self.assertEqual(NS.head_routes(heads[1], mtype, both), [both[1]])
+        self.assertEqual(NS.head_routes(heads[0], "one-searchlight", both), both)
+
+    def test_single_head_is_S(self):
+        self.assertEqual([h.role for h in NS.heads_of(mast("Track Scale"))], ["S"])
+
+    def test_checkbox_local_and_remote(self):
+        self.assertEqual(NS.checkbox(4, 5, 4), "Local 4")
+        self.assertEqual(NS.checkbox(2, 1, 4), "Remote 8 (Node 2)")
+
+
+class PlanReader(unittest.TestCase):
+    def test_rows_under_their_node_heading(self):
+        plan = NS.read_plan(PLAN)
+        self.assertEqual(plan, {("Mast 2L", "T"): NS.PlanHead(4, 438, ("OU3-1", "OU3-2", "OU3-3")),
+                                ("Mast 6LA", "S"): NS.PlanHead(4, 434, ("OU2-7", "OU3-8", "OU3-7"))})
+
+    def test_signal_index_from_packed(self):
+        self.assertEqual(NS.PlanHead(4, 438, ("", "", "")).signal_index, 6)
+        self.assertEqual(NS.PlanHead(11, 1132, ("", "", "")).signal_index, 0)
+
+
+class Pages(unittest.TestCase):
+    pages: dict[str, str]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pages = NS.pages(NS.Data())
+
+    def test_rebuild_gives_the_committed_pages(self):
+        committed = {p.name: p.read_text(encoding="utf-8") for p in NS.OUT.glob("*.md")}
+        self.assertEqual(sorted(committed), sorted(self.pages))
+        for name, text in self.pages.items():
+            self.assertEqual(committed[name], text, f"{name}: run python3 tools/wiring/build_lcos_node_pages.py")
+
+    def section(self, page: str, head: str) -> str:
+        return self.pages[page].split(f"### {head}\n", 1)[1].split("\n### ", 1)[0]
+
+    def test_wired_head_ports_and_logic(self):
+        section = self.section("node_C4.md", "Mast 6LB, single head")
+        for line in ("| LCOS signal | 0 (UID 32, packed IH432) | wiring.csv |",
+                     "| Port A (Stop) | 8 (C4-OU2-1) | wiring.csv |",
+                     "| Port C (Clear) | 10 (C4-OU2-3) | wiring.csv |",
+                     "| Aligned | Main | lcos_signal_logic.csv |"):
+            self.assertIn(line, section)
+
+    def test_unwired_head_shows_its_plan(self):
+        section = self.section("node_C4.md", "Mast 2L, head T")
+        self.assertIn("| LCOS signal | plan: 6 (UID 38, packed IH438) | plan: README.md |", section)
+        self.assertIn("| Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |", section)
+
+    def test_aspect_rows_only_what_the_head_lights_and_stop(self):
+        bottom = self.section("node_C4.md", "Mast 2L, head B")
+        table = bottom.split("**Aspects", 1)[1].splitlines()
+        rows = [line.split(" | ", 1)[0] for line in table if line.startswith("| ")]
+        self.assertEqual(rows[1:], ["| Diverging Clear", "| Diverging Approach", "| Stop"])
+
+    def test_every_node_and_the_index(self):
+        self.assertIn("index.md", self.pages)
+        self.assertIn("7 masts, 9 heads: 1 wired, 5 planned.", self.pages["node_C4.md"])
+        for name in self.pages:
+            if name != "index.md":
+                self.assertIn(f"]({name})", self.pages["index.md"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -3977,6 +3977,24 @@
    "path": "tools/wiring/build_lcos_signal_manager_plan.py"
   },
   {
+   "id": "tools/wiring/build_lcos_node_pages.py",
+   "label": "build_lcos_node_pages.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "Writes the LCOS Signal Manager reference, one page per node, from masts, switches, the device master, wiring.csv, the README's planned ports, the LCOS hand files and the discovered SML.",
+   "path": "tools/wiring/build_lcos_node_pages.py"
+  },
+  {
+   "id": "docs/wiring/lcos/nodes",
+   "label": "LCOS node pages",
+   "kind": "output",
+   "status": "live",
+   "domain": "wiring",
+   "desc": "The LCOS Signal Manager reference: one Markdown page per node, each head with its ports (planned ones marked \"plan\"), aligned turnout, OR aspect, block checkboxes and the aspects it lights.",
+   "path": "docs/wiring/lcos/nodes"
+  },
+  {
    "id": "tools/wiring/create_wiring_schematic_ppt.py",
    "label": "create_wiring_schematic_ppt.py",
    "kind": "generator",
@@ -7362,6 +7380,42 @@
    "to": "tools/check.sh",
    "label": "unchecked inputs",
    "side": "check"
+  },
+  {
+   "from": "jmri/layouts/hart/data/schematic/masts.csv",
+   "to": "tools/wiring/build_lcos_node_pages.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/switches.csv",
+   "to": "tools/wiring/build_lcos_node_pages.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/wiring.csv",
+   "to": "tools/wiring/build_lcos_node_pages.py"
+  },
+  {
+   "from": "docs/wiring/lcos/lcos_signal_logic.csv",
+   "to": "tools/wiring/build_lcos_node_pages.py"
+  },
+  {
+   "from": "docs/wiring/lcos/lcos_signal_plan_notes.csv",
+   "to": "tools/wiring/build_lcos_node_pages.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/schematic/discovered_sml.xml",
+   "to": "tools/wiring/build_lcos_node_pages.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/devices_field.csv",
+   "to": "tools/wiring/build_lcos_node_pages.py"
+  },
+  {
+   "from": "jmri/layouts/hart/data/devices_generated.csv",
+   "to": "tools/wiring/build_lcos_node_pages.py"
+  },
+  {
+   "from": "tools/wiring/build_lcos_node_pages.py",
+   "to": "docs/wiring/lcos/nodes"
   },
   {
    "from": "docs/wiring/lcos/lcos_signal_logic.csv",
