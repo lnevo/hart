@@ -122,7 +122,7 @@ Calgon Carbon is drawn with no named track. The sheet also names the crew; those
 
 **Started 2026-11-28 15:30 (owner).** Home: a private GitHub repo, `lnevo/claude_env`, until a real project has used it. Core adds what landed since the v2 spec: `make ready` and the land queue, the process budget and friction metrics; the report-cards page is a later option in the README. The spec's v3 section (`HANDOFF.md` §0a, commit `a2e7c74`) lists each with its source in this repo. Lanes E1 to E7 are on the dashboard. **2026-11-28 17:05:** E1 to E6 merged on claude_env main (`d29d8c2`, CI green; E4 landed through the template's own `make land`). Lane worktrees must sit under `<clone>/.claude/worktrees/`, or `make ready` refuses them. E7 (acceptance in a private scratch repo) is running. `HANDOFF.md` leaves claude_env after E7. The clinic deck is drafted: 20 slides with speaker notes, in the Slides artifact. Stories S1 and S7, and the operating-flag rule, are marked in the notes for the owner to confirm.
 
-**Owner, 2026-11-28 evening:** template and clinic are done enough for now. The clinic is a first-person journey for software people ("From One Chat to a Crew"), light on numbers, not an incident log. The scratch repo `lnevo/claude-env-scratch` is public with `main` protected. **Owner decision still open:** the clinic's first venue.
+**Owner, 2026-11-28 evening:** template and clinic are done enough for now. The clinic is a first-person journey for software people ("From One Chat to a Crew"), light on numbers, not an incident log. The scratch repo `lnevo/claude-env-scratch` is public with `main` protected.
 
 ## F. An AI dispatcher on the FRS radios
 
