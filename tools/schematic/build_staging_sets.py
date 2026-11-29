@@ -136,7 +136,9 @@ def read_sheets(stations: list[Station], path: Path = SHEETS, stations_path: Pat
     sheet:<lower-case words joined by ->, a sheet_id or name given twice, or a sheet naming no station or an item that
     is no station_id of the stations."""
     known = {s.station_id: s.name for s in stations if s.station_id}
-    out, names, sheet_ids = [], {}, {}
+    out: list[Sheet] = []
+    names: dict[str, int] = {}               # sheet name -> its line
+    sheet_ids: dict[str, int] = {}           # sheet_id -> its line
     try:
         rows = hand_lists.read_sheet_rows(path)
     except FactsError as exc:
