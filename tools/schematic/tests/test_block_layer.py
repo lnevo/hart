@@ -565,8 +565,8 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
     def test_a_block_swapped_onto_a_spare_input_moves_the_spare(self):
         """Track Barn moves to the spare input 2-2 in wiring.csv alone: BS Barn follows, 13-1 becomes a new
         spare row and the old spare row of 2-2 goes: a spare is wiring.csv's alone, so nothing stops."""
-        got = self.rows(pins=lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,", "1,detector,,,,,,,13,1,,,wired,")
-                        .replace("1,detector,,,,,,,2,2,,,wired,", "1,detector,det:block:7A-13C,,,,,,2,2,,,wired,"))
+        got = self.rows(pins=lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,", "1,detector,det:spare:13-1,,,,,,13,1,,,wired,")
+                        .replace("1,detector,det:spare:2-2,,,,,,2,2,,,wired,", "1,detector,det:block:7A-13C,,,,,,2,2,,,wired,"))
         by = self.by(got)
         self.assertEqual(by[("occupancy", "BS Barn")]["system_name"], "M2S201")
         spare = by[("occupancy", "unused Block 13-1")]
@@ -840,7 +840,7 @@ class StagingPins(unittest.TestCase):
         return bdm.read_staging_pins(p, {1, 2, 13})
 
     def test_read(self):
-        got = self.read("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n1,detector,,,,,,,2,2,,,wired,spare\n"
+        got = self.read("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n1,detector,det:spare:2-2,,,,,,2,2,,,wired,spare\n"
                         "3,detector,det:block:131BB-helix,,,,,,41,1,,,planned,\n")
         self.assertEqual([(p.block, p.id, p.sensor, p.wiring, p.input) for p in got],
                          [("Track Barn", "block:7A-13C", "M2S1300", "Node: 13 Block: 1", "Block 13-1"),
@@ -856,7 +856,7 @@ class StagingPins(unittest.TestCase):
                           (barn + ",,,,,13,1,,,wired,\n" + eh1 + ",,,,,13,1,,,wired,\n", "node 13 Block 1 is line 2's as well"),
                           (barn + ",,,,,13,1,,,wired,\n" + barn + ",,,,,13,2,,,wired,\n",
                            "det:block:7A-13C is line 2's as well"),
-                          ("1,detector,,Track Barn,,,,,13,1,,,wired,\n", "a detector is named by its id, not device"),
+                          ("1,detector,det:block:7A-13C,Track Barn,,,,,13,1,,,wired,\n", "a detector is named by its id, not device"),
                           ("1,detector,block:7A-13C,,,,,,13,1,,,wired,\n", "a detector's id starts det:")):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
                 self.read(text)

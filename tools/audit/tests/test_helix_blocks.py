@@ -140,7 +140,7 @@ def track(name, a, b=None, row=0, trial=None, loop=False, helix=False, level=3):
 class Pins(unittest.TestCase):
     HEAD = ",".join(wiring.COLUMNS) + "\n"
     # a helix block's detector by its id (det:<block id>; the name store names it), a track by its switches
-    PINS = HEAD + "3,detector,det:block:131BB-helix,,,,,,41,1,,,planned,\n3,detector,,,227,241,,2,41,4,,,planned,\n"
+    PINS = HEAD + "3,detector,det:block:131BB-helix,,,,,,41,1,,,planned,\n3,detector,det:track:227-241#2,,227,241,,2,41,4,,,planned,\n"
     FOUND = [track("Track 227-241", "241", "227"), track("Track Helix Inner", "131", helix=True),
              track("Track Helix Outer", "131", helix=True, row=1, level=2), track("Track 241 Spur", "241")]
     SPLIT = {"Track 227-241"}
@@ -171,18 +171,18 @@ class Pins(unittest.TestCase):
                           (self.PINS + "3,detector,det:block:131BB-helix,,37,39,,,41,2,,,planned,\n",
                            "by its switches, not both"),
                           (self.PINS + f"2,detector,{outer},,,,,,forty,2,,,planned,\n", "node, index and ports are numbers"),
-                          (self.PINS + "3,detector,,,227,241,,,41,2,,,planned,\n", "in two halves"),            # half missing
-                          (self.PINS + "3,detector,,,241,,,1,41,2,,,planned,\n", "one block: no half"),          # half on a plain track
-                          (self.PINS + "3,detector,,,241,227,,1,41,2,,,planned,\n", "lower first"),
-                          (self.PINS + "3,detector,,,9,10,,,41,2,,,planned,\n", "no track runs Switch 9 to Switch 10"),
+                          (self.PINS + "3,detector,det:track:227-241,,227,241,,,41,2,,,planned,\n", "in two halves"),            # half missing
+                          (self.PINS + "3,detector,det:track:241-#1,,241,,,1,41,2,,,planned,\n", "one block: no half"),          # half on a plain track
+                          (self.PINS + "3,detector,det:track:241-227#1,,241,227,,1,41,2,,,planned,\n", "lower first"),
+                          (self.PINS + "3,detector,det:track:9-10,,9,10,,,41,2,,,planned,\n", "no track runs Switch 9 to Switch 10"),
                           # the level: a track is looked for on its row's level only, a helix block is on one (its
                           # id is the device master's on that level alone)
-                          (self.PINS + "2,detector,,,241,,,,41,2,,,planned,\n", "no track runs Switch 241 spur"),
+                          (self.PINS + "2,detector,det:track:241-,,241,,,,41,2,,,planned,\n", "no track runs Switch 241 spur"),
                           (self.PINS + f"3,detector,{outer},,,,,,41,2,,,planned,\n",
                            "block:131AA-helix is no level 3 device of the device master"),
                           (self.PINS + f",detector,{outer},,,,,,41,2,,,planned,\n", "level is 1, 2 or 3, not ''"),
                           # a device by name is refused: its id names it
-                          (self.PINS + "2,detector,,Track Helix Outer,,,,,41,2,,,planned,\n", "named by its id, not device"),
+                          (self.PINS + "2,detector,det:block:131AA-helix,Track Helix Outer,,,,,41,2,,,planned,\n", "named by its id, not device"),
                           ("switch_a,switch_b,parallel,half,block,node,block_input,notes\n,,,,Track Helix Inner,41,1,\n",
                            "columns")):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):

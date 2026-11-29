@@ -15,6 +15,8 @@ import build_staging_sets as S  # noqa: E402
 from hartlib import devices  # noqa: E402  (build_staging_sets put hartlib on the path)
 
 HEAD = "level,station,switches,tracks,desk_code,notes\n"
+ID_HEAD = "station_id," + HEAD          # a stations.csv a sheet can name its stations from
+SHEET_HEAD = "sheet_id,level,sheet,stations,notes\n"
 SWITCHES = {"1", "3", "5"}
 KINDS = ("plan_overrides", "plan_generated", "preferences", "preferences_generated")   # the layer files it reads
 
@@ -175,20 +177,45 @@ class BadMasters(Tmp):
         self.assertStops(lambda: S.read_masters(path, SWITCHES), "stations.csv line 3 (Three) tracks",
                          "block:3X-end is no block")
 
+    def id_masters(self, body):
+        return S.read_masters(self.write("stations.csv", ID_HEAD + body), SWITCHES)
+
     def test_a_sheet_naming_no_station_stops(self):
-        _cps, stations = self.masters('1,One,"1,3,5",,AA,\n')
-        path = self.write("sheets.csv", "level,sheet,stations,notes\n1,S,One;Nowhere,\n")
-        self.assertStops(lambda: S.read_sheets(stations, path), "sheets.csv line 2", "Nowhere is no station")
+        _cps, stations = self.id_masters('st:one,1,One,"1,3,5",,AA,\n')
+        path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,1,S,st:one;st:nowhere,\n")
+        self.assertStops(lambda: S.read_sheets(stations, path), "sheets.csv line 2", "st:nowhere is no station_id")
+        path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,1,S,One,\n")       # a name, not its id
+        self.assertStops(lambda: S.read_sheets(stations, path), "sheets.csv line 2", "One is no station_id")
+
+    def test_a_sheet_names_its_stations_by_station_id(self):
+        _cps, stations = self.id_masters('st:one,1,One,"1,3",,AA,\nst:two,1,Two,5,,BB,\n')
+        path = self.write("sheets.csv", SHEET_HEAD + "sheet:both,1,Both,st:two;st:one,\n")
+        [sheet] = S.read_sheets(stations, path)
+        self.assertEqual((sheet.sheet_id, sheet.name, sheet.stations), ("sheet:both", "Both", ("Two", "One")))
+        self.assertEqual(S.sheet_switches(sheet, stations), ["1", "3", "5"])
+
+    def test_a_bad_or_repeated_sheet_id_stops(self):
+        _cps, stations = self.id_masters('st:one,1,One,"1,3,5",,AA,\n')
+        for body in ("Sheet:S,1,S,st:one,\n", ",1,S,st:one,\n", "sheet:s,1,S,st:one,\nsheet:s,1,T,st:one,\n"):
+            with self.subTest(body=body):
+                path = self.write("sheets.csv", SHEET_HEAD + body)
+                self.assertStops(lambda: S.read_sheets(stations, path), "sheet_id")
+
+    def test_the_real_sheets_have_ids(self):
+        _cps, stations = S.read_masters()
+        ids = [s.sheet_id for s in S.read_sheets(stations)]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertIn("sheet:south-yard", ids)
 
     def test_a_row_of_another_level_stops(self):
         self.assertStops(lambda: self.masters('1,One,"1,3,5",,AA,\n2,Yard,107,,YD,\n'), "stations.csv line 3",
                          "level '2'; only staging")
-        _cps, stations = self.masters('1,One,"1,3,5",,AA,\n')
-        path = self.write("sheets.csv", "level,sheet,stations,notes\n3,Upper level,One,\n")
+        _cps, stations = self.id_masters('st:one,1,One,"1,3,5",,AA,\n')
+        path = self.write("sheets.csv", SHEET_HEAD + "sheet:upper,3,Upper level,st:one,\n")
         self.assertStops(lambda: S.read_sheets(stations, path), "sheets.csv line 2", "level '3'; only staging")
-        path = self.write("sheets.csv", "level,sheet,stations,notes\n1.0,S,One,\n")
+        path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,1.0,S,st:one,\n")
         self.assertStops(lambda: S.read_sheets(stations, path), "sheets.csv line 2", "level '1.0' is not a level number")
-        path = self.write("sheets.csv", "level,sheet,stations,notes\n01,S,One,\n")
+        path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,01,S,st:one,\n")
         self.assertEqual([x.name for x in S.read_sheets(stations, path)], ["S"])
 
     def test_a_missing_column_stops(self):

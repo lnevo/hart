@@ -12046,7 +12046,7 @@
   {
    "from": "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
    "to": "tools/ops/check_data.py",
-   "label": "refs (switches.csv area)",
+   "label": "rules; refs (switches.csv area, wiring.csv node)",
    "side": "check",
    "gen": "manifest"
   },
@@ -12145,6 +12145,20 @@
    "from": "docs/data/prototype_tracks.csv",
    "to": "tools/ops/check_data.py",
    "label": "rules; refers to the device master and archive_catalogue.csv",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "jmri/layouts/hart/data/schematic/sheets.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
+   "side": "check",
+   "gen": "manifest"
+  },
+  {
+   "from": "jmri/layouts/hart/data/wiring.csv",
+   "to": "tools/ops/check_data.py",
+   "label": "rules",
    "side": "check",
    "gen": "manifest"
   },
