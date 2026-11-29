@@ -534,7 +534,11 @@ class RepoTest(unittest.TestCase):
             got = subprocess.run(["git", "check-attr", "merge", "--", path], cwd=ROOT, capture_output=True,
                                  text=True, check=True).stdout.strip()
             self.assertEqual(got, f"{path}: merge: {driver}")
-        self.assertEqual(set(MERGE.DRIVERS), {"pipeline-map"})
+        self.assertEqual(set(MERGE.DRIVERS), {"pipeline-map", "hand-tables"})
+        got = subprocess.run(["git", "check-attr", "merge", "--", "tools/audit/hand_tables.csv"], cwd=ROOT,
+                             capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(got, "tools/audit/hand_tables.csv: merge: hand-tables")
+        self.assertTrue((ROOT / MERGE.HAND_TABLES_SCRIPT).is_file())
         self.assertEqual(set(MERGE.RETIRED) & set(MERGE.DRIVERS), set())
 
     def test_the_pages_are_ignored_not_tracked(self) -> None:
