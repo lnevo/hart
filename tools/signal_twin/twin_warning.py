@@ -26,8 +26,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools" / "audit"))
+sys.path[:0] = [str(ROOT / "tools" / "audit"), str(ROOT / "tools/hartlib/src")]
 from portal_inputs import ChangedFilesError, changed_files  # noqa: E402
+from hartlib import devices  # noqa: E402
 
 DATA = "jmri/layouts/hart/data/"
 
@@ -46,7 +47,8 @@ TRIGGERS = (
     Trigger(DATA + "schematic/block_numbering.csv", "the block layer data"),
     Trigger(DATA + "schematic/signals.json", "the signal layer data"),
     Trigger(DATA + "schematic/plan_*.json", "the schematic plan data"),
-    Trigger(DATA + "devices_*.csv", "the device data"),
+    Trigger(DATA + devices.MASTER_FILE, "the device data"),
+    Trigger(DATA + devices.FIELD_FILE, "the device data"),
     Trigger(DATA + "wiring.csv", "the wiring data"),
     Trigger("external/model-railroad-skills", "the schematic plugin version"),
     Trigger("tools/signal_twin/*", "the signal twin itself"),

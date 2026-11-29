@@ -22,4 +22,4 @@ Never in CI or `make ready`: a full run takes about an hour. Run it by hand befo
 
 > signal twin: this change touches the block layer data; run `make twin` (about an hour, on the Mac) before relying on the signals
 
-The line shows in `make ready`'s gate line and in `tools/check.sh` (in GitHub Actions also as a notice and in the job summary, from shard 1). The triggers (`TRIGGERS` in the script): `tables.xml` (tables, Layout Editor panel and SML), `discovered_sml.xml`, `block_overrides.csv`, `block_numbering.csv`, `signals.json`, the `plan_*.json` files, `devices_*.csv`, `wiring.csv`, the `external/model-railroad-skills` pin and `tools/signal_twin/` itself.
+The line shows in `make ready`'s gate line and in `tools/check.sh` (in GitHub Actions also as a notice and in the job summary, from shard 1). The triggers (`TRIGGERS` in the script): `tables.xml` (tables, Layout Editor panel and SML), `discovered_sml.xml`, `block_overrides.csv`, `block_numbering.csv`, `signals.json`, the `plan_*.json` files, the device master and field files (`hartlib.devices`), `wiring.csv`, the `external/model-railroad-skills` pin and `tools/signal_twin/` itself.
