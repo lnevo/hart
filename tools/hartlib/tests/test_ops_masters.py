@@ -116,7 +116,7 @@ class Cars(Temp):
         self.assertEqual((cars[1].capy_lbs, cars[1].roster_weight_oz, cars[1].out_of_service), (None, None, True))
 
     def test_a_questionnaire_row_reads(self):
-        """cars.py add writes match_confidence questionnaire on a car with no photo yet (owner, 2026-11-29)."""
+        """cars.py add writes match_confidence questionnaire on a car with no photo yet."""
         (added,) = self.read(car(source_image="", crop_status="", match_confidence="questionnaire"))
         self.assertEqual((added.roster_id, added.match_confidence), ("NW32800", "questionnaire"))
 

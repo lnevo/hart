@@ -84,7 +84,7 @@ class Shortfall(unittest.TestCase):
              b"D,1,2,3,1,2,short_s5\r\n")
 
     def test_record_recomputes_short_and_status_by_the_rule(self) -> None:
-        """Owner, 2026-11-29: a print recomputes short_* and status; a row not printed is left as it is."""
+        """A print recomputes short_* and status; a row not printed is left as it is."""
         with tempfile.TemporaryDirectory() as tmp:
             inv = Path(tmp) / "inv.csv"
             inv.write_bytes(self.RULED)
