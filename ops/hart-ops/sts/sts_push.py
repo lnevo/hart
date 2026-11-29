@@ -225,7 +225,7 @@ def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
         if report.not_compared:
             not_compared.append(NotCompared(kind, report.not_compared))
         mrows = read_master(master, key)
-        diffs: dict[str, list[tuple[str, str, str]]] = {}
+        diffs: dict[str, list[FieldDiff]] = {}
         for code, col, want, got in report.diffs:
             diffs.setdefault(code, []).append(FieldDiff(column=col, sts=got, master=want))
         for code in report.only_master:
