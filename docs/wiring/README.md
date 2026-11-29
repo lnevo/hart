@@ -57,7 +57,7 @@ OU1 stays 12V motors Switch 1 / 3 / 5 / 13 (this box is already at the plant). P
 | 4RA | | `IH436` | OU4-1 | OU4-2 | OU4-3 |
 | 4RB | | `IH437` | OU4-4 | OU4-5 | OU4-6 |
 
-`IH435` stays an unused packed hole. 2R takes the OU2-4 to OU2-6 trio 6LB's bottom head held (working value, 2026-11-29). 6R's two heads need six pins on one board; after 2R, C4 has two spare 5V pins (OU4-7/8) and all four boards in use, so 6R is not placed (an owner question).
+`IH435` stays an unused packed hole. 2R takes the OU2-4 to OU2-6 trio 6LB's bottom head held (owner, 2026-11-29). 6R's two heads need six pins on one board; after 2R, C4 has two spare 5V pins (OU4-7/8) and all four boards in use. The owner allows a 12V board with dropping resistors (2026-11-29), but no 12V board nearby has six free pins: C4 OU1 and C3 OU1 are full (Switch 1/3/5/13 and 15 to 21 motors), C13 OU2 has two (OU2-7/8), C12 OU1 none and C12 OU4 four (OU4-5 to OU4-8), C1 OU1 two (reserved) and C11 OU1 two. So 6R is not placed.
 
 ### C13 — Barn (radio 13)
 
@@ -138,22 +138,22 @@ Place **OU2+OU3** at Switch 35 (36RA / 36RB), **OU4** at Switch 37 (38LA). 38LB 
 
 ### C11 — Princess east + balloon (radio 11, packed `11xx`)
 
-Place **OU2** at Switch 39 (40LA), **OU4** at 40LB, **OU3** at the balloon. Masts 67 and 68 (named 2035 and 2036 before the staging signal rule, 2026-11-19) are separate one-head intermediates on K-1/K-2; 67 takes the leftover trio. `wiring.csv` has no head row for either, so their node is this plan's C11. 40LB's two heads need six pins on one board, so they go on a new OU4 (working value, 2026-11-29, an owner question) and OU3-1 to OU3-3 are spare.
+Place **OU2** at Switch 39 (40LA), **OU3** at 40LB, **OU4** at the balloon (68). Masts 67 and 68 (named 2035 and 2036 before the staging signal rule, 2026-11-19) are separate one-head intermediates on K-1/K-2; 67 takes the leftover trio. `wiring.csv` has no head row for either, so their node is this plan's C11. 40LB's two heads take OU3-1 to OU3-6 and Mast 68 moves to a new OU4 (owner, 2026-11-29).
 
 | Board | Rail | Assignment |
 |-------|------|------------|
 | OU1 | 12V | Switch 67 / 63 / 65 motors (was SW129 / SW127 / SW138); OU1-7/8 spare |
 | OU2 | 5V | 40LA T+B, 67 G (Clear); **OU2-8 block-sensor cal** |
-| OU3 | 5V | OU3-1 to OU3-3 spare; 68, 67 R/Y |
-| **OU4** | 5V **new** | 40LB T+B; OU4-7/8 spare |
+| OU3 | 5V | 40LB T+B, 67 R/Y |
+| **OU4** | 5V **new** | 68; OU4-4 to OU4-8 spare |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
 | 40LA | T | `IH1132` | OU2-1 | OU2-2 | OU2-3 |
 | 40LA | B | `IH1135` | OU2-4 | OU2-5 | OU2-6 |
-| 40LB | T | `IH1136` | OU4-1 | OU4-2 | OU4-3 |
-| 40LB | B | `IH1137` | OU4-4 | OU4-5 | OU4-6 |
-| 68 | | `IH1133` | OU3-4 | OU3-5 | OU3-6 |
+| 40LB | T | `IH1136` | OU3-1 | OU3-2 | OU3-3 |
+| 40LB | B | `IH1137` | OU3-4 | OU3-5 | OU3-6 |
+| 68 | | `IH1133` | OU4-1 | OU4-2 | OU4-3 |
 | 67 | | `IH1134` | OU3-7 | OU3-8 | OU2-7 |
 
 `signals_split_v8.xlsx` is archived (2026-11-25); the signals come from the generated mast plan and signal rule.
@@ -166,7 +166,7 @@ Each disc is one object. Stock sentence:
 CLEAR if aligned MAIN|DIVERGED  or  set aspect STOP|APPROACH
 ```
 
-Occupied blocks still force **STOP**. Packed MQTT IDs are unchanged; this is wiring/config only (`tables.xml` not patched).
+Occupied blocks still force **STOP**. This is wiring/config only (`tables.xml` not patched). Packed MQTT IDs are unchanged except the new placements of 2026-11-29: 2R on `IH433` and 40LB's bottom head on `IH1137` (its top head keeps `IH1136`).
 
 | Mast | Head | Aligned | OR | Plant |
 |------|------|---------|----|-------|

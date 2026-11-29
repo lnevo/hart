@@ -96,9 +96,9 @@ Head 40LB Top (`IH:HART:C1:40LB_Top`), two-searchlight, faces Track Helix Outer 
 | Field | Value | From |
 |---|---|---|
 | LCOS signal | plan: 4 (UID 36, packed IH1136) | plan: README.md |
-| Port A (Stop) | plan: 24 (C11-OU4-1) | plan: README.md |
-| Port B (Approach) | plan: 25 (C11-OU4-2) | plan: README.md |
-| Port C (Clear) | plan: 26 (C11-OU4-3) | plan: README.md |
+| Port A (Stop) | plan: 16 (C11-OU3-1) | plan: README.md |
+| Port B (Approach) | plan: 17 (C11-OU3-2) | plan: README.md |
+| Port C (Clear) | plan: 18 (C11-OU3-3) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 
@@ -132,9 +132,9 @@ Head 40LB Bottom (`IH:HART:C1:40LB_Bottom`), two-searchlight, faces Track Helix 
 | Field | Value | From |
 |---|---|---|
 | LCOS signal | plan: 5 (UID 37, packed IH1137) | plan: README.md |
-| Port A (Stop) | plan: 27 (C11-OU4-4) | plan: README.md |
-| Port B (Approach) | plan: 28 (C11-OU4-5) | plan: README.md |
-| Port C (Clear) | plan: 29 (C11-OU4-6) | plan: README.md |
+| Port A (Stop) | plan: 19 (C11-OU3-4) | plan: README.md |
+| Port B (Approach) | plan: 20 (C11-OU3-5) | plan: README.md |
+| Port C (Clear) | plan: 21 (C11-OU3-6) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 
@@ -204,9 +204,9 @@ Head 68 (`IH:HART:C1:68`), one-searchlight, faces Track K-1 into Track K-2 (east
 | Field | Value | From |
 |---|---|---|
 | LCOS signal | plan: 1 (UID 33, packed IH1133) | plan: README.md |
-| Port A (Stop) | plan: 19 (C11-OU3-4) | plan: README.md |
-| Port B (Approach) | plan: 20 (C11-OU3-5) | plan: README.md |
-| Port C (Clear) | plan: 21 (C11-OU3-6) | plan: README.md |
+| Port A (Stop) | plan: 24 (C11-OU4-1) | plan: README.md |
+| Port B (Approach) | plan: 25 (C11-OU4-2) | plan: README.md |
+| Port C (Clear) | plan: 26 (C11-OU4-3) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 
