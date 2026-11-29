@@ -1,7 +1,7 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help mqtt-clean mqtt-watch wt wt-sweep orient status check static baselines pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help mqtt-clean mqtt-watch wt wt-sweep orient status check static baselines pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
@@ -125,6 +125,12 @@ roster-pull:  ## Bring the Pi's DecoderPro roster into the repo master (jmri/lay
 
 sts-pull:  ## Copy the live STS backups and a database dump off the Pi
 	./tools/hosts/pi_sts_pull_backups.sh
+
+sts-snapshot:  ## Read the live STS (GET only) into ops/hart-ops/data/sts_snapshot/ (STS_API_URL overrides the Pi; HART_STS_HELPERS names sts-helpers)
+	STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" python3 ops/hart-ops/sts/sts_snapshot.py pull
+
+sts-compare:  ## After a session: the STS snapshot against the masters sts_locations.csv and sts_shipments.csv
+	python3 ops/hart-ops/sts/sts_snapshot.py compare
 
 publications:  ## Regenerate docs/ops from hart-ops
 	./tools/ops/rebuild_publications.sh

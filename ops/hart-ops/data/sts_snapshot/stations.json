@@ -1,0 +1,92 @@
+[
+  {
+    "id": 2,
+    "name": "West Yard",
+    "station_nbr": 2,
+    "instructions": "D749 terminates here at end of session after return from Demmler.",
+    "sort_seq": 200,
+    "color1": 0,
+    "color2": 0
+  },
+  {
+    "id": 3,
+    "name": "Neville Island",
+    "station_nbr": 0,
+    "instructions": "Island industries — NVL delivers and pulls; cars remain spotted here between sessions.",
+    "sort_seq": 300,
+    "color1": 0,
+    "color2": 0
+  },
+  {
+    "id": 8,
+    "name": "South Yard",
+    "station_nbr": 4,
+    "instructions": "Classification hub and session start point.\nD749 sets out inbound Demmler block here to begin ops.\nNVL exchanges blocks with D749 (Demmler-bound off, Island-bound on).",
+    "sort_seq": 800,
+    "color1": 0,
+    "color2": 0
+  },
+  {
+    "id": 9,
+    "name": "Scully Yard",
+    "station_nbr": 7,
+    "instructions": "POHC interchange — NVL picks up its block here at session start; STG-SCULLY runs end-of-session offline shuffle.",
+    "sort_seq": 250,
+    "color1": 0,
+    "color2": 0
+  },
+  {
+    "id": 10,
+    "name": "Demmler Yard",
+    "station_nbr": 8,
+    "instructions": "CSX interchange — D749 picks up inbound block at session start; STG-DEMMLER runs end-of-session offline shuffle.",
+    "sort_seq": 850,
+    "color1": 0,
+    "color2": 0
+  },
+  {
+    "id": 11,
+    "name": "North Yard",
+    "station_nbr": 1,
+    "instructions": "Outbound coke staging — CK1 to South Yard scale when authorized.",
+    "sort_seq": 150,
+    "color1": 0,
+    "color2": 0
+  },
+  {
+    "id": 12,
+    "name": "Shenango Coke Works",
+    "station_nbr": 6,
+    "instructions": "Coke plant on Neville Island — CK1 picks coke blocks for weighing and resort at South Yard scale.",
+    "sort_seq": 290,
+    "color1": 0,
+    "color2": 0
+  },
+  {
+    "id": 13,
+    "name": "East Yard",
+    "station_nbr": 3,
+    "instructions": "Reserved for future staging.",
+    "sort_seq": 275,
+    "color1": 0,
+    "color2": 0
+  },
+  {
+    "id": 14,
+    "name": "Mckeesport-PA",
+    "station_nbr": 8,
+    "instructions": "CSX offline party tracks — STG-DEMMLER stages blocks after the operating session.",
+    "sort_seq": 855,
+    "color1": 0,
+    "color2": 0
+  },
+  {
+    "id": 15,
+    "name": "McKees Rocks-PA",
+    "station_nbr": 7,
+    "instructions": "POHC offline party tracks — STG-SCULLY stages blocks after the operating session.",
+    "sort_seq": 255,
+    "color1": 0,
+    "color2": 0
+  }
+]

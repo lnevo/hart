@@ -31,3 +31,7 @@ cd external/sts-helpers
 Canonical PHP runtime is **`external/sts-docker/sts/`**. Diagnostics live in `external/sts-helpers/diagnostics/`, not in the web tree. Read `external/sts-docker/AGENTS.md`.
 
 Switch-list styles and gaps: `external/sts-helpers/docs/SWITCHLIST_BUILDING.md`.
+
+## After a session: snapshot and comparison
+
+`make sts-snapshot` reads the live STS on the Pi through the REST API v1 (GET only) into `ops/hart-ops/data/sts_snapshot/`: locations, shipments, commodities, car codes, stations with their instructions, jobs with steps and pickup criteria, and the core settings, one JSON file each, with `meta.json` (source, stack, time, counts). It leaves out owners, tokens and backups, and refuses a non-local read while the operating flag is set. The folder is built; do not edit it. `make sts-compare` then lists what differs between the snapshot and the masters `ops/hart-ops/data/sts_locations.csv` and `sts_shipments.csv` (ruling 2 of the data review, 2026-11-28): codes on one side only and each differing field. It says "no master yet" for a master that does not exist. The owner decides each difference. The tool is `ops/hart-ops/sts/sts_snapshot.py`; it reuses `external/sts-helpers/lib/sts_api.py` and the readers of `tools/sync_hart_seed_config.py` (set `HART_STS_HELPERS` in a worktree without submodules).

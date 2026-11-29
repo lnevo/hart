@@ -16,6 +16,8 @@ Session/seed scripts live in **`external/sts-helpers`** (a submodule of the hart
 
 Do not duplicate `sts-docker-helpers/` in this repo.
 
+`sts/sts_snapshot.py` reads the live STS (GET only, through the sts-helpers client and readers) into the built folder `data/sts_snapshot/` and compares it with the STS-shaped masters: `make sts-snapshot`, `make sts-compare`. It never writes to STS.
+
 ## Documents
 
 Created documents live in the hart repo's `docs/` (publications in `docs/ops/`, ADR-010). The scripts in `publications/` generate them. Only the car-card print archive stays here, in `ops/hart-ops/docs/print/`.

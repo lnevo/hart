@@ -71,6 +71,8 @@ Four hand-kept JSON files that builds read have no sidecar. `tools/ops/check_jso
 
 The crew master `ops/hart-ops/data/crew.json` has no sidecar: it is nested JSON (jobs with steps, sequences and lineups, maps with tracks), which these columns cannot describe. `ops/hart-ops/publications/crew_schema.py` checks it instead (unique job codes and color ids, required fields, each job's colors and maps, each map's connections and sheets, each spot sheet industry in `industries.csv`, and the fields a `docx` object may hold), and `build_crew_json.py` runs that check before it writes `www/data/crew.json` (the `crew-json` step). `ops/hart-ops/tests/test_crew_master.py` tests both.
 
+The STS snapshot `ops/hart-ops/data/sts_snapshot/` has no sidecar: it is a built copy of the live STS (`ops/hart-ops/sts/sts_snapshot.py pull`, one JSON file per kind, in STS's own field names), not a master. Its `README.md` lists each file and the API route it comes from. The STS-shaped masters `sts_locations.csv` and `sts_shipments.csv` (lane R2 of the data review) get sidecars when they are made; `sts_snapshot.py compare` checks them against the snapshot by `code`, on each master column that has a snapshot field of the same name. `ops/hart-ops/tests/test_sts_snapshot.py` tests both on fakes.
+
 `www/scripts/tests/test_industry_ids.py` checks what a ref cannot: that each spot and waybill's name matches its `industry_id`, that a waybill's spots are spots of its industry, and that `www/data/industries.json` lists each industry once, under its `public_name`, `slug` and `blurb`, with the waybill count and commodities of its waybills. Its one interchange entry has no `industry_id` and carries `category: "interchange"`.
 
 ### Owner decisions (2026-11-25) and what is left

@@ -537,13 +537,20 @@ class WinRunLog(unittest.TestCase):
         p.terminate()
         out, _ = p.communicate(timeout=30)
         self.assertEqual(p.returncode, 143)
-        self.assertEqual(out.splitlines()[-2:], ["--- unit-a FAILED (1s)", f"log: {log}"])
+        self.assertEqual(out.splitlines()[-2:], ["--- unit-a FAILED (1s)", f"log: {log} (failed: unit-a)"])
 
     def test_end_log_names_the_failed_jobs_then_the_path_last(self) -> None:
         log = self.tmp / "x.log"
         log.write_text("--- a (1s)\n--- b FAILED (2s)\nnoise --- c FAILED\n--- d FAILED (killed before it finished, no s)\n")
         out = self.bash("end_log", str(log)).stdout.splitlines()
-        self.assertEqual(out, ["--- b FAILED (2s)", "--- d FAILED (killed before it finished, no s)", f"log: {log}"])
+        self.assertEqual(out, ["--- b FAILED (2s)", "--- d FAILED (killed before it finished, no s)",
+                               f"log: {log} (failed: b, d)"])
+
+    def test_end_log_of_a_failed_run_with_no_failed_job_names_the_exit_code(self) -> None:
+        log = self.tmp / "z.log"
+        log.write_text("win_run.sh: setup on Windows failed\n")
+        self.assertEqual(self.bash("end_log", str(log), "3").stdout.splitlines(),
+                         [f"log: {log} (failed: exit 3, no job named)"])
 
     def test_end_log_of_a_clean_run_prints_only_the_path(self) -> None:
         log = self.tmp / "y.log"
