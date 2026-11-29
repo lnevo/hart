@@ -480,14 +480,66 @@ class SubagentGuard(unittest.TestCase):
 
     def test_only_earlier_top_level_assignments_count(self) -> None:
         for command in ("git $F; F=log", "(F=log); git $F", "{ F=log; }; git $F", "if true; then F=log; fi; git $F",
-                        "true && F=log; git $F", "false || F=log; git $F", "F=log | cat; git $F", "F=log & git $F",
+                        "true && F=push; git $F", "false || F=log; git $F", "F=log | cat; git $F", "F=log & git $F",
                         "echo $(F=log); git $F", "bash -c 'F=log'; git $F"):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ("F=log && git $F -1", "F=log\ngit $F -1", "(true); F=log; git $F -1"):
+        for command in ("F=log && git $F -1", "F=log\ngit $F -1", "(true); F=log; git $F -1", "true && F=log; git $F"):
             with self.subTest(command=command):
                 done = run(SUBAGENT_GUARD, command, str(ROOT))
                 self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_literal_for_loops_bind_each_word(self) -> None:
+        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_loops")
+        for command in (
+            'for p in a.csv b.csv; do python3 tools/ops/pipeline_query.py node "$p"; done',
+            'for t in a.py b.py; do python3 -m unittest -q "$t"; done', 'for n in 1462 1464; do gh pr view "$n"; done',
+            "for a in log show; do for b in HEAD main; do git $a $b; done; done",
+            'for p in x.py; do python3 -m unittest discover -s tools/audit/tests -p "$p"; done',     # -p sets nothing
+            # real commands from the overnight block log, paths shortened
+            'cd /w; for q in block_overrides wiring.csv; do echo "== $q"; python3 tools/ops/pipeline_query.py find '
+            '"$q" 2>&1 | head -12; done; git ls-files -s external | head',
+            'cd /w/tools/schematic; for t in test_block_layer test_mast_plan; do echo "== $t"; python3 -m unittest '
+            'tests.$t 2>&1 | tail -3; done',
+            "cd /w; for n in 1462 1464; do gh pr view $n --json number,state -q '[.number,.state]|@tsv'; done",
+            'cd /w; for p in www/a.html www/b.html; do echo "$p $(git log -1 --format=%ad --date=short -- $p)"; done',
+            "for n in borders grid; do c=$(git grep -lw \"$n\" -- ops/x | wc -l | tr -d ' '); echo \"$n $c\"; done",
+            "cd /w && F=tools/hartlib/x.py; sed -n 12p $F; git show origin/main:$F | awk 'length($0)>120' | wc -l",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(guard.problem(command), "")
+        for command in (
+            'for b in main x; do git push origin "$b"; done', "for s in log push; do git $s; done",
+            "for a in log; do for b in show push; do git $b; done; done", "for p in log; do :; done; git $p",
+            "for f in *.py; do git log -- $f; done", "for c in $(git log --format=%h); do git show $c; done",
+            "for f in a/{b,c}; do git log -- $f; done", 'for f in "$X"; do git log $f; done',
+            "for p in log; do p=push; git $p; done", "for p in log; do read p; git $p; done",
+            "for p in log; do printf -vp push; git $p; done", "for p in log; do for p in push; do :; done; git $p; done",
+            "bash -c 'for p in log; do git $p; done'", "for PATH in /tmp; do git log; done",
+            "for p in log; do echo $(git $p push); done; for q in push; do echo $(git $q); done",
+        ):
+            with self.subTest(command=command):
+                self.assertNotEqual(guard.problem(command), "")
+        words = " ".join(f"w{i}" for i in range(17))
+        done = run(SUBAGENT_GUARD, f"for a in {words}; do for b in {words}; do git $a $b; done; done", str(ROOT))
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("more than 256", done.stderr)
+
+    def test_assignments_after_and_and_count_with_both_values(self) -> None:
+        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_and")
+        for command in ("cd /tmp && F=log; git $F -1", "cd /tmp && export F=log; git $F", "true && F=a && G=b; git log $F$G"):
+            with self.subTest(command=command):
+                self.assertEqual(guard.problem(command), "")
+        for command in ("cd /tmp && F=push; git $F", "cd /tmp && F=$(echo log); git $F", "F=x git show origin/main:$F",
+                        "F=$(git ls-files | head -1); git diff -- $F", "cd /tmp && F=log; echo ${F:=push}; git $F",
+                        "cd /tmp && F=log; git push origin main", "cd /tmp && F=log || git $F"):
+            with self.subTest(command=command):
+                self.assertNotEqual(guard.problem(command), "")
+        with mock_env(HART_GUARD_TEST_F="push"):      # the left side failing leaves the name its environment value
+            self.assertIn("cannot resolve", guard.problem("cd /tmp && HART_GUARD_TEST_F=log; git $HART_GUARD_TEST_F"))
+        message = run(SUBAGENT_GUARD, "F=$(echo log); git $F", str(ROOT)).stderr
+        self.assertIn("What passes", message)
+        self.assertIn("for NAME in", message)
 
     def test_ansi_c_quoting_with_an_escape_is_blocked(self) -> None:
         for command in ("git $'\\x70ush' origin HEAD", "git $'\\160ush'", "$'\\x67it' push", "python3 $'\\x2e'"):

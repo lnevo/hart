@@ -123,6 +123,40 @@ class SimpleCommands(unittest.TestCase):
             line = f"echo $({line})"
         self.assertRaises(shell_parse.TooDeep, shell_parse.simple_commands, line)
 
+    def test_sets_if_marks_top_level_assignments_after_and_and(self) -> None:
+        def marks(text: str) -> list[tuple[str, bool, bool]]:
+            return [(",".join(c.assigned) or c.words[0], c.sets_line, c.sets_if)
+                    for c in shell_parse.simple_commands(text) if c.assigned or c.words[:1] == ("export",)]
+        self.assertEqual(marks("cd /x && F=1; git log"), [("F", False, True)])
+        self.assertEqual(marks("cd /x && export F=1\ngit log"), [("export", False, True)])
+        self.assertEqual(marks("a && F=1 && G=2; b"), [("F", False, True), ("G", False, True)])
+        for text in ("a || F=1; b", "a && F=1 || b", "a && F=1 &", "(a && F=1); b", "{ a && F=1; }; b",
+                     "if a && F=1; then b; fi", "a && F=1 b", "a | F=1; b"):
+            with self.subTest(text=text):
+                self.assertEqual([m for m in marks(text) if m[1] or m[2]], [])
+
+    def test_loop_bodies_carry_their_loops(self) -> None:
+        def loops(text: str) -> list[tuple[str, tuple]]:
+            return [(c.words[0], c.loops) for c in shell_parse.simple_commands(text) if c.words]
+        Loop = shell_parse.Loop
+        self.assertEqual(loops("for p in a b; do x $p; done; y $p"),
+                         [("x", (Loop("p", ("a", "b")),)), ("y", ())])
+        self.assertEqual(loops("for a in 1; do for b in 2 3; do x; done; y; done"),
+                         [("x", (Loop("a", ("1",)), Loop("b", ("2", "3")))), ("y", (Loop("a", ("1",)),))])
+        self.assertEqual(loops("for p in a; do echo $(x $p); done"), [("x", (Loop("p", ("a",)),)), ("echo", (Loop("p", ("a",)),))])
+        self.assertEqual(loops("for p in a; do if t; then x; fi; done"),
+                         [("t", (Loop("p", ("a",)),)), ("x", (Loop("p", ("a",)),))])
+        for text in ("for p in *.py; do x; done", "for p in $(ls); do x; done", "for p in {a,b}; do x; done",
+                     "for p in '$a'; do x; done", "for p in ~/a; do x; done", "for p in; do x; done",
+                     "for p; do x; done", 'for p in "$a"; do x; done'):
+            with self.subTest(text=text):
+                self.assertEqual([c.loops for c in shell_parse.simple_commands(text) if c.words[:1] == ("x",)],
+                                 [(Loop("p", None),)])
+        # a loop's own header runs before its name is set; text in -c and a stray closer give no loops
+        self.assertEqual(loops("for p in a; do for q in $(x); do :; done; done")[0], ("x", (Loop("p", ("a",)),)))
+        self.assertEqual(loops("bash -c 'for p in a; do x; done'")[-1], ("x", ()))
+        self.assertEqual(loops("done; for p in a; do x; done")[-1], ("x", ()))
+
 
 class SubagentGuardThroughTheParser(unittest.TestCase):
     """Forms the shared parser added to the subagent guard."""
