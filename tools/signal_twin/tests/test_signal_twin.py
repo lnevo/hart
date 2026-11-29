@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -12,6 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import run_twin  # noqa: E402
+import scenarios  # noqa: E402
 import twin_profile  # noqa: E402
 import twin_tables  # noqa: E402
 from twin_tables import TwinError, paths  # noqa: E402
@@ -386,6 +389,96 @@ class WatchAspectTest(unittest.TestCase):
         client.request.side_effect = [{"aspect": "Clear"}, {"aspect": "Stop"}, {"aspect": "Clear"}]
         with mock.patch.object(run_twin.time, "sleep"):
             self.assertEqual(run_twin.watch_aspect(client, "Mast 1", "Clear", 5), "Stop")
+
+
+class InterruptTest(unittest.TestCase):
+    """An interrupt during a session stops the twin's process group; a real child process stands in for JMRI."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        (self.tmp / "t.xml").write_text("<layout-config/>", encoding="utf-8")
+        self.procs: list[subprocess.Popen[bytes]] = []
+
+    def tearDown(self) -> None:
+        for proc in self.procs:
+            if proc.poll() is None:
+                os.killpg(proc.pid, 9)
+                proc.wait(10)
+
+    def fake_jmri(self, *_args: object) -> subprocess.Popen[bytes]:
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"], start_new_session=True)
+        self.procs.append(proc)
+        return proc
+
+    def session(self) -> run_twin.TwinSession:
+        return run_twin.TwinSession(self.tmp, self.tmp / "t.xml", 22057, self.tmp, "Mast 1")
+
+    def patched(self, wait_ready: Any = None) -> Any:
+        twin = mock.Mock(tables=self.tmp / "t.xml")
+        return mock.patch.multiple(run_twin, prepare=mock.Mock(return_value=(twin, "renamed 0")), Names=mock.Mock(),
+                                   start_jmri=mock.Mock(side_effect=self.fake_jmri),
+                                   wait_ready=wait_ready or mock.Mock(return_value=mock.Mock()))
+
+    def test_sigint_and_sigterm_inside_the_session_stop_the_twin(self) -> None:
+        import signal
+        before = signal.getsignal(signal.SIGTERM)
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            with self.patched(), self.assertRaises(KeyboardInterrupt):
+                with self.session() as s:
+                    os.kill(os.getpid(), signum)
+                    time.sleep(5)
+            self.assertIsNotNone(self.procs[-1].poll(), signum)
+            self.assertTrue(s.stop.startswith("stopped"), s.stop)
+        self.assertIs(signal.getsignal(signal.SIGTERM), before)
+
+    def test_an_interrupt_while_jmri_starts_stops_it(self) -> None:
+        with self.patched(wait_ready=mock.Mock(side_effect=KeyboardInterrupt)), self.assertRaises(KeyboardInterrupt):
+            with self.session():
+                self.fail("the session must not start")
+        self.assertIsNotNone(self.procs[-1].poll())
+
+    def test_a_signal_while_start_jmri_spawns_is_held_until_the_group_can_be_stopped(self) -> None:
+        import signal
+        before = signal.getsignal(signal.SIGINT)
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            def spawn_then_signal(*args: object, signum: int = signum) -> subprocess.Popen[bytes]:
+                proc = self.fake_jmri(*args)
+                os.kill(os.getpid(), signum)     # lands before start_jmri returns, so before self.proc is set
+                return proc
+            with self.patched(), mock.patch.object(run_twin, "start_jmri", side_effect=spawn_then_signal), \
+                    self.assertRaises(KeyboardInterrupt):
+                with self.session():
+                    self.fail("the session must not start")
+            self.assertIsNotNone(self.procs[-1].poll(), signum)
+        self.assertIs(signal.getsignal(signal.SIGINT), before)
+
+    def test_an_interrupted_run_writes_no_report_and_does_not_name_one(self) -> None:
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(scenarios, "run", side_effect=KeyboardInterrupt), \
+                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err):
+            code = scenarios.main(["--scratch", str(self.tmp / "run")])
+        self.assertEqual(code, 130)
+        self.assertNotIn("report", out.getvalue())
+        self.assertIn("no report written", err.getvalue())
+        self.assertFalse((self.tmp / "run" / "scenarios.txt").exists())
+
+    def test_a_finished_run_names_its_report(self) -> None:
+        out = io.StringIO()
+        with mock.patch.object(scenarios, "run", return_value=({}, [])), \
+                mock.patch.object(scenarios, "summary_text", return_value="summary\n"), \
+                mock.patch.object(sys, "stdout", out):
+            code = scenarios.main(["--scratch", str(self.tmp / "run")])
+        self.assertEqual(code, 0)
+        self.assertIn(f"scenarios: report {(self.tmp / 'run').resolve() / 'scenarios.txt'}", out.getvalue())
+
+    def test_a_second_interrupt_during_the_stop_still_ends_the_group(self) -> None:
+        proc = mock.Mock(pid=4321, returncode=None)
+        proc.poll.return_value = None
+        proc.wait.side_effect = [KeyboardInterrupt, 0]
+        with mock.patch.object(run_twin.os, "killpg") as killpg, self.assertRaises(KeyboardInterrupt):
+            run_twin.stop_jmri(proc)
+        self.assertEqual([c.args for c in killpg.call_args_list],
+                         [(4321, run_twin.signal.SIGTERM), (4321, run_twin.signal.SIGKILL)])
 
 
 if __name__ == "__main__":

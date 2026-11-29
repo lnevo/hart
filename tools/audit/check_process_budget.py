@@ -93,8 +93,6 @@ class Cap(NamedTuple):
     next_cut: dt.date
 
 
-# --- the caps ---------------------------------------------------------------------------------------------------
-
 def add_months(day: dt.date, months: int) -> dt.date:
     """`day` moved on by `months`, on the month's last day when it has no such day (31 Jan + 1 month = 28 or 29 Feb)."""
     year, month = divmod(day.year * 12 + day.month - 1 + months, 12)
@@ -146,8 +144,6 @@ def parse_baseline(data: object, where: str) -> Baseline:
 def baseline_text(baseline: Baseline) -> str:
     return json.dumps({"start": baseline.start.isoformat(), "counts": baseline.counts}, indent=1) + "\n"
 
-
-# --- counting -----------------------------------------------------------------------------------------------------
 
 def _read(root: Path, rel: str) -> str:
     try:
@@ -255,8 +251,6 @@ def scan(root: Path) -> tuple[dict[str, int], dict[str, set[str]]]:
     return totals(root, files), kinds
 
 
-# --- the base -----------------------------------------------------------------------------------------------------
-
 def find_base(root: Path) -> str | None:
     """The merge base with origin/main, else HEAD~; None when neither resolves. BudgetError when git cannot run."""
     for args in BASE_REFS:
@@ -302,8 +296,6 @@ def one_in_one_out(now: dict[str, set[str]], before: dict[str, set[str]], base: 
                        f"(new: {added}); retire or merge one of the same kind in this PR")
     return out
 
-
-# --- main ---------------------------------------------------------------------------------------------------------
 
 def cap_lines(now: dict[str, int], baseline: Baseline, today: dt.date) -> tuple[list[str], list[str]]:
     """(FAIL lines, OK lines) for the two totals against their caps on `today`."""

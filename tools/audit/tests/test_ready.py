@@ -322,6 +322,20 @@ class Gates(ReadyCase):
         self.assertIn(self.gate, said)
         self.assertNotIn("--draft", self.creates()[0])
 
+    def test_the_signal_twin_note_joins_the_gate_line_and_never_gates(self) -> None:
+        """TWIN_NOTE gets the branch's paths on stdin; its line is added to the gate, and a failure adds nothing."""
+        echo = ("python3", "-c", "import sys; print('signal twin: ' + ' '.join(sys.stdin.read().split()))")
+        cases = ((echo, "\nsignal twin: a.txt"), (("python3", "-c", "raise SystemExit(1)"), ""),
+                 (("python3", "-c", "pass"), ""))
+        for i, (note, want) in enumerate(cases):
+            with self.subTest(note=note), mock.patch.object(R, "TWIN_NOTE", note):
+                said: list[str] = []
+                self.change(text=f"changed {len(want)}\n")
+                shipped = self.ship(say=said.append)
+                self.assertEqual(self.gate + want, shipped.gate)
+                self.assertIn(self.gate + want, said)
+                self.assertEqual(i + 1, len(self.remote_calls))   # the note never changes the gate
+
     def test_no_private_read_skips_the_remote_and_opens_a_draft(self) -> None:
         said: list[str] = []
         self.gate = "github: no changed path feeds a check step that reads private files (ext:plan)"

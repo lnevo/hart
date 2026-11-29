@@ -29,5 +29,6 @@ A generated file that only tools, CI or the website build read is a view: it is 
 | 17 | Website | Live | [`www/README.md`](../../www/README.md) |
 | 18 | MQTT mimic | Tool | [mqtt-mimic.md](mqtt-mimic.md) |
 | 19 | Panels from the schematic | Live | [schematic-panels.md](schematic-panels.md) |
+| 20 | Signal twin (SML checked in a twin JMRI) | Tool, manual (`make twin`) | [signal-twin.md](signal-twin.md) |
 
 **Do not** encode one-off table deletes into immortal leftover lists (`cleanup_uss_ctc_leftovers.py` and friends). That is a review of pipeline 2, not a pipeline of its own.

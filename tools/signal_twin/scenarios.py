@@ -393,10 +393,14 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as exc:
         print(f"scenarios: I/O or JMRI JSON connection error (port {args.port}): {exc}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("scenarios: interrupted, no report written; a twin JMRI it had started was stopped", file=sys.stderr)
+        return 130
     (args.scratch / "scenarios.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
     text = summary_text(report, results)
     (args.scratch / "scenarios.txt").write_text(text, encoding="utf-8")
     print(text, end="")
+    print(f"scenarios: report {args.scratch / 'scenarios.txt'} and scenarios.json")
     return 0     # a twin failure only warns for now (owner, wiki/projects/future-directions.md part B)
 
 
