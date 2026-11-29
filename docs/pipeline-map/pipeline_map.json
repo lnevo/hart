@@ -6318,6 +6318,15 @@
    "path": "tools/ci/stamp_gate.py"
   },
   {
+   "id": "tools/ci/job_summary.py",
+   "label": "job_summary.py",
+   "kind": "generator",
+   "status": "live",
+   "domain": "extras",
+   "desc": "In GitHub Actions: writes check.sh's job table (failed first, totals, wall time) to the run's step summary and one error annotation per failed job.",
+   "path": "tools/ci/job_summary.py"
+  },
+  {
    "id": "tools/ci/watch_jmri_pr.sh",
    "label": "watch_jmri_pr.sh",
    "kind": "generator",
@@ -14342,6 +14351,11 @@
    "from": "tools/ci/changed_kind.py",
    "to": "tools/check.sh",
    "label": "docs, light or full"
+  },
+  {
+   "from": "tools/check.sh",
+   "to": "tools/ci/job_summary.py",
+   "label": "job results (CI)"
   },
   {
    "from": "tools/ci/docs_checks.sh",

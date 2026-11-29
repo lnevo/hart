@@ -15,6 +15,16 @@ fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 export JMRI_LAYOUT=hart
+# In GitHub Actions the outer check.sh (not one a job's test runs, which HART_CHECK_SH_CI tells) folds each job's log
+# in a ::group::, writes the run page's job table and annotates each failed job (collect, tools/ci/job_summary.py).
+# CI_STOP: this run's ::stop-commands:: token (job_log), fresh each run and never in a job's environment.
+CI_REPORT=0 CI_STOP=
+if [[ "${GITHUB_ACTIONS:-}" == true && -z "${HART_CHECK_SH_CI:-}" ]]; then
+  CI_REPORT=1
+  export HART_CHECK_SH_CI=1
+  CI_STOP="$(python3 -c 'import secrets; print(secrets.token_hex(16))' 2>/dev/null)" || CI_STOP="hart$RANDOM$RANDOM$$"
+  [[ -n "$CI_STOP" ]] || CI_STOP="hart$RANDOM$RANDOM$$"
+fi
 # ops/hart-ops/.venv's Python when there is one: it carries pypdf, for the public text check's PDF part.
 HOPS_PY=python3
 [[ -x ops/hart-ops/.venv/bin/python ]] && HOPS_PY=ops/hart-ops/.venv/bin/python
@@ -371,11 +381,25 @@ early_failures() {
     rc=; (( j > COLLECTED )) && [[ -n "${pids[$j]}" && -z "${reported[$j]:-}" ]] && { read -r rc <"$JOBS/$j.rc"; } 2>/dev/null; [[ -n "$rc" ]] || continue
     reported[$j]=$rc
     [[ "$rc" == 0 ]] || { echo "EARLY FAILURE: ${names[$j]} FAILED ($(cat "$JOBS/$j.time" 2>/dev/null)s), more jobs still running"
-      cat "$JOBS/$j.log"; echo "EARLY FAILURE: end of ${names[$j]}; every job is reported in queue order once all have ended"; }
+      job_log "$j"; echo "EARLY FAILURE: end of ${names[$j]}; every job is reported in queue order once all have ended"; }
   done
 }
 await_job() {   # await_job I: until job I writes its code or is no longer running, printing early failures meanwhile
   while [[ ! -s "$JOBS/$1.rc" && $'\n'"$(jobs -rp)"$'\n' == *$'\n'"${pids[$1]}"$'\n'* ]]; do early_failures; sleep 0.2; done
+}
+job_log() {     # job_log I: job I's output; in CI between ::stop-commands:: and the resume line, so no line of it is a command
+  (( CI_REPORT )) || { cat "$JOBS/$1.log"; return; }
+  echo "::stop-commands::$CI_STOP"
+  cat "$JOBS/$1.log"
+  [[ -z "$(tail -c 1 "$JOBS/$1.log" 2>/dev/null)" ]] || echo    # the resume line must be a line of its own
+  echo "::$CI_STOP::"
+}
+ci_group() {    # ci_group I STATUS: in CI, open job I's fold ("<name> (Ns, STATUS)"); collect closes it after the log
+  (( CI_REPORT )) || return 0
+  local t title
+  if [[ "$2" == skipped ]]; then title="${names[$1]} (skipped)"
+  else t="$(cat "$JOBS/$1.time" 2>/dev/null)" || t='?'; title="${names[$1]} (${t}s, $2)"; fi
+  echo "::group::${title//%/%25}"
 }
 collect() {
   local i took skipped=0 results=()
@@ -385,16 +409,20 @@ collect() {
     if [[ -e "$JOBS/$i.skip" ]]; then
       skipped=$((skipped + 1))
       results+=("${names[$i]}"$'\tskipped')
+      ci_group "$i" skipped
     elif job_status "$i"; then
+      ci_group "$i" passed
       echo "--- ${names[$i]} ($(cat "$JOBS/$i.time")s)"
       results+=("${names[$i]}"$'\tpassed')
     else
       fail=1
+      ci_group "$i" failed
       took="$(cat "$JOBS/$i.time" 2>/dev/null)" || took="killed before it finished, no "
       echo "--- ${names[$i]} FAILED (${took}s)"
       results+=("${names[$i]}"$'\tfailed')
     fi
-    cat "$JOBS/$i.log"
+    job_log "$i"
+    if (( CI_REPORT )); then echo "::endgroup::"; fi
   done
   # no job queued: the file stays empty (printf with no line would still write a newline), which the gate refuses
   if [[ -n "$RESULTS_TO" ]] && (( ${#results[@]} > 0 )) && ! printf '%s\n' "${results[@]}" >"$RESULTS_TO"; then
@@ -433,6 +461,13 @@ collect() {
     else
       echo "$skipped of ${#names[@]} jobs $SKIP_NOTE, skipped; $((${#names[@]} - skipped)) ran (the full-ci label runs them all)"
     fi
+  fi
+  # the run page's job table and failure annotations; a helper that fails costs only those, never the run's verdict
+  if (( CI_REPORT )); then
+    local rc=0
+    printf '%s\n' ${results[@]+"${results[@]}"} >"$JOBS/ci-results.tsv"
+    python3 tools/ci/job_summary.py "$JOBS" "$JOBS/ci-results.tsv" --wall "$SECONDS" || rc=$?
+    (( rc == 0 )) || echo "tools/ci/job_summary.py exited $rc: no job table or annotations on the run page" >&2
   fi
 }
 # Unit tests compare fixtures with the checkout's tables file, so HART_TABLES never reaches them.
