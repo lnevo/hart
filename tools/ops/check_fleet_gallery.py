@@ -13,7 +13,7 @@ each car's ``roster_road`` to roads.csv (road_problems). It writes nothing.
 """
 from __future__ import annotations
 
-import csv
+import dataclasses
 import json
 import sys
 from collections import Counter
@@ -21,24 +21,17 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths  # noqa: E402
+from hartlib import operations, paths  # noqa: E402
 ROOT = paths.REPO_ROOT
 sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
 from private_name import contains_private_name  # noqa: E402  (the rule bin/cars site applies)
 
 GALLERY = ROOT / "www/data/fleet-gallery.json"
-CARS = ROOT / "ops/hart-ops/data/image_metadata.csv"
-LOCOS = ROOT / "ops/hart-ops/data/locos.csv"
-ROADS = ROOT / "ops/hart-ops/data/roads.csv"
+CARS, LOCOS, ROADS = operations.CARS_CSV, operations.LOCOS_CSV, operations.ROADS_CSV
 # roster_id -> a car road the owner has yet to settle (data review R6): printed, not failed; a settled one fails.
 ROAD_GAPS: dict[str, str] = {}
 LOCO_TYPE = "Locomotive"
 LOCO_ALBUM = "locos"
-
-
-def read_csv(path: Path) -> list[dict]:
-    with path.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
 
 
 def stem(name: str) -> str:
@@ -116,32 +109,21 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
     return problems
 
 
-def road_problems(cars: list[dict], roads: list[dict]) -> list[str]:
-    """Ruling 15 of the data review: a car's roster_road is roads.csv's road for its painted reporting_marks (by the
-    road's marks, its code or a car spelling), set exactly when roster_id is, and no roster_id is on two rows."""
-    by_marks = {r["marks"] or r["road"]: r["road"] for r in roads}
-    spelled = {s: r["road"] for r in roads for s in r["car_spellings"].split(";") if s}
-    problems: list[str] = []
-    seen, gaps = set(), set()
-    for row in cars:
-        rid, road, marks = row["roster_id"], row["roster_road"], row["reporting_marks"]
-        want = by_marks.get(marks) or (marks if marks in by_marks.values() else "") or spelled.get(marks.upper(), "")
-        if rid and rid in seen:
-            problems.append(f"car master: roster_id {rid} is on two rows")
-        seen.add(rid)
-        if bool(rid) != bool(road):
-            problems.append(f"car master row {rid or row['source_image']}: roster_id and roster_road go together")
-        elif road and road != want and rid in ROAD_GAPS:
-            gaps.add(rid)
-        elif road and road != want:
-            problems.append(f"car master row {rid}: roster_road {road!r} for marks {marks!r}; roads.csv: {want or '-'}")
-    return problems + [f"ROAD_GAPS: {rid} is settled; remove it" for rid in sorted(set(ROAD_GAPS) - gaps)]
+def road_problems(cars: list[operations.Car], roads: operations.Roads) -> list[str]:
+    """Ruling 15 of the data review: a roster car's roster_road is roads.csv's road for its painted reporting_marks
+    (hartlib.operations.road_mismatches; read_cars stops on a roster_id on two rows or without its roster_road)."""
+    off = {c.roster_id: c for c in operations.road_mismatches(cars, roads)}
+    problems = [f"car master row {rid}: roster_road {c.roster_road!r} for marks {c.reporting_marks!r}; roads.csv: "
+                f"{operations.marks_road(roads, c.reporting_marks) or '-'}" for rid, c in off.items()
+                if rid not in ROAD_GAPS]
+    return problems + [f"ROAD_GAPS: {rid} is settled; remove it" for rid in sorted(set(ROAD_GAPS) - set(off))]
 
 
 def main() -> int:
     gallery = json.loads(GALLERY.read_text(encoding="utf-8"))
-    cars = read_csv(CARS)
-    problems = check(gallery, cars, read_csv(LOCOS)) + road_problems(cars, read_csv(ROADS))
+    cars, roads = operations.read_cars(CARS), operations.read_roads(ROADS)   # each stops on a row out of shape
+    locos = [dataclasses.asdict(r) for r in operations.read_locos(LOCOS).values()]
+    problems = check(gallery, operations.read_car_rows(CARS, check=False), locos) + road_problems(cars, roads)
     for rid, why in ROAD_GAPS.items():
         print(f"check_fleet_gallery: reported: car {rid}: {why} (an owner question)")
     for p in problems:

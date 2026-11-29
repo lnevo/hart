@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""No script outside hartlib reads a layout data file itself (ADR-033): every read of
-jmri/layouts/hart/data/ (its schematic/ folder included) goes through tools/hartlib, so a rename or a new key changes
-one reader.
+"""No script outside hartlib reads a layout data file or a master itself (ADR-033): every read of
+jmri/layouts/hart/data/ (its schematic/ folder included) and of the masters of MASTER_DIRS (a tracked .csv with its
+.columns.csv beside it, ADR-039) goes through tools/hartlib, so a rename or a new key changes one reader.
 
     python3 tools/audit/check_data_readers.py          # tools/check.sh runs it (job data-readers)
     python3 tools/audit/check_data_readers.py --list   # every script and data file it allows, with the reason
@@ -34,6 +34,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = "jmri/layouts/hart/data/"
+MASTER_DIRS = ("ops/", "docs/wiring/", "www/scripts/")   # their masters count too: a .csv beside its .columns.csv
 SKIP = ("tools/hartlib/", "reference/", "archive/", "external/")
 # What it reads, as git globs: every tracked .py (less SKIP, the tests and itself). The step's quiet_inputs in
 # tools/pipeline/checks.toml are these (tools/audit/tests/test_manifest_scans.py).
@@ -49,6 +50,9 @@ STAMP = "hashes the file's bytes for a build stamp; reads no row"
 TEXT = "a text search for names (check_name_copies), not a read of the rows"
 PI = ("runs on the Pi with copies of the block length files and no hartlib (tools/hosts/deploy/stage.sh); reads "
       "them by block id, and its measured file beside the plan file")
+OWN = "the master has no hartlib reader; this is its one reader (and its writer, if any)"
+LISTS = "lists the masters for the stamp and sidecar checks; reads no row"
+RAW = "reads and writes the master whole, cells as the file gives them (the hartlib readers strip cells)"
 REF = ("the speed-match publisher's 2026-11-08 reference speeds: it runs on the Pi with a copy of the file and no "
        "hartlib (tools/hosts/deploy/stage.sh), and the Mac dashboard reads the same file")
 
@@ -59,7 +63,18 @@ ALLOWED: dict[str, dict[str, str]] = {
     "jmri/layouts/hart/scripts/speedmatch/analyze.py": {"block_lengths.csv": PI},
     "jmri/layouts/hart/scripts/speedmatch/dashboard/dashsources.py": {"speed_by_step_2026-11-08.csv": REF},
     "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py": {"speed_by_step_2026-11-08.csv": REF},
-    "ops/hart-ops/card_pipeline/locos.py": {"new_locos.json": WRITES + "; the card pipeline adds to the import list"},
+    "ops/hart-ops/card_pipeline/car_repo.py": {"car_queue.csv": THROUGH + "; writes it back", "image_metadata.csv": RAW},
+    "ops/hart-ops/card_pipeline/locos.py": {"new_locos.json": WRITES + "; the card pipeline adds to the import list",
+                                            **{n: THROUGH + "; writes it back" for n in ("locos.csv", "loco_queue.csv")}},
+    "ops/hart-ops/card_pipeline/process_car_images.py": {"image_metadata.csv": WRITES},
+    "ops/hart-ops/publications/crew_schema.py": {"sts_shipments.csv": MESSAGE},
+    "ops/hart-ops/publications/industry_facts.py": {"spot_assignments.csv": OWN},
+    "ops/hart-ops/sts/sts_snapshot.py": {n: "compares the master's columns with the live STS snapshot's" for n in
+                                         ("sts_jobs.csv", "sts_locations.csv", "sts_shipments.csv", "sts_stations.csv")},
+    "tools/audit/check_stamps.py": {f"{n}.csv": LISTS for n in """HART_Spot_Waybills archive_catalogue car_queue
+        image_metadata industries industry_history industry_notes layout_docs_labels lcos_signal_logic loco_models
+        lcos_signal_plan_notes loco_queue locos roads spot_assignments spot_usages sts_jobs sts_locations sts_shipments
+        sts_stations trains""".split()},
     "tools/audit/check_name_copies.py": {
         n: TEXT for n in ("block_numbering.csv", "discovered_sml.xml", "mast_cells.csv", "masts.csv",
                           "retired_virtual_masts.csv", "signals.json")},
@@ -81,6 +96,10 @@ ALLOWED: dict[str, dict[str, str]] = {
     "tools/schematic/publish_draft.py": {"main.json": PLAN, "staging.json": PLAN},
     "tools/schematic/split_store.py": {"tables_template.xml": WRITES + " from a PanelPro Store"},
     "tools/schematic/staging_device_map.py": {"stations.csv": THROUGH},
+    "tools/ops/check_roster.py": {"locos.csv": RAW + " (--write: the addresses)"},
+    "tools/wiring/build_lcos_signal_manager_plan.py": {f"lcos_signal_{n}.csv": OWN for n in ("logic", "plan_notes")},
+    "www/scripts/archive_catalogue.py": {"archive_catalogue.csv": OWN},
+    "www/scripts/build_layout_docs.py": {"layout_docs_labels.csv": OWN},
     "www/scripts/build_layout_index.py": {"stations.csv": THROUGH, "switches.csv": THROUGH},
     "www/scripts/tables_page.py": {"switches.csv": THROUGH},
 }
@@ -100,8 +119,10 @@ def tracked(pattern: str) -> list[str]:
 
 
 def data_names() -> set[str]:
-    """The names of every file git tracks under the data folder."""
-    return {Path(p).name for p in tracked(DATA)} - TEXT_ONLY
+    """The names of every file git tracks under the data folder, and of every master of MASTER_DIRS."""
+    masters = [p for d in MASTER_DIRS for p in tracked(d) if p.endswith(".csv") and not p.endswith(".columns.csv")
+               and (REPO / (p[:-4] + ".columns.csv")).is_file()]
+    return {Path(p).name for p in (*tracked(DATA), *masters)} - TEXT_ONLY
 
 
 def is_test(path: str) -> bool:
@@ -190,8 +211,8 @@ def problems(allowed: dict[str, dict[str, str]] = ALLOWED,
                 out.append(f"{path}:{line}: names {name}, a layout data file; Jython inside JMRI cannot import "
                            "hartlib and reads only generated outputs (jmri/layouts/hart/output/)")
             elif not jython and name not in allowed.get(path, {}):
-                out.append(f"{path}:{line}: names {name}, a layout data file; read it through hartlib "
-                           "(hartlib.railroad, hand_lists, devices, wiring, layer_files, track_names, level_masts)")
+                out.append(f"{path}:{line}: names {name}, a data file or master; read it through hartlib.railroad, "
+                           "operations, hand_lists, devices, wiring, layer_files, track_names or level_masts")
             else:
                 seen.setdefault(path, set()).add(name)
     for table, jython in ((allowed, False), (jython_allowed, True)):

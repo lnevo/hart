@@ -35,7 +35,7 @@ from hartlib import operations
 PUB = Path(__file__).resolve().parent
 REPO = PUB.parents[2]
 MASTER = REPO / "ops/hart-ops/data/crew.json"
-INDUSTRIES = REPO / "ops/hart-ops/data/industries.csv"
+INDUSTRIES = operations.INDUSTRIES
 
 
 def load(path: Path = MASTER) -> dict:

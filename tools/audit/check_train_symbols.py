@@ -20,7 +20,6 @@ It prints each problem and exits 1 when there is one.
 """
 from __future__ import annotations
 
-import csv
 import json
 import sys
 import xml.etree.ElementTree as ET
@@ -34,7 +33,7 @@ ROOT = paths.REPO_ROOT
 sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
 import locos  # noqa: E402  (cats_engine: the CATS form of a roster_id)
 
-MASTER = ROOT / "ops/hart-ops/data/trains.csv"
+MASTER = operations.TRAINS_CSV
 CREW = ROOT / "ops/hart-ops/data/crew.json"  # the crew master (ADR-039, lane L5)
 ROSTER = operations.ROSTERS["trains"]
 HEADER = ROOT / "cats/data/generated_desk_header.xml"
@@ -47,8 +46,8 @@ HEADER_FIELDS = {"TRAIN_SYMBOL": "train_symbol", "TRAIN_NAME": "train_name", "EN
 
 
 def read_master(path: Path = MASTER) -> list[dict[str, str]]:
-    with path.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
+    return [{"train_symbol": t.symbol, "train_name": t.name, "engine": t.engine, "font": t.font, "opspro_name":
+             t.opspro_name, "on_desks": "yes" if t.on_desks else "no"} for t in operations.read_trains(path).values()]
 
 
 def crew_problems(trains: list[dict[str, str]], crew: dict) -> list[str]:
