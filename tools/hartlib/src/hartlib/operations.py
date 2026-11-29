@@ -24,9 +24,18 @@ is what a card shows (B&O); empty, a card shows the code. `car_spellings` and `e
 between them, that the car photo matcher (process_car_images) and the loco matcher (engine_lookup) turn into the
 code; a spelling may be the code itself, which the car matcher needs to accept a road as written. A spelling names
 one road only. loco_models.csv maps a model (as Operations Pro names it) to its builder (`mfg`).
+
+The other hand-kept masters of ops/hart-ops/data/ have one reader each, typed rows in file order: the car master
+image_metadata.csv (read_cars; road_mismatches checks roster_road against roads.csv), the card queues car_queue.csv
+and loco_queue.csv (read_car_queue, read_loco_queue: what each step was done on, and what is open), and the four STS
+masters (read_sts_stations, read_sts_locations, read_sts_shipments, read_sts_jobs; read_sts_masters reads them
+together and checks the codes they share). The .columns.csv beside each file is its contract: the column lists here
+follow it, and its required columns are the ones a reader stops on when blank.
 """
 from __future__ import annotations
 
+import datetime
+import math
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -181,10 +190,7 @@ def read_industry_sheet(path: Path = INDUSTRIES) -> list[IndustrySheet]:
             raise OpsDataError(f"{path}:{line}: industry_id, sts_name and logo are needed")
         if any(r.industry_id == row["industry_id"] or r.sts_name == row["sts_name"] for r in out):
             raise OpsDataError(f"{path}:{line}: {row['industry_id']} ({row['sts_name']}) is listed twice")
-        try:
-            width = float(row["logo_width"])
-        except ValueError as exc:
-            raise OpsDataError(f"{path}:{line}: logo_width {row['logo_width']!r} is not a number") from exc
+        width = _number(path, line, "logo_width", row["logo_width"])
         waybill = row["waybill_order"]
         for col in ("sheet_order", "waybill_order"):
             if row[col] and any(str(getattr(r, col)) == row[col] for r in out):
@@ -302,3 +308,339 @@ def read_trains(path: Path = TRAINS_CSV) -> dict[str, Train]:
             raise OpsDataError(f"{path}:{line}: card_number {card} is {cards[card]}'s too")
         out[symbol] = Train(symbol, row["train_name"], row["road_name"], card, row["on_desks"] == "yes")
     return out
+
+
+# ---------------------------------------------------------------- the car master and the two queues
+
+CARS_CSV = HART_OPS_DATA / "image_metadata.csv"
+CAR_QUEUE = HART_OPS_DATA / "car_queue.csv"
+LOCO_QUEUE = HART_OPS_DATA / "loco_queue.csv"
+# Each list is its file's columns in the order of the .columns.csv beside it; test_ops_masters holds them to it.
+CAR_COLUMNS = ["source_image", "cropped_image", "ocr_zoom_image", "crop_status", "duplicate_of", "reporting_marks",
+               "road_number", "full_name", "car_type", "car_class", "color", "capy_lbs", "ld_lmt_lbs", "lt_wt_lbs",
+               "built", "roster_id", "roster_road", "roster_length_ft", "roster_weight_oz", "roster_weight_tons",
+               "ocr_text", "match_confidence", "notes", "out_of_service"]
+CAR_WHOLE = ("capy_lbs", "ld_lmt_lbs", "lt_wt_lbs")
+CAR_REAL = ("roster_length_ft", "roster_weight_oz", "roster_weight_tons")
+MATCH_CONFIDENCE = ("visual_review", "operations-pro", "intake")
+CAR_QUEUE_COLUMNS = ["roster_id", "reason", "queued", "card_built", "card_printed", "sts", "ops"]
+LOCO_QUEUE_COLUMNS = ["roster_id", "queued", "published", "card_built", "card_printed", "jmri_roster", "cs105",
+                      "traininfo"]
+NOT_NEEDED = "n/a"   # loco_queue.csv traininfo: the step has nothing to do per loco
+
+
+@dataclass(frozen=True)
+class Car:
+    """A row of the car master image_metadata.csv: a car photo, a roster car, or both. A blank number is None."""
+    line: int
+    source_image: str          # the photo; "" on a roster car with no photo yet
+    cropped_image: str
+    ocr_zoom_image: str
+    crop_status: str           # "ok" when the photo was cropped, else ""
+    duplicate_of: str
+    reporting_marks: str       # as painted on the car (N&W)
+    road_number: str
+    full_name: str
+    car_type: str              # Operations Pro's car type; Locomotive and Streetcar rows are loco photos
+    car_class: str
+    color: str
+    capy_lbs: int | None
+    ld_lmt_lbs: int | None
+    lt_wt_lbs: int | None
+    built: str
+    roster_id: str             # roster_road + road_number (NW32800); "" on a photo with no roster car
+    roster_road: str           # roads.csv's code for reporting_marks; "" with roster_id
+    roster_length_ft: float | None
+    roster_weight_oz: float | None
+    roster_weight_tons: float | None
+    ocr_text: str
+    match_confidence: str      # one of MATCH_CONFIDENCE
+    notes: str
+    out_of_service: bool
+
+
+def _number(path: Path, line: int, col: str, cell: str) -> float:
+    try:
+        value = float(cell)
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value):
+        raise OpsDataError(f"{path}:{line}: {col} {cell!r} is not a number")
+    return value
+
+
+def _yes_no(path: Path, line: int, col: str, cell: str) -> bool:
+    """yes or no; blank reads as no."""
+    if cell not in ("yes", "no", ""):
+        raise OpsDataError(f"{path}:{line}: {col} {cell!r} is not yes or no")
+    return cell == "yes"
+
+
+def _needed(path: Path, line: int, row: dict[str, str], cols: list[str]) -> None:
+    empty = [c for c in cols if not row[c]]
+    if empty:
+        raise OpsDataError(f"{path}:{line}: {' and '.join(empty)} {'is' if len(empty) == 1 else 'are'} needed")
+
+
+def read_cars(path: Path = CARS_CSV) -> list[Car]:
+    """The rows of image_metadata.csv in file order. Stops on a blank reporting_marks, road_number, car_type or
+    match_confidence; a crop_status other than ok or blank; a photo row (ok) with no source_image, or a row with crop_status
+    blank and no roster_id; a repeated source_image or roster_id; a roster_id without a roster_road or the other way
+    round, or one that is not roster_road and road_number run together; and a bad number, match_confidence or
+    out_of_service. Whether roster_road is roads.csv's road for the marks is road_mismatches' question."""
+    out: list[Car] = []
+    seen: dict[str, dict[str, int]] = {"source_image": {}, "roster_id": {}}
+    for line, row in _rows(path, CAR_COLUMNS):
+        _needed(path, line, row, ["reporting_marks", "road_number", "car_type", "match_confidence"])
+        if row["crop_status"] not in ("ok", ""):
+            raise OpsDataError(f"{path}:{line}: crop_status {row['crop_status']!r} is not ok or blank")
+        _needed(path, line, row, ["source_image"] if row["crop_status"] == "ok" else ["roster_id"])
+        for col, firsts in seen.items():
+            if row[col] and firsts.setdefault(row[col], line) != line:
+                raise OpsDataError(f"{path}:{line}: {col} {row[col]} is on line {firsts[row[col]]} too")
+        rid, road = row["roster_id"], row["roster_road"]
+        if bool(rid) != bool(road):
+            raise OpsDataError(f"{path}:{line}: roster_id and roster_road go together")
+        if rid and rid != road + row["road_number"]:
+            raise OpsDataError(f"{path}:{line}: roster_id {rid} is not roster_road {road} and road_number "
+                               f"{row['road_number']} run together")
+        if row["match_confidence"] not in MATCH_CONFIDENCE:
+            raise OpsDataError(f"{path}:{line}: match_confidence {row['match_confidence']!r} is not one of "
+                               f"{', '.join(MATCH_CONFIDENCE)}")
+        whole = {c: _whole(path, line, c, row[c]) if row[c] else None for c in CAR_WHOLE}
+        real = {c: _number(path, line, c, row[c]) if row[c] else None for c in CAR_REAL}
+        text = {c: row[c] for c in CAR_COLUMNS if c not in CAR_WHOLE + CAR_REAL and c != "out_of_service"}
+        out.append(Car(line=line, **text, **whole, **real,   # type: ignore[arg-type]
+                       out_of_service=_yes_no(path, line, "out_of_service", row["out_of_service"])))
+    return out
+
+
+def marks_road(roads: Roads, marks: str) -> str:
+    """roads.csv's road code for reporting marks as painted: the road whose marks they are, a road code itself, or the
+    road whose car_spellings hold them (in capitals); "" for none."""
+    for code in roads.codes:
+        if roads.display.get(code, code) == marks:
+            return code
+    if marks in roads.codes:
+        return marks
+    return roads.car_aliases.get(marks.upper(), "")
+
+
+def road_mismatches(cars: list[Car], roads: Roads) -> list[Car]:
+    """The roster cars whose roster_road is not marks_road of their reporting_marks (ruling 15 of the data review),
+    in file order. A road missing from roads.csv shows here too."""
+    return [c for c in cars if c.roster_id and c.roster_road != marks_road(roads, c.reporting_marks)]
+
+
+@dataclass(frozen=True)
+class QueueItem:
+    """A row of car_queue.csv or loco_queue.csv: the steps a car or loco owes and the date each was done."""
+    line: int
+    roster_id: str
+    queued: str                # YYYY-MM-DD
+    reason: str                # car_queue.csv only (new car, photo added); "" for a loco
+    steps: dict[str, str]      # step column -> its date, "" while open, NOT_NEEDED for none; in column order
+
+    @property
+    def open_steps(self) -> list[str]:
+        """The steps not done yet, in column order."""
+        return [step for step, done in self.steps.items() if not done]
+
+
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _is_date(cell: str) -> bool:
+    """YYYY-MM-DD and a day the calendar has (not 2026-11-31)."""
+    if not _DATE.fullmatch(cell):
+        return False
+    try:
+        datetime.date.fromisoformat(cell)
+    except ValueError:
+        return False
+    return True
+
+
+def _queue(path: Path, cols: list[str], may_be_not_needed: tuple[str, ...]) -> list[QueueItem]:
+    out: list[QueueItem] = []
+    steps = cols[cols.index("queued") + 1:]
+    for line, row in _rows(path, cols):
+        _needed(path, line, row, [c for c in ("roster_id", "reason", "queued") if c in cols])
+        for col in ["queued", *steps]:
+            cell = row[col]
+            if col in steps and (not cell or (cell == NOT_NEEDED and col in may_be_not_needed)):
+                continue
+            if not _is_date(cell):
+                also = f" or {NOT_NEEDED}" if col in may_be_not_needed else ""
+                raise OpsDataError(f"{path}:{line}: {col} {cell!r} is not a date (YYYY-MM-DD){also}")
+        out.append(QueueItem(line, row["roster_id"], row["queued"], row.get("reason", ""),
+                             {c: row[c] for c in steps}))
+    return out
+
+
+def read_car_queue(path: Path = CAR_QUEUE) -> list[QueueItem]:
+    """The rows of car_queue.csv in file order. A car is queued again once its card is printed, so a roster_id may
+    repeat, but only one of its rows may be without card_printed. Stops on a blank roster_id, reason or queued, and
+    a date that is not YYYY-MM-DD."""
+    out = _queue(path, CAR_QUEUE_COLUMNS, ())
+    unprinted: dict[str, int] = {}
+    for item in out:
+        if not item.steps["card_printed"] and unprinted.setdefault(item.roster_id, item.line) != item.line:
+            raise OpsDataError(f"{path}:{item.line}: {item.roster_id} is queued without card_printed on line "
+                               f"{unprinted[item.roster_id]} too")
+    return out
+
+
+def read_loco_queue(path: Path = LOCO_QUEUE) -> dict[str, QueueItem]:
+    """{roster_id: QueueItem} of loco_queue.csv in file order. Stops on a blank roster_id or queued, a repeated
+    roster_id, and a date that is not YYYY-MM-DD (traininfo may be n/a)."""
+    out: dict[str, QueueItem] = {}
+    for item in _queue(path, LOCO_QUEUE_COLUMNS, ("traininfo",)):
+        if item.roster_id in out:
+            raise OpsDataError(f"{path}:{item.line}: {item.roster_id} is on line {out[item.roster_id].line} too")
+        out[item.roster_id] = item
+    return out
+
+
+# ---------------------------------------------------------------- the STS masters (ADR-039)
+
+STS_STATIONS = HART_OPS_DATA / "sts_stations.csv"
+STS_LOCATIONS = HART_OPS_DATA / "sts_locations.csv"
+STS_SHIPMENTS = HART_OPS_DATA / "sts_shipments.csv"
+STS_JOBS = HART_OPS_DATA / "sts_jobs.csv"
+STS_STATION_COLUMNS = ["name", "station_nbr", "sort_seq", "color1", "color2", "instructions"]
+STS_LOCATION_COLUMNS = ["code", "station_name", "track", "spot", "rpt_station", "color", "remarks"]
+STS_SHIPMENT_COLUMNS = ["code", "description", "commodity", "car_code", "loading_location", "unloading_location",
+                        "min_interval", "max_interval", "min_amount", "max_amount", "min_load_time", "max_load_time",
+                        "min_unload_time", "max_unload_time", "special_instructions", "remarks", "consignment_id"]
+STS_JOB_COLUMNS = ["name", "description"]
+SHIPMENT_WHOLE = ("min_amount", "max_amount", "consignment_id")
+SHIPMENT_TIMES = ("min_load_time", "max_load_time", "min_unload_time", "max_unload_time")   # blank: STS holds none
+
+
+@dataclass(frozen=True)
+class StsStation:
+    name: str             # the key (South Yard, Mckeesport-PA)
+    station_nbr: int      # two stations may share one
+    sort_seq: int
+    color1: int
+    color2: int
+    instructions: str     # may run over several lines
+
+
+@dataclass(frozen=True)
+class StsLocation:
+    code: str             # the key (ARIS-PELLETS)
+    station_name: str     # an sts_stations.csv name
+    track: str
+    spot: str
+    rpt_station: str      # the shipper or receiver STS prints on a waybill
+    color: str            # a CSS colour name, or ""
+    remarks: str
+
+
+@dataclass(frozen=True)
+class StsShipment:
+    code: str                  # the key; interchange shipments start IX-
+    description: str
+    commodity: str
+    car_code: str
+    loading_location: str      # an sts_locations.csv code
+    unloading_location: str    # an sts_locations.csv code
+    min_interval: float
+    max_interval: float
+    min_amount: int
+    max_amount: int
+    min_load_time: int | None  # None: STS holds none
+    max_load_time: int | None
+    min_unload_time: int | None
+    max_unload_time: int | None
+    special_instructions: str
+    remarks: str
+    consignment_id: int
+
+
+@dataclass(frozen=True)
+class StsJob:
+    name: str             # the key, a trains.csv train_symbol
+    description: str      # may run over several lines
+
+
+def _keyed(path: Path, cols: list[str], needed: list[str]) -> list[tuple[int, dict[str, str]]]:
+    """The rows of an STS master, whose first column is its key: stops on a needed column left blank or a repeated
+    key. Each row holds the columns of `cols` only."""
+    rows = [(line, {c: row[c] for c in cols}) for line, row in _rows(path, cols)]
+    firsts: dict[str, int] = {}
+    for line, row in rows:
+        _needed(path, line, row, needed)
+        key = row[cols[0]]
+        if firsts.setdefault(key, line) != line:
+            raise OpsDataError(f"{path}:{line}: {cols[0]} {key} is on line {firsts[key]} too")
+    return rows
+
+
+def read_sts_stations(path: Path = STS_STATIONS) -> dict[str, StsStation]:
+    """{name: StsStation} of sts_stations.csv in file order. Stops on a blank name or number, a repeated name and a
+    number that is not whole."""
+    out: dict[str, StsStation] = {}
+    for line, row in _keyed(path, STS_STATION_COLUMNS, STS_STATION_COLUMNS[:5]):
+        n = [_whole(path, line, c, row[c]) for c in STS_STATION_COLUMNS[1:5]]
+        out[row["name"]] = StsStation(row["name"], n[0], n[1], n[2], n[3], row["instructions"])
+    return out
+
+
+def read_sts_locations(path: Path = STS_LOCATIONS) -> dict[str, StsLocation]:
+    """{code: StsLocation} of sts_locations.csv in file order. Stops on a blank code or station_name and a repeated
+    code; read_sts_masters checks station_name against the stations."""
+    return {row["code"]: StsLocation(**row) for _, row in _keyed(path, STS_LOCATION_COLUMNS, STS_LOCATION_COLUMNS[:2])}
+
+
+def read_sts_shipments(path: Path = STS_SHIPMENTS) -> dict[str, StsShipment]:
+    """{code: StsShipment} of sts_shipments.csv in file order. Stops on a blank needed column, a repeated code, an
+    interval that is not a number, and an amount, time or consignment_id that is not whole; read_sts_masters checks
+    the two locations against sts_locations.csv."""
+    out: dict[str, StsShipment] = {}
+    for line, row in _keyed(path, STS_SHIPMENT_COLUMNS, STS_SHIPMENT_COLUMNS[:10] + ["consignment_id"]):
+        intervals = {c: _number(path, line, c, row[c]) for c in ("min_interval", "max_interval")}
+        whole = {c: _whole(path, line, c, row[c]) for c in SHIPMENT_WHOLE}
+        times = {c: _whole(path, line, c, row[c]) if row[c] else None for c in SHIPMENT_TIMES}
+        text = {c: v for c, v in row.items() if c not in intervals and c not in whole and c not in times}
+        out[row["code"]] = StsShipment(**text, **intervals, **whole, **times)   # type: ignore[arg-type]
+    return out
+
+
+def read_sts_jobs(path: Path = STS_JOBS) -> dict[str, StsJob]:
+    """{name: StsJob} of sts_jobs.csv in file order. Stops on a blank name or description and a repeated name;
+    read_sts_masters checks each name against trains.csv."""
+    return {row["name"]: StsJob(**row) for _, row in _keyed(path, STS_JOB_COLUMNS, STS_JOB_COLUMNS)}
+
+
+@dataclass(frozen=True)
+class StsMasters:
+    stations: dict[str, StsStation]
+    locations: dict[str, StsLocation]
+    shipments: dict[str, StsShipment]
+    jobs: dict[str, StsJob]
+
+
+def read_sts_masters(data: Path = HART_OPS_DATA) -> StsMasters:
+    """The four STS masters in `data`, read together: each location's station is a station, each shipment's two
+    locations are locations, and each job is a train of the trains.csv in `data`."""
+    stations = read_sts_stations(data / STS_STATIONS.name)
+    locations = read_sts_locations(data / STS_LOCATIONS.name)
+    shipments = read_sts_shipments(data / STS_SHIPMENTS.name)
+    jobs = read_sts_jobs(data / STS_JOBS.name)
+    trains = read_trains(data / TRAINS_CSV.name)
+    for loc in locations.values():
+        if loc.station_name not in stations:
+            raise OpsDataError(f"{data / STS_LOCATIONS.name}: location {loc.code}'s station_name "
+                               f"{loc.station_name!r} is not in {STS_STATIONS.name}")
+    for ship in shipments.values():
+        for col, code in (("loading_location", ship.loading_location), ("unloading_location", ship.unloading_location)):
+            if code not in locations:
+                raise OpsDataError(f"{data / STS_SHIPMENTS.name}: shipment {ship.code}'s {col} {code!r} is not in "
+                                   f"{STS_LOCATIONS.name}")
+    for name in jobs:
+        if name not in trains:
+            raise OpsDataError(f"{data / STS_JOBS.name}: job {name} is not a train of {TRAINS_CSV.name}")
+    return StsMasters(stations, locations, shipments, jobs)
