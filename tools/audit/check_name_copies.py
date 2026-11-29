@@ -102,10 +102,10 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
     "jmri/layouts/hart/scripts/nx_contract.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
     "jmri/layouts/hart/parked/apply_nx_layer.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
     "jmri/layouts/hart/data/schematic/block_numbering.csv": (
-        frozenset({"OS Switch 225"}),
-        "numbered_as gives corner block OS Switch 225a the system number of the block it replaced, so it keeps that "
-        "block's old name (the helix-join release, 2026-11-17). The same text is also the CATS desk's name for the "
-        "middle of 225's X, a desk-only block with no Layout Editor block; it is not corner a",
+        frozenset({f"OS Switch {n}" for n in (119, 211, 217, 221, 225, 243, 245)}),
+        "numbered_as gives a split crossover's first block (225's corner a, the single crossovers' half a) the system "
+        "number of the block it replaced, so it keeps that old name. 'OS Switch 225' is also the CATS desk's name for "
+        "the middle of 225's X, a desk-only block with no Layout Editor block",
     ),
     "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv": (
         None,

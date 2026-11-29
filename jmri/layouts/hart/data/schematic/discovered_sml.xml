@@ -260,16 +260,6 @@
   </signalmastlogic>
   <signalmastlogic source="Mast 212LA">
     <sourceSignalMast>Mast 212LA</sourceSignalMast>
-    <destinationMast destination="Mast 218LA">
-      <destinationSignalMast>Mast 218LA</destinationSignalMast>
-      <comment />
-      <enabled>yes</enabled>
-      <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
-      <useLayoutEditor>yes</useLayoutEditor>
-      <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
-      <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
-      <lockTurnouts>no</lockTurnouts>
-    </destinationMast>
     <destinationMast destination="Mast 218LB">
       <destinationSignalMast>Mast 218LB</destinationSignalMast>
       <comment />
@@ -293,29 +283,9 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 204RA">
-      <destinationSignalMast>Mast 204RA</destinationSignalMast>
-      <comment />
-      <enabled>yes</enabled>
-      <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
-      <useLayoutEditor>yes</useLayoutEditor>
-      <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
-      <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
-      <lockTurnouts>no</lockTurnouts>
-    </destinationMast>
   </signalmastlogic>
   <signalmastlogic source="Mast 218LA">
     <sourceSignalMast>Mast 218LA</sourceSignalMast>
-    <destinationMast destination="Mast 222LA">
-      <destinationSignalMast>Mast 222LA</destinationSignalMast>
-      <comment />
-      <enabled>yes</enabled>
-      <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
-      <useLayoutEditor>yes</useLayoutEditor>
-      <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
-      <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
-      <lockTurnouts>no</lockTurnouts>
-    </destinationMast>
     <destinationMast destination="Mast 220R">
       <destinationSignalMast>Mast 220R</destinationSignalMast>
       <comment />
@@ -329,16 +299,6 @@
   </signalmastlogic>
   <signalmastlogic source="Mast 218RA">
     <sourceSignalMast>Mast 218RA</sourceSignalMast>
-    <destinationMast destination="Mast 212RA">
-      <destinationSignalMast>Mast 212RA</destinationSignalMast>
-      <comment />
-      <enabled>yes</enabled>
-      <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
-      <useLayoutEditor>yes</useLayoutEditor>
-      <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
-      <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
-      <lockTurnouts>no</lockTurnouts>
-    </destinationMast>
     <destinationMast destination="Mast 212RB">
       <destinationSignalMast>Mast 212RB</destinationSignalMast>
       <comment />
@@ -354,16 +314,6 @@
     <sourceSignalMast>Mast 222LA</sourceSignalMast>
     <destinationMast destination="Mast 128LB">
       <destinationSignalMast>Mast 128LB</destinationSignalMast>
-      <comment />
-      <enabled>yes</enabled>
-      <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
-      <useLayoutEditor>yes</useLayoutEditor>
-      <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
-      <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
-      <lockTurnouts>no</lockTurnouts>
-    </destinationMast>
-    <destinationMast destination="Mast 224R">
-      <destinationSignalMast>Mast 224R</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1106,16 +1056,6 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 120RC">
-      <destinationSignalMast>Mast 120RC</destinationSignalMast>
-      <comment />
-      <enabled>yes</enabled>
-      <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
-      <useLayoutEditor>yes</useLayoutEditor>
-      <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
-      <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
-      <lockTurnouts>no</lockTurnouts>
-    </destinationMast>
   </signalmastlogic>
   <signalmastlogic source="Mast 120RB">
     <sourceSignalMast>Mast 120RB</sourceSignalMast>
@@ -1528,28 +1468,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 218RA">
-      <destinationSignalMast>Mast 218RA</destinationSignalMast>
-      <comment />
-      <enabled>yes</enabled>
-      <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
-      <useLayoutEditor>yes</useLayoutEditor>
-      <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
-      <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
-      <lockTurnouts>no</lockTurnouts>
-    </destinationMast>
     <destinationMast destination="Mast 212LB">
       <destinationSignalMast>Mast 212LB</destinationSignalMast>
-      <comment />
-      <enabled>yes</enabled>
-      <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
-      <useLayoutEditor>yes</useLayoutEditor>
-      <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
-      <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
-      <lockTurnouts>no</lockTurnouts>
-    </destinationMast>
-    <destinationMast destination="Mast 204RA">
-      <destinationSignalMast>Mast 204RA</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -1653,16 +1573,6 @@
     </destinationMast>
     <destinationMast destination="Mast 212LB">
       <destinationSignalMast>Mast 212LB</destinationSignalMast>
-      <comment />
-      <enabled>yes</enabled>
-      <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
-      <useLayoutEditor>yes</useLayoutEditor>
-      <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
-      <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
-      <lockTurnouts>no</lockTurnouts>
-    </destinationMast>
-    <destinationMast destination="Mast 204RA">
-      <destinationSignalMast>Mast 204RA</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
