@@ -1,6 +1,6 @@
 # Data review: the plan (2026-11-28)
 
-Status: active (approved by the owner 2026-11-28 23:50). Lanes done except R7b stage 2 (in review). Waits on the owner: the deploys to the layout hosts (Morning list 13), the push tool's UAT step and live apply (15, 16, 17), and the data gates (14, 18 (4), 22 (3) and (4), 26).
+Status: active (approved by the owner 2026-11-28 23:50). Lanes done except R7b stage 2 (in review). Morning list 13, 15, 16 and 17 are done: layout and site deployed; the push tool sent the 56 name writes (rulings 33, 34) to UAT, then to the live STS on 2026-11-29 16:39 UTC after a Pi backup, with the admin routes through #1506; the live diff is empty. Waits on the owner: the data gates (14, 18 (4), 22 (3) and (4), 26).
 Claimed: agent/claude/dr-coord-3, /Users/lnevo/hart/.claude/worktrees/dr-coord-3, since 2026-11-29 01:09
 Coordinator: hart-40 (lands), coordinator 3 (lanes), since 2026-11-29 01:10
 Dashboard: https://claude.ai/artifact/2ghcQC2z524EsodeCr7FSz

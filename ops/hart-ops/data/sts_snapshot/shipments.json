@@ -2,7 +2,7 @@
   {
     "id": 1,
     "code": "ARIS-PELLETS-IN-DOW",
-    "description": "Dow Chemical (Midland, MI) to Aristech Plastics",
+    "description": "Dow Chemical (Midland, MI) to Aristech Chemical Corp.",
     "commodity": "PLASTICPELLETS",
     "consignment_id": 22,
     "car_code": "HP",
@@ -22,7 +22,7 @@
   {
     "id": 2,
     "code": "ARIS-PELLETS-IN-BASF",
-    "description": "BASF (Wyandotte, MI) to Aristech Plastics",
+    "description": "BASF (Wyandotte, MI) to Aristech Chemical Corp.",
     "commodity": "PLASTICPELLETS",
     "consignment_id": 22,
     "car_code": "HP",
@@ -42,7 +42,7 @@
   {
     "id": 3,
     "code": "ARIS-PELLETS-IN-NOVACOR",
-    "description": "Novacor (Indian Orchard, MA) to Aristech Plastics",
+    "description": "Novacor (Indian Orchard, MA) to Aristech Chemical Corp.",
     "commodity": "PLASTICPELLETS",
     "consignment_id": 22,
     "car_code": "HP",
@@ -62,7 +62,7 @@
   {
     "id": 4,
     "code": "ARIS-CHEM-IN-DOW-EA",
-    "description": "Dow Chemical (Midland, MI) to Aristech Plastics",
+    "description": "Dow Chemical (Midland, MI) to Aristech Chemical Corp.",
     "commodity": "ETHYLACRYLATE",
     "consignment_id": 8,
     "car_code": "TA",
@@ -82,7 +82,7 @@
   {
     "id": 5,
     "code": "ARIS-CHEM-IN-EXXON",
-    "description": "Exxon Chemical (Bayonne, NJ) to Aristech Plastics",
+    "description": "Exxon Chemical (Bayonne, NJ) to Aristech Chemical Corp.",
     "commodity": "METHYLMETHACRYLATE",
     "consignment_id": 18,
     "car_code": "TA",
@@ -102,7 +102,7 @@
   {
     "id": 6,
     "code": "ARIS-CHEM-IN-DOW-STY",
-    "description": "Dow Chemical (Midland, MI) to Aristech Plastics",
+    "description": "Dow Chemical (Midland, MI) to Aristech Chemical Corp.",
     "commodity": "STYRENEMONOMER",
     "consignment_id": 33,
     "car_code": "TA",
@@ -122,7 +122,7 @@
   {
     "id": 7,
     "code": "ARIS-RESIN-OUT-BEMIS",
-    "description": "Aristech Plastics to Bemis Company (Flemington, NJ)",
+    "description": "Aristech Chemical Corp. to Bemis Company (Flemington, NJ)",
     "commodity": "PLASTICRESINS",
     "consignment_id": 23,
     "car_code": "XM",
@@ -142,7 +142,7 @@
   {
     "id": 8,
     "code": "ARIS-RESIN-OUT-OI-TOLEDO",
-    "description": "Aristech Plastics to Owens-Illinois (Toledo, OH)",
+    "description": "Aristech Chemical Corp. to Owens-Illinois (Toledo, OH)",
     "commodity": "PLASTICRESINS",
     "consignment_id": 23,
     "car_code": "XM",
@@ -162,7 +162,7 @@
   {
     "id": 9,
     "code": "ARIS-RESIN-OUT-OI-OTTAWA",
-    "description": "Aristech Plastics to Owens-Illinois (Ottawa, IL)",
+    "description": "Aristech Chemical Corp. to Owens-Illinois (Ottawa, IL)",
     "commodity": "PLASTICRESINS",
     "consignment_id": 23,
     "car_code": "XM",
@@ -182,7 +182,7 @@
   {
     "id": 10,
     "code": "STUK-STEEL-IN-METAL-SVC",
-    "description": "Metal Service Co. (Apollo, PA) to A Stucki Co",
+    "description": "Metal Service Co. (Apollo, PA) to A. Stucki Company",
     "commodity": "STEEL",
     "consignment_id": 29,
     "car_code": "XM",
@@ -202,7 +202,7 @@
   {
     "id": 11,
     "code": "STUK-STEEL-IN-ALLEGHENY",
-    "description": "Allegheny Ludlum (Brackenridge, PA) to A Stucki Co",
+    "description": "Allegheny Ludlum (Brackenridge, PA) to A. Stucki Company",
     "commodity": "STEEL",
     "consignment_id": 29,
     "car_code": "FM",
@@ -222,7 +222,7 @@
   {
     "id": 12,
     "code": "STUK-STEEL-IN-REP-STEEL",
-    "description": "Republic Steel (Cleveland, OH) to A Stucki Co",
+    "description": "Republic Steel (Cleveland, OH) to A. Stucki Company",
     "commodity": "STEEL",
     "consignment_id": 29,
     "car_code": "GA",
@@ -242,7 +242,7 @@
   {
     "id": 13,
     "code": "STUK-COILS-IN-RYERSON",
-    "description": "Ryerson Steel Service to A Stucki Co",
+    "description": "Ryerson Steel Service to A. Stucki Company",
     "commodity": "STEELCOILS",
     "consignment_id": 31,
     "car_code": "XM",
@@ -262,7 +262,7 @@
   {
     "id": 14,
     "code": "STUK-PLATE-IN-WASH-STL",
-    "description": "Washington Steel (Washington, PA) to A Stucki Co",
+    "description": "Washington Steel (Washington, PA) to A. Stucki Company",
     "commodity": "STEELPLATE",
     "consignment_id": 32,
     "car_code": "FM",
@@ -282,7 +282,7 @@
   {
     "id": 15,
     "code": "STUK-BILLETS-IN-MCCONWAY",
-    "description": "McConway & Torley (Pittsburgh, PA) to A Stucki Co",
+    "description": "McConway & Torley (Pittsburgh, PA) to A. Stucki Company",
     "commodity": "STEELBILLETS",
     "consignment_id": 30,
     "car_code": "GA",
@@ -302,7 +302,7 @@
   {
     "id": 16,
     "code": "STUK-PARTS-OUT-METAL-SVC",
-    "description": "A Stucki Co to Metal Service Co. (Apollo, PA)",
+    "description": "A. Stucki Company to Metal Service Co. (Apollo, PA)",
     "commodity": "MACHINEDPARTS",
     "consignment_id": 17,
     "car_code": "XM",
@@ -322,7 +322,7 @@
   {
     "id": 17,
     "code": "STUK-SPRINGS-OUT-PITTS-FORGE",
-    "description": "A Stucki Co to Pittsburgh Forge (McKees Rocks, PA)",
+    "description": "A. Stucki Company to Pittsburgh Forge (McKees Rocks, PA)",
     "commodity": "RAILWAYSPRINGS",
     "consignment_id": 25,
     "car_code": "FM",
@@ -342,7 +342,7 @@
   {
     "id": 18,
     "code": "STUK-COILS-OUT-RYERSON",
-    "description": "A Stucki Co to Ryerson Steel Service",
+    "description": "A. Stucki Company to Ryerson Steel Service",
     "commodity": "STEELCOILS",
     "consignment_id": 31,
     "car_code": "GA",
@@ -362,7 +362,7 @@
   {
     "id": 19,
     "code": "CALG-COAL-IN-CONSOL",
-    "description": "Consol Energy (Pittsburgh, PA) to Calgon Carbon",
+    "description": "Consol Energy (Pittsburgh, PA) to Calgon Carbon Corporation",
     "commodity": "COAL",
     "consignment_id": 6,
     "car_code": "HK",
@@ -382,7 +382,7 @@
   {
     "id": 20,
     "code": "CALG-COAL-IN-RP",
-    "description": "R&P Coal (Brady Twp, PA) to Calgon Carbon",
+    "description": "R&P Coal (Brady Twp, PA) to Calgon Carbon Corporation",
     "commodity": "COAL",
     "consignment_id": 6,
     "car_code": "HK",
@@ -402,7 +402,7 @@
   {
     "id": 21,
     "code": "CALG-COAL-IN-HILLMAN",
-    "description": "Hillman Coal (Canton Twp, PA) to Calgon Carbon",
+    "description": "Hillman Coal (Canton Twp, PA) to Calgon Carbon Corporation",
     "commodity": "COAL",
     "consignment_id": 6,
     "car_code": "HT",
@@ -422,7 +422,7 @@
   {
     "id": 22,
     "code": "CALG-CARBON-OUT-UNIVAR",
-    "description": "Calgon Carbon to Univar (Salem, MA)",
+    "description": "Calgon Carbon Corporation to Univar (Salem, MA)",
     "commodity": "ACTIVATEDCARBON",
     "consignment_id": 1,
     "car_code": "HC",
@@ -442,7 +442,7 @@
   {
     "id": 23,
     "code": "CALG-CARBON-OUT-CORP",
-    "description": "Calgon Carbon to Calgon Corp (Columbus, OH)",
+    "description": "Calgon Carbon Corporation to Calgon Corp (Columbus, OH)",
     "commodity": "ACTIVATEDCARBON",
     "consignment_id": 1,
     "car_code": "HC",
@@ -462,7 +462,7 @@
   {
     "id": 24,
     "code": "CALG-CARBON-OUT-HOUGHTON",
-    "description": "Calgon Carbon to Houghton Chemical (Allston, MA)",
+    "description": "Calgon Carbon Corporation to Houghton Chemical (Allston, MA)",
     "commodity": "ACTIVATEDCARBON",
     "consignment_id": 1,
     "car_code": "HC",
@@ -482,7 +482,7 @@
   {
     "id": 25,
     "code": "CALG-CHEM-IN-HOUGHTON",
-    "description": "Houghton Chemical (Allston, MA) to Calgon Carbon",
+    "description": "Houghton Chemical (Allston, MA) to Calgon Carbon Corporation",
     "commodity": "CAUSTICSODA",
     "consignment_id": 4,
     "car_code": "TA",
@@ -502,7 +502,7 @@
   {
     "id": 26,
     "code": "CALG-CHEM-IN-GEN-CHEM",
-    "description": "General Chemical (Parsippany, NJ) to Calgon Carbon",
+    "description": "General Chemical (Parsippany, NJ) to Calgon Carbon Corporation",
     "commodity": "HYDROCHLORICACID",
     "consignment_id": 14,
     "car_code": "TA",
@@ -522,7 +522,7 @@
   {
     "id": 27,
     "code": "CALG-CHEM-IN-DOW",
-    "description": "Dow Chemical (Midland, MI) to Calgon Carbon",
+    "description": "Dow Chemical (Midland, MI) to Calgon Carbon Corporation",
     "commodity": "PHOSPHORICACID",
     "consignment_id": 21,
     "car_code": "TA",
@@ -542,7 +542,7 @@
   {
     "id": 28,
     "code": "FERR-LPG-IN-TANEYTOWN",
-    "description": "Ferrellgas Co (Taneytown, MD) to Ferrel Gas",
+    "description": "Ferrellgas Co (Taneytown, MD) to Ferrellgas",
     "commodity": "LPG",
     "consignment_id": 16,
     "car_code": "TA",
@@ -562,7 +562,7 @@
   {
     "id": 29,
     "code": "FERR-LPG-IN-PIPE",
-    "description": "Ferrellgas pipeline terminal to Ferrel Gas",
+    "description": "Ferrellgas pipeline terminal to Ferrellgas",
     "commodity": "LPG",
     "consignment_id": 16,
     "car_code": "TA",
@@ -582,7 +582,7 @@
   {
     "id": 30,
     "code": "KOSM-CEMENT-IN-KOSMOS",
-    "description": "Kosmos Cement (Canton, OH) to Kosmos Cement",
+    "description": "Kosmos Cement (Canton, OH) to Kosmos Cement Co.",
     "commodity": "CEMENT",
     "consignment_id": 5,
     "car_code": "HC",
@@ -602,7 +602,7 @@
   {
     "id": 31,
     "code": "KOSM-CEMENT-IN-MEDUSA",
-    "description": "Medusa Cement (Charlevoix, MI) to Kosmos Cement",
+    "description": "Medusa Cement (Charlevoix, MI) to Kosmos Cement Co.",
     "commodity": "CEMENT",
     "consignment_id": 5,
     "car_code": "HC",
@@ -622,7 +622,7 @@
   {
     "id": 32,
     "code": "KOSM-CEMENT-IN-LEHIGH",
-    "description": "Lehigh Cement (Mitchell, IN) to Kosmos Cement",
+    "description": "Lehigh Cement (Mitchell, IN) to Kosmos Cement Co.",
     "commodity": "CEMENT",
     "consignment_id": 5,
     "car_code": "HC",
@@ -642,7 +642,7 @@
   {
     "id": 33,
     "code": "KOSM-AGG-IN-MI-LIME",
-    "description": "Michigan Limestone (Rogers City, MI) to Kosmos Cement",
+    "description": "Michigan Limestone (Rogers City, MI) to Kosmos Cement Co.",
     "commodity": "AGGREGATE",
     "consignment_id": 2,
     "car_code": "GA",
@@ -662,7 +662,7 @@
   {
     "id": 34,
     "code": "KOSM-AGG-IN-US-AGG",
-    "description": "US Aggregates (Indianapolis, IN) to Kosmos Cement",
+    "description": "US Aggregates (Indianapolis, IN) to Kosmos Cement Co.",
     "commodity": "AGGREGATE",
     "consignment_id": 2,
     "car_code": "GA",
@@ -682,7 +682,7 @@
   {
     "id": 35,
     "code": "KOSM-AGG-IN-MARTIN",
-    "description": "Martin Marietta (Clairton, PA) to Kosmos Cement",
+    "description": "Martin Marietta (Clairton, PA) to Kosmos Cement Co.",
     "commodity": "AGGREGATE",
     "consignment_id": 2,
     "car_code": "HC",
@@ -1302,7 +1302,7 @@
   {
     "id": 66,
     "code": "COKE-USS",
-    "description": "Shenango Coke Works to U.S. Steel Edgar Thomson Works",
+    "description": "Shenango Inc. to U.S. Steel Edgar Thomson Works (Braddock, PA)",
     "commodity": "COKE",
     "consignment_id": 7,
     "car_code": "HM",
@@ -1322,7 +1322,7 @@
   {
     "id": 67,
     "code": "COKE-CLEV",
-    "description": "Shenango Coke Works to Cleveland Works, Cleveland, OH",
+    "description": "Shenango Inc. to LTV Steel Cleveland Works (Cleveland, OH)",
     "commodity": "COKE",
     "consignment_id": 7,
     "car_code": "HM",
@@ -1342,7 +1342,7 @@
   {
     "id": 68,
     "code": "COKE-USS-BULK",
-    "description": "Shenango Coke Works to U.S. Steel Edgar Thomson Works",
+    "description": "Shenango Inc. to U.S. Steel Edgar Thomson Works (Braddock, PA)",
     "commodity": "COKE",
     "consignment_id": 7,
     "car_code": "HM",
@@ -1362,7 +1362,7 @@
   {
     "id": 69,
     "code": "COKE-CLEV-BULK",
-    "description": "Shenango Coke Works to Cleveland Works, Cleveland, OH",
+    "description": "Shenango Inc. to LTV Steel Cleveland Works (Cleveland, OH)",
     "commodity": "COKE",
     "consignment_id": 7,
     "car_code": "HM",
@@ -1382,7 +1382,7 @@
   {
     "id": 70,
     "code": "COKE-RELOAD-SHEN",
-    "description": "South Yard Scale to Shenango Coke Works",
+    "description": "South Yard Scale to Shenango Inc.",
     "commodity": "COKE",
     "consignment_id": 7,
     "car_code": "HM",
@@ -1402,7 +1402,7 @@
   {
     "id": 71,
     "code": "COAL-SHEN-CONSOL",
-    "description": "Consol Energy (Pittsburgh, PA) to Shenango Coke Works",
+    "description": "Consol Energy (Pittsburgh, PA) to Shenango Inc.",
     "commodity": "COAL",
     "consignment_id": 6,
     "car_code": "HM",
@@ -1418,7 +1418,7 @@
   {
     "id": 72,
     "code": "COAL-SHEN-BAILEY",
-    "description": "Consol Bailey Mine (Greene Co, PA) to Shenango Coke Works",
+    "description": "Consol Bailey Mine (Greene Co, PA) to Shenango Inc.",
     "commodity": "COAL",
     "consignment_id": 6,
     "car_code": "HM",
