@@ -37,6 +37,7 @@ except ImportError:     # run as a script: find the repo's hartlib above this fi
     sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents
                     if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
     from hartlib import layer_files
+from hartlib import level_masts  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
 
 # the parts, re-exported: callers and tests read them here
@@ -101,7 +102,7 @@ def mast_kinds(path: str | Path, sheet: str | None = None) -> dict[str, str]:
     """{mast user name: kind} from a schematic signals file's `signals` list (mast, kind): hart's signals.json, a
     section per sheet (hartlib.layer_files), read at `sheet`'s section (staging when None), or a plain signals file (the plugin's
     signals command's output). Names take the layer-1 `mast_prefix` of `sheet`'s section of the plan_overrides.json beside a
-    sectioned file, or of the NAME.plan_overrides.json beside a plain NAME.signals.json, or "Mast " when it sets none.
+    sectioned file, or of the NAME.plan_overrides.json beside a plain NAME.signals.json, or "Mast " when it sets none; a bumper mast's name is whole (level_masts.with_prefix).
     MastKindsError on a file it cannot use, a sheet it has no section for, a `sheet` given for a plain file, or a mast listed twice."""
     path = Path(path)
     prefix = "Mast "
@@ -135,7 +136,7 @@ def mast_kinds(path: str | Path, sheet: str | None = None) -> dict[str, str]:
     for r in rows:
         if not isinstance(r, dict) or not r.get("mast") or r.get("kind") not in KIND_COLOUR:
             raise MastKindsError(f"--kinds {path}: each signal needs a mast and a kind of {', '.join(KIND_COLOUR)}: {r!r}")
-        name = prefix + r["mast"]
+        name = level_masts.with_prefix(r["mast"], prefix)
         if name in out:
             raise MastKindsError(f"--kinds {path}: {name} is listed twice")
         out[name] = r["kind"]

@@ -49,8 +49,8 @@ Head 2L Top (`IH:HART:C1:2L_Top`), two-searchlight, faces Track Main West into O
 | Approach | yellow | B (Approach) | Switch 1 Main, into OS Switch 3; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
-JMRI destinations (discovered_sml.xml, enabled): Mast 6R, Mast 4LA, Mast 4LB.
-Beyond the next plant, route not shown here: Mast 4LA, Mast 4LB.
+JMRI destinations (discovered_sml.xml, enabled): Mast 6R, Bumper W-1, Bumper W-2.
+Beyond the next plant, route not shown here: Bumper W-1, Bumper W-2.
 
 ### Mast 2L, head B
 
@@ -86,8 +86,8 @@ Head 2L Bottom (`IH:HART:C1:2L_Bottom`), two-searchlight, faces Track Main West 
 | Diverging Approach | yellow | B (Approach) | Switch 1 Diverged, into Track Brick-Plane, to Mast 6R; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
-JMRI destinations (discovered_sml.xml, enabled): Mast 6R, Mast 4LA, Mast 4LB.
-Beyond the next plant, route not shown here: Mast 4LA, Mast 4LB.
+JMRI destinations (discovered_sml.xml, enabled): Mast 6R, Bumper W-1, Bumper W-2.
+Beyond the next plant, route not shown here: Bumper W-1, Bumper W-2.
 
 ### Mast 2R, single head
 

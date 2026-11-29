@@ -26,8 +26,8 @@ class Rules(unittest.TestCase):
     def test_good_names_pass(self) -> None:
         rows = [mast("Mast 2L", switch="1"), mast("Mast 2R", switch="1", dir="east"),
                 mast("Mast 8LA", switch="7"), mast("Mast 8LB", switch="7"),
-                mast("Mast 10LA", role="hidden", ident="mast:block:9B-end:west"),
-                mast("Mast 10LB", role="hidden", ident="mast:block:9C-end:west"),
+                dict(mast("Bumper EH-2", role="hidden", ident="mast:block:9B-end:west"), facing="Track EH-2"),
+                dict(mast("Bumper EH-3", role="hidden", ident="mast:block:9C-end:west"), facing="Track EH-3"),
                 mast("Mast 67", role="intermediate"), mast("Mast A83", role="intermediate"),
                 mast("Mast 2035", role="intermediate")]
         self.assertEqual(rules(rows), [])
@@ -38,11 +38,11 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules([mast("Mast 4L", switch="1")]), [("Mast 4L", "switch")])
         self.assertEqual(rules([mast("Mast 2R", switch="1", dir="west")]), [("Mast 2R", "direction")])
         self.assertEqual(rules([mast("Mast 4L", role="hidden", ident="mast:block:5B-end:west")]),
-                         [("Mast 4L", "switch")])
+                         [("Mast 4L", "name")])      # a hidden mast is Bumper <track> (ruling 47)
         self.assertEqual(rules([mast("Mast 3-1", role="intermediate")]), [("Mast 3-1", "name")])
 
     def test_missing_switch_or_direction_is_a_break(self) -> None:
-        self.assertEqual(rules([mast("Mast 2L", role="hidden", ident="mast:9B-end:west")]), [("Mast 2L", "switch")])
+        self.assertEqual(rules([mast("Mast 2L", switch="", ident="mast:9B-end:west")]), [("Mast 2L", "switch")])
         self.assertEqual(rules([mast("Mast 2L", switch="1", dir="")]), [("Mast 2L", "direction")])
 
     def test_route_letters(self) -> None:

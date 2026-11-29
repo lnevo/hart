@@ -31,7 +31,13 @@ HEAD_PREFIX = "IH:HART:C3:"
 # a device-map head's user name: a home signal's (Head 108LA, Head 108R Top) or an intermediate's, named from its
 # milepost with the line code, A main and B upper (Head A87)
 HEAD_USER = re.compile(r"Head (\d+[LR][A-Z]?|[AB]\d+)(?: (Top|Bottom))?")
-MAST_USER = re.compile(r"Mast (\d+[LR][A-Z]?|[AB]\d+)")     # a main or upper mast's user name: its heads' key
+# a hidden bumper mast's user name on any level: Bumper and the track it ends, less "Track " (Bumper W-1, Bumper 101
+# Spur 1; owner ruling 47, 2026-11-29, ADR-024). It has no heads and no lever.
+BUMPER_PREFIX = "Bumper "
+BUMPER_TRACK = r"[A-Z0-9][A-Za-z0-9-]*(?: [A-Za-z0-9-]+)*"
+BUMPER_USER = re.compile(BUMPER_PREFIX + "(" + BUMPER_TRACK + ")")
+# a main or upper mast's user name: its heads' key (group 1), or a bumper mast's, which has no heads
+MAST_USER = re.compile(r"Mast (\d+[LR][A-Z]?|[AB]\d+)|" + BUMPER_PREFIX + BUMPER_TRACK)
 HEAD = re.compile(re.escape(HEAD_PREFIX) + r"(?:\d+[LR][A-Z]?|[AB]\d+)(?:_Top|_Bottom)?")    # its virtual system name
 _KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
@@ -98,7 +104,7 @@ BLOCK_PREFIX = "IB:C3:"
 # the main and upper layout blocks: ILB1001 up (hartlib.block_numbering numbers them with the blocks); staging's stop
 # well below
 LAYOUT_BLOCK_FIRST = 1001
-LEVEL_USER = re.compile(r"(?:Switch|OS Switch|Track|BS|BS Switch|Mast|Head) [12]\d\d(?!\d).*|(?:Mast|Head) [AB]\d+(?: .*)?"
+LEVEL_USER = re.compile(r"(?:Switch|OS Switch|Track|BS|BS Switch|Mast|Head|Bumper) [12]\d\d(?!\d).*|(?:Mast|Head) [AB]\d+(?: .*)?"
                         r"|BS Helix .+")
 
 

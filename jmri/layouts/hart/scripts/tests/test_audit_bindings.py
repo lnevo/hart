@@ -109,7 +109,7 @@ class AuditBindings(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "masts.csv"
             lines = self.apc.MASTS.read_text(encoding="utf-8").splitlines(keepends=True)
-            path.write_text("".join(lines[:3]), encoding="utf-8")         # the header and two staging rows
+            path.write_text("".join(lines[:1] + lines[5:7]), encoding="utf-8")  # the header and two staging rows
             with mock.patch.object(self.apc, "MASTS", path):
                 rows = self.apc.load_staging_masts()
         self.assertEqual([("Mast 2L", 1, ("OS Switch 1",)), ("Mast 2R", 1, ("OS Switch 1",))],

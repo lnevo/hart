@@ -87,8 +87,8 @@ Head 34L Top (`IH:HART:C1:34L_Top`), two-searchlight, faces Track East Lead into
 | Approach | yellow | B (Approach) | Switch 33 Main, into OS Switch 31; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
-JMRI destinations (discovered_sml.xml, enabled): Mast 8LB, Mast 8LA, Mast 2L, Mast 12L, Mast 10LA, Mast 10LB.
-Beyond the next plant, route not shown here: Mast 8LA, Mast 2L, Mast 12L, Mast 10LA, Mast 10LB.
+JMRI destinations (discovered_sml.xml, enabled): Mast 8LB, Mast 8LA, Mast 2L, Bumper EH-1, Bumper EH-2, Bumper EH-3.
+Beyond the next plant, route not shown here: Mast 8LA, Mast 2L, Bumper EH-1, Bumper EH-2, Bumper EH-3.
 
 ### Mast 34L, head B
 
@@ -124,8 +124,8 @@ Head 34L Bottom (`IH:HART:C1:34L_Bottom`), two-searchlight, faces Track East Lea
 | Diverging Approach | yellow | B (Approach) | Switch 33 Diverged, into Track Main East, to Mast 8LB; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
-JMRI destinations (discovered_sml.xml, enabled): Mast 8LB, Mast 8LA, Mast 2L, Mast 12L, Mast 10LA, Mast 10LB.
-Beyond the next plant, route not shown here: Mast 8LA, Mast 2L, Mast 12L, Mast 10LA, Mast 10LB.
+JMRI destinations (discovered_sml.xml, enabled): Mast 8LB, Mast 8LA, Mast 2L, Bumper EH-1, Bumper EH-2, Bumper EH-3.
+Beyond the next plant, route not shown here: Mast 8LA, Mast 2L, Bumper EH-1, Bumper EH-2, Bumper EH-3.
 
 ### Mast 34R, single head
 

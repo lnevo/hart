@@ -649,7 +649,7 @@ def level_mast_bindings(bands: Bands, F: Facts, bound_bi: int) -> dict[str, Mast
     out: dict[str, MastBinding] = {}
     for bi, _band, opts in level_bands(bands, bound_bi):
         for sg in opts.get("signals") or ():
-            name = opts.get("mast_prefix", "") + sg["mast"]
+            name = level_masts.with_prefix(sg["mast"], opts.get("mast_prefix", ""))
             r = rows.get(name)
             if r is None:
                 continue
