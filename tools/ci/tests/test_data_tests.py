@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import shlex
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -87,7 +88,7 @@ def fake_venv(top: Path, code: str) -> Path:
     """An ops/hart-ops/.venv/bin/python under `top` that is a shell script running `code` before python3."""
     py = top / DT.OPS_PY
     py.parent.mkdir(parents=True)
-    py.write_text(f"#!/bin/sh\n{code}\nexec {DT.sys.executable} \"$@\"\n", encoding="utf-8")
+    py.write_text(f"#!/bin/sh\n{code}\nexec {shlex.quote(DT.sys.executable)} \"$@\"\n", encoding="utf-8")
     py.chmod(0o755)
     return py
 
@@ -118,6 +119,17 @@ class OpsVenv(unittest.TestCase):
             self.assertEqual(DT.python_for("ops/hart-ops/tests/test_bad.py", root, None)[0], DT.sys.executable)
             ok, output = DT.run_test("ops/hart-ops/tests/test_bad.py", root)
             self.assertFalse(ok)
+            self.assertIn(f"no {DT.OPS_PY} in this checkout or the main one", output)
+
+    def test_a_timeout_with_no_venv_carries_the_note(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ops/hart-ops/tests").mkdir(parents=True)
+            (root / "ops/hart-ops/tests/test_slow.py").write_text(
+                "import time, unittest\nclass T(unittest.TestCase):\n    def test_a(self): time.sleep(5)\n", encoding="utf-8")
+            ok, output = DT.run_test("ops/hart-ops/tests/test_slow.py", root, timeout=0.5)
+            self.assertFalse(ok)
+            self.assertIn("timed out after 0.5 s", output)
             self.assertIn(f"no {DT.OPS_PY} in this checkout or the main one", output)
 
     def test_run_test_runs_the_venv_python(self) -> None:

@@ -100,7 +100,7 @@ def run_test(rel: str, root: Path = ROOT, timeout: float = TIMEOUT, main: Path |
         done = subprocess.run([python, "-m", "unittest", "discover", "-b", "-q", "-s", str(path.parent), "-p",
                                path.name], cwd=root, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return False, f"timed out after {timeout:g} s"
+        return False, f"timed out after {timeout:g} s" + (f"\n{note}" if note else "")
     output = done.stdout + done.stderr
     if done.returncode != 0 and note:
         output += "\n" + note
