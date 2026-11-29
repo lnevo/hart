@@ -336,12 +336,12 @@ def name_breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ())
                 out.append(NameBreak(name, "name", "a hidden bumper mast is named Bumper <the track it ends>"))
                 continue
             try:
-                want = bumper_name(r.get("facing", ""))
+                bumper = bumper_name(r.get("facing", ""))
             except ValueError:
                 out.append(NameBreak(name, "track", "a facing of Track <name>, the track it ends"))
                 continue
-            if name != want:
-                out.append(NameBreak(name, "track", f"{want}, from the track it faces"))
+            if name != bumper:
+                out.append(NameBreak(name, "track", f"{bumper}, from the track it faces"))
             continue
         if role == "intermediate":
             if not MILEPOST.fullmatch(name):
