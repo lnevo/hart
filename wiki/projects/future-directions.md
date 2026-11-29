@@ -2,7 +2,7 @@
 
 Status: active
 Claimed: worktree-agent-adf1a56c23f5966e0, /Users/lnevo/hart/.claude/worktrees/agent-adf1a56c23f5966e0, since 2026-11-28 17:53
-Coordinator: hart-18, since 2026-11-28 16:36
+Coordinator: hart-55, since 2026-11-28 21:55
 Dashboard: https://claude.ai/artifact/1YpHjzUDDtPsAfkCMkZiky
 
 Lanes and the merge queue are run by hart-04, which took the queue from hart-18 at 13:45.
