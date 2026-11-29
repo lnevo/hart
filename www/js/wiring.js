@@ -630,7 +630,10 @@
     }
 
     function render() {
+      // the selects are drawn anew, so the one in use keeps the focus
+      var focused = document.activeElement && els.filters.contains(document.activeElement) ? document.activeElement.id : "";
       els.filters.innerHTML = filtersHtml(ix, state);
+      if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
       var res = matchInventory(ix, state.q, state);
       els.tabs.innerHTML = tabsHtml(res, state.tab, state.q);
       els.view.innerHTML = viewHtml(state.tab, res, ix.inv.signals, state.q);

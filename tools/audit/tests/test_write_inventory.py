@@ -260,6 +260,14 @@ class Inventory(unittest.TestCase):
         with self.assertRaisesRegex(WI.InventoryError, "Head 6LA R is planned on C4-OU2-7, which Switch 99 N has"):
             WI.add_planned(nodes, [], plan)
 
+    def test_a_planned_head_on_no_real_pin_stops(self):
+        for ports in (("OU5-1", "OU5-2", "OU5-3"), ("OU4-7", "OU4-8", "OU4-9")):
+            nodes = WI.gather([], WI.read_node_rows())
+            plan = ({("Mast 6LA", "S"): WI.head_plan.PlanHead(4, 434, ports)}, {})
+            with self.subTest(ports=ports), self.assertRaisesRegex(WI.InventoryError, "which is no DNOU8 pin"):
+                WI.add_planned(nodes, [], plan)
+            self.assertNotIn(5, nodes[4].ou)
+
     def test_a_head_across_two_boards_is_on_both(self):
         row = dict(next(x for x in MAP if x["layer"] == "head" and x["node"] == "4"),
                    comment="Node: 4 Signal: 0 | OU: 2 Ports: 7 | OU: 3 Ports: 8,7")

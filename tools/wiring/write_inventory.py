@@ -243,6 +243,7 @@ def add_local(nodes: dict[int, Node], path: Path | None = None) -> None:
 
 
 PLANNED = "planned, not connected"
+MAX_BOARDS = 4                                    # DNOU8 boards a node may carry (README: at most four)
 NOT_PLACED = "not placed: no free pins on its node yet"
 
 
@@ -274,7 +275,10 @@ def add_planned(nodes: dict[int, Node], wired: list[dict], plan=None) -> list[di
             board, pin = (int(x) for x in ou.removeprefix("OU").split("-"))
             r = row(mast, role, ph.node, lamp, f"{n.id}-{ou}", ph.packed,
                     f"{PLANNED}; LCOS Signal {ph.signal_index}; STOP/APPROACH/CLEAR; lamp {lamp}")
-            if pin in n.ou[board]:
+            if not (1 <= board <= MAX_BOARDS and 1 <= pin <= 8):
+                raise InventoryError(f"{head_plan.WIRING_README.name}: {r['user_name']} is planned on {n.id}-{ou}, "
+                                     f"which is no DNOU8 pin (OU1 to OU{MAX_BOARDS}, pins 1 to 8)")
+            if pin in n.ou.get(board, {}):
                 raise InventoryError(f"{head_plan.WIRING_README.name}: {r['user_name']} is planned on {n.id}-{ou}, "
                                      f"which {n.ou[board][pin][0]} has")
             n.ou[board][pin] = (r["user_name"], "Searchlight Signal Head", "5V", f"IH{ph.packed}; {r['notes']}")

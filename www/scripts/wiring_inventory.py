@@ -487,9 +487,9 @@ class Inventory:
                 h["appearance"] = m["appearance"]
 
     def check_node_signals(self) -> None:
-        """Node signal names vs the heads actually wired there."""
+        """Node signal names vs the heads with lamp pins there (a not placed head has none)."""
         for n in self.nodes.values():
-            wired = {h["head"].split(" ")[0] for h in self.heads.values() if h["node"] == n["id"]}
+            wired = {h["head"].split(" ")[0] for h in self.heads.values() if h["node"] == n["id"] and h["lamps"]}
             extra = sorted(set(n["signals"]) - wired)
             if extra and n["outputs"]:
                 self.log.warn(f"Nodes: {n['id']} lists signal(s) {extra} with no lamp pins on that node")
