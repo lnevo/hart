@@ -614,6 +614,10 @@ quiet_inputs = ["**/*.py", "www/**/*.js",
   "ops/hart-ops/data/roads.csv",
   "ops/hart-ops/data/spot_assignments.csv",
   "ops/hart-ops/data/spot_usages.csv",
+  "ops/hart-ops/data/sts_jobs.csv",
+  "ops/hart-ops/data/sts_locations.csv",
+  "ops/hart-ops/data/sts_shipments.csv",
+  "ops/hart-ops/data/sts_stations.csv",
   "ops/hart-ops/data/trains.csv",
   "ops/hart-ops/data/waybill_empty_returns.csv",
   "ops/hart-ops/data/waybill_loads.csv",
@@ -729,11 +733,12 @@ cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.devices"
 git = []
 domain = "layout"
 label = "hartlib devices.py (and railroad*, wiring, layer_files)"
-desc = "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.devices check validates the master and public names."
+desc = "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.devices check validates the master and public names, and holds every mast name (retired ones too) to the lever plan (hartlib.level_masts; python3 -m hartlib.level_masts writes docs/jmri/MAST_NAMES.md)."
 inputs = [
   { path = "jmri/layouts/hart/data/devices.columns.csv", label = "column dictionary" },
   { path = "jmri/layouts/hart/data/devices_field.csv", label = "loads" },
   { path = "jmri/layouts/hart/data/devices_generated.csv", label = "loads" },
+  { path = "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv", label = "retired mast names, via hartlib.hand_lists" },
 ]
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv"]
@@ -777,6 +782,10 @@ inputs = [
   { path = "ops/hart-ops/data/waybill_loads.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/waybill_parties.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/waybill_empty_returns.csv", label = "rules", side = "check" },
+  { path = "ops/hart-ops/data/sts_stations.csv", label = "rules; sts_locations.csv station_name refers to it", side = "check" },
+  { path = "ops/hart-ops/data/sts_locations.csv", label = "rules; sts_shipments.csv locations refer to it", side = "check" },
+  { path = "ops/hart-ops/data/sts_shipments.csv", label = "rules", side = "check" },
+  { path = "ops/hart-ops/data/sts_jobs.csv", label = "rules; refers to trains.csv", side = "check" },
   { path = "jmri/layouts/hart/data/native_sml_qa.csv", label = "rules; refers to the device master and masts.csv", side = "check" },
   { path = "www/scripts/archive_catalogue.csv", label = "rules", side = "check" },
   { path = "www/scripts/layout_docs_labels.csv", label = "rules", side = "check" },

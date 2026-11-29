@@ -1,0 +1,3 @@
+column,description,type,required,key,refs,values
+name,"The STS job's name, a train symbol of trains.csv (D749, STG-SCULLY), its key.",str,yes,yes,ops/hart-ops/data/trains.csv:train_symbol,
+description,The job description STS shows the crew: text that may run over several lines. The steps and pickup criteria stay in STS; the snapshot's jobs.json and pickup_criteria.json hold them.,str,yes,,,

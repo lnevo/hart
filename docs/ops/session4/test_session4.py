@@ -21,7 +21,7 @@ def test_board_jobs_come_from_the_primer_with_colours_where_known():
 
 def test_every_sign_sheet_holds_all_signs():
     cps = facts.control_points()
-    pages = make_signs.sheets(cps, make_signs.sign_a, (66, 56), "t", 3, 4)
+    pages = make_signs.sheets(cps, make_signs.sign_a, make_signs.SIGN_GRID[0], "t", *make_signs.SIGN_GRID[1:])
     assert len(pages) == 1 and all(">" + cp["name"] + "<" in pages[0] for cp in cps)
 
 

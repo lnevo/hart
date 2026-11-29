@@ -1,0 +1,13 @@
+name,station_nbr,sort_seq,color1,color2,instructions
+North Yard,1,150,0,0,Outbound coke staging — CK1 to South Yard scale when authorized.
+West Yard,2,200,0,0,D749 terminates here at end of session after return from Demmler.
+Scully Yard,7,250,0,0,POHC interchange — NVL picks up its block here at session start; STG-SCULLY runs end-of-session offline shuffle.
+McKees Rocks-PA,7,255,0,0,POHC offline party tracks — STG-SCULLY stages blocks after the operating session.
+East Yard,3,275,0,0,Reserved for future staging.
+Shenango Coke Works,6,290,0,0,Coke plant on Neville Island — CK1 picks coke blocks for weighing and resort at South Yard scale.
+Neville Island,0,300,0,0,Island industries — NVL delivers and pulls; cars remain spotted here between sessions.
+South Yard,4,800,0,0,"Classification hub and session start point.
+D749 sets out inbound Demmler block here to begin ops.
+NVL exchanges blocks with D749 (Demmler-bound off, Island-bound on)."
+Demmler Yard,8,850,0,0,CSX interchange — D749 picks up inbound block at session start; STG-DEMMLER runs end-of-session offline shuffle.
+Mckeesport-PA,8,855,0,0,CSX offline party tracks — STG-DEMMLER stages blocks after the operating session.
