@@ -29,7 +29,6 @@ def legacy_row(car: Mapping[str, str], columns: list[str]) -> CarRow:
     row = blank_row(columns)
     as_fields(row).update({
         "reporting_marks": car.get("roadName", ""),
-        "road_name": car.get("roadName", ""),
         "road_number": car.get("roadNumber", ""),
         "car_type": car.get("type", ""),
         "color": car.get("color", ""),
@@ -110,7 +109,6 @@ def process_photo(png: Path) -> dict[str, str]:
         "ocr_zoom_image": f"OcrZoom/OCR_{stem}.png",
         "crop_status": meta.get("crop_status", "ok"),
         "reporting_marks": marks,
-        "road_name": marks,
         "road_number": number,
         "car_type": parsed.get("car_type", ""),
         "car_class": parsed.get("car_class", ""),
@@ -190,8 +188,7 @@ def guess_roster_id(review_row: Mapping[str, str], kind: str) -> str:
         marks, number = review_row.get("reporting_marks", ""), review_row.get("road_number", "")
         return locos.loco_roster_id(marks, number) if marks and number else ""
     row = {k: v for k, v in review_row.items() if k in ("reporting_marks", "road_number", "car_type")}
-    row["road_name"] = row.get("reporting_marks", "")
-    if not (row["road_name"] and row.get("road_number")):
+    if not (row.get("reporting_marks") and row.get("road_number")):
         return ""
     from roster_id import assign_freight_roster_id
 
@@ -212,7 +209,6 @@ def record_car(r: Mapping[str, str], rows: list[CarRow], columns: list[str], que
             "ocr_zoom_image": f"OcrZoom/OCR_{photo.stem}.png",
             "crop_status": r["crop_status"],
             "reporting_marks": r["reporting_marks"],
-            "road_name": r["reporting_marks"],
             "match_confidence": "intake",
             "notes": "CarImagesFinal",
         }
