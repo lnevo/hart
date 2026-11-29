@@ -474,6 +474,26 @@ It also reads the train master `trains.csv`: `read_trains(path)` gives `{train_s
 train on the desks with no `road_name` and a `card_number` given twice. `train_cards.py` takes each card's road and
 number from it.
 
+It also reads the car master, the card queues and the STS masters of `ops/hart-ops/data/`, each to the
+`.columns.csv` beside it (the column lists, the required columns and the types; `test_ops_masters.py` holds them to
+it), stopping with `OpsDataError` naming the file and line:
+
+| Reader | File | Gives |
+|--------|------|-------|
+| `read_cars(path)` | `image_metadata.csv` | the `Car` rows in file order; numbers typed, blank is `None` |
+| `read_car_queue(path)` | `car_queue.csv` | the `QueueItem` rows in file order (a car may be queued again once printed) |
+| `read_loco_queue(path)` | `loco_queue.csv` | `{roster_id: QueueItem}` |
+| `read_sts_stations(path)` | `sts_stations.csv` | `{name: StsStation}` |
+| `read_sts_locations(path)` | `sts_locations.csv` | `{code: StsLocation}` |
+| `read_sts_shipments(path)` | `sts_shipments.csv` | `{code: StsShipment}`; a blank load or unload time is `None` |
+| `read_sts_jobs(path)` | `sts_jobs.csv` | `{name: StsJob}` |
+
+A `QueueItem` holds each step's date (`steps`, blank while open, `n/a` for a loco's `traininfo`) and `open_steps`.
+`read_sts_masters(data)` reads the four STS masters together and checks the codes they share: a location's station,
+a shipment's two locations, and each job against `trains.csv`. `marks_road(roads, marks)` gives `roads.csv`'s road for
+a car's painted marks, and `road_mismatches(cars, roads)` the roster cars whose `roster_road` is not it (ruling 15 of
+the data review). Nothing reads them yet; the car pipeline still reads these files itself.
+
 ### `hartlib.sml_qa`
 
 The native SML QA's steps, `jmri/layouts/hart/data/native_sml_qa.csv` (sidecar beside it): `read(path, masters)` gives

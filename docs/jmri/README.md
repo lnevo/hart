@@ -6,6 +6,7 @@ Reference notes for JMRI work on the layout: block lengths, mast names, the MQTT
 |----------|----------------|-------|
 | `TRACK_LENGTHS.md` | Generated table of track and spur lengths per block; change `block_lengths.csv`, not this page | Current, regenerated |
 | `MAST_NAMES.md` | Generated report of mast names against the lever plan (`python3 -m hartlib.level_masts`; `hartlib.devices check` fails on a break) | Current, regenerated |
+| `bumper-mast-names-proposal.md` | Proposal of three naming schemes for the 29 hidden bumper masts, outside the lever plan (data review ruling 9); the owner picks one before any rename | Proposal, awaiting the owner |
 | `MQTT_STARTUP_RACE.md` | The MQTT connection drop at PanelPro start: a stock JMRI 5.16 race, reproduced on a bare profile; repro in `tools/jmri/mqtt_race_repro/` | Current |
 | `CS105_ROSTER_SYNC.md` | Copying the JMRI roster into the TCS CS-105 command station so UWT-100 throttles show every loco | Current |
 | `speedmatching/` | Speed matching of CSX 2121 and CSX 2738: `RUNBOOK.md` (how), `RERUN_PLAN.md` (plan), `POM_GUARD.md` (CV write guard), `DASHBOARD.md` (live view), `ANYRAIL_LENGTHS.md` (block lengths) | Tools current; the 2026-11-13 re-run is done |
