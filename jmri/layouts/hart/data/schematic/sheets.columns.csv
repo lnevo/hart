@@ -1,0 +1,6 @@
+column,description,type,required,key,refs,values
+sheet_id,"The sheet's key: sheet: and its name in lower-case words joined by - (sheet:south-yard). Given once and kept when the name changes.",str,yes,yes,,
+level,"1 staging, 2 main, 3 upper. Only staging's sheets are built so far (build_staging_sets.py stops on another level).",enum,yes,,,1;2;3
+sheet,"The sheet's name as the drawings show it: the detail_sheets key of preferences_generated.json and the SVG name in docs/ops/stations/. Unique in the file (build_staging_sets.read_sheets).",str,yes,,,
+stations,"The station_ids of the stations it draws, ';' between them (st:barn;st:south-yard); its switches are the sorted union of theirs.",id-list,yes,,jmri/layouts/hart/data/schematic/stations.csv:station_id,
+notes,Text for people.,str,,,,

@@ -16,8 +16,8 @@ GOOD = (HEAD + "1,turnout,switch:1,,,,,,4,0,OU1,\"1,2\",wired,\n"
         "1,fb,fb:1:N,,,,,,4,3,IN1,1,wired,\n"
         "1,head,mast:5:B:west:single,,,,,,4,0,OU2,\"1,2,3\",wired,\n"
         "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n"
-        "1,detector,,,,,,,2,2,,,wired,spare\n"
-        "3,detector,,,227,241,,2,41,4,,,planned,\n")
+        "1,detector,det:spare:2-2,,,,,,2,2,,,wired,spare\n"
+        "3,detector,det:track:227-241#2,,227,241,,2,41,4,,,planned,\n")
 
 
 class Read(unittest.TestCase):
@@ -36,11 +36,28 @@ class Read(unittest.TestCase):
                                ("detector", "M2S201", "Node: 2 Block: 2"),
                                ("detector", "M2S4103", "Node: 41 Block: 4")])
         self.assertEqual(self.read(GOOD)[3].input, "Block 13-1")
-        local = self.read(GOOD + "1,button,,Switch 1 BTN,,,,,4,,IN2,1,wired,\n1,relay,,Relay 1,,,,,2,,OU2,8,wired,\n")
+        local = self.read(GOOD + "1,button,button:1,Switch 1 BTN,,,,,4,,IN2,1,wired,\n1,relay,relay:1,Relay 1,,,,,2,,OU2,8,wired,\n")
         self.assertEqual([(w.kind, w.index, w.wiring_text) for w in local[-2:]],
                          [("button", None, "Node: 4 | IN: 2 Ports: 1"), ("relay", None, "Node: 2 | OU: 2 Ports: 8")])
         with self.assertRaisesRegex(ValueError, "no JMRI address"):
             local[-1].address
+
+    def test_an_own_id_is_the_row_id_and_names_no_device(self):
+        """A row with no JMRI device keeps its own id in row_id; Wire.id, the device's ID, stays empty."""
+        rows = self.read(GOOD + "1,calibration,calibration:4,C4 calibration relay,,,,,4,,OU2,8,wired,\n")
+        self.assertEqual([(w.id, w.row_id) for w in rows[3:]],
+                         [("det:block:7A-13C", "det:block:7A-13C"), ("", "det:spare:2-2"),
+                          ("", "det:track:227-241#2"), ("", "calibration:4")])
+        self.assertEqual(W.track_detector_id("227", "241", "2", "1"), "det:track:227-241:p2#1")
+        self.assertEqual(W.spare_detector_id(3, 8), "det:spare:3-8")
+
+    def test_every_row_of_the_file_has_its_id(self):
+        rows = W.read()
+        self.assertTrue(all(w.row_id for w in rows))
+        own = {w.row_id for w in rows if not w.id}
+        self.assertEqual(len(own), 30)
+        self.assertLessEqual({"button:35", "calibration:13", "det:spare:2-2", "det:spare:3-8",
+                              "det:track:227-241#1", "det:track:227-241#2"}, own)
 
     def test_a_device_is_named_by_the_name_store(self):
         """A row gives its device's ID; read names it from the name store (a detector by its block's name), so a
@@ -90,26 +107,38 @@ class Read(unittest.TestCase):
                            ("1,turnout,switch:3,,,,,,4,1,IN1,\"3,4\",wired,", "lands on an OU board"),
                            ("1,turnout,switch:3,,,,,,4,1,OU1,3,wired,", "takes 2 port"),
                            ("1,fb,fb:3:N,,,,,,4,4,IN1,9,wired,", "takes 1 port"),
-                           ("1,turnout,,,,,,,4,1,OU1,\"3,4\",wired,", "needs its id"),
+                           ("1,turnout,,,,,,,4,1,OU1,\"3,4\",wired,", "every row has an id"),
                            ("1,turnout,switch:3,,101,,,,4,1,OU1,\"3,4\",wired,", "named by its id alone"),
                            ("1,detector,det:block:9B-end,,,,,,4,1,OU1,1,wired,", "no board or ports"),
                            ("3,detector,det:block:227B-231A,,227,241,,1,41,5,,,planned,", "not both"),
-                           ("1,detector,,,13,15,,,3,1,,,wired,", "a staging detector is named by its block's id alone"),
-                           ("1,button,,Switch 1 BTN,,,,,4,0,IN2,1,wired,", "a button has no JMRI device, so no index"),
-                           ("1,button,,Switch 1 BTN,,,,,4,,OU2,1,wired,", "lands on an IN board"),
-                           ("1,relay,,Relay 2,,,,,4,,OU1,2,wired,", "node 4 OU1-2 is line 2's"),
+                           ("1,detector,det:track:13-15,,13,15,,,3,1,,,wired,", "a staging detector is named by its block's id alone"),
+                           ("1,button,button:1,Switch 1 BTN,,,,,4,0,IN2,1,wired,", "a button has no JMRI device, so no index"),
+                           ("1,button,button:1,Switch 1 BTN,,,,,4,,OU2,1,wired,", "lands on an IN board"),
+                           ("1,relay,relay:2,Relay 2,,,,,4,,OU1,2,wired,", "node 4 OU1-2 is line 2's"),
                            ("1,turnout,switch:1,,,,,,4,1,OU1,\"3,4\",wired,", "turnout switch:1 is line 2's"),
                            ("1,turnout,switch:3,,,,,,4,0,OU1,\"3,4\",wired,", "node 4 Turnout 0 is line 2's"),
                            ("1,turnout,switch:3,,,,,,4,1,OU1,\"2,3\",wired,", "node 4 OU1-2 is line 2's"),
                            ("1,detector,det:block:9B-end,,,,,,13,1,,,wired,", "node 13 Block 1 is line 5's"),
                            ("1,turnout,switch:3,,,,,,4,1,OU1,\"3,4\",wired,,extra", "more fields"),
                            # naming-layers step 5: a device by its ID only, which the device master must have
-                           ("1,turnout,,Switch 3,,,,,4,1,OU1,\"3,4\",wired,", "a turnout is named by its id, not device"),
+                           ("1,turnout,switch:3,Switch 3,,,,,4,1,OU1,\"3,4\",wired,", "a turnout is named by its id, not device"),
                            ("1,turnout,fb:3:N,,,,,,4,1,OU1,\"3,4\",wired,", "a turnout's id starts switch:"),
                            ("1,turnout,switch:2,,,,,,4,1,OU1,\"3,4\",wired,", "switch:2 is no level 1 device"),
                            ("1,detector,det:block:9Z-end,,,,,,4,3,,,wired,", "block:9Z-end is no level 1 device"),
-                           ("1,button,switch:1,Switch 1 BTN,,,,,4,,IN2,1,wired,", "a button has no JMRI device, so no id"),
-                           ("1,relay,,,,,,,4,,OU2,7,wired,", "give its label in device")):
+                           ("1,button,switch:1,Switch 1 BTN,,,,,4,,IN2,1,wired,", "a button's id is button:"),
+                           ("1,relay,relay:7,,,,,,4,,OU2,7,wired,", "give its label in device"),
+                           # an own id (a row with no JMRI device) in its form
+                           ("1,button,,Switch 1 BTN,,,,,4,,IN2,1,wired,", "every row has an id"),
+                           ("1,button,button:Switch 1,Switch 1 BTN,,,,,4,,IN2,1,wired,", "a button's id is button:"),
+                           ("1,calibration,calibration:3,C4 calibration relay,,,,,4,,OU2,8,wired,",
+                            "a calibration's id is calibration:4"),
+                           ("3,detector,det:track:227-241#1,,227,241,,2,41,5,,,planned,",
+                            "has the id det:track:227-241#2"),
+                           ("3,detector,det:track:227-241#3,,,,,,41,5,,,planned,", "is a track detector's id"),
+                           ("1,detector,det:spare:2-3,,,,,,2,4,,,wired,", "with the id det:spare:2-4"),
+                           ("3,detector,det:spare:41-5,,,,,,41,5,,,planned,", "a spare input is a staging"),
+                           ("1,button,button:1,Switch 1 BTN,,,,,4,,IN2,1,wired,\n"
+                            "1,button,button:1,Switch 3 BTN,,,,,4,,IN2,2,wired,", "button button:1 is line 8's")):
             with self.subTest(msg=msg), self.assertRaisesRegex(FactsError, msg):
                 self.read(GOOD + extra + "\n")
         with self.assertRaisesRegex(FactsError, "columns"):
@@ -130,7 +159,7 @@ class Digicon(unittest.TestCase):
         p = self.read('1,head,mast:23:A-1A:A:east:top,,,,,,2,0,OU1,"1,2,3",wired,\n'
                       '1,head,mast:23:A-1A:A:east:bottom,,,,,,2,6,OU1,"4,5,6",wired,\n'
                       '1,head,mast:5:B:west:single,,,,,,4,0,OU2,"1,2,3",wired,\n'
-                      '1,calibration,,C4 calibration relay,,,,,4,,OU2,8,wired,\n')
+                      '1,calibration,calibration:4,C4 calibration relay,,,,,4,,OU2,8,wired,\n')
         rows = W.digicon_rows(p)
         self.assertEqual([(r["port_id"], r["system_name"], r["user_name"], r["head_role"], r["topic"]) for r in rows[:4]],
                          [("C2-OU1-1", "IH232", "Head 24RA T R", "T", "track/signalhead/232"),

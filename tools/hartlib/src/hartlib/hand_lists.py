@@ -366,13 +366,14 @@ def read_retired_masts(path: Path = RETIRED_MASTS) -> dict[str, str]:
 # ---------------------------------------------------------------- sheets.csv
 
 SHEETS_FILE = SCHEMATIC / "sheets.csv"
-SHEET_COLUMNS = ("level", "sheet", "stations")      # and notes, optional
+SHEET_COLUMNS = ("sheet_id", "level", "sheet", "stations")      # and notes, optional
 
 
 def read_sheet_rows(path: Path = SHEETS_FILE) -> list[tuple[int, dict[str, str]]]:
-    """(line, row) of each station detail sheet (SHEET_COLUMNS and notes, values stripped; railroad_facts.read_rows).
-    Stops (FactsError) on a missing column or a row of the wrong length; what the cells may hold is the reader's
-    (build_staging_sets.read_sheets)."""
+    """(line, row) of each station detail sheet (SHEET_COLUMNS and notes, values stripped; railroad_facts.read_rows):
+    its sheet_id (sheet:<name in lower-case words joined by ->), level, name and its stations as station_ids of
+    stations.csv, ';' between them. Stops (FactsError) on a missing column or a row of the wrong length; what the
+    cells may hold is the reader's (build_staging_sets.read_sheets)."""
     return read_rows(path, SHEET_COLUMNS, optional=("notes",))
 
 
