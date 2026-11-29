@@ -136,7 +136,7 @@ publications:  ## Regenerate docs/ops from hart-ops
 	./tools/ops/rebuild_publications.sh
 
 waybills:  ## Waybills to print for the session: open STS car orders (Pi) less the pairs on hand, as HART-CCWB-001 labels (ARGS="--list-only", "--record", "--session N")
-	cd ops/hart-ops && .venv/bin/python card_pipeline/generate_cc_waybill_labels.py --to-print $(ARGS)
+	ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py --to-print $(ARGS)
 
 submodules:  ## Check out every external/ submodule at the commit hart records
 	git submodule update --init --recursive
