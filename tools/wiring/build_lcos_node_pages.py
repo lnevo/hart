@@ -108,7 +108,8 @@ def read_plan(text: str) -> dict[tuple[str, str], PlanHead]:
             continue
         m = PLAN_ROW_RE.match(line)
         if m and node is not None:
-            out[(f"Mast {m.group(1)}", m.group(2) or "S")] = PlanHead(node, int(m.group(3)), m.group(4, 5, 6))
+            ports = (m.group(4), m.group(5), m.group(6))
+            out[(f"Mast {m.group(1)}", m.group(2) or "S")] = PlanHead(node, int(m.group(3)), ports)
     return out
 
 
@@ -215,8 +216,8 @@ class Data:
         m = BLOCK_RE.search(row.wiring) if row else None
         if row is None or m is None:
             return f"{block}: no detector"
-        at, block = int(m.group(1)), int(m.group(2))
-        return f"{row.user_name} (Node: {at} Block: {block}) -> {checkbox(at, block, node)}"
+        at, index = int(m.group(1)), int(m.group(2))
+        return f"{row.user_name} (Node: {at} Block: {index}) -> {checkbox(at, index, node)}"
 
     def heads_by_node(self) -> dict[int | None, list[tuple[dict[str, str], Head]]]:
         """{node: [(mast, head)]} of every head of a level 1 mast, None for a head with no node."""

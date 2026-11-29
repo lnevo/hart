@@ -75,6 +75,8 @@ class PlanReader(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
+    pages: dict[str, str]
+
     @classmethod
     def setUpClass(cls):
         cls.pages = NS.pages(NS.Data())
