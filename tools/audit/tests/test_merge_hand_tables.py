@@ -131,7 +131,7 @@ class Driver(unittest.TestCase):
         code, out, err = self.run_driver(base, base, base.replace("z.py,Z,1", "z.py,Z,2"))
         self.assertEqual(code, 2)
         self.assertNotIn("<<<<<<<", out)
-        self.assertIn("no conflict markers", err)
+        self.assertIn("has no conflict markers", err)
         self.assertIn("check_hand_tables.py", err)
 
     def test_a_failed_line_merge_says_ours_only(self) -> None:
