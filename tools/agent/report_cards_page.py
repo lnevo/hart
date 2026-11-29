@@ -361,9 +361,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "plan":
             data = load_scores(SCORES)
             copy = to_copy(data, args.dumps)
-            for d in copy:
-                print(f"copy {d['id']}: {d['link']} {d['store']} -> {args.dumps}" + (" (running)" if d.get("running") else ""))
-            cached = [d["id"] for d in stored(data) if d not in copy]
+            for entry in copy:
+                print(f"copy {entry['id']}: {entry['link']} {entry['store']} -> {args.dumps}"
+                      + (" (running)" if entry.get("running") else ""))
+            cached = [entry["id"] for entry in stored(data) if entry not in copy]
             print(f"cached ({len(cached)}): {', '.join(cached) or 'none'}")
             print("merged: " + " ".join(f'"{a}"' if " " in a or ">" in a else a for a in merged_command(data)))
             return 0
