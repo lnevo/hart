@@ -112,10 +112,24 @@ def _items(raw: list[dict[str, Any]], what: str, problems: list[str], block: boo
         if "error" in r or "state" not in r:
             problems.append(f"{what} {r.get('name', '?')}: {r.get('error', 'no state')}")
             continue
+        if int(r["state"]) not in (2, 4):  # ACTIVE/INACTIVE or CLOSED/THROWN; anything else fails the pair, not the run
+            problems.append(f"{what} {r.get('name', '?')}: required state {r['state']} is not one the twin can set")
+            continue
         if block and not r.get("sensor"):
             problems.append(f"block {r['name']} has no occupancy sensor")
             continue
         out.append(Item(r["name"], r["system"], int(r["state"]), bool(r["auto"]), r.get("sensor")))
+    return tuple(out)
+
+
+def _masts(raw: list[dict[str, Any]], problems: list[str]) -> tuple[tuple[str, str], ...]:
+    """The pair's masts; an entry JMRI could not read (``{"error": ...}``) is a problem of that pair only."""
+    out = []
+    for m in raw:
+        if "name" not in m:
+            problems.append(f"mast: {m.get('error', 'no name')}")
+            continue
+        out.append((m["name"], str(m.get("state"))))
     return tuple(out)
 
 
@@ -131,7 +145,7 @@ def parse_dump(data: list[dict[str, Any]]) -> list[Pair]:
                         _items(raw["blocks"], "block", problems, block=True),
                         _items(raw["turnouts"], "turnout", problems),
                         _items(raw["sensors"], "sensor", problems),
-                        tuple((m["name"], str(m.get("state"))) for m in raw["masts"]), ())
+                        _masts(raw["masts"], problems), ())
         except (KeyError, TypeError) as exc:
             raise TwinError(f"the SML dump has a malformed pair {raw!r:.200}: {exc!r}") from exc
         if not raw.get("use_layout_editor"):
@@ -313,7 +327,10 @@ def select(pairs: list[Pair], only: list[str], limit: int | None) -> list[Pair]:
 
 def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
     check_basic_aspects(args.jmri_home)
-    stored = sml_pairs(ET.parse(args.tables).getroot())
+    try:
+        stored = sml_pairs(ET.parse(args.tables).getroot())
+    except (OSError, ET.ParseError) as exc:
+        raise TwinError(f"cannot read {args.tables}: {exc}") from exc
     if not stored:
         raise TwinError(f"{args.tables} has no Signal Mast Logic")
     try:
@@ -374,7 +391,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"scenarios: {exc}", file=sys.stderr)
         return 1
     except OSError as exc:
-        print(f"scenarios: lost the JMRI JSON connection on port {args.port}: {exc}", file=sys.stderr)
+        print(f"scenarios: I/O or JMRI JSON connection error (port {args.port}): {exc}", file=sys.stderr)
         return 1
     (args.scratch / "scenarios.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
     text = summary_text(report, results)

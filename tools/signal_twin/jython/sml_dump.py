@@ -83,6 +83,7 @@ def _worker():
                                "panels, %s layout blocks)" % (WAIT_S, lbm.isAdvancedRoutingEnabled(), panels.size(),
                                                               lbm.getNamedBeanSet().size()))
         Thread.sleep(500)
+    deadline = max(deadline, time.time() + 30)  # the stability wait gets its own time when routing settles late
     last, since = None, time.time()
     while True:
         text = json.dumps(_snapshot(smlm), sort_keys=True)

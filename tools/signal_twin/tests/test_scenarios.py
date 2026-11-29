@@ -87,6 +87,23 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(pairs[3].problems, ("block K5 has no occupancy sensor", "block K6: boom",
                                              "JMRI resolved no protected block"))
 
+    def test_an_unreadable_mast_or_an_unsettable_state_fails_only_its_pair(self) -> None:
+        bad = raw_pair("Mast F", "Mast G", [block("K5", "IS5")], [point("IT9", 0)])
+        bad["masts"] = [{"error": "getAutoMasts: boom"}]
+        pairs = scenarios.parse_dump(DUMP + [bad])
+        self.assertEqual(len(pairs), 4)
+        self.assertEqual(pairs[3].masts, ())
+        self.assertIn("mast: getAutoMasts: boom", pairs[3].problems)
+        self.assertTrue(any("IT9" in p and "required state 0" in p for p in pairs[3].problems))
+        self.assertEqual(pairs[0].problems, ())
+
+    def test_an_unreadable_tables_file_is_a_twin_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            args = scenarios.argparse.Namespace(jmri_home=None, tables=Path(tmp) / "missing.xml")
+            with mock.patch.object(scenarios, "check_basic_aspects"):
+                with self.assertRaisesRegex(TwinError, "cannot read"):
+                    scenarios.run(args)
+
     def test_malformed_dump_is_a_twin_error(self) -> None:
         with self.assertRaises(TwinError):
             scenarios.parse_dump([{"source": "Mast A"}])
