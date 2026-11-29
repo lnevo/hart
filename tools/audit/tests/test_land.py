@@ -118,7 +118,7 @@ def lander(gh: FakeGitHub, root: Path = ROOT, lock: Path | None = None,
            lock_sleep: Any = None, queue: Path | None = None) -> tuple[Any, Clock]:
     clock = Clock()
     path = lock or Path(tempfile.mkdtemp(dir=LOCKS.name)) / "land.lock"
-    return LAND.Lander(gh=gh, root=root, sleep=clock.sleep, clock=clock, poll=30, lock_path=path,
+    return LAND.Lander(gh=gh, root=root, sleep=clock.sleep, clock=clock, poll=30,
                        lock_sleep=lock_sleep or clock.sleep, queue_dir=queue or path.parent / "queue"), clock
 
 
@@ -373,41 +373,11 @@ class Merging(unittest.TestCase):
 
 
 @mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG, "HART_SESSION_NAME": "hart-test"})
-class MergeLocks(unittest.TestCase):
-    """The old merge lock (/tmp/hart-land.lock, a folder under a temp dir here): the head of the queue still takes it,
-    so a land from older code and one from this code never merge together."""
+class OneAtATime(unittest.TestCase):
+    """Two lands that share a queue folder merge one after the other."""
 
     def setUp(self) -> None:
         self.path = Path(tempfile.mkdtemp(dir=LOCKS.name)) / "land.lock"
-
-    def first(self, pr: int = 11, holder: str = "hart-other") -> Any:
-        lock = LAND.MergeLock(self.path, pr, lambda line: None, holder=holder)
-        self.assertTrue(lock.claim())
-        return lock
-
-    def test_a_second_land_waits_for_the_first_then_merges(self) -> None:
-        held = self.first()
-        sleeps: list[float] = []
-
-        def sleep(seconds: float) -> None:     # the first land ends after the second has waited twice
-            sleeps.append(seconds)
-            if len(sleeps) == 2:
-                held.release()
-
-        gh = FakeGitHub()
-        lnd, _ = lander(gh, lock=self.path, lock_sleep=sleep)
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            code = lnd.land(12, watch_main=False)
-        out = buf.getvalue()
-        self.assertEqual(0, code, out)
-        self.assertEqual(2, len(sleeps))
-        self.assertIn("waiting for the old merge lock", out)
-        self.assertIn("hart-other holds it for PR #11", out)
-        self.assertEqual(1, out.count("waiting for the old merge lock"))      # one line a minute, not one a poll
-        main_checks = [c for c in gh.calls if c == ["api", f"repos/{SLUG}/commits/main"]]
-        self.assertEqual(2, len(main_checks))                             # main checked again after the wait
-        self.assertFalse(self.path.exists())                              # released after the land
 
     def test_two_concurrent_lands_merge_one_at_a_time(self) -> None:
         import threading
@@ -441,115 +411,6 @@ class MergeLocks(unittest.TestCase):
         self.assertEqual({12: 0, 13: 0}, codes)
         self.assertEqual(["merge 12", "merge 13"], order)
         self.assertTrue(any("waiting in the merge queue" in line for line in two.out))
-
-    def test_the_lock_is_held_through_the_merge_and_names_the_pr_and_session(self) -> None:
-        seen: list[str] = []
-
-        class Watching(FakeGitHub):
-            def __call__(inner, args: list[str]) -> str:
-                if args[:2] == ["pr", "merge"]:
-                    seen.append((self.path / "owner").read_text())
-                return super().__call__(args)
-
-        code, _ = (lambda lnd: (lnd.land(12, watch_main=False), None))(lander(Watching(), lock=self.path)[0])
-        self.assertEqual(0, code)
-        pid, _since, pr, holder = seen[0].split(None, 3)
-        self.assertEqual((str(os.getpid()), "12", "hart-test"), (pid, pr, holder.strip()))
-        self.assertFalse(self.path.exists())
-
-    def test_a_stale_lock_is_reclaimed_with_a_line(self) -> None:
-        self.path.mkdir()
-        old = int(time.time()) - LAND.LOCK_STALE - 60
-        (self.path / "owner").write_text(f"999999 {old} 9 hart-gone\n")
-        said: list[str] = []
-        lock = LAND.MergeLock(self.path, 12, said.append, sleep=lambda s: self.fail("waited"),
-                              alive=lambda pid: False)
-        self.assertFalse(lock.take())
-        self.assertTrue(lock.held)
-        self.assertIn("was stale (holder hart-gone", said[0])
-        self.assertIn(" 12 ", (self.path / "owner").read_text())
-        lock.release()
-        self.assertFalse(self.path.exists())
-
-    def test_a_young_or_live_lock_is_not_reclaimed(self) -> None:
-        for since, alive in ((int(time.time()), False), (int(time.time()) - LAND.LOCK_STALE - 60, True)):
-            with self.subTest(since=since, alive=alive):
-                path = Path(tempfile.mkdtemp(dir=LOCKS.name)) / "land.lock"
-                path.mkdir()
-                (path / "owner").write_text(f"999999 {since} 9 hart-other\n")
-                lock = LAND.MergeLock(path, 12, lambda line: None, alive=lambda pid, a=alive: a)
-                lock.clear_if_stale(lock.owner())
-                self.assertTrue((path / "owner").exists())
-
-    def test_a_lock_without_an_owner_file_is_aged_by_its_folder(self) -> None:
-        # a holder killed between mkdir and the write: os.stat's mtime (no stat program, so no GNU or BSD flags)
-        self.path.mkdir()
-        old = time.time() - LAND.LOCK_STALE - 60
-        os.utime(self.path, (old, old))
-        lock = LAND.MergeLock(self.path, 12, lambda line: None)
-        self.assertGreater(lock.age(lock.owner()), LAND.LOCK_STALE)
-        self.assertFalse(lock.take())
-
-    def test_a_red_main_after_the_wait_leaves_a_draft_a_draft(self) -> None:
-        held = self.first()
-        gh = FakeGitHub()
-        gh.pr["isDraft"] = True
-
-        def sleep(_seconds: float) -> None:       # main turns red while the other land holds the lock
-            gh.main_conclusion = "failure"
-            held.release()
-
-        lnd, _ = lander(gh, lock=self.path, lock_sleep=sleep)
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            code = lnd.land(12, watch_main=False)
-        self.assertEqual(1, code, buf.getvalue())
-        self.assertIn("main is red", buf.getvalue())
-        self.assertFalse(any(c[:2] in (["pr", "ready"], ["pr", "merge"]) for c in gh.calls), gh.calls)
-        self.assertFalse(self.path.exists())
-
-    def test_an_owner_file_that_cannot_be_written_gives_the_folder_back(self) -> None:
-        lock = LAND.MergeLock(self.path, 12, lambda line: None)
-        with mock.patch.object(Path, "write_text", side_effect=OSError("disk full")):
-            with self.assertRaisesRegex(OSError, "disk full"):
-                lock.claim()
-        self.assertFalse(self.path.exists())
-        self.assertFalse(lock.held)
-
-    def test_a_lock_past_the_ceiling_is_stale_with_its_holder_alive(self) -> None:
-        self.path.mkdir()
-        (self.path / "owner").write_text(f"{os.getpid()} {int(time.time()) - LAND.LOCK_CEILING - 60} 9 hart-hung\n")
-        said: list[str] = []
-        lock = LAND.MergeLock(self.path, 12, said.append, sleep=lambda s: self.fail("waited"))
-        self.assertFalse(lock.take())
-        self.assertIn("alive past", said[0])
-        lock.release()
-
-    def test_a_live_holder_is_waited_for_with_no_time_limit(self) -> None:
-        self.first(pr=11, holder="hart-busy")
-        slept: list[float] = []
-
-        def sleep(seconds: float) -> None:      # far past the old 90-minute limit, then the holder ends
-            slept.append(seconds)
-            if sum(slept) >= 4 * 3600:
-                (self.path / "owner").unlink()
-                self.path.rmdir()
-
-        said: list[str] = []
-        lock = LAND.MergeLock(self.path, 12, said.append, sleep=sleep)
-        self.assertTrue(lock.take())
-        self.assertGreaterEqual(sum(slept), 4 * 3600)
-        self.assertIn("hart-busy holds it for PR #11", said[0])
-        lock.release()
-
-    def test_a_stale_lock_whose_owner_changed_is_left_alone(self) -> None:
-        self.path.mkdir()
-        (self.path / "owner").write_text("999999 1 9 hart-gone\n")
-        lock = LAND.MergeLock(self.path, 12, lambda line: None, alive=lambda pid: False)
-        judged = lock.owner()
-        (self.path / "owner").write_text(f"{os.getpid()} {int(time.time())} 13 hart-new\n")   # a new claim
-        lock.clear_if_stale(judged)
-        self.assertIn("hart-new", (self.path / "owner").read_text())
 
 
 @mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG})
@@ -694,6 +555,18 @@ class Housekeeping(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(roots, [lnd.root])
         self.assertIn("swept 2", out)
+
+    def test_main_green_names_the_merged_branch_for_the_sweep(self) -> None:
+        got: list[dict[str, str]] = []
+
+        def tidy(root: Path, **kw: str) -> list[str]:
+            got.append(kw)
+            return []
+
+        _, out, lnd = self.run_land(FakeGitHub(), tidy)
+        lnd.after_merge(main_green=True)
+        self.assertEqual(got, [{}, {"landed": lnd.merged_branch}])
+        self.assertTrue(lnd.merged_branch, out)
 
     def test_a_failure_there_leaves_the_exit_code(self) -> None:
         def broken(root: Path) -> list[str]:

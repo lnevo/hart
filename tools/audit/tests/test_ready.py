@@ -299,6 +299,20 @@ class MsgFile(ReadyCase):
             self.ship()
         self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
 
+    def test_a_failed_remote_run_names_its_failed_jobs_and_both_logs(self) -> None:
+        self.remote_text = ("--- unit-a FAILED (3s)\n--- unit-b (1s)\n--- panels-x FAILED (9s)\nFAILED\n"
+                            "--- unit-a FAILED (3s)\nlog: /cache/remote-logs/b-1.log (failed: unit-a, panels-x)\n")
+        self.change()
+        with self.assertRaises(R.ReadyError) as caught:
+            self.ship()
+        text = str(caught.exception)
+        self.assertIn("failed jobs: unit-a, panels-x;", text)
+        self.assertIn("remote log: /cache/remote-logs/b-1.log (failed: unit-a, panels-x)", text)
+        self.assertIn(f"log: {self.tmp / 'logs'}", text)
+
+    def test_data_tests_run_before_the_push(self) -> None:
+        self.assertIn(("python3", "tools/ci/data_tests.py", "--git"), [s.argv for s in R.CHECKS])
+
     def test_a_failed_check_stops_before_the_push(self) -> None:
         self.change()
         with self.assertRaisesRegex(R.ReadyError, "broken failed"):

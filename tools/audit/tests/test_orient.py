@@ -227,6 +227,24 @@ class ClaimTest(Repo):
         with self.assertRaisesRegex(OR.OrientError, "no claim by agent/claude/t1"):
             OR.unclaim(page_path, "agent/claude/t1")
 
+    def test_drop_stale_removes_a_gone_worktrees_line_and_names_the_file(self):
+        live = self.worktree("live")
+        page_path = live / "wiki/projects/work.md"
+        OR.claim(page_path, "agent/claude/gone", Path("/nowhere/gone"), datetime(2026, 11, 24, 10, 0))
+        OR.claim(page_path, "agent/claude/live", live, datetime(2026, 11, 24, 10, 5))
+        main_page = self.main / "wiki/projects/work.md"
+        OR.claim(main_page, "agent/claude/gone", Path("/nowhere/gone"), datetime(2026, 11, 24, 10, 0))
+        before_main = main_page.read_text()
+        lines = OR.drop_stale(OR.read_trees(WT), WT)
+        gone = "Claimed: agent/claude/gone, /nowhere/gone, since 2026-11-24 10:00"
+        self.assertIn(f"removed the stale claim line '{gone}' from {page_path}", lines)
+        self.assertIn(f"action: remove the stale claim line '{gone}' from {main_page} and commit it", lines)
+        self.assertEqual([c.branch for c in OR.parse_page("work.md", page_path.read_text()).claims],
+                         ["agent/claude/live"])
+        self.assertEqual(main_page.read_text(), before_main)
+        self.assertEqual(OR.drop_stale(OR.read_trees(WT), WT), [lines[0]] if lines[0].startswith("action") else
+                         [x for x in lines if x.startswith("action")])
+
     def test_claim_refuses_what_it_cannot_write(self):
         wt = self.worktree("t2")
         with self.assertRaisesRegex(OR.OrientError, "not active"):

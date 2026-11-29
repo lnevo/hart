@@ -2,7 +2,7 @@
 """The merge queue behind `make land`: one merge at a time across sessions, first come, first served.
 
     land_queue.py status        (make land-status) every ticket: number, PR, session, state, PID, and the last
-                                lines of its own log; then the old merge lock's holder, if any
+                                lines of its own log
     land_queue.py wait N        (make land-wait PR=N) wait for PR N's land job to end; exit with its code (0 merged
                                 and main green, 1 refused, 4 main red, 5 unwatched), read from the result file
                                 the job writes; 2 when there is no job or result, or the newest ticket of the
@@ -23,17 +23,12 @@ limit while every ticket ahead of them is alive, with a line every LOCK_SAY seco
 A ticket whose PID is gone is skipped: it is renamed away, only while its file is still the one judged dead, and
 removed with a line. A ticket whose PID is alive but that has been the head, or in the queue, for over LOCK_CEILING seconds
 is cleared the same way.
-
-MergeLock is the old merge lock (LOCK_PATH, a folder made with mkdir) from before the queue. The head of the queue
-still takes it before it merges, so a `make land` started from older code (which knows only the lock) and one from
-this code never merge at the same time. It goes once no older land can still be running.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import shutil
 import sys
 import time
 import uuid
@@ -43,10 +38,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 QUEUE_DIR = Path(os.environ.get("HART_LAND_QUEUE") or "/tmp/hart-land-queue")
-LOCK_PATH = Path(os.environ.get("HART_LAND_LOCK") or "/tmp/hart-land.lock")
 LOG_DIR = Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
-LOCK_STALE = 2700           # seconds: an old lock whose holder process is gone and that is older than this is stale
-LOCK_CEILING = 3 * LOCK_STALE   # seconds: a holder (lock or queue head) older than this is stale even when alive
+LOCK_CEILING = 8100         # seconds: a ticket (or the queue head) older than this is stale even when alive
 LOCK_SAY = 60               # seconds between "waiting" lines
 LOCK_POLL = 5
 SESSION_ENV = "HART_SESSION_NAME"
@@ -92,115 +85,6 @@ def find_log(pr: int, ticket: int | None, log_dir: Path = LOG_DIR) -> Path:
     own = log_path(pr, log_dir, ticket)
     old = log_path(pr, log_dir)
     return old if not own.exists() and old.exists() else own
-
-
-# ------------------------------------------------------------ the old merge lock (transition)
-
-@dataclass(frozen=True)
-class LockOwner:
-    """The merge lock's owner file: "pid since-epoch pr holder", as written by MergeLock.claim."""
-    raw: str
-    pid: int | None
-    since: float | None
-    pr: str
-    holder: str
-
-    @classmethod
-    def parse(cls, raw: str) -> LockOwner:
-        words = raw.split(None, 3)
-        pid = int(words[0]) if words and words[0].isdigit() else None
-        since = float(words[1]) if len(words) > 1 and words[1].isdigit() else None
-        return cls(raw, pid, since, words[2] if len(words) > 2 else "?", words[3].strip() if len(words) > 3 else "?")
-
-
-@dataclass
-class MergeLock:
-    """The folder `path`, made with mkdir, holding an owner file (LockOwner). A lock whose holder process is gone (or
-    that has no owner file) and that is older than LOCK_STALE seconds (its owner's time, else the folder's mtime), or
-    any lock older than LOCK_CEILING, is stale: it is renamed away, only while its owner file is still the one judged
-    stale, and removed with a line. The same rule as tools/hosts/win_run.sh's mac lock block."""
-    path: Path
-    pr: int
-    say: Say
-    sleep: Sleep = time.sleep
-    wall: Clock = time.time
-    alive: Callable[[int], bool] = pid_alive
-    holder: str = ""
-    held: bool = False
-
-    def claim(self) -> bool:
-        try:
-            self.path.mkdir()
-        except FileExistsError:
-            return False
-        try:
-            (self.path / "owner").write_text(f"{os.getpid()} {int(self.wall())} {self.pr} {session_name(self.holder)}\n",
-                                             encoding="utf-8")
-        except BaseException:
-            # a lock with no owner file would hold every other land for LOCK_STALE: take the folder back first
-            (self.path / "owner").unlink(missing_ok=True)
-            self.path.rmdir()
-            raise
-        self.held = True
-        return True
-
-    def owner(self) -> LockOwner:
-        try:
-            return LockOwner.parse((self.path / "owner").read_text(encoding="utf-8"))
-        except OSError:
-            return LockOwner.parse("")
-
-    def age(self, owner: LockOwner) -> float:
-        since = owner.since
-        if since is None:
-            try:
-                since = self.path.stat().st_mtime
-            except OSError:
-                since = self.wall()
-        return self.wall() - since
-
-    def clear_if_stale(self, owner: LockOwner) -> None:
-        age = self.age(owner)
-        if age <= LOCK_STALE or (age <= LOCK_CEILING and owner.pid is not None and self.alive(owner.pid)):
-            return
-        if self.owner().raw != owner.raw:
-            return
-        aside = self.path.with_name(f"{self.path.name}.stale.{os.getpid()}")
-        try:
-            self.path.rename(aside)
-        except OSError:
-            return
-        shutil.rmtree(aside, ignore_errors=True)
-        why = "gone" if owner.pid is None or not self.alive(owner.pid) else f"alive past {LOCK_CEILING // 60} min"
-        self.say(f"the merge lock {self.path} was stale (holder {owner.holder}, PID {owner.pid or 'none'} {why}, "
-                 f"{int(age // 60)} min old); cleared it")
-
-    def take(self) -> bool:
-        """Return once this process holds the lock; True when it had to wait. No time limit: a live holder is
-        waited for until it ends or passes LOCK_CEILING."""
-        waited = 0.0
-        while True:
-            if self.claim():
-                return waited > 0
-            owner = self.owner()
-            self.clear_if_stale(owner)
-            if self.claim():
-                return waited > 0
-            if waited % LOCK_SAY == 0:
-                self.say(f"{time.strftime('%H:%M')} waiting for the old merge lock ({self.path}): {owner.holder} "
-                         f"holds it for PR #{owner.pr} (PID {owner.pid or '?'}, {int(self.age(owner) // 60)} min)")
-            self.sleep(LOCK_POLL)
-            waited += LOCK_POLL
-
-    def release(self) -> None:
-        if not self.held:
-            return
-        (self.path / "owner").unlink(missing_ok=True)
-        try:
-            self.path.rmdir()
-        except OSError:
-            pass
-        self.held = False
 
 
 # ------------------------------------------------------------ the queue
@@ -492,7 +376,7 @@ def tail(path: Path, lines: int = LOG_TAIL) -> list[str]:
     return [line for line in text.splitlines() if line.strip()][-lines:]
 
 
-def status(queue: LandQueue, log_dir: Path = LOG_DIR, lock_path: Path = LOCK_PATH) -> list[str]:
+def status(queue: LandQueue, log_dir: Path = LOG_DIR) -> list[str]:
     """The lines `make land-status` prints."""
     out: list[str] = []
     tickets = queue.tickets()
@@ -504,9 +388,6 @@ def status(queue: LandQueue, log_dir: Path = LOG_DIR, lock_path: Path = LOCK_PAT
                    f"PID {ticket.pid or '?'} {'alive' if alive else 'gone'}{age}")
         if ticket.pr is not None:
             out.extend(f"    {line}" for line in tail(find_log(ticket.pr, ticket.number, log_dir)))
-    owner = MergeLock(lock_path, 0, queue.say).owner() if lock_path.exists() else None
-    if owner is not None:
-        out.append(f"old merge lock {lock_path}: held by {owner.holder} for PR #{owner.pr} (PID {owner.pid or '?'})")
     events = tail(log_dir / EVENTS, EVENTS_TAIL)
     if events:
         out.append(f"land events ({log_dir / EVENTS}, last {len(events)}):")

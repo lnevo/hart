@@ -352,3 +352,31 @@ class TestSyncPrs(DashRowsCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def load_dash_rows() -> Any:
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("hart_dash_rows_test", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module     # dataclasses look the module up by name
+    spec.loader.exec_module(module)
+    return module
+
+
+DR = load_dash_rows()
+
+
+class LandEventsTest(unittest.TestCase):
+    def test_each_events_log_line_after_since_is_a_queue_event_at_its_time(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "events.log"
+            log.write_text("21:02:10 ticket 3 PR #12 hart-a exit 0: merged abc, main green\n"
+                           "22:15:01 ticket 4 PR #13 hart-b running: head moved\nnoise\n", encoding="utf-8")
+            builder = DR.Builder("3", "23:00", {})
+            DR.build(builder, DR.split_ops(["land-events", str(log), "--since", "21:30"]))
+            self.assertEqual([(w.doc_id, w.data) for w in builder.writes],
+                             [("e3-2215", {"at": "22:15", "text": "Queue: ticket 4 PR #13 hart-b running: head moved"})])
+            builder = DR.Builder("3", "23:00", {})
+            DR.build(builder, DR.split_ops(["land-events", str(log)]))
+            self.assertEqual(len(builder.writes), 2)

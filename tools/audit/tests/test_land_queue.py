@@ -157,18 +157,13 @@ class Tickets(unittest.TestCase):
         q = queue(self.root)
         q.take(11, "hart-gone", pid=GONE)
         q.update(q.take(12, "hart-b"), state="merging")
-        lock = self.root.parent / "land.lock"
-        lock.mkdir()
-        (lock / "owner").write_text("4242 1 9 hart-old\n", encoding="utf-8")
-        lines = Q.status(q, logs, lock)
+        lines = Q.status(q, logs)
         self.assertEqual(f"merge queue {self.root}: 2 ticket(s)", lines[0])
         self.assertTrue(lines[1].startswith(f"  ticket 1: PR #11, hart-gone, queued, PID {GONE} gone"), lines[1])
         self.assertTrue(lines[2].startswith(f"  ticket 2: PR #12, hart-b, merging, PID {os.getpid()} alive"),
                         lines[2])
         self.assertEqual(["    two", "    three", "    four"], lines[3:6])
-        self.assertEqual(f"old merge lock {lock}: held by hart-old for PR #9 (PID 4242)", lines[6])
-        self.assertEqual([f"merge queue {self.root / 'none'}: empty"], Q.status(queue(self.root / "none"), logs,
-                                                                                 lock / "none"))
+        self.assertEqual([f"merge queue {self.root / 'none'}: empty"], Q.status(queue(self.root / "none"), logs))
 
     def test_status_reads_each_tickets_own_log(self) -> None:
         logs = self.root.parent / "logs"
@@ -178,7 +173,7 @@ class Tickets(unittest.TestCase):
         (logs / "12.log").write_text("old name\n", encoding="utf-8")
         (logs / f"12-t{first.number}.log").write_text("first ticket\n", encoding="utf-8")
         (logs / "13.log").write_text("queued by older code\n", encoding="utf-8")
-        lines = Q.status(q, logs, self.root.parent / "no.lock")
+        lines = Q.status(q, logs)
         self.assertIn("    first ticket", lines)
         self.assertNotIn("    old name", lines)
         self.assertIn("    queued by older code", lines, "a ticket with no log of its own reads the old name")
@@ -211,23 +206,6 @@ class Landing(unittest.TestCase):
         main_checks = [c for c in gh.calls if c == ["api", f"repos/{T.SLUG}/commits/main"]]
         self.assertEqual(2, len(main_checks), "main is checked again at the head after a wait")
         self.assertEqual([], list(self.root.glob(f"*{Q.SUFFIX}")), "the ticket is released")
-
-    def test_the_old_lock_held_by_an_older_land_is_waited_for_at_the_head(self) -> None:
-        old = Q.MergeLock(self.lock, 11, lambda line: None, holder="hart-old-code")
-        self.assertTrue(old.claim())
-        gh = T.FakeGitHub()
-        states: list[str] = []
-
-        def sleep(_seconds: float) -> None:     # the older land still holds the lock: no merge yet
-            self.assertFalse(any(c[:2] == ["pr", "merge"] for c in gh.calls))
-            states.extend(t.state for t in queue(self.root).tickets())
-            old.release()
-
-        lnd, _ = T.lander(gh, lock=self.lock, lock_sleep=sleep, queue=self.root)
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(0, lnd.land(12, watch_main=False))
-        self.assertEqual(["head"], states)
-        self.assertIn("hart-old-code holds it for PR #11", "\n".join(lnd.out))
 
     def test_a_refusal_releases_the_ticket(self) -> None:
         gh = T.FakeGitHub(check_runs=[[T.check_run("completed", "failure")]])
@@ -316,7 +294,7 @@ class Detached(unittest.TestCase):
     def test_a_watched_land_for_a_queued_pr_is_refused_too(self) -> None:
         queue(self.root).take(12, "hart-other")
         gh = T.FakeGitHub()
-        lnd = LAND.Lander(gh=gh, queue_dir=self.root, lock_path=self.root.parent / "land.lock")
+        lnd = LAND.Lander(gh=gh, queue_dir=self.root)
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(0, lnd.land(12))
         self.assertIn("already in the merge queue", lnd.out[0])
@@ -389,7 +367,7 @@ class Events(unittest.TestCase):
                                    rf"{T.NEW_HEAD[:12]} ended failure \(https://example.test/check/7\)")
         for n in range(12):
             Q.append_event(f"line {n}", self.logs)
-        status = Q.status(queue(self.root), self.logs, self.root.parent / "no.lock")
+        status = Q.status(queue(self.root), self.logs)
         self.assertEqual(f"land events ({self.logs / Q.EVENTS}, last 10):", status[-11])
         self.assertEqual([f"  line {n}" for n in range(2, 12)], status[-10:])
 

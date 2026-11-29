@@ -24,11 +24,10 @@ the rules). Steps 1 to 3 run while the ticket waits behind others; 4 and 5 only 
    for the new head's check and merges that head. A draft PR (one `make ready` opened with GitHub's check as its gate) is
    refused until that check passed; on the pass it is marked ready (`gh pr ready N`) in step 4.
 4. The head of the queue (LandQueue.wait_turn): one merge at a time across sessions, first come, first served,
-   with no time limit while every ticket ahead is alive and a line every minute naming the place and the head. The
-   head also takes the old merge lock (MergeLock, LOCK_PATH), so a land from older code that knows only the lock
-   never merges beside it. After a wait main is checked again. A draft is marked ready only then, just before the
+   with no time limit while every ticket ahead is alive and a line every minute naming the place and the head.
+   After a wait main is checked again. A draft is marked ready only then, just before the
    merge. Then `gh pr merge N --merge --match-head-commit <head>` (`--squash` instead of `--merge` only when asked;
-   never --admin). The ticket and the lock are held through the end of step 5.
+   never --admin). The ticket is held through the end of step 5.
 5. Main's push run of check.yml for the merge commit, found by its full 40-character SHA and waited for the same way,
    is watched to the end. On red the Main red rule is printed and the exit is MAIN_RED_EXIT.
 6. Every other open PR that changes a file the merged PR changed, merge-driver paths left out, gets a line saying it
@@ -37,9 +36,10 @@ the rules). Steps 1 to 3 run while the ticket waits behind others; 4 and 5 only 
 7. What the PR ships: the layout hosts (tools/hosts/live_paths.txt), the site (www/) or nothing. Nothing is deployed.
 8. With --wave and --dash-out, and tools/agent/dash_rows.py present, the merge event is written for the dashboard
    and dash_rows.py's writes JSON is printed.
-9. After the ticket and the lock are released and the result is written (make land-wait does not wait for it), a
+9. After the ticket is released and the result is written (make land-wait does not wait for it), a
    merged land runs tools/agent/housekeeping.py's after_land: the worktree sweep (a just-merged worktree waits out
-   the sweep's 30-minute grace; the hourly run takes it) and the progress prune, their lines in the land log.
+   the sweep's 30-minute grace; the hourly run takes it; with main's push run green the merged branch's own
+   worktree goes at once when unlocked, clean and on origin/main) and the progress prune, their lines in the land log.
    Nothing there changes the exit code. The job process stays alive for it (up to housekeeping.py's SWEEP_TIMEOUT
    plus PRUNE_TIMEOUT) after make land-wait has returned.
 
@@ -69,9 +69,9 @@ from pathlib import Path
 from types import ModuleType
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from land_queue import (LOCK_PATH, LOG_DIR, QUEUE_DIR, LandQueue, MergeLock, Ticket,  # noqa: E402
+from land_queue import (LOG_DIR, QUEUE_DIR, LandQueue, Ticket,  # noqa: E402
                         append_event, event_line, find_log, log_path, result_path, session_name, write_result)
-from land_queue import LOCK_CEILING as LOCK_CEILING, LOCK_STALE as LOCK_STALE  # noqa: E402  (the lock's rule, here too)
+from land_queue import LOCK_CEILING as LOCK_CEILING  # noqa: E402  (the queue's rule, here too)
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECK = "check"
@@ -211,14 +211,14 @@ class Lander:
     clock: Clock = time.monotonic
     poll: float = POLL
     out: list[str] = field(default_factory=list)
-    lock_path: Path = LOCK_PATH
     lock_sleep: Sleep = time.sleep
     queue_dir: Path = QUEUE_DIR
     ticket_number: int | None = None
     events_dir: Path | None = None      # where events.log is appended; None (the tests) writes none
     _last_read: float | None = field(default=None, repr=False)
     merged_sha: str | None = None
-    housekeeping: Callable[[Path], list[str]] | None = None   # step 9; main() sets it, the tests leave it off
+    merged_branch: str = ""
+    housekeeping: Callable[..., list[str]] | None = None   # step 9; main() sets it, the tests leave it off
     _ci_pass: ModuleType | None = field(default=None, repr=False)
     _shipped: list[str] | None = field(default=None, repr=False)
 
@@ -550,12 +550,14 @@ class Lander:
             queue.release(held)
         return code
 
-    def after_merge(self) -> None:
-        """Step 9: housekeeping once a merge happened; a line per result, never a change to the exit code."""
+    def after_merge(self, main_green: bool = False) -> None:
+        """Step 9: housekeeping once a merge happened; a line per result, never a change to the exit code. With
+        main's push run green, the merged branch's worktree goes now (after_land's `landed`), not after the grace."""
         if self.merged_sha is None or self.housekeeping is None:
             return
         try:
-            lines = self.housekeeping(self.repo())
+            landed = {"landed": self.merged_branch} if main_green and self.merged_branch else {}
+            lines = self.housekeeping(self.repo(), **landed)
         except Exception as e:  # the merge stands
             lines = [f"housekeeping not run ({type(e).__name__}: {e})"]
         for line in lines:
@@ -563,7 +565,7 @@ class Lander:
 
     def _queued(self, queue: LandQueue, ticket: Ticket, number: int, squash: bool, watch_main: bool,
                 wave: str | None, dash_out: str | None, overlap_module: ModuleType | None) -> int:
-        """Steps 1 to 3 behind the tickets ahead, then the head of the queue and the old lock for the rest."""
+        """Steps 1 to 3 behind the tickets ahead, then the head of the queue for the rest."""
         try:
             self.preload()
             ticket = queue.update(ticket, state="waiting for its check")
@@ -592,20 +594,15 @@ class Lander:
             except OSError as e:        # the state is for make land-status only: the land goes on
                 self.say(f"ticket state {state!r} not written: {e}")
 
-        lock = MergeLock(self.lock_path, number, self.say, self.lock_sleep)
-        try:
-            return self._locked(lock, pr, squash, watch_main, wave, dash_out, overlap_module,
-                                waited=waited, mark=mark)
-        finally:
-            lock.release()
+        return self._locked(pr, squash, watch_main, wave, dash_out, overlap_module, waited=waited, mark=mark)
 
-    def _locked(self, lock: MergeLock, pr: PullRequest, squash: bool, watch_main: bool, wave: str | None,
+    def _locked(self, pr: PullRequest, squash: bool, watch_main: bool, wave: str | None,
                 dash_out: str | None, overlap_module: ModuleType | None, *, waited: bool = False,
                 mark: Callable[[str], object] = lambda state: None) -> int:
-        """Steps 4 to 8 at the head of the queue, under the old merge lock (released by the caller)."""
+        """Steps 4 to 8 at the head of the queue."""
         number = pr.number
         try:
-            if lock.take() or waited:
+            if waited:
                 self.check_main()       # main may have moved while another land merged
             mark("merging")
             self.mark_ready(pr)         # a draft leaves draft only here, just before its merge
@@ -618,7 +615,7 @@ class Lander:
             self.say(f"STOP after the merge call: {e}. Check PR #{number} on GitHub before anything else.")
             return UNWATCHED_EXIT
         self.say(f"Merged #{number}: {sha}")
-        self.merged_sha = sha
+        self.merged_sha, self.merged_branch = sha, pr.branch
         mark("watching main's push run")
         code = self.watch_main(sha) if watch_main else 0
         # The PR has merged: a failure from here on is one line, never a traceback, and never exit 1 ("nothing merged").
@@ -711,7 +708,7 @@ def detach(a: argparse.Namespace, queue_dir: Path = QUEUE_DIR, log_dir: Path = L
     return 0
 
 
-def load_housekeeping() -> Callable[[Path], list[str]] | None:
+def load_housekeeping() -> Callable[..., list[str]] | None:
     """housekeeping.after_land, or None (with a line) when it cannot be loaded: the land goes on without it."""
     try:
         return importlib.import_module("housekeeping").after_land
@@ -736,7 +733,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as e:
         print(f"result not written for make land-wait: {e}")
     lander.event(a.pr, code, end_reason(lander.out, code))
-    lander.after_merge()
+    lander.after_merge(main_green=code == 0)
     print(f"land of #{a.pr} ended with exit {code}")
     return code
 

@@ -193,7 +193,7 @@ class LandStart(unittest.TestCase):
     def lander(self):
         def gh(args):
             raise AssertionError(f"no gh call expected: {args}")
-        return LAND.Lander(gh=gh, root=self.checkout, queue_dir=self.base / "queue", lock_path=self.base / "lock")
+        return LAND.Lander(gh=gh, root=self.checkout, queue_dir=self.base / "queue")
 
     def test_a_missing_ci_pass_stops_at_the_start_naming_the_checkout(self) -> None:
         self.checkout.mkdir()
