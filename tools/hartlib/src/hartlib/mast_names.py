@@ -76,13 +76,13 @@ def breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ()) -> l
         elif side != want:
             out.append(Break(name, "direction", f"{want} for a mast facing {r['dir']}"))
         levers[(m.group(1), side)].append((letter, name))
-    for (n, side), group in levers.items():
+    for (lever, side), group in levers.items():
         letters = sorted(x for x, _ in group)
         expect = [""] if len(group) == 1 else [chr(ord("A") + i) for i in range(len(group))]
         if letters != expect:
             want = "no route letter" if len(group) == 1 else "letters " + ", ".join(expect)
             for _, name in sorted(group, key=lambda g: g[1]):
-                out.append(Break(name, "route letter", f"lever {n}{side} lists {len(group)} masts: {want}"))
+                out.append(Break(name, "route letter", f"lever {lever}{side} lists {len(group)} masts: {want}"))
     for name in retired:
         m = LEVER.fullmatch(name)
         if not m:
