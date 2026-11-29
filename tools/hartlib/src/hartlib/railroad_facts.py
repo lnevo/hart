@@ -8,7 +8,7 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from typing import Any
 
 from . import layer_files, level_devices, level_masts, paths, tables, track_names
@@ -105,7 +105,7 @@ class _Lines:
     """The lines of an open file, counted: `first` is the number of the first line that is not blank since it was
     last set to 0, which is where the row the csv reader returns next starts (a quoted field can span lines)."""
 
-    def __init__(self, fh, count: int) -> None:
+    def __init__(self, fh: Iterator[str], count: int) -> None:
         self.fh, self.count, self.first = fh, count, 0
 
     def __iter__(self) -> "_Lines":
