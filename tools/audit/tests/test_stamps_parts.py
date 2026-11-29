@@ -1,5 +1,6 @@
-"""check_stamps.py's parts (stamps_cache.py, stamps_audit.py): an edit to one reruns what an edit to check_stamps.py
-reruns, and they load beside it, by path, from any folder, or refuse a part from another folder."""
+"""check_stamps.py's parts (stamps_cache.py, stamps_audit.py, stamps_tables.py): an edit to one reruns what an edit
+to check_stamps.py reruns, and they load beside it, by path, from any folder, or refuse a part from another
+folder."""
 from __future__ import annotations
 
 import subprocess
@@ -25,7 +26,8 @@ class PartsTest(unittest.TestCase):
 
     def test_a_part_is_an_input_wherever_check_stamps_py_is(self) -> None:
         self.assertEqual(cs.FILES[0], "tools/audit/check_stamps.py")
-        self.assertEqual(set(cs.FILES[1:]), {"tools/audit/stamps_cache.py", "tools/audit/stamps_audit.py"})
+        self.assertEqual(set(cs.FILES[1:]), {"tools/audit/stamps_cache.py", "tools/audit/stamps_audit.py",
+                                            "tools/audit/stamps_tables.py"})
         jobs = (*cs.BY_KIND, *cs.EXTRA, *cs.pm.job_keys(), "unit-guards test_x")
         for pats in (cs.ALWAYS, (*cs.ALWAYS, *cs.ps.CODE), *(cs.declared(job) for job in jobs)):
             whole = any(cs.ps._glob_match(cs.FILES[0], p) for p in pats)

@@ -50,6 +50,9 @@ LABEL = "full-ci"
 TOKEN = "[full-ci]"
 # Changed paths that force a full run: the workflow, check.sh, this gate and the stamp code (a change to how stamps
 # are made or compared must be proven by a full run, not judged by the stamps it changes).
+# check_stamps.py's parts (check_stamps.FILES): every tools/audit/stamps_*.py, so a new part is machinery unlisted.
+_REPO = Path(__file__).resolve().parents[2]
+STAMP_PARTS = tuple(sorted(p.relative_to(_REPO).as_posix() for p in (_REPO / "tools/audit").glob("stamps_*.py")))
 MACHINERY = (
     ".github/workflows/check.yml",
     "tools/check.sh",
@@ -60,8 +63,7 @@ MACHINERY = (
     "tools/pipeline/manifest_panels.py",
     "tools/ci/",
     "tools/audit/check_stamps.py",
-    "tools/audit/stamps_cache.py",          # its parts (check_stamps.FILES)
-    "tools/audit/stamps_audit.py",
+    *STAMP_PARTS,
     "tools/audit/traced.py",
     "tools/audit/traced_read.py",           # its parts (traced.HOOK_FILES)
     "tools/audit/trace_hook/",

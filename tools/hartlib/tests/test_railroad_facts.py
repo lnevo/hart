@@ -74,6 +74,14 @@ class ReadRows(Tmp):
         p = self.write("a.csv", "a,b,c\n1,2\n")
         self.fails(lambda: rf.read_rows(p, ("a", "c")), r"^a.csv line 2: 3 fields \(a,b,c\), not 2$")
 
+    def test_a_row_whose_quoted_field_spans_lines_is_named_by_its_first_line(self) -> None:
+        p = self.write("a.csv", 'a,b\n1,"x\ny"\n\n2,3,4\n')
+        self.fails(lambda: rf.read_rows(p, ("a",)), r"^a.csv line 5: 2 fields \(a,b\), not 3$")
+        p = self.write("b.csv", '# note\na,b\n1,"x\ny\nz"\n2,3\n')
+        self.assertEqual([n for n, _ in rf.read_rows(p, ("a",), note=True)], [3, 6])
+        p = self.write("c.csv", 'a,b\n1,"x\ny",9\n')
+        self.fails(lambda: rf.read_rows(p, ("a",)), r"^c.csv line 2: 2 fields \(a,b\), not 3$")
+
     def test_a_long_row_stops(self) -> None:
         p = self.write("a.csv", "a,b,c\n1,2,3,4\n")
         self.fails(lambda: rf.read_rows(p, ("a",)), r"^a.csv line 2: 3 fields \(a,b,c\), not 4$")

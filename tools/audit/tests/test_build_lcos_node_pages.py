@@ -64,6 +64,26 @@ class RouteRule(unittest.TestCase):
         self.assertEqual(NS.checkbox(2, 1, 4), "Remote 8 (Node 2)")
 
 
+class HeadCheck(unittest.TestCase):
+    def test_a_mast_type_the_appearances_do_not_hold_stops(self):
+        m = {**mast("Track Scale"), "system_name": "IF$shsm:basic:three-searchlight(IH1)"}
+        with self.assertRaisesRegex(NS.PageError, r"^Mast X: mast type 'three-searchlight' in .* is not one of "):
+            NS.check_head(m, NS.heads_of(m)[0], None)
+
+    def test_a_head_past_the_type_head_count_stops(self):
+        m = mast("Track Scale", "IH1=Head X Top;IH2=Head X Bottom")
+        NS.check_head(m, NS.heads_of(m)[0], None)
+        said = r"^Mast X: Head X Bottom is head 2, and a one-searchlight mast has 1$"
+        with self.assertRaisesRegex(NS.PageError, said):
+            NS.check_head(m, NS.heads_of(m)[1], None)
+
+    def test_a_field_head_without_three_lamps_stops(self):
+        m = mast("Track Scale")
+        NS.check_head(m, NS.heads_of(m)[0], {"lamps": {"R": "C4-OU1-1", "Y": "C4-OU1-2", "G": "C4-OU1-3"}})
+        with self.assertRaisesRegex(NS.PageError, r"^Mast X, head S: wiring.csv has no Y, G lamp \(it has R\)$"):
+            NS.check_head(m, NS.heads_of(m)[0], {"lamps": {"R": "C4-OU1-1"}})
+
+
 class PlanReader(unittest.TestCase):
     def test_rows_under_their_node_heading(self):
         plan = NS.read_plan(PLAN)
