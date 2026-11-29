@@ -12,6 +12,7 @@ import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
+from typing import Any, ClassVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -142,6 +143,9 @@ QUIET = "^(one|two|panels-tables|shell|skippy)$"
 
 
 class CheckShTest(unittest.TestCase):
+    tmp: ClassVar[tempfile.TemporaryDirectory[str]]
+    s: ClassVar[Any]        # test_check_docs_only.Scratch
+    out: ClassVar[Path]
     @classmethod
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.TemporaryDirectory()
