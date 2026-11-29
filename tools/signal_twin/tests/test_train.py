@@ -38,6 +38,11 @@ TABLES = """<?xml version="1.0" encoding="UTF-8"?>
     <layoutblock occupancysensor="IS4"><systemName>ILB4</systemName><userName>C</userName></layoutblock>
     <layoutblock><systemName>ILB5</systemName><userName>Dark</userName></layoutblock>
   </layoutblocks>
+  <signalmasts>
+    <signalmast><systemName>IF$1</systemName><userName>Mast 1</userName></signalmast>
+    <signalmast><systemName>IF$2</systemName><userName>Mast 2</userName></signalmast>
+    <signalmast><systemName>IF$3</systemName><userName>Mast 3</userName></signalmast>
+  </signalmasts>
   <signalmastlogics>
     <signalmastlogic><sourceSignalMast>Mast 1</sourceSignalMast>
       <destinationMast><destinationSignalMast>Mast 2</destinationSignalMast></destinationMast></signalmastlogic>
@@ -62,7 +67,7 @@ TABLES = """<?xml version="1.0" encoding="UTF-8"?>
 
 ROUTE = train.Route("1-3", "Mast 1", "Mast 3", (("Switch 1", "CLOSED"), ("Switch 2", "THROWN")),
                     ("A", "OS1", "B", "C"), (("Mast 1", 1), ("Mast 2", 3)))
-PROTECTS = {"Mast 1": ("IS2", "IS3"), "Mast 2": ("IS4",)}
+PROTECTS = {"IF$1": ("IS2", "IS3"), "IF$2": ("IS4",)}
 
 
 class FakeJmri:
@@ -97,6 +102,7 @@ class FakeJmri:
             return {"name": name, "state": self.known(name)}
         if name in self.stuck:
             return {"name": name, "aspect": self.stuck[name]}
+        assert name in PROTECTS, f"masts are asked for by system name, not {name!r}"
         lined = self.known("IT1") == 2 and self.known("IT2") == 4
         clear = all(self.sensors.get(s) == 4 for s in PROTECTS[name])
         return {"name": name, "aspect": "Clear" if lined and clear else "Stop"}
@@ -182,15 +188,16 @@ class WalkTest(unittest.TestCase):
         self.assertEqual(blocks[:4], [("A", "occupied"), ("OS1", "occupied"), ("B", "occupied"), ("A", "clear")])
 
     def test_a_mast_that_never_drops_fails(self) -> None:
-        ok, w, events = walk(FakeJmri(stuck={"Mast 2": "Clear"}))
+        ok, w, events = walk(FakeJmri(stuck={"IF$2": "Clear"}))
         self.assertFalse(ok)
         self.assertEqual([(c.mast, c.rule) for c in w.checks if not c.ok], [("Mast 2", "stop-when-occupied")])
         self.assertEqual(events[-1]["value"], "fail")
 
     def test_a_mast_stuck_at_stop_fails_ahead_and_recovery(self) -> None:
-        ok, w, _ = walk(FakeJmri(stuck={"Mast 1": "Stop"}))
+        ok, w, _ = walk(FakeJmri(stuck={"IF$1": "Stop"}))
         self.assertFalse(ok)
-        self.assertEqual(sorted(c.rule for c in w.checks if not c.ok), ["clear-ahead", "recovers"])
+        self.assertEqual(sorted(c.rule for c in w.checks if not c.ok),
+                         ["clear-ahead", "recovers", "stop-when-occupied"])   # Stop all along is not a drop
 
     def test_a_turnout_that_does_not_move_stops_the_walk(self) -> None:
         with self.assertRaisesRegex(TwinError, "'Switch 1' reads 0 after it was lined CLOSED"):

@@ -16,7 +16,8 @@ any mast at that boundary, occupies the block, clears the block ``--length`` beh
 drop. Three checks per mast:
 
 * ``clear-ahead``: with the route ahead clear the mast is not Stop before the train reaches it;
-* ``stop-when-occupied``: the mast shows Stop once its first protected block is occupied;
+* ``stop-when-occupied``: the mast drops to Stop once its first protected block is occupied (a mast already at Stop
+  before the train reached it has not dropped, so this fails with ``clear-ahead``);
 * ``recovers``: the mast leaves Stop once the train has cleared its blocks (up to the next mast's approach block;
   for the last mast, once the train has left the route).
 
@@ -235,6 +236,7 @@ class Walk:
         self.client, self.root, self.route, self.log = client, root, route, log
         self.length, self.settle = length, settle
         self.sensor = {b: system_name(root, "sensor", block_sensor(root, b)) for b in route.blocks}
+        self.mast = {m: system_name(root, "signalmast", m) for m, _ in route.masts}   # JSON replies by system name
         self.t0 = time.monotonic()
         self.checks: list[Check] = []
         self.aspects: dict[str, dict[str, str | None]] = {m: {} for m, _ in route.masts}
@@ -278,7 +280,7 @@ class Walk:
         self.event("check", mast, "pass" if ok else "fail", rule=rule, detail=aspect)
 
     def read(self, mast: str, phase: str, block: str, done: Callable[[str | None], bool]) -> str | None:
-        aspect = poll_aspect(self.client, mast, done, self.settle)
+        aspect = poll_aspect(self.client, self.mast[mast], done, self.settle)
         self.aspects[mast][phase] = aspect
         self.event("aspect", mast, aspect, phase=phase, block=block)
         return aspect
@@ -313,7 +315,7 @@ class Walk:
             occupied.append(block)
             if mast is not None:
                 after = self.read(mast, "after", block, lambda a: a == STOP)
-                self.check(mast, "stop-when-occupied", after == STOP, after)
+                self.check(mast, "stop-when-occupied", after == STOP and before not in (None, STOP), after)
             if len(occupied) > self.length:
                 self.set_block(occupied.pop(0), False)
             self.recover(set(occupied), head, recovered)
@@ -344,7 +346,8 @@ def run(args: argparse.Namespace, routes: list[Route]) -> dict[str, Any]:
     proc = run_twin.start_jmri(args.jmri_home, twin, args.scratch / "jmri.log")
     result["pid"] = proc.pid
     try:
-        client = run_twin.wait_ready(proc, args.port, routes[0].source, args.timeout)
+        first = system_name(root, "signalmast", routes[0].source)
+        client = run_twin.wait_ready(proc, args.port, first, args.timeout)
         result["start_to_ready_s"] = round(time.monotonic() - t0, 1)
         time.sleep(args.settle)
         with (args.scratch / "events.jsonl").open("w", encoding="utf-8") as log:
