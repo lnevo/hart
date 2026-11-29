@@ -61,7 +61,7 @@ The owner asked for an independent look at where the project could grow, then fo
 5. CI (1 day): run on the WSL box through `make remote` for PRs that touch tables or signals, and nightly. Failures print the pair, the blocks and the aspect seen.
 6. CATS cross-check, later: compare the CATS route ends in `HART_CTC.xml` with the SML pairs statically, since CATS needs a desktop to run.
 
-**Owner decisions (2026-11-28):** (1) the twin renames the MQTT devices to internal ones in a generated copy; no broker, so no exception to the no-MQTT-publish rule; (2) a twin failure only warns at first, and blocking merges is a later call; (3) the scenarios run on GUI JMRI (the PanelPro app on the twin's own profile, `run_twin.py --jmri gui`, the default), because `JmriFaceless` loads no Layout Editor panel and so no SML pair resolves its blocks; Xvfb on the WSL box for CI comes later; (4) the twin is a manual validation tool (`make twin`), never run in CI or `make ready`, and a change that touches what it validates prints a warning to run it ([signal-twin.md](../pipelines/signal-twin.md)). **Started 2026-11-28 18:00 (owner: "knock out signal twin tonight").**
+**Owner decisions (2026-11-28):** (1) the twin renames the MQTT devices to internal ones in a generated copy; no broker, so no exception to the no-MQTT-publish rule; (2) a twin failure only warns at first, and blocking merges is a later call; (3) the scenarios run on GUI JMRI (the PanelPro app on the twin's own profile, `run_twin.py --jmri gui`, the default), because `JmriFaceless` loads no Layout Editor panel and so no SML pair resolves its blocks; Xvfb on the WSL box for CI comes later; (4) the twin is a manual validation tool (`make twin`), never run in CI or `make ready`, and a change that touches what it validates prints a warning to run it ([signal-twin.md](../../../../wiki/pipelines/signal-twin.md)). **Started 2026-11-28 18:00 (owner: "knock out signal twin tonight").**
 
 **Risks:** JMRI start time in CI (likely 30–90 s), and SML that is discovered at load rather than stored (`discovered_sml.xml` is stored, so it should load as is).
 
@@ -69,14 +69,14 @@ The owner asked for an independent look at where the project could grow, then fo
 
 **Left (follow-ups, not started):**
 - All 14 remaining failures are two pairs into Mast 224LA through double crossover 225: 228RA→224LA and 230LA→224LA stay at Stop on a clear route. A trace ruled out the SML entries, the twin's turnout states and #1457; the B-mast pairs over the same blocks pass. Lead: the facing blocks of the two A masts share another block's sensor (Track 227-231 uses BS Switch 231, Track 229-233 uses BS Switch 233). Next step: a read-only probe in the twin logging `isActive`, the SML check state, 224LA's aspect and the minimum path speed for both pairs and their B twins.
-- Small layouts with known answers for the twin: [layout fixtures](layout-fixtures.md), Phase 2 (proposed).
+- Small layouts with known answers for the twin: [layout fixtures](../../../../wiki/projects/layout-fixtures.md), Phase 2 (proposed).
 - Done: the sensor reply check in `DeviceSetter.sensor`, and `all_block_sensors` in `run_twin.py` for both `scenarios.py` and `train.py` (named in #1450). Not yet checked on a GUI twin run.
 
 ## C. AnyRail plan to a working JMRI panel, for any modeler
 
 **Where the plugin stands.** `schematic-maps` 0.1.55 draws 37 of AnyRail's 38 example plans with no hints, and writes a Layout Editor panel and a CATS desk from the same solve. HART as one band draws in 57 s.
 
-**Do we need to fix the last example?** Not first. D6 (Jeff Partridge's "Heavy Rail") has 1,105 switches, about seven times the next largest sample, and timed out at 900 s. Few home layouts come near that. Give it a clean message and a split by section or level (the reader already takes a section filter and height ranges), so it draws as several sheets. Making the solver itself scale to 1,000 switches is open-ended research; park it. Benchmarks cut from the existing exports, and twin fixtures after the tables stage: [layout fixtures](layout-fixtures.md) (proposed, 2026-11-29).
+**Do we need to fix the last example?** Not first. D6 (Jeff Partridge's "Heavy Rail") has 1,105 switches, about seven times the next largest sample, and timed out at 900 s. Few home layouts come near that. Give it a clean message and a split by section or level (the reader already takes a section filter and height ranges), so it draws as several sheets. Making the solver itself scale to 1,000 switches is open-ended research; park it. Benchmarks cut from the existing exports, and twin fixtures after the tables stage: [layout fixtures](../../../../wiki/projects/layout-fixtures.md) (proposed, 2026-11-29).
 
 **What is missing for "any modeler gets a working panel":**
 1. **The tables.** The plugin writes the panel but not the tables a panel needs to run: turnouts, blocks, occupancy sensors and masts. HART gets these from its own pipeline. A generic `schematic tables` command would write internal turnouts and sensors, one block per track section, and optional masts at the ends of each control point, then leave SML to JMRI's discovery. 1–2 weeks with tests against HART's own output.
@@ -174,7 +174,7 @@ Before buying hardware, check the FCC Part 95 rules for connecting a computer to
 
 **The idea (owner, 2026-11-28):** speed-match the rest of the fleet, and give every locomotive a card on the website: its speed curve by throttle step, the decoder CVs changed, which units it can run with as a pair (MU), and when it was last matched. The roster then shows which locos need attention.
 
-**What we have:** the speed-matching tools and runbook ([speed matching](speedmatching.md)), the 2121 and 2738 profiles, and their page [`www/ai/speed-runs.html`](../../www/ai/speed-runs.html), which is the model for each card. Since the ADR-025 amendment (2026-11-28) a run may line its own route through JMRI once its tools are built, so the owner only places the loco.
+**What we have:** the speed-matching tools and runbook ([speed matching](../../../../wiki/projects/speedmatching.md)), the 2121 and 2738 profiles, and their page [`www/ai/speed-runs.html`](../../../../www/ai/speed-runs.html), which is the model for each card. Since the ADR-025 amendment (2026-11-28) a run may line its own route through JMRI once its tools are built, so the owner only places the loco.
 
 **Steps:**
 1. Teach the speed-matching jobs to line their own route under the ADR-025 conditions, with a test for each.

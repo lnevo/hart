@@ -1,7 +1,7 @@
 # Watches JMRI/JMRI pull request #16004 (the MQTT startup race fix) and issue #16003 without a Claude session:
 # tools/ci/watch_jmri_pr.sh comments on a tracking issue here, mentioning the owner, only when something changed.
 # Replaced the cloud scheduled task of 2026-11-24. Delete this file when the topic closes
-# (wiki/projects/mqtt-race-upstream-handoff.md).
+# (archive/history/wiki/projects/mqtt-race-upstream-handoff.md).
 name: watch-jmri-pr
 on:
   schedule:

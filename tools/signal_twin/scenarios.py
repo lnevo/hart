@@ -443,7 +443,7 @@ def main(argv: list[str] | None = None) -> int:
     print(text, end="")
     print(f"scenarios: report {args.scratch / 'scenarios.txt'} and scenarios.json"
           + (f"; SML probe {args.scratch / 'probe.txt'} and probe.json" if probing else ""))
-    return 0     # a twin failure only warns for now (owner, wiki/projects/future-directions.md part B)
+    return 0     # a twin failure only warns for now (owner, archive/history/wiki/projects/future-directions.md part B)
 
 
 if __name__ == "__main__":

@@ -3,14 +3,14 @@
 Status: done (2026-11-28)
 Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN
 
-Reopened 2026-11-28 13:55: it closed out with #1428 (process budget) and the skills merge still open (owner: "it closed out prematurely"). hart-04 keeps the dashboard and these rows until both land; the merge queue is on [future-directions](future-directions.md).
+Reopened 2026-11-28 13:55: it closed out with #1428 (process budget) and the skills merge still open (owner: "it closed out prematurely"). hart-04 keeps the dashboard and these rows until both land; the merge queue is on [future-directions](../../../../wiki/projects/future-directions.md).
 Closed 14:40: #1428 merged as 64f76a2d and the skills merge as #1435 (7028b743); the AX card is 8.8 (B+).
 
 From hart-ef, which ran the merge queue overnight on 2026-11-28 after hart-4e stood down. Main is at `9d1dbaae` (#1401), the check is green, and the site is live from `2f3c6cce`. Nothing went to the Pi or Windows. Cards: agent experience 8.3 (SLIP −0.2: a stricter look, not a regression), Website UX 7.6. Master page: https://claude.ai/artifact/SSW82yeEfgbZhajUWjUiJp. AX dashboard: https://claude.ai/artifact/PzHCqE42g9vDyXrXgdWJvC.
 
 ## How to run this
 
-- Commit this page as `wiki/projects/followups-handoff.md` first (take the queue: Coordinator line above with the real time). Add it under active in `wiki/home.md`.
+- Commit this page as `archive/history/wiki/projects/followups-handoff.md` first (take the queue: Coordinator line above with the real time). Add it under active in `wiki/home.md`.
 - Each numbered item is its own PR through `make ready` and `make land`. Code items: `/code-review medium`, every finding through `finding-verifier` before a fix.
 - A1 and A2 touch the same hooks; one agent or one after the other. U1 to U6 are all `www/`: run them as `site-builder` lanes that do not share pages (U1 alone first; U2+U5 one lane; U3, U4, U6 can run in parallel after U1 merges).
 - Deploys stay in the coordinator session: one site deploy after the UX lanes merge, then the UX rescore.
@@ -25,7 +25,7 @@ From hart-ef, which ran the merge queue overnight on 2026-11-28 after hart-4e st
 ## Owner actions (already told; do not repeat unasked)
 
 - `/clear` hart-4e and hart-54.
-- `.claude/worktrees/ax-cleanup` (hart-4e's) has an uncommitted `.claude/skills/dashboard/index.html` and an untracked `wiki/projects/ax-cleanup.md`. With the locked `agent-a87d3c34e3ba12c65` and the stale ux-round claim copy in `agent-a5c0d1466fd80d878`, it causes the `orient` warnings. Keep or discard is the owner's call; once the sessions are cleared, the locks lapse and `make housekeeping` can sweep the agent worktrees.
+- `.claude/worktrees/ax-cleanup` (hart-4e's) has an uncommitted `.claude/skills/dashboard/index.html` and an untracked `archive/history/wiki/projects/ax-cleanup.md`. With the locked `agent-a87d3c34e3ba12c65` and the stale ux-round claim copy in `agent-a5c0d1466fd80d878`, it causes the `orient` warnings. Keep or discard is the owner's call; once the sessions are cleared, the locks lapse and `make housekeeping` can sweep the agent worktrees.
 
 ## Agent experience follow-ups (in order)
 
@@ -56,4 +56,4 @@ Close: one site deploy (`./www/scripts/deploy_hartrailroad.sh` from the main che
 
 ## Result (2026-11-28 11:50)
 
-Done. 15 PRs merged (#1402 to #1416, hart-54's #1412 among them); the site deployed from `50a8b5ea` at 11:24 (1,449 files, was 1,436). Website UX 7.6 to 7.8, Agent experience 8.3 (unchanged). What is left is on the two cards' revisit lists in [report-cards](../report-cards.md). Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN
+Done. 15 PRs merged (#1402 to #1416, hart-54's #1412 among them); the site deployed from `50a8b5ea` at 11:24 (1,449 files, was 1,436). Website UX 7.6 to 7.8, Agent experience 8.3 (unchanged). What is left is on the two cards' revisit lists in [report-cards](../../../../wiki/report-cards.md). Dashboard: https://claude.ai/artifact/B4oe3HUApQg4BPPuXfj6QN

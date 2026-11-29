@@ -6,7 +6,7 @@ or reporter kept by a hardware manager (MQTT ``M2S``/``M2T``, OpenLCB ``MT`` and
 is not the internal one) moves into the internal manager of its kind under the name ``I<type>:TWIN:<old name>``, and
 every attribute or text that names the old system name as a whole word is rewritten to the new one. User names stay,
 so the masts, SML, LogixNG and panels that refer to devices by user name need nothing. The copy is a generated file
-for a scratch folder; the tables master is never changed (``wiki/projects/future-directions.md``, part B).
+for a scratch folder; the tables master is never changed (``archive/history/wiki/projects/future-directions.md``, part B).
 
 ``check_twin_tables`` is the safety check the runner calls before JMRI starts: no hardware manager, every system name
 internal, and no word left that looks like a hardware system name.

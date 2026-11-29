@@ -3,7 +3,7 @@
 Status: done (2026-11-28)
 Dashboard: https://claude.ai/artifact/NZ8CuEbwCs7VmhGmfLxodA
 
-Fixes from the first Website UX card ([report-cards](../report-cards.md#website-ux), 6.8 of 10 on 2026-11-28). The owner asked for the round on 2026-11-28; the rescore after the deploy closes it.
+Fixes from the first Website UX card ([report-cards](../../../../wiki/report-cards.md#website-ux), 6.8 of 10 on 2026-11-28). The owner asked for the round on 2026-11-28; the rescore after the deploy closes it.
 
 ## Owner's choices (2026-11-28)
 
@@ -25,7 +25,7 @@ Fixes from the first Website UX card ([report-cards](../report-cards.md#website-
 
 ## Result (2026-11-28)
 
-All five lanes merged: UX-L3 #1380, UX-L4 #1384, UX-L5 #1387, UX-L2 #1381, UX-L1 #1385; the round page was #1378. hart-4e deployed the site from `5c392d9f`. The rescore put the Website UX card at 7.3 (6.8 before); what is left is listed on the [card](../report-cards.md#website-ux).
+All five lanes merged: UX-L3 #1380, UX-L4 #1384, UX-L5 #1387, UX-L2 #1381, UX-L1 #1385; the round page was #1378. hart-4e deployed the site from `5c392d9f`. The rescore put the Website UX card at 7.3 (6.8 before); what is left is listed on the [card](../../../../wiki/report-cards.md#website-ux).
 
 ## Part 2 (2026-11-28)
 

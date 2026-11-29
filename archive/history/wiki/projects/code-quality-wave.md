@@ -279,7 +279,7 @@ Owner rulings during the wave: parked code leaves the report card (listed, not g
 
 ### Result
 
-Final report card (https://claude.ai/artifact/2feCxg41LpAFfoP3e6Z8nE, "After wave 6 (final)"; kept with the project and data cards on [report cards](../report-cards.md)): the line-weighted average reaches 3.301, B+, over 534 source files and 123,997 lines, with parked code left out of every column. The margin over B+ is small: 117 grade-point-lines.
+Final report card (https://claude.ai/artifact/2feCxg41LpAFfoP3e6Z8nE, "After wave 6 (final)"; kept with the project and data cards on [report cards](../../../../wiki/report-cards.md)): the line-weighted average reaches 3.301, B+, over 534 source files and 123,997 lines, with parked code left out of every column. The margin over B+ is small: 117 grade-point-lines.
 
 | | Start | Wave 1 | Wave 2 | Wave 3 (corrected) | Wave 4 | Wave 5 | Wave 6 |
 |---|---|---|---|---|---|---|---|
@@ -294,8 +294,8 @@ Two files are at C+: `tools/schematic/le_names.py` (it cuts functions out of `si
 
 ### Left after the waves
 
-The [loose-ends round](wave-loose-ends.md) (2026-11-27) closed this list; what it left is under "Left after the loose ends" there.
+The [loose-ends round](../../../../wiki/projects/wave-loose-ends.md) (2026-11-27) closed this list; what it left is under "Left after the loose ends" there.
 
-- Done in the loose-ends round: the eight live table moves (#1350, #1348, #1352), the waybill master (#1349), the Windows Jython list, panel counts on use and `ship_mac.sh` (#1347), `levels_page` and `freeze_wiring` errors (#1342, #1346), `cell_of`, `le_tables`, `render_le_layout` flags and `staging_device_map.load()` (#1341), `build_exam_answers.js` without `Function()` (#1339, #1356), the 1949 run's `arriveTTO` and the run-file style (#1344), `fleet.js` on `photo-viewer.js` and `www/README.md` (#1342), one `_log_once` and `le_names.py` without `exec()` (#1343), `jmri_additions_page.py` `from e` (#1342), source-text tests and dated test notes (#1346), the WiThrottle client (found: this Mac's netmon.py cron; [not-pending](../not-pending.md)).
+- Done in the loose-ends round: the eight live table moves (#1350, #1348, #1352), the waybill master (#1349), the Windows Jython list, panel counts on use and `ship_mac.sh` (#1347), `levels_page` and `freeze_wiring` errors (#1342, #1346), `cell_of`, `le_tables`, `render_le_layout` flags and `staging_device_map.load()` (#1341), `build_exam_answers.js` without `Function()` (#1339, #1356), the 1949 run's `arriveTTO` and the run-file style (#1344), `fleet.js` on `photo-viewer.js` and `www/README.md` (#1342), one `_log_once` and `le_names.py` without `exec()` (#1343), `jmri_additions_page.py` `from e` (#1342), source-text tests and dated test notes (#1346), the WiThrottle client (found: this Mac's netmon.py cron; [not-pending](../../../../wiki/not-pending.md)).
 - Kept as they are: the mimic's "waiting" state (by design); `unit-portal` declares all of `www/` (node and bash reads untraced, LE-L7); the parked `occupancy_lamps_display_only.py` (parked); `play/answers.html` keeps the site card (owner); the `run-modern.js` warrant copy scene (owner, LE-L4).
 - Still open: `PUBLICATION` in `rebuild_crew_instructions` is read at import; ruff TRY003 notes on the #1324 errors (ruff stays on F rules).

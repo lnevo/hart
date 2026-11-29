@@ -3,7 +3,7 @@
 Status: done (2026-11-27)
 Dashboard: https://claude.ai/artifact/DiMs49NdBzpTiH9Bq1FiSe
 
-The owner asked on 2026-11-27 to finish the "Left after the loose ends" list in [wave-loose-ends.md](wave-loose-ends.md). The changed files are regraded at the end, and the [report card](https://claude.ai/artifact/2feCxg41LpAFfoP3e6Z8nE) is republished only if the average rises above 3.297 (owner).
+The owner asked on 2026-11-27 to finish the "Left after the loose ends" list in [wave-loose-ends.md](../../../../wiki/projects/wave-loose-ends.md). The changed files are regraded at the end, and the [report card](https://claude.ai/artifact/2feCxg41LpAFfoP3e6Z8nE) is republished only if the average rises above 3.297 (owner).
 
 ## Lanes
 
@@ -17,7 +17,7 @@ The owner asked on 2026-11-27 to finish the "Left after the loose ends" list in 
 
 ## How to run this
 
-- The merge rules of [ADR-042](../decisions/ADR-042-strict-off-main-push-run-watched.md): merge `main` into a PR only on a conflict or a stale check, locally for files with merge drivers; watch main's push run after each merge; nothing deploys while main is red.
+- The merge rules of [ADR-042](../../../../wiki/decisions/ADR-042-strict-off-main-push-run-watched.md): merge `main` into a PR only on a conflict or a stale check, locally for files with merge drivers; watch main's push run after each merge; nothing deploys while main is red.
 - Each lane passes the handoff skill's gates: one full `make remote` per PR, a review, every finding through `finding-verifier`.
 - At most 4 lanes at once beside the other sessions.
 
