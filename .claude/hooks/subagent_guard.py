@@ -39,6 +39,7 @@ characters. Any other expansion (a variable from the environment or an earlier
 call, `$(...)`, a backtick, `${NAME:-x}`, `$1`, `$_`, a `$'...'` with a backslash escape) is unresolved: it blocks
 the command when it stands in the program word or in a command the guard reads the arguments of
 (EXPANSION_GUARDED, the interpreters and the blocked programs). Quoted `'$x'` and escaped `\\$x` are plain text.
+In a line that names IFS anywhere (it may change how a value splits) every unquoted expansion is unresolved.
 
 `git -c key=value` and `--config-env` pass only with a key in GIT_SAFE_KEY; any other key may name a program to
 run or a file to read. A line that sets one of GIT_RUNNING_ENV (in front of a command, alone or by export) and runs
@@ -350,7 +351,8 @@ def take_assignments(cmd: SimpleCommand, variables: dict[str, str], allowed: set
             variables.pop(name, None)
 
 
-def expand_word(word: str, variables: dict[str, str], split: bool = True) -> tuple[list[str], list[str]]:
+def expand_word(word: str, variables: dict[str, str], split: bool = True, ifs: bool = False
+                ) -> tuple[list[str], list[str]]:
     """A marked word with the `variables` put in: (the words it gives, unmarked; the expansions left unresolved).
     The value of an unquoted expansion is split at spaces, as the shell does; the text around it is not."""
     unresolved: list[str] = []
@@ -363,7 +365,7 @@ def expand_word(word: str, variables: dict[str, str], split: bool = True) -> tup
     last = 0
     for match in EXPANSION.finditer(word):
         name = match["name"] or match["brace"]
-        if name is not None and NAME.fullmatch(name) and name in variables:
+        if name is not None and NAME.fullmatch(name) and name in variables and not (ifs and match["sigil"] == "$"):
             pieces += [(word[last:match.start()], False), (variables[name], split and match["sigil"] == "$")]
         else:
             unresolved.append(match[0].translate(shell_parse.UNMARK))
@@ -390,13 +392,13 @@ def expand_word(word: str, variables: dict[str, str], split: bool = True) -> tup
     return words, unresolved
 
 
-def expanded(cmd: SimpleCommand, variables: dict[str, str]) -> tuple[SimpleCommand, str]:
+def expanded(cmd: SimpleCommand, variables: dict[str, str], ifs: bool = False) -> tuple[SimpleCommand, str]:
     """The command with the line's variables put in, and '' or why it is blocked: an unresolved expansion in its
     program word, or in a command whose arguments the guard reads."""
     words: list[str] = []
     unresolved: list[str] = []
     for i, word in enumerate(cmd.words):
-        got, left = expand_word(word, variables)
+        got, left = expand_word(word, variables, ifs=ifs)
         if left and i == 0:
             marks = shell_parse.QUOTED_DOLLAR + shell_parse.ANSI_C
             if "/" not in word or re.search(r"[$`()" + marks + "]", word.rsplit("/", 1)[1]):
@@ -483,6 +485,7 @@ def problem(command: str) -> str:
     except shell_parse.TooDeep:
         return "nested shells"
     allowed = settable(command, parsed)
+    ifs = "IFS" in command or any("IFS" in w for c in parsed for w in (*c.words, *c.assigned))     # export I""FS=x
     variables: dict[str, str] = {}
     runs_git, git_env = "", ""
     for marked in parsed:
@@ -490,7 +493,7 @@ def problem(command: str) -> str:
         if not each:
             return f"too many loop combinations: the guard cannot resolve over {MAX_COMBINATIONS}; split the loop"
         for scope in each:
-            cmd, found = expanded(marked, scope)
+            cmd, found = expanded(marked, scope, ifs)
             found = found or check_command(cmd)
             if found:
                 return found

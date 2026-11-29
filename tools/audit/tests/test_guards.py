@@ -530,6 +530,17 @@ class SubagentGuard(unittest.TestCase):
         self.assertIn("too many loop combinations", done.stderr)
         self.assertEqual(guard.block_rule(done.stderr), "unresolved expansion")
 
+    def test_a_line_that_names_ifs_leaves_unquoted_expansions_unresolved(self) -> None:
+        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_ifs")
+        for command in ("IFS=x; for v in pushxorigin; do git $v; done", "for v in pushxorigin; do IFS=x; git $v; done",
+                        "IFS=@; for v in push@origin; do git $v; done", "IFS=x; V=pushxorigin; git $V",
+                        "V=pushxorigin; IFS=x git $V", "V=pushxorigin; export I\"\"FS=x; git $V",
+                        "V=pushxorigin; bash -c 'IFS=x'; git $V"):
+            with self.subTest(command=command):
+                self.assertIn("cannot resolve", guard.problem(command))
+        self.assertEqual(guard.problem('IFS=x; for v in a b; do python3 tools/ops/pipeline_query.py node "$v"; done'), "")
+        self.assertEqual(guard.problem('IFS=x; V=log; git "$V" -1'), "")
+
     def test_assignments_after_and_and_stay_unresolved(self) -> None:
         guard = load(SUBAGENT_GUARD, "hart_subagent_guard_and")
         for command in ("cd /tmp; F=log; git $F -1", "F=log && git $F -1"):
