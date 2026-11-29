@@ -28,4 +28,4 @@ The command counts the open waybills of `GET /car-orders` per shipment code on t
 
 ## The retired spot deck
 
-`generate_waybill_cards.py`, `waybill_data.py`, `waybill_deck.py` and the rule CSVs (`data/waybill_loads.csv`, `waybill_parties.csv`, `waybill_empty_returns.csv`) stay in place while `generate_operator_sheet.py` reads its spot groups and commodities through them. They move to `archive/` once lane R4 points the operator sheet at the STS-shaped masters. Nothing runs the deck any more.
+The deck's scripts (`generate_waybill_cards.py`, `waybill_data.py`, `waybill_deck.py`, `waybill_sheet.py`, the card template `card_template_waybill.py` and `hartlib.waybills`), their tests and goldens are in [`archive/code/waybill-wb001/`](../../archive/code/waybill-wb001/). The rule CSVs (`waybill_loads.csv`, `waybill_parties.csv`, `waybill_empty_returns.csv`) with their sidecars and the last deck `HART_Spot_Waybills.docx` are in [`archive/data/waybill-wb001/`](../../archive/data/waybill-wb001/). Nothing runs the deck.

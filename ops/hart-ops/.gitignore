@@ -9,7 +9,6 @@ __pycache__/
 card_pipeline/output/*
 !card_pipeline/output/README.md
 !card_pipeline/output/HART_Equipment_Card_Template.docx
-!card_pipeline/output/HART_Spot_Waybills.docx
 *.log
 
 # Large local photo trees (not in git)

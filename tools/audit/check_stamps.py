@@ -116,7 +116,7 @@ EVERYTHING = ("**/*",)
 UNIT_HART_OPS_DATA = ("HART_MergedCarRoster.xml", "HART_Spot_Waybills.csv", "OperationsCarRoster.xml",
                       "OperationsEngineRoster.xml", "crew.json", "image_metadata.csv", "industries.csv",
                       "industry_history.csv", "industry_notes.csv", "loco_models.csv", "roads.csv", "spot_assignments.csv",
-                      "spot_usages.csv", "waybill_empty_returns.csv", "waybill_loads.csv", "waybill_parties.csv")
+                      "spot_usages.csv")
 
 # job-name prefix -> patterns (tools/check.sh is always added): what a CHECK_AUDIT run saw each unit job read
 # (`check_stamps.py audit-report DIR`), widened to whole folders. Other manifest jobs fall back to MANIFEST_CHECK.
@@ -190,9 +190,8 @@ SIDECAR_MASTERS = ("docs/data/prototype_tracks.csv",
                    "ops/hart-ops/data/spot_assignments.csv", "ops/hart-ops/data/spot_usages.csv",
                    "ops/hart-ops/data/sts_jobs.csv", "ops/hart-ops/data/sts_locations.csv",
                    "ops/hart-ops/data/sts_shipments.csv", "ops/hart-ops/data/sts_stations.csv",
-                   "ops/hart-ops/data/trains.csv", "ops/hart-ops/data/waybill_empty_returns.csv",
-                   "ops/hart-ops/data/waybill_loads.csv", "ops/hart-ops/data/waybill_parties.csv",
-                   "www/scripts/archive_catalogue.csv", "www/scripts/layout_docs_labels.csv")
+                   "ops/hart-ops/data/trains.csv", "www/scripts/archive_catalogue.csv",
+                   "www/scripts/layout_docs_labels.csv")
 ENTITY_MASTERS = ("docs/data/entities.csv", "docs/data/prototype_tracks.csv",
                   "docs/wiring/lcos/lcos_signal_logic.csv",
                   "docs/wiring/lcos/lcos_signal_plan_notes.csv", "ops/hart-ops/data/HART_Spot_Waybills.csv",
@@ -202,9 +201,8 @@ ENTITY_MASTERS = ("docs/data/entities.csv", "docs/data/prototype_tracks.csv",
                   "ops/hart-ops/data/spot_assignments.csv", "ops/hart-ops/data/spot_usages.csv",
                   "ops/hart-ops/data/sts_jobs.csv", "ops/hart-ops/data/sts_locations.csv",
                   "ops/hart-ops/data/sts_shipments.csv", "ops/hart-ops/data/sts_stations.csv",
-                  "ops/hart-ops/data/trains.csv", "ops/hart-ops/data/waybill_empty_returns.csv",
-                  "ops/hart-ops/data/waybill_loads.csv", "ops/hart-ops/data/waybill_parties.csv",
-                  "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv", "www/scripts/archive_catalogue.csv")
+                  "ops/hart-ops/data/trains.csv", "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
+                  "www/scripts/archive_catalogue.csv")
 
 # "kind test" (the test file, before any ".Class") -> patterns added to its kind's: the files that read the site.
 EXTRA: dict[str, tuple[str, ...]] = {

@@ -66,7 +66,6 @@ def require_sticker_sheet() -> Path:
         )
     return STICKER_SHEET
 EQUIPMENT_TEMPLATE = OUTPUT_DIR / "HART_Equipment_Card_Template.docx"
-SPOT_WAYBILLS = OUTPUT_DIR / "HART_Spot_Waybills.docx"
 ALL_CAR_CARDS = OUTPUT_DIR / "HART_All_Car_Cards.docx"
 
 PRINT_ARCHIVE = HART_OPS_ROOT.parents[1] / "docs/ops" / "print"

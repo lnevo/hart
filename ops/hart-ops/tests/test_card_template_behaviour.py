@@ -1,8 +1,7 @@
 """Behaviour tests for card_pipeline/generate_card_template.py.
 
-Other scripts (generate_single_card, generate_all_cards, generate_cc_waybill_labels,
-generate_waybill_cards) call build_card, build_waybill_card, build_cc_waybill_label,
-keep_sticker_grid, strip_grid_guides, add_document_tail, insert_before_sect,
+Other scripts (generate_single_card, generate_all_cards, generate_cc_waybill_labels) call build_card,
+build_cc_waybill_label, keep_sticker_grid, strip_grid_guides, add_document_tail, insert_before_sect,
 ensure_sect_pr_last, CARD_SLOTS, STICKER_SHEET and require_sticker_sheet; those are covered here.
 
 The sticker sheet and the logo/icons are Apostrophe's or private files, so tests use a
@@ -29,7 +28,6 @@ import card_template_docx as ctd  # noqa: E402
 import card_template_layout as ctl  # noqa: E402
 import card_template_sheet as cts  # noqa: E402
 import card_template_cc_label as ctcc  # noqa: E402
-import card_template_waybill as ctw  # noqa: E402
 import generate_card_template as gct  # noqa: E402
 from golden_support import check_golden, docx_summary  # noqa: E402
 
@@ -90,35 +88,6 @@ class GoldenCards(unittest.TestCase):
         self.snapshot("card_equipment_blank.txt", gct.build_card,
                       advance_record=False, idx=2, record=record)
 
-    def test_waybill_inbound_loaded(self):
-        record = {"Industry": "Test Industry A", "Flow": "IN", "Commodity": "Coal", "Spots": "1-2",
-                  "CarType": "Hopper", "LoadSummary": "Coal", "RouteFrom": "Test Mine (Town, PA)",
-                  "RouteChain": "CSX"}
-        self.snapshot("card_waybill_in_loaded.txt", gct.build_waybill_card, idx=4, record=record)
-
-    def test_waybill_outbound_loaded(self):
-        record = {"Industry": "Test Industry A", "Flow": "OUT", "Commodity": "Plastic Resins",
-                  "Spots": "5", "CarType": "Covered Hopper", "RouteTo": "Test Plant (Town, OH)",
-                  "RouteChain": "POHC"}
-        self.snapshot("card_waybill_out_loaded.txt", gct.build_waybill_card, idx=5, record=record)
-
-    def test_waybill_interchange(self):
-        record = {"Industry": "INTERCHANGE", "CardKind": "interchange", "Flow": "IN",
-                  "Commodity": "Lumber", "Spots": "—", "CarType": "Flatcar",
-                  "RouteFrom": "Test Mill (Town, ME)", "RouteTo": "Test Yard (City, NJ)",
-                  "RouteChain": "CSX", "LoadSummary": "Lumber"}
-        self.snapshot("card_waybill_interchange.txt", gct.build_waybill_card, idx=6, record=record)
-
-    def test_waybill_inbound_empty(self):
-        record = {"Industry": "Test Industry B", "CardKind": "inbound_empty", "Flow": "IN",
-                  "Commodity": "EMPTY", "Spots": "3", "CarType": "Tank Car", "RouteChain": "POHC"}
-        self.snapshot("card_waybill_in_empty.txt", gct.build_waybill_card, idx=7, record=record)
-
-    def test_waybill_outbound_empty(self):
-        record = {"Industry": "Test Industry B", "CardKind": "outbound_empty", "Flow": "OUT",
-                  "Commodity": "EMPTY", "RouteTo": "Test Yard", "RouteChain": "CSX"}
-        self.snapshot("card_waybill_out_empty.txt", gct.build_waybill_card, idx=8, record=record)
-
     def test_cc_waybill_freight(self):
         record = {"BillKind": "freight", "Color": "Red", "ToLocation": "Test Dock",
                   "Station": "Test Station, Chemical Unload", "Track": "Track 4", "Spot": "2",
@@ -157,13 +126,6 @@ class TextHelpers(unittest.TestCase):
 
     def test_split_on_commas_survives_an_unbalanced_close_paren(self):
         self.assertEqual(ctd.split_on_commas("a), b"), ["a)", "b"])
-
-    def test_via_interchange_label(self):
-        self.assertEqual(ctw._via_interchange_label("CSX"), "Via CSX Interchange")
-        self.assertEqual(ctw._via_interchange_label("POHC Interchange"), "Via POHC Interchange")
-        self.assertEqual(ctw._via_interchange_label("via NS"), "via NS")
-        self.assertEqual(ctw._via_interchange_label("  "), "")
-        self.assertEqual(ctw._via_interchange_label(None), "")
 
     def test_write_label_lines_blank_gives_dash_and_many_lines_give_breaks(self):
         doc = Document()

@@ -1,5 +1,5 @@
 """Behaviour tests for the shared OOXML helpers (publications/hart_ooxml.py), the master's destination colours
-(crew_master.swatches) where the cards and publications read them, hart_pub_helpers and the waybill work lines."""
+(crew_master.swatches) where the cards and publications read them, and hart_pub_helpers."""
 from __future__ import annotations
 
 import importlib
@@ -19,7 +19,6 @@ from docx.shared import Inches  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import card_template_cc_label as ctcc  # noqa: E402
-import card_template_waybill as ctw  # noqa: E402
 import crew_master  # noqa: E402
 import hart_ooxml  # noqa: E402
 import hart_pub_helpers as hph  # noqa: E402
@@ -163,30 +162,6 @@ class PubHelpers(unittest.TestCase):
         with mock.patch.object(crew_master, "color_key", lambda m: groups):
             with self.assertRaisesRegex(hph.ColorKeyError, "2 interchange colours and 1 island"):
                 hph.add_abridged_color_key(Document())
-
-
-class WorkLines(unittest.TestCase):
-    def lines(self, **kw):
-        base = dict(commodity="Cement", route_from="", route_to="", route_chain="", flow="IN",
-                    is_interchange=False, is_outbound_empty=False, is_inbound_empty=False)
-        return ctw._work_lines(**{**base, **kw})
-
-    def test_outbound_empty_returns_to_its_yard_then_via(self):
-        out = self.lines(is_outbound_empty=True, route_to="Scully Yard", route_chain="CSX")
-        self.assertEqual([(w.kind, w.text) for w in out],
-                         [("line", "Return to Scully Yard"), ("gap", ""), ("line", "Via CSX Interchange")])
-
-    def test_outbound_empty_without_a_yard_returns_to_interchange(self):
-        self.assertEqual(self.lines(is_outbound_empty=True)[0].text, "Return to Interchange")
-
-    def test_inbound_empty_is_an_empty_load(self):
-        out = self.lines(is_inbound_empty=True)
-        self.assertEqual(out, [ctw.WorkLine("load", ctw.EMPTY, ctw.LOAD_SIZE_EMPTY, True, ctw.VALUE_CLR)])
-
-    def test_long_route_takes_the_small_size(self):
-        out = self.lines(route_from="X" * 37)
-        self.assertEqual(out[2].size, ctw.ROUTE_SIZE_LONG)
-        self.assertEqual(self.lines(route_from="Short")[2].size, ctw.ROUTE_SIZE)
 
 
 if __name__ == "__main__":

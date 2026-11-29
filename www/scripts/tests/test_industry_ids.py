@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "ops" / "hart-ops" / "data"
-INTERCHANGE_HEADER = "INTERCHANGE"  # waybill_data.INTERCHANGE_HEADER: the card header of the through cards
+INTERCHANGE_HEADER = "INTERCHANGE"  # the industry cell of the interchange rows of HART_Spot_Waybills.csv
 
 def _rows(path: Path) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as f:
@@ -21,7 +21,7 @@ def _rows(path: Path) -> list[dict[str, str]]:
 
 
 def _spots(label: str) -> set[int]:
-    """1-3,5 -> {1, 2, 3, 5}; the same ranges waybill_deck._spots_from_label reads."""
+    """1-3,5 -> {1, 2, 3, 5}; the ranges the spots column of HART_Spot_Waybills.csv holds."""
     out: set[int] = set()
     for part in re.split(r"[,\s]+", label.strip()):
         if "-" in part:

@@ -18,4 +18,5 @@ Scripts and tools that were taken out of use. Nothing here runs, and the paths i
 | `speedmatching/` | Speed-match and profile scripts, from `docs/jmri/speedmatching/` |
 | `status-split/` | The one-time STATUS.md to `wiki/status/` split (ADR-038) and its test, from `tools/ops/` |
 | `tables-scripts/` | Two old tables.xml scripts |
+| `waybill-wb001/` | The HART-WB-001 spot waybill deck: `generate_waybill_cards.py`, `waybill_data.py`, `waybill_deck.py`, `waybill_sheet.py`, the card template `card_template_waybill.py`, `hartlib.waybills` (as `hartlib_waybills.py`), their tests and goldens, from `ops/hart-ops/card_pipeline/`, `ops/hart-ops/tests/` and `tools/hartlib/`; retired by data review ruling 4 (2026-11-28) |
 | `wiring-refresh/` | The wiring workbook refresh scripts, from `tools/wiring/` |
