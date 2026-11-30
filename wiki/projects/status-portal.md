@@ -19,7 +19,3 @@ Decision: [ADR-040, 2026-11-30 amendment](../decisions/ADR-040-site-deploys-reco
 ## Done when
 
 - `/status/work/` shows this project, finished, with its own timeline from the first event (2026-11-30 11:59) to the first upload (owner, 2026-11-30). Its events are logged from the start in `~/.cache/hart/events/`; the first four are backfilled from file times and marked `backfill`.
-
-## Left for later
-
-- `report_cards_page.py build` and `.claude/skills/dashboard/report-cards.html` built the retired master page; remove them once nobody needs a claude.ai copy.

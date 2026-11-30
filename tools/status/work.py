@@ -98,14 +98,18 @@ def wiki_pages(run: Run = subprocess.run) -> dict[str, str]:
 # ---- GitHub ----
 
 def pull_requests(run: Run = subprocess.run) -> Optional[list[dict[str, Any]]]:
-    """Open and recent PRs, newest first; None when gh fails (the page then says GitHub was not read)."""
+    """Open and recent PRs, newest first; None when gh fails (the page then says GitHub was not read, and the
+    reason goes to stderr, which cron keeps in its log)."""
     try:
         out = run(["gh", "pr", "list", "--repo", "lnevo/hart", "--state", "all", "--limit", "100", "--json", PR_FIELDS],
                   capture_output=True, text=True, check=True, timeout=60, cwd=str(REPO)).stdout
         prs = json.loads(out)
         return prs if isinstance(prs, list) else None
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
+    except subprocess.CalledProcessError as e:
+        print(f"work: gh pr list exit {e.returncode}: {(e.stderr or '').strip()[:300]}", file=sys.stderr)
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        print(f"work: gh pr list failed: {e}", file=sys.stderr)
+    return None
 
 
 def local(ts: Optional[str]) -> str:

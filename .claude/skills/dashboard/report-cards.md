@@ -18,7 +18,6 @@ A score is a judgment resting on measurements; never raise or keep one without a
 
 - The status portal's Home and Work pages read `scores.json` from origin/main at every build and show each score as a letter with + or -, the number beside it (owner, 2026-11-28). The cutoffs live once, in `report_cards_page.py` (`LETTERS`, `CUTOFFS`), and the build copies them into `cards.json`; the wiki page lists them too.
 - `dashboards` in `scores.json` keeps the claude.ai wave dashboards from before 2026-11-30; the Work page lists them as earlier dashboards. Add none: projects show on the portal from their events.
-- `report_cards_page.py build` and `report-cards.html` built the retired claude.ai master page; `check` and `slippage` are still the tools for a rescore.
 
 ## Update or slippage check
 

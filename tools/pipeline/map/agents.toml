@@ -321,7 +321,7 @@ label = "report_cards_page.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/report_cards_page.py"
-desc = "Dashboard skill (report cards): validates the scores master, prints slippage, and builds the master dashboard's page and JSON from it and copies of the dashboard stores; output goes to a scratch folder and is published, not committed."
+desc = "Dashboard skill (report cards): validates the scores master and prints slippage; holds the letter-grade cutoffs the status portal's build copies into cards.json."
 
 [[node]]
 id = "tools/agent/worktree_setup.py"
