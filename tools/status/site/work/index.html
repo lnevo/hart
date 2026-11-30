@@ -7,70 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../shared/portal.css">
-<style>
-/* Work: projects with their lanes and timelines, PRs, deploys, report cards, host load. Built from logs (ADR-040 amendment of 2026-11-30):
-   tools/status/work.py writes data/work.json, build.py data/cards.json. To add a section: a <section id>, a render
-   function, one line in SECTIONS. */
-header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding-block:20px 14px;border-bottom:1px solid var(--line)}
-header.top p{margin:4px 0 0;color:var(--mute);max-width:80ch}
-nav.jump{display:flex;gap:4px;flex-wrap:wrap}
-nav.jump a{font-family:var(--f-head);font-weight:600;font-size:.98rem;text-decoration:none;color:var(--mute);padding:6px 12px;border:1px solid var(--line);border-radius:4px}
-nav.jump a:hover{color:var(--fg);border-color:var(--accent)}
-main{display:grid;gap:22px;margin-top:22px}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px}
-
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
-.tile{display:grid;gap:4px;align-content:start;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;padding:12px 14px}
-.tile.good{border-left-color:var(--good)} .tile.warn{border-left-color:var(--warn)} .tile.bad{border-left-color:var(--bad)}
-.tile .v{font-family:var(--f-head);font-size:1.9rem;font-weight:700;line-height:1.05}
-.tile .v small{font-size:.95rem;color:var(--mute);font-weight:500;margin-left:4px}
-.tile .sub{font-size:.82rem;color:var(--mute)}
-
-.pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--f-mono);font-size:.72rem;padding:1px 8px;border-radius:10px;border:1px solid var(--line);white-space:nowrap;color:var(--mute)}
-.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-.pill.good{color:var(--good);border-color:var(--good)} .pill.warn{color:var(--warn);border-color:var(--warn)} .pill.bad{color:var(--bad);border-color:var(--bad)} .pill.run{color:var(--blue);border-color:var(--blue)}
-
-.project{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:14px}
-.project:first-of-type{border-top:0;padding-top:0}
-.project .top{display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;align-items:baseline}
-.project .meta{font-size:.85rem;color:var(--mute)}
-.tl{overflow-x:auto}
-.tl svg{display:block;width:100%;min-width:640px;height:auto}
-.tl .lbl{fill:var(--fg);font-family:var(--f-mono);font-size:11.5px}
-.tl .ax{fill:var(--mute);font-family:var(--f-mono);font-size:11px}
-.tl .grid{stroke:var(--line);stroke-width:1}
-.tl .bar{stroke:var(--panel);stroke-width:2}
-.tl .bar.running{fill:var(--blue)} .tl .bar.review,.tl .bar.ci,.tl .bar.remote{fill:var(--blue);opacity:.7}
-.tl .bar.merged,.tl .bar.done{fill:var(--good)} .tl .bar.blocked{fill:var(--warn)} .tl .bar.failed{fill:var(--bad)} .tl .bar.queued{fill:var(--mute)}
-.tl .mk{stroke:var(--panel);stroke-width:2}
-.tl .mk.merge{fill:var(--good)} .tl .mk.deploy{fill:var(--accent)} .tl .mk.note,.tl .mk.project,.tl .mk.claim{fill:var(--mute)} .tl .mk.bad{fill:var(--bad)}
-.tl g.hit:hover .bar,.tl g.hit:hover .mk{stroke:var(--fg)}
-.key{display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem;color:var(--mute)}
-.key i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-
-.tablewrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:.88rem}
-th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--line)}
-th{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:500}
-td.mono,td.num{font-family:var(--f-mono);font-size:.82rem;white-space:nowrap}
-details summary{cursor:pointer;color:var(--mute);font-size:.86rem}
-
-.feed{list-style:none;margin:0;padding:0;max-height:460px;overflow-y:auto}
-.feed li{display:grid;grid-template-columns:7.6rem 5.4rem 1fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:.86rem}
-.feed .t{font-family:var(--f-mono);font-size:.78rem;color:var(--mute)}
-.feed .k{font-family:var(--f-mono);font-size:.74rem;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
-@media (max-width:620px){.feed li{grid-template-columns:1fr}}
-
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
-.card{display:grid;gap:6px;background:var(--panel2);border-radius:6px;padding:12px 14px;scroll-margin-top:16px}
-.card .v{font-family:var(--f-head);font-size:1.8rem;font-weight:700;line-height:1}
-.card .v small{font-size:.9rem;color:var(--mute);font-weight:500;margin-left:4px}
-.card p{margin:0;font-size:.84rem;color:var(--mute)}
-.card svg{width:100%;height:36px}
-.card .spark{fill:none;stroke:var(--blue);stroke-width:2}
-.card .dot{fill:var(--blue);stroke:var(--panel2);stroke-width:2}
-.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
-</style>
+<link rel="stylesheet" href="work.css">
 
 <div class="wrap">
   <nav class="portal" aria-label="Portal" id="portal"></nav>
@@ -126,7 +63,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:.86rem}
     </div>
 
     <section class="panel" id="history">
-      <div class="head"><h2>Earlier dashboards</h2><span class="note">The claude.ai wave dashboards from before this page (retired 2026-11-30, ADR-040 amendment of 2026-11-30).</span></div>
+      <div class="head"><h2>Earlier dashboards</h2><span class="note">The wave dashboards from before this page, rebuilt here from their saved data; the claude.ai originals stopped updating on 2026-11-30.</span></div>
       <div class="tablewrap"><table id="histtable"></table></div>
     </section>
   </main>
@@ -135,15 +72,12 @@ details summary{cursor:pointer;color:var(--mute);font-size:.86rem}
 </div>
 
 <script src="../shared/portal.js"></script>
+<script src="projects.js"></script>
 <script>
 const {$,esc,short,dayLabel,hm,ms,when,f1}=Portal;
 const SCHEMA=1;  // the work.json schema this page reads (tools/status/work.py)
 const REPO=Portal.REPO;
-const prLink=n=>`<a href="${REPO}/pull/${n}"${Portal.out(REPO)}>#${n}</a>`;
-const STATUS={running:'run',review:'run',ci:'run',remote:'run',merged:'good',done:'good',blocked:'warn',failed:'bad',queued:''};
-const pill=s=>`<span class="pill ${STATUS[s]??''}">${esc(s)}</span>`;
-const dur=m=>m<60?`${Math.round(m)} min`:m<48*60?`${(m/60).toFixed(1)} h`:`${Math.round(m/1440)} days`;
-const exitCls=e=>e==null?'':(+e===0?'good':'bad');
+const {prLink,pill,dur,exitCls,timeline,lanesTable}=Work;
 
 function header(D){
   Portal.freshness($('#fresh'),D.built,'Built');
@@ -165,38 +99,6 @@ function tiles(D){
   $('#tiles').innerHTML=T.map(t=>`<div class="tile ${t.cls}"><span class="eyebrow">${t.k}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${t.sub}</span></div>`).join('');
 }
 
-// One project's timeline: a row per lane (bar from its first to its last event, running lanes to now), a top row of marks.
-function timeline(p, nowMs){
-  const evs=p.timeline; if(!evs.length) return '<p class="note">No events logged yet.</p>';
-  const t0=ms(evs[0].at), t1=Math.max(p.status==='running'?nowMs:ms(evs[evs.length-1].at), t0+60e3);
-  const L=150, R=16, W=1000, RH=26, TOP=34, H=TOP+Math.max(1,p.lanes.length)*RH+26, X=t=>L+(t-t0)/(t1-t0)*(W-L-R);
-  let g='';
-  const span=t1-t0, step=[5,15,30,60,180,360,720,1440,2880].map(m=>m*60e3).find(s=>span/s<=8)||span/6;
-  for(let t=Math.ceil(t0/step)*step;t<=t1;t+=step){
-    const d=new Date(t), lab=step>=864e5?`${short(d.toISOString().slice(0,10))}`:`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
-    g+=`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${TOP-6}" y2="${H-20}" stroke-dasharray="2 4"/><text class="ax" x="${X(t)}" y="${H-6}" text-anchor="middle">${lab}</text>`;
-  }
-  // marks: merges, deploys, notes, project start and end
-  evs.filter(e=>['merge','deploy','note','project','land'].includes(e.kind)).forEach(e=>{
-    const x=X(ms(e.at)), bad=(e.kind==='deploy'||e.kind==='land')&&+e.exit!==0, cls=bad?'bad':e.kind;
-    const shape=e.kind==='merge'?`<path class="mk ${cls}" d="M${x},8 L${x+6},18 L${x-6},18 Z"/>`:e.kind==='deploy'?`<path class="mk ${cls}" d="M${x},6 L${x+6},13 L${x},20 L${x-6},13 Z"/>`:`<circle class="mk ${cls}" cx="${x}" cy="13" r="5"/>`;
-    g+=`<g class="hit"><title>${esc(when(e.at.slice(0,16)))} · ${esc(e.kind)}${e.lane?' · '+esc(e.lane):''}: ${esc(e.text||'')}</title><rect x="${x-9}" y="2" width="18" height="22" fill="transparent"/>${shape}</g>`;
-  });
-  p.lanes.forEach((l,i)=>{
-    const y=TOP+i*RH, a=X(ms(l.started||evs[0].at)), endT=['running','review','ci','remote','blocked','queued'].includes(l.status)&&p.status==='running'?nowMs:ms(l.updated||l.started), b=Math.max(a+6,X(endT));
-    g+=`<text class="lbl" x="${L-10}" y="${y+15}" text-anchor="end">${esc(l.id.length>18?l.id.slice(0,17)+'…':l.id)}</text>
-      <g class="hit"><title>${esc(l.id)} · ${esc(l.status)}: ${esc(l.text)}${l.prs.length?' · PR '+l.prs.map(n=>'#'+n).join(', '):''}${l.eta?' · ETA '+esc(l.eta):''}${l.blocker?' · '+esc(l.blocker):''} (${esc(when((l.started||'').slice(0,16)))} to ${esc(when((l.updated||'').slice(0,16)))})</title>
-      <rect class="bar ${esc(l.status)}" x="${a}" y="${y+4}" width="${b-a}" height="16" rx="4"/></g>`;
-  });
-  return `<div class="tl"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.title)} timeline: ${p.lanes.length} lanes from ${esc(when(evs[0].at.slice(0,16)))}">${g}</svg></div>`;
-}
-
-function lanesTable(p){
-  if(!p.lanes.length) return '';
-  return `<details${p.status==='running'?' open':''}><summary>${p.lanes.length} lanes</summary><div class="tablewrap"><table><thead><tr><th>Lane</th><th>State</th><th>What</th><th>PRs</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}</td><td>${pill(l.status)}</td><td>${esc(l.text)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div></details>`;
-}
-
 function projects(D){
   const nowMs=ms(D.built);
   $('#key').innerHTML=[['var(--blue)','running or in review'],['var(--good)','merged or done'],['var(--warn)','blocked'],['var(--bad)','failed'],['var(--mute)','queued']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')+
@@ -204,9 +106,10 @@ function projects(D){
   $('#plist').innerHTML=D.projects.map(p=>{
     const evs=p.timeline, a=evs[0]?.at, z=p.status==='running'?D.built:(p.ended||evs[evs.length-1]?.at);
     const page=`${REPO}/blob/main/${p.page}`;
-    return `<article class="project" id="p-${esc(p.id)}"><div class="top"><div><h3><a href="${esc(page)}"${Portal.out(page)}>${esc(p.title)}</a></h3>
+    const own=Work.projectLink(p);
+    return `<article class="project" id="p-${esc(p.id)}"><div class="top"><div><h3><a href="${esc(own)}">${esc(p.title)}</a> <a class="note" href="${esc(page)}"${Portal.out(page)}>wiki page</a></h3>
       <span class="meta">${a?`${esc(when(a.slice(0,16)))} → ${p.status==='running'?'now':esc(when(z.slice(0,16)))} · ${dur((ms(z)-ms(a))/60000)}`:'no events logged'}${p.coordinator?' · Coordinator: '+esc(p.coordinator):''}${p.claims.length?' · Claimed: '+p.claims.map(esc).join('; '):''}</span></div>${pill(p.status)}</div>
-      ${timeline(p,nowMs)}${lanesTable(p)}</article>`}).join('')||'<p class="note">No projects with events in the last 14 days.</p>';
+      <a href="${esc(own)}" aria-label="Open the ${esc(p.title)} page" class="tlink">${timeline(p,nowMs)}</a>${lanesTable(p)}</article>`}).join('')||'<p class="note">No projects with events in the last 14 days.</p>';
 }
 
 function prs(D){
@@ -234,8 +137,9 @@ function cards(C){
     return `<div class="card" id="card-${esc(c.id)}"><span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))}</small></span>
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(l.date)}"><path class="spark" d="${d}"/>${s.map((x,i)=>`<circle class="dot" cx="${X(i)}" cy="${Y(x.value)}" r="4"><title>${esc(x.date)}: ${esc(num(c,x.value))} ${esc(letter(x.value,c.scale))} · ${esc(x.label||'')}</title></circle>`).join('')}</svg>
       <p>${p?`${l.value>p.value?'Up':l.value<p.value?'Down':'No change'} from ${esc(num(c,p.value))}`:'First score'} · ${esc(short(l.date))}${c.wiki?` · <a href="${REPO}/blob/main/${esc(c.wiki)}"${Portal.out(REPO)}>how it is measured</a>`:''}</p></div>`}).join('');
-  $('#histtable').innerHTML='<thead><tr><th>Dashboard</th><th>Started</th><th>What</th></tr></thead><tbody>'+(C.dashboards||[]).slice().reverse().map(x=>
-    `<tr><td>${x.link?`<a href="${esc(x.link)}"${Portal.out(x.link)}>${esc(x.title)}</a>`:esc(x.title)}</td><td class="mono">${esc(short((x.start||'').slice(0,10)))}</td><td>${esc(x.summary||'')}</td></tr>`).join('')+'</tbody>';
+  $('#histtable').innerHTML='<thead><tr><th>Dashboard</th><th>Started</th><th>What</th></tr></thead><tbody>'+(C.dashboards||[]).slice().reverse().map(x=>{
+    const own=x.kind==='build'?x.link:Work.projectLink(x,true);
+    return `<tr><td>${own?`<a href="${esc(own)}"${Portal.out(own)}>${esc(x.title)}</a>`:esc(x.title)}${x.link&&x.kind!=='build'?` <a class="note" href="${esc(x.link)}"${Portal.out(x.link)}>claude.ai</a>`:''}</td><td class="mono">${esc(short((x.start||'').slice(0,10)))}</td><td>${esc(x.summary||'')}</td></tr>`}).join('')+'</tbody>';
 }
 
 function load(D){

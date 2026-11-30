@@ -34,6 +34,7 @@ DAYS = 14                    # how far back the page looks
 SAMPLE_HOURS = 24            # host load chart
 BLOCKS_SHOWN = 30
 EVENTS_SHOWN = 200
+SAMPLES_SHOWN = 720          # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
 PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft"
 Run = Callable[..., Any]
@@ -64,6 +65,7 @@ class Project:
     ended: str = ""
     lanes: list[Lane] = field(default_factory=list)
     timeline: list[dict[str, Any]] = field(default_factory=list)
+    samples: list[dict[str, Any]] = field(default_factory=list)   # host load over the project's span, at most SAMPLES_SHOWN
 
 
 # ---- wiki pages ----
@@ -262,6 +264,17 @@ def hook_blocks(path: Path = HOOK_BLOCKS, since: Optional[datetime] = None) -> l
 
 # ---- the whole file ----
 
+def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    """The samples from the project's first event to its end (now while it runs), thinned to SAMPLES_SHOWN."""
+    if not p.timeline:
+        return []
+    a = ms(p.timeline[0]["at"])
+    z = now.timestamp() if p.status == "running" or not p.timeline else ms(p.ended or p.timeline[-1]["at"])
+    inside = [s for s in samples if a <= ms(s["at"]) <= z]
+    step = -(-len(inside) // SAMPLES_SHOWN) or 1
+    return inside[::step]
+
+
 def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages: dict[str, str], blocks: list[dict[str, Any]],
           now: datetime) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
@@ -269,6 +282,10 @@ def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages:
     prs_ok = prs is not None
     prs = prs or []
     deploys = [e for e in evs if e["kind"] == "deploy"]
+    samples = [e for e in evs if e["kind"] == "sample"]
+    projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since)
+    for p in projects:
+        p.samples = project_samples(p, samples, now)
     today = now.date().isoformat()
     merged = [{"number": p["number"], "title": p["title"], "branch": p["headRefName"], "at": local(p["mergedAt"]), "url": p["url"]}
               for p in prs if p["state"] == "MERGED" and local(p["mergedAt"])[:10] >= since.isoformat()]
@@ -276,7 +293,7 @@ def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages:
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
-        "projects": [asdict(p) for p in build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since)],
+        "projects": [asdict(p) for p in projects],
         "open_prs": [{"number": p["number"], "title": p["title"], "branch": p["headRefName"], "draft": p.get("isDraft", False),
                       "at": local(p["createdAt"]), "url": p["url"]} for p in prs if p["state"] == "OPEN"],
         "merged": sorted(merged, key=lambda m: m["at"], reverse=True),
@@ -284,7 +301,7 @@ def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages:
         "deploys": deploys[-30:][::-1],
         "last_deploy": {h: next((d for d in reversed(deploys) if h in str(d.get("host", "")).split("+")), None)
                         for h in ("pi", "win", "website")},
-        "samples": [e for e in evs if e["kind"] == "sample" and ms(e["at"]) >= sample_from],
+        "samples": [e for e in samples if ms(e["at"]) >= sample_from],
         "blocks": blocks,
         "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
     }
