@@ -654,7 +654,7 @@ def new(topic: str, agent: str) -> Path:
 
 
 def record_new(topic: str, branch: str, project: str, lane: str) -> None:
-    """A `worktree` event for the status portal (ADR-043): it maps the branch, and so its PRs, to a project and lane."""
+    """A `worktree` event for the status portal (ADR-040 amendment of 2026-11-30): it maps the branch, and so its PRs, to a project and lane."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
         import events

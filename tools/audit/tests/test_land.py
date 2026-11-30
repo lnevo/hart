@@ -515,7 +515,7 @@ class After(unittest.TestCase):
         self.assertNotIn("wiki/home.md", line)
 
     def test_status_events_go_beside_events_log(self) -> None:
-        """A land's end is also a status portal event (ADR-043): merge with its commit, else land with the exit."""
+        """A land's end is also a status portal event (ADR-040 amendment of 2026-11-30): merge with its commit, else land with the exit."""
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("HART_EVENTS_DIR", None)
             lnd, _ = lander(FakeGitHub())

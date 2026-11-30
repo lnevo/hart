@@ -9,7 +9,7 @@
 # (make orient shows them; --status prints them). It stops before the build when main's push run of check.yml for
 # HEAD ended red (tools/hosts/deploy/ci_pass.py --main-red).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
-# --portal builds the status portal (tools/status/build.py, ADR-043) and copies only status/; cron runs it every
+# --portal builds the status portal (tools/status/build.py, ADR-040 amendment of 2026-11-30) and copies only status/; cron runs it every
 # minute. It skips quietly while a site deploy holds the lock, and the site deploy never deletes status/.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -85,7 +85,7 @@ SHIPPING=0   # 1 once the copy to the server starts: only then is there a deploy
 cleanup() {
   local code=$?
   [[ -n "$WORK" ]] && rm -rf "$WORK"; rm -rf "$LOCK"
-  # The status portal's deploy event (ADR-043); a failure to write it never changes the deploy's exit.
+  # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
   [[ "$SHIPPING" -eq 0 ]] || python3 "$REPO/tools/agent/events.py" deploy "website deploy exit $code" \
     host=website "exit=$code" "commit=${COMMIT:-}" "branch=${BRANCH:-}" 2>/dev/null || true
 }
@@ -148,7 +148,7 @@ python3 "$ROOT/scripts/check_portal_build.py" --dist "$DIST" \
   --manifest "$WORK/manifest.json" --previous "$MANIFEST" $FORCE
 chmod -R u+rwX,go+rX,go-w "$DIST"
 SHIPPING=1
-# status/ is the status portal (ADR-043), deployed by --status from its own build: the site's --delete leaves it alone.
+# status/ is the status portal (ADR-040 amendment of 2026-11-30), deployed by --status from its own build: the site's --delete leaves it alone.
 "$RSYNC" -az --delete --filter='P /status/' "$DIST/" "$DEST"
 # The counts plus what was deployed (ADR-040); make orient reads this record.
 COMMIT="$COMMIT" BRANCH="$BRANCH" DIRTY="$DIRTY" WORKTREE="$REPO" STARTED="$STARTED" \

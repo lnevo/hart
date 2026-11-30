@@ -189,7 +189,7 @@ document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{filt=b.da
 $('#more').onclick=()=>{showAll=true;drawMs()};
 
 // Every page: the HART repo's list first, then the hand-kept groups in tools/status/shelf.json, without repeats.
-// The claude.ai dashboards stopped updating on 2026-11-30 (ADR-043); they stay here as records.
+// The claude.ai dashboards stopped updating on 2026-11-30 (ADR-040 amendment of 2026-11-30); they stay here as records.
 function shelf(C,S){
   const id=u=>(u||'').split('/artifact/')[1]||'', seen=new Set(), rows=[];
   const add=(t,u,sub)=>{const k=id(u);if(!k||seen.has(k))return;seen.add(k);rows.push([t,k,sub])};

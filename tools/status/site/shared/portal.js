@@ -1,5 +1,5 @@
 /* Shared by every portal page (Home, Work, Network), served from <portal>/shared/. Pages read helpers from
-   window.Portal and keep no local copies. Built and deployed by tools/status/build.py (ADR-043). */
+   window.Portal and keep no local copies. Built and deployed by tools/status/build.py (ADR-040 amendment of 2026-11-30). */
 (function () {
   'use strict';
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

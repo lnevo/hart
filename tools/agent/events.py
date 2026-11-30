@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The HART event log (ADR-043): one JSON line per thing that happened, read by the status portal.
+"""The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per thing that happened, read by the status portal.
 
 Every tool that starts, ends or changes work appends here through `append` (Python) or this script (shell);
 nobody types a time. One file per local day: ~/.cache/hart/events/YYYY-MM-DD.jsonl ($HART_EVENTS_DIR overrides).
@@ -85,7 +85,7 @@ def parse_value(raw: str) -> Any:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Append one event to the HART event log (ADR-043).")
+    ap = argparse.ArgumentParser(description="Append one event to the HART event log (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("kind", choices=KINDS)
     ap.add_argument("text")
     ap.add_argument("fields", nargs="*", metavar="key=value")

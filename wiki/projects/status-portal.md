@@ -2,13 +2,13 @@
 
 Status: active
 
-Decision: [ADR-043](../decisions/ADR-043-status-portal-on-the-web-server.md). Owner's choices, 2026-11-30: one portal at `/status/` on the web server, basic auth and `noindex`; HART builds and deploys every page; the network project writes data only; the work page builds from logs; updates every minute; claude.ai dashboards retired.
+Decision: [ADR-040, 2026-11-30 amendment](../decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md). Owner's choices, 2026-11-30: one portal at `/status/` on the web server, basic auth and `noindex`; HART builds and deploys every page; the network project writes data only; the work page builds from logs; updates every minute; claude.ai dashboards retired.
 
 ## Steps
 
 | Step | What | State |
 |------|------|-------|
-| 1 | ADR and this page | done |
+| 1 | ADR (folded into ADR-040 as the 2026-11-30 amendment) and this page | done |
 | 2 | Network project writes `netdata.json` only (schema 1); its site, links and HART reads removed | done |
 | 3 | Portal pages (home, net) moved into HART; home reads `scores.json` directly | done |
 | 4 | Event log helper; tools write events; `tools/status/work.py` builds the work page data | done |

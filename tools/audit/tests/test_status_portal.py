@@ -1,4 +1,4 @@
-"""The status portal (ADR-043): the event log (tools/agent/events.py), the work data (tools/status/work.py) and the
+"""The status portal (ADR-040 amendment of 2026-11-30): the event log (tools/agent/events.py), the work data (tools/status/work.py) and the
 cards data (tools/status/build.py). Every event goes to a temporary folder; nothing reads GitHub or a host."""
 import json
 import os

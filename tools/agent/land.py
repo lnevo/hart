@@ -34,7 +34,7 @@ the rules). Steps 1 to 3 run while the ticket waits behind others; 4 and 5 only 
    must merge origin/main locally, from tools/ops/orient_overlap.py's overlaps_for (the one overlap rule). Steps 6
    to 8 run after the merge, so a failure in one is a line, never a traceback or exit 1; the exit is then 5 unless main's run was red (4).
 7. What the PR ships: the layout hosts (tools/hosts/live_paths.txt), the site (www/) or nothing. Nothing is deployed.
-8. The end is also a status portal event (ADR-043, tools/agent/events.py): merge with its commit, else land with
+8. The end is also a status portal event (ADR-040 amendment of 2026-11-30, tools/agent/events.py): merge with its commit, else land with
    its exit.
 9. After the ticket is released and the result is written (make land-wait does not wait for it), a
    merged land runs tools/agent/housekeeping.py's after_land: the worktree sweep (a just-merged worktree waits out
@@ -253,7 +253,7 @@ class Lander:
             self.status_event(pr, code, reason)
 
     def status_event(self, pr: int, code: int, reason: str) -> None:
-        """The same end in the status portal's event log (ADR-043): `merge` with its commit, else `land`."""
+        """The same end in the status portal's event log (ADR-040 amendment of 2026-11-30): `merge` with its commit, else `land`."""
         events = load_tool(self.root / "tools/agent/events.py", "events")
         if events is None:
             return

@@ -10,7 +10,7 @@ Rescore at most monthly, or when the owner asks (owner, 2026-11-29); not at a wa
 2. Append one score `{date, value, label}` to the category in `scores.json` (dates in order; the label says what changed: `after wave 6`, `after #1377`). A rescore that lands on a date the category already has adds a point only when it is higher than that date's last score, so improvements show as a curve; a lower or equal one adds no point and goes only into the wiki (owner, 2026-11-28). Replace its `table` with this rescore's areas and measurements; keep the earlier table only in the wiki. A new category gets an `id`, `title`, `scale` (10, or 4 for grade points), `what`, `wiki` and optional `target`, `link`, `notes`.
 3. Update the category's section in `wiki/report-cards.md` (score, date, the table, what was held back) in the same PR.
 4. Run `python3 tools/agent/report_cards_page.py slippage`. A line starting `SLIP` is a drop: say it to the owner with the reason (a real regression, or a wider or stricter look than last time) and note it in `notes`.
-5. Merge the PR. The status portal shows the new score within a minute; there is no page to refresh (ADR-043).
+5. Merge the PR. The status portal shows the new score within a minute; there is no page to refresh (ADR-040 amendment of 2026-11-30).
 
 A score is a judgment resting on measurements; never raise or keep one without a measurement taken that day.
 

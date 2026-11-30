@@ -131,7 +131,7 @@ exit 1
         self.assertEqual(done.returncode, 0)
         self.assertIn("No deploy record", done.stdout)
 
-    # ---- --portal (ADR-043): the status portal, every minute from cron ----
+    # ---- --portal (ADR-040 amendment of 2026-11-30): the status portal, every minute from cron ----
 
     def portal_stubs(self) -> None:
         """A build stub that writes one page, and an rsync that logs and succeeds."""

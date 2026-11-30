@@ -11,7 +11,7 @@ Chat is a scratchpad. Decisions that count live here.
 | All documents | [`../docs/INDEX.md`](../docs/INDEX.md) |
 | Website | [`../www/README.md`](../www/README.md) |
 | Pipelines | [`pipelines/README.md`](pipelines/README.md) |
-| Report cards (project, code, data, website UX, agent experience); the status portal shows them (ADR-043) | [`report-cards.md`](report-cards.md) |
+| Report cards (project, code, data, website UX, agent experience); the status portal shows them (ADR-040 amendment of 2026-11-30) | [`report-cards.md`](report-cards.md) |
 | Pipeline map | `python3 tools/ops/pipeline_query.py`; declarations in [`../tools/pipeline/map/`](../tools/pipeline/map/) |
 
 **Active projects:** [cleanup and streamlining](projects/cleanup-streamline-handoff.md) · [every script in the pipeline](projects/pipeline-coverage-handoff.md) · [speed matching](projects/speedmatching.md) · [CATS integration](projects/cats-integration.md)  

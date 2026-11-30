@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the status portal (ADR-043) into one folder, ready for `deploy_hartrailroad.sh --portal` to copy to status/.
+"""Build the status portal (ADR-040 amendment of 2026-11-30) into one folder, ready for `deploy_hartrailroad.sh --portal` to copy to status/.
 
   OUT/index.html, work/, net/, shared/   the pages, from origin/main's tools/status/site/ (--from-checkout: this checkout)
   OUT/data/work.json                     tools/status/work.py: projects, lanes, PRs, deploys, host load
@@ -110,7 +110,7 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="Build the status portal (ADR-043).")
+    ap = argparse.ArgumentParser(description="Build the status portal (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("out", type=Path)
     ap.add_argument("--from-checkout", action="store_true", help="pages and shelf from this checkout, not origin/main")
     ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")

@@ -102,7 +102,7 @@ on_exit() {
   local code=$?
   [[ -z "$STAGE_DIR" ]] || rm -rf "$STAGE_DIR"
   if [[ "$DRY_RUN" -eq 0 && "$CHECK_ONLY" -eq 0 && -z "$STAGE_ONLY" ]]; then
-    # The status portal's deploy event (ADR-043); a failure to write it never changes the deploy's exit.
+    # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
     local hosts=""; [[ "$DO_PI" -eq 0 ]] || hosts="pi"; [[ "$DO_WIN" -eq 0 ]] || hosts="${hosts:+$hosts+}win"
     python3 "$ROOT/tools/agent/events.py" deploy "layout deploy to $hosts exit $code" \
       "host=$hosts" "exit=$code" "commit=${DEPLOY_COMMIT:-}" "branch=${DEPLOY_BRANCH:-}" 2>/dev/null || true

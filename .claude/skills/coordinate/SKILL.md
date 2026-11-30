@@ -28,7 +28,7 @@ Set each brief's interval by the job's expected length: under about 10 minutes, 
 
 ## Dashboard (owner, 2026-11-26)
 
-The status portal (www.hartrailroad.com/status/work/) builds itself from logs (ADR-043). The coordinator names each lane once with `make wt PROJECT= LANE=` and types only ETAs, blockers and rulings with `make note` ([`dashboard`](../dashboard/SKILL.md) skill). A lane session tells the coordinator its plan and each change.
+The status portal (www.hartrailroad.com/status/work/) builds itself from logs (ADR-040 amendment of 2026-11-30). The coordinator names each lane once with `make wt PROJECT= LANE=` and types only ETAs, blockers and rulings with `make note` ([`dashboard`](../dashboard/SKILL.md) skill). A lane session tells the coordinator its plan and each change.
 
 ## Files other sessions own
 

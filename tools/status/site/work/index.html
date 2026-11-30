@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../shared/portal.css">
 <style>
-/* Work: projects with their lanes and timelines, PRs, deploys, report cards, host load. Built from logs (ADR-043):
+/* Work: projects with their lanes and timelines, PRs, deploys, report cards, host load. Built from logs (ADR-040 amendment of 2026-11-30):
    tools/status/work.py writes data/work.json, build.py data/cards.json. To add a section: a <section id>, a render
    function, one line in SECTIONS. */
 header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding-block:20px 14px;border-bottom:1px solid var(--line)}
@@ -126,7 +126,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:.86rem}
     </div>
 
     <section class="panel" id="history">
-      <div class="head"><h2>Earlier dashboards</h2><span class="note">The claude.ai wave dashboards from before this page (retired 2026-11-30, ADR-043).</span></div>
+      <div class="head"><h2>Earlier dashboards</h2><span class="note">The claude.ai wave dashboards from before this page (retired 2026-11-30, ADR-040 amendment of 2026-11-30).</span></div>
       <div class="tablewrap"><table id="histtable"></table></div>
     </section>
   </main>

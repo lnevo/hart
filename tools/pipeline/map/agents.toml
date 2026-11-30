@@ -360,7 +360,7 @@ label = "events.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/events.py"
-desc = "The HART event log (ADR-043): one JSON line per worktree, merge, land, deploy, remote run, note and sample in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note and the status build."
+desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note and sample in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note and the status build."
 links = [
   { to = "tools/status/work.py", label = "~/.cache/hart/events" },
 ]
@@ -371,7 +371,7 @@ label = "status work.py"
 kind = "generator"
 status = "live"
 path = "tools/status/work.py"
-desc = "Status portal work data (ADR-043): projects, lanes, PRs, merges, deploys, host load and hook blocks from the event log, gh, wiki/projects and the hook block log; writes data/work.json in the portal build."
+desc = "Status portal work data (ADR-040 amendment of 2026-11-30): projects, lanes, PRs, merges, deploys, host load and hook blocks from the event log, gh, wiki/projects and the hook block log; writes data/work.json in the portal build."
 links = [
   { to = "tools/status/build.py", label = "data/work.json" },
 ]
@@ -382,7 +382,7 @@ label = "status build.py"
 kind = "generator"
 status = "live"
 path = "tools/status/build.py"
-desc = "Builds the status portal folder (ADR-043): the pages from origin/main's tools/status/site/, work.json, cards.json from the scores master, the network project's netdata.json and the page shelf; deploy_hartrailroad.sh --portal copies it to status/ every minute."
+desc = "Builds the status portal folder (ADR-040 amendment of 2026-11-30): the pages from origin/main's tools/status/site/, work.json, cards.json from the scores master, the network project's netdata.json and the page shelf; deploy_hartrailroad.sh --portal copies it to status/ every minute."
 links = [
   { to = "www/scripts/deploy_hartrailroad.sh", label = "--portal" },
 ]

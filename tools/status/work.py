@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The work page's data (ADR-043): projects, lanes, PRs, merges, deploys, host load and hook blocks, from logs.
+"""The work page's data (ADR-040 amendment of 2026-11-30): projects, lanes, PRs, merges, deploys, host load and hook blocks, from logs.
 
 Nothing here is typed by a coordinator. Sources:
   the event log         tools/agent/events.py (~/.cache/hart/events/*.jsonl)
@@ -287,7 +287,7 @@ def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="Write the status portal's work data (ADR-043).")
+    ap = argparse.ArgumentParser(description="Write the status portal's work data (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("out")
     ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
     args = ap.parse_args(argv)
