@@ -98,10 +98,11 @@ deploy_facts 1
 # One EXIT trap for the whole run: the staged packages, the PanelPro quit for this deploy, the ssh sockets.
 STAGE_DIR=""   # the staged packages (pi/, win/), built once per run
 PI_STEP=0      # 1 from the checks passing until ship_pi.sh takes over: PanelPro quit for this deploy comes back on any way out
+SHIPPING=0     # 1 once the Pi or Windows copy starts: only then is there a deploy event for the status portal
 on_exit() {
   local code=$?
   [[ -z "$STAGE_DIR" ]] || rm -rf "$STAGE_DIR"
-  if [[ "$DRY_RUN" -eq 0 && "$CHECK_ONLY" -eq 0 && -z "$STAGE_ONLY" ]]; then
+  if [[ "$SHIPPING" -eq 1 ]]; then
     # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
     local hosts=""; [[ "$DO_PI" -eq 0 ]] || hosts="pi"; [[ "$DO_WIN" -eq 0 ]] || hosts="${hosts:+$hosts+}win"
     python3 "$ROOT/tools/agent/events.py" deploy "layout deploy to $hosts exit $code" \
@@ -166,10 +167,12 @@ ship_flags=()
 [[ "$DRY_RUN" -eq 0 ]] || ship_flags+=(--dry-run)
 if [[ "$DO_PI" -eq 1 ]]; then
   PI_STEP=0   # ship_pi.sh brings PanelPro back itself, also when it fails
+  [[ "$DRY_RUN" -eq 1 ]] || SHIPPING=1
   bash "$DEPLOY_STEPS/ship_pi.sh" ${ship_flags[@]+"${ship_flags[@]}"} "$STAGE_DIR/pi"
   export HART_PI_DONE=1
 fi
 if [[ "$DO_WIN" -eq 1 ]]; then
+  [[ "$DRY_RUN" -eq 1 ]] || SHIPPING=1
   bash "$DEPLOY_STEPS/ship_win.sh" ${ship_flags[@]+"${ship_flags[@]}"} "$STAGE_DIR/win"
 fi
 

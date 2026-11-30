@@ -48,12 +48,13 @@ class EventsTest(unittest.TestCase):
         (self.dir / "2026-11-30.jsonl").write_text('{"at": "b", "kind": "note"}\nnot json\n[1]\n{"kind": "note"}\n')
         self.assertEqual([e["at"] for e in events.read(date(2026, 11, 29), self.dir)], ["b"])
 
-    def test_cli_stores_json_values_as_json(self):
+    def test_cli_keeps_text_as_text_and_pr_and_exit_as_numbers(self):
         env = {**os.environ, "HART_EVENTS_DIR": str(self.dir)}
-        subprocess.run([sys.executable, str(ROOT / "tools/agent/events.py"), "deploy", "website deploy exit 0",
-                        "host=website", "exit=0", "commit=abc123"], check=True, env=env)
+        subprocess.run([sys.executable, str(ROOT / "tools/agent/events.py"), "note", "eta moved",
+                        "pr=12", "exit=0", "commit=1234567", "lane=7", "eta=1430", "branch=12e4567"], check=True, env=env)
         ev = json.loads(next(self.dir.glob("*.jsonl")).read_text())
-        self.assertEqual((ev["exit"], ev["commit"], ev["host"]), (0, "abc123", "website"))
+        self.assertEqual((ev["pr"], ev["exit"], ev["commit"], ev["lane"], ev["eta"], ev["branch"]),
+                         (12, 0, "1234567", "7", "1430", "12e4567"))
 
 
 class WorktreeEventTest(unittest.TestCase):
@@ -98,6 +99,18 @@ class WorkTest(unittest.TestCase):
         (p,) = work.build_projects(evs, [pr(1, "b1", "OPEN"), pr(2, "b2", "OPEN")], {}, date(2026, 11, 16))
         self.assertEqual({ln.id: ln.status for ln in p.lanes}, {"L1": "review", "L2": "blocked"})
         self.assertEqual(p.lanes[1].blocker, "waits on owner")
+
+    def test_any_open_pr_keeps_the_lane_in_review(self):
+        evs = [{"at": at("12:00"), "kind": "worktree", "branch": "b", "topic": "t", "project": "p", "lane": "L"}]
+        prs = [pr(38, "b", "OPEN"), pr(40, "b", "MERGED", "2026-11-30T17:30:00Z")]
+        (p,) = work.build_projects(evs, prs, {}, date(2026, 11, 16))
+        self.assertEqual((p.lanes[0].status, p.lanes[0].prs), ("review", [38, 40]))
+
+    def test_samples_are_kept_by_time_across_offsets(self):
+        now = datetime(2026, 11, 30, 13, 0, tzinfo=TZ)
+        evs = [{"at": "2026-11-30T17:30:00+00:00", "kind": "sample", "mac_load1": 1.0, "mac_cpus": 8},   # 12:30 here
+               {"at": "2026-11-29T13:30:00-04:00", "kind": "sample", "mac_load1": 1.0, "mac_cpus": 8}]   # 12:30 here yesterday: out, though its text sorts after the cutoff
+        self.assertEqual(len(work.build(evs, [], {}, [], now)["samples"]), 1)
 
     def test_project_events_set_status_only_without_a_wiki_status(self):
         evs = [{"at": at("11:59"), "kind": "project", "project": "p", "status": "running", "text": "start"},

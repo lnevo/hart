@@ -10,7 +10,8 @@
 # HEAD ended red (tools/hosts/deploy/ci_pass.py --main-red).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
 # --portal builds the status portal (tools/status/build.py, ADR-040 amendment of 2026-11-30) and copies only status/; cron runs it every
-# minute. It skips quietly while a site deploy holds the lock, and the site deploy never deletes status/.
+# minute, under its own lock (a run still going skips the minute). It copies nothing unless status/ asks for a login,
+# and the site deploy never deletes status/.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(git -C "$ROOT" rev-parse --show-toplevel)"
@@ -56,7 +57,9 @@ done
 # The lock is a directory that holds the owner's PID from the moment it exists: it is built
 # under a private name and renamed into place (rename onto a non-empty directory fails, so
 # only one deploy wins). A lock whose PID is gone is renamed aside, and checked, before it is taken.
+# --portal has a lock of its own: it copies only status/, which the site deploy never touches, so the two may overlap.
 LOCK="$COMMON/hart-site-deploy.lock"
+[[ -z "$PORTAL" ]] || LOCK="$COMMON/hart-portal-deploy.lock"
 rename() { python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$1" "$2" 2>/dev/null; }
 take_lock() {
   local mine="$LOCK.new.$$"
@@ -66,7 +69,7 @@ take_lock() {
 if ! take_lock; then
   holder="$(cat "$LOCK/pid" 2>/dev/null || true)"
   if [[ -z "$holder" ]] || kill -0 "$holder" 2>/dev/null; then
-    [[ -z "$PORTAL" ]] || { echo "portal: a site deploy is running; skipped this minute" >&2; exit 0; }
+    [[ -z "$PORTAL" ]] || { echo "portal: the last portal run is still going; skipped this minute" >&2; exit 0; }
     echo "Refusing to deploy: another site deploy is running (PID ${holder:-?}, $(cat "$LOCK/where" 2>/dev/null || echo '?'))." >&2
     exit 1
   fi
@@ -95,6 +98,12 @@ if [[ -n "$PORTAL" ]]; then
   WORK="$(mktemp -d)"
   python3 "$REPO/tools/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
+  # The portal shows LAN addresses and device names: copy nothing unless the server asks for the login there.
+  code="$(curl -s -o /dev/null -m 15 -w '%{http_code}' "${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}" || true)"
+  if [[ "$code" != 401 ]]; then
+    echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 (its login is missing)." >&2
+    exit 1
+  fi
   "$RSYNC" -az --delete "$WORK/status/" "${DEST}status/"
   exit 0
 fi
@@ -148,7 +157,7 @@ python3 "$ROOT/scripts/check_portal_build.py" --dist "$DIST" \
   --manifest "$WORK/manifest.json" --previous "$MANIFEST" $FORCE
 chmod -R u+rwX,go+rX,go-w "$DIST"
 SHIPPING=1
-# status/ is the status portal (ADR-040 amendment of 2026-11-30), deployed by --status from its own build: the site's --delete leaves it alone.
+# status/ is the status portal (ADR-040 amendment of 2026-11-30), deployed by --portal from its own build: the site's --delete leaves it alone.
 "$RSYNC" -az --delete --filter='P /status/' "$DIST/" "$DEST"
 # The counts plus what was deployed (ADR-040); make orient reads this record.
 COMMIT="$COMMIT" BRANCH="$BRANCH" DIRTY="$DIRTY" WORKTREE="$REPO" STARTED="$STARTED" \

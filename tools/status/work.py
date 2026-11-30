@@ -180,14 +180,18 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
 
     for branch, (pid, lid) in branch_lane.items():
         ln = lane(project(pid), lid)
-        for pr in sorted(by_branch.get(branch, []), key=lambda x: x["number"]):
+        branch_prs = sorted(by_branch.get(branch, []), key=lambda x: x["number"])
+        for pr in branch_prs:
             if pr["number"] not in ln.prs:
                 ln.prs.append(pr["number"])
-            if pr["state"] == "OPEN" and ln.status not in ("blocked", "failed"):
-                ln.status = "review"
-            elif pr["state"] == "MERGED" and ln.status not in ("done",):
-                ln.status = "merged"
+            if pr["state"] == "MERGED":
                 ln.updated = max(ln.updated, local(pr.get("mergedAt")))
+        if ln.status in ("blocked", "failed", "done"):
+            continue
+        if any(pr["state"] == "OPEN" for pr in branch_prs):
+            ln.status = "review"            # one PR still waits, whatever the others did
+        elif any(pr["state"] == "MERGED" for pr in branch_prs):
+            ln.status = "merged"
 
     for pid, text in pages.items():
         if wiki_status(text)[1] == "running":
@@ -251,7 +255,7 @@ def hook_blocks(path: Path = HOOK_BLOCKS, since: Optional[datetime] = None) -> l
                 b = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(b, dict) and b.get("at") and (since is None or b["at"] >= since.isoformat()):
+            if isinstance(b, dict) and b.get("at") and (since is None or ms(b["at"]) >= since.timestamp()):
                 out.append({"at": b["at"], "hook": b.get("hook", ""), "rule": b.get("rule", "")})
     return out[-BLOCKS_SHOWN:][::-1]
 
@@ -261,7 +265,7 @@ def hook_blocks(path: Path = HOOK_BLOCKS, since: Optional[datetime] = None) -> l
 def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages: dict[str, str], blocks: list[dict[str, Any]],
           now: datetime) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
-    sample_from = (now - timedelta(hours=SAMPLE_HOURS)).isoformat()
+    sample_from = (now - timedelta(hours=SAMPLE_HOURS)).timestamp()   # compared as times: offsets differ across a DST change
     prs_ok = prs is not None
     prs = prs or []
     deploys = [e for e in evs if e["kind"] == "deploy"]
@@ -280,7 +284,7 @@ def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages:
         "deploys": deploys[-30:][::-1],
         "last_deploy": {h: next((d for d in reversed(deploys) if h in str(d.get("host", "")).split("+")), None)
                         for h in ("pi", "win", "website")},
-        "samples": [e for e in evs if e["kind"] == "sample" and e["at"] >= sample_from],
+        "samples": [e for e in evs if e["kind"] == "sample" and ms(e["at"]) >= sample_from],
         "blocks": blocks,
         "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
     }

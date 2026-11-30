@@ -15,7 +15,7 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
   note      text [project, lane, eta, blocker]              make note: an ETA, a blocker, an owner ruling
   sample    mac_load1, mac_cpus, win_load1, ...             host load, written by the status build
 
-Shell: python3 tools/agent/events.py KIND "TEXT" [key=value ...]   (a value that parses as JSON is stored as JSON)
+Shell: python3 tools/agent/events.py KIND "TEXT" [key=value ...]   (pr and exit are stored as numbers, the rest as text)
 """
 from __future__ import annotations
 
@@ -77,11 +77,16 @@ def read(since: date, folder: Path | None = None) -> Iterator[dict[str, Any]]:
                     yield ev
 
 
-def parse_value(raw: str) -> Any:
-    try:
-        return json.loads(raw)
-    except ValueError:
-        return raw
+NUMBERS = ("pr", "exit")   # the only CLI fields stored as numbers: a lane id, sha or ETA of digits stays a string
+
+
+def parse_value(key: str, raw: str) -> Any:
+    if key in NUMBERS:
+        try:
+            return int(raw)
+        except ValueError:
+            pass
+    return raw
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -95,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
         key, sep, raw = kv.partition("=")
         if not sep or not key:
             ap.error(f"not key=value: {kv!r}")
-        fields[key] = parse_value(raw)
+        fields[key] = parse_value(key, raw)
     try:
         append(args.kind, args.text, **fields)
     except OSError as e:  # the log is a record, never a reason for the calling tool to fail
