@@ -11,11 +11,11 @@ Bridge, MQTT and CS come from one ssh call per build (HART_PI_SSH from tools/env
 and ss read locally on the Pi, and the ping goes through JMRI's command channel (/tmp/jmri_cmd.py, the one
 tools/ops/cs105.sh uses), skipped when another command is waiting there. Its answer carries a token, so another
 command's result is never taken for it. LCOS comes from JMRI's JSON server, found in the panel lamp list
-(jmri/layouts/hart/data/schematic/panel_lamps.csv) by user name, at the Pi's address from the network data.
+(hartlib.hand_lists.read_panel_lamps) by user name, at the Pi's address from the network data.
 """
 from __future__ import annotations
 
-import csv
+import sys
 import os
 import subprocess
 import time
@@ -26,7 +26,8 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 REPO = Path(__file__).resolve().parents[2]
-LAMPS_CSV = REPO / "jmri/layouts/hart/data/schematic/panel_lamps.csv"
+sys.path.insert(0, str(REPO / "tools/hartlib/src"))
+from hartlib import hand_lists  # noqa: E402  (the panel lamp list is read through hartlib, never directly)
 LAMPS = {"lcos": "Bridge HBLOOP"}
 PING = REPO / "jmri/layouts/hart/scripts/cs105_ping.py"
 ORDER = ("bridge", "mqtt", "lcos", "cs")
@@ -36,12 +37,9 @@ STATES = {2: "on", 4: "off"}
 Fetch = Callable[[str], Any]
 
 
-def sensor_names(path: Path = LAMPS_CSV) -> dict[str, str]:
-    """{lamp key: JMRI system name} for LAMPS, from the panel lamp list."""
-    by_user = {}
-    with path.open(encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            by_user[row.get("user_name", "")] = row.get("system_name", "")
+def sensor_names() -> dict[str, str]:
+    """{lamp key: JMRI system name} for LAMPS, from the panel lamp list (hartlib.hand_lists.read_panel_lamps)."""
+    by_user = {lamp.user_name: lamp.system_name for lamp in hand_lists.read_panel_lamps()}
     return {key: by_user[user] for key, user in LAMPS.items() if by_user.get(user)}
 
 
