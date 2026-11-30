@@ -115,6 +115,32 @@ def local(ts: Optional[str]) -> str:
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().isoformat(timespec="seconds")
 
 
+def main_ci(run: Run = subprocess.run, now: Optional[datetime] = None) -> Optional[dict[str, Any]]:
+    """Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot answer."""
+    try:
+        out = run(["gh", "run", "list", "--repo", "lnevo/hart", "--workflow", "check.yml", "--branch", "main", "--event", "push",
+                   "--limit", "10", "--json", "conclusion,status,createdAt,updatedAt,headSha,url"],
+                  capture_output=True, text=True, check=True, timeout=60, cwd=str(REPO)).stdout
+        runs = json.loads(out)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if not isinstance(runs, list) or not runs:
+        return None
+    done = [r for r in runs if r.get("status") == "completed"]
+    mins = sorted((datetime.fromisoformat(r["updatedAt"].replace("Z", "+00:00")) -
+                   datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00"))).total_seconds() / 60 for r in done)
+    last = runs[0]
+    midnight = (now or datetime.now().astimezone()).replace(hour=0, minute=0, second=0, microsecond=0)
+    try:
+        today = int(run(["git", "-C", str(REPO), "rev-list", "--count", f"--since={midnight.isoformat()}", "origin/main"],
+                        capture_output=True, text=True, check=True, timeout=20).stdout.strip() or 0)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        today = None
+    return {"status": last.get("status"), "conclusion": last.get("conclusion"), "at": local(last.get("createdAt")),
+            "sha": last.get("headSha", "")[:12], "url": last.get("url", ""),
+            "median_min": round(mins[len(mins) // 2], 1) if mins else None, "commits_today": today}
+
+
 # ---- projects and lanes ----
 
 def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: dict[str, str], since: date) -> list[Project]:
@@ -172,6 +198,8 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
         ln.updated = ev["at"]
         if ev["kind"] in ("lane", "worktree"):
             ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
+            if ln.status != "blocked":
+                ln.blocker = ""             # a lane that moves on is no longer waiting
             ln.text = ev.get("text", ln.text)
             ln.branch = ev.get("branch", ln.branch)
         if ev["kind"] == "note":
@@ -276,7 +304,7 @@ def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) ->
 
 
 def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages: dict[str, str], blocks: list[dict[str, Any]],
-          now: datetime) -> dict[str, Any]:
+          now: datetime, main: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
     sample_from = (now - timedelta(hours=SAMPLE_HOURS)).timestamp()   # compared as times: offsets differ across a DST change
     prs_ok = prs is not None
@@ -303,6 +331,7 @@ def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages:
                         for h in ("pi", "win", "website")},
         "samples": [e for e in samples if ms(e["at"]) >= sample_from],
         "blocks": blocks,
+        "main": main,
         "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
     }
 
@@ -319,7 +348,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         except OSError as e:
             print(f"work: sample not written: {e}", file=sys.stderr)
     since = (now - timedelta(days=DAYS)).date()
-    data = build(list(events.read(since)), pull_requests(), wiki_pages(), hook_blocks(since=now - timedelta(days=1)), now)
+    data = build(list(events.read(since)), pull_requests(), wiki_pages(), hook_blocks(since=now - timedelta(days=1)), now,
+                 main_ci(now=now))
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

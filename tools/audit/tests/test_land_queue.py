@@ -311,7 +311,8 @@ class Detached(unittest.TestCase):
         with mock.patch.object(LAND, "detach", return_value=0) as detach, \
                 mock.patch.object(LAND.Lander, "land", return_value=4) as land, \
                 mock.patch.object(LAND, "write_result") as result, \
-                mock.patch.object(LAND, "append_event") as event, contextlib.redirect_stdout(io.StringIO()):
+                mock.patch.object(LAND, "append_event") as event, \
+                mock.patch.object(LAND.Lander, "status_event"), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(0, LAND.main(["12"]))
             detach.assert_called_once()
             land.assert_not_called()

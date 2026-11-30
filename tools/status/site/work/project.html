@@ -25,7 +25,7 @@
 
   <header class="top">
     <div>
-      <div class="eyebrow" id="eyebrow"><a href="./">Work</a> · project</div>
+      <div class="eyebrow" id="eyebrow"><a href="./">Projects</a> · project</div>
       <h1 id="title">Loading…</h1>
       <p class="meta" id="meta"></p>
       <p id="fresh"></p>
@@ -36,10 +36,9 @@
   <main>
     <section id="now" aria-label="Summary"><div class="tiles" id="tiles"></div></section>
 
-    <section class="panel" id="timeline">
-      <div class="head"><h2>Timeline</h2><span class="note">Each bar is a lane, from its start to its last change; marks are merges, deploys and notes. Hover for the event.</span></div>
-      <div class="key" id="key"></div>
-      <div id="tl"></div>
+    <section class="panel" id="chronology">
+      <div class="head"><h2>Timeline</h2><span class="note">Hover a dot for the lane.</span></div>
+      <div id="chron"></div>
     </section>
 
     <div class="row3">
@@ -47,6 +46,7 @@
       <section class="panel" id="claude"><div class="head"><h2>Claude</h2><span class="note">Sessions and subagents running</span></div><div class="chart" id="c-claude"></div></section>
       <section class="panel" id="updates"><div class="head"><h2>Updates</h2><span class="note">Newest first</span></div><ul class="feed" id="feed"></ul></section>
     </div>
+
 
     <section class="panel" id="lanes">
       <div class="head"><h2>Lanes</h2><span class="note" id="lanenote"></span></div>
@@ -61,7 +61,7 @@
 <script src="projects.js"></script>
 <script>
 const {$,esc,short,hm,ms,when}=Portal;
-const {pill,dur,timeline,lanesTable,prLink}=Work;
+const {pill,dur,prLink,chronologyBlock,lanesTable}=Work;
 const Q=new URLSearchParams(location.search), ID=Q.get('id')||'', HIST=Q.get('h')==='1';
 
 function header(p,D){
@@ -103,13 +103,7 @@ function feed(p){
     `<li><span class="t">${esc(hm(e.at))}</span><span class="k">${esc(e.kind)}</span><span>${e.lane?`<span class="mute">${esc(e.lane)}</span> `:''}${esc(e.text||'')}${e.pr&&e.kind!=='merge'?' '+prLink(e.pr):''}</span></li>`).join('')||'<li class="note">No updates.</li>';
 }
 
-function lanes(p){
-  $('#lanenote').textContent=`${p.lanes.length} lanes`;
-  $('#lanetable').innerHTML=lanesTable({...p,status:'running'})||'<p class="note">No lanes.</p>';
-}
 
-$('#key').innerHTML=[['var(--blue)','running or in review'],['var(--good)','merged or done'],['var(--warn)','blocked'],['var(--bad)','failed'],['var(--mute)','queued']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')+
-  '<span>▲ merge</span><span>◆ deploy</span><span>● note or start/end</span>';
 Portal.bar($('#portal'),'work');
 $('#foot').innerHTML=HIST?'From the earlier dashboard\'s saved data (<span class="mono">tools/status/history.py</span>).':'From the HART event log and GitHub (<span class="mono">tools/status/work.py</span>); the page reloads its data every minute.';
 Portal.every(async()=>{
@@ -117,7 +111,7 @@ Portal.every(async()=>{
   const p=D.projects.find(x=>x.id===ID);
   if(!p) throw new Error(`no project "${ID}" in data/${HIST?'history':'work'}.json`);
   header(p,D);
-  Portal.sections([{id:'now',render:tiles},{id:'timeline',render:x=>{$('#tl').innerHTML=timeline(x,ms(D.built||x.ended||x.started))}},
-    {id:'load',render:x=>charts(x,D)},{id:'updates',render:feed},{id:'lanes',render:lanes}],p,null);
+  Portal.sections([{id:'now',render:tiles},{id:'chronology',render:x=>chronologyBlock($('#chron'),x,ms(D.built||x.ended||x.started))},
+    {id:'load',render:x=>charts(x,D)},{id:'updates',render:feed},{id:'lanes',render:x=>{$('#lanenote').textContent=`${x.lanes.length} lanes`;$('#lanetable').innerHTML=lanesTable(x)||'<p class="note">No lanes logged.</p>'}}],p,null);
 },e=>Portal.fail($('#tiles'),'This project',e),HIST?60:1);
 </script>
