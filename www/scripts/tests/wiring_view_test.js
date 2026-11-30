@@ -139,6 +139,16 @@ async function main() {
   typed.els["wr-close"].listeners.click.forEach((f) => f());
   assert.strictEqual(typed.urls[typed.urls.length - 1], "/page/");
 
+  // A two-head mast reads "6R (2)" in its node's Signals list and "2 heads" on its card, so masts are not counted
+  // as heads.
+  const twoHead = JSON.parse(JSON.stringify(INV));
+  twoHead.signals.push({ head: "6R B", mast: "6R", disc: "B", node: "C4", place: "West", type: "Digicon searchlight", lamps: {}, status: "not placed" });
+  const cards = await page("", twoHead);
+  assert.match(cards.els["wr-view"].innerHTML, /<dt>Signals<\/dt><dd>6LB, 6LA, 6R \(2\)<\/dd>/);
+  const sigTab = await page("?tab=signals", twoHead);
+  assert.match(sigTab.els["wr-view"].innerHTML, /<h3>6R <small class="muted">2 heads<\/small><\/h3>/);
+  assert.match(sigTab.els["wr-view"].innerHTML, /<h3>6LB<\/h3>/);
+
   // A page without one of its elements is an error naming it.
   const broken = loadPage(WIRING_JS, { ids: IDS.filter((i) => i !== "wr-close"), json: { "data/wiring-inventory.json": INV } });
   await assert.rejects(broken.ctx.HARTWiring.mount(), /the wiring page has no #wr-close/);

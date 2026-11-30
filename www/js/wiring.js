@@ -286,17 +286,21 @@
     );
   }
 
-  // The switches, signals and block count under a node card.
+  // The switches, signals and block count under a node card. A mast with two heads reads "36RA (2)", so a list
+  // of masts is not miscounted as heads.
   function nodeFacts(n, signals) {
     var facts = [];
     if (n.turnouts.length) facts.push("<dt>Switches</dt><dd>" + esc(n.turnouts.map(function (t) { return t.replace(/^Switch /, ""); }).join(", ")) + "</dd>");
     var sigNames = [];
+    var heads = {};
     signals.forEach(function (h) {
       if (h.node !== n.id) return;
       var k = mastKey(h);
       if (sigNames.indexOf(k) === -1) sigNames.push(k);
+      heads[k] = (heads[k] || 0) + 1;
     });
-    if (sigNames.length) facts.push("<dt>Signals</dt><dd>" + esc(sigNames.join(", ")) + "</dd>");
+    var named = sigNames.map(function (k) { return heads[k] > 1 ? k + " (" + heads[k] + ")" : k; });
+    if (sigNames.length) facts.push("<dt>Signals</dt><dd>" + esc(named.join(", ")) + "</dd>");
     var nBlocks = (n.detectors || []).reduce(function (a, d) { return a + d.channels.length; }, 0);
     if (nBlocks) facts.push("<dt>Blocks</dt><dd>" + nBlocks + " detected</dd>");
     return facts.length ? '<dl class="wr-facts">' + facts.join("") + "</dl>" : "";
@@ -365,7 +369,7 @@
     if (first.cp) sub.push(first.cp);
     return (
       '<article class="wr-sig card">' +
-      '<header><h3>' + esc(m.key) + "</h3>" +
+      '<header><h3>' + esc(m.key) + (m.heads.length > 1 ? ' <small class="muted">' + m.heads.length + " heads</small>" : "") + "</h3>" +
       (m.status ? '<span class="wr-status s-' + esc(m.status.replace(" ", "-")) + '">' + esc(m.status) + "</span>" : "") +
       '<span class="muted">' + esc(sub.join(" · ")) + "</span></header>" +
       (STATUS_NOTE[m.status] ? '<p class="wr-sig-where">' + esc(STATUS_NOTE[m.status]) + "</p>" : "") +
