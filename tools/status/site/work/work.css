@@ -61,3 +61,25 @@ details summary{cursor:pointer;color:var(--mute);font-size:.86rem}
 .card .spark{fill:none;stroke:var(--blue);stroke-width:2}
 .card .dot{fill:var(--blue);stroke:var(--panel2);stroke-width:2}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+
+/* runs timeline, run cards, milestones */
+.tl .runbar{fill:var(--blue);stroke:var(--panel);stroke-width:2} .tl .runbar.live{fill:var(--accent)}
+.tl g.run:hover .runbar{stroke:var(--fg)}
+.tl .tick{stroke:var(--fg);stroke-width:2;opacity:.75}
+.tl .mk.card{fill:var(--good)}
+.dcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin-top:14px}
+.dcard{display:grid;gap:4px;align-content:start;background:var(--panel2);border-radius:6px;padding:10px 12px;text-decoration:none;color:var(--fg)}
+.dcard:hover{outline:1px solid var(--accent)}
+.dcard p{margin:0;font-size:.82rem;color:var(--mute)}
+.dcard .nums{font-size:.8rem;color:var(--mute)} .dcard .nums b{color:var(--fg);font-family:var(--f-mono)}
+.mlog{display:grid;grid-template-columns:7rem 1fr;gap:0}
+.mday{font-family:var(--f-mono);font-size:.78rem;color:var(--mute);padding:8px 0;border-top:1px solid var(--line)}
+.mitems{border-top:1px solid var(--line);padding:4px 0}
+.ment{display:grid;grid-template-columns:3.2rem 6.4rem 1fr;gap:8px;padding:4px 0;font-size:.86rem}
+.ment .t{font-family:var(--f-mono);font-size:.78rem;color:var(--mute)}
+.ment .k{font-family:var(--f-mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.ment .k.start,.ment .k.end{color:var(--blue)} .ment .k.merge{color:var(--good)} .ment .k.card{color:var(--accent)}
+.ment a{font-weight:600;color:var(--fg);text-decoration:none} .ment a:hover{text-decoration:underline}
+.ment p{margin:2px 0 0;color:var(--mute);font-size:.82rem;overflow-wrap:anywhere} .ment p.down{color:var(--warn)}
+button.more{margin-top:8px;font:inherit;font-size:.85rem;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:5px 12px;cursor:pointer}
+@media (max-width:620px){.mlog{grid-template-columns:1fr}.ment{grid-template-columns:3.2rem 1fr}.ment .k{display:none}}
