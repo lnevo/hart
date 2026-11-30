@@ -53,24 +53,22 @@ Only `IH432` (Mast 6LB) is programmed and in the field. Every other head is inte
 |------|------|--------|----------|--------------|-----------|
 | 6LB | | `IH432` | OU2-1 | OU2-2 | OU2-3 |
 | 2R | | `IH433` | OU2-4 | OU2-5 | OU2-6 |
-| 6R | T | not placed | | | |
-| 6R | B | not placed | | | |
 | 6LA | | `IH434` | OU2-7 | OU3-8 | OU3-7 |
 | 2L | T | `IH438` | OU3-1 | OU3-2 | OU3-3 |
 | 2L | B | `IH439` | OU3-4 | OU3-5 | OU3-6 |
 | 4RA | | `IH436` | OU4-1 | OU4-2 | OU4-3 |
 | 4RB | | `IH437` | OU4-4 | OU4-5 | OU4-6 |
 
-`IH435` stays an unused packed hole. 2R takes the OU2-4 to OU2-6 trio 6LB's bottom head held (owner, 2026-11-29). 6R's two heads need six pins on one board; after 2R, C4 has two spare 5V pins (OU4-7/8) and all four boards in use. The owner allows a 12V board with dropping resistors (2026-11-29), but no 12V board nearby has six free pins: C4 OU1 and C3 OU1 are full (Switch 1/3/5/13 and 15 to 21 motors), C13 OU2 has two (OU2-7/8), C12 OU1 none and C12 OU4 four (OU4-5 to OU4-8), C1 OU1 two (reserved) and C11 OU1 two. So 6R is not placed.
+`IH435` stays an unused packed hole. 2R takes the OU2-4 to OU2-6 trio 6LB's bottom head held (owner, 2026-11-29). 6R's two heads need six pins on one board; after 2R, C4 has two spare 5V pins (OU4-7/8) and all four boards in use. The owner allows a 12V board with dropping resistors (2026-11-29), but no 12V board nearby has six free pins: C4 OU1 and C3 OU1 are full (Switch 1/3/5/13 and 15 to 21 motors), C13 OU2 has two (OU2-7/8), C12 OU1 none and C12 OU4 four (OU4-5 to OU4-8), C1 OU1 two (reserved) and C11 OU1 two. So 6R goes on C13 (owner, 2026-11-29; see C13 below).
 
 ### C13 — Barn (radio 13)
 
-Place **OU1** with 8RA (left), **OU4** with 8RB (left), **OU3** with 8LA+8LB (right). **OU2** is 12V motors for Switch 7 / 11 / 9 (TWOSENSOR FB on IN1). 8LB Clear (G) spills to the 8RB board.
+Place **OU1** with 8RA (left), **OU4** with 8RB (left), **OU3** with 8LA+8LB (right). **OU2** is 12V motors for Switch 7 / 11 / 9 (TWOSENSOR FB on IN1). 8LB Clear (G) spills to the 8RB board. Mast 6R at Plane is on this node (owner, 2026-11-29): its top head on OU1-4 to OU1-6, its bottom head's Stop on OU1-7 and its Approach and Clear on the 12V OU2-7/8 with dropping resistors.
 
 | Board | Rail | Assignment |
 |-------|------|------------|
-| OU1 | 5V | 8RA; OU1-4 to OU1-7 spare; **OU1-8 block-sensor cal** |
-| OU2 | 12V | Switch 7, 11, 9 motors; OU2-7/8 spare |
+| OU1 | 5V | 8RA, 6R T, 6R B R (Stop); **OU1-8 block-sensor cal** |
+| OU2 | 12V | Switch 7, 11, 9 motors; 6R B Y/G (dropping resistors) |
 | OU3 | 5V | 8LA T+B, 8LB R/Y |
 | **OU4** | 5V **new** | 8RB T+B, 8LB G; OU4-8 spare |
 
@@ -82,6 +80,8 @@ Place **OU1** with 8RA (left), **OU4** with 8RB (left), **OU3** with 8LA+8LB (ri
 | 8LA | T | `IH1337` | OU3-1 | OU3-2 | OU3-3 |
 | 8LA | B | `IH1338` | OU3-4 | OU3-5 | OU3-6 |
 | 8LB | | `IH1334` | OU3-7 | OU3-8 | OU4-7 |
+| 6R | T | `IH1339` | OU1-4 | OU1-5 | OU1-6 |
+| 6R | B | `IH1340` | OU1-7 | OU2-7 | OU2-8 |
 
 ### C12 — East End 34 (radio 12, packed `12xx`)
 

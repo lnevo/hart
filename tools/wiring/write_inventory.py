@@ -281,7 +281,10 @@ def add_planned(nodes: dict[int, Node], wired: list[dict], plan=None) -> list[di
             if pin in n.ou.get(board, {}):
                 raise InventoryError(f"{head_plan.WIRING_README.name}: {r['user_name']} is planned on {n.id}-{ou}, "
                                      f"which {n.ou[board][pin][0]} has")
-            n.ou[board][pin] = (r["user_name"], "Searchlight Signal Head", "5V", f"IH{ph.packed}; {r['notes']}")
+            # a lamp on a turnout board takes the 12V rail through a dropping resistor (owner, Mast 6R on C13)
+            twelve = board in n.twelve
+            note = f"IH{ph.packed}; {r['notes']}" + ("; 12V board: dropping resistor" if twelve else "")
+            n.ou[board][pin] = (r["user_name"], "Searchlight Signal Head", "12V" if twelve else "5V", note)
             rows.append(r)
     for (mast, role), node in sorted(unplaced.items(), key=lambda kv: (kv[1], natural(kv[0][0]), kv[0][1])):
         if (mast, role) not in have:
