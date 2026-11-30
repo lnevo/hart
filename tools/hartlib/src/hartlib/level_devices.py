@@ -59,6 +59,9 @@ START_ENUM = {"inactive": "Inactive", "closed": "Closed", "thrown": "Thrown"}
 # VIRTUAL_NOTE, as a staging head on an internal name does, then the planned physical device, a draft.
 VIRTUAL_NOTE = "internal, not wired"
 UNPLACED_NOTE = "not on a node yet"     # a head or mast with no board room on the draft plant (ADR-024, ADR-028)
+# A main or upper switch with no leg on the main route: thrown by hand, so no turnout motor, feedback or node is planned
+# (owner, 2026-11-30: only mainline turnouts are wired on levels 2 and 3)
+HAND_THROWN_NOTE = "hand-thrown, no wiring planned"
 
 
 def planned_note(planned: str) -> str:

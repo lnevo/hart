@@ -824,6 +824,8 @@ def describe(r: Mapping[str, str]) -> str:
     at = f" at {place(r)}" if place(r) else ""
     live = "wired in JMRI" if r["assignment"] == "field" else "a virtual stand-in until the plant is wired"
     if role == "turnout":
+        if r["assignment"] == "virtual" and not r["system_name"]:
+            return f"Turnout {u}{at}, thrown by hand: a virtual stand-in with no wiring planned."
         return f"Turnout {u}{at}, {live}{on}."
     if role == "lcc_alias":
         return f"LCC alias {u} of the turnout with the same number, DCC address {r['dcc'] or 'not set'}."

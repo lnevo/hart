@@ -5,6 +5,11 @@ build_device_map.build() calls these stages in order over one MapBuild (device_m
 place: switch_and_os_rows, part_rows, track_rows, then, once the masts are placed (device_map_level_masts),
 check_frozen_cps and assign_ports. A device wiring.csv holds (frozen, or a pinned detector) keeps its own values;
 every other one takes the next free place on a node of its level and area (device_map_nodes.Nodes).
+
+Only mainline turnouts are wired (owner, 2026-11-30): a switch with a leg on a main track (a track whose strands
+carry the `main` flag of main_lines.csv's main route, plan_tracks.Track["main"]; mainline_switches). Every other main
+and upper switch is thrown by hand: its turnout row and DCC twin stay (JMRI keeps the bean and the DCC address), with
+no system name, node or pins, and it has no feedback rows.
 """
 from __future__ import annotations
 
@@ -33,9 +38,13 @@ NOT_WIRED = "detector planned, not wired yet: no node or input"
 NO_DETECTOR = "no detector planned: dark until decided"
 CORNER = "xover_corner"         # a double crossover's corner block and its occupancy row
 OFF_MAIN = "no detector: off the main line"
+HAND_THROWN = "hand-thrown: no leg on the main route, so no motor, feedback or node is planned (owner, 2026-11-30)"
 DETECTOR_OF_NOTE = {NOT_WIRED: "not_wired", NO_DETECTOR: "none"}    # an occupancy row with no input: its detector fact
 PART_OF_OS = re.compile(r"OS Switch (\d+)[a-d]?")
 PIN_RE = re.compile(r"^Node: (\d+) (Turnout|Signal|Sensor|Block): (\d+)$")
+
+
+UNWIRED = Wired("", "", "")     # a hand-thrown switch's turnout: no system name, node or wiring
 
 
 def block_sensor(block: str) -> str:
@@ -93,9 +102,32 @@ def detected(st: MapBuild, level: int, cp: str, block: str, on: DetectorInput, *
               role=role)
 
 
+def mainline_switches(found: Iterable[Track]) -> set[str]:
+    """The switch numbers at an end of a main track (Track["main"]): the switches with a leg on the main route,
+    the only main and upper switches that are wired."""
+    return {v for t in found if t["main"] for k, v in t["ends"] if k == "sw" and v is not None}
+
+
+def check_mainline(st: MapBuild, cps: Sequence[railroad.Interlocking], mainline: set[str]) -> None:
+    """MapError on a control point switch with no leg on the main route (interlockings.csv holds only the
+    interlockings that affect the main route), or a hand-thrown switch whose turnout wiring.csv freezes."""
+    off = sorted((s for cp in cps for s in cp.switches if s not in mainline), key=railroad.natural)
+    if off:
+        raise MapError(f"switch {', '.join(off)}: in a control point of interlockings.csv but no leg on the main "
+                       "route; a control point holds mainline switches only")
+    frozen = sorted((s for s in st.loc if s not in mainline and ("turnout", f"Switch {s}") in st.nodes.frozen),
+                    key=railroad.natural)
+    if frozen:
+        raise MapError(f"{PINS.name} freezes the turnout of switch {', '.join(frozen)}, which has no leg on the main "
+                       "route and is hand-thrown (no wiring); take its rows out of wiring.csv")
+
+
 def switch_and_os_rows(st: MapBuild, cps: Sequence[railroad.Interlocking]) -> None:
     """Every switch's turnout, alias and feedback rows, control points first and then the local switches, then
-    every switch's OS block rows: turnouts first, as a node's 12V boards come before its 5V boards."""
+    every switch's OS block rows: turnouts first, as a node's 12V boards come before its 5V boards. A local switch
+    with no leg on the main route (mainline_switches) is hand-thrown: no node, pins or feedback (hand_thrown_rows)."""
+    mainline = mainline_switches(st.found)
+    check_mainline(st, cps, mainline)
     local = [(s, st.loc[s]) for s in sorted(st.loc, key=railroad.natural)]
     for cp in cps:
         loose = [s for s in cp.switches if ("turnout", f"Switch {s}") not in st.nodes.frozen]
@@ -103,6 +135,9 @@ def switch_and_os_rows(st: MapBuild, cps: Sequence[railroad.Interlocking]) -> No
         for s in cp.switches:
             switch_rows(st, Group(cp.level, cp.area, cp.name), s, node)
     for s, r in local:      # no control point: turnout and feedback, no signals or detection
+        if s not in mainline:
+            hand_thrown_rows(st, Group(r.level, r.area, ""), s, f"{HAND_THROWN}; no control point: {r.notes}")
+            continue
         node = st.nodes.pick(r.level, r.area, "turnout") if ("turnout", f"Switch {s}") not in st.nodes.frozen else None
         switch_rows(st, Group(r.level, r.area, ""), s, node, "no control point: " + r.notes)
     for cp in cps:
@@ -143,11 +178,25 @@ def switch_rows(st: MapBuild, group: Group, s: str, node: int | None, note: str 
     turnout = turnout_wiring(st, s, node)
     st.home[s], st.area_of[s] = cast(int, turnout.node), (group.level, group.area)
     fbs = {nr: feedback_wiring(st, group, s, nr, turnout.node) for nr in "NR"}
-    labels = [lb for labels in st.by_level.values() for lb in labels if railroad.switch_number(lb) == s]
     # switch_device_rows makes each row with device_row: every column of DeviceMapRow
     st.rows.extend(cast(list[DeviceMapRow], switch_device_rows(
-        group.level, group.cp, s, labels, turnout, fbs, st.dcc[s], jmri=VIRTUAL_TURNOUT + s,
+        group.level, group.cp, s, switch_labels(st, s), turnout, fbs, st.dcc[s], jmri=VIRTUAL_TURNOUT + s,
         alias_notes="LCC alias of the MQTT turnout (ADR-005)", notes=note)))
+
+
+def switch_labels(st: MapBuild, s: str) -> list[str]:
+    """The schematic labels of switch `s` on the main and upper bands ("127A", "127B")."""
+    return [lb for labels in st.by_level.values() for lb in labels if railroad.switch_number(lb) == s]
+
+
+def hand_thrown_rows(st: MapBuild, group: Group, s: str, note: str) -> None:
+    """A hand-thrown switch's turnout row and its DCC twin (device_map_rows.switch_device_rows with no wiring): the
+    virtual turnout binds as every main and upper turnout does, with no system name, node or pins, and no feedback
+    rows. Sets st.area_of for the switch; st.home stays unset (no node)."""
+    st.area_of[s] = (group.level, group.area)
+    st.rows.extend(cast(list[DeviceMapRow], switch_device_rows(
+        group.level, group.cp, s, switch_labels(st, s), UNWIRED, {}, st.dcc[s], jmri=VIRTUAL_TURNOUT + s,
+        alias_notes="LCC alias of the MQTT turnout (ADR-005)", notes=note, feedback=False)))
 
 
 def os_rows(st: MapBuild, group: Group, s: str, detect: bool = True) -> None:

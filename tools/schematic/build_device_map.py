@@ -13,8 +13,9 @@ Inputs (jmri/layouts/hart/data/schematic/):
   interlockings that affect the main route are control points, as in the bench plans
   (docs/wiring/bench/control_point_4 to 6): switches on the main route, grouped where they stand close together.
 - block_overrides.csv kind split: the owner's choice of tracks parted into two blocks at their turnback (not a rule).
-- switches.csv, its main and upper rows: every other switch (yards and industry spurs) has its area there. These get a
-  turnout and feedback but no control point, no signals and no detection.
+- switches.csv, its main and upper rows: every other switch (yards and industry spurs) has its area there. These get no
+  control point, no signals and no detection; one with a leg on the main route (Switch 241) gets a turnout and
+  feedback, and the rest are hand-thrown, with no wiring (owner, 2026-11-30; device_map_plant.mainline_switches).
 - lcos_nodes.csv: every level's LCOS radio addresses. Staging's are the nodes in service (inventory v86), which this
   never hands out; main and upper's are the ones each level and area may use, in order (each row's source says
   where its address was first taken from: the upper level's from the old inventory v85, the rest from the owner's
