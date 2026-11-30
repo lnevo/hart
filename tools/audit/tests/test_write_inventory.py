@@ -240,6 +240,16 @@ class Inventory(unittest.TestCase):
         self.assertIn(WI.PLANNED, names["C4-OU2-4"][1])
         self.assertIn("IH433", names["C4-OU2-4"][1])
 
+    def test_a_planned_head_lamp_on_a_turnout_board_is_12v_with_a_resistor(self):
+        rows = {r[0]: r for r in V86["DNOU8"][1:]}
+        self.assertEqual(rows["C13-OU2-7"][4], "Head 6R B Y")
+        self.assertEqual(rows["C13-OU2-7"][6], "12V")
+        self.assertIn("dropping resistor", rows["C13-OU2-7"][7])
+        self.assertEqual(rows["C13-OU1-7"][6], "5V")
+        c13 = dict(zip(V86["Nodes"][0], next(r for r in V86["Nodes"] if r[0] == "C13")))
+        self.assertEqual((c13["12V Used"], c13["12V Free"]), (8, 0))   # three motors and two 6R lamps on OU2
+        self.assertFalse(any(r[4] and r[4].startswith("Head 6R") for r in V86["DNOU8"][1:] if r[0].startswith("C4-")))
+
     def test_add_planned_skips_a_wired_head_and_lists_a_not_placed_one(self):
         nodes = WI.gather([], WI.read_node_rows())
         plan = ({("Mast 6LB", "S"): WI.head_plan.PlanHead(4, 432, ("OU2-1", "OU2-2", "OU2-3")),

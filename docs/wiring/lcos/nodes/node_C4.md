@@ -13,7 +13,7 @@ this node and remote 8 + B-1 on another.
 
 ## Node C4
 
-7 masts, 9 heads: 1 wired, 6 planned. Order: by plant (switch), then mast, top head first.
+6 masts, 7 heads: 1 wired, 6 planned. Order: by plant (switch), then mast, top head first.
 
 ### Mast 2L, head T
 
@@ -270,75 +270,3 @@ Head 6LB (`IH432`), one-searchlight, faces Track East Ext into OS Switch 5 (west
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
 JMRI destinations (discovered_sml.xml, enabled): Mast 2R.
-
-### Mast 6R, head T
-
-Head 6R Top (`IH:HART:C1:6R_Top`), two-searchlight, faces Track Brick-Plane into OS Switch 5 (eastbound).
-
-**Screen 1: signal and ports**
-
-| Field | Value | From |
-|---|---|---|
-| LCOS signal | - | not wired; README.md lists it on C4 as not placed (no free pins yet) |
-| Port A (Stop) | - | as LCOS signal |
-| Port B (Approach) | - | as LCOS signal |
-| Port C (Clear) | - | as LCOS signal |
-
-**Screen 2: aligned turnout and OR aspect**
-
-| Field | Value | From |
-|---|---|---|
-| Turnout | Switch 5 (Node: 4 Turnout: 2) | device master |
-| Aligned | Main | rule: two-head top Main, bottom Diverged |
-| OR aspect | Stop | rule: Stop except the balloon intermediates |
-
-**Screen 3: blocks that force Stop**
-
-- BS Switch 5 (Node: 4 Block: 5) -> Local 4 (rule: the OS and the block the route leaves into)
-- BS East Ext (Node: 4 Block: 7) -> Local 6 (rule: the OS and the block the route leaves into)
-
-**Aspects this head lights, and Stop**
-
-| Aspect | This head | Port lit | JMRI: route and destination |
-|---|---|---|---|
-| Clear | green | C (Clear) | Switch 5 Main, into Track East Ext, to Mast 8RB; destination showing a proceed aspect |
-| Approach | yellow | B (Approach) | Switch 5 Main, into Track East Ext, to Mast 8RB; destination showing Stop |
-| Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
-
-JMRI destinations (discovered_sml.xml, enabled): Mast 8RA, Mast 8RB.
-
-### Mast 6R, head B
-
-Head 6R Bottom (`IH:HART:C1:6R_Bottom`), two-searchlight, faces Track Brick-Plane into OS Switch 5 (eastbound).
-
-**Screen 1: signal and ports**
-
-| Field | Value | From |
-|---|---|---|
-| LCOS signal | - | not wired; README.md lists it on C4 as not placed (no free pins yet) |
-| Port A (Stop) | - | as LCOS signal |
-| Port B (Approach) | - | as LCOS signal |
-| Port C (Clear) | - | as LCOS signal |
-
-**Screen 2: aligned turnout and OR aspect**
-
-| Field | Value | From |
-|---|---|---|
-| Turnout | Switch 5 (Node: 4 Turnout: 2) | device master |
-| Aligned | Diverged | rule: two-head top Main, bottom Diverged |
-| OR aspect | Stop | rule: Stop except the balloon intermediates |
-
-**Screen 3: blocks that force Stop**
-
-- BS Switch 5 (Node: 4 Block: 5) -> Local 4 (rule: the OS and the block the route leaves into)
-- BS Scale (Node: 4 Block: 8) -> Local 7 (rule: the OS and the block the route leaves into)
-
-**Aspects this head lights, and Stop**
-
-| Aspect | This head | Port lit | JMRI: route and destination |
-|---|---|---|---|
-| Diverging Clear | green | C (Clear) | Switch 5 Diverged, into Track Scale, to Mast 8RA; destination showing a proceed aspect |
-| Diverging Approach | yellow | B (Approach) | Switch 5 Diverged, into Track Scale, to Mast 8RA; destination showing Stop |
-| Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
-
-JMRI destinations (discovered_sml.xml, enabled): Mast 8RA, Mast 8RB.

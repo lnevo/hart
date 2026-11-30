@@ -281,7 +281,10 @@ def add_planned(nodes: dict[int, Node], wired: list[dict], plan=None) -> list[di
             if pin in n.ou.get(board, {}):
                 raise InventoryError(f"{head_plan.WIRING_README.name}: {r['user_name']} is planned on {n.id}-{ou}, "
                                      f"which {n.ou[board][pin][0]} has")
-            n.ou[board][pin] = (r["user_name"], "Searchlight Signal Head", "5V", f"IH{ph.packed}; {r['notes']}")
+            # a lamp on a turnout board takes the 12V rail through a dropping resistor (owner, Mast 6R on C13)
+            twelve = board in n.twelve
+            note = f"IH{ph.packed}; {r['notes']}" + ("; 12V board: dropping resistor" if twelve else "")
+            n.ou[board][pin] = (r["user_name"], "Searchlight Signal Head", "12V" if twelve else "5V", note)
             rows.append(r)
     for (mast, role), node in sorted(unplaced.items(), key=lambda kv: (kv[1], natural(kv[0][0]), kv[0][1])):
         if (mast, role) not in have:
@@ -337,6 +340,7 @@ def nodes_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
         twelve = [b for b in boards if b in n.twelve]
         five = [b for b in boards if b not in twelve]
         used5 = sum(len(n.ou[b]) for b in five)
+        used12 = sum(len(n.ou[b]) for b in twelve)     # motors, and any head lamp on a turnout board
         bdev = sorted({f"{n.id}-B{k // 2 + 1}" for k, _ in n.blocks}, key=natural)
         vals = {
             "Node ID": n.id, "Legacy Node ID": n.legacy or None, "Address": num, "Location": n.location,
@@ -344,7 +348,7 @@ def nodes_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
             "DNOU8": ", ".join(f"OU{b}" for b in boards) or None,
             "DNIN8": ", ".join(f"IN{b}" for b in sorted(n.inp)) or None,
             "12V Boards": len(twelve), "5V Boards": len(five), "Num 12V": 8 * len(twelve),
-            "12V Used": 2 * len(n.turnouts), "12V Free": 8 * len(twelve) - 2 * len(n.turnouts),
+            "12V Used": used12, "12V Free": 8 * len(twelve) - used12,
             "Num Turnouts": len(n.turnouts),
             "Turnout Output Ports": ", ".join(p for _, ps, _ in n.turnouts for p in ps) or None,
             "Turnout Names": ", ".join(t for t, _, _ in n.turnouts) or None,
