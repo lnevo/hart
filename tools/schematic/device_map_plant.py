@@ -6,7 +6,7 @@ place: switch_and_os_rows, part_rows, track_rows, then, once the masts are place
 check_frozen_cps and assign_ports. A device wiring.csv holds (frozen, or a pinned detector) keeps its own values;
 every other one takes the next free place on a node of its level and area (device_map_nodes.Nodes).
 
-Only mainline turnouts are wired (owner, 2026-11-30): a switch with a leg on a main track (a track whose strands
+Only mainline turnouts are wired (the owner's rule, docs/wiring/README.md): a switch with a leg on a main track (a track whose strands
 carry the `main` flag of main_lines.csv's main route, plan_tracks.Track["main"]; mainline_switches). Every other main
 and upper switch is thrown by hand: its turnout row and DCC twin stay (JMRI keeps the bean and the DCC address), with
 no system name, node or pins, and it has no feedback rows.
@@ -38,7 +38,7 @@ NOT_WIRED = "detector planned, not wired yet: no node or input"
 NO_DETECTOR = "no detector planned: dark until decided"
 CORNER = "xover_corner"         # a double crossover's corner block and its occupancy row
 OFF_MAIN = "no detector: off the main line"
-HAND_THROWN = "hand-thrown: no leg on the main route, so no motor, feedback or node is planned (owner, 2026-11-30)"
+HAND_THROWN = "hand-thrown: no leg on the main route, so no motor, feedback or node is planned (owner's rule)"
 DETECTOR_OF_NOTE = {NOT_WIRED: "not_wired", NO_DETECTOR: "none"}    # an occupancy row with no input: its detector fact
 PART_OF_OS = re.compile(r"OS Switch (\d+)[a-d]?")
 PIN_RE = re.compile(r"^Node: (\d+) (Turnout|Signal|Sensor|Block): (\d+)$")

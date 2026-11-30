@@ -152,7 +152,7 @@ class Switches(unittest.TestCase):
 
 
 class MainlineOnly(unittest.TestCase):
-    """Only mainline turnouts are wired on main and upper (owner, 2026-11-30): a switch with a leg on a main track."""
+    """Only mainline turnouts are wired on main and upper (docs/wiring/README.md): a switch with a leg on a main track."""
     CP = SimpleNamespace(level=2, area="North", name="CP 201", switches=("201",))
     FOUND = [track("Track 201-203", (("sw", "201"), ("sw", "203"))),
              track("Track 203-205", (("sw", "203"), ("sw", "205")), main=False),

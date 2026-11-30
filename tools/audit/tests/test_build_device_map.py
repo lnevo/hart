@@ -124,7 +124,7 @@ class Pure(unittest.TestCase):
 class Output(unittest.TestCase):
     """The committed map against the rules it was built to (run build_device_map.py after changing inputs)."""
 
-    # the main and upper switches with no leg on the main route: hand-thrown, no feedback (owner, 2026-11-30)
+    # the main and upper switches with no leg on the main route: hand-thrown, no feedback (docs/wiring/README.md)
     HAND_THROWN = {"101", "103", "105", "113", "115", "121", "129", "205", "207", "209", "213", "215", "231", "233",
                    "235", "237", "239", "243", "245"}
 
