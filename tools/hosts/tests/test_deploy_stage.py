@@ -129,6 +129,7 @@ def stage_env(tmp: Path) -> dict[str, str]:
         PATH=f"{fake_bin(tmp)}{os.pathsep}{env.get('PATH', '')}",
         HART_ENV_FILE=str(tmp / "no-hart.env"),
         HOME=str(tmp / "home"),
+        HART_EVENTS_DIR="off",
         JMRI_HOME=str(tmp / "jmri"),
         HART_PI_SSH="pi.example.invalid",
         HART_WIN_SSH="nobody@win.example.invalid",
@@ -441,7 +442,7 @@ class MacStepStopsOnAMissingScript(unittest.TestCase):
             repo, env = private_clone(tmp)
             gone = next(r.path for r in jython_rows() if r.role == "sibling")
             (repo / gone).unlink()
-            env.update(HOME=str(tmp / "home"), JMRI_HOME=str(tmp / "jmri"))
+            env.update(HOME=str(tmp / "home"), JMRI_HOME=str(tmp / "jmri"), HART_EVENTS_DIR="off")
             done = subprocess.run(["bash", str(repo / "tools/hosts/deploy/ship_mac.sh")], cwd=repo, env=env,
                                   capture_output=True, text=True, timeout=300, check=False)
             self.assertEqual(done.returncode, 1, done.stdout[-2000:] + done.stderr[-2000:])

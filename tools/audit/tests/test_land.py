@@ -514,21 +514,21 @@ class After(unittest.TestCase):
         self.assertIn("site (www/index.html)", line)
         self.assertNotIn("wiki/home.md", line)
 
-    def test_dashboard_skipped_without_its_options(self) -> None:
-        _, out = land(FakeGitHub(), watch_main=False)
-        self.assertNotIn("dashboard", out)
-
-    def test_dashboard_event(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            script = root / "tools/agent/dash_rows.py"
-            script.parent.mkdir(parents=True)
-            script.write_text("import json, sys\nprint(json.dumps(sys.argv[1:]))\n", encoding="utf-8")
-            lnd, _ = lander(FakeGitHub(), root=root)
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                lnd.dashboard(12, MERGE, "w3", str(root / "out"))
-            self.assertIn(f'"--wave", "w3", "event", "Merged #12: {MERGE}"', buf.getvalue())
+    def test_status_events_go_beside_events_log(self) -> None:
+        """A land's end is also a status portal event (ADR-040 amendment of 2026-11-30): merge with its commit, else land with the exit."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("HART_EVENTS_DIR", None)
+            lnd, _ = lander(FakeGitHub())
+            lnd.events_dir = Path(tmp) / "land"
+            with contextlib.redirect_stdout(io.StringIO()):
+                lnd.event(12, 0, f"merged {MERGE}, main green")
+                lnd.event(13, 1, "STOP: check failed. Nothing was merged.")
+                lnd.event(14, None, "head moved")  # a job that goes on: no status event
+            (day,) = (Path(tmp) / "events").glob("*.jsonl")
+            got = [json.loads(line) for line in day.read_text().splitlines()]
+        self.assertEqual([(e["kind"], e["pr"]) for e in got], [("merge", 12), ("land", 13)])
+        self.assertEqual(got[0]["commit"], MERGE)
+        self.assertEqual(got[1]["exit"], 1)
 
 
 @mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG})

@@ -1,65 +1,38 @@
 ---
 name: dashboard
-description: Use when coordinating more than one lane, agent or session, when the owner asks for status or an ETA, when a lane, PR, deploy or report card changes state, before a /clear, when a report card is scored or rescored (project, code, data, website UX, agent experience or a new category), when the owner asks for a report card update, a slippage check or how a score moved, or when a wave dashboard starts or ends and the master dashboard must take it in.
+description: Use when coordinating more than one lane, agent or session, when the owner asks for status or an ETA, when a lane is blocked or its ETA changes, when a report card is scored or rescored (project, code, data, website UX, agent experience or a new category), when the owner asks for a report card update, a slippage check or how a score moved, or when the status portal (www.hartrailroad.com/status/) shows something wrong or stale.
 ---
 
-# Wave dashboards, report cards and the master page
+# The status portal, lanes and report cards
 
-The owner follows a wave on one page, not in the chat. The coordinator keeps it true: every lane, every session's PRs, deploys, the report card, host load and session and agent counts (owner, 2026-11-26). The owner monitors the project through report cards and asks for updates when things change or at intervals, to catch slippage (owner, 2026-11-28). The master dashboard (`page` in `docs/report-cards/scores.json`) shows every card and every wave dashboard.
+The owner follows the work on one page: **https://www.hartrailroad.com/status/work/** (Home at `/status/`, network at `/status/net/`). It builds itself every minute from logs ([ADR-040, 2026-11-30 amendment](../../../wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md)); nobody types rows. The owner's reasons: the claude.ai dashboards were "a lot of overhead for the coordinator", and the pages should generate "without the coordinator having to do very much" (owner, 2026-11-30). This project's own timeline was the first one shown (owner, 2026-11-30).
 
-Beside this skill: [`ledger.md`](ledger.md) (row fields, ids, version pins), [`samples.md`](samples.md) (the sampler), [`report-cards.md`](report-cards.md) (rescores, the master page), templates [`index.html`](index.html) (wave) and [`report-cards.html`](report-cards.html) (master).
+## What a coordinator does
 
-## Who keeps it, and the owner's reasons
+1. **Name each lane once, when its worktree starts:** `make wt TOPIC=<topic> PROJECT=<wiki/projects page, no .md> LANE=<id>` (ids as `3-L7`). That `worktree` event ties the branch, and so its PRs, merges and remote runs, to the lane. A lane split in two is two worktrees with the same `LANE`.
+2. **Type only what no tool knows:** an ETA, a blocker or an owner ruling.
+   `make note PROJECT=<page> LANE=<id> ETA=23:40 TEXT="remote run started"` · `make note PROJECT=<page> LANE=<id> BLOCKED="waits on owner: mast colour" TEXT="blocked"` · `make note PROJECT=<page> TEXT="Owner: keep the old desk"`. A note without `BLOCKED` clears nothing; a lane leaves `blocked` with its next lane event.
+3. **Start and end a project** with project events when the wiki page has no `Status:` line, or let the page's `Status: active` / `Status: done` decide (the page wins): `python3 tools/agent/events.py project "Wave 3 started" project=<page> status=running`.
+4. Steps of a lane that has no worktree of its own (a host job, a review) go in as lane events: `python3 tools/agent/events.py lane "Remote check green" project=<page> lane=<id> status=review`. Statuses: queued, running, remote, review, ci, merged, done, blocked, failed.
+5. Asked for status or an ETA: reply with the link and one line on the lanes running or blocked. Read the page or `data/work.json` from a fresh `python3 tools/status/build.py <scratchpad>/st --no-sample`; never answer from memory.
 
-- A hand-off of more than one lane gets a dashboard at the start, unasked: "I want this to be a coordinator task so all subagents follow it, and future coordinators give me a dashboard so I don't have to keep nagging" (owner, 2026-11-26). It goes on the master page, marked running, the same turn (Set up step 3).
-- The coordinator updates every row itself, the same turn a lane or PR changes, peer sessions' PRs and the report card included: "you're the coordinator it's your job to keep track and keep me posted through the dashboard" (owner, 2026-11-26). A lane or another session may lack access, stop or forget, so the coordinator checks every row, a steward's or background coordinator's too, against GitHub.
-- A steward applies the writes, so no coordinator or main session carries them (owner, 2026-11-29). The coordinator saves each `dash_rows.py` run to `<scratchpad>/dash/pending/<HHMM>.json`; a background Sonnet steward waits for new files, applies each in one batch, moves it to `applied/`, refreshes the master page every 30 minutes and after a merge, and messages the main session only on a failure.
-- A queued or blocked row names what it waits on right now. Recheck every waiting row when a slot frees, a PR merges or a session starts or stops, and launch what the freed slot allows: "items that have been unblocked are still listing as blocked" (owner, 2026-11-27).
+Everything else logs itself: `make wt` (worktree), `make land` (merge or land), `sync_hart_package.sh` and `deploy_hartrailroad.sh` (deploy, with host, exit code and commit), `make remote` (remote, with exit code), and the portal build (a host-load sample a minute). Claims come from the `Claimed:` lines of the wiki pages, the hook blocks from `~/.cache/hart/hooks/blocks.jsonl`. PR states come from GitHub at each build.
 
-## Set up (once per wave)
+## How it is built and deployed
 
-1. `Artifact` action `quickstart`, intent `other`; when the result says to start from the Dashboard type, publish with its `type_url` and a title.
-2. One `ArtifactData` batch (`<wave>` is the wave's number on its `wiki/projects/` page, as in `3-L7`):
-   - `dash/meta` with `{title}` (`Wave 3 Dashboard`).
-   - Datasets `lanes`, `events` and `samples`, each with `source: {kind: "store", path: "data/<wave>/<name>"}`.
-   - `files/index.html`, `{text}` from [`index.html`](index.html) with this wave's header set: subtitle, start time, wave page link, `Coordinator:` line, timeline chip.
-   The template's layout is the owner's default (2026-11-27): two-row header, tiles, timeline, one row of two charts and the updates feed at one height, then the full-width lanes table; keep it unless the owner asks otherwise. It shows the last data refresh time and a Refresh button, and opens in dark mode (owner, 2026-11-27); a reader's own Auto or Light choice is kept in their browser.
-3. Put the link on the wave's `wiki/projects/` page under `Coordinator:` and give it to the owner once. Add the dashboard to the master page, marked running, from its start: "the running dashboard is not on" the master page (owner, 2026-11-28; `report-cards.md`, Refresh step 1).
-4. Start the sampler (`samples.md`).
-
-## Rows and events
-
-One lanes doc per item the owner would ask about:
-
-- **Every lane**, ids `<wave>-L<n>` (`3-L7`). A lane split in two keeps one row and lists both PRs.
-- **The report card** (`<wave>-RC`) and anything else with an ETA the owner waits on.
-
-No queue row (`sync-prs` needs a PR). The merge queue shows as events (`land-events ~/.cache/hart/land/events.log --since HH:MM` at each `SYNC`); the header's `Coordinator:` line follows `make orient`'s `Queue:` line.
-
-One events doc, with `event "<text>"`, for each merge (with its merge commit), deploy (host, exit code, Build counts or stamp), owner ruling, blocker and the end of the wave. Keep one OUT_DIR per wave.
-
-Rows, events and samples are written only through `tools/agent/dash_rows.py`, which stamps every time from this Mac's clock; never type one or use a time an agent reports. `new-row` needs lane, status, stage, eta and order.
-
-```
-python3 tools/agent/dash_rows.py <scratchpad>/dash/out --wave 3 \
-  row 3-L7 status=ci pr='[1271,1280]' eta=23:40 'stage=head abc123, remote green' \
-  event 'Merged #1271 (merge 0ddc7b8)'
-```
-
-It prints the `ArtifactData` `batch` `writes`; `-h` lists the ops.
-
-## When to update
-
-Update on every message that changes a lane or PR (starts, passes or fails its gates, starts or ends a remote run, opens a PR, is ready, merges, deploys, changes its ETA, is blocked). At every `SYNC HH:MM` line from the sampler, write the new samples and sync PR rows, so a merge by another session or `make land` shows without a message: `list` the lanes with `out_dir` right before the sync, then run `sync-prs <out_dir>/data/<wave>/lanes`. Before telling the owner anything, sync again and check other rows against GitHub (`gh pr view N --json state,mergeCommit,headRefOid`). Asked for status or an ETA, reply with the link and one line on the lanes running or blocked.
+- `tools/agent/events.py`: the log, `~/.cache/hart/events/YYYY-MM-DD.jsonl`, one JSON line per event, the time stamped by the helper. Shell: `python3 tools/agent/events.py KIND "TEXT" key=value ...`.
+- `tools/status/work.py` writes `data/work.json`; `tools/status/build.py OUT` builds the folder (pages from origin/main's `tools/status/site/`, `work.json`, `cards.json`, the network project's `netdata.json`, `shelf.json`).
+- `www/scripts/deploy_hartrailroad.sh --portal` builds and copies only `status/` to the web server; cron runs it every minute from the main checkout. It skips a minute while a site deploy holds the lock, and a site deploy never deletes `status/`.
+- `/status/` is behind HTTP basic auth and `noindex`: the network page shows LAN addresses and device names. Its data is never committed.
+- The network data is the network project's (`~/dev/net`, `out/netdata.json`, `schema` 1). Its field names are a contract with `site/net/index.html`; that project raises `schema` for a rename and says which fields changed. HART never edits that project's files, and it never builds pages.
+- Change a page: edit `tools/status/site/`, preview with `python3 tools/status/build.py <scratchpad>/st/out --from-checkout --no-sample` served on 127.0.0.1, and show the owner on the real page after the merge.
 
 ## Report cards
 
-Rescore a category, refresh the master page, or answer a slippage check by [`report-cards.md`](report-cards.md). Refresh the master page after every rescore and when a wave dashboard starts or ends. Every score shows as a letter with + or - (owner, 2026-11-28).
+Rescore a category or answer a slippage check by [`report-cards.md`](report-cards.md). Every score shows as a letter with + or -, the number beside it (owner, 2026-11-28). The portal's Home and Work pages read `docs/report-cards/scores.json` from origin/main, so a merged rescore shows within a minute; there is no page to republish.
 
-## Before a /clear and at the end
+## When the page is wrong or stale
 
-- Before a /clear, give the steward that takes over the dashboard link, the sampler output path, the Monitor task id and a pointer to this skill; it takes the deploys, the sampler, the report card and the final report from a hand-off file in the scratchpad (models per job: [`handoff-notes.md`](../coordinate/handoff-notes.md)). The project page keeps the link.
-- A full-page screenshot of the dashboard: dark mode, scale 1, every column visible, stitched by scroll offset, sent as PNG; offer a .zip when it is over 8000 px tall.
-- In a wave chain the owner started, start a fresh background coordinator (opus, medium) at wave end; it parks owner-only items on a "Waits on owner" row instead of stopping.
-- A coordinator delegates ("I think you're doing too much yourself. Please background your tasks", owner, 2026-11-26): background agents do the per-PR work; the coordinator keeps owner decisions, review triage, merges and deploys.
-- At the end, write the final events, set each row to merged or done (or move it to a later wave with the reason), stop the sampler (`TaskStop` on its Monitor), set the wave page to `Status: done`, and refresh the master page (`report-cards.md`, Refresh step 1).
+- "Old data" on a page: the Mac is asleep, or a cron line stopped. Check `crontab -l` for the `--portal` line and the network project's netmon line, and the cron log.
+- A lane missing: its worktree was made without `PROJECT` and `LANE`. Add a lane event for it, naming its branch: `python3 tools/agent/events.py lane "..." project=<page> lane=<id> branch=<branch> status=running`.
+- A wrong state: find the event in the day's file, then fix the tool that wrote it. Never edit or delete lines in the log by hand, except lines a test wrote by mistake.

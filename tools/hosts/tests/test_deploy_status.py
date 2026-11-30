@@ -40,7 +40,7 @@ class DeployStatus(unittest.TestCase):
         env.update(PATH=f"{self.tmp / 'bin'}{os.pathsep}{env['PATH']}",
                    HART_ENV_FILE=str(self.tmp / "none.env"), HART_PI_SSH="pi.example.invalid",
                    HART_PI_USERFILES="/srv/pi/JMRI_UserFiles", HART_WIN_SSH="me@win.example.invalid",
-                   HART_WIN_SSH_PORT="2299", HART_WIN_USERFILES="X:/w/JMRI_UserFiles", HOME=str(self.tmp))
+                   HART_WIN_SSH_PORT="2299", HART_WIN_USERFILES="X:/w/JMRI_UserFiles", HOME=str(self.tmp), HART_EVENTS_DIR="off")
         return subprocess.run(["bash", str(STATUS), *flags], env=env, capture_output=True, text=True,
                               timeout=30)
 

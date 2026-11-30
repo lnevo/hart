@@ -136,7 +136,7 @@ class DeployHarness(unittest.TestCase):
         keep_repo_tables(self.tmp)
         self.scratch = self.tmp / "scratch"
         self.scratch.mkdir()
-        self.env.update(HOME=str(self.tmp / "home"), TMPDIR=str(self.scratch))
+        self.env.update(HOME=str(self.tmp / "home"), TMPDIR=str(self.scratch), HART_EVENTS_DIR="off")
         (self.tmp / "bin/ssh").write_text(FAKE_SSH.replace("@TMP@", str(self.tmp)), encoding="utf-8")
         (self.tmp / "restart.txt").write_text("no\n", encoding="utf-8")
         self.down()

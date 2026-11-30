@@ -253,14 +253,6 @@ links = [
 ]
 
 [[node]]
-id = "tools/agent/dash_rows.py"
-label = "dash_rows.py"
-kind = "generator"
-status = "live"
-path = "tools/agent/dash_rows.py"
-desc = "Dashboard skill: writes lane rows, events and samples as JSON files stamped from this Mac's clock and prints the ArtifactData batch writes; no pipeline file."
-
-[[node]]
 id = "tools/agent/land.py"
 label = "land.py"
 kind = "generator"
@@ -317,9 +309,10 @@ label = "report card scores"
 kind = "structured"
 status = "live"
 path = "docs/report-cards/scores.json"
-desc = "Every report card score by category, the unscored cards and the wave dashboards the master dashboard shows; hand-kept by the dashboard skill."
+desc = "Every report card score by category, the unscored cards and the earlier wave dashboards; hand-kept by the dashboard skill, shown on the status portal's Home and Work pages."
 links = [
   { to = "tools/agent/report_cards_page.py" },
+  { to = "tools/status/build.py", label = "cards.json" },
 ]
 
 [[node]]
@@ -357,10 +350,39 @@ to = "tools/ops/orient.py"
 label = "Claimed: lines"
 
 [[link]]
-from = ".claude/skills/dashboard/SKILL.md"
-to = ".claude/skills/dashboard/sampler.sh"
-
-[[link]]
 from = ".claude/agents/finding-verifier.md"
 to = "tools/agent/triage.py"
 label = "headless verifier"
+
+[[node]]
+id = "tools/agent/events.py"
+label = "events.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/events.py"
+desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note and sample in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note and the status build."
+links = [
+  { to = "tools/status/work.py", label = "~/.cache/hart/events" },
+]
+
+[[node]]
+id = "tools/status/work.py"
+label = "status work.py"
+kind = "generator"
+status = "live"
+path = "tools/status/work.py"
+desc = "Status portal work data (ADR-040 amendment of 2026-11-30): projects, lanes, PRs, merges, deploys, host load and hook blocks from the event log, gh, wiki/projects and the hook block log; writes data/work.json in the portal build."
+links = [
+  { to = "tools/status/build.py", label = "data/work.json" },
+]
+
+[[node]]
+id = "tools/status/build.py"
+label = "status build.py"
+kind = "generator"
+status = "live"
+path = "tools/status/build.py"
+desc = "Builds the status portal folder (ADR-040 amendment of 2026-11-30): the pages from origin/main's tools/status/site/, work.json, cards.json from the scores master, the network project's netdata.json and the page shelf; deploy_hartrailroad.sh --portal copies it to status/ every minute."
+links = [
+  { to = "www/scripts/deploy_hartrailroad.sh", label = "--portal" },
+]

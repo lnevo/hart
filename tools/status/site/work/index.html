@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<title>HART Work</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../shared/portal.css">
+<style>
+/* Work: projects with their lanes and timelines, PRs, deploys, report cards, host load. Built from logs (ADR-040 amendment of 2026-11-30):
+   tools/status/work.py writes data/work.json, build.py data/cards.json. To add a section: a <section id>, a render
+   function, one line in SECTIONS. */
+header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding-block:20px 14px;border-bottom:1px solid var(--line)}
+header.top p{margin:4px 0 0;color:var(--mute);max-width:80ch}
+nav.jump{display:flex;gap:4px;flex-wrap:wrap}
+nav.jump a{font-family:var(--f-head);font-weight:600;font-size:.98rem;text-decoration:none;color:var(--mute);padding:6px 12px;border:1px solid var(--line);border-radius:4px}
+nav.jump a:hover{color:var(--fg);border-color:var(--accent)}
+main{display:grid;gap:22px;margin-top:22px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+.tile{display:grid;gap:4px;align-content:start;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;padding:12px 14px}
+.tile.good{border-left-color:var(--good)} .tile.warn{border-left-color:var(--warn)} .tile.bad{border-left-color:var(--bad)}
+.tile .v{font-family:var(--f-head);font-size:1.9rem;font-weight:700;line-height:1.05}
+.tile .v small{font-size:.95rem;color:var(--mute);font-weight:500;margin-left:4px}
+.tile .sub{font-size:.82rem;color:var(--mute)}
+
+.pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--f-mono);font-size:.72rem;padding:1px 8px;border-radius:10px;border:1px solid var(--line);white-space:nowrap;color:var(--mute)}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.good{color:var(--good);border-color:var(--good)} .pill.warn{color:var(--warn);border-color:var(--warn)} .pill.bad{color:var(--bad);border-color:var(--bad)} .pill.run{color:var(--blue);border-color:var(--blue)}
+
+.project{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:14px}
+.project:first-of-type{border-top:0;padding-top:0}
+.project .top{display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;align-items:baseline}
+.project .meta{font-size:.85rem;color:var(--mute)}
+.tl{overflow-x:auto}
+.tl svg{display:block;width:100%;min-width:640px;height:auto}
+.tl .lbl{fill:var(--fg);font-family:var(--f-mono);font-size:11.5px}
+.tl .ax{fill:var(--mute);font-family:var(--f-mono);font-size:11px}
+.tl .grid{stroke:var(--line);stroke-width:1}
+.tl .bar{stroke:var(--panel);stroke-width:2}
+.tl .bar.running{fill:var(--blue)} .tl .bar.review,.tl .bar.ci,.tl .bar.remote{fill:var(--blue);opacity:.7}
+.tl .bar.merged,.tl .bar.done{fill:var(--good)} .tl .bar.blocked{fill:var(--warn)} .tl .bar.failed{fill:var(--bad)} .tl .bar.queued{fill:var(--mute)}
+.tl .mk{stroke:var(--panel);stroke-width:2}
+.tl .mk.merge{fill:var(--good)} .tl .mk.deploy{fill:var(--accent)} .tl .mk.note,.tl .mk.project,.tl .mk.claim{fill:var(--mute)} .tl .mk.bad{fill:var(--bad)}
+.tl g.hit:hover .bar,.tl g.hit:hover .mk{stroke:var(--fg)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem;color:var(--mute)}
+.key i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:500}
+td.mono,td.num{font-family:var(--f-mono);font-size:.82rem;white-space:nowrap}
+details summary{cursor:pointer;color:var(--mute);font-size:.86rem}
+
+.feed{list-style:none;margin:0;padding:0;max-height:460px;overflow-y:auto}
+.feed li{display:grid;grid-template-columns:7.6rem 5.4rem 1fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:.86rem}
+.feed .t{font-family:var(--f-mono);font-size:.78rem;color:var(--mute)}
+.feed .k{font-family:var(--f-mono);font-size:.74rem;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+@media (max-width:620px){.feed li{grid-template-columns:1fr}}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.card{display:grid;gap:6px;background:var(--panel2);border-radius:6px;padding:12px 14px;scroll-margin-top:16px}
+.card .v{font-family:var(--f-head);font-size:1.8rem;font-weight:700;line-height:1}
+.card .v small{font-size:.9rem;color:var(--mute);font-weight:500;margin-left:4px}
+.card p{margin:0;font-size:.84rem;color:var(--mute)}
+.card svg{width:100%;height:36px}
+.card .spark{fill:none;stroke:var(--blue);stroke-width:2}
+.card .dot{fill:var(--blue);stroke:var(--panel2);stroke-width:2}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+</style>
+
+<div class="wrap">
+  <nav class="portal" aria-label="Portal" id="portal"></nav>
+
+  <header class="top">
+    <div>
+      <div class="eyebrow">lnevo/hart · built from logs, not typed</div>
+      <h1>Work and report cards</h1>
+      <p id="fresh">Loading…</p>
+    </div>
+    <nav class="jump" aria-label="Sections" id="jump"></nav>
+  </header>
+
+  <main>
+    <section id="now" aria-label="Now"><div class="tiles" id="tiles"></div></section>
+
+    <section class="panel" id="projects">
+      <div class="head"><h2>Projects</h2><span class="note">Running first. Each bar is a lane, from its first event to its last; marks are merges, deploys and notes. Hover for the event.</span></div>
+      <div class="key" id="key"></div>
+      <div id="plist"></div>
+    </section>
+
+    <div class="grid2">
+      <section class="panel" id="prs">
+        <div class="head"><h2>Pull requests</h2><span class="note" id="prnote"></span></div>
+        <div class="tablewrap"><table id="prtable"></table></div>
+      </section>
+      <section class="panel" id="deploys">
+        <div class="head"><h2>Deploys</h2><span class="note">Pi, Windows and the website; newest first.</span></div>
+        <div class="tablewrap"><table id="deptable"></table></div>
+      </section>
+    </div>
+
+    <section class="panel" id="cards">
+      <div class="head"><h2>Report cards</h2><span class="note" id="cardnote"></span></div>
+      <div class="cards" id="cardlist"></div>
+    </section>
+
+    <section class="panel" id="load">
+      <div class="head"><h2>Host load</h2><span class="note">Last 24 hours, one sample a minute (Windows every 5). Load is the 1-minute load average as a share of the machine's cores.</span></div>
+      <div class="charts" id="loadcharts"></div>
+    </section>
+
+    <div class="grid2">
+      <section class="panel" id="events">
+        <div class="head"><h2>Events</h2><span class="note">Everything the tools logged; newest first.</span></div>
+        <ul class="feed" id="feed"></ul>
+      </section>
+      <section class="panel" id="blocks">
+        <div class="head"><h2>Hook blocks</h2><span class="note">Last 24 hours: what the safety hooks stopped.</span></div>
+        <ul class="feed" id="blocklist"></ul>
+      </section>
+    </div>
+
+    <section class="panel" id="history">
+      <div class="head"><h2>Earlier dashboards</h2><span class="note">The claude.ai wave dashboards from before this page (retired 2026-11-30, ADR-040 amendment of 2026-11-30).</span></div>
+      <div class="tablewrap"><table id="histtable"></table></div>
+    </section>
+  </main>
+
+  <footer>Data from the HART event log (<span class="mono">tools/agent/events.py</span>), GitHub, <span class="mono">wiki/projects/</span> and <span class="mono">docs/report-cards/scores.json</span>; built every minute by <span class="mono">tools/status/</span> on the Mac. Read-only.</footer>
+</div>
+
+<script src="../shared/portal.js"></script>
+<script>
+const {$,esc,short,dayLabel,hm,ms,when,f1}=Portal;
+const SCHEMA=1;  // the work.json schema this page reads (tools/status/work.py)
+const REPO=Portal.REPO;
+const prLink=n=>`<a href="${REPO}/pull/${n}"${Portal.out(REPO)}>#${n}</a>`;
+const STATUS={running:'run',review:'run',ci:'run',remote:'run',merged:'good',done:'good',blocked:'warn',failed:'bad',queued:''};
+const pill=s=>`<span class="pill ${STATUS[s]??''}">${esc(s)}</span>`;
+const dur=m=>m<60?`${Math.round(m)} min`:m<48*60?`${(m/60).toFixed(1)} h`:`${Math.round(m/1440)} days`;
+const exitCls=e=>e==null?'':(+e===0?'good':'bad');
+
+function header(D){
+  Portal.freshness($('#fresh'),D.built,'Built');
+  if(!D.github) $('#fresh').insertAdjacentHTML('beforeend',' <b>GitHub was not read this time</b>: PR states may be behind.');
+}
+
+function tiles(D){
+  const run=D.projects.filter(p=>p.status==='running'), lanes=run.flatMap(p=>p.lanes), blocked=lanes.filter(l=>l.status==='blocked');
+  const s=D.samples[D.samples.length-1]||{}, lastWin=[...D.samples].reverse().find(x=>x.win_load1!=null);
+  const dep=h=>{const d=D.last_deploy[h];return d?`${h} ${+d.exit===0?'ok':'exit '+d.exit} ${short(d.at.slice(0,10))} ${hm(d.at)}`:`${h}: none logged`};
+  const anyBad=Object.values(D.last_deploy).some(d=>d&&+d.exit!==0);
+  const T=[
+    {k:'Projects running',v:run.length,u:`${lanes.length} lanes`,sub:blocked.length?`${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:'none blocked',cls:blocked.length?'warn':''},
+    {k:'Open PRs',v:D.open_prs.length,u:'',sub:D.open_prs.slice(0,3).map(p=>'#'+p.number).join(' · ')||'none',cls:''},
+    {k:'Merged today',v:D.merged_today,u:'PRs',sub:`${D.merged.length} in 14 days`,cls:''},
+    {k:'Last deploys',v:Object.values(D.last_deploy).filter(Boolean).length,u:'of 3 hosts',sub:['pi','win','website'].map(dep).join('<br>'),cls:anyBad?'bad':Object.values(D.last_deploy).some(Boolean)?'good':'',raw:true},
+    {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}${lastWin?` · Windows ${Math.round(100*lastWin.win_load1/lastWin.win_cpus)}%`:''}`,cls:''},
+  ];
+  $('#tiles').innerHTML=T.map(t=>`<div class="tile ${t.cls}"><span class="eyebrow">${t.k}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${t.sub}</span></div>`).join('');
+}
+
+// One project's timeline: a row per lane (bar from its first to its last event, running lanes to now), a top row of marks.
+function timeline(p, nowMs){
+  const evs=p.timeline; if(!evs.length) return '<p class="note">No events logged yet.</p>';
+  const t0=ms(evs[0].at), t1=Math.max(p.status==='running'?nowMs:ms(evs[evs.length-1].at), t0+60e3);
+  const L=150, R=16, W=1000, RH=26, TOP=34, H=TOP+Math.max(1,p.lanes.length)*RH+26, X=t=>L+(t-t0)/(t1-t0)*(W-L-R);
+  let g='';
+  const span=t1-t0, step=[5,15,30,60,180,360,720,1440,2880].map(m=>m*60e3).find(s=>span/s<=8)||span/6;
+  for(let t=Math.ceil(t0/step)*step;t<=t1;t+=step){
+    const d=new Date(t), lab=step>=864e5?`${short(d.toISOString().slice(0,10))}`:`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    g+=`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${TOP-6}" y2="${H-20}" stroke-dasharray="2 4"/><text class="ax" x="${X(t)}" y="${H-6}" text-anchor="middle">${lab}</text>`;
+  }
+  // marks: merges, deploys, notes, project start and end
+  evs.filter(e=>['merge','deploy','note','project','land'].includes(e.kind)).forEach(e=>{
+    const x=X(ms(e.at)), bad=(e.kind==='deploy'||e.kind==='land')&&+e.exit!==0, cls=bad?'bad':e.kind;
+    const shape=e.kind==='merge'?`<path class="mk ${cls}" d="M${x},8 L${x+6},18 L${x-6},18 Z"/>`:e.kind==='deploy'?`<path class="mk ${cls}" d="M${x},6 L${x+6},13 L${x},20 L${x-6},13 Z"/>`:`<circle class="mk ${cls}" cx="${x}" cy="13" r="5"/>`;
+    g+=`<g class="hit"><title>${esc(when(e.at.slice(0,16)))} · ${esc(e.kind)}${e.lane?' · '+esc(e.lane):''}: ${esc(e.text||'')}</title><rect x="${x-9}" y="2" width="18" height="22" fill="transparent"/>${shape}</g>`;
+  });
+  p.lanes.forEach((l,i)=>{
+    const y=TOP+i*RH, a=X(ms(l.started||evs[0].at)), endT=['running','review','ci','remote','blocked','queued'].includes(l.status)&&p.status==='running'?nowMs:ms(l.updated||l.started), b=Math.max(a+6,X(endT));
+    g+=`<text class="lbl" x="${L-10}" y="${y+15}" text-anchor="end">${esc(l.id.length>18?l.id.slice(0,17)+'…':l.id)}</text>
+      <g class="hit"><title>${esc(l.id)} · ${esc(l.status)}: ${esc(l.text)}${l.prs.length?' · PR '+l.prs.map(n=>'#'+n).join(', '):''}${l.eta?' · ETA '+esc(l.eta):''}${l.blocker?' · '+esc(l.blocker):''} (${esc(when((l.started||'').slice(0,16)))} to ${esc(when((l.updated||'').slice(0,16)))})</title>
+      <rect class="bar ${esc(l.status)}" x="${a}" y="${y+4}" width="${b-a}" height="16" rx="4"/></g>`;
+  });
+  return `<div class="tl"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.title)} timeline: ${p.lanes.length} lanes from ${esc(when(evs[0].at.slice(0,16)))}">${g}</svg></div>`;
+}
+
+function lanesTable(p){
+  if(!p.lanes.length) return '';
+  return `<details${p.status==='running'?' open':''}><summary>${p.lanes.length} lanes</summary><div class="tablewrap"><table><thead><tr><th>Lane</th><th>State</th><th>What</th><th>PRs</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
+    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}</td><td>${pill(l.status)}</td><td>${esc(l.text)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div></details>`;
+}
+
+function projects(D){
+  const nowMs=ms(D.built);
+  $('#key').innerHTML=[['var(--blue)','running or in review'],['var(--good)','merged or done'],['var(--warn)','blocked'],['var(--bad)','failed'],['var(--mute)','queued']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')+
+    '<span>▲ merge</span><span>◆ deploy</span><span>● note or start/end</span>';
+  $('#plist').innerHTML=D.projects.map(p=>{
+    const evs=p.timeline, a=evs[0]?.at, z=p.status==='running'?D.built:(p.ended||evs[evs.length-1]?.at);
+    const page=`${REPO}/blob/main/${p.page}`;
+    return `<article class="project" id="p-${esc(p.id)}"><div class="top"><div><h3><a href="${esc(page)}"${Portal.out(page)}>${esc(p.title)}</a></h3>
+      <span class="meta">${a?`${esc(when(a.slice(0,16)))} → ${p.status==='running'?'now':esc(when(z.slice(0,16)))} · ${dur((ms(z)-ms(a))/60000)}`:'no events logged'}${p.coordinator?' · Coordinator: '+esc(p.coordinator):''}${p.claims.length?' · Claimed: '+p.claims.map(esc).join('; '):''}</span></div>${pill(p.status)}</div>
+      ${timeline(p,nowMs)}${lanesTable(p)}</article>`}).join('')||'<p class="note">No projects with events in the last 14 days.</p>';
+}
+
+function prs(D){
+  $('#prnote').textContent=`${D.open_prs.length} open · ${D.merged.length} merged in 14 days`;
+  const rows=[...D.open_prs.map(p=>({...p,state:'open'})),...D.merged.slice(0,15).map(p=>({...p,state:'merged'}))];
+  $('#prtable').innerHTML='<thead><tr><th>PR</th><th>State</th><th>Title</th><th>When</th></tr></thead><tbody>'+rows.map(p=>
+    `<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}<br><span class="mute mono">${esc(p.branch)}</span></td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
+}
+
+function deploys(D){
+  $('#deptable').innerHTML=D.deploys.length?'<thead><tr><th>When</th><th>Host</th><th>Exit</th><th>Commit</th></tr></thead><tbody>'+D.deploys.map(d=>
+    `<tr><td class="mono">${esc(short(d.at.slice(0,10)))} ${esc(hm(d.at))}</td><td>${esc(d.host)}</td><td><span class="pill ${exitCls(d.exit)}">${esc(d.exit)}</span></td><td class="mono">${d.commit?`<a href="${REPO}/commit/${esc(d.commit)}"${Portal.out(REPO)}>${esc(String(d.commit).slice(0,9))}</a>`:''}</td></tr>`).join('')+'</tbody>'
+    :'<tbody><tr><td class="note">No deploys logged yet. Deploys log themselves from 2026-11-30.</td></tr></tbody>';
+}
+
+// Report cards: letter big, number beside it, a sparkline of every score. Cutoffs come with the data (cards.json `grades`).
+function cards(C){
+  const G=C.grades, letter=(v,sc)=>{const c=G.cutoffs[sc];if(!c)return '';const i=c.findIndex(x=>v>=x-1e-9);return i<0?'F':G.letters[i]};
+  const num=(c,v)=>c.scale==4?(+v).toFixed(2):v+' / '+c.scale;
+  $('#cardnote').textContent=`From docs/report-cards/scores.json · rescored at most monthly`;
+  $('#cardlist').innerHTML=C.categories.map(c=>{
+    const s=c.scores, l=s[s.length-1], p=s[s.length-2], vs=s.map(x=>x.value), lo=Math.min(...vs), hi=Math.max(...vs), W=200, H=36;
+    const X=i=>s.length<2?W/2:6+i*(W-12)/(s.length-1), Y=v=>hi===lo?H/2:H-6-(v-lo)/(hi-lo)*(H-12);
+    const d=s.map((x,i)=>`${i?'L':'M'}${X(i)},${Y(x.value)}`).join(' ');
+    return `<div class="card" id="card-${esc(c.id)}"><span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))}</small></span>
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(l.date)}"><path class="spark" d="${d}"/>${s.map((x,i)=>`<circle class="dot" cx="${X(i)}" cy="${Y(x.value)}" r="4"><title>${esc(x.date)}: ${esc(num(c,x.value))} ${esc(letter(x.value,c.scale))} · ${esc(x.label||'')}</title></circle>`).join('')}</svg>
+      <p>${p?`${l.value>p.value?'Up':l.value<p.value?'Down':'No change'} from ${esc(num(c,p.value))}`:'First score'} · ${esc(short(l.date))}${c.wiki?` · <a href="${REPO}/blob/main/${esc(c.wiki)}"${Portal.out(REPO)}>how it is measured</a>`:''}</p></div>`}).join('');
+  $('#histtable').innerHTML='<thead><tr><th>Dashboard</th><th>Started</th><th>What</th></tr></thead><tbody>'+(C.dashboards||[]).slice().reverse().map(x=>
+    `<tr><td>${x.link?`<a href="${esc(x.link)}"${Portal.out(x.link)}>${esc(x.title)}</a>`:esc(x.title)}</td><td class="mono">${esc(short((x.start||'').slice(0,10)))}</td><td>${esc(x.summary||'')}</td></tr>`).join('')+'</tbody>';
+}
+
+function load(D){
+  const S=D.samples.map(s=>({t:s.at.slice(0,19),mac:s.mac_cpus?Math.round(100*s.mac_load1/s.mac_cpus):null,win:s.win_cpus?Math.round(100*s.win_load1/s.win_cpus):null,claude:(s.sessions||0)+(s.subagents||0)}));
+  const x1=ms(D.built), x0=x1-864e5;
+  const C=[['mac','Mac load','% of cores'],['win','Windows load','% of cores'],['claude','Claude sessions and subagents','count']];
+  $('#loadcharts').innerHTML=C.map(([k,t])=>`<div><h3>${t}</h3><div class="chart" id="c-${k}"></div></div>`).join('');
+  C.forEach(([k,t,u])=>Portal.chart($(`#c-${k}`),{rows:S.filter(r=>r[k]!=null),x0,x1,unit:u,kind:'line',label:`${t}, last 24 hours`,empty:'No samples yet.',
+    series:[{key:k,color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r[k]}${u==='count'?'':'%'}</b>`}));
+}
+
+function feed(D){
+  const label=e=>e.kind==='merge'?`${e.text} (${'#'+e.pr})`:e.text||'';
+  $('#feed').innerHTML=D.events.map(e=>`<li><span class="t">${esc(short(e.at.slice(0,10)))} ${esc(hm(e.at))}</span><span class="k">${esc(e.kind)}</span><span>${e.project?`<span class="mute">${esc(e.project)}${e.lane?' '+esc(e.lane):''}</span> `:''}${esc(label(e))}</span></li>`).join('')||'<li class="note">No events yet.</li>';
+  $('#blocklist').innerHTML=D.blocks.map(b=>`<li><span class="t">${esc(short(b.at.slice(0,10)))} ${esc(hm(b.at))}</span><span class="k">${esc(b.hook)}</span><span>${esc(b.rule)}</span></li>`).join('')||'<li class="note">None in the last 24 hours.</li>';
+}
+
+const SECTIONS=[
+  {id:'now',title:'',render:tiles},
+  {id:'projects',title:'Projects',render:projects},
+  {id:'prs',title:'PRs',render:prs},
+  {id:'deploys',title:'Deploys',render:deploys},
+  {id:'load',title:'Host load',render:load},
+  {id:'events',title:'Events',render:feed},
+];
+Portal.bar($('#portal'),'work');
+let jumped=false;
+Portal.every(async()=>{
+  const D=await Portal.data('work');
+  if(D.schema!==SCHEMA) throw new Error(`work.json is schema ${D.schema}, this page reads schema ${SCHEMA}`);
+  header(D);
+  Portal.sections(SECTIONS,D,jumped?null:$('#jump'));
+  if(!jumped) $('#jump').insertAdjacentHTML('beforeend','<a href="#cards">Report cards</a>');
+  jumped=true;
+},e=>Portal.fail($('#tiles'),'The work data',e));
+let scrolled=false;  // the cards draw after load, so a #card-<id> link scrolls once they are there
+Portal.every(async()=>{cards(await Portal.data('cards')); if(!scrolled&&location.hash.startsWith('#card-')){document.getElementById(location.hash.slice(1))?.scrollIntoView(); scrolled=true}},e=>Portal.fail($('#cardlist'),'The report cards',e),10);
+</script>

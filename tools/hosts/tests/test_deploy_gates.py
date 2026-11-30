@@ -631,7 +631,7 @@ class ReusableOpsPullWorktree(unittest.TestCase):
         self.dir = self.tmp / "wt"
 
     def pick(self) -> str:
-        env = dict(git_env(), PATH=os.environ["PATH"], HOME=str(self.tmp), HART_ENV_FILE=str(self.tmp / "none"))
+        env = dict(git_env(), PATH=os.environ["PATH"], HOME=str(self.tmp), HART_ENV_FILE=str(self.tmp / "none"), HART_EVENTS_DIR="off")
         done = subprocess.run(["bash", "-c", 'source "$1"; reusable_ops_pull_worktree "$2" "$3"', "x",
                                str(ROOT / "tools/hosts/deploy/common.sh"), str(self.repo), str(self.dir)],
                               env=env, capture_output=True, text=True, check=True)
@@ -998,7 +998,7 @@ class OperatingFlagRefusal(unittest.TestCase):
         """Run a deploy script as the staging tests do (stage_env: hosts that cannot resolve, ssh and scp stubs that log
         to network.log and fail, no autopull), with a temporary HOME and this test's flag file. Nothing reaches a host."""
         tmp = Path(tempfile.mkdtemp(dir=self.flag.parent))
-        env = dict(stage_env(tmp), HOME=str(tmp), HART_OPERATING_FLAG=str(self.flag), **extra)
+        env = dict(stage_env(tmp), HOME=str(tmp), HART_OPERATING_FLAG=str(self.flag), HART_EVENTS_DIR="off", **extra)
         self.network_log = tmp / "network.log"
         return subprocess.run(["bash", str(script), *args], cwd=ROOT, env=env, capture_output=True, text=True,
                               timeout=300)

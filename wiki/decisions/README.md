@@ -41,7 +41,7 @@
 | [037](ADR-037-one-step-manifest.md) | One step manifest for the checks and the panels build | Accepted |
 | [038](../../archive/history/wiki/decisions/ADR-038-one-file-per-status-entry.md) | One file per STATUS entry | Superseded 2026-11-29: no status layer (amendment) |
 | [039](ADR-039-data-masters-in-git.md) | One master per kind of record, kept in git | Accepted |
-| [040](ADR-040-site-deploys-recorded-current-one-at-a-time.md) | Website deploys are recorded, current and one at a time | Accepted |
+| [040](ADR-040-site-deploys-recorded-current-one-at-a-time.md) | Website deploys are recorded, current and one at a time | Accepted, amended 2026-11-30 (the status portal) |
 | [041](ADR-041-baselines-lowered-at-wave-end.md) | Baselines are lowered at the end of each wave | Accepted |
 | [042](ADR-042-strict-off-main-push-run-watched.md) | Main no longer requires branches to be up to date | Accepted |
 

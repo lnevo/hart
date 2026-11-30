@@ -131,6 +131,66 @@ exit 1
         self.assertEqual(done.returncode, 0)
         self.assertIn("No deploy record", done.stdout)
 
+    # ---- --portal (ADR-040 amendment of 2026-11-30): the status portal, every minute from cron ----
+
+    def portal_stubs(self, status: str = "401") -> None:
+        """A build stub that writes one page, an rsync that logs and succeeds, and a curl that answers `status`."""
+        (self.repo / "tools/status").mkdir(parents=True)
+        (self.repo / "tools/status/build.py").write_text(
+            "import pathlib, sys\nout = pathlib.Path(sys.argv[1]); out.mkdir(parents=True); (out / 'index.html').write_text('x')\n")
+        rsync = self.bin / "rsync"
+        rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
+        rsync.chmod(0o755)
+        curl = self.bin / "curl"
+        curl.write_text(f"#!/bin/sh\necho \"curl $*\" >>\"{self.tmp}/network.log\"\nprintf {status}\n")
+        curl.chmod(0o755)
+
+    def test_portal_copies_only_status_and_skips_the_site_gates(self):
+        self.portal_stubs()
+        self.push_from_elsewhere()  # behind origin/main: a site deploy would stop; the portal does not look
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        curl, line = self.network()
+        self.assertIn("https://www.hartrailroad.com/status/", curl)
+        self.assertTrue(line.startswith("rsync -az --delete ") and line.endswith("/status/ nowhere.invalid:/nowhere/status/"), line)
+        self.assertFalse((self.tmp / "built").exists())  # the site build never ran
+        self.assertFalse(self.lock.exists())
+
+    def test_portal_skips_quietly_while_the_last_portal_run_goes_on(self):
+        self.portal_stubs()
+        portal_lock = self.lock.with_name("hart-portal-deploy.lock")
+        portal_lock.mkdir()
+        (portal_lock / "pid").write_text(f"{os.getpid()}\n")
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("the last portal run is still going; skipped", done.stderr)
+        self.assertEqual(self.network(), [])
+
+    def test_a_site_deploy_does_not_block_the_portal(self):
+        self.portal_stubs()
+        self.lock.mkdir()
+        (self.lock / "pid").write_text(f"{os.getpid()}\n")
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(self.lock.exists())  # the site deploy's lock is left alone
+
+    def test_portal_copies_nothing_without_the_login(self):
+        self.portal_stubs(status="200")
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("answered 200, not 401", done.stderr)
+        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
+
+    def test_the_site_copy_leaves_status_alone(self):
+        text = SCRIPT.read_text()
+        self.assertIn('"$RSYNC" -az --delete --filter=\'P /status/\' "$DIST/" "$DEST"', text)
+
     # ---- main red (ci_pass.py --main-red) ----
 
     def test_a_red_main_stops_before_the_build_and_any_upload(self):

@@ -1,0 +1,177 @@
+"""The status portal (ADR-040 amendment of 2026-11-30): the event log (tools/agent/events.py), the work data (tools/status/work.py) and the
+cards data (tools/status/build.py). Every event goes to a temporary folder; nothing reads GitHub or a host."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import unittest.mock
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools" / "agent"))
+sys.path.insert(0, str(ROOT / "tools" / "status"))
+import build  # noqa: E402
+import events  # noqa: E402
+import work  # noqa: E402
+
+TZ = timezone(timedelta(hours=-5))
+
+
+def at(hhmm: str, day: str = "2026-11-30") -> str:
+    return datetime.fromisoformat(f"{day}T{hhmm}:00").replace(tzinfo=TZ).isoformat()
+
+
+class EventsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+
+    def test_append_writes_one_line_per_event_in_the_days_file(self):
+        when = datetime(2026, 11, 30, 12, 0, tzinfo=TZ)
+        events.append("note", "eta moved", at=when, folder=self.dir, lane="SP-4", eta="14:00", blocker="")
+        events.append("merge", "merged abc", at=when + timedelta(minutes=1), folder=self.dir, pr=7, commit="abc")
+        lines = (self.dir / "2026-11-30.jsonl").read_text().splitlines()
+        self.assertEqual(len(lines), 2)
+        first = json.loads(lines[0])
+        self.assertEqual(first, {"at": "2026-11-30T12:00:00-05:00", "kind": "note", "text": "eta moved", "lane": "SP-4", "eta": "14:00"})
+
+    def test_unknown_kind_is_refused(self):
+        with self.assertRaises(ValueError):
+            events.append("gossip", "x", folder=self.dir)
+
+    def test_read_skips_older_days_and_bad_lines(self):
+        (self.dir / "2026-11-28.jsonl").write_text('{"at": "a", "kind": "note"}\n')
+        (self.dir / "2026-11-30.jsonl").write_text('{"at": "b", "kind": "note"}\nnot json\n[1]\n{"kind": "note"}\n')
+        self.assertEqual([e["at"] for e in events.read(date(2026, 11, 29), self.dir)], ["b"])
+
+    def test_cli_keeps_text_as_text_and_pr_and_exit_as_numbers(self):
+        env = {**os.environ, "HART_EVENTS_DIR": str(self.dir)}
+        subprocess.run([sys.executable, str(ROOT / "tools/agent/events.py"), "note", "eta moved",
+                        "pr=12", "exit=0", "commit=1234567", "lane=7", "eta=1430", "branch=12e4567"], check=True, env=env)
+        ev = json.loads(next(self.dir.glob("*.jsonl")).read_text())
+        self.assertEqual((ev["pr"], ev["exit"], ev["commit"], ev["lane"], ev["eta"], ev["branch"]),
+                         (12, 0, "1234567", "7", "1430", "12e4567"))
+
+
+class WorktreeEventTest(unittest.TestCase):
+    def test_make_wt_names_the_branch_project_and_lane(self):
+        import worktrees
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": d}):
+            worktrees.record_new("sp-4", "agent/claude/sp-4", "status-portal", "SP-4")
+            worktrees.record_new("misc", "agent/claude/misc", "", "")
+            got = [json.loads(line) for f in Path(d).glob("*.jsonl") for line in f.read_text().splitlines()]
+        self.assertEqual([(e["kind"], e["branch"], e.get("project"), e.get("lane")) for e in got],
+                         [("worktree", "agent/claude/sp-4", "status-portal", "SP-4"), ("worktree", "agent/claude/misc", None, None)])
+
+
+PAGE = "# Status portal (2026-11-30)\n\nStatus: active\nClaimed: agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00\nCoordinator: hart-ed, since 2026-11-30 12:00\n"
+
+
+def pr(number, branch, state, merged=None):
+    return {"number": number, "title": f"PR {number}", "state": state, "headRefName": branch, "createdAt": "2026-11-30T17:00:00Z",
+            "mergedAt": merged, "closedAt": merged, "url": f"https://example.invalid/{number}", "isDraft": False}
+
+
+class WorkTest(unittest.TestCase):
+    def test_wiki_status_reads_title_status_and_coordinator(self):
+        self.assertEqual(work.wiki_status(PAGE), ("Status portal (2026-11-30)", "running", "hart-ed, since 2026-11-30 12:00"))
+        self.assertEqual(work.wiki_status("# X\n\nStatus: done (2026-11-29)\n")[1], "done")
+
+    def test_a_branch_named_by_make_wt_carries_its_prs_into_the_lane(self):
+        evs = [{"at": at("12:00"), "kind": "worktree", "branch": "agent/claude/sp-4", "topic": "sp-4", "project": "status-portal", "lane": "SP-4"},
+               {"at": at("12:30"), "kind": "merge", "text": "merged abc", "pr": 41, "commit": "abc"}]
+        prs = [pr(41, "agent/claude/sp-4", "MERGED", "2026-11-30T17:30:00Z"), pr(42, "agent/claude/other", "OPEN")]
+        (p,) = work.build_projects(evs, prs, {"status-portal": PAGE}, date(2026, 11, 16))
+        self.assertEqual((p.title, p.status, p.coordinator), ("Status portal (2026-11-30)", "running", "hart-ed, since 2026-11-30 12:00"))
+        self.assertEqual(p.claims, ["agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00"])
+        (lane,) = p.lanes
+        self.assertEqual((lane.id, lane.status, lane.prs, lane.branch), ("SP-4", "merged", [41], "agent/claude/sp-4"))
+        self.assertEqual([e["kind"] for e in p.timeline], ["worktree", "merge"])  # the merge found its project through its PR
+
+    def test_an_open_pr_is_review_and_a_blocker_note_wins(self):
+        evs = [{"at": at("12:00"), "kind": "worktree", "branch": "b1", "topic": "t", "project": "p", "lane": "L1"},
+               {"at": at("12:00"), "kind": "worktree", "branch": "b2", "topic": "u", "project": "p", "lane": "L2"},
+               {"at": at("12:10"), "kind": "note", "text": "waits", "project": "p", "lane": "L2", "blocker": "waits on owner"}]
+        (p,) = work.build_projects(evs, [pr(1, "b1", "OPEN"), pr(2, "b2", "OPEN")], {}, date(2026, 11, 16))
+        self.assertEqual({ln.id: ln.status for ln in p.lanes}, {"L1": "review", "L2": "blocked"})
+        self.assertEqual(p.lanes[1].blocker, "waits on owner")
+
+    def test_any_open_pr_keeps_the_lane_in_review(self):
+        evs = [{"at": at("12:00"), "kind": "worktree", "branch": "b", "topic": "t", "project": "p", "lane": "L"}]
+        prs = [pr(38, "b", "OPEN"), pr(40, "b", "MERGED", "2026-11-30T17:30:00Z")]
+        (p,) = work.build_projects(evs, prs, {}, date(2026, 11, 16))
+        self.assertEqual((p.lanes[0].status, p.lanes[0].prs), ("review", [38, 40]))
+
+    def test_samples_are_kept_by_time_across_offsets(self):
+        now = datetime(2026, 11, 30, 13, 0, tzinfo=TZ)
+        evs = [{"at": "2026-11-30T17:30:00+00:00", "kind": "sample", "mac_load1": 1.0, "mac_cpus": 8},   # 12:30 here
+               {"at": "2026-11-29T13:30:00-04:00", "kind": "sample", "mac_load1": 1.0, "mac_cpus": 8}]   # 12:30 here yesterday: out, though its text sorts after the cutoff
+        self.assertEqual(len(work.build(evs, [], {}, [], now)["samples"]), 1)
+
+    def test_project_events_set_status_only_without_a_wiki_status(self):
+        evs = [{"at": at("11:59"), "kind": "project", "project": "p", "status": "running", "text": "start"},
+               {"at": at("13:00"), "kind": "project", "project": "p", "status": "done", "text": "end"}]
+        (p,) = work.build_projects(evs, [], {}, date(2026, 11, 16))
+        self.assertEqual((p.status, p.ended), ("done", at("13:00")))
+        (q,) = work.build_projects(evs, [], {"p": PAGE}, date(2026, 11, 16))
+        self.assertEqual(q.status, "running")  # the page says active; the page wins
+
+    def test_active_pages_show_without_events_and_unowned_events_stay_global(self):
+        evs = [{"at": at("12:00"), "kind": "deploy", "host": "pi", "exit": 0, "text": "layout deploy"}]
+        projects = work.build_projects(evs, [], {"a": PAGE, "b": "# B\n\nStatus: done\n"}, date(2026, 11, 16))
+        self.assertEqual([(p.id, p.timeline) for p in projects], [("a", [])])
+
+    def test_build_summarises_prs_deploys_and_samples(self):
+        now = datetime(2026, 11, 30, 13, 0, tzinfo=TZ)
+        evs = [{"at": at("12:00"), "kind": "deploy", "host": "pi+win", "exit": 0, "text": "layout"},
+               {"at": at("12:05"), "kind": "deploy", "host": "website", "exit": 1, "text": "site"},
+               {"at": at("12:59"), "kind": "sample", "mac_load1": 2.0, "mac_cpus": 8},
+               {"at": at("10:00", "2026-11-29"), "kind": "sample", "mac_load1": 1.0, "mac_cpus": 8}]
+        prs = [pr(5, "x", "OPEN"), pr(6, "y", "MERGED", "2026-11-30T17:10:00Z"), pr(7, "z", "MERGED", "2026-11-01T17:10:00Z")]
+        d = work.build(evs, prs, {}, [], now)
+        self.assertEqual(d["schema"], work.SCHEMA)
+        self.assertTrue(d["github"])
+        self.assertEqual([p["number"] for p in d["open_prs"]], [5])
+        self.assertEqual([m["number"] for m in d["merged"]], [6])  # #7 is older than the page's 14 days
+        self.assertEqual(d["merged_today"], 1)
+        self.assertEqual((d["last_deploy"]["pi"]["exit"], d["last_deploy"]["win"]["exit"], d["last_deploy"]["website"]["exit"]), (0, 0, 1))
+        self.assertEqual(len(d["samples"]), 1)
+        self.assertEqual([e["kind"] for e in d["events"]], ["deploy", "deploy"])  # samples stay out of the feed
+
+    def test_github_not_read_is_said(self):
+        self.assertFalse(work.build([], None, {}, [], datetime(2026, 11, 30, tzinfo=TZ))["github"])
+
+    def test_hook_blocks_newest_first_since_a_time(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "blocks.jsonl"
+            f.write_text('{"at": "2026-11-29T10:00:00-05:00", "hook": "h", "rule": "old"}\nbad\n'
+                         '{"at": "2026-11-30T10:00:00-05:00", "hook": "h", "rule": "a"}\n'
+                         '{"at": "2026-11-30T11:00:00-05:00", "hook": "h", "rule": "b"}\n')
+            got = work.hook_blocks(f, since=datetime(2026, 11, 30, tzinfo=TZ))
+        self.assertEqual([b["rule"] for b in got], ["b", "a"])
+
+
+class CardsTest(unittest.TestCase):
+    def test_cards_carry_one_copy_of_the_grade_cutoffs(self):
+        got = build.cards(json.dumps({"categories": [{"id": "code", "scale": 10, "scores": []}]}), "2026-11-30T12:00:00-05:00")
+        self.assertEqual(got["grades"]["letters"][0], "A")
+        self.assertEqual(set(got["grades"]["cutoffs"]), {"4", "10"})
+        self.assertEqual(got["built"], "2026-11-30T12:00:00-05:00")
+
+
+class PagesTest(unittest.TestCase):
+    """The page source is public: it names no house network, ISP or LAN address (those come with the data)."""
+
+    def test_no_private_network_details_in_the_page_source(self):
+        site = ROOT / "tools" / "status"
+        text = "\n".join(p.read_text(encoding="utf-8") for p in site.rglob("*") if p.suffix in (".html", ".js", ".css", ".json", ".py"))
+        for word in ("Easte", "Fios", "Verizon", "10.0.0.", "192.168."):
+            self.assertNotIn(word, text)
+
+
+if __name__ == "__main__":
+    unittest.main()
