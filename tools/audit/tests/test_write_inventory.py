@@ -246,6 +246,9 @@ class Inventory(unittest.TestCase):
         self.assertEqual(rows["C13-OU2-7"][6], "12V")
         self.assertIn("dropping resistor", rows["C13-OU2-7"][7])
         self.assertEqual(rows["C13-OU1-7"][6], "5V")
+        c13 = dict(zip(V86["Nodes"][0], next(r for r in V86["Nodes"] if r[0] == "C13")))
+        self.assertEqual((c13["12V Used"], c13["12V Free"]), (8, 0))   # three motors and two 6R lamps on OU2
+        self.assertFalse(any(r[4] and r[4].startswith("Head 6R") for r in V86["DNOU8"][1:] if r[0].startswith("C4-")))
 
     def test_add_planned_skips_a_wired_head_and_lists_a_not_placed_one(self):
         nodes = WI.gather([], WI.read_node_rows())

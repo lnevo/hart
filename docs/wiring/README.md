@@ -59,11 +59,11 @@ Only `IH432` (Mast 6LB) is programmed and in the field. Every other head is inte
 | 4RA | | `IH436` | OU4-1 | OU4-2 | OU4-3 |
 | 4RB | | `IH437` | OU4-4 | OU4-5 | OU4-6 |
 
-`IH435` stays an unused packed hole. 2R takes the OU2-4 to OU2-6 trio 6LB's bottom head held (owner, 2026-11-29). 6R's two heads need six pins on one board; after 2R, C4 has two spare 5V pins (OU4-7/8) and all four boards in use. The owner allows a 12V board with dropping resistors (2026-11-29), but no 12V board nearby has six free pins: C4 OU1 and C3 OU1 are full (Switch 1/3/5/13 and 15 to 21 motors), C13 OU2 has two (OU2-7/8), C12 OU1 none and C12 OU4 four (OU4-5 to OU4-8), C1 OU1 two (reserved) and C11 OU1 two. So 6R goes on C13 (owner, 2026-11-29; see C13 below).
+`IH435` stays an unused packed hole. 2R takes the OU2-4 to OU2-6 trio 6LB's bottom head held (owner, 2026-11-29). 6R's two heads would normally take six pins on one board; after 2R, C4 has two spare 5V pins (OU4-7/8) and all four boards in use. The owner allows a 12V board with dropping resistors (2026-11-29), but no 12V board nearby has six free pins: C4 OU1 and C3 OU1 are full (Switch 1/3/5/13 and 15 to 21 motors), C13 OU2 has two (OU2-7/8), C12 OU1 none and C12 OU4 four (OU4-5 to OU4-8), C1 OU1 two (reserved) and C11 OU1 two. So 6R goes on C13 (owner, 2026-11-29; see C13 below).
 
 ### C13 — Barn (radio 13)
 
-Place **OU1** with 8RA (left), **OU4** with 8RB (left), **OU3** with 8LA+8LB (right). **OU2** is 12V motors for Switch 7 / 11 / 9 (TWOSENSOR FB on IN1). 8LB Clear (G) spills to the 8RB board. Mast 6R at Plane is on this node (owner, 2026-11-29): its top head on OU1-4 to OU1-6, its bottom head's Stop on OU1-7 and its Approach and Clear on the 12V OU2-7/8 with dropping resistors.
+Place **OU1** with 8RA (left), **OU4** with 8RB (left), **OU3** with 8LA+8LB (right). **OU2** is 12V motors for Switch 7 / 11 / 9 (TWOSENSOR FB on IN1). 8LB Clear (G) spills to the 8RB board. Mast 6R at Plane is on this node (owner, 2026-11-29): its top head on OU1-4 to OU1-6, its bottom head's Stop on OU1-7 and its Approach and Clear on the 12V OU2-7/8 with dropping resistors. That is an exception to the one-board rule: C13 has five free 5V pins, so one head has to span both rails. Before wiring 6R, confirm how its bottom head's lamps share a common lead, and never join the 5V and 12V supplies through the head. `device_map_nodes.py` also refuses a head on a turnout board, so wiring 6R as planned needs that guard changed first.
 
 | Board | Rail | Assignment |
 |-------|------|------------|
