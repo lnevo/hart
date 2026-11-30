@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Main level cut list amendment — HART</title>
+<meta name="description" content="Amendment to the main level lumber cut list: the lengths measured in the room and the sticks the pieces moved to.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../../css/ops.css">
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --cp-ink: #1f2326; --cp-muted: #5f666b; --cp-rule: #d9d6cc;
+  --pine: #ecd9ae; --pine-edge: #a8874a; --blk: #d9c08a; --stick: #f3eee2; --cp-accent: #b4532a; --flag: #fbe7dc;
+  --f-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #16191b; --panel: #1e2225; --cp-ink: #e9e7e1; --cp-muted: #a2a8ab; --cp-rule: #33393d;
+  --pine: #7a6338; --pine-edge: #e3c48f; --blk: #5f4d2b; --stick: #23282b; --cp-accent: #e08a5f; --flag: #3a2a22;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #16191b; --panel: #1e2225; --cp-ink: #e9e7e1; --cp-muted: #a2a8ab; --cp-rule: #33393d;
+  --pine: #7a6338; --pine-edge: #e3c48f; --blk: #5f4d2b; --stick: #23282b; --cp-accent: #e08a5f; --flag: #3a2a22;
+  color-scheme: dark; }
+body { background: var(--bg); color: var(--cp-ink); font: 16px/1.5 var(--f-body); margin: 0; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 36px; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 700; letter-spacing: .01em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); line-height: 1; }
+h2 { font-size: 1.9rem; line-height: 1.1; }
+h3 { font-size: 1.3rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+p { margin: 0; max-width: 72ch; }
+a { color: inherit; }
+.eyebrow { font: 600 .78rem/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cp-muted); }
+.intro, .section { display: grid; gap: 14px; }
+.small { font-size: .9rem; color: var(--cp-muted); }
+.totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.total { background: var(--panel); border: 1px solid var(--cp-rule); border-radius: 6px; padding: 16px 18px; display: grid; gap: 6px; }
+.total .big { font: 700 2.4rem/1 var(--f-display); }
+.total .big small { font-size: 1.05rem; color: var(--cp-muted); font-weight: 600; }
+.verify { background: var(--panel); border: 1px solid var(--cp-rule); border-left: 4px solid var(--cp-accent); border-radius: 6px;
+  padding: 16px 18px; display: grid; gap: 12px; }
+.verify ol { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
+.sticks { display: grid; gap: 18px; }
+.cp-card { background: var(--panel); border: 1px solid var(--cp-rule); border-radius: 6px; padding: 14px 16px 16px; display: grid;
+  gap: 10px; min-width: 0; }
+.cp-card.first { border-color: var(--pine-edge); }
+.sid { font: 700 1.05rem/1 var(--f-mono); min-width: 2rem; height: 2rem; padding: 0 6px; display: inline-grid;
+  place-items: center; border-radius: 4px; background: var(--pine); color: var(--cp-ink); }
+.src { font: .85rem var(--f-mono); color: var(--cp-muted); }
+.drawing { overflow-x: auto; }
+.drawing svg { min-width: 560px; width: 100%; height: auto; display: block; }
+.stick { fill: var(--stick); stroke: var(--cp-muted); stroke-width: 1; stroke-dasharray: 4 3; }
+.cp-seg { fill: var(--pine); stroke: var(--pine-edge); stroke-width: 1.2; }
+.cp-seg.msr { fill: var(--flag); stroke: var(--cp-accent); }
+.cp-seg.blk { fill: var(--blk); }
+.slbl { fill: var(--cp-ink); font: 700 13px var(--f-mono); }
+.sdim { fill: var(--cp-ink); font: 12px var(--f-mono); opacity: .8; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th { text-align: left; font: 600 .72rem/1.2 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--cp-muted);
+  padding: 6px 10px 6px 0; border-bottom: 1px solid var(--cp-rule); }
+td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--cp-rule); vertical-align: top; }
+td.pid { font: 600 .9rem var(--f-mono); white-space: nowrap; }
+td.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tag { display: inline-block; font: 600 .7rem/1.4 var(--f-mono); letter-spacing: .04em; text-transform: uppercase;
+  color: var(--cp-accent); border: 1px solid var(--cp-accent); border-radius: 3px; padding: 0 5px; margin-left: 4px; }
+.key { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: .9rem; color: var(--cp-muted); }
+.key span::before { content: ""; display: inline-block; width: 14px; height: 12px; vertical-align: -1px; margin-right: 6px;
+  border: 1px solid var(--pine-edge); background: var(--pine); border-radius: 2px; }
+.key .k-m::before { background: var(--flag); border-color: var(--cp-accent); }
+.key .k-b::before { background: var(--blk); }
+.key .k-s::before { background: var(--stick); border: 1px dashed var(--cp-muted); }
+/* Inside the page, boxes keep the content-box sizing they were drawn with (ops.css sets border-box). */
+.wrap, .wrap *, .wrap *::before, .wrap *::after { box-sizing: content-box; }
+
+.tag.new { color: var(--cp-ink); background: var(--pine); border-color: var(--pine-edge); }
+.tag.mv { color: var(--cp-muted); border-color: var(--cp-muted); }
+.cp-card.done { opacity: .85; }
+.chg td:nth-child(3), .chg td:nth-child(4) { font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chg td.was { color: var(--cp-muted); text-decoration: line-through; }
+.check { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.check li { display: flex; gap: 10px; align-items: baseline; }
+.check li::before { content: ""; flex: none; width: 13px; height: 13px; border: 1.5px solid var(--cp-ink); border-radius: 2px; transform: translateY(2px); }
+@page { size: letter; margin: 0.5in; }
+@media print {
+  :root, :root[data-theme="dark"] {
+    --bg: #fff; --panel: #fff; --cp-ink: #000; --cp-muted: #444; --cp-rule: #bbb;
+    --pine: #ecd9ae; --pine-edge: #a8874a; --blk: #d9c08a; --stick: #f6f3ea; --cp-accent: #9a3f1a; --flag: #fbe7dc;
+    color-scheme: light; }
+  body { font-size: 9.5pt; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .wrap { max-width: none; padding: 0; gap: 12px; }
+  h1 { font-size: 22pt; } h2 { font-size: 15pt; } h3 { font-size: 12pt; }
+  .intro, .section, .sticks { gap: 8px; }
+  .verify { padding: 10px 12px; gap: 6px; }
+  .check { gap: 4px; }
+  .cp-card { padding: 8px 10px; gap: 5px; }
+  .sid { height: 1.5rem; min-width: 1.5rem; font-size: .9rem; }
+  td, th { padding: 2px 8px 2px 0; }
+  table { font-size: 9pt; }
+  .tag { font-size: 6.5pt; }
+  .sticks { grid-template-columns: 1fr 1fr; }
+  .cp-card.wide { grid-column: 1 / -1; }
+  .site-header, .site-footer, .back { display: none !important; }
+  .cp-card, .verify, tr { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  .drawing svg { min-width: 0; }
+}
+</style>
+<header class="site-header" data-ops-header></header>
+<main class="wrap">
+  <header class="intro">
+    <p class="small back"><a href="main-level-lumber-cut-list.html">&larr; Main level cut list</a></p>
+    <p class="eyebrow">HART main level · cut list · amendment, 29 Nov 2026</p>
+    <h1>Main level 1x2 and 1x3: amendment</h1>
+    <p>Goes with the <a href="main-level-lumber-cut-list.html">main level cut list</a>. Five parts measured different from the drawing, so some pieces moved to
+    other sticks. Only the sticks that changed are shown here. Every other stick is cut as on the cut list. Each stick
+    was checked with a 1/8 in kerf between cuts.</p>
+    <div class="key"><span>cut to the drawing</span><span class="k-m">measure first</span><span class="k-b">riser blocks</span><span class="k-s">left over</span></div>
+  </header>
+
+  <section class="verify" aria-labelledby="chg-title">
+    <h2 id="chg-title">What changed</h2>
+    <div class="tbl"><table class="chg"><thead><tr><th>Part</th><th>What</th><th>Was</th><th>Now</th><th>Where</th></tr></thead>
+    <tbody><tr><td class="pid">CN-J1 to J4</td><td>North box joists</td><td class="was">16</td><td><b>17</b></td><td class="small">Cut 4 at 17 from stick E. The four 16s already cut are spare.</td></tr><tr><td class="pid">CE-L</td><td>East box wall ledger</td><td class="was">49-1/2</td><td><b>48</b></td><td class="small">Stick E.</td></tr><tr><td class="pid">CE-R</td><td>East box front rail</td><td class="was">49-1/2</td><td><b>48-1/2</b></td><td class="small">Stick E.</td></tr><tr><td class="pid">FN</td><td>North girder flange</td><td class="was">153-3/4</td><td><b>152-1/2</b></td><td class="small">Stick G.</td></tr><tr><td class="pid">WN</td><td>North girder web</td><td class="was">153-3/4</td><td><b>151-3/4</b></td><td class="small">Stick 1.</td></tr><tr><td class="pid">SW-W</td><td>SW strip west ledger</td><td class="was">stick E</td><td><b>stick H</b></td><td class="small">35-1/8, off H's 46-1/2 end.</td></tr><tr><td class="pid">SW-L</td><td>SW strip south ledger</td><td class="was">stick G</td><td><b>spare 16</b></td><td class="small">14.</td></tr><tr><td class="pid">SW-J2</td><td>SW strip south joist</td><td class="was">stick F</td><td><b>spare 16</b></td><td class="small">12-1/2.</td></tr><tr><td class="pid">SB, RB × 5</td><td>Seat block and riser blocks</td><td class="was">stick G</td><td><b>spare 16s</b></td><td class="small">Frees G's end as the job spare.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="verify" aria-labelledby="watch-title">
+    <h2 id="watch-title">Keep in mind</h2>
+    <ul class="check">
+      <li><span><b>The job spare moved from E to G.</b> E's 57-1/2 in end went into the 17s. G's end, about 39 in once
+      FN is cut, is the spare now. Don't cut it up.</span></li>
+      <li><span><b>No backup for the long 1x3.</b> Nothing left over covers a miscut flange, a 54 in rail or ledger,
+      SW-R or CE-L/CE-R. A miscut there means one more 16 ft 1x3.</span></li>
+      <li><span><b>Measure the west flange in place.</b> FW stays at 154-7/8 until measured. F now has about 17-5/8 in
+      spare, so a longer cut fits.</span></li>
+      <li><span><b>The 16s are 1x3.</b> Don't use them for 1x2 parts such as the 15-7/8 north joists: they stand an
+      inch taller.</span></li>
+      <li><span><b>Cut SW-W after H's riser blocks.</b> It takes 35-1/4 of the 46-1/2 end, leaving about 11-1/4.</span></li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Sticks that changed</h2>
+    <p>Cut each stick left to right, longest piece first.</p>
+    <div class="sticks"><article class="cp-card first done wide"><h3><span class="sid">E</span>1x3 · 192 in <span class="src">new 16 ft · cut · 26-3/4 in left</span></h3><p class="small">As cut: the east box long pieces and the four 17 in north box joists. SW-W no longer fits here.</p><div class="drawing"><svg viewBox="0 0 962 48" role="img" aria-label="Stick layout" xmlns="http://www.w3.org/2000/svg"><rect class="stick" x="1" y="1" width="960" height="46" rx="3"/><rect class="seg" x="1.0" y="1" width="240.0" height="46"/><text class="slbl" x="121.0" y="21" text-anchor="middle">CE-L</text><text class="sdim" x="121.0" y="38" text-anchor="middle">48</text><rect class="seg" x="241.6" y="1" width="242.5" height="46"/><text class="slbl" x="362.9" y="21" text-anchor="middle">CE-R</text><text class="sdim" x="362.9" y="38" text-anchor="middle">48-1/2</text><rect class="seg" x="484.8" y="1" width="85.0" height="46"/><text class="slbl" x="527.2" y="21" text-anchor="middle">CN-J1</text><text class="sdim" x="527.2" y="38" text-anchor="middle">17</text><rect class="seg" x="570.4" y="1" width="85.0" height="46"/><text class="slbl" x="612.9" y="21" text-anchor="middle">CN-J2</text><text class="sdim" x="612.9" y="38" text-anchor="middle">17</text><rect class="seg" x="656.0" y="1" width="85.0" height="46"/><text class="slbl" x="698.5" y="21" text-anchor="middle">CN-J3</text><text class="sdim" x="698.5" y="38" text-anchor="middle">17</text><rect class="seg" x="741.6" y="1" width="85.0" height="46"/><text class="slbl" x="784.1" y="21" text-anchor="middle">CN-J4</text><text class="sdim" x="784.1" y="38" text-anchor="middle">17</text></svg></div><div class="tbl"><table><thead><tr><th>Part</th><th>What</th><th>Length</th></tr></thead><tbody><tr><td class="pid">CE-L</td><td>East box: wall ledger <span class="tag new">new length</span></td><td class="num">48</td></tr><tr><td class="pid">CE-R</td><td>East box: front rail <span class="tag new">new length</span></td><td class="num">48-1/2</td></tr><tr><td class="pid">CN-J1</td><td>North box: joist <span class="tag new">new length</span></td><td class="num">17</td></tr><tr><td class="pid">CN-J2</td><td>North box: joist <span class="tag new">new length</span></td><td class="num">17</td></tr><tr><td class="pid">CN-J3</td><td>North box: joist <span class="tag new">new length</span></td><td class="num">17</td></tr><tr><td class="pid">CN-J4</td><td>North box: joist <span class="tag new">new length</span></td><td class="num">17</td></tr></tbody></table></div></article><article class="cp-card first wide"><h3><span class="sid">F</span>1x3 · 192 in <span class="src">new 16 ft, straightest · 17-5/8 in left</span></h3><p class="small">SW-J2 moved to a spare 16. The extra room is margin for the west flange if it measures long.</p><div class="drawing"><svg viewBox="0 0 962 48" role="img" aria-label="Stick layout" xmlns="http://www.w3.org/2000/svg"><rect class="stick" x="1" y="1" width="960" height="46" rx="3"/><rect class="seg msr" x="1.0" y="1" width="774.4" height="46"/><text class="slbl" x="388.2" y="21" text-anchor="middle">FW</text><text class="sdim" x="388.2" y="38" text-anchor="middle">154-7/8</text><rect class="seg msr" x="776.0" y="1" width="96.2" height="46"/><text class="slbl" x="824.1" y="21" text-anchor="middle">SW-J1</text><text class="sdim" x="824.1" y="38" text-anchor="middle">19-1/4</text></svg></div><div class="tbl"><table><thead><tr><th>Part</th><th>What</th><th>Length</th></tr></thead><tbody><tr><td class="pid">FW</td><td>West girder flange <span class="tag">measure first</span></td><td class="num">154-7/8</td></tr><tr><td class="pid">SW-J1</td><td>SW closet strip: north joist <span class="tag">measure first</span></td><td class="num">19-1/4</td></tr></tbody></table></div></article><article class="cp-card first wide"><h3><span class="sid">G</span>1x3 · 192 in <span class="src">new 16 ft, second straightest · 39-3/8 in left</span></h3><p class="small">North flange only. SW-L, the seat block and the five riser blocks moved to the spare 16s. Keep the end whole: at 39 in it is the new spare for the job.</p><div class="drawing"><svg viewBox="0 0 962 48" role="img" aria-label="Stick layout" xmlns="http://www.w3.org/2000/svg"><rect class="stick" x="1" y="1" width="960" height="46" rx="3"/><rect class="seg" x="1.0" y="1" width="762.5" height="46"/><text class="slbl" x="382.2" y="21" text-anchor="middle">FN</text><text class="sdim" x="382.2" y="38" text-anchor="middle">152-1/2</text></svg></div><div class="tbl"><table><thead><tr><th>Part</th><th>What</th><th>Length</th></tr></thead><tbody><tr><td class="pid">FN</td><td>North girder flange <span class="tag new">new length</span></td><td class="num">152-1/2</td></tr></tbody></table></div></article><article class="cp-card first wide"><h3><span class="sid">H</span>1x3 · 192 in <span class="src">new 16 ft · 11-1/4 in left</span></h3><p class="small">SW-W comes off the end, after the riser blocks.</p><div class="drawing"><svg viewBox="0 0 962 48" role="img" aria-label="Stick layout" xmlns="http://www.w3.org/2000/svg"><rect class="stick" x="1" y="1" width="960" height="46" rx="3"/><rect class="seg msr" x="1.0" y="1" width="273.8" height="46"/><text class="slbl" x="137.9" y="21" text-anchor="middle">SW-R</text><text class="sdim" x="137.9" y="38" text-anchor="middle">54-3/4</text><rect class="seg blk" x="275.4" y="1" width="452.5" height="46"/><text class="slbl" x="501.6" y="21" text-anchor="middle">29 blocks</text><text class="sdim" x="501.6" y="38" text-anchor="middle">29 × 3</text><rect class="seg msr" x="728.5" y="1" width="175.6" height="46"/><text class="slbl" x="816.3" y="21" text-anchor="middle">SW-W</text><text class="sdim" x="816.3" y="38" text-anchor="middle">35-1/8</text></svg></div><div class="tbl"><table><thead><tr><th>Part</th><th>What</th><th>Length</th></tr></thead><tbody><tr><td class="pid">SW-R</td><td>SW closet strip: rail <span class="tag">measure first</span></td><td class="num">54-3/4</td></tr><tr><td class="pid">SW-W</td><td>SW closet strip: west wall ledger <span class="tag mv">moved here</span><span class="tag">measure first</span></td><td class="num">35-1/8</td></tr><tr><td class="pid">RB × 29</td><td>Riser blocks, 1 × 1 chamfer on the bottom front corner </td><td class="num">3</td></tr></tbody></table></div></article><article class="cp-card first"><h3><span class="sid">16a</span>1x3 · 16 in <span class="src">spare 16 from stick A · 1-7/8 in left</span></h3><p class="small">Was CN-J1.</p><div class="drawing"><svg viewBox="0 0 962 48" role="img" aria-label="Stick layout" xmlns="http://www.w3.org/2000/svg"><rect class="stick" x="1" y="1" width="960" height="46" rx="3"/><rect class="seg msr" x="1.0" y="1" width="840.0" height="46"/><text class="slbl" x="421.0" y="21" text-anchor="middle">SW-L</text><text class="sdim" x="421.0" y="38" text-anchor="middle">14</text></svg></div><div class="tbl"><table><thead><tr><th>Part</th><th>What</th><th>Length</th></tr></thead><tbody><tr><td class="pid">SW-L</td><td>SW closet strip: south wall ledger <span class="tag mv">moved here</span><span class="tag">measure first</span></td><td class="num">14</td></tr></tbody></table></div></article><article class="cp-card first"><h3><span class="sid">16b</span>1x3 · 16 in <span class="src">spare 16 from stick A · 3-3/8 in left</span></h3><p class="small">Was CN-J2.</p><div class="drawing"><svg viewBox="0 0 962 48" role="img" aria-label="Stick layout" xmlns="http://www.w3.org/2000/svg"><rect class="stick" x="1" y="1" width="960" height="46" rx="3"/><rect class="seg msr" x="1.0" y="1" width="750.0" height="46"/><text class="slbl" x="376.0" y="21" text-anchor="middle">SW-J2</text><text class="sdim" x="376.0" y="38" text-anchor="middle">12-1/2</text></svg></div><div class="tbl"><table><thead><tr><th>Part</th><th>What</th><th>Length</th></tr></thead><tbody><tr><td class="pid">SW-J2</td><td>SW closet strip: south joist <span class="tag mv">moved here</span><span class="tag">measure first</span></td><td class="num">12-1/2</td></tr></tbody></table></div></article><article class="cp-card first"><h3><span class="sid">16c</span>1x3 · 16 in <span class="src">spare 16 from stick B · 2-1/2 in left</span></h3><p class="small">Was CN-J3.</p><div class="drawing"><svg viewBox="0 0 962 48" role="img" aria-label="Stick layout" xmlns="http://www.w3.org/2000/svg"><rect class="stick" x="1" y="1" width="960" height="46" rx="3"/><rect class="seg" x="1.0" y="1" width="240.0" height="46"/><text class="slbl" x="121.0" y="21" text-anchor="middle">SB</text><text class="sdim" x="121.0" y="38" text-anchor="middle">4</text><rect class="seg blk" x="248.5" y="1" width="555.0" height="46"/><text class="slbl" x="526.0" y="21" text-anchor="middle">3 blocks</text><text class="sdim" x="526.0" y="38" text-anchor="middle">3 × 3</text></svg></div><div class="tbl"><table><thead><tr><th>Part</th><th>What</th><th>Length</th></tr></thead><tbody><tr><td class="pid">SB</td><td>Seat block (detail G) <span class="tag mv">moved here</span></td><td class="num">4</td></tr><tr><td class="pid">RB × 3</td><td>Riser blocks, 1 × 1 chamfer on the bottom front corner <span class="tag mv">moved here</span></td><td class="num">3</td></tr></tbody></table></div></article><article class="cp-card first"><h3><span class="sid">16d</span>1x3 · 16 in <span class="src">spare 16 from stick B · 9-3/4 in left</span></h3><p class="small">Was CN-J4. The rest is spare for riser blocks.</p><div class="drawing"><svg viewBox="0 0 962 48" role="img" aria-label="Stick layout" xmlns="http://www.w3.org/2000/svg"><rect class="stick" x="1" y="1" width="960" height="46" rx="3"/><rect class="seg blk" x="1.0" y="1" width="367.5" height="46"/><text class="slbl" x="184.8" y="21" text-anchor="middle">2 blocks</text><text class="sdim" x="184.8" y="38" text-anchor="middle">2 × 3</text></svg></div><div class="tbl"><table><thead><tr><th>Part</th><th>What</th><th>Length</th></tr></thead><tbody><tr><td class="pid">RB × 2</td><td>Riser blocks, 1 × 1 chamfer on the bottom front corner <span class="tag mv">moved here</span></td><td class="num">3</td></tr></tbody></table></div></article><article class="cp-card first wide"><h3><span class="sid">1</span>1x2 · 192 in <span class="src">new 16 ft, straightest · 6-1/8 in left</span></h3><p class="small">North web is 2 in shorter.</p><div class="drawing"><svg viewBox="0 0 962 48" role="img" aria-label="Stick layout" xmlns="http://www.w3.org/2000/svg"><rect class="stick" x="1" y="1" width="960" height="46" rx="3"/><rect class="seg" x="1.0" y="1" width="758.8" height="46"/><text class="slbl" x="380.4" y="21" text-anchor="middle">WN</text><text class="sdim" x="380.4" y="38" text-anchor="middle">151-3/4</text><rect class="seg msr" x="760.4" y="1" width="169.4" height="46"/><text class="slbl" x="845.1" y="21" text-anchor="middle">JW0</text><text class="sdim" x="845.1" y="38" text-anchor="middle">33-7/8</text></svg></div><div class="tbl"><table><thead><tr><th>Part</th><th>What</th><th>Length</th></tr></thead><tbody><tr><td class="pid">WN</td><td>North girder web <span class="tag new">new length</span></td><td class="num">151-3/4</td></tr><tr><td class="pid">JW0</td><td>West joist at the NW corner <span class="tag">measure first</span></td><td class="num">33-7/8</td></tr></tbody></table></div></article></div>
+  </section>
+</main>
+<footer class="site-footer" data-ops-footer></footer>
+<script src="../../js/nav.js"></script>
+<script>HARTOps.mountChrome("build-lumber").catch(function (e) { console.error(e); });</script>
+</html>

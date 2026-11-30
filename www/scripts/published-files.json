@@ -83,5 +83,6 @@
   "helix/stl/router_sigerio_test_plate.stl": "docs/benchwork/helix/stl/router_sigerio_test_plate.stl",
   "helix/stl/router_sigerio_test_plate_body.stl": "docs/benchwork/helix/stl/router_sigerio_test_plate_body.stl",
   "helix/stl/router_sigerio_test_plate_screw_rings.stl": "docs/benchwork/helix/stl/router_sigerio_test_plate_screw_rings.stl",
-  "js/speedmatch-runs.js": "jmri/layouts/hart/scripts/speedmatch/dashboard/static/app.js"
+  "js/speedmatch-runs.js": "jmri/layouts/hart/scripts/speedmatch/dashboard/static/app.js",
+  "build/files/main-level-lumber-cut-list-changes.html": "docs/benchwork/main_level/lumber_cut_list_changes.html"
 }
