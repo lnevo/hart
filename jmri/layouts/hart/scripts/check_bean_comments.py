@@ -485,7 +485,7 @@ BLOCK_COMMENTS = {
     "Track K-2": "Princess balloon, Track K-2; occupancy Block 1-2 / M2S101; stop",
     "OS Switch 1": "Brick CP, Switch 1; occupancy Block 4-2 / M2S401",
     "OS Switch 3": "Brick CP, Switch 3; occupancy Block 4-1 / M2S400",
-    "OS Switch 5": "Plane CP, Switch 5; occupancy Block 4-5 / M2S404",
+    "OS Switch 5": "Plane, Switch 5; occupancy Block 4-5 / M2S404",
     "OS Switch 15": "South Yard, Switch 15; occupancy Block 3-2 / M2S301",
     "OS Switch 17": "South Yard, Switch 17; occupancy Block 3-3 / M2S302",
     "OS Switch 19": "South Yard, Switch 19; occupancy Block 3-5 / M2S304",
@@ -542,7 +542,7 @@ BLOCK_COMMENTS = {
 TURNOUT_COMMENTS = {
     "Switch 1": "Brick CP; MQTT M2T408; FB Switch 4-1; rests Thrown",
     "Switch 3": "Brick CP, West Yard access; MQTT M2T409; FB Switch 4-2",
-    "Switch 5": "Plane CP; MQTT M2T410; FB Switch 4-3",
+    "Switch 5": "Plane; MQTT M2T410; FB Switch 4-3",
     "Switch 15": "South Yard ladder; MQTT M2T308; FB Switch 3-1; CTC local",
     "Switch 17": "South Yard; MQTT M2T309; FB Switch 3-2; hand-throw",
     "Switch 19": "South Yard; MQTT M2T310; FB Switch 3-3; hand-throw",

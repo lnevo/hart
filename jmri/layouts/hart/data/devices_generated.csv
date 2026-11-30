@@ -81,7 +81,7 @@ level,cp,layer,role,id,user_name,assignment,system_name,jmri_name,node,dcc,wirin
 1,,fb,,fb:39:R,FB Switch 39 R,,M2S172,M2S172,1,,Node: 1 Sensor: 5 | IN: 1 Ports: 6,,,,,,,,,,,,,,,,build_device_map.py,Feedback sensor FB Switch 39 R: reports one position of its turnout on LCOS node 1.,
 1,,block,,os:1,OS Switch 1,,,,4,,,"Brick CP, Switch 1; occupancy Block 4-2 / M2S401",OS Switch 1,,,,,,,,,,,,,,build_device_map.py,Block OS Switch 1: the track through the points of its switch.,
 1,,block,,os:3,OS Switch 3,,,,4,,,"Brick CP, Switch 3; occupancy Block 4-1 / M2S400",OS Switch 3,,,,,,,,,,,,,,build_device_map.py,Block OS Switch 3: the track through the points of its switch.,
-1,,block,,os:5,OS Switch 5,,,,4,,,"Plane CP, Switch 5; occupancy Block 4-5 / M2S404",OS Switch 5,,,,,,,,,,,,,,build_device_map.py,Block OS Switch 5: the track through the points of its switch.,
+1,,block,,os:5,OS Switch 5,,,,4,,,"Plane, Switch 5; occupancy Block 4-5 / M2S404",OS Switch 5,,,,,,,,,,,,,,build_device_map.py,Block OS Switch 5: the track through the points of its switch.,
 1,,block,,os:7:A-13C,OS Switch 7,,,,13,,,Track Barn CP crossover north/west leg; occupancy Block 13-3 / M2S1302,OS 7 A-13C,,,,,,,,,,,,,,build_device_map.py,Block OS Switch 7: the track through the points of its switch.,
 1,,block,,os:7:A-5B,OS Switch 7b,,,,13,,,Track Barn CP crossover south/east leg; occupancy Block 13-4 / M2S1303,OS 7 A-5B,,,,,,,,,,,,,,build_device_map.py,Block OS Switch 7b: one corner of a double crossover.,
 1,,block,,os:9,OS Switch 9,,,,13,,,Hand-throw Engine House; occupancy Block 13-8 / M2S1307,OS Switch 9,,,,,,,,,,,,,,build_device_map.py,Block OS Switch 9: the track through the points of its switch.,

@@ -168,9 +168,9 @@ Head 67 (`IH:HART:C1:67`), one-searchlight, faces Track K-2 into Track K-1 (west
 | Field | Value | From |
 |---|---|---|
 | LCOS signal | plan: 2 (UID 34, packed IH1134) | plan: README.md |
-| Port A (Stop) | plan: 22 (C11-OU3-7) | plan: README.md |
-| Port B (Approach) | plan: 23 (C11-OU3-8) | plan: README.md |
-| Port C (Clear) | plan: 14 (C11-OU2-7) | plan: README.md |
+| Port A (Stop) | plan: 27 (C11-OU4-4) | plan: README.md |
+| Port B (Approach) | plan: 28 (C11-OU4-5) | plan: README.md |
+| Port C (Clear) | plan: 29 (C11-OU4-6) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 

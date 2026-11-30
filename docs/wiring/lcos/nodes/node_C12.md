@@ -24,9 +24,9 @@ Head 32R (`IH:HART:C1:32R`), one-low, faces Track 29-31 into OS Switch 31 (eastb
 | Field | Value | From |
 |---|---|---|
 | LCOS signal | plan: 2 (UID 34, packed IH1234) | plan: README.md |
-| Port A (Stop) | plan: 14 (C12-OU2-7) | plan: README.md |
-| Port B (Approach) | plan: 23 (C12-OU3-8) | plan: README.md |
-| Port C (Clear) | plan: 22 (C12-OU3-7) | plan: README.md |
+| Port A (Stop) | plan: 19 (C12-OU3-4) | plan: README.md |
+| Port B (Approach) | plan: 20 (C12-OU3-5) | plan: README.md |
+| Port C (Clear) | plan: 21 (C12-OU3-6) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 
