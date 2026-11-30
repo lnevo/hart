@@ -120,10 +120,7 @@
     return { zones: zones.sort(), levels: levels };
   }
 
-  // A filter value as a list: an array or a comma-separated string (old links hold one value).
-  function list(v) {
-    return (Array.isArray(v) ? v : String(v || "").split(",")).map((x) => String(x).trim()).filter((x, i, all) => x && all.indexOf(x) === i);
-  }
+  var list = HARTWiringDropdown.list;
 
   // Does node id nid pass the filters f ({zone, level, at} lists; empty passes all): in any chosen zone and level,
   // and one of the chosen nodes if any.
@@ -223,28 +220,10 @@
     };
   }
 
-  // What a closed drop-down shows: its label with the choices made ("Zones: West, North"), or "All zones".
-  function ddSummary(label, all, on) {
-    return on.length ? label + ": " + (on.length > 3 ? on.length + " chosen" : on.join(", ")) : all;
-  }
-
   // The filters: a multi-choice drop-down each for zone, level and node (a button opening a checkbox panel; f.open
   // names the open one). The node drop-down offers the nodes the chosen zones and levels leave.
   function filtersHtml(ix, f) {
-    function group(key, label, all, opts) {
-      var on = list(f[key]), open = f.open === key;
-      return (
-        '<div class="wr-filter wr-dd' + (open ? " is-open" : "") + '" data-dd="' + key + '">' +
-        '<span class="wr-dd-label">' + esc(label) + "</span>" +
-        '<button type="button" class="wr-dd-btn" id="wr-btn-' + key + '" data-dd-btn="' + key + '" aria-haspopup="true" aria-expanded="' +
-        (open ? "true" : "false") + '" aria-controls="wr-panel-' + key + '">' + esc(ddSummary(label, all, on)) + "</button>" +
-        '<div class="wr-dd-panel" id="wr-panel-' + key + '" role="group" aria-label="' + esc(label) + '"' + (open ? "" : " hidden") + ">" +
-        opts.map((o) => '<label class="wr-dd-opt"><input type="checkbox" id="wr-' + key + "-" + o.value.replace(/[^A-Za-z0-9]+/g, "_") +
-          '" name="wr-' + key + '" value="' + esc(o.value) + '"' + (on.indexOf(o.value) !== -1 ? " checked" : "") +
-          "><span>" + esc(o.label) + "</span></label>").join("") +
-        "</div></div>"
-      );
-    }
+    var group = (key, label, all, opts) => HARTWiringDropdown.html({ key: key, label: label, all: all, opts: opts, on: list(f[key]), open: f.open === key });
     var nodes = ix.inv.nodes.filter((n) => nodePasses(ix, { zone: f.zone, level: f.level }, n.id));
     var any = list(f.zone).length || list(f.level).length || list(f.at).length;
     return (
@@ -253,6 +232,13 @@
       group("at", "Nodes", "All nodes", nodes.map((n) => ({ value: n.id, label: n.id + " · " + n.location }))) +
       (any ? '<button type="button" class="btn btn-ghost wr-filter-clear" id="wr-clear">Clear</button>' : "")
     );
+  }
+
+  // The URL's zones, levels and nodes kept to ones the inventory has (a node also to the zones and levels chosen).
+  function knownFilters(ix, f) {
+    var keep = (v, all) => list(v).filter((x) => all.indexOf(x) !== -1);
+    var zone = keep(f.zone, ix.places.zones), level = keep(f.level, ix.places.levels);
+    return { zone: zone, level: level, at: keep(f.at, Object.keys(ix.nodeById)).filter((n) => nodePasses(ix, { zone: zone, level: level }, n)) };
   }
 
   // —— Shared bits ——
@@ -609,6 +595,7 @@
   // —— The page ——
   function mount(ix, els) {
     var state = stateFromUrl(location.search);
+    Object.assign(state, knownFilters(ix, state));
     els.q.value = state.q;
 
     function syncUrl() {
@@ -651,11 +638,13 @@
       sec.querySelector(".wr-detail").innerHTML = pinDetail(ix.pinByPort[port] || { port: port || "", kind: "spare" });
     }
 
+    // The filter drop-downs alone, redrawn keeping the focus and the open panel's scroll.
+    function drawFilters() {
+      HARTWiringDropdown.redraw(els.filters, function () { els.filters.innerHTML = filtersHtml(ix, state); });
+    }
+
     function render() {
-      // the chips are drawn anew, so the one in use keeps the focus
-      var focused = document.activeElement && els.filters.contains(document.activeElement) ? document.activeElement.id : "";
-      els.filters.innerHTML = filtersHtml(ix, state);
-      if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
+      drawFilters();
       var res = matchInventory(ix, state.q, state);
       els.tabs.innerHTML = tabsHtml(res, state.tab, state.q);
       els.view.innerHTML = viewHtml(state.tab, res, ix.inv.signals, state.q);
@@ -721,35 +710,11 @@
       render();
     });
     els.filters.addEventListener("click", function (e) {
-      var btn = e.target.closest("[data-dd-btn]");
-      if (e.target.closest("#wr-clear")) { state.zone = []; state.level = []; state.at = []; }
-      else if (btn) state.open = state.open === btn.getAttribute("data-dd-btn") ? "" : btn.getAttribute("data-dd-btn");
-      else return;
+      if (!e.target.closest("#wr-clear")) return;
+      state.zone = []; state.level = []; state.at = [];
       render();
     });
-    // Keys: Escape closes the open drop-down; the arrows move through its checkboxes (ArrowDown opens it).
-    els.filters.addEventListener("keydown", function (e) {
-      var dd = e.target.closest && e.target.closest("[data-dd]");
-      if (!dd) return;
-      var key = dd.getAttribute("data-dd");
-      if (e.key === "Escape" && state.open === key) {
-        state.open = "";
-        render();
-        document.getElementById("wr-btn-" + key).focus();
-      }
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-      e.preventDefault();
-      if (state.open !== key && e.key === "ArrowUp") return;
-      if (state.open !== key) { state.open = key; render(); }
-      var boxes = Array.from(document.getElementById("wr-panel-" + key).querySelectorAll("input"));
-      var at = boxes.indexOf(document.activeElement);
-      var to = boxes[at === -1 ? 0 : Math.max(0, Math.min(boxes.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
-      if (to) to.focus();
-    });
-    // A tap outside the filters closes the open drop-down.
-    document.addEventListener("click", function (e) {
-      if (state.open && !(e.target.closest && e.target.closest(".wr-dd"))) { state.open = ""; render(); }
-    });
+    HARTWiringDropdown.mount(els.filters, { get: () => state.open, set: (k) => { state.open = k; }, draw: drawFilters });
 
     var timer = null;
     els.q.addEventListener("input", function () {
@@ -793,7 +758,7 @@
     },
     lib: {
       terms: terms, hit: hit, shortDevice: shortDevice, pinAt: pinAt, indexInventory: indexInventory,
-      matchInventory: matchInventory, filtersHtml: filtersHtml, list: list, ddSummary: ddSummary, nodePasses: nodePasses, groupTurnouts: groupTurnouts, viewHtml: viewHtml, tabsHtml: tabsHtml,
+      matchInventory: matchInventory, filtersHtml: filtersHtml, list: list, knownFilters: knownFilters, nodePasses: nodePasses, groupTurnouts: groupTurnouts, viewHtml: viewHtml, tabsHtml: tabsHtml,
       portMapHtml: portMapHtml, pinDetail: pinDetail, nodeQuery: nodeQuery, stateFromUrl: stateFromUrl, urlFor: urlFor,
     },
   };

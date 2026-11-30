@@ -6,6 +6,7 @@ const path = require("path");
 const { loadPage, same, WWW } = require("./stub_page.js");
 
 const WIRING_JS = path.join(WWW, "js", "wiring.js");
+const DROPDOWN_JS = path.join(WWW, "js", "wiring-dropdown.js");
 const IDS = ["wr-q", "wr-tabs", "wr-view", "wr-dialog", "wr-dialog-title", "wr-dialog-body", "wr-source", "wr-close", "wr-filters"];
 
 const pin = (port, n, device, kind, extra) => Object.assign({ pin: n, port, device, kind, place: "West" }, extra || {});
@@ -35,13 +36,14 @@ const INV = {
 };
 
 async function page(search, inv) {
-  const p = loadPage(WIRING_JS, { ids: IDS, json: { "data/wiring-inventory.json": inv || INV }, search });
+  const p = loadPage(WIRING_JS, { ids: IDS, json: { "data/wiring-inventory.json": inv || INV }, search, before: [DROPDOWN_JS] });
   await p.ctx.HARTWiring.mount();
   return p;
 }
 
 async function main() {
-  const lib = (await page("")).ctx.HARTWiring.lib;
+  const { ctx } = await page("");
+  const lib = ctx.HARTWiring.lib;
 
   // The search: "sw 35" and "switch35" mean Switch 35, and a number matches whole.
   same(lib.terms("sw 35"), ["switch 35"]);
@@ -105,16 +107,20 @@ async function main() {
   same(lib.list("West, North,West"), ["West", "North"]);
   const fh = lib.filtersHtml(ix, { zone: ["West"], level: [], at: [] });
   assert.match(fh, /<input type="checkbox" id="wr-zone-West" name="wr-zone" value="West" checked>/);
+  assert.ok(!/aria-haspopup/.test(fh), "a checkbox panel is not a menu");
   assert.match(fh, /aria-expanded="false" aria-controls="wr-panel-zone">Zones: West<\/button>/);
-  assert.match(fh, /id="wr-panel-zone" role="group" aria-label="Zones" hidden>/);
+  assert.match(fh, /id="wr-panel-zone" role="group" aria-labelledby="wr-lbl-zone" hidden>/);
   assert.match(fh, /aria-controls="wr-panel-level">All levels<\/button>/);
   assert.match(lib.filtersHtml(ix, { zone: [], level: [], at: [], open: "level" }), /aria-expanded="true" aria-controls="wr-panel-level"/);
-  assert.strictEqual(lib.ddSummary("Zones", "All zones", ["West", "North"]), "Zones: West, North");
-  assert.strictEqual(lib.ddSummary("Nodes", "All nodes", ["a", "b", "c", "d"]), "Nodes: 4 chosen");
+  assert.strictEqual(ctx.HARTWiringDropdown.summary("Zones", "All zones", ["West", "North"]), "Zones: West, North");
+  assert.strictEqual(ctx.HARTWiringDropdown.summary("Nodes", "All nodes", ["a", "b", "c", "d"]), "Nodes: 4 chosen");
   assert.match(fh, /name="wr-zone" value="East"><span>East/);
   assert.ok(!/value="C35"/.test(fh), "a node outside the zone is not offered");
   assert.match(fh, /id="wr-clear"/);
   assert.ok(!/id="wr-clear"/.test(lib.filtersHtml(ix, { zone: [], level: [], at: [] })));
+
+  // Values in the URL the inventory does not have drop out; a node the zones and levels exclude does too.
+  same(lib.knownFilters(ix, { zone: ["Bogus", "West"], level: ["Nowhere"], at: ["C99", "C4", "C35"] }), { zone: ["West"], level: [], at: ["C4"] });
 
   // Typed ids: a node, a pin of a node, and nothing for an unknown node.
   same(lib.nodeQuery("c4-ou1-2", ix.nodeById), { node: "C4", pin: "C4-OU1-2" });
@@ -161,6 +167,11 @@ async function main() {
   tick("wr-zone", "West", false);
   assert.strictEqual(filtered.urls[filtered.urls.length - 1], "/page/?zone=East");
 
+  // An unknown zone or node in the URL is dropped at load, so the tabs are not emptied by a value with no box.
+  const bogus = await page("?zone=Bogus&at=C99");
+  assert.match(bogus.els["wr-view"].innerHTML, /data-node="C35"/);
+  assert.strictEqual(bogus.urls[bogus.urls.length - 1], "/page/");
+
   // Enter on a pin id opens its node; closing clears the node and the pin from the URL.
   const typed = await page("");
   typed.els["wr-q"].value = "c4-in1-1";
@@ -180,7 +191,7 @@ async function main() {
   assert.match(sigTab.els["wr-view"].innerHTML, /<h3>6LB<\/h3>/);
 
   // A page without one of its elements is an error naming it.
-  const broken = loadPage(WIRING_JS, { ids: IDS.filter((i) => i !== "wr-close"), json: { "data/wiring-inventory.json": INV } });
+  const broken = loadPage(WIRING_JS, { ids: IDS.filter((i) => i !== "wr-close"), json: { "data/wiring-inventory.json": INV }, before: [DROPDOWN_JS] });
   await assert.rejects(broken.ctx.HARTWiring.mount(), /the wiring page has no #wr-close/);
 
   console.log("wiring_view_test: ok");
