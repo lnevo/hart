@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -46,7 +47,10 @@ def answer(folder: Path, reply: dict[str, Any] | str, seen: list[dict[str, Any]]
             if requests:
                 seen.append(json.loads(requests[0].read_text("utf-8")))
                 text = reply if isinstance(reply, str) else json.dumps(reply)
-                (folder / requests[0].name.replace("request-", "reply-")).write_text(text, "utf-8")
+                # as sml_probe.py does: write a temporary file and rename it, so the prober never reads half a reply
+                tmp = folder / (requests[0].name.replace("request-", "reply-") + ".tmp")
+                tmp.write_text(text, "utf-8")
+                os.replace(tmp, folder / requests[0].name.replace("request-", "reply-"))
                 return
             time.sleep(0.01)
     thread = threading.Thread(target=serve)
