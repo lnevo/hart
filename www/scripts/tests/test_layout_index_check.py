@@ -31,7 +31,7 @@ class NamesFromTheMasterTest(unittest.TestCase):
     def test_the_committed_master_names_a_switch_by_hardware_and_name(self) -> None:
         by_hw, by_name = le_index.load_names(le_index.NAMES)
         self.assertEqual(by_hw["M2T408"]["proposed"], "Switch 1")
-        self.assertEqual(by_name["Switch 1"]["cp"], "Brick")
+        self.assertEqual(by_name["Switch 1"]["cp"], "Brick Plane")
         self.assertEqual(by_name["Switch 1"]["comment"], by_hw["M2T408"]["comment"])
         self.assertIn("DCC: 100", by_hw["M2T408"]["comment"])
 

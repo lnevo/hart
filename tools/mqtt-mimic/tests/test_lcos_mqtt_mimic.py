@@ -38,7 +38,7 @@ class LcosMimicNamingTest(unittest.TestCase):
         by_label = {t["label"]: t for t in self.layout["turnouts"]}
         self.assertIn("Switch 1", by_label)
         self.assertNotIn("Switch 100", by_label)
-        self.assertEqual(by_label["Switch 1"]["plant"], "Brick")
+        self.assertEqual(by_label["Switch 1"]["plant"], "Brick Plane")
         self.assertEqual(by_label["Switch 7"]["plant"], "Barn")
         self.assertEqual(by_label["Switch 13"]["plant"], "Engine House")
         self.assertEqual(by_label["Switch 9"]["plant"], "Engine House")
@@ -67,7 +67,7 @@ class LcosMimicNamingTest(unittest.TestCase):
         self.assertNotIn("Mast 2L", masts)
         self.assertNotIn("100L", masts)
         by_mast = {h["mast"]: h["plant"] for h in self.layout["heads"]}
-        self.assertEqual(by_mast["Mast 6LB"], "Plane")
+        self.assertEqual(by_mast["Mast 6LB"], "Brick Plane")
         self.assertFalse(any(h["id"].startswith("IH:HART:C1:") for h in self.layout["heads"]))
 
     def test_head_ids_are_packed_mqtt_leaves(self) -> None:
@@ -90,7 +90,7 @@ class LcosMimicNameMapTest(unittest.TestCase):
 
     def test_the_committed_master_gives_each_layer_its_plants(self) -> None:
         cps = self.m.load_cps()
-        self.assertEqual(cps["turnout"]["Switch 1"], "Brick")
+        self.assertEqual(cps["turnout"]["Switch 1"], "Brick Plane")
         self.assertIn("OS Switch 1", cps["block"])
         self.assertTrue(cps["occupancy"] and cps["mast"])
 
@@ -99,7 +99,7 @@ class LcosMimicNameMapTest(unittest.TestCase):
         self.assertEqual(cps["turnout"]["DCC Switch 1"], self.m.infer_plant("DCC Switch 1"))     # not its cp, Brick
         self.assertEqual(cps["turnout"]["DCC Switch 9"], "Engine House")                         # by its name
         self.assertEqual(cps["occupancy"]["BS Barn"], "Barn")                  # the first place of its cp list
-        self.assertEqual(cps["block"]["Track East Ext"], "Plane")              # Plane;Barn
+        self.assertEqual(cps["block"]["Track East Ext"], "Brick Plane")        # Brick Plane;Barn
         self.assertEqual(cps["block"]["Track Main East"], "Barn")              # Barn;East End
         self.assertEqual(self.m.infer_plant("Track X", "CP 107;CP 123"), "CP 107")
         self.assertEqual(self.m.first_place("CP 127;Princess"), "CP 127")      # a main helix row: its own CP
@@ -300,11 +300,11 @@ class StagingStepsTest(unittest.TestCase):
         by_user = {"FB 7 N": "100", "FB 7 R": "101"}
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            got = self.m._staging_turnouts(self.root, index, by_user, {"turnout": {"Switch 7": "Plane"}})
-        self.assertEqual([t["num"] for t in got], [7, 3])     # Plane sorts before Other
+            got = self.m._staging_turnouts(self.root, index, by_user, {"turnout": {"Switch 7": "Brick Plane"}})
+        self.assertEqual([t["num"] for t in got], [7, 3])     # Brick Plane sorts before Other
         seven, three = got
         self.assertEqual((seven["feedback"], seven["n_addr"], seven["r_addr"], seven["plant"]),
-                         ("TWOSENSOR", "100", "101", "Plane"))
+                         ("TWOSENSOR", "100", "101", "Brick Plane"))
         self.assertEqual((three["n_addr"], three["r_addr"]), (None, None))
         self.assertIn("M2T99 (Switch 99)", err.getvalue())     # no device-master row: named and left out
 

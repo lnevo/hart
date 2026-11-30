@@ -69,7 +69,7 @@ SWITCH_TIPS = {
 
 # West → east along the modeled line: staging's stations by station_id (schematic/stations.csv names them), then the
 # two groups infer_plant gives that are no station. Empty map `cp` falls through to infer_plant.
-PLANT_STATIONS = ("st:brick", "st:plane", "st:barn", "st:engine-house", "st:south-yard", "st:east-end", "st:princess")
+PLANT_STATIONS = ("st:brick", "st:barn", "st:engine-house", "st:south-yard", "st:east-end", "st:princess")
 OTHER_PLANTS = ("Main", "Other")
 
 # Tabs on the page. Staging runs on LCOS MQTT devices (M2T/M2S), set through MQTT feedback; the main and upper
@@ -370,10 +370,9 @@ def infer_plant(name: str, cp: str = "") -> str:
         return "East End"
     if "south yard" in blob or blob.startswith("os s-") or blob.startswith("track s-") or blob.startswith("bs s-"):
         return "South Yard"
-    if blob.startswith("os w-") or blob.startswith("track w-") or blob.startswith("bs w-") or "brick" in blob:
-        return "Brick"
-    if "plane" in blob or "scale" in blob:
-        return "Plane"
+    if (blob.startswith("os w-") or blob.startswith("track w-") or blob.startswith("bs w-") or "brick" in blob
+            or "plane" in blob or "scale" in blob):
+        return "Brick Plane"
     return "Other"
 
 

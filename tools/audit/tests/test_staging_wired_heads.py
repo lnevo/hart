@@ -121,10 +121,10 @@ class Rebuild(unittest.TestCase):
         self.assertEqual(next(m for m in self.got["placed"] if m["mast"] == "Mast 6LB")["signal_kind"], "field")
 
     def test_a_newly_wired_head_is_kept(self):
-        rows = self.by_name(self.build_with(wiring_edit=self.wire("Head 2R", 13, 0)))
-        head = rows["Head 2R"]
+        rows = self.by_name(self.build_with(wiring_edit=self.wire("Head 4RA", 13, 0)))
+        head = rows["Head 4RA"]
         self.assertEqual((head["jmri_name"], head["node"], head["notes"]), ("IH1332", "13", "wired (test)"))
-        mast = rows["Mast 2R"]
+        mast = rows["Mast 4RA"]
         self.assertIn("(IH1332)", mast["system_name"])
         self.assertEqual(mast["node"], "13")              # no field node: the head row's
 

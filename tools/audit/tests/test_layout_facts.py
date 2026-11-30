@@ -205,12 +205,12 @@ class LayoutFactsTest(unittest.TestCase):
     def test_a_control_point_on_another_level_than_its_switches_fails(self) -> None:
         data = self.data_copy()
         stations = data / "schematic" / "stations.csv"
-        stations.write_text(stations.read_text().replace("1,Plane,5,", "2,Plane,5,"))
-        cps = data / "schematic" / "interlockings.csv"  # interlocking Plane may share its name only on its own level
-        cps.write_text("".join(x for x in cps.read_text().splitlines(True) if not x.startswith("cp:plane,")))
+        stations.write_text(stations.read_text().replace("1,Princess,", "2,Princess,"))
+        cps = data / "schematic" / "interlockings.csv"  # interlocking Princess may share its name only on its level
+        cps.write_text("".join(x for x in cps.read_text().splitlines(True) if not x.startswith("cp:princess,")))
         out = self.failures(data=data)
-        self.assertIn("Switch 5: switches.csv level 1, stations.csv puts Plane on level 2", out)
-        self.assertIn("OS Switch 5: is in Plane (level 2), its switches in switches.csv say level 1", out)
+        self.assertIn("Switch 37: switches.csv level 1, stations.csv puts Princess on level 2", out)
+        self.assertIn("OS Switch 37: is in Princess (level 2), its switches in switches.csv say level 1", out)
 
     def test_a_cp_with_no_control_point_row_fails(self) -> None:
         data = self.data_copy()

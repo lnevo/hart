@@ -67,7 +67,7 @@ class StagingDeviceNamesTest(unittest.TestCase):
 
     def test_the_master_holds_staging_rows(self) -> None:
         self.assertTrue(CSV_PATH.is_file(), f"missing {CSV_PATH}")
-        self.assertEqual(len(self.rows), 250)
+        self.assertEqual(len(self.rows), 245)
 
     def test_live_mqtt_turnouts_have_rows(self) -> None:
         turnouts = {row["user_name"]: row for row in self.by_layer["turnout"]}
@@ -173,7 +173,7 @@ class StagingDeviceNamesTest(unittest.TestCase):
 
     def test_mast_comments_name_the_protected_switch(self) -> None:
         by_name = {row["user_name"]: row for row in self.by_layer["mast"]}
-        self.assertEqual(by_name["Mast 2L"]["comment"], "Brick | Switch 1")
+        self.assertEqual(by_name["Mast 2L"]["comment"], "Brick Plane | Switch 1")
         self.assertEqual(by_name["Mast 67"]["comment"], "Princess")
 
 if __name__ == "__main__":

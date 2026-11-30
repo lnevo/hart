@@ -147,22 +147,26 @@ class LegSpot(NamedTuple):
 class MastInputs(NamedTuple):
     """What masts() places by besides the drawing: `cp_of` {switch: control point}, `corner_blocks` {double crossover
     switch: {leg: corner block}}, `running_extra` the passing sidings, `spurs` the spurs with an exit dwarf and
-    `split` the tracks parted into two blocks at their turnback."""
+    `split` the tracks parted into two blocks at their turnback; `no_train` the tracks inside an interlocking, by
+    their pair of switch numbers, that the owner says hold no train however long (hartlib.railroad.no_train_pairs)."""
     cp_of: Mapping[str, str]
     corner_blocks: Mapping[str, Mapping[str, str]]
     running_extra: frozenset[str] | set[str]
     spurs: frozenset[str] | set[str]
     split: frozenset[str] | set[str]
+    no_train: frozenset[frozenset[str]] = frozenset()
 
 
 def masts(bands: Bands, found: Sequence[Track], cp_of: Mapping[str, str],
           corner_blocks: Mapping[str, Mapping[str, str]] | None = None,
           running_extra: frozenset[str] | set[str] = frozenset(), spurs: frozenset[str] | set[str] = frozenset(),
-          split: frozenset[str] | set[str] = frozenset(), *, joined: Joined, levels: Levels) -> list[HomeMast]:
+          split: frozenset[str] | set[str] = frozenset(), *, joined: Joined, levels: Levels,
+          no_train: frozenset[frozenset[str]] = frozenset()) -> list[HomeMast]:
     """Home masts where a track from outside a control point meets one of its switches, or where a track inside one
     is long enough to hold a train (over LONG_CM: running track inside an interlocking, staging's K-1/K-2), or where a
-    track ending at a bumper that can hold a train leaves one (staging's W-1 and W-2). `running_extra`: track names
-    that count as running track besides the main route (passing sidings); `spurs`: spur names that get an exit dwarf
+    track ending at a bumper that can hold a train leaves one (staging's W-1 and W-2); never at the ends of a track
+    inside one the owner says holds no train (`no_train`, by its pair of switches: Brick-Plane). `running_extra`:
+    track names that count as running track besides the main route (passing sidings); `spurs`: spur names that get an exit dwarf
     at their switch even when it is in no control point (cp "" then). Each mast
     gives its switch `node` and `leg`, and `kind`, its JMRI basic appearance: two-searchlight facing the points (two
     heads), one-searchlight on a trailing leg of running track (the main route, or a long track inside an
@@ -171,7 +175,7 @@ def masts(bands: Bands, found: Sequence[Track], cp_of: Mapping[str, str],
     plugin's partners, says which connector ends run on to another band). `levels`: {band title: level}
     (band_levels). Each leg's mast is leg_mast's, the dark ones left out by signalled, the A and B letters given by
     letter_masts."""
-    rule = MastInputs(cp_of, corner_blocks or {}, running_extra, spurs, split)
+    rule = MastInputs(cp_of, corner_blocks or {}, running_extra, spurs, split, no_train)
     ends = leg_ends(found)
     out: list[HomeMast] = []
     order: dict[LegKey, LetterOrder] = {}      # (band, node, leg) of a mast: letter_order of its track
@@ -215,7 +219,9 @@ def leg_mast(spot: LegSpot, d: Mapping[str, Any], hit: TrackEnd, rule: MastInput
     inside = kind == "sw" and far is not None and rule.cp_of.get(far) == cp and not loop
     # a track ending at a bumper gets a mast only when it can hold a train (a staging track trains leave from, W-1
     # and W-2), and then a dwarf, unless it is main route
-    if (kind == "bumper" and t["cm"] <= LONG_CM) or (inside and t["cm"] <= LONG_CM):
+    # a track inside the interlocking holds a train only when it is long and the owner has not said it holds none
+    holds_none = t["cm"] <= LONG_CM or (inside and frozenset((num, far)) in rule.no_train)
+    if (kind == "bumper" and t["cm"] <= LONG_CM) or (inside and holds_none):
         return None
     running = t["main"] or inside or t["name"] in rule.running_extra   # long inside track, passing siding
     if t["loop"] and p not in LOOP_HALF:

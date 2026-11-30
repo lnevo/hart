@@ -185,13 +185,13 @@ def main_upper_layer(bands, runs, found, split_map: dict, corner_blocks: dict, p
                              data=bdm.OVERRIDES.parent)
 
 
-def home_and_posts(bands, joined, found, levels: dict, cp_of: dict, corner_blocks: dict | None, split: set
-                   ) -> tuple[list[dict], dict]:
+def home_and_posts(bands, joined, found, levels: dict, cp_of: dict, corner_blocks: dict | None, split: set,
+                   no_train: frozenset[frozenset[str]] = frozenset()) -> tuple[list[dict], dict]:
     """(mast_plan.home_masts of `levels`, mast_plan.home_posts of them): the home masts stand where the track rule puts
     them, before any block is known, and the block layer reads where they stand (a link a mast faces from its own
-    switch joins the OS block at its other end). One step for every level."""
+    switch joins the OS block at its other end). `no_train`: mast_plan.home_masts'. One step for every level."""
     home = mast_plan.home_masts(bands, joined, found, cp_of, mast_rule.running_tracks(bands, found, cp_of), levels=levels,
-                                corner_blocks=corner_blocks, split=split)
+                                corner_blocks=corner_blocks, split=split, no_train=no_train)
     return home, mast_plan.home_posts(home)
 
 

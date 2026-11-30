@@ -453,13 +453,16 @@ class Interlocking:
     whose home signals govern the routes between them. Staging's are named by place (Brick, Barn); main and upper's are
     "CP <lowest switch>", which are also their control points on the drawings and desks. `area`
     is the LCOS node area of a main or upper interlocking; staging leaves it blank, since staging's areas and desk
-    groups are the desk areas of stations.csv (read_desk_areas)."""
+    groups are the desk areas of stations.csv (read_desk_areas). `no_train`: the tracks inside it, each by the pair
+    of its switches, that the owner says hold no train however long, so the mast rule puts no home mast at their
+    ends (no_train_pairs)."""
     line: int
     level: Level
     name: str
     switches: tuple[str, ...]
     area: str
     notes: str = ""
+    no_train: tuple[frozenset[str], ...] = ()
 
 
 def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[Interlocking]:
@@ -469,7 +472,7 @@ def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[I
     out: list[Interlocking] = []
     seen: dict[tuple[int, str], str] = {}          # (level, switch) -> its interlocking
     names: set[tuple[int, str]] = set()
-    for line, r in read_rows(path, ("level", "interlocking", "switches", "area"), optional=("notes",)):
+    for line, r in read_rows(path, ("level", "interlocking", "switches", "area"), optional=("notes", "no_train")):
         where = _where(path, line)
         level = parse_level(r["level"], where)
         name = r["interlocking"]
@@ -488,9 +491,30 @@ def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[I
                              "desk codes give staging's)")
         if level != 1 and not r["area"]:
             raise FactsError(f"{where} ({name}): no area (the LCOS node area of a main or upper interlocking)")
+        pairs = _no_train(r["no_train"], sw, f"{where} ({name})")
+        if pairs and level != 1:
+            raise FactsError(f"{where} ({name}): no_train is for staging; the main and upper mast plan does not read it")
         if level in levels:
-            out.append(Interlocking(line, level, name, sw, r["area"], r["notes"]))
+            out.append(Interlocking(line, level, name, sw, r["area"], r["notes"], pairs))
     return out
+
+
+def _no_train(cell: str, switches: tuple[str, ...], where: str) -> tuple[frozenset[str], ...]:
+    """The no_train cell's switch pairs ("1-5;7-9"), each two different switches of the interlocking. FactsError
+    naming `where` otherwise."""
+    out: list[frozenset[str]] = []
+    for part in (x.strip() for x in cell.split(";") if x.strip()):
+        ends = tuple(x.strip() for x in part.split("-"))
+        if len(ends) != 2 or ends[0] == ends[1] or not set(ends) <= set(switches):
+            raise FactsError(f"{where}: no_train is pairs of two of its switches joined by - ({'-'.join(switches[:2])}),"
+                             f" separated by ;, not {part!r}")
+        out.append(frozenset(ends))
+    return tuple(out)
+
+
+def no_train_pairs(interlockings: Iterable[Interlocking]) -> frozenset[frozenset[str]]:
+    """Every track of `interlockings` the owner says holds no train, by its pair of switch numbers."""
+    return frozenset(p for i in interlockings for p in i.no_train)
 
 
 # ---------------------------------------------------------------- inputs: stations and desk areas (stations.csv)

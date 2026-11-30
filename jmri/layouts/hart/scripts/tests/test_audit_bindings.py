@@ -112,7 +112,7 @@ class AuditBindings(unittest.TestCase):
             path.write_text("".join(lines[:1] + lines[5:7]), encoding="utf-8")  # the header and two staging rows
             with mock.patch.object(self.apc, "MASTS", path):
                 rows = self.apc.load_staging_masts()
-        self.assertEqual([("Mast 2L", 1, ("OS Switch 1",)), ("Mast 2R", 1, ("OS Switch 1",))],
+        self.assertEqual([("Mast 2L", 1, ("OS Switch 1",)), ("Bumper EH-3", 1, ())],
                          [(m.mast, m.level, m.protects) for m in rows])
 
 

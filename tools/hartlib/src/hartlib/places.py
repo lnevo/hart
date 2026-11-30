@@ -19,16 +19,16 @@ cell. `tools/ops/check_data.py` holds each id of those files to a `station_id` o
 An id is its prefix, a colon and lower-case words joined by '-' (st:west-yard, cp:107). It is given once and stays
 when the name changes. A main or upper control point "CP 107" is cp:107.
 
-Five staging interlockings (Brick, Plane, Barn, East End and Princess) have the name of a station. A staging `cp` cell names
-the desk area, which is a station, so such a name is written as the station's id (st:brick). No cp cell names one of
-those five interlockings today; tests/test_places.py fails when a file's cells stop reading back as they are.
+Four staging interlockings (Brick Plane, Barn, East End and Princess) have the name of a station. A staging `cp` cell
+names the desk area, which is a station, so such a name is written as the station's id (st:brick). No cp cell names one
+of those four interlockings today; tests/test_places.py fails when a file's cells stop reading back as they are.
 
 A turnout row of the device pair has no `cp` cell: the switch lists of the two files are the one
 place for the switch-to-place link, and `switch_place` gives a switch's place from them. On staging (level 1) it is
 the desk area that holds the switch (railroad_facts.read_desk_areas), written as the id of the station that names the
-area: Switches 1 and 3 are st:brick (Switch 3 also lies in West Yard, a station of the Brick desk area), 5 is
-st:plane, 9 is st:engine-house (nested in Barn, a desk area of its own). Staging's interlockings, which group 1 and 3
-as Brick and 5 as Plane, are the signal rule's and give no turnout's place. On main and upper it is the interlocking that holds
+area: Switches 1, 3 and 5 are st:brick (Switch 3 also lies in West Yard, a station of the Brick Plane desk area), 9 is
+st:engine-house (nested in Barn, a desk area of its own). Staging's interlockings (1, 3 and 5 as Brick Plane) are the
+signal rule's and give no turnout's place. On main and upper it is the interlocking that holds
 the switch (cp:107); a local switch of a yard or spur is in none and has no place.
 
 Each function takes the folder of the lists to read (`schematic`, default the repo's); lists_beside gives a copied

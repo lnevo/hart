@@ -136,13 +136,11 @@ class Pages(unittest.TestCase):
         self.assertIn("| Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |", section)
 
     def test_readme_heads_match_masts_csv(self):
-        """Every head masts.csv gives a staging mast has a signal on its page; 6R is planned on C13 (owner)."""
+        """Every head masts.csv gives a staging mast has a signal on its page."""
         for page, text in self.pages.items():
             for section in text.split("\n### ")[1:]:
                 head = section.split("\n", 1)[0]
                 self.assertNotIn("| LCOS signal | - |", section, f"{page}: {head}")
-        self.assertIn("| LCOS signal | plan: 7 (UID 39, packed IH1339) | plan: README.md |",
-                      self.section("node_C13.md", "Mast 6R, head T"))
         self.assertNotIn("Heads with no node yet", self.pages["index.md"])
 
     def test_aspect_rows_only_what_the_head_lights_and_stop(self):
@@ -153,7 +151,7 @@ class Pages(unittest.TestCase):
 
     def test_every_node_and_the_index(self):
         self.assertIn("index.md", self.pages)
-        self.assertIn("6 masts, 7 heads: 1 wired, 6 planned.", self.pages["node_C4.md"])
+        self.assertIn("5 masts, 6 heads: 1 wired, 5 planned.", self.pages["node_C4.md"])
         for name in self.pages:
             if name != "index.md":
                 self.assertIn(f"]({name})", self.pages["index.md"])

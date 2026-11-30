@@ -289,7 +289,7 @@ class SignalsCheck(unittest.TestCase):
 
     def test_written_from_the_staging_masts(self) -> None:
         masts = self.bs.sdm.load_signal_masts()
-        self.assertEqual(len(masts), 30)
+        self.assertEqual(len(masts), 28)
         got = PD.layer_files.read("signals", "staging", self.bs.pd.DATA)
         self.assertEqual(got["signals"], self.bs.sdm.signal_rows(masts))
         self.assertEqual((got["source"], got["unplaced"]), (self.bs.sdm.SIGNALS_SOURCE, []))
