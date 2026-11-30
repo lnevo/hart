@@ -114,7 +114,7 @@ class Levels(unittest.TestCase):
             B.spec("LS5", "x")
 
     def test_level_bands_skips_the_bound_band(self):
-        bands = [("Staging level", {}, {"a": 1}), ("Main level", {}, {"b": 2}), ("Upper level, 4.25 in", {}, {"c": 3})]
+        bands = [("Staging level", {}, {"a": 1}), ("Main level", {}, {"b": 2}), ("Upper level", {}, {"c": 3})]
         self.assertEqual([bi for bi, _b, _o in B.level_bands(bands, 0)], [1, 2])
 
     def test_virtual_and_planned_sensors(self):
@@ -239,10 +239,10 @@ class ControlPointPlates(unittest.TestCase):
         import xml.etree.ElementTree as ET
         return ET.parse(ROOT / "cats/panels" / desk).getroot()
 
-    def test_both_desks_carry_the_five_plates_in_the_window(self):
+    def test_both_desks_carry_the_four_plates_in_the_window(self):
         for desk in ("HART_CTC.xml", "HART_ABS.xml"):
             plates = {n.get("NAME"): n for n in self.root(desk).iter("SEC_NAME") if n.get("FONT_NAME") == "FONT_CP"}
-            self.assertEqual(sorted(plates), ["BARN", "BRICK", "EAST END", "PLANE", "PRINCESS"], desk)
+            self.assertEqual(sorted(plates), ["BARN", "BRICK PLANE", "EAST END", "PRINCESS"], desk)
             self.assertEqual({n.get("LOC_NAME") for n in plates.values()}, {"LOWCENT"})
 
     def test_a_plate_with_no_plant_or_no_free_cell_stops(self):

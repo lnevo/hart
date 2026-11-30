@@ -778,7 +778,7 @@ class IntermediateMasts(unittest.TestCase):
                 "strands": {"e50": dict(strand(("S1", "B"), ("END:z", "E"), trial="Track 111A-201A"), edge="e50",
                                          cm=40.0)}}
         bands = [bands[0], ("Main level", main, {"mast_prefix": "Mast "}),
-                 ("Upper level, 4.25 in", bands[1][1], {"mast_prefix": "Mast "})]
+                 ("Upper level", bands[1][1], {"mast_prefix": "Mast "})]
         blocks = {"Track 107 Loop 1": block("Track 107B-107C #1"),
                   "Track 107 Loop 2": block("Track 111A-201A", "Track 107B-107C #2"),
                   "Track 111 Loop 1": block("Track 111B-111C #1"), "Track 111 Loop 2": block("Track 111B-111C #2")}
