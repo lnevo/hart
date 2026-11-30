@@ -24,6 +24,19 @@
   <main>
     <section id="now" aria-label="Now"><div class="tiles" id="tiles"></div></section>
 
+    <section class="panel" id="runs">
+      <div class="head"><h2>Runs</h2><span class="note">Every project and wave dashboard, earlier and live, on one time axis. Marks on a bar are its merges and deploys; marks on the top row are report card scores. Click a run for its page.</span></div>
+      <div class="key" id="runkey"></div>
+      <div class="tl" id="gantt"></div>
+      <div class="dcards" id="dcards"></div>
+    </section>
+
+    <section class="panel" id="milestones">
+      <div class="head"><h2>Milestones</h2><span class="note">Runs started and ended, merges and report card scores, by day; newest first.</span></div>
+      <div class="mlog" id="mlog"></div>
+      <button type="button" class="more" id="more" hidden>Show older days</button>
+    </section>
+
     <section class="panel" id="projects">
       <div class="head"><h2>Projects</h2><span class="note">Running first. Each bar is a lane, from its first event to its last; marks are merges, deploys and notes. Hover for the event.</span></div>
       <div class="key" id="key"></div>
@@ -62,10 +75,6 @@
       </section>
     </div>
 
-    <section class="panel" id="history">
-      <div class="head"><h2>Earlier dashboards</h2><span class="note">The wave dashboards from before this page, rebuilt here from their saved data; the claude.ai originals stopped updating on 2026-11-30.</span></div>
-      <div class="tablewrap"><table id="histtable"></table></div>
-    </section>
   </main>
 
   <footer>Data from the HART event log (<span class="mono">tools/agent/events.py</span>), GitHub, <span class="mono">wiki/projects/</span> and <span class="mono">docs/report-cards/scores.json</span>; built every minute by <span class="mono">tools/status/</span> on the Mac. Read-only.</footer>
@@ -137,9 +146,6 @@ function cards(C){
     return `<div class="card" id="card-${esc(c.id)}"><span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))}</small></span>
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(l.date)}"><path class="spark" d="${d}"/>${s.map((x,i)=>`<circle class="dot" cx="${X(i)}" cy="${Y(x.value)}" r="4"><title>${esc(x.date)}: ${esc(num(c,x.value))} ${esc(letter(x.value,c.scale))} · ${esc(x.label||'')}</title></circle>`).join('')}</svg>
       <p>${p?`${l.value>p.value?'Up':l.value<p.value?'Down':'No change'} from ${esc(num(c,p.value))}`:'First score'} · ${esc(short(l.date))}${c.wiki?` · <a href="${REPO}/blob/main/${esc(c.wiki)}"${Portal.out(REPO)}>how it is measured</a>`:''}</p></div>`}).join('');
-  $('#histtable').innerHTML='<thead><tr><th>Dashboard</th><th>Started</th><th>What</th></tr></thead><tbody>'+(C.dashboards||[]).slice().reverse().map(x=>{
-    const own=x.kind==='build'?x.link:Work.projectLink(x,true);
-    return `<tr><td>${own?`<a href="${esc(own)}"${Portal.out(own)}>${esc(x.title)}</a>`:esc(x.title)}${x.link&&x.kind!=='build'?` <a class="note" href="${esc(x.link)}"${Portal.out(x.link)}>claude.ai</a>`:''}</td><td class="mono">${esc(short((x.start||'').slice(0,10)))}</td><td>${esc(x.summary||'')}</td></tr>`}).join('')+'</tbody>';
 }
 
 function load(D){
@@ -157,8 +163,69 @@ function feed(D){
   $('#blocklist').innerHTML=D.blocks.map(b=>`<li><span class="t">${esc(short(b.at.slice(0,10)))} ${esc(hm(b.at))}</span><span class="k">${esc(b.hook)}</span><span>${esc(b.rule)}</span></li>`).join('')||'<li class="note">None in the last 24 hours.</li>';
 }
 
+
+// ---- runs and milestones: the live projects (work.json) and the earlier dashboards (history.json) together ----
+const RUN={work:null,hist:null,cards:null};
+const runEnd=(p,built)=>p.status==='running'?built:(p.ended||p.timeline[p.timeline.length-1]?.at||p.started);
+const runStart=p=>p.timeline[0]?.at||p.started;
+function allRuns(){
+  const built=RUN.work?.built||new Date().toISOString();
+  const live=(RUN.work?.projects||[]).filter(p=>p.timeline.length).map(p=>({...p,hist:false}));
+  const old=(RUN.hist?.projects||[]).filter(p=>p.started).map(p=>({...p,hist:true}));
+  return [...live,...old].map(p=>({...p,a:runStart(p),z:runEnd(p,built),href:Work.projectLink(p,p.hist)})).sort((x,y)=>x.a<y.a?-1:1);
+}
+function gantt(){
+  const R=allRuns(); if(!R.length){$('#gantt').innerHTML='<p class="note">No runs yet.</p>';return}
+  const W=1100,rowH=30,pad={l:210,r:20,t:40,b:8};
+  const x0=Math.floor(Math.min(...R.map(r=>ms(r.a)))/3600e3)*3600e3, x1=Math.ceil(Math.max(...R.map(r=>ms(r.z)))/3600e3)*3600e3;
+  const X=t=>pad.l+(t-x0)/Math.max(1,x1-x0)*(W-pad.l-pad.r), H=pad.t+R.length*rowH+pad.b, hrs=(x1-x0)/3600e3, step=hrs>96?24:hrs>36?6:2;
+  let g='';
+  for(let t=x0;t<=x1;t+=3600e3){const d=new Date(t);if(d.getHours()%step)continue;const mid=d.getHours()===0;
+    g+=`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${pad.t-6}" y2="${H-pad.b}" ${mid?'':'stroke-dasharray="2 4"'}/><text class="ax" x="${X(t)}" y="12" text-anchor="middle">${mid?esc(short(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))):String(d.getHours()).padStart(2,'0')+':00'}</text>`}
+  // report card scores on the top row (a score has a date only: drawn at noon)
+  (RUN.cards?.categories||[]).forEach(c=>c.scores.forEach(s=>{const t=ms(s.date+'T12:00');if(t<x0||t>x1)return;const x=X(t);
+    g+=`<g class="hit"><title>${esc(c.title)} report card ${esc(s.date)}: ${esc(s.value)} · ${esc(s.label||'')}</title><path class="mk card" d="M${x},20 L${x+5},26 L${x},32 L${x-5},26 Z"/></g>`}));
+  R.slice().reverse().forEach((r,i)=>{const y=pad.t+i*rowH,a=X(ms(r.a)),b=Math.max(X(ms(r.z)),a+5);
+    const marks=r.timeline.filter(e=>e.kind==='merge'||e.kind==='deploy').map(e=>{const x=X(ms(e.at));
+      return e.kind==='merge'?`<line class="tick" x1="${x}" x2="${x}" y1="${y+7}" y2="${y+rowH-7}"><title>${esc(when(e.at.slice(0,16)))} · ${esc(e.text||'')}</title></line>`
+        :`<path class="mk deploy" d="M${x},${y+rowH/2-5} L${x+5},${y+rowH/2} L${x},${y+rowH/2+5} L${x-5},${y+rowH/2} Z"><title>${esc(when(e.at.slice(0,16)))} · ${esc(e.text||'')}</title></path>`}).join('');
+    g+=`<a href="${esc(r.href)}"><g class="hit run"><title>${esc(r.title)}: ${esc(when(r.a.slice(0,16)))} to ${r.status==='running'?'now':esc(when(r.z.slice(0,16)))} · ${dur((ms(r.z)-ms(r.a))/60000)} · ${r.lanes.length} lanes</title>
+      <text class="lbl" x="${pad.l-10}" y="${y+rowH/2+4}" text-anchor="end">${esc(r.title.length>28?r.title.slice(0,27)+'…':r.title)}</text>
+      <rect class="runbar${r.status==='running'?' live':''}" x="${a}" y="${y+6}" width="${b-a}" height="${rowH-12}" rx="4"/></g></a>${marks}`});
+  $('#gantt').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="When each project and dashboard ran: ${R.length} runs">${g}</svg>`;
+  $('#runkey').innerHTML='<span><i style="background:var(--blue)"></i>finished</span><span><i style="background:var(--accent)"></i>running now</span><span>│ merge</span><span>◆ deploy</span><span>◇ report card score</span>';
+  const peak=r=>r.samples.length?Math.max(...r.samples.map(s=>(s.sessions||0)+(s.subagents||0))):'—';
+  $('#dcards').innerHTML=R.slice().reverse().map(r=>`<a class="dcard" href="${esc(r.href)}"><span class="eyebrow">${esc(when(r.a.slice(0,16)))} → ${r.status==='running'?'now':esc(hm(r.z))}</span>
+    <h3>${r.status==='running'?pill('running')+' ':''}${esc(r.title)}</h3>${r.summary?`<p>${esc(r.summary)}</p>`:''}
+    <span class="nums"><b>${dur((ms(r.z)-ms(r.a))/60000)}</b> · <b>${r.lanes.length}</b> lanes · <b>${r.timeline.filter(e=>e.kind==='merge').length}</b> merges · peak <b>${peak(r)}</b> Claude</span></a>`).join('');
+}
+let showAll=false;
+function milestones(){
+  const E=[];
+  allRuns().forEach(r=>{
+    E.push({t:r.a,k:'start',name:r.title,href:r.href,p:`${r.hist?'Wave dashboard':'Project'} started${r.summary?': '+r.summary:''}`});
+    if(r.status!=='running') E.push({t:r.z,k:'end',name:r.title,href:r.href,p:`Ended after ${dur((ms(r.z)-ms(r.a))/60000)}, ${r.lanes.length} lanes, ${r.timeline.filter(e=>e.kind==='merge').length} merges`});
+    r.timeline.filter(e=>e.kind==='merge').forEach(e=>E.push({t:e.at,k:'merge',name:r.title,href:r.href,p:e.text||''}));
+  });
+  (RUN.cards?.categories||[]).forEach(c=>c.scores.forEach((s,i)=>{const prev=c.scores[i-1];
+    E.push({t:s.date,k:'card',name:`${c.title} report card`,href:'#card-'+c.id,p:`${s.value}${prev?` (was ${prev.value})`:''} · ${s.label||''}`,down:prev&&s.value<prev.value})}));
+  const by={}; E.forEach(e=>(by[e.t.slice(0,10)]??=[]).push(e));
+  let days=Object.keys(by).sort().reverse(); const more=!showAll&&days.length>5; if(more) days=days.slice(0,5);
+  const KIND={start:'started',end:'ended',merge:'merge',card:'report card'};
+  $('#mlog').innerHTML=days.map(d=>`<div class="mday">${esc(Portal.dayLabel(d))}</div><div class="mitems">${by[d].sort((a,b)=>a.t<b.t?1:-1).map(e=>
+    `<div class="ment"><span class="t">${e.t.length>10?esc(hm(e.t)):''}</span><span class="k ${e.k}">${KIND[e.k]}</span><div><a href="${esc(e.href)}">${esc(e.name)}</a><p${e.down?' class="down"':''}>${esc(e.p)}</p></div></div>`).join('')}</div>`).join('');
+  $('#more').hidden=!more;
+}
+function drawRuns(){
+  try{gantt()}catch(e){Portal.fail($('#gantt'),'The runs',e)}
+  try{milestones()}catch(e){Portal.fail($('#mlog'),'The milestones',e)}
+}
+$('#more').onclick=()=>{showAll=true;milestones()};
+
 const SECTIONS=[
   {id:'now',title:'',render:tiles},
+  {id:'runs',title:'Runs',render:()=>{}},
+  {id:'milestones',title:'Milestones',render:()=>{}},
   {id:'projects',title:'Projects',render:projects},
   {id:'prs',title:'PRs',render:prs},
   {id:'deploys',title:'Deploys',render:deploys},
@@ -172,9 +239,11 @@ Portal.every(async()=>{
   if(D.schema!==SCHEMA) throw new Error(`work.json is schema ${D.schema}, this page reads schema ${SCHEMA}`);
   header(D);
   Portal.sections(SECTIONS,D,jumped?null:$('#jump'));
+  RUN.work=D; drawRuns();
   if(!jumped) $('#jump').insertAdjacentHTML('beforeend','<a href="#cards">Report cards</a>');
   jumped=true;
 },e=>Portal.fail($('#tiles'),'The work data',e));
 let scrolled=false;  // the cards draw after load, so a #card-<id> link scrolls once they are there
-Portal.every(async()=>{cards(await Portal.data('cards')); if(!scrolled&&location.hash.startsWith('#card-')){document.getElementById(location.hash.slice(1))?.scrollIntoView(); scrolled=true}},e=>Portal.fail($('#cardlist'),'The report cards',e),10);
+Portal.every(async()=>{RUN.hist=await Portal.data('history'); drawRuns();},e=>Portal.fail($('#gantt'),'The earlier dashboards',e),10);
+Portal.every(async()=>{const C=await Portal.data('cards'); RUN.cards=C; cards(C); drawRuns(); if(!scrolled&&location.hash.startsWith('#card-')){document.getElementById(location.hash.slice(1))?.scrollIntoView(); scrolled=true}},e=>Portal.fail($('#cardlist'),'The report cards',e),10);
 </script>
