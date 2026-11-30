@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""The layout's status lights for the status portal (owner, 2026-11-30): data/layout.json, in this order:
+
+  bridge  lcos-bridge     the bridge service on the Pi (serial_to_mqtt): systemd says active
+  mqtt    the broker      Mosquitto active on the Pi and listening on port 1883 (owner: green while the broker works)
+  lcos    Bridge HBLOOP   the panel's LCOS lamp sensor, read from JMRI's JSON server: ACTIVE = the LCOS link is up
+  cs      the CS-105      answers an LCC Verify Node ID, sent by jmri/layouts/hart/scripts/cs105_ping.py inside JMRI
+
+Each value is "on", "off" or "unknown". Read-only throughout: no MQTT message is sent and nothing on the Pi changes.
+Bridge, MQTT and CS come from one ssh call per build (HART_PI_SSH from tools/env/load_env.sh, BatchMode): systemctl
+and ss read locally on the Pi, and the ping goes through JMRI's command channel (/tmp/jmri_cmd.py, the one
+tools/ops/cs105.sh uses), skipped when another command is waiting there. Its answer carries a token, so another
+command's result is never taken for it. LCOS comes from JMRI's JSON server, found in the panel lamp list
+(jmri/layouts/hart/data/schematic/panel_lamps.csv) by user name, at the Pi's address from the network data.
+"""
+from __future__ import annotations
+
+import csv
+import os
+import subprocess
+import time
+import json
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+REPO = Path(__file__).resolve().parents[2]
+LAMPS_CSV = REPO / "jmri/layouts/hart/data/schematic/panel_lamps.csv"
+LAMPS = {"lcos": "Bridge HBLOOP"}
+PING = REPO / "jmri/layouts/hart/scripts/cs105_ping.py"
+ORDER = ("bridge", "mqtt", "lcos", "cs")
+PORT = 12080
+TIMEOUT = 4
+STATES = {2: "on", 4: "off"}
+Fetch = Callable[[str], Any]
+
+
+def sensor_names(path: Path = LAMPS_CSV) -> dict[str, str]:
+    """{lamp key: JMRI system name} for LAMPS, from the panel lamp list."""
+    by_user = {}
+    with path.open(encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            by_user[row.get("user_name", "")] = row.get("system_name", "")
+    return {key: by_user[user] for key, user in LAMPS.items() if by_user.get(user)}
+
+
+def fetch_json(url: str) -> Any:
+    with urllib.request.urlopen(url, timeout=TIMEOUT) as r:  # noqa: S310 (a LAN address from the network data)
+        return json.load(r)
+
+
+def lamps(host: Optional[str], names: dict[str, str], fetch: Fetch = fetch_json) -> dict[str, str]:
+    """{lamp key: "on" | "off" | "unknown"}; every lamp unknown when there is no host or JMRI does not answer."""
+    out = {key: "unknown" for key in LAMPS}
+    if not host:
+        return out
+    for key, name in names.items():
+        try:
+            doc = fetch(f"http://{host}:{PORT}/json/sensor/{urllib.parse.quote(name, safe=':')}")
+            out[key] = STATES.get(int(doc["data"]["state"]), "unknown")
+        except (OSError, ValueError, KeyError, TypeError):
+            out[key] = "unknown"
+    return out
+
+
+REMOTE = r"""
+echo "bridge=$(systemctl is-active lcos-bridge 2>/dev/null)"
+echo "broker=$(systemctl is-active mosquitto 2>/dev/null)"
+echo "listening=$(ss -Hltn '( sport = :1883 )' 2>/dev/null | grep -c .)"
+if [ ! -f /tmp/jmri_watcher.ready ]; then echo "ping=nowatcher"; exit 0; fi
+if [ -e /tmp/jmri_cmd.py ]; then echo "ping=busy"; exit 0; fi
+cat > /tmp/jmri_cmd.py.tmp <<'PY'
+__SCRIPT__
+PY
+mv /tmp/jmri_cmd.py.tmp /tmp/jmri_cmd.py
+for i in $(seq 1 20); do
+  if grep -q "__TOKEN__" /tmp/jmri_cmd.out 2>/dev/null; then echo "ping=$(grep "__TOKEN__" /tmp/jmri_cmd.out)"; exit 0; fi
+  sleep 0.5
+done
+echo "ping=timeout"
+"""
+
+
+def parse(out: str, token: str) -> dict[str, str]:
+    """{bridge, mqtt, cs: on | off | unknown} from the remote script's key=value lines."""
+    kv = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+    bridge = {"active": "on", "": "unknown"}.get(kv.get("bridge", ""), "off")
+    broker, listening = kv.get("broker", ""), kv.get("listening", "")
+    mqtt = "unknown" if not broker else "on" if broker == "active" and listening.isdigit() and int(listening) > 0 else "off"
+    words = kv.get("ping", "").split()
+    cs = "unknown"
+    if len(words) >= 2 and words[0] == token:
+        cs = {"up": "on", "down": "off"}.get(words[1], "unknown")
+    return {"bridge": bridge, "mqtt": mqtt, "cs": cs}
+
+
+def pi_checks(run: Callable[..., Any] = subprocess.run, token: Optional[str] = None) -> dict[str, str]:
+    """One ssh call: the bridge, the broker, and the CS-105 ping. All unknown when ssh fails."""
+    unknown = {"bridge": "unknown", "mqtt": "unknown", "cs": "unknown"}
+    token = token or f"hartstatus{int(time.time())}{os.getpid()}"
+    try:
+        target = run(["bash", "-c", 'source tools/env/load_env.sh && echo "$HART_PI_SSH"'], capture_output=True, text=True,
+                     cwd=str(REPO), timeout=10).stdout.strip()
+        if not target:
+            return unknown
+        script = PING.read_text(encoding="utf-8").replace("__TOKEN__", token)
+        done = run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-o", "LogLevel=ERROR", target, "bash -s"],
+                   input=REMOTE.replace("__SCRIPT__", script).replace("__TOKEN__", token),
+                   capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return unknown
+    if done.returncode == 255:      # ssh itself failed
+        return unknown
+    return parse(done.stdout, token)
+
+
+def build(netdata: Optional[dict[str, Any]], built: str, fetch: Fetch = fetch_json,
+          run: Callable[..., Any] = subprocess.run) -> dict[str, Any]:
+    host = ((netdata or {}).get("hosts") or {}).get("pi")
+    got = {**lamps(host, sensor_names(), fetch), **pi_checks(run)}
+    return {"schema": 1, "built": built, "lamps": {k: got.get(k, "unknown") for k in ORDER}}

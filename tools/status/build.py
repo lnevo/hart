@@ -6,6 +6,7 @@
   OUT/data/cards.json                    docs/report-cards/scores.json on origin/main, with the letter-grade cutoffs
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
   OUT/data/shelf.json                    tools/status/shelf.json
+  OUT/data/layout.json                   tools/status/layout.py: the panel lamps (LCOS link, track power), read from JMRI
   OUT/data/history.json                  tools/status/history.py: the earlier claude.ai wave dashboards, from their saved copies
 
 The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
@@ -31,6 +32,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools" / "status"))
 sys.path.insert(0, str(REPO / "tools" / "agent"))
 import history  # noqa: E402
+import layout  # noqa: E402
 import report_cards_page  # noqa: E402
 import work  # noqa: E402
 
@@ -110,6 +112,11 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
         shutil.copyfile(src, data / "netdata.json")
     except OSError as e:
         warnings.append(f"netdata.json not copied from {src}: {e}")
+    try:
+        net = json.loads((data / "netdata.json").read_text(encoding="utf-8")) if (data / "netdata.json").exists() else None
+        write(data / "layout.json", layout.build(net, built))
+    except (OSError, ValueError) as e:
+        warnings.append(f"layout.json not built: {e}")
     return warnings
 
 
