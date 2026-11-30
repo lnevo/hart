@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import importlib.util
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -124,24 +123,32 @@ class Pure(unittest.TestCase):
 class Output(unittest.TestCase):
     """The committed map against the rules it was built to (run build_device_map.py after changing inputs)."""
 
-    # the main and upper switches with no leg on the main route: hand-thrown, no feedback (docs/wiring/README.md)
-    HAND_THROWN = {"101", "103", "105", "113", "115", "121", "129", "205", "207", "209", "213", "215", "231", "233",
-                   "235", "237", "239", "243", "245"}
+    def hand_thrown(self):
+        """The switches whose turnout row carries the hand-thrown mark (docs/wiring/README.md: only mainline
+        turnouts and the owner's exceptions are wired)."""
+        return {r["user_name"].removeprefix("Switch ") for r in rows()
+                if r["layer"] == "turnout" and r["role"] == "turnout" and r["notes"].startswith(BD.HAND_THROWN)}
 
-    def test_only_mainline_switches_are_wired(self):
+    def test_only_mainline_switches_and_the_owners_exceptions_are_wired(self):
         turnouts = {r["user_name"].removeprefix("Switch "): r for r in rows()
                     if r["layer"] == "turnout" and r["role"] == "turnout"}
-        unwired = {s for s, r in turnouts.items() if not r["system_name"]}
-        self.assertEqual(unwired, self.HAND_THROWN)
+        unwired = self.hand_thrown()
+        self.assertEqual(unwired, {s for s, r in turnouts.items() if not r["system_name"]})
         for s in unwired:
             self.assertEqual((turnouts[s]["node"], turnouts[s]["comment"]), ("", ""), s)
-            self.assertTrue(turnouts[s]["notes"].startswith(sys.modules["device_map_plant"].HAND_THROWN), s)
+        # a hand-thrown switch is a local one switches.csv does not mark wired; no control point switch is
+        local = {row.switch: row for row in R.read_local_switches(BD.SWITCHES)}
+        self.assertEqual(sorted(unwired - {s for s, r in local.items() if not r.wired}), [])
+        self.assertIn("205", unwired)                       # an Industry 3 spur switch
+        self.assertEqual({"107", "121", "241"} & unwired, set())   # a control point, the exception, a local mainline
+        self.assertTrue(local["121"].wired)
         self.assertTrue(all(r["system_name"].startswith("M2T") for s, r in turnouts.items() if s not in unwired))
 
     def test_every_switch_has_a_turnout_two_feedbacks_and_an_os_block(self):
         have = rows()
         cp_sw = [s for c in BD.load_cps() for s in c.switches]
         local = [row.switch for row in R.read_local_switches(BD.SWITCHES)]
+        unwired = self.hand_thrown()
         dx = {"225"}                            # the double crossover: an OS block and a detector per corner
         halves = {label[:-1] for _level, label in BD.half_blocks()}     # a single crossover: an OS block per half
         for s in cp_sw + local:
@@ -149,7 +156,7 @@ class Output(unittest.TestCase):
             kinds = sorted(x["layer"] for x in have if x["user_name"] in
                            [f"Switch {s}", f"DCC Switch {s}", f"FB Switch {s} N", f"FB Switch {s} R"]
                            + [f"OS Switch {o}" for o in os] + [f"BS Switch {o}" for o in os])
-            fb = [] if s in self.HAND_THROWN else ["fb", "fb"]
+            fb = [] if s in unwired else ["fb", "fb"]
             want = sorted(["block"] * len(os) + fb + ["occupancy"] * len(os) + ["turnout", "turnout"])
             self.assertEqual(kinds, want, s)
 
@@ -549,16 +556,14 @@ class NoBoardRoomOnly(unittest.TestCase):
             nodes.pick_mast(2, "North", 1)
 
     def test_the_committed_map_places_two_head_masts_before_one_head_ones(self):
-        # North holds 14 heads (node 42: three 5V boards once its hand-thrown switches gave a 12V board back, node
-        # 52: four) for 16 (eight two-head masts since the rule left out 126L): every board takes a two-head mast, so
-        # 128LB and 132RA have outputs and 132RB waits
+        # North holds 12 heads (node 42: two 5V boards, node 52: four) for 16 (eight two-head masts since the rule
+        # left out 126L): every board takes a two-head mast, so 128LB has outputs and 132RA and 132RB wait
         heads = {r["user_name"]: r for r in rows() if r["layer"] == "head"}
         self.assertNotIn("Head 126L", heads)                    # no route past it reaches a signal (reaches_signal)
-        self.assertEqual(heads["Head 132RB Top"]["notes"], BD.HEAD_NOT_WIRED)
-        for h in ("128LB", "132RA"):
-            self.assertTrue(heads[f"Head {h} Top"]["system_name"] and heads[f"Head {h} Bottom"]["system_name"], h)
+        self.assertEqual(heads["Head 132RA Top"]["notes"], BD.HEAD_NOT_WIRED)
+        self.assertTrue(heads["Head 128LB Top"]["system_name"] and heads["Head 128LB Bottom"]["system_name"])
         north = [r for r in heads.values() if r["node"] in ("42", "52")]
-        self.assertEqual(len(north), 14)
+        self.assertEqual(len(north), 12)
 
 
 def track(name, a, b=None, row=0, trial=None, loop=False, legs=("B", "A")):

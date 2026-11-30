@@ -24,6 +24,7 @@ class Nodes:
     def __init__(self, frozen=None, pinned=None):
         self.frozen = dict(frozen or {})
         self.pinned = dict(pinned or {})
+        self.pins = self.pinned         # device_map_nodes.Nodes.pins: {block: pin}
         self.taken = []
 
     def take_frozen(self, kind, device):
@@ -139,7 +140,7 @@ class Switches(unittest.TestCase):
 
     def test_control_points_come_before_local_switches_and_turnouts_before_os_blocks(self):
         cp = SimpleNamespace(level=2, area="North", name="CP 201", switches=("201",))
-        local = SimpleNamespace(level=2, area="Yard", notes="yard lead")
+        local = SimpleNamespace(level=2, area="Yard", notes="yard lead", wired=False)
         st = state(by_level={2: {"201", "9"}}, dcc={"201": 120, "9": 121}, loc={"9": local},
                    found=[track("Track 9-201", (("sw", "9"), ("sw", "201")))])
         plant.switch_and_os_rows(st, [cp])
@@ -158,8 +159,8 @@ class MainlineOnly(unittest.TestCase):
              track("Track 203-205", (("sw", "203"), ("sw", "205")), main=False),
              track("Track 205 Spur", (("sw", "205"), ("bumper", None)), main=False)]
 
-    def build(self, **over):
-        local = {s: SimpleNamespace(level=2, area="Yard", notes=f"lead {s}") for s in ("203", "205")}
+    def build(self, wired=(), **over):
+        local = {s: SimpleNamespace(level=2, area="Yard", notes=f"lead {s}", wired=s in wired) for s in ("203", "205")}
         st = state(by_level={2: {"201", "203", "205"}}, dcc={"201": 120, "203": 121, "205": 122}, loc=local,
                    found=self.FOUND, **over)
         plant.switch_and_os_rows(st, [self.CP])
@@ -179,6 +180,8 @@ class MainlineOnly(unittest.TestCase):
         self.assertEqual((spur["system_name"], spur["node"], spur["comment"], spur["jmri_name"]),
                          ("", "", "", plant.VIRTUAL_TURNOUT + "205"))
         self.assertTrue(spur["notes"].startswith(plant.HAND_THROWN))
+        self.assertTrue(plant.level_devices.hand_thrown(spur))
+        self.assertFalse(plant.level_devices.hand_thrown(got["Switch 203"]))
         alias = got["DCC Switch 205"]
         self.assertEqual((alias["system_name"], alias["node"], alias["comment"], alias["dcc"]), ("MTT122", "", "", 122))
         self.assertNotIn("FB Switch 205 N", got)
@@ -189,16 +192,38 @@ class MainlineOnly(unittest.TestCase):
         # two turnouts and four feedback inputs taken: none for 205
         self.assertEqual(sorted(st.nodes.taken), ["sensor"] * 4 + ["turnout"] * 2)
 
+    def test_the_owners_exception_wires_a_switch_with_no_main_leg(self):
+        st = self.build(wired={"205"})
+        got = {r["user_name"]: r for r in st.rows}
+        self.assertTrue(got["Switch 205"]["system_name"].startswith("M2T"))
+        self.assertIn("FB Switch 205 R", got)
+        self.assertEqual(st.home["205"], NODE)
+
+    def test_an_exception_on_a_mainline_switch_stops_as_redundant(self):
+        with self.assertRaisesRegex(MapError, "switch 203: switches.csv marks it wired, but it has a leg on the main"):
+            self.build(wired={"203"})
+
     def test_a_control_point_switch_with_no_main_leg_stops(self):
         cp = SimpleNamespace(level=2, area="North", name="CP 205", switches=("205",))
         st = state(found=self.FOUND)
         with self.assertRaisesRegex(MapError, "switch 205: in a control point of interlockings.csv but no leg"):
             plant.switch_and_os_rows(st, [cp])
 
-    def test_a_frozen_hand_thrown_turnout_stops(self):
-        frozen = Nodes(frozen={("turnout", "Switch 205"): Switches.FROZEN})
-        with self.assertRaisesRegex(MapError, "freezes the turnout of switch 205"):
-            self.build(nodes=frozen)
+    def test_wiring_held_for_a_hand_thrown_switch_stops(self):
+        for kind, device in (("turnout", "Switch 205"), ("fb", "FB Switch 205 N"), ("fb", "FB Switch 205 R")):
+            with self.subTest(device=device), self.assertRaisesRegex(
+                    MapError, f"holds {kind} {device} of a switch with no leg on the main route"):
+                self.build(nodes=Nodes(frozen={(kind, device): Switches.FROZEN}))
+        with self.assertRaisesRegex(MapError, "holds detector OS Switch 205 of a switch with no leg"):
+            self.build(nodes=Nodes(pinned={"OS Switch 205": (4, 0)}))
+
+    def test_a_hand_thrown_switchs_node_is_asked_for_by_name(self):
+        st = self.build()
+        self.assertEqual(plant.home_of(st, "203"), NODE)
+        with self.assertRaisesRegex(MapError, "Switch 205 is hand-thrown and on no node"):
+            plant.home_of(st, "205")
+        with self.assertRaisesRegex(MapError, "Switch 205 is hand-thrown"):
+            plant.os_rows(st, LOCAL, "205")
 
 
 class OsBlocks(unittest.TestCase):

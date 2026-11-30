@@ -177,10 +177,12 @@ class Readers(Copy):
         self.src.switches.write_text("\n".join([lines[0] + ",note"] + [l + ",x" for l in lines[1:]]) + "\n",
                                      encoding="utf-8")
         self.assertEqual(R.Railroad(self.src).switches[9].hand, "L")
-        self.src.switches.write_text("\n".join(l.rsplit(",", 1)[0] for l in lines) + "\n", encoding="utf-8")
+        # the last two columns gone: wired (SWITCH_OPTIONAL, read as blank when missing) and notes
+        self.src.switches.write_text("\n".join(l.rsplit(",", 2)[0] for l in lines if '"' not in l) + "\n",
+                                     encoding="utf-8")
         self.fails(lambda: R.read_switch_rows(self.src.switches), "switches.csv: no column notes")
         self.src.switches.write_text(text + "1,99,,OS Switch 99,Track A,Track B\n", encoding="utf-8")   # short
-        self.fails(lambda: R.read_switch_rows(self.src.switches), rf"switches.csv line {len(lines) + 1}: 14 fields .*, not 6")
+        self.fails(lambda: R.read_switch_rows(self.src.switches), rf"switches.csv line {len(lines) + 1}: 15 fields .*, not 6")
         self.src.block_lengths.write_text(",".join(block_lengths.PLAN_COLUMNS) + ",extra\n"
                                           "1,block:3B-end,105.2,,x\n", encoding="utf-8")
         self.assertEqual(block_lengths.read_plan(self.src.block_lengths)["block:3B-end"].plan_in, 105.2)
@@ -384,13 +386,13 @@ class Readers(Copy):
         self.fails(lambda: R.read_switch_rows(self.src.switches), r"Switch 9 is also on line 7; a switch's rows go together")
 
     def test_switches_csv_and_its_dictionary_have_the_readers_columns(self) -> None:
-        """switches.csv's header is SWITCH_COLUMNS, in order, and switches.columns.csv describes each column once."""
+        """switches.csv's header is SWITCH_COLUMNS then SWITCH_OPTIONAL, in order, and switches.columns.csv describes each column once."""
         with REPO.switches.open(newline="", encoding="utf-8") as fh:
-            self.assertEqual(tuple(next(csv.reader(fh))), R.SWITCH_COLUMNS)
+            self.assertEqual(tuple(next(csv.reader(fh))), R.SWITCH_COLUMNS + R.SWITCH_OPTIONAL)
         with (REPO.switches.parent / "switches.columns.csv").open(newline="", encoding="utf-8") as fh:
             rows = list(csv.reader(fh))
         self.assertEqual(rows[0], ["column", "description", "type", "required", "key", "refs", "values"])  # check_data.py
-        self.assertEqual(tuple(r[0] for r in rows[1:]), R.SWITCH_COLUMNS)
+        self.assertEqual(tuple(r[0] for r in rows[1:]), R.SWITCH_COLUMNS + R.SWITCH_OPTIONAL)
         self.assertTrue(all(len(r) == len(rows[0]) and r[1].strip() for r in rows[1:]), rows)
 
     def test_the_views_of_switches_csv(self) -> None:
@@ -555,7 +557,7 @@ class Invariants(Copy):
         """Every main and upper switch has rows in switches.csv, on its control point's level, and no row is for a
         number that is no main or upper switch."""
         self.edit("switches", "2,107,107,", "3,107,107,")
-        self.edit("switches", "3,225,225,,,,,,,,,,,double crossover: no hand\n", "")
+        self.edit("switches", "3,225,225,,,,,,,,,,,double crossover: no hand,\n", "")
         self.append("switches", "3,299,299,,,,,,,,,,,")
         got = self.problems("switch-numbers")
         self.assertTrue(any("Switch 107 is level 3, its control point CP 107 level 2" in p for p in got), got)

@@ -144,7 +144,7 @@ class SmallHelpers(Tmp):
 # ---------------------------------------------------------------- switches.csv
 
 def sw(**cells) -> dict:
-    return {c: "" for c in rf.SWITCH_COLUMNS} | {k: str(v) for k, v in cells.items()}
+    return {c: "" for c in rf.SWITCH_COLUMNS + rf.SWITCH_OPTIONAL} | {k: str(v) for k, v in cells.items()}
 
 
 # The fixture's name store: the staging blocks its rows give by ID (a one-file master beside the fixture, SwitchFiles)
@@ -189,7 +189,8 @@ class SwitchFiles(Tmp):
 
     def path(self, rows=None) -> Path:
         write_names(self.tmp / devices.ONE_FILE)
-        return self.write_rows("switches.csv", rf.SWITCH_COLUMNS, switch_rows() if rows is None else rows)
+        return self.write_rows("switches.csv", rf.SWITCH_COLUMNS + rf.SWITCH_OPTIONAL,
+                               switch_rows() if rows is None else rows)
 
     def changed(self, line: int, **cells) -> Path:
         """The fixture with the row on `line` changed."""
@@ -217,6 +218,17 @@ class SwitchRows(SwitchFiles):
         want = [rf.LocalSwitch(7, "107", 2, "Yard", "a yard switch")]
         self.assertEqual(rf.local_switches(rf.read_switch_rows(self.path())), want)
         self.assertEqual(rf.read_local_switches(self.path()), want)
+
+    def test_the_owners_wired_exception_is_read_onto_the_local_switch(self) -> None:
+        got = rf.read_local_switches(self.changed(7, wired="yes"))
+        self.assertEqual(got, [rf.LocalSwitch(7, "107", 2, "Yard", "a yard switch", wired=True)])
+        main = rf.join_main_upper([], got)
+        self.assertTrue(main["107"].wired)
+
+    def test_a_file_with_no_wired_column_reads_no_exception(self) -> None:
+        write_names(self.tmp / devices.ONE_FILE)
+        p = self.write_rows("switches.csv", rf.SWITCH_COLUMNS, switch_rows(), dropped=rf.SWITCH_OPTIONAL)
+        self.assertEqual([r.wired for r in rf.read_local_switches(p)], [False])
 
     def test_hands_are_the_half_keyed_rows_that_give_one(self) -> None:
         want = {"101A": rf.Hand(5, "101A", "R", "plan"), "107": rf.Hand(7, "107", "L", "owner")}
@@ -250,6 +262,10 @@ class SwitchRows(SwitchFiles):
                                              r"device master"),
             ((4, dict(os_id="os:7:A-9")), r"line 4 \(Switch 7\): os_id os:7:A-9 is no level 1 device"),
             ((2, dict(os_id="")), r"line 2 \(Switch 1\): a staging row is keyed by its OS block"),
+            ((7, dict(wired="no")), r"line 7 \(Switch 107\): wired is yes or blank, not 'no'"),
+            ((8, dict(wired="yes")), r"line 8 \(Switch 201\): wired yes is for a local switch.*wired already$"),
+            ((2, dict(wired="yes")), r"line 2 \(Switch 1\): wired is for main and upper switches"),
+            ((6, dict(wired="yes", area="")), r"line 6 \(Switch 101\): wired yes is for a local switch"),
         )
         for (line, cells), pattern in cases:
             with self.subTest(cells):
@@ -264,7 +280,7 @@ class SwitchRows(SwitchFiles):
 
     def test_a_missing_column_stops(self) -> None:
         p = self.write_rows("switches.csv", rf.SWITCH_COLUMNS[:-1], switch_rows(),
-                           dropped=rf.SWITCH_COLUMNS[-1:])
+                           dropped=rf.SWITCH_COLUMNS[-1:] + rf.SWITCH_OPTIONAL)
         self.fails(lambda: rf.read_switch_rows(p), r"switches.csv: no column notes")
 
     def test_the_labels_are_the_name_stores_names_of_the_ids(self) -> None:
@@ -292,7 +308,8 @@ class SwitchRows(SwitchFiles):
         """The file holds IDs only: a label column back in the header stops the read, whatever its cells hold."""
         for label in rf.LABEL_COLUMNS:
             with self.subTest(label):
-                p = self.write_rows("switches.csv", rf.SWITCH_COLUMNS + (label,), switch_rows())
+                p = self.write_rows("switches.csv", rf.SWITCH_COLUMNS + (label,), switch_rows(),
+                                    dropped=rf.SWITCH_OPTIONAL)
                 self.fails(lambda: rf.read_switch_rows(p), rf"switches.csv: {label} are no columns")
 
 

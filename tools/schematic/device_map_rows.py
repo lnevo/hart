@@ -255,9 +255,7 @@ def bean_of(r: Mapping[str, str], thrown: frozenset[str], detector: Mapping[Key,
     layer = r["layer"]
     if layer == "turnout":
         number = r["id"].removeprefix("switch:")
-        # a virtual turnout with no planned device is hand-thrown (device_map_plant.hand_thrown_rows)
-        unplanned = r["assignment"] == "virtual" and not r["system_name"]
-        parts = (level_devices.VIRTUAL_NOTE, level_devices.HAND_THROWN_NOTE) if unplanned else \
+        parts = (level_devices.VIRTUAL_NOTE, level_devices.HAND_THROWN_NOTE) if level_devices.hand_thrown(r) else \
             drafted(r, r["system_name"])
         return (virtual_start(r, "thrown" if number in thrown else "closed"),
                 joined(devices.place(r), f"Switch {number}", *parts))

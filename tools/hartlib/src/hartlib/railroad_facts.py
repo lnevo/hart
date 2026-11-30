@@ -240,7 +240,9 @@ LEG_IDS = {"os_block": "os_id", "closed_leg": "closed_id", "thrown_leg": "thrown
 LABEL_COLUMNS = tuple(LEG_IDS)
 HAND_SOURCES = ("plan", "owner")        # plan: build_hands.py writes it from the plan graph; owner: hand-kept
 # Columns that hold a fact of the whole switch: given on its first row only (a crossover's later rows leave them blank)
-SWITCH_WIDE = ("area", "le_ident", "cats_inverted", "ctc_is", "ctc_signals", "notes")
+# Read when the header has it (a short row or an older file reads it as blank): the owner's wired exception
+SWITCH_OPTIONAL = ("wired",)
+SWITCH_WIDE = ("area", "le_ident", "cats_inverted", "ctc_is", "ctc_signals", "notes", "wired")
 # Staging's bindings to its live Layout Editor, CATS desks and USS CTC board; main and upper leave them blank
 STAGING_ONLY = ("le_ident", "cats_inverted", "ctc_is", "ctc_signals")
 OS_BLOCK = re.compile(r"OS Switch (\d+)([a-z]?)")
@@ -272,6 +274,7 @@ class SwitchRow:
     os_id: str = ""             # the device IDs of the OS block and legs (LEG_IDS): staging's key
     closed_id: str = ""
     thrown_id: str = ""
+    wired: str = ""             # yes: a local main or upper switch the owner wires with no leg on the main route
 
     @property
     def by_os(self) -> bool:
@@ -814,17 +817,18 @@ def station_group_rows(stations: Path, switches: Path) -> list[dict[str, str]]:
 @dataclass(frozen=True)
 class LocalSwitch:
     """A main or upper switch in no control point (a switches.csv switch whose first row gives its area): yards and
-    spurs."""
+spurs. `wired`: the owner wires it though no leg of it is on the main route (switches.csv wired yes)."""
     line: int
     switch: str
     level: int
     area: str
     notes: str = ""
+    wired: bool = False
 
 
 def local_switches(rows: list[SwitchRow]) -> list[LocalSwitch]:
     """The main and upper switches whose first row of switches.csv (read_switch_rows) gives an area, in file order."""
-    return [LocalSwitch(rs[0].line, str(n), rs[0].level, rs[0].area, rs[0].notes)
+    return [LocalSwitch(rs[0].line, str(n), rs[0].level, rs[0].area, rs[0].notes, rs[0].wired == "yes")
             for n, rs in switch_groups(rows, LEVEL_NUMBERS).items() if rs[0].area]
 
 
@@ -1305,12 +1309,14 @@ def read_tables(path: Path) -> TablesNames:
 
 @dataclass(frozen=True)
 class MainUpperSwitch:
-    """A main or upper switch: in a control point (cp) or in none (a local switch of switches.csv)."""
+    """A main or upper switch: in a control point (cp) or in none (a local switch of switches.csv, `wired` its
+    owner's exception: LocalSwitch.wired)."""
     number: str
     level: int
     area: str
     cp: str = ""
     notes: str = ""
+    wired: bool = False
 
 
 def join_main_upper(cps: Iterable[Interlocking], local: Iterable[LocalSwitch],
@@ -1326,6 +1332,6 @@ def join_main_upper(cps: Iterable[Interlocking], local: Iterable[LocalSwitch],
         if r.switch in out:
             raise FactsError(f"switch {r.switch} is in a control point and in {local_name} (line {r.line}, "
                              f"{out[r.switch].cp})")
-        out[r.switch] = MainUpperSwitch(r.switch, r.level, r.area, notes=r.notes)
+        out[r.switch] = MainUpperSwitch(r.switch, r.level, r.area, notes=r.notes, wired=r.wired)
     return out
 

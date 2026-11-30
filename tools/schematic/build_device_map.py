@@ -14,8 +14,9 @@ Inputs (jmri/layouts/hart/data/schematic/):
   (docs/wiring/bench/control_point_4 to 6): switches on the main route, grouped where they stand close together.
 - block_overrides.csv kind split: the owner's choice of tracks parted into two blocks at their turnback (not a rule).
 - switches.csv, its main and upper rows: every other switch (yards and industry spurs) has its area there. These get no
-  control point, no signals and no detection; one with a leg on the main route (Switch 241) gets a turnout and
-  feedback, and the rest are hand-thrown, with no wiring (docs/wiring/README.md; device_map_plant.mainline_switches).
+  control point, no signals and no detection; one with a leg on the main route (device_map_plant.mainline_switches)
+  or marked wired there (the owner's exception) gets a turnout and feedback, and the rest are hand-thrown, with no
+  wiring (docs/wiring/README.md; device_map_plant.wired_switches).
 - lcos_nodes.csv: every level's LCOS radio addresses. Staging's are the nodes in service (inventory v86), which this
   never hands out; main and upper's are the ones each level and area may use, in order (each row's source says
   where its address was first taken from: the upper level's from the old inventory v85, the rest from the owner's
@@ -172,7 +173,7 @@ from device_map_records import (  # noqa: E402,F401  build()'s records; re-expor
     Corners, DeviceMapRow, Drawing, LineMast, MapBuild, MapInputs, MapOutput, MasterCells, PlacedMast, Runs,
     VirtualNames, VisibleMast)
 from device_map_plant import (  # noqa: E402,F401  main and upper's switch, block and track rows; re-exported
-    CORNER, NO_DETECTOR, NOT_WIRED, PIN_RE, VIRTUAL_TURNOUT, assign_ports, block_sensor, check_frozen_cps,
+    CORNER, HAND_THROWN, NO_DETECTOR, NOT_WIRED, PIN_RE, VIRTUAL_TURNOUT, assign_ports, block_sensor, check_frozen_cps,
     occupancy_user, part_rows, switch_and_os_rows, track_rows)
 from device_map_level_masts import (  # noqa: E402,F401  main and upper's mast and head rows; re-exported
     HEAD_NOT_WIRED, head_name, head_rows, master_virtual_names, name_masts, owner_mast_names, plan_rows,
