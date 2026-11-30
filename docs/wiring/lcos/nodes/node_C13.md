@@ -98,9 +98,9 @@ Head 8LB (`IH:HART:C1:8LB`), one-searchlight, faces Track Main East into OS Swit
 | Field | Value | From |
 |---|---|---|
 | LCOS signal | plan: 2 (UID 34, packed IH1334) | plan: README.md |
-| Port A (Stop) | plan: 22 (C13-OU3-7) | plan: README.md |
-| Port B (Approach) | plan: 23 (C13-OU3-8) | plan: README.md |
-| Port C (Clear) | plan: 30 (C13-OU4-7) | plan: README.md |
+| Port A (Stop) | plan: 3 (C13-OU1-4) | plan: README.md |
+| Port B (Approach) | plan: 4 (C13-OU1-5) | plan: README.md |
+| Port C (Clear) | plan: 5 (C13-OU1-6) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 

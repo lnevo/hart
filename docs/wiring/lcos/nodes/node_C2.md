@@ -136,9 +136,9 @@ Head 24RB (`IH:HART:C1:24RB`), one-low, faces Track S-R into OS Switch 23b (east
 | Field | Value | From |
 |---|---|---|
 | LCOS signal | plan: 2 (UID 34, packed IH234) | plan: README.md |
-| Port A (Stop) | plan: 21 (C2-OU3-6) | plan: README.md |
-| Port B (Approach) | plan: 22 (C2-OU3-7) | plan: README.md |
-| Port C (Clear) | plan: 23 (C2-OU3-8) | plan: README.md |
+| Port A (Stop) | plan: 11 (C2-OU2-4) | plan: README.md |
+| Port B (Approach) | plan: 12 (C2-OU2-5) | plan: README.md |
+| Port C (Clear) | plan: 13 (C2-OU2-6) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 

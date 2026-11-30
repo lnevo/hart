@@ -172,9 +172,9 @@ Head 6LA (`IH:HART:C1:6LA`), one-searchlight, faces Track Scale into OS Switch 5
 | Field | Value | From |
 |---|---|---|
 | LCOS signal | plan: 2 (UID 34, packed IH434) | plan: README.md |
-| Port A (Stop) | plan: 14 (C4-OU2-7) | plan: README.md |
-| Port B (Approach) | plan: 23 (C4-OU3-8) | plan: README.md |
-| Port C (Clear) | plan: 22 (C4-OU3-7) | plan: README.md |
+| Port A (Stop) | plan: 11 (C4-OU2-4) | plan: README.md |
+| Port B (Approach) | plan: 12 (C4-OU2-5) | plan: README.md |
+| Port C (Clear) | plan: 13 (C4-OU2-6) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 

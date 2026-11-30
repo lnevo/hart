@@ -3501,7 +3501,7 @@
     <block systemName="IB:AUTO:0031" length="624.8" curve="0">
       <systemName>IB:AUTO:0031</systemName>
       <userName>OS Switch 5</userName>
-      <comment>Block 4-5 / M2S404; Plane CP, Switch 5</comment>
+      <comment>Block 4-5 / M2S404; Plane, Switch 5</comment>
       <permissive>no</permissive>
       <occupancysensor>BS Switch 5</occupancysensor>
     </block>

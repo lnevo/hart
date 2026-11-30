@@ -240,12 +240,15 @@ class Inventory(unittest.TestCase):
         self.assertIn(WI.PLANNED, names["C4-OU3-4"][1])
         self.assertIn("IH439", names["C4-OU3-4"][1])
 
-    def test_the_pins_masts_2r_and_6r_held_are_free(self):
-        # Masts 2R and 6R are gone (ADR-024, Brick Plane): their planned pins on C4 OU2 and C13 OU1 and OU2 are free
+    def test_every_planned_single_head_is_on_one_board(self):
+        # the owner moved 6LA, 8LB, 32R, 67, 24RB and 38LB off split boards (docs/wiring/README.md); 2R and 6R are gone
         rows = {r[0]: r for r in V86["DNOU8"][1:]}
-        for pin in ("C4-OU2-4", "C4-OU2-5", "C4-OU2-6", "C13-OU1-4", "C13-OU1-7", "C13-OU2-7", "C13-OU2-8"):
+        for board, head in (("C4-OU2", "Head 6LA"), ("C13-OU1", "Head 8LB"), ("C12-OU3", "Head 32R"),
+                            ("C11-OU4", "Head 67"), ("C2-OU2", "Head 24RB"), ("C1-OU4", "Head 38LB")):
+            self.assertEqual([rows[f"{board}-{pin}"][4] for pin in (4, 5, 6)], [f"{head} {lamp}" for lamp in "RYG"], head)
+        for pin in ("C4-OU2-7", "C4-OU3-7", "C13-OU1-7", "C13-OU2-7", "C13-OU2-8", "C2-OU2-7"):
             self.assertIsNone(rows[pin][4], pin)
-        self.assertEqual(rows["C13-OU2-7"][6], "12V")
+        self.assertFalse(any(r[0].startswith("C2-OU3-") for r in V86["DNOU8"][1:] if r[4]))   # C2 needs two boards
         c13 = dict(zip(V86["Nodes"][0], next(r for r in V86["Nodes"] if r[0] == "C13")))
         self.assertEqual((c13["12V Used"], c13["12V Free"]), (6, 2))   # three motors on OU2
         self.assertFalse(any(r[4] and r[4].startswith(("Head 2R", "Head 6R")) for r in V86["DNOU8"][1:]))

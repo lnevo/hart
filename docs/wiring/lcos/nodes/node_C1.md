@@ -209,9 +209,9 @@ Head 38LB (`IH:HART:C1:38LB`), one-searchlight, faces Track K-2 into OS Switch 3
 | Field | Value | From |
 |---|---|---|
 | LCOS signal | plan: 11 (UID 43, packed IH143) | plan: README.md |
-| Port A (Stop) | plan: 22 (C1-OU3-7) | plan: README.md |
-| Port B (Approach) | plan: 23 (C1-OU3-8) | plan: README.md |
-| Port C (Clear) | plan: 14 (C1-OU2-7) | plan: README.md |
+| Port A (Stop) | plan: 27 (C1-OU4-4) | plan: README.md |
+| Port B (Approach) | plan: 28 (C1-OU4-5) | plan: README.md |
+| Port C (Clear) | plan: 29 (C1-OU4-6) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 
