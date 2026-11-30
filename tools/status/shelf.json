@@ -1,0 +1,95 @@
+{
+  "_about": "Hand-kept claude.ai pages for the Home page shelf that scores.json does not list. tools/status/build.py copies it to data/shelf.json.",
+  "groups": [
+    {
+      "group": "Not in the repo list yet",
+      "items": [
+        [
+          "UX Round Dashboard",
+          "NZ8CuEbwCs7VmhGmfLxodA",
+          "Website UX round (hart-54)"
+        ]
+      ]
+    },
+    {
+      "group": "Signals and track reviews",
+      "items": [
+        [
+          "Hand Tables Review",
+          "AUHR5vF1iCPCXwrmVP93Rj",
+          ""
+        ],
+        [
+          "Main and Upper Signal Review",
+          "4vt5jif72pGc4ReMpEBXmB",
+          ""
+        ],
+        [
+          "Staging Signal Review",
+          "LrYQ2f8K5SQVehc1ipJcKx",
+          ""
+        ],
+        [
+          "Control Points vs Interlockings",
+          "CW4Ljtxd2y1hvVCSKPSrhA",
+          ""
+        ]
+      ]
+    },
+    {
+      "group": "Build",
+      "items": [
+        [
+          "Level Plans 5.3b",
+          "E4V2mCfsCvy8NAehGfA4n7",
+          ""
+        ],
+        [
+          "Main Level Plywood",
+          "BrdcTLDjRGTPXD2CaA67Fo",
+          ""
+        ],
+        [
+          "HART Operations Build Sheet",
+          "Df8pq63Jadaf1tcp1DLv6w",
+          ""
+        ],
+        [
+          "JF&N Build Sheet",
+          "AczQkEhMXaYBrKVLpGdky6",
+          ""
+        ]
+      ]
+    },
+    {
+      "group": "Writing and talks",
+      "items": [
+        [
+          "GE Fanuc 90-30 Signal Preservation",
+          "SCe9zaQ1rxPaXtFdAcafVo",
+          "West Island MRR doc"
+        ],
+        [
+          "AI in Model Railroading clinic",
+          "GtfEbmZHjuAkgKGfbxPAWH",
+          "Slides"
+        ],
+        [
+          "C&E Exam Study Deck",
+          "Xts2kSfrw5EoEkJfLV3T8U",
+          ""
+        ],
+        [
+          "HART repo and wiki review",
+          "Lm21WZByw2ztiwr54pXBLb",
+          "Doc"
+        ],
+        [
+          "P&OV Prototype Names & Job History",
+          "85m1ArBKvbvfwH9K8DmetB",
+          "Review draft"
+        ]
+      ]
+    }
+  ]
+}

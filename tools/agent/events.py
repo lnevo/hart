@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""The HART event log (ADR-043): one JSON line per thing that happened, read by the status portal.
+
+Every tool that starts, ends or changes work appends here through `append` (Python) or this script (shell);
+nobody types a time. One file per local day: ~/.cache/hart/events/YYYY-MM-DD.jsonl ($HART_EVENTS_DIR overrides).
+
+A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields}. Kinds and their usual fields:
+  project   project, status (running | done), text          a project starts or ends
+  lane      project, lane, status, text [pr, branch]        a lane starts, changes state or ends
+  worktree  branch, topic [project, lane]                   make wt made a worktree (maps the branch to its lane)
+  merge     pr, commit, text                                a PR merged through the land queue
+  land      pr, exit, text                                  a land job ended without a merge
+  deploy    host, exit, text [commit, counts]               a deploy to the Pi, Windows or the website ended
+  remote    branch, exit, text                              a make remote run ended
+  note      text [project, lane, eta, blocker]              make note: an ETA, a blocker, an owner ruling
+  sample    mac_load1, mac_cpus, win_load1, ...             host load, written by the status build
+
+Shell: python3 tools/agent/events.py KIND "TEXT" [key=value ...]   (a value that parses as JSON is stored as JSON)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, Iterator
+
+KINDS = ("project", "lane", "worktree", "merge", "land", "deploy", "remote", "note", "sample")
+
+
+def events_dir() -> Path:
+    return Path(os.environ.get("HART_EVENTS_DIR") or Path.home() / ".cache" / "hart" / "events")
+
+
+def now() -> datetime:
+    return datetime.now().astimezone().replace(microsecond=0)
+
+
+def append(kind: str, text: str = "", *, at: datetime | None = None, folder: Path | None = None, **fields: Any) -> dict[str, Any]:
+    """Append one event and return it. One write call per line, so lines from several processes never interleave.
+    HART_EVENTS_DIR=off writes nothing: tests of the tools that log set it."""
+    if kind not in KINDS:
+        raise ValueError(f"unknown event kind {kind!r}; one of {', '.join(KINDS)}")
+    when = at or now()
+    event = {"at": when.isoformat(), "kind": kind, **({"text": text} if text else {}),
+             **{k: v for k, v in fields.items() if v is not None and v != ""}}
+    if folder is None and os.environ.get("HART_EVENTS_DIR") == "off":
+        return event
+    folder = folder or events_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    line = (json.dumps(event, ensure_ascii=False) + "\n").encode()
+    fd = os.open(folder / f"{when.date().isoformat()}.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+    try:
+        os.write(fd, line)
+    finally:
+        os.close(fd)
+    return event
+
+
+def read(since: date, folder: Path | None = None) -> Iterator[dict[str, Any]]:
+    """Every event from `since` (a day) on, in file order. A line that is not a JSON object is skipped."""
+    folder = folder or events_dir()
+    if not folder.is_dir():
+        return
+    for f in sorted(folder.glob("*.jsonl")):
+        if f.stem < since.isoformat():
+            continue
+        with f.open(encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(ev, dict) and "at" in ev and "kind" in ev:
+                    yield ev
+
+
+def parse_value(raw: str) -> Any:
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return raw
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Append one event to the HART event log (ADR-043).")
+    ap.add_argument("kind", choices=KINDS)
+    ap.add_argument("text")
+    ap.add_argument("fields", nargs="*", metavar="key=value")
+    args = ap.parse_args(argv)
+    fields: dict[str, Any] = {}
+    for kv in args.fields:
+        key, sep, raw = kv.partition("=")
+        if not sep or not key:
+            ap.error(f"not key=value: {kv!r}")
+        fields[key] = parse_value(raw)
+    try:
+        append(args.kind, args.text, **fields)
+    except OSError as e:  # the log is a record, never a reason for the calling tool to fail
+        print(f"events: not written: {e}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

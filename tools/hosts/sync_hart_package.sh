@@ -99,7 +99,14 @@ deploy_facts 1
 STAGE_DIR=""   # the staged packages (pi/, win/), built once per run
 PI_STEP=0      # 1 from the checks passing until ship_pi.sh takes over: PanelPro quit for this deploy comes back on any way out
 on_exit() {
+  local code=$?
   [[ -z "$STAGE_DIR" ]] || rm -rf "$STAGE_DIR"
+  if [[ "$DRY_RUN" -eq 0 && "$CHECK_ONLY" -eq 0 && -z "$STAGE_ONLY" ]]; then
+    # The status portal's deploy event (ADR-043); a failure to write it never changes the deploy's exit.
+    local hosts=""; [[ "$DO_PI" -eq 0 ]] || hosts="pi"; [[ "$DO_WIN" -eq 0 ]] || hosts="${hosts:+$hosts+}win"
+    python3 "$ROOT/tools/agent/events.py" deploy "layout deploy to $hosts exit $code" \
+      "host=$hosts" "exit=$code" "commit=${DEPLOY_COMMIT:-}" "branch=${DEPLOY_BRANCH:-}" 2>/dev/null || true
+  fi
   if [[ "$PI_STEP" -eq 1 ]]; then
     PI_STEP=0
     pi_restart_if_due

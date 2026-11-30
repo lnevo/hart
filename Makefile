@@ -1,13 +1,16 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help mqtt-clean mqtt-watch wt wt-sweep orient check static baselines pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help mqtt-clean mqtt-watch wt note wt-sweep orient check static baselines pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
 
-wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic
-	@python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude)
+wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects page> LANE=<id>]
+	@python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE))
+
+note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM BLOCKED="waits on ..."]
+	@python3 tools/agent/events.py note "$(TEXT)" $(if $(PROJECT),project=$(PROJECT)) $(if $(LANE),lane=$(LANE)) $(if $(ETA),eta=$(ETA)) $(if $(BLOCKED),'blocker=$(BLOCKED)')
 
 wt-sweep:  ## Remove agent worktrees whose PR is merged
 	python3 tools/agent/worktrees.py sweep
@@ -23,9 +26,9 @@ housekeeping-uninstall:  ## Unload and remove the hourly housekeeping launchd ag
 	@python3 tools/agent/housekeeping.py uninstall
 
 .PHONY: land
-land:  ## The coordinator queues one PR to merge and returns (0 = queued; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1] [WAVE=W DASH=DIR]; never deploys
+land:  ## The coordinator queues one PR to merge and returns (0 = queued; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1]; never deploys
 	@test -n "$(PR)" || { echo 'make land: set PR=N' >&2; exit 2; }
-	@python3 tools/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash) $(if $(WAVE),--wave $(WAVE)) $(if $(DASH),--dash-out $(DASH))
+	@python3 tools/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash)
 
 .PHONY: triage
 triage:  ## The coordinator verifies /code-review findings: make triage PR=N FINDINGS=<json> [OUT=dir]; one headless finding-verifier each, fix-brief.md in ~/.cache/hart/triage/<N>/
@@ -71,7 +74,8 @@ sync-main:  ## Merge origin/main into this agent worktree's branch (never main):
 
 remote:  ## Run a command on the Windows box's WSL (pushed branch): make remote CMD="./tools/check.sh"
 	@test -n "$(CMD)" || { echo 'make remote: set CMD="..."' >&2; exit 2; }
-	./tools/hosts/win_run.sh -- bash -c '$(subst ','"'"',$(CMD))'
+	@rc=0; ./tools/hosts/win_run.sh -- bash -c '$(subst ','"'"',$(CMD))' || rc=$$?; \
+	  python3 tools/agent/events.py remote "make remote exit $$rc" "branch=$$(git branch --show-current)" "exit=$$rc" || true; exit $$rc
 
 portal-check:  ## Build the website and test its links
 	python3 www/scripts/check_portal_build.py

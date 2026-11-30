@@ -1003,17 +1003,6 @@ links = [
 ]
 
 [[node]]
-id = ".claude/skills/dashboard/sampler.sh"
-label = "dashboard sampler.sh"
-kind = "generator"
-status = "live"
-path = ".claude/skills/dashboard/sampler.sh"
-desc = "Live-dashboard sampler: every 2 minutes one JSON line with Mac and Windows load, remote runs, Claude sessions and agents, for the coordinator's dashboard (dashboard skill)."
-links = [
-  { to = "tools/env/load_env.sh" },
-]
-
-[[node]]
 id = "tools/ci/data_tests.py"
 label = "data_tests.py"
 kind = "generator"

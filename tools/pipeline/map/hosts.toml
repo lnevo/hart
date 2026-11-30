@@ -115,7 +115,7 @@ links = [
   { to = "tools/ops/agent_launch_count.py", label = "~/.claude/projects transcripts" },
   { to = "tools/agent/ready.py", label = "make ready" },
   { to = "tools/agent/sync_main.py", label = "make sync-main" },
-  { to = "tools/agent/dash_rows.py", label = "dashboard skill" },
+  { to = "tools/agent/events.py", label = "make note" },
   { to = "tools/agent/land.py", label = "make land" },
   { to = "tools/agent/land_queue.py", label = "make land-status" },
   { to = "tools/agent/triage.py", label = "make triage" },

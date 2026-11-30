@@ -139,7 +139,7 @@ def _write(root: Path, files: Mapping[str, str | bytes]) -> None:
 
 def _env(drop: Path, home: Path, user_files: Path, bin_dir: Path, log: Path) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("HART", "JMRI_", "XDG_", "DBUS_"))}
-    env.update(PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", HART=str(drop), HOME=str(home),
+    env.update(PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", HART=str(drop), HOME=str(home), HART_EVENTS_DIR="off",
                JMRI_USERFILES=str(user_files), JMRI_HOME=str(home / "JMRI"), PI_DROP_LOG=str(log),
                PI_DROP_PROCESSES=str(log.parent / "processes.txt"),
                PYTHONDONTWRITEBYTECODE="1")

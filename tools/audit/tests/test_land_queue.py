@@ -248,13 +248,12 @@ class Detached(unittest.TestCase):
         started: list[Any] = []
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            code = LAND.detach(self.args("--squash", "--wave", "w3", "--dash-out", "/d"), self.root, self.logs,
+            code = LAND.detach(self.args("--squash"), self.root, self.logs,
                                self.adopting(started))
         self.assertEqual(0, code)
         cmd, kw = started[0]
         ticket = self.root / f"000001{Q.SUFFIX}"
-        self.assertEqual(["12", "--watch", "--ticket", str(ticket), "--poll", str(LAND.POLL), "--squash",
-                          "--wave", "w3", "--dash-out", "/d"], cmd[2:])
+        self.assertEqual(["12", "--watch", "--ticket", str(ticket), "--poll", str(LAND.POLL), "--squash"], cmd[2:])
         self.assertTrue(kw["start_new_session"])
         held = Q.Ticket.read(ticket)
         assert held is not None

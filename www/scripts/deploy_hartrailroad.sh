@@ -9,6 +9,8 @@
 # (make orient shows them; --status prints them). It stops before the build when main's push run of check.yml for
 # HEAD ended red (tools/hosts/deploy/ci_pass.py --main-red).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
+# --portal builds the status portal (tools/status/build.py, ADR-043) and copies only status/; cron runs it every
+# minute. It skips quietly while a site deploy holds the lock, and the site deploy never deletes status/.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(git -C "$ROOT" rev-parse --show-toplevel)"
@@ -25,7 +27,7 @@ else
   DEST="hart-deploy:"
 fi
 # macOS /usr/bin/rsync is openrsync, which the server's rrsync rejects; prefer Homebrew rsync.
-RSYNC="$(command -v /opt/homebrew/bin/rsync || command -v rsync)"
+RSYNC="${HART_RSYNC:-$(command -v /opt/homebrew/bin/rsync || command -v rsync)}"  # HART_RSYNC: tests only
 if [[ "$DEST" == hart-deploy:* ]] && "$RSYNC" --version 2>&1 | grep -i openrsync >/dev/null; then
   echo "Refusing to deploy: $RSYNC is openrsync, which the deploy key's rrsync rejects. Run: brew install rsync" >&2
   echo "(or set HART_WEB_HOST and HART_WEB_DOCROOT to deploy with a normal login)" >&2
@@ -37,14 +39,16 @@ COMMON="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)"
 MANIFEST="$(cd "$COMMON/.." && pwd)/.deploy-manifest.json"
 FORCE=""
 ALLOW_BEHIND=""
+PORTAL=""
 for arg in "$@"; do
   case "$arg" in
     --force) FORCE="--allow-drop" ;;
     --allow-behind) ALLOW_BEHIND=1 ;;
+    --portal) PORTAL=1 ;;
     --status)
       if [[ -f "$MANIFEST" ]]; then cat "$MANIFEST"; else echo "No deploy record at $MANIFEST"; fi
       exit 0 ;;
-    *) echo "usage: $0 [--force] [--allow-behind] [--status]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--force] [--allow-behind] [--status] [--portal]" >&2; exit 2 ;;
   esac
 done
 
@@ -62,6 +66,7 @@ take_lock() {
 if ! take_lock; then
   holder="$(cat "$LOCK/pid" 2>/dev/null || true)"
   if [[ -z "$holder" ]] || kill -0 "$holder" 2>/dev/null; then
+    [[ -z "$PORTAL" ]] || { echo "portal: a site deploy is running; skipped this minute" >&2; exit 0; }
     echo "Refusing to deploy: another site deploy is running (PID ${holder:-?}, $(cat "$LOCK/where" 2>/dev/null || echo '?'))." >&2
     exit 1
   fi
@@ -76,8 +81,23 @@ if ! take_lock; then
   take_lock || { echo "Refusing to deploy: another deploy took the lock at the same moment." >&2; exit 1; }
 fi
 WORK=""
-cleanup() { [[ -n "$WORK" ]] && rm -rf "$WORK"; rm -rf "$LOCK"; }
+SHIPPING=0   # 1 once the copy to the server starts: only then is there a deploy event to write
+cleanup() {
+  local code=$?
+  [[ -n "$WORK" ]] && rm -rf "$WORK"; rm -rf "$LOCK"
+  # The status portal's deploy event (ADR-043); a failure to write it never changes the deploy's exit.
+  [[ "$SHIPPING" -eq 0 ]] || python3 "$REPO/tools/agent/events.py" deploy "website deploy exit $code" \
+    host=website "exit=$code" "commit=${COMMIT:-}" "branch=${BRANCH:-}" 2>/dev/null || true
+}
 trap cleanup EXIT
+
+if [[ -n "$PORTAL" ]]; then
+  WORK="$(mktemp -d)"
+  python3 "$REPO/tools/status/build.py" "$WORK/status"
+  chmod -R u+rwX,go+rX,go-w "$WORK/status"
+  "$RSYNC" -az --delete "$WORK/status/" "${DEST}status/"
+  exit 0
+fi
 
 # Industry logos come from ops/hart-ops; without them rsync --delete removes them live.
 if [[ ! -d "$REPO/ops/hart-ops/operator_logos" ]]; then
@@ -127,7 +147,9 @@ python3 "$ROOT/scripts/prepare_github_pages.py" "$DIST" --require-mirrors
 python3 "$ROOT/scripts/check_portal_build.py" --dist "$DIST" \
   --manifest "$WORK/manifest.json" --previous "$MANIFEST" $FORCE
 chmod -R u+rwX,go+rX,go-w "$DIST"
-"$RSYNC" -az --delete "$DIST/" "$DEST"
+SHIPPING=1
+# status/ is the status portal (ADR-043), deployed by --status from its own build: the site's --delete leaves it alone.
+"$RSYNC" -az --delete --filter='P /status/' "$DIST/" "$DEST"
 # The counts plus what was deployed (ADR-040); make orient reads this record.
 COMMIT="$COMMIT" BRANCH="$BRANCH" DIRTY="$DIRTY" WORKTREE="$REPO" STARTED="$STARTED" \
   python3 - "$WORK/manifest.json" "$MANIFEST.new" <<'PY' && mv "$MANIFEST.new" "$MANIFEST" || {

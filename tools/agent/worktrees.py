@@ -653,6 +653,16 @@ def new(topic: str, agent: str) -> Path:
     return path
 
 
+def record_new(topic: str, branch: str, project: str, lane: str) -> None:
+    """A `worktree` event for the status portal (ADR-043): it maps the branch, and so its PRs, to a project and lane."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import events
+        events.append("worktree", f"worktree {topic}", branch=branch, topic=topic, project=project, lane=lane)
+    except (ImportError, OSError) as err:
+        print(f"warning: status event not written: {err}", file=sys.stderr)
+
+
 def init_check_submodules(path: Path, main: Path) -> bool:
     """Check out each CHECK_SUBMODULES entry that is not checked out at path; warn on stderr when one fails.
     Return False when one failed."""
@@ -713,6 +723,8 @@ def main(argv: list[str] | None = None) -> int:
     p_new = sub.add_parser("new", help="create a worktree for a task")
     p_new.add_argument("topic")
     p_new.add_argument("--agent", default="claude")
+    p_new.add_argument("--project", default="", help="the wiki/projects page (no .md) the work belongs to, for the status portal")
+    p_new.add_argument("--lane", default="", help="the lane id on that project, as in 3-L7")
     p_subs = sub.add_parser("submodules", help="check out the submodules the checks need, if missing")
     p_subs.add_argument("path", nargs="?", default=".", help="the checkout (default: the current folder)")
     p_sweep = sub.add_parser("sweep", help="remove worktrees whose PR is merged")
@@ -730,7 +742,9 @@ def main(argv: list[str] | None = None) -> int:
 
 def run(args: argparse.Namespace) -> int:
     if args.cmd == "new":
-        print(new(args.topic, args.agent))
+        path = new(args.topic, args.agent)
+        record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane)
+        print(path)
     elif args.cmd == "submodules":
         try:
             top = git("rev-parse", "--show-toplevel", cwd=args.path)

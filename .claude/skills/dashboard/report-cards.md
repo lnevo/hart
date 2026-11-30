@@ -1,4 +1,4 @@
-# Report cards and the master dashboard
+# Report cards
 
 Detail for the `dashboard` skill's "Report cards" section; not a skill. Scores: [`docs/report-cards/scores.json`](../../../docs/report-cards/scores.json); the cards' text, measurements and "how to measure again": [`wiki/report-cards.md`](../../../wiki/report-cards.md).
 
@@ -10,20 +10,15 @@ Rescore at most monthly, or when the owner asks (owner, 2026-11-29); not at a wa
 2. Append one score `{date, value, label}` to the category in `scores.json` (dates in order; the label says what changed: `after wave 6`, `after #1377`). A rescore that lands on a date the category already has adds a point only when it is higher than that date's last score, so improvements show as a curve; a lower or equal one adds no point and goes only into the wiki (owner, 2026-11-28). Replace its `table` with this rescore's areas and measurements; keep the earlier table only in the wiki. A new category gets an `id`, `title`, `scale` (10, or 4 for grade points), `what`, `wiki` and optional `target`, `link`, `notes`.
 3. Update the category's section in `wiki/report-cards.md` (score, date, the table, what was held back) in the same PR.
 4. Run `python3 tools/agent/report_cards_page.py slippage`. A line starting `SLIP` is a drop: say it to the owner with the reason (a real regression, or a wider or stricter look than last time) and note it in `notes`.
-5. Refresh the master dashboard (below).
+5. Merge the PR. The status portal shows the new score within a minute; there is no page to refresh (ADR-043).
 
 A score is a judgment resting on measurements; never raise or keep one without a measurement taken that day.
 
-## Refresh the master dashboard
+## The portal and the earlier dashboards
 
-1. A new wave dashboard goes in when it starts, not when it ends (owner, 2026-11-28): add it to `dashboards` in `scores.json` with `id`, `title`, `start` (`YYYY-MM-DDTHH:MM` of its first event, Mac time), `store` (its datasets' `data/<wave>` path), `link`, `wiki`, `summary`, `running: true`, and `waves: true` only when its row ids carry wave numbers (`3-L1`). The page marks it running. When it ends, drop `running` and refresh again.
-   A build dashboard (a Dashboard-type build sheet or scorecard whose tables come from files, such as the two plugin builds) goes in `dashboards` too, not in `unscored`, with `kind: "build"`, `start` and `end` and no `store` (owner, 2026-11-28); the page lists it with its link and leaves it off the run-time chart.
-2. `python3 tools/agent/report_cards_page.py plan` names each dashboard to copy (running, or finished but not copied since); finished copies are cached. For each: three `ArtifactData` `list` calls on its `link` for `<store>/lanes`, `<store>/events` and `<store>/samples`, `query.limit` 1000, `out_dir` `~/.cache/hart/rc/dumps`.
-3. Run plan's `merged:` command `> <scratchpad>/rc/merged.json`. On a `WARN` from build, raise `--limit` and pass it as `--merged-limit`.
-4. `python3 tools/agent/report_cards_page.py build --merged <scratchpad>/rc/merged.json --out <scratchpad>/rc/out`
-5. Publish `<scratchpad>/rc/out/index.html` with the `Artifact` tool, `url` set to `page`, and `files` mapping `cards.json` and `dash.json` from the same folder. Read the artifact first in a new session. Give the owner the link and the slippage lines.
-
-Every score shows as a letter with + or -, the number beside it (owner, 2026-11-28); the cutoffs are in `report_cards_page.py` and on the wiki page, and a full card page republished after a rescore shows letters the same way. The page template is [`report-cards.html`](report-cards.html); it is dark whatever the OS setting (owner, 2026-11-28). The build copies it and writes `cards.json` (the master as is) and `dash.json`. Dashboard times have no date: a time earlier than a dashboard's `start` falls on the next day, so a dashboard must run under 24 hours. "PRs merged" counts every PR GitHub merged while the dashboard ran, from any session.
+- The status portal's Home and Work pages read `scores.json` from origin/main at every build and show each score as a letter with + or -, the number beside it (owner, 2026-11-28). The cutoffs live once, in `report_cards_page.py` (`LETTERS`, `CUTOFFS`), and the build copies them into `cards.json`; the wiki page lists them too.
+- `dashboards` in `scores.json` keeps the claude.ai wave dashboards from before 2026-11-30; the Work page lists them as earlier dashboards. Add none: projects show on the portal from their events.
+- `report_cards_page.py build` and `report-cards.html` built the retired claude.ai master page; `check` and `slippage` are still the tools for a rescore.
 
 ## Update or slippage check
 

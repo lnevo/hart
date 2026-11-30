@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The coordinator's half of shipping a PR: `make land PR=N` (the lane's half is `make ready`).
 
-    land.py N [--squash] [--wave W --dash-out DIR] [--poll S] [--no-watch-main] [--watch]
+    land.py N [--squash] [--poll S] [--no-watch-main] [--watch]
 
 `make land` takes a ticket in the merge queue (tools/agent/land_queue.py), starts the steps below as a detached
 background job writing to ~/.cache/hart/land/<N>-t<ticket>.log, prints the ticket and the log, and returns at once
@@ -34,8 +34,8 @@ the rules). Steps 1 to 3 run while the ticket waits behind others; 4 and 5 only 
    must merge origin/main locally, from tools/ops/orient_overlap.py's overlaps_for (the one overlap rule). Steps 6
    to 8 run after the merge, so a failure in one is a line, never a traceback or exit 1; the exit is then 5 unless main's run was red (4).
 7. What the PR ships: the layout hosts (tools/hosts/live_paths.txt), the site (www/) or nothing. Nothing is deployed.
-8. With --wave and --dash-out, and tools/agent/dash_rows.py present, the merge event is written for the dashboard
-   and dash_rows.py's writes JSON is printed.
+8. The end is also a status portal event (ADR-043, tools/agent/events.py): merge with its commit, else land with
+   its exit.
 9. After the ticket is released and the result is written (make land-wait does not wait for it), a
    merged land runs tools/agent/housekeeping.py's after_land: the worktree sweep (a just-merged worktree waits out
    the sweep's 30-minute grace; the hourly run takes it; with main's push run green the merged branch's own
@@ -249,6 +249,25 @@ class Lander:
                          self.events_dir)
         except OSError as e:
             self.say(f"events.log not written: {e}")
+        if code is not None:
+            self.status_event(pr, code, reason)
+
+    def status_event(self, pr: int, code: int, reason: str) -> None:
+        """The same end in the status portal's event log (ADR-043): `merge` with its commit, else `land`."""
+        events = load_tool(self.root / "tools/agent/events.py", "events")
+        if events is None:
+            return
+        words = reason.split()
+        merged = code == 0 and len(words) > 1 and words[0] == "merged"
+        # Beside events.log's folder (~/.cache/hart/land -> ~/.cache/hart/events), so a test's own folder keeps its events.
+        folder = None if os.environ.get("HART_EVENTS_DIR") or self.events_dir is None else self.events_dir.parent / "events"
+        try:
+            if merged:
+                events.append("merge", " ".join(words), pr=pr, commit=words[1].rstrip(","), folder=folder)
+            else:
+                events.append("land", " ".join(words), pr=pr, exit=code, folder=folder)
+        except OSError as e:
+            self.say(f"status event not written: {e}")
 
     def say(self, line: str) -> None:
         print(line, flush=True)
@@ -507,26 +526,13 @@ class Lander:
             parts.append(f"site ({', '.join(site)})")
         return "ships: " + ("; ".join(parts) + ". A deploy is due; land does not deploy." if parts else "nothing")
 
-    # ------------------------------------------------------------ 8. dashboard
-
-    def dashboard(self, number: int, sha: str, wave: str | None, dash_out: str | None) -> None:
-        script = self.root / "tools/agent/dash_rows.py"
-        if not wave or not dash_out or not script.is_file():
-            return
-        done = subprocess.run([sys.executable, str(script), dash_out, "--wave", wave, "event", f"Merged #{number}: {sha}"],
-                              capture_output=True, text=True, timeout=GH_TIMEOUT)
-        if done.returncode != 0:
-            self.say(f"dashboard event not written: {done.stderr.strip()}")
-            return
-        self.say(f"dashboard writes: {done.stdout.strip()}")
-
     # ------------------------------------------------------------ all of it
 
     def queue(self) -> LandQueue:
         return LandQueue(self.queue_dir, self.say, self.lock_sleep)
 
-    def land(self, number: int, *, squash: bool = False, watch_main: bool = True, wave: str | None = None,
-             dash_out: str | None = None, overlap_module: ModuleType | None = None, ticket: Path | None = None) -> int:
+    def land(self, number: int, *, squash: bool = False, watch_main: bool = True,
+             overlap_module: ModuleType | None = None, ticket: Path | None = None) -> int:
         """Steps 1 to 8 for PR `number` under the ticket at `ticket` (one is taken here when None), released at the
         end."""
         queue = self.queue()
@@ -546,7 +552,7 @@ class Lander:
             return 1
         self.ticket_number = held.number
         try:
-            code = self._queued(queue, held, number, squash, watch_main, wave, dash_out, overlap_module)
+            code = self._queued(queue, held, number, squash, watch_main, overlap_module)
         finally:
             queue.release(held)
         return code
@@ -565,7 +571,7 @@ class Lander:
             self.say(line)
 
     def _queued(self, queue: LandQueue, ticket: Ticket, number: int, squash: bool, watch_main: bool,
-                wave: str | None, dash_out: str | None, overlap_module: ModuleType | None) -> int:
+                overlap_module: ModuleType | None) -> int:
         """Steps 1 to 3 behind the tickets ahead, then the head of the queue for the rest."""
         try:
             self.preload()
@@ -595,10 +601,10 @@ class Lander:
             except OSError as e:        # the state is for make land-status only: the land goes on
                 self.say(f"ticket state {state!r} not written: {e}")
 
-        return self._locked(pr, squash, watch_main, wave, dash_out, overlap_module, waited=waited, mark=mark)
+        return self._locked(pr, squash, watch_main, overlap_module, waited=waited, mark=mark)
 
-    def _locked(self, pr: PullRequest, squash: bool, watch_main: bool, wave: str | None,
-                dash_out: str | None, overlap_module: ModuleType | None, *, waited: bool = False,
+    def _locked(self, pr: PullRequest, squash: bool, watch_main: bool,
+                overlap_module: ModuleType | None, *, waited: bool = False,
                 mark: Callable[[str], object] = lambda state: None) -> int:
         """Steps 4 to 8 at the head of the queue."""
         number = pr.number
@@ -624,7 +630,6 @@ class Lander:
         steps: tuple[tuple[str, Callable[[], None]], ...] = (
             ("overlap", lambda: self.report_overlap(pr, overlap_module)),
             ("ships", lambda: self.say(self.ships(pr.files))),
-            ("dashboard", lambda: self.dashboard(number, sha, wave, dash_out)),
         )
         for name, step in steps:
             try:
@@ -642,8 +647,6 @@ def parser() -> argparse.ArgumentParser:
                                  "background job unless --watch. Never deploys.")
     ap.add_argument("pr", type=int, help="the PR number")
     ap.add_argument("--squash", action="store_true", help="squash-merge (the coordinator's choice only)")
-    ap.add_argument("--wave", help="dashboard wave, with --dash-out")
-    ap.add_argument("--dash-out", help="folder for tools/agent/dash_rows.py's documents, with --wave")
     ap.add_argument("--poll", type=float, default=POLL, help=f"seconds between polls (default {POLL})")
     ap.add_argument("--no-watch-main", action="store_true", help="tests only: skip watching main's push run")
     ap.add_argument("--watch", action="store_true", help="run in the foreground to the end, not as a background job")
@@ -655,8 +658,6 @@ def job_args(a: argparse.Namespace, ticket: Path) -> list[str]:
     """The background job's arguments: the caller's, in the foreground, under the caller's ticket."""
     args = [str(a.pr), "--watch", "--ticket", str(ticket), "--poll", str(a.poll)]
     args += ["--squash"] if a.squash else []
-    args += ["--wave", a.wave] if a.wave else []
-    args += ["--dash-out", a.dash_out] if a.dash_out else []
     args += ["--no-watch-main"] if a.no_watch_main else []
     return args
 
@@ -728,7 +729,7 @@ def main(argv: list[str] | None = None) -> int:
         return detach(a)
     module = load_tool(ROOT / "tools/ops/orient_overlap.py", "orient_overlap")
     lander = Lander(poll=a.poll, events_dir=LOG_DIR, housekeeping=load_housekeeping())
-    code = lander.land(a.pr, squash=a.squash, watch_main=not a.no_watch_main, wave=a.wave, dash_out=a.dash_out,
+    code = lander.land(a.pr, squash=a.squash, watch_main=not a.no_watch_main,
                        overlap_module=module, ticket=a.ticket)
     try:
         write_result(a.pr, lander.ticket_number, code)

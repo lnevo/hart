@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<title>HART Portal</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="shared/portal.css">
+<style>
+/* Home: two area boards (railroad, network), one shared milestone log, then every page. Tokens and shared parts are in portal.css. */
+
+
+header.top{display:grid;gap:8px;padding-block:28px 18px;border-bottom:1px solid var(--line)}
+header.top p{margin:0;color:var(--mute);max-width:68ch}
+.clock{font-family:var(--f-mono);font-size:.8rem;color:var(--mute)}
+
+main{display:grid;gap:22px;margin-top:22px}
+.areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));gap:18px}
+.area{display:grid;gap:14px;align-content:start;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;padding:16px 18px;min-width:0}
+.area.net{border-top-color:var(--blue)}
+/* Both area heads stack the same way (eyebrow, title, two-line blurb, main button) so the two main buttons sit level. */
+.ahead{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.ahead p{margin:4px 0 0;color:var(--mute);font-size:.9rem;max-width:52ch;min-height:3em}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.net .btn.primary{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+
+.scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:8px}
+.score{display:grid;gap:2px;background:var(--panel2);border-radius:4px;padding:9px 11px;text-decoration:none;color:inherit}
+.score:hover{outline:1px solid var(--accent)}
+.score .v{font-family:var(--f-head);font-size:1.7rem;font-weight:700;line-height:1.05}
+.score .v small{font-size:.85rem;color:var(--mute);font-weight:500;margin-left:3px}
+.score .d{font-family:var(--f-mono);font-size:.74rem}
+.up{color:var(--good)} .down{color:var(--bad)} .flat{color:var(--mute)}
+
+.st{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.st:last-child{border-bottom:0}
+.st .r{font-family:var(--f-mono);font-size:.85rem;text-align:right}
+.st .s{grid-column:2/-1;color:var(--mute);font-size:.8rem}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);align-self:center}
+.dot.good{background:var(--good)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+.tests{display:grid;gap:8px}
+.test{display:grid;gap:3px}
+.test .row{display:flex;justify-content:space-between;gap:8px;font-size:.88rem}
+.progress{height:6px;border-radius:2px;background:var(--panel2);position:relative}
+.progress i{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:2px}
+
+.head{gap:8px 18px;align-items:center}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{font:inherit;font-family:var(--f-mono);font-size:.8rem;padding:6px 12px;border-radius:3px;border:1px solid var(--line);background:var(--panel2);color:var(--mute);cursor:pointer}
+.filters button[aria-pressed="true"]{border-color:var(--accent);color:var(--fg)}
+.entry{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}
+.entry .w{min-width:0}
+.entry a.name{font-weight:600;color:var(--fg);text-decoration:none}
+.entry a.name:hover{text-decoration:underline}
+.entry p{margin:2px 0 0;color:var(--mute);font-size:.86rem}
+.entry .sc{font-family:var(--f-head);font-weight:600;font-size:1.1rem;white-space:nowrap}
+.chip[data-area="rail"]{color:var(--accent)} .chip[data-area="net"]{color:var(--blue)}
+.fold summary{padding:2px 0;font-size:.86rem;color:var(--mute)}
+.fold .entry{margin-top:4px}
+.openline{font-size:.88rem}
+@media (max-width:620px){.entry{grid-template-columns:1fr}}
+.more{font:inherit;font-family:var(--f-mono);font-size:.8rem;margin-top:10px;padding:4px 12px;border-radius:3px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);cursor:pointer}
+
+.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px 22px}
+.shelf section{display:grid;gap:4px;align-content:start}
+.shelf h3{font-size:1rem;color:var(--mute);font-family:var(--f-mono);font-weight:500;letter-spacing:.1em;text-transform:uppercase;font-size:.72rem;margin-bottom:4px}
+.shelf a{display:grid;gap:0;text-decoration:none;color:var(--fg);padding:5px 8px;margin-inline:-8px;border-radius:4px}
+.shelf a:hover{background:var(--panel2)}
+.shelf a span{font-size:.8rem;color:var(--mute)}
+</style>
+<div class="wrap">
+  <nav class="portal" aria-label="Portal" id="portal"></nav>
+
+  <header class="top">
+    <div class="eyebrow">Neville Island · HART Railroad and the house it runs in</div>
+    <h1>HART Portal</h1>
+    <p>The railroad project's report cards and dashboards, the house and train network, and one milestone log for both.</p>
+    <div class="clock" id="fresh"></div>
+  </header>
+
+  <main>
+    <div class="areas">
+      <section class="area" id="rail" aria-labelledby="a-rail">
+        <div class="ahead"><div><div class="eyebrow">lnevo/hart</div><h2 id="a-rail">Railroad project</h2><p>Report cards from each review and the dashboards that tracked each cleanup wave.</p></div>
+          <div class="btns" id="railmain"></div></div>
+        <div class="scores" id="scores"><span class="note">Loading report cards…</span></div>
+        <div class="btns" id="raillinks"></div>
+        <p class="note"><span id="railsrc"></span> The JMRI link works only on the home network, and only while JMRI runs on the train Pi.</p>
+      </section>
+
+      <section class="area net" id="network" aria-labelledby="a-net">
+        <div class="ahead"><div><div class="eyebrow">~/dev/net</div><h2 id="a-net">Network</h2><p>The Orbi mesh, the train network, the train Pi and MINIPC.</p></div>
+          <div class="btns" id="netmain"></div></div>
+        <div id="netstat"><span class="note">Loading network status…</span></div>
+        <div class="tests" id="nettests"></div>
+      </section>
+    </div>
+
+    <section class="panel" id="milestones">
+      <div class="head"><h2>Milestones</h2>
+        <div class="filters" role="group" aria-label="Show">
+          <button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="rail" aria-pressed="false">Railroad</button><button type="button" data-f="net" aria-pressed="false">Network</button>
+        </div></div>
+      <div class="log" id="mlog"></div>
+      <button type="button" class="more" id="more" hidden>Show older</button>
+    </section>
+
+    <section class="panel" id="shelf">
+      <div class="head"><h2>Every page</h2><span class="note">Your published pages, by what they're for.</span></div>
+      <div class="shelf" id="shelflist"></div>
+    </section>
+  </main>
+
+  <footer id="foot"></footer>
+</div>
+
+<script src="shared/portal.js"></script>
+<script>
+const {$,esc,short,dayLabel,hm,ms,when,f1}=Portal;
+const A='https://claude.ai/artifact/';
+const JMRI='http://RPi-JMRI.local:12080/', WIKI=Portal.REPO+'/blob/main/wiki/report-cards.md';
+const btn=(t,h,cls='')=>h?`<a class="btn ${cls}" href="${esc(h)}"${Portal.out(h)}>${esc(t)}</a>`:'';
+
+function railLinks(){
+  $('#railmain').innerHTML=btn('Work and report cards',Portal.page('work'),'primary');
+  $('#raillinks').innerHTML=btn('HART site',Portal.SITE)+btn('JMRI',JMRI)+btn('Repo',Portal.REPO)+btn('Report cards wiki',WIKI);
+  $('#netmain').innerHTML=btn('Network',Portal.page('net'),'primary');
+}
+
+// Letter grades follow lnevo/hart wiki/report-cards.md. The build puts the cutoffs from tools/agent/report_cards_page.py
+// into cards.json as `grades` {letters, cutoffs}, so there is one copy of them.
+let G={letters:[],cutoffs:{}};
+const letter=(v,scale)=>{const c=G.cutoffs[scale];if(!c)return '';const i=c.findIndex(x=>v>=x-1e-9);return i<0?'F':G.letters[i]};
+const num=(c,v,dp=2)=>c.scale==4?v.toFixed(dp):v+' / '+c.scale;
+const graded=(c,v)=>{const g=letter(v,c.scale);return g?g+' ('+num(c,v,3)+')':num(c,v,3)};
+
+const CARD=c=>Portal.page('work')+'#card-'+c.id;
+function rail(C){
+  G=C.grades||G;
+  $('#scores').innerHTML=C.categories.map(c=>{const s=c.scores,l=s[s.length-1],p=s[s.length-2],d=p?+(l.value-p.value).toFixed(3):null;
+    return `<a class="score" href="${esc(CARD(c))}"><span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${letter(l.value,c.scale)?esc(num(c,l.value)):''}</small></span>
+      <span class="d ${d>0?'up':d<0?'down':'flat'}">${d==null?'first score':d==0?'no change':(d>0?'+':'')+d+(letter(p.value,c.scale)!=letter(l.value,c.scale)?' from '+letter(p.value,c.scale):'')} · ${short(l.date)}</span></a>`}).join('');
+  $('#railsrc').textContent=`From docs/report-cards/scores.json on lnevo/hart main, built ${when(C.built)}.`;
+}
+
+function net(N){
+  const n=N.now, st=k=>Portal.live(n.status[k],n.ts), sats=N.mesh.nodes.filter(x=>x.hops>0), good=sats.filter(s=>s.backhaul==='Good'&&!(s.loss>=100)).length;
+  const clients=N.mesh.nodes.reduce((a,x)=>a+(x.clients||0),0)+(N.mesh.unplaced||0);
+  const R=[[st('inet'),'Internet',`${f1(n.inet_ms)} ms`,`WAN ${n.orbi_wan_link} · ${n.orbi_inet}`],
+    [st('orbi'),'Orbi mesh',`${clients} clients`,`router ${f1(n.orbi_ms)} ms · ${good} of ${sats.length} satellites Good`],
+    [st('pi'),'Train Pi',`${f1(n.pi_ms)} ms`,`${n.pi_ap} · ${n.pi_loss?n.pi_loss+'% loss · ':''}JMRI ${n.jmri_up?'running':'not running'}`],
+    ['idle','Alerts, 7 days',String(N.alerts_week),N.alerts[0]?`last: ${N.alerts[0].text}, ${when(N.alerts[0].t)}`:'none']];
+  $('#netstat').innerHTML=R.map(([c,k,v,s])=>`<div class="st"><span class="dot ${c}" aria-label="${c==='idle'?'no status':c}"></span><b>${k}</b><span class="r">${esc(v)}</span><span class="s">${esc(s)}</span></div>`).join('')+
+    (N.open&&N.open.length?`<p class="openline"><a href="${esc(Portal.page('net'))}#open">${N.open.length} open decisions</a> <span class="mute">${N.open.map(o=>esc(o.title)).join(' · ')}</span></p>`:'');
+  const now=Date.now();
+  $('#nettests').innerHTML='<div class="eyebrow">Tests running</div>'+N.experiments.map(x=>{const a=ms(x.start),b=ms(x.judge),p=Math.min(100,Math.max(0,(now-a)/(b-a)*100));
+    return `<div class="test"><div class="row"><span>${esc(x.title)}</span><span class="mono mute">day ${Math.floor((now-a)/864e5)} · judge ${short(x.judge)}</span></div><div class="progress"><i style="width:${p}%"></i></div></div>`}).join('');
+  Portal.freshness($('#fresh'),n.ts,'Network sample');
+}
+
+// Milestones: railroad entries come from scores.json, network ones from netdata.json. Several scores of one card on one
+// day fold into one row with the latest score showing; the rest open from it.
+let MS=[], filt='all', showAll=false;
+function milestones(C,N){
+  MS=[];
+  if(C){
+    C.categories.forEach(c=>c.scores.forEach((s,i)=>{const p=c.scores[i-1];MS.push({d:s.date,a:'rail',t:c.title+' report card',p:s.label+(p&&s.value<p.value?` (down from ${graded(c,p.value)})`:''),sc:graded(c,s.value),h:CARD(c),i})}));
+    (C.unscored||[]).forEach(u=>MS.push({d:u.date,a:'rail',t:u.title,p:u.text,h:u.link||Portal.page('work')}));
+    (C.dashboards||[]).forEach(x=>MS.push({d:x.start,a:'rail',t:x.title,p:x.summary,h:x.link}));
+  }
+  if(N) N.milestones.forEach(m=>MS.push({d:m.date,a:'net',t:m.title,p:m.text,h:Portal.page('net')+'#milestones'}));
+  drawMs();
+}
+function entry(e){
+  return `<div class="entry"><div class="w"><span class="chip" data-area="${e.a}">${e.a==='rail'?'railroad':'network'}</span>${e.h?`<a class="name" href="${esc(e.h)}"${Portal.out(e.h)}>${esc(e.t)}</a>`:`<b>${esc(e.t)}</b>`}<p>${esc(e.p)}</p></div><span class="sc">${esc(e.sc||'')}</span></div>`;
+}
+function drawMs(){
+  const list=MS.filter(e=>filt==='all'||e.a===filt).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(b.i??0)-(a.i??0));
+  const by={}; list.forEach(e=>(by[e.d.slice(0,10)]??=[]).push(e));
+  let days=Object.keys(by).sort().reverse(); const more=!showAll&&days.length>10; if(more) days=days.slice(0,10);
+  $('#mlog').innerHTML=days.map(d=>{
+    const groups=[]; by[d].forEach(e=>{const g=groups.find(g=>g[0].sc&&e.sc&&g[0].t===e.t); g?g.push(e):groups.push([e])});
+    return `<div class="day">${dayLabel(d)}</div><div class="items">${groups.map(g=>g.length===1?entry(g[0]):
+      `<div>${entry(g[0])}<details class="fold"><summary>${g.length-1} earlier ${esc(g[0].t)} scores that day</summary>${g.slice(1).map(entry).join('')}</details></div>`).join('')}</div>`}).join('');
+  $('#more').hidden=!more;
+}
+document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{filt=b.dataset.f;document.querySelectorAll('.filters button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawMs()});
+$('#more').onclick=()=>{showAll=true;drawMs()};
+
+// Every page: the HART repo's list first, then the hand-kept groups in tools/status/shelf.json, without repeats.
+// The claude.ai dashboards stopped updating on 2026-11-30 (ADR-043); they stay here as records.
+function shelf(C,S){
+  const id=u=>(u||'').split('/artifact/')[1]||'', seen=new Set(), rows=[];
+  const add=(t,u,sub)=>{const k=id(u);if(!k||seen.has(k))return;seen.add(k);rows.push([t,k,sub])};
+  if(C){add('Dashboards and report cards (to 2026-11-30)',C.page,'Every score and wave dashboard, before this portal');
+    C.categories.forEach(c=>add(c.title+' card',c.link,c.what));
+    (C.dashboards||[]).slice().reverse().forEach(x=>add(x.title,x.link,'Dashboard · '+short(x.start)));
+    (C.unscored||[]).forEach(u=>add(u.title,u.link,'Scorecard · '+short(u.date)));}
+  const groups=[['From the HART repo',rows],...((S&&S.groups)||[]).map(g=>[g.group,g.items.filter(([,k])=>!seen.has(k))])].filter(g=>g[1].length);
+  $('#shelflist').innerHTML=groups.map(([h,items])=>`<section><h3>${esc(h)}</h3>${items.map(([t,k,s])=>`<a href="${esc(A+k)}" target="_blank" rel="noopener">${esc(t)}${s?`<span>${esc(s)}</span>`:''}</a>`).join('')}</section>`).join('');
+}
+
+// Each side loads and draws on its own, every minute: a missing file shows its error in its own card.
+Portal.bar($('#portal'),'home');
+railLinks();
+$('#foot').innerHTML=`Railroad numbers come from <span class="mono">docs/report-cards/scores.json</span> on lnevo/hart main; network numbers from the network project on the Mac. Built by <span class="mono">tools/status/</span> in lnevo/hart.`;
+let C=null, N=null, S=null;
+const both=()=>{try{milestones(C,N)}catch(e){Portal.fail($('#mlog'),'The milestones',e)}};
+Portal.every(async()=>{C=await Portal.data('cards'); rail(C); both(); shelf(C,S);},e=>Portal.fail($('#scores'),'The report cards',e));
+Portal.every(async()=>{N=await Portal.data('netdata'); net(N); both();},e=>Portal.fail($('#netstat'),'The network status',e));
+Portal.every(async()=>{S=await Portal.data('shelf'); shelf(C,S);},e=>Portal.fail($('#shelflist'),'The page list',e),10);
+</script>

@@ -180,7 +180,6 @@ unit-guards test_check_sml_invariants	0
 unit-guards test_check_stamps	49
 unit-guards test_check_train_symbols	0
 unit-guards test_clear_mqtt_retain	0
-unit-guards test_dash_rows	3
 unit-guards test_docs_index	1
 unit-guards test_film_common	0
 unit-guards test_film_compose	0

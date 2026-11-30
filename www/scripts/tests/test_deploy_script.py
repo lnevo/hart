@@ -131,6 +131,43 @@ exit 1
         self.assertEqual(done.returncode, 0)
         self.assertIn("No deploy record", done.stdout)
 
+    # ---- --portal (ADR-043): the status portal, every minute from cron ----
+
+    def portal_stubs(self) -> None:
+        """A build stub that writes one page, and an rsync that logs and succeeds."""
+        (self.repo / "tools/status").mkdir(parents=True)
+        (self.repo / "tools/status/build.py").write_text(
+            "import pathlib, sys\nout = pathlib.Path(sys.argv[1]); out.mkdir(parents=True); (out / 'index.html').write_text('x')\n")
+        rsync = self.bin / "rsync"
+        rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
+        rsync.chmod(0o755)
+
+    def test_portal_copies_only_status_and_skips_the_site_gates(self):
+        self.portal_stubs()
+        self.push_from_elsewhere()  # behind origin/main: a site deploy would stop; the portal does not look
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        (line,) = self.network()
+        self.assertTrue(line.startswith("rsync -az --delete ") and line.endswith("/status/ nowhere.invalid:/nowhere/status/"), line)
+        self.assertFalse((self.tmp / "built").exists())  # the site build never ran
+        self.assertFalse(self.lock.exists())
+
+    def test_portal_skips_quietly_while_a_site_deploy_runs(self):
+        self.portal_stubs()
+        self.lock.mkdir()
+        (self.lock / "pid").write_text(f"{os.getpid()}\n")
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("a site deploy is running; skipped", done.stderr)
+        self.assertEqual(self.network(), [])
+        self.assertTrue(self.lock.exists())
+
+    def test_the_site_copy_leaves_status_alone(self):
+        text = SCRIPT.read_text()
+        self.assertIn('"$RSYNC" -az --delete --filter=\'P /status/\' "$DIST/" "$DEST"', text)
+
     # ---- main red (ci_pass.py --main-red) ----
 
     def test_a_red_main_stops_before_the_build_and_any_upload(self):

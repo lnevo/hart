@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Build the status portal (ADR-043) into one folder, ready for `deploy_hartrailroad.sh --portal` to copy to status/.
+
+  OUT/index.html, work/, net/, shared/   the pages, from origin/main's tools/status/site/ (--from-checkout: this checkout)
+  OUT/data/work.json                     tools/status/work.py: projects, lanes, PRs, deploys, host load
+  OUT/data/cards.json                    docs/report-cards/scores.json on origin/main, with the letter-grade cutoffs
+  OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
+  OUT/data/shelf.json                    tools/status/shelf.json
+
+The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
+origin/main is fetched at most every FETCH_EVERY; a failed fetch builds from the last one.
+
+Usage: python3 tools/status/build.py OUT [--from-checkout] [--no-sample]
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+from pathlib import Path
+from typing import Any, Optional
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools" / "status"))
+sys.path.insert(0, str(REPO / "tools" / "agent"))
+import report_cards_page  # noqa: E402
+import work  # noqa: E402
+
+NETDATA = Path(os.environ.get("HART_NETDATA") or Path.home() / "dev" / "net" / "out" / "netdata.json")
+FETCH_EVERY = 10 * 60
+SITE = "tools/status/site"
+SHELF = "tools/status/shelf.json"
+SCORES = "docs/report-cards/scores.json"
+
+
+def git(*args: str, binary: bool = False) -> Any:
+    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, check=True, timeout=60,
+                          text=not binary).stdout
+
+
+def fetch_if_due() -> None:
+    """Fetch origin/main when the last fetch is older than FETCH_EVERY; a failure keeps the last one."""
+    head = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "FETCH_HEAD"
+    if head.exists() and time.time() - head.stat().st_mtime < FETCH_EVERY:
+        return
+    try:
+        git("fetch", "--quiet", "origin", "main")
+    except subprocess.SubprocessError as e:
+        print(f"status build: fetch failed, building from the last fetch: {e}", file=sys.stderr)
+
+
+def pages(out: Path, from_checkout: bool) -> None:
+    if from_checkout:
+        shutil.copytree(REPO / SITE, out, dirs_exist_ok=True)
+        return
+    tar = git("archive", "--format=tar", f"origin/main:{SITE}", binary=True)
+    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        t.extractall(out, filter="data")
+
+
+def read(path: str, from_checkout: bool) -> str:
+    return (REPO / path).read_text(encoding="utf-8") if from_checkout else git("show", f"origin/main:{path}")
+
+
+def cards(scores_text: str, built: str) -> dict[str, Any]:
+    """scores.json as is, with `grades` (one copy of the cutoffs, report_cards_page.py's) and the build time."""
+    data = json.loads(scores_text)
+    data["grades"] = {"letters": list(report_cards_page.LETTERS), "cutoffs": {str(k): v for k, v in report_cards_page.CUTOFFS.items()}}
+    data["built"] = built
+    return data
+
+
+def write(dest: Path, obj: Any) -> None:
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, dest)
+
+
+def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: Optional[Path] = None) -> list[str]:
+    """Build the portal into `out`; return the warnings (a part that could not be built; the page shows its error)."""
+    warnings: list[str] = []
+    if not from_checkout:
+        fetch_if_due()
+    out.mkdir(parents=True, exist_ok=True)
+    pages(out, from_checkout)
+    data = out / "data"
+    data.mkdir(exist_ok=True)
+    built = work.events.now().isoformat(timespec="seconds")
+    work.main([str(data / "work.json")] + ([] if sample else ["--no-sample"]))
+    try:
+        write(data / "cards.json", cards(read(SCORES, from_checkout), built))
+    except (subprocess.SubprocessError, OSError, ValueError) as e:
+        warnings.append(f"cards.json not built: {e}")
+    try:
+        write(data / "shelf.json", json.loads(read(SHELF, from_checkout)))
+    except (subprocess.SubprocessError, OSError, ValueError) as e:
+        warnings.append(f"shelf.json not built: {e}")
+    src = netdata or NETDATA
+    try:
+        shutil.copyfile(src, data / "netdata.json")
+    except OSError as e:
+        warnings.append(f"netdata.json not copied from {src}: {e}")
+    return warnings
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description="Build the status portal (ADR-043).")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--from-checkout", action="store_true", help="pages and shelf from this checkout, not origin/main")
+    ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
+    args = ap.parse_args(argv)
+    for w in build(args.out, args.from_checkout, not args.no_sample):
+        print(f"status build: {w}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
