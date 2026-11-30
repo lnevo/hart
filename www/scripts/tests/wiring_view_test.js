@@ -94,11 +94,27 @@ async function main() {
   same(lib.matchInventory(ix, "", { zone: "West", level: "Main" }).nodes.map((n) => n.id), ["C33"]);
   same(lib.matchInventory(ix, "", { level: "Main" }).signals, []);
   same(lib.matchInventory(ix, "", { at: "C35" }).turnouts.map((t) => t.half), ["35a", "35b"]);
-  const fh = lib.filtersHtml(ix, { zone: "West", level: "", at: "" });
-  assert.match(fh, /<option value="West" selected>West<\/option>/);
+  // Several at once: any chosen zone, any chosen level, any chosen node; an old single value is one choice.
+  same(lib.matchInventory(ix, "", { zone: ["West", "East"] }).nodes.map((n) => n.id), ["C4", "C35", "C33"]);
+  same(lib.matchInventory(ix, "", { zone: ["West"], level: ["Staging", "Main"] }).nodes.map((n) => n.id), ["C4", "C33"]);
+  same(lib.matchInventory(ix, "", { level: ["Staging", "Main"] }).nodes.map((n) => n.id), ["C4", "C33"]);
+  same(lib.matchInventory(ix, "", { zone: ["West"], at: ["C4", "C35"] }).nodes.map((n) => n.id), ["C4"]);
+  same(lib.matchInventory(ix, "", { at: ["C4", "C35"] }).nodes.map((n) => n.id), ["C4", "C35"]);
+  same(lib.matchInventory(ix, "switch", { at: ["C35", "C33"] }).turnouts.map((t) => t.half), ["35a", "35b"]);
+  same(lib.matchInventory(ix, "", { zone: [], level: [], at: [] }).nodes.length, 3);
+  same(lib.list("West, North,West"), ["West", "North"]);
+  const fh = lib.filtersHtml(ix, { zone: ["West"], level: [], at: [] });
+  assert.match(fh, /<input type="checkbox" id="wr-zone-West" name="wr-zone" value="West" checked>/);
+  assert.match(fh, /aria-expanded="false" aria-controls="wr-panel-zone">Zones: West<\/button>/);
+  assert.match(fh, /id="wr-panel-zone" role="group" aria-label="Zones" hidden>/);
+  assert.match(fh, /aria-controls="wr-panel-level">All levels<\/button>/);
+  assert.match(lib.filtersHtml(ix, { zone: [], level: [], at: [], open: "level" }), /aria-expanded="true" aria-controls="wr-panel-level"/);
+  assert.strictEqual(lib.ddSummary("Zones", "All zones", ["West", "North"]), "Zones: West, North");
+  assert.strictEqual(lib.ddSummary("Nodes", "All nodes", ["a", "b", "c", "d"]), "Nodes: 4 chosen");
+  assert.match(fh, /name="wr-zone" value="East"><span>East/);
   assert.ok(!/value="C35"/.test(fh), "a node outside the zone is not offered");
   assert.match(fh, /id="wr-clear"/);
-  assert.ok(!/id="wr-clear"/.test(lib.filtersHtml(ix, { zone: "", level: "", at: "" })));
+  assert.ok(!/id="wr-clear"/.test(lib.filtersHtml(ix, { zone: [], level: [], at: [] })));
 
   // Typed ids: a node, a pin of a node, and nothing for an unknown node.
   same(lib.nodeQuery("c4-ou1-2", ix.nodeById), { node: "C4", pin: "C4-OU1-2" });
@@ -106,9 +122,11 @@ async function main() {
   assert.strictEqual(lib.nodeQuery("C9", ix.nodeById), null);
 
   // URL state: ?signal= is a signals search, an unknown tab is Nodes, and the URL leaves out what is default.
-  same(lib.stateFromUrl("?signal=6LB"), { tab: "signals", q: "6LB", node: "", pin: "", zone: "", level: "", at: "" });
-  same(lib.stateFromUrl("?zone=West&level=Staging&at=C4").at, "C4");
-  assert.strictEqual(lib.urlFor({ tab: "signals", q: "", node: "", pin: "", zone: "West", level: "Main", at: "" }), "?tab=signals&zone=West&level=Main");
+  same(lib.stateFromUrl("?signal=6LB"), { tab: "signals", q: "6LB", node: "", pin: "", zone: [], level: [], at: [], open: "" });
+  same(lib.stateFromUrl("?zone=West&level=Staging&at=C4").at, ["C4"]);
+  same(lib.stateFromUrl("?zone=West,North&level=Main&at=C4,C13").at, ["C4", "C13"]);
+  same(lib.stateFromUrl("?zone=West&zone=North&level=Main").zone, ["West", "North"]);
+  assert.strictEqual(lib.urlFor({ tab: "signals", q: "", node: "", pin: "", zone: ["West", "North"], level: ["Main"], at: [] }), "?tab=signals&zone=West%2CNorth&level=Main");
   assert.strictEqual(lib.stateFromUrl("?tab=bogus").tab, "nodes");
   assert.strictEqual(lib.urlFor({ tab: "nodes", q: "", node: "", pin: "x" }), "");
   assert.strictEqual(lib.urlFor({ tab: "blocks", q: "T 1", node: "C4", pin: "C4-B1-1" }), "?tab=blocks&q=T+1&node=C4&pin=C4-B1-1");
@@ -124,11 +142,23 @@ async function main() {
   assert.match(opened.els["wr-dialog-body"].innerHTML, /is-sel" data-port="C4-OU1-1"/);
   assert.strictEqual(opened.urls[opened.urls.length - 1], "/page/?node=C4&pin=C4-OU1-1");
 
-  // A filter in the URL draws its select chosen and keeps the view to it; a zone change drops a node outside it.
+  // A filter in the URL draws its chips ticked and keeps the view to it; ticking a zone adds it, and a chosen node
+  // the zones leave out drops.
   const filtered = await page("?zone=West&at=C4");
-  assert.match(filtered.els["wr-filters"].innerHTML, /<option value="C4" selected>/);
+  assert.match(filtered.els["wr-filters"].innerHTML, /id="wr-at-C4" name="wr-at" value="C4" checked>/);
   assert.ok(!/data-node="C35"/.test(filtered.els["wr-view"].innerHTML));
-  filtered.els["wr-filters"].listeners.change.forEach((f) => f({ target: { id: "wr-zone", value: "East" } }));
+  const tick = (name, value, checked) => filtered.els["wr-filters"].listeners.change.forEach((f) => f({ target: { name, value, checked } }));
+  tick("wr-zone", "East", true);
+  assert.strictEqual(filtered.urls[filtered.urls.length - 1], "/page/?zone=West%2CEast&at=C4");
+  assert.match(filtered.els["wr-view"].innerHTML, /data-node="C4"/);
+  assert.ok(!/data-node="C35"/.test(filtered.els["wr-view"].innerHTML));
+  // The drop-down button opens its panel and a second press closes it; Escape closes it too.
+  const btn = (k) => ({ closest: (sel) => (sel === "[data-dd-btn]" ? { getAttribute: () => k } : null) });
+  filtered.els["wr-filters"].listeners.click.forEach((f) => f({ target: btn("zone") }));
+  assert.match(filtered.els["wr-filters"].innerHTML, /aria-expanded="true" aria-controls="wr-panel-zone"/);
+  filtered.els["wr-filters"].listeners.click.forEach((f) => f({ target: btn("zone") }));
+  assert.match(filtered.els["wr-filters"].innerHTML, /aria-expanded="false" aria-controls="wr-panel-zone"/);
+  tick("wr-zone", "West", false);
   assert.strictEqual(filtered.urls[filtered.urls.length - 1], "/page/?zone=East");
 
   // Enter on a pin id opens its node; closing clears the node and the pin from the URL.

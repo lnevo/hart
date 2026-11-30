@@ -55,6 +55,7 @@
 }
 
 .wr-filter {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
@@ -63,16 +64,104 @@
   color: var(--ink-soft);
 }
 
-.wr-filter select {
+.wr-dd-btn {
   font: inherit;
   font-size: 0.92rem;
   font-weight: 400;
-  padding: 0.3rem 0.45rem;
+  text-align: left;
+  padding: 0.3rem 1.6rem 0.3rem 0.45rem;
   border: 1px solid var(--rule);
   background: var(--card);
   color: var(--ink);
-  min-width: 8.5rem;
+  min-width: 10rem;
   max-width: 100%;
+  cursor: pointer;
+  position: relative;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wr-dd-btn::after {
+  content: "";
+  position: absolute;
+  right: 0.55rem;
+  top: 50%;
+  width: 0.4rem;
+  height: 0.4rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-70%) rotate(45deg);
+}
+
+.wr-dd-btn:focus-visible,
+.wr-dd-opt input:focus-visible + span {
+  outline: 2px solid var(--brand-2);
+  outline-offset: -1px;
+}
+
+.wr-dd-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  max-width: min(22rem, calc(100vw - 2rem));
+  max-height: 14rem;
+  overflow-y: auto;
+  margin-top: 2px;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.wr-dd-panel[hidden] {
+  display: none;
+}
+
+.wr-dd-opt {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 400;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.wr-dd-opt span {
+  display: block;
+  padding: 0.45rem 0.6rem 0.45rem 2rem;
+  position: relative;
+  white-space: nowrap;
+}
+
+.wr-dd-opt span::before {
+  content: "";
+  position: absolute;
+  left: 0.6rem;
+  top: 50%;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-top: -0.4rem;
+  border: 1px solid var(--ink-soft);
+}
+
+.wr-dd-opt input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wr-dd-opt input:checked + span {
+  font-weight: 600;
+}
+
+.wr-dd-opt input:checked + span::before {
+  background: var(--brand-2);
+  border-color: var(--brand-2);
+}
+
+.wr-dd-opt:hover span {
+  background: rgba(127, 127, 127, 0.14);
 }
 
 .wr-tabs {

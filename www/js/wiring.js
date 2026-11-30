@@ -6,7 +6,7 @@
 // the listeners. Tests: scripts/tests/wiring_view_test.js.
 //
 // Shareable URLs: ?tab=signals&q=6LB · ?node=C4 (opens its port map) · ?node=C4&pin=C4-OU2-7
-// Filters: ?zone=West&level=Staging&at=C4 keep each tab to the nodes of a zone, a level or one node.
+// Filters: ?zone=West,North&level=Main&at=C4,C13 keep each tab to the nodes of the chosen zones, levels and nodes.
 (function () {
   var TABS = [
     { id: "nodes", label: "Nodes" },
@@ -120,12 +120,20 @@
     return { zones: zones.sort(), levels: levels };
   }
 
-  // Does node id nid pass the filters f ({zone, level, at}; an empty one passes all)?
+  // A filter value as a list: an array, a comma-separated string (old links hold one value) or nothing.
+  function list(v) {
+    var items = Array.isArray(v) ? v : String(v || "").split(",");
+    return items.map(function (x) { return String(x).trim(); }).filter(function (x, i, all) { return x && all.indexOf(x) === i; });
+  }
+
+  // Does node id nid pass the filters f ({zone, level, at}, each a list; an empty one passes all)? In any chosen
+  // zone and any chosen level, and one of the chosen nodes when there are some.
   function nodePasses(ix, f, nid) {
-    if (!f || (!f.zone && !f.level && !f.at)) return true;
-    if (f.at && nid !== f.at) return false;
+    var zones = list(f && f.zone), levels = list(f && f.level), ats = list(f && f.at);
+    if (!zones.length && !levels.length && !ats.length) return true;
+    if (ats.length && ats.indexOf(nid) === -1) return false;
     var pl = placeOf(ix.nodeById[nid]);
-    return (!f.zone || pl.zone === f.zone) && (!f.level || pl.level === f.level);
+    return (!zones.length || zones.indexOf(pl.zone) !== -1) && (!levels.length || levels.indexOf(pl.level) !== -1);
   }
 
   // Pin i (1 to 8) of a board, or a spare stand-in when the board lists nothing there.
@@ -216,25 +224,41 @@
     };
   }
 
-  // The filter selects: zone and level from the nodes, and the nodes the zone and level leave.
+  // What a closed drop-down shows: its label with the choices made ("Zones: West, North"), or "All zones".
+  function ddSummary(label, all, on) {
+    if (!on.length) return all;
+    return label + ": " + (on.length > 3 ? on.length + " chosen" : on.join(", "));
+  }
+
+  // The filters, one multi-choice drop-down each for zone, level and node: a button that opens a panel with a
+  // checkbox per choice, so any number can be on. f.open names the drop-down that is open. The node drop-down
+  // offers the nodes the chosen zones and levels leave.
   function filtersHtml(ix, f) {
-    function sel(id, label, all, opts, value) {
+    function group(key, label, all, opts) {
+      var on = list(f[key]), open = f.open === key;
       return (
-        '<label class="wr-filter"><span>' + esc(label) + '</span><select id="' + id + '">' +
-        '<option value="">' + esc(all) + "</option>" +
+        '<div class="wr-filter wr-dd' + (open ? " is-open" : "") + '" data-dd="' + key + '">' +
+        '<span class="wr-dd-label">' + esc(label) + "</span>" +
+        '<button type="button" class="wr-dd-btn" id="wr-btn-' + key + '" data-dd-btn="' + key + '" aria-haspopup="true" aria-expanded="' +
+        (open ? "true" : "false") + '" aria-controls="wr-panel-' + key + '">' + esc(ddSummary(label, all, on)) + "</button>" +
+        '<div class="wr-dd-panel" id="wr-panel-' + key + '" role="group" aria-label="' + esc(label) + '"' + (open ? "" : " hidden") + ">" +
         opts.map(function (o) {
-          return '<option value="' + esc(o.value) + '"' + (o.value === value ? " selected" : "") + ">" + esc(o.label) + "</option>";
+          return (
+            '<label class="wr-dd-opt"><input type="checkbox" id="wr-' + key + "-" + o.value.replace(/[^A-Za-z0-9]+/g, "_") +
+            '" name="wr-' + key + '" value="' + esc(o.value) + '"' + (on.indexOf(o.value) !== -1 ? " checked" : "") +
+            "><span>" + esc(o.label) + "</span></label>"
+          );
         }).join("") +
-        "</select></label>"
+        "</div></div>"
       );
     }
     var plain = (v) => ({ value: v, label: v });
     var nodes = ix.inv.nodes.filter(function (n) { return nodePasses(ix, { zone: f.zone, level: f.level }, n.id); });
     return (
-      sel("wr-zone", "Zone", "All zones", ix.places.zones.map(plain), f.zone) +
-      sel("wr-level", "Level", "All levels", ix.places.levels.map(plain), f.level) +
-      sel("wr-at", "Node", "All nodes", nodes.map(function (n) { return { value: n.id, label: n.id + " · " + n.location }; }), f.at) +
-      (f.zone || f.level || f.at ? '<button type="button" class="btn btn-ghost wr-filter-clear" id="wr-clear">Clear</button>' : "")
+      group("zone", "Zones", "All zones", ix.places.zones.map(plain)) +
+      group("level", "Levels", "All levels", ix.places.levels.map(plain)) +
+      group("at", "Nodes", "All nodes", nodes.map(function (n) { return { value: n.id, label: n.id + " · " + n.location }; })) +
+      (list(f.zone).length || list(f.level).length || list(f.at).length ? '<button type="button" class="btn btn-ghost wr-filter-clear" id="wr-clear">Clear</button>' : "")
     );
   }
 
@@ -564,9 +588,10 @@
       q: params.get("q") || "",
       node: params.get("node") || "",
       pin: params.get("pin") || "",
-      zone: params.get("zone") || "",
-      level: params.get("level") || "",
-      at: params.get("at") || "",
+      zone: list(params.getAll("zone").join(",")),
+      level: list(params.getAll("level").join(",")),
+      at: list(params.getAll("at").join(",")),
+      open: "",
     };
     if (params.get("signal")) {
       state.tab = "signals";
@@ -580,7 +605,7 @@
     if (state.tab !== "nodes") p.set("tab", state.tab);
     if (state.q) p.set("q", state.q);
     ["zone", "level", "at"].forEach(function (k) {
-      if (state[k]) p.set(k, state[k]);
+      if (list(state[k]).length) p.set(k, list(state[k]).join(","));
     });
     if (state.node) p.set("node", state.node);
     if (state.node && state.pin) p.set("pin", state.pin);
@@ -634,7 +659,7 @@
     }
 
     function render() {
-      // the selects are drawn anew, so the one in use keeps the focus
+      // the chips are drawn anew, so the one in use keeps the focus
       var focused = document.activeElement && els.filters.contains(document.activeElement) ? document.activeElement.id : "";
       els.filters.innerHTML = filtersHtml(ix, state);
       if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
@@ -693,18 +718,57 @@
       }
     });
 
-    // A zone or level that leaves the chosen node out drops the node filter.
+    // A chip ticked or cleared; a zone or level that leaves a chosen node out drops that node.
     els.filters.addEventListener("change", function (e) {
-      var k = { "wr-zone": "zone", "wr-level": "level", "wr-at": "at" }[e.target.id];
+      var k = { "wr-zone": "zone", "wr-level": "level", "wr-at": "at" }[e.target.name];
       if (!k) return;
-      state[k] = e.target.value;
-      if (state.at && !nodePasses(ix, { zone: state.zone, level: state.level }, state.at)) state.at = "";
+      var rest = state[k].filter(function (v) { return v !== e.target.value; });
+      state[k] = e.target.checked ? rest.concat(e.target.value) : rest;
+      state.at = state.at.filter(function (n) { return nodePasses(ix, { zone: state.zone, level: state.level }, n); });
       render();
     });
     els.filters.addEventListener("click", function (e) {
-      if (!e.target.closest("#wr-clear")) return;
-      state.zone = state.level = state.at = "";
+      if (e.target.closest("#wr-clear")) {
+        state.zone = []; state.level = []; state.at = [];
+        render();
+        return;
+      }
+      var btn = e.target.closest("[data-dd-btn]");
+      if (!btn) return;
+      var key = btn.getAttribute("data-dd-btn");
+      state.open = state.open === key ? "" : key;
       render();
+    });
+    // Keys: Escape closes the open drop-down and returns to its button; the arrows move through its checkboxes
+    // (ArrowDown on the button opens it); Space ticks and Enter or Space on the button open it, as a button does.
+    els.filters.addEventListener("keydown", function (e) {
+      var dd = e.target.closest && e.target.closest("[data-dd]");
+      if (!dd) return;
+      var key = dd.getAttribute("data-dd");
+      if (e.key === "Escape" && state.open === key) {
+        state.open = "";
+        render();
+        document.getElementById("wr-btn-" + key).focus();
+        return;
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      if (state.open !== key) {
+        if (e.key === "ArrowUp") return;
+        state.open = key;
+        render();
+      }
+      var boxes = Array.prototype.slice.call(document.getElementById("wr-panel-" + key).querySelectorAll("input"));
+      var at = boxes.indexOf(document.activeElement);
+      var next = at === -1 ? 0 : Math.max(0, Math.min(boxes.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
+      if (boxes[next]) boxes[next].focus();
+    });
+    // A tap outside the filters closes the open drop-down.
+    document.addEventListener("click", function (e) {
+      if (state.open && !(e.target.closest && e.target.closest(".wr-dd"))) {
+        state.open = "";
+        render();
+      }
     });
 
     var timer = null;
@@ -749,7 +813,7 @@
     },
     lib: {
       terms: terms, hit: hit, shortDevice: shortDevice, pinAt: pinAt, indexInventory: indexInventory,
-      matchInventory: matchInventory, filtersHtml: filtersHtml, nodePasses: nodePasses, groupTurnouts: groupTurnouts, viewHtml: viewHtml, tabsHtml: tabsHtml,
+      matchInventory: matchInventory, filtersHtml: filtersHtml, list: list, ddSummary: ddSummary, nodePasses: nodePasses, groupTurnouts: groupTurnouts, viewHtml: viewHtml, tabsHtml: tabsHtml,
       portMapHtml: portMapHtml, pinDetail: pinDetail, nodeQuery: nodeQuery, stateFromUrl: stateFromUrl, urlFor: urlFor,
     },
   };
