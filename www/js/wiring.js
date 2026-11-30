@@ -120,14 +120,13 @@
     return { zones: zones.sort(), levels: levels };
   }
 
-  // A filter value as a list: an array, a comma-separated string (old links hold one value) or nothing.
+  // A filter value as a list: an array or a comma-separated string (old links hold one value).
   function list(v) {
-    var items = Array.isArray(v) ? v : String(v || "").split(",");
-    return items.map(function (x) { return String(x).trim(); }).filter(function (x, i, all) { return x && all.indexOf(x) === i; });
+    return (Array.isArray(v) ? v : String(v || "").split(",")).map((x) => String(x).trim()).filter((x, i, all) => x && all.indexOf(x) === i);
   }
 
-  // Does node id nid pass the filters f ({zone, level, at}, each a list; an empty one passes all)? In any chosen
-  // zone and any chosen level, and one of the chosen nodes when there are some.
+  // Does node id nid pass the filters f ({zone, level, at} lists; empty passes all): in any chosen zone and level,
+  // and one of the chosen nodes if any.
   function nodePasses(ix, f, nid) {
     var zones = list(f && f.zone), levels = list(f && f.level), ats = list(f && f.at);
     if (!zones.length && !levels.length && !ats.length) return true;
@@ -226,13 +225,11 @@
 
   // What a closed drop-down shows: its label with the choices made ("Zones: West, North"), or "All zones".
   function ddSummary(label, all, on) {
-    if (!on.length) return all;
-    return label + ": " + (on.length > 3 ? on.length + " chosen" : on.join(", "));
+    return on.length ? label + ": " + (on.length > 3 ? on.length + " chosen" : on.join(", ")) : all;
   }
 
-  // The filters, one multi-choice drop-down each for zone, level and node: a button that opens a panel with a
-  // checkbox per choice, so any number can be on. f.open names the drop-down that is open. The node drop-down
-  // offers the nodes the chosen zones and levels leave.
+  // The filters: a multi-choice drop-down each for zone, level and node (a button opening a checkbox panel; f.open
+  // names the open one). The node drop-down offers the nodes the chosen zones and levels leave.
   function filtersHtml(ix, f) {
     function group(key, label, all, opts) {
       var on = list(f[key]), open = f.open === key;
@@ -242,23 +239,19 @@
         '<button type="button" class="wr-dd-btn" id="wr-btn-' + key + '" data-dd-btn="' + key + '" aria-haspopup="true" aria-expanded="' +
         (open ? "true" : "false") + '" aria-controls="wr-panel-' + key + '">' + esc(ddSummary(label, all, on)) + "</button>" +
         '<div class="wr-dd-panel" id="wr-panel-' + key + '" role="group" aria-label="' + esc(label) + '"' + (open ? "" : " hidden") + ">" +
-        opts.map(function (o) {
-          return (
-            '<label class="wr-dd-opt"><input type="checkbox" id="wr-' + key + "-" + o.value.replace(/[^A-Za-z0-9]+/g, "_") +
-            '" name="wr-' + key + '" value="' + esc(o.value) + '"' + (on.indexOf(o.value) !== -1 ? " checked" : "") +
-            "><span>" + esc(o.label) + "</span></label>"
-          );
-        }).join("") +
+        opts.map((o) => '<label class="wr-dd-opt"><input type="checkbox" id="wr-' + key + "-" + o.value.replace(/[^A-Za-z0-9]+/g, "_") +
+          '" name="wr-' + key + '" value="' + esc(o.value) + '"' + (on.indexOf(o.value) !== -1 ? " checked" : "") +
+          "><span>" + esc(o.label) + "</span></label>").join("") +
         "</div></div>"
       );
     }
-    var plain = (v) => ({ value: v, label: v });
-    var nodes = ix.inv.nodes.filter(function (n) { return nodePasses(ix, { zone: f.zone, level: f.level }, n.id); });
+    var nodes = ix.inv.nodes.filter((n) => nodePasses(ix, { zone: f.zone, level: f.level }, n.id));
+    var any = list(f.zone).length || list(f.level).length || list(f.at).length;
     return (
-      group("zone", "Zones", "All zones", ix.places.zones.map(plain)) +
-      group("level", "Levels", "All levels", ix.places.levels.map(plain)) +
-      group("at", "Nodes", "All nodes", nodes.map(function (n) { return { value: n.id, label: n.id + " · " + n.location }; })) +
-      (list(f.zone).length || list(f.level).length || list(f.at).length ? '<button type="button" class="btn btn-ghost wr-filter-clear" id="wr-clear">Clear</button>' : "")
+      group("zone", "Zones", "All zones", ix.places.zones.map((v) => ({ value: v, label: v }))) +
+      group("level", "Levels", "All levels", ix.places.levels.map((v) => ({ value: v, label: v }))) +
+      group("at", "Nodes", "All nodes", nodes.map((n) => ({ value: n.id, label: n.id + " · " + n.location }))) +
+      (any ? '<button type="button" class="btn btn-ghost wr-filter-clear" id="wr-clear">Clear</button>' : "")
     );
   }
 
@@ -728,19 +721,13 @@
       render();
     });
     els.filters.addEventListener("click", function (e) {
-      if (e.target.closest("#wr-clear")) {
-        state.zone = []; state.level = []; state.at = [];
-        render();
-        return;
-      }
       var btn = e.target.closest("[data-dd-btn]");
-      if (!btn) return;
-      var key = btn.getAttribute("data-dd-btn");
-      state.open = state.open === key ? "" : key;
+      if (e.target.closest("#wr-clear")) { state.zone = []; state.level = []; state.at = []; }
+      else if (btn) state.open = state.open === btn.getAttribute("data-dd-btn") ? "" : btn.getAttribute("data-dd-btn");
+      else return;
       render();
     });
-    // Keys: Escape closes the open drop-down and returns to its button; the arrows move through its checkboxes
-    // (ArrowDown on the button opens it); Space ticks and Enter or Space on the button open it, as a button does.
+    // Keys: Escape closes the open drop-down; the arrows move through its checkboxes (ArrowDown opens it).
     els.filters.addEventListener("keydown", function (e) {
       var dd = e.target.closest && e.target.closest("[data-dd]");
       if (!dd) return;
@@ -749,26 +736,19 @@
         state.open = "";
         render();
         document.getElementById("wr-btn-" + key).focus();
-        return;
       }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
-      if (state.open !== key) {
-        if (e.key === "ArrowUp") return;
-        state.open = key;
-        render();
-      }
-      var boxes = Array.prototype.slice.call(document.getElementById("wr-panel-" + key).querySelectorAll("input"));
+      if (state.open !== key && e.key === "ArrowUp") return;
+      if (state.open !== key) { state.open = key; render(); }
+      var boxes = Array.from(document.getElementById("wr-panel-" + key).querySelectorAll("input"));
       var at = boxes.indexOf(document.activeElement);
-      var next = at === -1 ? 0 : Math.max(0, Math.min(boxes.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
-      if (boxes[next]) boxes[next].focus();
+      var to = boxes[at === -1 ? 0 : Math.max(0, Math.min(boxes.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
+      if (to) to.focus();
     });
     // A tap outside the filters closes the open drop-down.
     document.addEventListener("click", function (e) {
-      if (state.open && !(e.target.closest && e.target.closest(".wr-dd"))) {
-        state.open = "";
-        render();
-      }
+      if (state.open && !(e.target.closest && e.target.closest(".wr-dd"))) { state.open = ""; render(); }
     });
 
     var timer = null;
