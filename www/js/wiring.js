@@ -292,7 +292,7 @@
     var facts = [];
     if (n.turnouts.length) facts.push("<dt>Switches</dt><dd>" + esc(n.turnouts.map(function (t) { return t.replace(/^Switch /, ""); }).join(", ")) + "</dd>");
     var sigNames = [];
-    var heads = {};
+    var heads = Object.create(null);
     signals.forEach(function (h) {
       if (h.node !== n.id) return;
       var k = mastKey(h);

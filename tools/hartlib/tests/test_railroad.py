@@ -552,7 +552,7 @@ class Invariants(Copy):
 
     def test_lcos_nodes(self) -> None:
         self.edit("switches", "2,101,101A,,,,L,plan,Peninsula,", "2,101,101A,,,,L,plan,Attic,")
-        self.edit("lcos_nodes", "1,West,4,", "2,West,4,")           # a staging node given to the main level
+        self.edit("lcos_nodes", "1,Peninsula,4,", "2,Peninsula,4,")   # a staging node given to the main level
         self.edit("lcos_nodes", "1,North,12,", "1,North,62,")        # and one that staging uses, left out
         got = self.problems("lcos-nodes")
         self.assertIn("no node in lcos_nodes.csv for level 2 Attic (switches 101)", got)
