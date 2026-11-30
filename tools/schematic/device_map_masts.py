@@ -355,6 +355,15 @@ def interlockings(switches: set[str], path: Path = INTERLOCKINGS) -> dict[str, s
     return out
 
 
+def no_train_tracks(path: Path = INTERLOCKINGS) -> frozenset[frozenset[str]]:
+    """The tracks inside staging's interlockings that the owner says hold no train, by their switch pairs
+    (interlockings.csv's no_train, hartlib.railroad.no_train_pairs)."""
+    try:
+        return railroad.no_train_pairs(railroad.read_interlockings(path, (1,)))
+    except railroad.FactsError as exc:
+        raise RuleError(str(exc)) from exc
+
+
 def mast_ids(band: Band, placed: Sequence[StagingMast], block_ids: Mapping[str, str]) -> list[str]:
     """The device ID of each mast of `placed` (generate's and virtual_masts', in order; hartlib.device_ids): a home
     mast's by the label of the switch node it stands at, its leg and the way it looks (an anchor mast too: the plan
@@ -503,10 +512,11 @@ def device_rows(placed: list[StagingMast], ids: Mapping[str, str], wired: Mappin
 
 
 def plan(band: Band, bands: Bands, joined: Joined, runs: Runs, names: BlockNames, locks: Mapping[str, str],
-         cm: Mapping[str, float]) -> MastPlan:
+         cm: Mapping[str, float], no_train: frozenset[frozenset[str]] = frozenset()) -> MastPlan:
     """mast_plan.plan over the staging level: its tracks by mast_rule (a helix end tagged H, no helix blocks), its
     interlockings (`locks`), its block layer (`names`, of `band`, the staging band of `bands`) and block lengths
-    (`cm`), the owner's block splits. RuleError when `band` is not the staging band `bands` holds."""
+    (`cm`), the owner's block splits and the tracks inside an interlocking that hold no train (`no_train`,
+    no_train_tracks). RuleError when `band` is not the staging band `bands` holds."""
     import device_map_schematic as dms
     found = plan_tracks.tracks(bands, runs, joined, {1: "H"}, levels=levels())
     plan_tracks.track_names(found)
@@ -514,7 +524,8 @@ def plan(band: Band, bands: Bands, joined: Joined, runs: Runs, names: BlockNames
     if len(bi) != 1 or set(bands[bi[0]][1]["strands"]) != set(band["strands"]):
         raise RuleError(f"the solved sheet has {len(bi)} staging band(s), or its staging band is not the device map's")
     return mast_plan.plan(bands, joined, found, levels=levels(), cp_of=locks, layer={bi[0]: names}, cm=cm,
-                          split=block_override_rows.read_block_splits(dms.block_overrides(), found, levels()))
+                          split=block_override_rows.read_block_splits(dms.block_overrides(), found, levels()),
+                          no_train=no_train)
 
 
 def plan_facts(placed: Iterable[StagingMast]) -> dict[tuple[int, str], PlanFacts]:
@@ -566,7 +577,7 @@ def staging_masts(bands: Bands, joined: Joined, runs: Runs, rows: Sequence[Mappi
         raise MissingLengths(f"block_lengths.csv has no plan length for {missing}: the masts are not placed again "
                              "until it does (python3 tools/schematic/plan_lengths.py)")
     parts = sdm.staging_parts(rows=rows)
-    planned = plan(band, bands, joined, runs, sdm.os_layer(names, parts), locks, cm)   # parts inside their blocks
+    planned = plan(band, bands, joined, runs, sdm.os_layer(names, parts), locks, cm, no_train_tracks())   # parts inside their blocks
     stored = sdm.staging_names(band, pd.DATA)     # the name store's of the folder solved from, by each strand's ID
     gen = generate(band, names, planned, cm, parts, stored)
     check_control_points(gen, planned, cp_of)

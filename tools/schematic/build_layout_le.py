@@ -291,18 +291,50 @@ def _draw_three_levels(bands: list[Any], names: dict[str, dict[str, Any]], stagi
     against the edge its sheet's le_band_align gives (preferences.json[staging]: staging against the left edge, where
     it stands drawn alone, however wide the other levels are); its labels placed as when it is drawn alone
     (labels_by_band); and the gaps between the levels as small as is clean (the page's le_title_clear): for staging,
-    below everything its drawing holds (its status cluster stands in the gap: band_bottoms). Every crossover at its
+    below everything its drawing holds (its status cluster stands in the gap: band_bottoms), and a band the page's
+    le_title_room names that much lower again (title_room; drawn twice then, the second time with the band above's
+    bottom held lower). Every crossover at its
     level's le_crossover_angle, however each level is stretched."""
     scale = S.scale
     if page.get("band_align"):
         raise BuildError("the schematic's page options hold band_align, which the published sheet would "
                          "read too; set the Layout Editor panel's in a sheet's preferences section as "
                          "le_band_align ({level: side})")
-    P = le_mod.panel(named_bands(bands, names), names, cell=le_mod.CELL * scale[0],
-                     row=staging_row * scale[1], page=dict(page, band_align=le_band_align(bands)),
-                     labels_by_band=True, band_bottoms={staging: S.items["bottom"] - S.band_boxes[0][3]})
+    drawn = named_bands(bands, names)
+    bottoms = {staging: S.items["bottom"] - S.band_boxes[0][3]}
+
+    def draw(below: dict[str, float]) -> Any:
+        return le_mod.panel(drawn, names, cell=le_mod.CELL * scale[0], row=staging_row * scale[1],
+                            page=dict(page, band_align=le_band_align(bands)), labels_by_band=True,
+                            band_bottoms=below)
+    P = draw(bottoms)
+    room = title_room(drawn, page)
+    if room:
+        for bi, px in room.items():         # the band above bi ends px lower: bi's title moves down by px
+            above = band_key(drawn[bi - 1][0])
+            low = le_mod.extent(P, bi - 1)[3] - P.band_boxes[bi - 1][3]
+            bottoms[above] = max(low, bottoms.get(above, low)) + px
+        P = draw(bottoms)
     P.scale, P.fit, P.stretch = scale, None, S.stretch
     return P
+
+
+def title_room(bands: Sequence[Any], page: Mapping[str, Any]) -> dict[int, float]:
+    """{band index: px}: the page's le_title_room ({band key: px}), the more room a band's title gets below the band
+    above it on the three-level panel than le_title_clear gives every title. BuildError for a key that is no band
+    drawn after the first, or px that is not a number more than 0."""
+    given = page.get("le_title_room") or {}
+    if not isinstance(given, dict):
+        raise BuildError(f"le_title_room must be an object of band: px, not {given!r}")
+    keys = [band_key(t) for t, _b, _o in bands]
+    out: dict[int, float] = {}
+    for key, px in given.items():
+        if key not in keys[1:]:
+            raise BuildError(f"le_title_room names {key!r}, which is no band below another ({', '.join(keys[1:])})")
+        if isinstance(px, bool) or not isinstance(px, (int, float)) or px <= 0:
+            raise BuildError(f"le_title_room {key}: {px!r} is not a number of px more than 0")
+        out[keys.index(key)] = float(px)
+    return out
 
 
 def _check_drawn(root: ET.Element, P: Any, names: dict[str, dict[str, Any]], level_rows: list[Any], skip: Any,

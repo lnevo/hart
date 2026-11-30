@@ -159,11 +159,13 @@ def staging_layer(bands: Bands, joined: Joined, runs: Runs, exceptions: Path | N
     levels = band_levels(overrides)
     found = named_tracks(bands, joined, runs, overrides)
     try:
-        cp_of = {s: r.name for r in railroad.read_interlockings(CPS, (1,)) for s in r.switches}
+        cps = railroad.read_interlockings(CPS, (1,))
     except railroad.FactsError as exc:
         raise MapError(str(exc)) from exc
+    cp_of = {s: r.name for r in cps for s in r.switches}
     _home, posts = home_and_posts(bands, joined, found, levels, cp_of, None,
-                                  block_override_rows.read_block_splits(exceptions, found, levels))
+                                  block_override_rows.read_block_splits(exceptions, found, levels),
+                                  railroad.no_train_pairs(cps))
     split = block_layer.split_edges(found, levels, exceptions, bdm.OVERRIDES.parent)
     lay = block_layer.layer(bands, runs, found, levels, split,
                             block_layer.read_exceptions(found, bands, levels, exceptions), posts=posts,

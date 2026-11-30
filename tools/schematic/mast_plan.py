@@ -236,12 +236,14 @@ def _needs_lengths(blocks: Iterable[str], cm: Mapping[str, float]) -> None:
 
 def home_masts(bands: Bands, joined: plan_tracks.Joined, found: list[plan_tracks.Track], cp_of: Mapping[str, str], running: set[str],
                *, levels: Mapping[str, int], corner_blocks: dict | None = None,
-               split: frozenset[str] | set[str] = frozenset()) -> list[mr.HomeMast]:
+               split: frozenset[str] | set[str] = frozenset(),
+               no_train: frozenset[frozenset[str]] = frozenset()) -> list[mr.HomeMast]:
     """Step 1 (module text): the home masts of `levels`, each with its heads and kind; `running`: the running tracks
-    by rule (mast_rule.running_tracks)."""
+    by rule (mast_rule.running_tracks); `no_train`: the tracks inside an interlocking that hold no train, by their
+    switch pairs (hartlib.railroad.no_train_pairs)."""
     spurs = mr.signalled_spurs(found, cp_of)
     home = mr.masts(bands, found, cp_of, corner_blocks or {}, levels=levels, running_extra=running,
-                    spurs=spurs, split=split, joined=joined)
+                    spurs=spurs, split=split, joined=joined, no_train=no_train)
     for m in home:
         if m["heads"] == 1 and mast_routes.facing_on_route(bands[m["band"]][1], m["node"], m["leg"], cp_of):
             m["heads"] = 2
@@ -474,13 +476,13 @@ def home_posts(home: Iterable[mr.HomeMast]) -> dict[tuple[int, str, str], str]:
 def plan(bands: Bands, joined: plan_tracks.Joined, found: list[plan_tracks.Track], *, levels: Mapping[str, int],
          cp_of: Mapping[str, str], layer: Mapping[int, Mapping[str, dict]], cm: Mapping[str, float],
          corner_blocks: dict | None = None, split: frozenset[str] | set[str] = frozenset(),
-         home: list[mr.HomeMast] | None = None) -> MastPlan:
+         home: list[mr.HomeMast] | None = None, no_train: frozenset[frozenset[str]] = frozenset()) -> MastPlan:
     """Every mast of `levels` ({band key: level}) by the one process (module text). `found`: the named tracks
     (plan_tracks.tracks, track_names); `cp_of`: {switch: interlocking} of those levels; `layer`: {band index: {"os":
     {switch node: OS block}, "blocks": {strand: [block]}}}, the level's block layer, for every band of `levels`; `cm`:
     {block: cm}; `corner_blocks`: a double crossover's corner blocks (device_map_schematic.corner_blocks_of); `split`:
-    the owner's block splits (block_override_rows.read_block_splits). `home`: home_masts' masts when the caller has them already
-    (the block layer reads where they stand: home_posts). MapError when a band of `levels` has no block layer or the
+    the owner's block splits (block_override_rows.read_block_splits); `no_train`: as home_masts'. `home`: home_masts'
+    masts when the caller has them already (the block layer reads where they stand: home_posts). MapError when a band of `levels` has no block layer or the
     masts' names are not all different."""
     wanted = {bi for bi, (title, _b, _o) in enumerate(bands) if plan_bands.band_level(title, levels)}
     if wanted - set(layer):
@@ -489,7 +491,7 @@ def plan(bands: Bands, joined: plan_tracks.Joined, found: list[plan_tracks.Track
     running = mr.running_tracks(bands, found, cp_of)
     if home is None:
         home = home_masts(bands, joined, found, cp_of, running, levels=levels, corner_blocks=corner_blocks,
-                          split=split)
+                          split=split, no_train=no_train)
     inter = intermediates(bands, found, runs_by_band, layer, cm, cp_of, running, levels)
     visible = [m["name"] for m in home] + [m["name"] for m in inter]
     virtual = virtual_masts(bands, joined, home, runs_by_band, cm, levels)

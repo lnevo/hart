@@ -169,7 +169,9 @@ OS_FROG = {os_name: xy for xy, os_name in PLANT_CELLS.items()}
 # the live CATS desks' lamps (LAMP2 = h2). File order is drawing order.
 SIGNALS = [(c.mast, c.x, c.y, c.uss_facing, c.uss_kind, c.uss_head or None) for c in facts.load_mast_cells()]
 
-STATION_NAMES = facts.station_names()  # control point plates: BRICK, EAST END, ...
+# control point plates: BRICK PLANE, EAST END, ... and the frozen board's own BRICK and PLANE, plates of the
+# hand-wired desk for the two stations that are one, Brick Plane, since (ADR-024)
+STATION_NAMES = facts.station_names() | {"BRICK", "PLANE"}
 # Desk titles are not drawn on the USS board. Each desk's dated revision header
 # ("DS-CTC  Rev A  Eff <date>", "DS-ABS ...") changes with every Designer save, so
 # it is skipped by its "DS-" prefix.

@@ -3,15 +3,13 @@
  "_note": "Written by build_staging_sets.py (staging: stations, control_points, station_tracks), build_main_route.py (staging: name_main, milepost_route; main_upper: main_route) and build_device_map.py (main_upper: control_points, stations). Not edited by hand; hartlib.layer_files merges it under plan_overrides.json (hand values win).",
  "staging": {
   "stations": {
-   "Brick": [
+   "Brick Plane": [
     "1",
-    "3"
+    "3",
+    "5"
    ],
    "West Yard": [
     "3"
-   ],
-   "Plane": [
-    "5"
    ],
    "Barn": [
     "7",
@@ -45,18 +43,13 @@
    ]
   },
   "control_points": {
-   "Brick": {
+   "Brick Plane": {
     "switches": [
      "1",
+     "5",
      "3"
     ],
     "code": "BK"
-   },
-   "Plane": {
-    "switches": [
-     "5"
-    ],
-    "code": "PL"
    },
    "Barn": {
     "switches": [
@@ -102,7 +95,7 @@
    }
   },
   "station_tracks": {
-   "Brick": [],
+   "Brick Plane": [],
    "West Yard": [
     "W-1",
     "W-2"

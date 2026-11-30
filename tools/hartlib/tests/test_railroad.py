@@ -89,7 +89,7 @@ class RepoData(unittest.TestCase):
         self.assertEqual(rr.hands["223"].hand, "R")
         # the 2026-11-19 plan, APB intermediates and Mast 242L (240L before), and 24 virtual destination masts (2026-11-20)
         self.assertEqual(len([r for r in rr.masts if r["level"] in (2, 3)]), 68)
-        self.assertEqual(len(rr.masts), 98)                 # with staging's 30, one file
+        self.assertEqual(len(rr.masts), 96)                 # with staging's 28, one file
         fails, known = R.run_check(rr)
         self.assertEqual(fails, [])
         self.assertEqual(known, [])
@@ -199,7 +199,7 @@ class Readers(Copy):
     def test_a_switchs_hardware_and_dcc_are_its_turnout_rows_own_columns_its_cp_the_switch_lists(self) -> None:
         change(self.src.devices, ("1", "turnout", "Switch 1"), dcc="140")
         sw = R.Railroad(self.src).switches[1]
-        self.assertEqual((sw.hardware, sw.dcc, sw.cp), ("M2T408", "140", "Brick"))      # stations.csv's desk area
+        self.assertEqual((sw.hardware, sw.dcc, sw.cp), ("M2T408", "140", "Brick Plane"))      # stations.csv's desk area
 
     def test_a_tables_file_that_cannot_be_read(self) -> None:
         bad = self.tmp / "tables.xml"
@@ -286,12 +286,12 @@ class Readers(Copy):
 
     def test_read_masts_gives_the_rows_of_the_levels_asked_for(self) -> None:
         staging = R.read_masts(self.src.masts, levels=(1,))
-        self.assertEqual((len(staging), staging[0].level, staging[0].mast, staging[0].line), (30, 1, "Bumper EH-1", 2))
+        self.assertEqual((len(staging), staging[0].level, staging[0].mast, staging[0].line), (28, 1, "Bumper EH-1", 2))
         self.assertEqual({m.level for m in R.read_masts(self.src.masts)}, {1, 2, 3})
 
     def test_staging_devices_are_level_1_rows_of_the_device_layers(self) -> None:
         sd = R.read_staging_devices(self.src.devices)
-        self.assertEqual(len(sd.rows), 250)
+        self.assertEqual(len(sd.rows), 245)
         self.assertEqual(sd.by_name[("turnout", "Switch 1")].system_name, "M2T408")
         self.assertNotIn(("sensor", "SML Mode"), sd.by_name)        # a panel status lamp is no device layer's
         self.assertIn("Track Barn", sd.names("block"))
@@ -415,7 +415,7 @@ class Readers(Copy):
         self.assertEqual({i.level for i in rr.interlockings}, {1, 2, 3})
         self.assertEqual({i.level for i in rr.level_control_points}, {2, 3})
         self.assertEqual([i.name for i in R.read_interlockings(self.src.interlockings, (1,))],
-                         ["Brick", "Plane", "Barn", "East End", "Princess"])
+                         ["Brick Plane", "Barn", "East End", "Princess"])
         self.edit("interlockings", "3,CP 211,211,", '2,CP 211,"211,107",')
         self.fails(read, "switch 107 is in CP 107 and CP 211")
         self.edit("interlockings", '2,CP 211,"211,107",', "4,CP 211,211,")
@@ -430,19 +430,31 @@ class Readers(Copy):
         self.edit("interlockings", "1,Barn,7,Barn,", "1,Barn,x,,")
         self.fails(read, "switches is a list of switch numbers")
 
-    def test_brick_and_plane_are_two_interlockings(self) -> None:
-        # cp:brick holds Switches 1 and 3, cp:plane Switch 5 (ADR-024); Masts 2R and 6R are the home signals at
-        # the two ends of Track Brick-Plane, so a train may wait on it
-        got = {i.name: [str(s) for s in i.switches] for i in R.read_interlockings(REPO.interlockings, (1,))}
-        self.assertEqual((got["Brick"], got["Plane"]), (["1", "3"], ["5"]))
+    def test_brick_plane_is_one_interlocking_and_brick_plane_holds_no_train(self) -> None:
+        # cp:brick, Brick Plane, holds Switches 1, 3 and 5 (ADR-024); Track Brick-Plane, inside it, holds no train, so
+        # no home mast stands at its ends (no Masts 2R and 6R)
+        got = {i.name: i for i in R.read_interlockings(REPO.interlockings, (1,))}
+        self.assertEqual(got["Brick Plane"].switches, ("1", "3", "5"))
+        self.assertEqual(got["Brick Plane"].no_train, (frozenset({"1", "5"}),))
         with REPO.masts.open(newline="") as f:
-            masts = {r["mast"]: r for r in csv.DictReader(f) if r["level"] == "1"}
-        self.assertEqual([(masts[m]["cp"], masts[m]["switch"], masts[m]["facing"]) for m in ("Mast 2R", "Mast 6R")],
-                         [("st:brick", "1", "Track Brick-Plane"), ("st:plane", "5", "Track Brick-Plane")])
+            facing = {r["mast"]: r["facing"] for r in csv.DictReader(f) if r["level"] == "1"}
+        self.assertFalse({"Mast 2R", "Mast 6R"} & set(facing))
+        self.assertNotIn("Track Brick-Plane", facing.values())
+
+    def test_no_train_is_pairs_of_the_interlockings_own_switches_on_staging(self) -> None:
+        read = lambda: R.read_interlockings(self.src.interlockings)  # noqa: E731
+        self.edit("interlockings", ',"1,3,5",,1-5,', ',"1,3,5",,1-7,')
+        self.fails(read, "no_train is pairs of two of its switches")
+        self.edit("interlockings", ',"1,3,5",,1-7,', ',"1,3,5",,1-1,')
+        self.fails(read, "no_train is pairs of two of its switches")
+        self.edit("interlockings", ',"1,3,5",,1-1,', ',"1,3,5",,1-5;3-5,')
+        self.assertEqual(R.no_train_pairs(read()), frozenset({frozenset({"1", "5"}), frozenset({"3", "5"})}))
+        self.edit("interlockings", '"107,109,111,117,119",West,', '"107,109,111,117,119",West,107-109')
+        self.fails(read, "no_train is for staging")
 
     def test_join_main_upper_refuses_a_staging_interlocking(self) -> None:
         rr = R.Railroad(self.src, upto="inputs")
-        with self.assertRaisesRegex(R.FactsError, "Brick, Plane, Barn, East End, Princess are not main or upper"):
+        with self.assertRaisesRegex(R.FactsError, "Brick Plane, Barn, East End, Princess are not main or upper"):
             R.join_main_upper(rr.interlockings, [])
 
     def test_local_switches_and_nodes(self) -> None:
@@ -529,11 +541,11 @@ class Invariants(Copy):
         # switches.csv itself refuses a number on two levels (read_switch_rows); a control point can still list one
         self.edit("interlockings", "3,CP 217,217,", '3,CP 217,"217,9",')
         self.edit("interlockings", "3,CP 211,", "3,CP 212,")
-        self.edit("interlockings", '1,Brick,"1,3"', '1,Brick,"1,3,99"')
+        self.edit("interlockings", '1,Brick Plane,"1,3,5"', '1,Brick Plane,"1,3,5,99"')
         got = self.problems("switch-numbers")
         self.assertIn("Switch 9 is a switch of levels 1 (switches.csv) and 3 (interlockings.csv)", got)
         self.assertTrue(any("CP 212 is named CP 211 by its lowest switch" in p for p in got), got)
-        self.assertTrue(any("level 1 interlocking Brick lists Switch 99, which is no level 1 switch" in p for p in got),
+        self.assertTrue(any("level 1 interlocking Brick Plane lists Switch 99, which is no level 1 switch" in p for p in got),
                         got)
         self.edit("interlockings", '2,CP 107,"107,', '2,CP 107,"201,107,')
         self.assertTrue(any("level 2 interlocking CP 107 lists Switch 201, which is no level 2 switch" in p

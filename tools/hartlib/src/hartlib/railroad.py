@@ -53,7 +53,7 @@ from .railroad_facts import (LAYERS, LEVEL_NUMBERS, WRITERS, DeviceMap, FactsErr
                              local_switches, read_switch_rows, staging_switches,
                              read_device_map, read_hands, read_helix_tracks, read_lcos_nodes,
                              read_interlockings, read_local_switches, read_staging_devices, read_staging_rows,
-                             read_plan_overrides, read_masts, read_switches, read_tables)
+                             no_train_pairs, read_plan_overrides, read_masts, read_switches, read_tables)
 from .railroad_invariants import INVARIANTS, Invariant, Problem, invariant  # noqa: F401
 from .railroad_invariants import (_device_map, _hands, _lcos_nodes, _masts, _name_clash, _staging_devices,  # noqa: F401
                                   _plan_overrides, _staging_blocks, _switch_numbers, _tables)
