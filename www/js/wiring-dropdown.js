@@ -45,6 +45,11 @@
   // Wire the drop-downs in box. api: {get() the open key or "", set(key), draw() the filters redrawn alone}.
   function mount(box, api) {
     var close = () => { api.set(""); redraw(box, api.draw); };
+    // Pressing on an option's text would move focus to the page (main can take focus), and focusout below would close
+    // the panel before the click lands: keep focus where it is. A press on the checkbox itself focuses it, inside.
+    box.addEventListener("mousedown", function (e) {
+      if (e.target.closest(".wr-dd-opt") && !e.target.matches("input")) e.preventDefault();   // option rows only
+    });
     box.addEventListener("click", function (e) {
       var btn = e.target.closest("[data-dd-btn]");
       if (!btn) return;
