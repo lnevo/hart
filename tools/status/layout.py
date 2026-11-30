@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The layout's status lights for the status portal (owner, 2026-11-30): data/layout.json, in this order:
+"""The layout's status lights for the status portal, in the owner's order: data/layout.json.
 
   bridge  lcos-bridge     the bridge service on the Pi (serial_to_mqtt): systemd says active
   mqtt    the broker      Mosquitto active on the Pi and listening on port 1883 (owner: green while the broker works)
