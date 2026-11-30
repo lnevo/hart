@@ -123,10 +123,32 @@ class Pure(unittest.TestCase):
 class Output(unittest.TestCase):
     """The committed map against the rules it was built to (run build_device_map.py after changing inputs)."""
 
+    def hand_thrown(self):
+        """The switches whose turnout row carries the hand-thrown mark (docs/wiring/README.md: only mainline
+        turnouts and the owner's exceptions are wired)."""
+        return {r["user_name"].removeprefix("Switch ") for r in rows()
+                if r["layer"] == "turnout" and r["role"] == "turnout" and r["notes"].startswith(BD.HAND_THROWN)}
+
+    def test_only_mainline_switches_and_the_owners_exceptions_are_wired(self):
+        turnouts = {r["user_name"].removeprefix("Switch "): r for r in rows()
+                    if r["layer"] == "turnout" and r["role"] == "turnout"}
+        unwired = self.hand_thrown()
+        self.assertEqual(unwired, {s for s, r in turnouts.items() if not r["system_name"]})
+        for s in unwired:
+            self.assertEqual((turnouts[s]["node"], turnouts[s]["comment"]), ("", ""), s)
+        # a hand-thrown switch is a local one switches.csv does not mark wired; no control point switch is
+        local = {row.switch: row for row in R.read_local_switches(BD.SWITCHES)}
+        self.assertEqual(sorted(unwired - {s for s, r in local.items() if not r.wired}), [])
+        self.assertIn("205", unwired)                       # an Industry 3 spur switch
+        self.assertEqual({"107", "121", "241"} & unwired, set())   # a control point, the exception, a local mainline
+        self.assertTrue(local["121"].wired)
+        self.assertTrue(all(r["system_name"].startswith("M2T") for s, r in turnouts.items() if s not in unwired))
+
     def test_every_switch_has_a_turnout_two_feedbacks_and_an_os_block(self):
         have = rows()
         cp_sw = [s for c in BD.load_cps() for s in c.switches]
         local = [row.switch for row in R.read_local_switches(BD.SWITCHES)]
+        unwired = self.hand_thrown()
         dx = {"225"}                            # the double crossover: an OS block and a detector per corner
         halves = {label[:-1] for _level, label in BD.half_blocks()}     # a single crossover: an OS block per half
         for s in cp_sw + local:
@@ -134,7 +156,8 @@ class Output(unittest.TestCase):
             kinds = sorted(x["layer"] for x in have if x["user_name"] in
                            [f"Switch {s}", f"DCC Switch {s}", f"FB Switch {s} N", f"FB Switch {s} R"]
                            + [f"OS Switch {o}" for o in os] + [f"BS Switch {o}" for o in os])
-            want = sorted(["block"] * len(os) + ["fb", "fb"] + ["occupancy"] * len(os) + ["turnout", "turnout"])
+            fb = [] if s in unwired else ["fb", "fb"]
+            want = sorted(["block"] * len(os) + fb + ["occupancy"] * len(os) + ["turnout", "turnout"])
             self.assertEqual(kinds, want, s)
 
     def test_no_block_is_a_stop_while_the_stations_are_parked(self):

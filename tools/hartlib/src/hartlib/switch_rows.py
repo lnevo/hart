@@ -9,8 +9,9 @@ from pathlib import Path
 
 from .errors import FactsError
 from .levels import ALL_LEVELS, Level, parse_level
-from .railroad_facts import (HAND_SOURCES, HANDS, LEG_IDS, STAGING_ONLY, SWITCH_COLUMNS, SWITCH_WIDE, SwitchNames,
-                             SwitchRow, _int, _no_label_columns, _where, read_rows, switch_groups, switch_names)
+from .railroad_facts import (HAND_SOURCES, HANDS, LEG_IDS, STAGING_ONLY, SWITCH_COLUMNS, SWITCH_OPTIONAL, SWITCH_WIDE,
+                             SwitchNames, SwitchRow, _int, _no_label_columns, _where, read_rows, switch_groups,
+                             switch_names)
 
 
 class _LegNames:
@@ -70,6 +71,8 @@ def _check_key_cells(r: Mapping[str, str], n: int, by_os: bool, where: str) -> N
     """An OS-keyed row has no half and an owner's hand; a half-keyed row's half is its number (or with A or B) and
     it leaves the live bindings (STAGING_ONLY) blank."""
     if by_os:
+        if r["wired"]:
+            raise FactsError(f"{where}: wired is for main and upper switches; every staging switch is wired")
         if r["half"]:
             raise FactsError(f"{where}: a row keyed by its OS block has no half (its os_block is its key), not "
                              f"{r['half']!r}")
@@ -79,6 +82,11 @@ def _check_key_cells(r: Mapping[str, str], n: int, by_os: bool, where: str) -> N
         return
     if r["half"] not in (str(n), f"{n}A", f"{n}B"):
         raise FactsError(f"{where}: half is {n}, {n}A or {n}B, not {r['half']!r}")
+    if r["wired"] not in ("", "yes"):
+        raise FactsError(f"{where}: wired is yes or blank, not {r['wired']!r}")
+    if r["wired"] and not r["area"]:
+        raise FactsError(f"{where}: wired yes is for a local switch (one with an area); a control point switch is "
+                         "wired already")
     given = [c for c in STAGING_ONLY if r[c]]
     if given:
         raise FactsError(f"{where}: {', '.join(given)} bind a row keyed by its OS block (staging's) to the "
@@ -123,7 +131,7 @@ def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = Non
     out: list[SwitchRow] = []
     keys: dict[str, int] = {}
     first_of: dict[int, tuple[int, int]] = {}          # switch -> (level, line of its first row)
-    for line, r in read_rows(path, SWITCH_COLUMNS):
+    for line, r in read_rows(path, SWITCH_COLUMNS, optional=SWITCH_OPTIONAL):
         n = _int(r["switch"], _where(path, line), "switch")
         where = f"{_where(path, line)} (Switch {n})"
         level = parse_level(r["level"], where)
@@ -140,7 +148,7 @@ def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = Non
         labels = _leg_labels(r, n, level, by_os, leg_names, where)
         _check_key_cells(r, n, by_os, where)
         _check_hand(r, by_os, later, first_of[n][1], where)
-        row = SwitchRow(line, level, n, **labels, **{c: r[c] for c in SWITCH_COLUMNS[2:]})
+        row = SwitchRow(line, level, n, **labels, **{c: r[c] for c in SWITCH_COLUMNS[2:] + SWITCH_OPTIONAL})
         if row.key in keys:
             raise FactsError(f"{path.name} lines {keys[row.key]} and {line}: both are {row.key}")
         keys[row.key] = line

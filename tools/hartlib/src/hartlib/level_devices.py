@@ -21,6 +21,7 @@ hartlib.level_masts, tools/audit/check_layout_facts.py and www/scripts/tables_pa
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 import xml.etree.ElementTree as ET
 
 # The levels this naming rule is for, main and upper: their beans are virtual until their plant is wired
@@ -59,6 +60,18 @@ START_ENUM = {"inactive": "Inactive", "closed": "Closed", "thrown": "Thrown"}
 # VIRTUAL_NOTE, as a staging head on an internal name does, then the planned physical device, a draft.
 VIRTUAL_NOTE = "internal, not wired"
 UNPLACED_NOTE = "not on a node yet"     # a head or mast with no board room on the draft plant (ADR-024, ADR-028)
+# A main or upper switch with no leg on the main route and no owner's exception: thrown by hand, so no turnout motor,
+# feedback or node is planned (the owner's rule in docs/wiring/README.md: only mainline turnouts are wired on levels 2
+# and 3). HAND_THROWN starts its turnout row's notes, the one mark readers know it by (hand_thrown); HAND_THROWN_NOTE is
+# the part of its bean comment that says so.
+HAND_THROWN = "hand-thrown: no leg on the main route, so no motor, feedback or node is planned (owner's rule)"
+HAND_THROWN_NOTE = "hand-thrown, no wiring planned"
+
+
+def hand_thrown(row: Mapping[str, str]) -> bool:
+    """Whether a main or upper device-master row is a hand-thrown switch's turnout or DCC twin: its notes start with
+    HAND_THROWN (device_map_plant.hand_thrown_rows writes them)."""
+    return row.get("layer") == "turnout" and row.get("notes", "").startswith(HAND_THROWN)
 
 
 def planned_note(planned: str) -> str:

@@ -72,11 +72,12 @@ def switch_shape(jmri: str, dcc: int | str) -> tuple[str, bool]:
 
 
 def switch_device_rows(level: int, cp: str, s: str, labels: Iterable[str], turnout: Wired, fbs: Mapping[str, Wired],
-                       dcc: int | str, *, jmri: str, alias_notes: str, notes: str = "", alias: bool = True
-                       ) -> list[DeviceMapRow]:
+                       dcc: int | str, *, jmri: str, alias_notes: str, notes: str = "", alias: bool = True,
+                       feedback: bool = True) -> list[DeviceMapRow]:
     """The rows of switch `s` (device_row form): its turnout "Switch <s>" (its trial name from its plan labels,
     `labels`; `notes`), its LCC alias "DCC Switch <s>" (MTT<dcc>, on the turnout's node and wiring, `alias_notes`; none
-    when `alias` is false) and its feedback "FB Switch <s> N" and "R" (`fbs`: {"N": Wired, "R": Wired}). `jmri`: the
+    when `alias` is false) and its feedback "FB Switch <s> N" and "R" (`fbs`: {"N": Wired, "R": Wired}; none when
+    `feedback` is false: a hand-thrown switch, device_map_plant.hand_thrown_rows). `jmri`: the
     JMRI name the turnout is bound by; the alias's and the feedback rows' follow it (switch_shape). The turnout and
     alias rows get no cp (devices.place gives a turnout's place from the switch lists); the feedback rows get `cp`."""
     alias_jmri, fb_bound = switch_shape(jmri, dcc)
@@ -87,7 +88,7 @@ def switch_device_rows(level: int, cp: str, s: str, labels: Iterable[str], turno
         rows.append(device_row(level, "", "turnout", f"DCC Switch {s}", f"MTT{dcc}", turnout.node, turnout.where,
                                notes=alias_notes, dcc=dcc, jmri=alias_jmri, role="lcc_alias",
                                ident=device_ids.dcc_id(s)))
-    for nr in "NR":
+    for nr in "NR" if feedback else "":
         w = fbs[nr]
         rows.append(device_row(level, cp, "fb", f"FB Switch {s} {nr}", w.system, w.node, w.where,
                                jmri=w.system if fb_bound else "", role="fb", ident=device_ids.fb_id(s, nr)))
@@ -254,8 +255,10 @@ def bean_of(r: Mapping[str, str], thrown: frozenset[str], detector: Mapping[Key,
     layer = r["layer"]
     if layer == "turnout":
         number = r["id"].removeprefix("switch:")
+        parts = (level_devices.VIRTUAL_NOTE, level_devices.HAND_THROWN_NOTE) if level_devices.hand_thrown(r) else \
+            drafted(r, r["system_name"])
         return (virtual_start(r, "thrown" if number in thrown else "closed"),
-                joined(devices.place(r), f"Switch {number}", *drafted(r, r["system_name"])))
+                joined(devices.place(r), f"Switch {number}", *parts))
     if layer == "block":
         d = detector.get((r["level"], r["part_of"] or r["user_name"]))
         if d is None:
