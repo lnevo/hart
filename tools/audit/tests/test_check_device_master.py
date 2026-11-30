@@ -94,7 +94,7 @@ class RowRules(Master):
         tsdm.Files.setUpClass()
         with cdm.pd.cache_on():
             line_places = cdm.line_block_places(cdm.block_end_switches(cdm.master_lines()))
-        self.assertEqual(line_places["Track W-1"], {"Brick", "West Yard"})
+        self.assertEqual(line_places["Track W-1"], {"Brick Plane", "West Yard"})
         self.assertEqual(line_places["Track Helix Inner"], {"Princess", "CP 127"})
         self.assertEqual(cdm.row_problems(self.lines, self.cps, places=self.places, line_places=line_places), [])
         got = cdm.row_problems(self.edited({("1", "Track Barn"): dict(cp="CP 201"),

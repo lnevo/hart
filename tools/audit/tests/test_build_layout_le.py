@@ -799,7 +799,7 @@ class SecondReview(unittest.TestCase):
             signals = RENDER.load_geometry(path, LIVE_PANEL, curves=True)[4]
         sizes = {s["name"]: s["size"] for s in signals}
         self.assertEqual(sizes["Mast 2L"], tables.MAST_ICON_HIGH)        # two-searchlight
-        self.assertEqual(sizes["Mast 2R"], tables.MAST_ICON_HIGH)        # one-searchlight (visible, 2026-11-19)
+        self.assertEqual(sizes["Mast 6LA"], tables.MAST_ICON_HIGH)       # one-searchlight (visible, 2026-11-19)
         self.assertEqual(sizes["Mast 32R"], tables.MAST_ICON_DWARF)      # one-low
         bw, bh = RENDER.icon_box({"size": tables.MAST_ICON_HIGH, "degrees": 90})
         self.assertAlmostEqual(bw, 40)

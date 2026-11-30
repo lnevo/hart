@@ -136,7 +136,7 @@ class Cutover(unittest.TestCase):
         key = lambda m: (m["kind"], m["facing"], list(m["protects"]), m.get("turnout"))      # noqa: E731
         gen = {m["mast"]: key(m) for m in self.slots.Index(self.le).masts()}
         facts = {n: key(f) for n, f in B.sdm.mast_facts().items()}
-        self.assertEqual(len(facts), 30)
+        self.assertEqual(len(facts), 28)
         self.assertEqual(gen, facts)                   # kind, blocks and turnout: what discovery reads
         self.assertEqual(self.P.moved, [])             # no helix-entrance exception in staging mode
         self.assertEqual(self.P.unplaced, [])
@@ -215,7 +215,7 @@ class Cutover(unittest.TestCase):
         self.assertIn("S-R", texts)
         self.assertNotIn("Track S-R", texts)
         lower = Counter(t.lower() for t in texts if t)
-        for caption in ("Brick", "South Yard", "Princess"):
+        for caption in ("Brick Plane", "South Yard", "Princess"):
             with self.subTest(caption=caption):
                 self.assertGreaterEqual(lower[caption.lower()], 1)         # the plugin's station caption
 
@@ -329,8 +329,10 @@ class ThreeLevels(unittest.TestCase):
         titles = [lb for lb in self.P.labels if lb.get("kind") == "title"][1:]
         extent = B.plugin()[1].extent
         lows = [max(extent(self.P, 0)[3], self.base[1].items["bottom"]), extent(self.P, 1)[3]]
-        for title, low in zip(titles, lows):
-            self.assertAlmostEqual(title["box"][1] - low, page_prefs()["le_title_clear"], delta=1.0)
+        room = page_prefs().get("le_title_room", {})       # a band's title that much lower again (Upper: 20 px)
+        for (title, low), below in zip(zip(titles, lows), ("Main", "Upper")):
+            self.assertAlmostEqual(title["box"][1] - low, page_prefs()["le_title_clear"] + room.get(below, 0),
+                                   delta=1.0)
 
     def test_owner_layout_rules_of_2026_11_16(self) -> None:
         import math

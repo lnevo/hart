@@ -517,15 +517,15 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         def edit(rows):
             for r in rows:
                 if r["level"] == "1" and r["user_name"] in ("Track Barn", "BS Barn"):
-                    r["cp"] = "Plane"
+                    r["cp"] = "Brick Plane"
             return rows
         by = self.by(self.rows(edit))
         self.assertEqual((by[("block", "Track Barn")]["cp"], by[("occupancy", "BS Barn")]["cp"]),
                          ("Barn;Engine House", "Barn;Engine House"))
         self.assertEqual(by[("block", "Track 9-11")]["cp"], "Barn;Engine House")      # a part: its own ends
-        self.assertEqual(by[("block", "Track East Ext")]["cp"], "Plane;Barn")
-        self.assertEqual(by[("block", "Track W-1")]["cp"], "Brick;West Yard")
-        self.assertEqual(by[("block", "OS Switch 1")]["cp"], "Brick")                  # an OS block keeps the owner's
+        self.assertEqual(by[("block", "Track East Ext")]["cp"], "Brick Plane;Barn")
+        self.assertEqual(by[("block", "Track W-1")]["cp"], "Brick Plane;West Yard")
+        self.assertEqual(by[("block", "OS Switch 1")]["cp"], "Brick Plane")                # an OS block keeps the owner's
 
     def test_a_station_that_lists_a_track_adds_itself(self):
         places = bdm.read_places()

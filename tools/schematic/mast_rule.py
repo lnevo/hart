@@ -219,8 +219,9 @@ def leg_mast(spot: LegSpot, d: Mapping[str, Any], hit: TrackEnd, rule: MastInput
     inside = kind == "sw" and far is not None and rule.cp_of.get(far) == cp and not loop
     # a track ending at a bumper gets a mast only when it can hold a train (a staging track trains leave from, W-1
     # and W-2), and then a dwarf, unless it is main route
-    short = t["cm"] <= LONG_CM or (inside and frozenset((num, far)) in rule.no_train)
-    if (kind == "bumper" and t["cm"] <= LONG_CM) or (inside and short):
+    # a track inside the interlocking holds a train only when it is long and the owner has not said it holds none
+    holds_none = t["cm"] <= LONG_CM or (inside and frozenset((num, far)) in rule.no_train)
+    if (kind == "bumper" and t["cm"] <= LONG_CM) or (inside and holds_none):
         return None
     running = t["main"] or inside or t["name"] in rule.running_extra   # long inside track, passing siding
     if t["loop"] and p not in LOOP_HALF:

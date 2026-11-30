@@ -236,19 +236,19 @@ class Inventory(unittest.TestCase):
 
     def test_a_planned_head_is_on_its_pins_and_marked_planned(self):
         names = {r[0]: (r[4], r[7]) for r in V86["DNOU8"][1:]}
-        self.assertEqual([names[f"C4-OU2-{p}"][0] for p in (4, 5, 6)], ["Head 2R R", "Head 2R Y", "Head 2R G"])
-        self.assertIn(WI.PLANNED, names["C4-OU2-4"][1])
-        self.assertIn("IH433", names["C4-OU2-4"][1])
+        self.assertEqual([names[f"C4-OU3-{p}"][0] for p in (4, 5, 6)], ["Head 2L B R", "Head 2L B Y", "Head 2L B G"])
+        self.assertIn(WI.PLANNED, names["C4-OU3-4"][1])
+        self.assertIn("IH439", names["C4-OU3-4"][1])
 
-    def test_a_planned_head_lamp_on_a_turnout_board_is_12v_with_a_resistor(self):
+    def test_the_pins_masts_2r_and_6r_held_are_free(self):
+        # Masts 2R and 6R are gone (ADR-024, Brick Plane): their planned pins on C4 OU2 and C13 OU1 and OU2 are free
         rows = {r[0]: r for r in V86["DNOU8"][1:]}
-        self.assertEqual(rows["C13-OU2-7"][4], "Head 6R B Y")
+        for pin in ("C4-OU2-4", "C4-OU2-5", "C4-OU2-6", "C13-OU1-4", "C13-OU1-7", "C13-OU2-7", "C13-OU2-8"):
+            self.assertIsNone(rows[pin][4], pin)
         self.assertEqual(rows["C13-OU2-7"][6], "12V")
-        self.assertIn("dropping resistor", rows["C13-OU2-7"][7])
-        self.assertEqual(rows["C13-OU1-7"][6], "5V")
         c13 = dict(zip(V86["Nodes"][0], next(r for r in V86["Nodes"] if r[0] == "C13")))
-        self.assertEqual((c13["12V Used"], c13["12V Free"]), (8, 0))   # three motors and two 6R lamps on OU2
-        self.assertFalse(any(r[4] and r[4].startswith("Head 6R") for r in V86["DNOU8"][1:] if r[0].startswith("C4-")))
+        self.assertEqual((c13["12V Used"], c13["12V Free"]), (6, 2))   # three motors on OU2
+        self.assertFalse(any(r[4] and r[4].startswith(("Head 2R", "Head 6R")) for r in V86["DNOU8"][1:]))
 
     def test_add_planned_skips_a_wired_head_and_lists_a_not_placed_one(self):
         nodes = WI.gather([], WI.read_node_rows())

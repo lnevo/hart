@@ -65,7 +65,7 @@ class Committed(RepoReadOnly, unittest.TestCase):
 
     def test_the_levels_and_counts(self):
         rows = level_masts.read()
-        self.assertEqual({lv: sum(r["level"] == lv for r in rows) for lv in level_masts.LEVELS}, {1: 30, 2: 27, 3: 41})
+        self.assertEqual({lv: sum(r["level"] == lv for r in rows) for lv in level_masts.LEVELS}, {1: 28, 2: 27, 3: 41})
         # staging's are placed from plan facts of its own; main and upper's by build_signals.py from the plan graph
         self.assertEqual({r["level"] for r in rows if level_masts.placed(r)}, {1})
 
@@ -266,7 +266,7 @@ class Reader(unittest.TestCase):
         p = self.write(self.committed())
         rows = level_masts.read(p, levels=(2, 3))
         self.assertEqual({r["level"] for r in rows}, {2, 3})
-        self.assertTrue(all(isinstance(r["line"], int) and r["line"] > 31 for r in rows))
+        self.assertTrue(all(isinstance(r["line"], int) and r["line"] > 29 for r in rows))
         with self.assertRaisesRegex(railroad.FactsError, r"levels \[4\] are not"):
             level_masts.read(p, levels=(4,))
 
@@ -282,7 +282,7 @@ class Reader(unittest.TestCase):
 
     def test_a_name_twice_on_any_level(self):
         lines = self.committed().splitlines(keepends=True)
-        self.fails("".join(lines + [lines[1]]), "line 100: mast Bumper EH-1 is on line 2 already")
+        self.fails("".join(lines + [lines[1]]), "line 98: mast Bumper EH-1 is on line 2 already")
 
     def test_some_plan_facts_but_not_all(self):
         self.fails(self.committed().replace(",Main West,586.7,0.0,e16,TOL34067", ",Main West,,0.0,e16,TOL34067", 1),

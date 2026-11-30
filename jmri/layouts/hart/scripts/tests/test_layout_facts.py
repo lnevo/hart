@@ -30,12 +30,13 @@ class LoaderTest(unittest.TestCase):
             else:
                 shutil.copy(facts.DATA / name, self.data / name)
 
-    def move_plane(self, level: str) -> None:
-        """Give station Plane `level` and drop interlocking Plane, which may share the name only on its own level."""
-        text = (self.data / STATIONS).read_text().replace("1,Plane,5,", f"{level},Plane,5,")
+    def move_princess(self, level: str) -> None:
+        """Give station Princess `level` and drop interlocking Princess, which may share the name only on its own
+        level."""
+        text = (self.data / STATIONS).read_text().replace("1,Princess,", f"{level},Princess,")
         (self.data / STATIONS).write_text(text)
         cps = self.data / INTERLOCKINGS
-        cps.write_text("".join(x for x in cps.read_text().splitlines(True) if not x.startswith("cp:plane,")))
+        cps.write_text("".join(x for x in cps.read_text().splitlines(True) if not x.startswith("cp:princess,")))
 
     def append(self, name: str, line: str) -> None:
         with (self.data / name).open("a", encoding="utf-8") as fh:
@@ -83,21 +84,21 @@ class LoaderTest(unittest.TestCase):
     def test_a_line_block_takes_its_places_level_only_when_every_place_has_one(self) -> None:
         def row(cp):
             return dict(layer="block", user_name="Track X", role="track", cp=cp)
-        self.assertEqual(facts.staging_levels(rows=[row("Brick;West Yard")]), {("block", "Track X"): "1"})
+        self.assertEqual(facts.staging_levels(rows=[row("Brick Plane;West Yard")]), {("block", "Track X"): "1"})
         self.assertEqual(facts.staging_levels(rows=[row("Brick;Nowhere")]), {})       # a place with no level
         self.assertEqual(facts.staging_levels(rows=[row("Princess;CP 127")]), {})     # places on two levels
         self.assertEqual(facts.staging_levels(rows=[row("")]), {})
 
     def test_a_control_point_without_a_level_is_refused(self) -> None:
-        self.move_plane("")
-        with self.assertRaisesRegex(ValueError, r"stations.csv line 4 \(Plane\): level is a whole number, not ''"):
+        self.move_princess("")
+        with self.assertRaisesRegex(ValueError, r"stations.csv line 8 \(Princess\): level is a whole number, not ''"):
             facts.cp_levels(self.data)
 
     def test_a_mast_follows_its_control_point_to_a_new_level(self) -> None:
-        self.move_plane("2")
+        self.move_princess("2")
         levels = facts.staging_levels(self.data)
-        self.assertEqual(levels[("mast", "Mast 6LA")], "2")
-        self.assertEqual(levels[("turnout", "Switch 5")], "1")       # switches.csv still says 1
+        self.assertEqual(levels[("mast", "Mast 38LA")], "2")
+        self.assertEqual(levels[("turnout", "Switch 37")], "1")      # switches.csv still says 1
 
     def test_every_staging_switch_has_the_owners_hand(self) -> None:
         switches = facts.load_switches()

@@ -40,12 +40,10 @@ from repo_read_only import RepoReadOnly  # noqa: E402
 # (mast without "Mast ", kind, heads, switch, facing, protects, dir) of the visible masts; heads 2 means Top and Bottom
 STAGING_VISIBLE = (
     ("2L", "two-searchlight", 2, "1", "Track Main West", "OS Switch 1", "west"),
-    ("2R", "one-searchlight", 1, "1", "Track Brick-Plane", "OS Switch 1", "east"),
     ("4RA", "one-low", 1, "3", "Track W-1", "OS Switch 3", "east"),
     ("4RB", "one-low", 1, "3", "Track W-2", "OS Switch 3", "east"),
     ("6LA", "one-searchlight", 1, "5", "Track Scale", "OS Switch 5", "west"),
     ("6LB", "one-searchlight", 1, "5", "Track East Ext", "OS Switch 5", "west"),
-    ("6R", "two-searchlight", 2, "5", "Track Brick-Plane", "OS Switch 5", "east"),
     ("8LA", "two-low", 2, "7", "Track Barn", "OS Switch 7", "west"),
     ("8LB", "one-searchlight", 1, "7", "Track Main East", "OS Switch 7b", "west"),
     ("8RA", "one-searchlight", 1, "7", "Track Scale", "OS Switch 7", "east"),

@@ -192,21 +192,21 @@ class Labels(unittest.TestCase):
         ld.check_station_labels(places, master)                               # the drawings today
         with tempfile.TemporaryDirectory() as tmp:
             svg = Path(tmp) / "P9.svg"
-            svg.write_text('<svg><text x="1">Plane</text></svg>')
+            svg.write_text('<svg><text x="1">Brick Plane</text></svg>')
             with self.assertRaises(ld.LayoutDocsError):                              # a typed name, untagged
                 ld.check_station_labels(places, master, [svg])
-            svg.write_text('<svg><text x="1" data-station="switch:5">Plane</text><text>siding</text></svg>')
+            svg.write_text('<svg><text x="1" data-station="switch:5">Brick Plane</text><text>siding</text></svg>')
             ld.check_station_labels(places, master, [svg])
             svg.write_text('<svg><text data-station="switch:5">Barn</text></svg>')
             with self.assertRaises(ld.LayoutDocsError):                              # the wrong station for the switch
                 ld.check_station_labels(places, master, [svg])
-            svg.write_text('<svg><text data-station="switch:5"><tspan x="1">Plane</tspan></text></svg>')
+            svg.write_text('<svg><text data-station="switch:5"><tspan x="1">Brick Plane</tspan></text></svg>')
             ld.check_station_labels(places, master, [svg])                   # Inkscape puts the text in a tspan
             svg.write_text('<svg><text data-station="switch:5"><tspan x="1">Barn</tspan></text></svg>')
             with self.assertRaises(ld.LayoutDocsError):
                 ld.check_station_labels(places, master, [svg])
-            for typed in ('<text>PLANE</text>', '<text><tspan>Plane</tspan><tspan>West</tspan></text>',
-                          '<text data-station="switch:5">Plane</text><text>plane</text>'):
+            for typed in ('<text>BRICK PLANE</text>', '<text><tspan>Brick Plane</tspan><tspan>West</tspan></text>',
+                          '<text data-station="switch:5">Brick Plane</text><text>brick plane</text>'):
                 svg.write_text(f'<svg>{typed}</svg>')
                 with self.assertRaises(ld.LayoutDocsError, msg=typed):               # untagged, in any case
                     ld.check_station_labels(places, master, [svg])
@@ -316,7 +316,7 @@ class RenameReachesThePage(unittest.TestCase):
 
 class StationRenameReachesThePage(unittest.TestCase):
     """A copy of the stations file with two stations renamed, as the owner would; nothing else changes."""
-    RENAMES = {"Plane": "Renamed Plane", "South Yard": "Renamed South Yard"}
+    RENAMES = {"Brick Plane": "Renamed Brick Plane", "South Yard": "Renamed South Yard"}
 
     @classmethod
     def setUpClass(cls):
@@ -342,7 +342,7 @@ class StationRenameReachesThePage(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_the_renamed_stations_are_on_the_page(self):
-        self.assertRegex(self.page, r"<td>[^<]*, at Renamed Plane</td>")                     # the passing siding
+        self.assertRegex(self.page, r"<td>[^<]*, at Renamed Brick Plane</td>")                     # the passing siding
         self.assertIn("<td>Renamed South Yard ", self.page)                                   # the yard tracks
 
     def test_a_renamed_station_stops_on_a_drawing_label(self):
@@ -352,16 +352,16 @@ class StationRenameReachesThePage(unittest.TestCase):
             plans = []
             for svg in ld.PLANS:
                 copy = Path(tmp) / svg.name
-                copy.write_text(svg.read_text().replace("</svg>", label.format("Plane") + "</svg>"))
+                copy.write_text(svg.read_text().replace("</svg>", label.format("Brick Plane") + "</svg>"))
                 plans.append(copy)
             ld.outputs(drawings=plans)                                       # the live names: it builds
-            with self.assertRaisesRegex(ld.LayoutDocsError, "Renamed Plane"):
+            with self.assertRaisesRegex(ld.LayoutDocsError, "Renamed Brick Plane"):
                 ld.outputs(stations=self.copy, drawings=plans)
-            plans[0].write_text(plans[0].read_text().replace(label.format("Plane"), label.format("Renamed Plane")))
-            with self.assertRaisesRegex(ld.LayoutDocsError, "Renamed Plane"):         # one drawing still has the old name
+            plans[0].write_text(plans[0].read_text().replace(label.format("Brick Plane"), label.format("Renamed Brick Plane")))
+            with self.assertRaisesRegex(ld.LayoutDocsError, "Renamed Brick Plane"):         # one drawing still has the old name
                 ld.outputs(stations=self.copy, drawings=plans)
             for p in plans:
-                p.write_text(p.read_text().replace(label.format("Plane"), label.format("Renamed Plane")))
+                p.write_text(p.read_text().replace(label.format("Brick Plane"), label.format("Renamed Brick Plane")))
             self.assertEqual(ld.outputs(stations=self.copy, drawings=plans)[ld.PAGE], self.page)
 
     def test_nothing_else_changes(self):

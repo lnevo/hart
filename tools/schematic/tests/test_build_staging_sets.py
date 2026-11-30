@@ -52,7 +52,7 @@ class RealFiles(unittest.TestCase):
         for kind in KINDS:
             shutil.copyfile(S.layer_files.path(kind, S.pd.DATA), S.layer_files.path(kind, tmp))
         over = S.layer_files.read("plan_generated", "staging", tmp)
-        over["control_points"]["Brick"]["switches"] = ["1"]
+        over["control_points"]["Brick Plane"]["switches"] = ["1"]
         S.layer_files.write_generated({"staging": over}, tmp)
         err = io.StringIO()
         with mock.patch.object(S.pd, "DATA", tmp), contextlib.redirect_stderr(err):

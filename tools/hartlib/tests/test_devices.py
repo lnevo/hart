@@ -140,7 +140,7 @@ class TheMasterAgainstTables(unittest.TestCase):
 
     def test_mast_comments_name_the_protected_switch(self):
         masts = {r.user_name: r for r in self.rows if r.layer == "mast" and r.level == 1}
-        self.assertEqual(masts["Mast 2L"].jmri_comment, "Brick | Switch 1")
+        self.assertEqual(masts["Mast 2L"].jmri_comment, "Brick Plane | Switch 1")
         self.assertEqual(masts["Mast 67"].jmri_comment, "Princess")
 
 
@@ -772,9 +772,9 @@ class TheStagingFacts(unittest.TestCase):
         plus a station whose tracks name it, in stations.csv's order; its sensor has its block's."""
         cp = lambda layer, name, level="1": self.rows[(level, layer, name)]["cp"]  # noqa: E731
         self.assertEqual(cp("block", "Track Main East"), "Barn;East End")
-        self.assertEqual(cp("block", "Track Main West"), "Brick;East End")
-        self.assertEqual(cp("block", "Track East Ext"), "Plane;Barn")
-        self.assertEqual(cp("block", "Track W-1"), "Brick;West Yard")             # West Yard lists W-1 too
+        self.assertEqual(cp("block", "Track Main West"), "Brick Plane;East End")
+        self.assertEqual(cp("block", "Track East Ext"), "Brick Plane;Barn")
+        self.assertEqual(cp("block", "Track W-1"), "Brick Plane;West Yard")            # West Yard lists W-1 too
         self.assertEqual(cp("occupancy", "BS EH-1"), "Barn;Engine House")         # was empty
         # one block across the levels: each row lists its own level's place first
         self.assertEqual(cp("block", "Track Helix Inner"), "Princess;CP 127")

@@ -34,9 +34,9 @@ from repo_read_only import RepoReadOnly  # noqa: E402
 DEVICES = bdm.OUT
 
 STAGING_BLOCKS = (
-    ('OS Switch 1', 'os', 'Brick', 'OS Switch 1'),
-    ('OS Switch 3', 'os', 'Brick', 'OS Switch 3'),
-    ('OS Switch 5', 'os', 'Plane', 'OS Switch 5'),
+    ('OS Switch 1', 'os', 'Brick Plane', 'OS Switch 1'),
+    ('OS Switch 3', 'os', 'Brick Plane', 'OS Switch 3'),
+    ('OS Switch 5', 'os', 'Brick Plane', 'OS Switch 5'),
     ('OS Switch 7', 'os', 'Barn', 'OS 7 A-13C'),
     ('OS Switch 7b', 'xover_corner', 'Barn', 'OS 7 A-5B'),
     ('OS Switch 9', 'os', 'Engine House', 'OS Switch 9'),
@@ -58,26 +58,26 @@ STAGING_BLOCKS = (
     ('OS Switch 37', 'os', 'Princess', 'OS Switch 37'),
     ('OS Switch 39', 'os', 'Princess', 'OS Switch 39, Track 35A-39A 2/2'),
     ('Track Barn', 'track', 'Barn;Engine House', 'Track 7A-13C'),
-    ('Track Brick-Plane', 'track', 'Brick;Plane', 'Track 1C-5A #1, Track 1C-5A #2'),
+    ('Track Brick-Plane', 'track', 'Brick Plane', 'Track 1C-5A #1, Track 1C-5A #2'),
     ('Track EH-1', 'track', 'Barn;Engine House', 'Track 11B-end'),
     ('Track EH-2', 'track', 'Barn;Engine House', 'Track 9B-end'),
     ('Track EH-3', 'track', 'Barn;Engine House', 'Track 9C-end'),
-    ('Track East Ext', 'track', 'Plane;Barn', 'Track 5B-7A'),
+    ('Track East Ext', 'track', 'Brick Plane;Barn', 'Track 5B-7A'),
     ('Track East Lead', 'track', 'East End;Princess', 'Track 33A-35A'),
     ('Track Helix Inner', 'helix', 'Princess;CP 127', 'Track 37B-helix'),
     ('Track Helix Outer', 'helix', 'Princess;CP 127', 'Track 39B-helix'),
     ('Track K-1', 'track', 'Princess', 'Track 37C-39C #2'),
     ('Track K-2', 'track', 'Princess', 'Track 37C-39C #1'),
     ('Track Main East', 'track', 'Barn;East End', 'Track 7B-33C'),
-    ('Track Main West', 'track', 'Brick;East End', 'Track 1A-23A'),
+    ('Track Main West', 'track', 'Brick Plane;East End', 'Track 1A-23A'),
     ('Track S-1', 'track', 'South Yard;East End', 'Track 17C-29C'),
     ('Track S-2', 'track', 'South Yard;East End', 'Track 19C-27C'),
     ('Track S-3', 'track', 'South Yard;East End', 'Track 21C-25C'),
     ('Track S-4', 'track', 'South Yard;East End', 'Track 21B-25B'),
     ('Track S-R', 'track', 'South Yard;East End', 'Track 15B-23B'),
-    ('Track Scale', 'track', 'Plane;Barn', 'Track 5C-7B'),
-    ('Track W-1', 'track', 'Brick;West Yard', 'Track 3B-end'),
-    ('Track W-2', 'track', 'Brick;West Yard', 'Track 3C-end'),
+    ('Track Scale', 'track', 'Brick Plane;Barn', 'Track 5C-7B'),
+    ('Track W-1', 'track', 'Brick Plane;West Yard', 'Track 3B-end'),
+    ('Track W-2', 'track', 'Brick Plane;West Yard', 'Track 3C-end'),
     ('Track West Ext', 'track', 'East End;Princess', 'Track 23B-35B'),
 )
 # (name, part_of, trial_name) of staging's parts: pieces of track inside another block
@@ -372,7 +372,7 @@ STAGING_LAYER = {
 # above, on every level), joined by commas, one row a line, in file order. Main and upper's block rows carry
 # their jmri_name and layout_block from block_numbering.csv, assignment virtual; staging's two spare detectors have
 # detector none
-DIGESTS = {"1": (90, '13524895795db40f896526a17529683fecfc34cceabffe91310db5d52087c72c'), "2": (78, 'dff58043ad8137ce107f4a635aa9a2742e0bb5af1ef12098f5093460443b8dd7'), "3": (128, '2d2a26eec2ad6b35982afb051a970242c9d7d89060aaf939f3c90017c28c7710')}
+DIGESTS = {"1": (90, '9a1fdbb3a14910c601a7de822fc0ea93e6e36654aadf31bf3573ebef0e0ffd1d'), "2": (78, 'dff58043ad8137ce107f4a635aa9a2742e0bb5af1ef12098f5093460443b8dd7'), "3": (128, '2d2a26eec2ad6b35982afb051a970242c9d7d89060aaf939f3c90017c28c7710')}
 # cats_discipline: the owner's CATS cell on 45 staging blocks; the pins hold what the builders make
 SKIP = {level: ("written_by", "trial_name", "part_of", "jmri_bean", "id", "start", "bean_comment", "cats_discipline")
         for level in "123"}

@@ -39,17 +39,18 @@ class TheRepo(Files):
     def test_the_desk_areas_are_todays(self):
         areas = rf.read_desk_areas(STATIONS)
         self.assertEqual([(a.name, a.code, a.switches) for a in areas], [
-            ("Brick", "BK", ("1", "3")), ("Plane", "PL", ("5",)), ("Barn", "BN", ("7",)),
+            ("Brick Plane", "BK", ("1", "5", "3")), ("Barn", "BN", ("7",)),
             ("South Yard", "SY", ("15", "17", "19", "21")),
             ("East End", "EE", ("25", "27", "29", "31", "23", "33")), ("Princess", "PR", ("35", "37", "39")),
             ("Engine House", "EH", ("9", "11", "13"))])
-        self.assertEqual(areas[0].stations, ("Brick", "West Yard"))
+        self.assertEqual(areas[0].stations, ("Brick Plane", "West Yard"))
         self.assertEqual({a.level for a in areas}, {1})
 
-    def test_the_desk_plates_are_the_hand_built_desks_five(self):
-        # owner, 2026-11-21: the control point plates the hand-built CATS desk had, now from stations.csv
+    def test_the_desk_plates_are_the_hand_built_desks_less_plane(self):
+        # owner, 2026-11-21: the control point plates the hand-built CATS desk had, now from stations.csv; Brick and
+        # Plane are one, Brick Plane (ADR-024)
         self.assertEqual([s.name for s in rf.read_stations(STATIONS) if s.desk_plate],
-                         ["Brick", "Plane", "Barn", "East End", "Princess"])
+                         ["Brick Plane", "Barn", "East End", "Princess"])
 
     def test_desk_plate_is_yes_or_empty(self):
         path = self.dir() / "stations.csv"
