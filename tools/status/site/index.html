@@ -167,7 +167,7 @@ function milestones(C,N){
   if(C){
     C.categories.forEach(c=>c.scores.forEach((s,i)=>{const p=c.scores[i-1];MS.push({d:s.date,a:'rail',t:c.title+' report card',p:s.label+(p&&s.value<p.value?` (down from ${graded(c,p.value)})`:''),sc:graded(c,s.value),h:CARD(c),i})}));
     (C.unscored||[]).forEach(u=>MS.push({d:u.date,a:'rail',t:u.title,p:u.text,h:u.link||Portal.page('work')}));
-    (C.dashboards||[]).forEach(x=>MS.push({d:x.start,a:'rail',t:x.title,p:x.summary,h:x.link}));
+    (C.dashboards||[]).forEach(x=>MS.push({d:x.start,a:'rail',t:x.title,p:x.summary,h:x.kind==='build'?x.link:`${Portal.page('work')}project.html?id=${encodeURIComponent(x.id)}&h=1`}));
   }
   if(N) N.milestones.forEach(m=>MS.push({d:m.date,a:'net',t:m.title,p:m.text,h:Portal.page('net')+'#milestones'}));
   drawMs();

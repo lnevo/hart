@@ -117,12 +117,22 @@
         g += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${pad.l - 5}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
       });
       g += `<text x="${pad.l - 5}" y="${pad.t - 4}" text-anchor="end" class="unit">${esc(opts.unit)}</text>`;
-      const dayStep = Math.max(1, Math.ceil(span / 864e5 / (W / 70)));
-      for (let d = new Date(opts.x0), i = 0; d.getTime() <= opts.x1; d.setDate(d.getDate() + 1)) {
-        d.setHours(0, 0, 0, 0); const t = d.getTime(); if (t < opts.x0) continue;
-        const x = pad.l + (t - opts.x0) / span * (W - pad.l - pad.r);
-        g += `<line class="grid" x1="${x}" x2="${x}" y1="${pad.t}" y2="${H - pad.b}" stroke-dasharray="2 4"/>`;
-        if (i++ % dayStep === 0) g += `<text x="${x}" y="${H - 6}" text-anchor="middle">${MON[d.getMonth()]} ${d.getDate()}</text>`;
+      const xAt = t => pad.l + (t - opts.x0) / span * (W - pad.l - pad.r);
+      if (span <= 2 * 864e5) {  // a short span (a project page): hour ticks, every 1 to 12 hours to fit
+        const hs = [1, 2, 3, 6, 12].find(h => span / (h * 3600e3) <= W / 70) || 12;
+        const d = new Date(opts.x0); d.setMinutes(0, 0, 0);
+        for (; d.getTime() <= opts.x1; d.setHours(d.getHours() + 1)) {
+          const t = d.getTime(); if (t < opts.x0 || d.getHours() % hs) continue;
+          g += `<line class="grid" x1="${xAt(t)}" x2="${xAt(t)}" y1="${pad.t}" y2="${H - pad.b}" stroke-dasharray="2 4"/>`;
+          g += `<text x="${xAt(t)}" y="${H - 6}" text-anchor="middle">${String(d.getHours()).padStart(2, '0')}:00</text>`;
+        }
+      } else {
+        const dayStep = Math.max(1, Math.ceil(span / 864e5 / (W / 70)));
+        for (let d = new Date(opts.x0), i = 0; d.getTime() <= opts.x1; d.setDate(d.getDate() + 1)) {
+          d.setHours(0, 0, 0, 0); const t = d.getTime(); if (t < opts.x0) continue;
+          g += `<line class="grid" x1="${xAt(t)}" x2="${xAt(t)}" y1="${pad.t}" y2="${H - pad.b}" stroke-dasharray="2 4"/>`;
+          if (i++ % dayStep === 0) g += `<text x="${xAt(t)}" y="${H - 6}" text-anchor="middle">${MON[d.getMonth()]} ${d.getDate()}</text>`;
+        }
       }
       const slot = (W - pad.l - pad.r) / (span / 3600e3), bw = Math.max(1.5, slot - 1);
       if (opts.kind === 'bars') {

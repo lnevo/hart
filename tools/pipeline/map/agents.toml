@@ -386,3 +386,14 @@ desc = "Builds the status portal folder (ADR-040 amendment of 2026-11-30): the p
 links = [
   { to = "www/scripts/deploy_hartrailroad.sh", label = "--portal" },
 ]
+
+[[node]]
+id = "tools/status/history.py"
+label = "status history.py"
+kind = "generator"
+status = "live"
+path = "tools/status/history.py"
+desc = "The earlier claude.ai wave dashboards as status portal projects: reads their saved copies (~/.cache/hart/rc/dumps) and scores.json's dashboards; writes data/history.json in the portal build."
+links = [
+  { to = "tools/status/build.py", label = "data/history.json" },
+]

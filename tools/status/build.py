@@ -6,6 +6,7 @@
   OUT/data/cards.json                    docs/report-cards/scores.json on origin/main, with the letter-grade cutoffs
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
   OUT/data/shelf.json                    tools/status/shelf.json
+  OUT/data/history.json                  tools/status/history.py: the earlier claude.ai wave dashboards, from their saved copies
 
 The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
 origin/main is fetched at most every FETCH_EVERY; a failed fetch builds from the last one.
@@ -29,6 +30,7 @@ from typing import Any, Optional
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools" / "status"))
 sys.path.insert(0, str(REPO / "tools" / "agent"))
+import history  # noqa: E402
 import report_cards_page  # noqa: E402
 import work  # noqa: E402
 
@@ -94,9 +96,11 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     built = work.events.now().isoformat(timespec="seconds")
     work.main([str(data / "work.json")] + ([] if sample else ["--no-sample"]))
     try:
-        write(data / "cards.json", cards(read(SCORES, from_checkout), built))
+        scores = read(SCORES, from_checkout)
+        write(data / "cards.json", cards(scores, built))
+        write(data / "history.json", history.build(json.loads(scores)))
     except (subprocess.SubprocessError, OSError, ValueError) as e:
-        warnings.append(f"cards.json not built: {e}")
+        warnings.append(f"cards.json or history.json not built: {e}")
     try:
         write(data / "shelf.json", json.loads(read(SHELF, from_checkout)))
     except (subprocess.SubprocessError, OSError, ValueError) as e:
