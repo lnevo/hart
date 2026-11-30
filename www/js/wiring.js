@@ -6,7 +6,7 @@
 // the listeners. Tests: scripts/tests/wiring_view_test.js.
 //
 // Shareable URLs: ?tab=signals&q=6LB · ?node=C4 (opens its port map) · ?node=C4&pin=C4-OU2-7
-// Filters: ?zone=West&level=Staging&at=C4 keep each tab to the nodes of a zone, a level or one node.
+// Filters: ?zone=West,North&level=Main&at=C4,C13 keep each tab to the nodes of the chosen zones, levels and nodes.
 (function () {
   var TABS = [
     { id: "nodes", label: "Nodes" },
@@ -120,12 +120,16 @@
     return { zones: zones.sort(), levels: levels };
   }
 
-  // Does node id nid pass the filters f ({zone, level, at}; an empty one passes all)?
+  var list = HARTWiringDropdown.list;
+
+  // Does node id nid pass the filters f ({zone, level, at} lists; empty passes all): in any chosen zone and level,
+  // and one of the chosen nodes if any.
   function nodePasses(ix, f, nid) {
-    if (!f || (!f.zone && !f.level && !f.at)) return true;
-    if (f.at && nid !== f.at) return false;
+    var zones = list(f && f.zone), levels = list(f && f.level), ats = list(f && f.at);
+    if (!zones.length && !levels.length && !ats.length) return true;
+    if (ats.length && ats.indexOf(nid) === -1) return false;
     var pl = placeOf(ix.nodeById[nid]);
-    return (!f.zone || pl.zone === f.zone) && (!f.level || pl.level === f.level);
+    return (!zones.length || zones.indexOf(pl.zone) !== -1) && (!levels.length || levels.indexOf(pl.level) !== -1);
   }
 
   // Pin i (1 to 8) of a board, or a spare stand-in when the board lists nothing there.
@@ -216,26 +220,25 @@
     };
   }
 
-  // The filter selects: zone and level from the nodes, and the nodes the zone and level leave.
+  // The filters: a multi-choice drop-down each for zone, level and node (a button opening a checkbox panel; f.open
+  // names the open one). The node drop-down offers the nodes the chosen zones and levels leave.
   function filtersHtml(ix, f) {
-    function sel(id, label, all, opts, value) {
-      return (
-        '<label class="wr-filter"><span>' + esc(label) + '</span><select id="' + id + '">' +
-        '<option value="">' + esc(all) + "</option>" +
-        opts.map(function (o) {
-          return '<option value="' + esc(o.value) + '"' + (o.value === value ? " selected" : "") + ">" + esc(o.label) + "</option>";
-        }).join("") +
-        "</select></label>"
-      );
-    }
-    var plain = (v) => ({ value: v, label: v });
-    var nodes = ix.inv.nodes.filter(function (n) { return nodePasses(ix, { zone: f.zone, level: f.level }, n.id); });
+    var group = (key, label, all, opts) => HARTWiringDropdown.html({ key: key, label: label, all: all, opts: opts, on: list(f[key]), open: f.open === key });
+    var nodes = ix.inv.nodes.filter((n) => nodePasses(ix, { zone: f.zone, level: f.level }, n.id));
+    var any = list(f.zone).length || list(f.level).length || list(f.at).length;
     return (
-      sel("wr-zone", "Zone", "All zones", ix.places.zones.map(plain), f.zone) +
-      sel("wr-level", "Level", "All levels", ix.places.levels.map(plain), f.level) +
-      sel("wr-at", "Node", "All nodes", nodes.map(function (n) { return { value: n.id, label: n.id + " · " + n.location }; }), f.at) +
-      (f.zone || f.level || f.at ? '<button type="button" class="btn btn-ghost wr-filter-clear" id="wr-clear">Clear</button>' : "")
+      group("zone", "Zones", "All zones", ix.places.zones.map((v) => ({ value: v, label: v }))) +
+      group("level", "Levels", "All levels", ix.places.levels.map((v) => ({ value: v, label: v }))) +
+      group("at", "Nodes", "All nodes", nodes.map((n) => ({ value: n.id, label: n.id + " · " + n.location }))) +
+      (any ? '<button type="button" class="btn btn-ghost wr-filter-clear" id="wr-clear">Clear</button>' : "")
     );
+  }
+
+  // The URL's zones, levels and nodes kept to ones the inventory has (a node also to the zones and levels chosen).
+  function knownFilters(ix, f) {
+    var keep = (v, all) => list(v).filter((x) => all.indexOf(x) !== -1);
+    var zone = keep(f.zone, ix.places.zones), level = keep(f.level, ix.places.levels);
+    return { zone: zone, level: level, at: keep(f.at, Object.keys(ix.nodeById)).filter((n) => nodePasses(ix, { zone: zone, level: level }, n)) };
   }
 
   // —— Shared bits ——
@@ -564,9 +567,10 @@
       q: params.get("q") || "",
       node: params.get("node") || "",
       pin: params.get("pin") || "",
-      zone: params.get("zone") || "",
-      level: params.get("level") || "",
-      at: params.get("at") || "",
+      zone: list(params.getAll("zone").join(",")),
+      level: list(params.getAll("level").join(",")),
+      at: list(params.getAll("at").join(",")),
+      open: "",
     };
     if (params.get("signal")) {
       state.tab = "signals";
@@ -580,7 +584,7 @@
     if (state.tab !== "nodes") p.set("tab", state.tab);
     if (state.q) p.set("q", state.q);
     ["zone", "level", "at"].forEach(function (k) {
-      if (state[k]) p.set(k, state[k]);
+      if (list(state[k]).length) p.set(k, list(state[k]).join(","));
     });
     if (state.node) p.set("node", state.node);
     if (state.node && state.pin) p.set("pin", state.pin);
@@ -591,6 +595,7 @@
   // —— The page ——
   function mount(ix, els) {
     var state = stateFromUrl(location.search);
+    Object.assign(state, knownFilters(ix, state));
     els.q.value = state.q;
 
     function syncUrl() {
@@ -633,11 +638,13 @@
       sec.querySelector(".wr-detail").innerHTML = pinDetail(ix.pinByPort[port] || { port: port || "", kind: "spare" });
     }
 
+    // The filter drop-downs alone, redrawn keeping the focus and the open panel's scroll.
+    function drawFilters() {
+      HARTWiringDropdown.redraw(els.filters, function () { els.filters.innerHTML = filtersHtml(ix, state); });
+    }
+
     function render() {
-      // the selects are drawn anew, so the one in use keeps the focus
-      var focused = document.activeElement && els.filters.contains(document.activeElement) ? document.activeElement.id : "";
-      els.filters.innerHTML = filtersHtml(ix, state);
-      if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
+      drawFilters();
       var res = matchInventory(ix, state.q, state);
       els.tabs.innerHTML = tabsHtml(res, state.tab, state.q);
       els.view.innerHTML = viewHtml(state.tab, res, ix.inv.signals, state.q);
@@ -693,19 +700,21 @@
       }
     });
 
-    // A zone or level that leaves the chosen node out drops the node filter.
+    // A chip ticked or cleared; a zone or level that leaves a chosen node out drops that node.
     els.filters.addEventListener("change", function (e) {
-      var k = { "wr-zone": "zone", "wr-level": "level", "wr-at": "at" }[e.target.id];
+      var k = { "wr-zone": "zone", "wr-level": "level", "wr-at": "at" }[e.target.name];
       if (!k) return;
-      state[k] = e.target.value;
-      if (state.at && !nodePasses(ix, { zone: state.zone, level: state.level }, state.at)) state.at = "";
+      var rest = state[k].filter(function (v) { return v !== e.target.value; });
+      state[k] = e.target.checked ? rest.concat(e.target.value) : rest;
+      state.at = state.at.filter(function (n) { return nodePasses(ix, { zone: state.zone, level: state.level }, n); });
       render();
     });
     els.filters.addEventListener("click", function (e) {
       if (!e.target.closest("#wr-clear")) return;
-      state.zone = state.level = state.at = "";
+      state.zone = []; state.level = []; state.at = [];
       render();
     });
+    HARTWiringDropdown.mount(els.filters, { get: () => state.open, set: (k) => { state.open = k; }, draw: drawFilters });
 
     var timer = null;
     els.q.addEventListener("input", function () {
@@ -749,7 +758,7 @@
     },
     lib: {
       terms: terms, hit: hit, shortDevice: shortDevice, pinAt: pinAt, indexInventory: indexInventory,
-      matchInventory: matchInventory, filtersHtml: filtersHtml, nodePasses: nodePasses, groupTurnouts: groupTurnouts, viewHtml: viewHtml, tabsHtml: tabsHtml,
+      matchInventory: matchInventory, filtersHtml: filtersHtml, list: list, knownFilters: knownFilters, nodePasses: nodePasses, groupTurnouts: groupTurnouts, viewHtml: viewHtml, tabsHtml: tabsHtml,
       portMapHtml: portMapHtml, pinDetail: pinDetail, nodeQuery: nodeQuery, stateFromUrl: stateFromUrl, urlFor: urlFor,
     },
   };
