@@ -65,8 +65,8 @@ def project(dash: dict[str, Any], dumps: Path, start: datetime) -> dict[str, Any
     evs.sort(key=lambda e: e["at"])
     lanes = []
     for ln in sorted(docs(store / "lanes"), key=lambda x: (x.get("order", 0), x["_id"])):
-        prs = ln.get("pr")
-        prs = [int(p) for p in (prs if isinstance(prs, list) else [prs]) if str(p).isdigit()]
+        raw = ln.get("pr")
+        prs = [int(str(p)) for p in (raw if isinstance(raw, list) else [raw]) if str(p).isdigit()]
         lanes.append({"id": ln["_id"], "name": ln.get("lane", ""), "status": ln.get("status", "queued"),
                       "text": ln.get("stage", "") or ln.get("scope", ""), "branch": "", "prs": prs, "eta": ln.get("eta", ""),
                       "blocker": "", "started": start.isoformat(),
