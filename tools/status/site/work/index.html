@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<title>HART Work</title>
+<title>HART Projects</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
@@ -8,6 +8,19 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../shared/portal.css">
 <link rel="stylesheet" href="work.css">
+<style>
+/* The overview (owner, 2026-11-30): four tabs, Runs first; each project's detail is on its own page (project.html).
+   Runs: tiles, the last 5 runs, one row per project. Report cards. Timeline: the milestones, short. Activity: PRs,
+   deploys, events, hook blocks, host load. Each tab draws from data/work.json, history.json and cards.json. */
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
+nav.tabs a{font-family:var(--f-head);font-weight:600;font-size:1rem;text-decoration:none;color:var(--mute);padding:6px 14px;border:1px solid var(--line);border-radius:4px}
+nav.tabs a[aria-current="page"]{color:var(--fg);border-color:var(--accent)}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px 16px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.prow:first-child{border-top:0}
+.prow a.t{font-weight:600;color:var(--fg);text-decoration:none} .prow a.t:hover{text-decoration:underline}
+.prow .m{font-family:var(--f-mono);font-size:.82rem;color:var(--mute);white-space:nowrap}
+@media (max-width:620px){.prow{grid-template-columns:1fr auto}.prow .m.x{display:none}}
+</style>
 
 <div class="wrap">
   <nav class="portal" aria-label="Portal" id="portal"></nav>
@@ -15,66 +28,63 @@
   <header class="top">
     <div>
       <div class="eyebrow">lnevo/hart · built from logs, not typed</div>
-      <h1>Work and report cards</h1>
+      <h1>Projects</h1>
       <p id="fresh">Loading…</p>
     </div>
-    <nav class="jump" aria-label="Sections" id="jump"></nav>
+    <nav class="tabs" aria-label="Views">
+      <a href="#runs" data-view="runs">Projects</a><a href="#cards" data-view="cards">Report cards</a><a href="#activity" data-view="activity">Activity</a>
+    </nav>
   </header>
 
   <main>
-    <section id="now" aria-label="Now"><div class="tiles" id="tiles"></div></section>
-
-    <section class="panel" id="runs">
-      <div class="head"><h2>Runs</h2><span class="note">Every project and wave dashboard, earlier and live, on one time axis. Marks on a bar are its merges and deploys; marks on the top row are report card scores. Click a run for its page.</span></div>
-      <div class="key" id="runkey"></div>
-      <div class="tl" id="gantt"></div>
-      <div class="dcards" id="dcards"></div>
-    </section>
-
-    <section class="panel" id="milestones">
-      <div class="head"><h2>Milestones</h2><span class="note">Runs started and ended, merges and report card scores, by day; newest first.</span></div>
-      <div class="mlog" id="mlog"></div>
-      <button type="button" class="more" id="more" hidden>Show older days</button>
-    </section>
-
-    <section class="panel" id="projects">
-      <div class="head"><h2>Projects</h2><span class="note">Running first. Each bar is a lane, from its first event to its last; marks are merges, deploys and notes. Hover for the event.</span></div>
-      <div class="key" id="key"></div>
-      <div id="plist"></div>
-    </section>
-
-    <div class="grid2">
-      <section class="panel" id="prs">
-        <div class="head"><h2>Pull requests</h2><span class="note" id="prnote"></span></div>
-        <div class="tablewrap"><table id="prtable"></table></div>
+    <div class="view" id="v-runs">
+      <section aria-label="Now"><div class="tiles" id="tiles"></div></section>
+      <section class="panel">
+        <div class="head"><h2>Last 5 runs</h2><span class="note">Click one for its page.</span></div>
+        <div class="key" id="runkey"></div>
+        <div class="tl" id="gantt"></div>
       </section>
-      <section class="panel" id="deploys">
-        <div class="head"><h2>Deploys</h2><span class="note">Pi, Windows and the website; newest first.</span></div>
-        <div class="tablewrap"><table id="deptable"></table></div>
+      <section class="panel">
+        <div class="head"><h2>Host load</h2><span class="note">Last 24 hours; load is % of cores.</span></div>
+        <div class="charts" id="loadcharts"></div>
+      </section>
+      <section class="panel">
+        <div class="head"><h2>Projects</h2><span class="note">Running, then finished in the last 3 days. Open one for its timeline and updates.</span></div>
+        <div id="plist"></div>
+        <button type="button" class="more" id="pmore" hidden>All projects</button>
       </section>
     </div>
 
-    <section class="panel" id="cards">
-      <div class="head"><h2>Report cards</h2><span class="note" id="cardnote"></span></div>
-      <div class="cards" id="cardlist"></div>
-    </section>
+    <div class="view" id="v-cards" hidden>
+      <div class="cattiles" id="cattiles"></div>
+      <div id="catpanels"></div>
+      <section class="panel" id="unscored" hidden><div class="head"><h2>Scorecards without a score</h2></div><div class="ucards" id="ucards"></div></section>
+    </div>
 
-    <section class="panel" id="load">
-      <div class="head"><h2>Host load</h2><span class="note">Last 24 hours, one sample a minute (Windows every 5). Load is the 1-minute load average as a share of the machine's cores.</span></div>
-      <div class="charts" id="loadcharts"></div>
-    </section>
 
-    <div class="grid2">
-      <section class="panel" id="events">
-        <div class="head"><h2>Events</h2><span class="note">Everything the tools logged; newest first.</span></div>
+    <div class="view" id="v-activity" hidden>
+      <div class="grid2">
+        <section class="panel">
+          <div class="head"><h2>Pull requests</h2><span class="note" id="prnote"></span></div>
+          <div class="tablewrap"><table id="prtable"></table></div>
+        </section>
+        <section class="panel">
+          <div class="head"><h2>Deploys</h2><span class="note">Newest first.</span></div>
+          <div class="tablewrap"><table id="deptable"></table></div>
+          <div id="blockwrap" hidden><h3 style="margin-top:14px">Hook blocks, last 24 hours</h3><ul class="feed" id="blocklist"></ul></div>
+        </section>
+      </div>
+      <section class="panel">
+        <div class="head"><h2>Milestones</h2><span class="note">Runs ended, merges per run and day, report card scores; newest first.</span></div>
+        <div class="mlog" id="mlog"></div>
+        <button type="button" class="more" id="more" hidden>Show 5 more days</button>
+      </section>
+      <section class="panel">
+        <div class="head"><h2>Events</h2><span class="note">What the tools logged, merges aside; newest first.</span></div>
         <ul class="feed" id="feed"></ul>
-      </section>
-      <section class="panel" id="blocks">
-        <div class="head"><h2>Hook blocks</h2><span class="note">Last 24 hours: what the safety hooks stopped.</span></div>
-        <ul class="feed" id="blocklist"></ul>
+        <button type="button" class="more" id="emore" hidden>Show more</button>
       </section>
     </div>
-
   </main>
 
   <footer>Data from the HART event log (<span class="mono">tools/agent/events.py</span>), GitHub, <span class="mono">wiki/projects/</span> and <span class="mono">docs/report-cards/scores.json</span>; built every minute by <span class="mono">tools/status/</span> on the Mac. Read-only.</footer>
@@ -83,167 +93,157 @@
 <script src="../shared/portal.js"></script>
 <script src="projects.js"></script>
 <script>
-const {$,esc,short,dayLabel,hm,ms,when,f1}=Portal;
+const {$,esc,short,hm,ms,when,dayLabel}=Portal;
+const {prLink,pill,dur,exitCls,runSummary,projectLink}=Work;
 const SCHEMA=1;  // the work.json schema this page reads (tools/status/work.py)
 const REPO=Portal.REPO;
-const {prLink,pill,dur,exitCls,timeline,lanesTable}=Work;
+const RUNS_SHOWN=5, PROJECTS_SHOWN=5, RECENT_DAYS=3, FEED_SHOWN=10, MERGED_SHOWN=5;  // owner and site-reviewer, 2026-11-30
+const S={work:null,hist:null,cards:null};
+const ago=m=>m<60?`${Math.round(m)} min`:m<48*60?`${Math.round(m/60)} h`:`${Math.round(m/1440)} d`;
 
-function header(D){
-  Portal.freshness($('#fresh'),D.built,'Built');
-  if(!D.github) $('#fresh').insertAdjacentHTML('beforeend',' <b>GitHub was not read this time</b>: PR states may be behind.');
+// ---- tabs ----
+function route(){
+  const v=(location.hash.slice(1).split('-')[0])||'runs', view=['runs','cards','activity'].includes(v)?v:v==='card'?'cards':v==='timeline'?'activity':'runs';
+  document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!=='v-'+view);
+  document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.view===view?'page':'false'));
+  if(location.hash.startsWith('#card-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
+window.addEventListener('hashchange',route);
 
+// ---- Runs tab ----
 function tiles(D){
   const run=D.projects.filter(p=>p.status==='running'), lanes=run.flatMap(p=>p.lanes), blocked=lanes.filter(l=>l.status==='blocked');
-  const s=D.samples[D.samples.length-1]||{}, lastWin=[...D.samples].reverse().find(x=>x.win_load1!=null);
-  const dep=h=>{const d=D.last_deploy[h];return d?`${h} ${+d.exit===0?'ok':'exit '+d.exit} ${short(d.at.slice(0,10))} ${hm(d.at)}`:`${h}: none logged`};
-  const anyBad=Object.values(D.last_deploy).some(d=>d&&+d.exit!==0);
+  const s=D.samples[D.samples.length-1]||{}, deps=D.deploys, last=deps[0];
   const T=[
-    {k:'Projects running',v:run.length,u:`${lanes.length} lanes`,sub:blocked.length?`${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:'none blocked',cls:blocked.length?'warn':''},
+    {k:'Running',v:run.length,u:'projects',sub:`${lanes.length} lanes${blocked.length?` · ${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:''}`,cls:blocked.length?'warn':''},
     {k:'Open PRs',v:D.open_prs.length,u:'',sub:D.open_prs.slice(0,3).map(p=>'#'+p.number).join(' · ')||'none',cls:''},
     {k:'Merged today',v:D.merged_today,u:'PRs',sub:`${D.merged.length} in 14 days`,cls:''},
-    {k:'Last deploys',v:Object.values(D.last_deploy).filter(Boolean).length,u:'of 3 hosts',sub:['pi','win','website'].map(dep).join('<br>'),cls:anyBad?'bad':Object.values(D.last_deploy).some(Boolean)?'good':'',raw:true},
-    {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}${lastWin?` · Windows ${Math.round(100*lastWin.win_load1/lastWin.win_cpus)}%`:''}`,cls:''},
+    {k:'Last deploy',v:last?ago((ms(D.built)-ms(last.at))/60000):'—',u:last?'ago':'',sub:last?`${esc(last.host)} · ${+last.exit===0?'ok':'exit '+esc(last.exit)}`:'No deploys logged yet',cls:last?(+last.exit===0?'good':'bad'):''},
+    {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}`,cls:''},
   ];
   $('#tiles').innerHTML=T.map(t=>`<div class="tile ${t.cls}"><span class="eyebrow">${t.k}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${t.sub}</span></div>`).join('');
 }
-
-function projects(D){
-  const nowMs=ms(D.built);
-  $('#key').innerHTML=[['var(--blue)','running or in review'],['var(--good)','merged or done'],['var(--warn)','blocked'],['var(--bad)','failed'],['var(--mute)','queued']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')+
-    '<span>▲ merge</span><span>◆ deploy</span><span>● note or start/end</span>';
-  $('#plist').innerHTML=D.projects.map(p=>{
-    const evs=p.timeline, a=evs[0]?.at, z=p.status==='running'?D.built:(p.ended||evs[evs.length-1]?.at);
-    const page=`${REPO}/blob/main/${p.page}`;
-    const own=Work.projectLink(p);
-    return `<article class="project" id="p-${esc(p.id)}"><div class="top"><div><h3><a href="${esc(own)}">${esc(p.title)}</a> <a class="note" href="${esc(page)}"${Portal.out(page)}>wiki page</a></h3>
-      <span class="meta">${a?`${esc(when(a.slice(0,16)))} → ${p.status==='running'?'now':esc(when(z.slice(0,16)))} · ${dur((ms(z)-ms(a))/60000)}`:'no events logged'}${p.coordinator?' · Coordinator: '+esc(p.coordinator):''}${p.claims.length?' · Claimed: '+p.claims.map(esc).join('; '):''}</span></div>${pill(p.status)}</div>
-      <a href="${esc(own)}" aria-label="Open the ${esc(p.title)} page" class="tlink">${timeline(p,nowMs)}</a>${lanesTable(p)}</article>`}).join('')||'<p class="note">No projects with events in the last 14 days.</p>';
-}
-
-function prs(D){
-  $('#prnote').textContent=`${D.open_prs.length} open · ${D.merged.length} merged in 14 days`;
-  const rows=[...D.open_prs.map(p=>({...p,state:'open'})),...D.merged.slice(0,15).map(p=>({...p,state:'merged'}))];
-  $('#prtable').innerHTML='<thead><tr><th>PR</th><th>State</th><th>Title</th><th>When</th></tr></thead><tbody>'+rows.map(p=>
-    `<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}<br><span class="mute mono">${esc(p.branch)}</span></td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
-}
-
-function deploys(D){
-  $('#deptable').innerHTML=D.deploys.length?'<thead><tr><th>When</th><th>Host</th><th>Exit</th><th>Commit</th></tr></thead><tbody>'+D.deploys.map(d=>
-    `<tr><td class="mono">${esc(short(d.at.slice(0,10)))} ${esc(hm(d.at))}</td><td>${esc(d.host)}</td><td><span class="pill ${exitCls(d.exit)}">${esc(d.exit)}</span></td><td class="mono">${d.commit?`<a href="${REPO}/commit/${esc(d.commit)}"${Portal.out(REPO)}>${esc(String(d.commit).slice(0,9))}</a>`:''}</td></tr>`).join('')+'</tbody>'
-    :'<tbody><tr><td class="note">No deploys logged yet. Deploys log themselves from 2026-11-30.</td></tr></tbody>';
-}
-
-// Report cards: letter big, number beside it, a sparkline of every score. Cutoffs come with the data (cards.json `grades`).
-function cards(C){
-  const G=C.grades, letter=(v,sc)=>{const c=G.cutoffs[sc];if(!c)return '';const i=c.findIndex(x=>v>=x-1e-9);return i<0?'F':G.letters[i]};
-  const num=(c,v)=>c.scale==4?(+v).toFixed(2):v+' / '+c.scale;
-  $('#cardnote').textContent=`From docs/report-cards/scores.json · rescored at most monthly`;
-  $('#cardlist').innerHTML=C.categories.map(c=>{
-    const s=c.scores, l=s[s.length-1], p=s[s.length-2], vs=s.map(x=>x.value), lo=Math.min(...vs), hi=Math.max(...vs), W=200, H=36;
-    const X=i=>s.length<2?W/2:6+i*(W-12)/(s.length-1), Y=v=>hi===lo?H/2:H-6-(v-lo)/(hi-lo)*(H-12);
-    const d=s.map((x,i)=>`${i?'L':'M'}${X(i)},${Y(x.value)}`).join(' ');
-    return `<div class="card" id="card-${esc(c.id)}"><span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))}</small></span>
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(l.date)}"><path class="spark" d="${d}"/>${s.map((x,i)=>`<circle class="dot" cx="${X(i)}" cy="${Y(x.value)}" r="4"><title>${esc(x.date)}: ${esc(num(c,x.value))} ${esc(letter(x.value,c.scale))} · ${esc(x.label||'')}</title></circle>`).join('')}</svg>
-      <p>${p?`${l.value>p.value?'Up':l.value<p.value?'Down':'No change'} from ${esc(num(c,p.value))}`:'First score'} · ${esc(short(l.date))}${c.wiki?` · <a href="${REPO}/blob/main/${esc(c.wiki)}"${Portal.out(REPO)}>how it is measured</a>`:''}</p></div>`}).join('');
-}
-
-function load(D){
-  const S=D.samples.map(s=>({t:s.at.slice(0,19),mac:s.mac_cpus?Math.round(100*s.mac_load1/s.mac_cpus):null,win:s.win_cpus?Math.round(100*s.win_load1/s.win_cpus):null,claude:(s.sessions||0)+(s.subagents||0)}));
-  const x1=ms(D.built), x0=x1-864e5;
-  const C=[['mac','Mac load','% of cores'],['win','Windows load','% of cores'],['claude','Claude sessions and subagents','count']];
-  $('#loadcharts').innerHTML=C.map(([k,t])=>`<div><h3>${t}</h3><div class="chart" id="c-${k}"></div></div>`).join('');
-  C.forEach(([k,t,u])=>Portal.chart($(`#c-${k}`),{rows:S.filter(r=>r[k]!=null),x0,x1,unit:u,kind:'line',label:`${t}, last 24 hours`,empty:'No samples yet.',
-    series:[{key:k,color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r[k]}${u==='count'?'':'%'}</b>`}));
-}
-
-function feed(D){
-  const label=e=>e.kind==='merge'?`${e.text} (${'#'+e.pr})`:e.text||'';
-  $('#feed').innerHTML=D.events.map(e=>`<li><span class="t">${esc(short(e.at.slice(0,10)))} ${esc(hm(e.at))}</span><span class="k">${esc(e.kind)}</span><span>${e.project?`<span class="mute">${esc(e.project)}${e.lane?' '+esc(e.lane):''}</span> `:''}${esc(label(e))}</span></li>`).join('')||'<li class="note">No events yet.</li>';
-  $('#blocklist').innerHTML=D.blocks.map(b=>`<li><span class="t">${esc(short(b.at.slice(0,10)))} ${esc(hm(b.at))}</span><span class="k">${esc(b.hook)}</span><span>${esc(b.rule)}</span></li>`).join('')||'<li class="note">None in the last 24 hours.</li>';
-}
-
-
-// ---- runs and milestones: the live projects (work.json) and the earlier dashboards (history.json) together ----
-const RUN={work:null,hist:null,cards:null};
-const runEnd=(p,built)=>p.status==='running'?built:(p.ended||p.timeline[p.timeline.length-1]?.at||p.started);
-const runStart=p=>p.timeline[0]?.at||p.started;
 function allRuns(){
-  const built=RUN.work?.built||new Date().toISOString();
-  const live=(RUN.work?.projects||[]).filter(p=>p.timeline.length).map(p=>({...p,hist:false}));
-  const old=(RUN.hist?.projects||[]).filter(p=>p.started).map(p=>({...p,hist:true}));
-  return [...live,...old].map(p=>({...p,a:runStart(p),z:runEnd(p,built),href:Work.projectLink(p,p.hist)})).sort((x,y)=>x.a<y.a?-1:1);
+  const built=S.work?.built||new Date().toISOString();
+  const live=(S.work?.projects||[]).filter(p=>p.timeline.length).map(p=>({...p,hist:false}));
+  const old=(S.hist?.projects||[]).filter(p=>p.started).map(p=>({...p,hist:true}));
+  return [...live,...old].map(p=>({...p,...runSummary(p,built),href:projectLink(p,p.hist)})).sort((x,y)=>x.a<y.a?-1:1);
 }
 function gantt(){
-  const R=allRuns(); if(!R.length){$('#gantt').innerHTML='<p class="note">No runs yet.</p>';return}
-  const W=1100,rowH=30,pad={l:210,r:20,t:40,b:8};
+  const R=allRuns().slice(-RUNS_SHOWN); if(!R.length){$('#gantt').innerHTML='<p class="note">No runs yet.</p>';return}
+  const W=1100,rowH=30,pad={l:210,r:20,t:24,b:8};
   const x0=Math.floor(Math.min(...R.map(r=>ms(r.a)))/3600e3)*3600e3, x1=Math.ceil(Math.max(...R.map(r=>ms(r.z)))/3600e3)*3600e3;
   const X=t=>pad.l+(t-x0)/Math.max(1,x1-x0)*(W-pad.l-pad.r), H=pad.t+R.length*rowH+pad.b, hrs=(x1-x0)/3600e3, step=hrs>96?24:hrs>36?6:2;
   let g='';
   for(let t=x0;t<=x1;t+=3600e3){const d=new Date(t);if(d.getHours()%step)continue;const mid=d.getHours()===0;
-    g+=`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${pad.t-6}" y2="${H-pad.b}" ${mid?'':'stroke-dasharray="2 4"'}/><text class="ax" x="${X(t)}" y="12" text-anchor="middle">${mid?esc(short(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))):String(d.getHours()).padStart(2,'0')+':00'}</text>`}
-  // report card scores on the top row (a score has a date only: drawn at noon)
-  (RUN.cards?.categories||[]).forEach(c=>c.scores.forEach(s=>{const t=ms(s.date+'T12:00');if(t<x0||t>x1)return;const x=X(t);
-    g+=`<g class="hit"><title>${esc(c.title)} report card ${esc(s.date)}: ${esc(s.value)} · ${esc(s.label||'')}</title><path class="mk card" d="M${x},20 L${x+5},26 L${x},32 L${x-5},26 Z"/></g>`}));
+    g+=`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${pad.t-6}" y2="${H-pad.b}" ${mid?'':'stroke-dasharray="2 4"'}/><text class="ax" x="${X(t)}" y="12" text-anchor="middle">${mid?`${d.getDate()} ${d.toLocaleString('en-US',{month:'short'})}`:String(d.getHours()).padStart(2,'0')+':00'}</text>`}
   R.slice().reverse().forEach((r,i)=>{const y=pad.t+i*rowH,a=X(ms(r.a)),b=Math.max(X(ms(r.z)),a+5);
     const marks=r.timeline.filter(e=>e.kind==='merge'||e.kind==='deploy').map(e=>{const x=X(ms(e.at));
-      return e.kind==='merge'?`<line class="tick" x1="${x}" x2="${x}" y1="${y+7}" y2="${y+rowH-7}"><title>${esc(when(e.at.slice(0,16)))} · ${esc(e.text||'')}</title></line>`
-        :`<path class="mk deploy" d="M${x},${y+rowH/2-5} L${x+5},${y+rowH/2} L${x},${y+rowH/2+5} L${x-5},${y+rowH/2} Z"><title>${esc(when(e.at.slice(0,16)))} · ${esc(e.text||'')}</title></path>`}).join('');
-    g+=`<a href="${esc(r.href)}"><g class="hit run"><title>${esc(r.title)}: ${esc(when(r.a.slice(0,16)))} to ${r.status==='running'?'now':esc(when(r.z.slice(0,16)))} · ${dur((ms(r.z)-ms(r.a))/60000)} · ${r.lanes.length} lanes</title>
+      return e.kind==='merge'?`<line class="tick" x1="${x}" x2="${x}" y1="${y+7}" y2="${y+rowH-7}"/>`:`<path class="mk deploy" d="M${x},${y+rowH/2-5} L${x+5},${y+rowH/2} L${x},${y+rowH/2+5} L${x-5},${y+rowH/2} Z"/>`}).join('');
+    g+=`<a href="${esc(r.href)}"><g class="hit run"><title>${esc(r.title)} · ${esc(when(r.a.slice(0,16)))} to ${r.status==='running'?'now':esc(hm(r.z))} · ${dur(r.min)} · ${r.done}/${r.lanes} lanes · ${r.merges} merges${r.summary?' · '+esc(r.summary):''}</title>
       <text class="lbl" x="${pad.l-10}" y="${y+rowH/2+4}" text-anchor="end">${esc(r.title.length>28?r.title.slice(0,27)+'…':r.title)}</text>
-      <rect class="runbar${r.status==='running'?' live':''}" x="${a}" y="${y+6}" width="${b-a}" height="${rowH-12}" rx="4"/></g></a>${marks}`});
-  $('#gantt').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="When each project and dashboard ran: ${R.length} runs">${g}</svg>`;
-  $('#runkey').innerHTML='<span><i style="background:var(--blue)"></i>finished</span><span><i style="background:var(--accent)"></i>running now</span><span>│ merge</span><span>◆ deploy</span><span>◇ report card score</span>';
-  const peak=r=>r.samples.length?Math.max(...r.samples.map(s=>(s.sessions||0)+(s.subagents||0))):'—';
-  $('#dcards').innerHTML=R.slice().reverse().map(r=>`<a class="dcard" href="${esc(r.href)}"><span class="eyebrow">${esc(when(r.a.slice(0,16)))} → ${r.status==='running'?'now':esc(hm(r.z))}</span>
-    <h3>${r.status==='running'?pill('running')+' ':''}${esc(r.title)}</h3>${r.summary?`<p>${esc(r.summary)}</p>`:''}
-    <span class="nums"><b>${dur((ms(r.z)-ms(r.a))/60000)}</b> · <b>${r.lanes.length}</b> lanes · <b>${r.timeline.filter(e=>e.kind==='merge').length}</b> merges · peak <b>${peak(r)}</b> Claude</span></a>`).join('');
+      <rect class="runbar${r.status==='running'?' live':''}" x="${a}" y="${y+6}" width="${b-a}" height="${rowH-12}" rx="4"/>${marks}</g></a>`});
+  $('#gantt').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The last ${R.length} runs">${g}</svg>`;
+  $('#runkey').innerHTML='<span><i style="background:var(--blue)"></i>finished</span><span><i style="background:var(--accent)"></i>running</span><span>│ merge</span><span>◆ deploy</span>';
 }
-let showAll=false;
+let allProjects=false;
+function projects(D){
+  const recent=ms(D.built)-RECENT_DAYS*864e5;
+  const P=D.projects.map(p=>({...p,...runSummary(p,D.built)}))
+    .filter(p=>allProjects||p.status==='running'||(p.timeline.length&&ms(p.z)>=recent));
+  const shown=allProjects?P:P.slice(0,PROJECTS_SHOWN);
+  $('#plist').innerHTML=shown.map(p=>`<div class="prow"><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a>${pill(p.status)}
+    <span class="m">${p.timeline.length?dur(p.min):'—'}</span><span class="m x">${p.lanes?`${p.done}/${p.lanes} lanes`:'no lanes logged'}</span></div>`).join('')||'<p class="note">Nothing running.</p>';
+  $('#pmore').hidden=allProjects||D.projects.length<=shown.length;
+}
+$('#pmore').onclick=()=>{allProjects=true;S.work&&projects(S.work)};
+
+// ---- Report cards tab ----
+function cards(C){
+  const G=C.grades, letter=(v,sc)=>{const c=G.cutoffs[sc];if(!c)return '';const i=c.findIndex(x=>v>=x-1e-9);return i<0?'F':G.letters[i]};
+  const num=(c,v)=>c.scale==4?(+v).toFixed(2):`${v} / ${c.scale}`;
+  const spark=(c,W,H,r)=>{const s=c.scores, vs=s.map(x=>x.value), lo=Math.min(...vs), hi=Math.max(...vs);
+    const X=i=>s.length<2?W/2:r+2+i*(W-2*r-4)/(s.length-1), Y=v=>hi===lo?H/2:H-r-2-(v-lo)/(hi-lo)*(H-2*r-4);
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(s[s.length-1].date)}"><path class="spark" d="${s.map((x,i)=>`${i?'L':'M'}${X(i)},${Y(x.value)}`).join(' ')}"/>${s.map((x,i)=>`<circle class="dot" cx="${X(i)}" cy="${Y(x.value)}" r="${r}"><title>${esc(x.date)}: ${esc(letter(x.value,c.scale))} ${esc(num(c,x.value))} · ${esc(x.label||'')}</title></circle>`).join('')}</svg>`};
+  const delta=c=>{const s=c.scores,l=s[s.length-1],p=s[s.length-2];if(!p)return '<span class="d flat">first score</span>';const d=+(l.value-p.value).toFixed(3);
+    return `<span class="d ${d>0?'up':d<0?'down':'flat'}">${d>0?'+':''}${d||'no change'}${letter(p.value,c.scale)!==letter(l.value,c.scale)?' from '+esc(letter(p.value,c.scale)):''}</span>`};
+  const owed=c=>(c.notes||[]).filter(n=>/owed/i.test(n)).map(n=>`<span class="owed">${esc(n)}</span>`).join('');
+  $('#cattiles').innerHTML=C.categories.map(c=>{const l=c.scores[c.scores.length-1];return `<a class="cat" href="#card-${esc(c.id)}">
+    <span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))}</small></span>
+    ${delta(c)}${spark(c,200,34,3)}<span class="note">Scored ${esc(short(l.date))}</span>${owed(c)}</a>`}).join('');
+  $('#catpanels').innerHTML=C.categories.map(c=>{const l=c.scores[c.scores.length-1], t=c.table;
+    const isNum=i=>i&&t.rows.every(r=>typeof r[i]==='number'||r[i]==='');
+    return `<section class="panel catpanel" id="card-${esc(c.id)}"><div class="cardhead"><div><div class="eyebrow">${esc(c.what||'')}</div><h2>${esc(c.title)}</h2></div>
+      <div class="big">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))} · ${esc(short(l.date))}</small></div></div>
+      <div class="hist">${spark(c,600,70,4)}</div>
+      ${t?`<div class="tablewrap"><table><thead><tr>${t.columns.map((h,i)=>`<th${isNum(i)?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((v,i)=>`<td${typeof v==='number'?' class="num"':''}>${i?esc(v):'<b>'+esc(v)+'</b>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
+      ${(c.notes||[]).map(n=>`<p class="note">${esc(n)}</p>`).join('')}
+      <p class="note"><a href="${REPO}/blob/main/${esc(c.wiki)}"${Portal.out(REPO)}>Wiki</a>${c.link?` · <a href="${esc(c.link)}"${Portal.out(c.link)}>Full card</a>`:''}</p></section>`}).join('');
+  const un=(C.unscored||[]).filter(u=>u.link);
+  $('#unscored').hidden=!un.length;
+  $('#ucards').innerHTML=un.map(u=>`<a class="dcard" href="${esc(u.link)}"${Portal.out(u.link)}><span class="eyebrow">${esc(dayLabel(u.date))}</span><h3>${esc(u.title)}</h3><p>${esc(u.text||'')}</p></a>`).join('');
+}
+
+// ---- Timeline tab: short milestones ----
+let days=3;
 function milestones(){
   const E=[];
   allRuns().forEach(r=>{
-    E.push({t:r.a,k:'start',name:r.title,href:r.href,p:`${r.hist?'Wave dashboard':'Project'} started${r.summary?': '+r.summary:''}`});
-    if(r.status!=='running') E.push({t:r.z,k:'end',name:r.title,href:r.href,p:`Ended after ${dur((ms(r.z)-ms(r.a))/60000)}, ${r.lanes.length} lanes, ${r.timeline.filter(e=>e.kind==='merge').length} merges`});
-    r.timeline.filter(e=>e.kind==='merge').forEach(e=>E.push({t:e.at,k:'merge',name:r.title,href:r.href,p:e.text||''}));
+    if(r.status!=='running') E.push({t:r.z,k:'end',name:r.title,href:r.href,p:`${dur(r.min)} · ${r.done}/${r.lanes} lanes`});
+    else E.push({t:r.a,k:'start',name:r.title,href:r.href,p:'running'});
+    const per={}; r.timeline.filter(e=>e.kind==='merge').forEach(e=>{const d=e.at.slice(0,10);(per[d]??=[]).push(e)});
+    Object.entries(per).forEach(([d,m])=>E.push({t:m[m.length-1].at,k:'merge',name:r.title,href:r.href,p:`${m.length} merge${m.length>1?'s':''}`,tip:m.map(e=>e.text||'').join('\n')}));
   });
-  (RUN.cards?.categories||[]).forEach(c=>c.scores.forEach((s,i)=>{const prev=c.scores[i-1];
-    E.push({t:s.date,k:'card',name:`${c.title} report card`,href:'#card-'+c.id,p:`${s.value}${prev?` (was ${prev.value})`:''} · ${s.label||''}`,down:prev&&s.value<prev.value})}));
+  (S.cards?.categories||[]).forEach(c=>c.scores.forEach((s,i)=>{const prev=c.scores[i-1];
+    E.push({t:s.date,k:'card',name:`${c.title} card`,href:'#card-'+c.id,p:`${s.value}${prev?` (was ${prev.value})`:''}`,down:prev&&s.value<prev.value})}));
   const by={}; E.forEach(e=>(by[e.t.slice(0,10)]??=[]).push(e));
-  let days=Object.keys(by).sort().reverse(); const more=!showAll&&days.length>5; if(more) days=days.slice(0,5);
-  const KIND={start:'started',end:'ended',merge:'merge',card:'report card'};
-  $('#mlog').innerHTML=days.map(d=>`<div class="mday">${esc(Portal.dayLabel(d))}</div><div class="mitems">${by[d].sort((a,b)=>a.t<b.t?1:-1).map(e=>
-    `<div class="ment"><span class="t">${e.t.length>10?esc(hm(e.t)):''}</span><span class="k ${e.k}">${KIND[e.k]}</span><div><a href="${esc(e.href)}">${esc(e.name)}</a><p${e.down?' class="down"':''}>${esc(e.p)}</p></div></div>`).join('')}</div>`).join('');
-  $('#more').hidden=!more;
+  const all=Object.keys(by).sort().reverse(), D=all.slice(0,days);
+  const KIND={start:'started',end:'ended',merge:'merges',card:'score'};
+  $('#mlog').innerHTML=D.map(d=>`<div class="mday">${esc(dayLabel(d))}</div><div class="mitems">${by[d].sort((a,b)=>a.t<b.t?1:-1).map(e=>
+    `<div class="ment"${e.tip?` title="${esc(e.tip)}"`:''}><span class="t">${e.t.length>10?esc(hm(e.t)):''}</span><span class="k ${e.k}">${KIND[e.k]}</span><div><a href="${esc(e.href)}">${esc(e.name)}</a><p${e.down?' class="down"':''}>${esc(e.p)}</p></div></div>`).join('')}</div>`).join('');
+  $('#more').hidden=all.length<=days;
 }
-function drawRuns(){
-  try{gantt()}catch(e){Portal.fail($('#gantt'),'The runs',e)}
-  try{milestones()}catch(e){Portal.fail($('#mlog'),'The milestones',e)}
-}
-$('#more').onclick=()=>{showAll=true;milestones()};
+$('#more').onclick=()=>{days+=5;milestones()};
 
-const SECTIONS=[
-  {id:'now',title:'',render:tiles},
-  {id:'runs',title:'Runs',render:()=>{}},
-  {id:'milestones',title:'Milestones',render:()=>{}},
-  {id:'projects',title:'Projects',render:projects},
-  {id:'prs',title:'PRs',render:prs},
-  {id:'deploys',title:'Deploys',render:deploys},
-  {id:'load',title:'Host load',render:load},
-  {id:'events',title:'Events',render:feed},
-];
+// ---- Activity tab ----
+function load(D){
+  const R=D.samples.map(s=>({t:s.at.slice(0,19),mac:s.mac_cpus?Math.round(100*s.mac_load1/s.mac_cpus):null,win:s.win_cpus?Math.round(100*s.win_load1/s.win_cpus):null,claude:(s.sessions||0)+(s.subagents||0)}));
+  const x1=ms(D.built), x0=x1-864e5, C=[['mac','Mac','% of cores'],['win','Windows','% of cores'],['claude','Claude','count']];
+  $('#loadcharts').innerHTML=C.map(([k,t])=>`<div><h3>${t}</h3><div class="chart" id="c-${k}"></div></div>`).join('');
+  C.forEach(([k,t,u])=>Portal.chart($(`#c-${k}`),{rows:R.filter(r=>r[k]!=null),x0,x1,unit:u,kind:'line',label:`${t}, last 24 hours`,empty:'No samples yet.',
+    series:[{key:k,color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r[k]}${u==='count'?'':'%'}</b>`}));
+}
+function prs(D){
+  $('#prnote').innerHTML=`${D.open_prs.length} open · <a href="${REPO}/pulls?q=is%3Apr"${Portal.out(REPO)}>all on GitHub</a>`;
+  const rows=[...D.open_prs.map(p=>({...p,state:'open'})),...D.merged.slice(0,MERGED_SHOWN).map(p=>({...p,state:'merged'}))];
+  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
+}
+function deploys(D){
+  $('#deptable').innerHTML=D.deploys.length?'<tbody>'+D.deploys.slice(0,FEED_SHOWN).map(d=>
+    `<tr><td class="mono">${esc(short(d.at.slice(0,10)))} ${esc(hm(d.at))}</td><td>${esc(d.host)}</td><td><span class="pill ${exitCls(d.exit)}">${esc(d.exit)}</span></td><td class="mono">${d.commit?`<a href="${REPO}/commit/${esc(d.commit)}"${Portal.out(REPO)}>${esc(String(d.commit).slice(0,9))}</a>`:''}</td></tr>`).join('')+'</tbody>'
+    :'<tbody><tr><td class="note">No deploys logged yet.</td></tr></tbody>';
+  $('#blockwrap').hidden=!D.blocks.length;
+  $('#blocklist').innerHTML=D.blocks.slice(0,FEED_SHOWN).map(b=>`<li><span class="t">${esc(hm(b.at))}</span><span class="k">${esc(b.hook)}</span><span>${esc(b.rule)}</span></li>`).join('');
+}
+let feedAll=false;
+function feed(D){
+  const E=D.events.filter(e=>e.kind!=='merge'), shown=feedAll?E:E.slice(0,FEED_SHOWN);
+  $('#feed').innerHTML=shown.map(e=>`<li><span class="t">${esc(short(e.at.slice(0,10)))} ${esc(hm(e.at))}</span><span class="k">${esc(e.kind)}</span><span>${e.project?`<span class="mute">${esc(e.project)}${e.lane?' '+esc(e.lane):''}</span> `:''}${esc(e.text||'')}</span></li>`).join('')||'<li class="note">No events yet.</li>';
+  $('#emore').hidden=feedAll||E.length<=FEED_SHOWN;
+}
+$('#emore').onclick=()=>{feedAll=true;S.work&&feed(S.work)};
+
+// ---- load and draw ----
+const run=(what,f)=>{try{f()}catch(e){console.error(what,e)}};
+function drawWork(){const D=S.work; if(!D) return;
+  Portal.freshness($('#fresh'),D.built,'Built');
+  if(!D.github) $('#fresh').insertAdjacentHTML('beforeend',' <b>GitHub was not read this time</b>: PR states may be behind.');
+  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('load',()=>load(D));
+}
+function drawRuns(){run('runs',gantt); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');
-let jumped=false;
-Portal.every(async()=>{
-  const D=await Portal.data('work');
-  if(D.schema!==SCHEMA) throw new Error(`work.json is schema ${D.schema}, this page reads schema ${SCHEMA}`);
-  header(D);
-  Portal.sections(SECTIONS,D,jumped?null:$('#jump'));
-  RUN.work=D; drawRuns();
-  if(!jumped) $('#jump').insertAdjacentHTML('beforeend','<a href="#cards">Report cards</a>');
-  jumped=true;
-},e=>Portal.fail($('#tiles'),'The work data',e));
-let scrolled=false;  // the cards draw after load, so a #card-<id> link scrolls once they are there
-Portal.every(async()=>{RUN.hist=await Portal.data('history'); drawRuns();},e=>Portal.fail($('#gantt'),'The earlier dashboards',e),10);
-Portal.every(async()=>{const C=await Portal.data('cards'); RUN.cards=C; cards(C); drawRuns(); if(!scrolled&&location.hash.startsWith('#card-')){document.getElementById(location.hash.slice(1))?.scrollIntoView(); scrolled=true}},e=>Portal.fail($('#cardlist'),'The report cards',e),10);
+route();
+Portal.every(async()=>{const D=await Portal.data('work'); if(D.schema!==SCHEMA) throw new Error(`work.json is schema ${D.schema}, this page reads schema ${SCHEMA}`); S.work=D; drawWork(); drawRuns();},e=>Portal.fail($('#tiles'),'The work data',e));
+Portal.every(async()=>{S.hist=await Portal.data('history'); drawRuns();},e=>Portal.fail($('#gantt'),'The earlier runs',e),10);
+Portal.every(async()=>{const C=await Portal.data('cards'); S.cards=C; cards(C); drawRuns(); route();},e=>Portal.fail($('#cardlist'),'The report cards',e),10);
 </script>

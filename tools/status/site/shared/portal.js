@@ -45,7 +45,7 @@
 
   // ---- links between portal pages ----
   /** The portal's own pages, then the outside links. LAN-only links (the Orbi, JMRI) come from the data. */
-  const PAGES = [['home', 'Home', ''], ['work', 'Work and report cards', 'work/'], ['net', 'Network', 'net/']];
+  const PAGES = [['home', 'Home', ''], ['work', 'Projects', 'work/'], ['net', 'Network', 'net/']];
   const page = id => ROOT + (PAGES.find(p => p[0] === id) || ['', '', ''])[2];
   const SITE = 'https://www.hartrailroad.com/', REPO = 'https://github.com/lnevo/hart';
   /** target/rel for a link that leaves the page. */

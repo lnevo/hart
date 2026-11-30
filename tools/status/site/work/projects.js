@@ -10,40 +10,82 @@ const pill=s=>`<span class="pill ${STATUS[s]??''}">${esc(s)}</span>`;
 const dur=m=>m<60?`${Math.round(m)} min`:m<48*60?`${(m/60).toFixed(1)} h`:`${Math.round(m/1440)} days`;
 const exitCls=e=>e==null?'':(+e===0?'good':'bad');
 
-// One project's timeline: a row per lane (bar from its first to its last event, running lanes to now), a top row of marks.
-function timeline(p, nowMs){
-  const evs=p.timeline; if(!evs.length) return '<p class="note">No events logged yet.</p>';
-  const t0=ms(evs[0].at), t1=Math.max(p.status==='running'?nowMs:ms(evs[evs.length-1].at), t0+60e3);
-  const L=150, R=16, W=1000, RH=26, TOP=34, H=TOP+Math.max(1,p.lanes.length)*RH+26, X=t=>L+(t-t0)/(t1-t0)*(W-L-R);
+
+// The chronology (the wave dashboards' timeline, owner 2026-11-30): one dot per lane on one time axis. A filled dot
+// is done or merged, at the time it finished; a hollow dot is planned, at its ETA; the dashed line marks now.
+// Labels stack on five levels above the axis, each on a leader line; one that finds no room keeps only its dot.
+const DONE=['done','merged'];
+/** An ETA "HH:MM" as a time: the day of `ref` (now, or the run's start), the next day when over an hour before `from`. */
+function etaAt(hhmm, ref, from){
+  const m=/^(\d{1,2}):(\d{2})$/.exec(String(hhmm||'').trim()); if(!m) return null;
+  const d=new Date(ref); d.setHours(+m[1],+m[2],0,0); let t=d.getTime();
+  if(t<from-3600e3) t+=864e5;
+  return t;
+}
+/** A dot's label: the lane's short name, else its id, at most 14 characters. */
+const label=l=>{const s=String(l.short||l.id||l.name||'');return s.length>14?s.slice(0,13)+'…':s};
+function chronology(p, nowMs, want='all'){
+  const live=p.status==='running', start=ms(p.timeline[0]?.at||p.started||new Date(nowMs).toISOString());
+  const pts=p.lanes.map(l=>{
+    const done=DONE.includes(l.status);
+    const t=done?(l.updated?ms(l.updated):null):(etaAt(l.eta, live?nowMs:start, start)??(l.updated?ms(l.updated):null));
+    return t==null?null:{l,t,done,eta:!done&&!!l.eta};
+  }).filter(Boolean).filter(q=>want==='all'||(want==='done'?q.done:!q.done)).sort((a,b)=>a.t-b.t);
+  if(!pts.length) return `<p class="note">${p.lanes.length?'Nothing to show for this filter.':'No lanes yet.'}</p>`;
+  const W=1000, levels=5, lh=17, top=8, axisY=top+(levels+1)*lh+10, H=axisY+28, cw=6.6;
+  const ref=live?nowMs:null, lo=Math.min(ref??Infinity, pts[0].t)-10*60e3, hi=Math.max(ref??-Infinity, pts[pts.length-1].t)+15*60e3;
+  const X=t=>28+(t-lo)/(hi-lo)*(W-56), fmt=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
   let g='';
-  const span=t1-t0, step=[5,15,30,60,180,360,720,1440,2880].map(m=>m*60e3).find(s=>span/s<=8)||span/6;
-  for(let t=Math.ceil(t0/step)*step;t<=t1;t+=step){
-    const d=new Date(t), lab=step>=864e5?`${short(d.toISOString().slice(0,10))}`:`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
-    g+=`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${TOP-6}" y2="${H-20}" stroke-dasharray="2 4"/><text class="ax" x="${X(t)}" y="${H-6}" text-anchor="middle">${lab}</text>`;
+  const span=hi-lo, step=[15,30,60,120,180,360,720].map(m=>m*60e3).find(s=>span/s<=10)||864e5;
+  for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step){const d=new Date(t), mid=d.getHours()===0&&d.getMinutes()===0;
+    g+=`<line class="axtick" x1="${X(t)}" x2="${X(t)}" y1="${axisY}" y2="${axisY+5}"/><text class="ax" x="${X(t)}" y="${axisY+18}" text-anchor="middle">${mid?esc(short(new Date(t-new Date(t).getTimezoneOffset()*60e3).toISOString().slice(0,10))):fmt(t)}</text>`;}
+  for(let d=new Date(lo);d.getTime()<=hi;d.setDate(d.getDate()+1)){d.setHours(0,0,0,0);const t=d.getTime();if(t<=lo)continue;
+    g+=`<line class="midnight" x1="${X(t)}" x2="${X(t)}" y1="${top}" y2="${axisY+4}"><title>midnight</title></line>`;}
+  g+=`<line class="axline" x1="28" x2="${W-28}" y1="${axisY}" y2="${axisY}"/>`;
+  const used=Array.from({length:levels+1},()=>[]), free=(lv,a,b)=>used[lv].every(([u,v])=>b<u||a>v);
+  if(ref!=null){
+    g+=`<rect class="past" x="${X(lo)}" y="${axisY-3}" width="${Math.max(0,X(ref)-X(lo))}" height="3"/>`;
+    g+=`<line class="now" x1="${X(ref)}" x2="${X(ref)}" y1="${top}" y2="${axisY+4}"/>`;
+    const txt='now '+fmt(ref), nw=txt.length*cw, nx=Math.min(X(ref)+4, W-nw-2);
+    g+=`<text class="nowlbl" x="${nx}" y="${top+10}">${txt}</text>`; used[0].push([nx-2,nx+nw+2]);
   }
-  // marks: merges, deploys, notes, project start and end
-  evs.filter(e=>['merge','deploy','note','project','land'].includes(e.kind)).forEach(e=>{
-    const x=X(ms(e.at)), bad=(e.kind==='deploy'||e.kind==='land')&&e.exit!=null&&+e.exit!==0, cls=bad?'bad':e.kind;
-    const shape=e.kind==='merge'?`<path class="mk ${cls}" d="M${x},8 L${x+6},18 L${x-6},18 Z"/>`:e.kind==='deploy'?`<path class="mk ${cls}" d="M${x},6 L${x+6},13 L${x},20 L${x-6},13 Z"/>`:`<circle class="mk ${cls}" cx="${x}" cy="13" r="5"/>`;
-    g+=`<g class="hit"><title>${esc(when(e.at.slice(0,16)))} · ${esc(e.kind)}${e.lane?' · '+esc(e.lane):''}: ${esc(e.text||'')}</title><rect x="${x-9}" y="2" width="18" height="22" fill="transparent"/>${shape}</g>`;
+  pts.forEach(q=>{
+    const px=X(q.t), name=label(q.l), w=name.length*cw;
+    let lx=Math.min(px+4, W-w-2), lv=1;
+    while(lv<levels&&!free(lv,lx-3,lx+w+3)) lv++;
+    const fits=free(lv,lx-3,lx+w+3); if(fits) used[lv].push([lx-3,lx+w+3]);
+    const y=top+10+lv*lh, bad=['blocked','failed'].includes(q.l.status);
+    g+=`<g class="hit"><title>${esc(q.l.name||q.l.id)} · ${esc(q.l.status)}${q.l.prs.length?' · '+q.l.prs.map(n=>'#'+n).join(', '):''} · ${q.done?'done':q.eta?'ETA':'changed'} ${fmt(q.t)}${q.l.blocker?' · '+esc(q.l.blocker):''}</title>
+      ${fits?`<line class="lead" x1="${px}" x2="${px}" y1="${y+3}" y2="${axisY}"/><text class="clbl" x="${lx}" y="${y}">${esc(name)}</text>`:''}
+      <circle class="cdot${q.done?' done':''}${bad?' bad':''}" cx="${px}" cy="${axisY}" r="5"/></g>`;
   });
-  p.lanes.forEach((l,i)=>{
-    const y=TOP+i*RH, a=X(ms(l.started||evs[0].at)), endT=['running','review','ci','remote','blocked','queued'].includes(l.status)&&p.status==='running'?nowMs:ms(l.updated||l.started), b=Math.max(a+6,X(endT));
-    g+=`<text class="lbl" x="${L-10}" y="${y+15}" text-anchor="end">${esc((n=>n.length>18?n.slice(0,17)+'…':n)(String(l.name||l.id)))}</text>
-      <g class="hit"><title>${esc(l.id)}${l.name?' '+esc(l.name):''} · ${esc(l.status)}: ${esc(l.text)}${l.prs.length?' · PR '+l.prs.map(n=>'#'+n).join(', '):''}${l.eta?' · ETA '+esc(l.eta):''}${l.blocker?' · '+esc(l.blocker):''} (${esc(when((l.started||'').slice(0,16)))} to ${esc(when((l.updated||'').slice(0,16)))})</title>
-      <rect class="bar ${esc(l.status)}" x="${a}" y="${y+4}" width="${b-a}" height="16" rx="4"/></g>`;
-  });
-  return `<div class="tl"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.title)} timeline: ${p.lanes.length} lanes from ${esc(when(evs[0].at.slice(0,16)))}">${g}</svg></div>`;
+  const nd=pts.filter(q=>q.done).length;
+  return `<svg class="chron" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chronology from ${fmt(lo)} to ${fmt(hi)}: ${nd} lanes done, ${pts.length-nd} planned">${g}</svg>`;
+}
+/** Chips (All, Done, Planned) and the chronology in `el`; the choice is kept per page while it reloads. */
+let CHRON_WANT='all';
+function chronologyBlock(el, p, nowMs){
+  el.innerHTML=`<div class="chips" role="group" aria-label="Show on the chronology">${[['all','All'],['done','Done'],['planned','Planned']].map(([k,t])=>`<button type="button" class="chip" data-w="${k}" aria-pressed="${k===CHRON_WANT}">${t}</button>`).join('')}</div>
+    <div class="tl">${chronology(p,nowMs,CHRON_WANT)}</div><p class="note">● done · ○ ETA · ┆ now</p>`;
+  el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{CHRON_WANT=b.dataset.w;chronologyBlock(el,p,nowMs)});
 }
 
+/** A project's lanes as a table: lane (with its name), state, what it is doing (with any blocker), PRs, ETA, last change. */
 function lanesTable(p){
   if(!p.lanes.length) return '';
-  return `<details${p.status==='running'?' open':''}><summary>${p.lanes.length} lanes</summary><div class="tablewrap"><table><thead><tr><th>Lane</th><th>State</th><th>What</th><th>PRs</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${pill(l.status)}</td><td>${esc(l.text)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div></details>`;
+  return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>State</th><th>What</th><th>PRs</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
+    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${pill(l.status)}</td><td>${esc(l.text)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
+/** One project's numbers, built once for every place that shows them: start and end times, duration (min),
+    lanes and lanes done, merges. `built` is the data's build time (a running project ends now). */
+function runSummary(p, built){
+  const a=p.timeline[0]?.at||p.started||built, z=p.status==='running'?built:(p.ended||p.timeline[p.timeline.length-1]?.at||a);
+  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.lanes.length, done:p.lanes.filter(l=>DONE.includes(l.status)).length,
+    merges:p.timeline.filter(e=>e.kind==='merge').length};
+}
 
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
-window.Work={prLink,STATUS,pill,dur,exitCls,timeline,lanesTable,projectLink};
+window.Work={prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,lanesTable};
 })();

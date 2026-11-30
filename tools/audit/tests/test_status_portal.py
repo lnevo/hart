@@ -113,6 +113,13 @@ class WorkTest(unittest.TestCase):
                {"at": "2026-11-29T13:30:00-04:00", "kind": "sample", "mac_load1": 1.0, "mac_cpus": 8}]   # 12:30 here yesterday: out, though its text sorts after the cutoff
         self.assertEqual(len(work.build(evs, [], {}, [], now)["samples"]), 1)
 
+    def test_a_lane_that_moves_on_drops_its_blocker(self):
+        evs = [{"at": at("12:00"), "kind": "lane", "project": "p", "lane": "L", "status": "running", "text": "go"},
+               {"at": at("12:10"), "kind": "note", "project": "p", "lane": "L", "blocker": "waits on owner", "text": "wait"},
+               {"at": at("12:20"), "kind": "lane", "project": "p", "lane": "L", "status": "done", "text": "done"}]
+        (p,) = work.build_projects(evs, [], {}, date(2026, 11, 16))
+        self.assertEqual((p.lanes[0].status, p.lanes[0].blocker), ("done", ""))
+
     def test_project_events_set_status_only_without_a_wiki_status(self):
         evs = [{"at": at("11:59"), "kind": "project", "project": "p", "status": "running", "text": "start"},
                {"at": at("13:00"), "kind": "project", "project": "p", "status": "done", "text": "end"}]
@@ -154,6 +161,26 @@ class WorkTest(unittest.TestCase):
                          '{"at": "2026-11-30T11:00:00-05:00", "hook": "h", "rule": "b"}\n')
             got = work.hook_blocks(f, since=datetime(2026, 11, 30, tzinfo=TZ))
         self.assertEqual([b["rule"] for b in got], ["b", "a"])
+
+
+class MainCiTest(unittest.TestCase):
+    def test_last_run_median_time_and_commits_today(self):
+        runs = [{"conclusion": None, "status": "in_progress", "createdAt": "2026-11-30T19:20:00Z", "updatedAt": "2026-11-30T19:21:00Z", "headSha": "a" * 40, "url": "u1"},
+                {"conclusion": "success", "status": "completed", "createdAt": "2026-11-30T19:00:00Z", "updatedAt": "2026-11-30T19:04:00Z", "headSha": "b" * 40, "url": "u2"},
+                {"conclusion": "failure", "status": "completed", "createdAt": "2026-11-30T18:00:00Z", "updatedAt": "2026-11-30T18:10:00Z", "headSha": "c" * 40, "url": "u3"}]
+
+        def run(cmd, **kw):
+            out = json.dumps(runs) if cmd[0] == "gh" else "12\n"
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+        got = work.main_ci(run, datetime(2026, 11, 30, 15, 0, tzinfo=TZ))
+        assert got is not None
+        self.assertEqual((got["status"], got["conclusion"], got["sha"], got["median_min"], got["commits_today"]),
+                         ("in_progress", None, "a" * 12, 10.0, 12))
+
+    def test_github_down_is_none(self):
+        def run(cmd, **kw):
+            raise subprocess.CalledProcessError(1, cmd)
+        self.assertIsNone(work.main_ci(run))
 
 
 class ProjectSamplesTest(unittest.TestCase):
