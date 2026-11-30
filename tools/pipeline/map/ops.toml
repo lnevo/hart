@@ -1235,3 +1235,16 @@ links = [
   { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
   { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
 ]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/cs105_ping.py"
+label = "cs105_ping.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/cs105_ping.py"
+desc = "Jython on the Pi: one LCC Verify Node ID, reports whether the CS-105 answered; dropped each minute by the status portal build (tools/status/layout.py). Read-only."
+links = [
+  { to = "ext:cs105", label = "LCC Verify Node ID" },
+  { to = "tools/status/layout.py", label = "CS light" },
+]
+

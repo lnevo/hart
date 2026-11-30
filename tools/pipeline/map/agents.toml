@@ -397,3 +397,15 @@ desc = "The earlier claude.ai wave dashboards as status portal projects: reads t
 links = [
   { to = "tools/status/build.py", label = "data/history.json" },
 ]
+
+[[node]]
+id = "tools/status/layout.py"
+label = "status layout.py"
+kind = "generator"
+status = "live"
+path = "tools/status/layout.py"
+desc = "Status portal layout lights (Bridge, MQTT, LCOS, CS): one read-only ssh call to the Pi (systemctl, ss, the CS-105 ping through JMRI's command channel) and the LCOS lamp sensor from JMRI's JSON server; writes data/layout.json."
+links = [
+  { to = "tools/status/build.py", label = "data/layout.json" },
+]
+

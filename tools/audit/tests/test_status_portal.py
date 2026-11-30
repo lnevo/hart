@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "tools" / "agent"))
 sys.path.insert(0, str(ROOT / "tools" / "status"))
 import build  # noqa: E402
 import history  # noqa: E402
+import layout  # noqa: E402
 import events  # noqa: E402
 import work  # noqa: E402
 
@@ -214,6 +215,57 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual((p["lanes"][0]["name"], p["lanes"][0]["prs"]), ("Fix", [12]))
         self.assertTrue(p["ended"].startswith("2026-11-28T00:30"))
         self.assertEqual(len(p["samples"]), 1)
+
+
+class LayoutTest(unittest.TestCase):
+    def test_the_two_lamps_are_found_in_the_panel_lamp_list(self):
+        self.assertEqual(set(layout.sensor_names()), {"lcos"})
+
+    def test_states_map_to_on_off_unknown_and_jmri_down_is_unknown(self):
+        answers = {"M2S1567": 4, "IS:TRACK_POWER": 2}  # a second sensor checks the colon is kept in the URL
+        urls = []
+
+        def fetch(url):
+            urls.append(url)
+            return {"data": {"state": answers[url.rsplit("/", 1)[1]]}}
+        names = {"lcos": "M2S1567", "power": "IS:TRACK_POWER"}
+        self.assertEqual(layout.lamps("pi.invalid", names, fetch), {"lcos": "off", "power": "on"})
+        self.assertTrue(urls[1].endswith("/json/sensor/IS:TRACK_POWER"))
+
+        def down(url):
+            raise OSError("no route")
+        self.assertEqual(layout.lamps("pi.invalid", names, down), {"lcos": "unknown", "power": "unknown"})
+        self.assertEqual(layout.lamps(None, names, fetch), {"lcos": "unknown"})
+
+    def test_one_ssh_call_reads_bridge_broker_and_the_cs_ping(self):
+        out = "bridge=active\nbroker=active\nlistening=2\nping=tok up 02.01.57.00.00.01 3\n"
+        self.assertEqual(layout.parse(out, "tok"), {"bridge": "on", "mqtt": "on", "cs": "on"})
+        out = "bridge=failed\nbroker=active\nlistening=0\nping=tok down 1\n"
+        self.assertEqual(layout.parse(out, "tok"), {"bridge": "off", "mqtt": "off", "cs": "off"})
+        out = "bridge=active\nbroker=inactive\nlistening=0\nping=busy\n"
+        self.assertEqual(layout.parse(out, "tok"), {"bridge": "on", "mqtt": "off", "cs": "unknown"})
+        # another command's answer in the shared channel is never taken for the ping
+        self.assertEqual(layout.parse("ping=other up 02.01.57.00.00.01 3\n", "tok")["cs"], "unknown")
+
+    def test_ssh_failure_is_unknown_and_the_script_carries_the_token(self):
+        calls = []
+
+        def run(cmd, **kw):
+            calls.append((cmd, kw.get("input", "")))
+            if cmd[0] == "bash":
+                return subprocess.CompletedProcess(cmd, 0, "pi@pi.invalid\n", "")
+            return subprocess.CompletedProcess(cmd, 255, "", "no route")
+        self.assertEqual(layout.pi_checks(run, token="tok123"), {"bridge": "unknown", "mqtt": "unknown", "cs": "unknown"})
+        sent = calls[1][1]
+        self.assertIn('TOKEN = "tok123"', sent)
+        self.assertIn("systemctl is-active lcos-bridge", sent)
+
+    def test_lights_come_in_the_owners_order(self):
+        def run(cmd, **kw):
+            out = "pi@x\n" if cmd[0] == "bash" else "bridge=active\nbroker=active\nlistening=1\nping=%s down 1\n" % kw["input"].split('TOKEN = "')[1].split('"')[0]
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+        got = layout.build({"hosts": {"pi": "pi.invalid"}}, "t", fetch=lambda u: {"data": {"state": 4}}, run=run)
+        self.assertEqual(list(got["lamps"].items()), [("bridge", "on"), ("mqtt", "on"), ("lcos", "off"), ("cs", "off")])
 
 
 class CardsTest(unittest.TestCase):
