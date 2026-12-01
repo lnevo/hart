@@ -1,9 +1,9 @@
 # Project — CATS CTC integration
 
-Status: active
+Status: done (2026-11-30)
 
 - **Owner:** lnevo
-- **Status:** Active — live desks are **CATS CTC** + **CATS ABS**
+- **Status:** Done 2026-11-30 — live desks are **CATS CTC** + **CATS ABS**; the upstream item stays in the Open work list (`wiki/home.md`)
 - **ADR:** [`../decisions/ADR-004-cats-ctc.md`](../decisions/ADR-004-cats-ctc.md)
 - **Code/docs:** [`cats/`](../../cats/) · system: [`../../docs/ctc/HART_DIGICON_SYSTEM.md`](../../docs/ctc/HART_DIGICON_SYSTEM.md)
 

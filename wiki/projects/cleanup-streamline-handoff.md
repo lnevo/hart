@@ -1,6 +1,6 @@
 # Cleanup and streamlining: hand-off (2026-11-25)
 
-Status: active
+Status: done (2026-11-30)
 
 Two read-only reviews on 2026-11-25 (sessions hart-rc-1 and hart-rc-2: "what is still not ideal in the architecture and pipeline") matched against the work in flight that day. Most findings already belong to an [ADR-037](../decisions/ADR-037-one-step-manifest.md) stage; this page orders the rest. The owner chose the options below on 2026-11-25.
 
@@ -64,6 +64,10 @@ The panels step list is kept by hand in six places (`build_panels.sh` list and h
 - The cold Layout Editor build (120 s, 69 s of it `sml-current` label placement) after a plugin pin bump: speed only.
 - CI skipping unchanged panels steps (ADR-037 stage 6, optional).
 - How `docs/INDEX.md` is kept: settled, it stays committed with a union merge and a duplicate check (PR #1119, owner's choice).
+
+## Closed (2026-11-30)
+
+Steps A, C, D and E merged (#1134, #1135, #1136, #1141); step B obsolete since ADR-038 was retired (2026-11-29).
 
 ## Done when
 
