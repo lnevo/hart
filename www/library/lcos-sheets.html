@@ -255,6 +255,7 @@
       }
       // LCOS columns of one head: the kept routes, the checked turnouts and blocks, X on its Approach blocks (the next signal's, or the split OS) when it is at Stop.
       function lcosCols(h) {
+        if (h.lcos.no_route) return [noRoute(h, [null])];
         var cols = [];
         h.routes.forEach(function (r) {
           if (!r.kept) return;
@@ -277,14 +278,18 @@
         if (!cols.length) cols.push({ asp: h.lcos.start, lamps: [h.lcos.start], other: "Always: nothing is checked" });
         return cols;
       }
+      // A head no route lights: no LCOS settings; the owner chooses per mast (2026-12-01).
+      var NO_ROUTE = "JMRI keeps this head red. Choose: always Stop (a STOP/OFF signal), or leave it unwired.";
+      function noRoute(h, lamps) { return { asp: "No route: owner to choose", lamps: lamps, other: NO_ROUTE, open: true }; }
       // The whole mast: one column per route and condition, a lamp per head.
       function allCols(m, which) {
         var cols = [], roles = m.heads.map(function (id) { return HEAD[id].role; });
         m.all.forEach(function (row) {
           CONDS.forEach(function (cd) {
+            var open = roles.map(function (ro, i) { return which === "lcos" && HEAD[m.heads[i]].lcos.no_route; });
             var lamps = roles.map(function (ro) { var x = row[which === "jmri" ? "lamps" : "lcos"][ro]; return x && x[cd[0]]; });
-            if (lamps.some(function (l) { return !l; })) return;
-            if (which === "lcos" && lamps.every(function (l) { return l === "Stop"; })) return;
+            if (lamps.some(function (l, i) { return !l && !open[i]; }) || open.every(Boolean)) return;
+            if (which === "lcos" && lamps.every(function (l, i) { return l === "Stop" || open[i]; })) return;
             var hs = m.heads.map(function (id) { return HEAD[id]; });
             var t = {}, b = {};
             hs.forEach(function (h) {
@@ -304,7 +309,10 @@
               });
             });
             if (which === "lcos" && cd[0] === "next_stop" && lamps.join() === roles.map(function (ro) { return row.lcos[ro].next_clear; }).join() && !Object.keys(b).some(function (k) { return b[k] === "X"; })) return;
-            var col = { asp: mastAspect(m.type, lamps), lamps: lamps, route: "to " + row.dest, t: t, b: b };
+            var asp = open.some(Boolean)
+              ? roles.map(function (ro, i) { return open[i] ? "" : "Head " + ro + " " + lamps[i]; }).filter(Boolean).join(", ")
+              : mastAspect(m.type, lamps);
+            var col = { asp: asp, lamps: lamps, route: "to " + row.dest, t: t, b: b };
             if (which === "jmri") {
               col.n = cd[2];
               var lost = hs.filter(function (h) { return h.routes.some(function (x) { return x.dest === row.dest && x.dropped; }); });
@@ -322,12 +330,19 @@
           cols.push({ asp: "Stop", lamps: roles.map(function () { return "Stop"; }), other: jmriStop(lit) });
           return cols;
         }
+        var last = [];
         m.heads.forEach(function (id) {
           var h = HEAD[id];
+          if (h.lcos.no_route) {
+            var c = noRoute(h, roles.map(function () { return null; }));
+            c.asp = "Head " + h.role + " " + c.asp;
+            last.push(c);
+            return;
+          }
           cols = cols.concat(condCols(h, function (a) { return roles.map(function (ro) { return ro === h.role ? a : null; }); },
             "").map(function (c) { c.asp = (m.heads.length === 2 ? "Head " + h.role + " " : "") + c.asp; return c; }));
         });
-        return cols;
+        return cols.concat(last);
       }
       function aspectRank(a) { return a === "Clear" ? 0 : a === "Approach" ? 1 : a === "Stop" ? 9 : a === "Diverging Clear" ? 2 : a === "Diverging Approach" ? 3 : 5; }
 
@@ -407,10 +422,11 @@
         }
         (m.notes || []).forEach(function (n) { diff.push(n); });
         var pl = all ? hs.some(function (x) { return x.ports && x.ports.from === "plan"; }) : h.ports && h.ports.from === "plan";
+        var open = all ? hs.some(function (x) { return x.lcos.no_route; }) : h.lcos.no_route;
         var pic = all ? hs.map(function () { return "Stop"; }) : "Stop";
         return '<div class="lcs-title"><h2>' + esc(t[0]) + "</h2><span>" + esc(t[1]) + "</span></div>" +
           '<div class="lcs-head"><div class="lcs-mast"><div id="lcs-pic">' + mastSVG(m, all ? "All" : h.id, pic) + "</div><p>" + esc(caption(m)) + "</p></div>" +
-          '<div class="lcs-col"><h3>Signal and ports' + (pl ? ' <span class="lcs-tag">plan</span>' : "") + "</h3>" + sig + "</div>" +
+          '<div class="lcs-col"><h3>Signal and ports' + (pl ? ' <span class="lcs-tag">plan</span>' : "") + (open ? ' <span class="lcs-tag">to decide</span>' : "") + "</h3>" + sig + "</div>" +
           '<div class="lcs-col"><h3>Blocks</h3>' + blk + "</div>" +
           '<div class="lcs-col"><h3>Turnouts</h3>' + tur + "</div></div>" +
           '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together, as the mast looks." : "This head on its own, as set above.") + "</p>" + matrix("mL", lc) + "</div>" +

@@ -407,8 +407,9 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     for r in routes:
         jmri = {"next_clear": lamp(mtype, r.next_clear, head), "next_stop": lamp(mtype, r.next_stop, head)}
         lcos: dict[str, Aspect | None] = {
-            "next_clear": lcos_outcome(r, (), turnouts, blocks) if r.next_clear else None,
-            "next_stop": lcos_outcome(r, (w.sensor for w in watched(r)[1]), turnouts, blocks) if r.next_stop else None}
+            "next_clear": lcos_outcome(r, (), turnouts, blocks) if lit and r.next_clear else None,
+            "next_stop": lcos_outcome(r, (w.sensor for w in watched(r)[1]), turnouts, blocks)
+            if lit and r.next_stop else None}                 # a head with no route has no LCOS settings
         route_rows.append({
             "dest": r.dest, "lit": r in lit, "kept": r in kept, "dropped": r in lit and r not in kept,
             "turnouts": [{"name": t.name, "need": t.need} for t in r.turnouts],
@@ -470,8 +471,8 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
             diff("approach_occupancy_only", f"LCOS drops to Approach only on {r.dest}'s blocks; JMRI also when none "
                                             f"of {r.dest}'s routes is set ({_names(ahead)} not lined for one).")
     if not lit:
-        diff("no_routes", "No SML route lights this head in JMRI, so it stays red; an LCOS head with nothing checked "
-                          "starts and stays Clear.")
+        diff("no_routes", "No SML route lights this head in JMRI, so it stays red. LCOS has no settings for it: the "
+                          "owner chooses per mast, always Stop (a STOP/OFF signal) or leave it unwired.")
     def placed(name: str, row: dict[str, Any]) -> dict[str, Any]:
         place = inp.turnout_wiring.get(name)
         if place:
@@ -488,7 +489,8 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
         "routes": route_rows,
         "split": split and {"switch": split.switch, "before": [w.sensor for w in split.before],
                             "os": split.os.sensor},
-        "lcos": {"start": "Clear", "turnouts": turnout_rows, "unchecked": unchecked_rows, "blocks": block_rows},
+        "lcos": {"start": "Clear" if lit else None, "no_route": not lit, "turnouts": turnout_rows,
+                 "unchecked": unchecked_rows, "blocks": block_rows},
         "differences": diffs,
     }
 

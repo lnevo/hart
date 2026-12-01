@@ -283,11 +283,23 @@ class Mast2L(unittest.TestCase):
         first = self.bottom["lcos"]["blocks"][0]
         self.assertEqual(first["rule_source"], RULES.RULE_SOURCE)
 
-    def test_a_head_without_a_split_keeps_route_stop_and_next_signal_approach(self):
-        one = head(self.doc, "Mast 8RA S")                   # 32R and 24RB both need Switch 7 N: no split
+    def test_a_fixture_head_without_a_split_keeps_route_stop(self):
+        # The made-up fixture's 8RA, which knows only Switch 7; not the real 8RA S, whose routes split at Switch 15.
+        one = head(self.doc, "Mast 8RA S")                   # fixture: 32R and 24RB both need Switch 7 N: no split
         self.assertIsNone(one["split"])
         sets = {b["sensor"]: b["set"] for b in one["lcos"]["blocks"]}
         self.assertEqual(sets, {"BS Switch 7": "Stop", "BS Barn": "Stop", "BS S-1": "Stop", "BS S-R": "Stop"})
+
+    def test_a_head_with_no_route_has_no_lcos_settings(self):
+        # The owner chooses per mast (2026-12-01): always Stop, or leave it unwired; the sheet never says Clear.
+        none = head(self.doc, "Mast 32R S")
+        self.assertEqual(none["lcos"], {"start": None, "no_route": True, "turnouts": [], "unchecked": [],
+                                        "blocks": []})
+        self.assertTrue(all(r["lcos"] == {"next_clear": None, "next_stop": None} for r in none["routes"]))
+        texts = [d["text"] for d in none["differences"] if d["kind"] == "no_routes"]
+        self.assertEqual(len(texts), 1)
+        self.assertNotIn("Clear", texts[0])
+        self.assertFalse(self.bottom["lcos"]["no_route"])
 
     def test_bumper_difference(self):
         kinds = [d for d in self.top["differences"] if d["kind"] == "bumper"]

@@ -25,6 +25,7 @@ One sheet per mast that sets the field LCOS Signal Manager to match the JMRI sig
 ## Open
 
 - Which blocks set Approach. Proposed: the blocks the next signal itself watches for Stop, so the head drops to Approach when the next signal goes to Stop, as JMRI's signal mast logic does. A bumper is a permanent Stop in JMRI (2L's Main routes end at Bumpers W-1 and W-2, so JMRI shows only Approach there).
+- No-route heads, owner to choose per mast: 40LA T, 108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T. No SML route lights them, so JMRI keeps them red and the sheet gives them no LCOS settings: always Stop (a STOP/OFF signal), or leave unwired.
 - Two-head masts entered from a leg (40LA, 40LB at Switch 39): which head lights (Open work in [`home.md`](../home.md)).
 
 ## Steps
