@@ -48,6 +48,9 @@ from .level_devices import HEAD, HEAD_PREFIX  # noqa: F401  the main and upper h
 from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER  # noqa: F401  the bumper mast names, re-exported
 
 PATH = paths.LAYOUT_DATA / "schematic" / "masts.csv"
+# the signal twin's resolved SML pairs between these masts, stored by tools/wiring/sml_snapshot.py (its one reader
+# and writer) for the LCOS mast sheets
+SML_SNAPSHOT = PATH.parent / "sml_resolved.json"
 LEVELS = (1, 2, 3)                   # staging, main, upper
 MAST_FIELDS = ["mast", "cp", "switch", "facing", "protects", "dir", "leg", "system_name", "head_system_names",
                "device_system_name"]

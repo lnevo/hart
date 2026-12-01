@@ -1,0 +1,336 @@
+"""sml_snapshot.py and lcos_head_rules.py: the SML snapshot from a fixture twin run (turnout needs, sensors by user
+name, clear aspects, dropped pairs, the stale check), and the per-head LCOS rules on Mast 2L: which routes each head
+keeps (ruling 9: the plant switch majority, a tie by head), the turnouts it checks, Stop and Approach blocks, the
+LCOS outcome per route computed from the head's settings, and the differences that gives."""
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / f"tools/wiring/{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module        # its dataclasses look their module up while the module loads
+    spec.loader.exec_module(module)
+    return module
+
+
+SNAP = _load("sml_snapshot")
+RULES = _load("lcos_head_rules")
+
+
+def block(name: str, sensor: str) -> dict:
+    return {"auto": True, "name": name, "sensor": f"IS:TWIN:{sensor}", "state": 4, "system": "IB:AUTO:1"}
+
+
+def turnout(name: str, state: int) -> dict:
+    return {"auto": True, "name": name, "state": state, "system": "IT:TWIN:M2T1"}
+
+
+def pair(source: str, dest: str, blocks: list, turnouts: list) -> dict:
+    return {"source": source, "dest": dest, "enabled": True, "blocks": blocks, "turnouts": turnouts,
+            "masts": [], "sensors": []}
+
+
+OS1, T13_1, T13_3, OS3 = (block("OS Switch 1", "S1"), block("Track 1-3 at 1", "S1"), block("Track 1-3 at 3", "S3"),
+                          block("OS Switch 3", "S3"))
+BRICK, OS5 = block("Track Brick-Plane", "S5P"), block("OS Switch 5", "S5")
+OS7, OS7B, BARN = block("OS Switch 7", "S7"), block("OS Switch 7b", "S7B"), block("Track Barn", "SBARN")
+DUMP = [
+    pair("Mast 2L", "Bumper W-1", [OS1, T13_1, T13_3, OS3, block("Track W-1", "SW1")],
+         [turnout("Switch 3", 2), turnout("Switch 1", 2)]),
+    pair("Mast 2L", "Bumper W-2", [OS1, T13_1, T13_3, OS3, block("Track W-2", "SW2")],
+         [turnout("Switch 3", 4), turnout("Switch 1", 2)]),
+    pair("Mast 2L", "Mast 8RA", [OS1, BRICK, OS5, block("Track Scale", "SSCALE")],
+         [turnout("Switch 5", 4), turnout("Switch 1", 4)]),
+    pair("Mast 2L", "Mast 8RB", [OS1, BRICK, OS5, block("Track East Ext", "SEAST")],
+         [turnout("Switch 5", 2), turnout("Switch 1", 4)]),
+    pair("Mast 2L", "Mast 6R", [OS1, BRICK], [turnout("Switch 1", 4)]),     # a mast masts.csv no longer has
+    pair("Mast 8RA", "Mast 32R", [OS7, BARN, block("Track S-1", "SS1")], [turnout("Switch 7", 2)]),
+    pair("Mast 8RA", "Mast 24RB", [OS7, BARN, block("Track S-R", "SSR")], [turnout("Switch 7", 2)]),
+    pair("Mast 8RB", "Mast 32R", [OS7B, OS7, BARN, block("Track S-1", "SS1")], [turnout("Switch 7", 4)]),
+    pair("Mast 8RB", "Mast 34R", [OS7B, block("Track Main East", "SME")], [turnout("Switch 7", 2)]),
+]
+CLEAR = {("Mast 2L", "Bumper W-1"): "Approach", ("Mast 2L", "Bumper W-2"): "Diverging Approach",
+         ("Mast 2L", "Mast 8RA"): "Diverging Clear", ("Mast 2L", "Mast 8RB"): "Diverging Approach",
+         ("Mast 8RA", "Mast 32R"): "Clear"}
+SCENARIOS = {"results": [{"pair": f"{s} -> {d}", "kind": "clear", "status": "pass", "aspect": a}
+                         for (s, d), a in CLEAR.items()]
+             + [{"pair": "Mast 8RA -> Mast 24RB", "kind": "occupied", "status": "pass", "aspect": "Stop"}]}
+NAMES = {"S1": "BS Switch 1", "S3": "BS Switch 3", "S5": "BS Switch 5", "S5P": "BS Brick-Plane", "SW1": "BS W-1",
+         "SW2": "BS W-2", "SSCALE": "BS Scale", "SEAST": "BS East Ext", "S7": "BS Switch 7", "S7B": "BS Switch 7b",
+         "SBARN": "BS Barn", "SS1": "BS S-1", "SSR": "BS S-R", "SME": "BS Main East"}
+
+
+def mast(name: str, mtype: str = "", heads: str = "", switch: str = "") -> dict:
+    system = f"IF$shsm:basic:{mtype}(IH1)" if heads else "IF$vsm:basic:one-low($1001)"
+    return {"mast": name, "level": 1, "switch": switch, "facing": "", "protects": "", "system_name": system,
+            "head_system_names": heads}
+
+
+TWO = "IH:A=Head {0} Top;IH:B=Head {0} Bottom"
+MASTS = [mast("Mast 2L", "two-searchlight", TWO.format("2L"), "1"),
+         mast("Mast 8RA", "one-searchlight", "IH:C=Head 8RA", "7"),
+         mast("Mast 8RB", "two-searchlight", TWO.format("8RB"), "7"),
+         mast("Mast 32R", "one-searchlight", "IH:D=Head 32R"), mast("Mast 34R", "one-searchlight", "IH:E=Head 34R"),
+         mast("Mast 24RB", "one-searchlight", "IH:F=Head 24RB"), mast("Bumper W-1"), mast("Bumper W-2")]
+
+
+def snapshot() -> dict:
+    with tempfile.TemporaryDirectory() as tmp:
+        run = Path(tmp) / "2026-11-29-142937"
+        (run / SNAP.DUMP.parent).mkdir(parents=True)
+        (run / SNAP.DUMP).write_text(json.dumps(DUMP), encoding="utf-8")
+        (run / SNAP.SCENARIOS).write_text(json.dumps(SCENARIOS), encoding="utf-8")
+        return json.loads(SNAP.text(SNAP.snapshot(run, [m["mast"] for m in MASTS], NAMES)))
+
+
+def build() -> dict:
+    plan = {("Mast 2L", "B"): RULES.PlanHead(4, 435, ("OU3-4", "OU3-5", "OU3-6"))}
+    return RULES.build(RULES.Inputs(snapshot(), MASTS, plan, {}, {}, {"BS Switch 1": (4, 2)}))
+
+
+def head(doc: dict, ident: str) -> dict:
+    return next(h for h in doc["heads"] if h["id"] == ident)
+
+
+class Extract(unittest.TestCase):
+    def setUp(self):
+        self.snap = snapshot()
+        self.pairs = {(p["source"], p["dest"]): p for p in self.snap["pairs"]}
+
+    def test_run_stamp_and_dropped_pair(self):
+        self.assertEqual(self.snap["run"]["folder"], "2026-11-29-142937")
+        self.assertEqual(self.snap["run"]["date"], "2026-11-29")
+        self.assertEqual(self.snap["dropped"], ["Mast 2L -> Mast 6R"])
+        self.assertNotIn(("Mast 2L", "Mast 6R"), self.pairs)
+
+    def test_turnout_needs_blocks_in_path_order_and_sensor_user_names(self):
+        p = self.pairs[("Mast 2L", "Bumper W-2")]
+        self.assertEqual(p["turnouts"], [{"name": "Switch 3", "need": "R"}, {"name": "Switch 1", "need": "N"}])
+        self.assertEqual([(b["name"], b["sensor"]) for b in p["blocks"]][:2],
+                         [("OS Switch 1", "BS Switch 1"), ("Track 1-3 at 1", "BS Switch 1")])
+        self.assertEqual(self.snap["shared_sensors"]["BS Switch 1"], ["OS Switch 1", "Track 1-3 at 1"])
+
+    def test_clear_aspect_only_from_a_passed_clear_case(self):
+        self.assertEqual(self.pairs[("Mast 2L", "Bumper W-2")]["clear_aspect"], "Diverging Approach")
+        self.assertIsNone(self.pairs[("Mast 8RA", "Mast 24RB")]["clear_aspect"])
+
+    def test_text_is_the_same_bytes_twice(self):
+        self.assertEqual(SNAP.text(self.snap), SNAP.text(snapshot()))
+
+    def test_bad_turnout_state_stops(self):
+        bad = [pair("Mast 2L", "Bumper W-1", [OS1], [turnout("Switch 1", 8)])]
+        with self.assertRaises(SNAP.SnapshotError):
+            SNAP.pairs_of(bad, {}, NAMES, {"Mast 2L", "Bumper W-1"})
+
+    def test_block_without_a_sensor_stops(self):
+        bad = [pair("Mast 2L", "Bumper W-1", [dict(OS1, sensor=None)], [])]
+        with self.assertRaises(SNAP.SnapshotError):
+            SNAP.pairs_of(bad, {}, NAMES, {"Mast 2L", "Bumper W-1"})
+
+    def test_a_dump_error_item_stops(self):
+        for bad in ([pair("Mast 2L", "Bumper W-1", [OS1], [{"error": "getTurnouts: boom"}])],
+                    [pair("Mast 2L", "Bumper W-1", [{"error": "getBlocks: boom"}], [])]):
+            with self.assertRaisesRegex(SNAP.SnapshotError, "boom"):
+                SNAP.pairs_of(bad, {}, NAMES, {"Mast 2L", "Bumper W-1"})
+
+    def test_masts_are_the_runs_not_masts_csvs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp) / "2026-11-29-142937"
+            (run / SNAP.DUMP.parent).mkdir(parents=True)
+            (run / SNAP.DUMP).write_text(json.dumps(DUMP), encoding="utf-8")
+            (run / SNAP.TWIN_TABLES).parent.mkdir(parents=True)
+            masts = "".join(f"<m><userName>{m['mast']}</userName></m>" for m in MASTS)
+            (run / SNAP.TWIN_TABLES).write_text(f"<layout><signalmasts>{masts}</signalmasts></layout>",
+                                                encoding="utf-8")
+            now = [m["mast"] for m in MASTS] + ["Mast 99"]       # added to masts.csv after the run
+            snap = SNAP.snapshot(run, now, NAMES)
+        self.assertNotIn("Mast 99", snap["masts"])
+        self.assertEqual(SNAP.stale(snap, now), ["Mast 99 is in masts.csv, not in the snapshot"])
+
+
+class Stale(unittest.TestCase):
+    def test_current_snapshot_is_not_stale(self):
+        self.assertEqual(SNAP.stale(snapshot(), [m["mast"] for m in MASTS]), [])
+
+    def test_a_mast_added_and_one_renamed(self):
+        now = [m["mast"] for m in MASTS if m["mast"] != "Mast 34R"] + ["Mast 34RX", "Mast 99"]
+        found = SNAP.stale(snapshot(), now)
+        self.assertIn("Mast 99 is in masts.csv, not in the snapshot", found)
+        self.assertIn("Mast 34R is in the snapshot, no longer in masts.csv", found)
+        self.assertIn("pair Mast 8RB -> Mast 34R names a mast masts.csv no longer has", found)
+
+    def test_check_mode_exits_1_on_a_stale_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "sml_resolved.json"
+            snap = snapshot()
+            snap["masts"] = snap["masts"] + ["Mast 99"]          # a mast masts.csv does not have
+            out.write_text(SNAP.text(snap), encoding="utf-8")
+            masts = Path(tmp) / "masts.csv"
+            masts.write_text(",".join(SNAP.level_masts.FIELDS) + "\n", encoding="utf-8")
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                code = SNAP.main(["--check", "--out", str(out), "--masts", str(masts)])
+            self.assertEqual(code, 1)
+            self.assertIn("run make twin, then", said.getvalue())
+
+    def test_sheets_carry_the_staleness(self):
+        doc = RULES.build(RULES.Inputs(snapshot(), MASTS + [mast("Mast 99", "one-searchlight", "IH:G=Head 99")],
+                                       {}, {}, {}))
+        self.assertEqual(doc["stale"], ["Mast 99 is in masts.csv, not in the snapshot"])
+
+
+class Mast2L(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = build()
+        cls.top, cls.bottom = head(cls.doc, "Mast 2L T"), head(cls.doc, "Mast 2L B")
+        cls.routes = {r["dest"]: r for r in cls.bottom["routes"]}
+
+    def test_top_head_keeps_only_w1_at_approach(self):
+        self.assertEqual([r["dest"] for r in self.top["routes"] if r["kept"]], ["Bumper W-1"])
+        r = next(r for r in self.top["routes"] if r["dest"] == "Bumper W-1")
+        self.assertIsNone(r["jmri"]["next_clear"])
+        self.assertEqual(r["jmri"]["next_stop"], {"aspect": "Approach", "head": "Approach"})
+        self.assertEqual({t["name"]: t["clear"] for t in self.top["lcos"]["turnouts"]}, {"Switch 3": "N", "Switch 1": "N"})
+
+    def test_bottom_head_keeps_the_plant_switch_majority(self):
+        # JMRI lights it for W-2 (Switch 1 N), 8RA and 8RB (Switch 1 R): it keeps the two that need Switch 1 R
+        self.assertEqual(sorted(d for d, r in self.routes.items() if r["lit"]), ["Bumper W-2", "Mast 8RA", "Mast 8RB"])
+        self.assertEqual(sorted(d for d, r in self.routes.items() if r["kept"]), ["Mast 8RA", "Mast 8RB"])
+        for dest in ("Mast 8RA", "Mast 8RB"):
+            self.assertEqual(self.routes[dest]["jmri"]["next_clear"], {"aspect": "Diverging Clear", "head": "Clear"})
+            self.assertEqual(self.routes[dest]["jmri"]["next_stop"],
+                             {"aspect": "Diverging Approach", "head": "Approach"})
+            self.assertEqual(self.routes[dest]["lcos"], {"next_clear": "Clear", "next_stop": "Approach"})
+
+    def test_turnout_checks(self):
+        # Switch 1 R for both kept routes: Stop when off. Switch 5 (N to 8RB, R to 8RA): unchecked while Motion only
+        # is off. Switch 7 N, which 8RA needs on every one of its pairs: Approach when off.
+        lcos = self.bottom["lcos"]
+        got = [(t["name"], t["clear"], t["otherwise"], t["for"]) for t in lcos["turnouts"]]
+        self.assertEqual(got, [("Switch 1", "R", "Stop", "route"), ("Switch 7", "N", "Approach", "next signal")])
+        self.assertEqual(lcos["start"], "Clear")
+        texts = [d["text"] for d in self.bottom["differences"]]
+        self.assertIn("LCOS: Switch 5 unchecked, so this head does not drop to Stop while it moves; JMRI shows Stop "
+                      "while it is unset.", texts)
+        self.assertIn("LCOS: Switch 7 off N drops this head to Approach on every route; JMRI only toward Mast 8RA.",
+                      texts)
+
+    def test_approach_occupancy_only_where_the_next_mast_picks_a_route(self):
+        found = [d["text"] for d in self.bottom["differences"] if d["kind"] == "approach_occupancy_only"]
+        self.assertEqual(len(found), 1)                  # 8RB picks with Switch 7; 8RA's switches are all fixed
+        self.assertIn("none of Mast 8RB's routes is set (Switch 7 pick", found[0])
+
+    def test_motion_only_when_switched_on(self):
+        RULES.USE_MOTION_ONLY = True
+        try:
+            bottom = head(build(), "Mast 2L B")
+        finally:
+            RULES.USE_MOTION_ONLY = False
+        five = next(t for t in bottom["lcos"]["turnouts"] if t["name"] == "Switch 5")
+        self.assertEqual((five["clear"], five["otherwise"], five["motion_only"]), ("ANY", "Stop", True))
+        self.assertNotIn("turnout_motion", {d["kind"] for d in bottom["differences"]})
+        self.assertEqual({r["dest"]: r["lcos"]["next_clear"] for r in bottom["routes"] if r["kept"]},
+                         {"Mast 8RA": "Clear", "Mast 8RB": "Clear"})
+
+    def test_the_dropped_route_is_a_difference_from_the_model(self):
+        w2 = self.routes["Bumper W-2"]
+        self.assertEqual(w2["lcos"], {"next_clear": None, "next_stop": "Stop"})
+        self.assertIn({"kind": "dropped_route", "text": "LCOS: this head toward Bumper W-2: with the next signal at "
+                                                        "Stop it shows Stop, JMRI Approach."},
+                      self.bottom["differences"])
+        kinds = {d["kind"] for d in self.bottom["differences"]}
+        self.assertFalse(kinds & {"turnout_both_ways", "turnout_every_route", "stop_and_approach"})
+
+    def test_stop_blocks_per_route_one_per_sensor(self):
+        stops = {d: [w["sensor"] for w in r["stop_blocks"]] for d, r in self.routes.items()}
+        self.assertEqual(stops["Bumper W-2"], ["BS Switch 1", "BS Switch 3", "BS W-2"])
+        self.assertEqual(stops["Mast 8RA"], ["BS Switch 1", "BS Brick-Plane", "BS Switch 5", "BS Scale"])
+        self.assertEqual(stops["Mast 8RB"], ["BS Switch 1", "BS Brick-Plane", "BS Switch 5", "BS East Ext"])
+
+    def test_approach_blocks_are_what_the_next_mast_watches_on_every_pair(self):
+        appr = {d: [w["sensor"] for w in r["approach_blocks"]] for d, r in self.routes.items()}
+        self.assertEqual(appr["Mast 8RA"], ["BS Switch 7", "BS Barn"])
+        self.assertEqual(appr["Mast 8RB"], ["BS Switch 7b"])
+        self.assertEqual(appr["Bumper W-2"], [])
+
+    def test_head_blocks_are_the_kept_routes_stop_over_approach(self):
+        sets = {b["sensor"]: b["set"] for b in self.bottom["lcos"]["blocks"]}
+        self.assertEqual(sets, {"BS Switch 1": "Stop", "BS Brick-Plane": "Stop", "BS Switch 5": "Stop",
+                                "BS Scale": "Stop", "BS East Ext": "Stop", "BS Switch 7": "Approach",
+                                "BS Barn": "Approach", "BS Switch 7b": "Approach"})
+        first = self.bottom["lcos"]["blocks"][0]
+        self.assertEqual(first["rule_source"], RULES.RULE_SOURCE)
+        self.assertIn("LCOS: BS Scale stops this head on every route; JMRI only toward Mast 8RA.",
+                      [d["text"] for d in self.bottom["differences"]])
+
+    def test_bumper_difference(self):
+        kinds = [d for d in self.top["differences"] if d["kind"] == "bumper"]
+        self.assertEqual(len(kinds), 1)
+        self.assertIn("Bumper W-1", kinds[0]["text"])
+        w1 = next(r for r in self.top["routes"] if r["dest"] == "Bumper W-1")
+        self.assertEqual(w1["lcos"], {"next_clear": None, "next_stop": "Clear"})
+
+    def test_the_top_head_is_red_in_lcos_on_the_bottom_heads_routes(self):
+        for r in self.top["routes"]:
+            if r["dest"] != "Bumper W-1":
+                self.assertEqual(r["lcos"]["next_stop"], "Stop", r["dest"])
+
+    def test_ports_from_the_plan_and_checkbox(self):
+        self.assertEqual(self.bottom["node"], "C4")
+        self.assertEqual(self.bottom["ports"]["from"], "plan")
+        self.assertEqual((self.bottom["ports"]["signal"], self.bottom["ports"]["A"]["pin"]), (3, "C4-OU3-4"))
+        first = self.bottom["lcos"]["blocks"][0]
+        self.assertEqual((first["sensor"], first["checkbox"]), ("BS Switch 1", "Local 1"))
+
+    def test_all_view_gives_both_heads_lamps(self):
+        m = next(x for x in self.doc["masts"] if x["mast"] == "Mast 2L")
+        w1 = next(r for r in m["all"] if r["dest"] == "Bumper W-1")
+        self.assertEqual(w1["lamps"], {"T": {"next_clear": None, "next_stop": "Approach"},
+                                       "B": {"next_clear": None, "next_stop": "Stop"}})
+        self.assertEqual(w1["lcos"]["T"]["next_stop"], "Clear")
+        self.assertEqual(w1["heads"], ["T"])
+
+
+class Checks(unittest.TestCase):
+    def test_stop_wins_over_a_next_signals_approach_and_says_so(self):
+        t = SNAP.Turnout
+        a = RULES.Route("Mast A", False, False, (t("Switch 1", "N"), t("Switch 9", "N")), (), (), None,
+                        (t("Switch 9", "R"),))
+        got, diffs = RULES.checks([a])
+        self.assertEqual([(c.name, c.clear, c.otherwise) for c in got], [("Switch 1", "N", "Stop"),
+                                                                         ("Switch 9", "N", "Stop")])
+        self.assertEqual([d["kind"] for d in diffs], ["turnout_stop_over_approach"])
+
+    def test_turnout_checkbox_local_and_remote(self):
+        self.assertEqual(RULES._checkbox((4, 2), "C4", 0)["checkbox"], "Local 2")
+        self.assertEqual(RULES._checkbox((13, 0), "C4", 0)["checkbox"], "Remote 8 (Node 13)")
+        self.assertEqual(RULES._checkbox((4, 2), "C4", -1)["checkbox"], "Local 1")
+
+
+class KeptRoutes(unittest.TestCase):
+    def route(self, dest: str, need: str):
+        return RULES.Route(dest, False, False, (SNAP.Turnout("Switch 1", need),), (), (), None)
+
+    def test_a_tie_keeps_main_on_top_and_diverged_on_the_bottom(self):
+        lit = [self.route("A", "N"), self.route("B", "R")]
+        m = mast("Mast 2L", "two-searchlight", TWO.format("2L"), "1")
+        top, bottom = RULES.heads_of(m)
+        self.assertEqual([r.dest for r in RULES.kept_routes(m, top, lit)], ["A"])
+        self.assertEqual([r.dest for r in RULES.kept_routes(m, bottom, lit)], ["B"])
+
+
+if __name__ == "__main__":
+    unittest.main()

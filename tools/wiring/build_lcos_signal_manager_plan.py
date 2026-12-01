@@ -61,8 +61,9 @@ LEGEND = [
     "Stop, Approach, Clear on consecutive increasing ports (R then Y then G).",
     "  Turnout polarity: Main = Normal (closed); Diverged = Reverse (thrown). "
     "Intermediates 2035/2036 have no plant turnout (—).",
-    "  Stock Signal Manager sentence: CLEAR if aligned {Main|Diverged} or set aspect "
-    "{Stop|Approach}. Occupied blocks still force STOP. 2-head top = Main/Stop; bottom = "
+    "  Signal Manager: a head starts at CLEAR and each check applies on top; the most restrictive "
+    "wins, with no OR between routes. Aligned {Main|Diverged}, else {Stop|Approach}; an occupied "
+    "block sets STOP or APPROACH. 2-head top = Main/Stop; bottom = "
     "Diverged/Stop (unused disc stays red). Diverge dwarfs = Diverged/Stop. "
     "Balloon 2035/2036 = — / Approach.",
     "  C13: motors on OU2; 8LA/8LB Digicon on OU3. Switch 7/11/13 are TWOSENSOR. "

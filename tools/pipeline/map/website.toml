@@ -529,6 +529,15 @@ links = [
 ]
 
 [[node]]
+id = "www/data/lcos-sheets.json"
+label = "lcos-sheets.json"
+kind = "output"
+status = "live"
+path = "www/data/lcos-sheets.json"
+local = true
+desc = "Generated LCOS mast sheet data: per head its routes, blocks, LCOS settings and differences from JMRI, per mast an All view, a node picker; not committed (ADR-036): the site build writes its own copy and the local preview builds this one (www/scripts/site_views.py, make site-data)."
+
+[[node]]
 id = "www/data/wiring-inventory.json"
 label = "wiring-inventory.json"
 kind = "output"
@@ -1108,6 +1117,7 @@ links = [
   { to = "www/data/layout-index.json", label = "make site-data, local preview" },
   { to = "www/data/wiring-inventory.json", label = "make site-data, local preview" },
   { to = "www/data/layout-index-cats.json", label = "make site-data, local preview" },
+  { to = "www/data/lcos-sheets.json", label = "make site-data, local preview" },
 ]
 
 [[node]]
@@ -1176,6 +1186,11 @@ label = "index_text(), joined to the layout index"
 
 [[link]]
 from = "www/scripts/build_wiring_json.py"
+to = "www/scripts/site_views.py"
+label = "view()"
+
+[[link]]
+from = "tools/wiring/lcos_head_rules.py"
 to = "www/scripts/site_views.py"
 label = "view()"
 

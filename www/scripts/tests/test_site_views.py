@@ -46,10 +46,10 @@ class TheViewsAreNotCommitted(unittest.TestCase):
                                  text=True).stdout.split()
         self.assertEqual(sorted(ignored), sorted(names))
 
-    def test_the_views_are_the_five_files(self) -> None:
+    def test_the_views_are_the_six_files(self) -> None:
         self.assertEqual(sorted(site_views.VIEWS), ["data/layout-index-cats.json", "data/layout-index.json",
-                                                    "data/tables-browser.json", "data/wiring-inventory.json",
-                                                    "library/pipeline-map.html"])
+                                                    "data/lcos-sheets.json", "data/tables-browser.json",
+                                                    "data/wiring-inventory.json", "library/pipeline-map.html"])
 
     def test_every_real_view_builds(self) -> None:
         for rel in site_views.VIEWS:
@@ -62,7 +62,8 @@ class Build(unittest.TestCase):
         for err in (site_views.pipeline_map.GraphError("graph"), site_views.build_tables_browser.BrowserDataError("t"),
                     site_views.build_layout_index.LayoutIndexError("li"),
                     site_views.build_cats_layout_index.CatsIndexError("c"),
-                    site_views.build_wiring_json.WiringDataError("w"), png_stamp.PngError("png"),
+                    site_views.build_wiring_json.WiringDataError("w"), site_views.lcos_sheets.LcosRulesError("l"),
+                    png_stamp.PngError("png"),
                     OSError("disk")):
             with self.subTest(err=type(err).__name__):
                 with self.assertRaisesRegex(site_views.ViewError, f"Cannot build data/x.json:\n{err}"):
@@ -156,7 +157,7 @@ class ServePortalStart(unittest.TestCase):
 
     def test_the_views_are_built_before_serving(self) -> None:
         out, err = self.start([])
-        self.assertIn("built 5 files the site build makes", out)
+        self.assertIn("built 6 files the site build makes", out)
         self.assertEqual(err, "")
 
     def test_a_view_that_cannot_be_built_is_named_with_the_command(self) -> None:

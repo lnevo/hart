@@ -15,6 +15,8 @@ The signal twin checks the Signal Mast Logic of the real `tables.xml` in a twin 
 make twin     # about an hour on the Mac; the report is in .cache/hart/twin/<date-time>/scenarios.txt
 ```
 
+After a run, `make sml-snapshot RUN=.cache/hart/twin/<date-time>` stores its resolved pairs and clear-case aspects in `jmri/layouts/hart/data/schematic/sml_resolved.json` (`tools/wiring/sml_snapshot.py`), the source of the LCOS mast sheets (`tools/wiring/lcos_head_rules.py`, [project](../projects/lcos-mast-sheets.md)); `sml_snapshot.py --check` fails when masts.csv has a mast added, removed or renamed since.
+
 Leave the twin's PanelPro window open while it runs: closing it ends the run. `scenarios.py --only "Mast 4RA"` or `--limit 5` runs a few pairs by hand. A failure only warns for now.
 
 `--probe` adds a read-only look at each pair's Signal Mast Logic after its clear case. It adds a round trip per pair, so it suits a run narrowed with `--only`. JMRI's JSON server reports a mast's aspect but not its logic, so the twin profile also runs `tools/signal_twin/jython/sml_probe.py`, which answers request files in the profile's `probe/` folder through stock getters. `probe.txt` and `probe.json` in the run folder give, per pair: the destination's enabled, active and valid flags, the source's active destination, the path's maximum speed, both masts' aspects, the facing and protecting layout blocks with their sensors (and the other layout blocks on the same sensor), and each required block, turnout, sensor and mast state that does not hold (`probe.json` keeps every check). If the script does not answer, the first pair waits `--probe-wait` seconds and the rest are marked skipped. Without `--probe` the run is unchanged.
