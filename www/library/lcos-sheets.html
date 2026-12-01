@@ -234,8 +234,8 @@
         });
         return "Any of " + bl.join(", ") + " occupied" + (tu.length ? "; or " + tu.join(", ") + " not lined for a route above" : "");
       }
-      // LCOS's Stop and Approach conditions of one head, a column each: a checked turnout off its clear position,
-      // a checked block occupied. `lampsOf(aspect)` gives the column's lamps; `who` prefixes the label.
+      // LCOS's Stop and Approach conditions of one head: a column per checked turnout off its clear position, one
+      // for any Approach block occupied and one for any Stop block occupied. `lampsOf(aspect)` gives the column's lamps; `who` prefixes the label.
       function condCols(h, lampsOf, who) {
         var cols = [];
         h.lcos.turnouts.forEach(function (x) {
@@ -244,10 +244,10 @@
           t[x.name] = off;
           cols.push({ asp: x.otherwise, lamps: lampsOf(x.otherwise), route: who + x.name + " " + off, t: t });
         });
-        h.lcos.blocks.forEach(function (x) {
+        ["Approach", "Stop"].forEach(function (set) {
           var b = {};
-          b[x.sensor] = "X";
-          cols.push({ asp: x.set, lamps: lampsOf(x.set), route: who + x.sensor + " occupied", b: b });
+          h.lcos.blocks.forEach(function (x) { if (x.set === set) b[x.sensor] = "X"; });
+          if (Object.keys(b).length) cols.push({ asp: set, lamps: lampsOf(set), route: who + "Any block occupied", cant: "any one of these", b: b });
         });
         return cols.map(function (c, i) { return [c, i]; }).sort(function (a, b) { return RANK[a[0].asp] - RANK[b[0].asp] || a[1] - b[1]; })
           .map(function (p) { return p[0]; });
