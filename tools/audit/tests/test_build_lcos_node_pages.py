@@ -41,6 +41,23 @@ class RouteRule(unittest.TestCase):
         self.assertEqual(NS.run_ends("os:35:A-39A"), {"A", "39A"})
         self.assertEqual(NS.run_ends("os:5"), set())
 
+    def fallback_data(self, ends: dict[str, set[str]]):
+        data = NS.Data.__new__(NS.Data)
+        data.masts = []
+        data.switch_rows = [type("Row", (), {"switch": 5, "os_block": "OS Switch 5", "closed_leg": LEGS[0],
+                                             "thrown_leg": LEGS[1]})()]
+        data.block_ends = ends
+        return data
+
+    def test_points_fallback_one_track(self):
+        data = self.fallback_data({"Track Brick-Plane": {"1C", "5A"}, "Track 13-15": {"13A", "15A"}})
+        self.assertEqual(data.points("OS Switch 5", LEGS), "Track Brick-Plane")
+
+    def test_points_fallback_two_tracks_stops(self):
+        data = self.fallback_data({"Track A": {"1C", "5A"}, "Track B": {"5A", "end"}})
+        with self.assertRaises(NS.PageError):
+            data.points("OS Switch 5", LEGS)
+
     def test_from_the_points_both_legs(self):
         got = NS.routes(mast("Track Brick-Plane"), LEGS, "Track Brick-Plane")
         self.assertEqual([(r.polarity, r.exit_block) for r in got],

@@ -201,6 +201,9 @@ class Data:
         if not found:
             row = next((s for s in self.switch_rows if s.os_block == protects), None)
             found = {name for name, ends in self.block_ends.items() if row and f"{row.switch}A" in ends}
+            if len(found) > 1:
+                raise PageError(f"{protects}: no mast or plant names its points side, and the plan runs at "
+                                f"Switch {row.switch if row else '?'}'s points end in {', '.join(sorted(found))}")
         return " / ".join(sorted(found)) or "-"
 
     def detector_of_name(self, name: str) -> str:
