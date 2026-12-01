@@ -63,6 +63,7 @@
     .lcs .dots { display: flex; justify-content: center; gap: 3px; margin-bottom: 3px; }
     .lcs .dot { width: 13px; height: 13px; border-radius: 50%; display: block; }
     .lcs .route { font-weight: 400; color: var(--muted); font-size: 0.75rem; display: block; }
+    .lcs .cant { font-weight: 400; font-style: italic; color: var(--muted); font-size: 0.7rem; display: block; max-width: 110px; margin: 2px auto 0; }
     .lcs .grp td { background: var(--soft); text-align: left; font-size: 0.75rem; font-weight: 700; color: var(--muted); padding-top: 0.5rem; }
     .lcs .x { color: var(--lamp-r); font-weight: 700; }
     .lcs .dash { color: var(--muted); }
@@ -183,7 +184,8 @@
         var head = '<tr><th class="row"></th>' + cols.map(function (c, i) {
           var dots = '<span class="dots">' + c.lamps.map(function (l) { return '<span class="dot" style="background:' + LAMP[l] + '"></span>'; }).join("") + "</span>";
           return '<th class="asp" data-t="' + id + '" data-i="' + i + '" tabindex="0" title="Light the drawing">' + dots + esc(c.asp) +
-            (c.route ? '<span class="route">' + esc(c.route) + "</span>" : "") + "</th>";
+            (c.route ? '<span class="route">' + esc(c.route) + "</span>" : "") +
+            (c.cant ? '<span class="cant">' + esc(c.cant) + "</span>" : "") + "</th>";
         }).join("") + "</tr>";
         var body = lines.map(function (r, li) {
           if (r.g) return '<tr class="grp"><td>' + esc(r.g) + "</td>" + cols.map(function (c) { return c.other && li > first ? "" : "<td></td>"; }).join("") + "</tr>";
@@ -202,6 +204,7 @@
       }
       function needMap(list) { var o = {}; (list || []).forEach(function (t) { o[t.name] = t.need; }); return o; }
       function sensors(list) { return (list || []).map(function (b) { return b.sensor; }); }
+      var CANT = "LCOS can't give this head this route";
       var CONDS = [["next_clear", "next signal not at Stop", "not Stop"], ["next_stop", "next signal at Stop", "Stop"]];
 
       // JMRI columns of one head: a column per lit route and condition, in JMRI's own aspect.
@@ -214,7 +217,7 @@
             if (!j) return;
             var t = needMap(r.turnouts), b = {};
             sensors(r.stop_blocks).forEach(function (s) { b[s] = "-"; });
-            cols.push({ asp: j.head, lamps: [j.head], route: "to " + r.dest, t: t, b: b, n: cd[2] });
+            cols.push({ asp: j.head, lamps: [j.head], route: "to " + r.dest, t: t, b: b, n: cd[2], cant: r.dropped ? CANT : "" });
           });
         });
         cols = sortCols(cols);
@@ -272,7 +275,11 @@
             });
             if (which === "lcos" && cd[0] === "next_stop" && lamps.join() === roles.map(function (ro) { return row.lcos[ro].next_clear; }).join() && !Object.keys(b).some(function (k) { return b[k] === "X"; })) return;
             var col = { asp: mastAspect(m.type, lamps), lamps: lamps, route: "to " + row.dest, t: t, b: b };
-            if (which === "jmri") col.n = cd[2];
+            if (which === "jmri") {
+              col.n = cd[2];
+              var lost = hs.filter(function (h) { return h.routes.some(function (x) { return x.dest === row.dest && x.dropped; }); });
+              if (lost.length) col.cant = "LCOS can't give head " + lost.map(function (h) { return h.role; }).join(" or ") + " this route";
+            }
             cols.push(col);
           });
         });
@@ -300,14 +307,17 @@
             '<span class="r mono">' + esc(b.checkbox) + '<br><span class="lcs-set ' + esc(b.set) + '">' + esc(b.set) + "</span></span></li>";
         }).join("") + "</ul>";
       }
+      function tag(s) { return s ? '<span class="lcs-tag">' + esc(s) + "</span>" : ""; }
+      function place(t) { return t.wiring ? '<span class="mono">' + esc(wiring(t.wiring)) + " · " + esc(t.checkbox) + "</span>" : ""; }
       function turnoutsHtml(h) {
-        if (!h.lcos.turnouts.length) return '<p class="lcs-foot">No turnout is checked.</p>';
+        var un = h.lcos.unchecked || [];
+        if (!h.lcos.turnouts.length && !un.length) return '<p class="lcs-foot">No turnout is checked.</p>';
         return '<dl class="lcs-kv">' + h.lcos.turnouts.map(function (t) {
-          var next = t.for === "route" ? "" : '<span class="lcs-tag">next signal</span>';
-          var motion = t.motion_only ? '<span class="lcs-tag">motion only</span>' : "";
-          return "<dt>" + esc(t.name) + '</dt><dd><span class="mono">' + esc(wiring(t.wiring)) + " · " + esc(t.checkbox) + "</span>" + next + motion +
+          return "<dt>" + esc(t.name) + "</dt><dd>" + place(t) + tag(t.reason) +
             "<br>clear <b>" + esc(t.clear) + "</b>, otherwise " + esc(t.otherwise) + "</dd>";
-        }).join("") + "</dl>";
+        }).concat(un.map(function (t) {
+          return "<dt>" + esc(t.name) + "</dt><dd>" + place(t) + tag(t.reason) + "</dd>";
+        })).join("") + "</dl>";
       }
 
       function titleOf(m, h) {
@@ -335,12 +345,16 @@
           blk = order.length ? '<ul class="lcs-list">' + order.map(function (k) { var o = roles[k];
             return "<li><span>" + esc(k) + "<br><small>" + esc(wiring(o.b.detector)) + '</small></span><span class="r mono">' + esc(o.b.checkbox) + "<br><small>" + esc(o.r.join(" · ")) + "</small></span></li>"; }).join("") + "</ul>" : '<p class="lcs-foot">No block is checked.</p>';
           var tm = {}, tord = [];
-          hs.forEach(function (x) { x.lcos.turnouts.forEach(function (tt) {
-            if (!tm[tt.name]) { tm[tt.name] = { t: tt, r: [] }; tord.push(tt.name); }
-            tm[tt.name].r.push(x.role + " clear " + tt.clear + ", otherwise " + tt.otherwise + (tt.for === "route" ? "" : " (next signal)"));
-          }); });
+          hs.forEach(function (x) {
+            function add(tt, text) {
+              if (!tm[tt.name]) { tm[tt.name] = { t: tt, r: [] }; tord.push(tt.name); }
+              tm[tt.name].r.push(text);
+            }
+            x.lcos.turnouts.forEach(function (tt) { add(tt, x.role + " clear <b>" + esc(tt.clear) + "</b>, otherwise " + esc(tt.otherwise) + tag(tt.reason)); });
+            (x.lcos.unchecked || []).forEach(function (tt) { add(tt, x.role + tag(tt.reason)); });
+          });
           tur = tord.length ? '<dl class="lcs-kv">' + tord.map(function (k) { var o = tm[k];
-            return "<dt>" + esc(k) + '</dt><dd><span class="mono">' + esc(wiring(o.t.wiring)) + " · " + esc(o.t.checkbox) + "</span><br>" + esc(o.r.join("; ")) + "</dd>"; }).join("") + "</dl>" : '<p class="lcs-foot">No turnout is checked.</p>';
+            return "<dt>" + esc(k) + "</dt><dd>" + place(o.t) + "<br>" + o.r.join("<br>") + "</dd>"; }).join("") + "</dl>" : '<p class="lcs-foot">No turnout is checked.</p>';
           lc = allCols(m, "lcos"); jm = allCols(m, "jmri");
           diff = [];
           hs.forEach(function (x) { x.differences.forEach(function (d) { diff.push("Head " + x.role + ": " + d.text); }); });

@@ -217,21 +217,24 @@ class Mast2L(unittest.TestCase):
 
     def test_turnout_checks(self):
         # Switch 1 R for both kept routes: Stop when off. Switch 5 (N to 8RB, R to 8RA): unchecked while Motion only
-        # is off. Switch 7 N, which 8RA needs on every one of its pairs: Approach when off.
+        # is off. Switch 7, which 8RA needs N on every one of its pairs, is the next signal's: never checked (ruling 10).
         lcos = self.bottom["lcos"]
-        got = [(t["name"], t["clear"], t["otherwise"], t["for"]) for t in lcos["turnouts"]]
-        self.assertEqual(got, [("Switch 1", "R", "Stop", "route"), ("Switch 7", "N", "Approach", "next signal")])
+        got = [(t["name"], t["clear"], t["otherwise"], t["reason"]) for t in lcos["turnouts"]]
+        self.assertEqual(got, [("Switch 1", "R", "Stop", "own route")])
+        self.assertEqual(lcos["unchecked"], [{"name": "Switch 5", "reason": "not checked: needed both ways"}])
         self.assertEqual(lcos["start"], "Clear")
         texts = [d["text"] for d in self.bottom["differences"]]
         self.assertIn("LCOS: Switch 5 unchecked, so this head does not drop to Stop while it moves; JMRI shows Stop "
                       "while it is unset.", texts)
-        self.assertIn("LCOS: Switch 7 off N drops this head to Approach on every route; JMRI only toward Mast 8RA.",
-                      texts)
+        self.assertFalse([t for t in texts if "Switch 7 off" in t])
+        self.assertFalse({"turnout_stop_over_approach"} & {d["kind"] for d in self.bottom["differences"]})
 
-    def test_approach_occupancy_only_where_the_next_mast_picks_a_route(self):
-        found = [d["text"] for d in self.bottom["differences"] if d["kind"] == "approach_occupancy_only"]
-        self.assertEqual(len(found), 1)                  # 8RB picks with Switch 7; 8RA's switches are all fixed
-        self.assertIn("none of Mast 8RB's routes is set (Switch 7 pick", found[0])
+    def test_approach_occupancy_only_where_the_next_mast_has_turnouts(self):
+        found = sorted(d["text"] for d in self.bottom["differences"] if d["kind"] == "approach_occupancy_only")
+        self.assertEqual(found, ["LCOS drops to Approach only on Mast 8RA's blocks; JMRI also when none of Mast 8RA's "
+                                 "routes is set (Switch 7 not lined for one).",
+                                 "LCOS drops to Approach only on Mast 8RB's blocks; JMRI also when none of Mast 8RB's "
+                                 "routes is set (Switch 7 not lined for one)."])
 
     def test_motion_only_when_switched_on(self):
         RULES.USE_MOTION_ONLY = True
@@ -240,7 +243,9 @@ class Mast2L(unittest.TestCase):
         finally:
             RULES.USE_MOTION_ONLY = False
         five = next(t for t in bottom["lcos"]["turnouts"] if t["name"] == "Switch 5")
-        self.assertEqual((five["clear"], five["otherwise"], five["motion_only"]), ("ANY", "Stop", True))
+        self.assertEqual((five["clear"], five["otherwise"], five["motion_only"], five["reason"]),
+                         ("ANY", "Stop", True, "motion only: needed both ways"))
+        self.assertEqual(bottom["lcos"]["unchecked"], [])
         self.assertNotIn("turnout_motion", {d["kind"] for d in bottom["differences"]})
         self.assertEqual({r["dest"]: r["lcos"]["next_clear"] for r in bottom["routes"] if r["kept"]},
                          {"Mast 8RA": "Clear", "Mast 8RB": "Clear"})
@@ -248,6 +253,7 @@ class Mast2L(unittest.TestCase):
     def test_the_dropped_route_is_a_difference_from_the_model(self):
         w2 = self.routes["Bumper W-2"]
         self.assertEqual(w2["lcos"], {"next_clear": None, "next_stop": "Stop"})
+        self.assertEqual(sorted(d for d, r in self.routes.items() if r["dropped"]), ["Bumper W-2"])
         self.assertIn({"kind": "dropped_route", "text": "LCOS: this head toward Bumper W-2: with the next signal at "
                                                         "Stop it shows Stop, JMRI Approach."},
                       self.bottom["differences"])
@@ -305,14 +311,15 @@ class Mast2L(unittest.TestCase):
 
 
 class Checks(unittest.TestCase):
-    def test_stop_wins_over_a_next_signals_approach_and_says_so(self):
+    def test_only_the_heads_own_turnouts_are_checked(self):
         t = SNAP.Turnout
         a = RULES.Route("Mast A", False, False, (t("Switch 1", "N"), t("Switch 9", "N")), (), (), None,
-                        (t("Switch 9", "R"),))
-        got, diffs = RULES.checks([a])
-        self.assertEqual([(c.name, c.clear, c.otherwise) for c in got], [("Switch 1", "N", "Stop"),
-                                                                         ("Switch 9", "N", "Stop")])
-        self.assertEqual([d["kind"] for d in diffs], ["turnout_stop_over_approach"])
+                        (t("Switch 9", "R"), t("Switch 11", "N")))
+        b = RULES.Route("Mast B", False, False, (t("Switch 1", "N"),), (), (), None)
+        got, skipped, diffs = RULES.checks([a, b])
+        self.assertEqual([(c.name, c.clear, c.otherwise, c.reason) for c in got], [("Switch 1", "N", "Stop", "own route")])
+        self.assertEqual(skipped, [RULES.Skip("Switch 9", "not checked: not on every route")])
+        self.assertEqual([d["kind"] for d in diffs], ["turnout_motion"])
 
     def test_turnout_checkbox_local_and_remote(self):
         self.assertEqual(RULES._checkbox((4, 2), "C4", 0)["checkbox"], "Local 2")
