@@ -124,6 +124,21 @@ class ScanTest(unittest.TestCase):
         scripts, _ = scan(texts, ("deploy/one.sh", "deploy/two.sh"), files=FILES | {"deploy/two.sh"})
         self.assertEqual(set(scripts), {"tools/a.py", "deploy/two.sh"})
 
+    def test_root_a_branch_and_a_sourced_files_last_value_keep_their_folders(self) -> None:
+        """Review findings on the change above: ROOT set again in another form stays; a host path in one branch of an
+        if keeps the other branch's folder; a sourcing file gets the sourced file's value at its end, not its first."""
+        for text in ('ROOT="${ROOT:-$dest}"\npython3 "$ROOT/tools/gone.py"\n',
+                     'if [ -n "$X" ]; then\n  D="$ROOT/tools"\nelse\n  D="$dest/x"\nfi\npython3 "$D/gone.py"\n'):
+            with self.subTest(text=text), self.assertRaisesRegex(COV.CoverageError, r"gone.py names no file .*tried tools/gone.py"):
+                scan({"deploy/one.sh": text}, ("deploy/one.sh",))
+        texts = {"deploy/one.sh": 'source "$ROOT/deploy/two.sh"\npython3 "$D/gone.py"\n',
+                 "deploy/two.sh": 'D="$ROOT/tools"\nD="$dest/x"\n'}
+        self.assertEqual(scan(texts, ("deploy/one.sh", "deploy/two.sh"), files=FILES | {"deploy/two.sh"}),
+                         ({"deploy/two.sh": "deploy/one.sh"}, {}))
+        texts["deploy/two.sh"] = 'D="$ROOT/tools"\nD="$ROOT/www"\n'
+        with self.assertRaisesRegex(COV.CoverageError, "tried www/gone.py"):
+            scan(texts, ("deploy/one.sh", "deploy/two.sh"), files=FILES | {"deploy/two.sh"})
+
     def test_help_gives_the_whole_first_sentence(self) -> None:
         """Review finding (#1168): --help stopped at the docstring's first line, mid-sentence."""
         out = io.StringIO()
@@ -191,7 +206,7 @@ class ScanTest(unittest.TestCase):
         """Review finding (#1168): the shell ends a comment at its line, so the call after `# ... \\` is read."""
         scripts, _ = scan({"tools/check.sh": "# see tools/gone.py \\\npython3 tools/a.py\n"})
         self.assertEqual(set(scripts), {"tools/a.py"})
-        with self.assertRaisesRegex(COV.CoverageError, "tools/gone.py names no file"):
+        with self.assertRaisesRegex(COV.CoverageError, r"gone.py names no file .*tried tools/gone.py"):
             scan({"tools/check.sh": "x=1  # trailing \\\npython3 tools/gone.py\n"})
         # a Makefile recipe line is the shell's; a comment in make's own text goes on, as make reads it
         scripts, _ = scan({"Makefile": "x:\n\t# note \\\n\tpython3 tools/a.py\n# make text \\\n  tools/gone.py\n"},
@@ -372,6 +387,7 @@ class RepoTest(unittest.TestCase):
         """ADR-037 stage 3: check.sh's checks are boxes by construction (the manifest lane), so coverage neither
         scans check.sh nor counts the manifest's scripts, and none of them is ALLOWED."""
         self.assertNotIn("tools/check.sh", COV.ENTRY_FILES)
+        self.assertFalse(hasattr(COV, "MANIFEST"))    # coverage reads no manifest of its own
         lane = COV.BUILD.MANIFEST_LANE
         steps = lane.MANIFEST.load()
         graph = COV.BUILD.load(COV.BUILD.GRAPH)

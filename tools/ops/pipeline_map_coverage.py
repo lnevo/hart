@@ -101,6 +101,8 @@ VAR_ASSIGN_RE = re.compile(r'^\s*(?:local\s+|export\s+|readonly\s+)?(?P<name>[A-
 # The file's own folder, read as ${__HERE__}; a line that sources a file (source x.sh, . x.sh)
 HERE_RE = re.compile(r'\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)')
 SOURCE_RE = re.compile(r"^\s*(?:source|\.)\s")
+BRANCH_OPEN_RE = re.compile(r"^\s*(?:if|case)\s")
+BRANCH_CLOSE_RE = re.compile(r"^\s*(?:fi|esac)\b")
 OUT_RE = re.compile(r"--out[ =](?P<path>[\w./-]+)")
 
 
@@ -204,8 +206,9 @@ def _shell_vars(lines: list[str], entry: str, inherited: dict[str, str]) -> tupl
     it gets): ROOT (its own `ROOT="$(cd "$(dirname "$0")/.." && pwd)"`, else the repo root, as the deploy steps get it
     from common.sh), REPO from `git rev-parse --show-toplevel`, each `NAME="$ROOT/folder"` built on one of those, and
     `inherited` (what the entry files it sources set). A name holds its last assignment above the line: one reused
-    for a value that names no repo folder ($dest/x) is unknown from there on. Folder paths are repo-relative; "" is
-    the repo root."""
+    for a value that names no repo folder ($dest/x) is unknown from there on, except inside an if or case (the other
+    branch may keep the folder) and for ROOT and the file's own folder, which stay. Folder paths are repo-relative;
+    "" is the repo root."""
     here = PurePosixPath(entry).parent
     known = {**inherited, "ROOT": "", "__HERE__": _join("", str(here))}
     for line in lines:
@@ -215,8 +218,10 @@ def _shell_vars(lines: list[str], entry: str, inherited: dict[str, str]) -> tupl
             known["ROOT"] = "" if up == "." else up
             break
     at = []
+    branches = 0                    # if and case blocks open above the line
     for line in lines:
         at.append(known)
+        branches = max(0, branches + bool(BRANCH_OPEN_RE.match(line)) - bool(BRANCH_CLOSE_RE.match(line)))
         m = VAR_ASSIGN_RE.match(line)
         if not m or ROOT_ASSIGN_RE.search(line):
             continue
@@ -228,7 +233,7 @@ def _shell_vars(lines: list[str], entry: str, inherited: dict[str, str]) -> tupl
         v = re.fullmatch(r"\$\{?(\w+)\}?(?:/([\w./-]*))?", cd[1] if cd else m["value"])
         if v and v[1] in known and not (v[2] or "").endswith((".py", ".sh", ".js")):
             known[m["name"]] = _join(known[v[1]], v[2] or "")
-        else:
+        elif not branches and m["name"] not in ("ROOT", "__HERE__"):
             known.pop(m["name"], None)
     return at, known
 
@@ -293,9 +298,9 @@ def scan(files: frozenset[str], submodules: tuple[str, ...], read: Callable[[str
             raise CoverageError(f"{entry} is in git but cannot be read ({err.strerror}); restore it or git rm it")
         parsed[entry] = [re.sub(r":-(?=\$)", ":- ", HERE_RE.sub("${__HERE__}", line))    # ${X:-$ROOT/a.sh} is read too
                          for line in _code_lines(text, makefile=PurePosixPath(entry).name == "Makefile")]
-    inherited: dict[str, dict[str, str]] = {entry: {} for entry in parsed}
     scopes = {entry: _shell_vars(lines, entry, {}) for entry, lines in parsed.items()}
     for _ in parsed:    # a sourced entry file's folder variables (gate.sh gets common.sh's); a pass per sourcing depth
+        inherited: dict[str, dict[str, str]] = {entry: {} for entry in parsed}     # afresh from the last pass's ends
         for entry, lines in parsed.items():
             at = scopes[entry][0]
             for i, m in ((i, m) for i, line in enumerate(lines) if SOURCE_RE.match(line) for m in PATH_RE.finditer(line)):
