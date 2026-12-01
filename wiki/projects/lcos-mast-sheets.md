@@ -63,10 +63,35 @@ The results decide 2L T, the red-only and red-yellow heads on main and upper, an
 - An aspect can drive another aspect's pin: Clear assigned to the Stop pin worked, on a 2-aspect STOP/CLEAR and on a 3-aspect STOP/APPROACH/CLEAR signal.
 - Proposed from that: a head JMRI keeps red is a STOP/CLEAR signal with Clear on the red pin (always red, one lamp wired), which makes the 40LA single-head change unnecessary; a head JMRI shows only red or yellow (2L T) is a STOP/CLEAR signal with Clear on the yellow pin (two lamps); every other head stays STOP/APPROACH/CLEAR on three pins. Awaiting the owner's yes; Clear on the yellow pin to be checked when 2L T is wired.
 
+**Pin mapping decisions (owner, 2026-12-01), ruling 12:**
+
+- A head JMRI only ever shows red or yellow (2L T) is a 3-aspect STOP/APPROACH/CLEAR signal with Clear on the yellow pin, so it still takes JMRI's Approach command (JMRI drives the heads) and shows yellow for Approach and Clear; red and yellow wired, no green.
+- A head JMRI keeps red is a STOP/CLEAR signal with Clear on the red pin: always red, red wired only. 40LA T: pinned red as the prototype would sign it (a fixed red top head over a working bottom head keeps the diverging-speed reading of a signal whose routes are all diverging), instead of the single-head change, awaiting the owner's yes.
+- The same rule applies to the main and upper heads when they are wired.
+- Each head keeps its 3 planned pins; the unused ones stay free (owner: keep them reserved, with a report).
+
+**Pins freed by ruling 12** (staging from the README head tables; main and upper from the device map draft, which moves when those control points are frozen):
+
+| Node | Head | JMRI lamps | Setup | Pins freed |
+|---|---|---|---|---|
+| C4 | 2L T | red, yellow | 3-aspect, Clear on yellow | OU3-3 |
+| C11 | 40LA T | red | pinned red | OU2-2, OU2-3 |
+| C14 | 220R T | red | pinned red | OU1-2, OU1-3 |
+| C21 | 226RA T, 226RB T | red, yellow | Clear on yellow | OU2-3, OU3-3 |
+| C23 | 202R T, 204RB T | red | pinned red | OU2-2, OU2-3, OU4-2, OU4-3 |
+| C33 | 108LB T | red | pinned red | OU4-2, OU4-3 |
+| C41 | 228RB T, 230LB T | red | pinned red | OU1-2, OU1-3, OU3-2, OU3-3 |
+| C42 | 124LB T; 124LA B | red; red, yellow | pinned red; Clear on yellow | OU4-2, OU4-3; OU3-6 |
+| C43 | 110L T, 112L T, 118L T | red | pinned red | OU1-2, OU1-3, OU2-2, OU2-3, OU3-2, OU3-3 |
+| C52 | 126RB T | red, yellow | Clear on yellow | OU2-3 |
+| (none) | 120RB T | red, yellow | Clear on yellow | not placed yet |
+
+27 pins in all, in ones and twos. A head needs 3 consecutive pins on one board, so they hold no new head as they stand; they could save a board only if a node's heads are re-planned, which matters for the heads still waiting for room.
+
 ## Open
 
-- The bench test above (owner).
-- 40LA to a single-head mast (decided; not started).
+- 40LA T: pinned red (ruling 12) or the single-head change; owner's yes pending.
+- The sheets show each head's signal type and pin mapping (ruling 12).
 - No-route heads on main and upper, owner to choose per mast once their control points are wired: 108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T. JMRI keeps them red; options: a single-head mast (as 40LA), a force-red port mapping (bench test 3), or a hard-wired red lamp.
 
 ## Steps
