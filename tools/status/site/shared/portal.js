@@ -175,5 +175,5 @@
     if (window.ResizeObserver) { let w = el.clientWidth; new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) > 8) { w = el.clientWidth; draw(); } }).observe(el); }
   }
 
-  window.Portal = { $, esc, short, dayLabel, hm, ms, when, f1, mb, ROOT, page, SITE, REPO, stale, live, freshness, out, bar, data, every, fail, sections, chart };
+  window.Portal = { $, esc, short, dayLabel, hm, ms, when, ageText, f1, mb, ROOT, page, SITE, REPO, stale, live, freshness, out, bar, data, every, fail, sections, chart };
 })();
