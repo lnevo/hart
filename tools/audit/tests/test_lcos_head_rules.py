@@ -216,39 +216,42 @@ class Mast2L(unittest.TestCase):
             self.assertEqual(self.routes[dest]["lcos"], {"next_clear": "Clear", "next_stop": "Approach"})
 
     def test_turnout_checks(self):
-        # Switch 1 R for both kept routes: Stop when off. Switch 5 (N to 8RB, R to 8RA): unchecked while Motion only
-        # is off. Switch 7, which 8RA needs N on every one of its pairs, is the next signal's: never checked (ruling 10).
+        # Switch 1 R for both kept routes: Stop when off. Switch 5 (N to 8RB, R to 8RA) is where they split: not
+        # checked, its OS block gives Approach (ruling 11). Switch 7, the next signal's, is never checked (ruling 10).
         lcos = self.bottom["lcos"]
         got = [(t["name"], t["clear"], t["otherwise"], t["reason"]) for t in lcos["turnouts"]]
         self.assertEqual(got, [("Switch 1", "R", "Stop", "own route")])
-        self.assertEqual(lcos["unchecked"], [{"name": "Switch 5", "reason": "not checked: needed both ways"}])
+        self.assertEqual(lcos["unchecked"], [{"name": "Switch 5", "reason": "split: OS gives Approach"}])
         self.assertEqual(lcos["start"], "Clear")
-        texts = [d["text"] for d in self.bottom["differences"]]
-        self.assertIn("LCOS: Switch 5 unchecked, so this head does not drop to Stop while it moves; JMRI shows Stop "
-                      "while it is unset.", texts)
-        self.assertFalse([t for t in texts if "Switch 7 off" in t])
-        self.assertFalse({"turnout_stop_over_approach"} & {d["kind"] for d in self.bottom["differences"]})
+        kinds = {d["kind"] for d in self.bottom["differences"]}
+        self.assertFalse(kinds & {"turnout_motion", "turnout_stop_over_approach", "approach_occupancy_only"})
 
-    def test_approach_occupancy_only_where_the_next_mast_has_turnouts(self):
-        found = sorted(d["text"] for d in self.bottom["differences"] if d["kind"] == "approach_occupancy_only")
-        self.assertEqual(found, ["LCOS drops to Approach only on Mast 8RA's blocks; JMRI also when none of Mast 8RA's "
-                                 "routes is set (Switch 7 not lined for one).",
-                                 "LCOS drops to Approach only on Mast 8RB's blocks; JMRI also when none of Mast 8RB's "
-                                 "routes is set (Switch 7 not lined for one)."])
+    def test_split_watches_only_up_to_switch_5(self):
+        self.assertEqual(self.bottom["split"], {"switch": "Switch 5", "before": ["BS Switch 1", "BS Brick-Plane"],
+                                                "os": "BS Switch 5"})
+        self.assertIn({"kind": "split", "text": "LCOS watches this head only up to Switch 5, which its routes need "
+                                                "both ways: Stop on BS Switch 1 and BS Brick-Plane, Approach on BS "
+                                                "Switch 5. JMRI also watches BS Scale and BS East Ext past it and Mast "
+                                                "8RA or Mast 8RB's blocks, and gives Approach when the next signal is "
+                                                "at Stop."}, self.bottom["differences"])
+        for dest in ("Mast 8RA", "Mast 8RB"):
+            self.assertEqual(self.routes[dest]["lcos_blocks"], {"stop": ["BS Switch 1", "BS Brick-Plane"],
+                                                                "approach": ["BS Switch 5"]})
 
-    def test_motion_only_when_switched_on(self):
+    def test_motion_only_when_switched_on_and_no_split(self):
+        t = SNAP.Turnout
+        kept = [RULES.Route("Mast A", False, False, (t("Switch 5", "N"),), (), (), None),
+                RULES.Route("Mast B", False, False, (t("Switch 5", "R"),), (), (), None)]
+        self.assertIsNone(RULES.find_split(kept))               # no OS Switch 5 block on the routes
         RULES.USE_MOTION_ONLY = True
         try:
-            bottom = head(build(), "Mast 2L B")
+            got, skipped, _ = RULES.checks(kept)
         finally:
             RULES.USE_MOTION_ONLY = False
-        five = next(t for t in bottom["lcos"]["turnouts"] if t["name"] == "Switch 5")
-        self.assertEqual((five["clear"], five["otherwise"], five["motion_only"], five["reason"]),
-                         ("ANY", "Stop", True, "motion only: needed both ways"))
-        self.assertEqual(bottom["lcos"]["unchecked"], [])
-        self.assertNotIn("turnout_motion", {d["kind"] for d in bottom["differences"]})
-        self.assertEqual({r["dest"]: r["lcos"]["next_clear"] for r in bottom["routes"] if r["kept"]},
-                         {"Mast 8RA": "Clear", "Mast 8RB": "Clear"})
+        self.assertEqual([(c.name, c.clear, c.reason) for c in got],
+                         [("Switch 5", "ANY", "motion only: needed both ways")])
+        self.assertEqual(skipped, [])
+        self.assertEqual(RULES.checks(kept)[1], [RULES.Skip("Switch 5", "not checked: needed both ways")])
 
     def test_the_dropped_route_is_a_difference_from_the_model(self):
         w2 = self.routes["Bumper W-2"]
@@ -272,15 +275,17 @@ class Mast2L(unittest.TestCase):
         self.assertEqual(appr["Mast 8RB"], ["BS Switch 7b"])
         self.assertEqual(appr["Bumper W-2"], [])
 
-    def test_head_blocks_are_the_kept_routes_stop_over_approach(self):
+    def test_split_head_blocks_stop_up_to_the_split_os_approach(self):
         sets = {b["sensor"]: b["set"] for b in self.bottom["lcos"]["blocks"]}
-        self.assertEqual(sets, {"BS Switch 1": "Stop", "BS Brick-Plane": "Stop", "BS Switch 5": "Stop",
-                                "BS Scale": "Stop", "BS East Ext": "Stop", "BS Switch 7": "Approach",
-                                "BS Barn": "Approach", "BS Switch 7b": "Approach"})
+        self.assertEqual(sets, {"BS Switch 1": "Stop", "BS Brick-Plane": "Stop", "BS Switch 5": "Approach"})
         first = self.bottom["lcos"]["blocks"][0]
         self.assertEqual(first["rule_source"], RULES.RULE_SOURCE)
-        self.assertIn("LCOS: BS Scale stops this head on every route; JMRI only toward Mast 8RA.",
-                      [d["text"] for d in self.bottom["differences"]])
+
+    def test_a_head_without_a_split_keeps_route_stop_and_next_signal_approach(self):
+        one = head(self.doc, "Mast 8RA S")                   # 32R and 24RB both need Switch 7 N: no split
+        self.assertIsNone(one["split"])
+        sets = {b["sensor"]: b["set"] for b in one["lcos"]["blocks"]}
+        self.assertEqual(sets, {"BS Switch 7": "Stop", "BS Barn": "Stop", "BS S-1": "Stop", "BS S-R": "Stop"})
 
     def test_bumper_difference(self):
         kinds = [d for d in self.top["differences"] if d["kind"] == "bumper"]

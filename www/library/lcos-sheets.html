@@ -224,7 +224,7 @@
         cols.push({ asp: "Stop", lamps: ["Stop"], other: "Any other case" });
         return cols;
       }
-      // LCOS columns of one head: the kept routes, the checked turnouts and blocks, X on the next signal's blocks when it is at Stop.
+      // LCOS columns of one head: the kept routes, the checked turnouts and blocks, X on its Approach blocks (the next signal's, or the split OS) when it is at Stop.
       function lcosCols(h) {
         var cols = [];
         h.routes.forEach(function (r) {
@@ -232,10 +232,10 @@
           CONDS.forEach(function (cd) {
             var a = r.lcos[cd[0]];
             if (!a) return;
-            if (cd[0] === "next_stop" && r.lcos.next_clear && !r.approach_blocks.length) return;   // the same column as next clear
+            if (cd[0] === "next_stop" && r.lcos.next_clear && !r.lcos_blocks.approach.length) return;   // the same column as next clear
             var need = needMap(r.turnouts), nx = needMap(r.next_turnouts), t = {}, b = {};
             h.lcos.turnouts.forEach(function (x) { t[x.name] = need[x.name] || nx[x.name] || x.clear; });
-            var stops = sensors(r.stop_blocks), apps = sensors(r.approach_blocks);
+            var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach;
             h.lcos.blocks.forEach(function (x) {
               if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";
               else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = cd[0] === "next_stop" ? "X" : "-";
@@ -267,7 +267,7 @@
                 return;
               }
               h.lcos.turnouts.forEach(function (x) { t[x.name] = need[x.name] || nx[x.name] || x.clear; });
-              var stops = sensors(r.stop_blocks), apps = sensors(r.approach_blocks);
+              var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach;
               h.lcos.blocks.forEach(function (x) {
                 if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";
                 else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = cd[0] === "next_stop" ? "X" : "-";
