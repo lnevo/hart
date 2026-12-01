@@ -188,7 +188,7 @@ from share_card_recipes.composites import (  # noqa: E402
     sts_home, tt23,
 )
 from share_card_recipes.editor_view import _highlight, ai_electronics  # noqa: E402,F401
-from share_card_recipes.forms import ap_exam, ap_exam_run, play_neville  # noqa: E402
+from share_card_recipes.forms import ap_exam, ap_exam_run, lcos_sheets, play_neville  # noqa: E402
 from share_card_recipes.opspro import _jfn_svg, opspro_article, opspro_walkthrough  # noqa: E402,F401
 from share_card_recipes.page_figures import (  # noqa: E402
     ai_locomotives, build_story, coraopolis_record, pipeline_map, plants, railroads, repo_guide, speed_runs,
@@ -203,6 +203,7 @@ CARDS = {
     "library-opspro-showcase-guide": opspro_walkthrough,
     "library-how-it-was-built-article": build_story,
     "library-repository-guide": repo_guide,
+    "library-lcos-sheets": lcos_sheets,
     "library-pipeline-map": pipeline_map,
     "library-sts-operations-article": sts_home,
     "ai-locomotives": ai_locomotives,

@@ -68,3 +68,10 @@ def play_neville() -> Image.Image:
 
     Drawn in the manner of ap-exam-run; the P&OV's own form is not known, so the layout is the game's switch list on paper."""
     return _drawn("play-neville")
+
+
+# ---- Library: LCOS mast sheets ------------------------------------------------------------------
+
+def lcos_sheets() -> Image.Image:
+    """library-lcos-sheets: a row of five masts as they stand on the layout, each showing one aspect."""
+    return _drawn("lcos-sheets")
