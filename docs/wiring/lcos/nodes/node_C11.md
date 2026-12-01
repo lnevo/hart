@@ -39,6 +39,7 @@ Head 40LA Top (`IH:HART:C1:40LA_Top`), two-searchlight, faces Track K-1 into OS 
 **Screen 3: blocks that force Stop**
 
 - BS Switch 39 (Node: 1 Block: 4) -> Remote 11 (Node 1) (rule: the OS and the block the route leaves into)
+- BS Switch 35b (Node: 1 Block: 5) -> Remote 12 (Node 1) (rule: the OS and the block the route leaves into)
 
 **Aspects this head lights, and Stop**
 
@@ -75,13 +76,14 @@ Head 40LA Bottom (`IH:HART:C1:40LA_Bottom`), two-searchlight, faces Track K-1 in
 **Screen 3: blocks that force Stop**
 
 - BS Switch 39 (Node: 1 Block: 4) -> Remote 11 (Node 1) (rule: the OS and the block the route leaves into)
+- BS Switch 35b (Node: 1 Block: 5) -> Remote 12 (Node 1) (rule: the OS and the block the route leaves into)
 
 **Aspects this head lights, and Stop**
 
 | Aspect | This head | Port lit | JMRI: route and destination |
 |---|---|---|---|
-| Diverging Clear | green | C (Clear) | Switch 39 Diverged, into -; destination showing a proceed aspect |
-| Diverging Approach | yellow | B (Approach) | Switch 39 Diverged, into -; destination showing Stop |
+| Diverging Clear | green | C (Clear) | Switch 39 Diverged, into OS Switch 35b; destination showing a proceed aspect |
+| Diverging Approach | yellow | B (Approach) | Switch 39 Diverged, into OS Switch 35b; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
 JMRI destinations (discovered_sml.xml, enabled): Mast 24L, Mast 34L.
@@ -111,13 +113,14 @@ Head 40LB Top (`IH:HART:C1:40LB_Top`), two-searchlight, faces Track Helix Outer 
 **Screen 3: blocks that force Stop**
 
 - BS Switch 39 (Node: 1 Block: 4) -> Remote 11 (Node 1) (rule: the OS and the block the route leaves into)
+- BS Switch 35b (Node: 1 Block: 5) -> Remote 12 (Node 1) (rule: the OS and the block the route leaves into)
 
 **Aspects this head lights, and Stop**
 
 | Aspect | This head | Port lit | JMRI: route and destination |
 |---|---|---|---|
-| Clear | green | C (Clear) | Switch 39 Main, into -; destination showing a proceed aspect |
-| Approach | yellow | B (Approach) | Switch 39 Main, into -; destination showing Stop |
+| Clear | green | C (Clear) | Switch 39 Main, into OS Switch 35b; destination showing a proceed aspect |
+| Approach | yellow | B (Approach) | Switch 39 Main, into OS Switch 35b; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
 JMRI destinations (discovered_sml.xml, enabled): Mast 24L, Mast 34L.
@@ -147,6 +150,7 @@ Head 40LB Bottom (`IH:HART:C1:40LB_Bottom`), two-searchlight, faces Track Helix 
 **Screen 3: blocks that force Stop**
 
 - BS Switch 39 (Node: 1 Block: 4) -> Remote 11 (Node 1) (rule: the OS and the block the route leaves into)
+- BS Switch 35b (Node: 1 Block: 5) -> Remote 12 (Node 1) (rule: the OS and the block the route leaves into)
 
 **Aspects this head lights, and Stop**
 
