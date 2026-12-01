@@ -57,6 +57,12 @@ Main and upper (a wiring draft): 15 of 76 heads miss a colour in JMRI, 10 red on
 
 The results decide 2L T, the red-only and red-yellow heads on main and upper, and whether Motion only is switched on (`USE_MOTION_ONLY` in `tools/wiring/lcos_head_rules.py`).
 
+**Bench results (owner, 2026-12-01):**
+
+- Motion only does nothing with HART's turnouts (it is for servo turnouts), so it stays off (`USE_MOTION_ONLY = False`); a switch a head's routes need both ways keeps the split rule (ruling 11).
+- An aspect can drive another aspect's pin: Clear assigned to the Stop pin worked, on a 2-aspect STOP/CLEAR and on a 3-aspect STOP/APPROACH/CLEAR signal.
+- Proposed from that: a head JMRI keeps red is a STOP/CLEAR signal with Clear on the red pin (always red, one lamp wired), which makes the 40LA single-head change unnecessary; a head JMRI shows only red or yellow (2L T) is a STOP/CLEAR signal with Clear on the yellow pin (two lamps); every other head stays STOP/APPROACH/CLEAR on three pins. Awaiting the owner's yes; Clear on the yellow pin to be checked when 2L T is wired.
+
 ## Open
 
 - The bench test above (owner).
