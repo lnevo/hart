@@ -216,11 +216,11 @@ function miniMesh(N){
   $('#mesh').className='g mesh wide '+(bad?'bad':'good');
   $('#mesh').innerHTML=`<span class="k">Network · ${total} clients</span><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The house network: internet, router, ${nodes.length-1} satellites, the train network">${L}${G}</svg>`;
 }
-// The layout's lights in the owner's order: Bridge, MQTT, LCOS, CS (data/layout.json, tools/status/layout.py).
+// The layout's lights in the owner's order: MQTT, Bridge, LCOS, CS (data/layout.json, tools/status/layout.py).
 let LAY=null;
 function lampRow(){const L=(LAY&&LAY.lamps)||{}, c=v=>v==='on'?'good':v==='off'?'bad':'';
   const one=(k,t)=>`<span class="jl ${c(L[k])}" title="${t}: ${L[k]||'unknown'}"><i></i>${t}</span>`;
-  return `<span class="lamps">${one('bridge','Bridge')}${one('mqtt','MQTT')}${one('lcos','LCOS')}${one('cs','CS')}</span>`;}
+  return `<span class="lamps">${one('mqtt','MQTT')}${one('bridge','Bridge')}${one('lcos','LCOS')}${one('cs','CS')}</span>`;}
 function latest(){ const E=[];
   if(W) W.projects.forEach(p=>p.timeline.filter(e=>e.kind==='merge'||e.kind==='deploy').forEach(e=>E.push({t:e.at,k:e.kind,text:e.kind==='merge'?`${e.pr?'#'+e.pr+' ':''}${p.title.replace(/\s*\(\d{4}-\d\d-\d\d\)$/,'')}`:e.text,h:'work/'+Work.projectLink(p)})));
   if(N) N.milestones.forEach(m=>E.push({t:m.date,k:'network',text:m.title,h:'net/#milestones'}));

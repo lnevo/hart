@@ -265,7 +265,7 @@ class LayoutTest(unittest.TestCase):
             out = "pi@x\n" if cmd[0] == "bash" else "bridge=active\nbroker=active\nlistening=1\nping=%s down 1\n" % kw["input"].split('TOKEN = "')[1].split('"')[0]
             return subprocess.CompletedProcess(cmd, 0, out, "")
         got = layout.build({"hosts": {"pi": "pi.invalid"}}, "t", fetch=lambda u: {"data": {"state": 4}}, run=run)
-        self.assertEqual(list(got["lamps"].items()), [("bridge", "on"), ("mqtt", "on"), ("lcos", "off"), ("cs", "off")])
+        self.assertEqual(list(got["lamps"].items()), [("mqtt", "on"), ("bridge", "on"), ("lcos", "off"), ("cs", "off")])
 
 
 class CardsTest(unittest.TestCase):
