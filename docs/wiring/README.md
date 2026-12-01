@@ -22,6 +22,8 @@ Source of truth for Digicon ports: the head rows of [`jmri/layouts/hart/data/wir
 
 **Enclosure = radio Address.** Cabinets sit with their plants: **C4** Brick+Plane, **C13** Barn, **C12** East End 34, **C2** East End west 24, **C1** Princess west (36+38), **C11** Princess east (40) + balloon. **C3** is Switch 15–21 motors only (no Digicon heads). Packed MQTT = radio. Never **D5**.
 
+**Signal numbers:** each node's heads are LCOS signals 0, 1, 2 ... in board-pin order with no gaps; packed ID = node x 100 + 32 + signal. 6LB on C4 stays signal 0 (`IH432`), the one head set up in the field (owner, 2026-12-01).
+
 **Calibration relay:** every node that has occupancy detectors has a relay that resets the DCC power so the detectors calibrate, on **pin 8 of its first 5V DNOU8** by the rule (owner, 2026-11-21). Staging's are `calibration` rows of `jmri/layouts/hart/data/wiring.csv`; main and upper's follow the rule. First 5V board is the lowest-numbered OU on the 5V rail (OU1 when that board is 5V; otherwise OU2).
 
 **Power districts** are not mapped: the inventory's names were old, not real (owner, 2026-11-21).
@@ -52,13 +54,13 @@ Only `IH432` (Mast 6LB) is programmed and in the field. Every other head is inte
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
 | 6LB | | `IH432` | OU2-1 | OU2-2 | OU2-3 |
-| 6LA | | `IH434` | OU2-4 | OU2-5 | OU2-6 |
-| 2L | T | `IH438` | OU3-1 | OU3-2 | OU3-3 |
-| 2L | B | `IH439` | OU3-4 | OU3-5 | OU3-6 |
+| 6LA | | `IH433` | OU2-4 | OU2-5 | OU2-6 |
+| 2L | T | `IH434` | OU3-1 | OU3-2 | OU3-3 |
+| 2L | B | `IH435` | OU3-4 | OU3-5 | OU3-6 |
 | 4RA | | `IH436` | OU4-1 | OU4-2 | OU4-3 |
 | 4RB | | `IH437` | OU4-4 | OU4-5 | OU4-6 |
 
-`IH433` and `IH435` stay unused packed holes. Masts 2R and 6R are gone: Switches 1, 3 and 5 are one interlocking, Brick Plane, and Track Brick-Plane holds no train (owner, 2026-11-29, ADR-024), so 6LA moved onto OU2-4 to OU2-6 and sits on one board (owner, 2026-11-29); OU2-7 and OU3-7/8 are spare.
+Masts 2R and 6R are gone: Switches 1, 3 and 5 are one interlocking, Brick Plane, and Track Brick-Plane holds no train (owner, 2026-11-29, ADR-024), so 6LA moved onto OU2-4 to OU2-6 and sits on one board (owner, 2026-11-29); OU2-7 and OU3-7/8 are spare.
 
 ### C13 — Barn (radio 13)
 
@@ -74,11 +76,11 @@ Place **OU1** with 8RA and 8LB, **OU4** with 8RB (left), **OU3** with 8LA (right
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
 | 8RA | | `IH1332` | OU1-1 | OU1-2 | OU1-3 |
-| 8RB | T | `IH1335` | OU4-1 | OU4-2 | OU4-3 |
-| 8RB | B | `IH1336` | OU4-4 | OU4-5 | OU4-6 |
-| 8LA | T | `IH1337` | OU3-1 | OU3-2 | OU3-3 |
-| 8LA | B | `IH1338` | OU3-4 | OU3-5 | OU3-6 |
-| 8LB | | `IH1334` | OU1-4 | OU1-5 | OU1-6 |
+| 8LB | | `IH1333` | OU1-4 | OU1-5 | OU1-6 |
+| 8LA | T | `IH1334` | OU3-1 | OU3-2 | OU3-3 |
+| 8LA | B | `IH1335` | OU3-4 | OU3-5 | OU3-6 |
+| 8RB | T | `IH1336` | OU4-1 | OU4-2 | OU4-3 |
+| 8RB | B | `IH1337` | OU4-4 | OU4-5 | OU4-6 |
 
 ### C12 — East End 34 (radio 12, packed `12xx`)
 
@@ -95,10 +97,8 @@ Same box as Switch 25–33. Place **OU2+OU3** at 34. 32R is on OU3-4 to OU3-6, o
 |------|------|--------|----------|--------------|-----------|
 | 34L | T | `IH1232` | OU2-1 | OU2-2 | OU2-3 |
 | 34L | B | `IH1233` | OU2-4 | OU2-5 | OU2-6 |
-| 32R | | `IH1234` | OU3-4 | OU3-5 | OU3-6 |
-| 34R | | `IH1235` | OU3-1 | OU3-2 | OU3-3 |
-
-Old East End `2xx` holes `IH235`–`IH237` / `IH240`–`IH241` are unused.
+| 34R | | `IH1234` | OU3-1 | OU3-2 | OU3-3 |
+| 32R | | `IH1235` | OU3-4 | OU3-5 | OU3-6 |
 
 ### C2 — East End west overflow (radio 2, packed `2xx`)
 
@@ -112,9 +112,9 @@ C2 sits on the **west end of East End** — 24RA / 24L / 24RB only. 24RB is on O
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
 | 24RA | T | `IH232` | OU1-1 | OU1-2 | OU1-3 |
-| 24RA | B | `IH238` | OU1-4 | OU1-5 | OU1-6 |
-| 24RB | | `IH234` | OU2-4 | OU2-5 | OU2-6 |
-| 24L | | `IH233` | OU2-1 | OU2-2 | OU2-3 |
+| 24RA | B | `IH233` | OU1-4 | OU1-5 | OU1-6 |
+| 24L | | `IH234` | OU2-1 | OU2-2 | OU2-3 |
+| 24RB | | `IH235` | OU2-4 | OU2-5 | OU2-6 |
 
 ### C1 — Princess west (radio 1, packed `1xx`)
 
@@ -129,12 +129,12 @@ Place **OU2+OU3** at Switch 35 (36RA / 36RB), **OU4** at Switch 37 (38LA, 38LB).
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
-| 36RA | T | `IH135` | OU2-1 | OU2-2 | OU2-3 |
-| 36RA | B | `IH136` | OU2-4 | OU2-5 | OU2-6 |
-| 36RB | T | `IH132` | OU3-1 | OU3-2 | OU3-3 |
-| 36RB | B | `IH133` | OU3-4 | OU3-5 | OU3-6 |
-| 38LA | | `IH139` | OU4-1 | OU4-2 | OU4-3 |
-| 38LB | | `IH143` | OU4-4 | OU4-5 | OU4-6 |
+| 36RA | T | `IH132` | OU2-1 | OU2-2 | OU2-3 |
+| 36RA | B | `IH133` | OU2-4 | OU2-5 | OU2-6 |
+| 36RB | T | `IH134` | OU3-1 | OU3-2 | OU3-3 |
+| 36RB | B | `IH135` | OU3-4 | OU3-5 | OU3-6 |
+| 38LA | | `IH136` | OU4-1 | OU4-2 | OU4-3 |
+| 38LB | | `IH137` | OU4-4 | OU4-5 | OU4-6 |
 
 ### C11 — Princess east + balloon (radio 11, packed `11xx`)
 
@@ -150,11 +150,11 @@ Place **OU2** at Switch 39 (40LA), **OU3** at 40LB, **OU4** at the balloon (68).
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
 | 40LA | T | `IH1132` | OU2-1 | OU2-2 | OU2-3 |
-| 40LA | B | `IH1135` | OU2-4 | OU2-5 | OU2-6 |
-| 40LB | T | `IH1136` | OU3-1 | OU3-2 | OU3-3 |
-| 40LB | B | `IH1137` | OU3-4 | OU3-5 | OU3-6 |
-| 68 | | `IH1133` | OU4-1 | OU4-2 | OU4-3 |
-| 67 | | `IH1134` | OU4-4 | OU4-5 | OU4-6 |
+| 40LA | B | `IH1133` | OU2-4 | OU2-5 | OU2-6 |
+| 40LB | T | `IH1134` | OU3-1 | OU3-2 | OU3-3 |
+| 40LB | B | `IH1135` | OU3-4 | OU3-5 | OU3-6 |
+| 68 | | `IH1136` | OU4-1 | OU4-2 | OU4-3 |
+| 67 | | `IH1137` | OU4-4 | OU4-5 | OU4-6 |
 
 `signals_split_v8.xlsx` is archived (2026-11-25); the signals come from the generated mast plan and signal rule.
 
@@ -166,7 +166,7 @@ Each disc is one object. Stock sentence:
 CLEAR if aligned MAIN|DIVERGED  or  set aspect STOP|APPROACH
 ```
 
-Each checked block sets **STOP** or **APPROACH** on the head, and a head can include more than one switch (owner, 2026-12-01; [LCOS mast sheets](../../wiki/projects/lcos-mast-sheets.md)). This is wiring/config only (`tables.xml` not patched). Packed MQTT IDs are unchanged except the new placement of 2026-11-29: 40LB's bottom head on `IH1137` (its top head keeps `IH1136`).
+Each checked block sets **STOP** or **APPROACH** on the head, and a head can include more than one switch (owner, 2026-12-01; [LCOS mast sheets](../../wiki/projects/lcos-mast-sheets.md)). This is wiring/config only (`tables.xml` not patched). Packed MQTT IDs are the head tables above, in board order (owner, 2026-12-01).
 
 | Mast | Head | Aligned | OR | Plant |
 |------|------|---------|----|-------|

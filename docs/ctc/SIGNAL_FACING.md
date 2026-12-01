@@ -26,7 +26,7 @@ Plan (history, archived 2026-11-21): `archive/data/wiring/signals/signal_mast_pl
 
 ## How to attach Digicon to an **existing** JMRI mast
 
-Mast 2L used to be this MQTT-mast case (`track/signalmast/432`). It is now Virtual heads + SHSM like the others (`IH438`/`IH439`). Keep the notes below only if you attach another leftover MQTT mast.
+Mast 2L used to be this MQTT-mast case (`track/signalmast/432`). It is now Virtual heads + SHSM like the others (`IH434`/`IH435`). Keep the notes below only if you attach another leftover MQTT mast.
 
 Do **not** recreate or retype the JMRI Signal Mast. Leave its systemName / MQTT topic alone.
 
@@ -84,7 +84,7 @@ Aaron’s screenshots correctly showed: bind by name, and CATS speaks rule-code 
 
 - Digicon name `Mast 2L` @ Brick east main face  
 - `LAMP2` + `double` — same Virtual-head + AAR-1946 SHSM path as the other homes  
-- Packed heads `IH438` / `IH439` on C3-OU3-1 / C3-OU3-2 (`track/signalhead/IH438`, `track/signalhead/IH439`)  
+- Packed heads `IH434` / `IH435` on C3-OU3-1 / C3-OU3-2 (`track/signalhead/IH434`, `track/signalhead/IH435`)  
 - JMRI does **not** publish `track/signalmast/432` (old MQTT mast retired; that topic collided with LCOS status for Plane `IH432`)
 
 **Do not use Digicon `SPUR="true"` on Brick SW100/101** without a coded switch-unlock. Spur makes only the Normal route clear `CONFLICTINGSIGNALLOCK` on the points; that lock is in `GUISwitchLocks`, so the dispatcher cannot throw the turnout (especially once lined reverse). Westbound “priority” needs a different approach than Spur on this plant.

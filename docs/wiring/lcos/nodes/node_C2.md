@@ -23,7 +23,7 @@ Head 24L (`IH:HART:C1:24L`), one-searchlight, faces Track West Ext into OS Switc
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 1 (UID 33, packed IH233) | plan: README.md |
+| LCOS signal | plan: 2 (UID 34, packed IH234) | plan: README.md |
 | Port A (Stop) | plan: 8 (C2-OU2-1) | plan: README.md |
 | Port B (Approach) | plan: 9 (C2-OU2-2) | plan: README.md |
 | Port C (Clear) | plan: 10 (C2-OU2-3) | plan: README.md |
@@ -98,7 +98,7 @@ Head 24RA Bottom (`IH:HART:C1:24RA_Bottom`), two-searchlight, faces Track Main W
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 6 (UID 38, packed IH238) | plan: README.md |
+| LCOS signal | plan: 1 (UID 33, packed IH233) | plan: README.md |
 | Port A (Stop) | plan: 3 (C2-OU1-4) | plan: README.md |
 | Port B (Approach) | plan: 4 (C2-OU1-5) | plan: README.md |
 | Port C (Clear) | plan: 5 (C2-OU1-6) | plan: README.md |
@@ -135,7 +135,7 @@ Head 24RB (`IH:HART:C1:24RB`), one-low, faces Track S-R into OS Switch 23b (east
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 2 (UID 34, packed IH234) | plan: README.md |
+| LCOS signal | plan: 3 (UID 35, packed IH235) | plan: README.md |
 | Port A (Stop) | plan: 11 (C2-OU2-4) | plan: README.md |
 | Port B (Approach) | plan: 12 (C2-OU2-5) | plan: README.md |
 | Port C (Clear) | plan: 13 (C2-OU2-6) | plan: README.md |

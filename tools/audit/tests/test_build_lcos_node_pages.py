@@ -128,6 +128,41 @@ class PlanReader(unittest.TestCase):
         self.assertEqual(NS.PlanHead(11, 1132, ("", "", "")).signal_index, 0)
 
 
+class SignalNumbers(unittest.TestCase):
+    """Each node's LCOS signals run 0, 1, 2 ... with no gaps or repeats, in board-pin order (owner ruling,
+    docs/wiring/README.md): the README's planned heads, with each wired head of wiring.csv in its place."""
+    nodes: dict[int, list[tuple[tuple[int, int], int, tuple[str, str]]]]   # node: [(R pin, signal, (mast, role))]
+
+    PLACE = {"single": "S", "top": "T", "bottom": "B"}
+
+    @classmethod
+    def setUpClass(cls):
+        heads: dict[tuple[str, str], tuple[int, int, tuple[int, int]]] = {}
+        for key, h in NS.read_plan(NS.WIRING_README.read_text(encoding="utf-8")).items():
+            board, port = h.ports[0].split("-")
+            heads[key] = (h.node, h.signal_index, (int(board[2:]), int(port)))
+        for w in NS.wiring.read():
+            if w.kind == "head":
+                board, port = w.pins[0]
+                heads[(w.mast, cls.PLACE[w.place])] = (w.node, w.lcos_index, (int(board[2:]), port))
+        cls.nodes = {}
+        for key, (node, signal, pin) in heads.items():
+            cls.nodes.setdefault(node, []).append((pin, signal, key))
+
+    def test_signals_run_from_zero_with_no_gaps_or_repeats(self):
+        self.assertTrue(self.nodes)
+        for node, rows in self.nodes.items():
+            self.assertEqual(sorted(signal for _pin, signal, _key in rows), list(range(len(rows))), f"C{node}")
+
+    def test_signals_follow_board_pin_order(self):
+        for node, rows in self.nodes.items():
+            self.assertEqual([key for _pin, _signal, key in sorted(rows)],
+                             [key for _pin, _signal, key in sorted(rows, key=lambda r: r[1])], f"C{node}")
+
+    def test_6lb_stays_signal_0(self):
+        self.assertIn(((2, 1), 0, ("Mast 6LB", "S")), self.nodes[4])
+
+
 class Pages(unittest.TestCase):
     pages: dict[str, str]
 
@@ -154,7 +189,7 @@ class Pages(unittest.TestCase):
 
     def test_unwired_head_shows_its_plan(self):
         section = self.section("node_C4.md", "Mast 2L, head T")
-        self.assertIn("| LCOS signal | plan: 6 (UID 38, packed IH438) | plan: README.md |", section)
+        self.assertIn("| LCOS signal | plan: 2 (UID 34, packed IH434) | plan: README.md |", section)
         self.assertIn("| Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |", section)
 
     def test_readme_heads_match_masts_csv(self):

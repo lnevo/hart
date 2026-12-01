@@ -19,6 +19,6 @@ One sheet per mast that sets the field LCOS Signal Manager to match the JMRI sig
 
 ## Steps
 
-1. Renumber the heads in board order, and add a test that each node's signal numbers run from 0 with no gaps or repeats.
+1. Renumber the heads in board order, and add a test that each node's signal numbers run from 0 with no gaps or repeats. Done in #1552, C11 and C12 too (not in board order before); `SignalNumbers` in `test_build_lcos_node_pages.py` holds it.
 2. Mast sheet builder: the HTML page per node from the same data as `tools/wiring/build_lcos_node_pages.py`, with the JMRI side from the discovered SML.
 3. The website library page, approved by the owner on the real page before it is published.
