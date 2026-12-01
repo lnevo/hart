@@ -74,5 +74,7 @@ Progress (required): append one line per milestone, blocker or failed check to
   with no milestone, write "still on step X, why, new ETA". Log before and after a
   long command (check.sh, make remote, a build) with its expected duration.
 Report: PR number, full head SHA, remote log path, files changed, checks and where
-  they ran, what was skipped, failed, left or not checked.
+  they ran, what was skipped, failed, left or not checked. At most 12 lines; review
+  findings as counts ("N findings, M confirmed, fixed: ..."), never their text; long
+  output goes in a file named in the report.
 ```
