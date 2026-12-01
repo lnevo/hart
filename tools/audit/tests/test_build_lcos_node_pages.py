@@ -36,6 +36,28 @@ def mast(facing: str, heads: str = "IH1=Head X") -> dict[str, str]:
 
 
 class RouteRule(unittest.TestCase):
+    def test_run_ends_of_a_track_and_a_crossover_half(self):
+        self.assertEqual(NS.run_ends("block:1C-5A#1+1C-5A#2"), {"1C", "5A"})
+        self.assertEqual(NS.run_ends("os:35:A-39A"), {"A", "39A"})
+        self.assertEqual(NS.run_ends("os:5"), set())
+
+    def fallback_data(self, ends: dict[str, set[str]]):
+        data = NS.Data.__new__(NS.Data)
+        data.masts = []
+        data.switch_rows = [type("Row", (), {"switch": 5, "os_block": "OS Switch 5", "closed_leg": LEGS[0],
+                                             "thrown_leg": LEGS[1]})()]
+        data.block_ends = ends
+        return data
+
+    def test_points_fallback_one_track(self):
+        data = self.fallback_data({"Track Brick-Plane": {"1C", "5A"}, "Track 13-15": {"13A", "15A"}})
+        self.assertEqual(data.points("OS Switch 5", LEGS), "Track Brick-Plane")
+
+    def test_points_fallback_two_tracks_stops(self):
+        data = self.fallback_data({"Track A": {"1C", "5A"}, "Track B": {"5A", "end"}})
+        with self.assertRaises(NS.PageError):
+            data.points("OS Switch 5", LEGS)
+
     def test_from_the_points_both_legs(self):
         got = NS.routes(mast("Track Brick-Plane"), LEGS, "Track Brick-Plane")
         self.assertEqual([(r.polarity, r.exit_block) for r in got],
@@ -148,6 +170,14 @@ class Pages(unittest.TestCase):
         table = bottom.split("**Aspects", 1)[1].splitlines()
         rows = [line.split(" | ", 1)[0] for line in table if line.startswith("| ")]
         self.assertEqual(rows[1:], ["| Diverging Clear", "| Diverging Approach", "| Stop"])
+
+    def test_every_route_names_its_track(self):
+        """A plant with no mast facing its points (Switch 5 and Switch 39 today) reads the track
+        from the plan run that ends at its points."""
+        for page, text in self.pages.items():
+            self.assertNotIn(", into -;", text, page)
+        self.assertIn("Switch 5 Main, into Track Brick-Plane;", self.section("node_C4.md", "Mast 6LB, single head"))
+        self.assertIn("BS Brick-Plane", self.section("node_C4.md", "Mast 6LA, single head"))
 
     def test_every_node_and_the_index(self):
         self.assertIn("index.md", self.pages)

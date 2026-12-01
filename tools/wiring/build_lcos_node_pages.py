@@ -83,6 +83,16 @@ def read_csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(f))
 
 
+def run_ends(block_id: str) -> set[str]:
+    """The end keys of a block's plan runs: a track's ("block:1C-5A#1+1C-5A#2" -> {"1C", "5A"}), each run key being
+    track_names.run_of of its two ends, a switch's points end its number then "A"; a crossover half's OS
+    ("os:35:A-39A" -> {"A", "39A"}, the half that leads to Switch 39's points). A plain OS ("os:5") has none."""
+    if block_id.startswith("block:"):
+        return {end for run in block_id[len("block:"):].split("+") for end in run.split("#", 1)[0].split("-")}
+    parts = block_id.split(":", 2)
+    return set(parts[2].split("-")) if parts[0] == "os" and len(parts) == 3 else set()
+
+
 def heads_of(mast: dict[str, str]) -> list[Head]:
     out = []
     parts = [p.split("=", 1) for p in mast["head_system_names"].split(";") if "=" in p]
@@ -132,6 +142,7 @@ class Data:
         index = devices.load()
         self.by_name = {(r.layer, r.user_name): r for r in index if r.level == 1}
         self.detector_of = {r.blocks: r for r in index if r.level == 1 and r.layer == "occupancy" and r.blocks}
+        self.block_ends = {r.user_name: run_ends(r.id) for r in index if r.level == 1 and r.layer == "block" and r.id}
         self.masts = [m for m in read_csv(level_masts.PATH) if m["level"] == "1"]
         self.switch_rows = [s for s in railroad_facts.read_switch_rows(railroad_facts.Sources.under().switches)
                             if s.level == 1 and s.os_block]
@@ -182,9 +193,17 @@ class Data:
 
     def points(self, protects: str, legs: tuple[str, str]) -> str:
         """The block on the points side: the facing block of a mast at the same OS that is neither leg, else the OS
-        of the plant whose leg leads into this one (Switch 3's points face OS Switch 1)."""
+        of the plant whose leg leads into this one (Switch 3's points face OS Switch 1); when neither names it (no
+        mast faces Switch 5's points), the track whose plan run ends at the switch's points
+        (Track Brick-Plane, run 1C-5A)."""
         found = {m["facing"] for m in self.masts if m["protects"] == protects and m["facing"] not in legs}
         found |= {s.os_block for s in self.switch_rows if protects in (s.closed_leg, s.thrown_leg)}
+        if not found:
+            row = next((s for s in self.switch_rows if s.os_block == protects), None)
+            found = {name for name, ends in self.block_ends.items() if row and f"{row.switch}A" in ends}
+            if len(found) > 1:
+                raise PageError(f"{protects}: no mast or plant names its points side, and the plan runs at "
+                                f"Switch {row.switch if row else '?'}'s points end in {', '.join(sorted(found))}")
         return " / ".join(sorted(found)) or "-"
 
     def detector_of_name(self, name: str) -> str:

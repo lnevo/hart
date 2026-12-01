@@ -187,13 +187,14 @@ Head 6LA (`IH:HART:C1:6LA`), one-searchlight, faces Track Scale into OS Switch 5
 **Screen 3: blocks that force Stop**
 
 - BS Switch 5 (Node: 4 Block: 5) -> Local 4 (rule: the OS and the block the route leaves into)
+- BS Brick-Plane (Node: 4 Block: 6) -> Local 5 (rule: the OS and the block the route leaves into)
 
 **Aspects this head lights, and Stop**
 
 | Aspect | This head | Port lit | JMRI: route and destination |
 |---|---|---|---|
-| Clear | green | C (Clear) | Switch 5 Diverged, into -; destination showing a proceed aspect |
-| Approach | yellow | B (Approach) | Switch 5 Diverged, into -; destination showing Stop |
+| Clear | green | C (Clear) | Switch 5 Diverged, into Track Brick-Plane; destination showing a proceed aspect |
+| Approach | yellow | B (Approach) | Switch 5 Diverged, into Track Brick-Plane; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
 JMRI destinations (discovered_sml.xml, enabled): Mast 24RA.
@@ -229,8 +230,8 @@ Head 6LB (`IH432`), one-searchlight, faces Track East Ext into OS Switch 5 (west
 
 | Aspect | This head | Port lit | JMRI: route and destination |
 |---|---|---|---|
-| Clear | green | C (Clear) | Switch 5 Main, into -; destination showing a proceed aspect |
-| Approach | yellow | B (Approach) | Switch 5 Main, into -; destination showing Stop |
+| Clear | green | C (Clear) | Switch 5 Main, into Track Brick-Plane; destination showing a proceed aspect |
+| Approach | yellow | B (Approach) | Switch 5 Main, into Track Brick-Plane; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
 JMRI destinations (discovered_sml.xml, enabled): Mast 24RA.
