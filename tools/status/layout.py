@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The layout's status lights for the status portal, in the owner's order: data/layout.json.
 
-  bridge  lcos-bridge     the bridge service on the Pi (serial_to_mqtt): systemd says active
   mqtt    the broker      Mosquitto active on the Pi and listening on port 1883 (owner: green while the broker works)
+  bridge  lcos-bridge     the bridge service on the Pi (serial_to_mqtt): systemd says active
   lcos    Bridge HBLOOP   the panel's LCOS lamp sensor, read from JMRI's JSON server: ACTIVE = the LCOS link is up
   cs      the CS-105      answers an LCC Verify Node ID, sent by jmri/layouts/hart/scripts/cs105_ping.py inside JMRI
 
@@ -30,7 +30,7 @@ sys.path.insert(0, str(REPO / "tools/hartlib/src"))
 from hartlib import hand_lists  # noqa: E402  (the panel lamp list is read through hartlib, never directly)
 LAMPS = {"lcos": "Bridge HBLOOP"}
 PING = REPO / "jmri/layouts/hart/scripts/cs105_ping.py"
-ORDER = ("bridge", "mqtt", "lcos", "cs")
+ORDER = ("mqtt", "bridge", "lcos", "cs")
 PORT = 12080
 TIMEOUT = 4
 STATES = {2: "on", 4: "off"}
