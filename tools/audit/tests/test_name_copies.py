@@ -4,11 +4,12 @@ The 16R rename (PR #441) touched 13 files. Each test below renames in a temporar
 of devices.csv the way ADR-005 does it (the row takes the new name; the master keeps no alias row, so the
 old name is simply no longer anything's) and expects every copy of the old name to fail. Every test runs on a scratch
 tree: the check of the real checkout is the name-copies job of tools/pipeline/checks.toml, so this suite reads only the
-device master, tables.xml and code (tools/audit/check_stamps.py declares nothing more for it).
+device master, tables.xml, masts.csv and code (tools/audit/check_stamps.py declares nothing more for it).
 """
 from __future__ import annotations
 
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -180,3 +181,28 @@ class NameCopiesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SnapshotStaleTest(unittest.TestCase):
+    """The SML snapshot is skipped by the name scan; snapshot_stale() holds its masts list to masts.csv instead."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        masts = self.root / check.level_masts.PATH.relative_to(check.paths.REPO_ROOT)
+        masts.parent.mkdir(parents=True)
+        shutil.copy(check.level_masts.PATH, masts)
+        self.names = sorted(check.level_masts.names(masts))
+        self.snap = self.root / check.SML_SNAPSHOT_REL
+
+    def write(self, names):
+        self.snap.write_text(json.dumps({"masts": names}), encoding="utf-8")
+
+    def test_current_and_renamed(self):
+        self.write(self.names)
+        self.assertEqual(check.snapshot_stale(self.root), [])
+        self.write(self.names[1:] + ["Mast 99X"])
+        found = check.snapshot_stale(self.root)
+        self.assertEqual(len(found), 2)
+        self.assertIn(f"{self.names[0]} is in masts.csv, not in the snapshot", found[0])
+        self.assertIn("Mast 99X is in the snapshot, no longer in masts.csv", found[1])

@@ -1,8 +1,8 @@
 {
  "about": "JMRI's resolved Signal Mast Logic from a signal twin run; written by tools/wiring/sml_snapshot.py. Turnout need: N closed, R thrown. Blocks in path order, each with its sensor's user name. clear_aspect: the source's aspect in the twin's clear case (null: none).",
  "run": {
-  "folder": "2026-11-29-142937",
-  "date": "2026-11-29",
+  "folder": "2026-12-01-005257",
+  "date": "2026-12-01",
   "clear_cases": "scenarios.json"
  },
  "masts": [
@@ -103,14 +103,7 @@
   "Mast B92",
   "Mast B93"
  ],
- "dropped": [
-  "Mast 2L -> Mast 6R",
-  "Mast 2R -> Mast 24RA",
-  "Mast 6LA -> Mast 2R",
-  "Mast 6LB -> Mast 2R",
-  "Mast 6R -> Mast 8RA",
-  "Mast 6R -> Mast 8RB"
- ],
+ "dropped": [],
  "unnamed_sensors": [],
  "shared_sensors": {
   "BS Switch 1": [
@@ -362,6 +355,8 @@
   {"source":"Mast 24RB","dest":"Mast 36RB","turnouts":[{"name":"Switch 33","need":"N"},{"name":"Switch 23","need":"N"},{"name":"Switch 31","need":"N"}],"blocks":[{"name":"OS Switch 23b","sensor":"BS Switch 23b"},{"name":"Track 23-31","sensor":"BS Switch 31"},{"name":"OS Switch 31","sensor":"BS Switch 31"},{"name":"Track 31-33","sensor":"BS Switch 31"},{"name":"OS Switch 33","sensor":"BS Switch 33"},{"name":"Track East Lead","sensor":"BS East Lead"}],"clear_aspect":"Clear"},
   {"source":"Mast 2L","dest":"Bumper W-1","turnouts":[{"name":"Switch 3","need":"N"},{"name":"Switch 1","need":"N"}],"blocks":[{"name":"OS Switch 1","sensor":"BS Switch 1"},{"name":"Track 1-3 at 1","sensor":"BS Switch 1"},{"name":"Track 1-3 at 3","sensor":"BS Switch 3"},{"name":"OS Switch 3","sensor":"BS Switch 3"},{"name":"Track W-1","sensor":"BS W-1"}],"clear_aspect":"Approach"},
   {"source":"Mast 2L","dest":"Bumper W-2","turnouts":[{"name":"Switch 3","need":"R"},{"name":"Switch 1","need":"N"}],"blocks":[{"name":"OS Switch 1","sensor":"BS Switch 1"},{"name":"Track 1-3 at 1","sensor":"BS Switch 1"},{"name":"Track 1-3 at 3","sensor":"BS Switch 3"},{"name":"OS Switch 3","sensor":"BS Switch 3"},{"name":"Track W-2","sensor":"BS W-2"}],"clear_aspect":"Diverging Approach"},
+  {"source":"Mast 2L","dest":"Mast 8RA","turnouts":[{"name":"Switch 5","need":"R"},{"name":"Switch 1","need":"R"}],"blocks":[{"name":"OS Switch 1","sensor":"BS Switch 1"},{"name":"Track Brick-Plane","sensor":"BS Brick-Plane"},{"name":"OS Switch 5","sensor":"BS Switch 5"},{"name":"Track Scale","sensor":"BS Scale"}],"clear_aspect":"Diverging Clear"},
+  {"source":"Mast 2L","dest":"Mast 8RB","turnouts":[{"name":"Switch 5","need":"N"},{"name":"Switch 1","need":"R"}],"blocks":[{"name":"OS Switch 1","sensor":"BS Switch 1"},{"name":"Track Brick-Plane","sensor":"BS Brick-Plane"},{"name":"OS Switch 5","sensor":"BS Switch 5"},{"name":"Track East Ext","sensor":"BS East Ext"}],"clear_aspect":"Diverging Clear"},
   {"source":"Mast 32R","dest":"Mast 36RB","turnouts":[{"name":"Switch 33","need":"N"},{"name":"Switch 31","need":"R"}],"blocks":[{"name":"OS Switch 31","sensor":"BS Switch 31"},{"name":"Track 31-33","sensor":"BS Switch 31"},{"name":"OS Switch 33","sensor":"BS Switch 33"},{"name":"Track East Lead","sensor":"BS East Lead"}],"clear_aspect":"Clear"},
   {"source":"Mast 34L","dest":"Bumper EH-1","turnouts":[{"name":"Switch 33","need":"N"},{"name":"Switch 11","need":"N"},{"name":"Switch 23","need":"N"},{"name":"Switch 31","need":"N"},{"name":"Switch 13","need":"R"},{"name":"Switch 15","need":"N"}],"blocks":[{"name":"OS Switch 33","sensor":"BS Switch 33"},{"name":"Track 31-33","sensor":"BS Switch 31"},{"name":"OS Switch 31","sensor":"BS Switch 31"},{"name":"Track 23-31","sensor":"BS Switch 31"},{"name":"OS Switch 23b","sensor":"BS Switch 23b"},{"name":"Track S-R","sensor":"BS S-R"},{"name":"OS Switch 15","sensor":"BS Switch 15"},{"name":"Track 13-15","sensor":"BS Switch 15"},{"name":"OS Switch 13","sensor":"BS Switch 13"},{"name":"Track 11-13","sensor":"BS Switch 11"},{"name":"OS Switch 11","sensor":"BS Switch 11"},{"name":"Track EH-1","sensor":"BS EH-1"}],"clear_aspect":"Diverging Approach"},
   {"source":"Mast 34L","dest":"Bumper EH-2","turnouts":[{"name":"Switch 15","need":"N"},{"name":"Switch 9","need":"N"},{"name":"Switch 33","need":"N"},{"name":"Switch 13","need":"R"},{"name":"Switch 23","need":"N"},{"name":"Switch 31","need":"N"},{"name":"Switch 11","need":"R"}],"blocks":[{"name":"OS Switch 33","sensor":"BS Switch 33"},{"name":"Track 31-33","sensor":"BS Switch 31"},{"name":"OS Switch 31","sensor":"BS Switch 31"},{"name":"Track 23-31","sensor":"BS Switch 31"},{"name":"OS Switch 23b","sensor":"BS Switch 23b"},{"name":"Track S-R","sensor":"BS S-R"},{"name":"OS Switch 15","sensor":"BS Switch 15"},{"name":"Track 13-15","sensor":"BS Switch 15"},{"name":"OS Switch 13","sensor":"BS Switch 13"},{"name":"Track 11-13","sensor":"BS Switch 11"},{"name":"OS Switch 11","sensor":"BS Switch 11"},{"name":"Track 9-11","sensor":"BS Switch 9"},{"name":"OS Switch 9","sensor":"BS Switch 9"},{"name":"Track EH-2","sensor":"BS EH-2"}],"clear_aspect":"Diverging Approach"},
@@ -386,6 +381,8 @@
   {"source":"Mast 4RB","dest":"Mast 24RA","turnouts":[{"name":"Switch 3","need":"R"},{"name":"Switch 1","need":"N"}],"blocks":[{"name":"OS Switch 3","sensor":"BS Switch 3"},{"name":"Track 1-3 at 3","sensor":"BS Switch 3"},{"name":"Track 1-3 at 1","sensor":"BS Switch 1"},{"name":"OS Switch 1","sensor":"BS Switch 1"},{"name":"Track Main West","sensor":"BS Main West"}],"clear_aspect":"Clear"},
   {"source":"Mast 67","dest":"Mast 40LA","turnouts":[],"blocks":[{"name":"Track K-1","sensor":"BS K-1"}],"clear_aspect":"Approach"},
   {"source":"Mast 68","dest":"Mast 38LB","turnouts":[],"blocks":[{"name":"Track K-2","sensor":"BS K-2"}],"clear_aspect":"Approach"},
+  {"source":"Mast 6LA","dest":"Mast 24RA","turnouts":[{"name":"Switch 5","need":"R"},{"name":"Switch 1","need":"R"}],"blocks":[{"name":"OS Switch 5","sensor":"BS Switch 5"},{"name":"Track Brick-Plane","sensor":"BS Brick-Plane"},{"name":"OS Switch 1","sensor":"BS Switch 1"},{"name":"Track Main West","sensor":"BS Main West"}],"clear_aspect":"Clear"},
+  {"source":"Mast 6LB","dest":"Mast 24RA","enabled":false,"turnouts":[{"name":"Switch 5","need":"N"},{"name":"Switch 1","need":"R"}],"blocks":[{"name":"OS Switch 5","sensor":"BS Switch 5"},{"name":"Track Brick-Plane","sensor":"BS Brick-Plane"},{"name":"OS Switch 1","sensor":"BS Switch 1"},{"name":"Track Main West","sensor":"BS Main West"}],"clear_aspect":null},
   {"source":"Mast 8LA","dest":"Mast 6LA","turnouts":[{"name":"Switch 7","need":"N"}],"blocks":[{"name":"OS Switch 7","sensor":"BS Switch 7"},{"name":"Track Scale","sensor":"BS Scale"}],"clear_aspect":"Approach"},
   {"source":"Mast 8LA","dest":"Mast 6LB","turnouts":[{"name":"Switch 7","need":"R"}],"blocks":[{"name":"OS Switch 7","sensor":"BS Switch 7"},{"name":"OS Switch 7b","sensor":"BS Switch 7b"},{"name":"Track East Ext","sensor":"BS East Ext"}],"clear_aspect":"Diverging Approach"},
   {"source":"Mast 8LB","dest":"Mast 6LB","turnouts":[{"name":"Switch 7","need":"N"}],"blocks":[{"name":"OS Switch 7b","sensor":"BS Switch 7b"},{"name":"Track East Ext","sensor":"BS East Ext"}],"clear_aspect":"Approach"},

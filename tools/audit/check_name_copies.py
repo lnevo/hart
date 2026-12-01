@@ -28,6 +28,7 @@ not read. The rename checklist is in wiki/pipelines/switch-facts.md.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from collections.abc import Mapping
@@ -36,10 +37,11 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import devices, files, paths, railroad, tables  # noqa: E402
+from hartlib import devices, files, level_masts, paths, railroad, tables  # noqa: E402
 
 DEVICES_REL = devices.MASTER.relative_to(paths.REPO_ROOT).as_posix()
 FIELD_REL = devices.FIELD.relative_to(paths.REPO_ROOT).as_posix()
+SML_SNAPSHOT_REL = level_masts.SML_SNAPSHOT.relative_to(paths.REPO_ROOT).as_posix()
 TABLES_REL = "jmri/layouts/hart/output/tables.xml"
 LAYERS = ("block", "mast")
 
@@ -58,13 +60,13 @@ SKIP_PREFIXES = (
                                                                       # build_signals.py --check
     "jmri/layouts/hart/data/schematic/masts.csv",                     # build_masts.py --check (every level)
     "jmri/layouts/hart/data/schematic/inputs/",                       # plan graphs read from the AnyRail export
-    # a signal twin run's resolved SML, every level's names as JMRI held them; sml_snapshot.py --check holds its masts
-    # to masts.csv, and a rename means a new make twin and make sml-snapshot
-    "jmri/layouts/hart/data/schematic/sml_resolved.json",
+    # a signal twin run's resolved SML, every level's names as JMRI held them; snapshot_stale() below holds its masts
+    # list to masts.csv (as sml_snapshot.py --check does), and a rename means a new make twin and make sml-snapshot
+    SML_SNAPSHOT_REL,
     "www/data/",                                  # build_tables_browser / build_layout_index --check
     "jmri/layouts/hart/scripts/speedmatch/routes.json",  # build_routes.py --check
-    "cats/panels/HART_CTC.xml", "cats/panels/HART_ABS.xml",  # build_cats_panel.py --check (the CATS cut-over)
-    "cats/panels/HART_CTC.bindings.json",         # build_cats_panel.py --check
+    "cats/panels/",                               # build_cats_panel.py --check: HART_CTC.xml, HART_ABS.xml and
+                                                  # HART_CTC.bindings.json, all the folder holds (the CATS cut-over)
     "tools/audit/check_name_copies.py",           # this file
 )
 # Tests are not read. A test that asserts the real data fails by itself after a rename;
@@ -244,6 +246,20 @@ def unused_allow(allow: Allow, used: set[tuple[str, str]]) -> list[str]:
     return out
 
 
+def snapshot_stale(root: Path) -> list[str]:
+    """Each mast added to or removed from masts.csv since the SML snapshot was taken (the snapshot is skipped above)."""
+    snap_path, masts_path = root / SML_SNAPSHOT_REL, root / level_masts.PATH.relative_to(paths.REPO_ROOT)
+    if not snap_path.is_file() or not masts_path.is_file():
+        return []
+    try:
+        then = set(json.loads(snap_path.read_text(encoding="utf-8")).get("masts", []))
+    except (OSError, ValueError, AttributeError) as exc:
+        return [f"{SML_SNAPSHOT_REL}: cannot read its masts list ({exc})"]
+    now = level_masts.names(masts_path)
+    return ([f"{SML_SNAPSHOT_REL}: {m} is in masts.csv, not in the snapshot" for m in sorted(now - then)]
+            + [f"{SML_SNAPSHOT_REL}: {m} is in the snapshot, no longer in masts.csv" for m in sorted(then - now)])
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--root", type=Path, default=paths.REPO_ROOT, help="checkout to read (default: this one)")
@@ -262,6 +278,13 @@ def main(argv: list[str] | None = None) -> int:
     unused = unused_allow(ALLOW, used)
     for msg in unused:
         print(msg)
+    stale = snapshot_stale(args.root)
+    for line in stale:
+        print(line)
+    if stale:
+        print("FAIL: the SML snapshot is stale; run make twin, then python3 tools/wiring/sml_snapshot.py extract "
+              "<run folder>")
+        return 1
     if hits or unused:
         print(f"FAIL: {len(hits)} stale name copies. Change each to the current name, look it up from "
               "the data, or (dated records only) add it to ALLOW with its reason.")

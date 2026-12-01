@@ -10,8 +10,8 @@ per pair: the source and destination masts, each turnout with the position the p
 layout blocks in path order with the occupancy sensor's user name (the twin's IS:TWIN:<system name> read back
 through the device master), and the aspect the source showed in the clear case (null when the twin has none). A pair
 whose source or destination is not in masts.csv now is dropped and named under "dropped". The snapshot lists the
-masts it was taken against, so --check sees a mast added, removed or renamed since; the page builder
-(lcos_head_rules.py) reads only this file, never a twin run (owner ruling 7, wiki/projects/lcos-mast-sheets.md).
+masts both masts.csv and the run hold (the run's twin/tables.xml), so --check sees a mast added, removed or
+renamed since; the page builder (lcos_head_rules.py) reads only this file, never a twin run (owner ruling 7, wiki/projects/lcos-mast-sheets.md).
 No extraction time is written: the same run gives the same bytes.
 """
 from __future__ import annotations
@@ -20,6 +20,7 @@ import argparse
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterable, Literal, Mapping
@@ -28,9 +29,10 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, level_masts, paths  # noqa: E402
 
-OUT = level_masts.PATH.parent / "sml_resolved.json"
+OUT = level_masts.SML_SNAPSHOT
 DUMP = Path("jmri/settings/twin.jmri/sml_dump.json")      # inside a twin run folder
 SCENARIOS = Path("scenarios.json")
+TWIN_TABLES = Path("twin/tables.xml")                      # the tables the twin loaded (twin_tables.py)
 TWIN_PREFIX = re.compile(r"^I[STLR]:TWIN:")                # twin_tables.py: I<type>:TWIN:<old system name>
 RUN_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
 NEED = {2: "N", 4: "R"}                                    # JMRI turnout states: 2 closed, 4 thrown
@@ -96,7 +98,8 @@ def clear_aspects(scenarios: Mapping[str, Any]) -> dict[tuple[str, str], str]:
 def pairs_of(dump: list[Mapping[str, Any]], aspects: Mapping[tuple[str, str], str], names: Mapping[str, str],
              masts: set[str]) -> tuple[list[Pair], list[str], list[str]]:
     """(the pairs whose masts are both in `masts`, sorted; "source -> dest" of each dropped pair; each sensor system
-    name the device master does not hold). SnapshotError on a turnout state that is neither closed nor thrown."""
+    name the device master does not hold). SnapshotError on a turnout state that is neither closed nor thrown, or a
+    block with no occupancy sensor (blocks are told apart by their sensors downstream)."""
     kept, dropped, unnamed = [], [], set()
     for p in dump:
         label = f"{p['source']} -> {p['dest']}"
@@ -105,13 +108,19 @@ def pairs_of(dump: list[Mapping[str, Any]], aspects: Mapping[tuple[str, str], st
             continue
         turnouts = []
         for t in p.get("turnouts", []):
+            if "error" in t or "state" not in t:                # the dumper's getter failed for it
+                raise SnapshotError(f"{label}: turnout {t.get('name', '?')}: {t.get('error', 'no state')}")
             if t["state"] not in NEED:
                 raise SnapshotError(f"{label}: {t['name']} needs state {t['state']}, neither closed (2) nor thrown (4)")
             turnouts.append(Turnout(t["name"], NEED[t["state"]]))   # type: ignore[arg-type]
         blocks = []
         for b in p.get("blocks", []):
+            if "name" not in b:
+                raise SnapshotError(f"{label}: a block: {b.get('error', 'no name')}")
             system = TWIN_PREFIX.sub("", b.get("sensor") or "")
-            if system and system not in names:
+            if not system:
+                raise SnapshotError(f"{label}: block {b['name']} has no occupancy sensor in the twin's dump")
+            if system not in names:
                 unnamed.add(system)
             blocks.append(Block(b["name"], names.get(system, system)))
         kept.append(Pair(p["source"], p["dest"], bool(p.get("enabled", True)), tuple(turnouts), tuple(blocks),
@@ -129,6 +138,19 @@ def shared_sensors(pairs: Iterable[Pair]) -> dict[str, list[str]]:
     return {s: sorted(names) for s, names in sorted(seen.items()) if len(names) > 1}
 
 
+def run_masts(run: Path, dump: list[Mapping[str, Any]]) -> set[str]:
+    """The masts twin run folder `run` covered: every mast user name in the tables the twin loaded, or, without that
+    file, each source and destination in the dump (which misses a mast with no pairs)."""
+    tables = run / TWIN_TABLES
+    if not tables.is_file():
+        return {p[k] for p in dump for k in ("source", "dest")}
+    try:
+        root = ET.parse(tables).getroot()
+    except (OSError, ET.ParseError) as exc:
+        raise SnapshotError(f"{tables}: cannot read it ({exc})") from exc
+    return {n for group in root.findall("signalmasts") for m in group if (n := m.findtext("userName"))}
+
+
 def snapshot(run: Path, masts: Iterable[str], names: Mapping[str, str]) -> dict[str, Any]:
     """The snapshot of twin run folder `run` against the mast names `masts`."""
     dump = _read_json(run / DUMP)
@@ -138,6 +160,7 @@ def snapshot(run: Path, masts: Iterable[str], names: Mapping[str, str]) -> dict[
     scen = _read_json(scen_path) if scen_path.is_file() else {}
     current = set(masts)
     pairs, dropped, unnamed = pairs_of(dump, clear_aspects(scen), names, current)
+    covered = current & run_masts(run, dump)        # a mast added to masts.csv after the run stays out: --check sees it
     date = RUN_DATE.search(run.name)
     return {
         "about": "JMRI's resolved Signal Mast Logic from a signal twin run; written by tools/wiring/sml_snapshot.py. "
@@ -145,7 +168,7 @@ def snapshot(run: Path, masts: Iterable[str], names: Mapping[str, str]) -> dict[
                  "clear_aspect: the source's aspect in the twin's clear case (null: none).",
         "run": {"folder": run.name, "date": date.group(1) if date else None,
                 "clear_cases": "scenarios.json" if scen else None},
-        "masts": sorted(current),
+        "masts": sorted(covered),
         "dropped": dropped,
         "unnamed_sensors": unnamed,
         "shared_sensors": shared_sensors(pairs),
