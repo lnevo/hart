@@ -194,7 +194,7 @@ class Data:
     def points(self, protects: str, legs: tuple[str, str]) -> str:
         """The block on the points side: the facing block of a mast at the same OS that is neither leg, else the OS
         of the plant whose leg leads into this one (Switch 3's points face OS Switch 1); when neither names it (no
-        mast faces Switch 5's points since Mast 6R was dropped), the track whose plan run ends at the switch's points
+        mast faces Switch 5's points), the track whose plan run ends at the switch's points
         (Track Brick-Plane, run 1C-5A)."""
         found = {m["facing"] for m in self.masts if m["protects"] == protects and m["facing"] not in legs}
         found |= {s.os_block for s in self.switch_rows if protects in (s.closed_leg, s.thrown_leg)}

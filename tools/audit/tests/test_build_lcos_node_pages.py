@@ -172,7 +172,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(rows[1:], ["| Diverging Clear", "| Diverging Approach", "| Stop"])
 
     def test_every_route_names_its_track(self):
-        """A plant with no mast facing its points (Switch 5 since Mast 6R was dropped, Switch 39) reads the track
+        """A plant with no mast facing its points (Switch 5 and Switch 39 today) reads the track
         from the plan run that ends at its points."""
         for page, text in self.pages.items():
             self.assertNotIn(", into -;", text, page)
