@@ -6,7 +6,7 @@ import io
 import subprocess
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -101,6 +101,38 @@ class ScanTest(unittest.TestCase):
         text = '"""Loads tools/a.py at the start."""\nTOOL = ROOT / "tools/b.sh"  # tools/gone.py in a comment\n'
         scripts, _ = scan({"tools/a.py": text}, ("tools/a.py",))
         self.assertEqual(set(scripts), {"tools/a.py", "tools/b.sh"})
+
+    def test_a_reused_variable_name_is_read_as_its_last_assignment_above(self) -> None:
+        """Review finding (#1168): the first assignment held for the whole file, so a name set again (ship_mac.sh's
+        `local dest=` in two functions) read a later path against the wrong folder."""
+        files = FILES | {"www/b.py"}
+        text = 'D="$ROOT/tools"\npython3 "$D/a.py"\nD="$ROOT/www"\npython3 "$D/b.py"\n'
+        scripts, _ = scan({"deploy/one.sh": text}, ("deploy/one.sh",), files=files)
+        self.assertEqual(scripts, {"tools/a.py": "deploy/one.sh", "www/b.py": "deploy/one.sh"})
+        # set again to a host path: not read from there on, and read before it, either way round
+        for text in ('D="$ROOT/tools"\npython3 "$D/a.py"\nD="$dest/x"\npython3 "$D/gone.py"\n',
+                     'D="$dest/x"\npython3 "$D/gone.py"\nD="$ROOT/tools"\npython3 "$D/a.py"\n'):
+            with self.subTest(text=text):
+                scripts, _ = scan({"deploy/one.sh": text}, ("deploy/one.sh",))
+                self.assertEqual(set(scripts), {"tools/a.py"})
+        # still caught: a path that is gone behind the folder the name holds at that line
+        with self.assertRaisesRegex(COV.CoverageError, r"\$D/gone.py names no file .*tried www/gone.py"):
+            scan({"deploy/one.sh": 'D="$ROOT/tools"\nD="$ROOT/www"\npython3 "$D/gone.py"\n'}, ("deploy/one.sh",))
+        # the file's own assignment overrides a sourced one from its line on
+        texts = {"deploy/one.sh": 'source "$ROOT/deploy/two.sh"\npython3 "$D/a.py"\nD="$dest"\nbash "$D/gone.sh"\n',
+                 "deploy/two.sh": 'D="$ROOT/tools"\n'}
+        scripts, _ = scan(texts, ("deploy/one.sh", "deploy/two.sh"), files=FILES | {"deploy/two.sh"})
+        self.assertEqual(set(scripts), {"tools/a.py", "deploy/two.sh"})
+
+    def test_help_gives_the_whole_first_sentence(self) -> None:
+        """Review finding (#1168): --help stopped at the docstring's first line, mid-sentence."""
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit):
+            COV.main(["--help"])
+        text = " ".join(out.getvalue().split())
+        self.assertIn("so the map agents query (tools/ops/pipeline_query.py) cannot fall behind without a line saying so.",
+                      text)
+        self.assertNotIn("A gap is a warning", text)
 
     def test_removing_a_file_a_deploy_step_calls_fails_the_check_in_a_temp_tree(self) -> None:
         """A tracked file deleted from the checkout (not yet staged) is gone too: check() reads the disk."""
@@ -340,7 +372,6 @@ class RepoTest(unittest.TestCase):
         """ADR-037 stage 3: check.sh's checks are boxes by construction (the manifest lane), so coverage neither
         scans check.sh nor counts the manifest's scripts, and none of them is ALLOWED."""
         self.assertNotIn("tools/check.sh", COV.ENTRY_FILES)
-        self.assertFalse(hasattr(COV, "MANIFEST"))
         lane = COV.BUILD.MANIFEST_LANE
         steps = lane.MANIFEST.load()
         graph = COV.BUILD.load(COV.BUILD.GRAPH)

@@ -14,3 +14,7 @@ The two items left from the [every script in the pipeline](pipeline-coverage-han
 ## Done when
 
 PF-1 and PF-2 are merged with their tests, and this page is `Status: done`.
+
+## Results
+
+- PF-1: each #1168 finding checked against the code of 2026-11-30. Already fixed on main, with tests, by d4560af8e (2026-11-26): the comment ending in `\` (the shell ends it at its line; make's own text carries on, as make reads it), the apostrophe, and every `PYTHONPATH` entry read. Fixed now, with tests: a reused shell variable name holds its last assignment above the line, and one set to a host path is not read from there on (the first assignment used to hold for the whole file); `--help` gives the docstring's whole first sentence. The `hasattr(COV, "MANIFEST")` assertion is gone: it tested a name's absence, and the test's other checks hold its point. The scan's `--list` output on the repo is unchanged.
