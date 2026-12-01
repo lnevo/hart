@@ -79,6 +79,7 @@
         "behind-schematic-maps",
         "behind-repo",
         "behind-pipeline-map",
+        "behind-lcos-sheets",
         "build",
         "build-track-plan",
         "build-roadbed",
@@ -204,6 +205,12 @@
       }
     ],
     "behind-repo": [
+      {
+        "label": "Reference",
+        "href": "behind/index.html#reference"
+      }
+    ],
+    "behind-lcos-sheets": [
       {
         "label": "Reference",
         "href": "behind/index.html#reference"
