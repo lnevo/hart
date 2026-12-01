@@ -30,8 +30,9 @@ turnout of its kept routes: Stop when off the one position every kept route need
 Stop once USE_MOTION_ONLY is on); each turnout carries the reason the page shows. The next signals' turnouts are not
 checked (ruling 10): a check acts on every route of the head. Its blocks are the kept routes' own (Stop) and their
 next signals' (Approach), Stop overriding Approach, unless the kept routes split at a later switch (one they need
-both ways, ruling 11): then the head watches only up to it, the blocks all kept routes share before the split
-switch's OS block Stop, that OS block Approach, nothing past it, and the split switch is not checked. For every route
+both ways, ruling 11): then the head watches only up to it, the blocks all kept routes share up to and including
+the split switch's OS block Stop, nothing past it and no Approach block, and it checks the split switch, clear
+Normal, Approach when not. For every route
 of the mast the JSON gives this head's lamp in JMRI and in LCOS under each condition, LCOS computed from those
 settings; where they differ, the head lists the difference in one sentence. Checkbox numbers follow the old Legend's
 rule (local index; remote 8 + index), since the vendor shows remote objects from 8 but documents no mapping.
@@ -77,7 +78,7 @@ OWN_ROUTE = "own route"
 BOTH_WAYS = "not checked: needed both ways"
 NOT_EVERY_ROUTE = "not checked: not on every route"
 MOTION_BOTH_WAYS = "motion only: needed both ways"
-SPLIT = "split: OS gives Approach"
+SPLIT = "split: Normal clear, Reverse Approach"
 PAST_SPLIT = "not checked: past the split"
 
 Aspect = Literal["Clear", "Approach", "Stop"]
@@ -142,7 +143,7 @@ class Check:
 @dataclass(frozen=True)
 class Split:
     """Where a head's kept routes part (ruling 11): the switch they need both ways, the blocks every kept route
-    passes before its OS block, and that OS block."""
+    passes before its OS block, and that OS block; the head's Stop blocks are both."""
     switch: str
     before: tuple[Watch, ...]
     os: Watch
@@ -296,8 +297,8 @@ def find_split(kept: list[Route]) -> Split | None:
 def checks(kept: list[Route], split: str | None = None) -> tuple[list[Check], list[Skip], list[dict[str, str]]]:
     """(the turnouts the head checks, those of its kept routes it leaves unchecked, the differences that makes)
     (ruling 9). A turnout of the kept routes: Stop when off the one position every kept route needs; the `split`
-    switch is unchecked, its OS block gives Approach, and the others are past it, unwatched (ruling 11); another
-    they need either way is Motion only -> Stop
+    switch clear Normal, Approach when not, and the others past it unchecked (ruling 11); another they need either
+    way is Motion only -> Stop
     when USE_MOTION_ONLY, else unchecked; one not on every kept route is unchecked. The next signals' turnouts are
     never checked (ruling 10)."""
     needs: dict[str, set[str]] = {}
@@ -305,6 +306,7 @@ def checks(kept: list[Route], split: str | None = None) -> tuple[list[Check], li
         for t in r.turnouts:
             needs.setdefault(t.name, set()).add(t.need)
     out: list[Check] = []
+    last: list[Check] = []
     skipped: list[Skip] = []
     diffs: list[dict[str, str]] = []
     for name, got in needs.items():
@@ -312,8 +314,11 @@ def checks(kept: list[Route], split: str | None = None) -> tuple[list[Check], li
         if len(got) == 1 and everywhere:
             out.append(Check(name, next(iter(got)), "Stop"))     # type: ignore[arg-type]
             continue
+        if name == split:
+            last = [Check(name, "N", "Approach", SPLIT)]           # listed after the head's own-route checks
+            continue
         if split:
-            skipped.append(Skip(name, SPLIT if name == split else PAST_SPLIT))
+            skipped.append(Skip(name, PAST_SPLIT))
             continue
         both = len(got) > 1
         if both and USE_MOTION_ONLY:
@@ -323,7 +328,7 @@ def checks(kept: list[Route], split: str | None = None) -> tuple[list[Check], li
         diffs.append({"kind": "turnout_motion",
                       "text": f"LCOS: {name} unchecked, so this head does not drop to Stop while it moves; JMRI "
                               "shows Stop while it is unset."})
-    return out, skipped, diffs
+    return out + last, skipped, diffs
 
 
 def lcos_outcome(route: Route, occupied: Iterable[str], turnouts: list[Check], blocks: Mapping[str, Aspect]) -> Aspect:
@@ -369,7 +374,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
 
     def watched(r: Route) -> tuple[tuple[Watch, ...], tuple[Watch, ...]]:
         """(Stop, Approach) blocks LCOS watches for route r: up to the split on a split head's kept route."""
-        return (split.before, (split.os,)) if split and r in kept else (r.stop, r.approach)
+        return (split.before + (split.os,), ()) if split and r in kept else (r.stop, r.approach)
 
     # blocks: each kept route's own blocks Stop, the next signal's blocks Approach; Stop overrides Approach
     stop_at: dict[str, list[str]] = {}
@@ -439,8 +444,8 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
         past = list(dict.fromkeys(w.sensor for r in kept for w in r.stop if w.sensor not in seen))
         dests = [r.dest for r in kept if not r.dest_stop]
         diff("split", f"LCOS watches this head only up to {split.switch}, which its routes need both ways: Stop on "
-                      + (_names(w.sensor for w in split.before) if split.before else "no block")
-                      + f", Approach on {split.os.sensor}. JMRI also watches "
+                      + _names([w.sensor for w in split.before] + [split.os.sensor])
+                      + f", Approach when {split.switch} is not Normal. JMRI also watches "
                       + (f"{_names(past)} past it and " if past else "")
                       + (f"{_names(dests, 'or')}'s blocks, and gives Approach when the next signal is at Stop."
                          if dests else "nothing more."))

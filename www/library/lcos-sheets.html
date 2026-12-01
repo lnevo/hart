@@ -182,7 +182,7 @@
         if (!lines.length) lines.push({ k: "No condition", f: "t" });
         var first = lines.findIndex(function (r) { return r.k; });
         var head = '<tr><th class="row"></th>' + cols.map(function (c, i) {
-          var dots = '<span class="dots">' + c.lamps.map(function (l) { return '<span class="dot" style="background:' + LAMP[l] + '"></span>'; }).join("") + "</span>";
+          var dots = '<span class="dots">' + c.lamps.map(function (l) { return '<span class="dot" style="background:' + (LAMP[l] || "var(--lamp-off)") + '"></span>'; }).join("") + "</span>";
           return '<th class="asp" data-t="' + id + '" data-i="' + i + '" tabindex="0" title="Light the drawing">' + dots + esc(c.asp) +
             (c.route ? '<span class="route">' + esc(c.route) + "</span>" : "") +
             (c.cant ? '<span class="cant">' + esc(c.cant) + "</span>" : "") + "</th>";
@@ -221,8 +221,36 @@
           });
         });
         cols = sortCols(cols);
-        cols.push({ asp: "Stop", lamps: ["Stop"], other: "Any other case" });
+        cols.push({ asp: "Stop", lamps: ["Stop"], other: jmriStop(h.routes.filter(function (r) { return r.lit; })) });
         return cols;
+      }
+      // JMRI's Stop cases, spelled out: a lit route's block occupied, or no lit route lined.
+      function jmriStop(lit) {
+        if (!lit.length) return "Always: no route lights this head";
+        var bl = [], tu = [];
+        lit.forEach(function (r) {
+          sensors(r.stop_blocks).forEach(function (x) { if (bl.indexOf(x) < 0) bl.push(x); });
+          (r.turnouts || []).forEach(function (t) { if (tu.indexOf(t.name) < 0) tu.push(t.name); });
+        });
+        return "Any of " + bl.join(", ") + " occupied" + (tu.length ? "; or " + tu.join(", ") + " not lined for a route above" : "");
+      }
+      // LCOS's Stop and Approach conditions of one head, a column each: a checked turnout off its clear position,
+      // a checked block occupied. `lampsOf(aspect)` gives the column's lamps; `who` prefixes the label.
+      function condCols(h, lampsOf, who) {
+        var cols = [];
+        h.lcos.turnouts.forEach(function (x) {
+          if (x.motion_only) return;
+          var off = x.clear === "N" ? "R" : "N", t = {};
+          t[x.name] = off;
+          cols.push({ asp: x.otherwise, lamps: lampsOf(x.otherwise), route: who + x.name + " " + off, t: t });
+        });
+        h.lcos.blocks.forEach(function (x) {
+          var b = {};
+          b[x.sensor] = "X";
+          cols.push({ asp: x.set, lamps: lampsOf(x.set), route: who + x.sensor + " occupied", b: b });
+        });
+        return cols.map(function (c, i) { return [c, i]; }).sort(function (a, b) { return RANK[a[0].asp] - RANK[b[0].asp] || a[1] - b[1]; })
+          .map(function (p) { return p[0]; });
       }
       // LCOS columns of one head: the kept routes, the checked turnouts and blocks, X on its Approach blocks (the next signal's, or the split OS) when it is at Stop.
       function lcosCols(h) {
@@ -243,9 +271,7 @@
             cols.push({ asp: a, lamps: [a], route: "to " + r.dest, t: t, b: b });
           });
         });
-        cols = sortCols(cols);
-        cols.push({ asp: "Stop", lamps: ["Stop"], other: "Any other case" });
-        return cols;
+        return sortCols(cols).concat(condCols(h, function (a) { return [a]; }, ""));
       }
       // The whole mast: one column per route and condition, a lamp per head.
       function allCols(m, which) {
@@ -286,7 +312,17 @@
         cols = cols.map(function (c, i) { return [c, i]; }).sort(function (a, b) {
           return aspectRank(a[0].asp) - aspectRank(b[0].asp) || a[1] - b[1];
         }).map(function (p) { return p[0]; });
-        cols.push({ asp: "Stop", lamps: roles.map(function () { return "Stop"; }), other: "Any other case" });
+        if (which === "jmri") {
+          var lit = [];
+          m.heads.forEach(function (id) { HEAD[id].routes.forEach(function (r) { if (r.lit) lit.push(r); }); });
+          cols.push({ asp: "Stop", lamps: roles.map(function () { return "Stop"; }), other: jmriStop(lit) });
+          return cols;
+        }
+        m.heads.forEach(function (id) {
+          var h = HEAD[id];
+          cols = cols.concat(condCols(h, function (a) { return roles.map(function (ro) { return ro === h.role ? a : null; }); },
+            "").map(function (c) { c.asp = (m.heads.length === 2 ? "Head " + h.role + " " : "") + c.asp; return c; }));
+        });
         return cols;
       }
       function aspectRank(a) { return a === "Clear" ? 0 : a === "Approach" ? 1 : a === "Stop" ? 9 : a === "Diverging Clear" ? 2 : a === "Diverging Approach" ? 3 : 5; }

@@ -213,15 +213,15 @@ class Mast2L(unittest.TestCase):
             self.assertEqual(self.routes[dest]["jmri"]["next_clear"], {"aspect": "Diverging Clear", "head": "Clear"})
             self.assertEqual(self.routes[dest]["jmri"]["next_stop"],
                              {"aspect": "Diverging Approach", "head": "Approach"})
-            self.assertEqual(self.routes[dest]["lcos"], {"next_clear": "Clear", "next_stop": "Approach"})
 
     def test_turnout_checks(self):
-        # Switch 1 R for both kept routes: Stop when off. Switch 5 (N to 8RB, R to 8RA) is where they split: not
-        # checked, its OS block gives Approach (ruling 11). Switch 7, the next signal's, is never checked (ruling 10).
+        # Switch 1 R for both kept routes: Stop when off. Switch 5 (N to 8RB, R to 8RA) is where they split: checked,
+        # clear Normal, Approach when not (ruling 11). Switch 7, the next signal's, is never checked (ruling 10).
         lcos = self.bottom["lcos"]
         got = [(t["name"], t["clear"], t["otherwise"], t["reason"]) for t in lcos["turnouts"]]
-        self.assertEqual(got, [("Switch 1", "R", "Stop", "own route")])
-        self.assertEqual(lcos["unchecked"], [{"name": "Switch 5", "reason": "split: OS gives Approach"}])
+        self.assertEqual(got, [("Switch 1", "R", "Stop", "own route"),
+                               ("Switch 5", "N", "Approach", "split: Normal clear, Reverse Approach")])
+        self.assertEqual(lcos["unchecked"], [])
         self.assertEqual(lcos["start"], "Clear")
         kinds = {d["kind"] for d in self.bottom["differences"]}
         self.assertFalse(kinds & {"turnout_motion", "turnout_stop_over_approach", "approach_occupancy_only"})
@@ -230,13 +230,15 @@ class Mast2L(unittest.TestCase):
         self.assertEqual(self.bottom["split"], {"switch": "Switch 5", "before": ["BS Switch 1", "BS Brick-Plane"],
                                                 "os": "BS Switch 5"})
         self.assertIn({"kind": "split", "text": "LCOS watches this head only up to Switch 5, which its routes need "
-                                                "both ways: Stop on BS Switch 1 and BS Brick-Plane, Approach on BS "
-                                                "Switch 5. JMRI also watches BS Scale and BS East Ext past it and Mast "
-                                                "8RA or Mast 8RB's blocks, and gives Approach when the next signal is "
-                                                "at Stop."}, self.bottom["differences"])
+                                                "both ways: Stop on BS Switch 1, BS Brick-Plane and BS Switch 5, "
+                                                "Approach when Switch 5 is not Normal. JMRI also watches BS Scale and "
+                                                "BS East Ext past it and Mast 8RA or Mast 8RB's blocks, and gives "
+                                                "Approach when the next signal is at Stop."}, self.bottom["differences"])
         for dest in ("Mast 8RA", "Mast 8RB"):
-            self.assertEqual(self.routes[dest]["lcos_blocks"], {"stop": ["BS Switch 1", "BS Brick-Plane"],
-                                                                "approach": ["BS Switch 5"]})
+            self.assertEqual(self.routes[dest]["lcos_blocks"],
+                             {"stop": ["BS Switch 1", "BS Brick-Plane", "BS Switch 5"], "approach": []})
+        self.assertEqual(self.routes["Mast 8RA"]["lcos"], {"next_clear": "Approach", "next_stop": "Approach"})
+        self.assertEqual(self.routes["Mast 8RB"]["lcos"], {"next_clear": "Clear", "next_stop": "Clear"})
 
     def test_motion_only_when_switched_on_and_no_split(self):
         t = SNAP.Turnout
@@ -275,9 +277,9 @@ class Mast2L(unittest.TestCase):
         self.assertEqual(appr["Mast 8RB"], ["BS Switch 7b"])
         self.assertEqual(appr["Bumper W-2"], [])
 
-    def test_split_head_blocks_stop_up_to_the_split_os_approach(self):
+    def test_split_head_blocks_stop_up_to_and_including_the_split_os(self):
         sets = {b["sensor"]: b["set"] for b in self.bottom["lcos"]["blocks"]}
-        self.assertEqual(sets, {"BS Switch 1": "Stop", "BS Brick-Plane": "Stop", "BS Switch 5": "Approach"})
+        self.assertEqual(sets, {"BS Switch 1": "Stop", "BS Brick-Plane": "Stop", "BS Switch 5": "Stop"})
         first = self.bottom["lcos"]["blocks"][0]
         self.assertEqual(first["rule_source"], RULES.RULE_SOURCE)
 
