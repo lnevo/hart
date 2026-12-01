@@ -21,8 +21,9 @@ Everything else logs itself: `make wt` (worktree), `make land` (merge or land), 
 ## How it is built and deployed
 
 - `tools/agent/events.py`: the log, `~/.cache/hart/events/YYYY-MM-DD.jsonl`, one JSON line per event, the time stamped by the helper. Shell: `python3 tools/agent/events.py KIND "TEXT" key=value ...`.
-- `tools/status/work.py` writes `data/work.json`; `tools/status/build.py OUT` builds the folder (pages from origin/main's `tools/status/site/`, `work.json`, `cards.json`, the network project's `netdata.json`, `shelf.json`).
-- `www/scripts/deploy_hartrailroad.sh --portal` builds and copies only `status/` to the web server; cron runs it every minute from the main checkout. It skips a minute while a site deploy holds the lock, and a site deploy never deletes `status/`.
+- `tools/status/work.py` writes `data/work.json`; `tools/status/build.py OUT` builds the folder (pages from origin/main's `tools/status/site/`, `work.json`, `cards.json`, `history.json`, `layout.json` from `tools/status/layout.py`, the network project's `netdata.json`, `shelf.json`).
+- `www/scripts/deploy_hartrailroad.sh --portal` builds and copies only `status/` to the web server; cron runs it every minute from the main checkout, under its own lock, and copies nothing unless `/status/` asks for a login. A site deploy never deletes `status/`.
+- Cron reads GitHub with `gh`'s file login (`~/.config/gh/hosts.yml`), not the keychain, which cron cannot open (owner, 2026-11-30). With the login back in the keychain, PRs vanish from the portal: `gh auth token | gh auth login --with-token --insecure-storage`, run by the owner.
 - `/status/` is behind HTTP basic auth and `noindex`: the network page shows LAN addresses and device names. Its data is never committed.
 - The network data is the network project's (`~/dev/net`, `out/netdata.json`, `schema` 1). Its field names are a contract with `site/net/index.html`; that project raises `schema` for a rename and says which fields changed. HART never edits that project's files, and it never builds pages.
 - Change a page: edit `tools/status/site/`, preview with `python3 tools/status/build.py <scratchpad>/st/out --from-checkout --no-sample` served on 127.0.0.1, and show the owner on the real page after the merge.
