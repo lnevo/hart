@@ -45,7 +45,7 @@ from typing import Any, Iterable, Literal, Mapping
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import devices, level_masts, paths, wiring  # noqa: E402
+from hartlib import devices, level_masts, paths, tables, tables_sml, wiring  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sml_snapshot  # noqa: E402
@@ -99,6 +99,7 @@ class Route:
     twin_aspect: str | None
     next_turnouts: tuple[sml_snapshot.Turnout, ...] = ()   # the destination needs each so on every one of its pairs
     next_varies: tuple[str, ...] = ()                       # the destination's other turnouts: its route choice
+    digicon: bool = False                 # a disabled pair of a Digicon mast: signal_coordinator runs it, not ABS
 
     @property
     def next_clear(self) -> str | None:
@@ -138,6 +139,7 @@ class Inputs:
     wired: Mapping[tuple[str, str], dict[str, Any]]              # wiring.csv heads, lamps {R, Y, G: port id}
     detectors: Mapping[str, tuple[int, int]] = field(default_factory=dict)   # sensor user name -> (node, block)
     turnout_wiring: Mapping[str, tuple[int, int]] = field(default_factory=dict)   # Switch N -> (node, turnout)
+    digicon: frozenset[str] = frozenset()   # masts signal_coordinator drives (tables_sml.digicon_masts): pairs stored disabled
 
 
 def load_inputs() -> Inputs:
@@ -155,7 +157,8 @@ def load_inputs() -> Inputs:
         if m:
             turnouts.setdefault(r.user_name, (int(m.group(1)), int(m.group(2))))
     plan, unplaced = read_head_plan()
-    return Inputs(sml_snapshot.load(), level_masts.read(), plan, unplaced, wired, detectors, turnouts)
+    digicon = frozenset(tables_sml.digicon_masts(tables.read()))
+    return Inputs(sml_snapshot.load(), level_masts.read(), plan, unplaced, wired, detectors, turnouts, digicon)
 
 
 def _watches(blocks: Iterable[sml_snapshot.Block]) -> list[Watch]:
@@ -205,7 +208,7 @@ def mast_routes(mast: Mapping[str, Any], by_source: Mapping[str, list[sml_snapsh
         diverging = (p.clear_aspect.startswith("Diverging") if p.clear_aspect else None) if two else False
         fixed, others = next_turnouts(dest_pairs)
         out.append(Route(p.dest, not dest_pairs, diverging, p.turnouts, tuple(stop), tuple(approach),
-                         p.clear_aspect, tuple(fixed), tuple(others)))
+                         p.clear_aspect, tuple(fixed), tuple(others), not p.enabled))
     return out
 
 
@@ -353,6 +356,8 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
                      for c, a in (("next_clear", r.next_clear), ("next_stop", r.next_stop))},
             "lcos": lcos,
             "twin_aspect": r.twin_aspect,
+            "aspect_source": "twin" if r.twin_aspect else "rule",
+            "digicon": r.digicon,
         })
         wrong = [c for c in ("next_clear", "next_stop") if lit and jmri[c] and lcos[c] != jmri[c]]
         if wrong:
@@ -434,7 +439,7 @@ def _ports(key: tuple[str, str], inp: Inputs) -> tuple[str | None, dict[str, Any
 
 def build(inp: Inputs) -> dict[str, Any]:
     """The sheets' data: the snapshot's run, any staleness, the appearance table, the node picker, masts and heads."""
-    snap_pairs = [p for p in sml_snapshot.pairs(inp.snapshot) if p.enabled]
+    snap_pairs = [p for p in sml_snapshot.pairs(inp.snapshot) if p.enabled or p.source in inp.digicon]
     by_source: dict[str, list[sml_snapshot.Pair]] = {}
     for p in snap_pairs:
         by_source.setdefault(p.source, []).append(p)
@@ -457,11 +462,14 @@ def build(inp: Inputs) -> dict[str, Any]:
         level = int(mast["level"])
         notes = [f"Toward {r.dest}: the twin has no clear case, so which head it lights is unknown." for r in routes
                  if r.diverging is None]
+        notes += [f"Toward {r.dest}: JMRI runs this pair through signal_coordinator (Digicon), not ABS."
+                  for r in routes if r.digicon]
         masts_out.append({
             "mast": mast["mast"], "level": level, "node": node, "type": mtype, "facing": mast["facing"],
             "protects": mast["protects"], "switch": mast["switch"], "heads": [e["id"] for e in entries],
             "all": [{"dest": r.dest, "turnouts": [{"name": t.name, "need": t.need} for t in r.turnouts],
                      "next_clear": r.next_clear, "next_stop": r.next_stop, "twin_aspect": r.twin_aspect,
+                     "aspect_source": "twin" if r.twin_aspect else "rule", "digicon": r.digicon,
                      "lamps": {h.role: {"next_clear": lamp(mtype, r.next_clear, h),
                                         "next_stop": lamp(mtype, r.next_stop, h)} for h in heads},
                      "lcos": {e["role"]: e["routes"][i]["lcos"] for e in entries},

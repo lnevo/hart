@@ -332,5 +332,37 @@ class KeptRoutes(unittest.TestCase):
         self.assertEqual([r.dest for r in RULES.kept_routes(m, bottom, lit)], ["B"])
 
 
+class DisabledPairs(unittest.TestCase):
+    """A pair stored disabled is no route, except a Digicon mast's: the build disables those on purpose."""
+
+    def doc(self, digicon: frozenset) -> dict:
+        snap = snapshot()
+        for p in snap["pairs"]:
+            if (p["source"], p["dest"]) in (("Mast 8RA", "Mast 24RB"), ("Mast 8RB", "Mast 34R")):
+                p["enabled"] = False
+        plan = {("Mast 2L", "B"): RULES.PlanHead(4, 435, ("OU3-4", "OU3-5", "OU3-6"))}
+        return RULES.build(RULES.Inputs(snap, MASTS, plan, {}, {}, {"BS Switch 1": (4, 2)}, digicon=digicon))
+
+    @staticmethod
+    def dests(doc: dict, name: str) -> list[str]:
+        return [r["dest"] for r in next(m for m in doc["masts"] if m["mast"] == name)["all"]]
+
+    def test_a_digicon_sources_disabled_pair_is_a_route_with_a_note(self):
+        doc = self.doc(frozenset({"Mast 8RA"}))
+        self.assertEqual(sorted(self.dests(doc, "Mast 8RA")), ["Mast 24RB", "Mast 32R"])
+        m = next(m for m in doc["masts"] if m["mast"] == "Mast 8RA")
+        route = next(r for r in m["all"] if r["dest"] == "Mast 24RB")
+        self.assertTrue(route["digicon"])
+        self.assertEqual(route["aspect_source"], "rule")
+        self.assertEqual((route["next_clear"], route["next_stop"]), (None, "Approach"))   # Mast 24RB has no pairs: always at Stop
+        self.assertIn("Toward Mast 24RB: JMRI runs this pair through signal_coordinator (Digicon), not ABS.", m["notes"])
+        self.assertFalse(next(r for r in m["all"] if r["dest"] == "Mast 32R")["digicon"])
+
+    def test_any_other_sources_disabled_pair_is_still_dropped(self):
+        doc = self.doc(frozenset({"Mast 8RA"}))
+        self.assertEqual(self.dests(doc, "Mast 8RB"), ["Mast 32R"])
+        self.assertEqual(self.dests(self.doc(frozenset()), "Mast 8RA"), ["Mast 32R"])
+
+
 if __name__ == "__main__":
     unittest.main()
