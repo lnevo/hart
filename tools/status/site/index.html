@@ -133,7 +133,7 @@ function rail(){ if(!W) return; Portal.freshness($('#fw'),W.built,'Work');
   const blocked=W.projects.flatMap(p=>p.lanes.filter(l=>l.status==='blocked'));
   $('#railg').innerHTML=g('good','Merged today',W.merged_today,'PRs',`${W.merged.length} in 14 days`,bars(per,'bar','bar today'),'work/#activity')
     +g(blocked.length||W.open_prs.length?'warn':'run','Claude now',last.sessions??'—','sessions',`${last.subagents??0} subagents · ${W.open_prs.length} open PRs${blocked.length?` · ${blocked.length} blocked`:''}`,spark(cl),'work/#activity');
-  const dep=h=>{const d=W.last_deploy[h];return `<span class="light ${d?(+d.exit===0?'good':'bad'):''}" title="${d?esc(d.text):'no deploy recorded yet'}"><i></i><b>${h==='website'?'site':h}</b> ${d?ago((nowMs-ms(d.at))/60000):'—'}</span>`};
+  const dep=h=>{const d=W.last_deploy[h];return `<span class="light ${d?(+d.exit===0?'good':'bad'):''}" title="${d?esc(d.text):'no deploy recorded yet'}"><i></i><b>${h==='website'?'site':h}</b> ${d?Portal.ageText((nowMs-ms(d.at))/60000):'—'}</span>`};
   // main's last push run of check.yml as one more light (owner, 2026-11-30: small lights, no tile)
   const M=W.main, mcls=!M?'':M.status!=='completed'?'run':M.conclusion==='success'?'good':'bad';
   const main=`<a class="light ${mcls}" href="${M?esc(M.url):Portal.REPO+'/actions'}"${Portal.out(Portal.REPO)} title="${M?`main ${M.status==='completed'?M.conclusion:'running'} · ${M.commits_today} commits today · last run ${hm(M.at)} ${M.sha.slice(0,7)}`:'GitHub not read'}"><i></i><b>main</b> ${M&&M.median_min!=null?Math.round(M.median_min)+'m CI':'—'}</a>`;
