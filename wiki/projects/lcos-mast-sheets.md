@@ -16,6 +16,8 @@ One sheet per mast that sets the field LCOS Signal Manager to match the JMRI sig
 6. **Approach blocks are the next signal's blocks** (owner, 2026-12-01).
 7. **The page reads a stored snapshot, not a rebuild (owner, 2026-12-01).** The JMRI side comes from the signal twin's dump (`sml_dump.json`, every pair's blocks, sensors and turnout states as JMRI resolved them) and its clear-case aspects (`scenarios.json`), stored in the repo and refreshed only by `make twin` after a signal change. Staging first; the snapshot holds every level, so main and upper follow without new work.
 
+8. **A block applies to the whole head, never to one route (owner, 2026-12-01).** That is why a two-head mast splits its routes between its heads: each head carries the routes JMRI lights it for, and its blocks are the union of those routes' blocks. Where JMRI watches a block on only some of a head's routes, the sheet lists it as a difference.
+
 ## Open
 
 - Which blocks set Approach. Proposed: the blocks the next signal itself watches for Stop, so the head drops to Approach when the next signal goes to Stop, as JMRI's signal mast logic does. A bumper is a permanent Stop in JMRI (2L's Main routes end at Bumpers W-1 and W-2, so JMRI shows only Approach there).
