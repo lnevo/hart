@@ -36,7 +36,7 @@ Hooks in `.claude/hooks/` (Cursor: `.cursor/hooks.json`) block commits in the ma
 ## Subagents
 
 - Pick the named agent whose description fits the job; `general-purpose` only when none does, and say which you used. Suggest broad work in one line and wait, unless the owner started a hand-off.
-- Run at most 3 Claude sessions on this Mac at once, subagents included (count with `ListAgents`). Heavy jobs (full `check.sh`, `make panels`, `make remote`, PanelPro and SML discovery runs) one or two at a time.
+- Aim for about 3 Claude sessions on this Mac at once, subagents included (count with `ListAgents`). It is a guide, not a hard cap (owner, 2026-12-01): go above it when the Mac has room (`uptime` load under its 8 cores) and the work is light (reviews, verifiers, read-only agents), and drop back when the load passes 8 or a heavy job runs. Heavy jobs (full `check.sh`, `make panels`, `make remote`, PanelPro and SML discovery runs) one or two at a time.
 - Beside other sessions, merge and deploy through the queue in the [`coordinate` skill](.claude/skills/coordinate/SKILL.md). Send each `/code-review` finding through `finding-verifier` before fixing it.
 - Agents that edit run with `isolation: "worktree"`; their heavy checks go through `make remote`. Pass `model: "opus"` for logic, data-model, refactor and tool code (the default is Sonnet).
 - The `car-cards` and `operations-pro` plugins are off by default: enable for the task with `--scope local`, say so, disable after.
