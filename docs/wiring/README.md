@@ -160,13 +160,7 @@ Place **OU2** at Switch 39 (40LA), **OU3** at 40LB, **OU4** at the balloon (68).
 
 ### LCOS Signal Manager (Unheld)
 
-Each disc is one object. Stock sentence:
-
-```text
-CLEAR if aligned MAIN|DIVERGED  or  set aspect STOP|APPROACH
-```
-
-Each checked block sets **STOP** or **APPROACH** on the head, and a head can include more than one switch (owner, 2026-12-01; [LCOS mast sheets](../../wiki/projects/lcos-mast-sheets.md)). This is wiring/config only (`tables.xml` not patched). Packed MQTT IDs are the head tables above, in board order (owner, 2026-12-01).
+Each disc is one object, lit on ports A, B, C (STOP, APPROACH, CLEAR). It starts at **CLEAR** and each check applies on top; the most restrictive wins (**STOP** over **APPROACH** over **CLEAR**), with no OR between routes. Each checked turnout has a safe alignment (**MAIN**, **DIVERGED**, or ANY, "Motion only", which acts only while the turnout moves) and the aspect it sets when it is not there (**STOP** or **APPROACH**), and a head can check more than one switch. Each checked block sets **STOP** or **APPROACH** on the head when occupied. A signal reads only local and remote blocks and turnouts, never another signal's aspect, so a head follows the next signal through that signal's blocks and the turnouts it always needs (APPROACH when off). The vendor numbers remote objects from 8 without giving the mapping; the sheets keep the old Legend's rule (local index, remote 8 + index). Motion only is not used until the turnouts are known to report motion. Sources: owner, 2026-12-01 (rulings 4 and 9 of [LCOS mast sheets](../../wiki/projects/lcos-mast-sheets.md)); the vendor's [Signal Manager](https://beaglebay.com/duinogear/docs/signal-manager/) and [multiple signals example](https://beaglebay.com/duinogear/docs/multiple-signals-example/) pages. The table below is each head's plant switch: Aligned is its clear position, OR the aspect when the switch is not there. This is wiring/config only (`tables.xml` not patched). Packed MQTT IDs are the head tables above, in board order (owner, 2026-12-01).
 
 | Mast | Head | Aligned | OR | Plant |
 |------|------|---------|----|-------|
@@ -203,7 +197,7 @@ Each checked block sets **STOP** or **APPROACH** on the head, and a head can inc
 | 67 | | — | Approach | K-1 balloon |
 | 68 | | — | Approach | K-2 balloon |
 
-Two-head **B** is the unused-head marker (red on a lined main). Do not OR Approach on a home or dwarf — that paints yellow when the turnout is against the signal.
+Two-head **B** is the unused-head marker (red on a lined main). Do not set Approach as the off-position aspect on a home or dwarf — that paints yellow when the turnout is against the signal.
 
 Calibration relays (the relay on each node with detectors that resets the DCC power so the detectors calibrate): staging's are the `calibration` rows of [`jmri/layouts/hart/data/wiring.csv`](../../jmri/layouts/hart/data/wiring.csv); main and upper's are pin 8 of each detector node's first 5V board, by the device map's rule.
 
