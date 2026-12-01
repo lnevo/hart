@@ -436,6 +436,8 @@ desc = "Every level's masts, a level column (owner 2026-11-21), with staging's p
 links = [
   { to = "tools/wiring/build_lcos_node_pages.py" },
   { to = "tools/schematic/build_layout_le.py", label = "reads" },
+  { to = "tools/wiring/sml_snapshot.py", label = "current masts" },
+  { to = "tools/wiring/lcos_head_rules.py", label = "masts and heads" },
 ]
 
 [[node]]

@@ -58,6 +58,9 @@ SKIP_PREFIXES = (
                                                                       # build_signals.py --check
     "jmri/layouts/hart/data/schematic/masts.csv",                     # build_masts.py --check (every level)
     "jmri/layouts/hart/data/schematic/inputs/",                       # plan graphs read from the AnyRail export
+    # a signal twin run's resolved SML, every level's names as JMRI held them; sml_snapshot.py --check holds its masts
+    # to masts.csv, and a rename means a new make twin and make sml-snapshot
+    "jmri/layouts/hart/data/schematic/sml_resolved.json",
     "www/data/",                                  # build_tables_browser / build_layout_index --check
     "jmri/layouts/hart/scripts/speedmatch/routes.json",  # build_routes.py --check
     "cats/panels/HART_CTC.xml", "cats/panels/HART_ABS.xml",  # build_cats_panel.py --check (the CATS cut-over)

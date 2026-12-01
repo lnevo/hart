@@ -103,6 +103,11 @@ twin:  ## The signal twin's full scenario run, by hand only (about an hour, a tw
 	  python3 tools/signal_twin/scenarios.py --scratch "$$dir" --jmri gui; code=$$?; \
 	  echo "signal twin: JMRI log $$dir/jmri.log (scenarios.py names the report when it wrote one)"; exit $$code
 
+.PHONY: sml-snapshot
+sml-snapshot:  ## Store a twin run's resolved SML in jmri/layouts/hart/data/schematic/sml_resolved.json, the LCOS mast sheets' source: make sml-snapshot RUN=.cache/hart/twin/<date-time>
+	@test -n "$(RUN)" || { echo 'make sml-snapshot: set RUN=<twin run folder>' >&2; exit 2; }
+	@python3 tools/wiring/sml_snapshot.py extract "$(RUN)"
+
 docs-index:  ## Rebuild docs/INDEX.md
 	python3 tools/ops/build_docs_index.py
 

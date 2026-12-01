@@ -26,6 +26,6 @@ One sheet per mast that sets the field LCOS Signal Manager to match the JMRI sig
 ## Steps
 
 1. Renumber the heads in board order, and add a test that each node's signal numbers run from 0 with no gaps or repeats. Done in #1552, C11 and C12 too (not in board order before); `SignalNumbers` in `test_build_lcos_node_pages.py` holds it.
-2. The snapshot: an extractor from a twin run folder, and the per-head LCOS rules derived from it, with tests.
+2. The snapshot: an extractor from a twin run folder, and the per-head LCOS rules derived from it, with tests. Built: `tools/wiring/sml_snapshot.py` writes `jmri/layouts/hart/data/schematic/sml_resolved.json` (`make sml-snapshot RUN=<run folder>`; `--check` fails on a mast added, removed or renamed since), and `tools/wiring/lcos_head_rules.py` builds `www/data/lcos-sheets.json` from it, a site view (ADR-036): per head its routes, Stop and Approach blocks, LCOS settings and differences, per mast an All view, and a node picker; tests in `test_lcos_head_rules.py`. The committed snapshot is from the 2026-11-29 run until step 3.
 3. A fresh `make twin` (the last run predates the Mast 2R and 6R drop).
 4. The website library page: a node picker, mast tabs, All / Top / Bottom; approved by the owner on the real page before it is published.

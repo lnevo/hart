@@ -43,6 +43,7 @@ tools/env/hart.env
 /www/data/layout-index.json
 /www/data/layout-index-cats.json
 /www/data/wiring-inventory.json
+/www/data/lcos-sheets.json
 # The retired status page (ADR-038, superseded 2026-11-29): old built copies stay out of git
 /wiki/STATUS.md
 
