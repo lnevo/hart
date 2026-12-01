@@ -354,7 +354,7 @@ class DisabledPairs(unittest.TestCase):
         route = next(r for r in m["all"] if r["dest"] == "Mast 24RB")
         self.assertTrue(route["digicon"])
         self.assertEqual(route["aspect_source"], "rule")
-        self.assertEqual((route["next_clear"], route["next_stop"]), ("Clear", "Approach"))
+        self.assertEqual((route["next_clear"], route["next_stop"]), (None, "Approach"))   # Mast 24RB has no pairs: always at Stop
         self.assertIn("Toward Mast 24RB: JMRI runs this pair through signal_coordinator (Digicon), not ABS.", m["notes"])
         self.assertFalse(next(r for r in m["all"] if r["dest"] == "Mast 32R")["digicon"])
 

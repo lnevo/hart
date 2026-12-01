@@ -97,9 +97,9 @@ class Route:
     stop: tuple[Watch, ...]
     approach: tuple[Watch, ...]
     twin_aspect: str | None
-    digicon: bool = False                 # a disabled pair of a Digicon mast: signal_coordinator runs it, not ABS
     next_turnouts: tuple[sml_snapshot.Turnout, ...] = ()   # the destination needs each so on every one of its pairs
     next_varies: tuple[str, ...] = ()                       # the destination's other turnouts: its route choice
+    digicon: bool = False                 # a disabled pair of a Digicon mast: signal_coordinator runs it, not ABS
 
     @property
     def next_clear(self) -> str | None:
@@ -208,7 +208,7 @@ def mast_routes(mast: Mapping[str, Any], by_source: Mapping[str, list[sml_snapsh
         diverging = (p.clear_aspect.startswith("Diverging") if p.clear_aspect else None) if two else False
         fixed, others = next_turnouts(dest_pairs)
         out.append(Route(p.dest, not dest_pairs, diverging, p.turnouts, tuple(stop), tuple(approach),
-                         p.clear_aspect, not p.enabled, tuple(fixed), tuple(others)))
+                         p.clear_aspect, tuple(fixed), tuple(others), not p.enabled))
     return out
 
 
