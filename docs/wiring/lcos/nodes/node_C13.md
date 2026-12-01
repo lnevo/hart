@@ -23,7 +23,7 @@ Head 8LA Top (`IH:HART:C1:8LA_Top`), two-low, faces Track Barn into OS Switch 7 
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 5 (UID 37, packed IH1337) | plan: README.md |
+| LCOS signal | plan: 2 (UID 34, packed IH1334) | plan: README.md |
 | Port A (Stop) | plan: 16 (C13-OU3-1) | plan: README.md |
 | Port B (Approach) | plan: 17 (C13-OU3-2) | plan: README.md |
 | Port C (Clear) | plan: 18 (C13-OU3-3) | plan: README.md |
@@ -60,7 +60,7 @@ Head 8LA Bottom (`IH:HART:C1:8LA_Bottom`), two-low, faces Track Barn into OS Swi
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 6 (UID 38, packed IH1338) | plan: README.md |
+| LCOS signal | plan: 3 (UID 35, packed IH1335) | plan: README.md |
 | Port A (Stop) | plan: 19 (C13-OU3-4) | plan: README.md |
 | Port B (Approach) | plan: 20 (C13-OU3-5) | plan: README.md |
 | Port C (Clear) | plan: 21 (C13-OU3-6) | plan: README.md |
@@ -97,7 +97,7 @@ Head 8LB (`IH:HART:C1:8LB`), one-searchlight, faces Track Main East into OS Swit
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 2 (UID 34, packed IH1334) | plan: README.md |
+| LCOS signal | plan: 1 (UID 33, packed IH1333) | plan: README.md |
 | Port A (Stop) | plan: 3 (C13-OU1-4) | plan: README.md |
 | Port B (Approach) | plan: 4 (C13-OU1-5) | plan: README.md |
 | Port C (Clear) | plan: 5 (C13-OU1-6) | plan: README.md |
@@ -173,7 +173,7 @@ Head 8RB Top (`IH:HART:C1:8RB_Top`), two-searchlight, faces Track East Ext into 
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 3 (UID 35, packed IH1335) | plan: README.md |
+| LCOS signal | plan: 4 (UID 36, packed IH1336) | plan: README.md |
 | Port A (Stop) | plan: 24 (C13-OU4-1) | plan: README.md |
 | Port B (Approach) | plan: 25 (C13-OU4-2) | plan: README.md |
 | Port C (Clear) | plan: 26 (C13-OU4-3) | plan: README.md |
@@ -210,7 +210,7 @@ Head 8RB Bottom (`IH:HART:C1:8RB_Bottom`), two-searchlight, faces Track East Ext
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 4 (UID 36, packed IH1336) | plan: README.md |
+| LCOS signal | plan: 5 (UID 37, packed IH1337) | plan: README.md |
 | Port A (Stop) | plan: 27 (C13-OU4-4) | plan: README.md |
 | Port B (Approach) | plan: 28 (C13-OU4-5) | plan: README.md |
 | Port C (Clear) | plan: 29 (C13-OU4-6) | plan: README.md |

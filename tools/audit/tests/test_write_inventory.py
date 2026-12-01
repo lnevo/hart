@@ -238,7 +238,7 @@ class Inventory(unittest.TestCase):
         names = {r[0]: (r[4], r[7]) for r in V86["DNOU8"][1:]}
         self.assertEqual([names[f"C4-OU3-{p}"][0] for p in (4, 5, 6)], ["Head 2L B R", "Head 2L B Y", "Head 2L B G"])
         self.assertIn(WI.PLANNED, names["C4-OU3-4"][1])
-        self.assertIn("IH439", names["C4-OU3-4"][1])
+        self.assertIn("IH435", names["C4-OU3-4"][1])
 
     def test_every_planned_single_head_is_on_one_board(self):
         # the owner moved 6LA, 8LB, 32R, 67, 24RB and 38LB off split boards (docs/wiring/README.md); 2R and 6R are gone

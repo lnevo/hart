@@ -23,7 +23,7 @@ Head 2L Top (`IH:HART:C1:2L_Top`), two-searchlight, faces Track Main West into O
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 6 (UID 38, packed IH438) | plan: README.md |
+| LCOS signal | plan: 2 (UID 34, packed IH434) | plan: README.md |
 | Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |
 | Port B (Approach) | plan: 17 (C4-OU3-2) | plan: README.md |
 | Port C (Clear) | plan: 18 (C4-OU3-3) | plan: README.md |
@@ -60,7 +60,7 @@ Head 2L Bottom (`IH:HART:C1:2L_Bottom`), two-searchlight, faces Track Main West 
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 7 (UID 39, packed IH439) | plan: README.md |
+| LCOS signal | plan: 3 (UID 35, packed IH435) | plan: README.md |
 | Port A (Stop) | plan: 19 (C4-OU3-4) | plan: README.md |
 | Port B (Approach) | plan: 20 (C4-OU3-5) | plan: README.md |
 | Port C (Clear) | plan: 21 (C4-OU3-6) | plan: README.md |
@@ -171,7 +171,7 @@ Head 6LA (`IH:HART:C1:6LA`), one-searchlight, faces Track Scale into OS Switch 5
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 2 (UID 34, packed IH434) | plan: README.md |
+| LCOS signal | plan: 1 (UID 33, packed IH433) | plan: README.md |
 | Port A (Stop) | plan: 11 (C4-OU2-4) | plan: README.md |
 | Port B (Approach) | plan: 12 (C4-OU2-5) | plan: README.md |
 | Port C (Clear) | plan: 13 (C4-OU2-6) | plan: README.md |

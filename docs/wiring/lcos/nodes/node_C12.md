@@ -23,7 +23,7 @@ Head 32R (`IH:HART:C1:32R`), one-low, faces Track 29-31 into OS Switch 31 (eastb
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 2 (UID 34, packed IH1234) | plan: README.md |
+| LCOS signal | plan: 3 (UID 35, packed IH1235) | plan: README.md |
 | Port A (Stop) | plan: 19 (C12-OU3-4) | plan: README.md |
 | Port B (Approach) | plan: 20 (C12-OU3-5) | plan: README.md |
 | Port C (Clear) | plan: 21 (C12-OU3-6) | plan: README.md |
@@ -135,7 +135,7 @@ Head 34R (`IH:HART:C1:34R`), one-searchlight, faces Track Main East into OS Swit
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 3 (UID 35, packed IH1235) | plan: README.md |
+| LCOS signal | plan: 2 (UID 34, packed IH1234) | plan: README.md |
 | Port A (Stop) | plan: 16 (C12-OU3-1) | plan: README.md |
 | Port B (Approach) | plan: 17 (C12-OU3-2) | plan: README.md |
 | Port C (Clear) | plan: 18 (C12-OU3-3) | plan: README.md |
