@@ -52,6 +52,8 @@ if _spec is None or _spec.loader is None:
 BUILD = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(BUILD)
 ME = "tools/ops/pipeline_map_coverage.py"
+# --help: the first sentence of the docstring's first paragraph, whole
+DESCRIPTION = re.sub(r"\.\s.*", ".", " ".join(__doc__.split("\n\n")[1].split()))
 
 # The files that run the pipeline: what they call is the pipeline. A folder means every .sh file directly in it.
 ENTRY_FILES = (
@@ -99,6 +101,8 @@ VAR_ASSIGN_RE = re.compile(r'^\s*(?:local\s+|export\s+|readonly\s+)?(?P<name>[A-
 # The file's own folder, read as ${__HERE__}; a line that sources a file (source x.sh, . x.sh)
 HERE_RE = re.compile(r'\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)')
 SOURCE_RE = re.compile(r"^\s*(?:source|\.)\s")
+BRANCH_OPEN_RE = re.compile(r"^\s*(?:if|case)\s")
+BRANCH_CLOSE_RE = re.compile(r"^\s*(?:fi|esac)\b")
 OUT_RE = re.compile(r"--out[ =](?P<path>[\w./-]+)")
 
 
@@ -197,30 +201,41 @@ def _code_lines(text: str, makefile: bool) -> list[str]:
     return lines
 
 
-def _shell_vars(lines: list[str], entry: str) -> dict[str, str]:
-    """The entry file's variables that name a repo folder: ROOT (its own `ROOT="$(cd "$(dirname "$0")/.." && pwd)"`,
-    else the repo root, as the deploy steps get it from common.sh), REPO from `git rev-parse --show-toplevel`, and each
-    `NAME="$ROOT/folder"` built on one of those. Folder paths are repo-relative; "" is the repo root."""
+def _shell_vars(lines: list[str], entry: str, inherited: dict[str, str]) -> tuple[list[dict[str, str]], dict[str, str]]:
+    """The repo folders the entry file's variables name at each of its lines, and at its end (what a file that sources
+    it gets): ROOT (its own `ROOT="$(cd "$(dirname "$0")/.." && pwd)"`, else the repo root, as the deploy steps get it
+    from common.sh), REPO from `git rev-parse --show-toplevel`, each `NAME="$ROOT/folder"` built on one of those, and
+    `inherited` (what the entry files it sources set). A name holds its last assignment above the line: one reused
+    for a value that names no repo folder ($dest/x) is unknown from there on, except inside an if or case (the other
+    branch may keep the folder) and for ROOT and the file's own folder, which stay. Folder paths are repo-relative;
+    "" is the repo root."""
     here = PurePosixPath(entry).parent
-    known = {"ROOT": "", "__HERE__": _join("", str(here))}
+    known = {**inherited, "ROOT": "", "__HERE__": _join("", str(here))}
     for line in lines:
         m = ROOT_ASSIGN_RE.search(line)
         if m:
             up = os.path.normpath(str(here / (m["rel"] or ".")))
             known["ROOT"] = "" if up == "." else up
             break
+    at = []
+    branches = 0                    # if and case blocks open above the line
     for line in lines:
+        at.append(known)
+        branches = max(0, branches + bool(BRANCH_OPEN_RE.match(line)) - bool(BRANCH_CLOSE_RE.match(line)))
         m = VAR_ASSIGN_RE.match(line)
-        if not m:
+        if not m or ROOT_ASSIGN_RE.search(line):
             continue
+        known = dict(known)     # each line keeps the names as they stood above it
         if "rev-parse --show-toplevel" in m["value"]:
             known[m["name"]] = ""
             continue
         cd = re.fullmatch(r'\$\(cd "(.*)" && pwd\)', m["value"])     # DIR="$(cd "$X/.." && pwd)"
         v = re.fullmatch(r"\$\{?(\w+)\}?(?:/([\w./-]*))?", cd[1] if cd else m["value"])
         if v and v[1] in known and not (v[2] or "").endswith((".py", ".sh", ".js")):
-            known.setdefault(m["name"], _join(known[v[1]], v[2] or ""))
-    return known
+            known[m["name"]] = _join(known[v[1]], v[2] or "")
+        elif not branches and m["name"] not in ("ROOT", "__HERE__"):
+            known.pop(m["name"], None)
+    return at, known
 
 
 def _join(base: str, rel: str) -> str:
@@ -275,23 +290,27 @@ def scan(files: frozenset[str], submodules: tuple[str, ...], read: Callable[[str
     scripts: dict[str, str] = {}
     outputs: dict[str, str] = {}
     problems = []
-    parsed: dict[str, tuple[list[str], dict[str, str]]] = {}
+    parsed: dict[str, list[str]] = {}
     for entry in entry_files(files, entries):
         try:
             text = read(entry)
         except OSError as err:
             raise CoverageError(f"{entry} is in git but cannot be read ({err.strerror}); restore it or git rm it")
-        lines = [re.sub(r":-(?=\$)", ":- ", HERE_RE.sub("${__HERE__}", line))    # ${X:-$ROOT/a.sh} is read too
-                 for line in _code_lines(text, makefile=PurePosixPath(entry).name == "Makefile")]
-        parsed[entry] = lines, _shell_vars(lines, entry)
+        parsed[entry] = [re.sub(r":-(?=\$)", ":- ", HERE_RE.sub("${__HERE__}", line))    # ${X:-$ROOT/a.sh} is read too
+                         for line in _code_lines(text, makefile=PurePosixPath(entry).name == "Makefile")]
+    scopes = {entry: _shell_vars(lines, entry, {}) for entry, lines in parsed.items()}
     for _ in parsed:    # a sourced entry file's folder variables (gate.sh gets common.sh's); a pass per sourcing depth
-        for lines, known in parsed.values():
-            for m in (m for line in lines if SOURCE_RE.match(line) for m in PATH_RE.finditer(line)):
-                hit = next((t for t in _tries(m, known) or () if t in parsed), None)
-                for name, value in parsed[hit][1].items() if hit else ():
-                    known.setdefault(name, value)
-    for entry, (lines, known) in parsed.items():
-        for line in lines:
+        inherited: dict[str, dict[str, str]] = {entry: {} for entry in parsed}     # afresh from the last pass's ends
+        for entry, lines in parsed.items():
+            at = scopes[entry][0]
+            for i, m in ((i, m) for i, line in enumerate(lines) if SOURCE_RE.match(line) for m in PATH_RE.finditer(line)):
+                hit = next((t for t in _tries(m, at[i]) or () if t in parsed), None)
+                for name, value in scopes[hit][1].items() if hit else ():
+                    if name not in ("ROOT", "__HERE__"):
+                        inherited[entry].setdefault(name, value)
+        scopes = {entry: _shell_vars(lines, entry, inherited[entry]) for entry, lines in parsed.items()}
+    for entry, lines in parsed.items():
+        for line, known in zip(lines, scopes[entry][0]):
             for m in PATH_RE.finditer(line):
                 tries = _tries(m, known)
                 if tries is None:
@@ -450,7 +469,7 @@ def check(graph: Path, listing: list[str] | None = None) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[2])
+    ap = argparse.ArgumentParser(description=DESCRIPTION)
     ap.add_argument("--graph", type=Path, default=BUILD.GRAPH)
     ap.add_argument("--list", action="store_true", help="also print every file the scan found and what covers it")
     ap.add_argument("--strict", action="store_true", help="exit 1 on a file the map does not cover, not only warn")
