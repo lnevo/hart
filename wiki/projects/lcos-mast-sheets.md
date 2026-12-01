@@ -1,7 +1,7 @@
 # LCOS mast sheets
 
 Status: active
-Claimed: agent/claude/lcos-mast-sheets, /Users/lnevo/hart/.claude/worktrees/lcos-mast-sheets, since 2026-12-01 00:32
+Claimed: agent/claude/lcos-signal-setup, /Users/lnevo/hart/.claude/worktrees/lcos-signal-setup, since 2026-12-01 03:30
 
 One sheet per mast that sets the field LCOS Signal Manager to match the JMRI signal mast logic, and LCOS signal numbers with no gaps.
 
@@ -22,11 +22,46 @@ One sheet per mast that sets the field LCOS Signal Manager to match the JMRI sig
 10. **Approach comes only from the next signal's blocks (owner, 2026-12-01).** A head no longer checks the next signal's turnouts (the "Approach when off" turnouts added after the vendor docs): a check acts on every route of the head (ruling 8), so Switch 7 reversed would give 2L B Approach while it is lined toward 8RB, and they confused the sheet. Where JMRI drops to Approach because the next signal's route is not set, the sheet lists it as a difference (`approach_occupancy_only`). Each turnout on the sheet carries its reason: "own route" (checked, Stop when off its clear position) or a reason it is not checked (ruling 11 for a split); a route JMRI lights a head for but LCOS drops (2L B toward W-2) is marked in the JMRI matrix "LCOS can't give this head this route".
 11. **A head watches only up to where its routes split (owner, 2026-12-01, corrected the same day).** "Mast 2L needs to take switch 5 into account when switch 1 is thrown. We can't have both routes of block detection; the block detection doesn't know which route we're set." Correction: "If Brick Plane or Switch 5 is occupied then 2L head B needs to be at stop, not approach. If Switch 5 is normal it should be clear, but if it's thrown it should be diverging signal." When a head's kept routes need a later switch both ways, its Stop blocks are those all its kept routes share up to and including that switch's OS block; nothing past it is watched and it has no Approach block; it checks the split switch, clear Normal, Approach when not (tagged "split: Normal clear, Reverse Approach"). 2L B: Switch 1 R (Stop when off), Switch 5 N (Approach when off); Stop BS Switch 1, BS Brick-Plane, BS Switch 5. A head whose routes do not split keeps ruling 6. The sheet lists what JMRI watches past the split, and the next signal, as a difference (`split`). The LCOS matrix gives each Stop or Approach condition its own column, no "any other case"; the JMRI one spells out its Stop cases.
 
+## Signal setup findings (2026-12-01)
+
+These drive the wiring finalisation ([`docs/wiring/README.md`](../../docs/wiring/README.md#finalize-wiring-what-is-left)) and the upper-level naming that follows it.
+
+**Lamps each head can show** (from the live sheets data, `www/data/lcos-sheets.json`; JMRI = the twin's aspects, LCOS = the head's settings under rulings 9 to 11):
+
+| Head | JMRI | LCOS as planned | Why |
+|---|---|---|---|
+| 40LA T | red only | red only | both 40LA routes are Diverging, so only the bottom head lights |
+| 2L T | red, yellow | red, green | its one route ends at Bumper W-1, a permanent Stop in JMRI, so JMRI never gives it Clear |
+| every other staging head | red, yellow, green | red, yellow, green | |
+
+Main and upper (a wiring draft): 15 of 76 heads miss a colour in JMRI, 10 red only (the other no-route heads) and 5 red and yellow only (likely bumper routes).
+
+**Decisions:**
+
+- **40LA becomes a single-head mast (owner, 2026-12-01).** Its top head never lights. This is a JMRI change (`masts.csv` mast type, `tables.xml`, panels, CATS desk, discovered SML, then `make twin`, `make sml-snapshot` and a layout deploy), and the mast then shows Clear and Approach where it showed Diverging Clear and Diverging Approach (a single searchlight has no Diverging aspects). Its freed pins and signal number on C11 are renumbered by the board-order rule (ruling 1). The panel and desk change is approved by the owner before deploy.
+- **38LA and 38LB need nothing:** single heads with one route each. 36RA and 36RB light both heads.
+
+**Ways to make an LCOS head show fewer colours** (vendor: [signal-manager](https://beaglebay.com/duinogear/docs/signal-manager/), [multiple-signals-example](https://beaglebay.com/duinogear/docs/multiple-signals-example/)):
+
+- Six signal types: STOP/OFF, STOP/CLEAR, APPROACH/OFF, STOP/APPROACH/OFF, APPROACH/CLEAR, STOP/APPROACH/CLEAR. A signal shows its CLEAR or OFF aspect when no Stop or Approach condition holds, so STOP/APPROACH/OFF goes dark, not yellow, on a clear route.
+- Ports can be combined per aspect (up to 3 ports, defaults A Stop, B Approach, C Clear). Untested here: an aspect mapped to another port, e.g. Clear lighting port B (yellow), or every aspect lighting port A (always red).
+- A lamp that never changes can be hard-wired to its supply through its resistor, with no LCOS pin.
+- **2L T proposal:** STOP/APPROACH/CLEAR with Clear mapped to port B, so it shows yellow when clear and red otherwise, as JMRI does; wire red and yellow only. Or STOP/APPROACH/OFF if its OFF aspect can drive port B. Decided by the bench test.
+
+**Bench test (owner, on C4 where 6LB is set up; a spare signal number):**
+
+1. STOP/APPROACH/OFF, nothing occupied: dark or yellow? Can OFF be set to drive port B?
+2. STOP/APPROACH/CLEAR with Clear mapped to port B: yellow when clear, red when a checked block is occupied?
+3. Every aspect mapped to port A: always red, whatever the blocks and turnouts do?
+4. Motion only (ruling 9, off until confirmed): with a checked turnout set Motion only, does the signal change while the turnout throws?
+
+The results decide 2L T, the red-only and red-yellow heads on main and upper, and whether Motion only is switched on (`USE_MOTION_ONLY` in `tools/wiring/lcos_head_rules.py`).
+
 ## Open
 
-- Which blocks set Approach. Proposed: the blocks the next signal itself watches for Stop, so the head drops to Approach when the next signal goes to Stop, as JMRI's signal mast logic does. A bumper is a permanent Stop in JMRI (2L's Main routes end at Bumpers W-1 and W-2, so JMRI shows only Approach there).
-- No-route heads, owner to choose per mast: 40LA T, 108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T. No SML route lights them, so JMRI keeps them red and the sheet gives them no LCOS settings: always Stop (a STOP/OFF signal), or leave unwired.
-- Two-head masts entered from a leg (40LA, 40LB at Switch 39): which head lights (Open work in [`home.md`](../home.md)).
+- The bench test above (owner).
+- 40LA to a single-head mast (decided; not started).
+- No-route heads on main and upper, owner to choose per mast once their control points are wired: 108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T. JMRI keeps them red; options: a single-head mast (as 40LA), a force-red port mapping (bench test 3), or a hard-wired red lamp.
 
 ## Steps
 
