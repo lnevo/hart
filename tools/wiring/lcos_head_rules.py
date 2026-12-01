@@ -9,8 +9,9 @@ LCOS mast sheets (www/data/lcos-sheets.json).
 The JSON is a site view (ADR-036): gitignored, built by the site build and the local preview through
 www/scripts/site_views.py. The owner's rulings are in wiki/projects/lcos-mast-sheets.md: each head is its own LCOS
 signal (5) and carries the routes where JMRI's aspect lights it; a block checkbox sets Stop or Approach for the whole
-head (4, 8), never one route; Approach blocks are the next signal's blocks (6); the JMRI side is the stored snapshot
-sml_resolved.json (7, tools/wiring/sml_snapshot.py), never a rebuild of the SML paths.
+head (4, 8), never one route; Approach blocks are the next signal's blocks (6), and Approach comes only from them,
+never from the next signal's turnouts (10); the JMRI side is the stored snapshot sml_resolved.json (7,
+tools/wiring/sml_snapshot.py), never a rebuild of the SML paths.
 
 How an LCOS head works (ruling 9, and the vendor's Signal Manager pages, beaglebay.com/duinogear/docs/signal-manager/
 and /multiple-signals-example/): it starts at Clear on ports A, B, C (Stop, Approach, Clear). Each checked turnout
@@ -26,9 +27,12 @@ next at Stop gives Approach or Diverging Approach, else Clear or Diverging Clear
 twin's clear-case aspect is). A head keeps, of the routes JMRI lights it for, those that agree on its own plant switch
 (the position most of them need; on a tie Main for a top or single head, Diverged for a bottom head). It checks each
 turnout of its kept routes: Stop when off the one position every kept route needs, else unchecked (Motion only ->
-Stop once USE_MOTION_ONLY is on); each
-turnout the next signals need in one position, Approach when off it (Stop wins where a route needs it otherwise); its
-blocks are the kept routes' own (Stop) and their next signals' (Approach), Stop overriding Approach. For every route
+Stop once USE_MOTION_ONLY is on); each turnout carries the reason the page shows. The next signals' turnouts are not
+checked (ruling 10): a check acts on every route of the head. Its blocks are the kept routes' own (Stop) and their
+next signals' (Approach), Stop overriding Approach, unless the kept routes split at a later switch (one they need
+both ways, ruling 11): then the head watches only up to it, the blocks all kept routes share up to and including
+the split switch's OS block Stop, nothing past it and no Approach block, and it checks the split switch, clear
+Normal, Approach when not. For every route
 of the mast the JSON gives this head's lamp in JMRI and in LCOS under each condition, LCOS computed from those
 settings; where they differ, the head lists the difference in one sentence. Checkbox numbers follow the old Legend's
 rule (local index; remote 8 + index), since the vendor shows remote objects from 8 but documents no mapping.
@@ -69,6 +73,13 @@ RULE_SOURCE = "rule (old Legend), vendor mapping not documented"
 # way. Off until the owner confirms the field turnouts report motion (the vendor pages do not say how it is detected);
 # while off, such a turnout stays unchecked and the head lists a turnout_motion difference.
 USE_MOTION_ONLY = False
+# Why a turnout of the kept routes is checked or not, as the page tags it.
+OWN_ROUTE = "own route"
+BOTH_WAYS = "not checked: needed both ways"
+NOT_EVERY_ROUTE = "not checked: not on every route"
+MOTION_BOTH_WAYS = "motion only: needed both ways"
+SPLIT = "split: Normal clear, Reverse Approach"
+PAST_SPLIT = "not checked: past the split"
 
 Aspect = Literal["Clear", "Approach", "Stop"]
 
@@ -117,16 +128,32 @@ class Route:
 
 @dataclass(frozen=True)
 class Check:
-    """A turnout the head checks: its safe alignment (N, R, or ANY for Motion only) and the aspect it sets when the
-    turnout is not there (Motion only: while it moves), and whether the head's own routes or a next signal ask it."""
+    """A turnout the head checks: its safe alignment (N, R, or ANY for Motion only), the aspect it sets when the
+    turnout is not there (Motion only: while it moves), and the reason the page shows."""
     name: str
     clear: Literal["N", "R", "ANY"]
     otherwise: Aspect
-    source: Literal["route", "next signal"]
+    reason: str = OWN_ROUTE
 
     @property
     def motion_only(self) -> bool:
         return self.clear == "ANY"
+
+
+@dataclass(frozen=True)
+class Split:
+    """Where a head's kept routes part (ruling 11): the switch they need both ways, the blocks every kept route
+    passes before its OS block, and that OS block; the head's Stop blocks are both."""
+    switch: str
+    before: tuple[Watch, ...]
+    os: Watch
+
+
+@dataclass(frozen=True)
+class Skip:
+    """A turnout of the head's kept routes that it leaves unchecked, and why."""
+    name: str
+    reason: str
 
 
 @dataclass
@@ -242,51 +269,81 @@ def kept_routes(mast: Mapping[str, Any], head: Head, lit: list[Route]) -> list[R
     return [r for r in lit if all(t.need == keep for t in r.turnouts if t.name == plant)]
 
 
-def checks(kept: list[Route]) -> tuple[list[Check], list[dict[str, str]]]:
-    """(the turnouts the head checks, the differences the checks make) (ruling 9 and the vendor's pages). A turnout
-    of the kept routes: Stop when off the one position every kept route needs, else Motion only -> Stop. A turnout the
-    next signals need in one position: Approach when off it; where a kept route needs it otherwise, Stop wins.
-    A turnout the kept routes need either way is Motion only -> Stop when USE_MOTION_ONLY, else left unchecked."""
+def find_split(kept: list[Route]) -> Split | None:
+    """The switch the kept routes part at (ruling 11): of the switches they need both ways that every kept route
+    passes, the one whose OS block (OS Switch N, or N with a letter) comes first on the first route; with the blocks
+    every kept route passes before that OS block (in the first route's order) and the OS block. None when no such
+    switch: the head keeps ruling 9."""
     needs: dict[str, set[str]] = {}
     for r in kept:
         for t in r.turnouts:
             needs.setdefault(t.name, set()).add(t.need)
-    out: dict[str, Check] = {}
+    found: list[tuple[int, str, list[int]]] = []
+    for name, got in needs.items():
+        if len(got) < 2:
+            continue
+        at = [_os_at(r, name) for r in kept]
+        if min(at) >= 0:
+            found.append((at[0], name, at))
+    if not found:
+        return None
+    _, name, at = min(found)
+    os_watch = kept[0].stop[at[0]]
+    common = set.intersection(*({w.sensor for w in r.stop[:i]} for r, i in zip(kept, at))) - {os_watch.sensor}
+    return Split(name, tuple(w for w in kept[0].stop[:at[0]] if w.sensor in common), os_watch)
+
+
+def _os_at(r: Route, name: str) -> int:
+    """Where `name`'s OS block (OS Switch N, or N with a letter) comes on route `r`'s Stop watches; -1 when it has none."""
+    os_re = re.compile(rf"^OS {re.escape(name)}[a-z]?$")
+    return next((i for i, w in enumerate(r.stop) if any(os_re.match(b) for b in w.blocks)), -1)
+
+
+def _past(kept: list[Route], name: str, split: str) -> bool:
+    """`name` lies past the `split` switch: no kept route passes its OS block at or before the split's OS block. A
+    switch the routes reach first is not past the split and keeps ruling 9."""
+    for r in kept:
+        at, cut = _os_at(r, name), _os_at(r, split)
+        if at >= 0 and (cut < 0 or at <= cut):
+            return False
+    return True
+
+
+def checks(kept: list[Route], split: str | None = None) -> tuple[list[Check], list[Skip], list[dict[str, str]]]:
+    """(the turnouts the head checks, those of its kept routes it leaves unchecked, the differences that makes)
+    (ruling 9). A turnout of the kept routes: Stop when off the one position every kept route needs; the `split`
+    switch clear Normal, Approach when not, and the others past it unchecked (ruling 11); another they need either
+    way is Motion only -> Stop
+    when USE_MOTION_ONLY, else unchecked; one not on every kept route is unchecked. The next signals' turnouts are
+    never checked (ruling 10)."""
+    needs: dict[str, set[str]] = {}
+    for r in kept:
+        for t in r.turnouts:
+            needs.setdefault(t.name, set()).add(t.need)
+    out: list[Check] = []
+    last: list[Check] = []
+    skipped: list[Skip] = []
     diffs: list[dict[str, str]] = []
     for name, got in needs.items():
         everywhere = all(any(t.name == name for t in r.turnouts) for r in kept)
         if len(got) == 1 and everywhere:
-            out[name] = Check(name, next(iter(got)), "Stop", "route")     # type: ignore[arg-type]
-        elif USE_MOTION_ONLY:
-            out[name] = Check(name, "ANY", "Stop", "route")
-        else:
-            diffs.append({"kind": "turnout_motion",
-                          "text": f"LCOS: {name} unchecked, so this head does not drop to Stop while it moves; JMRI "
-                                  "shows Stop while it is unset."})
-    ahead: dict[str, dict[str, list[str]]] = {}
-    for r in kept:
-        for t in r.next_turnouts:
-            ahead.setdefault(t.name, {}).setdefault(t.need, []).append(r.dest)
-    for name, by_need in ahead.items():
-        if len(by_need) > 1:
-            continue                       # the next signals need it both ways: no check can follow them
-        (need, dests), = by_need.items()
-        mine = out.get(name)
-        if mine is None and name in needs:
-            continue                       # the head's own routes need it either way: unchecked (turnout_motion)
-        if mine is None:
-            out[name] = Check(name, need, "Approach", "next signal")    # type: ignore[arg-type]
-            others = [r.dest for r in kept if r.dest not in dests]
-            if others:
-                diffs.append({"kind": "approach_every_route",
-                              "text": f"LCOS: {name} off {need} drops this head to Approach on every route; JMRI "
-                                      f"only toward {_names(dests)}."})
-        elif mine.clear != need:
-            diffs.append({"kind": "turnout_stop_over_approach",
-                          "text": f"{name}: this head's routes check it "
-                                  + ("Motion only" if mine.motion_only else f"{mine.clear}") + f" for Stop and "
-                                  f"{_names(dests)} needs it {need} for Approach; Stop wins."})
-    return list(out.values()), diffs
+            out.append(Check(name, next(iter(got)), "Stop"))     # type: ignore[arg-type]
+            continue
+        if name == split:
+            last = [Check(name, "N", "Approach", SPLIT)]           # listed after the head's own-route checks
+            continue
+        if split and _past(kept, name, split):
+            skipped.append(Skip(name, PAST_SPLIT))
+            continue
+        both = len(got) > 1
+        if both and USE_MOTION_ONLY:
+            out.append(Check(name, "ANY", "Stop", MOTION_BOTH_WAYS))
+            continue
+        skipped.append(Skip(name, BOTH_WAYS if both else NOT_EVERY_ROUTE))
+        diffs.append({"kind": "turnout_motion",
+                      "text": f"LCOS: {name} unchecked, so this head does not drop to Stop while it moves; JMRI "
+                              "shows Stop while it is unset."})
+    return out + last, skipped, diffs
 
 
 def lcos_outcome(route: Route, occupied: Iterable[str], turnouts: list[Check], blocks: Mapping[str, Aspect]) -> Aspect:
@@ -324,17 +381,23 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     node, ports = _ports(key, inp)
     lit = [r for r in routes if lights(mtype, r, head)]
     kept = kept_routes(mast, head, lit)
-    turnouts, diffs = checks(kept)
+    split = find_split(kept)
+    turnouts, skipped, diffs = checks(kept, split.switch if split else None)
 
     def diff(kind: str, text: str) -> None:
         diffs.append({"kind": kind, "text": text})
+
+    def watched(r: Route) -> tuple[tuple[Watch, ...], tuple[Watch, ...]]:
+        """(Stop, Approach) blocks LCOS watches for route r: up to the split on a split head's kept route."""
+        return (split.before + (split.os,), ()) if split and r in kept else (r.stop, r.approach)
 
     # blocks: each kept route's own blocks Stop, the next signal's blocks Approach; Stop overrides Approach
     stop_at: dict[str, list[str]] = {}
     appr_at: dict[str, list[str]] = {}
     names: dict[str, list[str]] = {}
     for r in kept:
-        for w, at in [(w, stop_at) for w in r.stop] + [(w, appr_at) for w in r.approach]:
+        st, ap = watched(r)
+        for w, at in [(w, stop_at) for w in st] + [(w, appr_at) for w in ap]:
             at.setdefault(w.sensor, []).append(r.dest)
             names.setdefault(w.sensor, [])
             names[w.sensor] += [b for b in w.blocks if b not in names[w.sensor]]
@@ -344,14 +407,16 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     for r in routes:
         jmri = {"next_clear": lamp(mtype, r.next_clear, head), "next_stop": lamp(mtype, r.next_stop, head)}
         lcos: dict[str, Aspect | None] = {
-            "next_clear": lcos_outcome(r, (), turnouts, blocks) if r.next_clear else None,
-            "next_stop": lcos_outcome(r, (w.sensor for w in r.approach), turnouts, blocks) if r.next_stop else None}
+            "next_clear": lcos_outcome(r, (), turnouts, blocks) if lit and r.next_clear else None,
+            "next_stop": lcos_outcome(r, (w.sensor for w in watched(r)[1]), turnouts, blocks)
+            if lit and r.next_stop else None}                 # a head with no route has no LCOS settings
         route_rows.append({
-            "dest": r.dest, "lit": r in lit, "kept": r in kept,
+            "dest": r.dest, "lit": r in lit, "kept": r in kept, "dropped": r in lit and r not in kept,
             "turnouts": [{"name": t.name, "need": t.need} for t in r.turnouts],
             "stop_blocks": [w.json() for w in r.stop],
             "approach_blocks": [w.json() for w in r.approach],
             "next_turnouts": [{"name": t.name, "need": t.need} for t in r.next_turnouts],
+            "lcos_blocks": {"stop": [w.sensor for w in watched(r)[0]], "approach": [w.sensor for w in watched(r)[1]]},
             "jmri": {c: {"aspect": a, "head": jmri[c]} if a else None
                      for c, a in (("next_clear", r.next_clear), ("next_stop", r.next_stop))},
             "lcos": lcos,
@@ -390,28 +455,42 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
         elif appr and not stop and len(appr) < len(kept):
             diff("approach_every_route", f"LCOS: {sensor} drops this head to Approach on every route; JMRI only "
                                          f"toward {_names(appr)}.")
-    for r in kept:
-        if not r.dest_stop and r.next_varies:
-            diff("approach_occupancy_only", f"LCOS drops to Approach on {r.dest}'s blocks and the switches all its "
-                                            f"routes share; JMRI also when none of {r.dest}'s routes is set "
-                                            f"({_names(r.next_varies)} pick between them).")
+    if split:
+        seen = {w.sensor for w in split.before} | {split.os.sensor}
+        past = list(dict.fromkeys(w.sensor for r in kept for w in r.stop if w.sensor not in seen))
+        dests = [r.dest for r in kept if not r.dest_stop]
+        diff("split", f"LCOS watches this head only up to {split.switch}, which its routes need both ways: Stop on "
+                      + _names([w.sensor for w in split.before] + [split.os.sensor])
+                      + f", Approach when {split.switch} is not Normal. JMRI also watches "
+                      + (f"{_names(past)} past it and " if past else "")
+                      + (f"{_names(dests, 'or')}'s blocks, and gives Approach when the next signal is at Stop."
+                         if dests else "nothing more."))
+    for r in ([] if split else kept):
+        ahead = [t.name for t in r.next_turnouts] + list(r.next_varies)
+        if not r.dest_stop and ahead:
+            diff("approach_occupancy_only", f"LCOS drops to Approach only on {r.dest}'s blocks; JMRI also when none "
+                                            f"of {r.dest}'s routes is set ({_names(ahead)} not lined for one).")
     if not lit:
-        diff("no_routes", "No SML route lights this head in JMRI, so it stays red; an LCOS head with nothing checked "
-                          "starts and stays Clear.")
-    turnout_rows = []
-    for c in turnouts:
-        row: dict[str, Any] = {"name": c.name, "clear": c.clear, "otherwise": c.otherwise,
-                               "motion_only": c.motion_only, "for": c.source}
-        place = inp.turnout_wiring.get(c.name)
+        diff("no_routes", "No SML route lights this head in JMRI, so it stays red. LCOS has no settings for it: the "
+                          "owner chooses per mast, always Stop (a STOP/OFF signal) or leave it unwired.")
+    def placed(name: str, row: dict[str, Any]) -> dict[str, Any]:
+        place = inp.turnout_wiring.get(name)
         if place:
             row["wiring"] = f"Node: {place[0]} Turnout: {place[1]}"
             row.update(_checkbox(place, node, 0))
-        turnout_rows.append(row)
+        return row
+
+    turnout_rows = [placed(c.name, {"name": c.name, "clear": c.clear, "otherwise": c.otherwise,
+                                    "motion_only": c.motion_only, "reason": c.reason}) for c in turnouts]
+    unchecked_rows = [placed(k.name, {"name": k.name, "reason": k.reason}) for k in skipped]
     return {
         "id": f"{mast['mast']} {head.role}", "mast": mast["mast"], "role": head.role, "head": head.name,
         "system_name": head.system_name, "level": int(mast["level"]), "node": node, "ports": ports,
         "routes": route_rows,
-        "lcos": {"start": "Clear", "turnouts": turnout_rows, "blocks": block_rows},
+        "split": split and {"switch": split.switch, "before": [w.sensor for w in split.before],
+                            "os": split.os.sensor},
+        "lcos": {"start": "Clear" if lit else None, "no_route": not lit, "turnouts": turnout_rows,
+                 "unchecked": unchecked_rows, "blocks": block_rows},
         "differences": diffs,
     }
 
