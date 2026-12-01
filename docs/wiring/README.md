@@ -166,7 +166,7 @@ Each disc is one object. Stock sentence:
 CLEAR if aligned MAIN|DIVERGED  or  set aspect STOP|APPROACH
 ```
 
-Occupied blocks still force **STOP**. This is wiring/config only (`tables.xml` not patched). Packed MQTT IDs are the head tables above, in board order (owner, 2026-12-01).
+Each checked block sets **STOP** or **APPROACH** on the head, and a head can include more than one switch (owner, 2026-12-01; [LCOS mast sheets](../../wiki/projects/lcos-mast-sheets.md)). This is wiring/config only (`tables.xml` not patched). Packed MQTT IDs are the head tables above, in board order (owner, 2026-12-01).
 
 | Mast | Head | Aligned | OR | Plant |
 |------|------|---------|----|-------|
