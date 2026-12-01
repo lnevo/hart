@@ -79,12 +79,12 @@
   <header class="site-header" data-ops-header></header>
   <main id="main" class="lcs">
     <h1>LCOS mast sheets</h1>
-    <p class="lede">One sheet per signal mast. Each head shows its LCOS Signal Manager settings (signal, ports, blocks and turnouts checked) beside what JMRI's signal mast logic gives the same lamp, and where the two differ. Only head 6LB is set up in a node's Signal Manager; every other head is a plan. The JMRI side is the signal twin's stored run <span id="lcs-snap"></span>.</p>
+    <p class="lede">One sheet per signal mast. Each head shows its LCOS Signal Manager settings (signal, ports, blocks and turnouts checked) beside what JMRI's signal mast logic gives the same lamp, and where the two differ. <span id="lcs-wired"></span> The JMRI side is the signal twin's stored run <span id="lcs-snap"></span>.</p>
     <noscript><p class="lcs-empty">This page needs JavaScript.</p></noscript>
     <div class="lcs-nodes" id="lcs-nodes" role="group" aria-label="Node"></div>
-    <div class="lcs-tabs" id="lcs-tabs" role="tablist" aria-label="Masts on the node"></div>
+    <div class="lcs-tabs" id="lcs-tabs" role="group" aria-label="Masts on the node"></div>
     <div class="lcs-sheet">
-      <div class="lcs-sub" id="lcs-sub" role="tablist" aria-label="Head"></div>
+      <div class="lcs-sub" id="lcs-sub" role="group" aria-label="Head"></div>
       <div id="lcs-body" aria-live="polite"><p class="lcs-empty">Loading…</p></div>
     </div>
     <div class="lcs-legend">
@@ -380,11 +380,11 @@
         });
         document.getElementById("lcs-nodes").innerHTML = nodes;
         document.getElementById("lcs-tabs").innerHTML = node.masts.map(function (id) {
-          return '<button type="button" class="lcs-tab" role="tab" data-mast="' + esc(id) + '" aria-selected="' + (id === st.mast) + '">' + esc(id) + "</button>";
+          return '<button type="button" class="lcs-tab" data-mast="' + esc(id) + '" aria-pressed="' + (id === st.mast) + '">' + esc(id) + "</button>";
         }).join("");
         var views = two ? [["All", "All"], [m.heads[0], "Top"], [m.heads[1], "Bottom"]] : [["All", "Single head"]];
         document.getElementById("lcs-sub").innerHTML = views.map(function (v) {
-          return '<button type="button" class="lcs-stab" role="tab" data-view="' + esc(v[0]) + '" aria-selected="' + (v[0] === st.view) + '">' + esc(v[1]) + "</button>";
+          return '<button type="button" class="lcs-stab" data-view="' + esc(v[0]) + '" aria-pressed="' + (v[0] === st.view) + '">' + esc(v[1]) + "</button>";
         }).join("");
         var body = document.getElementById("lcs-body");
         body.innerHTML = sheetHtml(m, st.view);
@@ -427,12 +427,16 @@
           D = await HARTOps.loadJson("data/lcos-sheets.json");
           D.masts.forEach(function (m) { MAST[m.mast] = m; });
           D.heads.forEach(function (h) { HEAD[h.id] = h; });
+          var wired = D.heads.filter(function (h) { return h.ports && h.ports.from === "wired"; }).map(function (h) { return String(h.head || h.id).replace(/^Head /, ""); });
+          document.getElementById("lcs-wired").textContent = wired.length
+            ? "Only " + (wired.length === 1 ? "head " : "heads ") + wired.join(", ") + (wired.length === 1 ? " is" : " are") + " set up in a node's Signal Manager; every other head is a plan."
+            : "Every head is a plan; none is set up in a node's Signal Manager yet.";
           document.getElementById("lcs-snap").textContent = "of " + D.snapshot.date;
           state();
           render();
         } catch (err) {
           console.error(err);
-          document.getElementById("lcs-body").innerHTML = '<p class="lcs-empty">The sheets could not be loaded (' + esc(err && err.message) + ").</p><pre>" + esc(err && err.stack) + "</pre>";
+          document.getElementById("lcs-body").innerHTML = '<p class="lcs-empty">The sheets could not be loaded (' + esc(err && err.message) + ").</p>";
         }
       });
     })();
