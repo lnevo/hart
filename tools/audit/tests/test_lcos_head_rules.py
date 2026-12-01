@@ -328,6 +328,32 @@ class Checks(unittest.TestCase):
         self.assertEqual(skipped, [RULES.Skip("Switch 9", "not checked: not on every route")])
         self.assertEqual([d["kind"] for d in diffs], ["turnout_motion"])
 
+    def test_only_switches_past_the_split_are_past_it(self):
+        t, w = SNAP.Turnout, RULES.Watch
+        a = RULES.Route("Mast A", False, False, (t("Switch 3", "N"), t("Switch 5", "N"), t("Switch 7", "N")),
+                        (w("BS 3", ("OS Switch 3",)), w("BS 5", ("OS Switch 5",)), w("BS 7", ("OS Switch 7",))), (), None)
+        b = RULES.Route("Mast B", False, False, (t("Switch 3", "R"), t("Switch 5", "R"), t("Switch 7", "R")),
+                        (w("BS 3x", ("Siding",)), w("BS 5", ("OS Switch 5",)), w("BS 7", ("OS Switch 7",))), (), None)
+        split = RULES.find_split([a, b])
+        self.assertEqual(split.switch, "Switch 5")
+        got, skipped, diffs = RULES.checks([a, b], split.switch)
+        self.assertEqual([(c.name, c.reason) for c in got], [("Switch 5", RULES.SPLIT)])
+        self.assertEqual(skipped, [RULES.Skip("Switch 3", "not checked: needed both ways"),
+                                   RULES.Skip("Switch 7", "not checked: past the split")])
+        self.assertEqual([d["kind"] for d in diffs], ["turnout_motion"])
+
+    def test_a_non_split_route_gives_approach_on_the_next_signals_block(self):
+        t, w = SNAP.Turnout, RULES.Watch
+        r = RULES.Route("Mast N", False, False, (t("Switch 1", "N"),), (w("BS Own", ("Own",)),),
+                        (w("BS Next", ("Next",)),), None)
+        own = [RULES.Check("Switch 1", "N", "Stop")]
+        blocks = {"BS Own": "Stop", "BS Next": "Approach"}
+        self.assertEqual(RULES.lcos_outcome(r, (), own, blocks), "Clear")
+        self.assertEqual(RULES.lcos_outcome(r, ("BS Next",), own, blocks), "Approach")
+        self.assertEqual(RULES.lcos_outcome(r, ("BS Next", "BS Own"), own, blocks), "Stop")   # Stop wins
+        thrown = RULES.Route("Mast N", False, False, (t("Switch 1", "R"),), r.stop, r.approach, None)
+        self.assertEqual(RULES.lcos_outcome(thrown, (), own, blocks), "Stop")
+
     def test_turnout_checkbox_local_and_remote(self):
         self.assertEqual(RULES._checkbox((4, 2), "C4", 0)["checkbox"], "Local 2")
         self.assertEqual(RULES._checkbox((13, 0), "C4", 0)["checkbox"], "Remote 8 (Node 13)")

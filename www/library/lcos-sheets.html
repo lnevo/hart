@@ -116,7 +116,8 @@
       var st = { node: "C4", mast: "", view: "All" };
 
       function state() {
-        var p = decodeURIComponent((location.hash || "").slice(1)).split("|");
+        var p;
+        try { p = decodeURIComponent((location.hash || "").slice(1)).split("|"); } catch (e) { return; }   // a bad hash: the defaults
         if (p[0]) st.node = p[0];
         if (p[1]) st.mast = p[1];
         if (p[2]) st.view = p[2];
@@ -261,8 +262,8 @@
             var a = r.lcos[cd[0]];
             if (!a) return;
             if (cd[0] === "next_stop" && r.lcos.next_clear && !r.lcos_blocks.approach.length) return;   // the same column as next clear
-            var need = needMap(r.turnouts), nx = needMap(r.next_turnouts), t = {}, b = {};
-            h.lcos.turnouts.forEach(function (x) { t[x.name] = need[x.name] || nx[x.name] || x.clear; });
+            var need = needMap(r.turnouts), t = {}, b = {};
+            h.lcos.turnouts.forEach(function (x) { t[x.name] = need[x.name] || x.clear; });
             var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach;
             h.lcos.blocks.forEach(function (x) {
               if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";
@@ -271,7 +272,10 @@
             cols.push({ asp: a, lamps: [a], route: "to " + r.dest, t: t, b: b });
           });
         });
-        return sortCols(cols).concat(condCols(h, function (a) { return [a]; }, ""));
+        cols = sortCols(cols).concat(condCols(h, function (a) { return [a]; }, ""));
+        // Nothing kept and nothing checked: the head stays at its start aspect (ruling 9).
+        if (!cols.length) cols.push({ asp: h.lcos.start, lamps: [h.lcos.start], other: "Always: nothing is checked" });
+        return cols;
       }
       // The whole mast: one column per route and condition, a lamp per head.
       function allCols(m, which) {
@@ -286,13 +290,13 @@
             hs.forEach(function (h) {
               var r = h.routes.filter(function (x) { return x.dest === row.dest && (which === "lcos" ? x.kept : x.lit); })[0];
               if (!r) return;
-              var need = needMap(r.turnouts), nx = needMap(r.next_turnouts);
+              var need = needMap(r.turnouts);
               if (which === "jmri") {
                 Object.keys(need).forEach(function (k) { t[k] = need[k]; });
                 sensors(r.stop_blocks).forEach(function (s) { b[s] = "-"; });
                 return;
               }
-              h.lcos.turnouts.forEach(function (x) { t[x.name] = need[x.name] || nx[x.name] || x.clear; });
+              h.lcos.turnouts.forEach(function (x) { t[x.name] = need[x.name] || x.clear; });
               var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach;
               h.lcos.blocks.forEach(function (x) {
                 if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";

@@ -282,8 +282,7 @@ def find_split(kept: list[Route]) -> Split | None:
     for name, got in needs.items():
         if len(got) < 2:
             continue
-        os_re = re.compile(rf"^OS {re.escape(name)}[a-z]?$")
-        at = [next((i for i, w in enumerate(r.stop) if any(os_re.match(b) for b in w.blocks)), -1) for r in kept]
+        at = [_os_at(r, name) for r in kept]
         if min(at) >= 0:
             found.append((at[0], name, at))
     if not found:
@@ -292,6 +291,22 @@ def find_split(kept: list[Route]) -> Split | None:
     os_watch = kept[0].stop[at[0]]
     common = set.intersection(*({w.sensor for w in r.stop[:i]} for r, i in zip(kept, at))) - {os_watch.sensor}
     return Split(name, tuple(w for w in kept[0].stop[:at[0]] if w.sensor in common), os_watch)
+
+
+def _os_at(r: Route, name: str) -> int:
+    """Where `name`'s OS block (OS Switch N, or N with a letter) comes on route `r`'s Stop watches; -1 when it has none."""
+    os_re = re.compile(rf"^OS {re.escape(name)}[a-z]?$")
+    return next((i for i, w in enumerate(r.stop) if any(os_re.match(b) for b in w.blocks)), -1)
+
+
+def _past(kept: list[Route], name: str, split: str) -> bool:
+    """`name` lies past the `split` switch: no kept route passes its OS block at or before the split's OS block. A
+    switch the routes reach first is not past the split and keeps ruling 9."""
+    for r in kept:
+        at, cut = _os_at(r, name), _os_at(r, split)
+        if at >= 0 and (cut < 0 or at <= cut):
+            return False
+    return True
 
 
 def checks(kept: list[Route], split: str | None = None) -> tuple[list[Check], list[Skip], list[dict[str, str]]]:
@@ -317,7 +332,7 @@ def checks(kept: list[Route], split: str | None = None) -> tuple[list[Check], li
         if name == split:
             last = [Check(name, "N", "Approach", SPLIT)]           # listed after the head's own-route checks
             continue
-        if split:
+        if split and _past(kept, name, split):
             skipped.append(Skip(name, PAST_SPLIT))
             continue
         both = len(got) > 1
