@@ -540,11 +540,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{me}: {exc}", file=sys.stderr)
         return 1
     doc = json.loads(out)
+    for line in doc["stale"]:                  # write mode says so too, and still writes (the page carries "stale")
+        print(f"{me}: stale snapshot: {line}", file=sys.stderr)
+    if doc["stale"]:
+        print(f"{me}: {sml_snapshot.REFRESH}", file=sys.stderr)
     if args.check:
-        for line in doc["stale"]:
-            print(f"{me}: stale snapshot: {line}", file=sys.stderr)
         if doc["stale"]:
-            print(f"{me}: {sml_snapshot.REFRESH}", file=sys.stderr)
             return 1
         print(f"{me}: {len(doc['heads'])} heads on {len(doc['masts'])} masts, "
               f"{sum(len(h['differences']) for h in doc['heads'])} differences; ok")

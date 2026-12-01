@@ -134,6 +134,31 @@ class Extract(unittest.TestCase):
         with self.assertRaises(SNAP.SnapshotError):
             SNAP.pairs_of(bad, {}, NAMES, {"Mast 2L", "Bumper W-1"})
 
+    def test_block_without_a_sensor_stops(self):
+        bad = [pair("Mast 2L", "Bumper W-1", [dict(OS1, sensor=None)], [])]
+        with self.assertRaises(SNAP.SnapshotError):
+            SNAP.pairs_of(bad, {}, NAMES, {"Mast 2L", "Bumper W-1"})
+
+    def test_a_dump_error_item_stops(self):
+        for bad in ([pair("Mast 2L", "Bumper W-1", [OS1], [{"error": "getTurnouts: boom"}])],
+                    [pair("Mast 2L", "Bumper W-1", [{"error": "getBlocks: boom"}], [])]):
+            with self.assertRaisesRegex(SNAP.SnapshotError, "boom"):
+                SNAP.pairs_of(bad, {}, NAMES, {"Mast 2L", "Bumper W-1"})
+
+    def test_masts_are_the_runs_not_masts_csvs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp) / "2026-11-29-142937"
+            (run / SNAP.DUMP.parent).mkdir(parents=True)
+            (run / SNAP.DUMP).write_text(json.dumps(DUMP), encoding="utf-8")
+            (run / SNAP.TWIN_TABLES).parent.mkdir(parents=True)
+            masts = "".join(f"<m><userName>{m['mast']}</userName></m>" for m in MASTS)
+            (run / SNAP.TWIN_TABLES).write_text(f"<layout><signalmasts>{masts}</signalmasts></layout>",
+                                                encoding="utf-8")
+            now = [m["mast"] for m in MASTS] + ["Mast 99"]       # added to masts.csv after the run
+            snap = SNAP.snapshot(run, now, NAMES)
+        self.assertNotIn("Mast 99", snap["masts"])
+        self.assertEqual(SNAP.stale(snap, now), ["Mast 99 is in masts.csv, not in the snapshot"])
+
 
 class Stale(unittest.TestCase):
     def test_current_snapshot_is_not_stale(self):

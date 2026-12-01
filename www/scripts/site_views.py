@@ -72,8 +72,8 @@ VIEWS = {
 }
 # what a builder raises when its sources are broken or what it built fails a check
 ERRORS = (pipeline_map.GraphError, build_tables_browser.BrowserDataError, build_layout_index.LayoutIndexError,
-          build_cats_layout_index.CatsIndexError, build_wiring_json.WiringDataError, lcos_sheets.LcosRulesError, png_stamp.PngError,
-          OSError)
+          build_cats_layout_index.CatsIndexError, build_wiring_json.WiringDataError,
+          lcos_sheets.LcosRulesError, png_stamp.PngError, OSError)
 
 
 def build(rel: str, make=None) -> str:
