@@ -186,7 +186,7 @@ www/scripts/build_layout_docs.py,SOQ_WORDS,11,keep,"used only by this script, no
 www/scripts/build_tables_browser.py,FEEDBACK,7,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 www/scripts/build_tables_browser.py,TABLES,14,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 www/scripts/build_wiring_json.py,UNSAFE,9,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
-www/scripts/make_share_cards.py,CARDS,32,keep,"shared in code, so already one source: share_card_recipes imports it (review fix after the code review)"
+www/scripts/make_share_cards.py,CARDS,33,keep,"shared in code, so already one source: share_card_recipes imports it (review fix after the code review)"
 www/scripts/provenance.py,_BLOCKS,11,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 www/scripts/provenance.py,_SCHEMA,4,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 www/scripts/repo_guide_page.py,FOLDERS,10,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
