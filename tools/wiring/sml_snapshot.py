@@ -28,7 +28,7 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, level_masts, paths  # noqa: E402
 
-OUT = level_masts.PATH.parent / "sml_resolved.json"
+OUT = level_masts.SML_SNAPSHOT
 DUMP = Path("jmri/settings/twin.jmri/sml_dump.json")      # inside a twin run folder
 SCENARIOS = Path("scenarios.json")
 TWIN_PREFIX = re.compile(r"^I[STLR]:TWIN:")                # twin_tables.py: I<type>:TWIN:<old system name>

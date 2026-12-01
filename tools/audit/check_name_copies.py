@@ -36,10 +36,11 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import devices, files, paths, railroad, tables  # noqa: E402
+from hartlib import devices, files, level_masts, paths, railroad, tables  # noqa: E402
 
 DEVICES_REL = devices.MASTER.relative_to(paths.REPO_ROOT).as_posix()
 FIELD_REL = devices.FIELD.relative_to(paths.REPO_ROOT).as_posix()
+SML_SNAPSHOT_REL = level_masts.SML_SNAPSHOT.relative_to(paths.REPO_ROOT).as_posix()
 TABLES_REL = "jmri/layouts/hart/output/tables.xml"
 LAYERS = ("block", "mast")
 
@@ -60,11 +61,11 @@ SKIP_PREFIXES = (
     "jmri/layouts/hart/data/schematic/inputs/",                       # plan graphs read from the AnyRail export
     # a signal twin run's resolved SML, every level's names as JMRI held them; sml_snapshot.py --check holds its masts
     # to masts.csv, and a rename means a new make twin and make sml-snapshot
-    "jmri/layouts/hart/data/schematic/sml_resolved.json",
+    SML_SNAPSHOT_REL,
     "www/data/",                                  # build_tables_browser / build_layout_index --check
     "jmri/layouts/hart/scripts/speedmatch/routes.json",  # build_routes.py --check
-    "cats/panels/HART_CTC.xml", "cats/panels/HART_ABS.xml",  # build_cats_panel.py --check (the CATS cut-over)
-    "cats/panels/HART_CTC.bindings.json",         # build_cats_panel.py --check
+    "cats/panels/",                               # build_cats_panel.py --check: HART_CTC.xml, HART_ABS.xml and
+                                                  # HART_CTC.bindings.json, all the folder holds (the CATS cut-over)
     "tools/audit/check_name_copies.py",           # this file
 )
 # Tests are not read. A test that asserts the real data fails by itself after a rename;
