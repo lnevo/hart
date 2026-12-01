@@ -79,30 +79,28 @@ tools/audit/check_ai_speak.py,PATTERNS,19,keep,its values are used only by this 
 tools/audit/check_data_readers.py,ALLOWED,32,keep,"its values are used only by this script: no reuse found in other tables or the masters (marked by claude); 32 once the check covers the ops, wiring and www masters: 10 scripts that write or own a master or read one with no hartlib reader yet (data review R7b)"
 tools/audit/check_name_copies.py,ALLOW,11,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/audit/check_name_copies.py,SKIP_PREFIXES,16,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
-tools/audit/check_process_budget.py,KIND_FILES,3,keep,"the file patterns of the process kinds the owner ruled on (skills, agents, ADRs): the rule itself, used only by this check (marked by claude)"
+tools/audit/portal_inputs.py,SITE_TOOLS,14,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/audit/stamps_tables.py,AUDIT_SAMPLE,8,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/audit/stamps_tables.py,BY_KIND,14,keep,"stamp declarations built from Python constants; the shared job names are already checked by docs_unit_tests (Fable, pattern 4) (marked by claude (Fable's review))"
 tools/audit/stamps_tables.py,ENTITY_MASTERS,20,keep,"stamp declarations built from Python constants; masters the unit tests read, traced (wave 5 5-L2); 18 for the three waybill rule files, 19 for docs/data/prototype_tracks.csv, 23 for the four STS-shaped masters (data review R2), still 23 with industry_history.csv for industry_sheet.csv (data review R3), 20 with the three waybill rule files archived (data review R4b), new masters a test checks the list against"
-tools/audit/stamps_tables.py,EXTRA,46,keep,"stamp declarations built from Python constants; the shared job names are already checked by docs_unit_tests (Fable, pattern 4) (marked by claude (Fable's review))"
-tools/audit/stamps_tables.py,SIDECAR_MASTERS,22,keep,"stamp declarations built from Python constants; masters the unit tests read, traced (wave 5 5-L2); 17 for the three waybill rule files and the layout docs labels, 18 for docs/data/prototype_tracks.csv, 21 for the car_queue, loco_queue and image_metadata sidecars (data review R6), 25 for the four STS-shaped masters (data review R2), new masters a test checks the list against; still 25 with industry_history.csv for industry_sheet.csv (data review R3); 22 with the three waybill rule files archived (data review R4b)"
-tools/audit/portal_inputs.py,SITE_TOOLS,14,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
+tools/audit/stamps_tables.py,EXTRA,44,keep,"stamp declarations built from Python constants; the shared job names are already checked by docs_unit_tests (Fable, pattern 4) (marked by claude (Fable's review))"
+tools/audit/stamps_tables.py,SIDECAR_MASTERS,21,keep,"stamp declarations built from Python constants; masters the unit tests read, traced (wave 5 5-L2); 17 for the three waybill rule files and the layout docs labels, 18 for docs/data/prototype_tracks.csv, 21 for the car_queue, loco_queue and image_metadata sidecars (data review R6), 25 for the four STS-shaped masters (data review R2), new masters a test checks the list against; still 25 with industry_history.csv for industry_sheet.csv (data review R3); 22 with the three waybill rule files archived (data review R4b)"
 tools/ci/docs_unit_tests.py,KIND_DIRS,4,keep,"exception list keyed by check_stamps job names, already checked against them (Fable, pattern 4) (marked by claude (Fable's review))"
-tools/ci/docs_unit_tests.py,LEFT_OUT,15,keep,"exception list keyed by check_stamps job names, already checked against them (Fable, pattern 4) (marked by claude (Fable's review))"
-tools/ci/stamp_gate.py,MACHINERY,18,keep,"shared in code, so already one source: check_stamps.py and traced.py import it (review fix after the code review)"
+tools/ci/docs_unit_tests.py,LEFT_OUT,12,keep,"exception list keyed by check_stamps job names, already checked against them (Fable, pattern 4) (marked by claude (Fable's review))"
+tools/ci/stamp_gate.py,MACHINERY,17,keep,"shared in code, so already one source: check_stamps.py and traced.py import it (review fix after the code review)"
 tools/ctc_history/film_cats.py,FRAMES,13,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/ctc_history/film_ctc.py,EXPLICIT_CROPS,5,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/ctc_history/film_ctc.py,FRAMES,16,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/ctc_history/film_le.py,FRAMES,6,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/hartlib/src/hartlib/railroad_facts.py,WRITERS,4,keep,a code setting (marked by owner)
 tools/hartlib/src/hartlib/tables_build.py,LAYER_BEANS,7,keep,a code setting (marked by owner)
-tools/hartlib/src/hartlib/track_names.py,LABEL_TRACK_KEYS,6,keep,a code setting (marked by owner)
 tools/hartlib/src/hartlib/wiring.py,CAP,4,keep,a code setting (marked by owner)
 tools/hartlib/src/hartlib/wiring.py,LCOS,7,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/hosts/panelpro_profile.py,_ESCAPES,4,keep,a code setting (marked by owner)
 tools/mqtt-mimic/lcos_mqtt_mimic.py,SWITCH_TIPS,5,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/mqtt/clear_mqtt_cmd_sensor_retain.py,JUNK,5,keep,"topic filters and matchers for the cleanup tool, not railroad data (marked by owner)"
-tools/ops/agent_docs_map.py,DOCS,5,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
-tools/ops/agent_docs_map.py,FOLDERS,5,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
+tools/ops/agent_docs_map.py,DOCS,4,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
+tools/ops/agent_docs_map.py,FOLDERS,4,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/ops/agent_docs_map.py,GLOBS,5,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/ops/build_docs_index.py,ASSETS,12,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/ops/build_pipeline_map.py,KINDS,7,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
