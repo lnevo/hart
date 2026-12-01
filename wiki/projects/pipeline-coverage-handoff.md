@@ -1,6 +1,6 @@
 # Every script in the pipeline: hand-off (2026-11-25)
 
-Status: active
+Status: done (2026-11-30)
 
 A plan to map every live script, turn reusable one-off scripts into CLIs, archive the rest, bring speed matching up to the repo's standards and remove duplicate checks.
 
@@ -105,6 +105,10 @@ Checked and needed: the two `tables.xml` checks that look like repeats (they cov
 
 - When the benchwork build is finished, so lane C can archive the generators.
 - ~~The optional "waiting to ingest" line in `make orient`.~~ Done 2026-11-25 (owner's decision that day): a "Waiting to ingest" section, one read-only line per source, each naming its pull command; the live STS line says "not checked" with why.
+
+## Closed (2026-11-30)
+
+Lanes A to E merged. Since the ADR-037 amendment of 2026-11-29 the coverage check warns on an unmapped script instead of failing, so the first condition below is superseded. The entry-file scan follow-up and row E7 moved to [pipeline follow-up](pipeline-followup.md).
 
 ## Done when
 
