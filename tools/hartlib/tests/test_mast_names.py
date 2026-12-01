@@ -65,6 +65,7 @@ class Rules(unittest.TestCase):
         self.assertIn("3 masts and 1 retired masts checked: 1 breaks (even 1).", text)
         self.assertIn("| Mast 3L | even | an even signal lever number |", text)
         self.assertIn("No mast breaks a rule: 3 masts and 1 retired masts checked.", M.report_text(3, 1, []))
+        self.assertIn("A hidden mast is a virtual bumper mast at a buffer stop", M.report_text(3, 1, []))
 
     def test_report_names_crowded_levers_from_the_data(self) -> None:
         rows = [mast("Mast 120RA", dir="east"), mast("Mast 120RB", dir="east"), mast("Mast 120RC", dir="east"),
@@ -74,21 +75,6 @@ class Rules(unittest.TestCase):
         self.assertIn("Levers that list three or more masts: 120R (Mast 120RA, Mast 120RB, Mast 120RC).",
                       M.report_text(6, 0, [], crowded))
         self.assertIn("No lever lists more than two masts.", M.report_text(2, 0, [], M.crowded_levers(rows[3:])))
-
-    def test_crowded_lever_names_a_hidden_bumper_mast_apart(self) -> None:
-        rows = [mast("Mast 120RA", dir="east"), mast("Mast 120RB", dir="east"),
-                mast("Mast 120RC", dir="east", role="hidden")]
-        crowded = M.crowded_levers(rows)
-        self.assertEqual(crowded, ["120R (real: Mast 120RA, Mast 120RB; hidden bumper: Mast 120RC)"])
-        self.assertIn("Levers that list three or more masts: 120R (real: Mast 120RA, Mast 120RB; hidden bumper: "
-                      "Mast 120RC).", M.report_text(3, 0, [], crowded))
-        self.assertIn("A hidden mast is a virtual bumper mast at a buffer stop", M.report_text(3, 0, [], crowded))
-
-    def test_crowded_lever_of_hidden_masts_leaves_out_the_empty_real_part(self) -> None:
-        rows = [mast(f"Mast 120R{c}", dir="east", role="hidden") for c in "ABC"]
-        self.assertEqual(M.crowded_levers(rows), ["120R (hidden bumper: Mast 120RA, Mast 120RB, Mast 120RC)"])
-        rows = [mast("Mast 120RA", dir="east")] + rows[1:]
-        self.assertEqual(M.crowded_levers(rows), ["120R (real: Mast 120RA; hidden bumper: Mast 120RB, Mast 120RC)"])
 
     def test_a_retired_name_a_live_mast_uses_is_a_break(self) -> None:
         self.assertEqual(rules([mast("Mast 2L", switch="1")], ("Mast 2L",)), [("Mast 2L", "retired")])

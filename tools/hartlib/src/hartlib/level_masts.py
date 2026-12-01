@@ -384,26 +384,14 @@ def name_breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ())
 
 
 def crowded_levers(masts: Iterable[Mapping[str, str]]) -> list[str]:
-    """Each lever that lists three or more masts, from the rows: `<lever> (<mast>, <mast>, ...)`, or, when some are
-    hidden (role hidden: a virtual bumper mast at a buffer stop, no real signal),
-    `<lever> (real: <mast>, ...; hidden bumper: <mast>, ...)`."""
-    levers: dict[tuple[int, str], list[tuple[bool, str]]] = defaultdict(list)
+    """Each lever that lists three or more masts, from the rows: `<lever> (<mast>, <mast>, ...)`. Intermediates
+    and hidden bumper masts (named `Bumper <track>`, ruling 47) stand outside the lever plan."""
+    levers: dict[tuple[int, str], list[str]] = defaultdict(list)
     for r in masts:
-        m = LEVER.fullmatch(r["user_name"]) if r.get("role", "") != "intermediate" else None
+        m = LEVER.fullmatch(r["user_name"]) if r.get("role", "") not in ("intermediate", "hidden") else None
         if m:
-            levers[(int(m.group(1)), m.group(2))].append((r.get("role", "") == "hidden", r["user_name"]))
-    out = []
-    for (n, side), group in sorted(levers.items()):
-        if len(group) < 3:
-            continue
-        real = sorted(name for hidden, name in group if not hidden)
-        bumper = sorted(name for hidden, name in group if hidden)
-        if bumper:
-            lead = f"real: {', '.join(real)}; " if real else ""
-            out.append(f"{n}{side} ({lead}hidden bumper: {', '.join(bumper)})")
-        else:
-            out.append(f"{n}{side} ({', '.join(real)})")
-    return out
+            levers[(int(m.group(1)), m.group(2))].append(r["user_name"])
+    return [f"{n}{side} ({', '.join(sorted(group))})" for (n, side), group in sorted(levers.items()) if len(group) >= 3]
 
 
 def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequence[str] = ()) -> str:
