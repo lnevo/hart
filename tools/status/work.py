@@ -183,8 +183,8 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
         branch = ev.get("branch") or pr_branch.get(ev.get("pr", -1), "")
         by_branch = branch_lane.get(branch)
         if ev.get("project"):           # no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
-            same = by_branch is not None and by_branch[0] == ev["project"]
-            return ev["project"], ev.get("lane") or (by_branch[1] if same else "")
+            branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""
+            return ev["project"], ev.get("lane") or branch_lane_id
         return by_branch
 
     for ev in evs:
