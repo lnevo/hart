@@ -1,6 +1,7 @@
 # LCOS mast sheets
 
 Status: active
+Coordinator: hart-da, since 2026-12-01 23:05
 
 One sheet per mast that sets the field LCOS Signal Manager to match the JMRI signal mast logic, and LCOS signal numbers with no gaps.
 
