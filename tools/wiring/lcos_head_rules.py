@@ -34,7 +34,9 @@ both ways, ruling 11): then the head watches its own blocks only up to it, the b
 and including the split switch's OS block Stop, nothing of its own past it, and it checks the split switch, clear
 Normal (Reverse when only the Normal side ends at bumpers), Approach when not; it still takes Approach from its
 kept routes' next signals' blocks, and a route of the mast it does not light gets a check on the first switch where
-it leaves the kept routes, Stop when set toward it (ruling 13). For every route
+it leaves the kept routes, Stop when set toward it (ruling 13); on the clear side of the split, a kept route to a
+bumper gets a check on the first switch where it leaves the kept routes to a mast, Approach toward the bumper
+(ruling 14, lcos_bumper_side.py). For every route
 of the mast the JSON gives this head's lamp in JMRI and in LCOS under each condition, LCOS computed from those
 settings and the lamp each LCOS aspect lights (ruling 12, Setup: the signal type and pin mapping from the lamps
 JMRI can show on the head; a head no route lights is pinned red); where they differ, the head lists the difference
@@ -47,7 +49,7 @@ import argparse
 import json
 import re
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable, Literal, Mapping
 
@@ -57,6 +59,7 @@ from hartlib import devices, head_lamps, level_masts, paths, tables, tables_sml,
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sml_snapshot  # noqa: E402
+from lcos_bumper_side import in_path_order as _in_path_order, leaves, os_at as _os_at  # noqa: E402
 # APPEARANCE: the lamps each head shows per mast aspect, from JMRI's xml/signals/basic/appearance-<type>.xml (and
 # aspects.xml) for every type masts.csv uses: one-searchlight, one-low, two-searchlight, two-low.
 from build_lcos_node_pages import (APPEARANCE, BLOCK_RE, TURNOUT_RE, TWO_HEAD, Head, PageError,  # noqa: E402
@@ -90,6 +93,7 @@ SPLIT = "split: Normal clear, Reverse Approach"
 SPLIT_R = "split: Reverse clear, Normal Approach"
 PAST_SPLIT = "not checked: past the split"
 UNLIT = "Stop toward {}: a route this head does not light"
+BUMPER_SIDE = {"N": "bumper side: Normal clear, Reverse Approach", "R": "bumper side: Reverse clear, Normal Approach"}
 
 
 class LcosRulesError(ValueError):
@@ -320,12 +324,6 @@ def find_split(kept: list[Route]) -> Split | None:
     return Split(name, tuple(w for w in kept[0].stop[:at[0]] if w.sensor in common), os_watch, clear)
 
 
-def _os_at(r: Route, name: str) -> int:
-    """Where `name`'s OS block (OS Switch N, or N with a letter) comes on route `r`'s Stop watches; -1 when it has none."""
-    os_re = re.compile(rf"^OS {re.escape(name)}[a-z]?$")
-    return next((i for i, w in enumerate(r.stop) if any(os_re.match(b) for b in w.blocks)), -1)
-
-
 def _past(kept: list[Route], name: str, split: str) -> bool:
     """`name` lies past the `split` switch: no kept route passes its OS block at or before the split's OS block. A
     switch the routes reach first is not past the split and keeps ruling 9."""
@@ -372,11 +370,6 @@ def checks(kept: list[Route], split: Split | None = None) -> tuple[list[Check], 
     return out + last, skipped, diffs
 
 
-def _in_path_order(r: Route) -> list[sml_snapshot.Turnout]:
-    """Route `r`'s turnouts in the order it passes their OS blocks; one with no OS block on it last."""
-    return sorted(r.turnouts, key=lambda t: (_os_at(r, t.name) < 0, _os_at(r, t.name)))
-
-
 def unlit_checks(kept: list[Route], unlit: Iterable[Route], turnouts: list[Check],
                  split: Split | None) -> tuple[list[Check], list[dict[str, str]]]:
     """(the checks ruling 13 adds, the differences they make). On a split head, a route of the mast the head does not
@@ -408,6 +401,31 @@ def unlit_checks(kept: list[Route], unlit: Iterable[Route], turnouts: list[Check
             diffs.append({"kind": "unlit_route_check",
                           "text": f"LCOS: {c.name} is checked to keep this head red toward {dests}, so it also stops "
                                   f"the head toward {_names(free, 'or')} while {c.name} is {other}; JMRI does not."})
+    return out, diffs
+
+
+def bumper_side_checks(kept: list[Route], turnouts: list[Check],
+                       split: Split | None) -> tuple[list[Check], list[dict[str, str]]]:
+    """(the checks ruling 14 adds, the differences they make). On the clear side of a split, each switch where a kept
+    route to a bumper leaves the kept routes to a mast (lcos_bumper_side.leaves) and that `turnouts` do not check yet:
+    clear toward the masts, Approach toward the bumper. A kept route that does not cross the switch and would show
+    a better aspect while it is set toward the bumper is a difference (bumper_side_check); JMRI does not drop it."""
+    if not split:
+        return [], []
+    have = {c.name for c in turnouts}
+    new = [lv for lv in leaves(kept, split.switch, split.clear) if lv.switch not in have]
+    out = [Check(lv.switch, lv.clear, "Approach", BUMPER_SIDE[lv.clear]) for lv in new]
+    diffs: list[dict[str, str]] = []
+    for c, lv in zip(out, new):
+        away = sml_snapshot.Turnout(c.name, "R" if c.clear == "N" else "N")
+        hit = [k.dest for k in kept if all(t.name != c.name for t in k.turnouts) and
+               lcos_outcome(replace(k, turnouts=k.turnouts + (away,)), (), turnouts + out, {})
+               != lcos_outcome(k, (), turnouts + out, {})]
+        if hit:
+            diffs.append({"kind": "bumper_side_check",
+                          "text": f"LCOS: {c.name} is checked to show Approach toward {_names(lv.bumpers, 'or')}, so it also "
+                                  f"drops this head to Approach toward {_names(hit, 'or')} while {c.name} is "
+                                  f"{'Reverse' if c.clear == 'N' else 'Normal'}; JMRI does not."})
     return out, diffs
 
 
@@ -477,9 +495,10 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     split = find_split(kept)
     turnouts, skipped, diffs = checks(kept, split)
     extra, extra_diffs = unlit_checks(kept, [r for r in routes if r not in lit], turnouts, split)
-    turnouts += extra
-    skipped = [k for k in skipped if k.name not in {c.name for c in extra}]
-    diffs += extra_diffs
+    side, side_diffs = bumper_side_checks(kept, turnouts + extra, split)
+    turnouts += extra + side
+    skipped = [k for k in skipped if k.name not in {c.name for c in extra + side}]
+    diffs += extra_diffs + side_diffs
 
     def diff(kind: str, text: str) -> None:
         diffs.append({"kind": kind, "text": text})
