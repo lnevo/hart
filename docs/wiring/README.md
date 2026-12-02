@@ -176,8 +176,11 @@ Each disc is one object, lit on ports A, B, C (STOP, APPROACH, CLEAR). It starts
 | 6LA | | Diverged | Stop | Switch 5 Scale dwarf |
 | 2L | T | Main | Stop | Switch 1 |
 | 2L | B | Diverged | Stop | Switch 1 |
+| 2R | | Diverged | Stop | Switch 1 |
 | 4RA | | Main | Stop | Switch 3 W-1 |
 | 4RB | | Diverged | Stop | Switch 3 W-2 |
+| 6R | T | Main | Stop | Switch 5 |
+| 6R | B | Diverged | Stop | Switch 5 |
 | 8RA | | Main | Stop | Switch 7 Scale |
 | 8RB | T | Main | Stop | Switch 7 |
 | 8RB | B | Diverged | Stop | Switch 7 |

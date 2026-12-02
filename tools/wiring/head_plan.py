@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths, wiring  # noqa: E402
+from hartlib.errors import FactsError  # noqa: E402
 
 WIRING_README = paths.REPO_ROOT / "docs/wiring/README.md"
 PLAN_NODE_RE = re.compile(r"^### C(\d+)\b")
@@ -65,7 +66,7 @@ def _read_rows(text: str) -> tuple[dict[tuple[str, str], PlanHead], dict[tuple[s
         if m:
             cols: list[str] = [m.group(4), m.group(5), m.group(6)]
             if "-" in cols and cols.index("-") < len(cols) - cols.count("-"):
-                raise ValueError(f"{WIRING_README.name}: {line.strip()}: a lamp after an unused one (R, then Y, then G)")
+                raise FactsError(f"{WIRING_README.name}: {line.strip()}: a lamp after an unused one (R, then Y, then G)")
             ports = tuple(p for p in cols if p != "-")
             plan[(f"Mast {m.group(1)}", m.group(2) or "S")] = PlanHead(node, int(m.group(3)), ports)
             continue

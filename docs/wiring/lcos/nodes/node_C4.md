@@ -45,7 +45,7 @@ Head 2L Top (`IH:HART:C1:2L_Top`), two-searchlight, faces Track Main West into O
 
 | Aspect | This head | Port lit | JMRI: route and destination |
 |---|---|---|---|
-| Clear | green | C (Clear) | Switch 1 Main, into OS Switch 3; destination showing a proceed aspect |
+| Clear | yellow | B (Approach) | Switch 1 Main, into OS Switch 3; destination showing a proceed aspect |
 | Approach | yellow | B (Approach) | Switch 1 Main, into OS Switch 3; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 

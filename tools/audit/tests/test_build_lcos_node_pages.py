@@ -4,9 +4,14 @@ and that a rebuild gives the committed pages."""
 from __future__ import annotations
 
 import importlib.util
+import io
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/hartlib/src"))
+from hartlib.errors import FactsError  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("build_lcos_node_pages", ROOT / "tools/wiring/build_lcos_node_pages.py")
@@ -120,8 +125,14 @@ class PlanReader(unittest.TestCase):
         self.assertEqual(NS.read_plan(text)[("Mast 2L", "T")].ports, ("OU3-1",))
         text = PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | OU3-2 | - |")
         self.assertEqual(NS.read_plan(text)[("Mast 2L", "T")].ports, ("OU3-1", "OU3-2"))
-        with self.assertRaisesRegex(ValueError, "after an unused one"):
+        with self.assertRaisesRegex(FactsError, "after an unused one"):
             NS.read_plan(PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | - | OU3-3 |"))
+
+    def test_main_reports_a_bad_plan_row_in_one_line(self):
+        with mock.patch.object(NS, "Data", side_effect=FactsError("README.md: a lamp after an unused one")), \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(NS.main([]), 1)
+        self.assertIn("after an unused one", err.getvalue())
 
     def test_not_placed_rows_name_their_node_and_hold_no_pins(self):
         self.assertEqual(NS.read_unplaced(PLAN), {("Mast 6R", "T"): 4})
@@ -195,6 +206,14 @@ class Pages(unittest.TestCase):
                      "| Aligned | Main | lcos_signal_logic.csv |"):
             self.assertIn(line, section)
 
+    def test_a_two_pin_head_lights_clear_on_port_b_and_a_pinned_red_head_only_stop(self):
+        two = self.section("node_C4.md", "Mast 2L, head T")
+        self.assertIn("| Clear | yellow | B (Approach) |", two)
+        self.assertNotIn("| C (Clear) |", two)
+        red = self.section("node_C11.md", "Mast 40LA, head T")
+        self.assertNotIn("| Clear |", red)
+        self.assertIn("| Stop | red | A (Stop) |", red)
+
     def test_unwired_head_shows_its_plan(self):
         section = self.section("node_C4.md", "Mast 2L, head T")
         self.assertIn("| LCOS signal | plan: 2 (UID 34, packed IH434) | plan: README.md |", section)
@@ -203,14 +222,13 @@ class Pages(unittest.TestCase):
     def test_readme_heads_match_masts_csv(self):
         """Every head masts.csv gives a staging mast has a signal on its page (C4's board plan placed Masts 2R and
         6R, docs/wiring/README.md)."""
-        not_on_a_board: set[tuple[str, str]] = set()
         unplaced = set()
         for page, text in self.pages.items():
             for section in text.split("\n### ")[1:]:
                 head = section.split("\n", 1)[0]
                 if "| LCOS signal | - |" in section:
                     unplaced.add((page, head))
-        self.assertEqual(unplaced, not_on_a_board)
+        self.assertEqual(unplaced, set())
         self.assertNotIn("Heads with no node yet", self.pages["index.md"])
 
     def test_aspect_rows_only_what_the_head_lights_and_stop(self):

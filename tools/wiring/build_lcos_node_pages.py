@@ -34,6 +34,7 @@ from pathlib import Path
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, level_masts, paths, railroad_facts, tables_sml, wiring  # noqa: E402
+from hartlib.errors import FactsError  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_lcos_signal_manager_plan import LOGIC, NOTES, load_keyed, mast_names, port_index  # noqa: E402
@@ -327,10 +328,16 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
             "| Aspect | This head | Port lit | JMRI: route and destination |", "|---|---|---|---|"]
     dests = data.sml.get(mast["mast"], [])
     aspects: dict[str, tuple[str, ...]] = APPEARANCE[mtype]       # check_head stopped on any other type
+    plan = None if data.wired.get(key) else data.plan.get(key)
+    pins = len(plan.ports) if plan else 3           # a planned head has only the pins it lights (README)
     for aspect in [a for a in aspects if a != "Stop"] + ["Stop"]:
         lamp = aspects[aspect][head.lamp]
         if lamp == "red" and aspect != "Stop":
             continue          # the other head shows this aspect; this one stays red
+        if pins == 1 and aspect != "Stop":
+            continue          # pinned red: no other lamp
+        if pins == 2 and lamp == "green":
+            lamp = "yellow"   # red and yellow only: Clear on the yellow pin
         if aspect == "Stop":
             cond = "any watched block occupied, the route not set, or no destination clear"
         else:
@@ -418,7 +425,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         want = pages(Data())
-    except PageError as exc:
+    except (PageError, FactsError) as exc:
         print(f"build_lcos_node_pages.py: {exc}", file=sys.stderr)
         return 1
     have = {p.name for p in OUT.glob("*.md")} if OUT.is_dir() else set()
