@@ -14,37 +14,73 @@ const exitCls=e=>e==null?'':(+e===0?'good':'bad');
 // The chronology (the wave dashboards' timeline, owner 2026-11-30): one dot per lane on one time axis. A filled dot
 // is done or merged, at the time it finished; a hollow dot is planned, at its ETA; the dashed line marks now.
 // Labels stack on five levels above the axis, each on a leader line; one that finds no room keeps only its dot.
-const DONE=['done','merged'];
-/** An ETA "HH:MM" as a time: the day of `ref` (now, or the run's start), the next day when over an hour before `from`. */
+// A project can run for a day or more with idle hours between waves: any gap of more than GAP with no dot (and not
+// spanning now) is cut out of the axis and drawn as a break that names its length, so a long run never squeezes
+// its lanes into a few pixels (2026-12-01).
+const DONE=['done','merged'], GAP=90*60e3, BREAK=34;
+/** An ETA "HH:MM" as a time: the day of `ref` (now, or the run's start), the next day when over an hour before `from`.
+    Only for data without `eta_at` (the earlier dashboards); work.py resolves each ETA at the note that gave it. */
 function etaAt(hhmm, ref, from){
-  const m=/^(\d{1,2}):(\d{2})$/.exec(String(hhmm||'').trim()); if(!m) return null;
+  const m=/^(\d{1,2}):?(\d{2})$/.exec(String(hhmm||'').trim()); if(!m) return null;
   const d=new Date(ref); d.setHours(+m[1],+m[2],0,0); let t=d.getTime();
   if(t<from-3600e3) t+=864e5;
   return t;
 }
 /** A dot's label: the lane's short name, else its id, at most 14 characters. */
 const label=l=>{const s=String(l.short||l.id||l.name||'');return s.length>14?s.slice(0,13)+'…':s};
+/** The axis for times `ts` (sorted) from x0 to x1 px: runs of time joined where no gap exceeds GAP, the rest cut out.
+    Each run is padded 10 min before and 15 after; a break's a..b is the real gap, from the last time before it to the
+    first after it. Breaks are BREAK px wide, narrower when there are many, so they take at most 30% of the axis.
+    Returns {X, segs:[[a,b]...], breaks:[{a,b,x}], k, brk}; X maps a time inside a run to its pixel. */
+function axis(ts, x0, x1){
+  const raw=[];
+  ts.forEach(t=>{const s=raw[raw.length-1]; if(s&&t-s[1]<=GAP) s[1]=Math.max(s[1],t); else raw.push([t,t]);});
+  const segs=raw.map(([a,b])=>[a-10*60e3,b+15*60e3]);   // runs over GAP apart: padded, they never overlap
+  const brk=Math.min(BREAK,(x1-x0)*0.3/Math.max(1,segs.length-1));
+  const live=segs.reduce((n,[a,b])=>n+b-a,0), k=(x1-x0-brk*(segs.length-1))/live, starts=[];
+  let x=x0; segs.forEach(([a,b])=>{starts.push(x); x+=(b-a)*k+brk;});
+  const X=t=>{let i=segs.findIndex(([,b])=>t<=b); if(i<0) i=segs.length-1;
+    return starts[i]+(Math.max(segs[i][0],Math.min(t,segs[i][1]))-segs[i][0])*k;};
+  const breaks=raw.slice(1).map(([a],i)=>({a:raw[i][1],b:a,x:starts[i+1]-brk/2}));
+  return {X,segs,breaks,k,brk};
+}
 function chronology(p, nowMs, want='all'){
   const live=p.status==='running', start=ms(p.timeline[0]?.at||p.started||new Date(nowMs).toISOString());
   const pts=p.lanes.map(l=>{
     const done=DONE.includes(l.status);
-    const t=done?(l.updated?ms(l.updated):null):(etaAt(l.eta, live?nowMs:start, start)??(l.updated?ms(l.updated):null));
+    const t=done?(l.updated?ms(l.updated):null):((l.eta_at?ms(l.eta_at):etaAt(l.eta, live?nowMs:start, start))??(l.updated?ms(l.updated):null));
     return t==null?null:{l,t,done,eta:!done&&!!l.eta};
   }).filter(Boolean).filter(q=>want==='all'||(want==='done'?q.done:!q.done)).sort((a,b)=>a.t-b.t);
   if(!pts.length) return `<p class="note">${p.lanes.length?'Nothing to show for this filter.':'No lanes yet.'}</p>`;
   const W=1000, levels=5, lh=17, top=8, axisY=top+(levels+1)*lh+10, H=axisY+28, cw=6.6;
-  const ref=live?nowMs:null, lo=Math.min(ref??Infinity, pts[0].t)-10*60e3, hi=Math.max(ref??-Infinity, pts[pts.length-1].t)+15*60e3;
-  const X=t=>28+(t-lo)/(hi-lo)*(W-56), fmt=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+  const ref=live?nowMs:null, ts=pts.map(q=>q.t).concat(ref==null?[]:[ref]).sort((a,b)=>a-b);
+  const {X,segs,breaks,k,brk}=axis(ts,28,W-28), lo=segs[0][0], hi=segs[segs.length-1][1];
+  const fmt=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+  const day=t=>esc(short(new Date(t-new Date(t).getTimezoneOffset()*60e3).toISOString().slice(0,10)));
   let g='';
-  const span=hi-lo, step=[15,30,60,120,180,360,720].map(m=>m*60e3).find(s=>span/s<=10)||864e5;
-  for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step){const d=new Date(t), mid=d.getHours()===0&&d.getMinutes()===0;
-    g+=`<line class="axtick" x1="${X(t)}" x2="${X(t)}" y1="${axisY}" y2="${axisY+5}"/><text class="ax" x="${X(t)}" y="${axisY+18}" text-anchor="middle">${mid?esc(short(new Date(t-new Date(t).getTimezoneOffset()*60e3).toISOString().slice(0,10))):fmt(t)}</text>`;}
-  for(let d=new Date(lo);d.getTime()<=hi;d.setDate(d.getDate()+1)){d.setHours(0,0,0,0);const t=d.getTime();if(t<=lo)continue;
-    g+=`<line class="midnight" x1="${X(t)}" x2="${X(t)}" y1="${top}" y2="${axisY+4}"><title>midnight</title></line>`;}
-  g+=`<line class="axline" x1="28" x2="${W-28}" y1="${axisY}" y2="${axisY}"/>`;
+  // Ticks at least 70 px apart, in each run; a run that starts on a later day than the one before names its day.
+  const step=[15,30,60,120,180,360,720].map(m=>m*60e3).find(s=>s*k>=70)||864e5;
+  segs.forEach(([a,b],i)=>{
+    const newDay=i>0&&new Date(a).toDateString()!==new Date(segs[i-1][1]).toDateString();
+    let first=true;
+    for(let t=Math.ceil(a/step)*step;t<=b;t+=step){const d=new Date(t), mid=d.getHours()===0&&d.getMinutes()===0;
+      if(breaks.some(r=>Math.abs(X(t)-r.x)<34)) continue;
+      g+=`<line class="axtick" x1="${X(t)}" x2="${X(t)}" y1="${axisY}" y2="${axisY+5}"/><text class="ax" x="${X(t)}" y="${axisY+18}" text-anchor="middle">${mid||(first&&newDay)?day(t):fmt(t)}</text>`;
+      first=false;}
+    const t0=a+10*60e3;   // a short run with no tick names the time of its first dot, where a break label leaves room
+    if(first&&!breaks.some(r=>Math.abs(X(t0)-r.x)<34)){const t=t0;
+      g+=`<text class="ax" x="${X(t)}" y="${axisY+18}" text-anchor="middle">${newDay?day(t):fmt(t)}</text>`;}
+    for(let d=new Date(a);d.getTime()<=b;d.setDate(d.getDate()+1)){d.setHours(0,0,0,0);const t=d.getTime();if(t<=a||t>b)continue;
+      g+=`<line class="midnight" x1="${X(t)}" x2="${X(t)}" y1="${top}" y2="${axisY+4}"><title>midnight</title></line>`;}
+    g+=`<line class="axline" x1="${X(a)}" x2="${X(b)}" y1="${axisY}" y2="${axisY}"/>`;
+  });
+  breaks.forEach(r=>{const h=(r.b-r.a)/3600e3, len=h<48?`${h<10?h.toFixed(1):Math.round(h)} h`:`${Math.round(h/24)} d`;
+    g+=`<g class="brk"><title>${fmt(r.a)}–${fmt(r.b)}: ${len} with nothing on the timeline, cut out</title>
+      <line x1="${r.x-brk/5}" x2="${r.x-brk/11}" y1="${axisY+5}" y2="${axisY-5}"/><line x1="${r.x+brk/11}" x2="${r.x+brk/5}" y1="${axisY+5}" y2="${axisY-5}"/>
+      ${brk>=20?`<text class="ax" x="${r.x}" y="${axisY+18}" text-anchor="middle">${len}</text>`:''}</g>`;});
   const used=Array.from({length:levels+1},()=>[]), free=(lv,a,b)=>used[lv].every(([u,v])=>b<u||a>v);
   if(ref!=null){
-    g+=`<rect class="past" x="${X(lo)}" y="${axisY-3}" width="${Math.max(0,X(ref)-X(lo))}" height="3"/>`;
+    segs.forEach(([a,b])=>{if(a<ref) g+=`<rect class="past" x="${X(a)}" y="${axisY-3}" width="${Math.max(0,X(Math.min(b,ref))-X(a))}" height="3"/>`;});
     g+=`<line class="now" x1="${X(ref)}" x2="${X(ref)}" y1="${top}" y2="${axisY+4}"/>`;
     const txt='now '+fmt(ref), nw=txt.length*cw, nx=Math.min(X(ref)+4, W-nw-2);
     g+=`<text class="nowlbl" x="${nx}" y="${top+10}">${txt}</text>`; used[0].push([nx-2,nx+nw+2]);
@@ -60,13 +96,13 @@ function chronology(p, nowMs, want='all'){
       <circle class="cdot${q.done?' done':''}${bad?' bad':''}" cx="${px}" cy="${axisY}" r="5"/></g>`;
   });
   const nd=pts.filter(q=>q.done).length;
-  return `<svg class="chron" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chronology from ${fmt(lo)} to ${fmt(hi)}: ${nd} lanes done, ${pts.length-nd} planned">${g}</svg>`;
+  return `<svg class="chron" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chronology from ${fmt(lo)} to ${fmt(hi)}${breaks.length?`, ${breaks.length} idle gaps cut out`:''}: ${nd} lanes done, ${pts.length-nd} planned">${g}</svg>`;
 }
 /** Chips (All, Done, Planned) and the chronology in `el`; the choice is kept per page while it reloads. */
 let CHRON_WANT='all';
 function chronologyBlock(el, p, nowMs){
   el.innerHTML=`<div class="chips" role="group" aria-label="Show on the chronology">${[['all','All'],['done','Done'],['planned','Planned']].map(([k,t])=>`<button type="button" class="chip" data-w="${k}" aria-pressed="${k===CHRON_WANT}">${t}</button>`).join('')}</div>
-    <div class="tl">${chronology(p,nowMs,CHRON_WANT)}</div><p class="note">● done · ○ ETA · ┆ now</p>`;
+    <div class="tl">${chronology(p,nowMs,CHRON_WANT)}</div><p class="note">● done · ○ ETA · ┆ now · ⫽ idle hours cut out</p>`;
   el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{CHRON_WANT=b.dataset.w;chronologyBlock(el,p,nowMs)});
 }
 
@@ -87,5 +123,5 @@ function runSummary(p, built){
 
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
-window.Work={prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,lanesTable};
+window.Work={axis,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,lanesTable};
 })();

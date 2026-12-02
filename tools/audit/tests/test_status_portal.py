@@ -2,6 +2,7 @@
 cards data (tools/status/build.py). Every event goes to a temporary folder; nothing reads GitHub or a host."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -120,6 +121,40 @@ class WorkTest(unittest.TestCase):
                {"at": at("12:20"), "kind": "lane", "project": "p", "lane": "L", "status": "done", "text": "done"}]
         (p,) = work.build_projects(evs, [], {}, date(2026, 11, 16))
         self.assertEqual((p.lanes[0].status, p.lanes[0].blocker), ("done", ""))
+
+    def test_an_eta_past_midnight_is_the_next_day_and_bad_etas_are_no_time(self):
+        self.assertEqual(work.eta_at("00:15", at("22:44")), at("00:15", "2026-12-01"))
+        self.assertEqual(work.eta_at("1430", at("12:00")), at("14:30"))
+        self.assertEqual(work.eta_at("11:30", at("12:00")), at("11:30"))   # a little late is still today
+        self.assertEqual((work.eta_at("soon", at("12:00")), work.eta_at("25:00", at("12:00"))), ("", ""))
+        evs = [{"at": at("22:44"), "kind": "note", "project": "p", "lane": "L", "eta": "00:15", "text": "eta"}]
+        (p,) = work.build_projects(evs, [], {}, date(2026, 11, 16))
+        self.assertEqual((p.lanes[0].eta, p.lanes[0].eta_at), ("00:15", at("00:15", "2026-12-01")))
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_the_timeline_cuts_idle_hours_out_of_its_axis(self):
+        js = (ROOT / "tools/status/site/work/projects.js").read_text()
+        script = ("global.window={};global.Portal={esc:String,short:String,hm:String,ms:Date.parse,when:String,REPO:'',out:()=>''};"
+                  + js + ";const h=3600e3,{X,segs,breaks}=window.Work.axis([0,0.5*h,6*h,6.5*h,30*h],28,972);"
+                  "console.log(JSON.stringify({n:segs.length,b:breaks.length,x:[0,0.5*h,6*h,6.5*h,30*h].map(t=>Math.round(X(t)))}))")
+        got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual((got["n"], got["b"]), (3, 2))     # three runs, the 5.5 h and 23.5 h gaps cut
+        xs = got["x"]
+        self.assertEqual(xs, sorted(xs))
+        self.assertGreater(xs[1] - xs[0], 150)              # half an hour keeps real width on a 30-hour project
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_many_breaks_shrink_to_fit_and_name_the_real_gap(self):
+        js = (ROOT / "tools/status/site/work/projects.js").read_text()
+        script = ("global.window={};global.Portal={esc:String,short:String,hm:String,ms:Date.parse,when:String,REPO:'',out:()=>''};"
+                  + js + ";const h=3600e3,ts=[...Array(40).keys()].map(i=>i*3*h).concat([0.1*h]).sort((a,b)=>a-b),"
+                  "{X,breaks,k}=window.Work.axis(ts,28,972),{breaks:b2}=window.Work.axis([10*h,(10+100/60)*h],28,972);"
+                  "console.log(JSON.stringify({k,x:ts.map(X),gap:(b2[0].b-b2[0].a)/60e3}))")
+        got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertGreater(got["k"], 0)                     # 40 runs still fit the 944 px axis
+        self.assertEqual(got["x"], sorted(got["x"]))
+        self.assertTrue(28 <= min(got["x"]) and max(got["x"]) <= 972)
+        self.assertAlmostEqual(got["gap"], 100)             # the break names the gap between the dots, not the padding
 
     def test_project_events_set_status_only_without_a_wiki_status(self):
         evs = [{"at": at("11:59"), "kind": "project", "project": "p", "status": "running", "text": "start"},

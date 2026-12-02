@@ -26,6 +26,10 @@ A subagent stops at its turn limit, `maxTurns` in its `.claude/agents/*.md` fron
 
 A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-11-28).
 
+A lane that runs `make panels` or SML discovery and also reviews its PR is two lanes: one builds and stops at `make ready`, then a lander runs the remote check and the review (owner, 2026-12-01, after the 2R/6R lane hit its 80-turn limit before reporting). The brief states the lane's estimate.
+
+**Checks the lane cannot reach.** A brief names every step its own `make ready` depends on and either lets the lane run it or names who runs it first. A mast change needs a fresh SML snapshot (`make twin`, then `make sml-snapshot`) before `make static`'s name-copies check and the LCOS tests pass; a brief that rules out the twin says who runs it (owner, 2026-12-01).
+
 ## Review (code only)
 
 After `make ready` opens the PR, run `/code-review medium` (high for the code `/done` step 3 names) on it, send each finding through `finding-verifier`, fix what it confirms with a test each, and ship every fix in one more `make ready` run; never push to a PR waiting in the queue, since every push restarts its check. List the findings and what you did with each in the report.
@@ -57,6 +61,8 @@ Run budget: about <N> tool calls of this agent's <maxTurns>-turn limit (split th
   if N passes 70% of it). make ready after each stage; at about 90% of the limit, stop
   at a clean point and report what is left.
 Scope: <paths you may change>. Do not touch: <paths other agents own>.
+Checks this lane's make ready needs that it may not run itself: <steps, or none>
+  (<who runs them, and when>).
 Scratch: put your files (PR body, logs, scripts) only in <scratchpad>/<topic>/;
   the scratchpad is shared by every agent of this session.
 Code only: read .claude/skills/coordinate/brief-reference.md and check your whole

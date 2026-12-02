@@ -1,7 +1,7 @@
 # LCOS mast sheets
 
 Status: active
-Claimed: agent/claude/lcos-signal-setup, /Users/lnevo/hart/.claude/worktrees/lcos-signal-setup, since 2026-12-01 03:30
+Coordinator: hart-da, since 2026-12-01 23:05
 
 One sheet per mast that sets the field LCOS Signal Manager to match the JMRI signal mast logic, and LCOS signal numbers with no gaps.
 
@@ -22,7 +22,16 @@ One sheet per mast that sets the field LCOS Signal Manager to match the JMRI sig
 10. **Approach comes only from the next signal's blocks (owner, 2026-12-01).** A head no longer checks the next signal's turnouts (the "Approach when off" turnouts added after the vendor docs): a check acts on every route of the head (ruling 8), so Switch 7 reversed would give 2L B Approach while it is lined toward 8RB, and they confused the sheet. Where JMRI drops to Approach because the next signal's route is not set, the sheet lists it as a difference (`approach_occupancy_only`). Each turnout on the sheet carries its reason: "own route" (checked, Stop when off its clear position) or a reason it is not checked (ruling 11 for a split); a route JMRI lights a head for but LCOS drops (2L B toward W-2) is marked in the JMRI matrix "LCOS can't give this head this route".
 11. **A head watches only up to where its routes split (owner, 2026-12-01, corrected the same day).** "Mast 2L needs to take switch 5 into account when switch 1 is thrown. We can't have both routes of block detection; the block detection doesn't know which route we're set." Correction: "If Brick Plane or Switch 5 is occupied then 2L head B needs to be at stop, not approach. If Switch 5 is normal it should be clear, but if it's thrown it should be diverging signal." When a head's kept routes need a later switch both ways, its Stop blocks are those all its kept routes share up to and including that switch's OS block; nothing past it is watched and it has no Approach block; it checks the split switch, clear Normal, Approach when not (tagged "split: Normal clear, Reverse Approach"). 2L B: Switch 1 R (Stop when off), Switch 5 N (Approach when off); Stop BS Switch 1, BS Brick-Plane, BS Switch 5. A head whose routes do not split keeps ruling 6. The sheet lists what JMRI watches past the split, and the next signal, as a difference (`split`). The LCOS matrix gives each Stop or Approach condition its own column, no "any other case"; the JMRI one spells out its Stop cases.
 
-Masts 2R and 6R are restored (owner, 2026-12-01, ADR-024 amendment): 2L B's diverging route now ends at 6R, so its head no longer has to watch both legs past Switch 5; the 2L, 6LA and 6LB sheets need a fresh `make twin`.
+**Ruling 13: split heads (owner, 2026-12-01), amending ruling 11.** From the staging search of better setting combinations:
+
+- **A split head still watches the next signals' blocks.** Its kept routes' next signals' blocks (those the next signal watches on every one of its own pairs, ruling 6) are Approach, as on a head with no split; Stop on its own blocks still stops at the split. The cost: Approach when another kept route's next block is occupied (`approach_every_route`).
+- **A route of the mast the head does not light, past the split,** gets a check on the first switch where it leaves the head's kept routes: clear where the kept routes go, Stop when set toward it. 34L B: Switch 13 clear Reverse, Stop when Normal, so it stays red toward 8LA; it also stops 34L B toward 2L while Switch 13 is Normal (`unlit_route_check`).
+- **The split switch's Approach side is the bumper side:** clear Normal, unless every kept route on the Normal side ends at a bumper and one on the Reverse side does not; then clear Reverse. 34L B: Switch 23 clear Reverse, Approach on Normal, so the bumper routes show yellow, as in JMRI. 2L B keeps Switch 5 Normal (ruling 11).
+- Not taken: Stop on the kept routes' own blocks past the split (the search's proposal 4), and the search's "check the split switch only where its branch has later switches the head leaves unchecked", which would uncheck Switch 5 on 2L B against ruling 11. 2L B gets no mast-specific settings: its route toward 6R comes back with Masts 2R and 6R, and the same rules apply.
+
+Each head in `www/data/lcos-sheets.json` carries `compare` (cases, matching JMRI, less restrictive, more cautious) and each node a total; the page shows both. With ruling 13, staging matches JMRI in 118 of 128 cases (107 before), none less restrictive (10 before); every level 455 of 506 (414), 19 less restrictive (57), all on main and upper and still open: bumper routes on the clear side of a split, beside a route to a mast on that side (120RA B, 120RB B, 222LB B, 222R B, 226RB B): green where JMRI shows yellow.
+
+Masts 2R and 6R are restored (owner, 2026-12-01, ADR-024 amendment): 2L B's diverging route now ends at 6R, so its head no longer has to watch both legs past Switch 5; the 2L, 6LA and 6LB sheets come from the twin run of 2026-12-01 23:07. Until the pin cleanup places their staging heads on C4 (2R S, 6R T, 6R B), the sheet check lets them have no node (owner, 2026-12-01: a temporary exemption, `NOT_ON_A_BOARD_YET` in `tools/wiring/lcos_head_rules.py`).
 
 ## Signal setup findings (2026-12-01)
 
@@ -114,6 +123,25 @@ A proposal, not a plan: ruling 12 keeps each head's 3 pins reserved for now, and
 **Totals.** One board: 0 on staging, 4 on main and upper (C14, C23, C41, C43), 4 in all. Spanning: 0 on staging, 5 on main and upper (C52 added), 5 in all. No staging node is saved either way: C4 is 2 pins over two boards and C11 1 pin over, and 6LB, the one wired head, does not move.
 
 **Heads with no room.** On the draft, 9 heads still have none (120RB T+B, A83, A84, 132RA T+B, 132RB T+B, 242L; the README's list of 14 predates the mainline-only turnout rule, which placed 222LB, 230LB, B92 and B93). One board: the reshuffle could place 5 of them (CP 107's four on C43, 242L on C21) and still save 3 boards (C14, C23, C41); CP 127's 132RA and 132RB find no room. Spanning: all 9 could be placed (132RA on C42 across OU3 and OU4, 132RB on C52 keeping its OU4) and 3 boards still saved (C14, C23, C41).
+
+## Handover (2026-12-01, hart-b6 to hart-da)
+
+Rulings 1 to 13 above are the spec; the lanes are on the status portal (project lcos-mast-sheets). Owner decisions not yet in a ruling, all 2026-12-01:
+
+- **Restore Masts 2R and 6R:** Track Brick-Plane is a signalled block again, and a train may stretch through it (reverses 2026-11-29). 6R at Switch 5, two heads (East Ext toward 8RB, Scale toward 8RA); 2R at Switch 1, one head, toward Main West.
+- **Clear the pins this round:** each head gets only the pins it lights (1 pinned red, 2 red and yellow, else 3); replaces ruling 12's 3 reserved pins.
+- **Place every head in its own zone,** adding OU boards where a zone needs them and dropping only boards left empty. Main and upper nodes are not segregated: a head may go on any node in its zone to balance pins before a board is added. Record both in `docs/wiring/README.md` beside the board rule.
+- **Proposal 4** (Stop on a route's own blocks past a split) is not accepted.
+
+Lanes (status portal ids):
+
+1. 2-L1, running: `schematic-builder` restores 2R and 6R on `agent/claude/brick-plane-2r-6r` (source data, panels, SML discovery, `tables.xml`, CATS desk, ADR-024 amendment, remote `check.sh`, `/code-review high`); stops at a PR. The owner approves the panel and the desk (panel-approval skill) before the merge.
+2. 2-L5: #1568 (ruling 13) queued in `make land`, ticket 194.
+3. 2-L2, after 2-L1 merges: the C4 board plan (6R on a new OU5, 2R on OU3-3/7/8), the pin cleanup on every staging node (signals renumbered in board order, 6LB stays signal 0) and in the main and upper device map (`tools/schematic/build_device_map.py`), every head placed in its zone, the v86 workbook, and a per-node board count before and after for the owner.
+4. 2-L3: `make twin`, then `make sml-snapshot RUN=<run>`; the sheets rebuild (2L B now reaches 6R; 6LA and 6LB reach 2R).
+5. 2-L4: landers review each PR, merges by `make land`, the website deploy, and the layout deploy (Pi and Windows) only on the owner's go, after `make ops-pull` / `tables-pull` as the deploy skill says. 6LB's LCOS setup changes in the field (its next signal becomes 2R): the owner sets it from its sheet.
+
+Open: 19 less-restrictive cases remain on main and upper (bumper routes beside a route to a mast on 120RA B, 120RB B, 222LB B, 222R B, 226RB B); no ruling covers them yet. Staging has none.
 
 ## Open
 

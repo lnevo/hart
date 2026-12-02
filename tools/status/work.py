@@ -48,6 +48,7 @@ class Lane:
     branch: str = ""
     prs: list[int] = field(default_factory=list)
     eta: str = ""
+    eta_at: str = ""                # the ETA as a full time: its next HH:MM after the note that gave it
     blocker: str = ""
     started: str = ""
     updated: str = ""
@@ -207,7 +208,8 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
             ln.text = ev.get("text", ln.text)
             ln.branch = ev.get("branch", ln.branch)
         if ev["kind"] == "note":
-            ln.eta = ev.get("eta", ln.eta)
+            if "eta" in ev:
+                ln.eta, ln.eta_at = ev["eta"], eta_at(ev["eta"], ev["at"])
             ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
             if ev.get("blocker"):
                 ln.status = "blocked"
@@ -239,6 +241,19 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
 def pid_status_from_events(pages: dict[str, str], pid: str) -> bool:
     """Project events set the status only for a project with no wiki Status line of its own."""
     return not wiki_status(pages.get(pid, ""))[1]
+
+
+def eta_at(eta: str, given: str) -> str:
+    """An ETA "HH:MM" (or "HHMM") as a local ISO time: the first such time no more than an hour before `given`, the
+    note's own time. An ETA of 00:15 noted at 22:44 is tomorrow's 00:15, not this morning's; '' when it is no time."""
+    m = re.fullmatch(r"(\d{1,2}):?(\d{2})", str(eta or "").strip())
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        return ""
+    base = datetime.fromisoformat(given)
+    t = base.replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
+    if t < base - timedelta(hours=1):
+        t += timedelta(days=1)
+    return t.isoformat(timespec="seconds")
 
 
 def ms(ts: str) -> float:

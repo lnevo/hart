@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""The process budget: two caps that fall each quarter, and one in, one out for five kinds of process file.
+"""The process budget: a fixed cap on the descriptions every session loads, a cap on process code that falls each
+quarter, and one in, one out for four kinds of process file.
 
     python3 tools/audit/check_process_budget.py            fail when a total is over its cap or a kind grew
     python3 tools/audit/check_process_budget.py --update   write the first baseline; refuses when one exists
 
-The rules are the owner's ruling recorded in archive/history/wiki/projects/future-directions.md.
+The rules are the owner's rulings in docs/pipeline-map/checks-and-remote.md, "Process budget".
 
 Caps. tools/audit/process_budget.json holds a start date and a start count for each total:
-- skill-words: the words (whitespace-separated, frontmatter included, as check_agent_docs.py counts a skill) of
-  every tracked Markdown file under .claude/skills/;
+- description-words: the words of the frontmatter `description` of every tracked skill (.claude/skills/<name>/SKILL.md)
+  and named agent (.claude/agents/<name>.md), the text every session loads; a body loads only when used, and
+  check_agent_docs.py caps each file. This cap is fixed: it does not fall by quarter.
 - process-lines: the lines of every tracked .py file under tools/ops/, tools/agent/, .claude/hooks/ and tools/audit/,
   leaving out the files under a tests/ folder.
-The cap on a day is start * 0.9^k, rounded down, where k is the number of full quarters since the start date (a
+The process-lines cap on a day is start * 0.9^k, rounded down, where k is the number of full quarters since the start date (a
 quarter ends on the same day of the month three months on, or the month's last day when it has no such day). A total
 over its cap fails with the numbers and the date of the next cut. A total under its cap passes with a note. Days
 are UTC dates, so runners in other time zones agree. Lanes do not lower baselines (ADR-041), and this one needs no
 wave-end sweep either: its cap falls by date.
 
-One in, one out. A PR that adds a skill (.claude/skills/<name>/SKILL.md), a hook (a .claude/hooks/*.py script that a
-hook command runs: one in .claude/settings.json, or in a named agent's frontmatter; a module the hooks only import is
+One in, one out. A PR that adds a hook (a .claude/hooks/*.py script that a hook command runs: one in .claude/settings.json, or in a named agent's frontmatter; a module the hooks only import is
 not one), a named agent (.claude/agents/<name>.md), a check (a [[step]] of tools/pipeline/checks.toml,
 which tools/check.sh runs) or an ADR (wiki/decisions/ADR-*.md) retires or merges one of the same kind: no kind's
 count may be higher than at the base. The base is the merge base with origin/main, or HEAD~ when there is none
@@ -55,11 +56,14 @@ CHECKS_REL = "tools/pipeline/checks.toml"
 # tools/pipeline/checks.toml are these)
 SCAN_GLOBS = (".claude/skills/**/*.md", "tools/ops/**/*.py", "tools/agent/**/*.py", ".claude/hooks/**/*.py",
               "tools/audit/**/*.py", ".claude/agents/*.md", "wiki/decisions/ADR-*.md")
-Total = Literal["skill-words", "process-lines"]
+Total = Literal["description-words", "process-lines"]
 TOTALS: tuple[str, ...] = get_args(Total)
-Kind = Literal["skills", "hooks", "agents", "checks", "ADRs"]
+Kind = Literal["hooks", "agents", "checks", "ADRs"]
 KINDS: tuple[str, ...] = get_args(Kind)
-SKILL_WORDS = re.compile(r"\.claude/skills/.+\.md")
+FIXED_TOTALS = ("description-words",)     # caps that do not fall by quarter
+DESCRIBED = re.compile(r"\.claude/skills/[^/]+/SKILL\.md|\.claude/agents/[^/]+\.md")
+# a frontmatter `description:` value, with any indented continuation lines (a folded YAML block)
+DESCRIPTION = re.compile(r"^description:[ \t]*(.*(?:\n[ \t]+.*)*)", re.M)
 PROCESS_LINES = re.compile(r"(?:tools/ops|tools/agent|\.claude/hooks|tools/audit)/.+\.py")
 TESTS = re.compile(r"(?:.+/)?tests/.+")
 SETTINGS_REL = ".claude/settings.json"
@@ -67,11 +71,10 @@ HOOK_SCRIPT = re.compile(r"\.claude/hooks/[^/\s\"']+\.py")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---", re.S)
 FRONT_COMMAND = re.compile(r"^\s*command:\s*(.+)$", re.M)
 KIND_FILES: dict[str, re.Pattern[str]] = {
-    "skills": re.compile(r"\.claude/skills/[^/]+/SKILL\.md"),
     "agents": re.compile(r"\.claude/agents/[^/]+\.md"),
     "ADRs": re.compile(r"wiki/decisions/ADR-[^/]+\.md"),
 }
-KIND_DIRS = (".claude/skills", ".claude/hooks", ".claude/agents", "wiki/decisions", SETTINGS_REL)
+KIND_DIRS = (".claude/hooks", ".claude/agents", "wiki/decisions", SETTINGS_REL)
 BASE_REFS = (("merge-base", "HEAD", "origin/main"), ("rev-parse", "--verify", "-q", "HEAD~"))
 CUT_NUM, CUT_DEN = 9, 10            # each quarter's cap is 9/10 of the one before
 QUARTER_MONTHS = 3
@@ -163,12 +166,19 @@ def present(root: Path, files: Iterable[str]) -> list[str]:
     return [rel for rel in files if (root / rel).is_file()]
 
 
+def description_words(text: str) -> int:
+    """The words of the frontmatter `description` (a YAML block marker such as `>` not counted); 0 with none."""
+    front = FRONTMATTER.match(text)
+    found = DESCRIPTION.search(front.group(1)) if front else None
+    return len([w for w in found.group(1).split() if w not in (">", "|", ">-", "|-")]) if found else 0
+
+
 def totals(root: Path, files: Iterable[str]) -> dict[str, int]:
-    """skill-words and process-lines over `files` (repo-relative, as git lists them)."""
+    """description-words and process-lines over `files` (repo-relative, as git lists them)."""
     out = dict.fromkeys(TOTALS, 0)
     for rel in present(root, files):
-        if SKILL_WORDS.fullmatch(rel):
-            out["skill-words"] += len(_read(root, rel).split())
+        if DESCRIBED.fullmatch(rel):
+            out["description-words"] += description_words(_read(root, rel))
         elif PROCESS_LINES.fullmatch(rel) and not TESTS.fullmatch(rel):
             out["process-lines"] += line_count(_read(root, rel))
     return out
@@ -303,8 +313,12 @@ def cap_lines(now: dict[str, int], baseline: Baseline, today: dt.date) -> tuple[
     for total in TOTALS:
         start_count = baseline.counts[total]
         cap = cap_on(start_count, baseline.start, today)
-        detail = (f"cap {cap.cap} ({start_count} on {baseline.start}, cut {cap.cuts} time(s)); "
-                  f"the next cut, to {cap.next_cap}, lands on {cap.next_cut}")
+        if total in FIXED_TOTALS:
+            cap = Cap(start_count, 0, start_count, cap.next_cut)
+            detail = f"cap {start_count} (fixed)"
+        else:
+            detail = (f"cap {cap.cap} ({start_count} on {baseline.start}, cut {cap.cuts} time(s)); "
+                      f"the next cut, to {cap.next_cap}, lands on {cap.next_cut}")
         if now[total] > cap.cap:
             fails.append(f"{total}: {now[total]}, over the {detail}; trim or retire to get under it")
         else:
