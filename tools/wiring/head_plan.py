@@ -63,10 +63,10 @@ def _read_rows(text: str) -> tuple[dict[tuple[str, str], PlanHead], dict[tuple[s
             continue
         m = PLAN_ROW_RE.match(line)
         if m:
-            ports = (m.group(4), m.group(5), m.group(6))
-            if "-" in ports and ports.index("-") < len(ports) - ports.count("-"):
+            cols: list[str] = [m.group(4), m.group(5), m.group(6)]
+            if "-" in cols and cols.index("-") < len(cols) - cols.count("-"):
                 raise ValueError(f"{WIRING_README.name}: {line.strip()}: a lamp after an unused one (R, then Y, then G)")
-            ports = tuple(p for p in ports if p != "-")
+            ports = tuple(p for p in cols if p != "-")
             plan[(f"Mast {m.group(1)}", m.group(2) or "S")] = PlanHead(node, int(m.group(3)), ports)
             continue
         m = UNPLACED_ROW_RE.match(line)
