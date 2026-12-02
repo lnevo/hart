@@ -585,5 +585,48 @@ class Refuses(ReadyCase):
                          sh("git", "ls-remote", "origin", "refs/heads/main", cwd=self.main).split()[0])
 
 
+MULTI_LINE_MSG = "fix(x): a 'b' \\n kept, \\\\ two\nsecond line $(shell echo X) $$HOME\n\nafter a blank line"
+
+
+class MakefileValues(unittest.TestCase):
+    """The ready target passes MSG, BODY and the rest through one recipe line, newlines included."""
+
+    def test_unescape(self) -> None:
+        self.assertEqual(R.unescape(r"a\nb \\n c\\\\ d\'"), "a\nb \\n c\\\\ d'")
+        self.assertEqual(R.unescape("plain text"), "plain text")
+
+    def test_make_passes_a_multi_line_msg_and_body(self) -> None:
+        if shutil.which("make") is None:
+            self.skipTest("no make")
+        values = {"FILES": "a.py b.md", "MSG": MULTI_LINE_MSG, "BODY": "body\n\n- two", "TITLE": "t 'q'",
+                  "BRANCH": "agent/claude/t", "MSG_FILE": "", "BODY_FILE": ""}
+        dry = subprocess.run(["make", "-s", "-n", "-C", str(ROOT), "ready", *(f"{k}={v}" for k, v in values.items())],
+                             capture_output=True, text=True, check=True).stdout
+        self.assertIn("python3 tools/agent/ready.py --escaped ", dry)
+        # The recipe as the shell runs it, with printf in place of ready.py: one NUL-ended line per argument.
+        line = dry.replace("python3 tools/agent/ready.py", "printf '%s\\0'", 1)
+        out = subprocess.run(["/bin/sh", "-c", line], capture_output=True, text=True, check=True).stdout
+        args = out.split("\0")[:-1]
+        got = {args[i].removeprefix("--").replace("-", "_"): R.unescape(args[i + 1])
+               for i in range(1, len(args) - 1, 2)}
+        self.assertEqual(got, {k.lower(): v for k, v in values.items()})
+
+    def test_main_reads_the_escaped_form(self) -> None:
+        seen: list[Any] = []
+
+        def fake_ready(_repo: Path, request: Any) -> Any:
+            seen.append(request)
+            raise R.ReadyError("stop here")
+
+        with mock.patch.object(R, "ready", fake_ready), contextlib.redirect_stderr(io.StringIO()):
+            code = R.main(["--escaped", "--files", "a.py", "--msg", r"line one\nline two \\n", "--body", r"b\n\nc"])
+        self.assertEqual(code, 1)
+        self.assertEqual(seen[0].msg, "line one\nline two \\n")
+        self.assertEqual(seen[0].body, "b\n\nc")
+        with mock.patch.object(R, "ready", fake_ready), contextlib.redirect_stderr(io.StringIO()):
+            R.main(["--msg", r"kept\n as typed"])
+        self.assertEqual(seen[1].msg, r"kept\n as typed")
+
+
 if __name__ == "__main__":
     unittest.main()
