@@ -94,6 +94,13 @@ class TheNodes(unittest.TestCase):
         with self.assertRaisesRegex(bdm.MapError, "OU2-8, the calibration relay's pin"):
             nodes.check_boards()
 
+    def test_a_frozen_head_above_the_last_board_stops(self):
+        """One head on OU9 passes the count of boards (1 of 5) but the node has no OU9."""
+        nodes = self.nodes()
+        nodes.freeze(wires('2,head,mast:1:A:west:single,,,,,,42,0,OU9,"1,2,3",wired,\n'))
+        with self.assertRaisesRegex(bdm.MapError, "node 42: a head is on OU9"):
+            nodes.check_boards()
+
     def test_a_frozen_head_across_two_boards_holds_both(self):
         nodes = self.nodes()
         nodes.freeze(wires('2,head,mast:1:A:west:single,,,,,,42,0,OU2,"7,8,OU3-1",wired,\n'))

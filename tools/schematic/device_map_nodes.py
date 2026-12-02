@@ -295,6 +295,11 @@ class Nodes:
             if self.used[node]["block"] and 8 in boards.get(n12 + 1, set()):
                 raise MapError(f"node {node}: a head is on OU{n12 + 1}-8, the calibration relay's pin of a node with "
                                "detectors; move it in wiring.csv")
+        for node in self.boards:
+            high = max(self.five_volt(node), default=0)
+            if high > MAX_OU:
+                raise MapError(f"node {node}: a head is on OU{high}; a node has boards OU1 to OU{MAX_OU} at most; "
+                               "move the frozen head in wiring.csv")
         for node, used in self.used.items():
             five = max(len(self.five_volt(node)), 1 if used["block"] else 0)
             if self.n12(node) + five > MAX_OU:
