@@ -83,6 +83,7 @@
     <p class="lede">One sheet per signal mast. Each head shows its LCOS Signal Manager settings (signal, ports, blocks and turnouts checked) beside what JMRI's signal mast logic gives the same lamp, and where the two differ. <span id="lcs-wired"></span> The JMRI side is the signal twin's stored run <span id="lcs-snap"></span>.</p>
     <noscript><p class="lcs-empty">This page needs JavaScript.</p></noscript>
     <div class="lcs-nodes" id="lcs-nodes" role="group" aria-label="Node"></div>
+    <p class="lcs-foot" id="lcs-total"></p>
     <div class="lcs-tabs" id="lcs-tabs" role="group" aria-label="Masts on the node"></div>
     <div class="lcs-sheet">
       <div class="lcs-sub" id="lcs-sub" role="group" aria-label="Head"></div>
@@ -253,7 +254,7 @@
         return cols.map(function (c, i) { return [c, i]; }).sort(function (a, b) { return RANK[a[0].asp] - RANK[b[0].asp] || a[1] - b[1]; })
           .map(function (p) { return p[0]; });
       }
-      // LCOS columns of one head: the kept routes, the checked turnouts and blocks, X on its Approach blocks (the next signal's, or the split OS) when it is at Stop.
+      // LCOS columns of one head: the kept routes, the checked turnouts and blocks, X on its Approach blocks (the next signal's) when it is at Stop.
       function lcosCols(h) {
         if (h.lcos.no_route) return [noRoute(h, ["Stop"])];
         var cols = [];
@@ -398,6 +399,16 @@
         var name = m.heads.length === 2 ? ", head " + h.role : "";
         return [m.mast + name, kept.length ? "Lit for routes toward " + kept.join(", ") : h.lcos.no_route ? "Pinned red (ruling 12): no route lights this head" : "No route lights this head in LCOS"];
       }
+      // How close LCOS comes to JMRI: the cases (route and condition) where JMRI lights a lamp, matched or not.
+      function cmpText(c) {
+        if (!c || !c.cases) return "no case to compare";
+        return c.match + " of " + c.cases + " cases match JMRI; " + c.less_restrictive + " less restrictive, " + c.more_cautious + " more cautious";
+      }
+      function cmpHtml(hs) {
+        return hs.map(function (x) {
+          return '<p class="lcs-foot">' + (hs.length > 1 ? "Head " + esc(x.role) + ": " : "LCOS vs JMRI: ") + esc(cmpText(x.compare)) + "</p>";
+        }).join("");
+      }
       function caption(m) { return (TYPE_TEXT[m.type] || "") + " Faces " + m.facing + " into " + m.protects + "."; }
 
       function sheetHtml(m, view) {
@@ -447,7 +458,7 @@
           '<div class="lcs-col"><h3>Turnouts</h3>' + tur + "</div></div>" +
           '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together, as the mast looks." : "This head on its own, as set above.") + "</p>" + matrix("mL", lc) + "</div>" +
           '<div><h3>JMRI signal mast logic</h3><p class="note">The lamp JMRI gives ' + (all ? "the mast" : "this head") + ", per route, with the next signal clear or at Stop.</p>" + matrix("mJ", jm) + "</div></div>" +
-          '<div class="lcs-diff"><b>Where they disagree</b>' + (diff.length ? "<ul>" + diff.map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") + "</ul>" : "<p>No difference found.</p>") + "</div>";
+          '<div class="lcs-diff"><b>Where they disagree</b>' + cmpHtml(all ? hs : [h]) + (diff.length ? "<ul>" + diff.map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") + "</ul>" : "<p>No difference found.</p>") + "</div>";
       }
 
       /* ---- the page ---- */
@@ -465,6 +476,7 @@
           nodes += '<button type="button" class="lcs-node" data-node="' + esc(n.id) + '" aria-pressed="' + (n.id === node.id) + '">' + esc(n.id) + "</button>";
         });
         document.getElementById("lcs-nodes").innerHTML = nodes;
+        document.getElementById("lcs-total").textContent = node.id + ", every head: " + cmpText(node.compare) + ".";
         document.getElementById("lcs-tabs").innerHTML = node.masts.map(function (id) {
           return '<button type="button" class="lcs-tab" data-mast="' + esc(id) + '" aria-pressed="' + (id === st.mast) + '">' + esc(id) + "</button>";
         }).join("");

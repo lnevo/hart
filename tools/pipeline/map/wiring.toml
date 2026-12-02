@@ -664,6 +664,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/wiring/lcos_setup.py"
+label = "lcos_setup.py"
+kind = "generator"
+status = "live"
+path = "tools/wiring/lcos_setup.py"
+desc = "A head's LCOS signal type and pin mapping from the lamps JMRI can show on it (LCOS mast sheets ruling 12), and the sheets' signal block."
+links = [
+  { to = "tools/wiring/lcos_head_rules.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/wiring/lcos_head_rules.py"
 label = "lcos_head_rules.py"
 kind = "generator"
