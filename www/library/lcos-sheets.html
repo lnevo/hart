@@ -474,7 +474,7 @@
           n.kids.forEach(function (c) { place(c, n.leaf ? d : d + 1); });
           n.y = (n.kids[0].y + n.kids[n.kids.length - 1].y) / 2;
         })(root, 0);
-        var STEP = 96, ROW = 34, X0 = 24, Y0 = 22, LEAFX = X0 + (depth) * STEP + 20;
+        var STEP = 124, ROW = 34, X0 = 24, Y0 = 22, LEAFX = X0 + (depth) * STEP + 20;
         var W = LEAFX + 250, H = Y0 * 2 + (rows - 1) * ROW + 10;
         function X(n) { return n.leaf ? LEAFX : X0 + n.d * STEP; }
         function Y(n) { return Y0 + n.y * ROW; }
