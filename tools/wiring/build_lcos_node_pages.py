@@ -248,7 +248,7 @@ def port_rows(data: Data, key: tuple[str, str], node: int) -> list[str]:
         for ou, port in zip(plan.ports, ("A (Stop)", "B (Approach)", "C (Clear)")):
             pid = f"C{node}-{ou}"
             out.append(f"| Port {port} | plan: {port_index(pid)} ({pid}) | plan: README.md |")
-        # a head has only the pins it lights (owner, 2026-12-01): the lamps it does not have get no pin
+        # a head has only the pins it lights (docs/wiring/README.md): the lamps it does not have get no pin
         for port in ("A (Stop)", "B (Approach)", "C (Clear)")[len(plan.ports):]:
             out.append(f"| Port {port} | none | plan: README.md, the head does not light this lamp |")
         return out

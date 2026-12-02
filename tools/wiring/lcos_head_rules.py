@@ -75,7 +75,7 @@ RANK = {"Clear": 0, "Approach": 1, "Stop": 2}
 CONDITION = {"next_clear": "the next signal clear", "next_stop": "the next signal at Stop"}
 RULE_SOURCE = "rule (old Legend), vendor mapping not documented"
 # Staging heads exempt from having a node, while a head is restored before its board plan places it (Masts 2R and 6R
-# were, until the C4 board plan of 2026-12-01 placed them on OU3 and OU5). Empty: every staging head has a node.
+# were, until C4's board plan in docs/wiring/README.md placed them on OU3 and OU5). Empty: every staging head has a node.
 NOT_ON_A_BOARD_YET: frozenset[str] = frozenset()
 # Motion only (safe alignment ANY, an aspect only while the turnout moves) for a turnout the kept routes need either
 # way. Off until the owner confirms the field turnouts report motion (the vendor pages do not say how it is detected);

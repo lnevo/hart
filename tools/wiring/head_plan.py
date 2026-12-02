@@ -2,7 +2,7 @@
 """The planned Digicon heads of docs/wiring/README.md: the head tables under each "### C<n>" node heading.
 
 A row with a packed ID and one to three OU ports is a planned head (PlanHead): a head has only the pins it lights,
-R, R and Y, or R, Y and G, with "-" in the columns of the lamps it does not have (owner, 2026-12-01); a row marked
+R, R and Y, or R, Y and G, with "-" in the columns of the lamps it does not have (the README's rule); a row marked
 "not placed" is a head listed on its node with no pins yet. build_lcos_node_pages.py and write_inventory.py (so the wiring viewer) read the plan here.
 """
 from __future__ import annotations

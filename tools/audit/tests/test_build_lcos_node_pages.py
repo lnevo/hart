@@ -202,7 +202,7 @@ class Pages(unittest.TestCase):
 
     def test_readme_heads_match_masts_csv(self):
         """Every head masts.csv gives a staging mast has a signal on its page (C4's board plan placed Masts 2R and
-        6R, owner 2026-12-01)."""
+        6R, docs/wiring/README.md)."""
         not_on_a_board: set[tuple[str, str]] = set()
         unplaced = set()
         for page, text in self.pages.items():

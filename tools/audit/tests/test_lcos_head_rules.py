@@ -537,7 +537,7 @@ class RepoHeads(unittest.TestCase):
         self.assertEqual((forty["signal"]["map"]["Clear"]["pin"], forty["signal"]["free_pins"]), ("C11-OU2-1", []))
 
     def test_each_placed_head_has_only_the_pins_it_lights(self):
-        """Owner, 2026-12-01: 1 pin pinned red, 2 red and yellow, otherwise 3; none reserved. Every head has a node
+        """docs/wiring/README.md: 1 pin pinned red, 2 red and yellow, otherwise 3; none reserved. Every head has a node
         and a pin for each lamp it wires."""
         for h in self.doc["heads"]:
             if h["level"] == 1:
@@ -548,7 +548,7 @@ class RepoHeads(unittest.TestCase):
                     self.assertTrue(all(a["pin"] for a in h["signal"]["map"].values()))
 
     def test_c4_board_plan(self):
-        """2R on OU3-3, OU3-7 and OU3-8 around 2L B; 6R on the new OU5; signals in board order (owner, 2026-12-01)."""
+        """2R on OU3-3, OU3-7 and OU3-8 around 2L B; 6R on the new OU5; signals in board order (docs/wiring/README.md)."""
         def pins(head_id: str) -> tuple[int, list[str]]:
             p = head(self.doc, head_id)["ports"]
             return p["signal"], [p[x]["pin"] for x in "ABC" if x in p]
@@ -588,7 +588,7 @@ class UnplacedStagingHeads(unittest.TestCase):
         self.assertEqual(RULES.check(self.doc("Mast 8RA S")), ["Mast 8RA S: a staging head with no LCOS node"])
 
     def test_every_staging_head_has_a_node(self):
-        """C4's board plan placed Masts 2R and 6R (owner, 2026-12-01), so no staging head is exempt."""
+        """C4's board plan placed Masts 2R and 6R (docs/wiring/README.md), so no staging head is exempt."""
         self.assertEqual(RULES.NOT_ON_A_BOARD_YET, frozenset())
         self.assertEqual(RULES.check(self.doc("Mast 2R S")), ["Mast 2R S: a staging head with no LCOS node"])
 

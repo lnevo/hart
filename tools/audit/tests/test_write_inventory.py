@@ -251,7 +251,7 @@ class Inventory(unittest.TestCase):
         self.assertFalse(any(r[0].startswith("C2-OU3-") for r in V86["DNOU8"][1:] if r[4]))   # C2 needs two boards
         c13 = dict(zip(V86["Nodes"][0], next(r for r in V86["Nodes"] if r[0] == "C13")))
         self.assertEqual((c13["12V Used"], c13["12V Free"]), (6, 2))   # three motors on OU2
-        # C4's board plan (owner, 2026-12-01): 2R around 2L B on OU3, 6R on a new OU5; 2L T and 40LA T have only
+        # C4's board plan (docs/wiring/README.md): 2R around 2L B on OU3, 6R on a new OU5; 2L T and 40LA T have only
         # the pins they light
         self.assertEqual([rows[f"C4-OU3-{pin}"][4] for pin in (3, 7, 8)], [f"Head 2R {lamp}" for lamp in "RYG"])
         self.assertEqual([rows[f"C4-OU5-{pin}"][4] for pin in range(1, 7)],
