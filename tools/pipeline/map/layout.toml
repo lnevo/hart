@@ -2511,3 +2511,21 @@ label = "hartlib.parked dirs, jython"
 from = "tools/hartlib/src/hartlib/railroad.py"
 to = "jmri/layouts/hart/scripts/layout_facts.py"
 label = "imports"
+
+[[node]]
+id = "tools/hartlib/src/hartlib/head_lamps.py"
+label = "hartlib head_lamps.py"
+kind = "generator"
+status = "live"
+path = "tools/hartlib/src/hartlib/head_lamps.py"
+desc = "Reads the SML snapshot (sml_resolved.json): the lamps JMRI can show on each head and the pins a head takes for them (1 pinned red, 2 red and yellow, else 3), for the main and upper device map and the LCOS mast sheets."
+links = [
+  { to = "tools/schematic/build_device_map.py", label = "imports (head pins)" },
+  { to = "tools/wiring/lcos_head_rules.py", label = "imports (lamps)" },
+  { to = "tools/wiring/build_lcos_node_pages.py", label = "imports (APPEARANCE)" },
+]
+
+[[link]]
+from = "jmri/layouts/hart/data/schematic/sml_resolved.json"
+to = "tools/hartlib/src/hartlib/head_lamps.py"
+label = "reads"

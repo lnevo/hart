@@ -1,7 +1,9 @@
 """The LCOS node allocator of the main and upper device map (build_device_map.build): it hands out each node's
 turnout, sensor, block and signal inputs and its OU boards' pins, holds the pinned detectors and the frozen devices of
 wiring.csv first, and checks the boards once every device is placed. Staging's nodes are as built (lcos_nodes.csv
-level 1) and are never handed out here."""
+level 1) and are never handed out here. A head takes only the pins it lights (hartlib.head_lamps, from the SML
+snapshot build_device_map.py reads) and goes on a node of its zone (docs/wiring/README.md, "Digicon heads and OU
+boards")."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -9,7 +11,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Literal, NamedTuple
 
 from device_map_inputs import NODES, PINS, UID
-from hartlib import railroad, wiring
+from hartlib import head_lamps, railroad, wiring
 from map_error import MapError
 
 Input = Literal["turnout", "block", "signal", "sensor"]     # what a node hands out, each numbered from 0
@@ -29,25 +31,31 @@ class DetectorInput(NamedTuple):
     packed: int
 
 
-class BoardRun(NamedTuple):
-    """A run of consecutive free pins on one 5V OU board: the board and the run's first pin."""
-    board: int
-    first: int
+Port = tuple[int, int]                # (5V OU board, pin)
 
 
 class HeadPlace(NamedTuple):
-    """Where one head of a mast is placed: its signal slot on the node, the packed LCOS ID, and the OU board and
-    first of the three pins it takes."""
+    """Where one head of a mast is placed: its signal slot on the node, the packed LCOS ID, and its pins in R, Y, G
+    order (as many as it lights)."""
     signal: int
     packed: int
-    board: int
-    pin: int
+    ports: tuple[Port, ...]
+
+    @property
+    def text(self) -> str:
+        """The pins as a device row's wiring text gives them, a group per board: "OU: 3 Ports: 1,2 | OU: 4 Ports: 1"."""
+        groups: dict[int, list[int]] = {}
+        for board, pin in self.ports:
+            groups.setdefault(board, []).append(pin)
+        return " | ".join(f"OU: {b} Ports: {','.join(map(str, ps))}" for b, ps in groups.items())
 
 
 CAP: dict[Input, int] = {"turnout": 8, "block": 8, "signal": 16, "sensor": 16}
 # the input a frozen wiring.csv row of each kind holds
 FROZEN_INPUT: dict[wiring.Kind, Input] = {"turnout": "turnout", "fb": "sensor", "head": "signal"}
-MAX_OU = 4                            # DNOU8 boards per node: the most any node has in LCOS_Layout_Inventory_v85
+# DNOU8 boards per node: v85's most was 4; an OU5 goes where a zone needs a board and its nodes have four
+MAX_OU = 5
+FitMode = Literal["one", "span", "new"]   # one board in use, the node's boards in use together, a new board
 STAGING_LEVEL = 1                                 # staging: its nodes are as built (lcos_nodes.csv)
 
 
@@ -76,6 +84,22 @@ class Nodes:
         self.frozen: dict[tuple[wiring.Kind, str], wiring.Wire] = {}
         self.turnout_boards: defaultdict[int, set[int]] = defaultdict(set)    # node -> its frozen turnouts' 12V boards
         self.frozen_turnouts: defaultdict[int, set[int]] = defaultdict(set)   # node -> their LCOS numbers
+        self.snapshot: Mapping[str, object] | None = None     # sml_resolved.json (use_snapshot); None: 3 pins a head
+        self.routes: dict[str, list[tuple[str, str | None]]] = {}   # head_lamps.routes of the snapshot
+
+    def use_snapshot(self, snap: Mapping[str, object], digicon: Iterable[str] | None = None) -> None:
+        """Give each head the pins it lights from the SML snapshot `snap` (hartlib.head_lamps.read) from now on;
+        `digicon`: the masts signal_coordinator runs, whose disabled pairs still light their heads (None: those with
+        a pair the snapshot stores disabled)."""
+        self.snapshot = snap
+        self.routes = head_lamps.routes(snap, digicon)
+
+    def mast_pins(self, name: str, kind: str, heads: int) -> tuple[int, ...]:
+        """The pins of each head of Mast `name` (`kind` its appearance type), top first: 1 pinned red, 2 red and
+        yellow, else 3 (hartlib.head_lamps.mast_pins); 3 each with no snapshot."""
+        if self.snapshot is None:
+            return (head_lamps.FULL,) * heads
+        return head_lamps.mast_pins(self.snapshot, f"Mast {name}", kind, heads, self.routes)
 
     def pin(self, pins: Mapping[str, Pin]) -> None:
         """Hold each pinned detector's input (read_pins: {block: (node, input index)}) before any other is given out,
@@ -197,40 +221,65 @@ class Nodes:
         """The node's 5V boards with a head on them, in board order."""
         return sorted(b for b, used in self.boards[node].items() if used and b > self.n12(node))
 
-    def _fit(self, node: int, pins: int) -> BoardRun | None:
-        """Where `pins` consecutive pins fit, or None: the lowest run on the first 5V board with room (any of them,
-        not only the last), else the next new board while the node has OU room."""
-        last = max([self.n12(node)] + self.five_volt(node))
-        for board in range(self.n12(node) + 1, last + 2):
-            if board > MAX_OU:
-                break
-            free = set(self._free(node, board))
-            for first in range(1, 10 - pins):
-                if all(p in free for p in range(first, first + pins)):
-                    return BoardRun(board, first)
+    def in_use(self, node: int) -> list[int]:
+        """The node's 5V boards in use: those with a head, and on a node with detectors the first after its 12V boards
+        (its calibration relay's)."""
+        cal = {self.n12(node) + 1} if self.used[node]["block"] else set()
+        return sorted(set(self.five_volt(node)) | cal)
+
+    def _fit(self, node: int, pins: int, mode: FitMode) -> list[Port] | None:
+        """`pins` free pins on the node, or None: on one board in use (a run of consecutive pins first, else its
+        lowest free ones), across the boards in use in board order ("span"), or on one new board after them ("new",
+        while the node has OU room)."""
+        if mode == "new":
+            board = max([self.n12(node)] + self.in_use(node)) + 1
+            return [(board, p) for p in range(1, pins + 1)] if board <= MAX_OU else None
+        free = [(b, p) for b in self.in_use(node) for p in self._free(node, b)]
+        if mode == "span":
+            return free[:pins] if len(free) >= pins else None
+        for board in self.in_use(node):
+            mine = [p for b, p in free if b == board]
+            run = next((f for f in mine if all(f + i in mine for i in range(pins))), None)
+            if run is not None:
+                return [(board, run + i) for i in range(pins)]
+        for board in self.in_use(node):
+            mine = [p for b, p in free if b == board]
+            if len(mine) >= pins:
+                return [(board, p) for p in mine[:pins]]
         return None
 
-    def pick_mast(self, level: int, area: str, heads: int, prefer: Sequence[int] = ()) -> int:
-        """The first node with signal inputs and a 5V board run for a mast of `heads` heads: those of `prefer`,
-        then the level and area's. NoBoardRoom when none has both; MapError on staging's level."""
+    def zone(self, level: int, area: str) -> list[int]:
+        """The nodes a head of `level` and `area` may go on: its level's nodes of the area, then the other main or
+        upper level's (the owner's zone rule: main and upper nodes are not kept apart within a zone)."""
         self.staging(level)
-        for node in list(prefer) + self.pool[(level, area)]:
-            if self.room(node, "signal", heads) and self._fit(node, 3 * heads):
-                return node
-        raise NoBoardRoom(f"level {level} {area}: no LCOS node left with board room for a {heads}-head mast; "
-                       f"add one to {NODES.name}")
+        return self.pool[(level, area)] + [n for (lv, a), ns in sorted(self.pool.items()) if a == area and lv != level
+                                           for n in ns]
 
-    def place_mast(self, node: int, heads: int) -> list[HeadPlace]:
-        """Each head's place for a mast of `heads` heads on `node` (pick_mast's), all on one 5V board. MapError when
-        the node has no run for them."""
-        run = self._fit(node, 3 * heads)
-        if run is None:
-            raise MapError(f"node {node}: no 5V board run for a {heads}-head mast; pick_mast chooses its node")
-        out = []
-        for h in range(heads):
+    def place_mast(self, level: int, area: str, pins: Sequence[int], prefer: Sequence[int] = ()
+                   ) -> tuple[int, list[HeadPlace]]:
+        """The node and each head's place for a mast whose heads take `pins` pins each, top first. The nodes are
+        those of `prefer`, then the zone's (zone()); each needs signal inputs for every head. One board in use on any
+        of them first (a board is added only where the zone needs it), then one new board, and only when no node has
+        OU room left a node's boards in use together: a mast stays on one board where it fits, otherwise spans boards
+        of one node, never two nodes. NoBoardRoom when no node of the zone has room; MapError on staging's level."""
+        nodes = list(dict.fromkeys([*prefer, *self.zone(level, area)]))
+        for mode in ("one", "new", "span"):
+            for node in nodes:
+                ports = self._fit(node, sum(pins), mode) if self.room(node, "signal", len(pins)) else None
+                if ports:
+                    return node, self._take_ports(node, pins, ports)
+        raise NoBoardRoom(f"level {level} {area}: no LCOS node of the zone has board room for a mast of "
+                          f"{sum(pins)} pins; raise MAX_OU or add a node to {NODES.name}")
+
+    def _take_ports(self, node: int, pins: Sequence[int], ports: Sequence[Port]) -> list[HeadPlace]:
+        """Give each head its signal input and its share of `ports`, in order."""
+        out, at = [], 0
+        for n in pins:
             k, packed = self.take(node, "signal")
-            out.append(HeadPlace(k, packed, run.board, run.first + 3 * h))
-        self.boards[node][run.board].update(range(run.first, run.first + 3 * heads))
+            out.append(HeadPlace(k, packed, tuple(ports[at:at + n])))
+            at += n
+        for board, pin in ports:
+            self.boards[node][board].add(pin)
         return out
 
     def check_boards(self) -> None:

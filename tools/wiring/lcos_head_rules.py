@@ -53,7 +53,7 @@ from typing import Any, Iterable, Literal, Mapping
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import devices, level_masts, paths, tables, tables_sml, wiring  # noqa: E402
+from hartlib import devices, head_lamps, level_masts, paths, tables, tables_sml, wiring  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sml_snapshot  # noqa: E402
@@ -122,16 +122,12 @@ class Route:
 
     @property
     def next_clear(self) -> str | None:
-        """JMRI's mast aspect with the next mast clear; None when it never is."""
-        if self.diverging is None or self.dest_stop:
-            return None
-        return "Diverging Clear" if self.diverging else "Clear"
+        """JMRI's mast aspect with the next mast clear; None when it never is (hartlib.head_lamps.aspects)."""
+        return head_lamps.aspects(self.diverging, self.dest_stop)[0]
 
     @property
     def next_stop(self) -> str | None:
-        if self.diverging is None:
-            return None
-        return "Diverging Approach" if self.diverging else "Approach"
+        return head_lamps.aspects(self.diverging, self.dest_stop)[1]
 
 
 @dataclass(frozen=True)
@@ -172,14 +168,9 @@ class Skip:
 
 
 def jmri_lamps(mtype: str, routes: Iterable[Route], head: Head) -> set[Lamp]:
-    """The lamps JMRI can show on `head`: its lamp in each JMRI aspect of every route, plus red."""
-    got: set[Lamp] = {"red"}
-    for r in routes:
-        for a in (r.next_clear, r.next_stop):
-            shown = lamp(mtype, a, head)
-            if shown:
-                got.add(COLOR[shown])
-    return got
+    """The lamps JMRI can show on `head`: its lamp in each JMRI aspect of every route, plus red
+    (hartlib.head_lamps.lamps, which the device map's pin counts read too)."""
+    return head_lamps.lamps(mtype, head.lamp, (a for r in routes for a in (r.next_clear, r.next_stop)))
 
 
 @dataclass
@@ -264,7 +255,7 @@ def mast_routes(mast: Mapping[str, Any], by_source: Mapping[str, list[sml_snapsh
         stop = _watches(p.blocks)
         mine = {w.sensor for w in stop}
         approach = [w for w in approach_watches(dest_pairs) if w.sensor not in mine]
-        diverging = (p.clear_aspect.startswith("Diverging") if p.clear_aspect else None) if two else False
+        diverging = head_lamps.diverging(two, p.clear_aspect)
         fixed, others = next_turnouts(dest_pairs)
         out.append(Route(p.dest, not dest_pairs, diverging, p.turnouts, tuple(stop), tuple(approach),
                          p.clear_aspect, tuple(fixed), tuple(others), not p.enabled))

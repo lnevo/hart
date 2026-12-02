@@ -33,7 +33,7 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import devices, level_masts, paths, railroad_facts, tables_sml, wiring  # noqa: E402
+from hartlib import devices, head_lamps, level_masts, paths, railroad_facts, tables_sml, wiring  # noqa: E402
 from hartlib.errors import FactsError  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -47,15 +47,8 @@ BLOCK_RE = re.compile(r"Node: (\d+) Block: (\d+)")
 TURNOUT_RE = re.compile(r"Node: (\d+) Turnout: (\d+)")
 TYPE_RE = re.compile(r"shsm:basic:([a-z-]+)\(")
 ROLE = {"Top": "T", "Bottom": "B"}
-# The lamps each head shows per mast aspect: JMRI's xml/signals/basic/appearance-<type>.xml, top head first.
-APPEARANCE: dict[str, dict[str, tuple[str, ...]]] = {
-    "one-searchlight": {"Clear": ("green",), "Approach": ("yellow",), "Stop": ("red",)},
-    "one-low": {"Clear": ("green",), "Approach": ("yellow",), "Stop": ("red",)},
-    "two-searchlight": {"Clear": ("green", "red"), "Approach": ("yellow", "red"), "Stop": ("red", "red"),
-                        "Diverging Clear": ("red", "green"), "Diverging Approach": ("red", "yellow")},
-}
-APPEARANCE["two-low"] = APPEARANCE["two-searchlight"]
-TWO_HEAD = {"two-searchlight", "two-low"}   # top head Main, bottom head Diverged
+# The lamps each head shows per mast aspect (JMRI's appearance files) and the two-head types: hartlib.head_lamps.
+APPEARANCE, TWO_HEAD = head_lamps.APPEARANCE, head_lamps.TWO_HEAD
 PORT_OF = {"red": "A (Stop)", "yellow": "B (Approach)", "green": "C (Clear)"}
 
 

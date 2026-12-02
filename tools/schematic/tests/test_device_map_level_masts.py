@@ -12,7 +12,7 @@ sys.path[:0] = [str(HERE.parent), str(HERE.parents[2] / "tools/hartlib/src")]
 import device_map_level_masts as lm  # noqa: E402
 import device_map_records as rec  # noqa: E402
 import mast_plan  # noqa: E402
-from device_map_nodes import NoBoardRoom  # noqa: E402
+from device_map_nodes import HeadPlace, NoBoardRoom  # noqa: E402
 from hartlib import device_ids  # noqa: E402
 from map_error import MapError  # noqa: E402
 
@@ -20,8 +20,8 @@ GROUP = rec.Group(2, "North", "CP 201")
 
 
 class Nodes:
-    """A stand-in for device_map_nodes.Nodes: masts go on node 7 from signal 0, board 3, pins 1, 4, ...; `full`
-    leaves no board room."""
+    """A stand-in for device_map_nodes.Nodes: masts go on node 7 from signal 0, board 3, pins 1, 4, ..., three pins
+    a head; `full` leaves no board room."""
 
     def __init__(self, frozen=None, full=False):
         self.frozen = dict(frozen or {})
@@ -30,13 +30,14 @@ class Nodes:
     def take_frozen(self, kind, device):
         return self.frozen.get((kind, device))
 
-    def pick_mast(self, level, area, heads, prefer=()):
+    def mast_pins(self, name, kind, heads):
+        return (3,) * heads
+
+    def place_mast(self, level, area, pins, prefer=()):
         if self.full:
             raise NoBoardRoom(f"no board room in {area}")
-        return 7
-
-    def place_mast(self, node, heads):
-        return [(k, node * 100 + 32 + k, 3, 1 + 3 * k) for k in range(heads)]
+        return 7, [HeadPlace(k, 7 * 100 + 32 + k, tuple((3, 1 + 3 * k + i) for i in range(n)))
+                   for k, n in enumerate(pins)]
 
 
 def state(**over) -> rec.MapBuild:

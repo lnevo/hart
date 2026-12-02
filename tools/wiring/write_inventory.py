@@ -463,8 +463,8 @@ def turnout_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
                         "Feedback N": fb.get(f"FB {name} N"), "Feedback R": fb.get(f"FB {name} R")}
                 for role, (mast, pins) in place.get((n.design, sw, half), {}).items():
                     cols = "Entry Signal" if role == "Entry" else role          # the sheet's column names
-                    vals.update({f"{role} Signal": mast, f"{cols} R Port": pins[0], f"{cols} Y Port": pins[1],
-                                 f"{cols} G Port": pins[2]})
+                    lit = dict(zip("RYG", pins))       # a head has only the pins it lights: R, then Y, then G
+                    vals.update({f"{role} Signal": mast, **{f"{cols} {c} Port": lit.get(c) for c in "RYG"}})
                 append(ws, [vals.get(c) for c in TURNOUT_COLUMNS], n.design)
 
 
