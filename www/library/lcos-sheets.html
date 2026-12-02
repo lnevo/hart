@@ -411,11 +411,11 @@
         if (!h.lcos.blocks.length) return '<p class="lcs-foot">No block is checked.</p>';
         return '<ul class="lcs-list">' + h.lcos.blocks.map(function (b) {
           return "<li><span>" + esc(b.sensor) + "<br><small>" + esc(wiring(b.detector)) + "</small></span>" +
-            '<span class="r mono">' + esc(b.checkbox) + '<br><span class="lcs-set ' + esc(b.set) + '">' + esc(b.set) + "</span></span></li>";
+            '<span class="r mono">' + esc(b.checkbox || "") + '<br><span class="lcs-set ' + esc(b.set) + '">' + esc(b.set) + "</span></span></li>";
         }).join("") + "</ul>";
       }
       function tag(s) { return s ? '<span class="lcs-tag">' + esc(s) + "</span>" : ""; }
-      function place(t) { return t.wiring ? '<span class="mono">' + esc(wiring(t.wiring)) + " · " + esc(t.checkbox) + "</span>" : ""; }
+      function place(t) { return t.wiring ? '<span class="mono">' + esc(wiring(t.wiring)) + " · " + esc(t.checkbox || "") + "</span>" : ""; }
       function turnoutsHtml(h) {
         var un = h.lcos.unchecked || [];
         if (!h.lcos.turnouts.length && !un.length) return '<p class="lcs-foot">No turnout is checked.</p>';
@@ -540,7 +540,7 @@
             roles[b.sensor].r.push(x.role + " " + b.set);
           }); });
           blk = order.length ? '<ul class="lcs-list">' + order.map(function (k) { var o = roles[k];
-            return "<li><span>" + esc(k) + "<br><small>" + esc(wiring(o.b.detector)) + '</small></span><span class="r mono">' + esc(o.b.checkbox) + "<br><small>" + esc(o.r.join(" · ")) + "</small></span></li>"; }).join("") + "</ul>" : '<p class="lcs-foot">No block is checked.</p>';
+            return "<li><span>" + esc(k) + "<br><small>" + esc(wiring(o.b.detector)) + '</small></span><span class="r mono">' + esc(o.b.checkbox || "") + "<br><small>" + esc(o.r.join(" · ")) + "</small></span></li>"; }).join("") + "</ul>" : '<p class="lcs-foot">No block is checked.</p>';
           var tm = {}, tord = [];
           hs.forEach(function (x) {
             function add(tt, text) {
