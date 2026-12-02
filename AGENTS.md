@@ -2,7 +2,7 @@
 
 Read [`wiki/home.md`](wiki/home.md) first. Chat is a scratchpad; decisions live in `wiki/`.
 
-**Layout:** `hart` (`export JMRI_LAYOUT=hart`). `jmri/layouts/hart/output/tables.xml` is the one tables file (ADR-008); every host installs it into `JMRI_UserFiles` and loads `preference:tables.xml` (ADR-014). Folders with rules of their own carry an `AGENTS.md`: `jmri/`, `cats/`, `tools/`, `tools/schematic/`, `ops/hart-ops/`.
+**Layout:** `hart` (`export JMRI_LAYOUT=hart`). `jmri/layouts/hart/output/tables.xml` is the one tables file (ADR-008); every host installs it into `JMRI_UserFiles` and loads `preference:tables.xml` (ADR-014). Folders with rules of their own carry an `AGENTS.md` (and skills only their work needs, in their `.claude/skills/`): `jmri/`, `cats/`, `tools/`, `tools/schematic/`, `ops/hart-ops/`.
 
 ## Commands
 
