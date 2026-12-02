@@ -42,7 +42,8 @@ the command when it stands in the program word or in a command the guard reads t
 In a line that names IFS anywhere (it may change how a value splits), every unquoted expansion is unresolved. A line
 that may set a name it does not write out (computed_name: a setter's name operand that holds an expansion, as in
 `read "$(printf I)FS"`, `declare -n`, arithmetic that reads a value the line does not write out) resolves no name
-at all; after a `source` or `.`, the commands that follow resolve none. A name the
+at all; after a `source` or `.`, the commands that follow resolve none but the names of `for` loops that start
+after it. A name the
 line uses as `$c[`, `$c:` or `$c(` (zsh reads a subscript or modifier there) is unresolved, and so are zsh's `$=c`,
 `$~c`, `$^c` and `$+c`, REPLY, MAPFILE, OPTARG and OPTIND in a line that runs the builtin that sets them (IMPLICIT,
 matched on the parsed name too, so `re""ad` counts), and the match names in a line that matches a regex
@@ -435,16 +436,18 @@ def settable(command: str, parsed: list[SimpleCommand], implicit: frozenset[str]
 
 
 def combinations(command: str, cmd: SimpleCommand, variables: dict[str, str],
-                 implicit: frozenset[str] | None = frozenset()) -> list[dict[str, str]]:
+                 implicit: frozenset[str] | None = frozenset(),
+                 stale: frozenset[shell_parse.Loop] = frozenset()) -> list[dict[str, str]]:
     """`variables` once for each combination of the words of the `for` loops around `cmd` whose names it uses, each
     loop bound where its words are literal and SAFE_VALUE and its header is the one place the line names it; any
     other loop name is unresolved. `implicit` is the names the line sets unseen, or None when it may set any name
-    (no loop binds). [] past MAX_COMBINATIONS."""
+    (no loop binds). A loop in `stale` (one around a `source` the line ran) never binds. [] past MAX_COMBINATIONS."""
     used = {match["name"] or match["brace"] for text in (*cmd.words, *cmd.assigned.values())
             for match in EXPANSION.finditer(text)}
     found = [dict(variables)]
-    for name, words in cmd.loops:
-        bound = words and implicit is not None and named_once(command, name, options=True, implicit=implicit) \
+    for loop in cmd.loops:
+        name, words = loop
+        bound = words and implicit is not None and loop not in stale and named_once(command, name, options=True, implicit=implicit) \
             and all(SAFE_VALUE.fullmatch(w) for w in words)
         found = [{**got, name: w} for got in found for w in words or ()] if bound and name in used else \
             [{k: v for k, v in got.items() if k != name} for got in found]
@@ -542,7 +545,8 @@ INLINE_ACTS = re.compile(r"\bssh\b|subprocess|os\.(system|popen|exec|spawn)|\bsy
 
 
 # Interpreter options that take the next word as a value, and those that give the code or run none.
-INTERPRETER_VALUES = {"-W", "-X", "-r", "--require", "-I", "--import"}
+# python: -W, -X; node: -r, --require, --import. Python's -I takes no value; perl and ruby join -I and -r to theirs.
+INTERPRETER_VALUES = {"-W", "-X", "-r", "--require", "--import"}
 INTERPRETER_CODE = {"--eval", "--print", "--version", "--help", "--test", "--check"}
 
 
@@ -631,11 +635,13 @@ def problem(command: str) -> str:
     allowed = set() if anything else settable(command, parsed, implicit)
     ifs = anything or "IFS" in command or any("IFS" in w for c in parsed for w in (*c.words, *c.assigned))
     variables: dict[str, str] = {}
+    stale: frozenset[shell_parse.Loop] = frozenset()     # the loops around a source: their names stay unresolved
     runs_git, git_env = "", ""
     for marked in parsed:
-        each = combinations(command, marked, variables, None if anything else implicit)
+        each = combinations(command, marked, variables, None if anything else implicit, stale)
         if program_word(marked) in SOURCES:
-            anything = ifs = True           # the file it reads may set any name the commands after it use
+            ifs = True                      # the file it reads may set any name the commands after it use
+            stale |= frozenset(marked.loops)
             variables.clear()
         if not each:
             return f"too many loop combinations: the guard cannot resolve over {MAX_COMBINATIONS}; split the loop"

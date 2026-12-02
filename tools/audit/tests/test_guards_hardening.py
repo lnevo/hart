@@ -86,9 +86,17 @@ class HiddenCode(unittest.TestCase):
                         "f=a.py; git diff -- $f; [ $? -eq 0 ] && echo ok", "f=a.py; git log -1 -- $f; echo ${arr[0]}",
                         "f=a.py; git log -1 -- $f; n=$((n+1))", 'f=a.py; make ready FILES="$f" MSG="fix: let it pass"',
                         "n=0; ((n++)); f=a.py; git diff -- $f", "f=a.py; git diff -- $f; source .venv/bin/activate",
-                        "f=a.py; git diff -- $f; . ./env.sh"):
+                        "f=a.py; git diff -- $f; . ./env.sh",
+                        # python's -I takes no value: the next word is the script
+                        "cat data.csv | python3 -I tools/x.py", "python3 -I tools/x.py < data.csv",
+                        # a loop that starts after the source binds its name each round
+                        'source .venv/bin/activate; for t in a b; do python3 tools/x.py "$t"; done',
+                        'source .venv/bin/activate && for t in a b; do python3 tools/x.py "$t"; done'):
             with self.subTest(command=command):
                 self.assertEqual(guard.problem(command), "")
+        self.assertNotEqual(guard.problem("source ./env.sh; for t in push; do git $t; done"), "")
+        self.assertIn("cannot resolve",
+                      guard.problem("for c in log; do source ./env.sh; for t in a; do git $c $t; done; done"))
         # after source, the names the commands after it use are unresolved
         for command in ("f=a.py; source ./env.sh; git diff -- $f", "for c in log; do source ./x.sh; git $c; done"):
             with self.subTest(command=command):

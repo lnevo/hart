@@ -217,7 +217,11 @@
 "grep -n land Makefile",
 "sed -n 1,20p tools/ops/pull_roster.sh",
 "python3 -m unittest tools/audit/tests/test_land.py",
-"git diff --stat origin/main...HEAD -- .claude/hooks"
+"git diff --stat origin/main...HEAD -- .claude/hooks",
+"cat data.csv | python3 -I tools/x.py",
+"python3 -I tools/x.py < data.csv",
+"source .venv/bin/activate; for t in a b; do python3 tools/x.py \"$t\"; done",
+"source .venv/bin/activate && for t in a b; do python3 tools/x.py \"$t\"; done"
 ],
 "block": [
 "for f in $(git ls-files '*.py'); do python3 -m py_compile \"$f\"; done",
@@ -288,6 +292,9 @@
 "noglob make land PR=1",
 "trap 'make ops-pull' EXIT",
 "arch -arm64 ./tools/hosts/sync_hart_package.sh --pi --win",
-"bash <<< 'make deploy-layout'"
+"bash <<< 'make deploy-layout'",
+"echo 'import os' | python3 -I -",
+"source ./env.sh; for t in pXsh; do git $t; done",
+"for c in log; do source ./env.sh; for t in a; do git $c $t; done; done"
 ]
 }
