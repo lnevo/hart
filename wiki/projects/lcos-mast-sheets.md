@@ -132,6 +132,8 @@ Rulings 1 to 13 above are the spec; the lanes are on the status portal (project 
 - **Clear the pins this round:** each head gets only the pins it lights (1 pinned red, 2 red and yellow, else 3); replaces ruling 12's 3 reserved pins.
 - **Place every head in its own zone,** adding OU boards where a zone needs them and dropping only boards left empty. Main and upper nodes are not segregated: a head may go on any node in its zone to balance pins before a board is added. Record both in `docs/wiring/README.md` beside the board rule.
 - **Proposal 4** (Stop on a route's own blocks past a split) is not accepted.
+- **Zones for the 9 heads with no room (2026-12-02):** 120RB, A83 and A84 (CP 107) go in level 2 West (C43); 132RA and 132RB in level 2 North (C42, and a new OU5 on C52); 242L in level 3 Helix (C21), as the board-count projection placed them.
+- **A head's pin count comes from the SML snapshot (2026-12-02):** the device map reads each head's lamps from `sml_resolved.json`, so after a mast change the twin and `make sml-snapshot` run before the device map. Chosen over a lamp column in the source data.
 
 Lanes (status portal ids):
 
