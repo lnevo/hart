@@ -240,12 +240,16 @@ class Output(unittest.TestCase):
                     self.assertNotIn((n12 + 1, 8), [(b, p) for b, ps in groups for p in ps], x["user_name"])
                 if x["user_name"] in frozen:
                     continue
+                if x["layer"] == "head":
+                    pins = [p for _b, ps in groups for p in ps]
+                    self.assertIn(len(pins), (1, 2, 3), x["user_name"])         # the pins it lights
+                    self.assertTrue(all(b > n12 for b, _ps in groups), x["user_name"])   # 5V after the 12V
+                    if len(groups) == 1:
+                        self.assertEqual(pins, sorted(set(pins)), x["user_name"])    # R, Y, G on rising pins
+                    continue
                 [(board, pins)] = groups                                       # the rule's: one board
                 if x["layer"] == "turnout":
                     self.assertLessEqual(board, n12, x["user_name"])
-                if x["layer"] == "head":
-                    self.assertGreater(board, n12, x["user_name"])          # 5V boards follow the 12V ones
-                    self.assertEqual(pins, list(range(pins[0], pins[0] + 3)), x["user_name"])
             self.assertLessEqual(max(boards, default=0), BD.MAX_OU, node)
 
     def test_a_loop_back_into_its_control_point_has_home_signals(self):
@@ -540,30 +544,48 @@ class NoBoardRoomOnly(unittest.TestCase):
         self.assertTrue(issubclass(BD.NoBoardRoom, BD.MapError))
         nodes = BD.Nodes([])
         with self.assertRaises(BD.NoBoardRoom):
-            nodes.pick_mast(2, "Nowhere", 1)
+            nodes.place_mast(2, "Nowhere", (3,))
 
-    def test_a_one_head_mast_takes_free_pins_on_any_board(self):
-        # first fit over every 5V board, not only the last (owner, 2026-11-19: no head left out while room exists)
+    def test_a_mast_takes_free_pins_on_any_board_in_use_before_a_new_one(self):
+        # first fit over every 5V board, not only the last (owner, 2026-11-19: no head left out while room exists);
+        # each head takes only the pins it lights
         nodes = BD.Nodes([R.LcosNode(0, 2, "North", 52)])
-        place = lambda heads: [(board, pin) for _k, _p, board, pin in nodes.place_mast(  # noqa: E731
-            nodes.pick_mast(2, "North", heads), heads)]
-        self.assertEqual(place(1), [(1, 1)])
-        self.assertEqual(place(2), [(2, 1), (2, 4)])            # six pins: not after the one head on board 1
-        self.assertEqual(place(1), [(1, 4)])                    # back on board 1, not a third board
-        self.assertEqual(place(2), [(3, 1), (3, 4)])
-        self.assertEqual(place(2), [(4, 1), (4, 4)])
-        with self.assertRaises(BD.NoBoardRoom):                 # four boards, two heads each: really full
-            nodes.pick_mast(2, "North", 1)
+        place = lambda pins: [p.ports for p in nodes.place_mast(2, "North", pins)[1]]  # noqa: E731
+        self.assertEqual(place((3,)), [((1, 1), (1, 2), (1, 3))])
+        self.assertEqual(place((3, 3))[0][0], (2, 1))            # six pins: not after the one head on board 1
+        self.assertEqual(place((1, 3)), [((1, 4),), ((1, 5), (1, 6), (1, 7))])   # back on board 1, not a third
+        self.assertEqual(place((2,)), [((2, 7), (2, 8))])          # red and yellow: board 2's last two pins
+        self.assertEqual(place((1,)), [((1, 8),)])
 
-    def test_the_committed_map_places_two_head_masts_before_one_head_ones(self):
-        # North holds 12 heads (node 42: two 5V boards, node 52: four) for 16 (eight two-head masts since the rule
-        # left out 126L): every board takes a two-head mast, so 128LB has outputs and 132RA and 132RB wait
-        heads = {r["user_name"]: r for r in rows() if r["layer"] == "head"}
+    def test_a_head_goes_on_another_level_s_node_of_its_zone_before_a_new_board(self):
+        nodes = BD.Nodes([R.LcosNode(0, 2, "North", 42), R.LcosNode(0, 3, "North", 22)])
+        nodes.used[22]["block"] = 1                             # node 22's first 5V board is in use (calibration)
+        nodes.used[42]["block"] = 1
+        nodes.boards[42][1].update(range(1, 8))                 # node 42's is full
+        self.assertEqual(nodes.zone(2, "North"), [42, 22])
+        node, (head,) = nodes.place_mast(2, "North", (3,), prefer=[42])
+        self.assertEqual((node, head.ports), (22, ((1, 1), (1, 2), (1, 3))))
+
+    def test_the_committed_map_places_every_main_and_upper_head(self):
+        # every head has a place in its zone once the pins a head does not light are free
+        heads = {r["user_name"]: r for r in rows() if r["layer"] == "head" and r["level"] != "1"}
         self.assertNotIn("Head 126L", heads)                    # no route past it reaches a signal (reaches_signal)
-        self.assertEqual(heads["Head 132RA Top"]["notes"], BD.HEAD_NOT_WIRED)
-        self.assertTrue(heads["Head 128LB Top"]["system_name"] and heads["Head 128LB Bottom"]["system_name"])
-        north = [r for r in heads.values() if r["node"] in ("42", "52")]
-        self.assertEqual(len(north), 12)
+        self.assertEqual([h for h, r in heads.items() if r["notes"] == BD.HEAD_NOT_WIRED], [])
+        self.assertTrue(heads["Head 132RA Top"]["system_name"] and heads["Head 132RB Bottom"]["system_name"])
+
+    def test_each_committed_head_has_the_pins_it_lights(self):
+        from hartlib import head_lamps, level_masts, wiring
+        snap = head_lamps.read()
+        by_source = head_lamps.routes(snap)
+        masts = {r["mast"]: r for r in level_masts.read() if str(r["level"]) != "1" and r["head_system_names"]}
+        heads = {r["user_name"]: r for r in rows() if r["layer"] == "head" and r["level"] != "1"}
+        for name, m in masts.items():
+            users = [n.split("=", 1)[1] for n in m["head_system_names"].split(";") if "=" in n]
+            kind = m["system_name"].split(":")[2].split("(")[0]
+            want = head_lamps.mast_pins(snap, name, kind, len(users), by_source)
+            got = tuple(len(wiring.head_text(heads[u]["comment"]).pins) for u in users)
+            with self.subTest(mast=name):
+                self.assertEqual(got, want)
 
 
 def track(name, a, b=None, row=0, trial=None, loop=False, legs=("B", "A")):

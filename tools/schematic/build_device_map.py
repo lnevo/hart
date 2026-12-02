@@ -139,7 +139,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS and the pinned plugin
@@ -151,7 +151,7 @@ import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
 from plan_bands import Bands, band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
 from plan_tracks import Joined, Track  # noqa: E402  the plugin's connector partners; a named track
-from hartlib import block_numbering, devices, layer_files, level_masts, railroad, wiring  # noqa: E402,F401  facts, the master
+from hartlib import block_numbering, devices, head_lamps, layer_files, level_masts, railroad, wiring  # noqa: E402,F401  facts, the master
 from hartlib.errors import FactsError  # noqa: E402
 from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: callers read them from this module
     CPS, NODES, OS_BLOCK, PINS, SOURCES, STATIONS, UID, WIRING, Places, StagingPin, frozen_wires,
@@ -263,14 +263,16 @@ def plan_masts(bands: Bands, joined: Joined, runs: Runs, found: list[Track], cp_
 def build(bands: Bands, joined: Joined, runs: Runs, inputs: MapInputs, corners: Corners | None = None, *,
           helix: Mapping[str, Mapping[str, str]] | None = None, pins: dict[str, tuple[int, int]] | None = None,
           places: Places | None = None, virtual_names: VirtualNames | None = None,
-          frozen: list[wiring.Wire] | None = None, owner: Mapping[str, str] | None = None) -> MapOutput:
+          frozen: list[wiring.Wire] | None = None, owner: Mapping[str, str] | None = None,
+          snapshot: Mapping[str, Any] | None = None) -> MapOutput:
     """MapOutput of the main and upper levels from the drawing (`bands`, `joined`, `runs`) and `inputs`.
     `corners`: dx_corners, needed when a band has a double crossover. `helix`:
     read_helix_tracks (None: plan_overrides.json; {}: no helix tracks); `pins`: read_pins (None: wiring.csv's
     detectors, resolved against the tracks found here); `virtual_names`: {mast id: (user name, system name)} of the
     virtual masts that have one already (None: master_virtual_names); `frozen`: frozen_wires (None: wiring.csv's);
     `places`: read_places (None: stations.csv's and interlockings.csv's), the cp of every line block (line_cp);
-    `owner`: {mast id: the owner's name} (None: owner_mast_names), which a mast and its heads take."""
+    `owner`: {mast id: the owner's name} (None: owner_mast_names), which a mast and its heads take. `snapshot`: the
+    SML snapshot the heads' pin counts come from (None: hartlib.head_lamps.read(), sml_resolved.json)."""
     helix = helix_tracks() if helix is None else helix
     places = read_places() if places is None else places
     by_level = labels_by_level(bands)
@@ -284,6 +286,7 @@ def build(bands: Bands, joined: Joined, runs: Runs, inputs: MapInputs, corners: 
                        "main or upper, whose drawing gives each strand one block; leave inside empty (a part)")
     trials, track_ids = level_keys(bands, joined, planned.lay)
     held = _held(inputs.node_rows, pins, frozen, found=found, split_names=planned.split_names, track_ids=track_ids)
+    held.nodes.use_snapshot(head_lamps.read() if snapshot is None else snapshot)
     dcc = {s: DCC_FIRST + i for i, s in enumerate(sorted(set(cp_of) | set(loc), key=natural))}
     st = MapBuild(bands=bands, by_level=by_level, switches=switches, cp_of=cp_of, loc=loc, found=found,
                   corner_blocks=planned.corner_blocks, split_names=planned.split_names, lay=planned.lay,

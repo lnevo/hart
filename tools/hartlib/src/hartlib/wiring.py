@@ -79,8 +79,10 @@ LCOS: dict[str, LcosKind] = {
     "button": LcosKind("", 0, "", "IN", 1), "relay": LcosKind("", 0, "", "OU", 1),
     "calibration": LcosKind("", 0, "", "OU", 1)}
 CAP = {"turnout": 8, "fb": 16, "head": 16, "detector": 8}     # LCOS numbers per node (a detector's from 1)
-BOARD = re.compile(r"^(OU|IN)([1-4])$")
-OWN_BOARD = re.compile(r"(OU[1-4])-([1-8])")       # a head's pin on another board than its row's: "OU3-8"
+# A wiring text names a board by one digit, OU1 to OU9: the device map adds boards where a zone needs them
+# (docs/wiring/README.md, "Digicon heads and OU boards"), and C4 has an OU5 for Mast 6R.
+BOARD = re.compile(r"^(OU|IN)([1-9])$")
+OWN_BOARD = re.compile(r"(OU[1-9])-([1-8])")       # a head's pin on another board than its row's: "OU3-8"
 
 
 class Wire(NamedTuple):
@@ -315,7 +317,7 @@ def _numbers(r: Mapping[str, str], kind: Kind, at: str) -> _Numbers:
         spans = tuple(OWN_BOARD.fullmatch(p) for p in items)
         odd = [p for p, m in zip(items, spans) if not m and not p.isdigit()]
         if odd:
-            raise _BadRow(f"{at}: port {odd[0]!r} is a pin 1 to 8, or a pin on another board as OU<1-4>-<1-8>")
+            raise _BadRow(f"{at}: port {odd[0]!r} is a pin 1 to 8, or a pin on another board as OU<1-9>-<1-8>")
         ports = tuple(int(m.group(2)) if m else int(p) for p, m in zip(items, spans))
         boards = tuple(m.group(1) if m else r["board"] for m in spans)
     except ValueError as exc:
@@ -413,8 +415,11 @@ def _check_pins(r: Mapping[str, str], kind: Kind, keyed: bool, nums: _Numbers, a
         raise _BadRow(f"{at}: a head spans at most two boards, not {', '.join(sorted(set(boards)))}")
     if any(boards[j] == r["board"] and boards[j - 1] != r["board"] for j in range(1, len(boards))):
         raise _BadRow(f"{at}: a head's pins on {r['board']} come first, then those on the other board")
-    if len(ports) != want.ports or not all(1 <= p <= 8 for p in ports):
-        raise _BadRow(f"{at}: a {kind} takes {want.ports} port(s) of 1 to 8, not {r['ports']!r}")
+    # A head takes one port per lamp it lights: 1 to 3 (the main and upper heads, hartlib.head_lamps).
+    fits = 1 <= len(ports) <= want.ports if kind == "head" else len(ports) == want.ports
+    if not fits or not all(1 <= p <= 8 for p in ports):
+        took = f"1 to {want.ports}" if kind == "head" else f"{want.ports}"
+        raise _BadRow(f"{at}: a {kind} takes {took} port(s) of 1 to 8, not {r['ports']!r}")
 
 
 def _device_names(r: Mapping[str, str], kind: Kind, level: Level, store_name: _Names, wanted: set[str] | None,
@@ -525,8 +530,8 @@ DIGICON_COLUMNS = ["port_id", "parent_node_id", "mqtt_node", "board_location", "
                    "device_type", "voltage_rail", "notes"]
 
 
-_HEAD_TEXT = re.compile(r"Node: (\d+) Signal: (\d+)((?: \| OU: [1-4] Ports: \d+(?:,\d+)*)+)")
-_HEAD_PORTS = re.compile(r"OU: ([1-4]) Ports: (\d+(?:,\d+)*)")
+_HEAD_TEXT = re.compile(r"Node: (\d+) Signal: (\d+)((?: \| OU: [1-9] Ports: \d+(?:,\d+)*)+)")
+_HEAD_PORTS = re.compile(r"OU: ([1-9]) Ports: (\d+(?:,\d+)*)")
 
 
 class HeadText(NamedTuple):
