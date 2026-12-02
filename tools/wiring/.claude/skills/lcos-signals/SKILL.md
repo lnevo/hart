@@ -9,8 +9,8 @@ JMRI drives the field heads and its signal mast logic is the reference. Each hea
 
 ## Where the rules are
 
-- How a head works, its settings and each head's plant switch: [`docs/wiring/README.md`](../../../docs/wiring/README.md), "LCOS Signal Manager (Unheld)"; board and pin rules under "Digicon heads and OU boards".
-- Owner rulings 1 to 13, the bench results and the pin-mapping decisions: [LCOS mast sheets](../../../wiki/projects/lcos-mast-sheets.md). A new ruling goes there with its number and date while the project is active; when it closes, the rulings move to the wiring README, and this skill's links move with them.
+- How a head works, its settings and each head's plant switch: [`docs/wiring/README.md`](../../../../../docs/wiring/README.md), "LCOS Signal Manager (Unheld)"; board and pin rules under "Digicon heads and OU boards".
+- Owner rulings 1 to 13, the bench results and the pin-mapping decisions: [LCOS mast sheets](../../../../../wiki/projects/lcos-mast-sheets.md). A new ruling goes there with its number and date while the project is active; when it closes, the rulings move to the wiring README, and this skill's links move with them.
 
 ## The rules in short
 

@@ -1024,7 +1024,7 @@ cmd = ["python3", "tools/audit/check_process_budget.py"]
 git = ["head", "base"]
 domain = "extras"
 label = "check_process_budget"
-desc = "Fails when the words of .claude/skills/ or the process Python lines (tools/ops, tools/agent, .claude/hooks, tools/audit, tests left out) are over their cap in tools/audit/process_budget.json, which falls 10 percent each full quarter from its start date, or when a PR adds a skill, hook, named agent, check or ADR without retiring one of the same kind."
+desc = "Fails when the description words of the top-level skills and named agents (what every session loads) are over their fixed cap, or the process Python lines (tools/ops, tools/agent, .claude/hooks, tools/audit, tests left out) over theirs, which falls 10 percent each full quarter, both in tools/audit/process_budget.json; or when a PR adds a hook, named agent, check or ADR without retiring one of the same kind."
 docs_only = true
 inputs = [
   "tools/audit/process_budget.json",
@@ -1088,7 +1088,7 @@ inputs = [
 # the agent docs and the wiki pages the cell rule covers (check_agent_docs.SCAN_GLOBS, less wiki/home.md and
 # wiki/AGENTS_GIT.md, drawn above with the boxes of the other agent docs). The script drops external/ (submodules,
 # whose files git does not list here), which **/AGENTS.md would also match
-quiet_inputs = ["**/AGENTS.md", ".cursor/**", ".claude/**", "wiki/**/*.md"]
+quiet_inputs = ["**/AGENTS.md", ".cursor/**", ".claude/**", "**/.claude/skills/**", "wiki/**/*.md"]
 
 # Every Markdown document under docs/ needs a summary line (see summarize() in the script).
 [[step]]

@@ -16,7 +16,7 @@ Open the page in the owner's browser: a built site page from the worktree's outp
 Serve the worktree read-only on the Mac's LAN address and send that link:
 
 1. `ipconfig getifaddr en0` for the address.
-2. From the folder to show (a worktree's `www/`, or a scratchpad folder for a one-off sheet): `python3 -m http.server <port> --bind <address>` in the background; any free port from 8790.
+2. From the folder to show, holding nothing private (a worktree's `www/`, or a scratchpad folder with only the sheet; never a worktree or repo root, or `private/`): `python3 -m http.server <port> --bind <address>` in the background; any free port from 8790.
 3. `curl -sI` the page once, then send `http://<address>:<port>/<page>`. A `#id` deep link works.
 
 Never open `serve_portal.py` to the LAN: it carries edit APIs. Photos can be missing in a worktree (no media); say so if the page needs them. LAN addresses stay out of the repo and published text.

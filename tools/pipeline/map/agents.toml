@@ -272,6 +272,17 @@ path = "tools/agent/friction.py"
 desc = "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill."
 
 [[node]]
+id = "tools/agent/skill_usage.py"
+label = "skill_usage.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/skill_usage.py"
+desc = "make skill-usage: read-only count of each repo skill's loads (Skill calls and typed commands) in the session transcripts, top-level and folder skills, for deciding a merge or retirement (process budget)."
+links = [
+  { to = "tools/agent/friction.py", label = "its transcript reader" },
+]
+
+[[node]]
 id = "tools/agent/housekeeping.py"
 label = "housekeeping.py"
 kind = "generator"
