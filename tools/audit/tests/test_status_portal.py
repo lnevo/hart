@@ -131,6 +131,47 @@ class WorkTest(unittest.TestCase):
         (p,) = work.build_projects(evs, [], {}, date(2026, 11, 16))
         self.assertEqual((p.lanes[0].eta, p.lanes[0].eta_at), ("00:15", at("00:15", "2026-12-01")))
 
+    def test_an_eta_can_name_a_weekday_or_a_date_for_runs_past_a_day(self):
+        # 2026-11-30 is a Monday
+        self.assertEqual(work.eta_at("Thu 14:00", at("12:00")), at("14:00", "2026-12-03"))
+        self.assertEqual(work.eta_at("mon 09:00", at("12:00")), at("09:00", "2026-12-07"))   # this Monday's has passed
+        self.assertEqual(work.eta_at("Monday 11:30", at("12:00")), at("11:30"))
+        self.assertEqual(work.eta_at("2026-12-05 08:15", at("12:00")), at("08:15", "2026-12-05"))
+        self.assertEqual(work.eta_at("2026-12-05T0815", at("12:00")), at("08:15", "2026-12-05"))
+        self.assertEqual((work.eta_at("Xyz 14:00", at("12:00")), work.eta_at("2026-13-05 08:15", at("12:00"))), ("", ""))
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_the_page_places_an_eta_from_the_note_that_gave_it_when_the_data_has_no_eta_at(self):
+        js = (ROOT / "tools/status/site/work/projects.js").read_text()
+        p = {"status": "running", "timeline": [{"at": at("00:31"), "kind": "worktree"},
+                                               {"at": at("22:44"), "kind": "note", "lane": "L", "eta": "00:15"}],
+             "lanes": [{"id": "L", "status": "running", "eta": "00:15", "updated": at("22:50"), "prs": []}]}
+        script = ("global.window={};global.Portal={esc:String,short:String,hm:String,ms:Date.parse,when:String,REPO:'',out:()=>''};"
+                  + js + f";const p={json.dumps(p)},svg=window.Work.chronology(p,Date.parse('{at('23:55')}'));"
+                  "console.log(JSON.stringify({svg,d:window.Work.etaAt('2026-12-05 08:15',0)}))")
+        got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True, env={**os.environ, "TZ": "America/New_York"}).stdout)
+        self.assertIn("ETA 00:15", got["svg"])
+        self.assertIn(">2026-12-01<", got["svg"])                         # the axis runs past midnight to the ETA
+        self.assertNotIn("Chronology from 00:", got["svg"])                 # not back at the run's first morning
+
+    def test_the_build_runs_origin_mains_code_and_falls_back_to_its_own(self):
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(build, "CODE_CACHE", Path(d)), \
+                unittest.mock.patch.object(build, "fetch_if_due"), unittest.mock.patch.object(build, "build", return_value=[]) as local:
+            real, rerun = subprocess.run, unittest.mock.Mock(return_value=subprocess.CompletedProcess([], 0))
+            run = unittest.mock.Mock(side_effect=lambda cmd, **kw: real(cmd, **kw) if cmd[0] == "git" else rerun(cmd, **kw))
+            build.subprocess.run = run
+            self.addCleanup(setattr, build.subprocess, "run", real)
+            self.assertEqual(build.main([str(Path(d) / "out"), "--no-sample"]), 0)
+            cmd = rerun.call_args.args[0]
+            self.assertTrue(cmd[1].startswith(d) and cmd[1].endswith("tools/status/build.py"))
+            self.assertEqual(cmd[-2:], ["--this-code", "--no-sample"])
+            self.assertEqual(rerun.call_args.kwargs["env"]["HART_REPO"], str(build.REPO))
+            self.assertTrue(Path(cmd[1]).is_file())          # origin/main's copy, extracted
+            local.assert_not_called()
+            rerun.return_value = subprocess.CompletedProcess([], 1)
+            build.main([str(Path(d) / "out"), "--no-sample"])
+            local.assert_called_once()                       # main's code failed: this checkout's builds
+
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_timeline_cuts_idle_hours_out_of_its_axis(self):
         js = (ROOT / "tools/status/site/work/projects.js").read_text()
