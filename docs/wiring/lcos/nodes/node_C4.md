@@ -13,7 +13,7 @@ this node and remote 8 + B-1 on another.
 
 ## Node C4
 
-7 masts, 9 heads: 1 wired, 5 planned, 3 not on a board yet. Order: by plant (switch), then mast, top head first.
+7 masts, 9 heads: 1 wired, 8 planned. Order: by plant (switch), then mast, top head first.
 
 ### Mast 2L, head T
 
@@ -26,7 +26,7 @@ Head 2L Top (`IH:HART:C1:2L_Top`), two-searchlight, faces Track Main West into O
 | LCOS signal | plan: 2 (UID 34, packed IH434) | plan: README.md |
 | Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |
 | Port B (Approach) | plan: 17 (C4-OU3-2) | plan: README.md |
-| Port C (Clear) | plan: 18 (C4-OU3-3) | plan: README.md |
+| Port C (Clear) | none | plan: README.md, the head does not light this lamp |
 
 **Screen 2: aligned turnout and OR aspect**
 
@@ -60,7 +60,7 @@ Head 2L Bottom (`IH:HART:C1:2L_Bottom`), two-searchlight, faces Track Main West 
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 3 (UID 35, packed IH435) | plan: README.md |
+| LCOS signal | plan: 4 (UID 36, packed IH436) | plan: README.md |
 | Port A (Stop) | plan: 19 (C4-OU3-4) | plan: README.md |
 | Port B (Approach) | plan: 20 (C4-OU3-5) | plan: README.md |
 | Port C (Clear) | plan: 21 (C4-OU3-6) | plan: README.md |
@@ -97,10 +97,10 @@ Head 2R (`IH:HART:C1:2R`), one-searchlight, faces Track Brick-Plane into OS Swit
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - | no row for this head in wiring.csv or README.md |
-| Port A (Stop) | - | as LCOS signal |
-| Port B (Approach) | - | as LCOS signal |
-| Port C (Clear) | - | as LCOS signal |
+| LCOS signal | plan: 3 (UID 35, packed IH435) | plan: README.md |
+| Port A (Stop) | plan: 18 (C4-OU3-3) | plan: README.md |
+| Port B (Approach) | plan: 22 (C4-OU3-7) | plan: README.md |
+| Port C (Clear) | plan: 23 (C4-OU3-8) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 
@@ -133,7 +133,7 @@ Head 4RA (`IH:HART:C1:4RA`), one-low, faces Track W-1 into OS Switch 3 (eastboun
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 4 (UID 36, packed IH436) | plan: README.md |
+| LCOS signal | plan: 5 (UID 37, packed IH437) | plan: README.md |
 | Port A (Stop) | plan: 24 (C4-OU4-1) | plan: README.md |
 | Port B (Approach) | plan: 25 (C4-OU4-2) | plan: README.md |
 | Port C (Clear) | plan: 26 (C4-OU4-3) | plan: README.md |
@@ -170,7 +170,7 @@ Head 4RB (`IH:HART:C1:4RB`), one-low, faces Track W-2 into OS Switch 3 (eastboun
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | plan: 5 (UID 37, packed IH437) | plan: README.md |
+| LCOS signal | plan: 6 (UID 38, packed IH438) | plan: README.md |
 | Port A (Stop) | plan: 27 (C4-OU4-4) | plan: README.md |
 | Port B (Approach) | plan: 28 (C4-OU4-5) | plan: README.md |
 | Port C (Clear) | plan: 29 (C4-OU4-6) | plan: README.md |
@@ -279,10 +279,10 @@ Head 6R Top (`IH:HART:C1:6R_Top`), two-searchlight, faces Track Brick-Plane into
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - | no row for this head in wiring.csv or README.md |
-| Port A (Stop) | - | as LCOS signal |
-| Port B (Approach) | - | as LCOS signal |
-| Port C (Clear) | - | as LCOS signal |
+| LCOS signal | plan: 7 (UID 39, packed IH439) | plan: README.md |
+| Port A (Stop) | plan: 32 (C4-OU5-1) | plan: README.md |
+| Port B (Approach) | plan: 33 (C4-OU5-2) | plan: README.md |
+| Port C (Clear) | plan: 34 (C4-OU5-3) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 
@@ -315,10 +315,10 @@ Head 6R Bottom (`IH:HART:C1:6R_Bottom`), two-searchlight, faces Track Brick-Plan
 
 | Field | Value | From |
 |---|---|---|
-| LCOS signal | - | no row for this head in wiring.csv or README.md |
-| Port A (Stop) | - | as LCOS signal |
-| Port B (Approach) | - | as LCOS signal |
-| Port C (Clear) | - | as LCOS signal |
+| LCOS signal | plan: 8 (UID 40, packed IH440) | plan: README.md |
+| Port A (Stop) | plan: 35 (C4-OU5-4) | plan: README.md |
+| Port B (Approach) | plan: 36 (C4-OU5-5) | plan: README.md |
+| Port C (Clear) | plan: 37 (C4-OU5-6) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 

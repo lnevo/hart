@@ -32,22 +32,27 @@ Source of truth for Digicon ports: the head rows of [`jmri/layouts/hart/data/wir
 
 ## Digicon heads and OU boards
 
-Pin-level source: the head rows of [`jmri/layouts/hart/data/wiring.csv`](../../jmri/layouts/hart/data/wiring.csv), one row per disc (node, LCOS signal, board, its three ports). Each disc is one 3-pin `STOP/APPROACH/CLEAR` object wired **R then Y then G** on consecutive increasing LCOS ports (Port A Stop, B Approach, C Clear). **T** = top, **B** = bottom, blank = dwarf. A mast's heads go on one DNOU8 where they fit (6 consecutive pins for a 2-head mast, three for a single head), which makes wiring easier and lets that board sit next to the mast; when they do not fit, a head or mast may span OU boards of the same node, never two nodes (owner, 2026-12-01). Every mast in the tables below is on one board (since 2026-11-29, when the owner moved 6LA, 8LB, 32R, 67, 24RB and 38LB off split boards).
+Pin-level source: the head rows of [`jmri/layouts/hart/data/wiring.csv`](../../jmri/layouts/hart/data/wiring.csv), one row per disc (node, LCOS signal, board, its three ports). Each disc is one `STOP/APPROACH/CLEAR` object (a pinned-red head `STOP/CLEAR`) wired **R then Y then G** on increasing LCOS ports (Port A Stop, B Approach, C Clear). **T** = top, **B** = bottom, blank = dwarf. A mast's heads go on one DNOU8 where they fit (6 consecutive pins for a 2-head mast, three for a single head), which makes wiring easier and lets that board sit next to the mast; when they do not fit, a head or mast may span OU boards of the same node, never two nodes (owner, 2026-12-01). Every mast in the tables below is on one board (since 2026-11-29, when the owner moved 6LA, 8LB, 32R, 67, 24RB and 38LB off split boards).
 
-New 5V **OU4** on C1 / C4 / C11 / C13 only.
+**A head has only the pins it lights** (owner, 2026-12-01): 1 when it is pinned red, 2 when JMRI shows it red and yellow only (Clear on the yellow pin), otherwise 3. This replaces ruling 12's three reserved pins per head. A table row puts `-` in the columns of the lamps a head does not have.
+
+**Every head goes in its own zone** (owner, 2026-12-01): an OU board is added only where a zone needs it, and a board is dropped only when it is left empty. On main and upper a head may go on any node of its zone (the `area` of [`lcos_nodes.csv`](../../jmri/layouts/hart/data/schematic/lcos_nodes.csv)) to balance pins before a board is added; their main and upper nodes are not kept apart. The board rule above still holds: a mast goes on one board where it fits, otherwise across OU boards of the same node, never two nodes.
+
+New 5V **OU4** on C1 / C4 / C11 / C13 only, and a new 5V **OU5** on C4 for Mast 6R (owner, 2026-12-01).
 
 The head tables follow the heads of [`masts.csv`](../../jmri/layouts/hart/data/schematic/masts.csv): 6LB, 8RA, 24L, 34R and 38LA are single heads and 40LB has two (aligned 2026-11-29; the pins a dropped bottom head held are spare). Rows marked "not placed" have no free pins on their node yet.
 
 ### C4 — Brick + Plane (radio 4, packed `4xx`)
 
-OU1 stays 12V motors Switch 1 / 3 / 5 / 13 (this box is already at the plant). Place **OU2** at Switch 5 (6LB, 6LA), **OU3** at Switch 1 (2L), **OU4** at Brick west (4RA/4RB).
+OU1 stays 12V motors Switch 1 / 3 / 5 / 13 (this box is already at the plant). Place **OU2** at Switch 5 (6LB, 6LA), **OU3** at Switch 1 (2L, 2R), **OU4** at Brick west (4RA/4RB), **OU5** at Switch 5 (6R).
 
 | Board | Rail | Assignment |
 |-------|------|------------|
 | OU1 | 12V | Switch 1, 3, 5, 13 motors |
 | OU2 | 5V | 6LB, 6LA; OU2-7 spare; **OU2-8 block-sensor cal** |
-| OU3 | 5V | 2L T+B; OU3-7/8 spare |
+| OU3 | 5V | 2L T (OU3-1/2), 2R (OU3-3, OU3-7, OU3-8), 2L B (OU3-4 to OU3-6) |
 | **OU4** | 5V **new** | 4RA, 4RB; OU4-7/8 spare |
+| **OU5** | 5V **new** | 6R T+B; OU5-7/8 spare |
 
 Only `IH432` (Mast 6LB) is programmed and in the field. Every other head is internal (`IH:HART:C1:*` staging, `IH:HART:C3:*` main and upper), so nothing unwired reaches MQTT; the others are planned when the owner wires them.
 
@@ -55,12 +60,15 @@ Only `IH432` (Mast 6LB) is programmed and in the field. Every other head is inte
 |------|------|--------|----------|--------------|-----------|
 | 6LB | | `IH432` | OU2-1 | OU2-2 | OU2-3 |
 | 6LA | | `IH433` | OU2-4 | OU2-5 | OU2-6 |
-| 2L | T | `IH434` | OU3-1 | OU3-2 | OU3-3 |
-| 2L | B | `IH435` | OU3-4 | OU3-5 | OU3-6 |
-| 4RA | | `IH436` | OU4-1 | OU4-2 | OU4-3 |
-| 4RB | | `IH437` | OU4-4 | OU4-5 | OU4-6 |
+| 2L | T | `IH434` | OU3-1 | OU3-2 | - |
+| 2R | | `IH435` | OU3-3 | OU3-7 | OU3-8 |
+| 2L | B | `IH436` | OU3-4 | OU3-5 | OU3-6 |
+| 4RA | | `IH437` | OU4-1 | OU4-2 | OU4-3 |
+| 4RB | | `IH438` | OU4-4 | OU4-5 | OU4-6 |
+| 6R | T | `IH439` | OU5-1 | OU5-2 | OU5-3 |
+| 6R | B | `IH440` | OU5-4 | OU5-5 | OU5-6 |
 
-Masts 2R and 6R are back (owner, 2026-12-01, ADR-024): Track Brick-Plane, inside the Brick Plane interlocking, is a signalled block between them that a train may stretch through. Their heads are internal and on no board yet; C4's board plan places them next. 6LA stays on OU2-4 to OU2-6 (owner, 2026-11-29); OU2-7 and OU3-7/8 are spare until then.
+Masts 2R and 6R are back (owner, 2026-12-01, ADR-024): Track Brick-Plane, inside the Brick Plane interlocking, is a signalled block between them that a train may stretch through. Their heads are internal; 2R takes OU3-3, OU3-7 and OU3-8 around 2L B, and 6R a new OU5 (owner, 2026-12-01). 2L T has red and yellow only (Clear on the yellow pin), so OU3-3 is free for 2R. 6LA stays on OU2-4 to OU2-6 (owner, 2026-11-29); OU2-7 is spare.
 
 ### C13 — Barn (radio 13)
 
@@ -143,13 +151,13 @@ Place **OU2** at Switch 39 (40LA), **OU3** at 40LB, **OU4** at the balloon (68).
 | Board | Rail | Assignment |
 |-------|------|------------|
 | OU1 | 12V | Switch 67 / 63 / 65 motors (was SW129 / SW127 / SW138); OU1-7/8 spare |
-| OU2 | 5V | 40LA T+B; OU2-7 spare; **OU2-8 block-sensor cal** |
+| OU2 | 5V | 40LA T (OU2-1, pinned red) and B; OU2-2/3 and OU2-7 spare; **OU2-8 block-sensor cal** |
 | OU3 | 5V | 40LB T+B; OU3-7/8 spare |
 | **OU4** | 5V **new** | 68, 67; OU4-7/8 spare |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
-| 40LA | T | `IH1132` | OU2-1 | OU2-2 | OU2-3 |
+| 40LA | T | `IH1132` | OU2-1 | - | - |
 | 40LA | B | `IH1133` | OU2-4 | OU2-5 | OU2-6 |
 | 40LB | T | `IH1134` | OU3-1 | OU3-2 | OU3-3 |
 | 40LB | B | `IH1135` | OU3-4 | OU3-5 | OU3-6 |

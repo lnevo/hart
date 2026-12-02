@@ -243,7 +243,7 @@ def add_local(nodes: dict[int, Node], path: Path | None = None) -> None:
 
 
 PLANNED = "planned, not connected"
-MAX_BOARDS = 4                                    # DNOU8 boards a node may carry (README: at most four)
+MAX_BOARDS = 5                                    # DNOU8 boards a node may carry (C4 has five: OU5, owner 2026-12-01)
 NOT_PLACED = "not placed: no free pins on its node yet"
 
 
@@ -271,10 +271,13 @@ def add_planned(nodes: dict[int, Node], wired: list[dict], plan=None) -> list[di
             raise InventoryError(f"{head_plan.WIRING_README.name}: {mast} {role} is planned on C{ph.node}, which "
                                  f"{NODES.name} does not list")
         n = nodes[ph.node]
+        # a head has only the pins it lights (owner, 2026-12-01): R pinned red, R and Y with Clear on yellow, or RYG
+        kind = {1: "STOP/CLEAR, pinned red", 2: "STOP/APPROACH/CLEAR, Clear on yellow"}.get(len(ph.ports),
+                                                                                         "STOP/APPROACH/CLEAR")
         for ou, lamp in zip(ph.ports, "RYG"):
             board, pin = (int(x) for x in ou.removeprefix("OU").split("-"))
             r = row(mast, role, ph.node, lamp, f"{n.id}-{ou}", ph.packed,
-                    f"{PLANNED}; LCOS Signal {ph.signal_index}; STOP/APPROACH/CLEAR; lamp {lamp}")
+                    f"{PLANNED}; LCOS Signal {ph.signal_index}; {kind}; lamp {lamp}")
             if not (1 <= board <= MAX_BOARDS and 1 <= pin <= 8):
                 raise InventoryError(f"{head_plan.WIRING_README.name}: {r['user_name']} is planned on {n.id}-{ou}, "
                                      f"which is no DNOU8 pin (OU1 to OU{MAX_BOARDS}, pins 1 to 8)")

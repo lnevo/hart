@@ -115,6 +115,14 @@ class PlanReader(unittest.TestCase):
         self.assertEqual(plan, {("Mast 2L", "T"): NS.PlanHead(4, 438, ("OU3-1", "OU3-2", "OU3-3")),
                                 ("Mast 6LA", "S"): NS.PlanHead(4, 434, ("OU2-7", "OU3-8", "OU3-7"))})
 
+    def test_a_head_has_only_the_pins_it_lights(self):
+        text = PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | - | - |")
+        self.assertEqual(NS.read_plan(text)[("Mast 2L", "T")].ports, ("OU3-1",))
+        text = PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | OU3-2 | - |")
+        self.assertEqual(NS.read_plan(text)[("Mast 2L", "T")].ports, ("OU3-1", "OU3-2"))
+        with self.assertRaisesRegex(ValueError, "after an unused one"):
+            NS.read_plan(PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | - | OU3-3 |"))
+
     def test_not_placed_rows_name_their_node_and_hold_no_pins(self):
         self.assertEqual(NS.read_unplaced(PLAN), {("Mast 6R", "T"): 4})
         self.assertNotIn(("Mast 6R", "T"), NS.read_plan(PLAN))
@@ -193,10 +201,9 @@ class Pages(unittest.TestCase):
         self.assertIn("| Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |", section)
 
     def test_readme_heads_match_masts_csv(self):
-        """Every head masts.csv gives a staging mast has a signal on its page, but for Masts 2R and 6R, restored
-        before C4's board plan places them (ADR-024 amendment of 2026-12-01)."""
-        not_on_a_board = {("node_C4.md", "Mast 2R, single head"), ("node_C4.md", "Mast 6R, head T"),
-                          ("node_C4.md", "Mast 6R, head B")}
+        """Every head masts.csv gives a staging mast has a signal on its page (C4's board plan placed Masts 2R and
+        6R, owner 2026-12-01)."""
+        not_on_a_board: set[tuple[str, str]] = set()
         unplaced = set()
         for page, text in self.pages.items():
             for section in text.split("\n### ")[1:]:
@@ -222,7 +229,7 @@ class Pages(unittest.TestCase):
 
     def test_every_node_and_the_index(self):
         self.assertIn("index.md", self.pages)
-        self.assertIn("7 masts, 9 heads: 1 wired, 5 planned, 3 not on a board yet.", self.pages["node_C4.md"])
+        self.assertIn("7 masts, 9 heads: 1 wired, 8 planned.", self.pages["node_C4.md"])
         for name in self.pages:
             if name != "index.md":
                 self.assertIn(f"]({name})", self.pages["index.md"])
