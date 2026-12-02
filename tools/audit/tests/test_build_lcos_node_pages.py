@@ -4,9 +4,14 @@ and that a rebuild gives the committed pages."""
 from __future__ import annotations
 
 import importlib.util
+import io
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/hartlib/src"))
+from hartlib.errors import FactsError  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("build_lcos_node_pages", ROOT / "tools/wiring/build_lcos_node_pages.py")
@@ -115,6 +120,20 @@ class PlanReader(unittest.TestCase):
         self.assertEqual(plan, {("Mast 2L", "T"): NS.PlanHead(4, 438, ("OU3-1", "OU3-2", "OU3-3")),
                                 ("Mast 6LA", "S"): NS.PlanHead(4, 434, ("OU2-7", "OU3-8", "OU3-7"))})
 
+    def test_a_head_has_only_the_pins_it_lights(self):
+        text = PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | - | - |")
+        self.assertEqual(NS.read_plan(text)[("Mast 2L", "T")].ports, ("OU3-1",))
+        text = PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | OU3-2 | - |")
+        self.assertEqual(NS.read_plan(text)[("Mast 2L", "T")].ports, ("OU3-1", "OU3-2"))
+        with self.assertRaisesRegex(FactsError, "after an unused one"):
+            NS.read_plan(PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | - | OU3-3 |"))
+
+    def test_main_reports_a_bad_plan_row_in_one_line(self):
+        with mock.patch.object(NS, "Data", side_effect=FactsError("README.md: a lamp after an unused one")), \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(NS.main([]), 1)
+        self.assertIn("after an unused one", err.getvalue())
+
     def test_not_placed_rows_name_their_node_and_hold_no_pins(self):
         self.assertEqual(NS.read_unplaced(PLAN), {("Mast 6R", "T"): 4})
         self.assertNotIn(("Mast 6R", "T"), NS.read_plan(PLAN))
@@ -187,23 +206,29 @@ class Pages(unittest.TestCase):
                      "| Aligned | Main | lcos_signal_logic.csv |"):
             self.assertIn(line, section)
 
+    def test_a_two_pin_head_lights_clear_on_port_b_and_a_pinned_red_head_only_stop(self):
+        two = self.section("node_C4.md", "Mast 2L, head T")
+        self.assertIn("| Clear | yellow | B (Approach) |", two)
+        self.assertNotIn("| C (Clear) |", two)
+        red = self.section("node_C11.md", "Mast 40LA, head T")
+        self.assertNotIn("| Clear |", red)
+        self.assertIn("| Stop | red | A (Stop) |", red)
+
     def test_unwired_head_shows_its_plan(self):
         section = self.section("node_C4.md", "Mast 2L, head T")
         self.assertIn("| LCOS signal | plan: 2 (UID 34, packed IH434) | plan: README.md |", section)
         self.assertIn("| Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |", section)
 
     def test_readme_heads_match_masts_csv(self):
-        """Every head masts.csv gives a staging mast has a signal on its page, but for Masts 2R and 6R, restored
-        before C4's board plan places them (ADR-024 amendment of 2026-12-01)."""
-        not_on_a_board = {("node_C4.md", "Mast 2R, single head"), ("node_C4.md", "Mast 6R, head T"),
-                          ("node_C4.md", "Mast 6R, head B")}
+        """Every head masts.csv gives a staging mast has a signal on its page (C4's board plan placed Masts 2R and
+        6R, docs/wiring/README.md)."""
         unplaced = set()
         for page, text in self.pages.items():
             for section in text.split("\n### ")[1:]:
                 head = section.split("\n", 1)[0]
                 if "| LCOS signal | - |" in section:
                     unplaced.add((page, head))
-        self.assertEqual(unplaced, not_on_a_board)
+        self.assertEqual(unplaced, set())
         self.assertNotIn("Heads with no node yet", self.pages["index.md"])
 
     def test_aspect_rows_only_what_the_head_lights_and_stop(self):
@@ -222,7 +247,7 @@ class Pages(unittest.TestCase):
 
     def test_every_node_and_the_index(self):
         self.assertIn("index.md", self.pages)
-        self.assertIn("7 masts, 9 heads: 1 wired, 5 planned, 3 not on a board yet.", self.pages["node_C4.md"])
+        self.assertIn("7 masts, 9 heads: 1 wired, 8 planned.", self.pages["node_C4.md"])
         for name in self.pages:
             if name != "index.md":
                 self.assertIn(f"]({name})", self.pages["index.md"])

@@ -238,20 +238,26 @@ class Inventory(unittest.TestCase):
         names = {r[0]: (r[4], r[7]) for r in V86["DNOU8"][1:]}
         self.assertEqual([names[f"C4-OU3-{p}"][0] for p in (4, 5, 6)], ["Head 2L B R", "Head 2L B Y", "Head 2L B G"])
         self.assertIn(WI.PLANNED, names["C4-OU3-4"][1])
-        self.assertIn("IH435", names["C4-OU3-4"][1])
+        self.assertIn("IH436", names["C4-OU3-4"][1])
 
     def test_every_planned_single_head_is_on_one_board(self):
-        # the owner moved 6LA, 8LB, 32R, 67, 24RB and 38LB off split boards (docs/wiring/README.md); 2R and 6R are gone
+        # the owner moved 6LA, 8LB, 32R, 67, 24RB and 38LB off split boards (docs/wiring/README.md)
         rows = {r[0]: r for r in V86["DNOU8"][1:]}
         for board, head in (("C4-OU2", "Head 6LA"), ("C13-OU1", "Head 8LB"), ("C12-OU3", "Head 32R"),
                             ("C11-OU4", "Head 67"), ("C2-OU2", "Head 24RB"), ("C1-OU4", "Head 38LB")):
             self.assertEqual([rows[f"{board}-{pin}"][4] for pin in (4, 5, 6)], [f"{head} {lamp}" for lamp in "RYG"], head)
-        for pin in ("C4-OU2-7", "C4-OU3-7", "C13-OU1-7", "C13-OU2-7", "C13-OU2-8", "C2-OU2-7"):
+        for pin in ("C4-OU2-7", "C13-OU1-7", "C13-OU2-7", "C13-OU2-8", "C2-OU2-7"):
             self.assertIsNone(rows[pin][4], pin)
         self.assertFalse(any(r[0].startswith("C2-OU3-") for r in V86["DNOU8"][1:] if r[4]))   # C2 needs two boards
         c13 = dict(zip(V86["Nodes"][0], next(r for r in V86["Nodes"] if r[0] == "C13")))
         self.assertEqual((c13["12V Used"], c13["12V Free"]), (6, 2))   # three motors on OU2
-        self.assertFalse(any(r[4] and r[4].startswith(("Head 2R", "Head 6R")) for r in V86["DNOU8"][1:]))
+        # C4's board plan (docs/wiring/README.md): 2R around 2L B on OU3, 6R on a new OU5; 2L T and 40LA T have only
+        # the pins they light
+        self.assertEqual([rows[f"C4-OU3-{pin}"][4] for pin in (3, 7, 8)], [f"Head 2R {lamp}" for lamp in "RYG"])
+        self.assertEqual([rows[f"C4-OU5-{pin}"][4] for pin in range(1, 7)],
+                         [f"Head 6R {role} {lamp}" for role in "TB" for lamp in "RYG"])
+        self.assertEqual([rows[f"C4-OU3-{pin}"][4] for pin in (1, 2)], ["Head 2L T R", "Head 2L T Y"])
+        self.assertEqual([rows[f"C11-OU2-{pin}"][4] for pin in (1, 2, 3)], ["Head 40LA T R", None, None])
 
     def test_add_planned_skips_a_wired_head_and_lists_a_not_placed_one(self):
         nodes = WI.gather([], WI.read_node_rows())
@@ -274,12 +280,12 @@ class Inventory(unittest.TestCase):
             WI.add_planned(nodes, [], plan)
 
     def test_a_planned_head_on_no_real_pin_stops(self):
-        for ports in (("OU5-1", "OU5-2", "OU5-3"), ("OU4-7", "OU4-8", "OU4-9")):
+        for ports in (("OU6-1", "OU6-2", "OU6-3"), ("OU4-7", "OU4-8", "OU4-9")):
             nodes = WI.gather([], WI.read_node_rows())
             plan = ({("Mast 6LA", "S"): WI.head_plan.PlanHead(4, 434, ports)}, {})
             with self.subTest(ports=ports), self.assertRaisesRegex(WI.InventoryError, "which is no DNOU8 pin"):
                 WI.add_planned(nodes, [], plan)
-            self.assertNotIn(5, nodes[4].ou)
+            self.assertNotIn(6, nodes[4].ou)
 
     def test_a_head_across_two_boards_is_on_both(self):
         row = dict(next(x for x in MAP if x["layer"] == "head" and x["node"] == "4"),

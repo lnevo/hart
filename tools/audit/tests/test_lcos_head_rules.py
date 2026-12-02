@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -530,9 +531,31 @@ class RepoHeads(unittest.TestCase):
 
     def test_2l_t_and_40la_t(self):
         two, forty = head(self.doc, "Mast 2L T"), head(self.doc, "Mast 40LA T")
-        self.assertEqual((two["signal"]["map"]["Clear"]["lamp"], two["signal"]["free_pins"]), ("yellow", ["C4-OU3-3"]))
+        self.assertEqual((two["signal"]["map"]["Clear"]["lamp"], two["signal"]["free_pins"]), ("yellow", []))
+        self.assertEqual(two["signal"]["map"]["Clear"]["pin"], "C4-OU3-2")
         self.assertTrue(forty["signal"]["pinned_red"])
-        self.assertEqual(forty["signal"]["free_pins"], ["C11-OU2-2", "C11-OU2-3"])
+        self.assertEqual((forty["signal"]["map"]["Clear"]["pin"], forty["signal"]["free_pins"]), ("C11-OU2-1", []))
+
+    def test_each_placed_head_has_only_the_pins_it_lights(self):
+        """docs/wiring/README.md: 1 pin pinned red, 2 red and yellow, otherwise 3; none reserved. Every head has a node
+        and a pin for each lamp it wires."""
+        for h in self.doc["heads"]:
+            if h["level"] == 1:
+                with self.subTest(head=h["id"]):
+                    self.assertTrue(h["ports"], "no pins")
+                    self.assertEqual(len([p for p in "ABC" if p in h["ports"]]), len(h["signal"]["wire"]))
+                    self.assertEqual(h["signal"]["free_pins"], [])
+                    self.assertTrue(all(a["pin"] for a in h["signal"]["map"].values()))
+
+    def test_c4_board_plan(self):
+        """2R on OU3-3, OU3-7 and OU3-8 around 2L B; 6R on the new OU5; signals in board order (docs/wiring/README.md)."""
+        def pins(head_id: str) -> tuple[int, list[str]]:
+            p = head(self.doc, head_id)["ports"]
+            return p["signal"], [p[x]["pin"] for x in "ABC" if x in p]
+        self.assertEqual(pins("Mast 2R S"), (3, ["C4-OU3-3", "C4-OU3-7", "C4-OU3-8"]))
+        self.assertEqual(pins("Mast 6R T"), (7, ["C4-OU5-1", "C4-OU5-2", "C4-OU5-3"]))
+        self.assertEqual(pins("Mast 6R B"), (8, ["C4-OU5-4", "C4-OU5-5", "C4-OU5-6"]))
+        self.assertEqual(pins("Mast 6LB S"), (0, ["C4-OU2-1", "C4-OU2-2", "C4-OU2-3"]))
 
     def test_red_only_and_red_yellow_counts(self):
         self.assertEqual(self.heads(["red"], 1), ["Mast 40LA T"])
@@ -564,15 +587,17 @@ class UnplacedStagingHeads(unittest.TestCase):
     def test_a_staging_head_with_no_node_fails(self):
         self.assertEqual(RULES.check(self.doc("Mast 8RA S")), ["Mast 8RA S: a staging head with no LCOS node"])
 
-    def test_the_restored_heads_are_exempt_until_placed(self):
-        self.assertEqual(RULES.NOT_ON_A_BOARD_YET, {"Mast 2R S", "Mast 6R T", "Mast 6R B"})
-        for head in RULES.NOT_ON_A_BOARD_YET:
-            self.assertEqual(RULES.check(self.doc(head)), [])
+    def test_every_staging_head_has_a_node(self):
+        """C4's board plan placed Masts 2R and 6R (docs/wiring/README.md), so no staging head is exempt."""
+        self.assertEqual(RULES.NOT_ON_A_BOARD_YET, frozenset())
+        self.assertEqual(RULES.check(self.doc("Mast 2R S")), ["Mast 2R S: a staging head with no LCOS node"])
 
-    def test_an_exempt_head_that_has_a_node_must_leave_the_set(self):
-        doc = self.doc("Mast 2R S")
-        doc["heads"][0]["node"] = "C4"
-        self.assertEqual(RULES.check(doc), ["Mast 2R S: has a node, remove it from NOT_ON_A_BOARD_YET"])
+    def test_an_exempt_head_is_let_off_and_must_leave_the_set_once_placed(self):
+        with mock.patch.object(RULES, "NOT_ON_A_BOARD_YET", frozenset({"Mast 2R S"})):
+            self.assertEqual(RULES.check(self.doc("Mast 2R S")), [])
+            doc = self.doc("Mast 2R S")
+            doc["heads"][0]["node"] = "C4"
+            self.assertEqual(RULES.check(doc), ["Mast 2R S: has a node, remove it from NOT_ON_A_BOARD_YET"])
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")

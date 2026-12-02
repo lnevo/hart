@@ -55,10 +55,11 @@ LEGEND = [
     "Ports: flat index for Signal Manager Port A/B/C pickers.",
     "  OU1 pins 1–8 → ports 0–7",
     "  OU2 pins 1–8 → ports 8–15",
-    "  OU3 → 16–23, OU4 → 24–31",
+    "  OU3 → 16–23, OU4 → 24–31, OU5 → 32–39",
     "  Formula: port = (OU - 1) * 8 + (pin - 1)",
     "  Aspect map: Port A = STOP (R), Port B = APPROACH (Y), Port C = CLEAR (G). Field wiring is "
-    "Stop, Approach, Clear on consecutive increasing ports (R then Y then G).",
+    "Stop, Approach, Clear on increasing ports (R then Y then G); a head has only the pins it lights (1 to 3), "
+    "so they need not be consecutive.",
     "  Turnout polarity: Main = Normal (closed); Diverged = Reverse (thrown). "
     "Intermediates 2035/2036 have no plant turnout (—).",
     "  Signal Manager: a head starts at CLEAR and each check applies on top; the most restrictive "

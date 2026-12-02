@@ -97,6 +97,14 @@ class HandFilesByMastId(unittest.TestCase):
         self.assertEqual(set(PLAN.load_keyed(PLAN.NOTES, names)), heads)
 
 
+class Legend(unittest.TestCase):
+    def test_legend_follows_the_pin_rule_and_covers_ou5(self) -> None:
+        text = "\n".join(PLAN.LEGEND)
+        self.assertIn("OU5 → 32–39", text)
+        self.assertIn("they need not be consecutive", text)
+        self.assertNotIn("consecutive increasing", text)
+
+
 class PlanErrors(unittest.TestCase):
     def test_a_malformed_port_id_raises_the_plan_error(self) -> None:
         with self.assertRaisesRegex(PLAN.SignalPlanError, "bad port_id nonsense"):
