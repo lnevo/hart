@@ -95,7 +95,7 @@ def routes(snap: Mapping[str, Any], digicon: Iterable[str] | None = None) -> dic
 
 def mast_pins(snap: Mapping[str, Any], mast: str, mtype: str, heads: int,
               by_source: Mapping[str, Sequence[tuple[str, str | None]]]) -> tuple[int, ...]:
-    """The pins of each head of `mast` ("Mast 120RB"), top first: from its routes in `by_source` (routes()); FULL
+    """The pins of each head of `mast` (its user name), top first: from its routes in `by_source` (routes()); FULL
     for every head of a mast the snapshot does not list yet (no twin run since it was added)."""
     if mast not in set(snap["masts"]) or mtype not in APPEARANCE:
         return (FULL,) * heads

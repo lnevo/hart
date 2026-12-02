@@ -190,7 +190,7 @@ www/scripts/make_share_cards.py,CARDS,33,keep,"shared in code, so already one so
 www/scripts/provenance.py,_BLOCKS,11,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 www/scripts/provenance.py,_SCHEMA,4,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 www/scripts/repo_guide_page.py,FOLDERS,10,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
-www/scripts/repo_guide_page.py,HARTLIB_OTHER,32,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4); 33 for waybills and sml_qa, hartlib modules the page must describe; 32 with waybills archived (data review R4b)"
+www/scripts/repo_guide_page.py,HARTLIB_OTHER,33,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4); 33 for waybills and sml_qa, hartlib modules the page must describe; 32 with waybills archived (data review R4b); 33 for head_lamps, a hartlib module the page must describe"
 www/scripts/repo_guide_page.py,LAYOUT_TREE,8,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 www/scripts/repo_guide_page.py,SUBMODULES,6,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 www/scripts/tables_page.py,GROUPS,23,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
