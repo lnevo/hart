@@ -1170,8 +1170,9 @@ inputs = [
 # The site build (prepare_github_pages.py) reads: the site tree; the sources www/scripts/published-files.json names,
 # as their folder and suffix; the files the site's data names outside www/ that it copies in (the operator logos,
 # the rolling stock photos: portal_photos._vendor_logo and portal_common.MIRROR_PREFIXES); and what the seven steps whose pages and data it builds read (tables-browser,
-# repo-guide, jmri-additions, pipeline-map, layout-index, layout-index-cats, wiring-json: their inputs and quiet_inputs, in that order).
-# tools/audit/tests/test_manifest_scans.py
+# repo-guide, jmri-additions, pipeline-map, layout-index, layout-index-cats, wiring-json: their inputs and quiet_inputs, in that order);
+# then what the LCOS mast sheets view reads that no such step declares (site_views: tools/wiring/lcos_head_rules.py
+# reads masts.csv and the SML snapshot sml_resolved.json). tools/audit/tests/test_manifest_scans.py
 # keeps this list equal to those.
 quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.pdf",
                 "docs/benchwork/helix/stl/*.3mf", "docs/benchwork/helix/stl/*.stl",
@@ -1209,4 +1210,5 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "cats/panels/HART_CTC.xml",
                 "cats/scripts/render_cats_panel.py", "tools/wiring/write_inventory.py",
                 "jmri/layouts/hart/data/schematic/lcos_nodes.csv", "jmri/layouts/hart/data/wiring.csv",
-                "jmri/layouts/hart/output/signal_head_plan.csv", "docs/wiring/README.md"]
+                "jmri/layouts/hart/output/signal_head_plan.csv", "docs/wiring/README.md",
+                "jmri/layouts/hart/data/schematic/masts.csv", "jmri/layouts/hart/data/schematic/sml_resolved.json"]
