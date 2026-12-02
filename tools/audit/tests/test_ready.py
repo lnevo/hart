@@ -592,7 +592,8 @@ class MakefileValues(unittest.TestCase):
     """The ready target passes MSG, BODY and the rest through one recipe line, newlines included."""
 
     def test_unescape(self) -> None:
-        self.assertEqual(R.unescape(r"a\nb \\n c\\\\ d\'"), "a\nb \\n c\\\\ d'")
+        self.assertEqual(R.unescape(r"a\nb \\n c\\\\ d\'"), "a\nb \\n c\\\\ d\\'")
+        self.assertEqual(R.unescape(r"C:\temp\ end\\"), r"C:\temp\ end" + "\\")
         self.assertEqual(R.unescape("plain text"), "plain text")
 
     def test_make_passes_a_multi_line_msg_and_body(self) -> None:

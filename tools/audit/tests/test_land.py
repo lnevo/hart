@@ -644,6 +644,19 @@ class Runner(unittest.TestCase):
         self.assertEqual((slept, calls), (list(LAND.GH_RETRY_DELAYS), 4))
         self.assertLessEqual(sum(LAND.GH_RETRY_DELAYS), 120)
 
+    def test_writes_are_never_tried_again(self) -> None:
+        reset = "read tcp 10.0.0.2:5000->140.82.113.5:443: read: connection reset by peer"
+        for args in (["pr", "merge", "9", "--merge"], ["pr", "ready", "9"], ["api", "-X", "PATCH", "repos/o/r"],
+                     ["api", "--method=POST", "x"], ["api", "repos/o/r/issues", "-f", "title=t"]):
+            got, slept, calls = self.gh_runs([(1, reset)], args)
+            self.assertEqual((str(got), slept, calls), (f"gh {' '.join(args[:2])} failed (exit 1): {reset}", [], 1))
+        self.assertTrue(LAND.reads_only(["api", "repos/o/r/commits/main"]))
+
+    def test_a_network_phrase_above_the_last_line_is_no_network_error(self) -> None:
+        got, slept, calls = self.gh_runs([(1, "log: connection refused by the test server\nX 1 check failed")],
+                                         ["pr", "view", "9"])
+        self.assertEqual((slept, calls), ([], 1))
+
     def test_answers_are_never_tried_again(self) -> None:
         for err in ("HTTP 404: Not Found (https://api.github.com/repos/o/r/pulls/9)",
                     "HTTP 422: Validation Failed", "Pull request is not mergeable: the merge commit cannot be cleanly "

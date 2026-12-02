@@ -606,7 +606,7 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str) -> tuple[str,
 def unescape(text: str) -> str:
     """A value as typed, from the Makefile's --escaped form. A recipe line holds no newline, so the ready target
     writes each backslash as two backslashes and each newline as a backslash and n."""
-    return re.sub(r"\\(.)", lambda m: "\n" if m.group(1) == "n" else m.group(1), text, flags=re.S)
+    return re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", text)
 
 
 def main(argv: list[str] | None = None) -> int:

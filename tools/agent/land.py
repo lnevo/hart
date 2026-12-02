@@ -136,9 +136,19 @@ def where(root: Path) -> Path:
     return root if root.is_dir() or MAIN_CHECKOUT is None else MAIN_CHECKOUT
 
 
+def reads_only(args: list[str]) -> bool:
+    """True for a gh call that changes nothing on GitHub: pr or run view and list, and api without a method. A
+    write (pr merge, pr ready) may have landed before its answer was lost, so it is never tried again."""
+    if args[:1] == ["api"]:
+        return not any(a in ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
+                       or a.startswith(("-X", "--method=")) for a in args[1:])
+    return args[:1] in (["pr"], ["run"]) and args[1:2] in (["view"], ["list"])
+
+
 def run_gh(args: list[str], sleep: Sleep = time.sleep) -> str:
-    """gh's stdout; LandError naming the call when it fails. No prompts. A call that failed on a network error
-    (GH_NETWORK_ERROR) is tried again after each of GH_RETRY_DELAYS; any other failure ends it at once."""
+    """gh's stdout; LandError naming the call when it fails. No prompts. A read (reads_only) whose last stderr line
+    is a network error (GH_NETWORK_ERROR) is tried again after each of GH_RETRY_DELAYS; any other failure ends it
+    at once."""
     call = f"gh {' '.join(args[:2])}"
     for attempt in range(len(GH_RETRY_DELAYS) + 1):
         try:
@@ -151,7 +161,7 @@ def run_gh(args: list[str], sleep: Sleep = time.sleep) -> str:
         if done.returncode == 0:
             return done.stdout
         tail = (done.stderr.strip().splitlines() or ["no message"])[-1]
-        if attempt == len(GH_RETRY_DELAYS) or not GH_NETWORK_ERROR.search(done.stderr):
+        if attempt == len(GH_RETRY_DELAYS) or not reads_only(args) or not GH_NETWORK_ERROR.search(tail):
             raise LandError(f"{call} failed (exit {done.returncode}): {tail}")
         delay = GH_RETRY_DELAYS[attempt]
         print(f"{call}: network error ({tail}); try {attempt + 2} of {len(GH_RETRY_DELAYS) + 1} in {delay:g} s",
