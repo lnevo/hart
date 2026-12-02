@@ -314,68 +314,74 @@
       // The lamp a head lights at an LCOS aspect under its mapping (ruling 12), as the aspect of that lamp.
       function shows(h, a) { var m = h.signal && h.signal.map[a]; return m ? COLOR[m.lamp] : a; }
       var COLOR_OF = { Clear: "green", Approach: "yellow", Stop: "red" };
-      // The whole mast: one column per route and condition, a lamp per head.
+      // The whole mast, JMRI's side: one column per route and condition, a lamp per head, then the Stop column.
+      // `row` and `cd` stay on each column so the LCOS side can mirror it.
       function allCols(m, which) {
+        if (which === "lcos") return mirrorCols(m);
         var cols = [], roles = m.heads.map(function (id) { return HEAD[id].role; });
         m.all.forEach(function (row) {
           CONDS.forEach(function (cd) {
-            var open = roles.map(function (ro, i) { return which === "lcos" && HEAD[m.heads[i]].lcos.no_route; });
-            var lamps = roles.map(function (ro) { var x = row[which === "jmri" ? "lamps" : "lcos"][ro]; return x && x[cd[0]]; });
-            if (lamps.some(function (l, i) { return !l && !open[i]; }) || open.every(Boolean)) return;
-            if (which === "lcos" && lamps.every(function (l, i) { return l === "Stop" || open[i]; })) return;
+            var lamps = roles.map(function (ro) { var x = row.lamps[ro]; return x && x[cd[0]]; });
+            if (lamps.some(function (l) { return !l; })) return;
             var hs = m.heads.map(function (id) { return HEAD[id]; });
             var t = {}, b = {};
             hs.forEach(function (h) {
-              var r = h.routes.filter(function (x) { return x.dest === row.dest && (which === "lcos" ? x.kept : x.lit); })[0];
+              var r = h.routes.filter(function (x) { return x.dest === row.dest && x.lit; })[0];
               if (!r) return;
               var need = needMap(r.turnouts);
-              if (which === "jmri") {
-                Object.keys(need).forEach(function (k) { t[k] = need[k]; });
-                sensors(r.stop_blocks).forEach(function (s) { b[s] = "-"; });
-                return;
-              }
-              h.lcos.turnouts.forEach(function (x) { t[x.name] = need[x.name] || x.clear; });
-              var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach;
-              h.lcos.blocks.forEach(function (x) {
-                if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";
-                else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = cd[0] === "next_stop" ? "X" : "-";
-              });
+              Object.keys(need).forEach(function (k) { t[k] = need[k]; });
+              sensors(r.stop_blocks).forEach(function (s) { b[s] = "-"; });
             });
-            if (which === "lcos" && cd[0] === "next_stop" && lamps.join() === roles.map(function (ro) { return row.lcos[ro].next_clear; }).join() && !Object.keys(b).some(function (k) { return b[k] === "X"; })) return;
-            var asp = open.some(Boolean)
-              ? roles.map(function (ro, i) { return open[i] ? "" : "Head " + ro + " " + lamps[i]; }).filter(Boolean).join(", ")
-              : mastAspect(m.type, lamps);
-            var col = { asp: asp, lamps: lamps, route: "to " + row.dest, t: t, b: b };
-            if (which === "jmri") {
-              col.n = cd[2];
-              var lost = hs.filter(function (h) { return h.routes.some(function (x) { return x.dest === row.dest && x.dropped; }); });
-              if (lost.length) col.cant = "LCOS can't give head " + lost.map(function (h) { return h.role; }).join(" or ") + " this route";
-            }
+            var col = { asp: mastAspect(m.type, lamps), lamps: lamps, route: "to " + row.dest, t: t, b: b, n: cd[2], row: row, cd: cd };
+            var lost = hs.filter(function (h) { return h.routes.some(function (x) { return x.dest === row.dest && x.dropped; }); });
+            if (lost.length) col.cant = "LCOS can't give head " + lost.map(function (h) { return h.role; }).join(" or ") + " this route";
             cols.push(col);
           });
         });
         cols = cols.map(function (c, i) { return [c, i]; }).sort(function (a, b) {
           return aspectRank(a[0].asp) - aspectRank(b[0].asp) || a[1] - b[1];
         }).map(function (p) { return p[0]; });
-        if (which === "jmri") {
-          var lit = [];
-          m.heads.forEach(function (id) { HEAD[id].routes.forEach(function (r) { if (r.lit) lit.push(r); }); });
-          cols.push({ asp: "Stop", lamps: roles.map(function () { return "Stop"; }), other: jmriStop(lit) });
-          return cols;
-        }
-        var last = [];
-        m.heads.forEach(function (id) {
-          var h = HEAD[id];
-          if (h.lcos.no_route) {
-            var c = noRoute(h, m.heads.map(function (o) { return o === id || HEAD[o].signal.pinned_red ? "Stop" : null; }));
-            c.asp = "Head " + h.role + " " + c.asp;
-            last.push(c);
-            return;
-          }
-          cols = cols.concat(condCols(h, function (a) { return m.heads.map(function (o) { return o === id ? shows(h, a) : HEAD[o].signal.pinned_red ? "Stop" : null; }); },
-            "").map(function (c) { c.asp = (m.heads.length === 2 ? "Head " + h.role + " " : "") + c.asp; return c; }));
+        var lit = [];
+        m.heads.forEach(function (id) { HEAD[id].routes.forEach(function (r) { if (r.lit) lit.push(r); }); });
+        cols.push({ asp: "Stop", lamps: roles.map(function () { return "Stop"; }), other: jmriStop(lit) });
+        return cols;
+      }
+      // The whole mast, LCOS's side: JMRI's columns in JMRI's order, each headed by the aspect both heads give together
+      // on that route and condition, then a Stop column. A pinned-red head shows Stop; a note under the matrix names it.
+      function mirrorCols(m) {
+        var hs = m.heads.map(function (id) { return HEAD[id]; }), cols = [], checkedT = [], checkedB = [];
+        hs.forEach(function (h) {
+          h.lcos.turnouts.forEach(function (x) { if (checkedT.indexOf(x.name) < 0) checkedT.push(x.name); });
+          h.lcos.blocks.forEach(function (x) { if (checkedB.indexOf(x.sensor) < 0) checkedB.push(x.sensor); });
         });
-        return cols.concat(last);
+        allCols(m, "jmri").forEach(function (j) {
+          if (j.other) return;
+          var row = j.row, key = j.cd[0], t = {}, b = {}, lamps = [], lost = [];
+          hs.forEach(function (h) {
+            var out = h.lcos.no_route ? null : (row.lcos[h.role] || {})[key];
+            lamps.push(out ? shows(h, out) : "Stop");
+            var r = h.routes.filter(function (x) { return x.dest === row.dest && x.lit; })[0];
+            if (!r) return;
+            var need = needMap(r.turnouts);
+            checkedT.forEach(function (k) { if (need[k]) t[k] = need[k]; });
+            if (r.dropped) { lost.push(h.role); Object.keys(need).forEach(function (k) { t[k] = need[k]; }); return; }
+            if (!r.kept) return;
+            var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach;
+            h.lcos.blocks.forEach(function (x) {
+              if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";
+              else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = key === "next_stop" ? "X" : "-";
+            });
+          });
+          // A checked turnout the route does not name stays in the clear position of the head that checks it.
+          hs.forEach(function (h) { h.lcos.turnouts.forEach(function (x) { if (!(x.name in t)) t[x.name] = x.clear; }); });
+          var col = { asp: mastAspect(m.type, lamps), lamps: lamps, route: j.route, t: t, b: b };
+          if (lost.length) col.cant = "JMRI: " + j.asp + "; LCOS can't give head " + lost.join(" or ") + " this route";
+          cols.push(col);
+        });
+        var stop = !checkedT.length && !checkedB.length ? "Always: nothing is checked"
+          : (checkedB.length ? "A block marked - on the lined route occupied" : "") + (checkedT.length ? (checkedB.length ? "; or " : "") + checkedT.join(", ") + " not lined for a route above" : "");
+        cols.push({ asp: "Stop", lamps: hs.map(function () { return "Stop"; }), other: stop });
+        return cols;
       }
       function aspectRank(a) { return a === "Clear" ? 0 : a === "Approach" ? 1 : a === "Stop" ? 9 : a === "Diverging Clear" ? 2 : a === "Diverging Approach" ? 3 : 5; }
 
@@ -514,6 +520,11 @@
         return '<div class="lcs-tree"><h3>Routes</h3><p class="note">From the mast through the turnouts each route needs, to the signal or bumper it reaches. A solid plate is a turnout this head checks; an outline one it does not. Each route ends in the lamp LCOS shows with the line clear.</p>' + out + "</div>";
       }
 
+      // A head no route lights has no column in the whole-mast matrix: one line under it.
+      function pinNote(hs) {
+        var p = hs.filter(function (x) { return x.lcos.no_route; });
+        return p.length ? '<p class="note">' + p.map(function (x) { return "Head " + esc(x.role) + " is pinned red (ruling 12)."; }).join(" ") + "</p>" : "";
+      }
       function sheetHtml(m, view) {
         var all = view === "All" && m.heads.length === 2;
         var hs = m.heads.map(function (id) { return HEAD[id]; });
@@ -560,7 +571,7 @@
           '<div class="lcs-col"><h3>Blocks</h3>' + blk + "</div>" +
           '<div class="lcs-col"><h3>Turnouts</h3>' + tur + "</div></div>" +
           treesHtml(all ? hs : [h]) +
-          '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together, as the mast looks." : "This head on its own, as set above.") + "</p>" + matrix("mL", lc) + "</div>" +
+          '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together, as the mast looks." : "This head on its own, as set above.") + "</p>" + matrix("mL", lc) + (all ? pinNote(hs) : "") + "</div>" +
           '<div><h3>JMRI signal mast logic</h3><p class="note">The lamp JMRI gives ' + (all ? "the mast" : "this head") + ", per route, with the next signal clear or at Stop.</p>" + matrix("mJ", jm) + "</div></div>" +
           '<div class="lcs-diff"><b>Where they disagree</b>' + cmpHtml(all ? hs : [h]) + (diff.length ? "<ul>" + diff.map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") + "</ul>" : "<p>No difference found.</p>") + "</div>";
       }
