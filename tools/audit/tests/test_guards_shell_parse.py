@@ -165,6 +165,36 @@ class SimpleCommands(unittest.TestCase):
         self.assertEqual(loops("done; for p in a; do x; done")[-1], ("x", ()))
 
 
+class HiddenProgramsAndStdin(unittest.TestCase):
+    """zsh's precommand modifiers, arch, trap actions, `=git`, herestrings and operands."""
+
+    def test_zsh_modifiers_arch_and_trap_actions_are_unwrapped(self) -> None:
+        for line in ("noglob git push", "nocorrect git push", "- git push", "arch -arm64 git push",
+                     "arch -arch x86_64 -e A=1 git push", "trap 'git push' EXIT", "noglob - nocorrect git push"):
+            with self.subTest(line=line):
+                self.assertIn(("git", "push"), [c.words[:2] for c in shell_parse.simple_commands(line)])
+
+    def test_a_herestring_starts_no_heredoc(self) -> None:
+        self.assertEqual(programs("grep x <<< 'a b'; ls"), [("grep", "x", "<<<", "a b"), ("ls",)])
+        self.assertIn(("git", "push"), programs("bash <<< 'git push'"))
+        self.assertIn(("git", "push"), programs("echo $(cat <<< x; git push)"))
+        self.assertEqual(shell_parse.operands(["-r", "x", "<<<", "a", "2>", "f"]), (["-r", "x"], ["a"], False))
+        self.assertEqual(shell_parse.operands(["<", "f"]), ([], [], True))
+
+    def test_zsh_equals_expansion_names_the_program(self) -> None:
+        self.assertEqual(shell_parse.base("=git"), "git")       # zsh runs =git as the path of git
+        self.assertEqual(shell_parse.base("/usr/bin/git"), "git")
+        self.assertEqual(shell_parse.base("a=b"), "a=b")
+
+    def test_piped_or_redirected_shell_input_is_marked_unseen(self) -> None:
+        unseen = {c.words[0]: c.input_unseen for c in shell_parse.simple_commands("echo x | bash") if c.words}
+        self.assertEqual(unseen, {"echo": False, "bash": True})
+        self.assertTrue(shell_parse.simple_commands("bash < f")[0].input_unseen)
+        self.assertFalse(shell_parse.simple_commands("bash tools/check.sh")[0].input_unseen)
+        self.assertEqual(shell_parse.simple_commands("command -v git")[0].words, ("command", "-v", "git"))
+        self.assertEqual(shell_parse.simple_commands("bash --version"), [])
+
+
 class SubagentGuardThroughTheParser(unittest.TestCase):
     """Forms the shared parser added to the subagent guard."""
 
