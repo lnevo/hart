@@ -11,6 +11,9 @@
 
 The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
 origin/main is fetched at most every FETCH_EVERY; a failed fetch builds from the last one.
+The data code runs from origin/main too, like the pages: tools/status and tools/agent at origin/main's commit are
+extracted to CODE_CACHE/<sha> and this script runs again from there (HART_REPO names this checkout for git), so the
+pages and the data that feeds them are never from two commits; cron's main checkout is not pulled (2026-12-02).
 
 Usage: python3 tools/status/build.py OUT [--from-checkout] [--no-sample]
 """
@@ -28,9 +31,10 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "tools" / "status"))
-sys.path.insert(0, str(REPO / "tools" / "agent"))
+CODE = Path(__file__).resolve().parents[2]
+REPO = Path(os.environ.get("HART_REPO") or CODE)
+sys.path.insert(0, str(CODE / "tools" / "status"))
+sys.path.insert(0, str(CODE / "tools" / "agent"))
 import history  # noqa: E402
 import layout  # noqa: E402
 import report_cards_page  # noqa: E402
@@ -41,6 +45,9 @@ FETCH_EVERY = 10 * 60
 SITE = "tools/status/site"
 SHELF = "tools/status/shelf.json"
 SCORES = "docs/report-cards/scores.json"
+CODE_PATHS = ("tools/status", "tools/agent")
+CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
+CODE_KEPT = 3
 
 
 def git(*args: str, binary: bool = False) -> Any:
@@ -50,10 +57,10 @@ def git(*args: str, binary: bool = False) -> Any:
 
 def fetch_if_due() -> None:
     """Fetch origin/main when the last fetch is older than FETCH_EVERY; a failure keeps the last one."""
-    head = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "FETCH_HEAD"
-    if head.exists() and time.time() - head.stat().st_mtime < FETCH_EVERY:
-        return
     try:
+        head = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "FETCH_HEAD"
+        if head.exists() and time.time() - head.stat().st_mtime < FETCH_EVERY:
+            return
         git("fetch", "--quiet", "origin", "main")
     except subprocess.SubprocessError as e:
         print(f"status build: fetch failed, building from the last fetch: {e}", file=sys.stderr)
@@ -120,12 +127,47 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     return warnings
 
 
+def main_code() -> Optional[Path]:
+    """origin/main's build.py, extracted once per commit into CODE_CACHE (the last CODE_KEPT kept); None when git fails."""
+    try:
+        sha = git("rev-parse", "origin/main").strip()
+        dest = CODE_CACHE / sha
+        if not dest.is_dir():
+            tar = git("archive", "--format=tar", sha, *CODE_PATHS, binary=True)
+            tmp = CODE_CACHE / f".{sha}.{os.getpid()}"
+            with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+                t.extractall(tmp, filter="data")
+            try:
+                os.rename(tmp, dest)
+            except OSError:                 # another build got there first
+                shutil.rmtree(tmp, ignore_errors=True)
+            old = sorted((p for p in CODE_CACHE.iterdir() if p.is_dir() and not p.name.startswith(".")), key=lambda p: p.stat().st_mtime)
+            for p in old[:-CODE_KEPT]:
+                shutil.rmtree(p, ignore_errors=True)
+        return dest / "tools" / "status" / "build.py"
+    except (subprocess.SubprocessError, OSError, tarfile.TarError) as e:
+        print(f"status build: origin/main's code not extracted, building with this checkout's: {e}", file=sys.stderr)
+        return None
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Build the status portal (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("out", type=Path)
     ap.add_argument("--from-checkout", action="store_true", help="pages and shelf from this checkout, not origin/main")
     ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
+    ap.add_argument("--this-code", action="store_true", help="run this copy's code, not origin/main's (set by the re-run)")
     args = ap.parse_args(argv)
+    if not (args.from_checkout or args.this_code):
+        fetch_if_due()
+        code = main_code()
+        if code and code.resolve() != Path(__file__).resolve():
+            env = {**os.environ, "HART_REPO": str(REPO)}
+            rc = subprocess.run([sys.executable, str(code), str(args.out.resolve()), "--this-code"] +
+                                (["--no-sample"] if args.no_sample else []), env=env).returncode
+            if rc == 0:
+                return 0
+            print(f"status build: origin/main's code exited {rc}; building with this checkout's, without a sample", file=sys.stderr)
+            args.no_sample = True           # the failed run may have logged this minute's sample already
     for w in build(args.out, args.from_checkout, not args.no_sample):
         print(f"status build: {w}", file=sys.stderr)
     return 0

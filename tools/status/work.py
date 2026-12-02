@@ -25,8 +25,9 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "tools" / "agent"))
+CODE = Path(__file__).resolve().parents[2]
+REPO = Path(os.environ.get("HART_REPO") or CODE)   # the checkout git runs in; build.py sets it when it runs origin/main's code
+sys.path.insert(0, str(CODE / "tools" / "agent"))
 import events  # noqa: E402
 
 SCHEMA = 1
@@ -243,17 +244,39 @@ def pid_status_from_events(pages: dict[str, str], pid: str) -> bool:
     return not wiki_status(pages.get(pid, ""))[1]
 
 
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
 def eta_at(eta: str, given: str) -> str:
-    """An ETA "HH:MM" (or "HHMM") as a local ISO time: the first such time no more than an hour before `given`, the
-    note's own time. An ETA of 00:15 noted at 22:44 is tomorrow's 00:15, not this morning's; '' when it is no time."""
-    m = re.fullmatch(r"(\d{1,2}):?(\d{2})", str(eta or "").strip())
-    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+    """An ETA as a local ISO time, read at `given`, the time of the note that gave it; '' when it is no time.
+      "HH:MM" or "HHMM"         the first such time no more than an hour before `given`: 00:15 noted at 22:44 is tomorrow
+      "Thu 14:00"               the first such weekday (three letters or the full name, any case) and time no more than an
+                                hour before `given`, at most a week on
+      "2026-12-03 14:00"        that day and time (also with a T), for any ETA further off
+    Days are counted on the local clock, and the offset is the one in force on the ETA's day (a DST change between)."""
+    text = str(eta or "").strip()
+    base = datetime.fromisoformat(given).astimezone().replace(tzinfo=None)   # the local wall clock
+    d = re.fullmatch(r"(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):?(\d{2})", text)
+    if d:
+        try:
+            return datetime.fromisoformat(f"{d.group(1)}T{int(d.group(2)):02d}:{d.group(3)}").astimezone().isoformat(timespec="seconds")
+        except ValueError:
+            return ""
+    m = re.fullmatch(r"(?:([A-Za-z]+)\s+)?(\d{1,2}):?(\d{2})", text)
+    if not m or int(m.group(2)) > 23 or int(m.group(3)) > 59:
         return ""
-    base = datetime.fromisoformat(given)
-    t = base.replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
-    if t < base - timedelta(hours=1):
+    t = base.replace(hour=int(m.group(2)), minute=int(m.group(3)), second=0, microsecond=0)
+    if m.group(1):
+        word = m.group(1).lower()
+        day = next((i for i, name in enumerate(WEEKDAYS) if word in (name, name[:3])), None)
+        if day is None:
+            return ""
+        t += timedelta(days=(day - t.weekday()) % 7)
+        if t < base - timedelta(hours=1):
+            t += timedelta(days=7)
+    elif t < base - timedelta(hours=1):
         t += timedelta(days=1)
-    return t.isoformat(timespec="seconds")
+    return t.astimezone().isoformat(timespec="seconds")
 
 
 def ms(ts: str) -> float:

@@ -18,13 +18,24 @@ const exitCls=e=>e==null?'':(+e===0?'good':'bad');
 // spanning now) is cut out of the axis and drawn as a break that names its length, so a long run never squeezes
 // its lanes into a few pixels (2026-12-01).
 const DONE=['done','merged'], GAP=90*60e3, BREAK=34;
-/** An ETA "HH:MM" as a time: the day of `ref` (now, or the run's start), the next day when over an hour before `from`.
-    Only for data without `eta_at` (the earlier dashboards); work.py resolves each ETA at the note that gave it. */
-function etaAt(hhmm, ref, from){
-  const m=/^(\d{1,2}):?(\d{2})$/.exec(String(hhmm||'').trim()); if(!m) return null;
-  const d=new Date(ref); d.setHours(+m[1],+m[2],0,0); let t=d.getTime();
-  if(t<from-3600e3) t+=864e5;
-  return t;
+/** An ETA as a time, for data without `eta_at` (the earlier dashboards, or a work.json older than the page), by
+    work.py's eta_at rule: "HH:MM" is its first time no more than an hour before `from`, when the ETA was given;
+    "Thu 14:00" the first such weekday and time; "YYYY-MM-DD HH:MM" that time. This keeps the page right when the data lags. */
+const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+function etaAt(eta, from){
+  const s=String(eta||'').trim(), d=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):?(\d{2})$/.exec(s);
+  if(d) return new Date(+d[1],+d[2]-1,+d[3],+d[4],+d[5]).getTime();
+  const m=/^(?:([A-Za-z]+)\s+)?(\d{1,2}):?(\d{2})$/.exec(s); if(!m||+m[2]>23||+m[3]>59||from==null||isNaN(from)) return null;
+  const t=new Date(from); t.setHours(+m[2],+m[3],0,0);
+  if(m[1]){const w=m[1].toLowerCase(), day=DAYS.findIndex(n=>w===n||w===n.slice(0,3)); if(day<0) return null;
+    t.setDate(t.getDate()+(day-t.getDay()+7)%7); if(t.getTime()<from-3600e3) t.setDate(t.getDate()+7);}
+  else if(t.getTime()<from-3600e3) t.setDate(t.getDate()+1);
+  return t.getTime();
+}
+/** When lane `l`'s ETA was given: its last note with an ETA, else its last change, else the run's start. */
+function etaGiven(p, l, start){
+  const n=p.timeline.filter(e=>e.kind==='note'&&e.lane===l.id&&e.eta).pop();
+  return n?ms(n.at):(l.updated?ms(l.updated):start);
 }
 /** A dot's label: the lane's short name, else its id, at most 14 characters. */
 const label=l=>{const s=String(l.short||l.id||l.name||'');return s.length>14?s.slice(0,13)+'…':s};
@@ -48,7 +59,7 @@ function chronology(p, nowMs, want='all'){
   const live=p.status==='running', start=ms(p.timeline[0]?.at||p.started||new Date(nowMs).toISOString());
   const pts=p.lanes.map(l=>{
     const done=DONE.includes(l.status);
-    const t=done?(l.updated?ms(l.updated):null):((l.eta_at?ms(l.eta_at):etaAt(l.eta, live?nowMs:start, start))??(l.updated?ms(l.updated):null));
+    const t=done?(l.updated?ms(l.updated):null):((l.eta_at?ms(l.eta_at):etaAt(l.eta, etaGiven(p,l,start)))??(l.updated?ms(l.updated):null));
     return t==null?null:{l,t,done,eta:!done&&!!l.eta};
   }).filter(Boolean).filter(q=>want==='all'||(want==='done'?q.done:!q.done)).sort((a,b)=>a.t-b.t);
   if(!pts.length) return `<p class="note">${p.lanes.length?'Nothing to show for this filter.':'No lanes yet.'}</p>`;
@@ -123,5 +134,5 @@ function runSummary(p, built){
 
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
-window.Work={axis,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,lanesTable};
+window.Work={axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,lanesTable};
 })();
