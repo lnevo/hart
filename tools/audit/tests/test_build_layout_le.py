@@ -1024,19 +1024,18 @@ class LevelMasts(unittest.TestCase):
         r = next(r for r in rows if r["mast"] == "Mast 108LB")
         self.assertEqual((r["facing"], r["protects"]), ("Track 107 Loop 2", "OS Switch 107"))
         self.assertEqual(r["system_name"], "IF$shsm:basic:two-searchlight(IH:HART:C3:108LB_Top)(IH:HART:C3:108LB_Bottom)")
-        self.assertEqual(r["device_system_name"], "IF$shsm:basic:two-searchlight(IH3334)(IH3335)")
+        self.assertEqual(r["device_system_name"], "IF$shsm:basic:two-searchlight(IH3336)(IH3337)")
         self.assertEqual(r["heads"], [("IH:HART:C3:108LB_Top", "Head 108LB Top"),
                                       ("IH:HART:C3:108LB_Bottom", "Head 108LB Bottom")])
-        # the APB intermediates: no switch, one head each; the 107 loop's not on a board yet, the peninsula loop's
-        # on node 41 (its hand-thrown switches left board room)
+        # the APB intermediates: no switch, one head each, every one on a board of its zone
         inter = {x["mast"]: (x["facing"], x["protects"], x["device_system_name"]) for x in rows if not x["switch"]
                  and x["protects"]}                       # the virtual destination masts protect nothing
-        self.assertEqual(inter, {"Mast A83": ("Track 107 Loop 2", "Track 107 Loop 1", ""),
-                                 "Mast A84": ("Track 107 Loop 1", "Track 107 Loop 2", ""),
+        self.assertEqual(inter, {"Mast A83": ("Track 107 Loop 2", "Track 107 Loop 1", "IF$shsm:basic:one-searchlight(IH3340)"),
+                                 "Mast A84": ("Track 107 Loop 1", "Track 107 Loop 2", "IF$shsm:basic:one-searchlight(IH1438)"),
                                  "Mast B92": ("Track 227-241 2", "Track 227-241 1",
-                                              "IF$shsm:basic:one-searchlight(IH4138)"),
+                                              "IF$shsm:basic:one-searchlight(IH2142)"),
                                  "Mast B93": ("Track 227-241 1", "Track 227-241 2",
-                                              "IF$shsm:basic:one-searchlight(IH4139)")})
+                                              "IF$shsm:basic:one-searchlight(IH2143)")})
         self.assertEqual({x["mast"]: x["leg"] for x in rows if x["leg"]}, {})     # the loop's halves tell them apart
 
     def test_no_two_masts_share_a_facing_and_protected_block(self) -> None:
