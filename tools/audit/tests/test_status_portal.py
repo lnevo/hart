@@ -143,6 +143,19 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(xs, sorted(xs))
         self.assertGreater(xs[1] - xs[0], 150)              # half an hour keeps real width on a 30-hour project
 
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_many_breaks_shrink_to_fit_and_name_the_real_gap(self):
+        js = (ROOT / "tools/status/site/work/projects.js").read_text()
+        script = ("global.window={};global.Portal={esc:String,short:String,hm:String,ms:Date.parse,when:String,REPO:'',out:()=>''};"
+                  + js + ";const h=3600e3,ts=[...Array(40).keys()].map(i=>i*3*h).concat([0.1*h]).sort((a,b)=>a-b),"
+                  "{X,breaks,k}=window.Work.axis(ts,28,972),{breaks:b2}=window.Work.axis([10*h,(10+100/60)*h],28,972);"
+                  "console.log(JSON.stringify({k,x:ts.map(X),gap:(b2[0].b-b2[0].a)/60e3}))")
+        got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertGreater(got["k"], 0)                     # 40 runs still fit the 944 px axis
+        self.assertEqual(got["x"], sorted(got["x"]))
+        self.assertTrue(28 <= min(got["x"]) and max(got["x"]) <= 972)
+        self.assertAlmostEqual(got["gap"], 100)             # the break names the gap between the dots, not the padding
+
     def test_project_events_set_status_only_without_a_wiki_status(self):
         evs = [{"at": at("11:59"), "kind": "project", "project": "p", "status": "running", "text": "start"},
                {"at": at("13:00"), "kind": "project", "project": "p", "status": "done", "text": "end"}]

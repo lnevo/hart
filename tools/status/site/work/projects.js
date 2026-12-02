@@ -29,18 +29,20 @@ function etaAt(hhmm, ref, from){
 /** A dot's label: the lane's short name, else its id, at most 14 characters. */
 const label=l=>{const s=String(l.short||l.id||l.name||'');return s.length>14?s.slice(0,13)+'…':s};
 /** The axis for times `ts` (sorted) from x0 to x1 px: runs of time joined where no gap exceeds GAP, the rest cut out.
-    Returns {X, segs:[[a,b]...], breaks:[{a,b,x}]}; X maps a time inside a run to its pixel. */
+    Each run is padded 10 min before and 15 after; a break's a..b is the real gap, from the last time before it to the
+    first after it. Breaks are BREAK px wide, narrower when there are many, so they take at most 30% of the axis.
+    Returns {X, segs:[[a,b]...], breaks:[{a,b,x}], k, brk}; X maps a time inside a run to its pixel. */
 function axis(ts, x0, x1){
-  const segs=[];
-  ts.forEach(t=>{const s=segs[segs.length-1]; if(s&&t-s[1]<=GAP) s[1]=Math.max(s[1],t); else segs.push([t,t]);});
-  segs.forEach(s=>{s[0]-=10*60e3; s[1]+=15*60e3;});
-  for(let i=1;i<segs.length;i++) if(segs[i][0]<=segs[i-1][1]){segs[i-1][1]=Math.max(segs[i-1][1],segs[i][1]);segs.splice(i--,1);}
-  const live=segs.reduce((n,[a,b])=>n+b-a,0), k=(x1-x0-BREAK*(segs.length-1))/live, starts=[];
-  let x=x0; segs.forEach(([a,b])=>{starts.push(x); x+=(b-a)*k+BREAK;});
+  const raw=[];
+  ts.forEach(t=>{const s=raw[raw.length-1]; if(s&&t-s[1]<=GAP) s[1]=Math.max(s[1],t); else raw.push([t,t]);});
+  const segs=raw.map(([a,b])=>[a-10*60e3,b+15*60e3]);   // runs over GAP apart: padded, they never overlap
+  const brk=Math.min(BREAK,(x1-x0)*0.3/Math.max(1,segs.length-1));
+  const live=segs.reduce((n,[a,b])=>n+b-a,0), k=(x1-x0-brk*(segs.length-1))/live, starts=[];
+  let x=x0; segs.forEach(([a,b])=>{starts.push(x); x+=(b-a)*k+brk;});
   const X=t=>{let i=segs.findIndex(([,b])=>t<=b); if(i<0) i=segs.length-1;
     return starts[i]+(Math.max(segs[i][0],Math.min(t,segs[i][1]))-segs[i][0])*k;};
-  const breaks=segs.slice(1).map(([a],i)=>({a:segs[i][1],b:a,x:starts[i+1]-BREAK/2}));
-  return {X,segs,breaks,k};
+  const breaks=raw.slice(1).map(([a],i)=>({a:raw[i][1],b:a,x:starts[i+1]-brk/2}));
+  return {X,segs,breaks,k,brk};
 }
 function chronology(p, nowMs, want='all'){
   const live=p.status==='running', start=ms(p.timeline[0]?.at||p.started||new Date(nowMs).toISOString());
@@ -52,7 +54,7 @@ function chronology(p, nowMs, want='all'){
   if(!pts.length) return `<p class="note">${p.lanes.length?'Nothing to show for this filter.':'No lanes yet.'}</p>`;
   const W=1000, levels=5, lh=17, top=8, axisY=top+(levels+1)*lh+10, H=axisY+28, cw=6.6;
   const ref=live?nowMs:null, ts=pts.map(q=>q.t).concat(ref==null?[]:[ref]).sort((a,b)=>a-b);
-  const {X,segs,breaks,k}=axis(ts,28,W-28), lo=segs[0][0], hi=segs[segs.length-1][1];
+  const {X,segs,breaks,k,brk}=axis(ts,28,W-28), lo=segs[0][0], hi=segs[segs.length-1][1];
   const fmt=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
   const day=t=>esc(short(new Date(t-new Date(t).getTimezoneOffset()*60e3).toISOString().slice(0,10)));
   let g='';
@@ -62,10 +64,11 @@ function chronology(p, nowMs, want='all'){
     const newDay=i>0&&new Date(a).toDateString()!==new Date(segs[i-1][1]).toDateString();
     let first=true;
     for(let t=Math.ceil(a/step)*step;t<=b;t+=step){const d=new Date(t), mid=d.getHours()===0&&d.getMinutes()===0;
-      if(breaks.some(r=>Math.abs(X(t)-r.x)<BREAK)) continue;
+      if(breaks.some(r=>Math.abs(X(t)-r.x)<34)) continue;
       g+=`<line class="axtick" x1="${X(t)}" x2="${X(t)}" y1="${axisY}" y2="${axisY+5}"/><text class="ax" x="${X(t)}" y="${axisY+18}" text-anchor="middle">${mid||(first&&newDay)?day(t):fmt(t)}</text>`;
       first=false;}
-    if(first){const t=a+10*60e3;   // a short run with no tick names the time of its first dot
+    const t0=a+10*60e3;   // a short run with no tick names the time of its first dot, where a break label leaves room
+    if(first&&!breaks.some(r=>Math.abs(X(t0)-r.x)<34)){const t=t0;
       g+=`<text class="ax" x="${X(t)}" y="${axisY+18}" text-anchor="middle">${newDay?day(t):fmt(t)}</text>`;}
     for(let d=new Date(a);d.getTime()<=b;d.setDate(d.getDate()+1)){d.setHours(0,0,0,0);const t=d.getTime();if(t<=a||t>b)continue;
       g+=`<line class="midnight" x1="${X(t)}" x2="${X(t)}" y1="${top}" y2="${axisY+4}"><title>midnight</title></line>`;}
@@ -73,8 +76,8 @@ function chronology(p, nowMs, want='all'){
   });
   breaks.forEach(r=>{const h=(r.b-r.a)/3600e3, len=h<48?`${h<10?h.toFixed(1):Math.round(h)} h`:`${Math.round(h/24)} d`;
     g+=`<g class="brk"><title>${fmt(r.a)}–${fmt(r.b)}: ${len} with nothing on the timeline, cut out</title>
-      <line x1="${r.x-7}" x2="${r.x-3}" y1="${axisY+5}" y2="${axisY-5}"/><line x1="${r.x+3}" x2="${r.x+7}" y1="${axisY+5}" y2="${axisY-5}"/>
-      <text class="ax" x="${r.x}" y="${axisY+18}" text-anchor="middle">${len}</text></g>`;});
+      <line x1="${r.x-brk/5}" x2="${r.x-brk/11}" y1="${axisY+5}" y2="${axisY-5}"/><line x1="${r.x+brk/11}" x2="${r.x+brk/5}" y1="${axisY+5}" y2="${axisY-5}"/>
+      ${brk>=20?`<text class="ax" x="${r.x}" y="${axisY+18}" text-anchor="middle">${len}</text>`:''}</g>`;});
   const used=Array.from({length:levels+1},()=>[]), free=(lv,a,b)=>used[lv].every(([u,v])=>b<u||a>v);
   if(ref!=null){
     segs.forEach(([a,b])=>{if(a<ref) g+=`<rect class="past" x="${X(a)}" y="${axisY-3}" width="${Math.max(0,X(Math.min(b,ref))-X(a))}" height="3"/>`;});
