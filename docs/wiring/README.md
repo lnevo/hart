@@ -32,7 +32,7 @@ Source of truth for Digicon ports: the head rows of [`jmri/layouts/hart/data/wir
 
 ## Digicon heads and OU boards
 
-Pin-level source: the head rows of [`jmri/layouts/hart/data/wiring.csv`](../../jmri/layouts/hart/data/wiring.csv), one row per disc (node, LCOS signal, board, its three ports). Each disc is one 3-pin `STOP/APPROACH/CLEAR` object wired **R then Y then G** on consecutive increasing LCOS ports (Port A Stop, B Approach, C Clear). **T** = top, **B** = bottom, blank = dwarf. Each 2-head mast uses 6 consecutive pins on one DNOU8 so that board can sit next to the mast, and every single head takes three consecutive pins on one board (since 2026-11-29, when the owner moved 6LA, 8LB, 32R, 67, 24RB and 38LB off split boards).
+Pin-level source: the head rows of [`jmri/layouts/hart/data/wiring.csv`](../../jmri/layouts/hart/data/wiring.csv), one row per disc (node, LCOS signal, board, its three ports). Each disc is one 3-pin `STOP/APPROACH/CLEAR` object wired **R then Y then G** on consecutive increasing LCOS ports (Port A Stop, B Approach, C Clear). **T** = top, **B** = bottom, blank = dwarf. A mast's heads go on one DNOU8 where they fit (6 consecutive pins for a 2-head mast, three for a single head), which makes wiring easier and lets that board sit next to the mast; when they do not fit, a head or mast may span OU boards of the same node, never two nodes (owner, 2026-12-01). Every mast in the tables below is on one board (since 2026-11-29, when the owner moved 6LA, 8LB, 32R, 67, 24RB and 38LB off split boards).
 
 New 5V **OU4** on C1 / C4 / C11 / C13 only.
 
