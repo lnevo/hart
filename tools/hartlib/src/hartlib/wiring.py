@@ -415,8 +415,11 @@ def _check_pins(r: Mapping[str, str], kind: Kind, keyed: bool, nums: _Numbers, a
         raise _BadRow(f"{at}: a head spans at most two boards, not {', '.join(sorted(set(boards)))}")
     if any(boards[j] == r["board"] and boards[j - 1] != r["board"] for j in range(1, len(boards))):
         raise _BadRow(f"{at}: a head's pins on {r['board']} come first, then those on the other board")
-    if len(ports) != want.ports or not all(1 <= p <= 8 for p in ports):
-        raise _BadRow(f"{at}: a {kind} takes {want.ports} port(s) of 1 to 8, not {r['ports']!r}")
+    # A head takes one port per lamp it lights: 1 to 3 (the main and upper heads, hartlib.head_lamps).
+    fits = 1 <= len(ports) <= want.ports if kind == "head" else len(ports) == want.ports
+    if not fits or not all(1 <= p <= 8 for p in ports):
+        took = f"1 to {want.ports}" if kind == "head" else f"{want.ports}"
+        raise _BadRow(f"{at}: a {kind} takes {took} port(s) of 1 to 8, not {r['ports']!r}")
 
 
 def _device_names(r: Mapping[str, str], kind: Kind, level: Level, store_name: _Names, wanted: set[str] | None,

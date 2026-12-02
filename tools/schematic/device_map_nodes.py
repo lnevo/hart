@@ -229,10 +229,11 @@ class Nodes:
 
     def _fit(self, node: int, pins: int, mode: FitMode) -> list[Port] | None:
         """`pins` free pins on the node, or None: on one board in use (a run of consecutive pins first, else its
-        lowest free ones), across the boards in use in board order ("span"), or on one new board after them ("new",
-        while the node has OU room)."""
+        lowest free ones), across the boards in use in board order ("span"), or on the lowest 5V board not in use
+        ("new", while the node has OU room): a gap below frozen heads' boards first, so freezing a control point
+        moves no other head."""
         if mode == "new":
-            board = max([self.n12(node)] + self.in_use(node)) + 1
+            board = next((b for b in range(self.n12(node) + 1, MAX_OU + 1) if b not in self.in_use(node)), MAX_OU + 1)
             return [(board, p) for p in range(1, pins + 1)] if board <= MAX_OU else None
         free = [(b, p) for b in self.in_use(node) for p in self._free(node, b)]
         if mode == "span":

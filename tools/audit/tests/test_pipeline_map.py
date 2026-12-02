@@ -418,7 +418,10 @@ process.stdout.write(JSON.stringify(out));"""
         self.assertIn('"side":"pull"', page)
         self.assertIn('"runner":true', page)
         self.assertIn("tools/schematic/build_cats_panel.py", lit)  # signals.json's reader
-        for past in ("tools/schematic/split_store.py", "tools/promo/tiktok_promo.py", "tools/check.sh"):
+        # split_store.py is no longer one of them: build_signals.py's plan comes from build_device_map.py, whose head
+        # pins come by content from the SML snapshot (sml_resolved.json -> hartlib.head_lamps), a twin run of the
+        # built tables, so the chain reaches build_tables.py and its imports with no side link walked.
+        for past in ("tools/promo/tiktok_promo.py", "tools/check.sh"):
             self.assertNotIn(past, lit)
 
     def test_side_survives_bridging_and_folders(self) -> None:

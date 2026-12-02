@@ -250,6 +250,18 @@ class Spans(unittest.TestCase):
         self.assertEqual(W.head_text("Node: 52 Signal: 4 | OU: 5 Ports: 8 | OU: 6 Ports: 1").pins, ("OU5-8", "OU6-1"))
         self.assertIsNone(W.head_text("Node: 52 Signal: 4 | OU: 0 Ports: 1"))
 
+    def test_a_head_takes_one_port_per_lamp_it_lights(self):
+        """A main or upper head takes only the pins it lights (hartlib.head_lamps): 1, 2 or 3; none or 4 stop."""
+        for ports, pins in (('"1"', [("OU2", 1)]), ('"4,5"', [("OU2", 4), ("OU2", 5)]),
+                            ('"6,7,8"', [("OU2", 6), ("OU2", 7), ("OU2", 8)])):
+            w, = W.read(self.read(f'1,head,mast:1:A:west:top,,,,,,4,0,OU2,{ports},wired,\n'))
+            self.assertEqual(w.pins, pins)
+        for ports in ('""', '"1,2,3,4"'):
+            with self.assertRaisesRegex(FactsError, "a head takes 1 to 3 port"):
+                W.read(self.read(f'1,head,mast:1:A:west:top,,,,,,4,0,OU2,{ports},wired,\n'))
+        with self.assertRaisesRegex(FactsError, "a turnout takes 2 port"):
+            W.read(self.read('1,turnout,switch:1,,,,,,4,0,OU1,"1",wired,\n'))
+
     def test_what_a_span_may_not_do_stops(self):
         for text, msg in (('1,turnout,switch:1,,,,,,4,0,OU1,"1,OU2-2",wired,', "only a head's pins may span"),
                           ('1,head,mast:1:A:west:top,,,,,,4,0,OU2,"OU3-1,2,3",wired,', "the first pin OU3-1 is on the row's board"),
