@@ -435,7 +435,7 @@ class Compare:
                 "more_cautious": self.more_cautious}
 
 
-def compare(pairs: Iterable[tuple[Aspect, Aspect]]) -> Compare:
+def compare(pairs: Iterable[tuple[str, str]]) -> Compare:
     """Compare from (JMRI lamp, LCOS lamp) pairs, each as the LCOS aspect that lights it."""
     out = Compare()
     for jmri, lcos in pairs:
@@ -508,6 +508,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     blocks: dict[str, Aspect] = {s: "Stop" if s in stop_at else "Approach" for s in names}
 
     route_rows = []
+    cases: list[tuple[str, str]] = []          # (JMRI lamp, LCOS lamp) wherever JMRI lights one
     for r in routes:
         jmri = {"next_clear": lamp(mtype, r.next_clear, head), "next_stop": lamp(mtype, r.next_stop, head)}
         # the LCOS aspect from the head's settings (a head no route lights has none: it stays at its start, Clear),
@@ -532,6 +533,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
             "aspect_source": "twin" if r.twin_aspect else "rule",
             "digicon": r.digicon,
         })
+        cases += [(j, x) for c in ("next_clear", "next_stop") for j, x in [(jmri[c], lcos[c])] if j and x]
         wrong = [c for c in ("next_clear", "next_stop") if jmri[c] and lcos[c] != jmri[c]]
         if wrong:
             said = "; ".join(f"with {CONDITION[c]} it shows {lcos[c]}, JMRI {jmri[c]}" for c in wrong)
@@ -595,8 +597,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
         "routes": route_rows,
         "split": split and {"switch": split.switch, "before": [w.sensor for w in split.before],
                             "os": split.os.sensor, "clear": split.clear},
-        "compare": compare((j["head"], r["lcos"][c]) for r in route_rows
-                           for c, j in r["jmri"].items() if j).json(),
+        "compare": compare(cases).json(),
         "lcos": {"start": "Clear" if lit else None, "no_route": not lit, "turnouts": turnout_rows,
                  "unchecked": unchecked_rows, "blocks": block_rows},
         "differences": diffs,
