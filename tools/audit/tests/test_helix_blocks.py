@@ -208,7 +208,7 @@ class Pins(unittest.TestCase):
         """lcos_nodes.csv holds staging's nodes as built: the rule neither picks one nor lets a pin take it."""
         nodes = bdm.Nodes([railroad.LcosNode(2, 1, "Helix", 11), railroad.LcosNode(3, 3, "Helix", 41)])
         self.assertEqual(nodes.pick(3, "Helix", "block"), 41)
-        for pick in (lambda: nodes.pick(1, "Helix", "block"), lambda: nodes.pick_mast(1, "Helix", 1)):
+        for pick in (lambda: nodes.pick(1, "Helix", "block"), lambda: nodes.place_mast(1, "Helix", (3,))):
             with self.assertRaisesRegex(bdm.MapError, "level 1 is staging: its nodes .* are as built"):
                 pick()
         with self.assertRaisesRegex(bdm.MapError, "does not list"):
