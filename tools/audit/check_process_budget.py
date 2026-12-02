@@ -26,8 +26,6 @@ count may be higher than at the base. The base is the merge base with origin/mai
 When neither resolves the rule is skipped with a note, except under CI (GITHUB_ACTIONS set),
 where it fails: the workflow fetches the base. It is also skipped when the base has no baseline file (the rule starts
 with the commit that adds it). The merge base uses origin/main as last fetched; `make ready` fetches first.
-The baseline's optional `admitted` object maps a path the owner let in without one out to the dated ruling;
-an admitted member new since the base is not counted.
 """
 from __future__ import annotations
 
@@ -39,8 +37,7 @@ import os
 import re
 import sys
 import tomllib
-from collections.abc import Callable, Iterable, Mapping
-from types import MappingProxyType
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Literal, NamedTuple, get_args
 
@@ -87,7 +84,6 @@ class BudgetError(Exception):
 class Baseline(NamedTuple):
     start: dt.date
     counts: dict[str, int]
-    admitted: Mapping[str, str] = MappingProxyType({})   # path -> the owner's dated ruling
 
 
 class Cap(NamedTuple):
@@ -132,8 +128,8 @@ def read_baseline(path: Path) -> Baseline | None:
 
 
 def parse_baseline(data: object, where: str) -> Baseline:
-    if not isinstance(data, dict) or not {"start", "counts"} <= set(data) <= {"start", "counts", "admitted"}:
-        raise BudgetError(f"{where}: must be an object with exactly the keys start and counts (and admitted)")
+    if not isinstance(data, dict) or set(data) != {"start", "counts"}:
+        raise BudgetError(f"{where}: must be an object with exactly the keys start and counts")
     try:
         start = dt.date.fromisoformat(data["start"])
     except (TypeError, ValueError) as err:
@@ -142,17 +138,11 @@ def parse_baseline(data: object, where: str) -> Baseline:
     if (not isinstance(counts, dict) or set(counts) != set(TOTALS)
             or any(type(n) is not int or n < 1 for n in counts.values())):
         raise BudgetError(f"{where}: counts must hold exactly {', '.join(TOTALS)}, each a whole number above 0")
-    admitted = data.get("admitted", {})
-    if not isinstance(admitted, dict) or any(not isinstance(v, str) or not v.strip() for v in admitted.values()):
-        raise BudgetError(f"{where}: admitted must map each path to the owner's dated ruling")
-    return Baseline(start, dict(counts), dict(admitted))
+    return Baseline(start, dict(counts))
 
 
 def baseline_text(baseline: Baseline) -> str:
-    data: dict[str, object] = {"start": baseline.start.isoformat(), "counts": baseline.counts}
-    if baseline.admitted:
-        data["admitted"] = dict(baseline.admitted)
-    return json.dumps(data, indent=1) + "\n"
+    return json.dumps({"start": baseline.start.isoformat(), "counts": baseline.counts}, indent=1) + "\n"
 
 
 def _read(root: Path, rel: str) -> str:
@@ -296,16 +286,12 @@ def base_kinds(root: Path, base: str) -> dict[str, set[str]] | None:
     return kinds_of(names, read, f" at {base[:12]}")
 
 
-def one_in_one_out(now: dict[str, set[str]], before: dict[str, set[str]], base: str,
-                   admitted: Iterable[str] = ()) -> list[str]:
-    """A FAIL line for each kind with more members than at the base, naming the new ones; a new member the owner
-    admitted is not counted."""
+def one_in_one_out(now: dict[str, set[str]], before: dict[str, set[str]], base: str) -> list[str]:
+    """A FAIL line for each kind with more members than at the base, naming the new ones."""
     out = []
-    let_in = set(admitted)
     for kind in KINDS:
-        new = now[kind] - before[kind]
-        if len(now[kind]) - len(new & let_in) > len(before[kind]):
-            added = ", ".join(sorted(new - let_in))
+        if len(now[kind]) > len(before[kind]):
+            added = ", ".join(sorted(now[kind] - before[kind]))
             out.append(f"one in, one out: {kind} {len(before[kind])} -> {len(now[kind])} against {base[:12]} "
                        f"(new: {added}); retire or merge one of the same kind in this PR")
     return out
@@ -363,7 +349,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, today: dt.date | None
     elif before is None:
         oks.append(f"one in, one out skipped: {base[:12]} has no {BASELINE_REL} (the rule starts with it)")
     else:
-        fails += one_in_one_out(kinds, before, base, baseline.admitted)
+        fails += one_in_one_out(kinds, before, base)
         oks.append("one in, one out: " + ", ".join(f"{k} {len(before[k])} -> {len(kinds[k])}" for k in KINDS))
     for line in fails:
         print(f"FAIL {line}")

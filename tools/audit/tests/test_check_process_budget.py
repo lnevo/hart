@@ -151,21 +151,6 @@ class OneInOneOutTest(unittest.TestCase):
     def test_one_in_one_out_and_falls_pass(self) -> None:
         self.assertEqual(B.one_in_one_out(kinds(skills={"n"}, hooks=set()), kinds(skills={"o"}, hooks={"h"}), "b"), [])
 
-    def test_an_admitted_new_member_is_not_counted(self) -> None:
-        self.assertEqual(B.one_in_one_out(kinds(skills={"a", "b", "c"}), kinds(skills={"a"}), "b", {"b", "c"}), [])
-
-    def test_an_unadmitted_new_member_still_fails_and_only_it_is_named(self) -> None:
-        got = B.one_in_one_out(kinds(skills={"a", "b", "c"}), kinds(skills={"a"}), "0123456789abcdef", {"b"})
-        self.assertEqual(got, ["one in, one out: skills 1 -> 3 against 0123456789ab (new: c); retire or merge one "
-                               "of the same kind in this PR"])
-
-    def test_admitted_round_trips_and_needs_a_ruling(self) -> None:
-        base = B.Baseline(START, {"skill-words": 3, "process-lines": 4}, {"s/SKILL.md": "the owner let it in"})
-        self.assertEqual(B.parse_baseline(json.loads(B.baseline_text(base)), "x"), base)
-        bad = {"start": "2026-11-28", "counts": {"skill-words": 1, "process-lines": 1}, "admitted": {"s": ""}}
-        with self.assertRaisesRegex(B.BudgetError, "dated ruling"):
-            B.parse_baseline(bad, "x")
-
 
 class RepoTest(unittest.TestCase):
     """main() on a temp git repo with no origin/main: the base is HEAD~."""
