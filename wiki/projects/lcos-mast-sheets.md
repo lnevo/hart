@@ -87,7 +87,31 @@ The results decide 2L T, the red-only and red-yellow heads on main and upper, an
 | C52 | 126RB T | red, yellow | Clear on yellow | OU2-3 |
 | (none) | 120RB T | red, yellow | Clear on yellow | not placed yet |
 
-27 pins in all, in ones and twos. A head needs 3 consecutive pins on one board, so they hold no new head as they stand; they could save a board only if a node's heads are re-planned, which matters for the heads still waiting for room.
+27 pins in all, in ones and twos. A head is best on 3 consecutive pins of one board, so they hold no new head as they stand; they could save a board only if a node's heads are re-planned, which matters for the heads still waiting for room.
+
+### Boards a reshuffle could save
+
+Board rule (owner, 2026-12-01): a mast's heads go on one OU board where they fit, for easier wiring, and may span OU boards of the same node when they must, never two nodes (README, Digicon heads and OU boards).
+
+A proposal, not a plan: ruling 12 keeps each head's 3 pins reserved for now, and a reshuffle is the owner's choice. Counted per node on the 5V head boards only, with each head on its ruling-12 pins (pinned red 1, Clear on yellow 2, others 3), the calibration relay on pin 8 of a detector node's first 5V board, C2's relay on OU2-8, the 12V motor boards untouched and 6LB unmoved. **One board** keeps every mast on one board (preferred); **spanning** lets a head or mast span OU boards of its node. Staging from the README head tables; main and upper from the device map draft (`devices_generated.csv`), which moves when those control points are frozen.
+
+| Node | 5V boards today | One board | Spanning | Board removed, or what it would hold instead |
+|---|---|---|---|---|
+| C4 | 3 | 3 | 3 | none: 17 head pins and the calibration pin need 18, over two boards' 16 (6LB stays on OU2-1 to OU2-3) |
+| C11 | 3 | 3 | 3 | none: 16 head pins and the calibration pin need 17 |
+| C1, C2, C12, C13 | 3, 2, 2, 3 | same | same | none: no pins freed |
+| C14 | 4 | 3 | 3 | OU4: 222LA moves to OU1-5 to OU1-7 beside 220R (220R B on OU1-2 to OU1-4) |
+| C23 | 3 | 2 | 2 | OU4: 204RA on OU2-1 to OU2-6 beside the calibration pin, 202R and 204RB together on OU3 (4 pins each) |
+| C41 | 4 | 3 | 3 | OU4: B92 beside 228RB on OU1-5 to OU1-7, B93 beside 230LB on OU3-5 to OU3-7, 230LA on OU2 |
+| C43 | 4 | 3 | 3 | OU4: 110L and 112L share OU1, 118L on OU2, 120RA on OU3; or keep OU4 and place CP 107's waiting heads instead: 120RB (5 pins) on OU4 with A84, A83 beside 118L on OU2 |
+| C52 | 4 | 4 | 3 | spanning only (23 pins, and no two of its masts fit one board): OU4 goes; or keep it and place 132RA or 132RB (6 pins) in its 9 free pins |
+| C21 | 3 | 3 | 3 | none (17 pins); OU3-6 to OU3-8 beside 226RB could hold 242L, a helix head with no room yet |
+| C42 | 2 | 2 | 2 | none (10 pins); spanning, its 6 free pins (OU3-6, OU3-7, OU4-5 to OU4-8) could hold 132RA or 132RB |
+| C22, C24, C33, C54 | 2, 3, 2, 3 | same | same | none: too few pins freed to empty a board |
+
+**Totals.** One board: 0 on staging, 4 on main and upper (C14, C23, C41, C43), 4 in all. Spanning: 0 on staging, 5 on main and upper (C52 added), 5 in all. No staging node is saved either way: C4 is 2 pins over two boards and C11 1 pin over, and 6LB, the one wired head, does not move.
+
+**Heads with no room.** On the draft, 9 heads still have none (120RB T+B, A83, A84, 132RA T+B, 132RB T+B, 242L; the README's list of 14 predates the mainline-only turnout rule, which placed 222LB, 230LB, B92 and B93). One board: the reshuffle could place 5 of them (CP 107's four on C43, 242L on C21) and still save 3 boards (C14, C23, C41); CP 127's 132RA and 132RB find no room. Spanning: all 9 could be placed (132RA on C42 across OU3 and OU4, 132RB on C52 keeping its OU4) and 3 boards still saved (C14, C23, C41).
 
 ## Open
 
