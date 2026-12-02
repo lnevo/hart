@@ -57,10 +57,10 @@ def git(*args: str, binary: bool = False) -> Any:
 
 def fetch_if_due() -> None:
     """Fetch origin/main when the last fetch is older than FETCH_EVERY; a failure keeps the last one."""
-    head = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "FETCH_HEAD"
-    if head.exists() and time.time() - head.stat().st_mtime < FETCH_EVERY:
-        return
     try:
+        head = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "FETCH_HEAD"
+        if head.exists() and time.time() - head.stat().st_mtime < FETCH_EVERY:
+            return
         git("fetch", "--quiet", "origin", "main")
     except subprocess.SubprocessError as e:
         print(f"status build: fetch failed, building from the last fetch: {e}", file=sys.stderr)
@@ -166,7 +166,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                                 (["--no-sample"] if args.no_sample else []), env=env).returncode
             if rc == 0:
                 return 0
-            print(f"status build: origin/main's code exited {rc}; building with this checkout's", file=sys.stderr)
+            print(f"status build: origin/main's code exited {rc}; building with this checkout's, without a sample", file=sys.stderr)
+            args.no_sample = True           # the failed run may have logged this minute's sample already
     for w in build(args.out, args.from_checkout, not args.no_sample):
         print(f"status build: {w}", file=sys.stderr)
     return 0

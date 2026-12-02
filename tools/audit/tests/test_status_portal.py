@@ -1,11 +1,14 @@
 """The status portal (ADR-040 amendment of 2026-11-30): the event log (tools/agent/events.py), the work data (tools/status/work.py) and the
 cards data (tools/status/build.py). Every event goes to a temporary folder; nothing reads GitHub or a host."""
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
+import time
 import unittest
 import unittest.mock
 from datetime import date, datetime, timedelta, timezone
@@ -25,6 +28,21 @@ TZ = timezone(timedelta(hours=-5))
 
 def at(hhmm: str, day: str = "2026-11-30") -> str:
     return datetime.fromisoformat(f"{day}T{hhmm}:00").replace(tzinfo=TZ).isoformat()
+
+
+def new_york(test: unittest.TestCase) -> None:
+    """Run `test` on New York's clock: ETAs are read on the host's local clock, and CI runs in UTC."""
+    old = os.environ.get("TZ")
+    os.environ["TZ"] = "America/New_York"
+    time.tzset()
+
+    def back() -> None:
+        if old is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = old
+        time.tzset()
+    test.addCleanup(back)
 
 
 class EventsTest(unittest.TestCase):
@@ -123,6 +141,7 @@ class WorkTest(unittest.TestCase):
         self.assertEqual((p.lanes[0].status, p.lanes[0].blocker), ("done", ""))
 
     def test_an_eta_past_midnight_is_the_next_day_and_bad_etas_are_no_time(self):
+        new_york(self)
         self.assertEqual(work.eta_at("00:15", at("22:44")), at("00:15", "2026-12-01"))
         self.assertEqual(work.eta_at("1430", at("12:00")), at("14:30"))
         self.assertEqual(work.eta_at("11:30", at("12:00")), at("11:30"))   # a little late is still today
@@ -132,13 +151,18 @@ class WorkTest(unittest.TestCase):
         self.assertEqual((p.lanes[0].eta, p.lanes[0].eta_at), ("00:15", at("00:15", "2026-12-01")))
 
     def test_an_eta_can_name_a_weekday_or_a_date_for_runs_past_a_day(self):
+        new_york(self)
         # 2026-11-30 is a Monday
         self.assertEqual(work.eta_at("Thu 14:00", at("12:00")), at("14:00", "2026-12-03"))
         self.assertEqual(work.eta_at("mon 09:00", at("12:00")), at("09:00", "2026-12-07"))   # this Monday's has passed
-        self.assertEqual(work.eta_at("Monday 11:30", at("12:00")), at("11:30"))
+        self.assertEqual(work.eta_at("MONDAY 11:30", at("12:00")), at("11:30"))
         self.assertEqual(work.eta_at("2026-12-05 08:15", at("12:00")), at("08:15", "2026-12-05"))
         self.assertEqual(work.eta_at("2026-12-05T0815", at("12:00")), at("08:15", "2026-12-05"))
-        self.assertEqual((work.eta_at("Xyz 14:00", at("12:00")), work.eta_at("2026-13-05 08:15", at("12:00"))), ("", ""))
+        for bad in ("Xyz 14:00", "Satellite 10:00", "Thursdayish 14:00", "2026-13-05 08:15"):
+            self.assertEqual(work.eta_at(bad, at("12:00")), "", bad)
+        # across the spring change (2027-03-14): the ETA keeps its wall-clock time, in the new offset
+        self.assertEqual(work.eta_at("2027-03-16 14:00", "2027-03-11T12:00:00-05:00"), "2027-03-16T14:00:00-04:00")
+        self.assertEqual(work.eta_at("Tue 14:00", "2027-03-11T12:00:00-05:00"), "2027-03-16T14:00:00-04:00")
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_page_places_an_eta_from_the_note_that_gave_it_when_the_data_has_no_eta_at(self):
@@ -148,29 +172,36 @@ class WorkTest(unittest.TestCase):
              "lanes": [{"id": "L", "status": "running", "eta": "00:15", "updated": at("22:50"), "prs": []}]}
         script = ("global.window={};global.Portal={esc:String,short:String,hm:String,ms:Date.parse,when:String,REPO:'',out:()=>''};"
                   + js + f";const p={json.dumps(p)},svg=window.Work.chronology(p,Date.parse('{at('23:55')}'));"
-                  "console.log(JSON.stringify({svg,d:window.Work.etaAt('2026-12-05 08:15',0)}))")
+                  "console.log(JSON.stringify({svg,thu:new Date(window.Work.etaAt('thursday 14:00',Date.parse('2026-11-30T12:00:00-05:00'))).toISOString(),"
+                  "bad:window.Work.etaAt('Satellite 10:00',0)}))")
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True, env={**os.environ, "TZ": "America/New_York"}).stdout)
         self.assertIn("ETA 00:15", got["svg"])
         self.assertIn(">2026-12-01<", got["svg"])                         # the axis runs past midnight to the ETA
         self.assertNotIn("Chronology from 00:", got["svg"])                 # not back at the run's first morning
+        self.assertEqual((got["thu"], got["bad"]), ("2026-12-03T19:00:00.000Z", None))   # the page reads weekdays as work.py does
 
     def test_the_build_runs_origin_mains_code_and_falls_back_to_its_own(self):
+        tar = io.BytesIO()
+        with tarfile.open(fileobj=tar, mode="w") as tf:
+            body = b"# origin/main's build.py\n"
+            info = tarfile.TarInfo("tools/status/build.py")
+            info.size = len(body)
+            tf.addfile(info, io.BytesIO(body))
+        fake_git = lambda *args, binary=False: {"rev-parse": "abc123\n", "archive": tar.getvalue()}[args[0]]
         with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(build, "CODE_CACHE", Path(d)), \
-                unittest.mock.patch.object(build, "fetch_if_due"), unittest.mock.patch.object(build, "build", return_value=[]) as local:
-            real, rerun = subprocess.run, unittest.mock.Mock(return_value=subprocess.CompletedProcess([], 0))
-            run = unittest.mock.Mock(side_effect=lambda cmd, **kw: real(cmd, **kw) if cmd[0] == "git" else rerun(cmd, **kw))
-            build.subprocess.run = run
-            self.addCleanup(setattr, build.subprocess, "run", real)
-            self.assertEqual(build.main([str(Path(d) / "out"), "--no-sample"]), 0)
+                unittest.mock.patch.object(build, "fetch_if_due"), unittest.mock.patch.object(build, "git", side_effect=fake_git), \
+                unittest.mock.patch.object(build.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as rerun, \
+                unittest.mock.patch.object(build, "build", return_value=[]) as local:
+            self.assertEqual(build.main([str(Path(d) / "out")]), 0)
             cmd = rerun.call_args.args[0]
-            self.assertTrue(cmd[1].startswith(d) and cmd[1].endswith("tools/status/build.py"))
-            self.assertEqual(cmd[-2:], ["--this-code", "--no-sample"])
+            self.assertEqual(cmd[1], str(Path(d) / "abc123" / "tools" / "status" / "build.py"))
+            self.assertEqual(cmd[-1], "--this-code")
             self.assertEqual(rerun.call_args.kwargs["env"]["HART_REPO"], str(build.REPO))
-            self.assertTrue(Path(cmd[1]).is_file())          # origin/main's copy, extracted
+            self.assertEqual(Path(cmd[1]).read_bytes(), body)   # origin/main's copy, extracted
             local.assert_not_called()
             rerun.return_value = subprocess.CompletedProcess([], 1)
-            build.main([str(Path(d) / "out"), "--no-sample"])
-            local.assert_called_once()                       # main's code failed: this checkout's builds
+            build.main([str(Path(d) / "out")])
+            self.assertEqual(local.call_args.args[2], False)     # main's code failed: this checkout's builds, without a second sample
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_timeline_cuts_idle_hours_out_of_its_axis(self):

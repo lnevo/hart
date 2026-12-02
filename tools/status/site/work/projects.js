@@ -18,15 +18,19 @@ const exitCls=e=>e==null?'':(+e===0?'good':'bad');
 // spanning now) is cut out of the axis and drawn as a break that names its length, so a long run never squeezes
 // its lanes into a few pixels (2026-12-01).
 const DONE=['done','merged'], GAP=90*60e3, BREAK=34;
-/** An ETA as a time, for data without `eta_at` (the earlier dashboards, or a work.json older than the page): "HH:MM"
-    is its first time no more than an hour before `from`, when the ETA was given; "YYYY-MM-DD HH:MM" is that time.
-    work.py's eta_at is the rule; this keeps the page right when the data lags it. */
+/** An ETA as a time, for data without `eta_at` (the earlier dashboards, or a work.json older than the page), by
+    work.py's eta_at rule: "HH:MM" is its first time no more than an hour before `from`, when the ETA was given;
+    "Thu 14:00" the first such weekday and time; "YYYY-MM-DD HH:MM" that time. This keeps the page right when the data lags. */
+const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
 function etaAt(eta, from){
   const s=String(eta||'').trim(), d=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):?(\d{2})$/.exec(s);
   if(d) return new Date(+d[1],+d[2]-1,+d[3],+d[4],+d[5]).getTime();
-  const m=/^(\d{1,2}):?(\d{2})$/.exec(s); if(!m||from==null||isNaN(from)) return null;
-  const t=new Date(from); t.setHours(+m[1],+m[2],0,0);
-  return t.getTime()<from-3600e3?t.getTime()+864e5:t.getTime();
+  const m=/^(?:([A-Za-z]+)\s+)?(\d{1,2}):?(\d{2})$/.exec(s); if(!m||+m[2]>23||+m[3]>59||from==null||isNaN(from)) return null;
+  const t=new Date(from); t.setHours(+m[2],+m[3],0,0);
+  if(m[1]){const w=m[1].toLowerCase(), day=DAYS.findIndex(n=>w===n||w===n.slice(0,3)); if(day<0) return null;
+    t.setDate(t.getDate()+(day-t.getDay()+7)%7); if(t.getTime()<from-3600e3) t.setDate(t.getDate()+7);}
+  else if(t.getTime()<from-3600e3) t.setDate(t.getDate()+1);
+  return t.getTime();
 }
 /** When lane `l`'s ETA was given: its last note with an ETA, else its last change, else the run's start. */
 function etaGiven(p, l, start){
