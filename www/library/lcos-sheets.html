@@ -68,6 +68,8 @@
     .lcs .grp td { background: var(--soft); text-align: left; font-size: 0.75rem; font-weight: 700; color: var(--muted); padding-top: 0.5rem; }
     .lcs .x { color: var(--lamp-r); font-weight: 700; }
     .lcs .dash { color: var(--muted); }
+    .lcs .shows td { font-weight: 700; font-size: 0.8rem; white-space: normal; }
+    .lcs .shows td.differs { background: color-mix(in srgb, var(--lamp-y) 18%, var(--card)); }
     .lcs .never { color: var(--muted); font-style: italic; font-size: 0.78rem; white-space: normal; max-width: 110px; }
     .lcs-diff { margin-top: 1.3rem; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); padding: 0.8rem 1rem; }
     .lcs-diff ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
@@ -211,11 +213,17 @@
         if (hasNext) { lines.push({ g: "Next signal" }); lines.push({ k: "Next signal", f: "n" }); }
         if (!lines.length) lines.push({ k: "No condition", f: "t" });
         var first = lines.findIndex(function (r) { return r.k; });
+        function dotsOf(lamps) { return '<span class="dots">' + lamps.map(function (l) { return '<span class="dot" style="background:' + (LAMP[l] || "var(--lamp-off)") + '"></span>'; }).join("") + "</span>"; }
         var head = '<tr><th class="row"></th>' + cols.map(function (c, i) {
-          var dots = '<span class="dots">' + c.lamps.map(function (l) { return '<span class="dot" style="background:' + (LAMP[l] || "var(--lamp-off)") + '"></span>'; }).join("") + "</span>";
+          var dots = dotsOf(c.lamps);
           return '<th class="asp" data-t="' + id + '" data-i="' + i + '" tabindex="0" title="Light the drawing">' + dots + esc(c.asp) +
             (c.route ? '<span class="route">' + esc(c.route) + "</span>" : "") +
             (c.cant ? '<span class="cant">' + esc(c.cant) + "</span>" : "") + "</th>";
+        }).join("") + "</tr>";
+        // The whole mast's LCOS side: under JMRI's header, what LCOS gives, marked where it differs.
+        if (cols.some(function (c) { return c.lc; })) head += '<tr class="shows"><th class="row">LCOS shows</th>' + cols.map(function (c, i) {
+          return '<td data-i="' + i + '"' + (c.lc.differs ? ' class="differs"' : "") + ">" + dotsOf(c.lc.lamps) + esc(c.lc.asp) +
+            (c.lc.differs ? '<span class="cant">not JMRI\'s</span>' : "") + "</td>";
         }).join("") + "</tr>";
         var body = lines.map(function (r, li) {
           if (r.g) return '<tr class="grp"><td>' + esc(r.g) + "</td>" + cols.map(function (c) { return c.other && li > first ? "" : "<td></td>"; }).join("") + "</tr>";
@@ -346,8 +354,8 @@
         cols.push({ asp: "Stop", lamps: roles.map(function () { return "Stop"; }), other: jmriStop(lit) });
         return cols;
       }
-      // The whole mast, LCOS's side: JMRI's columns in JMRI's order, each headed by the aspect both heads give together
-      // on that route and condition, then a Stop column. A pinned-red head shows Stop; a note under the matrix names it.
+      // The whole mast, LCOS's side: JMRI's columns in JMRI's order with JMRI's headers, then JMRI's Stop column; `lc` holds the
+      // aspect both heads give together on that route and condition. A pinned-red head shows Stop; a note under the matrix names it.
       function mirrorCols(m) {
         var hs = m.heads.map(function (id) { return HEAD[id]; }), cols = [], checkedT = [], checkedB = [];
         hs.forEach(function (h) {
@@ -374,15 +382,19 @@
           });
           // A checked turnout the route does not name stays in the clear position of the head that checks it.
           hs.forEach(function (h) { h.lcos.turnouts.forEach(function (x) { if (!(x.name in t)) t[x.name] = x.clear; }); });
-          var col = { asp: mastAspect(m.type, lamps), lamps: lamps, route: j.route, t: t, b: b };
+          var col = { asp: j.asp, lamps: j.lamps, route: j.route, t: t, b: b, lc: shown(mastAspect(m.type, lamps), lamps, j) };
           if (lost.length) col.cant = "JMRI: " + j.asp + "; LCOS can't give head " + lost.join(" or ") + " this route";
           cols.push(col);
         });
         var stop = !checkedT.length && !checkedB.length ? "Always: nothing is checked"
           : (checkedB.length ? "A block marked - on the lined route occupied" : "") + (checkedT.length ? (checkedB.length ? "; or " : "") + checkedT.join(", ") + " not lined for a route above" : "");
-        cols.push({ asp: "Stop", lamps: hs.map(function () { return "Stop"; }), other: stop });
+        var js = allCols(m, "jmri").filter(function (j) { return j.other; })[0];
+        var red = hs.map(function () { return "Stop"; });
+        cols.push({ asp: js.asp, lamps: js.lamps, other: stop, lc: shown(mastAspect(m.type, red), red, js) });
         return cols;
       }
+      // What LCOS gives under a column headed by JMRI's aspect: the "LCOS shows" row, marked when it differs.
+      function shown(asp, lamps, j) { return { asp: asp, lamps: lamps, differs: asp !== j.asp || lamps.join() !== j.lamps.join() }; }
       function aspectRank(a) { return a === "Clear" ? 0 : a === "Approach" ? 1 : a === "Stop" ? 9 : a === "Diverging Clear" ? 2 : a === "Diverging Approach" ? 3 : 5; }
 
       /* ---- the info columns ---- */
@@ -571,7 +583,7 @@
           '<div class="lcs-col"><h3>Blocks</h3>' + blk + "</div>" +
           '<div class="lcs-col"><h3>Turnouts</h3>' + tur + "</div></div>" +
           treesHtml(all ? hs : [h]) +
-          '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together, as the mast looks." : "This head on its own, as set above.") + "</p>" + matrix("mL", lc) + (all ? pinNote(hs) : "") + "</div>" +
+          '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together. Each column is headed as JMRI's beside it; the LCOS shows row gives what the mast looks like, shaded where it differs." : "This head on its own, as set above.") + "</p>" + matrix("mL", lc) + (all ? pinNote(hs) : "") + "</div>" +
           '<div><h3>JMRI signal mast logic</h3><p class="note">The lamp JMRI gives ' + (all ? "the mast" : "this head") + ", per route, with the next signal clear or at Stop.</p>" + matrix("mJ", jm) + "</div></div>" +
           '<div class="lcs-diff"><b>Where they disagree</b>' + cmpHtml(all ? hs : [h]) + (diff.length ? "<ul>" + diff.map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") + "</ul>" : "<p>No difference found.</p>") + "</div>";
       }
@@ -613,7 +625,7 @@
             var t = th.getAttribute("data-t"), i = +th.getAttribute("data-i");
             Array.prototype.forEach.call(document.querySelectorAll("#lcs-body .on"), function (e) { e.classList.remove("on"); });
             Array.prototype.forEach.call(document.querySelectorAll("#" + t + ' [data-i="' + i + '"]'), function (e) { e.classList.add("on"); });
-            var l = colsOf[t][i].lamps;
+            var c = colsOf[t][i], l = (c.lc || c).lamps;   // the LCOS row's lamps, not JMRI's header, on the whole mast
             document.getElementById("lcs-pic").innerHTML = mastSVG(m, all ? "All" : h.id, all ? l : l[0]);
           }
           th.addEventListener("click", pick);
