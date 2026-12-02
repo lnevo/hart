@@ -1,7 +1,12 @@
 {
  "start": "2026-11-28",
  "counts": {
-  "skill-words": 11703,
+  "skill-words": 12500,
   "process-lines": 21445
+ },
+ "admitted": {
+  ".claude/skills/lcos-signals/SKILL.md": "owner, 2026-12-01: kept as its own skill over one in, one out; skill-words cap raised to 12500 with it",
+  ".claude/skills/owner-preview/SKILL.md": "owner, 2026-12-01: kept as its own skill over one in, one out; skill-words cap raised to 12500 with it",
+  ".claude/skills/session-lifecycle/SKILL.md": "owner, 2026-12-01: kept as its own skill over one in, one out; skill-words cap raised to 12500 with it"
  }
 }
