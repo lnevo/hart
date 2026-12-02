@@ -82,6 +82,12 @@ POLL = 15                   # seconds between polls
 REGISTER_WAIT = 600         # seconds to wait for GitHub to register a check run or a push run
 RUN_WAIT = 3600             # seconds to wait for a registered run to finish
 MERGED_WAIT = 120           # seconds to wait for GitHub to report the merge commit
+GH_RETRY_DELAYS = (10.0, 30.0, 60.0)    # waits before gh's 2nd, 3rd and 4th try after a network error
+# gh's stderr when the request never got an answer from GitHub. A check result, an HTTP status or a merge
+# conflict is an answer and is never tried again.
+GH_NETWORK_ERROR = re.compile(r"i/o timeout|connection refused|connection reset|error connecting to|"
+                              r"TLS handshake timeout|no such host|network is unreachable|"
+                              r"temporary failure in name resolution", re.IGNORECASE)
 MAIN_RED_EXIT = 4
 UNWATCHED_EXIT = 5
 OVERLAP_TOOL = "tools/ops/orient_overlap.py"
@@ -130,19 +136,38 @@ def where(root: Path) -> Path:
     return root if root.is_dir() or MAIN_CHECKOUT is None else MAIN_CHECKOUT
 
 
-def run_gh(args: list[str]) -> str:
-    """gh's stdout; LandError naming the call when it fails. No prompts."""
-    try:
-        done = subprocess.run(["gh", *args], cwd=where(ROOT), capture_output=True, text=True, timeout=GH_TIMEOUT,
-                              env={**os.environ, "GH_PROMPT_DISABLED": "1"})
-    except FileNotFoundError as e:
-        raise LandError("gh (the GitHub CLI) is not installed") from e
-    except (OSError, subprocess.SubprocessError) as e:
-        raise LandError(f"gh {' '.join(args[:2])} could not run: {e}") from e
-    if done.returncode != 0:
+def reads_only(args: list[str]) -> bool:
+    """True for a gh call that changes nothing on GitHub: pr or run view and list, and api without a method. A
+    write (pr merge, pr ready) may have landed before its answer was lost, so it is never tried again."""
+    if args[:1] == ["api"]:
+        return not any(a in ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
+                       or a.startswith(("-X", "--method=")) for a in args[1:])
+    return args[:1] in (["pr"], ["run"]) and args[1:2] in (["view"], ["list"])
+
+
+def run_gh(args: list[str], sleep: Sleep = time.sleep) -> str:
+    """gh's stdout; LandError naming the call when it fails. No prompts. A read (reads_only) whose last stderr line
+    is a network error (GH_NETWORK_ERROR) is tried again after each of GH_RETRY_DELAYS; any other failure ends it
+    at once."""
+    call = f"gh {' '.join(args[:2])}"
+    for attempt in range(len(GH_RETRY_DELAYS) + 1):
+        try:
+            done = subprocess.run(["gh", *args], cwd=where(ROOT), capture_output=True, text=True,
+                                  timeout=GH_TIMEOUT, env={**os.environ, "GH_PROMPT_DISABLED": "1"})
+        except FileNotFoundError as e:
+            raise LandError("gh (the GitHub CLI) is not installed") from e
+        except (OSError, subprocess.SubprocessError) as e:
+            raise LandError(f"{call} could not run: {e}") from e
+        if done.returncode == 0:
+            return done.stdout
         tail = (done.stderr.strip().splitlines() or ["no message"])[-1]
-        raise LandError(f"gh {' '.join(args[:2])} failed (exit {done.returncode}): {tail}")
-    return done.stdout
+        if attempt == len(GH_RETRY_DELAYS) or not reads_only(args) or not GH_NETWORK_ERROR.search(tail):
+            raise LandError(f"{call} failed (exit {done.returncode}): {tail}")
+        delay = GH_RETRY_DELAYS[attempt]
+        print(f"{call}: network error ({tail}); try {attempt + 2} of {len(GH_RETRY_DELAYS) + 1} in {delay:g} s",
+              flush=True)
+        sleep(delay)
+    raise AssertionError("unreachable")
 
 
 def load_tool(path: Path, name: str) -> ModuleType | None:

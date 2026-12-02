@@ -603,6 +603,12 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str) -> tuple[str,
     return line, False
 
 
+def unescape(text: str) -> str:
+    """A value as typed, from the Makefile's --escaped form. A recipe line holds no newline, so the ready target
+    writes each backslash as two backslashes and each newline as a backslash and n."""
+    return re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", text)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--files", default="", help="the files to stage, separated by spaces")
@@ -615,7 +621,12 @@ def main(argv: list[str] | None = None) -> int:
                         "its new description)")
     parser.add_argument("--branch", default="", help="agent/claude/<topic>: rename an isolation worktree's branch")
     parser.add_argument("--remote", action="store_true", help="run make remote whatever the gate says (REMOTE=1)")
+    parser.add_argument("--escaped", action="store_true", help="the text values carry backslash escapes (the "
+                        "Makefile's form, so that MSG and BODY may hold newlines)")
     args = parser.parse_args(argv)
+    if args.escaped:
+        for name in ("files", "msg", "msg_file", "title", "body", "body_file", "branch"):
+            setattr(args, name, unescape(getattr(args, name)))
     try:
         if args.msg and args.msg_file:
             raise ReadyError("give MSG or MSG_FILE, not both")

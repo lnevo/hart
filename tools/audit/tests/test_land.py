@@ -608,6 +608,62 @@ class Runner(unittest.TestCase):
                 with self.assertRaisesRegex(LAND.LandError, "exit 3.*boom"):
                     LAND.run_gh(["fail"])
 
+    def gh_runs(self, results: list[tuple[int, str]], args: list[str]) -> tuple[str | Exception, list[float], int]:
+        """run_gh with subprocess.run answering (returncode, stderr) from `results` in turn: what it returned or
+        raised, the waits it slept and the number of gh calls."""
+        answers = iter(results)
+        calls: list[list[str]] = []
+        slept: list[float] = []
+
+        def fake_run(argv: list[str], **_kw: object) -> SimpleNamespace:
+            calls.append(argv)
+            code, err = next(answers)
+            return SimpleNamespace(returncode=code, stdout="ok\n" if code == 0 else "", stderr=err)
+
+        with mock.patch.object(LAND.subprocess, "run", fake_run), contextlib.redirect_stdout(io.StringIO()):
+            try:
+                got: str | Exception = LAND.run_gh(args, sleep=slept.append)
+            except LAND.LandError as e:
+                got = e
+        return got, slept, len(calls)
+
+    def test_network_errors_are_tried_again(self) -> None:
+        timeout = 'Get "https://api.github.com/repos/o/r/actions": dial tcp 140.82.113.5:443: i/o timeout'
+        got, slept, calls = self.gh_runs([(1, timeout), (1, "error connecting to api.github.com"), (0, "")],
+                                         ["run", "list"])
+        self.assertEqual((got, slept, calls), ("ok\n", [10.0, 30.0], 3))
+        for err in ("read: connection reset by peer", "connect: connection refused",
+                    "net/http: TLS handshake timeout"):
+            self.assertEqual(self.gh_runs([(1, err), (0, "")], ["pr", "list"])[0], "ok\n")
+
+    def test_retries_run_out_with_the_old_message(self) -> None:
+        timeout = 'Post "https://api.github.com/graphql": dial tcp 140.82.113.5:443: i/o timeout'
+        got, slept, calls = self.gh_runs([(1, timeout)] * 4, ["pr", "list", "--state", "open"])
+        self.assertIsInstance(got, LAND.LandError)
+        self.assertEqual(str(got), f"gh pr list failed (exit 1): {timeout}")
+        self.assertEqual((slept, calls), (list(LAND.GH_RETRY_DELAYS), 4))
+        self.assertLessEqual(sum(LAND.GH_RETRY_DELAYS), 120)
+
+    def test_writes_are_never_tried_again(self) -> None:
+        reset = "read tcp 10.0.0.2:5000->140.82.113.5:443: read: connection reset by peer"
+        for args in (["pr", "merge", "9", "--merge"], ["pr", "ready", "9"], ["api", "-X", "PATCH", "repos/o/r"],
+                     ["api", "--method=POST", "x"], ["api", "repos/o/r/issues", "-f", "title=t"]):
+            got, slept, calls = self.gh_runs([(1, reset)], args)
+            self.assertEqual((str(got), slept, calls), (f"gh {' '.join(args[:2])} failed (exit 1): {reset}", [], 1))
+        self.assertTrue(LAND.reads_only(["api", "repos/o/r/commits/main"]))
+
+    def test_a_network_phrase_above_the_last_line_is_no_network_error(self) -> None:
+        got, slept, calls = self.gh_runs([(1, "log: connection refused by the test server\nX 1 check failed")],
+                                         ["pr", "view", "9"])
+        self.assertEqual((slept, calls), ([], 1))
+
+    def test_answers_are_never_tried_again(self) -> None:
+        for err in ("HTTP 404: Not Found (https://api.github.com/repos/o/r/pulls/9)",
+                    "HTTP 422: Validation Failed", "Pull request is not mergeable: the merge commit cannot be cleanly "
+                    "created", "X 1 check failed", "HTTP 502: Bad Gateway"):
+            got, slept, calls = self.gh_runs([(1, err)], ["pr", "merge", "9"])
+            self.assertEqual((str(got), slept, calls), (f"gh pr merge failed (exit 1): {err}", [], 1))
+
     def test_help_and_bad_call(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(LAND.main(["--help"]), 0)
