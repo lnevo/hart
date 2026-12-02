@@ -16,6 +16,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+from hartlib import level_masts, paths  # noqa: E402
 
 
 def load(name: str, rel: str):
@@ -54,6 +56,9 @@ PORTAL_PAGES = ("tables-browser", "repo-guide", "jmri-additions", "pipeline-map"
                 "wiring-json")
 # what the site's data names outside www/ and the build copies in (prepare_github_pages._vendor_logo, MIRROR_PREFIXES)
 PORTAL_VENDORED = ("ops/hart-ops/operator_logos/**", "external/sts-docker-data/Rolling Stock photos/*.jpg")
+# what the site build's own views read that no step in PORTAL_PAGES declares (site_views: the LCOS mast sheets,
+# tools/wiring/lcos_head_rules.py, read masts.csv and the SML snapshot)
+PORTAL_VIEWS = tuple(p.relative_to(paths.REPO_ROOT).as_posix() for p in (level_masts.PATH, level_masts.SML_SNAPSHOT))
 
 
 def declared_scan(step, scan) -> set[str]:
@@ -115,6 +120,7 @@ class ScanListsTest(unittest.TestCase):
         for name in PORTAL_PAGES:
             s = STEPS[name]
             want += [p for p in (*(e.path for e in s.inputs), *s.quiet_inputs) if p not in want]
+        want += [p for p in PORTAL_VIEWS if p not in want]
         want = [p for p in want if p == "www/**" or not M.covers("www/**", p)]
         drawn = {e.path for e in STEPS["portal"].inputs}
         self.assertEqual(list(STEPS["portal"].quiet_inputs), [p for p in want if p not in drawn])
