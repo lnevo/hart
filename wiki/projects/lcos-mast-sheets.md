@@ -89,6 +89,24 @@ The results decide 2L T, the red-only and red-yellow heads on main and upper, an
 
 27 pins in all, in ones and twos. A head needs 3 consecutive pins on one board, so they hold no new head as they stand; they could save a board only if a node's heads are re-planned, which matters for the heads still waiting for room.
 
+### Boards a reshuffle could save
+
+A proposal, not a plan: ruling 12 keeps each head's 3 pins reserved for now, and a reshuffle is the owner's choice. Counted per node on the 5V head boards only, with each head on its ruling-12 pins (pinned red 1, Clear on yellow 2, others 3), a head's pins consecutive on one board, a 2-head mast's heads together on one board, the calibration relay on pin 8 of a detector node's first 5V board, C2's relay on OU2-8, and the 12V motor boards untouched. Staging from the README head tables; main and upper from the device map draft (`devices_generated.csv`), which moves when those control points are frozen.
+
+| Node | 5V boards today | After | Board removed, or what it would hold instead |
+|---|---|---|---|
+| C4 | 3 | 3 | none: 17 head pins and the calibration pin need 18, over two boards' 16 (6LB stays on OU2-1 to OU2-3) |
+| C11 | 3 | 3 | none: 16 head pins and the calibration pin need 17 |
+| C1, C2, C12, C13 | 3, 2, 2, 3 | same | none: no pins freed |
+| C14 | 4 | 3 | OU4: 222LA moves to OU1-5 to OU1-7 beside 220R (220R B on OU1-2 to OU1-4) |
+| C23 | 4 | 3 | OU4: 204RA on OU2-1 to OU2-6 beside the calibration pin, 202R and 204RB together on OU3 (4 pins each) |
+| C41 | 4 | 3 | OU4: B92 beside 228RB on OU1-5 to OU1-7, B93 beside 230LB on OU3-5 to OU3-7, 230LA on OU2 |
+| C43 | 4 | 3 | OU4: 110L and 112L share OU1, 118L on OU2, 120RA on OU3; or keep OU4 and place CP 107's waiting heads instead: 120RB (5 pins) on OU4 with A84, A83 beside 118L on OU2 |
+| C21 | 3 | 3 | none (226RA and 226RB free 1 pin each, 17 pins in all); OU3-6 to OU3-8 beside 226RB could hold 242L, a helix head with no room yet |
+| C22, C24, C33, C42, C52, C54 | 2, 3, 2, 2, 4, 3 | same | none: too few pins freed to empty a board (C42's freed pins hold no 6-pin 132RA or 132RB) |
+
+**Total: 0 boards on staging, 4 on main and upper (C14, C23, C41, C43), 4 in all**; 3 if C43 keeps its fourth board for CP 107's heads. No staging node is saved: C4 is 2 pins over and C11 1 pin over two boards, and 6LB, the one wired head, does not move. On the draft, 9 heads still have no room (120RB T+B, A83, A84, 132RA T+B, 132RB T+B, 242L; the README's list of 14 predates the mainline-only turnout rule, which placed 222LB, 230LB, B92 and B93). The reshuffle could place 5 of them (CP 107's four on C43, 242L on C21) and still save 3 boards; CP 127's 132RA and 132RB (12 pins) find no room on C42 or C52 either way.
+
 ## Open
 
 - No-route heads on main and upper: pinned red under ruling 12 when their control points are wired (108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T).
