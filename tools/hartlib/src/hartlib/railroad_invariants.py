@@ -346,8 +346,8 @@ def _device_map(rr: Railroad) -> list[str]:
     # a helix block runs from staging up to main or upper: its detector may be on either main or upper level's node
     # (both helix tracks on helix node 41)
     helix = {b for h in rr.helix_tracks.values() for b in (h.block, level_devices.occupancy_user(h.block))}
-    # a main or upper mast or head may be on the other level's node of its zone (owner, 2026-12-01: "Main and upper
-    # nodes are not segregated: a head may go on any node in its zone"); its zone is its control point's area
+    # a main or upper mast or head may be on the other level's node of its zone (the owner's zone rule in
+    # docs/wiring/README.md: "a head may go on any node of its zone"); its zone is its control point's area
     zone = {sw.cp: sw.area for sw in mu.values() if sw.cp}
 
     def elsewhere(r: DeviceRow) -> bool:

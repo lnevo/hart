@@ -658,7 +658,7 @@ class Invariants(Copy):
         self.assertTrue(any("head Head 108LA Top: jmri_name 'IH:HART:C3:108LX_Top'" in p for p in got), got)
 
     def test_a_head_may_be_on_the_other_levels_node_of_its_zone_only(self) -> None:
-        """Main and upper nodes are not kept apart within a zone (owner, 2026-12-01): Head 108LA Top (level 2, CP 107,
+        """Main and upper nodes are not kept apart within a zone (docs/wiring/README.md): Head 108LA Top (level 2, CP 107,
         West) may go on upper West node 23, never on upper North node 22."""
         change(self.src.devices, self.key("head", "Head 108LA Top"), node="23")
         got = self.problems("device-map")
