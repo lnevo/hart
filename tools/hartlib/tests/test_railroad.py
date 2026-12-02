@@ -657,6 +657,16 @@ class Invariants(Copy):
         self.assertTrue(any("turnout Switch 101 is on node 99, no level 2 node" in p for p in got), got)
         self.assertTrue(any("head Head 108LA Top: jmri_name 'IH:HART:C3:108LX_Top'" in p for p in got), got)
 
+    def test_a_head_may_be_on_the_other_levels_node_of_its_zone_only(self) -> None:
+        """Main and upper nodes are not kept apart within a zone (owner, 2026-12-01): Head 108LA Top (level 2, CP 107,
+        West) may go on upper West node 23, never on upper North node 22."""
+        change(self.src.devices, self.key("head", "Head 108LA Top"), node="23")
+        got = self.problems("device-map")
+        self.assertFalse(any("Head 108LA Top is on node 23" in p for p in got), got)
+        change(self.src.devices, self.key("head", "Head 108LA Top"), node="22")
+        got = self.problems("device-map")
+        self.assertTrue(any("head Head 108LA Top is on node 22, no level 2 node" in p for p in got), got)
+
     def test_a_helix_block_is_never_on_a_staging_node(self) -> None:
         """A helix block may sit on either main or upper node, never on one of staging's (as built)."""
         change(self.src.devices, self.key("occupancy", "BS Helix Outer"), node="11")

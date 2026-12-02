@@ -113,6 +113,7 @@ HARTLIB_OTHER = {
     "layer_files": "the schematic's layer files, a section per sheet",
     "wiring": "the physical wiring source (wiring.csv)",
     "block_numbering": "the main and upper blocks' JMRI numbers, from block_numbering.csv",
+    "head_lamps": "the lamps JMRI can show on each signal head, from the SML snapshot, and the pins each head takes",
     "hand_lists":"the owner's hand lists: block overrides, main lines and the parked USS board",
     "hand_tables":"the railroad names in the data masters and the list of tables in code that hold railroad data",
     "drawing_keys": "which device each piece of the drawing is, keyed by device ID",
