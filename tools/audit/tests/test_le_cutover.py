@@ -136,7 +136,7 @@ class Cutover(unittest.TestCase):
         key = lambda m: (m["kind"], m["facing"], list(m["protects"]), m.get("turnout"))      # noqa: E731
         gen = {m["mast"]: key(m) for m in self.slots.Index(self.le).masts()}
         facts = {n: key(f) for n, f in B.sdm.mast_facts().items()}
-        self.assertEqual(len(facts), 28)
+        self.assertEqual(len(facts), 30)
         self.assertEqual(gen, facts)                   # kind, blocks and turnout: what discovery reads
         self.assertEqual(self.P.moved, [])             # no helix-entrance exception in staging mode
         self.assertEqual(self.P.unplaced, [])

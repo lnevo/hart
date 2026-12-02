@@ -193,11 +193,17 @@ class Pages(unittest.TestCase):
         self.assertIn("| Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |", section)
 
     def test_readme_heads_match_masts_csv(self):
-        """Every head masts.csv gives a staging mast has a signal on its page."""
+        """Every head masts.csv gives a staging mast has a signal on its page, but for Masts 2R and 6R, restored
+        before C4's board plan places them (ADR-024 amendment of 2026-12-01)."""
+        not_on_a_board = {("node_C4.md", "Mast 2R, single head"), ("node_C4.md", "Mast 6R, head T"),
+                          ("node_C4.md", "Mast 6R, head B")}
+        unplaced = set()
         for page, text in self.pages.items():
             for section in text.split("\n### ")[1:]:
                 head = section.split("\n", 1)[0]
-                self.assertNotIn("| LCOS signal | - |", section, f"{page}: {head}")
+                if "| LCOS signal | - |" in section:
+                    unplaced.add((page, head))
+        self.assertEqual(unplaced, not_on_a_board)
         self.assertNotIn("Heads with no node yet", self.pages["index.md"])
 
     def test_aspect_rows_only_what_the_head_lights_and_stop(self):
@@ -207,16 +213,16 @@ class Pages(unittest.TestCase):
         self.assertEqual(rows[1:], ["| Diverging Clear", "| Diverging Approach", "| Stop"])
 
     def test_every_route_names_its_track(self):
-        """A plant with no mast facing its points (Switch 5 and Switch 39 today) reads the track
-        from the plan run that ends at its points."""
+        """A plant with no mast facing its points (Switch 39 today) reads the track from the plan run that ends
+        at its points; Switch 5's route names Track Brick-Plane and Mast 6R's points."""
         for page, text in self.pages.items():
             self.assertNotIn(", into -;", text, page)
-        self.assertIn("Switch 5 Main, into Track Brick-Plane;", self.section("node_C4.md", "Mast 6LB, single head"))
+        self.assertIn("Switch 5 Main, into Track Brick-Plane, to Mast 2R;", self.section("node_C4.md", "Mast 6LB, single head"))
         self.assertIn("BS Brick-Plane", self.section("node_C4.md", "Mast 6LA, single head"))
 
     def test_every_node_and_the_index(self):
         self.assertIn("index.md", self.pages)
-        self.assertIn("5 masts, 6 heads: 1 wired, 5 planned.", self.pages["node_C4.md"])
+        self.assertIn("7 masts, 9 heads: 1 wired, 5 planned, 3 not on a board yet.", self.pages["node_C4.md"])
         for name in self.pages:
             if name != "index.md":
                 self.assertIn(f"]({name})", self.pages["index.md"])

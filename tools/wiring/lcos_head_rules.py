@@ -74,6 +74,9 @@ NODE_RE = re.compile(r"^C(\d+)$")
 RANK = {"Clear": 0, "Approach": 1, "Stop": 2}
 CONDITION = {"next_clear": "the next signal clear", "next_stop": "the next signal at Stop"}
 RULE_SOURCE = "rule (old Legend), vendor mapping not documented"
+# Staging heads restored (ADR-024 amendment) before C4's board plan places them; the pin cleanup lane
+# (wiki/projects/lcos-mast-sheets.md) gives them a node and empties this set.
+NOT_ON_A_BOARD_YET = frozenset({"Mast 2R S", "Mast 6R T", "Mast 6R B"})
 # Motion only (safe alignment ANY, an aspect only while the turnout moves) for a turnout the kept routes need either
 # way. Off until the owner confirms the field turnouts report motion (the vendor pages do not say how it is detected);
 # while off, such a turnout stays unchecked and the head lists a turnout_motion difference.
@@ -710,7 +713,7 @@ def build(inp: Inputs) -> dict[str, Any]:
 
 def check(doc: Mapping[str, Any]) -> list[str]:
     """Problems with built sheets: a head id twice, a mast in no picker entry or two, a head with a route but no
-    block, a staging head with no node."""
+    block, a staging head with no node (but those in NOT_ON_A_BOARD_YET)."""
     out = []
     ids = [h["id"] for h in doc["heads"]]
     out += [f"head {i} is listed twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
@@ -719,7 +722,10 @@ def check(doc: Mapping[str, Any]) -> list[str]:
             if picked.count(m["mast"]) != 1]
     out += [f"{h['id']}: a kept route with no block" for h in doc["heads"]
             if any(r["kept"] for r in h["routes"]) and not h["lcos"]["blocks"]]
-    out += [f"{h['id']}: a staging head with no LCOS node" for h in doc["heads"] if h["level"] == 1 and not h["node"]]
+    out += [f"{h['id']}: a staging head with no LCOS node" for h in doc["heads"]
+            if h["level"] == 1 and not h["node"] and h["id"] not in NOT_ON_A_BOARD_YET]
+    out += [f"{h['id']}: has a node, remove it from NOT_ON_A_BOARD_YET" for h in doc["heads"]
+            if h["id"] in NOT_ON_A_BOARD_YET and h["node"]]
     return out
 
 

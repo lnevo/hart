@@ -554,6 +554,27 @@ class RepoHeads(unittest.TestCase):
                          sum(x["compare"]["cases"] for x in self.doc["heads"] if x["mast"] in node["masts"]))
 
 
+class UnplacedStagingHeads(unittest.TestCase):
+    """check() refuses a staging head with no node, but the restored 2R and 6R heads until C4's board plan."""
+    @staticmethod
+    def doc(head_id: str) -> dict:
+        head = {"id": head_id, "level": 1, "node": "", "routes": [], "lcos": {"blocks": []}}
+        return {"heads": [head], "nodes": [], "masts": []}
+
+    def test_a_staging_head_with_no_node_fails(self):
+        self.assertEqual(RULES.check(self.doc("Mast 8RA S")), ["Mast 8RA S: a staging head with no LCOS node"])
+
+    def test_the_restored_heads_are_exempt_until_placed(self):
+        self.assertEqual(RULES.NOT_ON_A_BOARD_YET, {"Mast 2R S", "Mast 6R T", "Mast 6R B"})
+        for head in RULES.NOT_ON_A_BOARD_YET:
+            self.assertEqual(RULES.check(self.doc(head)), [])
+
+    def test_an_exempt_head_that_has_a_node_must_leave_the_set(self):
+        doc = self.doc("Mast 2R S")
+        doc["heads"][0]["node"] = "C4"
+        self.assertEqual(RULES.check(doc), ["Mast 2R S: has a node, remove it from NOT_ON_A_BOARD_YET"])
+
+
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class SheetColumns(unittest.TestCase):
     """The sheet page's sortCols under node: a column labelled with its lamp ("Clear (yellow)") sorts by its aspect."""

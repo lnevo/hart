@@ -4,5 +4,5 @@ level,"1 staging, 2 main, 3 upper.",enum,yes,,,1;2;3
 interlocking,"The control point's name: a staging one by place (Brick), a main or upper one CP and its lowest switch number (owner, 2026-11-15). Unique on its level (hartlib.railroad_facts.read_interlockings).",str,yes,,,
 switches,"Its switch numbers, separated by a comma.",str,yes,,,
 area,"The LCOS node area of a main or upper control point; empty on staging, whose areas are the desk areas of stations.csv.",str,level=2;3,,,
-no_train,"Staging only: the tracks inside the interlocking that hold no train however long, each by its two switch numbers joined by - (1-5), separated by ;. The mast rule puts no home mast at their ends (hartlib.railroad_facts.read_interlockings; owner, 2026-11-29: Track Brick-Plane in Brick Plane). Blank: every track inside over 150 cm holds a train.",str,,,,
+no_train,"Staging only: the tracks inside the interlocking that hold no train however long, each by its two switch numbers joined by - (1-5), separated by ;. The mast rule puts no home mast at their ends (hartlib.railroad_facts.read_interlockings). No row names one: Track Brick-Plane held none from 2026-11-29 until the owner restored Masts 2R and 6R on 2026-12-01. Blank: every track inside over 150 cm holds a train.",str,,,,
 notes,Text for people.,str,,,,

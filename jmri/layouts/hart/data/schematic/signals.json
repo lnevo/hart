@@ -25,6 +25,25 @@
     "_toward_node": "TOL34067"
    },
    {
+    "mast": "2R",
+    "toward": "1",
+    "run": [
+     "1",
+     "5"
+    ],
+    "names": [
+     "Brick-Plane"
+    ],
+    "edge_cm": 181.9,
+    "cm_from_toward": 0.0,
+    "dir": "east",
+    "kind": "planned",
+    "heads": 1,
+    "source": "le_panel",
+    "_edge": "e28",
+    "_toward_node": "TOL34067"
+   },
+   {
     "mast": "4RA",
     "toward": "3",
     "run": [
@@ -98,6 +117,25 @@
     "heads": 1,
     "source": "le_panel",
     "_edge": "e0",
+    "_toward_node": "TOL34057"
+   },
+   {
+    "mast": "6R",
+    "toward": "5",
+    "run": [
+     "5",
+     "1"
+    ],
+    "names": [
+     "Brick-Plane"
+    ],
+    "edge_cm": 181.9,
+    "cm_from_toward": 0.0,
+    "dir": "east",
+    "kind": "planned",
+    "heads": 2,
+    "source": "le_panel",
+    "_edge": "e28",
     "_toward_node": "TOL34057"
    },
    {

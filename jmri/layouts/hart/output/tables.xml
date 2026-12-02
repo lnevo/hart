@@ -1448,6 +1448,11 @@
       <comment>Brick Plane | Switch 1 | internal, not wired</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
+      <systemName>IH:HART:C1:2R</systemName>
+      <userName>Head 2R</userName>
+      <comment>Brick Plane | Switch 1 | internal, not wired</comment>
+    </signalhead>
+    <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:4RA</systemName>
       <userName>Head 4RA</userName>
       <comment>Brick Plane | Switch 3 | internal, not wired</comment>
@@ -1460,6 +1465,16 @@
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:6LA</systemName>
       <userName>Head 6LA</userName>
+      <comment>Brick Plane | Switch 5 | internal, not wired</comment>
+    </signalhead>
+    <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
+      <systemName>IH:HART:C1:6R_Bottom</systemName>
+      <userName>Head 6R Bottom</userName>
+      <comment>Brick Plane | Switch 5 | internal, not wired</comment>
+    </signalhead>
+    <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
+      <systemName>IH:HART:C1:6R_Top</systemName>
+      <userName>Head 6R Top</userName>
       <comment>Brick Plane | Switch 5 | internal, not wired</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
@@ -2011,6 +2026,12 @@
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
+      <systemName>IF$shsm:basic:one-searchlight(IH:HART:C1:2R)</systemName>
+      <userName>Mast 2R</userName>
+      <comment>Brick Plane | Switch 1 | East</comment>
+      <unlit allowed="no" />
+    </signalmast>
+    <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:one-searchlight(IH:HART:C1:6LA)</systemName>
       <userName>Mast 6LA</userName>
       <comment>Brick Plane | Switch 5 | West</comment>
@@ -2224,6 +2245,12 @@
       <systemName>IF$shsm:basic:two-searchlight(IH:HART:C1:2L_Top)(IH:HART:C1:2L_Bottom)</systemName>
       <userName>Mast 2L</userName>
       <comment>Brick Plane | Switch 1 | West</comment>
+      <unlit allowed="no" />
+    </signalmast>
+    <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
+      <systemName>IF$shsm:basic:two-searchlight(IH:HART:C1:6R_Top)(IH:HART:C1:6R_Bottom)</systemName>
+      <userName>Mast 6R</userName>
+      <comment>Brick Plane | Switch 5 | East</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
@@ -5430,8 +5457,8 @@
     </signalmastlogic>
     <signalmastlogic source="Mast 6LB">
       <sourceSignalMast>Mast 6LB</sourceSignalMast>
-      <destinationMast destination="Mast 24RA">
-        <destinationSignalMast>Mast 24RA</destinationSignalMast>
+      <destinationMast destination="Mast 2R">
+        <destinationSignalMast>Mast 2R</destinationSignalMast>
         <comment />
         <enabled>no</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -5441,10 +5468,23 @@
         <lockTurnouts>no</lockTurnouts>
       </destinationMast>
     </signalmastlogic>
-    <signalmastlogic source="Mast 6LA">
-      <sourceSignalMast>Mast 6LA</sourceSignalMast>
+    <signalmastlogic source="Mast 2R">
+      <sourceSignalMast>Mast 2R</sourceSignalMast>
       <destinationMast destination="Mast 24RA">
         <destinationSignalMast>Mast 24RA</destinationSignalMast>
+        <comment />
+        <enabled>yes</enabled>
+        <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
+        <useLayoutEditor>yes</useLayoutEditor>
+        <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
+        <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
+        <lockTurnouts>no</lockTurnouts>
+      </destinationMast>
+    </signalmastlogic>
+    <signalmastlogic source="Mast 6LA">
+      <sourceSignalMast>Mast 6LA</sourceSignalMast>
+      <destinationMast destination="Mast 2R">
+        <destinationSignalMast>Mast 2R</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -5953,18 +5993,8 @@
     </signalmastlogic>
     <signalmastlogic source="Mast 2L">
       <sourceSignalMast>Mast 2L</sourceSignalMast>
-      <destinationMast destination="Mast 8RA">
-        <destinationSignalMast>Mast 8RA</destinationSignalMast>
-        <comment />
-        <enabled>yes</enabled>
-        <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
-        <useLayoutEditor>yes</useLayoutEditor>
-        <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
-        <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
-        <lockTurnouts>no</lockTurnouts>
-      </destinationMast>
-      <destinationMast destination="Mast 8RB">
-        <destinationSignalMast>Mast 8RB</destinationSignalMast>
+      <destinationMast destination="Mast 6R">
+        <destinationSignalMast>Mast 6R</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -5985,6 +6015,29 @@
       </destinationMast>
       <destinationMast destination="Bumper W-2">
         <destinationSignalMast>Bumper W-2</destinationSignalMast>
+        <comment />
+        <enabled>yes</enabled>
+        <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
+        <useLayoutEditor>yes</useLayoutEditor>
+        <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
+        <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
+        <lockTurnouts>no</lockTurnouts>
+      </destinationMast>
+    </signalmastlogic>
+    <signalmastlogic source="Mast 6R">
+      <sourceSignalMast>Mast 6R</sourceSignalMast>
+      <destinationMast destination="Mast 8RA">
+        <destinationSignalMast>Mast 8RA</destinationSignalMast>
+        <comment />
+        <enabled>yes</enabled>
+        <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
+        <useLayoutEditor>yes</useLayoutEditor>
+        <useLayoutEditorTurnouts>yes</useLayoutEditorTurnouts>
+        <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
+        <lockTurnouts>no</lockTurnouts>
+      </destinationMast>
+      <destinationMast destination="Mast 8RB">
+        <destinationSignalMast>Mast 8RB</destinationSignalMast>
         <comment />
         <enabled>yes</enabled>
         <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -10713,11 +10766,13 @@
       <signalCMast>Mast 4RB</signalCMast>
     </layoutturnout>
     <layoutturnout ident="TOL42" type="LH_TURNOUT" hidden="no" disabled="no" disableWhenOccupied="yes" continuing="2" xcen="409.1" ycen="418.0" xa="397.1" ya="418.0" xb="421.1" yb="418.0" xc="417.4" yc="409.3" xd="397.1" yd="418.0" ver="1" class="jmri.jmrit.display.layoutEditor.configurexml.LayoutLHTurnoutXml" turnoutname="M2T410" blockname="OS Switch 5" connectaname="TG31" connectbname="TG1" connectcname="TG35">
+      <signalAMast>Mast 6R</signalAMast>
       <signalBMast>Mast 6LB</signalBMast>
       <signalCMast>Mast 6LA</signalCMast>
     </layoutturnout>
     <layoutturnout ident="TOL3" type="LH_TURNOUT" hidden="no" disabled="no" disableWhenOccupied="yes" continuing="2" xcen="409.1" ycen="178.0" xa="421.1" ya="178.0" xb="397.1" yb="178.0" xc="400.7" yc="186.7" xd="421.1" yd="178.0" ver="1" class="jmri.jmrit.display.layoutEditor.configurexml.LayoutLHTurnoutXml" turnoutname="M2T408" blockname="OS Switch 1" connectaname="TG16" connectbname="TG56" connectcname="TG34">
       <signalAMast>Mast 2L</signalAMast>
+      <signalCMast>Mast 2R</signalCMast>
     </layoutturnout>
     <layoutturnout ident="TO1" type="LH_TURNOUT" hidden="no" disabled="no" disableWhenOccupied="yes" continuing="4" xcen="947.2" ycen="218.0" xa="959.2" ya="218.0" xb="935.2" yb="218.0" xc="938.8" yc="226.7" xd="959.2" yd="218.0" ver="1" class="jmri.jmrit.display.layoutEditor.configurexml.LayoutLHTurnoutXml" turnoutname="Switch 13" blockname="OS Switch 13" connectaname="TG61" connectbname="TG39" connectcname="TG42" />
     <layoutturnout ident="TO11" type="LH_TURNOUT" hidden="no" disabled="no" disableWhenOccupied="yes" continuing="2" xcen="908.7" ycen="218.0" xa="920.7" ya="218.0" xb="896.7" yb="218.0" xc="900.4" yc="226.7" xd="920.7" yd="218.0" ver="1" class="jmri.jmrit.display.layoutEditor.configurexml.LayoutLHTurnoutXml" turnoutname="Switch 11" blockname="OS Switch 11" connectaname="TG39" connectbname="TG50" connectcname="TG45" />
@@ -11311,7 +11366,7 @@
     <positionablelabel x="1495" y="223" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-33" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="1873" y="188" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-39" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="292" y="181" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-3" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
-    <positionablelabel x="390" y="428" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-5" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="399" y="428" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-5" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="380" y="153" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-1" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="947" y="233" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-13" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="840" y="221" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-11" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
@@ -11343,7 +11398,7 @@
     <positionablelabel x="1981" y="201" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="McKeesport" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="296" y="161" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="W-1" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="285" y="201" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="W-2" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
-    <positionablelabel x="283" y="434" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BRICK PLANE" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="243" y="434" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BRICK PLANE" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="389" y="105" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="WEST YARD" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="763" y="434" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BARN" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="961" y="434" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SOUTH YARD" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
@@ -11475,7 +11530,7 @@
     <BlockContentsIcon blockcontents="Track 31-33" x="1447" y="196" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 29" x="1360" y="239" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 23b" x="1371" y="194" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
-    <BlockContentsIcon blockcontents="OS Switch 1" x="409" y="188" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
+    <BlockContentsIcon blockcontents="OS Switch 1" x="419" y="183" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 11" x="894" y="158" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 13" x="918" y="254" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 15" x="956" y="158" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
@@ -11507,7 +11562,7 @@
     <BlockContentsIcon blockcontents="Track EH-1" x="730" y="200" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track EH-2" x="705" y="262" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track EH-3" x="728" y="302" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
-    <BlockContentsIcon blockcontents="Track East Ext" x="436" y="422" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
+    <BlockContentsIcon blockcontents="Track East Ext" x="453" y="422" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track East Lead" x="1601" y="222" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track Helix Inner" x="1981" y="222" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track Helix Outer" x="1981" y="182" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
@@ -11653,6 +11708,7 @@
     <signalmasticon signalmast="Mast 24RA" x="1247" y="182" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 24RB" x="1310" y="222" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 2L" x="429" y="162" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Mast 2R" x="373" y="192" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 32R" x="1427" y="232" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 34L" x="1501" y="202" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 34R" x="1449" y="232" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
@@ -11668,6 +11724,7 @@
     <signalmasticon signalmast="Mast 68" x="2297" y="154" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="180" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 6LA" x="409" y="367" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="224" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 6LB" x="429" y="402" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Mast 6R" x="353" y="422" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 8LA" x="685" y="362" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 8LB" x="645" y="402" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 8RA" x="557" y="382" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
@@ -11900,11 +11957,13 @@
       <signalCMast>Mast 4RB</signalCMast>
     </layoutturnout>
     <layoutturnout ident="TOL42" type="LH_TURNOUT" hidden="no" disabled="no" disableWhenOccupied="yes" continuing="2" xcen="409.1" ycen="458.0" xa="397.1" ya="458.0" xb="421.1" yb="458.0" xc="417.4" yc="449.3" xd="397.1" yd="458.0" ver="1" class="jmri.jmrit.display.layoutEditor.configurexml.LayoutLHTurnoutXml" turnoutname="M2T410" blockname="OS Switch 5" connectaname="TG31" connectbname="TG1" connectcname="TG35">
+      <signalAMast>Mast 6R</signalAMast>
       <signalBMast>Mast 6LB</signalBMast>
       <signalCMast>Mast 6LA</signalCMast>
     </layoutturnout>
     <layoutturnout ident="TOL3" type="LH_TURNOUT" hidden="no" disabled="no" disableWhenOccupied="yes" continuing="2" xcen="409.1" ycen="218.0" xa="421.1" ya="218.0" xb="397.1" yb="218.0" xc="400.7" yc="226.7" xd="421.1" yd="218.0" ver="1" class="jmri.jmrit.display.layoutEditor.configurexml.LayoutLHTurnoutXml" turnoutname="M2T408" blockname="OS Switch 1" connectaname="TG16" connectbname="TG56" connectcname="TG34">
       <signalAMast>Mast 2L</signalAMast>
+      <signalCMast>Mast 2R</signalCMast>
     </layoutturnout>
     <layoutturnout ident="TO1" type="LH_TURNOUT" hidden="no" disabled="no" disableWhenOccupied="yes" continuing="4" xcen="947.2" ycen="258.0" xa="959.2" ya="258.0" xb="935.2" yb="258.0" xc="938.8" yc="266.7" xd="959.2" yd="258.0" ver="1" class="jmri.jmrit.display.layoutEditor.configurexml.LayoutLHTurnoutXml" turnoutname="Switch 13" blockname="OS Switch 13" connectaname="TG61" connectbname="TG39" connectcname="TG42" />
     <layoutturnout ident="TO11" type="LH_TURNOUT" hidden="no" disabled="no" disableWhenOccupied="yes" continuing="2" xcen="908.7" ycen="258.0" xa="920.7" ya="258.0" xb="896.7" yb="258.0" xc="900.4" yc="266.7" xd="920.7" yd="258.0" ver="1" class="jmri.jmrit.display.layoutEditor.configurexml.LayoutLHTurnoutXml" turnoutname="Switch 11" blockname="OS Switch 11" connectaname="TG39" connectbname="TG50" connectcname="TG45" />
@@ -12056,7 +12115,7 @@
     <positionablelabel x="1495" y="263" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-33" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="1873" y="228" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-39" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="292" y="221" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-3" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
-    <positionablelabel x="390" y="468" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-5" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="399" y="468" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-5" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="380" y="193" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-1" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="947" y="273" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-13" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="840" y="261" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-11" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
@@ -12088,7 +12147,7 @@
     <positionablelabel x="1981" y="241" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="McKeesport" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="296" y="201" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="W-1" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="285" y="241" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="W-2" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
-    <positionablelabel x="283" y="474" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BRICK PLANE" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="243" y="474" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BRICK PLANE" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="389" y="145" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="WEST YARD" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="763" y="474" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BARN" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="961" y="474" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SOUTH YARD" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
@@ -12102,7 +12161,7 @@
     <BlockContentsIcon blockcontents="Track 31-33" x="1447" y="236" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 29" x="1360" y="279" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 23b" x="1371" y="234" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
-    <BlockContentsIcon blockcontents="OS Switch 1" x="409" y="228" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
+    <BlockContentsIcon blockcontents="OS Switch 1" x="419" y="223" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 11" x="894" y="198" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 13" x="918" y="294" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="OS Switch 15" x="956" y="198" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
@@ -12134,7 +12193,7 @@
     <BlockContentsIcon blockcontents="Track EH-1" x="730" y="240" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track EH-2" x="705" y="302" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track EH-3" x="728" y="342" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
-    <BlockContentsIcon blockcontents="Track East Ext" x="436" y="462" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
+    <BlockContentsIcon blockcontents="Track East Ext" x="453" y="462" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track East Lead" x="1601" y="262" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track Helix Inner" x="1981" y="262" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
     <BlockContentsIcon blockcontents="Track Helix Outer" x="1981" y="222" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
@@ -12161,6 +12220,7 @@
     <signalmasticon signalmast="Mast 24RA" x="1247" y="222" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 24RB" x="1310" y="262" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 2L" x="429" y="202" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Mast 2R" x="373" y="232" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 32R" x="1427" y="272" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 34L" x="1501" y="242" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 34R" x="1449" y="272" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="44" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
@@ -12176,6 +12236,7 @@
     <signalmasticon signalmast="Mast 68" x="2297" y="194" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="180" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 6LA" x="409" y="407" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="224" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 6LB" x="429" y="442" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
+    <signalmasticon signalmast="Mast 6R" x="353" y="462" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 8LA" x="685" y="402" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 8LB" x="645" y="442" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="270" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />
     <signalmasticon signalmast="Mast 8RA" x="557" y="422" level="9" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" degrees="90" clickmode="0" litmode="false" scale="1.0" imageset="default" class="jmri.jmrit.display.configurexml.SignalMastIconXml" />

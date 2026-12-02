@@ -31,6 +31,8 @@ One sheet per mast that sets the field LCOS Signal Manager to match the JMRI sig
 
 Each head in `www/data/lcos-sheets.json` carries `compare` (cases, matching JMRI, less restrictive, more cautious) and each node a total; the page shows both. With ruling 13, staging matches JMRI in 118 of 128 cases (107 before), none less restrictive (10 before); every level 455 of 506 (414), 19 less restrictive (57), all on main and upper and still open: bumper routes on the clear side of a split, beside a route to a mast on that side (120RA B, 120RB B, 222LB B, 222R B, 226RB B): green where JMRI shows yellow.
 
+Masts 2R and 6R are restored (owner, 2026-12-01, ADR-024 amendment): 2L B's diverging route now ends at 6R, so its head no longer has to watch both legs past Switch 5; the 2L, 6LA and 6LB sheets come from the twin run of 2026-12-01 23:07. Until the pin cleanup places their staging heads on C4 (2R S, 6R T, 6R B), the sheet check lets them have no node (owner, 2026-12-01: a temporary exemption, `NOT_ON_A_BOARD_YET` in `tools/wiring/lcos_head_rules.py`).
+
 ## Signal setup findings (2026-12-01)
 
 These drive the wiring finalisation ([`docs/wiring/README.md`](../../docs/wiring/README.md#finalize-wiring-what-is-left)) and the upper-level naming that follows it.
