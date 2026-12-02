@@ -320,7 +320,7 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
     out += ["", "**Aspects this head lights, and Stop**", "",
             "| Aspect | This head | Port lit | JMRI: route and destination |", "|---|---|---|---|"]
     dests = data.sml.get(mast["mast"], [])
-    aspects: dict[str, tuple[str, ...]] = APPEARANCE[mtype]       # check_head stopped on any other type
+    aspects = APPEARANCE[mtype]       # check_head stopped on any other type
     plan = None if data.wired.get(key) else data.plan.get(key)
     pins = len(plan.ports) if plan else 3           # a planned head has only the pins it lights (README)
     for aspect in [a for a in aspects if a != "Stop"] + ["Stop"]:
