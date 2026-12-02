@@ -461,6 +461,7 @@ class Setups(unittest.TestCase):
 
 class RepoHeads(unittest.TestCase):
     """Ruling 12 on the repo's own data: the heads the project page names."""
+    doc: dict
     @classmethod
     def setUpClass(cls):
         cls.doc = RULES.build(RULES.load_inputs())
