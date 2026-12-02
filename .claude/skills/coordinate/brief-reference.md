@@ -30,6 +30,10 @@ A lane that runs `make panels` or SML discovery and also reviews its PR is two l
 
 **Checks the lane cannot reach.** A brief names every step its own `make ready` depends on and either lets the lane run it or names who runs it first. A mast change needs a fresh SML snapshot (`make twin`, then `make sml-snapshot`) before `make static`'s name-copies check and the LCOS tests pass; a brief that rules out the twin says who runs it (owner, 2026-12-01).
 
+**Code and regeneration are two lanes** (owner, 2026-12-02, after both pin-cleanup build lanes ran out at 80 turns even in two stages). A lane that changes builder code and also regenerates what it writes (`make panels`, golden fixtures, a workbook, the device map) splits: the code lane ships its tests, then a second lane regenerates and fixes what the new outputs break. Estimates ran low by about half that night (55 estimated, about 150 used): raise a build lane's estimate by half before the 70% split test.
+
+**Generated files are in scope.** A brief's "Do not touch" list leaves out every file the lane's own builders rewrite (the device map rewrites a column of `masts.csv`); exclude a hand-edited source, not a generated copy.
+
 ## Review (code only)
 
 After `make ready` opens the PR, run `/code-review medium` (high for the code `/done` step 3 names) on it, send each finding through `finding-verifier`, fix what it confirms with a test each, and ship every fix in one more `make ready` run; never push to a PR waiting in the queue, since every push restarts its check. List the findings and what you did with each in the report.
@@ -60,7 +64,7 @@ Goal: <one or two sentences>. Already ruled out: <...>.
 Run budget: about <N> tool calls of this agent's <maxTurns>-turn limit (split the lane
   if N passes 70% of it). make ready after each stage; at about 90% of the limit, stop
   at a clean point and report what is left.
-Scope: <paths you may change>. Do not touch: <paths other agents own>.
+Scope: <paths you may change>. Do not touch: <paths other agents own; not files your own builders regenerate>.
 Checks this lane's make ready needs that it may not run itself: <steps, or none>
   (<who runs them, and when>).
 Scratch: put your files (PR body, logs, scripts) only in <scratchpad>/<topic>/;
