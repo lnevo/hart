@@ -260,7 +260,7 @@ class Files(unittest.TestCase):
     def test_the_committed_files_hold_their_rules(self):
         self.assertEqual(cdm.check(self.band), [])
         self.assertEqual(len(set(self.names["turnouts"].values())), 20)
-        self.assertEqual(len(self.names["masts"]), 28)
+        self.assertEqual(len(self.names["masts"]), 30)
         self.assertEqual(self.names["idents"]["turnouts"]["TOL34511"], "TO1")         # switches.csv le_ident
 
     def test_the_helix_tracks_are_found_by_the_name_stores_names_not_the_drawings(self):
@@ -387,7 +387,7 @@ class Files(unittest.TestCase):
 
     def test_the_signal_plan_reads_back(self):
         masts = sdm.load_signal_masts()
-        self.assertEqual(len(masts), 28)
+        self.assertEqual(len(masts), 30)
         got = sdm.layer_files.read("signals", "staging", sdm.pd.DATA)
         self.assertEqual(got["signals"], sdm.signal_rows(masts))
         self.assertEqual(got["source"], sdm.SIGNALS_SOURCE)

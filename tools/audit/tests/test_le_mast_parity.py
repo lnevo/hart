@@ -76,7 +76,7 @@ class MastParity(unittest.TestCase):
     def test_live_panel_has_its_masts(self) -> None:
         # 49 less the helix-foot 38RA and 40RA and the 12 yard-end and rear masts, then less 8LC, 10RA, 10RB, 12R and 14R
         # (virtual masts only as destinations; both 2026-11-20)
-        self.assertEqual(len(self.live), 28)
+        self.assertEqual(len(self.live), 30)
         self.assertTrue(all(m["facing"] for m in self.live.values()))
 
     def test_every_live_mast_resolves_the_same_on_the_generated_panel(self) -> None:

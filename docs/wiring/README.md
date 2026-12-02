@@ -60,7 +60,7 @@ Only `IH432` (Mast 6LB) is programmed and in the field. Every other head is inte
 | 4RA | | `IH436` | OU4-1 | OU4-2 | OU4-3 |
 | 4RB | | `IH437` | OU4-4 | OU4-5 | OU4-6 |
 
-Masts 2R and 6R are gone: Switches 1, 3 and 5 are one interlocking, Brick Plane, and Track Brick-Plane holds no train (owner, 2026-11-29, ADR-024), so 6LA moved onto OU2-4 to OU2-6 and sits on one board (owner, 2026-11-29); OU2-7 and OU3-7/8 are spare.
+Masts 2R and 6R are back (owner, 2026-12-01, ADR-024): Track Brick-Plane, inside the Brick Plane interlocking, is a signalled block between them that a train may stretch through. Their heads are internal and on no board yet; C4's board plan places them next. 6LA stays on OU2-4 to OU2-6 (owner, 2026-11-29); OU2-7 and OU3-7/8 are spare until then.
 
 ### C13 — Barn (radio 13)
 
