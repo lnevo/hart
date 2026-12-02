@@ -91,7 +91,7 @@ The results decide 2L T, the red-only and red-yellow heads on main and upper, an
 
 ## Open
 
-- No-route heads on main and upper, owner to choose per mast once their control points are wired: 108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T. JMRI keeps them red; options: a single-head mast (as 40LA), a force-red port mapping (bench test 3), or a hard-wired red lamp.
+- No-route heads on main and upper: pinned red under ruling 12 when their control points are wired (108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T).
 
 ## Steps
 
