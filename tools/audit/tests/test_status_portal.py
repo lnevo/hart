@@ -78,6 +78,20 @@ class EventsTest(unittest.TestCase):
                          (12, 0, "1234567", "7", "1430", "12e4567"))
 
 
+    def test_a_pr_or_exit_that_is_no_integer_is_refused_and_nothing_written(self):
+        for bad in ({"pr": "7\"><img src=x onerror=alert(1)>"}, {"exit": "0x"}, {"pr": True}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                events.append("merge", "x", folder=self.dir, **bad)
+        env = {**os.environ, "HART_EVENTS_DIR": str(self.dir)}
+        for field in ("pr=7 onclick=1", "exit=", "pr=1.5"):
+            with self.subTest(field=field):
+                cli = subprocess.run([sys.executable, str(ROOT / "tools/agent/events.py"), "note", "x", field],
+                                     capture_output=True, text=True, env=env)
+                self.assertEqual(cli.returncode, 2)
+                self.assertIn("must be an integer", cli.stderr)
+        self.assertEqual(list(self.dir.iterdir()), [])
+
+
 class WorktreeEventTest(unittest.TestCase):
     def test_make_wt_names_the_branch_project_and_lane(self):
         import worktrees
@@ -133,6 +147,14 @@ class WorkTest(unittest.TestCase):
                {"at": "2026-11-29T13:30:00-04:00", "kind": "sample", "mac_load1": 1.0, "mac_cpus": 8}]   # 12:30 here yesterday: out, though its text sorts after the cutoff
         self.assertEqual(len(work.build(evs, [], {}, [], now)["samples"]), 1)
 
+    def test_make_wt_with_project_and_no_lane_files_the_lane_under_its_topic(self):
+        evs = [{"at": at("12:00"), "kind": "worktree", "branch": "agent/claude/fix", "topic": "fix", "project": "p"},
+               {"at": at("12:10"), "kind": "note", "project": "p", "text": "Owner: ruling"},
+               {"at": at("12:30"), "kind": "merge", "text": "merged abc", "pr": 9, "commit": "abc"}]
+        (p,) = work.build_projects(evs, [pr(9, "agent/claude/fix", "MERGED", "2026-11-30T17:30:00Z")], {}, date(2026, 11, 16))
+        (lane,) = p.lanes                                   # the project-wide note adds no lane
+        self.assertEqual((lane.id, lane.status, lane.started, lane.prs), ("fix", "merged", at("12:00"), [9]))
+
     def test_a_lane_that_moves_on_drops_its_blocker(self):
         evs = [{"at": at("12:00"), "kind": "lane", "project": "p", "lane": "L", "status": "running", "text": "go"},
                {"at": at("12:10"), "kind": "note", "project": "p", "lane": "L", "blocker": "waits on owner", "text": "wait"},
@@ -163,6 +185,41 @@ class WorkTest(unittest.TestCase):
         # across the spring change (2027-03-14): the ETA keeps its wall-clock time, in the new offset
         self.assertEqual(work.eta_at("2027-03-16 14:00", "2027-03-11T12:00:00-05:00"), "2027-03-16T14:00:00-04:00")
         self.assertEqual(work.eta_at("Tue 14:00", "2027-03-11T12:00:00-05:00"), "2027-03-16T14:00:00-04:00")
+
+    def test_an_eta_up_to_an_hour_before_the_note_stays_on_its_day_across_midnight_and_a_week(self):
+        new_york(self)
+        self.assertEqual(work.eta_at("23:50", at("00:05", "2026-12-01")), at("23:50"))                  # 15 min late
+        self.assertEqual(work.eta_at("23:00", at("00:05", "2026-12-01")), at("23:00", "2026-12-01"))    # over an hour: tonight
+        # 2026-11-30 is a Monday, 2026-12-02 a Wednesday
+        self.assertEqual(work.eta_at("Tue 23:50", at("00:05", "2026-12-02")), at("23:50", "2026-12-01"))
+        self.assertEqual(work.eta_at("Tue 22:00", at("00:05", "2026-12-02")), at("22:00", "2026-12-08"))
+        self.assertEqual(work.eta_at("Mon 11:30", at("12:00")), at("11:30"))
+        self.assertEqual(work.eta_at("Mon 10:30", at("12:00")), at("10:30", "2026-12-07"))
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_the_page_reads_etas_both_ways_as_work_py_does(self):
+        new_york(self)
+        js = (ROOT / "tools/status/site/work/projects.js").read_text()
+        cases = [("23:50", at("00:05", "2026-12-01")), ("23:00", at("00:05", "2026-12-01")), ("00:15", at("22:44")),
+                 ("Tue 23:50", at("00:05", "2026-12-02")), ("Tue 22:00", at("00:05", "2026-12-02")),
+                 ("Mon 10:30", at("12:00")), ("thursday 14:00", at("12:00"))]
+        script = ("global.window={};global.Portal={esc:String,short:String,hm:String,ms:Date.parse,when:String,REPO:'',out:()=>''};"
+                  + js + f";console.log(JSON.stringify({json.dumps(cases)}.map(([e,f])=>window.Work.etaAt(e,Date.parse(f)))))")
+        got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        want = [datetime.fromisoformat(work.eta_at(e, f)).timestamp() * 1000 for e, f in cases]
+        self.assertEqual(got, want)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_a_pr_link_renders_only_a_positive_integer_and_escapes(self):
+        js = (ROOT / "tools/status/site/work/projects.js").read_text()
+        esc = (ROOT / "tools/status/site/shared/portal.js").read_text().split("const esc = ", 1)[1].split(";\n", 1)[0]
+        script = (f"global.window={{}};global.Portal={{esc:{esc},short:String,hm:String,ms:Date.parse,when:String,"
+                  "REPO:'https://h.invalid/o/r\"x',out:()=>''};" + js
+                  + ";console.log(JSON.stringify([7,'12','7\"><img src=x onerror=alert(1)>',0,-3,'1.5',null].map(window.Work.prLink)))")
+        got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(got[:2], ['<a href="https://h.invalid/o/r&quot;x/pull/7">#7</a>',
+                                   '<a href="https://h.invalid/o/r&quot;x/pull/12">#12</a>'])
+        self.assertEqual(got[2:], ["", "", "", "", ""])
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_page_places_an_eta_from_the_note_that_gave_it_when_the_data_has_no_eta_at(self):
