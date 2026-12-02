@@ -180,10 +180,12 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
 
     def owner(ev: dict[str, Any]) -> Optional[tuple[str, str]]:
         """(project, lane) an event belongs to: named in it, or through its branch or PR."""
-        if ev.get("project"):
-            return ev["project"], ev.get("lane", "")
         branch = ev.get("branch") or pr_branch.get(ev.get("pr", -1), "")
-        return branch_lane.get(branch)
+        by_branch = branch_lane.get(branch)
+        if ev.get("project"):           # no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
+            branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""
+            return ev["project"], ev.get("lane") or branch_lane_id
+        return by_branch
 
     for ev in evs:
         own = owner(ev)
@@ -249,9 +251,10 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 
 def eta_at(eta: str, given: str) -> str:
     """An ETA as a local ISO time, read at `given`, the time of the note that gave it; '' when it is no time.
-      "HH:MM" or "HHMM"         the first such time no more than an hour before `given`: 00:15 noted at 22:44 is tomorrow
-      "Thu 14:00"               the first such weekday (three letters or the full name, any case) and time no more than an
-                                hour before `given`, at most a week on
+      "HH:MM" or "HHMM"         the first such time no earlier than an hour before `given`: 00:15 noted at 22:44 is
+                                tomorrow, 23:50 noted at 00:05 is the day before (15 minutes late)
+      "Thu 14:00"               the first such weekday (three letters or the full name, any case) and time no earlier
+                                than an hour before `given`, at most a week on: Tue 23:50 noted Wed 00:05 is that Tuesday
       "2026-12-03 14:00"        that day and time (also with a T), for any ETA further off
     Days are counted on the local clock, and the offset is the one in force on the ETA's day (a DST change between)."""
     text = str(eta or "").strip()
@@ -265,16 +268,17 @@ def eta_at(eta: str, given: str) -> str:
     m = re.fullmatch(r"(?:([A-Za-z]+)\s+)?(\d{1,2}):?(\d{2})", text)
     if not m or int(m.group(2)) > 23 or int(m.group(3)) > 59:
         return ""
-    t = base.replace(hour=int(m.group(2)), minute=int(m.group(3)), second=0, microsecond=0)
+    start = base - timedelta(hours=1)
+    t = start.replace(hour=int(m.group(2)), minute=int(m.group(3)), second=0, microsecond=0)
     if m.group(1):
         word = m.group(1).lower()
         day = next((i for i, name in enumerate(WEEKDAYS) if word in (name, name[:3])), None)
         if day is None:
             return ""
         t += timedelta(days=(day - t.weekday()) % 7)
-        if t < base - timedelta(hours=1):
+        if t < start:
             t += timedelta(days=7)
-    elif t < base - timedelta(hours=1):
+    elif t < start:
         t += timedelta(days=1)
     return t.astimezone().isoformat(timespec="seconds")
 
