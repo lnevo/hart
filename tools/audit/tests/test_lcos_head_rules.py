@@ -456,7 +456,7 @@ class Mast34LB(unittest.TestCase):
         self.assertEqual(RULES.bumper_side_checks(self.kept, got, self.split), ([], []))
 
 
-def _route(dest: str, *needs: str) -> "RULES.Route":
+def _route(dest: str, *needs: str):
     """A route through Switch N (needs "5N", "7R", ...) in that order, one OS block each; to a bumper when `dest`
     starts with Bumper (JMRI holds it at Stop)."""
     t, w = SNAP.Turnout, RULES.Watch
