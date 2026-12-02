@@ -96,7 +96,8 @@ def snapshot() -> dict:
 
 
 def build() -> dict:
-    plan = {("Mast 2L", "B"): RULES.PlanHead(4, 435, ("OU3-4", "OU3-5", "OU3-6"))}
+    plan = {("Mast 2L", "T"): RULES.PlanHead(4, 434, ("OU3-1", "OU3-2", "OU3-3")),
+            ("Mast 2L", "B"): RULES.PlanHead(4, 435, ("OU3-4", "OU3-5", "OU3-6"))}
     return RULES.build(RULES.Inputs(snapshot(), MASTS, plan, {}, {}, {"BS Switch 1": (4, 2)}))
 
 
@@ -290,23 +291,40 @@ class Mast2L(unittest.TestCase):
         sets = {b["sensor"]: b["set"] for b in one["lcos"]["blocks"]}
         self.assertEqual(sets, {"BS Switch 7": "Stop", "BS Barn": "Stop", "BS S-1": "Stop", "BS S-R": "Stop"})
 
-    def test_a_head_with_no_route_has_no_lcos_settings(self):
-        # The owner chooses per mast (2026-12-01): always Stop, or leave it unwired; the sheet never says Clear.
+    def test_a_head_with_no_route_is_pinned_red(self):
+        # Ruling 12: JMRI keeps it red, so it is a STOP/CLEAR signal with Clear on the red pin, nothing checked.
         none = head(self.doc, "Mast 32R S")
         self.assertEqual(none["lcos"], {"start": None, "no_route": True, "turnouts": [], "unchecked": [],
                                         "blocks": []})
-        self.assertTrue(all(r["lcos"] == {"next_clear": None, "next_stop": None} for r in none["routes"]))
-        texts = [d["text"] for d in none["differences"] if d["kind"] == "no_routes"]
-        self.assertEqual(len(texts), 1)
-        self.assertNotIn("Clear", texts[0])
+        self.assertEqual(none["signal"]["type"], "STOP/CLEAR")
+        self.assertEqual(none["signal"]["wire"], ["red"])
+        self.assertTrue(none["signal"]["pinned_red"])
+        self.assertEqual(none["differences"], [])
         self.assertFalse(self.bottom["lcos"]["no_route"])
 
-    def test_bumper_difference(self):
-        kinds = [d for d in self.top["differences"] if d["kind"] == "bumper"]
-        self.assertEqual(len(kinds), 1)
-        self.assertIn("Bumper W-1", kinds[0]["text"])
+    def test_top_head_red_yellow_clear_on_the_yellow_pin(self):
+        # Ruling 12: 2L T shows only red or yellow in JMRI (its one route ends at a bumper): STOP/APPROACH/CLEAR,
+        # Clear on port B, wire red and yellow, its green pin free; LCOS's Clear toward W-1 lights yellow, as JMRI's
+        # Approach does, so the bumper difference is gone.
+        sig = self.top["signal"]
+        self.assertEqual(sig["type"], "STOP/APPROACH/CLEAR")
+        self.assertEqual(sig["jmri_lamps"], ["red", "yellow"])
+        self.assertEqual({a: (m["lamp"], m["port"], m["pin"]) for a, m in sig["map"].items()},
+                         {"Stop": ("red", "A", "C4-OU3-1"), "Approach": ("yellow", "B", "C4-OU3-2"),
+                          "Clear": ("yellow", "B", "C4-OU3-2")})
+        self.assertEqual(sig["wire"], ["red", "yellow"])
+        self.assertEqual(sig["free_pins"], ["C4-OU3-3"])
         w1 = next(r for r in self.top["routes"] if r["dest"] == "Bumper W-1")
-        self.assertEqual(w1["lcos"], {"next_clear": None, "next_stop": "Clear"})
+        self.assertEqual(w1["lcos_aspect"], {"next_clear": None, "next_stop": "Clear"})
+        self.assertEqual(w1["lcos"], {"next_clear": None, "next_stop": "Approach"})
+        self.assertFalse([d for d in self.top["differences"] if d["kind"] == "bumper"])
+
+    def test_a_three_lamp_head_keeps_its_three_pins(self):
+        sig = self.bottom["signal"]
+        self.assertEqual((sig["type"], sig["wire"], sig["free_pins"], sig["pinned_red"]),
+                         ("STOP/APPROACH/CLEAR", ["red", "yellow", "green"], [], False))
+        self.assertEqual({a: m["port"] for a, m in sig["map"].items()}, {"Stop": "A", "Approach": "B", "Clear": "C"})
+        self.assertEqual(self.routes["Mast 8RB"]["lcos"], self.routes["Mast 8RB"]["lcos_aspect"])
 
     def test_the_top_head_is_red_in_lcos_on_the_bottom_heads_routes(self):
         for r in self.top["routes"]:
@@ -325,7 +343,7 @@ class Mast2L(unittest.TestCase):
         w1 = next(r for r in m["all"] if r["dest"] == "Bumper W-1")
         self.assertEqual(w1["lamps"], {"T": {"next_clear": None, "next_stop": "Approach"},
                                        "B": {"next_clear": None, "next_stop": "Stop"}})
-        self.assertEqual(w1["lcos"]["T"]["next_stop"], "Clear")
+        self.assertEqual(w1["lcos"]["T"]["next_stop"], "Approach")           # Clear on the yellow pin (ruling 12)
         self.assertEqual(w1["heads"], ["T"])
 
 
@@ -414,6 +432,54 @@ class DisabledPairs(unittest.TestCase):
         doc = self.doc(frozenset({"Mast 8RA"}))
         self.assertEqual(self.dests(doc, "Mast 8RB"), ["Mast 32R"])
         self.assertEqual(self.dests(self.doc(frozenset()), "Mast 8RA"), ["Mast 32R"])
+
+
+class Setups(unittest.TestCase):
+    def test_setup_from_the_lamps_jmri_shows(self):
+        self.assertEqual(RULES.setup_of(["red"]).map, {"Stop": "red", "Clear": "red"})
+        self.assertEqual(RULES.setup_of([]).type, "STOP/CLEAR")
+        ry = RULES.setup_of(["red", "yellow"])
+        self.assertEqual((ry.type, ry.wire, ry.shows("Clear")), ("STOP/APPROACH/CLEAR", ["red", "yellow"], "Approach"))
+        full = RULES.setup_of(["yellow", "green"])
+        self.assertEqual((full.wire, full.shows("Clear")), (["red", "yellow", "green"], "Clear"))
+
+    def test_ports_from_the_device_master_when_no_plan(self):
+        dev = {"Head 32R": RULES.wiring.head_text("Node: 14 Signal: 1 | OU: 1 Ports: 4,5,6")}
+        doc = RULES.build(RULES.Inputs(snapshot(), MASTS, {}, {}, {}, device_heads=dev))
+        one = head(doc, "Mast 32R S")
+        self.assertEqual(one["node"], "C14")
+        self.assertEqual({k: one["ports"][k] for k in ("from", "signal", "uid", "packed")},
+                         {"from": "device map", "signal": 1, "uid": 33, "packed": 1433})
+        self.assertEqual(one["signal"]["free_pins"], ["C14-OU1-5", "C14-OU1-6"])
+
+    def test_head_text_parses_only_a_heads_wiring(self):
+        self.assertEqual(RULES.wiring.head_text("Node: 14 Signal: 0 | OU: 1 Ports: 1,2,3"),
+                         RULES.wiring.HeadText(14, 0, ("OU1-1", "OU1-2", "OU1-3")))
+        self.assertIsNone(RULES.wiring.head_text("Node: 4 Turnout: 0 | OU: 1 Ports: 1,2"))
+        self.assertIsNone(RULES.wiring.head_text(""))
+
+
+class RepoHeads(unittest.TestCase):
+    """Ruling 12 on the repo's own data: the heads the project page names."""
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = RULES.build(RULES.load_inputs())
+
+    def heads(self, wire: list[str], level: int | None = None) -> list[str]:
+        return [h["id"] for h in self.doc["heads"]
+                if h["signal"]["wire"] == wire and (level is None or h["level"] == level)]
+
+    def test_2l_t_and_40la_t(self):
+        two, forty = head(self.doc, "Mast 2L T"), head(self.doc, "Mast 40LA T")
+        self.assertEqual((two["signal"]["map"]["Clear"]["lamp"], two["signal"]["free_pins"]), ("yellow", ["C4-OU3-3"]))
+        self.assertTrue(forty["signal"]["pinned_red"])
+        self.assertEqual(forty["signal"]["free_pins"], ["C11-OU2-2", "C11-OU2-3"])
+
+    def test_red_only_and_red_yellow_counts(self):
+        self.assertEqual(self.heads(["red"], 1), ["Mast 40LA T"])
+        self.assertEqual(self.heads(["red", "yellow"], 1), ["Mast 2L T"])
+        self.assertEqual(len(self.heads(["red"])), 11)
+        self.assertEqual(len(self.heads(["red", "yellow"])), 6)
 
 
 if __name__ == "__main__":

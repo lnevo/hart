@@ -93,7 +93,7 @@
       <span><b class="x">X</b>: block occupied</span>
       <span><b>-</b>: block clear</span>
       <span>blank: not looked at</span>
-      <span><span class="lcs-tag">plan</span> from the wiring plan, not wired yet</span>
+      <span><span class="lcs-tag">plan</span> from the wiring plan or the device map draft, not wired yet</span>
     </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
@@ -255,7 +255,7 @@
       }
       // LCOS columns of one head: the kept routes, the checked turnouts and blocks, X on its Approach blocks (the next signal's, or the split OS) when it is at Stop.
       function lcosCols(h) {
-        if (h.lcos.no_route) return [noRoute(h, [null])];
+        if (h.lcos.no_route) return [noRoute(h, ["Stop"])];
         var cols = [];
         h.routes.forEach(function (r) {
           if (!r.kept) return;
@@ -270,17 +270,21 @@
               if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";
               else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = cd[0] === "next_stop" ? "X" : "-";
             });
-            cols.push({ asp: a, lamps: [a], route: "to " + r.dest, t: t, b: b });
+            var said = (r.lcos_aspect || {})[cd[0]] || a;
+            cols.push({ asp: said === a ? a : said + " (" + COLOR_OF[a] + ")", lamps: [a], route: "to " + r.dest, t: t, b: b });
           });
         });
-        cols = sortCols(cols).concat(condCols(h, function (a) { return [a]; }, ""));
+        cols = sortCols(cols).concat(condCols(h, function (a) { return [shows(h, a)]; }, ""));
         // Nothing kept and nothing checked: the head stays at its start aspect (ruling 9).
         if (!cols.length) cols.push({ asp: h.lcos.start, lamps: [h.lcos.start], other: "Always: nothing is checked" });
         return cols;
       }
-      // A head no route lights: no LCOS settings; the owner chooses per mast (2026-12-01).
-      var NO_ROUTE = "JMRI keeps this head red. Choose: always Stop (a STOP/OFF signal), or leave it unwired.";
-      function noRoute(h, lamps) { return { asp: "No route: owner to choose", lamps: lamps, other: NO_ROUTE, open: true }; }
+      // A head no route lights: JMRI keeps it red, so LCOS pins it red (ruling 12): STOP/CLEAR, Clear on the red pin.
+      var NO_ROUTE = "Always red: a STOP/CLEAR signal with Clear on the red pin; nothing is checked.";
+      function noRoute(h, lamps) { return { asp: "Pinned red (ruling 12)", lamps: lamps, other: NO_ROUTE, open: true }; }
+      // The lamp a head lights at an LCOS aspect under its mapping (ruling 12), as the aspect of that lamp.
+      function shows(h, a) { var m = h.signal && h.signal.map[a]; return m ? COLOR[m.lamp] : a; }
+      var COLOR_OF = { Clear: "green", Approach: "yellow", Stop: "red" };
       // The whole mast: one column per route and condition, a lamp per head.
       function allCols(m, which) {
         var cols = [], roles = m.heads.map(function (id) { return HEAD[id].role; });
@@ -334,12 +338,12 @@
         m.heads.forEach(function (id) {
           var h = HEAD[id];
           if (h.lcos.no_route) {
-            var c = noRoute(h, roles.map(function () { return null; }));
+            var c = noRoute(h, m.heads.map(function (o) { return o === id || HEAD[o].signal.pinned_red ? "Stop" : null; }));
             c.asp = "Head " + h.role + " " + c.asp;
             last.push(c);
             return;
           }
-          cols = cols.concat(condCols(h, function (a) { return roles.map(function (ro) { return ro === h.role ? a : null; }); },
+          cols = cols.concat(condCols(h, function (a) { return m.heads.map(function (o) { return o === id ? shows(h, a) : HEAD[o].signal.pinned_red ? "Stop" : null; }); },
             "").map(function (c) { c.asp = (m.heads.length === 2 ? "Head " + h.role + " " : "") + c.asp; return c; }));
         });
         return cols.concat(last);
@@ -348,13 +352,26 @@
 
       /* ---- the info columns ---- */
       function signalHtml(h) {
-        var p = h.ports;
-        if (!p) return '<p class="lcs-foot">No wiring plan for this head yet. Its ports are assigned when the node page is built.</p>';
-        var rows = [["LCOS signal", p.signal + " · UID " + p.uid + " · " + "IH" + p.packed],
-          ["A Stop", p.A.port + " (" + p.A.pin + ")"], ["B Approach", p.B.port + " (" + p.B.pin + ")"], ["C Clear", p.C.port + " (" + p.C.pin + ")"]];
-        return '<dl class="lcs-kv">' + rows.map(function (r) { return "<dt>" + esc(r[0]) + '</dt><dd class="mono">' + esc(r[1]) + "</dd>"; }).join("") + "</dl>";
+        var p = h.ports, s = h.signal, rows = [];
+        if (p) rows.push(["LCOS signal", p.signal + " · UID " + p.uid + " · " + "IH" + p.packed, true]);
+        rows.push(["Type", s.type + (s.pinned_red ? ", pinned red" : ""), false]);
+        // one row per port in use: its lamp, the aspects that light it, and its pin
+        var used = {};
+        ["Stop", "Approach", "Clear"].forEach(function (a) {
+          var m = s.map[a]; if (!m) return;
+          (used[m.port] = used[m.port] || { m: m, a: [] }).a.push(a);
+        });
+        ["A", "B", "C"].forEach(function (k) {
+          var u = used[k]; if (!u) return;
+          rows.push([k + " " + u.m.lamp, u.a.join(", ") + (p && p[k] ? " · " + p[k].port + " (" + p[k].pin + ")" : ""), true]);
+        });
+        var out = '<dl class="lcs-kv">' + rows.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd" + (r[2] ? ' class="mono"' : "") + ">" + esc(r[1]) + "</dd>"; }).join("") + "</dl>";
+        out += '<p class="lcs-foot">wire: ' + esc(s.wire.join(", ")) + "</p>";
+        if (s.free_pins.length) out += '<p class="lcs-foot">free pins: <span class="mono">' + esc(s.free_pins.join(", ")) + "</span></p>";
+        if (!p) out += '<p class="lcs-foot">No wiring plan for this head yet. Its ports are assigned when the node page is built.</p>';
+        return out;
       }
-      function planTag(h) { return h.ports && h.ports.from === "plan" ? ' <span class="lcs-tag">plan</span>' : ""; }
+      function planTag(h) { return h.ports && h.ports.from !== "wired" ? ' <span class="lcs-tag">plan</span>' : ""; }
       function blocksHtml(h) {
         if (!h.lcos.blocks.length) return '<p class="lcs-foot">No block is checked.</p>';
         return '<ul class="lcs-list">' + h.lcos.blocks.map(function (b) {
@@ -379,7 +396,7 @@
         var kept = h ? h.routes.filter(function (r) { return r.kept; }).map(function (r) { return r.dest; }) : [];
         if (!h) return ["Mast " + m.mast.replace(/^Mast /, "") + ", whole mast", "Both heads together: the aspects the mast shows"];
         var name = m.heads.length === 2 ? ", head " + h.role : "";
-        return [m.mast + name, kept.length ? "Lit for routes toward " + kept.join(", ") : "No route lights this head in LCOS"];
+        return [m.mast + name, kept.length ? "Lit for routes toward " + kept.join(", ") : h.lcos.no_route ? "Pinned red (ruling 12): no route lights this head" : "No route lights this head in LCOS"];
       }
       function caption(m) { return (TYPE_TEXT[m.type] || "") + " Faces " + m.facing + " into " + m.protects + "."; }
 
@@ -421,12 +438,11 @@
           diff = h.differences.map(function (d) { return d.text; });
         }
         (m.notes || []).forEach(function (n) { diff.push(n); });
-        var pl = all ? hs.some(function (x) { return x.ports && x.ports.from === "plan"; }) : h.ports && h.ports.from === "plan";
-        var open = all ? hs.some(function (x) { return x.lcos.no_route; }) : h.lcos.no_route;
+        var pl = all ? hs.some(function (x) { return x.ports && x.ports.from !== "wired"; }) : h.ports && h.ports.from !== "wired";
         var pic = all ? hs.map(function () { return "Stop"; }) : "Stop";
         return '<div class="lcs-title"><h2>' + esc(t[0]) + "</h2><span>" + esc(t[1]) + "</span></div>" +
           '<div class="lcs-head"><div class="lcs-mast"><div id="lcs-pic">' + mastSVG(m, all ? "All" : h.id, pic) + "</div><p>" + esc(caption(m)) + "</p></div>" +
-          '<div class="lcs-col"><h3>Signal and ports' + (pl ? ' <span class="lcs-tag">plan</span>' : "") + (open ? ' <span class="lcs-tag">to decide</span>' : "") + "</h3>" + sig + "</div>" +
+          '<div class="lcs-col"><h3>Signal and ports' + (pl ? ' <span class="lcs-tag">plan</span>' : "") + "</h3>" + sig + "</div>" +
           '<div class="lcs-col"><h3>Blocks</h3>' + blk + "</div>" +
           '<div class="lcs-col"><h3>Turnouts</h3>' + tur + "</div></div>" +
           '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together, as the mast looks." : "This head on its own, as set above.") + "</p>" + matrix("mL", lc) + "</div>" +

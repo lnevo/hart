@@ -529,6 +529,23 @@ _HEAD_TEXT = re.compile(r"Node: (\d+) Signal: (\d+)((?: \| OU: [1-4] Ports: \d+(
 _HEAD_PORTS = re.compile(r"OU: ([1-4]) Ports: (\d+(?:,\d+)*)")
 
 
+class HeadText(NamedTuple):
+    """A head's wiring text, parsed: its node, LCOS signal and pins in R, Y, G order ("OU1-1")."""
+    node: int
+    signal: int
+    pins: tuple[str, ...]
+
+
+def head_text(text: str) -> HeadText | None:
+    """The head wiring text of a device row ("Node: 14 Signal: 0 | OU: 1 Ports: 1,2,3"), parsed; None when the text
+    is not a head's."""
+    m = _HEAD_TEXT.fullmatch(text or "")
+    if not m:
+        return None
+    pins = tuple(f"OU{b}-{p}" for b, ps in _HEAD_PORTS.findall(m.group(3)) for p in ps.split(","))
+    return HeadText(int(m.group(1)), int(m.group(2)), pins)
+
+
 def field_heads(files: devices_mod.Files | None = None) -> list[Wire]:
     """The main and upper heads swapped in by their device rows (a head row whose assignment is field, ADR-028), as
     Wires from the row's node and wiring text ("Node: 33 Signal: 0 | OU: 3 Ports: 1,2,3": wiring.csv's frozen pins, or
