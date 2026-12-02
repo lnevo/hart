@@ -687,6 +687,18 @@ links = [
 ]
 
 [[node]]
+id = "www/library/lcos-differences.html"
+label = "library/lcos-differences.html"
+kind = "output"
+status = "live"
+path = "www/library/lcos-differences.html"
+desc = "LCOS lamps that differ from JMRI: every head's cases where the LCOS lamp is not JMRI's, linked to each mast's sheet; reads data/lcos-sheets.json."
+links = [
+  { to = "www/data/lcos-sheets.json", label = "fetches" },
+  { to = "ext:site-dist", label = "served" },
+]
+
+[[node]]
 id = "www/photos/index.html"
 label = "photos/ page"
 kind = "unstructured"
