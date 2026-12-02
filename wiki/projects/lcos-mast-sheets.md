@@ -1,7 +1,7 @@
 # LCOS mast sheets
 
 Status: active
-Coordinator: hart-da, since 2026-12-01 23:05
+Coordinator: hart-64, since 2026-12-02 07:30
 
 One sheet per mast that sets the field LCOS Signal Manager to match the JMRI signal mast logic, and LCOS signal numbers with no gaps.
 
@@ -144,6 +144,21 @@ Lanes (status portal ids):
 5. 2-L4: landers review each PR, merges by `make land`, the website deploy, and the layout deploy (Pi and Windows) only on the owner's go, after `make ops-pull` / `tables-pull` as the deploy skill says. 6LB's LCOS setup changes in the field (its next signal becomes 2R): the owner sets it from its sheet.
 
 Open: 19 less-restrictive cases remain on main and upper (bumper routes beside a route to a mast on 120RA B, 120RB B, 222LB B, 222R B, 226RB B); no ruling covers them yet. Staging has none.
+
+## Handover (2026-12-02, hart-da to hart-64)
+
+Lanes 2-L1 to 2-L3 are merged: Masts 2R and 6R restored (#1575, owner approved the panel and both desks), the pin cleanup on staging (#1576) and main and upper (#1583, 34 to 32 5V boards, all 9 heads placed), the SML snapshot after the twin run of 2026-12-02 03:01 (#1585, 168 pairs, 0 failed). The website is deployed (sheets in dark mode, 2R and 6R live). The merge queue is empty and no PR of this project is open.
+
+Left:
+
+1. **Layout deploy (Pi and Windows), on the owner's go only.** It ships 2R, 6R, the new device addresses in `tables.xml` and both CATS desks. Before it, `make ops-pull` and `tables-pull` as the deploy skill says; after it, the owner sets 6LB's LCOS setup in the field from its sheet (its next signal becomes 2R).
+2. **Portal stamp audit:** the website build step reads `masts.csv` and `sml_resolved.json` through `lcos_head_rules` without declaring them; warn-only now, it fails a `CHECK_AUDIT` or the weekly full run. Add both to the portal step's `quiet_inputs` in `tools/pipeline/checks.toml` (shared file) and to `PORTAL_PAGES` in `test_manifest_scans`.
+3. **19 less-restrictive cases** on main and upper (bumper routes on the clear side of a split: 120RA B, 120RB B, 222LB B, 222R B, 226RB B) have no ruling; the owner has a page of every case that differs (50 of 512).
+4. **Three PLAUSIBLE findings from #1583's review,** none reachable on today's data: a mast with no control point under the relaxed zone invariant, span mode over 3 or more boards, and the device map's and the sheets' digicon sets drifting apart.
+5. **At project close:** the rulings move to `docs/wiring/README.md`, and the `lcos-signals` folder skill (`tools/wiring/.claude/skills/lcos-signals/`) moves its links with them.
+6. **Field wiring:** the v86 workbook and node pages are a plan; nothing in the field changed.
+
+Process notes from this round: both build lanes hit the 80-turn limit even in two stages. Split placement code and the regeneration (`make panels`, goldens, workbook) into separate lanes, each with a lander after.
 
 ## Open
 
