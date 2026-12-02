@@ -67,7 +67,7 @@ def leaves(kept: Sequence[_Route], switch: str, clear: Literal["N", "R"]) -> lis
     """The switches the head checks under ruling 14, for the kept routes on the `clear` side of the split `switch`.
     Walking each clear-side bumper route in path order, a mast route stays followed while it needs each switch the
     same way (or does not name it); the first switch every followed mast route that names it needs the other way is
-    where the bumper route leaves them. None when no mast route is on the clear side; a bumper route that never leaves
+    where the bumper route leaves them. Empty when no mast route is on the clear side; a bumper route that never leaves
     them adds nothing (the sheet lists it as a bumper difference)."""
     if clear not in ("N", "R"):
         raise BumperSideError(f"split {switch}: clear side {clear!r} is not N or R")

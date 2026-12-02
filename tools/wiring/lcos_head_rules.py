@@ -59,7 +59,7 @@ from hartlib import devices, head_lamps, level_masts, paths, tables, tables_sml,
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sml_snapshot  # noqa: E402
-from lcos_bumper_side import in_path_order as _in_path_order, leaves, os_at as _os_at  # noqa: E402
+from lcos_bumper_side import BumperSideError, in_path_order as _in_path_order, leaves, os_at as _os_at  # noqa: E402
 # APPEARANCE: the lamps each head shows per mast aspect, from JMRI's xml/signals/basic/appearance-<type>.xml (and
 # aspects.xml) for every type masts.csv uses: one-searchlight, one-low, two-searchlight, two-low.
 from build_lcos_node_pages import (APPEARANCE, BLOCK_RE, TURNOUT_RE, TWO_HEAD, Head, PageError,  # noqa: E402
@@ -412,13 +412,18 @@ def bumper_side_checks(kept: list[Route], turnouts: list[Check],
     a better aspect while it is set toward the bumper is a difference (bumper_side_check); JMRI does not drop it."""
     if not split:
         return [], []
-    have = {c.name for c in turnouts}
-    new = [lv for lv in leaves(kept, split.switch, split.clear) if lv.switch not in have]
+    have = {c.name: c.clear for c in turnouts}
+    found = leaves(kept, split.switch, split.clear)
+    for lv in found:
+        if have.get(lv.switch, lv.clear) != lv.clear:
+            raise BumperSideError(f"split {split.switch}: {lv.switch} is already checked clear {have[lv.switch]}, "
+                                  f"but {_names(lv.bumpers, 'and')} need it clear {lv.clear}")
+    new = [lv for lv in found if lv.switch not in have]
     out = [Check(lv.switch, lv.clear, "Approach", BUMPER_SIDE[lv.clear]) for lv in new]
     diffs: list[dict[str, str]] = []
     for c, lv in zip(out, new):
         away = sml_snapshot.Turnout(c.name, "R" if c.clear == "N" else "N")
-        hit = [k.dest for k in kept if all(t.name != c.name for t in k.turnouts) and
+        hit = [k.dest for k in kept if not k.dest_stop and all(t.name != c.name for t in k.turnouts) and
                lcos_outcome(replace(k, turnouts=k.turnouts + (away,)), (), turnouts + out, {})
                != lcos_outcome(k, (), turnouts + out, {})]
         if hit:

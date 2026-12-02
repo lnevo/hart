@@ -516,6 +516,23 @@ class BumperSide(unittest.TestCase):
         own = [RULES.Check("Switch 7", "N", "Stop")]
         self.assertEqual(RULES.bumper_side_checks(kept, own, split), ([], []))
 
+    def test_a_bumper_route_that_does_not_cross_the_switch_is_not_a_difference(self):
+        # Bumper W never leaves Mast A (it names no switch past the split), so the Switch 7 check drops it to Approach
+        # while Switch 7 is Reverse; JMRI shows Approach toward a bumper anyway, so it is not listed
+        kept = [self.a, self.x, _route("Bumper W", "5N"), self.b]
+        split = RULES.find_split(kept)
+        own, _, _ = RULES.checks(kept, split)
+        added, diffs = RULES.bumper_side_checks(kept, own, split)
+        self.assertEqual([c.name for c in added], ["Switch 7"])
+        self.assertEqual(diffs, [])
+
+    def test_a_switch_already_checked_the_other_way_stops(self):
+        kept = [self.a, self.x, self.b]
+        split = RULES.find_split(kept)
+        own = [RULES.Check("Switch 7", "R", "Stop")]
+        with self.assertRaisesRegex(BUMPER.BumperSideError, "Switch 7 is already checked clear R"):
+            RULES.bumper_side_checks(kept, own, split)
+
     def test_bumper_routes_leaving_one_switch_both_ways_stop(self):
         kept = [_route("Mast M", "5N", "6N", "8N"), _route("Mast P", "5N", "6R", "8R"),
                 _route("Bumper X", "5N", "6N", "8R"), _route("Bumper Y", "5N", "6R", "8N")]
