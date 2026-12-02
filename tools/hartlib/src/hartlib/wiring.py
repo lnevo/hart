@@ -529,6 +529,23 @@ _HEAD_TEXT = re.compile(r"Node: (\d+) Signal: (\d+)((?: \| OU: [1-4] Ports: \d+(
 _HEAD_PORTS = re.compile(r"OU: ([1-4]) Ports: (\d+(?:,\d+)*)")
 
 
+class HeadText(NamedTuple):
+    """A head's wiring text, parsed: its node, LCOS signal and pins in R, Y, G order ("OU1-1")."""
+    node: int
+    signal: int
+    pins: tuple[str, ...]
+
+
+def head_text(text: str) -> HeadText | None:
+    """The head wiring text of a device row ("Node: 14 Signal: 0 | OU: 1 Ports: 1,2,3"), parsed; None when the text
+    is not a head's."""
+    m = _HEAD_TEXT.fullmatch(text or "")
+    if not m:
+        return None
+    pins = tuple(f"OU{b}-{p}" for b, ps in _HEAD_PORTS.findall(m.group(3)) for p in ps.split(","))
+    return HeadText(int(m.group(1)), int(m.group(2)), pins)
+
+
 def field_heads(files: devices_mod.Files | None = None) -> list[Wire]:
     """The main and upper heads swapped in by their device rows (a head row whose assignment is field, ADR-028), as
     Wires from the row's node and wiring text ("Node: 33 Signal: 0 | OU: 3 Ports: 1,2,3": wiring.csv's frozen pins, or
@@ -542,14 +559,14 @@ def field_heads(files: devices_mod.Files | None = None) -> list[Wire]:
     for r in rows:
         if r.layer != "head" or r.level_cell == STAGING_LEVEL or r.assignment != "field":
             continue
-        m = _HEAD_TEXT.fullmatch(r.wiring)
-        if not m:
+        h = head_text(r.wiring)
+        if not h:
             bad.append(f"level {r.level_cell} head {r.user_name}: wiring {r.wiring!r} is not "
                        "Node: <n> Signal: <i> | OU: <b> Ports: <p,p,p>")
             continue
-        pins = [(f"OU{b}", int(p)) for b, ps in _HEAD_PORTS.findall(m.group(3)) for p in ps.split(",")]
+        pins = [(b, int(p)) for b, p in (pin.split("-") for pin in h.pins)]
         level = parse_level(r.level_cell, f"head {r.user_name}")      # a level-less row stops here
-        w = Wire(0, level, "head", r.user_name, "", "", "", "", int(m.group(1)), int(m.group(2)),
+        w = Wire(0, level, "head", r.user_name, "", "", "", "", h.node, h.signal,
                  pins[0][0], tuple(p for _b, p in pins), "wired", r.notes, tuple(b for b, _p in pins), r.id,
                  masts.get((r.level_cell, r.id.rsplit(":", 1)[0]), ""))
         if w.address != r.jmri_name:

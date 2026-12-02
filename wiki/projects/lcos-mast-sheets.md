@@ -38,7 +38,7 @@ Main and upper (a wiring draft): 15 of 76 heads miss a colour in JMRI, 10 red on
 
 **Decisions:**
 
-- **40LA becomes a single-head mast (owner, 2026-12-01).** Its top head never lights. This is a JMRI change (`masts.csv` mast type, `tables.xml`, panels, CATS desk, discovered SML, then `make twin`, `make sml-snapshot` and a layout deploy), and the mast then shows Clear and Approach where it showed Diverging Clear and Diverging Approach (a single searchlight has no Diverging aspects). Its freed pins and signal number on C11 are renumbered by the board-order rule (ruling 1). The panel and desk change is approved by the owner before deploy.
+- **40LA becomes a single-head mast (owner, 2026-12-01; superseded by ruling 12: 40LA T is pinned red).** Its top head never lights. This is a JMRI change (`masts.csv` mast type, `tables.xml`, panels, CATS desk, discovered SML, then `make twin`, `make sml-snapshot` and a layout deploy), and the mast then shows Clear and Approach where it showed Diverging Clear and Diverging Approach (a single searchlight has no Diverging aspects). Its freed pins and signal number on C11 are renumbered by the board-order rule (ruling 1). The panel and desk change is approved by the owner before deploy.
 - **38LA and 38LB need nothing:** single heads with one route each. 36RA and 36RB light both heads.
 
 **Ways to make an LCOS head show fewer colours** (vendor: [signal-manager](https://beaglebay.com/duinogear/docs/signal-manager/), [multiple-signals-example](https://beaglebay.com/duinogear/docs/multiple-signals-example/)):
@@ -66,9 +66,10 @@ The results decide 2L T, the red-only and red-yellow heads on main and upper, an
 **Pin mapping decisions (owner, 2026-12-01), ruling 12:**
 
 - A head JMRI only ever shows red or yellow (2L T) is a 3-aspect STOP/APPROACH/CLEAR signal with Clear on the yellow pin, so it still takes JMRI's Approach command (JMRI drives the heads) and shows yellow for Approach and Clear; red and yellow wired, no green.
-- A head JMRI keeps red is a STOP/CLEAR signal with Clear on the red pin: always red, red wired only. 40LA T: pinned red as the prototype would sign it (a fixed red top head over a working bottom head keeps the diverging-speed reading of a signal whose routes are all diverging), instead of the single-head change, awaiting the owner's yes.
+- A head JMRI keeps red is a STOP/CLEAR signal with Clear on the red pin: always red, red wired only. 40LA T: pinned red as the prototype would sign it (a fixed red top head over a working bottom head keeps the diverging-speed reading of a signal whose routes are all diverging), instead of the single-head change, confirmed by the owner.
 - The same rule applies to the main and upper heads when they are wired.
 - Each head keeps its 3 planned pins; the unused ones stay free (owner: keep them reserved, with a report).
+- The sheets show it: per head its type, each port's lamp and aspects, the lamps to wire and its free pins (`signal` in `www/data/lcos-sheets.json`, `Setup` in `tools/wiring/lcos_head_rules.py`); the LCOS outcome lights the mapped lamp. Main and upper heads take their pins from the device map when the README plan has none.
 
 **Pins freed by ruling 12** (staging from the README head tables; main and upper from the device map draft, which moves when those control points are frozen):
 
@@ -90,9 +91,7 @@ The results decide 2L T, the red-only and red-yellow heads on main and upper, an
 
 ## Open
 
-- 40LA T: pinned red (ruling 12) or the single-head change; owner's yes pending.
-- The sheets show each head's signal type and pin mapping (ruling 12).
-- No-route heads on main and upper, owner to choose per mast once their control points are wired: 108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T. JMRI keeps them red; options: a single-head mast (as 40LA), a force-red port mapping (bench test 3), or a hard-wired red lamp.
+- No-route heads on main and upper: pinned red under ruling 12 when their control points are wired (108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T).
 
 ## Steps
 

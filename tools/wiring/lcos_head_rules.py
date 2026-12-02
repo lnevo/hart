@@ -34,7 +34,9 @@ both ways, ruling 11): then the head watches only up to it, the blocks all kept 
 the split switch's OS block Stop, nothing past it and no Approach block, and it checks the split switch, clear
 Normal, Approach when not. For every route
 of the mast the JSON gives this head's lamp in JMRI and in LCOS under each condition, LCOS computed from those
-settings; where they differ, the head lists the difference in one sentence. Checkbox numbers follow the old Legend's
+settings and the lamp each LCOS aspect lights (ruling 12, Setup: the signal type and pin mapping from the lamps
+JMRI can show on the head; a head no route lights is pinned red); where they differ, the head lists the difference
+in one sentence. Checkbox numbers follow the old Legend's
 rule (local index; remote 8 + index), since the vendor shows remote objects from 8 but documents no mapping.
 """
 from __future__ import annotations
@@ -82,6 +84,11 @@ SPLIT = "split: Normal clear, Reverse Approach"
 PAST_SPLIT = "not checked: past the split"
 
 Aspect = Literal["Clear", "Approach", "Stop"]
+Lamp = Literal["red", "yellow", "green"]
+SignalType = Literal["STOP/APPROACH/CLEAR", "STOP/CLEAR"]
+COLOR: dict[str, Lamp] = {"Clear": "green", "Approach": "yellow", "Stop": "red"}   # LCOS_ASPECT reversed
+PORT_LAMP: dict[str, Lamp] = {"A": "red", "B": "yellow", "C": "green"}   # each port's planned lamp pin (R, Y, G)
+LAMP_PORT = {lamp: port for port, lamp in PORT_LAMP.items()}
 
 
 class LcosRulesError(ValueError):
@@ -156,6 +163,66 @@ class Skip:
     reason: str
 
 
+@dataclass(frozen=True)
+class Setup:
+    """A head's LCOS signal type and which lamp each of its aspects lights (ruling 12), from the lamps JMRI can show
+    on it: all three, STOP/APPROACH/CLEAR on ports A, B, C; red and yellow only, STOP/APPROACH/CLEAR with Clear on the
+    yellow pin (port B), so it still takes JMRI's Approach; red only, STOP/CLEAR with Clear on the red pin (port A),
+    pinned red."""
+    type: SignalType
+    map: Mapping[Aspect, Lamp]
+
+    @property
+    def wire(self) -> list[Lamp]:
+        """The lamps to wire, red, yellow, green order."""
+        used = set(self.map.values())
+        return [lamp for lamp in PORT_LAMP.values() if lamp in used]
+
+    @property
+    def pinned_red(self) -> bool:
+        return self.wire == ["red"]
+
+    def shows(self, aspect: Aspect) -> Aspect:
+        """The lamp the head lights at LCOS `aspect`, as the LCOS aspect whose own lamp it is."""
+        return LCOS_ASPECT[self.map[aspect]]   # type: ignore[return-value]
+
+
+def setup_of(lamps: Iterable[Lamp]) -> Setup:
+    """The head's Setup from the lamps JMRI can show on it (ruling 12)."""
+    got = set(lamps) | {"red"}
+    if got == {"red"}:
+        return Setup("STOP/CLEAR", {"Stop": "red", "Clear": "red"})
+    if "green" not in got:
+        return Setup("STOP/APPROACH/CLEAR", {"Stop": "red", "Approach": "yellow", "Clear": "yellow"})
+    return Setup("STOP/APPROACH/CLEAR", {"Stop": "red", "Approach": "yellow", "Clear": "green"})
+
+
+def jmri_lamps(mtype: str, routes: Iterable[Route], head: Head) -> set[Lamp]:
+    """The lamps JMRI can show on `head`: its lamp in each JMRI aspect of every route, plus red."""
+    got: set[Lamp] = {"red"}
+    for r in routes:
+        for a in (r.next_clear, r.next_stop):
+            shown = lamp(mtype, a, head)
+            if shown:
+                got.add(COLOR[shown])
+    return got
+
+
+def signal_entry(setup: Setup, lamps: set[Lamp], ports: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The head's `signal` block: type, the lamps JMRI shows, per aspect its lamp, port and pin, the lamps to wire,
+    and the planned pins left free (none when the head has no pins yet)."""
+    def pin(port: str) -> str | None:
+        return ports[port]["pin"] if ports and port in ports else None
+    return {
+        "type": setup.type,
+        "jmri_lamps": [x for x in PORT_LAMP.values() if x in lamps],
+        "map": {a: {"lamp": c, "port": LAMP_PORT[c], "pin": pin(LAMP_PORT[c])} for a, c in setup.map.items()},
+        "wire": setup.wire,
+        "free_pins": [p for port, c in PORT_LAMP.items() if c not in setup.wire for p in [pin(port)] if p],
+        "pinned_red": setup.pinned_red,
+    }
+
+
 @dataclass
 class Inputs:
     """What the sheets are built from; load_inputs() reads the repo's, a test gives its own."""
@@ -167,6 +234,7 @@ class Inputs:
     detectors: Mapping[str, tuple[int, int]] = field(default_factory=dict)   # sensor user name -> (node, block)
     turnout_wiring: Mapping[str, tuple[int, int]] = field(default_factory=dict)   # Switch N -> (node, turnout)
     digicon: frozenset[str] = frozenset()   # masts signal_coordinator drives (tables_sml.digicon_masts): pairs stored disabled
+    device_heads: Mapping[str, wiring.HeadText] = field(default_factory=dict)   # head user name -> device master wiring
 
 
 def load_inputs() -> Inputs:
@@ -176,7 +244,11 @@ def load_inputs() -> Inputs:
         entry["lamps"][row["lamp_color"]] = row["port_id"]
     detectors: dict[str, tuple[int, int]] = {}
     turnouts: dict[str, tuple[int, int]] = {}
+    device_heads: dict[str, wiring.HeadText] = {}
     for r in devices.load():
+        parsed = wiring.head_text(r.wiring) if r.layer == "head" else None
+        if parsed:
+            device_heads.setdefault(r.user_name, parsed)
         m = BLOCK_RE.search(r.wiring or "") if r.layer == "occupancy" else None
         if m:
             detectors.setdefault(r.user_name, (int(m.group(1)), int(m.group(2))))
@@ -185,7 +257,8 @@ def load_inputs() -> Inputs:
             turnouts.setdefault(r.user_name, (int(m.group(1)), int(m.group(2))))
     plan, unplaced = read_head_plan()
     digicon = frozenset(tables_sml.digicon_masts(tables.read()))
-    return Inputs(sml_snapshot.load(), level_masts.read(), plan, unplaced, wired, detectors, turnouts, digicon)
+    return Inputs(sml_snapshot.load(), level_masts.read(), plan, unplaced, wired, detectors, turnouts, digicon,
+                  device_heads)
 
 
 def _watches(blocks: Iterable[sml_snapshot.Block]) -> list[Watch]:
@@ -378,7 +451,9 @@ def _checkbox(at: tuple[int, int] | None, node: str | None, local_offset: int) -
 def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: Inputs) -> dict[str, Any]:
     mtype = mast_type(mast)
     key = (mast["mast"], head.role)
-    node, ports = _ports(key, inp)
+    node, ports = _ports(key, head.name, inp)
+    lamps = jmri_lamps(mtype, routes, head)
+    setup = setup_of(lamps)
     lit = [r for r in routes if lights(mtype, r, head)]
     kept = kept_routes(mast, head, lit)
     split = find_split(kept)
@@ -406,10 +481,13 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     route_rows = []
     for r in routes:
         jmri = {"next_clear": lamp(mtype, r.next_clear, head), "next_stop": lamp(mtype, r.next_stop, head)}
-        lcos: dict[str, Aspect | None] = {
-            "next_clear": lcos_outcome(r, (), turnouts, blocks) if lit and r.next_clear else None,
+        # the LCOS aspect from the head's settings (a head no route lights has none: it stays at its start, Clear),
+        # and the lamp that aspect lights under the head's mapping (ruling 12), as the LCOS aspect of that lamp
+        aspect: dict[str, Aspect | None] = {
+            "next_clear": lcos_outcome(r, (), turnouts, blocks) if r.next_clear else None,
             "next_stop": lcos_outcome(r, (w.sensor for w in watched(r)[1]), turnouts, blocks)
-            if lit and r.next_stop else None}                 # a head with no route has no LCOS settings
+            if r.next_stop else None}
+        lcos = {c: setup.shows(a) if a else None for c, a in aspect.items()}
         route_rows.append({
             "dest": r.dest, "lit": r in lit, "kept": r in kept, "dropped": r in lit and r not in kept,
             "turnouts": [{"name": t.name, "need": t.need} for t in r.turnouts],
@@ -420,11 +498,12 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
             "jmri": {c: {"aspect": a, "head": jmri[c]} if a else None
                      for c, a in (("next_clear", r.next_clear), ("next_stop", r.next_stop))},
             "lcos": lcos,
+            "lcos_aspect": aspect,
             "twin_aspect": r.twin_aspect,
             "aspect_source": "twin" if r.twin_aspect else "rule",
             "digicon": r.digicon,
         })
-        wrong = [c for c in ("next_clear", "next_stop") if lit and jmri[c] and lcos[c] != jmri[c]]
+        wrong = [c for c in ("next_clear", "next_stop") if jmri[c] and lcos[c] != jmri[c]]
         if wrong:
             said = "; ".join(f"with {CONDITION[c]} it shows {lcos[c]}, JMRI {jmri[c]}" for c in wrong)
             if r in lit and r not in kept:
@@ -470,9 +549,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
         if not r.dest_stop and ahead:
             diff("approach_occupancy_only", f"LCOS drops to Approach only on {r.dest}'s blocks; JMRI also when none "
                                             f"of {r.dest}'s routes is set ({_names(ahead)} not lined for one).")
-    if not lit:
-        diff("no_routes", "No SML route lights this head in JMRI, so it stays red. LCOS has no settings for it: the "
-                          "owner chooses per mast, always Stop (a STOP/OFF signal) or leave it unwired.")
+
     def placed(name: str, row: dict[str, Any]) -> dict[str, Any]:
         place = inp.turnout_wiring.get(name)
         if place:
@@ -486,6 +563,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     return {
         "id": f"{mast['mast']} {head.role}", "mast": mast["mast"], "role": head.role, "head": head.name,
         "system_name": head.system_name, "level": int(mast["level"]), "node": node, "ports": ports,
+        "signal": signal_entry(setup, lamps, ports),
         "routes": route_rows,
         "split": split and {"switch": split.switch, "before": [w.sensor for w in split.before],
                             "os": split.os.sensor},
@@ -495,10 +573,11 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     }
 
 
-def _ports(key: tuple[str, str], inp: Inputs) -> tuple[str | None, dict[str, Any] | None]:
-    """(node, ports) of a head: wiring.csv's, else the README plan's marked "plan", else the README's not-placed
-    node with no ports, else (None, None)."""
-    wired, plan = inp.wired.get(key), inp.plan.get(key)
+def _ports(key: tuple[str, str], name: str, inp: Inputs) -> tuple[str | None, dict[str, Any] | None]:
+    """(node, ports) of a head: wiring.csv's, else the README plan's marked "plan", else the device master's head
+    wiring text (main and upper, a draft) marked "device map", else the README's not-placed node with no ports, else
+    (None, None)."""
+    wired, plan, dev = inp.wired.get(key), inp.plan.get(key), inp.device_heads.get(name)
     if wired:
         lamps = wired["lamps"]
         return wired["parent_node_id"], {
@@ -511,6 +590,12 @@ def _ports(key: tuple[str, str], inp: Inputs) -> tuple[str | None, dict[str, Any
             "from": "plan", "signal": plan.signal_index, "uid": plan.signal_index + wiring.LCOS["head"].uid,
             "packed": plan.packed,
             **{port: {"pin": f"{node}-{ou}", "port": port_index(f"{node}-{ou}")} for port, ou in zip("ABC", plan.ports)}}
+    if dev and len(dev.pins) == 3:
+        node = f"C{dev.node}"
+        uid = dev.signal + wiring.LCOS["head"].uid
+        return node, {
+            "from": "device map", "signal": dev.signal, "uid": uid, "packed": dev.node * 100 + uid,
+            **{port: {"pin": f"{node}-{ou}", "port": port_index(f"{node}-{ou}")} for port, ou in zip("ABC", dev.pins)}}
     if key in inp.unplaced:
         return f"C{inp.unplaced[key]}", None
     return None, None
