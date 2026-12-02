@@ -559,14 +559,14 @@ def field_heads(files: devices_mod.Files | None = None) -> list[Wire]:
     for r in rows:
         if r.layer != "head" or r.level_cell == STAGING_LEVEL or r.assignment != "field":
             continue
-        m = _HEAD_TEXT.fullmatch(r.wiring)
-        if not m:
+        h = head_text(r.wiring)
+        if not h:
             bad.append(f"level {r.level_cell} head {r.user_name}: wiring {r.wiring!r} is not "
                        "Node: <n> Signal: <i> | OU: <b> Ports: <p,p,p>")
             continue
-        pins = [(f"OU{b}", int(p)) for b, ps in _HEAD_PORTS.findall(m.group(3)) for p in ps.split(",")]
+        pins = [(b, int(p)) for b, p in (pin.split("-") for pin in h.pins)]
         level = parse_level(r.level_cell, f"head {r.user_name}")      # a level-less row stops here
-        w = Wire(0, level, "head", r.user_name, "", "", "", "", int(m.group(1)), int(m.group(2)),
+        w = Wire(0, level, "head", r.user_name, "", "", "", "", h.node, h.signal,
                  pins[0][0], tuple(p for _b, p in pins), "wired", r.notes, tuple(b for b, _p in pins), r.id,
                  masts.get((r.level_cell, r.id.rsplit(":", 1)[0]), ""))
         if w.address != r.jmri_name:

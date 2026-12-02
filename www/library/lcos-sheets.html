@@ -200,7 +200,7 @@
       }
       function sortCols(cols) {
         return cols.map(function (c, i) { return [c, i]; }).sort(function (a, b) {
-          return (a[0].other ? 1 : 0) - (b[0].other ? 1 : 0) || RANK[a[0].asp] - RANK[b[0].asp] || a[1] - b[1];
+          return (a[0].other ? 1 : 0) - (b[0].other ? 1 : 0) || RANK[a[0].rank || a[0].asp] - RANK[b[0].rank || b[0].asp] || a[1] - b[1];
         }).map(function (p) { return p[0]; });
       }
       function needMap(list) { var o = {}; (list || []).forEach(function (t) { o[t.name] = t.need; }); return o; }
@@ -271,7 +271,7 @@
               else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = cd[0] === "next_stop" ? "X" : "-";
             });
             var said = (r.lcos_aspect || {})[cd[0]] || a;
-            cols.push({ asp: said === a ? a : said + " (" + COLOR_OF[a] + ")", lamps: [a], route: "to " + r.dest, t: t, b: b });
+            cols.push({ asp: said === a ? a : said + " (" + COLOR_OF[a] + ")", rank: said, lamps: [a], route: "to " + r.dest, t: t, b: b });
           });
         });
         cols = sortCols(cols).concat(condCols(h, function (a) { return [shows(h, a)]; }, ""));

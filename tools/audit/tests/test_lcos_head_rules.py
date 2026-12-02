@@ -8,6 +8,9 @@ import contextlib
 import importlib.util
 import io
 import json
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -481,6 +484,21 @@ class RepoHeads(unittest.TestCase):
         self.assertEqual(self.heads(["red", "yellow"], 1), ["Mast 2L T"])
         self.assertEqual(len(self.heads(["red"])), 11)
         self.assertEqual(len(self.heads(["red", "yellow"])), 6)
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class SheetColumns(unittest.TestCase):
+    """The sheet page's sortCols under node: a column labelled with its lamp ("Clear (yellow)") sorts by its aspect."""
+    def test_a_lamp_labelled_column_sorts_as_its_aspect(self):
+        page = (ROOT / "www/library/lcos-sheets.html").read_text(encoding="utf-8")
+        rank = re.search(r"var RANK = \{[^}]*\};", page)
+        sort = re.search(r"function sortCols\(cols\) \{.*?\n      \}\n", page, re.S)
+        assert rank and sort
+        cols = [{"asp": "Stop"}, {"asp": "Approach"}, {"asp": "Clear (yellow)", "rank": "Clear"}]
+        js = (rank.group(0) + sort.group(0) +
+              f"process.stdout.write(JSON.stringify(sortCols({json.dumps(cols)}).map(c => c.asp)));")
+        out = subprocess.run([shutil.which("node") or "node", "-e", js], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(out.stdout), ["Clear (yellow)", "Approach", "Stop"])
 
 
 if __name__ == "__main__":
