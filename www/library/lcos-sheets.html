@@ -506,7 +506,7 @@
           }
         })(root);
         marks += '<circle cx="' + X0 + '" cy="' + Y(root) + '" r="8" fill="currentColor"/>';
-        return '<div class="tr"><svg viewBox="0 0 ' + W + " " + (H + 8) + '" role="img" aria-label="' + esc(h.id + ": routes through " + Object.keys(checked).join(", ")) + '" style="color:var(--ink)">' + lines + marks + "</svg></div>";
+        return '<div class="tr"><svg viewBox="0 0 ' + W + " " + (H + 8) + '" role="img" aria-label="' + esc(h.id + " routes: " + rs.map(function (r) { return r.dest.replace(/^Mast /, "") + " " + (r.dropped ? "Stop, LCOS cannot keep it" : (r.lcos.next_clear || r.lcos.next_stop)); }).join("; ")) + '" style="color:var(--ink)">' + lines + marks + "</svg></div>";
       }
       function treesHtml(hs) {
         var out = hs.map(function (x) { var t = treeSVG(x); return t ? (hs.length > 1 ? "<p class=\"note\"><b>Head " + esc(x.role) + "</b></p>" : "") + t : ""; }).join("");
