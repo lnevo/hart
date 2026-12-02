@@ -222,7 +222,7 @@ class Pages(unittest.TestCase):
 
     def test_every_node_and_the_index(self):
         self.assertIn("index.md", self.pages)
-        self.assertIn("7 masts, 9 heads: 1 wired, 5 planned.", self.pages["node_C4.md"])
+        self.assertIn("7 masts, 9 heads: 1 wired, 5 planned, 3 not on a board yet.", self.pages["node_C4.md"])
         for name in self.pages:
             if name != "index.md":
                 self.assertIn(f"]({name})", self.pages["index.md"])

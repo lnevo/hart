@@ -373,8 +373,10 @@ def page(data: Data, node: int, heads: list[tuple[dict[str, str], Head]]) -> str
     masts = {m["mast"] for m, _h in heads}
     wired = sum(1 for m, h in heads if (m["mast"], h.role) in data.wired)
     planned = sum(1 for m, h in heads if (m["mast"], h.role) not in data.wired and (m["mast"], h.role) in data.plan)
+    unplaced = len(heads) - wired - planned
+    counts = f"{wired} wired, {planned} planned" + (f", {unplaced} not on a board yet" if unplaced else "")
     lines = [HEADER.format(node=node).rstrip("\n"), "", f"## Node C{node}", "",
-             f"{len(masts)} masts, {len(heads)} heads: {wired} wired, {planned} planned. Order: by plant (switch), "
+             f"{len(masts)} masts, {len(heads)} heads: {counts}. Order: by plant (switch), "
              "then mast, top head first.", ""]
     for mast, head in sorted(heads, key=sort_key):
         lines += head_section(data, mast, head, node)

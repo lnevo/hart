@@ -569,6 +569,11 @@ class UnplacedStagingHeads(unittest.TestCase):
         for head in RULES.NOT_ON_A_BOARD_YET:
             self.assertEqual(RULES.check(self.doc(head)), [])
 
+    def test_an_exempt_head_that_has_a_node_must_leave_the_set(self):
+        doc = self.doc("Mast 2R S")
+        doc["heads"][0]["node"] = "C4"
+        self.assertEqual(RULES.check(doc), ["Mast 2R S: has a node, remove it from NOT_ON_A_BOARD_YET"])
+
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class SheetColumns(unittest.TestCase):

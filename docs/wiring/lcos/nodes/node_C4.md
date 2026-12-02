@@ -13,7 +13,7 @@ this node and remote 8 + B-1 on another.
 
 ## Node C4
 
-7 masts, 9 heads: 1 wired, 5 planned. Order: by plant (switch), then mast, top head first.
+7 masts, 9 heads: 1 wired, 5 planned, 3 not on a board yet. Order: by plant (switch), then mast, top head first.
 
 ### Mast 2L, head T
 
