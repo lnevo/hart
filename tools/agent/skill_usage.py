@@ -4,7 +4,9 @@
     python3 tools/agent/skill_usage.py              the last 30 days (make skill-usage)
     python3 tools/agent/skill_usage.py --days 90
 
-A load is a Skill tool call naming the skill, or a typed /<name> command. The skills are every SKILL.md under a
+A load is a Skill tool call in an assistant message, or a /<name> command the user typed (a user line whose text
+starts with the command tags; stored request copies and tool output that quote one are not loads). Lines dated
+before the window are left out; a line with no date counts. The skills are the tracked SKILL.md files under a
 .claude/skills/ folder of the repo (top-level ones and a folder's own); a folder skill may be called with its folder
 as a prefix (`tools/wiring:lcos-signals`), and only the last part is matched. A skill with no load is listed as
 such: going unused is no fault on its own (the agent-docs check catches one whose paths moved). Read-only.
@@ -21,37 +23,53 @@ from collections.abc import Iterable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from friction import ROOT, transcript_files, transcript_folders  # noqa: E402
+from friction import ROOT, local_day, transcript_files, transcript_folders  # noqa: E402
+
+sys.path.insert(0, str(ROOT / "tools" / "hartlib" / "src"))
+from hartlib.files import tracked_files  # noqa: E402
 
 DEFAULT_DAYS = 30
-SKILL_CALL = '"name":"Skill"'       # a cheap test per line before parsing it
+SKILL_PATHS = (":(glob).claude/skills/*/SKILL.md", ":(glob)**/.claude/skills/*/SKILL.md")
 COMMAND = re.compile(r"<command-name>/?([\w:/.-]+)</command-name>")
 
 
 def repo_skills(root: Path = ROOT) -> dict[str, str]:
-    """Skill name -> its SKILL.md path, relative to `root`, for every skill folder in the repo."""
-    found = {}
-    for path in sorted(root.glob("**/.claude/skills/*/SKILL.md")):
-        rel = path.relative_to(root)
-        if ".claude/worktrees" not in rel.as_posix():
-            found[path.parent.name] = rel.as_posix()
-    return found
+    """Skill name -> its SKILL.md path, relative to `root`, for every tracked skill in the repo."""
+    return {Path(rel).parent.name: rel for rel in sorted(set(tracked_files(root, *SKILL_PATHS)))}
 
 
-def loads(lines: Iterable[str]) -> Counter[str]:
-    """Skill names loaded in transcript `lines`, each name as its last `:`-separated part."""
+def _since(row: dict[str, object], since: datetime.date | None) -> bool:
+    """Whether a transcript row is on or after `since`; a row with no readable date counts."""
+    stamp = row.get("timestamp")
+    if since is None or not isinstance(stamp, str):
+        return True
+    try:
+        return local_day(stamp) >= since.isoformat()
+    except ValueError:
+        return True
+
+
+def loads(lines: Iterable[str], since: datetime.date | None = None) -> Counter[str]:
+    """Skill names loaded in transcript `lines` on or after `since`, each name as its last `:`-separated part."""
     out: Counter[str] = Counter()
     for line in lines:
-        if SKILL_CALL in line.replace(" ", ""):
-            try:
-                message = json.loads(line).get("message", {})
-            except json.JSONDecodeError:
-                continue
-            for part in message.get("content", []) if isinstance(message, dict) else []:
+        if "Skill" not in line and "<command-name>" not in line:
+            continue                    # most lines: no parse
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        message = row.get("message") if isinstance(row, dict) else None
+        if not isinstance(message, dict) or not _since(row, since):
+            continue
+        content = message.get("content")
+        if row.get("type") == "user" and isinstance(content, str) and content.lstrip().startswith("<command-"):
+            out.update(name.rsplit(":", 1)[-1] for name in COMMAND.findall(content))
+        elif row.get("type") == "assistant" and isinstance(content, list):
+            for part in content:
                 if isinstance(part, dict) and part.get("type") == "tool_use" and part.get("name") == "Skill":
-                    out[str(part.get("input", {}).get("skill", "")).rsplit(":", 1)[-1]] += 1
-        for name in COMMAND.findall(line):
-            out[name.rsplit(":", 1)[-1]] += 1
+                    skill = part.get("input", {}).get("skill", "") if isinstance(part.get("input"), dict) else ""
+                    out[str(skill).rsplit(":", 1)[-1]] += 1
     return out
 
 
@@ -74,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
         for path in transcript_files(folder, since):
             try:
                 with path.open(encoding="utf-8", errors="replace") as handle:
-                    counts += loads(handle)
+                    counts += loads(handle, since)
             except OSError:
                 continue        # removed while the walk ran
     print(report(repo_skills(), counts, args.days))
