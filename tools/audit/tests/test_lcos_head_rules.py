@@ -31,6 +31,7 @@ def _load(name: str):
 
 SNAP = _load("sml_snapshot")
 RULES = _load("lcos_head_rules")
+BUMPER = sys.modules["lcos_bumper_side"]       # the module lcos_head_rules imported, not a second copy
 
 
 def block(name: str, sensor: str) -> dict:
@@ -447,6 +448,100 @@ class Mast34LB(unittest.TestCase):
 
     def test_no_unlit_check_without_a_split(self):
         self.assertEqual(RULES.unlit_checks([self.eh1], [self.to8la], [], None), ([], []))
+
+    def test_a_bumper_route_that_leaves_at_the_split_adds_no_bumper_side_check(self):
+        assert self.split is not None
+        got, _, _ = RULES.checks(self.kept, self.split)
+        self.assertEqual(BUMPER.leaves(self.kept, self.split.switch, self.split.clear), [])
+        self.assertEqual(RULES.bumper_side_checks(self.kept, got, self.split), ([], []))
+
+
+def _route(dest: str, *needs: str):
+    """A route through Switch N (needs "5N", "7R", ...) in that order, one OS block each; to a bumper when `dest`
+    starts with Bumper (JMRI holds it at Stop)."""
+    t, w = SNAP.Turnout, RULES.Watch
+    return RULES.Route(dest, dest.startswith("Bumper"), False, tuple(t(f"Switch {n[:-1]}", n[-1]) for n in needs),
+                       tuple(w(f"BS {n[:-1]}", (f"OS Switch {n[:-1]}",)) for n in needs), (), None)
+
+
+class BumperSide(unittest.TestCase):
+    """Ruling 14: kept routes split at Switch 5 (Normal clear); on the Normal side Mast A goes on through Switches 7
+    and 9 Normal, Bumper X leaves it at Switch 7, Bumper Y at Switch 9, and Mast C does not cross Switch 7."""
+
+    def setUp(self):
+        self.a, self.x = _route("Mast A", "5N", "7N", "9N"), _route("Bumper X", "5N", "7R")
+        self.y, self.b = _route("Bumper Y", "5N", "7N", "9R"), _route("Mast B", "5R")
+        self.c = _route("Mast C", "5N", "9N")
+
+    def test_the_switch_where_each_bumper_route_leaves_the_mast_routes(self):
+        kept = [self.a, self.x, self.y, self.b]
+        split = RULES.find_split(kept)
+        assert split is not None
+        self.assertEqual((split.switch, split.clear), ("Switch 5", "N"))
+        self.assertEqual(BUMPER.leaves(kept, split.switch, split.clear),
+                         [BUMPER.Leave("Switch 7", "N", ("Bumper X",)), BUMPER.Leave("Switch 9", "N", ("Bumper Y",))])
+        own, _, _ = RULES.checks(kept, split)
+        added, diffs = RULES.bumper_side_checks(kept, own, split)
+        self.assertEqual(added, [RULES.Check("Switch 7", "N", "Approach", "bumper side: Normal clear, Reverse Approach"),
+                                 RULES.Check("Switch 9", "N", "Approach", "bumper side: Normal clear, Reverse Approach")])
+        for r, shown in ((self.x, "Approach"), (self.y, "Approach"), (self.a, "Clear"), (self.b, "Approach")):
+            self.assertEqual(RULES.lcos_outcome(r, (), own + added, {}), shown, r.dest)
+        self.assertEqual(diffs, [])
+
+    def test_a_route_that_does_not_cross_the_switch_is_a_difference_unless_it_shows_approach_anyway(self):
+        kept = [self.a, self.x, self.c, self.b]
+        split = RULES.find_split(kept)
+        own, _, _ = RULES.checks(kept, split)
+        added, diffs = RULES.bumper_side_checks(kept, own, split)
+        self.assertEqual([c.name for c in added], ["Switch 7"])
+        # Mast C shows Clear and does not cross Switch 7: listed; Mast B is already Approach from Switch 5: not
+        self.assertEqual([d["kind"] for d in diffs], ["bumper_side_check"])
+        self.assertEqual(diffs[0]["text"], "LCOS: Switch 7 is checked to show Approach toward Bumper X, so it also "
+                                           "drops this head to Approach toward Mast C while Switch 7 is Reverse; JMRI "
+                                           "does not.")
+
+    def test_no_mast_on_the_clear_side_adds_nothing(self):
+        kept = [self.x, self.y, _route("Bumper Z", "5R")]
+        split = RULES.find_split(kept)
+        assert split is not None
+        self.assertEqual(BUMPER.leaves(kept, split.switch, split.clear), [])
+        self.assertEqual(RULES.bumper_side_checks(kept, [], split), ([], []))
+
+    def test_no_split_adds_nothing(self):
+        self.assertEqual(RULES.bumper_side_checks([self.a, self.x], [], None), ([], []))
+
+    def test_a_switch_already_checked_is_not_checked_twice(self):
+        kept = [self.a, self.x, self.b]
+        split = RULES.find_split(kept)
+        own = [RULES.Check("Switch 7", "N", "Stop")]
+        self.assertEqual(RULES.bumper_side_checks(kept, own, split), ([], []))
+
+    def test_a_bumper_route_that_does_not_cross_the_switch_is_not_a_difference(self):
+        # Bumper W never leaves Mast A (it names no switch past the split), so the Switch 7 check drops it to Approach
+        # while Switch 7 is Reverse; JMRI shows Approach toward a bumper anyway, so it is not listed
+        kept = [self.a, self.x, _route("Bumper W", "5N"), self.b]
+        split = RULES.find_split(kept)
+        own, _, _ = RULES.checks(kept, split)
+        added, diffs = RULES.bumper_side_checks(kept, own, split)
+        self.assertEqual([c.name for c in added], ["Switch 7"])
+        self.assertEqual(diffs, [])
+
+    def test_a_switch_already_checked_the_other_way_stops(self):
+        kept = [self.a, self.x, self.b]
+        split = RULES.find_split(kept)
+        own = [RULES.Check("Switch 7", "R", "Stop")]
+        with self.assertRaisesRegex(BUMPER.BumperSideError, "Switch 7 is already checked clear R"):
+            RULES.bumper_side_checks(kept, own, split)
+
+    def test_bumper_routes_leaving_one_switch_both_ways_stop(self):
+        kept = [_route("Mast M", "5N", "6N", "8N"), _route("Mast P", "5N", "6R", "8R"),
+                _route("Bumper X", "5N", "6N", "8R"), _route("Bumper Y", "5N", "6R", "8N")]
+        with self.assertRaisesRegex(BUMPER.BumperSideError, "Switch 8 on both sides"):
+            BUMPER.leaves(kept, "Switch 5", "N")
+
+    def test_a_clear_side_that_is_not_n_or_r_stops(self):
+        with self.assertRaisesRegex(BUMPER.BumperSideError, "is not N or R"):
+            BUMPER.leaves([self.a], "Switch 5", "X")  # type: ignore[arg-type]
 
 
 class KeptRoutes(unittest.TestCase):

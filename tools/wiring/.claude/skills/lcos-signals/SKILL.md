@@ -15,7 +15,7 @@ JMRI drives the field heads and its signal mast logic is the reference. Each hea
 ## The rules in short
 
 - **One head, one LCOS signal.** LCOS has no two-head rule. A head starts at Clear; each checked turnout and block lowers it; the most restrictive wins; there is no OR between routes. A check acts on every route of the head.
-- **Routes by head.** A head carries the routes JMRI lights it for; its blocks are the union of those routes' blocks. Approach comes only from the next signal's blocks. Where routes split at a later switch, the head watches up to the split and checks the split switch (rulings 11 and 13).
+- **Routes by head.** A head carries the routes JMRI lights it for; its blocks are the union of those routes' blocks. Approach comes only from the next signal's blocks. Where routes split at a later switch, the head watches up to the split and checks the split switch (rulings 11 and 13), and the switch where a clear-side bumper route leaves the mast routes (ruling 14).
 - **Every gap from JMRI is listed** on the sheet as a difference, never hidden; "less restrictive" (LCOS greener than JMRI) is the case to drive to zero.
 - **Signal types and pins (ruling 12 and after).** An aspect can drive another aspect's pin. A head JMRI keeps red is STOP/CLEAR with Clear on the red pin (one lamp wired); a head JMRI shows only red or yellow keeps STOP/APPROACH/CLEAR with Clear on the yellow pin (two lamps); every other head uses three pins. Each head gets only the pins it lights.
 - **Numbering.** Each node's signals run 0, 1, 2 ... in board-pin order with no gaps; the UID is node x 100 + 32 + signal. 6LB stays signal 0 on C4.
