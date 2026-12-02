@@ -1,7 +1,6 @@
 # LCOS mast sheets
 
 Status: active
-Claimed: agent/claude/lcos-signal-setup, /Users/lnevo/hart/.claude/worktrees/lcos-signal-setup, since 2026-12-01 03:30
 
 One sheet per mast that sets the field LCOS Signal Manager to match the JMRI signal mast logic, and LCOS signal numbers with no gaps.
 
@@ -112,6 +111,25 @@ A proposal, not a plan: ruling 12 keeps each head's 3 pins reserved for now, and
 **Totals.** One board: 0 on staging, 4 on main and upper (C14, C23, C41, C43), 4 in all. Spanning: 0 on staging, 5 on main and upper (C52 added), 5 in all. No staging node is saved either way: C4 is 2 pins over two boards and C11 1 pin over, and 6LB, the one wired head, does not move.
 
 **Heads with no room.** On the draft, 9 heads still have none (120RB T+B, A83, A84, 132RA T+B, 132RB T+B, 242L; the README's list of 14 predates the mainline-only turnout rule, which placed 222LB, 230LB, B92 and B93). One board: the reshuffle could place 5 of them (CP 107's four on C43, 242L on C21) and still save 3 boards (C14, C23, C41); CP 127's 132RA and 132RB find no room. Spanning: all 9 could be placed (132RA on C42 across OU3 and OU4, 132RB on C52 keeping its OU4) and 3 boards still saved (C14, C23, C41).
+
+## Handover (2026-12-01, hart-b6 to hart-da)
+
+Rulings 1 to 13 above are the spec; the lanes are on the status portal (project lcos-mast-sheets). Owner decisions not yet in a ruling, all 2026-12-01:
+
+- **Restore Masts 2R and 6R:** Track Brick-Plane is a signalled block again, and a train may stretch through it (reverses 2026-11-29). 6R at Switch 5, two heads (East Ext toward 8RB, Scale toward 8RA); 2R at Switch 1, one head, toward Main West.
+- **Clear the pins this round:** each head gets only the pins it lights (1 pinned red, 2 red and yellow, else 3); replaces ruling 12's 3 reserved pins.
+- **Place every head in its own zone,** adding OU boards where a zone needs them and dropping only boards left empty. Main and upper nodes are not segregated: a head may go on any node in its zone to balance pins before a board is added. Record both in `docs/wiring/README.md` beside the board rule.
+- **Proposal 4** (Stop on a route's own blocks past a split) is not accepted.
+
+Lanes (status portal ids):
+
+1. 2-L1, running: `schematic-builder` restores 2R and 6R on `agent/claude/brick-plane-2r-6r` (source data, panels, SML discovery, `tables.xml`, CATS desk, ADR-024 amendment, remote `check.sh`, `/code-review high`); stops at a PR. The owner approves the panel and the desk (panel-approval skill) before the merge.
+2. 2-L5: #1568 (ruling 13) queued in `make land`, ticket 194.
+3. 2-L2, after 2-L1 merges: the C4 board plan (6R on a new OU5, 2R on OU3-3/7/8), the pin cleanup on every staging node (signals renumbered in board order, 6LB stays signal 0) and in the main and upper device map (`tools/schematic/build_device_map.py`), every head placed in its zone, the v86 workbook, and a per-node board count before and after for the owner.
+4. 2-L3: `make twin`, then `make sml-snapshot RUN=<run>`; the sheets rebuild (2L B now reaches 6R; 6LA and 6LB reach 2R).
+5. 2-L4: landers review each PR, merges by `make land`, the website deploy, and the layout deploy (Pi and Windows) only on the owner's go, after `make ops-pull` / `tables-pull` as the deploy skill says. 6LB's LCOS setup changes in the field (its next signal becomes 2R): the owner sets it from its sheet.
+
+Open: 19 less-restrictive cases remain on main and upper (bumper routes beside a route to a mast on 120RA B, 120RB B, 222LB B, 222R B, 226RB B); no ruling covers them yet. Staging has none.
 
 ## Open
 
