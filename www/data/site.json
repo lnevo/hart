@@ -80,6 +80,7 @@
         "behind-repo",
         "behind-pipeline-map",
         "behind-lcos-sheets",
+        "behind-lcos-differences",
         "build",
         "build-track-plan",
         "build-roadbed",
@@ -214,6 +215,16 @@
       {
         "label": "Reference",
         "href": "behind/index.html#reference"
+      }
+    ],
+    "behind-lcos-differences": [
+      {
+        "label": "Reference",
+        "href": "behind/index.html#reference"
+      },
+      {
+        "label": "LCOS mast sheets",
+        "href": "library/lcos-sheets.html"
       }
     ],
     "behind-ai-research": [

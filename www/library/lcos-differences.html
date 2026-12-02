@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LCOS lamps that differ from JMRI — HART</title>
+  <meta name="description" content="Every case where a head's LCOS Signal Manager lamp differs from what JMRI's signal mast logic shows, head by head, with a link to each mast's sheet.">
+  <link rel="stylesheet" href="../css/ops.css">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("lcs-theme") || "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
+  <style>
+    /* LCOS lamps that differ: the cases from data/lcos-sheets.json where the LCOS lamp is not JMRI's, one card per
+       head, JMRI's lamp beside LCOS's; less restrictive rows on an orange ground. Shares the mast sheets page's
+       theme choice (dark by default) and its lamp colours. */
+    .lcd { --lamp-r: #e0322b; --lamp-y: #f2b705; --lamp-g: #1fa34a; --or: #e2591b; --orsoft: color-mix(in srgb, #ff6a1f 14%, transparent);
+           max-width: 1320px; margin: 0 auto; padding: 1.5rem max(16px, 4vw) 3rem; }
+    html[data-theme="dark"] { color-scheme: dark; --ink: #e3eaef; --ink-soft: #c2cdd6; --muted: #98a8b5; --paper: #0e1418;
+      --paper-2: #151d23; --card: #18222a; --rule: #2e3d48; --brand: #9fd3e0; --brand-2: #63b6ca; --accent-text: #f0c055; }
+    html[data-theme="dark"] body { background: linear-gradient(180deg, #0b1014 0%, var(--paper) 35%, var(--paper-2) 100%); }
+    html[data-theme="dark"] .site-header { background: rgba(14, 20, 24, 0.92); }
+    html[data-theme="dark"] .lcd { --or: #ff7a3d; }
+    .lcd h1 { margin: 0 0 0.4rem; }
+    .lcd .lede { margin: 0; max-width: 80ch; color: var(--muted); }
+    .lcd-theme { float: right; border: 1px solid var(--rule); background: var(--card); color: var(--ink); border-radius: 99px;
+      padding: 0.25rem 0.85rem; font: inherit; font-weight: 600; min-height: 2.2rem; cursor: pointer; }
+    .lcd-figs { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; margin: 1.2rem 0 0.4rem; }
+    .lcd-figs b { display: block; font-size: 2.2rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+    .lcd-figs span { font-size: 0.85rem; color: var(--muted); }
+    .lcd-figs .o b { color: var(--or); }
+    .lcd h2 { margin: 2rem 0 0.3rem; font-size: 1.5rem; }
+    .lcd .note { border-left: 3px solid var(--or); background: var(--orsoft); padding: 0.7rem 0.9rem; border-radius: 0 8px 8px 0; max-width: 80ch; }
+    .lcd-lvl { font-size: 0.85rem; font-weight: 700; color: var(--muted); margin: 1.4rem 0 0.6rem; }
+    .lcd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 1rem; }
+    .lcd-card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem; }
+    .lcd-hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.8rem; margin-bottom: 0.5rem; }
+    .lcd-hd h3 { margin: 0; font-size: 1.15rem; }
+    .lcd-hd h3 a { color: inherit; }
+    .lcd-hd span { font-size: 0.85rem; color: var(--muted); }
+    .lcd-scroll { overflow-x: auto; }
+    .lcd table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+    .lcd th, .lcd td { padding: 0.4rem 0.4rem; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; }
+    .lcd thead th { font-size: 0.8rem; border-bottom: 2px solid var(--ink); }
+    .lcd td.l, .lcd th.l { text-align: center; white-space: nowrap; width: 22%; }
+    .lcd td.l small { display: block; font-size: 0.75rem; color: var(--muted); }
+    .lamp { display: inline-block; width: 20px; height: 20px; border-radius: 50%; vertical-align: middle; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+    .lamp.Stop { background: var(--lamp-r); } .lamp.Approach { background: var(--lamp-y); } .lamp.Clear { background: var(--lamp-g); }
+    .lcd tr.p td { background: var(--orsoft); }
+    .lcd td.f { font-size: 0.78rem; white-space: nowrap; }
+    .lcd tr.p td.f { color: var(--or); font-weight: 600; }
+    .lcd tr.c td.f { color: var(--muted); }
+    .lcd .sit b { display: block; font-weight: 600; }
+    .lcd .sit span { font-size: 0.82rem; color: var(--muted); }
+    .lcd-notes { margin: 0.6rem 0 0; padding-left: 1.1rem; font-size: 0.85rem; color: var(--muted); }
+    .lcd-notes li { margin: 0.15rem 0; }
+    .lcd-empty { padding: 2rem 0; text-align: center; color: var(--muted); }
+    @media (max-width: 640px) { .lcd td.f { white-space: normal; } .lamp { width: 17px; height: 17px; } }
+  </style>
+</head>
+<body>
+  <header class="site-header" data-ops-header></header>
+  <main id="main" class="lcd">
+    <button type="button" class="lcd-theme" id="lcd-theme"></button>
+    <h1>LCOS lamps that differ from JMRI</h1>
+    <p class="lede">Every head's routes, each with the next signal clear and the next signal at Stop, compared lamp for lamp: what JMRI's signal mast logic shows against what the LCOS Signal Manager settings on the <a href="lcos-sheets.html">mast sheets</a> show. Only the cases that differ are listed; each head links to its sheet. <span id="lcd-src"></span></p>
+    <noscript><p class="lcd-empty">This page needs JavaScript.</p></noscript>
+    <div class="lcd-figs" id="lcd-figs"></div>
+    <h2>LCOS shows more than JMRI</h2>
+    <p class="note" id="lcd-lessnote">Loading…</p>
+    <div id="lcd-less"></div>
+    <h2>LCOS more cautious than JMRI</h2>
+    <p class="lede">A safe difference: the head shows a lower aspect than the dispatcher's panel. Mostly a diverging route where LCOS gives yellow and JMRI Diverging Clear, or a route LCOS cannot keep for this head and holds at red.</p>
+    <div id="lcd-more"></div>
+  </main>
+  <footer class="site-footer" data-ops-footer></footer>
+  <script src="../js/nav.js"></script>
+  <script>
+    (function () {
+      var b = document.getElementById("lcd-theme"), root = document.documentElement;
+      function label() { b.textContent = root.dataset.theme === "dark" ? "Light" : "Dark"; }
+      b.addEventListener("click", function () {
+        root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+        try { localStorage.setItem("lcs-theme", root.dataset.theme); } catch (e) {}
+        label();
+      });
+      label();
+    })();
+  </script>
+  <script>
+    (function () {
+      "use strict";
+      var esc = HARTOps.esc;
+      var RANK = { Clear: 0, Approach: 1, Stop: 2 };
+      var LEVEL = { 1: "Staging", 2: "Main", 3: "Upper" };
+
+      // The cases of one head where the LCOS lamp is not JMRI's (both as the LCOS aspect that lights the lamp).
+      function differing(h) {
+        var rows = [];
+        h.routes.forEach(function (r) {
+          ["next_clear", "next_stop"].forEach(function (c) {
+            var j = r.jmri[c], x = r.lcos[c];
+            if (!j || !x || j.head === x) return;
+            rows.push({ dest: r.dest, cond: c, jasp: j.aspect, j: j.head, l: x, dropped: r.dropped,
+                        f: RANK[x] < RANK[j.head] ? "p" : "c" });
+          });
+        });
+        return rows;
+      }
+      function sheetHref(h) {
+        return "lcos-sheets.html#" + encodeURIComponent([h.node || "", h.mast, h.id].join("|"));
+      }
+      function situation(r) {
+        var bump = /^Bumper /.test(r.dest);
+        var s = r.cond === "next_clear" ? "next signal clear" : (bump ? "at the bumper (counts as Stop)" : "next signal at Stop");
+        if (r.dropped) s += "; LCOS cannot keep this route for this head";
+        return '<td class="sit"><b>To ' + esc(r.dest.replace(/^Mast /, "")) + "</b><span>" + esc(s) + "</span></td>";
+      }
+      function lamp(a, sub) {
+        return '<td class="l"><span class="lamp ' + esc(a) + '" role="img" aria-label="' + esc(a) + '"></span><small>' + esc(sub) + "</small></td>";
+      }
+      function card(h) {
+        var c = h.compare;
+        return '<div class="lcd-card"><div class="lcd-hd"><h3><a href="' + esc(sheetHref(h)) + '">' + esc(h.id) + "</a></h3><span>"
+          + esc(LEVEL[h.level] || "") + (h.node ? " · " + esc(h.node) : "") + " · " + c.match + " of " + c.cases + " match</span></div>"
+          + '<div class="lcd-scroll"><table><thead><tr><th>Route and situation</th><th class="l">JMRI</th><th class="l">LCOS</th><th></th></tr></thead><tbody>'
+          + h.rows.map(function (r) {
+              return '<tr class="' + r.f + '">' + situation(r) + lamp(r.j, r.jasp) + lamp(r.l, r.l)
+                + '<td class="f">' + (r.f === "p" ? "less restrictive" : "more cautious") + "</td></tr>";
+            }).join("")
+          + "</tbody></table></div>"
+          + (h.differences.length ? '<ul class="lcd-notes">' + h.differences.map(function (d) { return "<li>" + esc(d.text) + "</li>"; }).join("") + "</ul>" : "")
+          + "</div>";
+      }
+      function byLevel(list) {
+        if (!list.length) return '<p class="lcd-empty">None.</p>';
+        return [1, 2, 3].map(function (l) {
+          var hs = list.filter(function (h) { return h.level === l; });
+          return hs.length ? '<div class="lcd-lvl">' + esc(LEVEL[l]) + '</div><div class="lcd-grid">' + hs.map(card).join("") + "</div>" : "";
+        }).join("");
+      }
+
+      document.addEventListener("DOMContentLoaded", async function () {
+        try {
+          await HARTOps.mountChrome("behind-lcos-differences");
+          var D = await HARTOps.loadJson("data/lcos-sheets.json");
+          var tot = { cases: 0, match: 0, less: 0, more: 0 }, heads = [];
+          D.heads.forEach(function (h) {
+            tot.cases += h.compare.cases; tot.match += h.compare.match;
+            tot.less += h.compare.less_restrictive; tot.more += h.compare.more_cautious;
+            var rows = differing(h);
+            if (rows.length) heads.push(Object.assign({}, h, { rows: rows }));
+          });
+          var less = heads.filter(function (h) { return h.rows.some(function (r) { return r.f === "p"; }); });
+          var more = heads.filter(function (h) { return !h.rows.some(function (r) { return r.f === "p"; }); });
+          document.getElementById("lcd-figs").innerHTML =
+            "<div><b>" + tot.match + "/" + tot.cases + "</b><span>cases match</span></div>"
+            + '<div class="o"><b>' + tot.less + "</b><span>less restrictive</span></div>"
+            + "<div><b>" + tot.more + "</b><span>more cautious</span></div>"
+            + "<div><b>" + heads.length + "</b><span>heads with a case that differs</span></div>";
+          document.getElementById("lcd-src").textContent = "From the signal twin's stored run of " + D.snapshot.date + ".";
+          var staging = less.some(function (h) { return h.level === 1; });
+          document.getElementById("lcd-lessnote").textContent = less.length
+            ? less.map(function (h) { return h.id.replace(/^Mast /, ""); }).join(", ") + ": a less restrictive lamp than JMRI shows, in the rows on orange."
+              + (staging ? "" : " Staging has none.")
+            : "No head shows a less restrictive lamp than JMRI.";
+          document.getElementById("lcd-less").innerHTML = byLevel(less);
+          document.getElementById("lcd-more").innerHTML = byLevel(more);
+        } catch (err) {
+          console.error(err);
+          document.getElementById("lcd-lessnote").textContent = "The sheet data did not load.";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
