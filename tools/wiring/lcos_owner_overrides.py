@@ -15,7 +15,7 @@ from lcos_setup import COLOR
 
 # head id ("Mast 2L T") -> {turnout: the ruling, as the unchecked reason}
 UNCHECKED_BY_RULING: dict[str, dict[str, str]] = {
-    # Ruling 15 (owner, 2026-12-02): Head T shows yellow over red toward Bumper W-2 (Approach), which JMRI shows as
+    # Ruling 15: Head T shows yellow over red toward Bumper W-2 (Approach), which JMRI shows as
     # Diverging Approach that LCOS cannot give; chosen over adding BS W-2 to Head T's Stop blocks.
     "Mast 2L T": {"Switch 3": "ruling 15"},
 }
