@@ -666,67 +666,36 @@
       function pill(cls, text) { return '<span class="lcs-set ' + cls + '">' + esc(text) + "</span>"; }
       function formHtml(h) {
         var p = h.ports, s = h.signal;
-        var head = "Head " + h.role + (p ? ": Signal " + p.signal + " \u2192 " + s.type + " \u00b7 UID " + p.uid : ": no signal number yet");
-        var portRows = ["A", "B", "C"].map(function (k) {
+        var head = "Head " + h.role + (p ? ": Signal " + p.signal + " \u00b7 UID " + p.uid : ": no signal number yet");
+        // signal type and ports, with the aspect each port lights (the form's aspect to port map)
+        var ports = ["A", "B", "C"].map(function (k) {
           var used = ["Stop", "Approach", "Clear"].filter(function (a) { return s.map[a] && s.map[a].port === k; });
+          if (!used.length) return "";
           var pp = p && p[k];
-          return "<tr" + (used.length ? "" : ' class="off"') + "><td>Port " + k + '</td><td class="mono">' + (pp ? "Port " + esc(pp.port) : "\u2014") +
-            '</td><td class="nm">' + (pp ? esc(pp.pin) : "") + (used.length ? " \u00b7 " + esc(used.map(function (a) { return s.map[a].lamp; }).join(", ")) : "") + "</td></tr>";
+          return '<tr><td>Port ' + k + '</td><td class="mono">' + (pp ? "Port " + esc(pp.port) : "\u2014") + "</td><td>" +
+            used.map(function (a) { return pill(a, a.toUpperCase()); }).join(" ") + '</td><td class="nm">' + (pp ? esc(pp.pin) : "") + "</td></tr>";
         }).join("");
-        var amap = ["Stop", "Approach", "Clear"].map(function (a) {
-          return '<tr class="' + a + '"><td class="a">' + a.toUpperCase() + "</td>" + ["A", "B", "C"].map(function (k) {
-            return "<td>" + tick(s.map[a] && s.map[a].port === k) + " Port " + k + "</td>"; }).join("") + "</tr>";
+        // in slot order, top to bottom as on the form
+        var blocks = h.lcos.blocks.filter(function (b) { return !b.optional; }).sort(function (x, y) { return (slotOf(x.checkbox) === null ? 99 : slotOf(x.checkbox)) - (slotOf(y.checkbox) === null ? 99 : slotOf(y.checkbox)); });
+        var opt = h.lcos.blocks.filter(function (b) { return b.optional; });
+        function bRows(list) { return list.map(function (b) {
+          var n = slotOf(b.checkbox), rem = /^Remote/.test(b.checkbox || "");
+          return '<tr><td class="slot">' + (n === null ? "?" : n) + "</td><td>" + pill(b.set, b.set.toUpperCase()) +
+            '</td><td class="nm"><b>' + esc(b.sensor) + "</b> " + esc(rem ? remoteNode(b.checkbox) : "local") + "</td></tr>"; }).join(""); }
+        var turns = h.lcos.turnouts.slice().sort(function (x, y) { return (slotOf(x.checkbox) || 99) - (slotOf(y.checkbox) || 99); });
+        var tRows = turns.map(function (t) {
+          var n = slotOf(t.checkbox), al = t.clear === "R" ? "Divergent" : "Main", rem = /^Remote/.test(t.checkbox || "");
+          return '<tr><td class="slot">' + (n === null ? "?" : n) + "</td><td>" + pill(al, al.toUpperCase()) + "</td><td>" + pill(t.otherwise, String(t.otherwise).toUpperCase()) +
+            (t.motion_only ? " " + tag("motion only") : "") + '</td><td class="nm"><b>' + esc(t.name) + "</b> " + esc(rem ? remoteNode(t.checkbox) : "local") + "</td></tr>";
         }).join("");
-        // blocks by slot
-        var bs = {}, extra = [];
-        h.lcos.blocks.forEach(function (b) { var n = slotOf(b.checkbox); if (n === null) extra.push(b); else (bs[n] = bs[n] || []).push(b); });
-        function blockRows(from) {
-          var out = "";
-          for (var n = from; n < from + 8; n++) {
-            var list = bs[n] || [];
-            if (!list.length) { out += '<tr class="off"><td class="slot">' + n + "</td><td>" + tick(false) + "</td><td>" + pill("na", "N/A") + '</td><td class="nm"></td></tr>'; continue; }
-            list.forEach(function (b) {
-              var clash = list.length > 1;
-              out += "<tr><td class=\"slot\">" + n + "</td><td>" + tick(!b.optional) + "</td><td>" +
-                pill(b.set + (b.optional ? " opt" : ""), b.set.toUpperCase()) + (b.optional ? " " + tag("optional") : "") + (clash ? " " + pill("clash", "slot clash") : "") +
-                '</td><td class="nm"><b>' + esc(b.sensor) + "</b> " + esc(from === 8 ? remoteNode(b.checkbox) : wiring(b.detector)) + "</td></tr>";
-            });
-          }
-          return out;
-        }
-        // turnouts by slot: checked ones, then the unchecked ones in their slot (not ticked)
-        var ts = {};
-        h.lcos.turnouts.forEach(function (t) { var n = slotOf(t.checkbox); if (n === null) extra.push(t); else (ts[n] = ts[n] || []).push({ t: t, on: true }); });
-        (h.lcos.unchecked || []).forEach(function (t) { var n = slotOf(t.checkbox); if (n !== null) (ts[n] = ts[n] || []).push({ t: t, on: false }); });
-        function turnoutRows(from) {
-          var out = "";
-          for (var n = from; n < from + 8; n++) {
-            var list = ts[n] || [];
-            if (!list.length) { out += '<tr class="off"><td class="slot">' + n + "</td><td>" + tick(false) + "</td><td>" + tick(false) + "</td><td>" + pill("na", "N/A") + "</td><td>" + pill("na", "N/A") + '</td><td class="nm"></td></tr>'; continue; }
-            list.forEach(function (o) {
-              var t = o.t, nm = '<b>' + esc(t.name) + "</b> " + esc(from === 8 ? remoteNode(t.checkbox) : "");
-              if (!o.on) { out += '<tr class="off"><td class="slot">' + n + "</td><td>" + tick(false) + "</td><td>" + tick(false) + "</td><td>" + pill("na", "not checked") + "</td><td></td><td class=\"nm\">" + nm + "</td></tr>"; return; }
-              var al = t.clear === "R" ? "Divergent" : "Main";
-              out += '<tr><td class="slot">' + n + "</td><td>" + tick(true) + "</td><td>" + tick(!!t.motion_only) + "</td><td>" +
-                pill(al, al.toUpperCase()) + "</td><td>" + pill(t.otherwise, String(t.otherwise).toUpperCase()) + '</td><td class="nm">' + nm + "</td></tr>";
-            });
-          }
-          return out;
-        }
-        var bh = '<tr><th>#</th><th></th><th>Aspect</th><th>Block</th></tr>';
-        var th = '<tr><th>#</th><th></th><th>Motion only</th><th>CLEAR if aligned</th><th>or set aspect</th><th>Turnout</th></tr>';
-        var nOn = h.lcos.blocks.filter(function (b) { return !b.optional; }).length + h.lcos.turnouts.length;
-        return '<details class="lcs-form" open><summary>LCOS form \u00b7 ' + esc(head) + "<small>" + nOn + " boxes to tick" + (h.ports && h.ports.from !== "wired" ? " \u00b7 plan" : "") + "</small></summary>" +
+        return '<details class="lcs-form" open><summary>LCOS form \u00b7 ' + esc(head) + "<small>" + esc(s.type) + (p && p.from !== "wired" ? " \u00b7 plan" : "") + "</small></summary>" +
           '<div class="fbody"><div>' +
-          "<h5>Signal type and ports</h5><table>" + portRows + "</table>" +
-          '<h5>Aspect \u2192 port map</h5><table class="amap">' + amap + "</table>" +
-          "<h5>Local block occupancy rules</h5><table>" + bh + blockRows(0) + "</table>" +
-          "<h5>Remote block occupancy rules</h5><table>" + bh + blockRows(8) + "</table>" +
+          "<h5>Signal type and ports</h5><table>" + ports + "</table>" +
+          "<h5>Blocks to tick</h5>" + (blocks.length ? '<table><tr><th>#</th><th>Aspect</th><th>Block</th></tr>' + bRows(blocks) + "</table>" : '<p class="lcs-foot">None.</p>') +
+          (opt.length ? '<p class="lcs-foot">Optional, not entered yet: ' + opt.map(function (b) { return esc(b.sensor) + " (" + (slotOf(b.checkbox) === null ? "?" : slotOf(b.checkbox)) + ", " + esc(b.set) + ")"; }).join(", ") + "</p>" : "") +
           "</div><div>" +
-          "<h5>Local turnout rules</h5><table>" + th + turnoutRows(0) + "</table>" +
-          "<h5>Remote turnout rules</h5><table>" + th + turnoutRows(8) + "</table>" +
-          (extra.length ? '<p class="lcs-foot">No slot yet: ' + esc(extra.map(function (x) { return x.sensor || x.name; }).join(", ")) + "</p>" : "") +
-          '<p class="lcs-foot">Ticked: enter it. Dashed and <span class="lcs-tag">optional</span>: listed, not entered yet. Greyed: leave the box clear. MAIN = Normal (N), DIVERGENT = Reverse (R).</p>' +
+          "<h5>Turnouts to tick</h5>" + (turns.length ? '<table><tr><th>#</th><th>CLEAR if aligned</th><th>or set aspect</th><th>Turnout</th></tr>' + tRows + "</table>" : '<p class="lcs-foot">None.</p>') +
+          '<p class="lcs-foot"># is the form\'s slot: 0 to 7 local, 8 to 15 remote. MAIN = Normal (N), DIVERGENT = Reverse (R). Every other box stays clear.</p>' +
           "</div></div></details>";
       }
 
