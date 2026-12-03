@@ -329,10 +329,12 @@
             if (cd[0] === "next_stop" && r.lcos.next_clear && !r.lcos_blocks.approach.length) return;   // the same column as next clear
             var need = needMap(r.turnouts), t = {}, b = {};
             h.lcos.turnouts.forEach(function (x) { t[x.name] = need[x.name] || x.clear; });
-            var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach;
+            // X only on the next signal's own blocks: an Approach block on this route's own track (W-1 toward its
+            // bumper, S-R toward 8LA) is clear in both cases, as the aspect above assumes.
+            var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach, nextB = sensors(r.approach_blocks || []);
             h.lcos.blocks.forEach(function (x) {
               if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";
-              else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = cd[0] === "next_stop" ? "X" : "-";
+              else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = cd[0] === "next_stop" && nextB.indexOf(x.sensor) >= 0 ? "X" : "-";
             });
             var said = (r.lcos_aspect || {})[cd[0]] || a;
             cols.push({ asp: said === a ? a : said + " (" + COLOR_OF[a] + ")", rank: said, lamps: [a], route: "to " + r.dest, t: t, b: b });
@@ -399,10 +401,10 @@
             checkedT.forEach(function (k) { if (need[k]) t[k] = need[k]; });
             if (r.dropped) { Object.keys(need).forEach(function (k) { t[k] = need[k]; }); return; }
             if (!r.kept) return;
-            var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach;
+            var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach, nextB = sensors(r.approach_blocks || []);
             h.lcos.blocks.forEach(function (x) {
               if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";
-              else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = key === "next_stop" ? "X" : "-";
+              else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = key === "next_stop" && nextB.indexOf(x.sensor) >= 0 ? "X" : "-";
             });
           });
           // A checked turnout the route does not name stays in the clear position of the head that checks it.
