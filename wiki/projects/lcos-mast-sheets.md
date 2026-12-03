@@ -1,7 +1,7 @@
 # LCOS mast sheets
 
 Status: active
-Coordinator: hart-64, since 2026-12-02 07:30
+Coordinator: hart-1e, since 2026-12-02 (handed over by hart-64)
 
 One sheet per mast that sets the field LCOS Signal Manager to match the JMRI signal mast logic, and LCOS signal numbers with no gaps.
 
@@ -30,6 +30,13 @@ One sheet per mast that sets the field LCOS Signal Manager to match the JMRI sig
 - Not taken: Stop on the kept routes' own blocks past the split (the search's proposal 4), and the search's "check the split switch only where its branch has later switches the head leaves unchecked", which would uncheck Switch 5 on 2L B against ruling 11. 2L B gets no mast-specific settings: its route toward 6R comes back with Masts 2R and 6R, and the same rules apply.
 
 **Ruling 14: bumper routes past a split (owner, 2026-12-02), amending ruling 13.** On the clear side of a split, where a kept route to a bumper leaves the kept routes to a mast, the head checks that switch: clear toward the mast, Approach toward the bumper. The routes then show Approach as JMRI does (120RA B, 120RB B, 222LB B, 222R B, 226RB B). Where the check lands on a switch another kept route does not cross, that route shows Approach while the switch is set toward the bumper (222R B toward Mast 212LA with Switch 207 Reverse), listed as a difference (`bumper_side_check`). `tools/wiring/lcos_bumper_side.py` finds the switch from the route data: the first switch on each clear-side bumper route where it leaves every clear-side route to a mast (tagged "bumper side: Normal clear, Reverse Approach"). The difference lists only a route whose LCOS aspect the check changes; one already at Approach (a route on the other side of the split, or a bumper route) is not listed.
+
+**Direction: split a two-head mast on its first switch, and change JMRI to match (owner, 2026-12-02), not yet built.** Where stock JMRI puts routes needing one switch both ways on the same head, LCOS shows red on one of them (a head checks a switch one way for all its routes). Instead: the first switch picks the head, the main route gets Clear on the top head, the yard and spur routes get the Approach aspects, and JMRI is changed (turnout thrown speeds and yard speed limits, then discovery and a twin run) so both agree with no LCOS exception. The owner expects other masts to want the same.
+
+- **34L (approved):** Head T for 8LB, Clear / Approach, checking Switch 33 clear Reverse only. Head B for 2L, Diverging Clear / Diverging Approach, and for 8LA and the Engine House, Diverging Approach: Switch 33 and Switch 31 clear Normal, Switch 23 clear Reverse with Normal giving Approach; Switches 13 and 15 not checked. JMRI to change: 8LB from Diverging to Clear / Approach (Switch 33 thrown at Normal speed), 8LA from Clear to Diverging Approach (the yard route classed diverging; inferred, the twin run settles it).
+- **36RB (approved):** Switch 35 picks the head. Head T for 132RB (Clear / Approach) and 67 (Approach): Switch 37 Reverse gives Approach instead of Stop; blocks unchanged. Head B unchanged for 132RA and 68 (Diverging Approach). JMRI to change: 67 from Diverging Clear / Diverging Approach to Approach on the top head, 68 from Diverging Clear to Diverging Approach.
+- **2L:** back to the built settings; the W-2 case (red where JMRI gives Diverging Approach at Stop) is still open. PR #1595 (Switch 3 unchecked) is held and is superseded by this direction; close it.
+- **Deferred (owner, 2026-12-02):** 126RB toward 120RB and the rest of main and upper, 226RA and 226RB included, for another day. Next with the owner: 8RB (toward 32R) and 40LA (toward 34L), where LCOS gives Diverging Approach and JMRI Diverging Clear.
 
 Each head in `www/data/lcos-sheets.json` carries `compare` (cases, matching JMRI, less restrictive, more cautious) and each node a total; the page shows both. With ruling 13, staging matches JMRI in 118 of 128 cases (107 before), none less restrictive (10 before); every level 455 of 506 (414), 19 less restrictive (57), all on main and upper: bumper routes on the clear side of a split, beside a route to a mast on that side (120RA B, 120RB B, 222LB B, 222R B, 226RB B): green where JMRI shows yellow. With ruling 14, on the snapshot of 2026-12-02 03:01 (2R and 6R restored): staging 125 of 134, none less restrictive, 9 more cautious (unchanged); every level 481 of 512 (462 before), none less restrictive (19 before), 31 more cautious (unchanged).
 
@@ -161,6 +168,10 @@ Left:
 6. **Field wiring:** the v86 workbook and node pages are a plan; nothing in the field changed.
 
 Process notes from this round: both build lanes hit the 80-turn limit even in two stages. Split placement code and the regeneration (`make panels`, goldens, workbook) into separate lanes, each with a lander after.
+
+## Handover (2026-12-02, hart-64 to hart-1e)
+
+The hand-off file is `.claude/progress/lcos-mast-sheets-handoff.md` (main checkout, not in git). The direction above is the owner's; nothing of it is built. The merge queue holds no PR of this project except #1595 (held, to close).
 
 ## Open
 
