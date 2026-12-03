@@ -696,8 +696,11 @@
         }).join("");
         var blocks = h.lcos.blocks.filter(function (b) { return !b.optional; }).sort(bySlot);
         var opt = h.lcos.blocks.filter(function (b) { return b.optional; }).sort(bySlot);
-        // aspect in column 3, under the ports' and turnouts' aspects
-        var bRows = blocks.map(function (b) { return row(slotTxt(b.checkbox), "", pill(b.set, b.set.toUpperCase()), b.sensor, "", wiring(b.detector)); }).join("");
+        // aspect under the LCOS port, block under the ports' aspect, detector under the turnout
+        var bRows = blocks.map(function (b) {
+          return '<tr><td class="k">' + slotTxt(b.checkbox) + "</td><td>" + pill(b.set, b.set.toUpperCase()) + '</td><td class="nm"><b>' + esc(b.sensor) +
+            '</b></td><td class="w" colspan="2">' + esc(wiring(b.detector)) + "</td></tr>";
+        }).join("");
         var unch = h.lcos.unchecked || [];
         return '<details class="lcs-form" data-head="' + esc(h.id) + '" open><summary>LCOS form \u00b7 ' + esc(head) + "<small>" + esc(s.type) + (p && p.from !== "wired" ? " \u00b7 plan" : "") + "</small></summary>" +
           '<div class="fbody"><div>' +
@@ -706,7 +709,7 @@
           (s.free_pins.length ? '<p class="lcs-foot">free pins: <span class="mono">' + esc(s.free_pins.join(", ")) + "</span></p>" : "") +
           "<h5>Turnouts to tick</h5>" + (turns.length ? table(["#", "Clear if aligned", "Or set aspect", "Turnout", ""], tRows) : '<p class="lcs-foot">None.</p>') +
           (unch.length ? '<p class="lcs-foot">Not checked: ' + unch.map(function (t) { return esc(t.name) + " (" + esc(shortWhy(t.reason)) + ")"; }).join(", ") + "</p>" : "") +
-          "<h5>Blocks to tick</h5>" + (blocks.length ? table(["#", "", "Aspect", "Block", "Detector"], bRows) : '<p class="lcs-foot">None.</p>') +
+          "<h5>Blocks to tick</h5>" + (blocks.length ? table(["#", "Aspect", "Block", "Detector", ""], bRows) : '<p class="lcs-foot">None.</p>') +
           (opt.length ? '<p class="lcs-foot">Optional, not entered yet: ' + opt.map(function (b) { return esc(b.sensor) + " (" + slotTxt(b.checkbox) + ", " + esc(b.set) + ")"; }).join(", ") + "</p>" : "") +
           '<p class="lcs-foot"># is the form\'s slot: 0 to 7 local, 8 to 15 remote. MAIN = Normal (N), DIVERGENT = Reverse (R). Every other box stays clear.</p>' +
           "</div></div></details>";
