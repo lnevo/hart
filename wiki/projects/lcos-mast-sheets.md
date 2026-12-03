@@ -180,9 +180,22 @@ Process notes from this round: both build lanes hit the 80-turn limit even in tw
 
 The hand-off file is `.claude/progress/lcos-mast-sheets-handoff.md` (main checkout, not in git). Ruling 15 is the owner's standard; the sheets carry it as a plan. Next, before wiring: the owner changes the mast sheet (a per-head panel in the vendor Signal Manager form's order, to copy from), then the standard becomes code.
 
+## Session notes (2026-12-03, hart-1e)
+
+Branch `agent/claude/lcos-standard-plan`, pushed, not merged: the owner is still changing the mast sheet. Done this round, on the page:
+
+- **LCOS form panel**, one per head, in the vendor Signal Manager's order and showing only what gets ticked: signal type and ports (Port, LCOS port, Aspect, Pin), turnouts to tick (#, Clear if aligned, Or set aspect, Turnout with its address beside it and the reason under it), blocks to tick (#, Aspect, Block, Detector). One table, equal columns that never wrap; the last grows only as its text needs. MAIN = Normal (N), DIVERGENT = Reverse (R).
+- The mast drawing sits at the top of each sheet; its three tables are gone. A lamp is clickable and switches to its head's tab.
+- LCOS matrices: a block gives only Stop or Approach, so no block marks under the Clear columns.
+- 34L T checks no blocks past Switch 13. `docs/wiring/lcos-staging-plan.json` holds the staging heads' plan (2L T's green on C4-OU2-7, a placeholder pin).
+
+Before merge: drop the `PREVIEW ONLY` loader and `www/data/lcos-sheets-original.json`; the 2L swap mockup (top head toward 6R, bottom toward W-1/W-2) is preview data only, not in the plan file.
+
 ## Open
 
 - **Remote slot numbers collide.** The sheets number a remote block 8 + its block number on its own node (the old Legend's rule; the vendor documents no mapping), so blocks of different nodes land on one slot: C13 slot 15 has S-R, Scale and Switch 33; slot 10 Main East and Switch 17; collisions also on C2, C4, C11 and C12. A node has 8 remote block slots (8 to 15), and C13's staging heads need 10 remote blocks. Settle the mapping on a node's Signal Manager before any remote block is entered.
+- **Switch 1 and 33 swap (proposed, not approved).** Making the main leg Normal on Switch 1 and Switch 33 changes only 2L and 34L in JMRI. If adopted, do it in one place: the LCOS command and feedback, the drawing legs in the schematic data, `make panels`, a new discovery and twin run, the switch facts and CATS labels. Write-up offered; the owner decides.
+- **The principle (ruling 15) as code,** after the sheet changes: the owner-settings override in its own module (`lcos_head_rules.py` is near its 800-line limit).
 - **Pins: optimize in the longer plan (owner, 2026-12-03).** 2L T's green on C4-OU2-7 and the other plan pins are placeholders until a pin pass.
 
 - No-route heads on main and upper: pinned red under ruling 12 when their control points are wired (108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T).
