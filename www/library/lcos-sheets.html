@@ -56,6 +56,8 @@
     .lcs-form h5 { margin: 0.9rem 0 0.3rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
     .lcs-form table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
     .lcs-form th, .lcs-form td { white-space: nowrap !important; }
+    /* equal columns; the last grows only as far as its unwrapped text needs */
+    .lcs-form col { width: 25%; }
     .lcs-form tr.sec td, .lcs-form tr.ft td { white-space: normal !important; padding: 0; border: 0; }
     .lcs-form tr.ft td { padding-bottom: 0.2rem; }
     .lcs-form th { font-weight: 600; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; padding: 0 8px 4px; border-bottom: 1px solid var(--rule); }
@@ -702,7 +704,7 @@
         }).join("");
         var unch = h.lcos.unchecked || [];
         return '<details class="lcs-form" data-head="' + esc(h.id) + '" open><summary>LCOS form \u00b7 ' + esc(head) + "<small>" + esc(s.type) + (p && p.from !== "wired" ? " \u00b7 plan" : "") + "</small></summary>" +
-          '<div class="fbody"><table>' +
+          '<div class="fbody"><table><colgroup><col><col><col><col></colgroup>' +
           sec("Signal type and ports", ["Port", "LCOS port", "Aspect", "Pin"], ports,
             (p ? '<p class="lcs-foot">MQTT <span class="mono">IH' + esc(p.packed) + "</span> \u00b7 wire: " + esc(s.wire.join(", ")) + (s.pinned_red ? " \u00b7 pinned red" : "") + "</p>" : '<p class="lcs-foot">No wiring plan for this head yet. Its ports are assigned when the node page is built.</p>') +
             (s.free_pins.length ? '<p class="lcs-foot">free pins: <span class="mono">' + esc(s.free_pins.join(", ")) + "</span></p>" : "")) +
