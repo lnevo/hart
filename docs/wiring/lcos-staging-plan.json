@@ -621,20 +621,6 @@
      "wiring": "Node: 3 Turnout: 0",
      "checkbox": "Remote 8 (Node 3)",
      "rule_source": "rule (old Legend), vendor mapping not documented"
-    },
-    {
-     "name": "Switch 11",
-     "reason": "mockup: standard (owner 2026-12-02): Engine House",
-     "wiring": "Node: 13 Turnout: 1",
-     "checkbox": "Remote 9 (Node 13)",
-     "rule_source": "rule (old Legend), vendor mapping not documented"
-    },
-    {
-     "name": "Switch 9",
-     "reason": "mockup: standard (owner 2026-12-02): Engine House",
-     "wiring": "Node: 13 Turnout: 2",
-     "checkbox": "Remote 10 (Node 13)",
-     "rule_source": "rule (old Legend), vendor mapping not documented"
     }
    ],
    "blocks": [
@@ -703,63 +689,6 @@
      "rule_source": "rule (old Legend), vendor mapping not documented"
     },
     {
-     "sensor": "BS Switch 11",
-     "set": "Approach",
-     "blocks": [
-      "Track 11-13",
-      "OS Switch 11"
-     ],
-     "detector": "Node: 13 Block: 2",
-     "checkbox": "Remote 9 (Node 13)",
-     "rule_source": "rule (old Legend), vendor mapping not documented",
-     "optional": true
-    },
-    {
-     "sensor": "BS EH-1",
-     "set": "Approach",
-     "blocks": [
-      "Track EH-1"
-     ],
-     "detector": "Node: 13 Block: 7",
-     "checkbox": "Remote 14 (Node 13)",
-     "rule_source": "rule (old Legend), vendor mapping not documented",
-     "optional": true
-    },
-    {
-     "sensor": "BS Switch 9",
-     "set": "Approach",
-     "blocks": [
-      "Track 9-11",
-      "OS Switch 9"
-     ],
-     "detector": "Node: 13 Block: 8",
-     "checkbox": "Remote 15 (Node 13)",
-     "rule_source": "rule (old Legend), vendor mapping not documented",
-     "optional": true
-    },
-    {
-     "sensor": "BS EH-2",
-     "set": "Approach",
-     "blocks": [
-      "Track EH-2"
-     ],
-     "detector": "Node: 13 Block: 6",
-     "checkbox": "Remote 13 (Node 13)",
-     "rule_source": "rule (old Legend), vendor mapping not documented",
-     "optional": true
-    },
-    {
-     "sensor": "BS EH-3",
-     "set": "Approach",
-     "blocks": [
-      "Track EH-3"
-     ],
-     "detector": "Node: 13 Block: 5",
-     "checkbox": "Remote 12 (Node 13)",
-     "rule_source": "rule (old Legend), vendor mapping not documented",
-     "optional": true
-    },
-    {
      "sensor": "BS Switch 23a",
      "set": "Approach",
      "blocks": [
@@ -780,22 +709,11 @@
      "checkbox": "Remote 8 (Node 2)",
      "rule_source": "rule (old Legend), vendor mapping not documented",
      "optional": true
-    },
-    {
-     "sensor": "BS Barn",
-     "set": "Approach",
-     "blocks": [
-      "Track Barn"
-     ],
-     "detector": "Node: 13 Block: 1",
-     "checkbox": "Remote 8 (Node 13)",
-     "rule_source": "rule (old Legend), vendor mapping not documented",
-     "optional": true
     }
    ],
    "notes": [
     "Mockup (owner, 2026-12-02, the standard, strict): Switch 33 Normal picks the top head for 2L, 8LA and the Engine House. Switches 33 and 31 Normal clear, otherwise Stop. Switch 23 Normal (8LA) clear, Reverse (2L) Approach, so 2L shows yellow over red: an exception to rule 2, which would leave a split with both sides signalled unchecked (owner, 2026-12-02). Switch 13 Normal (8LA) clear, Reverse (Engine House) Approach. Switch 15 is not checked: Stop runs through its OS. Stop on BS Switch 33, 31, 23b, S-R and Switch 15; Approach on BS Switch 13, the first block past them.",
-    "Mockup: optional Approach blocks to the end of each route (BS Switch 11, BS EH-1, BS Switch 9, BS EH-2, BS EH-3, BS Switch 23a, BS Main West, BS Barn); the owner picks how many to add. Each acts on the whole head."
+    "Mockup: optional Approach blocks toward 2L (BS Switch 23a, BS Main West); the owner picks whether to add them. Nothing past Switch 13 is watched (owner, 2026-12-03). Each acts on the whole head."
    ]
   },
   "Mast 34L B": {
