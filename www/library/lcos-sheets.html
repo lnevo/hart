@@ -63,6 +63,9 @@
     .lcs-form td.k { font-family: var(--mono, monospace); font-weight: 600; }
     .lcs-form td.nm b { font-weight: 600; }
     .lcs-form td.nm small { display: block; color: var(--muted); font-size: 0.76rem; margin-top: 1px; }
+    .lcs-form col.cmw { width: 34%; }
+    .lcs-form td.cm { color: var(--muted); font-size: 0.8rem; white-space: normal !important; }
+    .lcs-form td.nm { white-space: normal !important; }
     .lcs-form td.w { font-family: var(--mono, monospace); font-size: 0.78rem; color: var(--muted); }
     .lcs-form .lcs-foot { margin: 0.35rem 0 0; }
     .lcs-set.Clear, .lcs-set.Main, .lcs-set.Divergent { background: color-mix(in srgb, var(--lamp-g) 22%, transparent); color: var(--lamp-g); }
@@ -669,8 +672,8 @@
         var head = "Head " + h.role + (p ? ": Signal " + p.signal + " \u00b7 UID " + p.uid : ": no signal number yet");
         // One grid for the three tables: key, two pill columns, name, where.
         var COLS = '<colgroup><col class="k"><col class="a"><col class="b"><col><col class="w"></colgroup>';
-        function table(heads, rows) {
-          return "<table>" + COLS + "<tr>" + heads.map(function (x) { return "<th>" + esc(x) + "</th>"; }).join("") + "</tr>" + rows + "</table>";
+        function table(heads, rows, kind) {
+          return "<table" + (kind ? ' class="' + kind + '"' : "") + ">" + (kind === "t" ? COLS.replace('<col class="w">', '<col class="cmw">') : COLS) + "<tr>" + heads.map(function (x) { return "<th>" + esc(x) + "</th>"; }).join("") + "</tr>" + rows + "</table>";
         }
         function row(k, a, b, nm, why, w) {
           return '<tr><td class="k">' + k + "</td><td>" + a + "</td><td>" + b + '</td><td class="nm"><b>' + esc(nm) + "</b>" + (why ? "<small>" + esc(why) + "</small>" : "") + '</td><td class="w">' + esc(w) + "</td></tr>";
@@ -681,15 +684,16 @@
           var used = ["Stop", "Approach", "Clear"].filter(function (a) { return s.map[a] && s.map[a].port === k; });
           if (!used.length) return "";
           var pp = p && p[k];
-          return row(k, '<span class="mono">' + (pp ? "Port " + esc(pp.port) : "\u2014") + "</span>", used.map(function (a) { return pill(a, a.toUpperCase()); }).join(" "),
-            s.map[used[0]].lamp + " lamp", "", pp ? pp.pin : "");
+          return '<tr><td class="k">' + k + '</td><td><span class="mono">' + (pp ? "Port " + esc(pp.port) : "\u2014") + '</span></td><td class="w">' + esc(pp ? pp.pin : "") +
+            "</td><td>" + used.map(function (a) { return pill(a, a.toUpperCase()); }).join(" ") + "</td><td></td></tr>";
         }).join("");
         var bySlot = function (x, y) { var a = slotOf(x.checkbox), b = slotOf(y.checkbox); return (a === null ? 99 : a) - (b === null ? 99 : b); };
         var turns = h.lcos.turnouts.slice().sort(bySlot);
         var tRows = turns.map(function (t) {
           var al = t.clear === "R" ? "Divergent" : "Main";
-          return row(slotTxt(t.checkbox), pill(al, al.toUpperCase()), pill(t.otherwise, String(t.otherwise).toUpperCase()) + (t.motion_only ? " " + tag("motion only") : ""),
-            t.name, shortWhy(t.reason), wiring(t.wiring));
+          // the turnout with its address under it; the reason in Comments
+          return '<tr><td class="k">' + slotTxt(t.checkbox) + "</td><td>" + pill(al, al.toUpperCase()) + "</td><td>" + pill(t.otherwise, String(t.otherwise).toUpperCase()) + (t.motion_only ? " " + tag("motion only") : "") +
+            '</td><td class="nm"><b>' + esc(t.name) + '</b><small class="mono">' + esc(wiring(t.wiring)) + '</small></td><td class="cm">' + esc(shortWhy(t.reason)) + "</td></tr>";
         }).join("");
         var blocks = h.lcos.blocks.filter(function (b) { return !b.optional; }).sort(bySlot);
         var opt = h.lcos.blocks.filter(function (b) { return b.optional; }).sort(bySlot);
@@ -697,10 +701,10 @@
         var unch = h.lcos.unchecked || [];
         return '<details class="lcs-form" data-head="' + esc(h.id) + '" open><summary>LCOS form \u00b7 ' + esc(head) + "<small>" + esc(s.type) + (p && p.from !== "wired" ? " \u00b7 plan" : "") + "</small></summary>" +
           '<div class="fbody"><div>' +
-          "<h5>Signal type and ports</h5>" + table(["Port", "LCOS port", "Aspect", "Lamp", "Pin"], ports) +
+          "<h5>Signal type and ports</h5>" + table(["Port", "LCOS port", "Pin", "Aspect", ""], ports) +
           (p ? '<p class="lcs-foot">MQTT <span class="mono">IH' + esc(p.packed) + "</span> \u00b7 wire: " + esc(s.wire.join(", ")) + (s.pinned_red ? " \u00b7 pinned red" : "") + "</p>" : '<p class="lcs-foot">No wiring plan for this head yet. Its ports are assigned when the node page is built.</p>') +
           (s.free_pins.length ? '<p class="lcs-foot">free pins: <span class="mono">' + esc(s.free_pins.join(", ")) + "</span></p>" : "") +
-          "<h5>Turnouts to tick</h5>" + (turns.length ? table(["#", "Clear if aligned", "Or set aspect", "Turnout", "Address"], tRows) : '<p class="lcs-foot">None.</p>') +
+          "<h5>Turnouts to tick</h5>" + (turns.length ? table(["#", "Clear if aligned", "Or set aspect", "Turnout", "Comments"], tRows, "t") : '<p class="lcs-foot">None.</p>') +
           (unch.length ? '<p class="lcs-foot">Not checked: ' + unch.map(function (t) { return esc(t.name) + " (" + esc(shortWhy(t.reason)) + ")"; }).join(", ") + "</p>" : "") +
           "<h5>Blocks to tick</h5>" + (blocks.length ? table(["#", "Aspect", "", "Block", "Detector"], bRows) : '<p class="lcs-foot">None.</p>') +
           (opt.length ? '<p class="lcs-foot">Optional, not entered yet: ' + opt.map(function (b) { return esc(b.sensor) + " (" + slotTxt(b.checkbox) + ", " + esc(b.set) + ")"; }).join(", ") + "</p>" : "") +
