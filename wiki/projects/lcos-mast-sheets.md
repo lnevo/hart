@@ -196,7 +196,7 @@ Before merge: drop the `PREVIEW ONLY` loader and `www/data/lcos-sheets-original.
 ## Open
 
 - **Remote slot numbers:** settled by ruling 16; the code assigns them (Steps 5).
-- **Switch 1 and 33 swap (owner, 2026-12-03: yes, if the twin bears it out).** Making the main leg Normal on Switch 1 and Switch 33 changes only 2L and 34L in JMRI. Do it in one branch: the LCOS command and feedback, the drawing legs in the schematic data, `make panels`, a new discovery and twin run, the switch facts and CATS labels. The owner changes the field wiring only after the twin run matches what the sheets expect. Only Switches 1 and 33 swap (owner, 2026-12-03): Switches 227 and 229 are the top of a yard ladder and Switches 17 and 29 stay too, though their signalled routes run Reverse.
+- **Switch 1 and 33 swap (owner, 2026-12-03: yes, if the twin bears it out).** Making the main leg Normal on Switch 1 and Switch 33 changes only 2L and 34L in JMRI. Do it in one branch: the LCOS command and feedback, the drawing legs in the schematic data, `make panels`, a new discovery and twin run, the switch facts and CATS labels. The owner changes the field wiring only after the twin run matches what the sheets expect. Switches 17 and 29 do not swap: they are the top of a yard ladder, though their signalled routes run Reverse (owner, 2026-12-03). Switches 227 and 229 (226RA and 226RB toward B93 and B92 run Reverse) wait for the owner.
 - **The principle (ruling 15) as code,** after the sheet changes: the owner-settings override in its own module (`lcos_head_rules.py` is near its 800-line limit).
 - **Pins: optimize in the longer plan (owner, 2026-12-03).** 2L T's green on C4-OU2-7 and the other plan pins are placeholders until a pin pass.
 
