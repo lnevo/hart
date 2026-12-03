@@ -193,6 +193,18 @@ Branch `agent/claude/lcos-standard-plan`, pushed, not merged: the owner is still
 
 Before merge: drop the `PREVIEW ONLY` loader and `www/data/lcos-sheets-original.json`; the 2L swap mockup (top head toward 6R, bottom toward W-1/W-2) is preview data only, not in the plan file.
 
+## Next session (owner, 2026-12-03 18:50)
+
+Process for the build, agreed with the owner:
+
+1. Merge the `advisor` agent and `/advisor` skill to main first, in their own small PR (agents load from the main checkout).
+2. The reviewed staging plan (`docs/wiring/lcos-staging-plan.json`) is the test fixture: the code must reproduce it. Approved main and upper sheets become fixtures the same way.
+3. The page gets one review table of every "proposed" call (call, sheet link, recommended answer), for the owner to rule in one pass by letter.
+4. Small PRs: start the code on a new branch from this one (or merge this one first); order code and tests, sheets, then the swap branch (1, 33, 227, 229) and its twin. One heavy job at a time; Opus for the logic module, Sonnet for page work, Fable only for a narrow question.
+5. Clean up this page: archive rulings 1 to 14 and the old handovers to `wiki/projects/archive/` (or the planned `docs/wiring/README.md` move), and keep an index of rulings at the top.
+
+Advisor proposal for main and upper (2026-12-03, not ruled; prototype in `.claude/progress/lcos-advisor/` in the main checkout, not in git): one tree walk per mast; the picking switch picks the head; a later switch is classed by its legs (both to bumpers: track pick; one to bumpers: yard, clear toward the mast, else Approach; both to masts: change of line only through both halves of a crossover, else track pick); a switch every route crosses one way is checked, else Stop at an interlocking, Approach at a yard. It reproduces the 11 reviewed staging heads. Its four recommendations go on the sheets as proposed: light the ten top heads JMRI never lights by the picking switch; check Switch 203 (Normal clear, else Approach) on 222LB T and 222R B; heads whose routes all end in undetected spurs get two lamps; move heads to their plant's node where C23 (11), C52 (10) and C14 (9) pass 8 remote blocks.
+
 ## Open
 
 - **Remote slot numbers:** settled by ruling 16; the code assigns them (Steps 5).
