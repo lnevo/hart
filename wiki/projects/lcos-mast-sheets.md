@@ -197,6 +197,7 @@ Before merge: drop the `PREVIEW ONLY` loader and `www/data/lcos-sheets-original.
 
 Process for the build, agreed with the owner:
 
+0. Start with the bookkeeping (owner, 2026-12-03): close this project (Status: done, its open items carried over, page archived with the old rulings) and open a new project page for the build of the LCOS standard as code, with its own line on the dashboard (`dashboard` skill). The rulings index and the review table live on the new page.
 1. Merge the `advisor` agent and `/advisor` skill to main first, in their own small PR (agents load from the main checkout).
 2. The reviewed staging plan (`docs/wiring/lcos-staging-plan.json`) is the test fixture: the code must reproduce it. Approved main and upper sheets become fixtures the same way.
 3. The page gets one review table of every "proposed" call (call, sheet link, recommended answer), for the owner to rule in one pass by letter.
