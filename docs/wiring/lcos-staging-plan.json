@@ -1,0 +1,1272 @@
+{
+ "about": "LCOS staging plan, ruling 15 of wiki/projects/lcos-mast-sheets.md (owner, 2026-12-02 and 03). Per head: node, ports and the Signal Manager settings as reviewed with the owner. A plan: nothing is wired or set in a node. Remote slots use the old Legend rule (8 + block number), which collides; see the page's Open list.",
+ "heads": {
+  "Mast 2L T": {
+   "node": "C4",
+   "ports": {
+    "from": "plan",
+    "signal": 2,
+    "uid": 34,
+    "packed": 434,
+    "A": {
+     "pin": "C4-OU3-1",
+     "port": 16
+    },
+    "B": {
+     "pin": "C4-OU3-2",
+     "port": 17
+    },
+    "C": {
+     "pin": "C4-OU2-7",
+     "port": 14
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 1",
+     "clear": "N",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "mockup: owner 2026-12-02, Normal clear, otherwise Stop",
+     "wiring": "Node: 4 Turnout: 0",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "unchecked": [
+    {
+     "name": "Switch 3",
+     "reason": "mockup: not checked (owner 2026-12-02): block detection instead",
+     "wiring": "Node: 4 Turnout: 1",
+     "checkbox": "Local 1",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "blocks": [
+    {
+     "sensor": "BS Switch 1",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 1",
+      "Track 1-3 at 1"
+     ],
+     "detector": "Node: 4 Block: 2",
+     "checkbox": "Local 1",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 3",
+     "set": "Stop",
+     "blocks": [
+      "Track 1-3 at 3",
+      "OS Switch 3"
+     ],
+     "detector": "Node: 4 Block: 1",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS W-1",
+     "set": "Approach",
+     "blocks": [
+      "Track W-1"
+     ],
+     "detector": "Node: 4 Block: 4",
+     "checkbox": "Local 3",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS W-2",
+     "set": "Approach",
+     "blocks": [
+      "Track W-2"
+     ],
+     "detector": "Node: 4 Block: 3",
+     "checkbox": "Local 2",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "notes": [
+    "Mockup (owner, 2026-12-02): green back on this head (Clear on a green lamp, 2L T is not wired yet, so the C4 pin plan gives it a third pin again; replaces ruling 12's Clear on yellow). Switch 1 picks the head (Normal clear, otherwise Stop); Switch 3 is not checked. Stop on BS Switch 1 and BS Switch 3; Approach on BS W-1 and BS W-2. So toward W-1 or W-2: green with both stub tracks empty, yellow with either occupied, red with OS 1 or OS 3 occupied. JMRI never shows green here (a bumper is always at Stop), and toward W-2 it lights the bottom head (Diverging Approach)."
+   ]
+  },
+  "Mast 2L B": {
+   "node": "C4",
+   "ports": {
+    "from": "plan",
+    "signal": 4,
+    "uid": 36,
+    "packed": 436,
+    "A": {
+     "pin": "C4-OU3-4",
+     "port": 19
+    },
+    "B": {
+     "pin": "C4-OU3-5",
+     "port": 20
+    },
+    "C": {
+     "pin": "C4-OU3-6",
+     "port": 21
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 1",
+     "clear": "R",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "own route",
+     "wiring": "Node: 4 Turnout: 0",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "unchecked": [],
+   "blocks": [
+    {
+     "sensor": "BS Switch 1",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 1"
+     ],
+     "detector": "Node: 4 Block: 2",
+     "checkbox": "Local 1",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Brick-Plane",
+     "set": "Stop",
+     "blocks": [
+      "Track Brick-Plane"
+     ],
+     "detector": "Node: 4 Block: 6",
+     "checkbox": "Local 5",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 5",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 5"
+     ],
+     "detector": "Node: 4 Block: 5",
+     "checkbox": "Local 4",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "notes": []
+  },
+  "Mast 8RA S": {
+   "node": "C13",
+   "ports": {
+    "from": "plan",
+    "signal": 0,
+    "uid": 32,
+    "packed": 1332,
+    "A": {
+     "pin": "C13-OU1-1",
+     "port": 0
+    },
+    "B": {
+     "pin": "C13-OU1-2",
+     "port": 1
+    },
+    "C": {
+     "pin": "C13-OU1-3",
+     "port": 2
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 7",
+     "clear": "N",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "own route",
+     "wiring": "Node: 13 Turnout: 0",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 13",
+     "clear": "N",
+     "otherwise": "Approach",
+     "motion_only": false,
+     "reason": "mockup: owner 2026-12-02, Normal clear, Reverse (Engine House) Approach",
+     "wiring": "Node: 4 Turnout: 3",
+     "checkbox": "Remote 11 (Node 4)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "unchecked": [
+    {
+     "name": "Switch 15",
+     "reason": "mockup: not relevant to this signal (owner 2026-12-02)",
+     "wiring": "Node: 3 Turnout: 0",
+     "checkbox": "Remote 8 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 29",
+     "reason": "mockup: not checked, blocks past Switch 15 instead (owner 2026-12-02)",
+     "wiring": "Node: 12 Turnout: 2",
+     "checkbox": "Remote 10 (Node 12)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 17",
+     "reason": "mockup: not checked, blocks past Switch 15 instead (owner 2026-12-02)",
+     "wiring": "Node: 3 Turnout: 1",
+     "checkbox": "Remote 9 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "blocks": [
+    {
+     "sensor": "BS Switch 7",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 7"
+     ],
+     "detector": "Node: 13 Block: 3",
+     "checkbox": "Local 2",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Barn",
+     "set": "Stop",
+     "blocks": [
+      "Track Barn"
+     ],
+     "detector": "Node: 13 Block: 1",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 13",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 13"
+     ],
+     "detector": "Node: 3 Block: 1",
+     "checkbox": "Remote 8 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 15",
+     "set": "Stop",
+     "blocks": [
+      "Track 13-15",
+      "OS Switch 15",
+      "Track 15-17"
+     ],
+     "detector": "Node: 3 Block: 2",
+     "checkbox": "Remote 9 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS S-R",
+     "set": "Approach",
+     "blocks": [
+      "Track S-R"
+     ],
+     "detector": "Node: 2 Block: 8",
+     "checkbox": "Remote 15 (Node 2)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 17",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 17"
+     ],
+     "detector": "Node: 3 Block: 3",
+     "checkbox": "Remote 10 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS S-1",
+     "set": "Approach",
+     "blocks": [
+      "Track S-1"
+     ],
+     "detector": "Node: 2 Block: 7",
+     "checkbox": "Remote 14 (Node 2)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    },
+    {
+     "sensor": "BS Switch 29",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 29",
+      "Track 29-31"
+     ],
+     "detector": "Node: 12 Block: 5",
+     "checkbox": "Remote 12 (Node 12)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    }
+   ],
+   "notes": [
+    "Mockup (owner, 2026-12-02): Switch 7 Normal clear, otherwise Stop; Switch 13 Normal clear, Reverse (toward the Engine House) Approach; Switch 15 is not relevant to this signal, and Switches 17 and 29 are not checked. Stop on BS Switch 7, BS Barn, BS Switch 13 and BS Switch 15; Approach on BS S-R, BS Switch 17, BS S-1 and BS Switch 29 (the tracks past Switch 15; JMRI shows red there; their Signal Manager slots are still to assign) and on the next signals' blocks BS Switch 23b, BS Switch 31, BS Switch 33 and BS East Lead. A block acts on the head whichever leg is lined. 12 blocks in all.",
+    "Mockup: Approach blocks listed to the end of each route (BS S-1, BS Switch 29), marked optional; the owner picks how many to add. Each acts on the whole head.",
+    "Mockup (owner, 2026-12-02): only the first block on each route that gives Approach is watched (BS S-R, BS Switch 17); deeper remote blocks are dropped, so with the next signal at Stop and only its farther blocks occupied this head stays green."
+   ]
+  },
+  "Mast 8RB T": {
+   "node": "C13",
+   "ports": {
+    "from": "plan",
+    "signal": 4,
+    "uid": 36,
+    "packed": 1336,
+    "A": {
+     "pin": "C13-OU4-1",
+     "port": 24
+    },
+    "B": {
+     "pin": "C13-OU4-2",
+     "port": 25
+    },
+    "C": {
+     "pin": "C13-OU4-3",
+     "port": 26
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 7",
+     "clear": "N",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "own route",
+     "wiring": "Node: 13 Turnout: 0",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "unchecked": [],
+   "blocks": [
+    {
+     "sensor": "BS Switch 7b",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 7b"
+     ],
+     "detector": "Node: 13 Block: 4",
+     "checkbox": "Local 3",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Main East",
+     "set": "Stop",
+     "blocks": [
+      "Track Main East"
+     ],
+     "detector": "Node: 2 Block: 3",
+     "checkbox": "Remote 10 (Node 2)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 33",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 33"
+     ],
+     "detector": "Node: 12 Block: 8",
+     "checkbox": "Remote 15 (Node 12)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "notes": [
+    "Mockup (owner, 2026-12-02): only the first block on each route that gives Approach is watched (BS Switch 33); deeper remote blocks are dropped, so with the next signal at Stop and only its farther blocks occupied this head stays green."
+   ]
+  },
+  "Mast 8RB B": {
+   "node": "C13",
+   "ports": {
+    "from": "plan",
+    "signal": 5,
+    "uid": 37,
+    "packed": 1337,
+    "A": {
+     "pin": "C13-OU4-4",
+     "port": 27
+    },
+    "B": {
+     "pin": "C13-OU4-5",
+     "port": 28
+    },
+    "C": {
+     "pin": "C13-OU4-6",
+     "port": 29
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 7",
+     "clear": "R",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "own route",
+     "wiring": "Node: 13 Turnout: 0",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 13",
+     "clear": "N",
+     "otherwise": "Approach",
+     "motion_only": false,
+     "reason": "mockup: owner 2026-12-02, Normal clear, Reverse (Engine House) Approach",
+     "wiring": "Node: 4 Turnout: 3",
+     "checkbox": "Remote 11 (Node 4)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "unchecked": [
+    {
+     "name": "Switch 15",
+     "reason": "mockup: not relevant to this signal (owner 2026-12-02)",
+     "wiring": "Node: 3 Turnout: 0",
+     "checkbox": "Remote 8 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 29",
+     "reason": "mockup: not checked, blocks past Switch 15 instead (owner 2026-12-02)",
+     "wiring": "Node: 12 Turnout: 2",
+     "checkbox": "Remote 10 (Node 12)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 17",
+     "reason": "mockup: not checked, blocks past Switch 15 instead (owner 2026-12-02)",
+     "wiring": "Node: 3 Turnout: 1",
+     "checkbox": "Remote 9 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "blocks": [
+    {
+     "sensor": "BS Switch 7b",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 7b"
+     ],
+     "detector": "Node: 13 Block: 4",
+     "checkbox": "Local 3",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 7",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 7"
+     ],
+     "detector": "Node: 13 Block: 3",
+     "checkbox": "Local 2",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Barn",
+     "set": "Stop",
+     "blocks": [
+      "Track Barn"
+     ],
+     "detector": "Node: 13 Block: 1",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 13",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 13"
+     ],
+     "detector": "Node: 3 Block: 1",
+     "checkbox": "Remote 8 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 15",
+     "set": "Stop",
+     "blocks": [
+      "Track 13-15",
+      "OS Switch 15",
+      "Track 15-17"
+     ],
+     "detector": "Node: 3 Block: 2",
+     "checkbox": "Remote 9 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS S-R",
+     "set": "Approach",
+     "blocks": [
+      "Track S-R"
+     ],
+     "detector": "Node: 2 Block: 8",
+     "checkbox": "Remote 15 (Node 2)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 17",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 17"
+     ],
+     "detector": "Node: 3 Block: 3",
+     "checkbox": "Remote 10 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS S-1",
+     "set": "Approach",
+     "blocks": [
+      "Track S-1"
+     ],
+     "detector": "Node: 2 Block: 7",
+     "checkbox": "Remote 14 (Node 2)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    },
+    {
+     "sensor": "BS Switch 29",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 29",
+      "Track 29-31"
+     ],
+     "detector": "Node: 12 Block: 5",
+     "checkbox": "Remote 12 (Node 12)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    }
+   ],
+   "notes": [
+    "Mockup (owner, 2026-12-02, as 8RA): Switch 7 Reverse clear, otherwise Stop; Switch 13 Normal clear, Reverse (toward the Engine House) Approach; Switch 15 is not relevant to this signal, and Switches 17 and 29 are not checked. Stop on BS Switch 7b, BS Switch 7, BS Barn, BS Switch 13 and BS Switch 15; Approach on BS S-R, BS Switch 17, BS S-1 and BS Switch 29 (the tracks past Switch 15; JMRI shows red there; Signal Manager slots still to assign) and on the next signals' blocks BS Switch 23b, BS Switch 31, BS Switch 33 and BS East Lead. 13 blocks in all.",
+    "Mockup: Approach blocks listed to the end of each route (BS S-1, BS Switch 29), marked optional; the owner picks how many to add. Each acts on the whole head.",
+    "Mockup (owner, 2026-12-02): only the first block on each route that gives Approach is watched (BS S-R, BS Switch 17); deeper remote blocks are dropped, so with the next signal at Stop and only its farther blocks occupied this head stays green."
+   ]
+  },
+  "Mast 34L T": {
+   "node": "C12",
+   "ports": {
+    "from": "plan",
+    "signal": 0,
+    "uid": 32,
+    "packed": 1232,
+    "A": {
+     "pin": "C12-OU2-1",
+     "port": 8
+    },
+    "B": {
+     "pin": "C12-OU2-2",
+     "port": 9
+    },
+    "C": {
+     "pin": "C12-OU2-3",
+     "port": 10
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 33",
+     "clear": "N",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "mockup: standard (owner 2026-12-02), picks the head: Normal (main) clear",
+     "wiring": "Node: 12 Turnout: 5",
+     "checkbox": "Local 5",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 31",
+     "clear": "N",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "mockup: standard (owner 2026-12-02), intermediate switch: every route needs it Normal",
+     "wiring": "Node: 12 Turnout: 3",
+     "checkbox": "Local 3",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 23",
+     "clear": "N",
+     "otherwise": "Approach",
+     "motion_only": false,
+     "reason": "mockup: exception to rule 2 (owner 2026-12-02): Normal (8LA) clear, Reverse (2L) Approach",
+     "wiring": "Node: 12 Turnout: 4",
+     "checkbox": "Local 4",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 13",
+     "clear": "N",
+     "otherwise": "Approach",
+     "motion_only": false,
+     "reason": "mockup: standard (owner 2026-12-02), strict rule: Normal (8LA) clear, Reverse (Engine House) Approach",
+     "wiring": "Node: 4 Turnout: 3",
+     "checkbox": "Remote 11 (Node 4)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "unchecked": [
+    {
+     "name": "Switch 15",
+     "reason": "mockup: standard (owner 2026-12-02): not a split for 34L; inside the Stop blocks",
+     "wiring": "Node: 3 Turnout: 0",
+     "checkbox": "Remote 8 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 11",
+     "reason": "mockup: standard (owner 2026-12-02): Engine House",
+     "wiring": "Node: 13 Turnout: 1",
+     "checkbox": "Remote 9 (Node 13)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "name": "Switch 9",
+     "reason": "mockup: standard (owner 2026-12-02): Engine House",
+     "wiring": "Node: 13 Turnout: 2",
+     "checkbox": "Remote 10 (Node 13)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "blocks": [
+    {
+     "sensor": "BS Switch 33",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 33"
+     ],
+     "detector": "Node: 12 Block: 8",
+     "checkbox": "Local 7",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 31",
+     "set": "Stop",
+     "blocks": [
+      "Track 23-31",
+      "OS Switch 31",
+      "Track 31-33"
+     ],
+     "detector": "Node: 12 Block: 7",
+     "checkbox": "Local 6",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 23b",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 23b"
+     ],
+     "detector": "Node: 12 Block: 6",
+     "checkbox": "Local 5",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS S-R",
+     "set": "Stop",
+     "blocks": [
+      "Track S-R"
+     ],
+     "detector": "Node: 2 Block: 8",
+     "checkbox": "Remote 15 (Node 2)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 15",
+     "set": "Stop",
+     "blocks": [
+      "Track 13-15",
+      "OS Switch 15",
+      "Track 15-17"
+     ],
+     "detector": "Node: 3 Block: 2",
+     "checkbox": "Remote 9 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 13",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 13"
+     ],
+     "detector": "Node: 3 Block: 1",
+     "checkbox": "Remote 8 (Node 3)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 11",
+     "set": "Approach",
+     "blocks": [
+      "Track 11-13",
+      "OS Switch 11"
+     ],
+     "detector": "Node: 13 Block: 2",
+     "checkbox": "Remote 9 (Node 13)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    },
+    {
+     "sensor": "BS EH-1",
+     "set": "Approach",
+     "blocks": [
+      "Track EH-1"
+     ],
+     "detector": "Node: 13 Block: 7",
+     "checkbox": "Remote 14 (Node 13)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    },
+    {
+     "sensor": "BS Switch 9",
+     "set": "Approach",
+     "blocks": [
+      "Track 9-11",
+      "OS Switch 9"
+     ],
+     "detector": "Node: 13 Block: 8",
+     "checkbox": "Remote 15 (Node 13)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    },
+    {
+     "sensor": "BS EH-2",
+     "set": "Approach",
+     "blocks": [
+      "Track EH-2"
+     ],
+     "detector": "Node: 13 Block: 6",
+     "checkbox": "Remote 13 (Node 13)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    },
+    {
+     "sensor": "BS EH-3",
+     "set": "Approach",
+     "blocks": [
+      "Track EH-3"
+     ],
+     "detector": "Node: 13 Block: 5",
+     "checkbox": "Remote 12 (Node 13)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    },
+    {
+     "sensor": "BS Switch 23a",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 23a"
+     ],
+     "detector": "Node: 12 Block: 4",
+     "checkbox": "Local 3",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    },
+    {
+     "sensor": "BS Main West",
+     "set": "Approach",
+     "blocks": [
+      "Track Main West"
+     ],
+     "detector": "Node: 2 Block: 1",
+     "checkbox": "Remote 8 (Node 2)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    },
+    {
+     "sensor": "BS Barn",
+     "set": "Approach",
+     "blocks": [
+      "Track Barn"
+     ],
+     "detector": "Node: 13 Block: 1",
+     "checkbox": "Remote 8 (Node 13)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "optional": true
+    }
+   ],
+   "notes": [
+    "Mockup (owner, 2026-12-02, the standard, strict): Switch 33 Normal picks the top head for 2L, 8LA and the Engine House. Switches 33 and 31 Normal clear, otherwise Stop. Switch 23 Normal (8LA) clear, Reverse (2L) Approach, so 2L shows yellow over red: an exception to rule 2, which would leave a split with both sides signalled unchecked (owner, 2026-12-02). Switch 13 Normal (8LA) clear, Reverse (Engine House) Approach. Switch 15 is not checked: Stop runs through its OS. Stop on BS Switch 33, 31, 23b, S-R and Switch 15; Approach on BS Switch 13, the first block past them.",
+    "Mockup: optional Approach blocks to the end of each route (BS Switch 11, BS EH-1, BS Switch 9, BS EH-2, BS EH-3, BS Switch 23a, BS Main West, BS Barn); the owner picks how many to add. Each acts on the whole head."
+   ]
+  },
+  "Mast 34L B": {
+   "node": "C12",
+   "ports": {
+    "from": "plan",
+    "signal": 1,
+    "uid": 33,
+    "packed": 1233,
+    "A": {
+     "pin": "C12-OU2-4",
+     "port": 11
+    },
+    "B": {
+     "pin": "C12-OU2-5",
+     "port": 12
+    },
+    "C": {
+     "pin": "C12-OU2-6",
+     "port": 13
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 33",
+     "clear": "R",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "mockup: standard (owner 2026-12-02), picks the head: Reverse (8LB) clear",
+     "wiring": "Node: 12 Turnout: 5",
+     "checkbox": "Local 5",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "unchecked": [],
+   "blocks": [
+    {
+     "sensor": "BS Switch 33",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 33"
+     ],
+     "detector": "Node: 12 Block: 8",
+     "checkbox": "Local 7",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Main East",
+     "set": "Stop",
+     "blocks": [
+      "Track Main East"
+     ],
+     "detector": "Node: 2 Block: 3",
+     "checkbox": "Remote 10 (Node 2)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 7b",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 7b"
+     ],
+     "detector": "Node: 13 Block: 4",
+     "checkbox": "Remote 11 (Node 13)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "notes": [
+    "Mockup (owner, 2026-12-02, the standard, main = Normal): Switch 33 Reverse picks the bottom head for 8LB, its one route: Stop on BS Switch 33 and BS Main East, Approach on BS Switch 7b (the first block of the next signal)."
+   ]
+  },
+  "Mast 36RB T": {
+   "node": "C1",
+   "ports": {
+    "from": "plan",
+    "signal": 2,
+    "uid": 34,
+    "packed": 134,
+    "A": {
+     "pin": "C1-OU3-1",
+     "port": 16
+    },
+    "B": {
+     "pin": "C1-OU3-2",
+     "port": 17
+    },
+    "C": {
+     "pin": "C1-OU3-3",
+     "port": 18
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 35",
+     "clear": "N",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "mockup: owner 2026-12-02, Normal clear, otherwise Stop",
+     "wiring": "Node: 1 Turnout: 0",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "unchecked": [
+    {
+     "name": "Switch 37",
+     "wiring": "Node: 1 Turnout: 1",
+     "checkbox": "Local 1",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "reason": "mockup: not checked (owner 2026-12-02)"
+    }
+   ],
+   "blocks": [
+    {
+     "sensor": "BS Switch 35a",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 35a",
+      "Track 35-37"
+     ],
+     "detector": "Node: 1 Block: 6",
+     "checkbox": "Local 5",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 37",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 37"
+     ],
+     "detector": "Node: 1 Block: 3",
+     "checkbox": "Local 2",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Helix Inner",
+     "set": "Approach",
+     "blocks": [
+      "Track Helix Inner"
+     ],
+     "detector": "Node: 41 Block: 1",
+     "checkbox": "Remote 8 (Node 41)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS K-2",
+     "set": "Approach",
+     "blocks": [
+      "Track K-2"
+     ],
+     "detector": "Node: 1 Block: 2",
+     "checkbox": "Local 1",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS K-1",
+     "set": "Approach",
+     "blocks": [
+      "Track K-1"
+     ],
+     "detector": "Node: 1 Block: 1",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "notes": [
+    "Mockup, speed changes only: JMRI as it stands. On a two-searchlight mast JMRI picks the head from whether any switch on the route is thrown and the aspect from the next signal; turnout and block speeds do not change it.",
+    "Mockup (owner, 2026-12-02, accepted): Switch 35 picks the head (Normal clear, otherwise Stop); Switch 37 is not checked. Stop on BS Switch 35a and BS Switch 37. Approach on BS Helix Inner and BS K-2 (the tracks past Switch 37; JMRI shows red there) and on the next signals' blocks BS Switch 131, BS Switch 127 and BS K-1. A block acts on the whole head, whichever leg is lined.",
+    "Mockup (owner, 2026-12-02): only the first block on each route that gives Approach is watched (BS Helix Inner, BS K-2, BS K-1); deeper remote blocks are dropped, so with the next signal at Stop and only its farther blocks occupied this head stays green."
+   ]
+  },
+  "Mast 36RB B": {
+   "node": "C1",
+   "ports": {
+    "from": "plan",
+    "signal": 3,
+    "uid": 35,
+    "packed": 135,
+    "A": {
+     "pin": "C1-OU3-4",
+     "port": 19
+    },
+    "B": {
+     "pin": "C1-OU3-5",
+     "port": 20
+    },
+    "C": {
+     "pin": "C1-OU3-6",
+     "port": 21
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 35",
+     "clear": "R",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "mockup: owner 2026-12-02, Reverse clear, otherwise Stop",
+     "wiring": "Node: 1 Turnout: 0",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "unchecked": [
+    {
+     "name": "Switch 39",
+     "wiring": "Node: 1 Turnout: 2",
+     "checkbox": "Local 2",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "reason": "mockup: not checked (owner 2026-12-02)"
+    }
+   ],
+   "blocks": [
+    {
+     "sensor": "BS Switch 35a",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 35a",
+      "Track 35-37"
+     ],
+     "detector": "Node: 1 Block: 6",
+     "checkbox": "Local 5",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 35b",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 35b"
+     ],
+     "detector": "Node: 1 Block: 5",
+     "checkbox": "Local 4",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 39",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 39"
+     ],
+     "detector": "Node: 1 Block: 4",
+     "checkbox": "Local 3",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Helix Outer",
+     "set": "Approach",
+     "blocks": [
+      "Track Helix Outer"
+     ],
+     "detector": "Node: 41 Block: 2",
+     "checkbox": "Remote 9 (Node 41)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS K-1",
+     "set": "Approach",
+     "blocks": [
+      "Track K-1"
+     ],
+     "detector": "Node: 1 Block: 1",
+     "checkbox": "Local 0",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS K-2",
+     "set": "Approach",
+     "blocks": [
+      "Track K-2"
+     ],
+     "detector": "Node: 1 Block: 2",
+     "checkbox": "Local 1",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "notes": [
+    "Mockup, speed changes only: JMRI as it stands. On a two-searchlight mast JMRI picks the head from whether any switch on the route is thrown and the aspect from the next signal; turnout and block speeds do not change it.",
+    "Mockup (owner, 2026-12-02, accepted): Switch 35 picks the head (Reverse clear, otherwise Stop); Switch 39 is not checked. Stop on BS Switch 35a, BS Switch 35b and BS Switch 39. Approach on BS Helix Outer and BS K-1 (the tracks past Switch 39; JMRI shows red there) and on the next signals' blocks BS Switch 131, BS Switch 127 and BS K-2. A block acts on the whole head, whichever leg is lined.",
+    "Mockup (owner, 2026-12-02): only the first block on each route that gives Approach is watched (BS Helix Outer, BS K-1, BS K-2); deeper remote blocks are dropped, so with the next signal at Stop and only its farther blocks occupied this head stays green."
+   ]
+  },
+  "Mast 40LA T": {
+   "node": "C11",
+   "ports": {
+    "from": "plan",
+    "signal": 0,
+    "uid": 32,
+    "packed": 1132,
+    "A": {
+     "pin": "C11-OU2-1",
+     "port": 8
+    },
+    "B": {
+     "pin": "C11-OU2-2",
+     "port": 9
+    },
+    "C": {
+     "pin": "C11-OU2-3",
+     "port": 10
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 39",
+     "wiring": "Node: 1 Turnout: 2",
+     "checkbox": "Remote 10 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "clear": "R",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "mockup: owner 2026-12-02, own route (24L)"
+    },
+    {
+     "name": "Switch 35",
+     "wiring": "Node: 1 Turnout: 0",
+     "checkbox": "Remote 8 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "clear": "N",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "mockup: owner 2026-12-02, own route (24L)"
+    }
+   ],
+   "unchecked": [],
+   "blocks": [
+    {
+     "sensor": "BS Switch 39",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 39"
+     ],
+     "detector": "Node: 1 Block: 4",
+     "checkbox": "Remote 11 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 35b",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 35b"
+     ],
+     "detector": "Node: 1 Block: 5",
+     "checkbox": "Remote 12 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS West Ext",
+     "set": "Stop",
+     "blocks": [
+      "Track West Ext"
+     ],
+     "detector": "Node: 1 Block: 8",
+     "checkbox": "Remote 15 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 23a",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 23a"
+     ],
+     "detector": "Node: 12 Block: 4",
+     "checkbox": "Remote 11 (Node 12)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "notes": [
+    "Mockup (owner, 2026-12-02): one route per head, so the mast shows which way it is lined: the top head for 24L (Switch 39 Reverse, Switch 35 Normal), the bottom head for 34L (Switch 39 Reverse, Switch 35 Reverse); each head is Stop when either switch is off its route. Stop on BS Switch 39, BS Switch 35b, BS West Ext; Approach on BS Switch 23a, BS Main West (the next signal's blocks). The top head is no longer pinned red: three lamps on C11-OU2-1 to OU2-3 (not wired yet). JMRI lights only the bottom head for both routes, so toward 24L the mast shows green over red (Clear) where JMRI shows red over green (Diverging Clear).",
+    "Mockup (owner, 2026-12-02): only the first block on each route that gives Approach is watched (BS Switch 23a); deeper remote blocks are dropped, so with the next signal at Stop and only its farther blocks occupied this head stays green."
+   ]
+  },
+  "Mast 40LA B": {
+   "node": "C11",
+   "ports": {
+    "from": "plan",
+    "signal": 1,
+    "uid": 33,
+    "packed": 1133,
+    "A": {
+     "pin": "C11-OU2-4",
+     "port": 11
+    },
+    "B": {
+     "pin": "C11-OU2-5",
+     "port": 12
+    },
+    "C": {
+     "pin": "C11-OU2-6",
+     "port": 13
+    }
+   },
+   "turnouts": [
+    {
+     "name": "Switch 39",
+     "wiring": "Node: 1 Turnout: 2",
+     "checkbox": "Remote 10 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "clear": "R",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "mockup: owner 2026-12-02, own route (34L)"
+    },
+    {
+     "name": "Switch 35",
+     "wiring": "Node: 1 Turnout: 0",
+     "checkbox": "Remote 8 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented",
+     "clear": "R",
+     "otherwise": "Stop",
+     "motion_only": false,
+     "reason": "mockup: owner 2026-12-02, own route (34L)"
+    }
+   ],
+   "unchecked": [],
+   "blocks": [
+    {
+     "sensor": "BS Switch 39",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 39"
+     ],
+     "detector": "Node: 1 Block: 4",
+     "checkbox": "Remote 11 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 35b",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 35b"
+     ],
+     "detector": "Node: 1 Block: 5",
+     "checkbox": "Remote 12 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 35a",
+     "set": "Stop",
+     "blocks": [
+      "OS Switch 35a",
+      "Track 35-37"
+     ],
+     "detector": "Node: 1 Block: 6",
+     "checkbox": "Remote 13 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS East Lead",
+     "set": "Stop",
+     "blocks": [
+      "Track East Lead"
+     ],
+     "detector": "Node: 1 Block: 7",
+     "checkbox": "Remote 14 (Node 1)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    },
+    {
+     "sensor": "BS Switch 33",
+     "set": "Approach",
+     "blocks": [
+      "OS Switch 33"
+     ],
+     "detector": "Node: 12 Block: 8",
+     "checkbox": "Remote 15 (Node 12)",
+     "rule_source": "rule (old Legend), vendor mapping not documented"
+    }
+   ],
+   "notes": [
+    "Mockup (owner, 2026-12-02): one route per head, so the mast shows which way it is lined: the top head for 24L (Switch 39 Reverse, Switch 35 Normal), the bottom head for 34L (Switch 39 Reverse, Switch 35 Reverse); each head is Stop when either switch is off its route. Stop on BS Switch 39, BS Switch 35b, BS Switch 35a, BS East Lead; Approach on BS Switch 33 (the next signal's blocks).",
+    "Mockup (owner, 2026-12-02): only the first block on each route that gives Approach is watched (BS Switch 33); deeper remote blocks are dropped, so with the next signal at Stop and only its farther blocks occupied this head stays green."
+   ]
+  }
+ }
+}

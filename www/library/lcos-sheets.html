@@ -44,9 +44,12 @@
     .lcs-kv dd { margin: 0; overflow-wrap: anywhere; }
     .lcs-tag { font-size: 0.75rem; font-weight: 600; color: var(--muted); border: 1px solid var(--rule); border-radius: 99px; padding: 0 0.4rem; margin-left: 0.25rem; white-space: nowrap; }
     .lcs-list { list-style: none; margin: 0; padding: 0; font-size: 0.95rem; }
-    .lcs-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
+    .lcs-list li { display: grid; grid-template-columns: minmax(8.5em, 1fr) minmax(0, auto); gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
     .lcs-list small { color: var(--muted); font-size: 0.82rem; overflow-wrap: anywhere; }
-    .lcs-list .r { text-align: right; }
+    .lcs-list .r { text-align: right; overflow-wrap: anywhere; }
+    .lcs-kv .lcs-tag { white-space: normal; display: inline-block; margin: 2px 0 0; border-radius: 8px; }
+    .lcs-kv dd { min-width: 0; overflow-wrap: anywhere; }
+    .lcs-list .pills { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; margin-top: 2px; }
     .lcs-set { font-size: 0.75rem; font-weight: 700; padding: 1px 7px; border-radius: 99px; white-space: nowrap; display: inline-block; }
     .lcs-set.Stop { background: color-mix(in srgb, var(--lamp-r) 18%, transparent); color: var(--lamp-r); }
     .lcs-set.Approach { background: color-mix(in srgb, var(--lamp-y) 25%, transparent); color: var(--accent-text); }
@@ -141,7 +144,7 @@
         "one-low": "One searchlight head, dwarf."
       };
       var ROLE_NAME = { T: "Top", B: "Bottom", S: "Single head" };
-      var D = null, MAST = {}, HEAD = {};
+      var D = null, MAST = {}, HEAD = {}, NOW = { mast: {}, head: {} };   /* NOW: PREVIEW ONLY, the stock JMRI of main's build */
       var st = { node: "C4", mast: "", view: "All" };
 
       function state() {
@@ -405,11 +408,23 @@
         return out;
       }
       function planTag(h) { return h.ports && h.ports.from !== "wired" ? ' <span class="lcs-tag">plan</span>' : ""; }
+      // Block list order: Stop blocks, then Approach; within each, local, remote, optional local, optional remote; otherwise as given.
+      // A block two heads set differently sorts by its Stop.
+      function blockRank(b, stop) {
+        var isStop = stop !== undefined ? stop : b.set === "Stop";
+        return (isStop ? 0 : 4) + (b.optional ? 2 : 0) + (/^Local/.test(b.checkbox || "") ? 0 : 1);
+      }
+      function sortBlocks(list, of) {
+        return list.map(function (x, i) { return [x, i]; }).sort(function (a, b) {
+          var x = of(a[0]), y = of(b[0]);
+          return blockRank(x.b || x, x.stop) - blockRank(y.b || y, y.stop) || a[1] - b[1];
+        }).map(function (x) { return x[0]; });
+      }
       function blocksHtml(h) {
         if (!h.lcos.blocks.length) return '<p class="lcs-foot">No block is checked.</p>';
-        return '<ul class="lcs-list">' + h.lcos.blocks.map(function (b) {
+        return '<ul class="lcs-list">' + sortBlocks(h.lcos.blocks, function (b) { return b; }).map(function (b) {
           return "<li><span>" + esc(b.sensor) + "<br><small>" + esc(wiring(b.detector)) + "</small></span>" +
-            '<span class="r mono">' + esc(b.checkbox || "") + '<br><span class="lcs-set ' + esc(b.set) + '">' + esc(b.set) + "</span></span></li>";
+            '<span class="r mono">' + esc(b.checkbox || "") + '<br><span class="pills"><span class="lcs-set ' + esc(b.set) + '">' + esc(b.set) + "</span>" + (b.optional ? tag("optional") : "") + "</span></span></li>";
         }).join("") + "</ul>";
       }
       function tag(s) { return s ? '<span class="lcs-tag">' + esc(s) + "</span>" : ""; }
@@ -459,11 +474,23 @@
         }
         return turnouts.slice().sort(function (a, b) { return pos(a) - pos(b); });
       }
+      // JMRI's lamp for a head on a route, line clear (next signal clear, else at Stop): its head aspect names the lamp.
+      function jmriLamp(j) { var x = j && (j.next_clear || j.next_stop); return (x && x.head) || "Stop"; }
       function lampOf(h, x) { var a = x && (x.next_clear || x.next_stop); return h.lcos.no_route || !a ? "Stop" : shows(h, a); }
+      // The stock JMRI of a head's route, or of a mast row's head, from main's build (PREVIEW ONLY); the mocked JMRI when none.
+      function nowRoute(id, dest) {
+        var h = NOW.head[id], r = h && h.routes.filter(function (x) { return x.dest === dest; })[0];
+        return r ? r.jmri : (HEAD[id].routes.filter(function (x) { return x.dest === dest; })[0] || {}).jmri;
+      }
+      function nowLamp(m, dest, role, fallback) {
+        var o = NOW.mast[m.mast], row = o && o.all.filter(function (x) { return x.dest === dest; })[0];
+        if (!row) return fallback;
+        var x = (row.lamps || {})[role]; return (x && (x.next_clear || x.next_stop)) || "Stop";
+      }
       // One head's lit routes as tree items; a route LCOS drops shows red.
       function headItems(h) {
         return h.routes.filter(function (r) { return r.lit; }).map(function (r) {
-          return { dest: r.dest, turnouts: orderTurnouts(r.turnouts, r.stop_blocks), dropped: !!r.dropped, lamps: [r.dropped ? "Stop" : lampOf(h, r.lcos)] };
+          return { dest: r.dest, turnouts: orderTurnouts(r.turnouts, r.stop_blocks), dropped: !!r.dropped, lamps: [r.dropped ? "Stop" : lampOf(h, r.lcos)], jmri: [jmriLamp(r.jmri)], now: [jmriLamp(nowRoute(h.id, r.dest))] };
         });
       }
       // The whole mast: JMRI's routes, a lamp per head from the row's LCOS outcome, a route either head drops dashed.
@@ -475,8 +502,11 @@
             if (!seen || (r.lit && !seen.lit)) seen = r;
             if (r.lit && r.dropped) drop = true;
           }); });
-          return { dest: row.dest, turnouts: seen ? orderTurnouts(row.turnouts, seen.stop_blocks) : row.turnouts,
-            dropped: drop, lamps: hs.map(function (h) { return lampOf(h, (row.lcos || {})[h.role]); }) };
+          var it = { dest: row.dest, turnouts: seen ? orderTurnouts(row.turnouts, seen.stop_blocks) : row.turnouts,
+            dropped: drop, lamps: hs.map(function (h) { return lampOf(h, (row.lcos || {})[h.role]); }),
+            jmri: hs.map(function (h) { var x = (row.lamps || {})[h.role]; return (x && (x.next_clear || x.next_stop)) || "Stop"; }) };
+          it.now = hs.map(function (h, i) { return nowLamp(m, row.dest, h.role, it.jmri[i]); });
+          return it;
         });
       }
       function treeSVG(items, hs) {
@@ -507,8 +537,18 @@
         }
         place(root.kids, 1);
         root.y = root.kids[0].y;
-        var STEP = 116, ROW = 38, X0 = 24, Y0 = 22, PW = 22, LEAFX = X0 + depth * STEP + 90;
-        var W = LEAFX + 250, H = Y0 * 2 + (rows - 1) * ROW + 10;
+        // Left of the mast: the block a train stands on (the mast's facing track) and the signals whose routes end here.
+        var mast = MAST[hs[0].mast], fromBlock = String(mast.facing || "").replace(/^Track /, "");
+        var fromSigs = D.masts.filter(function (o) { return o.all.some(function (r) { return r.dest === mast.mast; }); })
+          .map(function (o) { return o.mast.replace(/^Mast /, ""); });
+        var fromNote = fromSigs.length ? "from " + fromSigs.join(", ") : "";
+        var LW = Math.max(fromBlock.length * 8.5, fromNote.length * 6.6) + 18;
+        var iconBottom = 0;
+        var STEP = 116, ROW = 38, X0 = 24 + LW, Y0 = 34, PW = 22, LEAFX = X0 + depth * STEP + 90;
+        var longest = Math.max.apply(null, items.map(function (it) { return it.dest.replace(/^Mast /, "").length; }));
+        // A third column, JMRI now, only where a mockup proposes a JMRI change (PREVIEW ONLY).
+        var changed = items.some(function (it) { return it.now && it.now.join() !== it.jmri.join(); });
+        var JX = LEAFX + 24 + longest * 8 + 24, NX = JX + 74, W = (changed ? NX : JX) + 40, H = Y0 * 2 + (rows - 1) * ROW + 10;
         function X(n) { return n.leaf ? LEAFX : X0 + n.d * STEP; }
         function Y(n) { return Y0 + n.y * ROW; }
         var lines = "", marks = "";
@@ -521,12 +561,18 @@
           var x2 = c.leaf ? LEAFX : X(c) - PW, y2 = Y(c), mid = x1 + Math.min(34, (x2 - x1) / 2);
           lines += '<path d="M' + x1 + " " + y1 + (y2 === y1 ? "" : " L" + mid + " " + y2) + " L" + x2 + " " + y2 + '" fill="none" stroke="' + col + '" stroke-width="3"' + dash + "/>";
         }
+        function lampsAt(x, y, ls) {
+          var two = ls.length > 1;
+          ls.forEach(function (l, i) {
+            marks += '<circle cx="' + x + '" cy="' + (two ? y + (i ? 7 : -7) : y) + '" r="' + (two ? 6 : 7) + '" fill="' + (LAMP[l] || "var(--lamp-off)") + '"/>';
+          });
+        }
         function draw(n) {
           if (n.leaf) {
-            var it = n.leaf, y = Y(n), two = it.lamps.length > 1;
-            it.lamps.forEach(function (l, i) {
-              marks += '<circle cx="' + (LEAFX + 9) + '" cy="' + (two ? y + (i ? 7 : -7) : y) + '" r="' + (two ? 6 : 7) + '" fill="' + (LAMP[l] || "var(--lamp-off)") + '"/>';
-            });
+            var it = n.leaf, y = Y(n);
+            lampsAt(LEAFX + 9, y, it.lamps);
+            lampsAt(JX + 9, y, it.jmri);
+            if (changed) lampsAt(NX + 9, y, it.now);
             marks += '<text x="' + (LEAFX + 24) + '" y="' + (y + 5) + '">' + esc(it.dest.replace(/^Mast /, "")) + "</text>";
             return;
           }
@@ -550,11 +596,30 @@
             + '<text x="' + px + '" y="' + (py + 5) + '" text-anchor="middle"' + (on ? ' style="fill:var(--card)"' : "") + ">" + esc(n.name.replace(/^Switch /, "")) + "</text></g>";
         }
         root.kids.forEach(function (c) { link(X0 + 8, Y(root), c); draw(c); });
+        marks += '<text class="k" x="' + (LEAFX + 9) + '" y="10" text-anchor="middle">LCOS</text><text class="k" x="' + (JX + 9) + '" y="10" text-anchor="middle">' + (changed ? "JMRI proposed" : "JMRI") + '</text>' + (changed ? '<text class="k" x="' + (NX + 9) + '" y="10" text-anchor="middle">JMRI now</text>' : "");
         marks += '<circle cx="' + X0 + '" cy="' + Y(root) + '" r="8" fill="currentColor"/>';
+        // The mast itself: a small signal below the line, on the throat side of the turnout it protects.
+        (function () {
+          var two = mast.heads.length === 2, low = /low$/.test(mast.type), first = root.kids[0];
+          var sx = first && !first.leaf ? X(first) - PW - 30 : X0 + 40, ry = Y(root);
+          var hy = ry + 16, r = 5, plate = two ? 2 * r + 2 * 2 * r : 2 * r + 4, base = ry + (low ? 16 + plate + 8 : 16 + plate + 22);
+          marks += "<g><title>" + esc(mast.mast + ", " + (two ? "two heads" : "one head") + (low ? ", dwarf" : ", high")) + "</title>";
+          marks += '<rect x="' + (sx - 1.5) + '" y="' + (hy + plate - 2) + '" width="3" height="' + (base - hy - plate + 2) + '" fill="currentColor" opacity=".6"/>';
+          marks += '<rect x="' + (sx - 8) + '" y="' + (base - 1) + '" width="16" height="3" rx="1" fill="currentColor" opacity=".6"/>';
+          marks += '<rect x="' + (sx - r - 3) + '" y="' + (hy - 2) + '" width="' + (2 * r + 6) + '" height="' + plate + '" rx="' + (r + 3) + '" fill="var(--soft)" stroke="currentColor" stroke-width="1.2"/>';
+          (two ? [hy + r + 1, hy + 3 * r + 5] : [hy + r]).forEach(function (cy) {
+            marks += '<circle cx="' + sx + '" cy="' + cy + '" r="' + r + '" fill="var(--lamp-off)"/>';
+          });
+          marks += '<text class="k" x="' + (sx + r + 7) + '" y="' + (hy + 9) + '">' + esc(mast.mast.replace(/^Mast /, "")) + "</text></g>";
+          iconBottom = base + 6;
+        })();
+        if (fromBlock) marks += '<text x="' + (X0 - 16) + '" y="' + (Y(root) + 5) + '" text-anchor="end">' + esc(fromBlock) + "</text>";
+        if (fromNote) marks += '<text class="k" x="' + (X0 - 16) + '" y="' + (Y(root) + 21) + '" text-anchor="end">' + esc(fromNote) + "</text>";
         function lampName(l) { return l === "Clear" ? "green" : l === "Approach" ? "yellow" : "red"; }
-        var label = (hs.length > 1 ? "Mast routes" : hs[0].id + " routes") + ": " + items.map(function (it) {
-          return it.dest.replace(/^Mast /, "") + " " + it.lamps.map(lampName).join(" over ") + (it.dropped ? ", LCOS cannot keep it" : "");
+        var label = (hs.length > 1 ? "Mast routes" : hs[0].id + " routes") + (fromBlock ? " from " + fromBlock + (fromSigs.length ? " (signals " + fromSigs.join(", ") + ")" : "") : "") + ": " + items.map(function (it) {
+          return it.dest.replace(/^Mast /, "") + ": LCOS " + it.lamps.map(lampName).join(" over ") + ", JMRI " + (changed ? "proposed " : "") + it.jmri.map(lampName).join(" over ") + (changed ? ", JMRI now " + it.now.map(lampName).join(" over ") : "") + (it.dropped ? ", LCOS cannot keep it" : "");
         }).join("; ");
+        H = Math.max(H, iconBottom);
         return '<div class="tr"><svg viewBox="0 0 ' + W + " " + (H + 8) + '" role="img" aria-label="' + esc(label) + '" style="color:var(--ink)">' + lines + marks + "</svg></div>";
       }
       function treesHtml(hs, m) {
@@ -579,11 +644,13 @@
           sig = hs.map(function (x) { return "<h4>Head " + esc(x.role) + planTag(x) + "</h4>" + signalHtml(x); }).join("");
           var roles = {}, order = [];
           hs.forEach(function (x) { x.lcos.blocks.forEach(function (b) {
-            if (!roles[b.sensor]) { roles[b.sensor] = { b: b, r: [] }; order.push(b.sensor); }
-            roles[b.sensor].r.push(x.role + " " + b.set);
+            if (!roles[b.sensor]) { roles[b.sensor] = { b: b, r: [], stop: false }; order.push(b.sensor); }
+            if (b.set === "Stop") roles[b.sensor].stop = true;
+            roles[b.sensor].r.push('<span class="lcs-set ' + esc(b.set) + '">' + esc(x.role + " " + b.set) + "</span>");
           }); });
+          order = sortBlocks(order, function (k) { return { b: roles[k].b, stop: roles[k].stop }; });
           blk = order.length ? '<ul class="lcs-list">' + order.map(function (k) { var o = roles[k];
-            return "<li><span>" + esc(k) + "<br><small>" + esc(wiring(o.b.detector)) + '</small></span><span class="r mono">' + esc(o.b.checkbox || "") + "<br><small>" + esc(o.r.join(" · ")) + "</small></span></li>"; }).join("") + "</ul>" : '<p class="lcs-foot">No block is checked.</p>';
+            return "<li><span>" + esc(k) + "<br><small>" + esc(wiring(o.b.detector)) + '</small></span><span class="r mono">' + esc(o.b.checkbox || "") + '<br><span class="pills">' + o.r.join("") + (o.b.optional ? tag("optional") : "") + "</span></span></li>"; }).join("") + "</ul>" : '<p class="lcs-foot">No block is checked.</p>';
           var tm = {}, tord = [];
           hs.forEach(function (x) {
             function add(tt, text) {
@@ -680,9 +747,16 @@
       document.addEventListener("DOMContentLoaded", async function () {
         try {
           await HARTOps.mountChrome("behind-lcos-sheets");
-          D = await HARTOps.loadJson("data/lcos-sheets.json");
+          D = await HARTOps.loadJson(/[?&]original\b/.test(location.search) ? "data/lcos-sheets-original.json" : "data/lcos-sheets.json"); /* PREVIEW ONLY */
           D.masts.forEach(function (m) { MAST[m.mast] = m; });
           D.heads.forEach(function (h) { HEAD[h.id] = h; });
+          if (!/[?&]original\b/.test(location.search)) {   /* PREVIEW ONLY: stock JMRI beside a mockup's proposed JMRI */
+            try {
+              var O = await HARTOps.loadJson("data/lcos-sheets-original.json");
+              O.masts.forEach(function (m) { NOW.mast[m.mast] = m; });
+              O.heads.forEach(function (h) { NOW.head[h.id] = h; });
+            } catch (e) { console.warn("no original sheets", e); }
+          }
           var wired = D.heads.filter(function (h) { return h.ports && h.ports.from === "wired"; }).map(function (h) { return String(h.head || h.id).replace(/^Head /, ""); });
           document.getElementById("lcs-wired").textContent = wired.length
             ? "Only " + (wired.length === 1 ? "head " : "heads ") + wired.join(", ") + (wired.length === 1 ? " is" : " are") + " set up in a node's Signal Manager; every other head is a plan."
