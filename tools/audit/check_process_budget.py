@@ -87,6 +87,7 @@ class BudgetError(Exception):
 class Baseline(NamedTuple):
     start: dt.date
     counts: dict[str, int]
+    raised: dict[str, int] = {}    # a kind the owner let grow: its count may rise to this without one going out
 
 
 class Cap(NamedTuple):
@@ -131,8 +132,8 @@ def read_baseline(path: Path) -> Baseline | None:
 
 
 def parse_baseline(data: object, where: str) -> Baseline:
-    if not isinstance(data, dict) or set(data) != {"start", "counts"}:
-        raise BudgetError(f"{where}: must be an object with exactly the keys start and counts")
+    if not isinstance(data, dict) or not {"start", "counts"} <= set(data) <= {"start", "counts", "raised"}:
+        raise BudgetError(f"{where}: must be an object with the keys start and counts, and optionally raised")
     try:
         start = dt.date.fromisoformat(data["start"])
     except (TypeError, ValueError) as err:
@@ -141,11 +142,18 @@ def parse_baseline(data: object, where: str) -> Baseline:
     if (not isinstance(counts, dict) or set(counts) != set(TOTALS)
             or any(type(n) is not int or n < 1 for n in counts.values())):
         raise BudgetError(f"{where}: counts must hold exactly {', '.join(TOTALS)}, each a whole number above 0")
-    return Baseline(start, dict(counts))
+    raised = data.get("raised", {})
+    if (not isinstance(raised, dict) or not set(raised) <= set(KINDS)
+            or any(type(n) is not int or n < 1 for n in raised.values())):
+        raise BudgetError(f"{where}: raised maps kinds ({', '.join(KINDS)}) to whole numbers above 0")
+    return Baseline(start, dict(counts), dict(raised))
 
 
 def baseline_text(baseline: Baseline) -> str:
-    return json.dumps({"start": baseline.start.isoformat(), "counts": baseline.counts}, indent=1) + "\n"
+    data: dict[str, object] = {"start": baseline.start.isoformat(), "counts": baseline.counts}
+    if baseline.raised:
+        data["raised"] = baseline.raised
+    return json.dumps(data, indent=1) + "\n"
 
 
 def _read(root: Path, rel: str) -> str:
@@ -296,11 +304,12 @@ def base_kinds(root: Path, base: str) -> dict[str, set[str]] | None:
     return kinds_of(names, read, f" at {base[:12]}")
 
 
-def one_in_one_out(now: dict[str, set[str]], before: dict[str, set[str]], base: str) -> list[str]:
-    """A FAIL line for each kind with more members than at the base, naming the new ones."""
+def one_in_one_out(now: dict[str, set[str]], before: dict[str, set[str]], base: str,
+                   raised: dict[str, int] | None = None) -> list[str]:
+    """A FAIL line for each kind with more members than at the base and than its raised count, naming the new ones."""
     out = []
     for kind in KINDS:
-        if len(now[kind]) > len(before[kind]):
+        if len(now[kind]) > len(before[kind]) and len(now[kind]) > (raised or {}).get(kind, 0):
             added = ", ".join(sorted(now[kind] - before[kind]))
             out.append(f"one in, one out: {kind} {len(before[kind])} -> {len(now[kind])} against {base[:12]} "
                        f"(new: {added}); retire or merge one of the same kind in this PR")
@@ -363,7 +372,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, today: dt.date | None
     elif before is None:
         oks.append(f"one in, one out skipped: {base[:12]} has no {BASELINE_REL} (the rule starts with it)")
     else:
-        fails += one_in_one_out(kinds, before, base)
+        fails += one_in_one_out(kinds, before, base, baseline.raised)
         oks.append("one in, one out: " + ", ".join(f"{k} {len(before[k])} -> {len(kinds[k])}" for k in KINDS))
     for line in fails:
         print(f"FAIL {line}")
