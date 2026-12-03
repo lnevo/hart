@@ -42,6 +42,31 @@
     .lcs-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.8rem; margin: 0; font-size: 0.95rem; }
     .lcs-kv dt { color: var(--muted); }
     .lcs-kv dd { margin: 0; overflow-wrap: anywhere; }
+    /* LCOS form panel: the vendor Signal Manager form, in its order, to copy from */
+    .lcs-form { border: 1px solid var(--rule); border-radius: 10px; margin: 0.6rem 0 1rem; background: color-mix(in srgb, var(--soft) 60%, transparent); }
+    .lcs-form > summary { cursor: pointer; padding: 0.55rem 0.8rem; font-weight: 700; }
+    .lcs-form > summary small { font-weight: 400; color: var(--muted); margin-left: 0.4rem; }
+    .lcs-form .fbody { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 0.4rem 1.4rem; padding: 0 0.8rem 0.8rem; }
+    @media (max-width: 900px) { .lcs-form .fbody { grid-template-columns: minmax(0, 1fr); } }
+    .lcs-form h5 { margin: 0.7rem 0 0.25rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .lcs-form table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+    .lcs-form td, .lcs-form th { padding: 2px 6px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; white-space: nowrap; }
+    .lcs-form th { font-weight: 600; color: var(--muted); font-size: 0.78rem; }
+    .lcs-form td.slot { font-family: var(--mono, monospace); width: 2.2em; text-align: right; color: var(--muted); }
+    .lcs-form td.nm { white-space: normal; color: var(--muted); font-size: 0.8rem; }
+    .lcs-form td.nm b { color: var(--ink, inherit); font-weight: 600; }
+    .lcs-form tr.off td { opacity: 0.38; }
+    .lcs-form tr.off td.nm { opacity: 0.6; }
+    .lcs-form .tick { font-size: 1.05rem; line-height: 1; }
+    .lcs-form .tick.on { color: var(--accent-text, inherit); }
+    .lcs-form .amap td.a { font-weight: 700; font-size: 0.78rem; width: 6.5em; }
+    .lcs-form .amap tr.Stop td.a { background: color-mix(in srgb, var(--lamp-r) 18%, transparent); color: var(--lamp-r); }
+    .lcs-form .amap tr.Approach td.a { background: color-mix(in srgb, var(--lamp-y) 25%, transparent); color: var(--accent-text); }
+    .lcs-form .amap tr.Clear td.a { background: color-mix(in srgb, var(--lamp-g) 22%, transparent); color: var(--lamp-g); }
+    .lcs-set.Clear, .lcs-set.Main, .lcs-set.Divergent { background: color-mix(in srgb, var(--lamp-g) 22%, transparent); color: var(--lamp-g); }
+    .lcs-set.na { background: transparent; color: var(--muted); border: 1px solid var(--rule); font-weight: 600; }
+    .lcs-set.opt { background: transparent; border: 1px dashed currentColor; }
+    .lcs-set.clash { background: transparent; color: var(--lamp-r); border: 1px solid var(--lamp-r); }
     .lcs-tag { font-size: 0.75rem; font-weight: 600; color: var(--muted); border: 1px solid var(--rule); border-radius: 99px; padding: 0 0.4rem; margin-left: 0.25rem; white-space: nowrap; }
     .lcs-list { list-style: none; margin: 0; padding: 0; font-size: 0.95rem; }
     .lcs-list li { display: grid; grid-template-columns: minmax(8.5em, 1fr) minmax(0, auto); gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
@@ -633,6 +658,78 @@
         var p = hs.filter(function (x) { return x.lcos.no_route; });
         return p.length ? '<p class="note">' + p.map(function (x) { return "Head " + esc(x.role) + " is pinned red (ruling 12)."; }).join(" ") + "</p>" : "";
       }
+      // The LCOS form panel: one head as the vendor's Signal Manager form lays it out (MAIN = Normal / N,
+      // DIVERGENT = Reverse / R, owner 2026-12-03), every slot 0-15 shown so the owner can copy it row by row.
+      function slotOf(cb) { var m = /^(?:Local|Remote)\s+(\d+)/.exec(cb || ""); return m ? +m[1] : null; }
+      function remoteNode(cb) { var m = /\(Node (\d+)\)/.exec(cb || ""); return m ? "Node " + m[1] : ""; }
+      function tick(on) { return '<span class="tick' + (on ? " on" : "") + '">' + (on ? "\u2611" : "\u2610") + "</span>"; }
+      function pill(cls, text) { return '<span class="lcs-set ' + cls + '">' + esc(text) + "</span>"; }
+      function formHtml(h) {
+        var p = h.ports, s = h.signal;
+        var head = "Head " + h.role + (p ? ": Signal " + p.signal + " \u2192 " + s.type + " \u00b7 UID " + p.uid : ": no signal number yet");
+        var portRows = ["A", "B", "C"].map(function (k) {
+          var used = ["Stop", "Approach", "Clear"].filter(function (a) { return s.map[a] && s.map[a].port === k; });
+          var pp = p && p[k];
+          return "<tr" + (used.length ? "" : ' class="off"') + "><td>Port " + k + '</td><td class="mono">' + (pp ? "Port " + esc(pp.port) : "\u2014") +
+            '</td><td class="nm">' + (pp ? esc(pp.pin) : "") + (used.length ? " \u00b7 " + esc(used.map(function (a) { return s.map[a].lamp; }).join(", ")) : "") + "</td></tr>";
+        }).join("");
+        var amap = ["Stop", "Approach", "Clear"].map(function (a) {
+          return '<tr class="' + a + '"><td class="a">' + a.toUpperCase() + "</td>" + ["A", "B", "C"].map(function (k) {
+            return "<td>" + tick(s.map[a] && s.map[a].port === k) + " Port " + k + "</td>"; }).join("") + "</tr>";
+        }).join("");
+        // blocks by slot
+        var bs = {}, extra = [];
+        h.lcos.blocks.forEach(function (b) { var n = slotOf(b.checkbox); if (n === null) extra.push(b); else (bs[n] = bs[n] || []).push(b); });
+        function blockRows(from) {
+          var out = "";
+          for (var n = from; n < from + 8; n++) {
+            var list = bs[n] || [];
+            if (!list.length) { out += '<tr class="off"><td class="slot">' + n + "</td><td>" + tick(false) + "</td><td>" + pill("na", "N/A") + '</td><td class="nm"></td></tr>'; continue; }
+            list.forEach(function (b) {
+              var clash = list.length > 1;
+              out += "<tr><td class=\"slot\">" + n + "</td><td>" + tick(!b.optional) + "</td><td>" +
+                pill(b.set + (b.optional ? " opt" : ""), b.set.toUpperCase()) + (b.optional ? " " + tag("optional") : "") + (clash ? " " + pill("clash", "slot clash") : "") +
+                '</td><td class="nm"><b>' + esc(b.sensor) + "</b> " + esc(from === 8 ? remoteNode(b.checkbox) : wiring(b.detector)) + "</td></tr>";
+            });
+          }
+          return out;
+        }
+        // turnouts by slot: checked ones, then the unchecked ones in their slot (not ticked)
+        var ts = {};
+        h.lcos.turnouts.forEach(function (t) { var n = slotOf(t.checkbox); if (n === null) extra.push(t); else (ts[n] = ts[n] || []).push({ t: t, on: true }); });
+        (h.lcos.unchecked || []).forEach(function (t) { var n = slotOf(t.checkbox); if (n !== null) (ts[n] = ts[n] || []).push({ t: t, on: false }); });
+        function turnoutRows(from) {
+          var out = "";
+          for (var n = from; n < from + 8; n++) {
+            var list = ts[n] || [];
+            if (!list.length) { out += '<tr class="off"><td class="slot">' + n + "</td><td>" + tick(false) + "</td><td>" + tick(false) + "</td><td>" + pill("na", "N/A") + "</td><td>" + pill("na", "N/A") + '</td><td class="nm"></td></tr>'; continue; }
+            list.forEach(function (o) {
+              var t = o.t, nm = '<b>' + esc(t.name) + "</b> " + esc(from === 8 ? remoteNode(t.checkbox) : "");
+              if (!o.on) { out += '<tr class="off"><td class="slot">' + n + "</td><td>" + tick(false) + "</td><td>" + tick(false) + "</td><td>" + pill("na", "not checked") + "</td><td></td><td class=\"nm\">" + nm + "</td></tr>"; return; }
+              var al = t.clear === "R" ? "Divergent" : "Main";
+              out += '<tr><td class="slot">' + n + "</td><td>" + tick(true) + "</td><td>" + tick(!!t.motion_only) + "</td><td>" +
+                pill(al, al.toUpperCase()) + "</td><td>" + pill(t.otherwise, String(t.otherwise).toUpperCase()) + '</td><td class="nm">' + nm + "</td></tr>";
+            });
+          }
+          return out;
+        }
+        var bh = '<tr><th>#</th><th></th><th>Aspect</th><th>Block</th></tr>';
+        var th = '<tr><th>#</th><th></th><th>Motion only</th><th>CLEAR if aligned</th><th>or set aspect</th><th>Turnout</th></tr>';
+        var nOn = h.lcos.blocks.filter(function (b) { return !b.optional; }).length + h.lcos.turnouts.length;
+        return '<details class="lcs-form" open><summary>LCOS form \u00b7 ' + esc(head) + "<small>" + nOn + " boxes to tick" + (h.ports && h.ports.from !== "wired" ? " \u00b7 plan" : "") + "</small></summary>" +
+          '<div class="fbody"><div>' +
+          "<h5>Signal type and ports</h5><table>" + portRows + "</table>" +
+          '<h5>Aspect \u2192 port map</h5><table class="amap">' + amap + "</table>" +
+          "<h5>Local block occupancy rules</h5><table>" + bh + blockRows(0) + "</table>" +
+          "<h5>Remote block occupancy rules</h5><table>" + bh + blockRows(8) + "</table>" +
+          "</div><div>" +
+          "<h5>Local turnout rules</h5><table>" + th + turnoutRows(0) + "</table>" +
+          "<h5>Remote turnout rules</h5><table>" + th + turnoutRows(8) + "</table>" +
+          (extra.length ? '<p class="lcs-foot">No slot yet: ' + esc(extra.map(function (x) { return x.sensor || x.name; }).join(", ")) + "</p>" : "") +
+          '<p class="lcs-foot">Ticked: enter it. Dashed and <span class="lcs-tag">optional</span>: listed, not entered yet. Greyed: leave the box clear. MAIN = Normal (N), DIVERGENT = Reverse (R).</p>' +
+          "</div></div></details>";
+      }
+
       function sheetHtml(m, view) {
         var all = view === "All" && m.heads.length === 2;
         var hs = m.heads.map(function (id) { return HEAD[id]; });
@@ -676,6 +773,7 @@
         var pl = all ? hs.some(function (x) { return x.ports && x.ports.from !== "wired"; }) : h.ports && h.ports.from !== "wired";
         var pic = all ? hs.map(function () { return "Stop"; }) : "Stop";
         return '<div class="lcs-title"><h2>' + esc(t[0]) + "</h2><span>" + esc(t[1]) + "</span></div>" +
+          (all ? hs : [h]).map(formHtml).join("") +
           '<div class="lcs-head"><div class="lcs-mast"><div id="lcs-pic">' + mastSVG(m, all ? "All" : h.id, pic) + "</div><p>" + esc(caption(m)) + "</p></div>" +
           '<div class="lcs-col"><h3>Signal and ports' + (pl ? ' <span class="lcs-tag">plan</span>' : "") + "</h3>" + sig + "</div>" +
           '<div class="lcs-col"><h3>Blocks</h3>' + blk + "</div>" +

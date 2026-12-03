@@ -40,6 +40,7 @@ One sheet per mast that sets the field LCOS Signal Manager to match the JMRI sig
 - **Green:** none of these.
 - **Blocks:** Stop on the blocks from the mast through the OS of the first unchecked switch; a one-route head stops on its whole route. Approach on the first block past them on each route. Every further block to the end of the route is listed as optional; the owner adds them later. Each acts on the whole head (ruling 8).
 - **Three lamps** on every head that lights a route. 2L T gets its green on C4-OU2-7 (port 14); 40LA T keeps C11-OU2-1 to 3.
+- **Form wording (owner, 2026-12-03):** the vendor form's MAIN is Normal (N), DIVERGENT is Reverse (R). Each head's sheet opens with an LCOS form panel in the form's order (signal and ports, aspect to port map, local and remote blocks 0 to 15, local and remote turnouts 0 to 15), every slot shown, to copy into the node's Signal Manager.
 - **Sheet order of blocks:** Stop, then Approach; within each, local, remote, optional local, optional remote.
 
 The staging heads reviewed with the owner (2L, 8RA, 8RB, 34L, 36RB, 40LA) are stored as a plan in [`docs/wiring/lcos-staging-plan.json`](../../docs/wiring/lcos-staging-plan.json) (each head's node, ports and Signal Manager settings), not yet built by `tools/wiring/lcos_head_rules.py`: the sheets show the plan only in a local preview until the standard is code (its own module, with the per-switch calls: track pick, change of line, yard). Nothing is wired or set in a node.
