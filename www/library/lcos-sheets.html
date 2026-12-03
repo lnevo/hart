@@ -32,6 +32,9 @@
     .lcs-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.9rem; margin: 0 0 1rem; }
     .lcs-title h2 { margin: 0; font-size: 1.6rem; }
     .lcs-title span { color: var(--muted); }
+    .lcs-top { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+    .lcs-top .lcs-form { margin-top: 0; }
+    @media (max-width: 640px) { .lcs-top { grid-template-columns: 1fr; } }
     .lcs-head { display: grid; grid-template-columns: 150px repeat(3, minmax(0, 1fr)); gap: 1.2rem; align-items: start; }
     .lcs-mast { background: var(--soft); border-radius: 8px; padding: 10px 6px; text-align: center; color: var(--ink-soft); }
     .lcs-mast svg { width: 100%; height: 230px; display: block; }
@@ -664,6 +667,8 @@
       function remoteNode(cb) { var m = /\(Node (\d+)\)/.exec(cb || ""); return m ? "Node " + m[1] : ""; }
       function tick(on) { return '<span class="tick' + (on ? " on" : "") + '">' + (on ? "\u2611" : "\u2610") + "</span>"; }
       function pill(cls, text) { return '<span class="lcs-set ' + cls + '">' + esc(text) + "</span>"; }
+      // A turnout's reason without the "mockup: standard (owner date)" lead-in.
+      function shortWhy(r) { return String(r || "").replace(/^mockup:\s*(standard|exception to rule \d+)\s*\([^)]*\)[,:]?\s*/i, function (m, k) { return /exception/i.test(k) ? "exception: " : ""; }); }
       function formHtml(h) {
         var p = h.ports, s = h.signal;
         var head = "Head " + h.role + (p ? ": Signal " + p.signal + " \u00b7 UID " + p.uid : ": no signal number yet");
@@ -681,20 +686,24 @@
         function bRows(list) { return list.map(function (b) {
           var n = slotOf(b.checkbox), rem = /^Remote/.test(b.checkbox || "");
           return '<tr><td class="slot">' + (n === null ? "?" : n) + "</td><td>" + pill(b.set, b.set.toUpperCase()) +
-            '</td><td class="nm"><b>' + esc(b.sensor) + "</b> " + esc(rem ? remoteNode(b.checkbox) : "local") + "</td></tr>"; }).join(""); }
+            '</td><td class="nm"><b>' + esc(b.sensor) + "</b> " + esc(wiring(b.detector)) + (rem ? "" : " \u00b7 local") + "</td></tr>"; }).join(""); }
+        var unch = h.lcos.unchecked || [];
         var turns = h.lcos.turnouts.slice().sort(function (x, y) { return (slotOf(x.checkbox) || 99) - (slotOf(y.checkbox) || 99); });
         var tRows = turns.map(function (t) {
           var n = slotOf(t.checkbox), al = t.clear === "R" ? "Divergent" : "Main", rem = /^Remote/.test(t.checkbox || "");
-          return '<tr><td class="slot">' + (n === null ? "?" : n) + "</td><td>" + pill(al, al.toUpperCase()) + "</td><td>" + pill(t.otherwise, String(t.otherwise).toUpperCase()) +
-            (t.motion_only ? " " + tag("motion only") : "") + '</td><td class="nm"><b>' + esc(t.name) + "</b> " + esc(rem ? remoteNode(t.checkbox) : "local") + "</td></tr>";
+          return '<tr title="' + esc(t.reason || "") + '"><td class="slot">' + (n === null ? "?" : n) + "</td><td>" + pill(al, al.toUpperCase()) + "</td><td>" + pill(t.otherwise, String(t.otherwise).toUpperCase()) +
+            (t.motion_only ? " " + tag("motion only") : "") + '</td><td class="nm"><b>' + esc(t.name) + "</b> " + esc(wiring(t.wiring)) + (rem ? "" : " \u00b7 local") + '<br><small>' + esc(shortWhy(t.reason)) + "</small></td></tr>";
         }).join("");
         return '<details class="lcs-form" open><summary>LCOS form \u00b7 ' + esc(head) + "<small>" + esc(s.type) + (p && p.from !== "wired" ? " \u00b7 plan" : "") + "</small></summary>" +
           '<div class="fbody"><div>' +
           "<h5>Signal type and ports</h5><table>" + ports + "</table>" +
-          "<h5>Blocks to tick</h5>" + (blocks.length ? '<table><tr><th>#</th><th>Aspect</th><th>Block</th></tr>' + bRows(blocks) + "</table>" : '<p class="lcs-foot">None.</p>') +
-          (opt.length ? '<p class="lcs-foot">Optional, not entered yet: ' + opt.map(function (b) { return esc(b.sensor) + " (" + (slotOf(b.checkbox) === null ? "?" : slotOf(b.checkbox)) + ", " + esc(b.set) + ")"; }).join(", ") + "</p>" : "") +
+          (p ? '<p class="lcs-foot">MQTT <span class="mono">IH' + esc(p.packed) + "</span> \u00b7 wire: " + esc(s.wire.join(", ")) + (s.pinned_red ? " \u00b7 pinned red" : "") + "</p>" : '<p class="lcs-foot">No wiring plan for this head yet. Its ports are assigned when the node page is built.</p>') +
+          (s.free_pins.length ? '<p class="lcs-foot">free pins: <span class="mono">' + esc(s.free_pins.join(", ")) + "</span></p>" : "") +
           "</div><div>" +
           "<h5>Turnouts to tick</h5>" + (turns.length ? '<table><tr><th>#</th><th>CLEAR if aligned</th><th>or set aspect</th><th>Turnout</th></tr>' + tRows + "</table>" : '<p class="lcs-foot">None.</p>') +
+          (unch.length ? '<p class="lcs-foot">Not checked: ' + unch.map(function (t) { return esc(t.name) + " (" + esc(shortWhy(t.reason)) + ")"; }).join(", ") + "</p>" : "") +
+          "<h5>Blocks to tick</h5>" + (blocks.length ? '<table><tr><th>#</th><th>Aspect</th><th>Block</th></tr>' + bRows(blocks) + "</table>" : '<p class="lcs-foot">None.</p>') +
+          (opt.length ? '<p class="lcs-foot">Optional, not entered yet: ' + opt.map(function (b) { return esc(b.sensor) + " (" + (slotOf(b.checkbox) === null ? "?" : slotOf(b.checkbox)) + ", " + esc(b.set) + ")"; }).join(", ") + "</p>" : "") +
           '<p class="lcs-foot"># is the form\'s slot: 0 to 7 local, 8 to 15 remote. MAIN = Normal (N), DIVERGENT = Reverse (R). Every other box stays clear.</p>' +
           "</div></div></details>";
       }
@@ -742,11 +751,8 @@
         var pl = all ? hs.some(function (x) { return x.ports && x.ports.from !== "wired"; }) : h.ports && h.ports.from !== "wired";
         var pic = all ? hs.map(function () { return "Stop"; }) : "Stop";
         return '<div class="lcs-title"><h2>' + esc(t[0]) + "</h2><span>" + esc(t[1]) + "</span></div>" +
-          (all ? hs : [h]).map(formHtml).join("") +
-          '<div class="lcs-head"><div class="lcs-mast"><div id="lcs-pic">' + mastSVG(m, all ? "All" : h.id, pic) + "</div><p>" + esc(caption(m)) + "</p></div>" +
-          '<div class="lcs-col"><h3>Signal and ports' + (pl ? ' <span class="lcs-tag">plan</span>' : "") + "</h3>" + sig + "</div>" +
-          '<div class="lcs-col"><h3>Blocks</h3>' + blk + "</div>" +
-          '<div class="lcs-col"><h3>Turnouts</h3>' + tur + "</div></div>" +
+          '<div class="lcs-top"><div class="lcs-mast"><div id="lcs-pic">' + mastSVG(m, all ? "All" : h.id, pic) + "</div><p>" + esc(caption(m)) + "</p></div>" +
+          "<div>" + (all ? hs : [h]).map(formHtml).join("") + "</div></div>" +
           treesHtml(all ? hs : [h], all ? m : null) +
           '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together, as the mast looks. Each column is the same route as JMRI's beside it." : "This head on its own, as set above.") + "</p>" + matrix("mL", lc) + (all ? pinNote(hs) : "") + "</div>" +
           '<div><h3>JMRI signal mast logic</h3><p class="note">The lamp JMRI gives ' + (all ? "the mast" : "this head") + ", per route, with the next signal clear or at Stop.</p>" + matrix("mJ", jm) + "</div></div>" +
