@@ -443,79 +443,124 @@
       }
       function caption(m) { return (TYPE_TEXT[m.type] || "") + " Faces " + m.facing + " into " + m.protects + "."; }
 
-      /* A head's routes as a tree: from the mast through the turnouts each route needs, in track order, to the mast or
-         bumper it reaches. A switch the head checks is a solid plate; an unchecked one an outline. Each route ends in
-         the lamp LCOS shows with the line clear (toward a bumper: the bumper counts as Stop ahead). */
-      function treeSVG(h) {
-        var rs = h.routes.filter(function (r) { return r.lit; });
-        if (!rs.length) return "";
-        var checked = {};
-        h.lcos.turnouts.forEach(function (t) { checked[t.name] = t; });
-        function order(r) {
-          var at = [];
-          r.stop_blocks.forEach(function (w) { w.blocks.forEach(function (b) { at.push(b); }); at.push(w.sensor); });
-          function pos(t) {   // the first OS or BS block named for the turnout, a letter suffix allowed but not another digit
-            var re = new RegExp("^(OS|BS) " + t.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![0-9])");
-            for (var i = 0; i < at.length; i++) { if (re.test(at[i])) return i; }
-            return 1e6;
-          }
-          return r.turnouts.slice().sort(function (a, b) { return pos(a) - pos(b); });
+      /* The routes as a tree: from the mast dot, a line (the throat) into the first turnout, in track order, then on to the
+         mast or bumper each route reaches. One plate per turnout at each point routes reach it, set where its Normal and
+         Reverse legs part: Normal runs straight on, Reverse bends away. A plate every route passes on one leg sits on the
+         line with that leg's letter and a short muted stub for the other. A plate is solid when a head checks that turnout,
+         an outline when none does. Each leaf ends in the lamp each head's LCOS shows with the line clear (toward a bumper:
+         the bumper counts as Stop ahead). Tree items are {dest, turnouts, lamps, dropped}; `hs` are the heads drawn. */
+      function orderTurnouts(turnouts, stopBlocks) {
+        var at = [];
+        stopBlocks.forEach(function (w) { w.blocks.forEach(function (b) { at.push(b); }); at.push(w.sensor); });
+        function pos(t) {   // the first OS or BS block named for the turnout, a letter suffix allowed but not another digit
+          var re = new RegExp("^(OS|BS) " + t.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![0-9])");
+          for (var i = 0; i < at.length; i++) { if (re.test(at[i])) return i; }
+          return 1e6;
         }
-        var root = { kids: [], key: "" };
-        rs.forEach(function (r) {
-          var n = root;
-          order(r).forEach(function (t) {
-            var k = t.name + "|" + t.need, c = n.kids.filter(function (x) { return x.key === k; })[0];
-            if (!c) { c = { key: k, name: t.name, need: t.need, kids: [] }; n.kids.push(c); }
-            n = c;
-          });
-          n.kids.push({ key: "dest|" + r.dest, leaf: r, kids: [] });
+        return turnouts.slice().sort(function (a, b) { return pos(a) - pos(b); });
+      }
+      function lampOf(h, x) { var a = x && (x.next_clear || x.next_stop); return h.lcos.no_route || !a ? "Stop" : shows(h, a); }
+      // One head's lit routes as tree items; a route LCOS drops shows red.
+      function headItems(h) {
+        return h.routes.filter(function (r) { return r.lit; }).map(function (r) {
+          return { dest: r.dest, turnouts: orderTurnouts(r.turnouts, r.stop_blocks), dropped: !!r.dropped, lamps: [r.dropped ? "Stop" : lampOf(h, r.lcos)] };
         });
-        var rows = 0, depth = 0;
-        (function place(n, d) {
-          n.d = d; depth = Math.max(depth, d);
-          if (!n.kids.length) { n.y = rows++; return; }
-          n.kids.forEach(function (c) { place(c, n.leaf ? d : d + 1); });
-          n.y = (n.kids[0].y + n.kids[n.kids.length - 1].y) / 2;
-        })(root, 0);
-        var STEP = 124, ROW = 34, X0 = 24, Y0 = 22, LEAFX = X0 + (depth) * STEP + 20;
+      }
+      // The whole mast: JMRI's routes, a lamp per head from the row's LCOS outcome, a route either head drops dashed.
+      function mastItems(m, hs) {
+        return m.all.map(function (row) {
+          var seen = null, drop = false;
+          hs.forEach(function (h) { h.routes.forEach(function (r) {
+            if (r.dest !== row.dest) return;
+            if (!seen || (r.lit && !seen.lit)) seen = r;
+            if (r.lit && r.dropped) drop = true;
+          }); });
+          return { dest: row.dest, turnouts: seen ? orderTurnouts(row.turnouts, seen.stop_blocks) : row.turnouts,
+            dropped: drop, lamps: hs.map(function (h) { return lampOf(h, (row.lcos || {})[h.role]); }) };
+        });
+      }
+      function treeSVG(items, hs) {
+        if (!items.length) return "";
+        var checks = hs.map(function (h) { var c = {}; h.lcos.turnouts.forEach(function (t) { c[t.name] = t; }); return c; });
+        // A plate keeps its two legs; a leg holds the plates and leaves that follow it.
+        var root = { kids: [] };
+        items.forEach(function (it) {
+          var kids = root.kids;
+          it.turnouts.forEach(function (t) {
+            var p = kids.filter(function (x) { return x.name === t.name; })[0];
+            if (!p) { p = { name: t.name, legs: { N: [], R: [] } }; kids.push(p); }
+            kids = p.legs[t.need === "R" ? "R" : "N"];
+          });
+          kids.push({ leaf: it });
+        });
+        var rows = 0, depth = 1;
+        // Rows run down the page; a plate takes the row of its first Normal kid, or of its first kid when only Reverse is used.
+        function place(kids, d) {
+          kids.forEach(function (c) {
+            if (c.leaf) { c.y = rows++; return; }
+            c.d = d; depth = Math.max(depth, d);
+            place(c.legs.N, d + 1);
+            place(c.legs.R, d + 1);
+            c.y = (c.legs.N[0] || c.legs.R[0]).y;
+            c.rY = c.legs.R.length ? c.legs.R[0].y : c.y;
+          });
+        }
+        place(root.kids, 1);
+        root.y = root.kids[0].y;
+        var STEP = 116, ROW = 38, X0 = 24, Y0 = 22, PW = 22, LEAFX = X0 + depth * STEP + 90;
         var W = LEAFX + 250, H = Y0 * 2 + (rows - 1) * ROW + 10;
         function X(n) { return n.leaf ? LEAFX : X0 + n.d * STEP; }
         function Y(n) { return Y0 + n.y * ROW; }
         var lines = "", marks = "";
-        (function draw(n) {
-          n.kids.forEach(function (c) {
-            var x1 = X(n), y1 = Y(n), x2 = X(c), y2 = Y(c), mid = x1 + Math.min(40, (x2 - x1) / 2);
-            var col = "currentColor", dash = "";
-            if (c.leaf) {
-              var a = c.leaf.lcos.next_clear || c.leaf.lcos.next_stop;
-              col = c.leaf.dropped ? "var(--muted)" : (LAMP[a] || "currentColor");
-              if (c.leaf.dropped) dash = ' stroke-dasharray="5 4"';
-            }
-            lines += '<path d="M' + x1 + " " + y1 + " L" + mid + " " + y2 + " L" + x2 + " " + y2 + '" fill="none" stroke="' + col + '" stroke-width="3"' + dash + "/>";
-            if (c.name) lines += '<text class="k" x="' + (mid + 4) + '" y="' + (y2 - 6) + '">' + (c.need === "N" ? "Normal" : "Reverse") + "</text>";
-            draw(c);
-          });
-          if (n.name) {
-            var ck = checked[n.name], label = n.name.replace(/^Switch /, "");
-            marks += '<rect x="' + (X(n) - 22) + '" y="' + (Y(n) - 11) + '" width="44" height="22" rx="4" '
-              + (ck ? 'fill="currentColor"' : 'fill="var(--soft)" stroke="currentColor" stroke-width="1.5"') + "/>"
-              + '<text x="' + X(n) + '" y="' + (Y(n) + 5) + '" text-anchor="middle"' + (ck ? ' style="fill:var(--card)"' : "") + ">" + esc(label) + "</text>";
+        function link(x1, y1, c) {
+          var col = "currentColor", dash = "";
+          if (c.leaf) {
+            if (c.leaf.dropped) { col = "var(--muted)"; dash = ' stroke-dasharray="5 4"'; }
+            else if (hs.length === 1) col = LAMP[c.leaf.lamps[0]] || "currentColor";
           }
+          var x2 = c.leaf ? LEAFX : X(c) - PW, y2 = Y(c), mid = x1 + Math.min(34, (x2 - x1) / 2);
+          lines += '<path d="M' + x1 + " " + y1 + (y2 === y1 ? "" : " L" + mid + " " + y2) + " L" + x2 + " " + y2 + '" fill="none" stroke="' + col + '" stroke-width="3"' + dash + "/>";
+        }
+        function draw(n) {
           if (n.leaf) {
-            var r = n.leaf, a2 = r.lcos.next_clear || r.lcos.next_stop;
-            marks += '<circle cx="' + (LEAFX + 8) + '" cy="' + Y(n) + '" r="7" fill="' + (r.dropped ? "var(--lamp-r)" : LAMP[a2] || "var(--lamp-off)") + '"/>'
-              + '<text x="' + (LEAFX + 22) + '" y="' + (Y(n) + 5) + '">' + esc(r.dest.replace(/^Mast /, "")) + "</text>"
-              + (r.dropped ? '<text class="k" x="' + (LEAFX + 22) + '" y="' + (Y(n) + 18) + '">LCOS can\'t keep this route: red</text>' : "");
+            var it = n.leaf, y = Y(n), two = it.lamps.length > 1;
+            it.lamps.forEach(function (l, i) {
+              marks += '<circle cx="' + (LEAFX + 9) + '" cy="' + (two ? y + (i ? 7 : -7) : y) + '" r="' + (two ? 6 : 7) + '" fill="' + (LAMP[l] || "var(--lamp-off)") + '"/>';
+            });
+            marks += '<text x="' + (LEAFX + 24) + '" y="' + (y + 5) + '">' + esc(it.dest.replace(/^Mast /, "")) + "</text>";
+            return;
           }
-        })(root);
+          var px = X(n), py = Y(n), nN = n.legs.N.length, nR = n.legs.R.length, ex = px + PW;
+          n.legs.N.concat(n.legs.R).forEach(function (c) { link(ex, py, c); draw(c); });
+          if (!(nN && nR)) {   // one leg used: the plate sits on the line, the other leg a short muted stub
+            lines += '<path d="M' + ex + " " + py + " l14 " + (nR ? -10 : 10) + '" fill="none" stroke="var(--muted)" stroke-width="2" opacity="0.6"/>';
+          }
+          // a Reverse-only plate's stub rises, so its R sits past the stub's end
+          marks += '<text class="k" x="' + (ex + (nN ? 4 : 17)) + '" y="' + (py - 6) + '">' + (nN ? "N" : "R") + "</text>";
+          if (nN && nR) marks += '<text class="k" x="' + (ex + 38) + '" y="' + (Y0 + n.rY * ROW - 6) + '">R</text>';
+          var who = [], on = false;
+          hs.forEach(function (h, i) {
+            var c = checks[i][n.name];
+            who.push(c ? "Head " + h.role + " checks it, clear " + c.clear : "Head " + h.role + " does not check it");
+            if (c) on = true;
+          });
+          marks += "<g><title>" + esc(n.name + ": " + who.join("; ")) + "</title>"
+            + '<rect x="' + (px - PW) + '" y="' + (py - 11) + '" width="' + PW * 2 + '" height="22" rx="4" '
+            + (on ? 'fill="currentColor"' : 'fill="var(--soft)" stroke="currentColor" stroke-width="1.5"') + "/>"
+            + '<text x="' + px + '" y="' + (py + 5) + '" text-anchor="middle"' + (on ? ' style="fill:var(--card)"' : "") + ">" + esc(n.name.replace(/^Switch /, "")) + "</text></g>";
+        }
+        root.kids.forEach(function (c) { link(X0 + 8, Y(root), c); draw(c); });
         marks += '<circle cx="' + X0 + '" cy="' + Y(root) + '" r="8" fill="currentColor"/>';
-        return '<div class="tr"><svg viewBox="0 0 ' + W + " " + (H + 8) + '" role="img" aria-label="' + esc(h.id + " routes: " + rs.map(function (r) { return r.dest.replace(/^Mast /, "") + " " + (r.dropped ? "Stop, LCOS cannot keep it" : (r.lcos.next_clear || r.lcos.next_stop)); }).join("; ")) + '" style="color:var(--ink)">' + lines + marks + "</svg></div>";
+        function lampName(l) { return l === "Clear" ? "green" : l === "Approach" ? "yellow" : "red"; }
+        var label = (hs.length > 1 ? "Mast routes" : hs[0].id + " routes") + ": " + items.map(function (it) {
+          return it.dest.replace(/^Mast /, "") + " " + it.lamps.map(lampName).join(" over ") + (it.dropped ? ", LCOS cannot keep it" : "");
+        }).join("; ");
+        return '<div class="tr"><svg viewBox="0 0 ' + W + " " + (H + 8) + '" role="img" aria-label="' + esc(label) + '" style="color:var(--ink)">' + lines + marks + "</svg></div>";
       }
-      function treesHtml(hs) {
-        var out = hs.map(function (x) { var t = treeSVG(x); return t ? (hs.length > 1 ? "<p class=\"note\"><b>Head " + esc(x.role) + "</b></p>" : "") + t : ""; }).join("");
-        if (!out) return "";
-        return '<div class="lcs-tree"><h3>Routes</h3><p class="note">From the mast through the turnouts each route needs, to the signal or bumper it reaches. A solid plate is a turnout this head checks; an outline one it does not. Each route ends in the lamp LCOS shows with the line clear.</p>' + out + "</div>";
+      function treesHtml(hs, m) {
+        var t = treeSVG(m ? mastItems(m, hs) : headItems(hs[0]), hs);
+        if (!t) return "";
+        return '<div class="lcs-tree"><h3>Routes</h3><p class="note">From the mast through the turnouts each route needs, to the signal or bumper it reaches. N and R mark the Normal and Reverse legs. A solid plate is a turnout ' + (m ? "a head checks; an outline one neither does (hover for which head)" : "this head checks; an outline one it does not") + ". Each route ends in the lamp" + (m ? "s, top head over bottom," : "") + " LCOS shows with the line clear. A dashed line is a route LCOS cannot keep.</p>" + t + "</div>";
       }
 
       // A head no route lights has no column in the whole-mast matrix: one line under it.
@@ -568,7 +613,7 @@
           '<div class="lcs-col"><h3>Signal and ports' + (pl ? ' <span class="lcs-tag">plan</span>' : "") + "</h3>" + sig + "</div>" +
           '<div class="lcs-col"><h3>Blocks</h3>' + blk + "</div>" +
           '<div class="lcs-col"><h3>Turnouts</h3>' + tur + "</div></div>" +
-          treesHtml(all ? hs : [h]) +
+          treesHtml(all ? hs : [h], all ? m : null) +
           '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together, as the mast looks. Each column is the same route as JMRI's beside it." : "This head on its own, as set above.") + "</p>" + matrix("mL", lc) + (all ? pinNote(hs) : "") + "</div>" +
           '<div><h3>JMRI signal mast logic</h3><p class="note">The lamp JMRI gives ' + (all ? "the mast" : "this head") + ", per route, with the next signal clear or at Stop.</p>" + matrix("mJ", jm) + "</div></div>" +
           '<div class="lcs-diff"><b>Where they disagree</b>' + cmpHtml(all ? hs : [h]) + (diff.length ? "<ul>" + diff.map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") + "</ul>" : "<p>No difference found.</p>") + "</div>";
