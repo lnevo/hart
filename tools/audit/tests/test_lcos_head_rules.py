@@ -209,7 +209,25 @@ class Mast2L(unittest.TestCase):
         r = next(r for r in self.top["routes"] if r["dest"] == "Bumper W-1")
         self.assertIsNone(r["jmri"]["next_clear"])
         self.assertEqual(r["jmri"]["next_stop"], {"aspect": "Approach", "head": "Approach"})
-        self.assertEqual({t["name"]: t["clear"] for t in self.top["lcos"]["turnouts"]}, {"Switch 3": "N", "Switch 1": "N"})
+        # Ruling 15: Switch 3, which its rules would check clear Normal, is unchecked by the owner's override
+        self.assertEqual({t["name"]: t["clear"] for t in self.top["lcos"]["turnouts"]}, {"Switch 1": "N"})
+
+    def test_ruling_15_unchecks_switch_3_on_the_top_head(self):
+        self.assertEqual([(u["name"], u["reason"]) for u in self.top["lcos"]["unchecked"]], [("Switch 3", "ruling 15")])
+        w2 = next(r for r in self.top["routes"] if r["dest"] == "Bumper W-2")
+        self.assertFalse(w2["lit"])                              # JMRI keeps Head T red toward W-2 (Diverging Approach)
+        self.assertEqual(w2["lcos_aspect"], {"next_clear": None, "next_stop": "Clear"})
+        self.assertEqual(w2["lcos"], {"next_clear": None, "next_stop": "Approach"})     # Clear lit on the yellow pin
+        self.assertNotIn("BS W-2", {b["sensor"] for b in self.top["lcos"]["blocks"]})
+        self.assertEqual(self.top["compare"], {"cases": 6, "match": 5, "less_restrictive": 1, "more_cautious": 0})
+        self.assertEqual(self.top["differences"], [
+            {"kind": "proceeds_off_route", "text": "LCOS: toward Bumper W-2, with the next signal at Stop, the mast "
+                                                   "shows Approach (yellow over red) where JMRI shows Diverging Approach."},
+            {"kind": "unwatched_block", "text": "LCOS: this head does not watch BS W-2, so it shows yellow toward "
+                                                "Bumper W-2 while BS W-2 is occupied; JMRI shows Stop."}])
+        # Head B keeps W-2 dropped: its Switch 1 check (clear Reverse) holds it red
+        self.assertTrue(self.routes["Bumper W-2"]["dropped"])
+        self.assertEqual(self.routes["Bumper W-2"]["lcos"]["next_stop"], "Stop")
 
     def test_bottom_head_keeps_the_plant_switch_majority(self):
         # JMRI lights it for W-2 (Switch 1 N), 8RA and 8RB (Switch 1 R): it keeps the two that need Switch 1 R
@@ -341,7 +359,7 @@ class Mast2L(unittest.TestCase):
 
     def test_the_top_head_is_red_in_lcos_on_the_bottom_heads_routes(self):
         for r in self.top["routes"]:
-            if r["dest"] != "Bumper W-1":
+            if r["dest"] not in ("Bumper W-1", "Bumper W-2"):     # W-2: yellow under ruling 15
                 self.assertEqual(r["lcos"]["next_stop"], "Stop", r["dest"])
 
     def test_ports_from_the_plan_and_checkbox(self):
@@ -358,6 +376,39 @@ class Mast2L(unittest.TestCase):
                                        "B": {"next_clear": None, "next_stop": "Stop"}})
         self.assertEqual(w1["lcos"]["T"]["next_stop"], "Approach")           # Clear on the yellow pin (ruling 12)
         self.assertEqual(w1["heads"], ["T"])
+
+
+class OwnerOverrides(unittest.TestCase):
+    """UNCHECKED_BY_RULING (lcos_owner_overrides.py): checked up front, never skipped."""
+    MOD = sys.modules["lcos_owner_overrides"]
+
+    def test_the_table_holds_ruling_15(self):
+        self.assertEqual(self.MOD.UNCHECKED_BY_RULING["Mast 2L T"], {"Switch 3": "ruling 15"})
+
+    def test_an_unknown_head_is_an_error(self):
+        with mock.patch.dict(self.MOD.UNCHECKED_BY_RULING, {"Mast 99X T": {"Switch 3": "ruling 99"}}):
+            with self.assertRaisesRegex(self.MOD.OverrideError, "names Mast 99X T, not a signal head"):
+                build()
+
+    def test_a_turnout_the_head_does_not_check_is_an_error(self):
+        with mock.patch.dict(self.MOD.UNCHECKED_BY_RULING, {"Mast 2L B": {"Switch 3": "ruling 99"}}):
+            with self.assertRaisesRegex(self.MOD.OverrideError,
+                                        "Mast 2L B does not check Switch 3, so ruling 99 has nothing to uncheck"):
+                build()
+
+    def test_an_empty_entry_or_reason_is_an_error(self):
+        for bad in ({}, {"Switch 1": ""}):
+            with self.subTest(bad=bad), self.assertRaisesRegex(self.MOD.OverrideError, "needs at least one turnout"):
+                self.MOD.check_heads(["Mast 2L B"], {"Mast 2L B": bad})
+
+    def test_a_head_without_an_entry_is_unchanged(self):
+        self.assertEqual(self.MOD.unchecked("Mast 2L B", ["Switch 1"]), {})
+
+    def test_the_view_reports_it_as_a_build_error(self):
+        with mock.patch.dict(self.MOD.UNCHECKED_BY_RULING, {"Mast 99X T": {"Switch 3": "ruling 99"}}), \
+                mock.patch.object(RULES, "load_inputs", lambda: RULES.Inputs(snapshot(), MASTS, {}, {}, {})):
+            with self.assertRaisesRegex(RULES.LcosRulesError, "cannot build the LCOS sheets: .*Mast 99X T"):
+                RULES.view()
 
 
 class Checks(unittest.TestCase):

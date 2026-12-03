@@ -686,6 +686,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/wiring/lcos_owner_overrides.py"
+label = "lcos_owner_overrides.py"
+kind = "generator"
+status = "live"
+path = "tools/wiring/lcos_owner_overrides.py"
+desc = "Owner rulings that leave a turnout of one LCOS head unchecked (LCOS mast sheets ruling 15), and the differences of a head LCOS lights where JMRI keeps it red."
+links = [
+  { to = "tools/wiring/lcos_head_rules.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/wiring/lcos_head_rules.py"
 label = "lcos_head_rules.py"
 kind = "generator"

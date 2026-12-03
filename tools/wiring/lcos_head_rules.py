@@ -36,8 +36,8 @@ Normal (Reverse when only the Normal side ends at bumpers), Approach when not; i
 kept routes' next signals' blocks, and a route of the mast it does not light gets a check on the first switch where
 it leaves the kept routes, Stop when set toward it (ruling 13); on the clear side of the split, a kept route to a
 bumper gets a check on the first switch where it leaves the kept routes to a mast, Approach toward the bumper
-(ruling 14, lcos_bumper_side.py). For every route
-of the mast the JSON gives this head's lamp in JMRI and in LCOS under each condition, LCOS computed from those
+(ruling 14, lcos_bumper_side.py). A turnout the owner ruled unchecked on one head is in
+lcos_owner_overrides.py (ruling 15). For every route of the mast the JSON gives this head's lamp in JMRI and in LCOS under each condition, LCOS computed from those
 settings and the lamp each LCOS aspect lights (ruling 12, Setup: the signal type and pin mapping from the lamps
 JMRI can show on the head; a head no route lights is pinned red); where they differ, the head lists the difference
 in one sentence. Checkbox numbers follow the old Legend's
@@ -60,6 +60,7 @@ from hartlib import devices, head_lamps, level_masts, paths, tables, tables_sml,
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sml_snapshot  # noqa: E402
 from lcos_bumper_side import BumperSideError, in_path_order as _in_path_order, leaves, os_at as _os_at  # noqa: E402
+import lcos_owner_overrides as overrides  # noqa: E402
 # APPEARANCE: the lamps each head shows per mast aspect, from JMRI's xml/signals/basic/appearance-<type>.xml (and
 # aspects.xml) for every type masts.csv uses: one-searchlight, one-low, two-searchlight, two-low.
 from build_lcos_node_pages import (APPEARANCE, BLOCK_RE, TURNOUT_RE, TWO_HEAD, Head, PageError,  # noqa: E402
@@ -75,7 +76,7 @@ OUT_REL = OUT.relative_to(PORTAL).as_posix()          # its path in the site (si
 LEVEL_NAME = {1: "Staging", 2: "Main", 3: "Upper"}
 NODE_RE = re.compile(r"^C(\d+)$")
 RANK = {"Clear": 0, "Approach": 1, "Stop": 2}
-CONDITION = {"next_clear": "the next signal clear", "next_stop": "the next signal at Stop"}
+CONDITION = overrides.CONDITION
 RULE_SOURCE = "rule (old Legend), vendor mapping not documented"
 # Staging heads exempt from having a node, while a head is restored before its board plan places it (Masts 2R and 6R
 # were, until C4's board plan in docs/wiring/README.md placed them on OU3 and OU5). Empty: every staging head has a node.
@@ -503,6 +504,8 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     side, side_diffs = bumper_side_checks(kept, turnouts + extra, split)
     turnouts += extra + side
     skipped = [k for k in skipped if k.name not in {c.name for c in extra + side}]
+    off = overrides.unchecked(f"{mast['mast']} {head.role}", [c.name for c in turnouts])    # owner rulings (15)
+    turnouts, skipped = [c for c in turnouts if c.name not in off], skipped + [Skip(n, r) for n, r in off.items()]
     diffs += extra_diffs + side_diffs
 
     def diff(kind: str, text: str) -> None:
@@ -559,11 +562,10 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
                 kind = "dropped_route"
             elif r.dest_stop and r in kept:
                 kind = "bumper" if r.dest.startswith("Bumper") else "dest_no_logic"
-            elif r not in lit:
-                kind = "proceeds_off_route"
-            else:
-                kind = "aspect"
-            diff(kind, f"LCOS: this head toward {r.dest}: {said}.")
+            else:       # a route JMRI keeps this head red for: build() lists it for the whole mast (overrides)
+                kind = "aspect" if r in lit else ""
+            if kind:
+                diff(kind, f"LCOS: this head toward {r.dest}: {said}.")
         if r.twin_aspect and r.twin_aspect not in (r.next_clear, r.next_stop):
             diff("twin_aspect", f"Toward {r.dest}: the twin showed {r.twin_aspect}, not {r.next_clear} or "
                                 f"{r.next_stop} as the basic rule gives.")
@@ -656,6 +658,7 @@ def build(inp: Inputs) -> dict[str, Any]:
     by_source: dict[str, list[sml_snapshot.Pair]] = {}
     for p in snap_pairs:
         by_source.setdefault(p.source, []).append(p)
+    overrides.check_heads(f"{m['mast']} {h.role}" for m in inp.masts for h in heads_of(m))
     masts_out, heads_out = [], []
     picker: dict[tuple[int, str], list[str]] = {}
     for mast in inp.masts:
@@ -670,6 +673,7 @@ def build(inp: Inputs) -> dict[str, Any]:
             raise LcosRulesError(str(exc)) from exc
         routes = mast_routes(mast, by_source)
         entries = [head_entry(mast, h, routes, inp) for h in heads]
+        overrides.off_route_differences(mtype, entries)
         heads_out += entries
         node = next((e["node"] for e in entries if e["node"]), None)
         level = int(mast["level"])
