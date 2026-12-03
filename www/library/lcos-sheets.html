@@ -34,6 +34,11 @@
     .lcs-title span { color: var(--muted); }
     .lcs-top { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 1.2rem; align-items: start; }
     .lcs-top .lcs-form { margin-top: 0; }
+    .lcs-form { scroll-margin-top: 90px; }
+    .lcs-mast g.lamp { cursor: pointer; }
+    .lcs-mast g.lamp:hover circle:first-child, .lcs-mast g.lamp:focus-visible circle:first-child { stroke: var(--accent); stroke-width: 3; }
+    .lcs-mast g.lamp:focus { outline: none; }
+    .lcs-form.flash { outline: 2px solid var(--accent); outline-offset: 2px; transition: outline-color 0.6s; }
     @media (max-width: 640px) { .lcs-top { grid-template-columns: 1fr; } }
     .lcs-head { display: grid; grid-template-columns: 150px repeat(3, minmax(0, 1fr)); gap: 1.2rem; align-items: start; }
     .lcs-mast { background: var(--soft); border-radius: 8px; padding: 10px 6px; text-align: center; color: var(--ink-soft); }
@@ -211,7 +216,7 @@
           var all = idx < 0, me = all || i === idx;
           var L = Array.isArray(lit) ? lit[i] : lit;
           var c = me && L ? LAMP[L] : "var(--lamp-off)";
-          out += '<g opacity="' + (me ? 1 : 0.35) + '"><circle cx="60" cy="' + (y + 28) + '" r="30" fill="#111214"/>';
+          out += '<g class="lamp" data-head="' + esc(m.heads[i] || "") + '" role="button" tabindex="0" opacity="' + (me ? 1 : 0.35) + '"><title>' + esc((two ? (i ? "Bottom" : "Top") + " head" : "The head") + ": go to its LCOS form") + '</title><circle cx="60" cy="' + (y + 28) + '" r="30" fill="#111214"/>';
           if (me && !all && two) out += '<circle cx="60" cy="' + (y + 28) + '" r="34" fill="none" stroke="var(--accent)" stroke-width="3"/>';
           out += '<circle cx="60" cy="' + (y + 28) + '" r="12" fill="' + c + '"/>';
           if (me && L) out += '<circle cx="56" cy="' + (y + 24) + '" r="3.5" fill="#fff" opacity=".55"/>';
@@ -694,7 +699,7 @@
           return '<tr title="' + esc(t.reason || "") + '"><td class="slot">' + (n === null ? "?" : n) + "</td><td>" + pill(al, al.toUpperCase()) + "</td><td>" + pill(t.otherwise, String(t.otherwise).toUpperCase()) +
             (t.motion_only ? " " + tag("motion only") : "") + '</td><td class="nm"><b>' + esc(t.name) + "</b> " + esc(wiring(t.wiring)) + (rem ? "" : " \u00b7 local") + '<br><small>' + esc(shortWhy(t.reason)) + "</small></td></tr>";
         }).join("");
-        return '<details class="lcs-form" open><summary>LCOS form \u00b7 ' + esc(head) + "<small>" + esc(s.type) + (p && p.from !== "wired" ? " \u00b7 plan" : "") + "</small></summary>" +
+        return '<details class="lcs-form" data-head="' + esc(h.id) + '" open><summary>LCOS form \u00b7 ' + esc(head) + "<small>" + esc(s.type) + (p && p.from !== "wired" ? " \u00b7 plan" : "") + "</small></summary>" +
           '<div class="fbody"><div>' +
           "<h5>Signal type and ports</h5><table>" + ports + "</table>" +
           (p ? '<p class="lcs-foot">MQTT <span class="mono">IH' + esc(p.packed) + "</span> \u00b7 wire: " + esc(s.wire.join(", ")) + (s.pinned_red ? " \u00b7 pinned red" : "") + "</p>" : '<p class="lcs-foot">No wiring plan for this head yet. Its ports are assigned when the node page is built.</p>') +
@@ -803,6 +808,25 @@
           th.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
         });
       }
+
+      // A lamp on the mast drawing goes to its head's LCOS form: on this view if shown, else the head's own tab.
+      function goHead(id) {
+        if (!id) return;
+        var sel = '.lcs-form[data-head="' + id.replace(/"/g, '\\"') + '"]';
+        var f = document.querySelector(sel);
+        if (!f) { st.view = id; render(); f = document.querySelector(sel); }
+        if (!f) return;
+        f.open = true;
+        f.scrollIntoView({ behavior: "smooth", block: "start" });
+        f.classList.add("flash"); setTimeout(function () { f.classList.remove("flash"); }, 1200);
+      }
+      document.getElementById("lcs-body").addEventListener("click", function (e) {
+        var g = e.target.closest("#lcs-pic [data-head]"); if (g) goHead(g.getAttribute("data-head"));
+      });
+      document.getElementById("lcs-body").addEventListener("keydown", function (e) {
+        var g = e.target.closest && e.target.closest("#lcs-pic [data-head]");
+        if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goHead(g.getAttribute("data-head")); }
+      });
 
       document.getElementById("lcs-nodes").addEventListener("click", function (e) {
         var b = e.target.closest("[data-node]"); if (!b) return;
