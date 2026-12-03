@@ -38,8 +38,9 @@ import os
 import re
 import sys
 import tomllib
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Literal, NamedTuple, get_args
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
@@ -87,7 +88,7 @@ class BudgetError(Exception):
 class Baseline(NamedTuple):
     start: dt.date
     counts: dict[str, int]
-    raised: dict[str, int] = {}    # a kind the owner let grow: its count may rise to this without one going out
+    raised: Mapping[str, int] = MappingProxyType({})   # a kind the owner let grow: its count may rise to this without one going out
 
 
 class Cap(NamedTuple):
@@ -152,7 +153,7 @@ def parse_baseline(data: object, where: str) -> Baseline:
 def baseline_text(baseline: Baseline) -> str:
     data: dict[str, object] = {"start": baseline.start.isoformat(), "counts": baseline.counts}
     if baseline.raised:
-        data["raised"] = baseline.raised
+        data["raised"] = dict(baseline.raised)
     return json.dumps(data, indent=1) + "\n"
 
 
@@ -305,7 +306,7 @@ def base_kinds(root: Path, base: str) -> dict[str, set[str]] | None:
 
 
 def one_in_one_out(now: dict[str, set[str]], before: dict[str, set[str]], base: str,
-                   raised: dict[str, int] | None = None) -> list[str]:
+                   raised: Mapping[str, int] | None = None) -> list[str]:
     """A FAIL line for each kind with more members than at the base and than its raised count, naming the new ones."""
     out = []
     for kind in KINDS:
