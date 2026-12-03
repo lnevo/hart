@@ -333,8 +333,8 @@
             // bumper, S-R toward 8LA) is clear in both cases, as the aspect above assumes.
             var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach, nextB = sensors(r.approach_blocks || []);
             h.lcos.blocks.forEach(function (x) {
-              if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";
-              else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = cd[0] === "next_stop" && nextB.indexOf(x.sensor) >= 0 ? "X" : "-";
+              // LCOS blocks only set Stop or Approach: a route column marks just the block that gives its aspect.
+              if (stops.indexOf(x.sensor) < 0 && apps.indexOf(x.sensor) >= 0 && cd[0] === "next_stop" && nextB.indexOf(x.sensor) >= 0) b[x.sensor] = "X";
             });
             var said = (r.lcos_aspect || {})[cd[0]] || a;
             cols.push({ asp: said === a ? a : said + " (" + COLOR_OF[a] + ")", rank: said, lamps: [a], route: "to " + r.dest, t: t, b: b });
@@ -403,8 +403,7 @@
             if (!r.kept) return;
             var stops = r.lcos_blocks.stop, apps = r.lcos_blocks.approach, nextB = sensors(r.approach_blocks || []);
             h.lcos.blocks.forEach(function (x) {
-              if (stops.indexOf(x.sensor) >= 0) b[x.sensor] = "-";
-              else if (apps.indexOf(x.sensor) >= 0) b[x.sensor] = key === "next_stop" && nextB.indexOf(x.sensor) >= 0 ? "X" : "-";
+              if (stops.indexOf(x.sensor) < 0 && apps.indexOf(x.sensor) >= 0 && key === "next_stop" && nextB.indexOf(x.sensor) >= 0) b[x.sensor] = "X";
             });
           });
           // A checked turnout the route does not name stays in the clear position of the head that checks it.
@@ -759,7 +758,7 @@
           '<div class="lcs-top"><div class="lcs-mast"><div id="lcs-pic">' + mastSVG(m, all ? "All" : h.id, pic) + "</div><p>" + esc(caption(m)) + "</p></div>" +
           "<div>" + (all ? hs : [h]).map(formHtml).join("") + "</div></div>" +
           treesHtml(all ? hs : [h], all ? m : null) +
-          '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together, as the mast looks. Each column is the same route as JMRI's beside it." : "This head on its own, as set above.") + "</p>" + matrix("mL", lc) + (all ? pinNote(hs) : "") + "</div>" +
+          '<div class="lcs-mx"><div><h3>LCOS Signal Manager</h3><p class="note">' + (all ? "Both heads together, as the mast looks. Each column is the same route as JMRI's beside it. A block can only set Stop or Approach: a column marks the block that gives its aspect, and Clear is what is left when no checked block is occupied." : "This head on its own, as set above. A block can only set Stop or Approach: a column marks the block that gives its aspect, and Clear is what is left when no checked block is occupied.") + "</p>" + matrix("mL", lc) + (all ? pinNote(hs) : "") + "</div>" +
           '<div><h3>JMRI signal mast logic</h3><p class="note">The lamp JMRI gives ' + (all ? "the mast" : "this head") + ", per route, with the next signal clear or at Stop.</p>" + matrix("mJ", jm) + "</div></div>" +
           '<div class="lcs-diff"><b>Where they disagree</b>' + cmpHtml(all ? hs : [h]) + (diff.length ? "<ul>" + diff.map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") + "</ul>" : "<p>No difference found.</p>") + "</div>";
       }
