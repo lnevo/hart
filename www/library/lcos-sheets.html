@@ -53,27 +53,19 @@
     .lcs-form > summary { cursor: pointer; padding: 0.55rem 0.8rem; font-weight: 700; }
     .lcs-form > summary small { font-weight: 400; color: var(--muted); margin-left: 0.4rem; }
     .lcs-form .fbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; padding: 0 0.8rem 0.8rem; }
-    .lcs-form td:not(.nm), .lcs-form th:not(:last-child) { width: 1%; padding-right: 1.4rem; text-align: left !important; }
-    .lcs-form td.nm, .lcs-form th:last-child { text-align: left !important; }
-    .lcs-form h5 { margin: 0.7rem 0 0.25rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-    .lcs-form table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
-    .lcs-form td, .lcs-form th { padding: 2px 6px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; white-space: nowrap; }
-    .lcs-form th { font-weight: 600; color: var(--muted); font-size: 0.78rem; }
-    .lcs-form td.slot { font-family: var(--mono, monospace); width: 2.2em; text-align: right; color: var(--muted); }
-    .lcs-form td.nm { white-space: normal; color: var(--muted); font-size: 0.8rem; }
-    .lcs-form td.nm b { color: var(--ink, inherit); font-weight: 600; }
-    .lcs-form tr.off td { opacity: 0.38; }
-    .lcs-form tr.off td.nm { opacity: 0.6; }
-    .lcs-form .tick { font-size: 1.05rem; line-height: 1; }
-    .lcs-form .tick.on { color: var(--accent-text, inherit); }
-    .lcs-form .amap td.a { font-weight: 700; font-size: 0.78rem; width: 6.5em; }
-    .lcs-form .amap tr.Stop td.a { background: color-mix(in srgb, var(--lamp-r) 18%, transparent); color: var(--lamp-r); }
-    .lcs-form .amap tr.Approach td.a { background: color-mix(in srgb, var(--lamp-y) 25%, transparent); color: var(--accent-text); }
-    .lcs-form .amap tr.Clear td.a { background: color-mix(in srgb, var(--lamp-g) 22%, transparent); color: var(--lamp-g); }
+    .lcs-form h5 { margin: 0.9rem 0 0.3rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .lcs-form table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 0.88rem; }
+    .lcs-form col.k { width: 4.2rem; } .lcs-form col.a, .lcs-form col.b { width: 8.5rem; } .lcs-form col.w { width: 12rem; }
+    .lcs-form th { font-weight: 600; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; padding: 0 8px 4px; border-bottom: 1px solid var(--rule); }
+    .lcs-form td { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+    .lcs-form tr:last-child td { border-bottom: 0; }
+    .lcs .lcs-form th, .lcs .lcs-form td { text-align: left !important; }
+    .lcs-form td.k { font-family: var(--mono, monospace); font-weight: 600; }
+    .lcs-form td.nm b { font-weight: 600; }
+    .lcs-form td.nm small { display: block; color: var(--muted); font-size: 0.76rem; margin-top: 1px; }
+    .lcs-form td.w { font-family: var(--mono, monospace); font-size: 0.78rem; color: var(--muted); }
+    .lcs-form .lcs-foot { margin: 0.35rem 0 0; }
     .lcs-set.Clear, .lcs-set.Main, .lcs-set.Divergent { background: color-mix(in srgb, var(--lamp-g) 22%, transparent); color: var(--lamp-g); }
-    .lcs-set.na { background: transparent; color: var(--muted); border: 1px solid var(--rule); font-weight: 600; }
-    .lcs-set.opt { background: transparent; border: 1px dashed currentColor; }
-    .lcs-set.clash { background: transparent; color: var(--lamp-r); border: 1px solid var(--lamp-r); }
     .lcs-tag { font-size: 0.75rem; font-weight: 600; color: var(--muted); border: 1px solid var(--rule); border-radius: 99px; padding: 0 0.4rem; margin-left: 0.25rem; white-space: nowrap; }
     .lcs-list { list-style: none; margin: 0; padding: 0; font-size: 0.95rem; }
     .lcs-list li { display: grid; grid-template-columns: minmax(8.5em, 1fr) minmax(0, auto); gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
@@ -669,46 +661,49 @@
       // The LCOS form panel: one head as the vendor's Signal Manager form lays it out (MAIN = Normal / N,
       // DIVERGENT = Reverse / R, owner 2026-12-03), every slot 0-15 shown so the owner can copy it row by row.
       function slotOf(cb) { var m = /^(?:Local|Remote)\s+(\d+)/.exec(cb || ""); return m ? +m[1] : null; }
-      function remoteNode(cb) { var m = /\(Node (\d+)\)/.exec(cb || ""); return m ? "Node " + m[1] : ""; }
-      function tick(on) { return '<span class="tick' + (on ? " on" : "") + '">' + (on ? "\u2611" : "\u2610") + "</span>"; }
       function pill(cls, text) { return '<span class="lcs-set ' + cls + '">' + esc(text) + "</span>"; }
       // A turnout's reason without the "mockup: standard (owner date)" lead-in.
       function shortWhy(r) { return String(r || "").replace(/^mockup:\s*(standard|exception to rule \d+)\s*\([^)]*\)[,:]?\s*/i, function (m, k) { return /exception/i.test(k) ? "exception: " : ""; }); }
       function formHtml(h) {
         var p = h.ports, s = h.signal;
         var head = "Head " + h.role + (p ? ": Signal " + p.signal + " \u00b7 UID " + p.uid : ": no signal number yet");
+        // One grid for the three tables: key, two pill columns, name, where.
+        var COLS = '<colgroup><col class="k"><col class="a"><col class="b"><col><col class="w"></colgroup>';
+        function table(heads, rows) {
+          return "<table>" + COLS + "<tr>" + heads.map(function (x) { return "<th>" + esc(x) + "</th>"; }).join("") + "</tr>" + rows + "</table>";
+        }
+        function row(k, a, b, nm, why, w) {
+          return '<tr><td class="k">' + k + "</td><td>" + a + "</td><td>" + b + '</td><td class="nm"><b>' + esc(nm) + "</b>" + (why ? "<small>" + esc(why) + "</small>" : "") + '</td><td class="w">' + esc(w) + "</td></tr>";
+        }
+        function slotTxt(cb) { var n = slotOf(cb); return n === null ? "?" : String(n); }
         // signal type and ports, with the aspect each port lights (the form's aspect to port map)
         var ports = ["A", "B", "C"].map(function (k) {
           var used = ["Stop", "Approach", "Clear"].filter(function (a) { return s.map[a] && s.map[a].port === k; });
           if (!used.length) return "";
           var pp = p && p[k];
-          return '<tr><td>Port ' + k + '</td><td class="mono">' + (pp ? "Port " + esc(pp.port) : "\u2014") + "</td><td>" +
-            used.map(function (a) { return pill(a, a.toUpperCase()); }).join(" ") + '</td><td class="nm">' + (pp ? esc(pp.pin) : "") + "</td></tr>";
+          return row(k, '<span class="mono">' + (pp ? "Port " + esc(pp.port) : "\u2014") + "</span>", used.map(function (a) { return pill(a, a.toUpperCase()); }).join(" "),
+            s.map[used[0]].lamp + " lamp", "", pp ? pp.pin : "");
         }).join("");
-        // in slot order, top to bottom as on the form
-        var blocks = h.lcos.blocks.filter(function (b) { return !b.optional; }).sort(function (x, y) { return (slotOf(x.checkbox) === null ? 99 : slotOf(x.checkbox)) - (slotOf(y.checkbox) === null ? 99 : slotOf(y.checkbox)); });
-        var opt = h.lcos.blocks.filter(function (b) { return b.optional; });
-        function bRows(list) { return list.map(function (b) {
-          var n = slotOf(b.checkbox), rem = /^Remote/.test(b.checkbox || "");
-          return '<tr><td class="slot">' + (n === null ? "?" : n) + "</td><td>" + pill(b.set, b.set.toUpperCase()) +
-            '</td><td class="nm"><b>' + esc(b.sensor) + "</b> " + esc(wiring(b.detector)) + (rem ? "" : " \u00b7 local") + "</td></tr>"; }).join(""); }
-        var unch = h.lcos.unchecked || [];
-        var turns = h.lcos.turnouts.slice().sort(function (x, y) { return (slotOf(x.checkbox) || 99) - (slotOf(y.checkbox) || 99); });
+        var bySlot = function (x, y) { var a = slotOf(x.checkbox), b = slotOf(y.checkbox); return (a === null ? 99 : a) - (b === null ? 99 : b); };
+        var turns = h.lcos.turnouts.slice().sort(bySlot);
         var tRows = turns.map(function (t) {
-          var n = slotOf(t.checkbox), al = t.clear === "R" ? "Divergent" : "Main", rem = /^Remote/.test(t.checkbox || "");
-          return '<tr title="' + esc(t.reason || "") + '"><td class="slot">' + (n === null ? "?" : n) + "</td><td>" + pill(al, al.toUpperCase()) + "</td><td>" + pill(t.otherwise, String(t.otherwise).toUpperCase()) +
-            (t.motion_only ? " " + tag("motion only") : "") + '</td><td class="nm"><b>' + esc(t.name) + "</b> " + esc(wiring(t.wiring)) + (rem ? "" : " \u00b7 local") + '<br><small>' + esc(shortWhy(t.reason)) + "</small></td></tr>";
+          var al = t.clear === "R" ? "Divergent" : "Main";
+          return row(slotTxt(t.checkbox), pill(al, al.toUpperCase()), pill(t.otherwise, String(t.otherwise).toUpperCase()) + (t.motion_only ? " " + tag("motion only") : ""),
+            t.name, shortWhy(t.reason), wiring(t.wiring));
         }).join("");
+        var blocks = h.lcos.blocks.filter(function (b) { return !b.optional; }).sort(bySlot);
+        var opt = h.lcos.blocks.filter(function (b) { return b.optional; }).sort(bySlot);
+        var bRows = blocks.map(function (b) { return row(slotTxt(b.checkbox), pill(b.set, b.set.toUpperCase()), "", b.sensor, "", wiring(b.detector)); }).join("");
+        var unch = h.lcos.unchecked || [];
         return '<details class="lcs-form" data-head="' + esc(h.id) + '" open><summary>LCOS form \u00b7 ' + esc(head) + "<small>" + esc(s.type) + (p && p.from !== "wired" ? " \u00b7 plan" : "") + "</small></summary>" +
           '<div class="fbody"><div>' +
-          "<h5>Signal type and ports</h5><table>" + ports + "</table>" +
+          "<h5>Signal type and ports</h5>" + table(["Port", "LCOS port", "Aspect", "Lamp", "Pin"], ports) +
           (p ? '<p class="lcs-foot">MQTT <span class="mono">IH' + esc(p.packed) + "</span> \u00b7 wire: " + esc(s.wire.join(", ")) + (s.pinned_red ? " \u00b7 pinned red" : "") + "</p>" : '<p class="lcs-foot">No wiring plan for this head yet. Its ports are assigned when the node page is built.</p>') +
           (s.free_pins.length ? '<p class="lcs-foot">free pins: <span class="mono">' + esc(s.free_pins.join(", ")) + "</span></p>" : "") +
-          "</div><div>" +
-          "<h5>Turnouts to tick</h5>" + (turns.length ? '<table><tr><th>#</th><th>CLEAR if aligned</th><th>or set aspect</th><th>Turnout</th></tr>' + tRows + "</table>" : '<p class="lcs-foot">None.</p>') +
+          "<h5>Turnouts to tick</h5>" + (turns.length ? table(["#", "Clear if aligned", "Or set aspect", "Turnout", "Address"], tRows) : '<p class="lcs-foot">None.</p>') +
           (unch.length ? '<p class="lcs-foot">Not checked: ' + unch.map(function (t) { return esc(t.name) + " (" + esc(shortWhy(t.reason)) + ")"; }).join(", ") + "</p>" : "") +
-          "<h5>Blocks to tick</h5>" + (blocks.length ? '<table><tr><th>#</th><th>Aspect</th><th>Block</th></tr>' + bRows(blocks) + "</table>" : '<p class="lcs-foot">None.</p>') +
-          (opt.length ? '<p class="lcs-foot">Optional, not entered yet: ' + opt.map(function (b) { return esc(b.sensor) + " (" + (slotOf(b.checkbox) === null ? "?" : slotOf(b.checkbox)) + ", " + esc(b.set) + ")"; }).join(", ") + "</p>" : "") +
+          "<h5>Blocks to tick</h5>" + (blocks.length ? table(["#", "Aspect", "", "Block", "Detector"], bRows) : '<p class="lcs-foot">None.</p>') +
+          (opt.length ? '<p class="lcs-foot">Optional, not entered yet: ' + opt.map(function (b) { return esc(b.sensor) + " (" + slotTxt(b.checkbox) + ", " + esc(b.set) + ")"; }).join(", ") + "</p>" : "") +
           '<p class="lcs-foot"># is the form\'s slot: 0 to 7 local, 8 to 15 remote. MAIN = Normal (N), DIVERGENT = Reverse (R). Every other box stays clear.</p>' +
           "</div></div></details>";
       }
