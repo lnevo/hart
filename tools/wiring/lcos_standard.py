@@ -374,8 +374,6 @@ def loop_halves(rows: Iterable[devices.MasterRow]) -> dict[str, str]:
 
 
 def mast_nodes(mast: Mapping[str, str], inp: lcos_head_rules.Inputs) -> dict[str, str | None]:
-    """Head role -> node: the head's own (lcos_head_rules' ports), else the device master's placement of the head,
-    else the node of the mast's other head; a mast's heads count on the mast's node."""
     heads = heads_of(dict(mast))
     out: dict[str, str | None] = {h.role: lcos_head_rules.head_ports((mast["mast"], h.role), h.name, inp)[0]
                                   for h in heads}

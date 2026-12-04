@@ -203,8 +203,7 @@ def _wants(heads: Sequence[HeadStandard], detectors: Mapping[str, tuple[int, int
 def node_slots(heads: Sequence[HeadStandard], detectors: Mapping[str, tuple[int, int]],
                turnouts: Mapping[str, tuple[int, int]], approved: frozenset[str] = frozenset()) -> dict[str, NodeSlots]:
     """Each node's remote slots for `heads` (those with no node are skipped). `detectors`: sensor user name ->
-    (node, block); `turnouts`: Switch N -> (node, turnout), as lcos_head_rules.Inputs gives them; `approved`: head
-    ids whose A-next blocks are kept first and never dropped."""
+    (node, block); `turnouts`: Switch N -> (node, turnout); `approved`: head ids kept first."""
     wants = _wants(heads, detectors, turnouts)
     return {n: NodeSlots(n, fill(bs.values(), approved=approved), fill(ts.values(), approved=approved),
                          tuple(sorted(un.values(), key=Want.key)))
@@ -218,7 +217,6 @@ class Zone:
 
 
 def zones(nodes: Iterable[railroad_facts.LcosNode]) -> dict[str, tuple[Zone, bool]]:
-    """C<n> -> (its zone, whether it can carry heads): staging and main and upper are separate pools."""
     return {f"C{n.node}": (Zone("staging" if n.level == 1 else "main and upper", n.area),
                            not NOT_SIGNAL_NODE.match(n.source)) for n in nodes}
 
@@ -236,8 +234,6 @@ def _fits(c: NodeCount) -> bool:
 def propose_moves(heads: Sequence[HeadStandard], detectors: Mapping[str, tuple[int, int]],
                   turnouts: Mapping[str, tuple[int, int]], approved: frozenset[str],
                   zone_of: Mapping[str, tuple[Zone, bool]]) -> dict[str, tuple[Move, ...]]:
-    """Over node -> whole-mast moves within its zone: fewest nodes left over 8 required remote blocks or turnouts,
-    then fewest moves, then lowest fullest node; none applied."""
     place: dict[str, str] = {}
     need: dict[str, tuple[dict[str, str], dict[str, str]]] = {}
     stay = {h.mast for h in heads if h.id in approved}

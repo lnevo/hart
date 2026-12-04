@@ -263,8 +263,6 @@ def _head(mast: str, role: str, node: str, blocks: list[tuple[str, str]], start:
 
 
 class OverflowRuleTest(unittest.TestCase):
-    """The advisor's overflow rule on synthetic nodes: drop O, then A-next; an approved head's A-next or S plus A-own
-    past 8 is an error; selection and numbering are separate steps."""
 
     def nodes(self, heads, approved=frozenset()):
         det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
@@ -354,8 +352,6 @@ class OverflowRuleTest(unittest.TestCase):
 
 
 class AdvisorNodeCasesTest(unittest.TestCase):
-    """The repo's heads give the advisor's node table: required counts, move proposals (none applied), drops, caps
-    and errors."""
 
     nodes: dict
 
