@@ -206,9 +206,8 @@ def _packed_addresses(r: StagingDevice) -> list[str]:
 def _lcos_nodes(rr: Railroad) -> list[str]:
     """Every area a main or upper switch is in has a main or upper LCOS node to put it on; every staging node (the node
     of a staging turnout's, sensor's, head's or mast head's packed address in its system_name, the device master) is a
-    staging row of the node file and is the row's own node column; no main or upper row is a staging node; and every
-    node is a valid radio route whose parent is listed (railroad_facts.lcos_route_problems)."""
-    pool = {n.area for n in rr.lcos_nodes if n.level != 1}     # a zone is an area, on any level (ruling 19); staging's are as built
+    staging row of the node file and is the row's own node column; and no main or upper row is a staging node."""
+    pool = {n.area for n in rr.lcos_nodes if n.level != 1}
     bad = [f"no main or upper node in {rr.sources.lcos_nodes.name} for {area} (switches "
            f"{', '.join(sorted((s for s, sw in rr.main_upper_switches.items() if sw.area == area), key=natural))})"
            for area in sorted({sw.area for sw in rr.main_upper_switches.values()} - pool)]
@@ -347,10 +346,10 @@ def _device_map(rr: Railroad) -> list[str]:
                        f"say level {sw.level} {sw.cp or 'local'}")
     nodes = {n.node: n for n in rr.lcos_nodes if n.level != 1}     # staging's nodes are as built: none is the map's
     # a helix block runs from staging up to main or upper: its detector may be on either main or upper level's node
-    # (both helix tracks on helix node 41)
+    # (both helix tracks on helix node 31)
     helix = {b for h in rr.helix_tracks.values() for b in (h.block, level_devices.occupancy_user(h.block))}
-    # a main or upper device may be on the other level's node of its zone: a zone is an area, on any level (ruling 19
-    # as amended 2026-12-04, wiki/projects/lcos-standard-build.md); its zone is its control point's area
+    # a main or upper mast, head or detector may be on the other level's node of its zone (the owner's zone rule in
+    # docs/wiring/README.md: "a head may go on any node of its zone"); its zone is its control point's area
     zone = {sw.cp: sw.area for sw in mu.values() if sw.cp}
 
     def elsewhere(r: DeviceRow) -> bool:

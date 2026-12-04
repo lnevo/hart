@@ -171,7 +171,6 @@ class TheNodes(unittest.TestCase):
             self.homes({"mast:block:9B-11C#1:east": MastNode(3, 23, False, "full")})
 
     def test_a_zone_is_an_area_on_any_level(self):
-        """Ruling 19 as amended 2026-12-04: the upper North node is in a main North mast's zone, after the main ones."""
         self.homes({"mast:11:C:west": MastNode(3, 22, False, "full")})
         nodes = bdm.Nodes([railroad.LcosNode(2, 3, "North", 22), railroad.LcosNode(3, 2, "North", 42),
                            railroad.LcosNode(4, 2, "North", 32), railroad.LcosNode(5, 2, "West", 33)])

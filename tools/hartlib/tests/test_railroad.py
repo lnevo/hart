@@ -577,10 +577,9 @@ class Invariants(Copy):
         self.assertTrue(any(p.startswith("staging node 12 (") and "is not in lcos_nodes.csv" in p for p in got), got)
 
     def test_a_node_is_a_radio_route(self) -> None:
-        """An address is an octal route from the master: digits 1 to 5, at most 4 of them, its parent listed."""
-        self.edit("lcos_nodes", "2,North,32,", "2,North,36,")       # 6 is no child number
-        self.edit("lcos_nodes", "2,West,43,", "2,West,12345,")     # 5 hops
-        self.append("lcos_nodes", "3,West,152,orphan")              # its parent 52 is not listed
+        self.edit("lcos_nodes", "2,North,32,", "2,North,36,")
+        self.edit("lcos_nodes", "2,West,43,", "2,West,12345,")
+        self.append("lcos_nodes", "3,West,152,orphan")
         got = self.problems("lcos-nodes")
         self.assertTrue(any("node 36 is not an LCOS route" in p for p in got), got)
         self.assertTrue(any("node 12345 is not an LCOS route" in p for p in got), got)
@@ -590,7 +589,6 @@ class Invariants(Copy):
         self.assertEqual(R.lcos_parent(153), 53)
 
     def test_a_child_away_from_its_parents_area_is_a_warning(self) -> None:
-        """A child in another area than its parent's is a warning for review, never a lcos-nodes problem."""
         nodes = R.Railroad(self.src, upto="inputs").lcos_nodes
         self.assertEqual(R.lcos_area_warnings(nodes), [])
         self.edit("lcos_nodes", "3,North,22,", "3,West,22,")

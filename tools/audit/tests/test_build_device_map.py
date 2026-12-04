@@ -559,7 +559,6 @@ class NoBoardRoomOnly(unittest.TestCase):
         self.assertEqual(place((1,)), [((1, 8),)])
 
     def test_a_head_takes_a_board_in_use_in_its_zone_on_either_level_before_a_new_one(self):
-        # ruling 19 as amended 2026-12-04: a zone is an area on any level, the head's own level first
         nodes = BD.Nodes([R.LcosNode(0, 2, "North", 42), R.LcosNode(0, 3, "North", 22), R.LcosNode(0, 2, "West", 33)])
         nodes.used[22]["block"] = 1                             # node 22's first 5V board is in use (calibration)
         nodes.used[42]["block"] = 1
@@ -568,7 +567,7 @@ class NoBoardRoomOnly(unittest.TestCase):
         self.assertEqual(nodes.zone(2, "North"), [42, 22])
         node, (head,) = nodes.place_mast(2, "North", (3,), prefer=[42])
         self.assertEqual((node, head.ports), (22, ((1, 1), (1, 2), (1, 3))))
-        nodes.boards[22][1].update(range(1, 9))                 # node 22's is full too: a new board on 42, never West
+        nodes.boards[22][1].update(range(1, 9))
         node, (head,) = nodes.place_mast(2, "North", (3,), prefer=[42])
         self.assertEqual((node, head.ports), (42, ((2, 1), (2, 2), (2, 3))))
 

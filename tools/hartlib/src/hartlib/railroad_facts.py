@@ -946,21 +946,16 @@ def read_lcos_nodes(path: Path) -> list[LcosNode]:
     return out
 
 
-LCOS_MASTER = 0          # the main radio node, 00: every route starts there
-LCOS_ROUTE_DIGITS = 4    # at most 4 hops below the master (05555)
+LCOS_MASTER = 0
+LCOS_ROUTE_DIGITS = 4
 
 
 def lcos_parent(node: int) -> int:
-    """The node an LCOS address hangs from. An address is an octal radio route read from the right (the Beagle Bay
-    docs, step-4-node-addresses): the last digit is the level-1 hub, each digit before it a child 1 to 5 of the node
-    the rest names. So 43 is child 4 of hub 3; a hub's parent is the master."""
     digits = str(node)
     return int(digits[1:]) if len(digits) > 1 else LCOS_MASTER
 
 
 def lcos_route_problems(nodes: list[LcosNode], name: str = "lcos_nodes.csv") -> list[str]:
-    """Every node but the master is a valid route: up to 4 digits, each 1 to 5 (so 5 children at most a node), and
-    its parent is listed too. The digits say nothing of the node's area."""
     listed = {n.node for n in nodes}
     bad = []
     for n in nodes:
@@ -977,8 +972,6 @@ def lcos_route_problems(nodes: list[LcosNode], name: str = "lcos_nodes.csv") -> 
 
 
 def lcos_area_warnings(nodes: list[LcosNode], name: str = "lcos_nodes.csv") -> list[str]:
-    """A child node should sit near its parent, so one in another area than its parent's is worth a look; the owner
-    allows it, so it is a warning, never a failure. Hubs hang from the master and are spread through the areas."""
     by_node = {n.node: n for n in nodes}
     out = []
     for n in nodes:

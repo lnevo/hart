@@ -71,7 +71,7 @@ class Nodes:
 
     def __init__(self, rows: Iterable[railroad.LcosNode]) -> None:
         self.pool: defaultdict[tuple[int, str], list[int]] = defaultdict(list)    # (level, area) -> its nodes
-        self.area: dict[int, str] = {}                                           # node -> its area, its zone
+        self.area: dict[int, str] = {}
         for r in rows:
             if r.level != STAGING_LEVEL:
                 self.pool[(r.level, r.area)].append(r.node)
@@ -261,8 +261,7 @@ class Nodes:
         return None
 
     def zone(self, level: int, area: str) -> list[int]:
-        """The nodes a device of `level` and `area` may go on: its zone, every main and upper node of the area (ruling
-        19 as amended 2026-12-04: a zone is an area, on any level), the level's own nodes first, each in file order."""
+        """The nodes a head of `level` and `area` may go on: the area's nodes, the level's first, its zone (ruling 19)."""
         self.staging(level)
         others = [n for (lv, a), ns in sorted(self.pool.items()) if a == area and lv != level for n in ns]
         return list(self.pool[(level, area)]) + others
