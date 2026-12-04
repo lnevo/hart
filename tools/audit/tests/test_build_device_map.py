@@ -262,14 +262,14 @@ class Output(unittest.TestCase):
     def test_the_balloon_loop_is_two_blocks_and_loop_1_keeps_its_detector(self):
         """Two masts facing one loop block into one OS block would be one mast to JMRI (LayoutBlockManager.
         getFacingBean returns one per block pair), so the loop is two blocks, parted halfway.
-        Loop 1 keeps the loop's detector (node 33 block 6); Loop 2's is the owner's pin, node 53 block 1."""
+        Loop 1 keeps the loop's detector (node 33 block 5); Loop 2's is the owner's pin, node 53 block 1."""
         have = {(x["layer"], x["user_name"]): x for x in rows()}
         self.assertNotIn(("block", "Track 107 Loop"), have)
         for half, leg in ((1, "B"), (2, "C")):
             block = have[("block", f"Track 107 Loop {half}")]
             self.assertEqual(block["trial_name"], f"Track 107B-107C #{half}")      # piece 1 from leg B
             self.assertTrue(block["notes"].startswith(f"388.1 cm, half of the balloon loop from leg {leg}"))
-        self.assertEqual(have[("occupancy", "BS 107 Loop 1")]["system_name"], "M2S3305")
+        self.assertEqual(have[("occupancy", "BS 107 Loop 1")]["system_name"], "M2S3304")
         loop2 = have[("occupancy", "BS 107 Loop 2")]
         self.assertEqual((loop2["system_name"], loop2["node"], loop2["detector"]), ("M2S5300", "53", "planned"))
         self.assertEqual(loop2["jmri_name"], "IS:HART:C3:B:107_Loop_2")
@@ -281,7 +281,7 @@ class Output(unittest.TestCase):
         D: the two legs on the west side, in different blocks)."""
         have = {(x["layer"], x["user_name"]): x for x in rows()}
         self.assertNotIn(("block", "OS Switch 225"), have)
-        self.assertEqual(have[("occupancy", "BS Switch 225a")]["system_name"], "M2S2100")
+        self.assertEqual(have[("occupancy", "BS Switch 225a")]["system_name"], "M2S3107")
         for c, packed in zip("bcd", ("M2S3104", "M2S3105", "M2S3106")):
             corner = have[("occupancy", f"BS Switch 225{c}")]
             self.assertEqual((corner["system_name"], corner["detector"]), (packed, "planned"))
