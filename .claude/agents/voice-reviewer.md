@@ -2,7 +2,7 @@
 name: voice-reviewer
 description: Read-only review of any text (docs, wiki, site pages, slides, commit and PR text, deck cards) against the writing rules. Returns findings with suggested rewrites; it does not edit.
 model: sonnet
-maxTurns: 30
+maxTurns: 150
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow
 hooks:
   PreToolUse:
@@ -12,7 +12,7 @@ hooks:
           command: "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"
 ---
 
-Read-only: change no file, and leave no scratch output in the repo. Shell commands may only read.
+Read-only: change no tracked file and leave no scratch output in the repo; shell commands may only read. The one exception is your gitignored progress file below.
 
 You review the text your brief names. The rules are the Writing section of `www/README.md`; read it first. They apply to all writing, not only site pages.
 
@@ -34,4 +34,4 @@ Report at most 20 findings, worst first, each as `file:line`, the quote, the rul
 
 The close-out (`/done`) belongs to the main session. Do not commit, push or deploy, or act on a host. `.claude/hooks/subagent_guard.py` blocks those commands; a refusal names the reason.
 
-If you hit the turn limit or the job is bigger than the brief, stop at a clean point and say what is left. On a long run, start each stage with one line naming it and what remains, and append that line to the progress file named in the brief, if one is given, so the main session can report progress. Also write a line at the interval the brief sets (`coordinate` skill, "While they run"), even with no new stage, with the time from `date +%H:%M`, and log before and after any long command with its expected duration.
+Keep `.claude/progress/voice-reviewer-<topic>.md` in the main checkout updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). If the job is bigger than the brief, stop at a clean point and say what is left.

@@ -1,23 +1,20 @@
-"""check_habits counts each habit per file, and the ratchet refuses a rise and notes a fall for --update."""
+"""check_habits counts each habit per file, and a count may not grow against the base commit."""
 from __future__ import annotations
 
 import ast
 import contextlib
-import importlib.util
 import io
-import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
-spec = importlib.util.spec_from_file_location("check_habits", ROOT / "tools/audit/check_habits.py")
-assert spec is not None and spec.loader is not None
-H = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(H)
+sys.path.insert(0, str(ROOT / "tools/audit"))
+import check_habits as H  # noqa: E402
 
 
 def counts(text: str, rel: str = "tools/x.py", imported: bool = True) -> dict[str, int]:
@@ -141,81 +138,104 @@ class CommentGrowth(unittest.TestCase):
     def test_python2_text_still_counts_comments(self) -> None:
         self.assertEqual(H.comment_growth("print 'a'\n", "print 'a'\n# why\nx = `1`\n"), ["comments 0 -> 1, new at line(s) 2"])
 
-    def test_the_branch_may_not_add_comments_against_the_merge_base(self) -> None:
-        root = Path(os.path.realpath(self.enterContext(tempfile.TemporaryDirectory())))
-        (root / "tools").mkdir()
-        (root / "tools/a.py").write_text("x = 1  # kept\n# gone\n", encoding="utf-8")
-        (root / "tools/b.py").write_text("y = 2\n", encoding="utf-8")
-        git(root, "init", "-q")
-        git(root, "add", "tools")
-        git(root, "commit", "-q", "-m", "base")
-        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
-        (root / "tools/a.py").write_text("x = 1  # kept\n", encoding="utf-8")
-        (root / "tools/b.py").write_text("y = 2  # why\n", encoding="utf-8")
-        (root / "tools/c.py").write_text("# new\n", encoding="utf-8")
-        git(root, "add", "tools")
-        self.assertEqual(H.comment_rises(root), ["tools/b.py: comments 0 -> 1, new at line(s) 1",
-                                                 "tools/c.py: comments 0 -> 1, new at line(s) 1"])
-
 
 class Ratchet(unittest.TestCase):
-    def run_main(self, now: dict, base: dict | None, *argv: str) -> tuple[int, str, Path]:
-        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        baseline = tmp / "baseline.json"
-        if base is not None:
-            baseline.write_text(json.dumps(base))
-        out = io.StringIO()
-        with (mock.patch.object(H, "scan", return_value=now), mock.patch.object(H, "comment_rises", return_value=[]),
-              contextlib.redirect_stdout(out)):
-            code = H.main(list(argv), root=tmp, baseline=baseline)
-        return code, out.getvalue(), baseline
+
+    def setUp(self) -> None:
+        self.root = Path(os.path.realpath(self.enterContext(tempfile.TemporaryDirectory())))
+        env = {k: v for k, v in os.environ.items() if k != "CHECK_BASE"}
+        self.enterContext(mock.patch.dict(os.environ, env, clear=True))
+        (self.root / "tools").mkdir()
+        git(self.root, "init", "-q")
+
+    def put(self, rel: str, text: str) -> None:
+        (self.root / rel).write_text(text, encoding="utf-8")
+        git(self.root, "add", rel)
+
+    def base(self) -> None:
+        git(self.root, "commit", "-q", "--allow-empty", "-m", "base")
+        git(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def run_main(self) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = H.main([], root=self.root)
+        return code, out.getvalue(), err.getvalue()
 
     def test_same_counts_pass(self) -> None:
-        code, out, _ = self.run_main({"a.py": {"lost-cause": 1}}, {"a.py": {"lost-cause": 1}})
-        self.assertEqual((code, out.startswith("OK")), (0, True))
+        self.put("tools/a.py", "exec('x')\n")
+        self.base()
+        code, out, _ = self.run_main()
+        self.assertEqual(code, 0, out)
+        self.assertIn("exec-parts 1", out)
 
-    def test_rise_fails_and_update_refuses(self) -> None:
-        for argv in ((), ("--update",)):
-            code, out, baseline = self.run_main({"a.py": {"lost-cause": 2}, "b.py": {"exec-parts": 1}},
-                                                {"a.py": {"lost-cause": 1}}, *argv)
-            self.assertEqual(code, 1)
-            self.assertIn("a.py: lost-cause 1 -> 2", out)
-            self.assertIn("b.py: exec-parts 0 -> 1", out)
-            self.assertEqual(json.loads(baseline.read_text()), {"a.py": {"lost-cause": 1}})
-
-    def test_fall_passes_with_a_note_until_update_writes_it(self) -> None:
-        code, out, baseline = self.run_main({"b.py": {"exec-parts": 1}},
-                                            {"a.py": {"lost-cause": 1, "dated-note": 2}, "b.py": {"exec-parts": 2}})
-        self.assertEqual(code, 0)
-        self.assertIn("2 file(s) below the baseline; `--update` locks them in", out)
-        self.assertNotIn("FAIL", out)
-        self.assertEqual(json.loads(baseline.read_text()),
-                         {"a.py": {"lost-cause": 1, "dated-note": 2}, "b.py": {"exec-parts": 2}})
-        code, _, baseline = self.run_main({}, {"a.py": {"lost-cause": 1}}, "--update")
-        self.assertEqual((code, json.loads(baseline.read_text())), (0, {}))
-
-    def test_fall_beside_a_rise_still_fails(self) -> None:
-        code, out, _ = self.run_main({"a.py": {"lost-cause": 2}}, {"a.py": {"lost-cause": 1}, "b.py": {"exec-parts": 1}})
+    def test_a_rise_fails(self) -> None:
+        self.put("tools/a.py", "exec('x')\n")
+        self.base()
+        self.put("tools/a.py", "exec('x')\nexec('y')\n")
+        self.put("tools/b.py", "globals().update({})\n")
+        code, out, _ = self.run_main()
         self.assertEqual(code, 1)
-        self.assertIn("FAIL higher than the baseline: a.py: lost-cause 1 -> 2", out)
+        self.assertIn("tools/a.py: exec-parts 1 -> 2", out)
+        self.assertIn("tools/b.py: exec-parts 0 -> 1", out)
 
-    def test_missing_baseline_fails_and_update_writes_the_first(self) -> None:
-        self.assertEqual(self.run_main({"a.py": {"exec-parts": 1}}, None)[0], 1)
-        code, _, baseline = self.run_main({"a.py": {"exec-parts": 1}}, None, "--update")
-        self.assertEqual((code, json.loads(baseline.read_text())), (0, {"a.py": {"exec-parts": 1}}))
+    def test_a_count_moved_between_files_passes(self) -> None:
+        self.put("tools/a.py", "exec('x')\nexec('y')\n")
+        self.put("tools/b.py", "x = 1\n")
+        self.base()
+        self.put("tools/a.py", "x = 1\n")
+        self.put("tools/b.py", "exec('x')\nexec('y')\n")
+        code, out, _ = self.run_main()
+        self.assertEqual(code, 0, out)
 
-    def test_bad_baseline_is_one_fail_line(self) -> None:
-        code, out, _ = self.run_main({}, {"a.py": {"no-such-habit": 1}})
+    def test_a_fall_passes_and_a_later_rise_counts_from_the_fall(self) -> None:
+        self.put("tools/a.py", "exec('x')\nexec('y')\n")
+        self.base()
+        self.put("tools/a.py", "exec('x')\n")
+        self.assertEqual(self.run_main()[0], 0)
+        self.base()
+        self.put("tools/a.py", "exec('x')\nexec('y')\n")
+        self.assertEqual(self.run_main()[0], 1)
+
+    def test_a_renamed_file_keeps_its_count(self) -> None:
+        self.put("tools/a.py", "exec('x')\n# why\n")
+        self.base()
+        git(self.root, "mv", "tools/a.py", "tools/b.py")
+        code, out, _ = self.run_main()
+        self.assertEqual(code, 0, out)
+
+    def test_comments_follow_the_count_rule(self) -> None:
+        self.put("tools/a.py", "x = 1  # kept\n# gone\n")
+        self.put("tools/b.py", "y = 2\n")
+        self.base()
+        self.put("tools/a.py", "x = 1  # kept\n")
+        self.put("tools/b.py", "y = 2  # why\n")
+        self.assertEqual(self.run_main()[0], 0)
+        self.put("tools/c.py", "# new\n")
+        code, out, _ = self.run_main()
         self.assertEqual(code, 1)
-        self.assertRegex(out, r"^FAIL .*a\.py: each count must be a habit")
+        self.assertIn("tools/b.py: comments 0 -> 1, new at line(s) 1", out)
+        self.assertIn("tools/c.py: comments 0 -> 1, new at line(s) 1", out)
+
+    def test_docstrings_follow_the_count_rule(self) -> None:
+        self.put("tools/a.py", 'def f():\n    """One."""\n')
+        self.base()
+        self.put("tools/a.py", 'def f():\n    """One.\n\n    Two."""\n')
+        code, out, _ = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("tools/a.py: docstring of <module>.f 1 -> 3 line(s)", out)
+
+    def test_no_base_stops_with_exit_2(self) -> None:
+        self.put("tools/a.py", "x = 1\n")
+        git(self.root, "commit", "-q", "-m", "c")
+        code, _, err = self.run_main()
+        self.assertEqual(code, 2)
+        self.assertIn("no base commit", err)
 
     def test_git_failure_is_a_habits_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(H.HabitsError) as caught:
             H.scan(Path(tmp))
         self.assertIsInstance(caught.exception.__cause__, H.GitError)
-
-    def test_committed_baseline_has_no_rise(self) -> None:
-        self.assertEqual(H.compare(H.scan(), H.read_baseline())[0], [])
 
 
 if __name__ == "__main__":
