@@ -177,30 +177,44 @@ def scanned(rel: str, root: Path) -> bool:
     return True
 
 
-def diff_lines(lines: Iterable[str]) -> Iterator[tuple[str, str, int, str]]:
-    rel, n, header = "", 0, False
+C_ESCAPE = {b"a": b"\a", b"b": b"\b", b"t": b"\t", b"n": b"\n", b"v": b"\v", b"f": b"\f", b"r": b"\r"}
+
+
+def new_path(field: str) -> str:
+    field = field.rstrip("\t")
+    if len(field) > 1 and field[0] == field[-1] == '"':
+        raw = re.sub(rb"\\([0-7]{3}|.)", lambda m: bytes([int(m[1], 8)]) if len(m[1]) == 3
+                     else C_ESCAPE.get(m[1], m[1]), field[1:-1].encode("utf-8"))
+        field = raw.decode("utf-8", "replace")
+    return field[2:] if field.startswith("b/") else ""
+
+
+def diff_lines(lines: Iterable[str]) -> Iterator[tuple[str, str, int, int, str]]:
+    rel, hunk, n, header = "", 0, 0, False
     for line in lines:
         if line.startswith("diff --git "):
             rel, header = "", True
         elif header and line.startswith("+++ "):
-            rel = line[6:] if line.startswith("+++ b/") else ""
+            rel = new_path(line[4:])
         elif line.startswith("@@"):
             header = False
+            hunk += 1
             m = re.search(r"\+(\d+)", line)
             n = int(m.group(1)) if m else 0
         elif not header and line[:1] == "+":
-            yield "+", rel, n, line[1:]
+            yield "+", rel, hunk, n, line[1:]
             n += 1
         elif not header and line[:1] == "-":
-            yield "-", rel, 0, line[1:]
+            yield "-", rel, hunk, 0, line[1:]
 
 
-def marks(lines: list[tuple[str, str, int, str]], root: Path, rows: list[dict]) -> list[str]:
+def marks(lines: list[tuple[str, str, int, int, str]], root: Path, rows: list[dict]) -> list[str]:
     live = {r.get("id"): r for r in rows}
-    removed_text = Counter(t.strip() for sign, _, _, t in lines if sign == "-")
-    removed_marks = Counter((rel, m.lower()) for sign, rel, _, t in lines if sign == "-" for m in MARK.findall(t))
+    removed_text = Counter(t.strip() for sign, _, _, _, t in lines if sign == "-")
+    removed_marks = Counter((rel, hunk, m.lower()) for sign, rel, hunk, _, t in lines if sign == "-"
+                            for m in MARK.findall(t))
     out = []
-    for sign, rel, n, text in lines:
+    for sign, rel, hunk, n, text in lines:
         if sign != "+" or not rel or not scanned(rel, root):
             continue
         found = [m.lower() for m in MARK.findall(text)]
@@ -209,9 +223,9 @@ def marks(lines: list[tuple[str, str, int, str]], root: Path, rows: list[dict]) 
         if removed_text[text.strip()]:
             removed_text[text.strip()] -= 1
             continue
-        if all(removed_marks[(rel, m)] for m in found):
+        if all(removed_marks[(rel, hunk, m)] for m in found):
             for m in found:
-                removed_marks[(rel, m)] -= 1
+                removed_marks[(rel, hunk, m)] -= 1
             continue
         cited = [c for c in CITE.findall(text) if c in live]
         if any(not live[c].get("superseded_by") for c in cited):
@@ -224,10 +238,10 @@ def marks(lines: list[tuple[str, str, int, str]], root: Path, rows: list[dict]) 
     return out
 
 
-def added(root: Path, base: str) -> list[tuple[str, str, int, str]]:
+def added(root: Path, base: str) -> list[tuple[str, str, int, int, str]]:
     specs = [f":(glob)**/*{ext}" for ext in SCANNED]
     try:
-        out = git_lines(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", "--ignore-submodules=all",
+        out = git_lines(root, "-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", "--ignore-submodules=all",
                         base, "--", *specs)
     except ChangedFilesError as err:
         raise RulingsError(f"cannot diff against {base[:12]}: {err}") from err

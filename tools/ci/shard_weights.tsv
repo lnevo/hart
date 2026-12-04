@@ -64,6 +64,7 @@ py-sizes	0
 habits	13
 devices-one-path	2
 agent-docs	0
+rulings	0
 docs-index	0
 unit-jmri	30
 unit-hosts test_deploy_gates.EveryCheckRunsBeforeAnythingShips	15
@@ -146,6 +147,7 @@ unit-hosts test_pull_tables	2
 unit-hosts test_roster_master	37
 unit-hosts test_win_run	29
 unit-guards test_agent_docs_cells	0
+unit-guards test_agent_docs_descriptions	1
 unit-guards test_agent_docs_map	2
 unit-guards test_agent_launch_count	0
 unit-guards test_ai_speak	0
@@ -166,6 +168,7 @@ unit-guards test_check_mqtt_no_static_lists	0
 unit-guards test_check_mypy	2
 unit-guards test_check_py_sizes	1
 unit-guards test_check_roster	1
+unit-guards test_check_rulings	5
 unit-guards test_check_ruff	0
 unit-guards test_check_sh_early_failure	2
 unit-guards test_check_sh_job_status	1

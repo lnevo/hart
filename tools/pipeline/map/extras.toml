@@ -222,7 +222,7 @@ label = "ratchet_base.py"
 kind = "generator"
 status = "live"
 path = "tools/audit/ratchet_base.py"
-desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_py_sizes, check_habits and check_mypy import it."
+desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_agent_docs and check_rulings import it."
 links = [
   { to = "tools/check.sh", label = "imported by the ratchets", side = "check" },
 ]

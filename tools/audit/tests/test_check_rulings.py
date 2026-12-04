@@ -145,6 +145,47 @@ class OwnerMarks(Repo):
         git(self.root, "add", "-A", "docs")
         self.assertEqual(self.problems(), [])
 
+    def test_a_deleted_mark_in_another_hunk_does_not_cover_a_new_one(self) -> None:
+        said = "the owner" + " said"
+        self.write("docs/page.md", f"Per {said} earlier, the pin is 3.\n" + "filler\n" * 20 + "end\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "marks")
+        self.base = git(self.root, "rev-parse", "HEAD")
+        self.write("docs/page.md", "filler\n" * 20 + f"end\nPer {said}: never run X on Fridays.\n")
+        self.assertEqual(self.problems(), [f"docs/page.md:22: {CR.NO_RULING}"])
+
+    def test_a_reworded_mark_in_the_same_hunk_passes(self) -> None:
+        self.write("docs/page.md", f"plain\nOld wording {MARK}.\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "marks")
+        self.base = git(self.root, "rev-parse", "HEAD")
+        self.write("docs/page.md", f"plain\nNew wording {MARK}.\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_an_exact_move_to_another_file_passes(self) -> None:
+        self.write("docs/page.md", f"plain\nMoved {MARK} line.\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "marks")
+        self.base = git(self.root, "rev-parse", "HEAD")
+        self.write("docs/page.md", "plain\n")
+        self.write("docs/elsewhere.md", f"Moved {MARK} line.\n")
+        git(self.root, "add", ".")
+        self.assertEqual(self.problems(), [])
+
+    def test_paths_with_a_space_or_non_ascii_are_read(self) -> None:
+        for name in ("docs/two words.md", "docs/café.md", 'docs/a"quote.md'):
+            self.write(name, f"A new rule {MARK}.\n")
+        git(self.root, "add", ".")
+        found = sorted(self.problems())
+        self.assertEqual(found, sorted(f"{n}:1: {CR.NO_RULING}" for n in
+                                       ("docs/two words.md", "docs/café.md", 'docs/a"quote.md')))
+
+    def test_new_path_unquotes_and_strips(self) -> None:
+        self.assertEqual(CR.new_path("b/docs/two words.md\t"), "docs/two words.md")
+        self.assertEqual(CR.new_path('"b/docs/caf\\303\\251.md"'), "docs/café.md")
+        self.assertEqual(CR.new_path('"b/docs/a\\"q\\\\.md"'), 'docs/a"q\\.md')
+        self.assertEqual(CR.new_path("/dev/null"), "")
+
     def test_registry_archive_and_done_pages_are_not_scanned(self) -> None:
         self.write("archive/old.md", f"{MARK}\n")
         self.write("wiki/projects/done.md", f"# Done\n\nStatus: done (2026-12-04)\n\n{MARK}\n")
@@ -174,6 +215,10 @@ class Base(Repo):
         self.write("docs/page.md", "second\n")
         git(self.root, "commit", "-q", "-am", "second")
         self.assertEqual(check_habits.find_base(self.root), self.base)
+
+    def test_texts_reads_a_file_after_a_directory(self) -> None:
+        found = ratchet_base.texts(self.root, self.base, ["docs", "docs/page.md", "gone.md"])
+        self.assertEqual(found, {"docs": None, "docs/page.md": "plain\n", "gone.md": None})
 
     def test_main_stops_with_two_when_no_base(self) -> None:
         with mock.patch.object(CR, "ROOT", self.root), mock.patch.dict(os.environ, {ratchet_base.ENV: "no-such-ref"}):
