@@ -22,7 +22,7 @@
   </section>
 
   <section id="s-start" hidden>
-    <p>Hello <b data-fill="name"></b>. You are invited as <b data-fill="job"></b> for the session on <b data-fill="session_date"></b>.</p>
+    <p>Hello <b data-fill="name"></b>. You are invited as <b data-fill="job_label"></b> for the session on <b data-fill="session_date"></b>.</p>
     <p>Open this link on the device you will use: a phone or tablet, or a computer. Each device needs its own invite.</p>
     <p>Pressing the button makes your VPN key here, in this browser. Only its public half is sent; the private half never leaves this device. The link works once.</p>
     <p><button id="make" class="remote-button" type="button">Make my key</button></p>
@@ -56,6 +56,7 @@
     <p>Switch the tunnel on. Check it: <a data-href="panel" target="_blank" rel="noopener">the railroad's JMRI page</a> should open.</p>
     <p>If it will not load, the network you are on may block VPNs (some hotels and offices do); try a phone hotspot.</p>
 
+    <div data-job="remote-dispatcher">
     <h2>2. Join the voice channel</h2>
     <table class="remote-table">
       <tr><th>Device</th><th>App</th></tr>
@@ -99,6 +100,7 @@
       <tr><td>You hear yourself or an echo</td><td>Use a headset; turn your speaker down.</td></tr>
       <tr><td>Everything stops at once</td><td>The VPN dropped: switch it off and on.</td></tr>
     </table>
+    </div>
   </section>
 </main>
 <script src="/remote/vendor/nacl-fast.min.js"></script>

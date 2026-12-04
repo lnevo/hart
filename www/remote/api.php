@@ -7,6 +7,16 @@ const WIPE_AFTER_DAYS = 7;
 const ADMIN_WINDOW_S = 300;
 const RESULT_FIELDS = ['address', 'server_public_key', 'endpoint', 'allowed_ips', 'persistent_keepalive', 'expires', 'layout_address', 'mumble_port'];
 
+function job_ids(): array
+{
+    $file = __DIR__ . '/jobs.json';
+    if (!is_file($file)) {
+        fail(500, 'the job list is missing');
+    }
+    $jobs = json_decode((string) file_get_contents($file), true);
+    return is_array($jobs) ? array_column($jobs, 'id') : [];
+}
+
 function data_dir(): string
 {
     $dir = getenv('HART_REMOTE_DATA') ?: dirname(__DIR__, 2) . '/private/remote';
@@ -105,7 +115,7 @@ function check_invite(mixed $inv): array
         'invite_id' => fn($x) => is_string($x) && preg_match('/^inv_[A-Za-z0-9_-]{22,60}$/', $x),
         'name' => fn($x) => is_string($x) && preg_match('/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,40}$/', $x),
         'email' => fn($x) => is_string($x) && filter_var($x, FILTER_VALIDATE_EMAIL) !== false,
-        'job' => fn($x) => is_string($x) && preg_match('/^[a-z][a-z0-9-]{0,19}$/', $x),
+        'job' => fn($x) => is_string($x) && preg_match('/^[a-z][a-z0-9-]{0,19}$/', $x) && in_array($x, job_ids(), true),
         'session_date' => fn($x) => is_string($x) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $x),
         'invite_expires' => fn($x) => is_string($x) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $x),
         'created' => fn($x) => is_string($x) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $x),
