@@ -355,6 +355,7 @@ def _check_rows(st: MapBuild, held: Held) -> None:
     st.nodes.check_boards()
     st.nodes.check_pins()
     st.nodes.check_frozen()
+    st.nodes.check_homes(st.rows, st.cp_of)
     check_frozen_cps(st.rows, held.cps, held.devices, held.blocks)
     check_virtual(st.rows)
 

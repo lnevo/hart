@@ -373,6 +373,7 @@ class MastNode(NamedTuple):
     level: int
     node: int
     twelve: bool
+    notes: str = ""
 
 
 def read_mast_nodes(path: Path = MAST_NODES) -> dict[str, MastNode]:
@@ -387,7 +388,7 @@ def read_mast_nodes(path: Path = MAST_NODES) -> dict[str, MastNode]:
             raise HandListError(f"{where}: node {r['node']!r} is not a number")
         if r["supply"] not in ("", TWELVE):
             raise HandListError(f"{where}: supply {r['supply']!r} is neither empty nor {TWELVE}")
-        out[r["id"]] = MastNode(int(r["level"]), int(r["node"]), r["supply"] == TWELVE)
+        out[r["id"]] = MastNode(int(r["level"]), int(r["node"]), r["supply"] == TWELVE, r.get("notes") or "")
     return out
 
 

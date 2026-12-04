@@ -19,7 +19,7 @@ JMRI drives the field heads and its signal mast logic is the reference. Each hea
 - **Every gap from JMRI is listed** on the sheet as a difference, never hidden; "less restrictive" (LCOS greener than JMRI) is the case to drive to zero.
 - **Signal types and pins (ruling 12 and after).** An aspect can drive another aspect's pin. A head JMRI keeps red is STOP/CLEAR with Clear on the red pin (one lamp wired); a head JMRI shows only red or yellow keeps STOP/APPROACH/CLEAR with Clear on the yellow pin (two lamps); every other head uses three pins. Each head gets only the pins it lights.
 - **Numbering.** Each node's signals run 0, 1, 2 ... in board-pin order with no gaps; the UID is node x 100 + 32 + signal. 6LB stays signal 0 on C4.
-- **Boards.** A mast's heads go on one OU board where they fit, may span boards of one node, never two nodes; a head may go on any node of its zone, main and upper alike, before a board is added.
+- **Boards.** A mast's heads go on one OU board where they fit, may span boards of one node, never two nodes; a mast goes on the node that drives its switch, and when that node is full, whole switches move to another node of the same zone (level and area; ruling 19).
 - **Vendor facts (bench, 2026-12-01).** "Motion only" works only with servo turnouts, so it stays off (`USE_MOTION_ONLY`). A signal reads blocks and turnouts, never another signal.
 
 ## Tools

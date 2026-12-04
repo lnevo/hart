@@ -147,6 +147,37 @@ class TheNodes(unittest.TestCase):
         with self.assertRaisesRegex(bdm.MapError, "mast:1:A:west on 99"):
             nodes.use_masts({"mast:1:A:west": MastNode(2, 99, False)})
 
+    def homes(self, masts):
+        nodes = bdm.Nodes([railroad.LcosNode(2, 2, "North", 42), railroad.LcosNode(3, 2, "North", 52),
+                           railroad.LcosNode(4, 3, "North", 22)])
+        nodes.use_masts(masts)
+        rows = [dict(layer="turnout", role="turnout", user_name=f"Switch {s}", node=42, id=f"switch:{s}", switch="",
+                     cp="") for s in ("9", "11")]
+        rows += [dict(layer="mast", role="home", user_name="", node="", id=m, switch=m.split(":")[1].rstrip("AB"),
+                      cp="CP 9") for m in masts if not m.startswith("mast:block")]
+        rows += [dict(layer="mast", role="home", user_name="", node="", id=m, switch="", cp="CP 9")
+                 for m in masts if m.startswith("mast:block")]
+        nodes.check_homes(rows, {"9": "CP 9", "11": "CP 9"})
+
+    def test_a_mast_stays_on_its_switch_s_node_or_moves_whole_in_its_zone_with_notes(self):
+        self.homes({"mast:9A:B:west": MastNode(2, 42, False), "mast:9B:A:east": MastNode(2, 42, False),
+                    "mast:11:C:west": MastNode(2, 52, False, "full"),
+                    "mast:block:9B-11C#1:east": MastNode(2, 52, False, "full")})
+
+    def test_a_mast_on_another_zone_s_node_stops(self):
+        with self.assertRaisesRegex(bdm.MapError, "mast:11:C:west on node 22 is off its home's zone"):
+            self.homes({"mast:11:C:west": MastNode(3, 22, False, "full")})
+        with self.assertRaisesRegex(bdm.MapError, "mast:block:9B-11C#1:east on node 22 is off its home's zone"):
+            self.homes({"mast:block:9B-11C#1:east": MastNode(3, 22, False, "full")})
+
+    def test_one_switch_s_masts_on_two_nodes_stop(self):
+        with self.assertRaisesRegex(bdm.MapError, "Switch 9's masts are on nodes 42, 52"):
+            self.homes({"mast:9A:B:west": MastNode(2, 42, False), "mast:9B:A:east": MastNode(2, 52, False, "full")})
+
+    def test_a_mast_off_its_home_with_no_notes_stops(self):
+        with self.assertRaisesRegex(bdm.MapError, "mast:11:C:west on node 52 is off its home node 42 with no notes"):
+            self.homes({"mast:11:C:west": MastNode(2, 52, False)})
+
     def test_a_12v_mast_takes_the_lowest_free_run_on_the_turnout_board(self):
         nodes = self.nodes()
         nodes.taken[(42, "turnout")] = {0, 1, 2, 3, 4}
@@ -163,7 +194,7 @@ class TheNodes(unittest.TestCase):
     def test_mast_nodes_csv_is_read_and_checked(self):
         p = Path(tempfile.mkdtemp()) / "mast_nodes.csv"
         p.write_text("level,id,node,supply,notes\n2,mast:9:B:east,42,12V,x\n3,mast:201:C:east,23,,\n")
-        self.assertEqual(hand_lists.read_mast_nodes(p), {"mast:9:B:east": MastNode(2, 42, True),
+        self.assertEqual(hand_lists.read_mast_nodes(p), {"mast:9:B:east": MastNode(2, 42, True, "x"),
                                               "mast:201:C:east": MastNode(3, 23, False)})
         for bad, why in (("1,mast:9:B:east,42,,", "level"), ("2,switch:9,42,,", "no mast ID"),
                          ("2,mast:9:B:east,x,,", "not a number"), ("2,mast:9:B:east,42,24V,", "supply")):

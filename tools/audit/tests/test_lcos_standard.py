@@ -398,22 +398,31 @@ class AdvisorNodeCasesTest(unittest.TestCase):
     def test_c2_no_move_drops_35a(self):
         self.assertEqual(self.case("C2"), (9, [], ["BS Switch 35a"], ["Mast 24RA B", "Mast 24RB S"], []))
 
-    def test_c23_holds_202r_and_204rb_with_no_cap(self):
+    def test_c23_holds_204rb_with_no_cap(self):
         self.assertEqual(self.case("C23"), (6, [], [], [], []))
 
-    def test_c52_caps_124la_and_124lb_with_no_overflow(self):
-        self.assertEqual(self.case("C52"), (9, [], ["BS Switch 127"], ["Mast 124LA T", "Mast 124LB T"], []))
+    def test_c52_holds_cp_123_with_no_cap(self):
+        self.assertEqual(self.case("C52"), (8, [], [], [], []))
 
     def test_the_moved_masts_sit_on_their_ruled_nodes(self):
         heads = {h.id: h for h in self.std.heads}
-        self.assertEqual({heads[h].node for h in ("Mast 202R T", "Mast 204RB T")}, {"C23"})
+        self.assertEqual((heads["Mast 202R T"].node, heads["Mast 204RB T"].node), ("C14", "C23"))
         self.assertEqual(heads["Mast 120RA T"].node, "C33")
+        self.assertEqual({heads[h].node for h in ("Mast 112L T", "Mast 118L T", "Mast A84 S")}, {"C43"})
+        self.assertEqual({heads[h].node for h in ("Mast 124LA T", "Mast 126RA T")}, {"C52"})
+        self.assertEqual(heads["Mast 128LA T"].node, "C42")
         self.assertEqual(self.case("C14"), (8, [], [], [], []))
 
-    def test_c22_and_c42_cap_one_head_each(self):
-        self.assertEqual(self.case("C22")[2:], (["BS Switch 39"], ["Mast 128LA T"], []))
-        self.assertEqual(self.case("C42")[2:], (["BS Switch 39"], ["Mast 128LB B"], []))
+    def test_c22_and_c42_cap_no_head(self):
+        self.assertEqual(self.case("C22")[2:], ([], [], []))
+        self.assertEqual(self.case("C42")[2:], ([], [], []))
         self.assertLessEqual(self.case("C12")[0], 8)
+
+    def test_c43_caps_112l_118l_and_a84(self):
+        self.assertEqual(self.case("C43"), (10, [],
+                                            ["BS Switch 107", "BS Switch 123"],
+                                            ["Mast 112L B", "Mast 112L T", "Mast 118L B", "Mast 118L T",
+                                             "Mast A84 S"], []))
 
     def test_every_head_has_a_node(self):
         self.assertEqual([h.id for h in self.std.heads if not h.node], [])
