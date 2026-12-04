@@ -57,7 +57,7 @@ The advisor's overflow rule, built in `lcos_remote_slots.py` with every result m
 1. A head whose next-signal Approach block does not fit: (a) cap at Approach (built as default); (b) keep green, print the cost; (c) no drops, error until a mast moves.
 2. C2, which block gives way: (a) BS Switch 35a (built as default); (b) BS Switch 1; (c) BS Switch 35b; (d) a three-mast swap with C12.
 3. C13: (a) keep 8LA at the Barn and cap 8LA T, 8LA B, 8LB (built as default); (b) 8LA on a new 5V board on C3; (c) drop BS Switch 33 instead (changes reviewed 8RB T).
-4. Masts 67 and 68: (a) both to C1 on a new OU5, C11 loses OU4 (built as default); (b) only 68 to C1 (the code's fewest-moves proposal); (c) leave them, change reviewed 40LA.
+4. Masts 67 and 68: (a) both to C1 on a new OU5, C11 loses OU4 (the advisor's recommendation); (b) only 68 to C1 (built: fewest moves); (c) leave them, change reviewed 40LA.
 5. Main and upper: (a) the device map takes remote-slot fit as a placement constraint (built as default); (b) rule one mast at a time from the sheets.
 
 ## Steps
