@@ -19,7 +19,7 @@ A dispatcher who is not in the house runs a session: they hear the crews on the 
 | 7 | The invite portal is this project's current work, not a later one (owner, 2026-12-04). |
 | 8 | The invite form offers one job for now, **Remote Dispatcher**; jobs live in `www/remote/jobs.json` so local operators can be added later, with their own instructions and possibly no VPN key (owner, 2026-12-04). |
 | 9 | `/remote/admin/` uses the same password as `/status/` (owner, 2026-12-04); the browser signing key stays as a second lock. |
-| 10 | The remote JMRI profile has the Pi's VPN address in it directly, published with the site (R46); other LAN and VPN addresses stay private. |
+| 10 | The remote JMRI profile has the Pi's VPN address in it directly, published with the site (R47); other LAN and VPN addresses stay private. |
 | 11 | The first download is the JMRI profile only, no CATS; its Start Up keeps `panel_status.py` and `signal_coordinator.py` and drops `sts_car_sync.py` and the web and simple servers (2026-12-04). |
 
 **Part 95 reading (2026-12-03, Cornell's copy; eCFR did not load):** §95.345 forbids operating a Personal Radio Services station by remote control unless the service's own subpart allows it, and the FRS subpart (§95.531 to §95.593) has no such exception as far as read. §95.347 says the same of automatic control, which bears on plan F's stage 2 and later. Check the official eCFR text before the first remote session.

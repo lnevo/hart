@@ -66,8 +66,6 @@ LAYOUT_TREE = {
     ("scripts",): "{scripts} scripts: most build, repair and check the tables on the Mac, and some run inside JMRI",
     ("ctc", "dispatcher"): "The USS CTC machine's icons and guide; the Dispatcher System's options and train files. "
                            "Parked since the helix-join release (November 2026)",
-    ("remote",): "The settings of the JMRI profile a remote dispatcher downloads from the invite page; the site build "
-                 "adds the tables, scripts and icons",
     ("parked",): "The Entry/Exit, Dispatcher System and USS CTC data kept out of the active tables while those "
                  "features are parked",
     ("anyrail",): "The AnyRail export the first panels were built from, kept for reference. The schematic now reads "

@@ -475,7 +475,7 @@ motive = "owner"
 superseded_by = "R23"
 
 [[ruling]]
-id = "R46"
+id = "R47"
 date = "2026-12-04"
 kind = "owner"
 text = "The remote dispatcher's JMRI profile, published with the site, carries the Pi's VPN address 10.99.0.150 for its MQTT connection; other LAN and VPN addresses stay out of published files."

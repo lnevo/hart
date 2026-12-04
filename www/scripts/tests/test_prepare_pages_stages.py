@@ -220,7 +220,7 @@ class LeakCheck(unittest.TestCase):
             hits = build._check_leaks(root)
             self.assertEqual(sorted(h.rsplit(":", 1)[0] for h in hits), ["a/index.html:2", "b.css:1", "data/d.json:1"])
 
-    def test_a_published_zip_is_scanned_and_only_the_r46_address_passes(self):
+    def test_a_published_zip_is_scanned_and_only_the_r47_address_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "remote").mkdir()
