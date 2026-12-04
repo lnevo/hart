@@ -2,10 +2,10 @@
 """build_docs_index.py
 
 Write docs/INDEX.md: every document under docs/ grouped by folder, each Markdown file with a one-line summary.
+docs/INDEX.md is not committed (.gitignore); `make docs-index` writes it.
 
     python3 tools/ops/build_docs_index.py            write it
-    python3 tools/ops/build_docs_index.py --check    exit 1 when it lists other documents than those in docs/ (tracked or new);
-                                                     Markdown files with no summary are a warning
+    python3 tools/ops/build_docs_index.py --check    build it in memory, write nothing; no summary is a warning
     python3 tools/ops/build_docs_index.py --check --strict    the missing summaries fail too
 
 Summary of a Markdown file: a `summary: ...` line in its first 10 lines, else the first plain prose line after the
@@ -45,12 +45,6 @@ def doc_files() -> list[str]:
     )
     paths = sorted({p for p in out.split("\0") if p and (ROOT / p).is_file()})
     return [p for p in paths if not p.startswith(SKIP) and not p.endswith(TOOLING)]
-
-
-def untracked() -> list[str]:
-    """The files doc_files() lists that git does not track yet."""
-    out = subprocess.check_output(["git", "ls-files", "-z", "--others", "--exclude-standard", DOCS_DIR], cwd=ROOT, text=True)
-    return sorted(p for p in out.split("\0") if p and not p.startswith(SKIP) and not p.endswith(TOOLING))
 
 
 def is_asset(path: str) -> bool:
@@ -168,84 +162,12 @@ def render(paths: list[str]) -> str:
     return "\n".join(lines)
 
 
-def entries(text: str) -> list[tuple[str, str]]:
-    """The (area, entry) pairs of an index text, in order and with repeats: the documents it links and its asset
-    counts, not the summaries."""
-    area, rows = "", []
-    for line in text.splitlines():
-        if line.startswith("## "):
-            area = line[3:]
-        elif line.startswith("- Plus "):
-            rows.append((area, line))
-        elif line.startswith("- Other files: "):
-            rows.extend((area, link) for link in re.findall(r"\]\(([^)]*)\)", line))
-        elif line.startswith("- ") and (m := re.match(r"- \[[^\]]*\]\(([^)]*)\)", line)):
-            rows.append((area, m.group(1)))   # the row's own link only: a summary holds none, and its words are not compared
-    return rows
-
-
-def listed(text: str) -> set[tuple[str, str]]:
-    return set(entries(text))
-
-
-def prose(text: str) -> dict[str, int]:
-    """Per area, how many prose lines (a folder README's summary) the index text holds."""
-    area = ""
-    count: dict[str, int] = {}
-    for line in text.splitlines():
-        if line.startswith("## "):
-            area = line[3:]
-        elif line.strip() and not line.startswith(("- ", "#")):
-            count[area] = count.get(area, 0) + 1
-    return count
-
-
-def repeated(text: str) -> list[tuple[str, str]]:
-    """Entries listed more than once. The index merges with git's union driver (.gitattributes), which keeps both
-    sides' lines: two branches that changed one row leave it twice, and a set comparison alone would not see it."""
-    seen, twice = set(), []
-    for row in entries(text):
-        if row in seen and row not in twice:
-            twice.append(row)
-        seen.add(row)
-    return twice
-
-
 def check(strict: bool = False) -> int:
-    """0 when docs/INDEX.md lists exactly the documents in docs/, tracked or new, and the asset counts.
-
-    Missing summaries are a warning, or a failure with strict. New files are named, since CI sees them only once committed.
-    """
+    """0 when the index builds from the documents in docs/, tracked or new. Missing summaries are a warning, or a
+    failure with strict."""
     paths = doc_files()
-    if new := untracked():
-        print("build_docs_index.py: note: the index counts these new docs/ files; commit them with docs/INDEX.md, "
-              "or remove them and rebuild it:", file=sys.stderr)
-        for path in new[:10]:
-            print(f"  new: {path}", file=sys.stderr)
-    index = ROOT / "docs/INDEX.md"
-    text = index.read_text(encoding="utf-8") if index.is_file() else ""
-    have, want = listed(text), listed(rendered := render(paths))
+    render(paths)
     status = 0
-    if twice := repeated(text):
-        status = 1
-        print("build_docs_index.py: docs/INDEX.md lists an entry more than once (a union merge kept both sides); "
-              "run python3 tools/ops/build_docs_index.py and commit it", file=sys.stderr)
-        for area, row in twice[:10]:
-            print(f"  twice: {area}: {row}", file=sys.stderr)
-    extra = sorted(a for a, n in prose(text).items() if n > prose(rendered).get(a, 0))
-    if extra:
-        status = 1
-        print("build_docs_index.py: docs/INDEX.md has more intro text than it should (a union merge kept both "
-              "sides) under: " + ", ".join(a or "(top)" for a in extra) + "; run python3 tools/ops/build_docs_index.py "
-              "and commit it", file=sys.stderr)
-    if have != want:
-        status = 1
-        print("build_docs_index.py: docs/INDEX.md is out of date; run python3 tools/ops/build_docs_index.py and commit it", file=sys.stderr)
-        for label, rows in (("missing", want - have), ("not in docs/", have - want)):
-            for area, row in sorted(rows)[:10]:
-                print(f"  {label}: {area}: {row}", file=sys.stderr)
-            if len(rows) > 10:
-                print(f"  ... and {len(rows) - 10} more {label}", file=sys.stderr)
     missing = missing_summaries(paths)
     if missing:
         word = "ERROR" if strict else "WARNING"
@@ -256,7 +178,7 @@ def check(strict: bool = False) -> int:
         if strict:
             status = 1
     if status == 0:
-        print(f"docs/INDEX.md lists all {len(paths)} files ({len(missing)} Markdown documents without a summary)")
+        print(f"docs/INDEX.md builds: {len(paths)} files ({len(missing)} Markdown documents without a summary)")
     return status
 
 

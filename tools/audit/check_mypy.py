@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""mypy over the repo's CPython code: the strict folders with no errors, every other file held to a per-file baseline.
+"""mypy over the repo's CPython code: the strict folders with no errors, every other file held to the base commit.
 
     python3 tools/audit/check_mypy.py            check; exit 1 when a strict folder has errors or a file's count rose
-    python3 tools/audit/check_mypy.py --update   rewrite the baseline with the current counts (refused on a rise)
-
-A count below the baseline passes with one note; --update locks the lower count in. A new file with errors is a rise
-from 0, so it fails.
     python3 tools/audit/check_mypy.py --list     print the files the check runs mypy on
+
+The base is tools/audit/ratchet_base.py's, extracted to a temporary folder (git archive) and checked with this
+checkout's mypy.ini and ruff.toml. A file's count fails when it is above the base and the total is above it too.
 
 mypy.ini holds the settings: strict options for the packages its `[mypy-<package>.*]` sections give
 disallow_untyped_defs = True (hartlib, tools/audit and tools/ops), basic mode for the rest. A section that sets it to
@@ -26,10 +25,11 @@ from __future__ import annotations
 
 import argparse
 import configparser
-import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -39,11 +39,12 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import files, paths  # noqa: E402
 
+import ratchet_base  # noqa: E402
+
 ROOT = paths.REPO_ROOT
 CONFIG = "mypy.ini"
 RUFF_CONFIG = "ruff.toml"
 REQUIREMENTS = "requirements.txt"
-BASELINE = "tools/audit/mypy_baseline.json"
 STRICT_OPTION = "disallow_untyped_defs"
 PACKAGE_SECTION = re.compile(r"mypy-(?P<package>\w+(?:\.\w+)*)\.\*")
 PIN = re.compile(r"mypy==(\S+)")
@@ -61,10 +62,6 @@ class MypyError(Exception):
     """mypy ran and stopped with an error of its own (exit 2, or output this check cannot read)."""
 
 
-class BaselineError(Exception):
-    """The baseline file cannot be read, or holds something other than {path: positive count}."""
-
-
 @dataclass(frozen=True)
 class StrictScope:
     """The folders mypy.ini holds to strict options, and the folders inside them it keeps in basic mode."""
@@ -78,10 +75,9 @@ class StrictScope:
 
 @dataclass(frozen=True)
 class Verdict:
-    """The comparison of one run with the baseline."""
+    """The comparison of one run with the base commit's."""
     strict: dict[str, int]       # files in a strict folder with errors (must be empty)
-    rose: dict[str, tuple[int, int]]   # path -> (baseline, now), now above baseline; a new file has baseline 0
-    fell: dict[str, tuple[int, int]]   # path -> (baseline, now), now below baseline (0 when the file is clean or gone)
+    rose: dict[str, tuple[int, int]]   # path -> (base, now), now above base; a new file has base 0
 
     @property
     def ok(self) -> bool:
@@ -210,12 +206,12 @@ def is_jython(text: str) -> bool:
     return bool(JYTHON_IMPORT.search(text))
 
 
-def checked_files(root: Path) -> list[str]:
+def checked_files(root: Path, names: Iterable[str] | None = None) -> list[str]:
     """The tracked .py files mypy checks, relative to root, in git's order."""
     excludes, jython = ruff_skips(root)
     pattern = mypy_exclude(root)
     out = []
-    for rel in files.tracked_files(root, "*.py", submodules=False):
+    for rel in files.tracked_files(root, "*.py", submodules=False) if names is None else names:
         if under(rel, excludes) or rel in jython or (pattern and pattern.search(rel)):
             continue
         try:
@@ -254,10 +250,10 @@ def count_errors(output: str) -> dict[str, int]:
     return counts
 
 
-def run_batch(python: Path, root: Path, batch: Sequence[str]) -> dict[str, int]:
+def run_batch(python: Path, root: Path, batch: Sequence[str], cache: Path | None = None) -> dict[str, int]:
     """Error counts for one batch; MypyError when mypy stops on its own error or reports what it cannot parse."""
     argv = [str(python), "-m", "mypy", "--config-file", str(root / CONFIG), "--no-error-summary",
-            "--cache-dir", str(paths.cache_dir("mypy", root)), *batch]
+            "--cache-dir", str(cache or paths.cache_dir("mypy", root)), *batch]
     try:
         done = subprocess.run(argv, cwd=root, capture_output=True, text=True, timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError) as err:
@@ -271,42 +267,47 @@ def run_batch(python: Path, root: Path, batch: Sequence[str]) -> dict[str, int]:
     return counts
 
 
-def run(root: Path) -> dict[str, int]:
+def run(root: Path, names: Iterable[str] | None = None, python: Path | None = None,
+        cache: Path | None = None) -> dict[str, int]:
     """Error counts per file over every checked file."""
-    python = find_mypy(pinned_version(root), interpreters(root))
+    python = python or find_mypy(pinned_version(root), interpreters(root))
     counts: dict[str, int] = {}
-    for batch in batches(checked_files(root)):
-        counts.update(run_batch(python, root, batch))
+    for batch in batches(checked_files(root, names)):
+        counts.update(run_batch(python, root, batch, cache))
     return counts
 
 
-def read_baseline(path: Path) -> dict[str, int]:
-    """The committed {path: error count}; an absent file is an empty baseline."""
-    if not path.exists():
-        return {}
+def extract(root: Path, base: str, into: Path) -> list[str]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as err:
-        raise BaselineError(f"cannot read {path}: {err}") from err
-    if not isinstance(data, dict) or not all(
-            isinstance(k, str) and type(v) is int and v > 0 for k, v in data.items()):
-        raise BaselineError(f"{path} must map each path to a positive error count")
-    return data
+        archive = subprocess.Popen(["git", "-C", str(root), "archive", base, "--", ":(glob)**/*.py"],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        untar = subprocess.run(["tar", "-x", "-C", str(into)], stdin=archive.stdout, capture_output=True,
+                               timeout=TIMEOUT)
+        _, err = archive.communicate(timeout=TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ratchet_base.BaseError(f"git archive {base[:12]} could not run: {error}") from error
+    if archive.returncode != 0 or untar.returncode != 0:
+        why = (err or untar.stderr).decode("utf-8", "replace").strip()
+        raise ratchet_base.BaseError(f"git archive {base[:12]} | tar -x failed: {why}")
+    for name in (CONFIG, RUFF_CONFIG):
+        shutil.copyfile(root / name, into / name)
+    return sorted(p.relative_to(into).as_posix() for p in into.rglob("*.py") if p.is_file())
+
+
+def base_counts(root: Path, base: str, python: Path, now: dict[str, int]) -> dict[str, int]:
+    if not ratchet_base.changed(root, base, "*.py"):
+        return dict(now)
+    with tempfile.TemporaryDirectory(prefix="mypy-base-") as tmp:
+        tree = Path(tmp)
+        return run(tree, extract(root, base, tree), python, paths.cache_dir("mypy-base", root))
 
 
 def compare(now: Mapping[str, int], base: Mapping[str, int], scope: StrictScope) -> Verdict:
-    """now against base: errors in strict folders, counts that rose (new files included) and counts that fell."""
+    """now against base: errors in strict folders, and counts that rose (new files included) with the total."""
     strict = {p: n for p, n in now.items() if scope.holds(p)}
     rest = {p: n for p, n in now.items() if p not in strict}
-    rose = {p: (base.get(p, 0), n) for p, n in rest.items() if n > base.get(p, 0)}
-    fell = {p: (b, rest.get(p, 0)) for p, b in base.items() if rest.get(p, 0) < b}
-    return Verdict(strict, rose, fell)
-
-
-def write_baseline(path: Path, now: Mapping[str, int], scope: StrictScope) -> None:
-    """Write the counts of files outside the strict folders, sorted, one file per line."""
-    keep = {p: now[p] for p in sorted(now) if not scope.holds(p)}
-    files.write_atomic(path, json.dumps(keep, indent=1) + "\n")
+    was = {p: n for p, n in base.items() if not scope.holds(p)}
+    return Verdict(strict, ratchet_base.rises(rest, was))
 
 
 def report(verdict: Verdict) -> list[str]:
@@ -318,37 +319,27 @@ def report(verdict: Verdict) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    mode = ap.add_mutually_exclusive_group()
-    mode.add_argument("--update", action="store_true", help="rewrite the baseline; refused when a count rose")
-    mode.add_argument("--list", action="store_true", help="print the files checked and stop")
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    ap.add_argument("--list", action="store_true", help="print the files checked and stop")
     args = ap.parse_args(argv)
-    baseline = ROOT / BASELINE
     try:
         if args.list:
             print("\n".join(checked_files(ROOT)))
             return 0
+        base = ratchet_base.resolve(ROOT)
         scope = strict_scope(ROOT)
-        base = read_baseline(baseline)
-        now = run(ROOT)
-    except (MypySetupError, MypyError, BaselineError, files.GitError) as err:
+        python = find_mypy(pinned_version(ROOT), interpreters(ROOT))
+        now = run(ROOT, python=python)
+        verdict = compare(now, base_counts(ROOT, base, python, now), scope)
+    except (MypySetupError, MypyError, ratchet_base.BaseError, files.GitError, OSError) as err:
         print(f"check_mypy: {err}", file=sys.stderr)
         return 2
-    verdict = compare(now, base, scope)
     if not verdict.ok:
         print("\n".join(report(verdict)))
-        what = "--update refused" if args.update else "fix them (mypy.ini has the settings)"
         print(f"check_mypy: {len(verdict.strict)} strict file(s) with errors, {len(verdict.rose)} file(s) above "
-              f"{BASELINE}; {what}")
+              f"the base {base[:12]} while the total rose; fix them (mypy.ini has the settings)")
         return 1
-    if args.update:
-        write_baseline(baseline, now, scope)
-        print(f"check_mypy: wrote {BASELINE} ({sum(1 for p in now if not scope.holds(p))} files)")
-        return 0
-    if verdict.fell:
-        # a note, not a failure: with strict up-to-date merges a fall on main would otherwise fail every open branch
-        print(f"check_mypy: {len(verdict.fell)} file(s) below the baseline; `--update` locks them in")
-    print("check_mypy: strict folders clean, no file above its baseline count")
+    print(f"check_mypy: strict folders clean, no file's count rose with the total since {base[:12]}")
     return 0
 
 

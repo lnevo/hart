@@ -10,7 +10,8 @@ label = "docs/INDEX.md"
 kind = "output"
 status = "live"
 path = "docs/INDEX.md"
-desc = "Generated index of every tracked document under docs/, newest change first."
+local = true
+desc = "Generated index of every document under docs/; not committed (ADR-036): make docs-index builds it, check.sh builds it in memory (--check)."
 links = [
   { to = "tools/check.sh", label = "docs-index --check", side = "check" },
 ]
@@ -51,6 +52,7 @@ links = [
   { to = ".claude/hooks/edit_guard.py", label = "hook" },
   { to = ".claude/hooks/check_after_edit.py", label = "hook" },
   { to = ".claude/hooks/worktree_sweep.py", label = "hook" },
+  { to = ".claude/hooks/subagent_guard.py", label = "SubagentStop hook" },
 ]
 
 [[node]]
@@ -79,7 +81,18 @@ label = "subagent_guard.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_guard.py"
-desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad."
+desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
+
+[[node]]
+id = ".claude/hooks/progress_stop.py"
+label = "progress_stop.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/progress_stop.py"
+desc = "SubagentStop check, called by subagent_guard.py: a named agent (.claude/agents/<name>.md) that ran more than MIN_TURNS turns and has no .claude/progress/<name>-*.md in the main checkout written since its transcript began is asked once (decision block) to write its report there. stop_hook_active, any other agent or any error lets the stop go."
+links = [
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+]
 
 [[node]]
 id = ".claude/hooks/shell_parse.py"
@@ -215,17 +228,6 @@ links = [
 ]
 
 [[node]]
-id = "tools/ops/orient_caps.py"
-label = "orient_caps.py"
-kind = "generator"
-status = "live"
-path = "tools/ops/orient_caps.py"
-desc = "orient.py's caps line: the capped totals within 5% of their cap, from the near_caps() of check_agent_docs.py and check_process_budget.py."
-links = [
-  { to = "tools/ops/orient.py", label = "caps line" },
-]
-
-[[node]]
 id = "tools/ops/screenshot.py"
 label = "screenshot.py"
 kind = "generator"
@@ -300,7 +302,7 @@ label = "skill_usage.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/skill_usage.py"
-desc = "make skill-usage: read-only count of each repo skill's loads (Skill calls and typed commands) in the session transcripts, top-level and folder skills, for deciding a merge or retirement (process budget)."
+desc = "make skill-usage: read-only count of each repo skill's loads (Skill calls and typed commands) in the session transcripts, top-level and folder skills, for deciding a merge or retirement."
 links = [
   { to = "tools/agent/friction.py", label = "its transcript reader" },
 ]
@@ -335,7 +337,18 @@ label = "triage.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/triage.py"
-desc = "make triage PR=N FINDINGS=<json>: the coordinator verifies /code-review findings, one headless finding-verifier each (2 at once, under the session cap of 3), and writes fix-brief.md in ~/.cache/hart/triage/<N>/."
+desc = "make triage PR=N FINDINGS=<json>: the coordinator verifies /code-review findings, one headless finding-verifier each (2 at once, each start held until capacity.py has room), and writes fix-brief.md in ~/.cache/hart/triage/<N>/."
+links = [
+  { to = "tools/agent/capacity.py", label = "room to start" },
+]
+
+[[node]]
+id = "tools/agent/capacity.py"
+label = "capacity.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/capacity.py"
+desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes; `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test). Replaces the fixed session cap."
 
 [[node]]
 id = "docs/report-cards/scores.json"

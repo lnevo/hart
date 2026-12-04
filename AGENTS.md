@@ -29,14 +29,14 @@ Hooks in `.claude/hooks/` (Cursor: `.cursor/hooks.json`) block commits in the ma
 
 - Ask only for new decisions: a new look or design choice, a live write, deleting something. Steps of a reviewed plan and refreshes of something published go ahead; report them after.
 - Ask several decisions at once as multiple choice, up to 4, recommended option first. Read named items back before recording them. Show visible changes on the real host or page, not PNGs.
-- Say in one line where an owner ruling will live (a skill, wiki page, ADR or check) and put it there in the same PR; memory keeps only what the repo has no place for.
+- A correction fixes the work, not the rules. Only a ruling the owner says stands ('always', 'from now on', 'never') gets a row in `wiki/rulings.toml`, with its enforcer; memory keeps only private facts the repo cannot hold, never a ruling.
 - Check facts from the source files (the AnyRail plan, the data CSVs) before a geometry build. Take timings from logs before re-running a slow job.
 - Say the plan and an ETA at the start, one line per milestone (`date +%H:%M`), and any blocker or failed check at once. The final report says what was skipped, failed or not checked.
 
 ## Subagents
 
 - Pick the named agent whose description fits the job; `general-purpose` only when none does, and say which you used. Suggest broad work in one line and wait, unless the owner started a hand-off.
-- Aim for about 3 Claude sessions on this Mac at once, subagents included (count with `ListAgents`). It is a guide, not a hard cap (owner, 2026-12-01): go above it when the Mac has room (`uptime` load under its 8 cores) and the work is light (reviews, verifiers, read-only agents), and drop back when the load passes 8 or a heavy job runs. Heavy jobs (full `check.sh`, `make panels`, `make remote`, PanelPro and SML discovery runs) one or two at a time.
+- How many agents run follows capacity, not a fixed number: `make capacity` before a launch (`CAN=light|edit|heavy` exits 1 on hold). Heavy make targets hold a slot themselves.
 - Beside other sessions, merge and deploy through the queue in the [`coordinate` skill](.claude/skills/coordinate/SKILL.md). Send each `/code-review` finding through `finding-verifier` before fixing it.
 - Agents that edit run with `isolation: "worktree"`; their heavy checks go through `make remote`. Pass `model: "opus"` for logic, data-model, refactor and tool code (the default is Sonnet).
 - The `car-cards` and `operations-pro` plugins are off by default: enable for the task with `--scope local`, say so, disable after.

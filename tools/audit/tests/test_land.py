@@ -465,8 +465,8 @@ class After(unittest.TestCase):
     def test_the_real_orient_overlap_skips_driver_paths(self) -> None:
         module = LAND.load_tool(ROOT / "tools/ops/orient_overlap.py", "orient_overlap")
         self.assertIsNotNone(module)
-        self.assertEqual(module.drivers(ROOT, ["tools/audit/py_sizes.csv", "www/index.html"]),
-                         {"tools/audit/py_sizes.csv"})
+        self.assertEqual(module.drivers(ROOT, ["tools/audit/hand_tables.csv", "www/index.html"]),
+                         {"tools/audit/hand_tables.csv"})
 
     def test_a_failure_after_the_merge_is_a_line_not_exit_1(self) -> None:
         def broken(*args: object, **kwargs: object) -> object:
