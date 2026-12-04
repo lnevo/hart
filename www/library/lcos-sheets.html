@@ -501,10 +501,11 @@
         return turnouts.slice().sort(function (a, b) { return pos(a) - pos(b); });
       }
       function lampOf(h, x) { var a = x && (x.next_clear || x.next_stop); return h.lcos.no_route || !a ? "Stop" : shows(h, a); }
+      function jmriLamp(x) { var a = x && (x.next_clear || x.next_stop); return (a && a.head) || a || "Stop"; }
       // One head's lit routes as tree items; a route LCOS drops shows red.
       function headItems(h) {
         return h.routes.filter(function (r) { return r.lit; }).map(function (r) {
-          return { dest: r.dest, turnouts: orderTurnouts(r.turnouts, r.stop_blocks), dropped: !!r.dropped, lamps: [r.dropped ? "Stop" : lampOf(h, r.lcos)] };
+          return { dest: r.dest, turnouts: orderTurnouts(r.turnouts, r.stop_blocks), dropped: !!r.dropped, lamps: [r.dropped ? "Stop" : lampOf(h, r.lcos)], jlamps: [jmriLamp(r.jmri)] };
         });
       }
       // The whole mast: JMRI's routes, a lamp per head from the row's LCOS outcome, a route either head drops dashed.
@@ -517,7 +518,8 @@
             if (r.lit && r.dropped) drop = true;
           }); });
           return { dest: row.dest, turnouts: seen ? orderTurnouts(row.turnouts, seen.stop_blocks) : row.turnouts,
-            dropped: drop, lamps: hs.map(function (h) { return lampOf(h, (row.lcos || {})[h.role]); }) };
+            dropped: drop, lamps: hs.map(function (h) { return lampOf(h, (row.lcos || {})[h.role]); }),
+            jlamps: hs.map(function (h) { return jmriLamp((row.lamps || {})[h.role]); }) };
         });
       }
       function treeSVG(items, hs) {
@@ -548,7 +550,7 @@
         }
         place(root.kids, 1);
         root.y = root.kids[0].y;
-        var STEP = 116, ROW = 38, X0 = 24, Y0 = 22, PW = 22, LEAFX = X0 + depth * STEP + 90;
+        var STEP = 116, ROW = 38, X0 = 24, Y0 = 40, PW = 22, LEAFX = X0 + depth * STEP + 90;
         var W = LEAFX + 250, H = Y0 * 2 + (rows - 1) * ROW + 10;
         function X(n) { return n.leaf ? LEAFX : X0 + n.d * STEP; }
         function Y(n) { return Y0 + n.y * ROW; }
@@ -565,10 +567,13 @@
         function draw(n) {
           if (n.leaf) {
             var it = n.leaf, y = Y(n), two = it.lamps.length > 1;
-            it.lamps.forEach(function (l, i) {
-              marks += '<circle cx="' + (LEAFX + 9) + '" cy="' + (two ? y + (i ? 7 : -7) : y) + '" r="' + (two ? 6 : 7) + '" fill="' + (LAMP[l] || "var(--lamp-off)") + '"/>';
+            [it.jlamps, it.lamps].forEach(function (set, k) {
+              set.forEach(function (l, i) {
+                marks += '<circle cx="' + (LEAFX + 9 + k * 34) + '" cy="' + (two ? y + (i ? 7 : -7) : y) + '" r="' + (two ? 6 : 7) + '" fill="' + (LAMP[l] || "var(--lamp-off)") + '"/>';
+              });
             });
-            marks += '<text x="' + (LEAFX + 24) + '" y="' + (y + 5) + '">' + esc(it.dest.replace(/^Mast /, "")) + "</text>";
+            if (it.jlamps.join() !== it.lamps.join()) marks += '<text class="k" x="' + (LEAFX + 26) + '" y="' + (y + 4) + '" text-anchor="middle">\u2260</text>';
+            marks += '<text x="' + (LEAFX + 60) + '" y="' + (y + 5) + '">' + esc(it.dest.replace(/^Mast /, "")) + "</text>";
             return;
           }
           var px = X(n), py = Y(n), nN = n.legs.N.length, nR = n.legs.R.length, ex = px + PW;
@@ -591,17 +596,18 @@
             + '<text x="' + px + '" y="' + (py + 5) + '" text-anchor="middle"' + (on ? ' style="fill:var(--card)"' : "") + ">" + esc(n.name.replace(/^Switch /, "")) + "</text></g>";
         }
         root.kids.forEach(function (c) { link(X0 + 8, Y(root), c); draw(c); });
+        marks += '<text class="k" x="' + (LEAFX + 9) + '" y="14" text-anchor="middle">JMRI</text><text class="k" x="' + (LEAFX + 43) + '" y="14" text-anchor="middle">LCOS</text>';
         marks += '<circle cx="' + X0 + '" cy="' + Y(root) + '" r="8" fill="currentColor"/>';
         function lampName(l) { return l === "Clear" ? "green" : l === "Approach" ? "yellow" : "red"; }
         var label = (hs.length > 1 ? "Mast routes" : hs[0].id + " routes") + ": " + items.map(function (it) {
-          return it.dest.replace(/^Mast /, "") + " " + it.lamps.map(lampName).join(" over ") + (it.dropped ? ", LCOS cannot keep it" : "");
+          return it.dest.replace(/^Mast /, "") + ": JMRI " + it.jlamps.map(lampName).join(" over ") + ", LCOS " + it.lamps.map(lampName).join(" over ") + (it.dropped ? ", LCOS cannot keep it" : "");
         }).join("; ");
         return '<div class="tr"><svg viewBox="0 0 ' + W + " " + (H + 8) + '" role="img" aria-label="' + esc(label) + '" style="color:var(--ink)">' + lines + marks + "</svg></div>";
       }
       function treesHtml(hs, m) {
         var t = treeSVG(m ? mastItems(m, hs) : headItems(hs[0]), hs);
         if (!t) return "";
-        return '<div class="lcs-tree"><h3>Routes</h3><p class="note">From the mast through the turnouts each route needs, to the signal or bumper it reaches. N and R mark the Normal and Reverse legs. A solid plate is a turnout ' + (m ? "a head checks; an outline one neither does (hover for which head)" : "this head checks; an outline one it does not") + ". Each route ends in the lamp" + (m ? "s, top head over bottom," : "") + " LCOS shows with the line clear. A dashed line is a route LCOS cannot keep.</p>" + t + "</div>";
+        return '<div class="lcs-tree"><h3>Routes</h3><p class="note">From the mast through the turnouts each route needs, to the signal or bumper it reaches. N and R mark the Normal and Reverse legs. A solid plate is a turnout ' + (m ? "a head checks; an outline one neither does (hover for which head)" : "this head checks; an outline one it does not") + ". Each route ends in two lamp" + (m ? " pairs, top head over bottom" : "s") + ": what JMRI shows, then what LCOS shows, with the line clear; \u2260 marks a route where they differ. A dashed line is a route LCOS cannot keep.</p>" + t + "</div>";
       }
 
       // A head no route lights has no column in the whole-mast matrix: one line under it.
