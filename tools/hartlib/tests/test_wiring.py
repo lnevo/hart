@@ -55,7 +55,7 @@ class Read(unittest.TestCase):
         rows = W.read()
         self.assertTrue(all(w.row_id for w in rows))
         own = {w.row_id for w in rows if not w.id}
-        self.assertEqual(len(own), 30)
+        self.assertEqual(len(own), 35)
         self.assertLessEqual({"button:35", "calibration:13", "det:spare:2-2", "det:spare:3-8",
                               "det:track:227-241#1", "det:track:227-241#2"}, own)
 
