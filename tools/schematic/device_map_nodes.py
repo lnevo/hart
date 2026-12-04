@@ -12,7 +12,7 @@ from typing import Literal, NamedTuple
 
 from device_map_inputs import NODES, PINS, UID
 from hartlib import head_lamps, railroad, wiring
-from hartlib.mast_nodes import MastNode
+from hartlib.hand_lists import MastNode
 from map_error import MapError
 
 Input = Literal["turnout", "block", "signal", "sensor"]     # what a node hands out, each numbered from 0

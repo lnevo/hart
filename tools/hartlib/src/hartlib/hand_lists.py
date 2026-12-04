@@ -363,6 +363,34 @@ def read_retired_masts(path: Path = RETIRED_MASTS) -> dict[str, str]:
     return out
 
 
+MAST_NODES = SCHEMATIC / "mast_nodes.csv"
+MAST_NODE_COLUMNS = ("level", "id", "node", "supply")
+MAST_LEVELS = ("2", "3")
+TWELVE = "12V"
+
+
+class MastNode(NamedTuple):
+    level: int
+    node: int
+    twelve: bool
+
+
+def read_mast_nodes(path: Path = MAST_NODES) -> dict[str, MastNode]:
+    out: dict[str, MastNode] = {}
+    for line, r in read_rows(Path(path), MAST_NODE_COLUMNS, optional=("notes",)):
+        where = f"{Path(path).name} line {line}"
+        if r["level"] not in MAST_LEVELS:
+            raise HandListError(f"{where}: level {r['level']!r} is not main or upper ({', '.join(MAST_LEVELS)})")
+        if not r["id"].startswith("mast:") or r["id"] in out:
+            raise HandListError(f"{where}: {r['id']!r} is no mast ID, or is listed twice")
+        if not r["node"].isdigit():
+            raise HandListError(f"{where}: node {r['node']!r} is not a number")
+        if r["supply"] not in ("", TWELVE):
+            raise HandListError(f"{where}: supply {r['supply']!r} is neither empty nor {TWELVE}")
+        out[r["id"]] = MastNode(int(r["level"]), int(r["node"]), r["supply"] == TWELVE)
+    return out
+
+
 # ---------------------------------------------------------------- sheets.csv
 
 SHEETS_FILE = SCHEMATIC / "sheets.csv"

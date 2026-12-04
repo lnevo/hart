@@ -156,7 +156,7 @@ from hartlib.errors import FactsError  # noqa: E402
 from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: callers read them from this module
     CPS, NODES, OS_BLOCK, PINS, SOURCES, STATIONS, UID, WIRING, Places, StagingPin, frozen_wires,
     helix_pins, loop_placeholder, read_mast_nodes, read_places, read_staging_pins, staging_nodes, wiring_rows)
-from hartlib.mast_nodes import MastNode  # noqa: E402
+from hartlib.hand_lists import MastNode  # noqa: E402
 from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported: callers read them from this module
     BEAN_NAME, FIELD_LAYERS, PART_BLOCK_FIRST, STAGING_SHEET, WIRED_LAYERS, alias_note, field_row, helix_ends,
     level_keys, level_trials, line_cp, new_spare, part_bean_names, part_row, piece_trials, staging_field, staging_layer,

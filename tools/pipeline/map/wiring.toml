@@ -148,18 +148,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/mast_nodes.csv"
 desc = "Each main and upper mast's LCOS node, by mast ID, and the 12V mark for heads on a turnout board (lcos-standard-build rulings)."
 links = [
-  { to = "tools/hartlib/src/hartlib/mast_nodes.py", label = "reads" },
-]
-
-[[node]]
-id = "tools/hartlib/src/hartlib/mast_nodes.py"
-label = "hartlib mast_nodes.py"
-kind = "generator"
-status = "live"
-path = "tools/hartlib/src/hartlib/mast_nodes.py"
-desc = "The one reader of mast_nodes.csv: each main and upper mast's node and 12V mark, checked by line."
-links = [
-  { to = "tools/schematic/device_map_inputs.py", label = "imports" },
+  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads (read_mast_nodes)" },
 ]
 
 [[node]]

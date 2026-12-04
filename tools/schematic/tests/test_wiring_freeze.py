@@ -16,8 +16,8 @@ import build_device_map as bdm  # noqa: E402
 import freeze_wiring as fw  # noqa: E402
 from unittest import mock  # noqa: E402
 
-from hartlib import devices, mast_nodes, railroad, wiring  # noqa: E402
-from hartlib.mast_nodes import MastNode  # noqa: E402
+from hartlib import devices, hand_lists, railroad, wiring  # noqa: E402
+from hartlib.hand_lists import MastNode  # noqa: E402
 
 HEAD = ",".join(wiring.COLUMNS) + "\n"
 
@@ -163,16 +163,16 @@ class TheNodes(unittest.TestCase):
     def test_mast_nodes_csv_is_read_and_checked(self):
         p = Path(tempfile.mkdtemp()) / "mast_nodes.csv"
         p.write_text("level,id,node,supply,notes\n2,mast:9:B:east,42,12V,x\n3,mast:201:C:east,23,,\n")
-        self.assertEqual(mast_nodes.read(p), {"mast:9:B:east": MastNode(2, 42, True),
+        self.assertEqual(hand_lists.read_mast_nodes(p), {"mast:9:B:east": MastNode(2, 42, True),
                                               "mast:201:C:east": MastNode(3, 23, False)})
         for bad, why in (("1,mast:9:B:east,42,,", "level"), ("2,switch:9,42,,", "no mast ID"),
                          ("2,mast:9:B:east,x,,", "not a number"), ("2,mast:9:B:east,42,24V,", "supply")):
             p.write_text("level,id,node,supply,notes\n" + bad + "\n")
-            with self.assertRaisesRegex(mast_nodes.MastNodeError, why):
-                mast_nodes.read(p)
+            with self.assertRaisesRegex(hand_lists.HandListError, why):
+                hand_lists.read_mast_nodes(p)
 
     def test_the_committed_masts_are_on_their_listed_nodes(self):
-        listed = mast_nodes.read()
+        listed = hand_lists.read_mast_nodes()
         placed = {r.id: r.node for r in devices.load(bdm.OUT)
                   if r.level_cell in ("2", "3") and r.layer == "mast" and r.role != "hidden"}
         self.assertEqual({k: str(v.node) for k, v in listed.items()}, placed)
