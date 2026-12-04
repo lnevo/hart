@@ -36,6 +36,8 @@ case "${1:-status}" in
     grep '^MUMBLE_CONFIG_SERVERPASSWORD=' "${env_file}" | cut -d= -f2-
     ;;
   setup)
+    python3 -c 'import ctypes.util, sys; sys.exit(0 if ctypes.util.find_library("opus") else 1)' \
+      || { echo "libopus not found: brew install opus" >&2; exit 1; }
     [[ -x "${venv}/bin/python" ]] || python3 -m venv "${venv}"
     "${venv}/bin/pip" install -q -r "${here}/requirements.txt"
     ;;

@@ -15,6 +15,7 @@ import opuslib.api.encoder as opus_encoder
 import pymumble_py3 as pymumble
 import sounddevice as sd
 from pymumble_py3.callbacks import PYMUMBLE_CLBK_SOUNDRECEIVED
+from pymumble_py3.constants import PYMUMBLE_CONN_STATE_CONNECTED
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from desk_logic import FRAME_SAMPLES, RATE, Transmitter, VoiceGate, dbfs, lead_in, should_send  # noqa: E402
@@ -50,7 +51,7 @@ class Bridge:
         self.lock = threading.Lock()
         self.play: collections.deque[np.ndarray] = collections.deque()
         self.gate = VoiceGate(open_dbfs=args.open_dbfs, close_dbfs=args.open_dbfs - 8, hang_ms=args.hang_ms)
-        self.tx = Transmitter(max_tx_s=args.max_tx_s, lead_in_ms=args.lead_in_ms)
+        self.tx = Transmitter(max_tx_s=args.max_tx_s)
         self.lead = np.array(lead_in(args.lead_in_ms), dtype=np.int16) if args.lead_in_ms else None
         self.log = open(args.log, "a", buffering=1)
         self.mumble = pymumble.Mumble(args.server, args.name, port=args.port,
@@ -91,15 +92,26 @@ class Bridge:
         if status:
             self.write(f"audio status {status}")
         with self.lock:
-            self.tx.idle(time.monotonic())
+            if self.tx.flush:
+                self.play.clear()
+                self.tx.flush = False
+            if not self.play:
+                self.tx.idle(time.monotonic())
             outdata[:, 0] = self.take(frames)
-            send = should_send(self.gate, self.tx, dbfs(indata[:, 0].tolist()))
+            playing = bool(self.play) or bool(outdata[:, 0].any())
+            send = should_send(self.gate, self.tx, dbfs(indata[:, 0].tolist()), playing)
         if send:
             self.mumble.sound_output.add_sound(indata[:, 0].tobytes())
 
     def run(self) -> None:
+        self.mumble.daemon = True
         self.mumble.start()
-        self.mumble.is_ready()
+        deadline = time.monotonic() + self.args.connect_timeout_s
+        while self.mumble.connected != PYMUMBLE_CONN_STATE_CONNECTED:
+            if time.monotonic() > deadline:
+                raise SystemExit(f"no answer from Mumble at {self.args.server}:{self.args.port} in "
+                                 f"{self.args.connect_timeout_s:.0f} s: is it up (mumble.sh status), is the password right?")
+            time.sleep(0.2)
         self.write(f"joined {self.args.server}:{self.args.port} as {self.args.name!r}")
         devices = (find_device(self.args.input, "input"), find_device(self.args.output, "output"))
         with sd.Stream(samplerate=RATE, blocksize=FRAME_SAMPLES, dtype="int16", channels=1,
@@ -128,6 +140,7 @@ def main() -> None:
     p.add_argument("--hang-ms", type=int, default=500)
     p.add_argument("--max-tx-s", type=float, default=60.0)
     p.add_argument("--lead-in-ms", type=int, default=250)
+    p.add_argument("--connect-timeout-s", type=float, default=20.0)
     p.add_argument("--env-file", type=Path, default=ENV_FILE)
     p.add_argument("--mute-file", type=Path, default=MUTE_FILE)
     p.add_argument("--log", type=Path, default=LOG_FILE)

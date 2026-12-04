@@ -63,8 +63,8 @@ class Event:
 class Transmitter:
     max_tx_s: float = 60.0
     release_s: float = 0.6
-    lead_in_ms: int = 250
     muted: bool = False
+    flush: bool = False
     talker: str | None = None
     started: float = 0.0
     last_heard: float = 0.0
@@ -94,6 +94,7 @@ class Transmitter:
         self.last_heard = now
         if now - self.started > self.max_tx_s:
             self._cut.add(user)
+            self.flush = True
             self.events.append(Event("tx cut", user, now, f"over {self.max_tx_s:.0f} s"))
             return False
         return True
@@ -110,6 +111,7 @@ class Transmitter:
         self._last_refusal = None
         if muted and self.talker is not None:
             self.events.append(Event("tx cut", self.talker, now, "muted"))
+            self.flush = True
             self.talker = None
             self._cut.clear()
 
@@ -126,8 +128,8 @@ def lead_in(ms: int, level_dbfs: float = -20.0, hz: float = 1000.0) -> list[int]
     return [int(amp * math.sin(2 * math.pi * hz * i / RATE)) for i in range(n)]
 
 
-def should_send(gate: VoiceGate, tx: Transmitter, level_dbfs: float) -> bool:
-    if tx.active:
+def should_send(gate: VoiceGate, tx: Transmitter, level_dbfs: float, playing: bool = False) -> bool:
+    if tx.active or playing:
         gate.reset()
         return False
     return gate.feed(level_dbfs)

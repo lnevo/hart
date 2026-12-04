@@ -8,7 +8,9 @@ services:
     ports:
       - "64738:64738/tcp"
       - "64738:64738/udp"
-    env_file: ${HOME}/.config/hart/mumble.env
+    env_file:
+      - path: ${HOME}/.config/hart/mumble.env
+        required: false
     environment:
       MUMBLE_CONFIG_WELCOMETEXT: "Railroad dispatcher channel. Push to talk: your voice goes out on the radio."
       MUMBLE_CONFIG_USERS: "12"

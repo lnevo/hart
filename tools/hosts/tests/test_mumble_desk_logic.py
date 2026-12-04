@@ -112,6 +112,25 @@ class HalfDuplex(unittest.TestCase):
         self.assertTrue(should_send(g, tx, -10))
 
 
+class Flush(unittest.TestCase):
+    def test_mute_and_cut_ask_for_queued_audio_to_be_dropped(self) -> None:
+        tx = Transmitter(max_tx_s=0.1)
+        tx.offer("ann", 0.0)
+        self.assertFalse(tx.flush)
+        tx.offer("ann", 0.2)
+        self.assertTrue(tx.flush)
+        tx.flush = False
+        tx.idle(1.0)
+        tx.offer("bob", 1.1)
+        tx.set_muted(True, 1.2)
+        self.assertTrue(tx.flush)
+
+    def test_nothing_is_sent_while_audio_still_plays(self) -> None:
+        g, tx = VoiceGate(), Transmitter()
+        self.assertFalse(should_send(g, tx, -10, playing=True))
+        self.assertTrue(should_send(g, tx, -10, playing=False))
+
+
 class LeadIn(unittest.TestCase):
     def test_lead_in_length_and_level(self) -> None:
         tone = lead_in(250, level_dbfs=-20)
