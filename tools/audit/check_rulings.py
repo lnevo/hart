@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""The rulings check: docs/pipeline-map/checks-and-remote.md."""
+from __future__ import annotations
+
+import re
+import sys
+import tomllib
+from collections import Counter
+from collections.abc import Iterable, Iterator
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ratchet_base import BaseError, resolve, texts  # noqa: E402
+from portal_inputs import ChangedFilesError, git_lines  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+REGISTRY = "wiki/rulings.toml"
+CHECKS = "tools/pipeline/checks.toml"
+KINDS = ("safety", "owner")
+REQUIRED = ("id", "date", "kind", "text", "scope", "enforcer", "motive")
+OPTIONAL = ("why", "adr", "gap", "superseded_by")
+WITHDRAWN_KEYS = ("id", "date", "withdrawn", "text", "why")
+ID = re.compile(r"R[1-9]\d*")
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+ADR = re.compile(r"ADR-\d{3}")
+CITE = re.compile(r"(?<![\w-])R[1-9]\d*(?!\w)")
+MARK = re.compile(r"\bowner,?\s+\d{4}-\d{2}-\d{2}|\bowner(?:'s|’s)\s+(?:choice|ruling|call|decision)\b"
+                  r"|\bowner ruling\s+\d|\bthe owner said\b", re.I)
+SCANNED = (".md", ".py", ".toml", ".json", ".csv")
+EXEMPT = ("archive/",)
+DONE = re.compile(r"^Status: done\b", re.M)
+STRONG = ("check:", "test:")
+NO_RULING = ("new owner mark without a ruling: a correction fixes the work, not the rules; a standing rule gets a "
+             "row in wiki/rulings.toml")
+
+
+class RulingsError(Exception):
+    pass
+
+
+def parse(text: str, where: str) -> tuple[list[dict], list[dict]]:
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as err:
+        raise RulingsError(f"{where}: {err}") from err
+    extra = set(data) - {"ruling", "withdrawn"}
+    if extra:
+        raise RulingsError(f"{where}: unknown tables {sorted(extra)}")
+    return list(data.get("ruling", [])), list(data.get("withdrawn", []))
+
+
+def schema(rows: list[dict], withdrawn: list[dict]) -> list[str]:
+    out = []
+    ids = [r.get("id") for r in rows] + [w.get("id") for w in withdrawn]
+    out += [f"{i}: used more than once" for i, n in Counter(ids).items() if n > 1]
+    live = {r.get("id") for r in rows}
+    for row in rows:
+        rid = row.get("id", "?")
+        out += [f"{rid}: no {k}" for k in REQUIRED if not row.get(k)]
+        out += [f"{rid}: unknown key {k}" for k in sorted(set(row) - set(REQUIRED) - set(OPTIONAL))]
+        if not ID.fullmatch(str(rid)):
+            out.append(f"{rid}: an id is R and a number")
+        if not DATE.fullmatch(str(row.get("date", ""))):
+            out.append(f"{rid}: date is YYYY-MM-DD")
+        if row.get("kind") not in KINDS:
+            out.append(f"{rid}: kind is one of {', '.join(KINDS)}")
+        if not isinstance(row.get("enforcer"), list):
+            out.append(f"{rid}: enforcer is a list")
+        elif "judgment" in row["enforcer"] and not row.get("why"):
+            out.append(f"{rid}: a judgment enforcer needs why")
+        if "adr" in row and not ADR.fullmatch(str(row["adr"])):
+            out.append(f"{rid}: adr is ADR-NNN")
+        sup = row.get("superseded_by")
+        if sup is not None and (sup not in live or sup == rid):
+            out.append(f"{rid}: superseded_by {sup} is no other ruling")
+    for w in withdrawn:
+        wid = w.get("id", "?")
+        out += [f"withdrawn {wid}: no {k}" for k in WITHDRAWN_KEYS if not w.get(k)]
+        if not DATE.fullmatch(str(w.get("withdrawn", ""))):
+            out.append(f"withdrawn {wid}: withdrawn is the date, YYYY-MM-DD")
+    return out
+
+
+def step_names(root: Path) -> set[str]:
+    try:
+        data = tomllib.loads((root / CHECKS).read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as err:
+        raise RulingsError(f"cannot read {CHECKS}: {err}") from err
+    return {s.get("name") for s in data.get("step", [])}
+
+
+def _read(root: Path, rel: str) -> str | None:
+    try:
+        return (root / rel).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def enforcer_problem(root: Path, enforcer: str, steps: set[str]) -> str | None:
+    if enforcer == "judgment":
+        return None
+    kind, _, rest = enforcer.partition(":")
+    if kind == "check":
+        return None if rest in steps else f"no step {rest} in {CHECKS}"
+    if kind == "tool":
+        return None if rest and (root / rest).exists() else f"no file {rest}"
+    if kind == "hook":
+        rel, _, rule = rest.partition(":")
+        text = _read(root, rel)
+        if text is None or not rule:
+            return f"no hook file {rel}" if text is None else f"{enforcer} names no rule"
+        named = re.compile(rf"^(?:def\s+)?{re.escape(rule)}\s*[=(]", re.M)
+        found = f'"{rule}"' in text or f"'{rule}'" in text or named.search(text)
+        return None if found else f"no rule {rule!r} in {rel}"
+    if kind == "test":
+        rel, *names = rest.split("::")
+        text = _read(root, rel)
+        if text is None or not names:
+            return f"no test file {rel}" if text is None else f"{enforcer} names no test"
+        missing = [n for n in names if not re.search(rf"^\s*(?:class|def)\s+{re.escape(n)}\b", text, re.M)]
+        return f"no {', '.join(missing)} in {rel}" if missing else None
+    return f"unknown enforcer kind in {enforcer!r}"
+
+
+def enforcers(root: Path, rows: list[dict]) -> list[str]:
+    steps = step_names(root)
+    out = []
+    for row in rows:
+        for e in row.get("enforcer") or []:
+            problem = enforcer_problem(root, str(e), steps)
+            if problem:
+                out.append(f"{row.get('id')}: {problem}")
+        adr = row.get("adr")
+        if adr and not list((root / "wiki/decisions").glob(f"{adr}-*.md")):
+            out.append(f"{row.get('id')}: no wiki/decisions/{adr}-*.md")
+    return out
+
+
+def judged(row: dict) -> bool:
+    return all(e == "judgment" for e in row.get("enforcer") or ["judgment"])
+
+
+def history(before: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict]]) -> list[str]:
+    (old_rows, old_gone), (rows, gone) = before, now
+    current = {r.get("id"): r for r in rows}
+    withdrawn = {w.get("id") for w in gone}
+    out = []
+    for old in old_rows:
+        rid = old.get("id")
+        row = current.get(rid)
+        if row is None and rid not in withdrawn:
+            out.append(f"{rid}: removed; move it to [[withdrawn]] with the date")
+        elif row is not None and judged(row) and not judged(old):
+            out.append(f"{rid}: its enforcer became judgment; move it to [[withdrawn]] with the date")
+    out += [f"withdrawn {w.get('id')}: removed from [[withdrawn]]" for w in old_gone if w.get("id") not in withdrawn]
+    return out
+
+
+def numbers(before: list[dict], rows: list[dict]) -> list[str]:
+    old = {r.get("id"): r for r in before}
+    out = []
+    for row in rows:
+        was = old.get(row.get("id"))
+        if was and was.get("text") == row.get("text") and was.get("enforcer") == row.get("enforcer"):
+            continue
+        strong = any(str(e).startswith(STRONG) for e in row.get("enforcer") or [])
+        if re.search(r"\d", str(row.get("text", ""))) and not strong:
+            out.append(f"{row.get('id')}: its text holds a number, so a check or test enforces it")
+    return out
+
+
+def scanned(rel: str, root: Path) -> bool:
+    if not rel.endswith(SCANNED) or rel == REGISTRY or rel.startswith(EXEMPT):
+        return False
+    if re.fullmatch(r"wiki/projects/[^/]+\.md", rel):
+        return not DONE.search((_read(root, rel) or "")[:2000])
+    return True
+
+
+def diff_lines(lines: Iterable[str]) -> Iterator[tuple[str, str, int, str]]:
+    rel, n, header = "", 0, False
+    for line in lines:
+        if line.startswith("diff --git "):
+            rel, header = "", True
+        elif header and line.startswith("+++ "):
+            rel = line[6:] if line.startswith("+++ b/") else ""
+        elif line.startswith("@@"):
+            header = False
+            m = re.search(r"\+(\d+)", line)
+            n = int(m.group(1)) if m else 0
+        elif not header and line[:1] == "+":
+            yield "+", rel, n, line[1:]
+            n += 1
+        elif not header and line[:1] == "-":
+            yield "-", rel, 0, line[1:]
+
+
+def marks(lines: list[tuple[str, str, int, str]], root: Path, rows: list[dict]) -> list[str]:
+    live = {r.get("id"): r for r in rows}
+    removed_text = Counter(t.strip() for sign, _, _, t in lines if sign == "-")
+    removed_marks = Counter((rel, m.lower()) for sign, rel, _, t in lines if sign == "-" for m in MARK.findall(t))
+    out = []
+    for sign, rel, n, text in lines:
+        if sign != "+" or not rel or not scanned(rel, root):
+            continue
+        found = [m.lower() for m in MARK.findall(text)]
+        if not found:
+            continue
+        if removed_text[text.strip()]:
+            removed_text[text.strip()] -= 1
+            continue
+        if all(removed_marks[(rel, m)] for m in found):
+            for m in found:
+                removed_marks[(rel, m)] -= 1
+            continue
+        cited = [c for c in CITE.findall(text) if c in live]
+        if any(not live[c].get("superseded_by") for c in cited):
+            continue
+        if cited:
+            out.append(f"{rel}:{n}: cites {', '.join(cited)}, superseded; cite "
+                       f"{', '.join(str(live[c]['superseded_by']) for c in cited)}")
+        else:
+            out.append(f"{rel}:{n}: {NO_RULING}")
+    return out
+
+
+def added(root: Path, base: str) -> list[tuple[str, str, int, str]]:
+    specs = [f":(glob)**/*{ext}" for ext in SCANNED]
+    try:
+        out = git_lines(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", "--ignore-submodules=all",
+                        base, "--", *specs)
+    except ChangedFilesError as err:
+        raise RulingsError(f"cannot diff against {base[:12]}: {err}") from err
+    return list(diff_lines(out))
+
+
+def problems(root: Path, base: str) -> list[str]:
+    text = _read(root, REGISTRY)
+    if text is None:
+        return [f"{REGISTRY} is missing"]
+    now = parse(text, REGISTRY)
+    try:
+        old_text = texts(root, base, [REGISTRY])[REGISTRY]
+    except BaseError as err:
+        raise RulingsError(str(err)) from err
+    before = parse(old_text, f"{REGISTRY} at {base[:12]}") if old_text is not None else ([], [])
+    out = schema(*now) + enforcers(root, now[0]) + history(before, now) + numbers(before[0], now[0])
+    return out + marks(added(root, base), root, now[0])
+
+
+def main() -> int:
+    try:
+        base = resolve(ROOT)
+    except BaseError as err:
+        print(f"FAIL {err}")
+        return 2
+    try:
+        found = problems(ROOT, base)
+    except RulingsError as err:
+        print(f"FAIL {err}")
+        return 1
+    for line in found:
+        print(f"FAIL {line}")
+    if not found:
+        print(f"OK: {REGISTRY} rows are well formed and enforced; no new owner mark without a ruling since {base[:12]}")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

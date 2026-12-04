@@ -184,30 +184,6 @@ class UnlistedDashboardTest(unittest.TestCase):
         self.assertIn("not read", got[0])
 
 
-class CapsLineTest(unittest.TestCase):
-
-    def caps(self, docs: str, budget: str) -> list[str]:
-        import orient_caps
-        with tempfile.TemporaryDirectory() as tmp:
-            for rel, body in zip(orient_caps.CHECKS, (docs, budget)):
-                (Path(tmp) / rel).parent.mkdir(parents=True, exist_ok=True)
-                (Path(tmp) / rel).write_text(f"def near_caps():\n    {body}\n", encoding="utf-8")
-            return orient_caps.caps_line(Path(tmp))
-
-    def test_near_caps_from_both_checks_on_one_line(self) -> None:
-        self.assertEqual(self.caps("return ['AGENTS.md words 994/1000']", "return ['agents 11 (raised 11)']"),
-                         ["Caps within 5% (trim before adding): AGENTS.md words 994/1000, agents 11 (raised 11)"])
-
-    def test_none_near_is_no_line_and_a_broken_check_is_one(self) -> None:
-        self.assertEqual(self.caps("return []", "return []"), [])
-        got = self.caps("return []", "raise OSError('gone')")
-        self.assertEqual(got, ["Caps not read: tools/audit/check_process_budget.py (OSError: gone)"])
-
-    def test_the_real_checks_load(self) -> None:
-        import orient_caps
-        self.assertFalse([line for line in orient_caps.caps_line(ROOT) if line.startswith("Caps not read")])
-
-
 class CoordinatorLineTest(unittest.TestCase):
     """The merge queue's holder: a Coordinator line in the run directly under an active Status line."""
 

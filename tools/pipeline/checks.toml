@@ -1014,27 +1014,26 @@ inputs = [
 # it reads every tracked .py file (check_habits.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
-# The process budget (the owner's ruling in archive/history/wiki/projects/future-directions.md): skill words and process Python lines
-# under caps that fall 10 percent each full quarter, and one in, one out for skills, hooks, named agents, checks and
-# ADRs against the merge base. Skills are docs, so it runs on the docs-only path too. It reads the base with git.
+# The rulings registry and its diff-scoped rules (docs/pipeline-map/checks-and-remote.md, "Rulings"): every named
+# enforcer exists, a new owner mark cites a ruling, a row leaves only through [[withdrawn]], a number needs a check or
+# test. It diffs against CHECK_BASE, else the merge base with origin/main, and stops with exit 2 when neither resolves.
 [[step]]
-name = "process-budget"
+name = "rulings"
 runner = "check"
 group = "static"
-cmd = ["python3", "tools/audit/check_process_budget.py"]
+cmd = ["python3", "tools/audit/check_rulings.py"]
 git = ["head", "base"]
 domain = "extras"
-label = "check_process_budget"
-desc = "Fails when the description words of the top-level skills and named agents (what every session loads) are over their fixed cap, or the process Python lines (tools/ops, tools/agent, .claude/hooks, tools/audit, tests left out) over theirs, which falls 10 percent each full quarter, both in tools/audit/process_budget.json; or when a PR adds a hook, named agent, check or ADR without retiring one of the same kind."
+label = "check_rulings"
+desc = "Fails when a row of wiki/rulings.toml names an enforcer that does not exist, or when the branch adds an owner mark that cites no ruling, removes a row or turns its enforcer to judgment without moving it to [[withdrawn]], or gives a row with a number no check or test."
 docs_only = true
 inputs = [
-  "tools/audit/process_budget.json",
+  "wiki/rulings.toml",
   { path = "tools/pipeline/checks.toml", label = "step names", side = "check" },
-  { path = ".claude/settings.json", label = "hook commands", side = "check" },
 ]
-# the skills, the process scripts, the agents (and their hook commands) and the ADRs it counts (check_process_budget.SCAN_GLOBS)
-quiet_inputs = [".claude/skills/**/*.md", "tools/ops/**/*.py", "tools/agent/**/*.py", ".claude/hooks/**/*.py",
-                "tools/audit/**/*.py", ".claude/agents/*.md", "wiki/decisions/ADR-*.md"]
+# the files the rows name as enforcers, and the project pages it reads for their Status line
+quiet_inputs = [".claude/hooks/*.py", "**/tests/test_*.py", "tools/hosts/**", "tools/schematic/*.py",
+                "wiki/decisions/ADR-*.md", "wiki/projects/*.md"]
 
 # The device master's files are reached through hartlib.devices only: a static scan, out of the unit-hartlib suite.
 [[step]]

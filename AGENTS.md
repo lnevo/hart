@@ -29,7 +29,7 @@ Hooks in `.claude/hooks/` (Cursor: `.cursor/hooks.json`) block commits in the ma
 
 - Ask only for new decisions: a new look or design choice, a live write, deleting something. Steps of a reviewed plan and refreshes of something published go ahead; report them after.
 - Ask several decisions at once as multiple choice, up to 4, recommended option first. Read named items back before recording them. Show visible changes on the real host or page, not PNGs.
-- Say in one line where an owner ruling will live (a skill, wiki page, ADR or check) and put it there in the same PR; memory keeps only what the repo has no place for.
+- A correction fixes the work, not the rules. Only a ruling the owner says stands ('always', 'from now on', 'never') gets a row in `wiki/rulings.toml`, with its enforcer.
 - Check facts from the source files (the AnyRail plan, the data CSVs) before a geometry build. Take timings from logs before re-running a slow job.
 - Say the plan and an ETA at the start, one line per milestone (`date +%H:%M`), and any blocker or failed check at once. The final report says what was skipped, failed or not checked.
 

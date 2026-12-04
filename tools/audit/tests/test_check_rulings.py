@@ -1,0 +1,192 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/audit"))
+import check_rulings as CR  # noqa: E402
+import ratchet_base  # noqa: E402
+
+MARK = "(owner" + ", 2026-12-04)"
+CALL = "the owner" + "'s call"
+
+ROW = """[[ruling]]
+id = "{id}"
+date = "2026-12-04"
+kind = "owner"
+text = "{text}"
+scope = "all"
+enforcer = [{enforcer}]
+motive = "owner"
+{extra}
+"""
+
+
+def row(rid: str = "R1", text: str = "A rule.", enforcer: str = '"check:demo"', extra: str = "") -> str:
+    return ROW.format(id=rid, text=text, enforcer=enforcer, extra=extra)
+
+
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+class Repo(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(os.path.realpath(tmp.name))
+        git(self.root, "init", "-q", "-b", "main")
+        git(self.root, "config", "user.email", "t@example.invalid")
+        git(self.root, "config", "user.name", "t")
+        self.write("tools/pipeline/checks.toml", '[[step]]\nname = "demo"\n')
+        self.write("tests/test_demo.py", "class Demo:\n    def test_one(self):\n        pass\n")
+        self.write(".claude/hooks/guard.py", 'RULES = (("x", "push to main"),)\nPUBLISH = 1\n')
+        self.write("wiki/decisions/ADR-001-demo.md", "# ADR\n")
+        self.write("docs/page.md", "plain\n")
+        self.write(CR.REGISTRY, row())
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "base")
+        self.base = git(self.root, "rev-parse", "HEAD")
+
+    def write(self, rel: str, text: str) -> None:
+        (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / rel).write_text(text, encoding="utf-8")
+
+    def problems(self) -> list[str]:
+        return CR.problems(self.root, self.base)
+
+
+class Enforcers(Repo):
+    def test_each_kind_of_enforcer_is_found(self) -> None:
+        steps = {"demo"}
+        for e in ("check:demo", "tool:docs/page.md", "hook:.claude/hooks/guard.py:push to main",
+                  "hook:.claude/hooks/guard.py:PUBLISH", "test:tests/test_demo.py::Demo::test_one", "judgment"):
+            self.assertIsNone(CR.enforcer_problem(self.root, e, steps), e)
+
+    def test_a_missing_enforcer_fails(self) -> None:
+        steps = {"demo"}
+        for e in ("check:gone", "tool:docs/gone.md", "hook:.claude/hooks/guard.py:force-push",
+                  "hook:.claude/hooks/gone.py:x", "test:tests/test_demo.py::Demo::test_two", "test:tests/gone.py::x",
+                  "lint:x"):
+            self.assertIsNotNone(CR.enforcer_problem(self.root, e, steps), e)
+
+    def test_a_row_naming_a_missing_step_or_adr_fails(self) -> None:
+        self.write(CR.REGISTRY, row(enforcer='"check:gone"', extra='adr = "ADR-009"'))
+        found = self.problems()
+        self.assertTrue(any("no step gone" in p for p in found), found)
+        self.assertTrue(any("ADR-009" in p for p in found), found)
+
+    def test_judgment_needs_why(self) -> None:
+        self.write(CR.REGISTRY, row(enforcer='"judgment"'))
+        self.assertTrue(any("needs why" in p for p in self.problems()))
+
+
+class History(Repo):
+    def test_a_removed_row_fails_unless_withdrawn(self) -> None:
+        self.write(CR.REGISTRY, row("R2"))
+        self.assertTrue(any("R1: removed" in p for p in self.problems()))
+        self.write(CR.REGISTRY, row("R2") + '\n[[withdrawn]]\nid = "R1"\ndate = "2026-12-01"\n'
+                   'withdrawn = "2026-12-04"\ntext = "A rule."\nwhy = "gone"\n')
+        self.assertEqual(self.problems(), [])
+
+    def test_an_enforcer_turned_to_judgment_fails(self) -> None:
+        self.write(CR.REGISTRY, row(enforcer='"judgment"', extra='why = "no check"'))
+        self.assertTrue(any("became judgment" in p for p in self.problems()))
+
+    def test_a_number_needs_a_check_or_test(self) -> None:
+        self.write(CR.REGISTRY, row() + row("R2", "At most 3 things.", '"judgment"', 'why = "w"'))
+        self.assertTrue(any("R2: its text holds a number" in p for p in self.problems()))
+        self.write(CR.REGISTRY, row() + row("R2", "At most 3 things.", '"test:tests/test_demo.py::test_one"'))
+        self.assertEqual(self.problems(), [])
+
+    def test_an_unchanged_row_with_a_number_is_not_failed_again(self) -> None:
+        self.assertEqual(CR.numbers([{"id": "R1", "text": "3", "enforcer": ["judgment"]}],
+                                    [{"id": "R1", "text": "3", "enforcer": ["judgment"]}]), [])
+
+
+class OwnerMarks(Repo):
+    def test_a_new_mark_without_a_ruling_fails(self) -> None:
+        self.write("docs/page.md", f"plain\nA new rule {MARK}.\n")
+        found = self.problems()
+        self.assertEqual(found, [f"docs/page.md:2: {CR.NO_RULING}"])
+
+    def test_the_mark_forms(self) -> None:
+        for text in (MARK, CALL, "Owner" + ", 2026-11-16: x", "owner" + " ruling 47", "the owner" + " said so"):
+            self.assertTrue(CR.MARK.search(text), text)
+        for text in ("owner" + " rulings and safety rules", "the owner" + " may say", "Owner date"):
+            self.assertFalse(CR.MARK.search(text), text)
+
+    def test_a_mark_citing_a_ruling_passes(self) -> None:
+        self.write("docs/page.md", f"plain\nA rule {MARK}, R1.\nIt is {CALL} (R1).\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_a_superseded_or_unknown_ruling_does_not_count(self) -> None:
+        self.write(CR.REGISTRY, row() + row("R2", extra='superseded_by = "R1"'))
+        self.write("docs/page.md", f"plain\nOld rule {MARK}, R2.\nOther {MARK}, R9.\n")
+        found = self.problems()
+        self.assertTrue(any("cites R2, superseded; cite R1" in p for p in found), found)
+        self.assertTrue(any("page.md:3" in p and CR.NO_RULING in p for p in found), found)
+
+    def test_an_edited_or_moved_line_keeps_its_old_mark(self) -> None:
+        self.write("docs/page.md", f"plain\nOld wording {MARK}.\n")
+        self.write("docs/other.md", f"Moved {MARK} line.\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "marks")
+        self.base = git(self.root, "rev-parse", "HEAD")
+        self.write("docs/page.md", f"plain\nNew wording {MARK}.\n")
+        (self.root / "docs/other.md").unlink()
+        self.write("docs/moved.md", f"Moved {MARK} line.\n")
+        git(self.root, "add", "-A", "docs")
+        self.assertEqual(self.problems(), [])
+
+    def test_registry_archive_and_done_pages_are_not_scanned(self) -> None:
+        self.write("archive/old.md", f"{MARK}\n")
+        self.write("wiki/projects/done.md", f"# Done\n\nStatus: done (2026-12-04)\n\n{MARK}\n")
+        self.write("wiki/projects/live.md", f"# Live\n\nStatus: active\n\n{MARK}\n")
+        self.write("docs/notes.txt", f"{MARK}\n")
+        git(self.root, "add", ".")
+        found = self.problems()
+        self.assertEqual(found, [f"wiki/projects/live.md:5: {CR.NO_RULING}"])
+
+
+class Base(Repo):
+    def test_check_base_names_the_commit(self) -> None:
+        with mock.patch.dict(os.environ, {ratchet_base.ENV: "HEAD"}):
+            self.assertEqual(ratchet_base.resolve(self.root), self.base)
+
+    def test_no_base_is_an_error(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k != ratchet_base.ENV}
+        with mock.patch.dict(os.environ, env, clear=True):
+            with self.assertRaises(ratchet_base.BaseError):
+                ratchet_base.resolve(self.root)
+        with mock.patch.dict(os.environ, {ratchet_base.ENV: "no-such-ref"}):
+            with self.assertRaises(ratchet_base.BaseError):
+                ratchet_base.resolve(self.root)
+
+    def test_habits_find_base_falls_back_to_the_parent(self) -> None:
+        import check_habits
+        self.write("docs/page.md", "second\n")
+        git(self.root, "commit", "-q", "-am", "second")
+        self.assertEqual(check_habits.find_base(self.root), self.base)
+
+    def test_main_stops_with_two_when_no_base(self) -> None:
+        with mock.patch.object(CR, "ROOT", self.root), mock.patch.dict(os.environ, {ratchet_base.ENV: "no-such-ref"}):
+            self.assertEqual(CR.main(), 2)
+
+
+class RealRegistry(unittest.TestCase):
+    def test_the_repo_registry_is_well_formed_and_enforced(self) -> None:
+        rows, withdrawn = CR.parse((ROOT / CR.REGISTRY).read_text(encoding="utf-8"), CR.REGISTRY)
+        self.assertEqual(CR.schema(rows, withdrawn), [])
+        self.assertEqual(CR.enforcers(ROOT, rows), [])
+        self.assertEqual(CR.numbers([], rows), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
