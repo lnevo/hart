@@ -87,8 +87,6 @@ SKIP_GLOBS = ("docs/*.md",)
 # prefix when resolving logos and photos, so only data files are checked for it.
 DATA_LEAK = re.compile(r"\.\./(?:external|media|ops|docs)/")
 LEAK_SUFFIXES = {".html", ".json", ".css", ".md", ".txt", ".svg"}
-# Text inside a published zip (the remote JMRI profile, code and settings) is scanned for home folders and for any
-# private address but the one ruling R46 publishes.
 ZIP_TEXT_SUFFIXES = {".xml", ".py", ".properties", ".txt", ".json"}
 ZIP_HOME = re.compile(r"/Users/|/home/[a-z]|[A-Za-z]:\\Users\\")
 PRIVATE_ADDRESS = re.compile(r"\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b")
@@ -250,8 +248,6 @@ REMOTE_PROFILE = Path("remote/HART_Remote_JMRI.zip")
 
 
 def _remote_profile_stage(dest: Path) -> bool:
-    """Stage 1c: the remote dispatcher's JMRI profile zip, built from the repo, never committed. False (said on
-    stderr by the builder) when it cannot be built."""
     builder = Path(__file__).resolve().parents[2] / "tools/hosts/remote/build_remote_profile.py"
     return subprocess.run([sys.executable, str(builder), "--out", str(dest / REMOTE_PROFILE)], check=False).returncode == 0
 

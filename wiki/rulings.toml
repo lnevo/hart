@@ -479,7 +479,7 @@ id = "R47"
 date = "2026-12-04"
 kind = "owner"
 text = "The remote dispatcher's JMRI profile, published with the site, carries the Pi's VPN address 10.99.0.150 for its MQTT connection; other LAN and VPN addresses stay out of published files."
-scope = "jmri/layouts/hart/remote/**"
+scope = "tools/hosts/remote/**"
 enforcer = [
   "test:tools/hosts/tests/test_build_remote_profile.py::Built::test_lcc_simulator_is_m_and_mqtt_is_m2_on_the_pis_vpn_address",
 ]

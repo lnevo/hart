@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[3]
-TEMPLATE = ROOT / "jmri/layouts/hart/remote"
+TEMPLATE = ROOT / "tools/hosts/remote"
 TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
 JYTHON_LIST = ROOT / "tools/hosts/pi/jython_scripts.txt"
 RESOURCES = ROOT / "jmri/resources"

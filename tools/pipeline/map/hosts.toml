@@ -967,11 +967,11 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/remote/profile"
+id = "tools/hosts/remote/profile"
 label = "remote JMRI profile settings"
 kind = "structured"
 status = "live"
-path = "jmri/layouts/hart/remote/profile"
+path = "tools/hosts/remote/profile"
 desc = "profile.xml and profile.properties of the remote dispatcher's JMRI profile, copied from the Mac's: the two connections, a Start Up of tables.xml, panel_status.py and signal_coordinator.py only, user files in the profile folder (owner rulings, wiki/projects/remote-dispatch.md)."
 links = [
   { to = "tools/hosts/remote/build_remote_profile.py", label = "read by" },
