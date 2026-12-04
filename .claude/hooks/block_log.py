@@ -29,6 +29,7 @@ SHOWN_CHARS = 120
 REPEAT_WINDOW = 600
 TAIL_BYTES = 65536
 VARIANT = "A variant of this command is blocked the same way."
+NO_WORKAROUND = "If this blocks legitimate work, report it and stop; never rebuild the command to get around a guard."
 SECRET = re.compile(
     r"gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}"
     r"|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)"
@@ -74,7 +75,7 @@ def last_block_age(session: str, hook: str, rule: str, now: datetime.datetime) -
 def message(rule_id: str, command: str, why: str, instead: str, repeat: int | None = None) -> str:
     shown = " ".join(command.split())[:SHOWN_CHARS]
     lines = [f"Second block on this rule in {repeat} s. Stop and run the Do instead line."] if repeat is not None else []
-    lines += [f"BLOCKED [{rule_id}] {shown}", why, f"Do instead: {instead}", VARIANT]
+    lines += [f"BLOCKED [{rule_id}] {shown}", why, f"Do instead: {instead}", VARIANT, NO_WORKAROUND]
     return "\n".join(lines)
 
 
@@ -109,7 +110,7 @@ def refuse(payload: object, hook: str, rules: Mapping[str, Rule], rule_id: str, 
         repeat = last_block_age(session, hook, rule_id, datetime.datetime.now().astimezone()) if session else None
         text = message(rule_id, command, why or rule.why, rule.instead, repeat)
     except Exception as err:  # noqa: BLE001 - a broken message must still block
-        text = f"BLOCKED [{rule_id}] {command[:SHOWN_CHARS]}\n{why or err!r}\n{VARIANT}"
+        text = f"BLOCKED [{rule_id}] {command[:SHOWN_CHARS]}\n{why or err!r}\n{VARIANT}\n{NO_WORKAROUND}"
     print(text, file=sys.stderr)
     log_block(payload, hook, lambda: rule_id, command)
     return 2

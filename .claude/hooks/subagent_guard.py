@@ -255,7 +255,7 @@ def sync_call(program: str, args: list[str]) -> bool | None:
 
 
 def blocked_local(program: str, args: list[str]) -> str:
-    if blocked_name(program) or INTERPRETER.fullmatch(program) and any(blocked_name(a) for a in args):
+    if blocked_name(program) or INTERPRETER.fullmatch(program) and runs_blocked_script(program, args):
         return "host-program"
     if program == "make" and any(a.startswith(BLOCKED_MAKE) for a in args):
         return "make-target"
@@ -274,6 +274,12 @@ def blocked_local(program: str, args: list[str]) -> str:
     sub = git_subcommand(args)
     rest = args[args.index(sub) + 1:] if sub in args else []
     return "git-write" if sub in BLOCKED_GIT or set(rest) & GIT_WRITING.get(sub, set()) else ""
+
+
+def runs_blocked_script(program: str, args: list[str]) -> bool:
+    ops = shell_parse.operands(args)[0]
+    script = script_index(program, ops) if program not in SHELLS else (0 if ops else None)
+    return script is not None and script >= 0 and blocked_name(ops[script])
 
 
 def gh_words(args: list[str]) -> list[str]:
@@ -368,6 +374,16 @@ def reads_stdin(program: str, args: list[str]) -> bool:
     return script_index(program, shell_parse.operands(args)[0]) is None
 
 
+def inline_code(args: list[str], stdin: str) -> str:
+    code = [stdin, *shell_parse.operands(args)[1]]
+    for i, word in enumerate(args):
+        if word in INTERPRETER_CODE or re.fullmatch(r"-[A-Za-z]*[ceE]", word):
+            code += args[i + 1:i + 2]
+        elif re.fullmatch(r"-[ceE].+", word):
+            code.append(word[2:])
+    return " ".join(code)
+
+
 def expands(word: str) -> bool:
     return bool(EXPANDS.search(word)) or shell_parse.ANSI_C in word and "\\" in word
 
@@ -416,7 +432,7 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
     if allowed is not None:
         return None if allowed and not marked_cmd.assigned else ("make-sync-main-options", "")
     stdin = marked_cmd.stdin.translate(shell_parse.UNMARK)
-    if INTERPRETER.fullmatch(program) and program not in SHELLS and INLINE_ACTS.search(" ".join([*args, stdin])):
+    if INTERPRETER.fullmatch(program) and program not in SHELLS and INLINE_ACTS.search(inline_code(args, stdin)):
         return "interpreter-code", ""
     if program == "ssh":
         remote, wrong = remote_command(args)

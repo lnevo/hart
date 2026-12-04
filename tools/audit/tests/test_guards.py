@@ -335,10 +335,14 @@ class SubagentGuard(unittest.TestCase):
 
     def test_land_py_run_directly_is_blocked(self) -> None:  # make land's script, called without make
         for command in ("python3 tools/agent/land.py 12", "tools/agent/land.py 12", "./tools/agent/land.py --pr 12",
+                        "python3 -u tools/agent/land.py 12", "bash tools/hosts/pi_quit_panelpro.sh",
                         "env python3 tools/agent/land.py 12", "cd tools/agent && python3 land.py 12"):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ("grep -n merge tools/agent/land.py", "python3 -m unittest tools/audit/tests/test_land.py"):
+        for command in ("grep -n merge tools/agent/land.py", "python3 -m unittest tools/audit/tests/test_land.py",
+                        "python3 -m mypy tools/agent/land.py", "ruff check tools/agent/land.py",
+                        "python3 -m py_compile tools/agent/land.py", "python3 -m ruff check tools/agent/land.py",
+                        "python3 -c 'import ast' tools/agent/land.py", "python3 tools/audit/check_x.py tools/agent/land.py"):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 

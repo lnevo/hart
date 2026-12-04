@@ -544,7 +544,7 @@ def line_problem(command: str) -> Found | None:
 def operating_message(what: str, flag: OperatingFlag) -> str:
     since = f", since {flag.since}" if flag.since else ""
     reason = f": {flag.reason}" if flag.reason else ""
-    return f"{what[0].upper()}{what[1:]} must wait: the operating flag is set (by {flag.by}{since}{reason})."
+    return f"While the operating flag is set (by {flag.by}{since}{reason}), {what} must wait."
 
 
 def auto_merge(cmd: SimpleCommand) -> bool:

@@ -100,6 +100,8 @@ class Hooks(LogCase):
         self.assertEqual(lines[0], "BLOCKED [host-program] scp a host:b")
         self.assertTrue(lines[2].startswith("Do instead: ") and len(lines[2]) > len("Do instead: "))
         self.assertEqual(lines[3], BLOCK_LOG.VARIANT)
+        self.assertEqual(lines[4], "If this blocks legitimate work, report it and stop; never rebuild the command to "
+                                   "get around a guard.")
 
     def test_a_second_block_on_a_rule_within_ten_minutes_says_stop(self) -> None:
         self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name), 2)
