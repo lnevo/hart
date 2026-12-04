@@ -140,7 +140,7 @@ def track(name, a, b=None, row=0, trial=None, loop=False, helix=False, level=3):
 class Pins(unittest.TestCase):
     HEAD = ",".join(wiring.COLUMNS) + "\n"
     # a helix block's detector by its id (det:<block id>; the name store names it), a track by its switches
-    PINS = HEAD + "3,detector,det:block:131BB-helix,,,,,,41,1,,,planned,\n3,detector,det:track:227-241#2,,227,241,,2,41,4,,,planned,\n"
+    PINS = HEAD + "3,detector,det:block:131BB-helix,,,,,,31,1,,,planned,\n3,detector,det:track:227-241#2,,227,241,,2,31,4,,,planned,\n"
     FOUND = [track("Track 227-241", "241", "227"), track("Track Helix Inner", "131", helix=True),
              track("Track Helix Outer", "131", helix=True, row=1, level=2), track("Track 241 Spur", "241")]
     SPLIT = {"Track 227-241"}
@@ -149,10 +149,10 @@ class Pins(unittest.TestCase):
         return bdm.read_pins(write(text), self.FOUND, self.SPLIT)
 
     def test_read(self):
-        self.assertEqual(self.read(self.PINS), {"Track Helix Inner": (41, 0), "Track 227-241 2": (41, 3)})
+        self.assertEqual(self.read(self.PINS), {"Track Helix Inner": (31, 0), "Track 227-241 2": (31, 3)})
         # staging's rows (level 1) are read_staging_pins': this reader passes them by
         self.assertEqual(self.read(self.PINS + "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n"), self.read(self.PINS))
-        self.assertEqual(bdm.read_pins()["Track Helix Outer"], (41, 1))        # the committed file
+        self.assertEqual(bdm.read_pins()["Track Helix Outer"], (31, 1))        # the committed file
 
     def test_a_pin_by_id_finds_a_renamed_helix_track(self):
         """`ids` ({block id: name} of this build's tracks) names a helix pin's track, so a helix track the owner
@@ -160,30 +160,30 @@ class Pins(unittest.TestCase):
         found = [track("Track 227-241", "241", "227"), track("Track Helix Big", "131", helix=True),
                  track("Track Helix Outer", "131", helix=True, row=1, level=2)]
         got = bdm.read_pins(write(self.PINS), found, self.SPLIT, ids={"block:131BB-helix": "Track Helix Big"})
-        self.assertEqual(got, {"Track Helix Big": (41, 0), "Track 227-241 2": (41, 3)})
+        self.assertEqual(got, {"Track Helix Big": (31, 0), "Track 227-241 2": (31, 3)})
 
     def test_bad_pins_stop(self):
         outer = "det:block:131AA-helix"          # Track Helix Outer, the main level's helix track
-        for text, msg in ((self.PINS + f"2,detector,{outer},,,,,,41,1,,,planned,\n", "node 41 Block 1 is line 2's as well"),
-                          (self.PINS + f"2,detector,{outer},,,,,,41,4,,,planned,\n", "node 41 Block 4 is line 3's as well"),
-                          (self.PINS + f"2,detector,{outer},,,,,,41,9,,,planned,\n", "a detector's index is 1 to 8, not 9"),
-                          (self.PINS + "3,detector,det:block:227B-231A,,,,,,41,2,,,planned,\n", "is no helix block"),
-                          (self.PINS + "3,detector,det:block:131BB-helix,,37,39,,,41,2,,,planned,\n",
+        for text, msg in ((self.PINS + f"2,detector,{outer},,,,,,31,1,,,planned,\n", "node 31 Block 1 is line 2's as well"),
+                          (self.PINS + f"2,detector,{outer},,,,,,31,4,,,planned,\n", "node 31 Block 4 is line 3's as well"),
+                          (self.PINS + f"2,detector,{outer},,,,,,31,9,,,planned,\n", "a detector's index is 1 to 8, not 9"),
+                          (self.PINS + "3,detector,det:block:227B-231A,,,,,,31,2,,,planned,\n", "is no helix block"),
+                          (self.PINS + "3,detector,det:block:131BB-helix,,37,39,,,31,2,,,planned,\n",
                            "by its switches, not both"),
                           (self.PINS + f"2,detector,{outer},,,,,,forty,2,,,planned,\n", "node, index and ports are numbers"),
-                          (self.PINS + "3,detector,det:track:227-241,,227,241,,,41,2,,,planned,\n", "in two halves"),            # half missing
-                          (self.PINS + "3,detector,det:track:241-#1,,241,,,1,41,2,,,planned,\n", "one block: no half"),          # half on a plain track
-                          (self.PINS + "3,detector,det:track:241-227#1,,241,227,,1,41,2,,,planned,\n", "lower first"),
-                          (self.PINS + "3,detector,det:track:9-10,,9,10,,,41,2,,,planned,\n", "no track runs Switch 9 to Switch 10"),
+                          (self.PINS + "3,detector,det:track:227-241,,227,241,,,31,2,,,planned,\n", "in two halves"),            # half missing
+                          (self.PINS + "3,detector,det:track:241-#1,,241,,,1,31,2,,,planned,\n", "one block: no half"),          # half on a plain track
+                          (self.PINS + "3,detector,det:track:241-227#1,,241,227,,1,31,2,,,planned,\n", "lower first"),
+                          (self.PINS + "3,detector,det:track:9-10,,9,10,,,31,2,,,planned,\n", "no track runs Switch 9 to Switch 10"),
                           # the level: a track is looked for on its row's level only, a helix block is on one (its
                           # id is the device master's on that level alone)
-                          (self.PINS + "2,detector,det:track:241-,,241,,,,41,2,,,planned,\n", "no track runs Switch 241 spur"),
-                          (self.PINS + f"3,detector,{outer},,,,,,41,2,,,planned,\n",
+                          (self.PINS + "2,detector,det:track:241-,,241,,,,31,2,,,planned,\n", "no track runs Switch 241 spur"),
+                          (self.PINS + f"3,detector,{outer},,,,,,31,2,,,planned,\n",
                            "block:131AA-helix is no level 3 device of the device master"),
-                          (self.PINS + f",detector,{outer},,,,,,41,2,,,planned,\n", "level is 1, 2 or 3, not ''"),
+                          (self.PINS + f",detector,{outer},,,,,,31,2,,,planned,\n", "level is 1, 2 or 3, not ''"),
                           # a device by name is refused: its id names it
-                          (self.PINS + "2,detector,det:block:131AA-helix,Track Helix Outer,,,,,41,2,,,planned,\n", "named by its id, not device"),
-                          ("switch_a,switch_b,parallel,half,block,node,block_input,notes\n,,,,Track Helix Inner,41,1,\n",
+                          (self.PINS + "2,detector,det:block:131AA-helix,Track Helix Outer,,,,,31,2,,,planned,\n", "named by its id, not device"),
+                          ("switch_a,switch_b,parallel,half,block,node,block_input,notes\n,,,,Track Helix Inner,31,1,\n",
                            "columns")):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
                 self.read(text)
@@ -194,20 +194,20 @@ class Pins(unittest.TestCase):
             bdm.read_pins(write(self.PINS), found, self.SPLIT)
 
     def test_the_rule_never_hands_out_a_pinned_input(self):
-        nodes = bdm.Nodes([railroad.LcosNode(2, 3, "Helix", 41)])
-        nodes.pin({"Track A": (41, 0), "Track B": (41, 2)})
-        self.assertEqual([nodes.take(41, "block")[0] for _ in range(3)], [1, 3, 4])
-        self.assertEqual(nodes.take_pinned("Track B"), (41, 2, 4102))
+        nodes = bdm.Nodes([railroad.LcosNode(2, 3, "Helix", 31)])
+        nodes.pin({"Track A": (31, 0), "Track B": (31, 2)})
+        self.assertEqual([nodes.take(31, "block")[0] for _ in range(3)], [1, 3, 4])
+        self.assertEqual(nodes.take_pinned("Track B"), (31, 2, 3102))
         self.assertIsNone(nodes.take_pinned("Track B"))         # once
         with self.assertRaisesRegex(bdm.MapError, r"Track A"):
             nodes.check_pins()                                   # Track A was never placed
         with self.assertRaisesRegex(bdm.MapError, "does not list"):
-            bdm.Nodes([]).pin({"Track A": (41, 0)})
+            bdm.Nodes([]).pin({"Track A": (31, 0)})
 
     def test_staging_nodes_are_never_handed_out_or_pinned(self):
         """lcos_nodes.csv holds staging's nodes as built: the rule neither picks one nor lets a pin take it."""
-        nodes = bdm.Nodes([railroad.LcosNode(2, 1, "Helix", 11), railroad.LcosNode(3, 3, "Helix", 41)])
-        self.assertEqual(nodes.pick(3, "Helix", "block"), 41)
+        nodes = bdm.Nodes([railroad.LcosNode(2, 1, "Helix", 11), railroad.LcosNode(3, 3, "Helix", 31)])
+        self.assertEqual(nodes.pick(3, "Helix", "block"), 31)
         for pick in (lambda: nodes.pick(1, "Helix", "block"), lambda: nodes.place_mast(1, "Helix", (3,))):
             with self.assertRaisesRegex(bdm.MapError, "level 1 is staging: its nodes .* are as built"):
                 pick()
@@ -216,8 +216,8 @@ class Pins(unittest.TestCase):
 
     def test_the_committed_map_holds_the_pins(self):
         occ = {r["user_name"]: r for _n, r in devices.device_map_lines(("2", "3"), bdm.OUT) if r["layer"] == "occupancy"}
-        for user, packed in (("BS Helix Inner", "M2S4100"), ("BS Helix Outer", "M2S4101"),
-                             ("BS 227-241 1", "M2S4102"), ("BS 227-241 2", "M2S4103")):
+        for user, packed in (("BS Helix Inner", "M2S3100"), ("BS Helix Outer", "M2S3101"),
+                             ("BS 227-241 1", "M2S3102"), ("BS 227-241 2", "M2S3103")):
             with self.subTest(user=user):
                 self.assertEqual(occ[user]["system_name"], packed)
         self.assertNotIn("BS 131-H1", occ)

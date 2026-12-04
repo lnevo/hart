@@ -557,7 +557,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
                  "block:99Z-end is no level 1 device of the device master"),
                 (lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,", "1,detector,det:block:37B-helix,,,,,,13,1,,,wired,"),
                  "Track Helix Inner is a helix block"),
-                (lambda t: t.replace("2,detector,det:block:131AA-helix,,,,,,41,2,,,planned,", "2,detector,det:block:131AA-helix,,,,,,41,x,,,planned,"),
+                (lambda t: t.replace("2,detector,det:block:131AA-helix,,,,,,31,2,,,planned,", "2,detector,det:block:131AA-helix,,,,,,31,x,,,planned,"),
                  "node, index and ports are numbers")):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
                 self.rows(pins=pins)
