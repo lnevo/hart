@@ -60,7 +60,7 @@ from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  the plugin cache
 import staging_device_map as sdm  # noqa: E402  staging's rows, band and mast files
-from hartlib import devices, layer_files, level_devices, level_masts, paths, railroad, railroad_invariants, tables  # noqa: E402,E501
+from hartlib import devices, layer_files, lcos_routes, level_devices, level_masts, paths, railroad, railroad_invariants, tables  # noqa: E402,E501
 
 DEVICE_MAP = sdm.DEVICE_MAP
 STATIONS = sdm.STATIONS                         # staging's control points: the desk areas of its stations
@@ -473,7 +473,7 @@ def main(argv=None) -> int:
     bad += [f"preferences: {m}" for m in layer_files.unnamed_preferences(pd.DATA)]
     for b in bad:
         print(f"device master: {b}", file=sys.stderr)
-    for w in device_map_slots.report() + railroad.lcos_area_warnings(railroad.Railroad(upto="inputs").lcos_nodes):
+    for w in device_map_slots.report() + lcos_routes.lcos_area_warnings(railroad.Railroad(upto="inputs").lcos_nodes):
         print(f"WARNING: {w}")
     if not bad:
         print("ok: " + ", ".join(p.name for p in (DEVICE_MAP, STATIONS, sdm.MASTS)) + " hold their rules"
