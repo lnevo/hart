@@ -167,9 +167,10 @@ class Lander:
         while True:
             pr = self.view(number, waiting=True)
             if pr is not None:
-                commit = pr.get("mergeCommit") if isinstance(pr.get("mergeCommit"), dict) else {}
-                if pr.get("state") == "MERGED" and SHA.fullmatch(str(commit.get("oid", ""))):
-                    return str(commit["oid"])
+                commit: Any = pr.get("mergeCommit")
+                oid = str(commit.get("oid", "")) if isinstance(commit, dict) else ""
+                if pr.get("state") == "MERGED" and SHA.fullmatch(oid):
+                    return oid
                 if pr.get("state") != "OPEN":
                     raise self.refuse(number, f"PR #{number} is {pr.get('state')}, not merged")
                 status, conclusion = check_state(pr)

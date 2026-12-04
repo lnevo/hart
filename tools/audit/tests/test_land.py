@@ -333,7 +333,12 @@ class Ends(unittest.TestCase):
         gh = FakeGitHub()
         gh.pr["state"] = "CLOSED"
         called: list[Path] = []
-        code, _, _, _ = self.run_job(gh, housekeeping=lambda root, **kw: called.append(root) or [])
+
+        def tidy(root: Path, **kw: str) -> list[str]:
+            called.append(root)
+            return []
+
+        code, _, _, _ = self.run_job(gh, housekeeping=tidy)
         self.assertEqual((code, called), (1, []))
 
     def test_the_real_after_land_loads(self) -> None:
