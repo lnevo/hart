@@ -7,7 +7,7 @@ LCOS mast sheets (www/data/lcos-sheets.json).
                                                      check, or the SML snapshot is stale against masts.csv
 
 The JSON is a site view (ADR-036): gitignored, built by the site build and the local preview through
-www/scripts/site_views.py. The owner's rulings are in wiki/projects/lcos-mast-sheets.md: each head is its own LCOS
+www/scripts/site_views.py. The owner's rulings are in archive/history/wiki/projects/lcos-mast-sheets.md: each head is its own LCOS
 signal (5) and carries the routes where JMRI's aspect lights it; a block checkbox sets Stop or Approach for the whole
 head (4, 8), never one route; Approach blocks are the next signal's blocks (6), and Approach comes only from them,
 never from the next signal's turnouts (10); the JMRI side is the stored snapshot sml_resolved.json (7,
@@ -492,7 +492,7 @@ def _checkbox(at: tuple[int, int] | None, node: str | None, local_offset: int) -
 def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: Inputs) -> dict[str, Any]:
     mtype = mast_type(mast)
     key = (mast["mast"], head.role)
-    node, ports = _ports(key, head.name, inp)
+    node, ports = head_ports(key, head.name, inp)
     lamps = jmri_lamps(mtype, routes, head)
     setup = setup_of(lamps)
     lit = [r for r in routes if lights(mtype, r, head)]
@@ -622,7 +622,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     }
 
 
-def _ports(key: tuple[str, str], name: str, inp: Inputs) -> tuple[str | None, dict[str, Any] | None]:
+def head_ports(key: tuple[str, str], name: str, inp: Inputs) -> tuple[str | None, dict[str, Any] | None]:
     """(node, ports) of a head: wiring.csv's, else the README plan's marked "plan", else the device master's head
     wiring text (main and upper, a draft) marked "device map", else the README's not-placed node with no ports, else
     (None, None)."""

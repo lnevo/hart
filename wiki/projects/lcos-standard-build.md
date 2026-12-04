@@ -1,0 +1,81 @@
+# LCOS standard as code
+
+Status: active
+Coordinator: hart-1e, since 2026-12-03 18:55
+
+Builds the LCOS standard (ruling 15) and the per-node remote slots (ruling 16) as code, so the mast sheets on the website library page come from the code, not from a plan kept by hand. Opened 2026-12-03 when [LCOS mast sheets](../../archive/history/wiki/projects/lcos-mast-sheets.md) closed; the rulings below are the spec.
+
+## Rulings
+
+Rulings 1 to 14 are on the [archived page](../../archive/history/wiki/projects/lcos-mast-sheets.md#owner-rulings-2026-12-01); 15 and 16 are in full below. Where a later ruling amends an earlier one, the later one holds.
+
+| # | Ruling | Date |
+|---|--------|------|
+| 1 | Signal numbers run without gaps, in board order; 6LB on C4 stays signal 0 | 2026-12-01 |
+| 2 | Only 6LB is set up in a node's Signal Manager; every other head is a plan | 2026-12-01 |
+| 3 | The mast sheets go on the website library page, one tab per mast | 2026-12-01 |
+| 4 | A block checkbox sets Stop or Approach; a head can include more than one switch | 2026-12-01 |
+| 5 | Two heads are two LCOS signals; a head lights for the routes where JMRI's aspect lights it | 2026-12-01 |
+| 6 | Approach blocks are the next signal's blocks | 2026-12-01 |
+| 7 | The page reads a stored snapshot (`sml_resolved.json`), refreshed by `make twin` | 2026-12-01 |
+| 8 | A block applies to the whole head, never to one route | 2026-12-01 |
+| 9 | How an LCOS head works: starts at Clear, checked turnouts and blocks restrict, most restrictive wins | 2026-12-01 |
+| 10 | Approach comes only from the next signal's blocks, never its turnouts | 2026-12-01 |
+| 11 | A head watches only up to where its routes split (amended by 13 and 15) | 2026-12-01 |
+| 12 | Pin mapping: a head JMRI keeps red is pinned red; red-and-yellow heads put Clear on yellow | 2026-12-01 |
+| 13 | Split heads still watch the next signals' blocks; unlit routes get a check; Approach on the bumper side | 2026-12-01 |
+| 14 | Bumper routes past a split: check the switch, clear toward the mast, Approach toward the bumper | 2026-12-02 |
+| 15 | The LCOS standard (below) | 2026-12-02, 03 |
+| 16 | Remote blocks and turnouts by node, 8 slots each (below) | 2026-12-03 |
+
+**Ruling 15: the LCOS standard (owner, 2026-12-02 and 03), replacing the "split on the first switch, change JMRI" direction of 2026-12-02.** JMRI stays stock: speeds cannot tune it (stock `DefaultSignalMastLogic` calls a route diverging when any turnout on it is thrown, whatever its speed), so LCOS follows its own standard and each sheet lists where the two differ. PR #1595 is closed by this ruling.
+
+- **What a head says:** how to run until the next place the driver is told again (the next signal or the end of the track).
+- **The picking switch picks the head:** the switch where the mast's routes first part between its heads; Normal (main) lights the top head, Reverse the bottom. A switch every route of the head needs, whose other leg is no route of the mast, is checked like it (lined, otherwise Stop). Past the picking switch, a switch that only picks a track says nothing new and is unchecked; blocks cover it (36RB: 37, 39; 8RA and 8RB B: 15).
+- **Red:** the route is not lined through the interlocking, or its own blocks are occupied.
+- **Yellow:** a change of line at a switch past the picking switch (34L T, Switch 23 Reverse toward 2L); into a yard or the Engine House (34L T, Switch 13 Reverse); a yard switch ahead set against the route, where a mast would show Stop (the prototype's Restricting; 8RA, Switch 13 Reverse); the first block ahead occupied.
+- **Green:** none of these.
+- **Blocks:** Stop on the blocks from the mast through the OS of the first unchecked switch; a one-route head stops on its whole route. Approach on the first block past them on each route. Every further block to the end of the route is listed as optional; the owner adds them later. Each acts on the whole head (ruling 8).
+- **Three lamps** on every head that lights a route. 2L T gets its green on C4-OU2-7 (port 14); 40LA T keeps C11-OU2-1 to 3.
+- **Form wording (owner, 2026-12-03):** the vendor form's MAIN is Normal (N), DIVERGENT is Reverse (R). Each head's sheet opens with an LCOS form panel in the form's order (signal and ports, aspect to port map, local and remote blocks 0 to 15, local and remote turnouts 0 to 15), every slot shown, to copy into the node's Signal Manager.
+- **Sheet order of blocks:** Stop, then Approach; within each, local, remote, optional local, optional remote.
+- **Main and upper (owner, 2026-12-03):** ruling 15 applies there too, split heads included: the picking switch picks the head as in staging. The owner sorts main and upper switches (track pick, change of line, yard or spur) from the sheets, not in advance (see the review table).
+
+**Ruling 16: remote blocks by node (owner, 2026-12-03).** A node has 8 remote block slots (8 to 15), shared by every head on it: a remote block entered once serves all its heads, so the limit is per node, not per head. Each node takes the remote blocks closest to its signals that fit without a conflict (two blocks on one slot, or more than 8): required Stop first, then required Approach, then optional blocks, closest to the signal first, a block several heads share before one only one head needs. Slots are numbered in that order from 8, not 8 + the block's number on its own node (the old Legend rule, which collided). An optional block that does not fit is listed on the sheet as not entered. Remote turnouts follow the same rule: 8 slots per node, shared by its heads. Staging fits today: C13 8 (2 optional), C11 7, C12 6, C1 2.
+
+## Review table
+
+Every switch call the code marks "proposed" on a main or upper sheet, for the owner to rule in one pass by letter. Filled when the code proposes the calls (step 4); empty until then.
+
+| Letter | Mast and head | Switch | Proposed call | Sheet | Recommended |
+|--------|---------------|--------|---------------|-------|-------------|
+
+## Steps
+
+Process agreed with the owner, 2026-12-03 18:50:
+
+1. **Advisor agent to main** in its own small PR (agents load from the main checkout): #1597.
+2. **Fixtures.** The reviewed staging plan (`docs/wiring/lcos-staging-plan.json`, heads 2L, 8RA, 8RB, 34L, 36RB, 40LA) is the test fixture: the code must reproduce it. Approved main and upper sheets become fixtures the same way.
+3. **The standard as code, staging first.** A new module `tools/wiring/lcos_standard.py` (`lcos_head_rules.py` is near its 800-line limit): per head, the picking switch, the switches that only pick a track (unchecked), change of line and yard calls (yellow), Stop blocks through the first unchecked switch's OS, Approach on the next block of each route, the rest optional. Then `lcos_remote_slots.py` (ruling 16): per node, fill slots 8 to 15 in the ruling's order. Tests first against the staging plan. Then the sheets read the module, and the `PREVIEW ONLY` loader and `lcos-sheets-original.json` go (the page work is on branch `agent/claude/lcos-standard-plan`).
+   Built in #1599: `lcos_standard.py` and `lcos_remote_slots.py`, tested against the 11 staging heads; the sheets reading them is next.
+4. **Main and upper, proposed.** The code takes the picking switch and route order from the schematic and proposes a call for each switch past it (a spur to a bumper: yard; two routes that rejoin: track pick; a route between levels: change of line); each sheet marks those calls "proposed", and the review table above lists them. The owner rules by letter, then reviews the main and upper sheets on the page.
+5. **Switch 1, 33, 227 and 229 swap** in its own branch after step 3, with its twin run (below).
+
+Small PRs in that order: code and tests, sheets, then the swap branch. One heavy job at a time; Opus for the logic module, Sonnet for page work, Fable (the `advisor` agent) only for a narrow question.
+
+**Advisor proposal for main and upper (2026-12-03, not ruled;** prototype in `.claude/progress/lcos-advisor/` in the main checkout, not in git): one tree walk per mast; the picking switch picks the head; a later switch is classed by its legs (both to bumpers: track pick; one to bumpers: yard, clear toward the mast, else Approach; both to masts: change of line only through both halves of a crossover, else track pick); a switch every route crosses one way is checked, else Stop at an interlocking, Approach at a yard. It reproduces the 11 reviewed staging heads. Its four recommendations go on the sheets as proposed: light the ten top heads JMRI never lights by the picking switch; check Switch 203 (Normal clear, else Approach) on 222LB T and 222R B; heads whose routes all end in undetected spurs get two lamps; move heads to their plant's node where C23 (11), C52 (10) and C14 (9) pass 8 remote blocks.
+
+## Open
+
+- Remote slot overflow with every staging head: C2 (BS Switch 35a), C11 (BS Switch 23a, BS Switch 33), C13 (BS Switch 17); the advisor proposes a rule, built as proposed, owner reviews at the end (owner, 2026-12-03).
+
+Carried over from LCOS mast sheets:
+
+- **Switch 1, 33, 227 and 229 swap (owner, 2026-12-03: yes, if the twin bears it out).** Making the main leg Normal on Switches 1 and 33 changes only 2L and 34L in JMRI. One branch: the LCOS command and feedback, the drawing legs in the schematic data, `make panels`, a new discovery and twin run, the switch facts and CATS labels. The owner changes the field wiring only after the twin run matches what the sheets expect. Switches 17 and 29 do not swap: they are the top of a yard ladder, though their signalled routes run Reverse. Switches 227 and 229 swap as a pair (the advisor's proposal, the owner's working guess; confirmed from the 226RA and 226RB sheets after the twin run): the peninsula loop is the counted upper main (`schematic/main_lines.csv`), its Reverse legs carry high Masts 228RB and 230LB toward B92 and B93, its Normal legs dwarf Masts 228RA and 230LA into the yard, whose ladder starts at Switch 231. After the swap, 226RA and 226RB show green on the top head toward B92 or B93, yellow into the yard.
+- **Pins: optimize in a later pin pass (owner, 2026-12-03).** 2L T's green on C4-OU2-7 and the other plan pins are placeholders.
+- **No-route heads on main and upper** are pinned red under ruling 12 when their control points are wired (108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T); the advisor proposes lighting them by the picking switch (above).
+- **Layout deploy (Pi and Windows), on the owner's go only:** ships 2R, 6R, the new device addresses in `tables.xml` and both CATS desks. Before it, `make ops-pull` and `tables-pull`; after it, the owner sets 6LB's LCOS setup in the field from its sheet (its next signal becomes 2R).
+- **Portal stamp audit:** the website build step reads `masts.csv` and `sml_resolved.json` through `lcos_head_rules` without declaring them (warn-only). Add both to the portal step's `quiet_inputs` in `tools/pipeline/checks.toml` and to `PORTAL_PAGES` in `test_manifest_scans`.
+- **Three PLAUSIBLE findings from #1583's review,** none reachable on today's data: a mast with no control point under the relaxed zone invariant, span mode over 3 or more boards, and the device map's and the sheets' digicon sets drifting apart.
+- **At this project's close:** the rulings move to `docs/wiring/README.md`, and the `lcos-signals` folder skill (`tools/wiring/.claude/skills/lcos-signals/`) moves its links with them.
+- **Field wiring:** the v86 workbook and node pages are a plan; nothing in the field changed.

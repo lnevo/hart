@@ -1,4 +1,4 @@
-"""A head's LCOS signal type and pin mapping (ruling 12 of wiki/projects/lcos-mast-sheets.md), from the lamps JMRI
+"""A head's LCOS signal type and pin mapping (ruling 12 of archive/history/wiki/projects/lcos-mast-sheets.md), from the lamps JMRI
 can show on it, and the sheets' `signal` block; used by lcos_head_rules.py."""
 from __future__ import annotations
 

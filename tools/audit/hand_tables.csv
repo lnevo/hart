@@ -126,6 +126,7 @@ tools/schematic/template_edit.py,SPEEDS,11,keep,its values are used only by this
 tools/signal_twin/twin_warning.py,TRIGGERS,12,keep,"the paths whose change prints the run-the-twin note, each named through hartlib, with its reason: the twin's own trigger list, not railroad data (marked by claude)"
 tools/wiring/build_lcos_signal_manager_plan.py,LEGEND,33,keep,"used only by this script, no reuse found; the owner's keep-unless-reused rule (wave 4)"
 tools/wiring/build_lcos_signal_manager_plan.py,SIGNAL_HEADERS,23,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
+tools/wiring/lcos_standard.py,REASON,6,keep,"the reason text of each switch class the code defines: code vocabulary shown beside a call, not railroad data (marked by claude)"
 tools/wiring/write_inventory.py,BLOCK_COLUMNS,9,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/wiring/write_inventory.py,NODE_COLUMNS,32,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
 tools/wiring/write_inventory.py,OU_COLUMNS,8,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
