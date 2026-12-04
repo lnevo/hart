@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 const SCHEMA = 1;
 const WIPE_AFTER_DAYS = 7;
+const ADMIN_WINDOW_S = 300;
+const RESULT_FIELDS = ['address', 'server_public_key', 'endpoint', 'allowed_ips', 'persistent_keepalive', 'expires', 'layout_address', 'mumble_port'];
 
 function data_dir(): string
 {
@@ -36,6 +38,7 @@ function db(): PDO
             invite_id TEXT PRIMARY KEY, invite_json TEXT NOT NULL, invite_sig TEXT NOT NULL,
             session_date TEXT NOT NULL, invite_expires TEXT NOT NULL, created TEXT NOT NULL,
             state TEXT NOT NULL DEFAULT "open", state_at TEXT)');
+        $pdo->exec('CREATE TABLE IF NOT EXISTS admin_seen (sig_hash TEXT PRIMARY KEY, at INTEGER NOT NULL)');
         $pdo->exec('CREATE TABLE IF NOT EXISTS requests (
             request_id TEXT PRIMARY KEY, invite_id TEXT NOT NULL UNIQUE, public_key TEXT NOT NULL,
             claim_hash TEXT NOT NULL, submitted TEXT NOT NULL, status TEXT NOT NULL DEFAULT "pending",
@@ -63,10 +66,19 @@ function fail(int $code, string $error): never
     reply($code, ['ok' => false, 'error' => $error]);
 }
 
+function raw_body(): string
+{
+    static $raw = null;
+    if ($raw === null) {
+        $read = file_get_contents('php://input', false, null, 0, 16384);
+        $raw = $read === false ? '' : $read;
+    }
+    return $raw;
+}
+
 function body(): array
 {
-    $raw = file_get_contents('php://input', false, null, 0, 16384);
-    $data = json_decode($raw === false ? '' : $raw, true);
+    $data = json_decode(raw_body(), true);
     if (!is_array($data)) {
         fail(400, 'body must be a JSON object');
     }
@@ -140,10 +152,42 @@ function require_agent(): void
     }
 }
 
-function require_admin(): void
+function admin_key(): string
 {
-    if (($_SERVER['HART_REMOTE_ADMIN'] ?? '') !== '1' || ($_SERVER['REMOTE_USER'] ?? '') === '') {
-        fail(403, 'admin only');
+    $pub = base64_decode((string) (config()['admin_public_key'] ?? ''), true);
+    if ($pub === false || strlen($pub) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
+        fail(500, 'the portal has no admin key yet');
+    }
+    return $pub;
+}
+
+function verified(string $sig_b64, string $message): bool
+{
+    $sig = base64_decode($sig_b64, true);
+    return $sig !== false && strlen($sig) === SODIUM_CRYPTO_SIGN_BYTES
+        && sodium_crypto_sign_verify_detached($sig, $message, admin_key());
+}
+
+function require_admin(string $method, string $path): void
+{
+    $time = $_SERVER['HTTP_X_ADMIN_TIME'] ?? '';
+    $nonce = $_SERVER['HTTP_X_ADMIN_NONCE'] ?? '';
+    $sig = $_SERVER['HTTP_X_ADMIN_SIG'] ?? '';
+    if (!preg_match('/^[A-Za-z0-9_-]{16,64}$/', $nonce)) {
+        fail(403, 'admin requests need a nonce');
+    }
+    if (!ctype_digit($time) || abs(time() - (int) $time) > ADMIN_WINDOW_S) {
+        fail(403, 'admin requests must be signed with the current time');
+    }
+    if (!verified($sig, "$method\n$path\n$time\n$nonce\n" . hash('sha256', raw_body()))) {
+        fail(403, 'admin signature does not verify');
+    }
+    $pdo = db();
+    $pdo->prepare('DELETE FROM admin_seen WHERE at < ?')->execute([time() - 2 * ADMIN_WINDOW_S]);
+    try {
+        $pdo->prepare('INSERT INTO admin_seen (sig_hash, at) VALUES (?, ?)')->execute([hash('sha256', $sig), time()]);
+    } catch (PDOException) {
+        fail(403, 'admin request already used');
     }
 }
 
@@ -157,6 +201,7 @@ function route(string $method, string $path): never
 {
     $seg = array_values(array_filter(explode('/', $path), 'strlen'));
     $n = count($seg);
+    wipe_old_results();
 
     if ($n >= 4 && $seg[0] === 'api' && $seg[1] === 'guest' && $seg[2] === 'invite') {
         $row = find_invite($seg[3]);
@@ -176,16 +221,23 @@ function route(string $method, string $path): never
                 fail(400, 'public_key (base64, 32 bytes) and claim are required');
             }
             $pdo = db();
-            $pdo->beginTransaction();
-            $used = $pdo->prepare('UPDATE invites SET state = "used", state_at = ? WHERE invite_id = ? AND state = "open"');
-            $used->execute([now_iso(), $seg[3]]);
-            if ($used->rowCount() !== 1) {
-                $pdo->rollBack();
-                fail(409, 'invite already used');
+            try {
+                $pdo->beginTransaction();
+                $used = $pdo->prepare('UPDATE invites SET state = "used", state_at = ? WHERE invite_id = ? AND state = "open"');
+                $used->execute([now_iso(), $seg[3]]);
+                if ($used->rowCount() !== 1) {
+                    $pdo->rollBack();
+                    fail(409, 'invite already used');
+                }
+                $pdo->prepare('INSERT INTO requests (request_id, invite_id, public_key, claim_hash, submitted) VALUES (?, ?, ?, ?, ?)')
+                    ->execute([random_id('req_'), $seg[3], $b['public_key'], hash('sha256', $b['claim']), now_iso()]);
+                $pdo->commit();
+            } catch (PDOException) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                fail(503, 'the portal is busy; try again');
             }
-            $pdo->prepare('INSERT INTO requests (request_id, invite_id, public_key, claim_hash, submitted) VALUES (?, ?, ?, ?, ?)')
-                ->execute([random_id('req_'), $seg[3], $b['public_key'], hash('sha256', $b['claim']), now_iso()]);
-            $pdo->commit();
             reply(200, ['ok' => true, 'status' => 'pending']);
         }
         if ($n === 5 && $seg[4] === 'result' && $method === 'GET') {
@@ -202,19 +254,15 @@ function route(string $method, string $path): never
         }
     }
 
-    if ($n >= 3 && $seg[0] === 'admin' && $seg[1] === 'api' && $seg[2] === 'invites') {
-        require_admin();
+    if ($n >= 3 && $seg[0] === 'api' && $seg[1] === 'admin' && $seg[2] === 'invites') {
+        require_admin($method, $path);
         if ($n === 3 && $method === 'POST') {
             $b = body();
             $inv = check_invite($b['invite'] ?? null);
             $sig = $b['invite_sig'] ?? null;
-            if (!is_string($sig) || ($raw = base64_decode($sig, true)) === false || strlen($raw) !== 64) {
-                fail(400, 'invite_sig must be a base64 Ed25519 signature');
-            }
             $canonical = canonical($inv);
-            $pub = config()['admin_public_key'] ?? '';
-            if ($pub !== '' && !sodium_crypto_sign_verify_detached($raw, $canonical, base64_decode($pub))) {
-                fail(400, 'signature does not verify with the admin key');
+            if (!is_string($sig) || !verified($sig, $canonical)) {
+                fail(400, 'invite_sig does not verify with the admin key');
             }
             try {
                 db()->prepare('INSERT INTO invites (invite_id, invite_json, invite_sig, session_date, invite_expires, created)
@@ -257,6 +305,13 @@ function route(string $method, string $path): never
             $status = $b['status'] ?? '';
             if (!in_array($status, ['active', 'rejected'], true)) {
                 fail(400, 'status must be active or rejected');
+            }
+            if ($status === 'active') {
+                foreach (RESULT_FIELDS as $field) {
+                    if (!isset($b[$field]) || (!is_string($b[$field]) && !is_int($b[$field]))) {
+                        fail(400, "active result needs $field");
+                    }
+                }
             }
             $st = db()->prepare('UPDATE requests SET status = ?, result_json = ?, result_at = ?
                 WHERE request_id = ? AND (status = "pending" OR status = ?)');

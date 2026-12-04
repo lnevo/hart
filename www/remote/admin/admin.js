@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const api = "/remote/admin/api/invites";
+  const api = "/api/admin/invites";
   const $ = (id) => document.getElementById(id);
   const b64 = (buf) => btoa(String.fromCharCode.apply(null, new Uint8Array(buf)));
   const b64url = (bytes) => b64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -11,6 +11,25 @@
     const sorted = {};
     Object.keys(obj).sort().forEach((k) => { sorted[k] = obj[k]; });
     return new TextEncoder().encode(JSON.stringify(sorted));
+  }
+
+  async function signed(method, path, body) {
+    if (!signingKey) return { ok: false, error: "this browser has no signing key" };
+    const text = body === undefined ? "" : JSON.stringify(body);
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))))
+      .map((b) => b.toString(16).padStart(2, "0")).join("");
+    const time = String(Math.floor(Date.now() / 1000));
+    const nonce = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    const sig = await crypto.subtle.sign({ name: "Ed25519" }, signingKey,
+      new TextEncoder().encode(method + "\n" + path + "\n" + time + "\n" + nonce + "\n" + hash));
+    const headers = { "X-Admin-Time": time, "X-Admin-Nonce": nonce, "X-Admin-Sig": b64(sig) };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    try {
+      const res = await fetch("/remote" + path, { method, headers, body: body === undefined ? undefined : text, cache: "no-store" });
+      return await res.json();
+    } catch (e) {
+      return { ok: false, error: "the portal did not answer" };
+    }
   }
 
   function keyStore(mode, fn) {
@@ -34,6 +53,7 @@
     $("key-public").hidden = false;
     $("make-key").hidden = true;
     $("new").hidden = false;
+    list();
   }
 
   async function loadKey() {
@@ -74,12 +94,7 @@
       created: iso(created),
     };
     const sig = await crypto.subtle.sign({ name: "Ed25519" }, signingKey, canonical(invite));
-    const res = await fetch(api, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ invite, invite_sig: b64(sig) }),
-    });
-    const body = await res.json().catch(() => ({ ok: false, error: "no answer" }));
+    const body = await signed("POST", api, { invite, invite_sig: b64(sig) });
     if (!body.ok) {
       $("form-problem").textContent = "Not made: " + body.error;
       $("form-problem").hidden = false;
@@ -103,12 +118,16 @@
   }
 
   async function list() {
-    const res = await fetch(api, { cache: "no-store" });
-    const body = await res.json().catch(() => ({ ok: false }));
+    const body = await signed("GET", api);
     const tbody = $("list");
     tbody.textContent = "";
     if (!body.ok) {
-      tbody.innerHTML = "<tr><td colspan='6'>Could not read the invites.</td></tr>";
+      tbody.innerHTML = "";
+      const tr = document.createElement("tr");
+      const td = cell("Could not read the invites: " + body.error);
+      td.colSpan = 6;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
       return;
     }
     if (!body.invites.length) {
@@ -127,7 +146,7 @@
         b.type = "button";
         b.textContent = "Cancel";
         b.onclick = async () => {
-          await fetch(api + "/" + encodeURIComponent(inv.invite_id) + "/cancel", { method: "POST" });
+          await signed("POST", api + "/" + encodeURIComponent(inv.invite_id) + "/cancel", {});
           list();
         };
         td.appendChild(b);
@@ -142,5 +161,4 @@
   $("copy-pub").onclick = () => navigator.clipboard.writeText($("pub").textContent);
   $("copy-link").onclick = () => navigator.clipboard.writeText($("link").textContent);
   loadKey();
-  list();
 })();

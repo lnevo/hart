@@ -49,7 +49,7 @@ remote dispatcher ── WireGuard ──► home VPN ──► Pi: JMRI web 120
 
 ## Invite portal
 
-An admin page on the website (basic auth) makes an invite signed by an Ed25519 key that never leaves the owner's browser. The guest's link makes their WireGuard key in the browser and sends only the public half. The home agent (network project) polls, checks the signature, installs the key and answers with the address, server key and Mumble password, which never touch the repo. The guest page then shows the QR code, the `.conf` and the dispatcher instructions.
+An admin page on the website makes an invite signed by an Ed25519 key that never leaves the owner's browser. It has no password (owner, 2026-12-04): every admin request is signed by the same key, fresh to five minutes and used once, and the server checks it against the owner's public key. PHP runs only for `/remote/api/`; the rest of the site stays static. The guest's link makes their WireGuard key in the browser and sends only the public half. The home agent (network project) polls, checks the signature, installs the key and answers with the address, server key and Mumble password, which never touch the repo. The guest page then shows the QR code, the `.conf` and the dispatcher instructions.
 
 ## Remote profile
 

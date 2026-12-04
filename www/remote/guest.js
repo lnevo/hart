@@ -16,8 +16,16 @@
     });
   };
 
+  const NEEDED = ["address", "server_public_key", "endpoint", "allowed_ips", "persistent_keepalive", "layout_address", "mumble_port"];
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
   async function call(url, options) {
-    const res = await fetch(url, Object.assign({ cache: "no-store" }, options));
+    let res;
+    try {
+      res = await fetch(url, Object.assign({ cache: "no-store" }, options));
+    } catch (e) {
+      return { status: 0, body: { ok: false, error: "no connection to the portal" } };
+    }
     const body = await res.json().catch(() => ({ ok: false, error: "the portal did not answer" }));
     return { status: res.status, body };
   }
@@ -26,7 +34,7 @@
     return [
       "[Interface]",
       "PrivateKey = " + key.private,
-      "Address = " + r.address + "/32",
+      "Address = " + String(r.address).split("/")[0] + "/32",
       "",
       "[Peer]",
       "PublicKey = " + r.server_public_key,
@@ -38,6 +46,9 @@
   }
 
   function ready(key, r) {
+    if (!r || NEEDED.some((f) => r[f] === undefined || r[f] === null || r[f] === "")) {
+      return problem("This invite's setup is no longer here (it is cleared a week after the session) or came back incomplete.");
+    }
     const conf = config(key, r);
     const base = "http://" + r.layout_address;
     fill(Object.assign({}, invite, r, { expires: r.expires }));
@@ -58,10 +69,30 @@
     show("ready");
   }
 
+  async function forgetIfUnsent() {
+    const { body } = await call(api + encodeURIComponent(id));
+    if (body.ok && body.state === "open") {
+      localStorage.removeItem(store);
+      document.getElementById("make").disabled = false;
+      document.getElementById("make").onclick = make;
+      show("start");
+      return true;
+    }
+    return false;
+  }
+
   async function poll(key) {
     for (;;) {
       const { status, body } = await call(api + encodeURIComponent(id) + "/result", { headers: { "X-Claim": key.claim } });
-      if (status === 403) return problem("This invite was opened on another device or browser.");
+      if (status === 0 || status >= 500) {
+        show("wait");
+        await sleep(5000);
+        continue;
+      }
+      if (status === 403) {
+        if (await forgetIfUnsent()) return;
+        return problem("This invite was opened on another device or browser.");
+      }
       if (body.ok && body.status === "active") return ready(key, body.result);
       if (body.ok && body.status === "rejected") {
         document.getElementById("reason").textContent = (body.result && body.result.reason) || "no reason given";
@@ -71,7 +102,7 @@
         return problem("This invite is " + body.invite_state + ".");
       }
       show("wait");
-      await new Promise((r) => setTimeout(r, 5000));
+      await sleep(5000);
     }
   }
 
@@ -80,11 +111,14 @@
     const pair = nacl.box.keyPair();
     const key = { private: b64(pair.secretKey), public: b64(pair.publicKey), claim: b64(nacl.randomBytes(32)) };
     localStorage.setItem(store, JSON.stringify(key));
-    const { body } = await call(api + encodeURIComponent(id) + "/key", {
+    const { status, body } = await call(api + encodeURIComponent(id) + "/key", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ public_key: key.public, claim: key.claim }),
     });
+    if (status === 0 || status >= 500) {
+      return poll(key);
+    }
     if (!body.ok) {
       localStorage.removeItem(store);
       return problem("The portal refused the key: " + body.error + ".");

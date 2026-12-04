@@ -23,12 +23,7 @@ ROOT = Path(__file__).resolve().parents[3]
 REMOTE = ROOT / "www/remote"
 AGENT_TOKEN = "agent-token-for-tests-0123456789abcdef"
 ROUTER = """<?php
-$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-if (str_starts_with($path, '/remote/admin/api/')) {
-    $_SERVER['HART_REMOTE_ADMIN'] = '1';
-    $_SERVER['REMOTE_USER'] = $_SERVER['HTTP_X_TEST_USER'] ?? '';
-}
-if (str_starts_with($path, '/remote/api/') || str_starts_with($path, '/remote/admin/api/')) {
+if (str_starts_with(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/remote/api/')) {
     require '/srv/remote/api.php';
     return true;
 }
@@ -126,10 +121,25 @@ class Portal(unittest.TestCase):
         inv.update(over)
         return inv
 
+    def admin(self, method: str, path: str, body: dict | None = None, key: Ed25519PrivateKey | None = None,
+              when: int | None = None) -> tuple[int, object]:
+        text = json.dumps(body) if body is not None else ""
+        stamp = str(when if when is not None else int(time.time()))
+        nonce = base64.urlsafe_b64encode(os.urandom(16)).decode().rstrip("=")
+        msg = f"{method}\n{path}\n{stamp}\n{nonce}\n{hashlib.sha256(text.encode()).hexdigest()}".encode()
+        sig = base64.b64encode((key or self.admin_key).sign(msg)).decode()
+        req = urllib.request.Request(self.base + "/remote" + path, method=method, data=text.encode() if body is not None else None,
+                                     headers={"X-Admin-Time": stamp, "X-Admin-Nonce": nonce, "X-Admin-Sig": sig,
+                                              "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as res:
+                return res.status, json.loads(res.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
     def make(self, inv: dict, sig: bytes | None = None) -> tuple[int, object]:
         sig = sig if sig is not None else self.admin_key.sign(canonical(inv))
-        return self.call("POST", "/remote/admin/api/invites", {"invite": inv, "invite_sig": base64.b64encode(sig).decode()},
-                         {"X-Test-User": "owner"})
+        return self.admin("POST", "/api/admin/invites", {"invite": inv, "invite_sig": base64.b64encode(sig).decode()})
 
     def agent(self, method: str, path: str, body: dict | None = None, token: str = AGENT_TOKEN) -> tuple[int, object]:
         return self.call(method, "/remote/api/wg/v1" + path, body, {"Authorization": "Bearer " + token})
@@ -156,12 +166,13 @@ class Portal(unittest.TestCase):
         self.assertEqual(self.agent("POST", f"/requests/{req['request_id']}/result", result)[0], 200)
         self.assertEqual(self.agent("POST", f"/requests/{req['request_id']}/result", result)[0], 200)
         self.assertEqual(self.agent("POST", f"/requests/{req['request_id']}/result", {"status": "rejected"})[0], 409)
+        self.assertEqual(self.agent("POST", "/requests/req_none/result", {"status": "active", "address": "x"})[0], 400)
         code, got = self.call("GET", f"/remote/api/guest/invite/{inv['invite_id']}/result", headers={"X-Claim": claim})
         self.assertEqual((code, got["status"], got["result"]["mumble_password"]), (200, "active", "pw"))
         code, _ = self.call("GET", f"/remote/api/guest/invite/{inv['invite_id']}/result", headers={"X-Claim": "wrong"})
         self.assertEqual(code, 403)
         self.assertEqual(self.agent("POST", f"/invites/{inv['invite_id']}/state", {"status": "expired"})[0], 200)
-        _, listing = self.call("GET", "/remote/admin/api/invites", headers={"X-Test-User": "owner"})
+        _, listing = self.admin("GET", "/api/admin/invites")
         row = [i for i in listing["invites"] if i["invite_id"] == inv["invite_id"]][0]
         self.assertEqual((row["state"], row["request"], row["address"]), ("expired", "active", "10.99.0.17"))
         self.assertNotIn("mumble_password", json.dumps(listing))
@@ -181,17 +192,23 @@ class Portal(unittest.TestCase):
         self.assertEqual(self.call("POST", f"/remote/api/guest/invite/{old['invite_id']}/key", body)[0], 410)
         inv = self.invite()
         self.make(inv)
-        self.assertEqual(self.call("POST", f"/remote/admin/api/invites/{inv['invite_id']}/cancel", {},
-                                   {"X-Test-User": "owner"})[0], 200)
+        self.assertEqual(self.admin("POST", f"/api/admin/invites/{inv['invite_id']}/cancel", {})[0], 200)
         self.assertEqual(self.call("POST", f"/remote/api/guest/invite/{inv['invite_id']}/key", body)[0], 409)
 
-    def test_admin_needs_the_web_login_and_a_good_signature(self) -> None:
+    def test_admin_requests_need_the_admin_key_fresh_and_once(self) -> None:
         inv = self.invite()
         sig = base64.b64encode(self.admin_key.sign(canonical(inv))).decode()
-        code, _ = self.call("POST", "/remote/admin/api/invites", {"invite": inv, "invite_sig": sig})
-        self.assertEqual(code, 403)
+        self.assertEqual(self.call("POST", "/remote/api/admin/invites", {"invite": inv, "invite_sig": sig})[0], 403)
         other = Ed25519PrivateKey.generate()
+        self.assertEqual(self.admin("GET", "/api/admin/invites", key=other)[0], 403)
+        self.assertEqual(self.admin("GET", "/api/admin/invites", when=int(time.time()) - 3600)[0], 403)
         self.assertEqual(self.make(inv, other.sign(canonical(inv)))[0], 400)
+        stamp, nonce = str(int(time.time())), "replay-test-nonce-0001"
+        msg = f"GET\n/api/admin/invites\n{stamp}\n{nonce}\n{hashlib.sha256(b'').hexdigest()}".encode()
+        headers = {"X-Admin-Time": stamp, "X-Admin-Nonce": nonce,
+                   "X-Admin-Sig": base64.b64encode(self.admin_key.sign(msg)).decode()}
+        self.assertEqual(self.call("GET", "/remote/api/admin/invites", headers=headers)[0], 200)
+        self.assertEqual(self.call("GET", "/remote/api/admin/invites", headers=headers)[0], 403)
         self.assertEqual(self.make(self.invite(invite_expires=iso(datetime.now(timezone.utc) + timedelta(hours=72))))[0], 400)
         self.assertEqual(self.make(self.invite(name="<script>"))[0], 400)
 
