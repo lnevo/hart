@@ -10,14 +10,7 @@
 
 ## Branch naming
 
-| Pattern | Use |
-|---------|-----|
-| `main` | Accepted SoR + releasable hart panel |
-| `agent/<agent-id>/<short-topic>` | Parallel agent worktrees |
-| `spike/<topic>` | Time-boxed unknowns |
-| `human/<topic>` | Direct human edits |
-
-Examples: `agent/composer/naming-csv`, `spike/duplicate-blocks`.
+Work branches are `agent/claude/<topic>` (`make wt` and `make ready` name them); `main` is the releasable panel and data.
 
 ## Rules
 
@@ -39,7 +32,7 @@ A fresh clone needs `git config core.hooksPath .githooks` to enable the pre-comm
 
 ## Where agent instructions live
 
-`AGENTS.md` is the one source of rules. Everything else points at it, so a rule changes in one place. `tools/audit/check_agent_docs.py` (part of `tools/check.sh`) fails if these files name a path that no longer exists.
+Each rule has one home, at the lowest layer that holds it: a hook or check, then the tool's message, then the skill, agent or folder `AGENTS.md` of that work, then the root `AGENTS.md`; standing rulings are rows in `wiki/rulings.toml`. `tools/audit/check_agent_docs.py` (part of `tools/check.sh`) fails if these files name a path that no longer exists.
 
 | What | Where | Holds |
 |------|-------|-------|

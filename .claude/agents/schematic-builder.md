@@ -19,7 +19,6 @@ Scope: `tools/schematic/`, `tools/hartlib/` (see `tools/hartlib/README.md`) and 
 
 Rules:
 - Geometry is 1:1. New JMRI track is `mainline="yes"`.
-- Do not run `fit_panel_height`, `fit_panel_canvas`, `polish_layout_geometry` or a 2x draw scale unless the brief asks.
 - Approved track geometry (grid, rows, cuts, anchors) is fixed. Labels adapt: change the label method or report that they do not fit; never move track to make room.
 - Before a geometry build, check facts against the source: the AnyRail plan, `jmri/layouts/hart/data/switches.csv` and the other data CSVs. Do not guess a switch or crossover fact.
 - Switch facts live in `switches.csv`; fix source data or the builders' inputs, never the generated output, JMRI or CATS.
