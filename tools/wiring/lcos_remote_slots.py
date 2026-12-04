@@ -10,7 +10,7 @@ lcos_head_rules reads it) is not the head's node. A node has 8 remote block slot
 this order: required Stop first, then required Approach, then optional (for turnouts: otherwise Stop, then otherwise
 Approach); within each, closest to the signal first, then one several of the node's heads need before one only one
 head needs, then by name. Slots are numbered from 8 in that order. Past 8: O, then A-next drops (capping its
-heads at Approach), whole-mast moves are proposed; S and A-own, or an approved head's A-next, past 8 is an error.
+heads at Approach), OU-board moves are proposed; S and A-own, or an approved head's A-next, past 8 is an error.
 """
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ UNKNOWN = "?"
 MAX_MOVES = 2
 PLAN = _HERE.parents[1] / "docs/wiring/lcos-staging-plan.json"
 NOT_SIGNAL_NODE = re.compile(r"^inventory v\d+: [DM]\d+\b")
+BOARD = re.compile(r"^(C\d+-OU\d+)-\d+$")
 Kind = Literal["block", "turnout"]
 Rank = Literal["Stop", "Approach", "optional"]
 RANKS: tuple[Rank, ...] = ("Stop", "Approach", "optional")
@@ -90,16 +91,37 @@ class NodeCount:
 
 @dataclass(frozen=True)
 class Move:
-    mast: str
+    masts: tuple[str, ...]
     src: str
     dst: str
     after: tuple[NodeCount, ...]
+    boards: tuple[str, ...] = ()
     status: Status = "proposed"
 
     @property
     def text(self) -> str:
         counts = ", ".join(f"{c.node} {c.blocks} blocks, {c.turnouts} turnouts" for c in self.after)
-        return f"{self.mast} from {self.src} to {self.dst} ({counts}; pins not checked) [{self.status}]"
+        on = f" ({', '.join(self.boards)})" if self.boards else ""
+        return (f"{' and '.join(self.masts)}{on} from {self.src} to {self.dst} ({counts}; pins not checked) "
+                f"[{self.status}]")
+
+
+@dataclass(frozen=True, order=True)
+class Unit:
+    masts: tuple[str, ...]
+    boards: tuple[str, ...]
+
+
+def units(masts: Iterable[str], boards: Mapping[str, Iterable[str]]) -> list[Unit]:
+    groups: list[tuple[set[str], set[str]]] = []
+    for m in sorted(masts):
+        ms, bs = {m}, set(boards.get(m, ()))
+        for g in [g for g in groups if g[1] & bs]:
+            groups.remove(g)
+            ms |= g[0]
+            bs |= g[1]
+        groups.append((ms, bs))
+    return sorted(Unit(tuple(sorted(ms)), tuple(sorted(bs))) for ms, bs in groups)
 
 
 @dataclass(frozen=True)
@@ -233,7 +255,8 @@ def _fits(c: NodeCount) -> bool:
 
 def propose_moves(heads: Sequence[HeadStandard], detectors: Mapping[str, tuple[int, int]],
                   turnouts: Mapping[str, tuple[int, int]], approved: frozenset[str],
-                  zone_of: Mapping[str, tuple[Zone, bool]]) -> dict[str, tuple[Move, ...]]:
+                  zone_of: Mapping[str, tuple[Zone, bool]],
+                  boards: Mapping[str, Iterable[str]] | None = None) -> dict[str, tuple[Move, ...]]:
     place: dict[str, str] = {}
     need: dict[str, tuple[dict[str, str], dict[str, str]]] = {}
     stay = {h.mast for h in heads if h.id in approved}
@@ -255,22 +278,24 @@ def propose_moves(heads: Sequence[HeadStandard], detectors: Mapping[str, tuple[i
         mine = [n for n in over if zone_of[n][0] == zone]
         dests = sorted(n for n, (z, signal) in zone_of.items() if z == zone and signal)
         in_zone = sorted(set(dests) | {p for p in place.values() if zone_of.get(p, (None,))[0] == zone})
-        movable = sorted(m for m, p in place.items() if p in mine and m not in stay)
+        movable = [u for u in units((m for m, p in place.items() if p in mine), boards or {})
+                   if not stay & set(u.masts)]
         best: tuple[tuple[int, ...], tuple[Move, ...]] | None = None
         for k in range(1, MAX_MOVES + 1):
             for combo in itertools.combinations(movable, k):
                 for to in itertools.product(dests, repeat=k):
-                    if any(place[m] == d for m, d in zip(combo, to)):
+                    if any(place[u.masts[0]] == d for u, d in zip(combo, to)):
                         continue
-                    at = {**place, **dict(zip(combo, to))}
+                    at = {**place, **{m: d for u, d in zip(combo, to) for m in u.masts}}
                     after = {c.node: c for c in counts(at, in_zone)}
                     still = sum(not _fits(c) for c in after.values())
                     if still >= len(mine):
                         continue
                     rank = (still, k, *sorted((c.blocks for c in after.values()), reverse=True))
                     if best is None or rank < best[0]:
-                        best = (rank, tuple(Move(m, place[m], d, (after[place[m]], after[d]))
-                                            for m, d in zip(combo, to)))
+                        best = (rank, tuple(Move(u.masts, place[u.masts[0]], d,
+                                                 (after[place[u.masts[0]]], after[d]), u.boards)
+                                            for u, d in zip(combo, to)))
         for n in mine:
             out[n] = tuple(m for m in best[1] if m.src == n) if best else ()
     return out
@@ -280,12 +305,22 @@ def approved_heads(path: Path = PLAN) -> frozenset[str]:
     return frozenset(json.loads(path.read_text(encoding="utf-8"))["heads"])
 
 
+def mast_boards(std: lcos_standard.Standard) -> dict[str, set[str]]:
+    out: dict[str, set[str]] = {}
+    for h in std.heads:
+        ports = lcos_head_rules.head_ports((h.mast, h.role), h.name, std.inputs)[1] or {}
+        pins = (ports[k]["pin"] for k in "ABC" if k in ports)
+        out.setdefault(h.mast, set()).update(m.group(1) for m in map(BOARD.match, pins) if m)
+    return out
+
+
 def build(std: lcos_standard.Standard, approved: frozenset[str] | None = None) -> dict[str, NodeSlots]:
     approved = approved_heads() if approved is None else approved
     det, tw = std.inputs.detectors, std.inputs.turnout_wiring
     nodes = node_slots(std.heads, det, tw, approved)
     facts = railroad_facts.Sources.under()
-    moves = propose_moves(std.heads, det, tw, approved, zones(railroad_facts.read_lcos_nodes(facts.lcos_nodes)))
+    moves = propose_moves(std.heads, det, tw, approved, zones(railroad_facts.read_lcos_nodes(facts.lcos_nodes)),
+                          mast_boards(std))
     setups = {h["id"]: setup_of(h["signal"]["jmri_lamps"]) for h in lcos_head_rules.build(std.inputs)["heads"]}
     return {n: replace(ns, moves=moves.get(n, ()), setups=setups) for n, ns in nodes.items()}
 

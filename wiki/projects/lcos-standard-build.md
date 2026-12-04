@@ -7,7 +7,7 @@ Builds the LCOS standard (ruling 15) and the per-node remote slots (ruling 16) a
 
 ## Rulings
 
-Rulings 1 to 14 are on the [archived page](../../archive/history/wiki/projects/lcos-mast-sheets.md#owner-rulings-2026-12-01); 15 and 16 are in full below. Where a later ruling amends an earlier one, the later one holds.
+Rulings 1 to 14 are on the [archived page](../../archive/history/wiki/projects/lcos-mast-sheets.md#owner-rulings-2026-12-01); 15 to 17 are in full below. Where a later ruling amends an earlier one, the later one holds.
 
 | # | Ruling | Date |
 |---|--------|------|
@@ -27,6 +27,7 @@ Rulings 1 to 14 are on the [archived page](../../archive/history/wiki/projects/l
 | 14 | Bumper routes past a split: check the switch, clear toward the mast, Approach toward the bumper | 2026-12-02 |
 | 15 | The LCOS standard (below) | 2026-12-02, 03 |
 | 16 | Remote blocks and turnouts by node, 8 slots each (below) | 2026-12-03 |
+| 17 | Remote slot overflow: drop optional, then next-signal Approach; moves by OU board (below) | 2026-12-03 |
 
 **Ruling 15: the LCOS standard (owner, 2026-12-02 and 03), replacing the "split on the first switch, change JMRI" direction of 2026-12-02.** JMRI stays stock: speeds cannot tune it (stock `DefaultSignalMastLogic` calls a route diverging when any turnout on it is thrown, whatever its speed), so LCOS follows its own standard and each sheet lists where the two differ. PR #1595 is closed by this ruling.
 
@@ -43,6 +44,8 @@ Rulings 1 to 14 are on the [archived page](../../archive/history/wiki/projects/l
 
 **Ruling 16: remote blocks by node (owner, 2026-12-03).** A node has 8 remote block slots (8 to 15), shared by every head on it: a remote block entered once serves all its heads, so the limit is per node, not per head. Each node takes the remote blocks closest to its signals that fit without a conflict (two blocks on one slot, or more than 8): required Stop first, then required Approach, then optional blocks, closest to the signal first, a block several heads share before one only one head needs. Slots are numbered in that order from 8, not 8 + the block's number on its own node (the old Legend rule, which collided). An optional block that does not fit is listed on the sheet as not entered. Remote turnouts follow the same rule: 8 slots per node, shared by its heads. Staging fits today: C13 8 (2 optional), C11 7, C12 6, C1 2.
 
+**Ruling 17: remote slot overflow (owner, 2026-12-03, the advisor's picks).** Each node fills its remote slots in ruling 16's order. Past 8, the node drops optional blocks first, then next-signal Approach blocks, farthest first; an approved head's block is kept. A head that loses its next-signal Approach block shows yellow at most and keeps its three pins, so a later move restores green. A Stop block, an own-route Approach block or an approved head's block past 8 is an error, and only then is a move required. A move is counted in OU boards, not masts: masts that share a board move together, and a move stays within its area. Any other move stays printed as proposed, for the pin pass. On main and upper the device map takes remote-slot fit as a placement constraint; that part is not built yet and is the next lane.
+
 ## Review table
 
 Every switch call the code marks "proposed" on a main or upper sheet, for the owner to rule in one pass by letter. Filled when the code proposes the calls (step 4); empty until then.
@@ -50,15 +53,9 @@ Every switch call the code marks "proposed" on a main or upper sheet, for the ow
 | Letter | Mast and head | Switch | Proposed call | Sheet | Recommended |
 |--------|---------------|--------|---------------|-------|-------------|
 
-## Proposed for the owner's end review
+## Overflow results
 
-The advisor's overflow rule, built in `lcos_remote_slots.py` with every result marked `proposed`; nothing is applied to placement data. A node's remote blocks are S (Stop), A-own (Approach on the head's own route), A-next (the next mast's first block) and O (optional), every head of a mast counted on the mast's node. Up to 8 required: ruling 16. Past 8: the fewest whole-mast moves within the zone (staging and main and upper apart, approved masts stay, lowest fullest node; pins not checked) are proposed; until one is made the node drops O, then A-next (an approved head's kept first), and each head that loses one shows yellow at most. S plus A-own past 8, or an approved head losing A-next, is an error. Results: C11 move 68 to C1 (else error, 40LA), C13 move 8LA to C3 (else cap 8LA, 8LB), C2 no move (cap 24RA B, 24RB), C23 move 120RA to C33 (else cap 222R T, 204RA), C52 move 132RB to C42 (else error), C14 move 204RB to C23.
-
-1. A head whose next-signal Approach block does not fit: (a) cap at Approach (built as default); (b) keep green, print the cost; (c) no drops, error until a mast moves.
-2. C2, which block gives way: (a) BS Switch 35a (built as default); (b) BS Switch 1; (c) BS Switch 35b; (d) a three-mast swap with C12.
-3. C13: (a) keep 8LA at the Barn and cap 8LA T, 8LA B, 8LB (built as default); (b) 8LA on a new 5V board on C3; (c) drop BS Switch 33 instead (changes reviewed 8RB T).
-4. Masts 67 and 68: (a) both to C1 on a new OU5, C11 loses OU4 (the advisor's recommendation); (b) only 68 to C1 (built: fewest moves); (c) leave them, change reviewed 40LA.
-5. Main and upper: (a) the device map takes remote-slot fit as a placement constraint (the advisor's recommendation; not built); (b) rule one mast at a time from the sheets.
+Built in `lcos_remote_slots.py` under ruling 17; nothing in the field changed. Masts 67 and 68 moved in the plan from C11 OU4 to a new C1 OU5: C11 holds 7 and C1 holds 4, with no error. C13 keeps 8LA until the pin pass and caps 8LA T, 8LA B and 8LB; C2 drops BS Switch 35a and caps 24RA B and 24RB.
 
 ## Steps
 
@@ -77,7 +74,7 @@ Small PRs in that order: code and tests, sheets, then the swap branch. One heavy
 
 ## Open
 
-- Remote slot overflow: the advisor's rule is built as proposed; the owner rules on it at the end (owner, 2026-12-03; see Proposed for the owner's end review).
+- Remote slot overflow: ruled (ruling 17); next, the device map takes remote-slot fit as a placement constraint for main and upper.
 
 Carried over from LCOS mast sheets:
 

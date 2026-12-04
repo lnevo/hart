@@ -13,7 +13,7 @@ this node and remote 8 + B-1 on another.
 
 ## Node C11
 
-4 masts, 6 heads: 0 wired, 6 planned. Order: by plant (switch), then mast, top head first.
+2 masts, 4 heads: 0 wired, 4 planned. Order: by plant (switch), then mast, top head first.
 
 ### Mast 40LA, head T
 
@@ -160,75 +160,3 @@ Head 40LB Bottom (`IH:HART:C1:40LB_Bottom`), two-searchlight, faces Track Helix 
 
 JMRI destinations (discovered_sml.xml, enabled): Mast 24L, Mast 34L.
 Beyond the next plant, route not shown here: Mast 24L, Mast 34L.
-
-### Mast 67, single head
-
-Head 67 (`IH:HART:C1:67`), one-searchlight, faces Track K-2 into Track K-1 (westbound).
-
-**Screen 1: signal and ports**
-
-| Field | Value | From |
-|---|---|---|
-| LCOS signal | plan: 5 (UID 37, packed IH1137) | plan: README.md |
-| Port A (Stop) | plan: 27 (C11-OU4-4) | plan: README.md |
-| Port B (Approach) | plan: 28 (C11-OU4-5) | plan: README.md |
-| Port C (Clear) | plan: 29 (C11-OU4-6) | plan: README.md |
-
-**Screen 2: aligned turnout and OR aspect**
-
-| Field | Value | From |
-|---|---|---|
-| Turnout | - | device master |
-| Aligned | - | rule: no plant |
-| OR aspect | Approach | rule: Stop except the balloon intermediates |
-
-**Screen 3: blocks that force Stop**
-
-- BS K-1 (Node: 1 Block: 1) -> Remote 8 (Node 1) (rule: the OS and the block the route leaves into)
-
-**Aspects this head lights, and Stop**
-
-| Aspect | This head | Port lit | JMRI: route and destination |
-|---|---|---|---|
-| Clear | green | C (Clear) | - |
-| Approach | yellow | B (Approach) | - |
-| Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
-
-JMRI destinations (discovered_sml.xml, enabled): Mast 40LA.
-Beyond the next plant, route not shown here: Mast 40LA.
-
-### Mast 68, single head
-
-Head 68 (`IH:HART:C1:68`), one-searchlight, faces Track K-1 into Track K-2 (eastbound).
-
-**Screen 1: signal and ports**
-
-| Field | Value | From |
-|---|---|---|
-| LCOS signal | plan: 4 (UID 36, packed IH1136) | plan: README.md |
-| Port A (Stop) | plan: 24 (C11-OU4-1) | plan: README.md |
-| Port B (Approach) | plan: 25 (C11-OU4-2) | plan: README.md |
-| Port C (Clear) | plan: 26 (C11-OU4-3) | plan: README.md |
-
-**Screen 2: aligned turnout and OR aspect**
-
-| Field | Value | From |
-|---|---|---|
-| Turnout | - | device master |
-| Aligned | - | rule: no plant |
-| OR aspect | Approach | rule: Stop except the balloon intermediates |
-
-**Screen 3: blocks that force Stop**
-
-- BS K-2 (Node: 1 Block: 2) -> Remote 9 (Node 1) (rule: the OS and the block the route leaves into)
-
-**Aspects this head lights, and Stop**
-
-| Aspect | This head | Port lit | JMRI: route and destination |
-|---|---|---|---|
-| Clear | green | C (Clear) | - |
-| Approach | yellow | B (Approach) | - |
-| Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
-
-JMRI destinations (discovered_sml.xml, enabled): Mast 38LB.
-Beyond the next plant, route not shown here: Mast 38LB.

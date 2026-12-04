@@ -38,7 +38,7 @@ Pin-level source: the head rows of [`jmri/layouts/hart/data/wiring.csv`](../../j
 
 **Every head goes in its own zone** (owner, 2026-12-01): an OU board is added only where a zone needs it, and a board is dropped only when it is left empty. On main and upper a head may go on any node of its zone (the `area` of [`lcos_nodes.csv`](../../jmri/layouts/hart/data/schematic/lcos_nodes.csv)) to balance pins before a board is added; their main and upper nodes are not kept apart. The board rule above still holds: a mast goes on one board where it fits, otherwise across OU boards of the same node, never two nodes.
 
-New 5V **OU4** on C1 / C4 / C11 / C13 only, and a new 5V **OU5** on C4 for Mast 6R (owner, 2026-12-01).
+New 5V **OU4** on C1 / C4 / C13 only, and a new 5V **OU5** on C4 for Mast 6R (owner, 2026-12-01) and on C1 for Masts 67 and 68 (owner, 2026-12-03, ruling 17 of [LCOS standard as code](../../wiki/projects/lcos-standard-build.md)).
 
 The head tables follow the heads of [`masts.csv`](../../jmri/layouts/hart/data/schematic/masts.csv): 6LB, 8RA, 24L, 34R and 38LA are single heads and 40LB has two (aligned 2026-11-29; the pins a dropped bottom head held are spare). Rows marked "not placed" have no free pins on their node yet.
 
@@ -126,7 +126,7 @@ C2 sits on the **west end of East End** — 24RA / 24L / 24RB only. 24RB is on O
 
 ### C1 — Princess west (radio 1, packed `1xx`)
 
-Place **OU2+OU3** at Switch 35 (36RA / 36RB), **OU4** at Switch 37 (38LA, 38LB). 38LB is on OU4-4 to OU4-6, one board (owner, 2026-11-29).
+Place **OU2+OU3** at Switch 35 (36RA / 36RB), **OU4** at Switch 37 (38LA, 38LB), **OU5** at the balloon (68, 67). 38LB is on OU4-4 to OU4-6, one board (owner, 2026-11-29). Masts 67 and 68 moved here from C11 OU4 for C11's remote block slots (owner, 2026-12-03); a plan, nothing in the field changed.
 
 | Board | Rail | Assignment |
 |-------|------|------------|
@@ -134,6 +134,7 @@ Place **OU2+OU3** at Switch 35 (36RA / 36RB), **OU4** at Switch 37 (38LA, 38LB).
 | OU2 | 5V | 36RA T+B; OU2-7 spare; **OU2-8 block-sensor cal** |
 | OU3 | 5V | 36RB T+B; OU3-7/8 spare |
 | **OU4** | 5V **new** | 38LA, 38LB; OU4-7/8 spare |
+| **OU5** | 5V **new** | 68, 67; OU5-7/8 spare |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
@@ -143,17 +144,18 @@ Place **OU2+OU3** at Switch 35 (36RA / 36RB), **OU4** at Switch 37 (38LA, 38LB).
 | 36RB | B | `IH135` | OU3-4 | OU3-5 | OU3-6 |
 | 38LA | | `IH136` | OU4-1 | OU4-2 | OU4-3 |
 | 38LB | | `IH137` | OU4-4 | OU4-5 | OU4-6 |
+| 68 | | `IH138` | OU5-1 | OU5-2 | OU5-3 |
+| 67 | | `IH139` | OU5-4 | OU5-5 | OU5-6 |
 
 ### C11 — Princess east + balloon (radio 11, packed `11xx`)
 
-Place **OU2** at Switch 39 (40LA), **OU3** at 40LB, **OU4** at the balloon (68). Masts 67 and 68 (named 2035 and 2036 before the staging signal rule, 2026-11-19) are separate one-head intermediates on K-1/K-2; 67 sits beside 68 on OU4-4 to OU4-6 (owner, 2026-11-29). `wiring.csv` has no head row for either, so their node is this plan's C11. 40LB's two heads take OU3-1 to OU3-6 and Mast 68 moves to a new OU4 (owner, 2026-11-29).
+Place **OU2** at Switch 39 (40LA), **OU3** at 40LB. Masts 67 and 68 (named 2035 and 2036 before the staging signal rule, 2026-11-19) are separate one-head intermediates on K-1/K-2; `wiring.csv` has no head row for either, so their node is this plan's C1, on C1 OU5 (owner, 2026-12-03; they were on a new C11 OU4 from 2026-11-29). 40LB's two heads take OU3-1 to OU3-6.
 
 | Board | Rail | Assignment |
 |-------|------|------------|
 | OU1 | 12V | Switch 67 / 63 / 65 motors (was SW129 / SW127 / SW138); OU1-7/8 spare |
 | OU2 | 5V | 40LA T (OU2-1, pinned red) and B; OU2-2/3 and OU2-7 spare; **OU2-8 block-sensor cal** |
 | OU3 | 5V | 40LB T+B; OU3-7/8 spare |
-| **OU4** | 5V **new** | 68, 67; OU4-7/8 spare |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
@@ -161,8 +163,6 @@ Place **OU2** at Switch 39 (40LA), **OU3** at 40LB, **OU4** at the balloon (68).
 | 40LA | B | `IH1133` | OU2-4 | OU2-5 | OU2-6 |
 | 40LB | T | `IH1134` | OU3-1 | OU3-2 | OU3-3 |
 | 40LB | B | `IH1135` | OU3-4 | OU3-5 | OU3-6 |
-| 68 | | `IH1136` | OU4-1 | OU4-2 | OU4-3 |
-| 67 | | `IH1137` | OU4-4 | OU4-5 | OU4-6 |
 
 `signals_split_v8.xlsx` is archived (2026-11-25); the signals come from the generated mast plan and signal rule.
 
