@@ -163,15 +163,17 @@ def switch_and_os_rows(st: MapBuild, cps: Sequence[railroad.Interlocking]) -> No
     wired = wired_switches(st, cps)
     local = [(s, st.loc[s]) for s in sorted(st.loc, key=railroad.natural)]
     for cp in cps:
-        loose = [s for s in cp.switches if ("turnout", f"Switch {s}") not in st.nodes.frozen]
+        listed = {s: st.nodes.switch_node(s, cp.area) for s in cp.switches}
+        loose = [s for s in cp.switches if ("turnout", f"Switch {s}") not in st.nodes.frozen and listed[s] is None]
         node = st.nodes.pick(cp.level, cp.area, "turnout", len(loose)) if loose else None
         for s in cp.switches:
-            switch_rows(st, Group(cp.level, cp.area, cp.name), s, node)
+            switch_rows(st, Group(cp.level, cp.area, cp.name), s, listed[s] or node)
     for s, r in local:      # no control point: turnout and feedback, no signals or detection
         if s not in wired:
             hand_thrown_rows(st, Group(r.level, r.area, ""), s, f"{HAND_THROWN}; no control point: {r.notes}")
             continue
-        node = st.nodes.pick(r.level, r.area, "turnout") if ("turnout", f"Switch {s}") not in st.nodes.frozen else None
+        node = st.nodes.switch_node(s, r.area) or (st.nodes.pick(r.level, r.area, "turnout")
+                                                   if ("turnout", f"Switch {s}") not in st.nodes.frozen else None)
         switch_rows(st, Group(r.level, r.area, ""), s, node, "no control point: " + r.notes)
     for cp in cps:
         for s in cp.switches:

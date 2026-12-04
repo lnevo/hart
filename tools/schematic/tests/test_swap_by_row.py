@@ -2,7 +2,7 @@
 
 A copy of the device master gets two field rows, as the owner would add them, and nothing else changes:
 - main's Switch 107 (switch:107): assignment field, jmri_name and system_name its planned turnout M2T3308;
-- main's detector BS 107 Loop 1 (det:block:107B-107C#1): assignment field, jmri_name and system_name M2S3305.
+- main's detector BS 107 Loop 1 (det:block:107B-107C#1): assignment field, jmri_name and system_name M2S3304.
 Then, over the copy: the device map (build_device_map.master_outputs, written to the copy), the beans
 (hartlib.tables_build.base, written to a temporary tables file), the railroad check (every invariant up to tables),
 the device-master check of the rows against those tables (check_device_master.check_tables) and the CATS desks
@@ -31,7 +31,7 @@ from hartlib import devices, railroad, tables, tables_build  # noqa: E402
 
 TURNOUT = ("2", "switch:107")
 DETECTOR = ("2", "det:block:107B-107C#1")
-SWAP = {TURNOUT: "M2T3308", DETECTOR: "M2S3305"}
+SWAP = {TURNOUT: "M2T3308", DETECTOR: "M2S3304"}
 # the rows the swap reaches: the two swapped, the turnout's LCC alias and feedback (follow_swaps), and the block
 # whose bean comment names its detector's sensor
 REACHED = {TURNOUT, DETECTOR, ("2", "dcc:107"), ("2", "fb:107:N"), ("2", "fb:107:R"), ("2", "block:107B-107C#1")}
@@ -92,7 +92,7 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
         t, d = self.after[TURNOUT], self.after[DETECTOR]
         self.assertEqual((t["assignment"], t["jmri_name"], t["start"]), ("field", "M2T3308", ""))
         self.assertEqual((d["assignment"], d["jmri_name"], d["detector"], d["start"]),
-                         ("field", "M2S3305", "wired", ""))
+                         ("field", "M2S3304", "wired", ""))
 
     def test_the_alias_and_feedback_follow_the_turnout(self):
         alias = self.after[("2", "dcc:107")]
@@ -123,17 +123,17 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
         gone = set(was) - set(got)
         new = set(got) - set(was)
         self.assertEqual(gone, {("turnout", "IT:HART:C3:107"), ("sensor", "IS:HART:C3:B:107_Loop_1")})
-        self.assertEqual(new, {("turnout", "M2T3308"), ("turnout", alias), ("sensor", "M2S3305")}
+        self.assertEqual(new, {("turnout", "M2T3308"), ("turnout", alias), ("sensor", "M2S3304")}
                          | {("sensor", s) for s in fbs})
         self.assertEqual(got[("turnout", "M2T3308")][0], "Switch 107")
         self.assertEqual(got[("turnout", "M2T3308")][1]["feedback"], "TWOSENSOR")
-        self.assertEqual(got[("sensor", "M2S3305")][0], "BS 107 Loop 1")
+        self.assertEqual(got[("sensor", "M2S3304")][0], "BS 107 Loop 1")
         # every other turnout and sensor as committed
         self.assertEqual({k: v for k, v in got.items() if k not in new}, {k: v for k, v in was.items() if k not in gone})
 
     def test_the_panelpro_smoke_check_takes_the_swapped_detector(self):
         """The smoke test's block check (Jython; its plain functions run here) on the copy's tables, as
-        run_panelpro_smoke_test.sh passes them: the swapped block on M2S3305 passes, every other main and upper block
+        run_panelpro_smoke_test.sh passes them: the swapped block on M2S3304 passes, every other main and upper block
         on its virtual sensor; the committed tables have no field-detected block."""
         sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "jmri/layouts/hart/scripts/tests"))
         from test_panelpro_smoke_blocks import plain_parts
@@ -143,7 +143,7 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
         field = level_devices.field_detected(root)
         sensors = tables.by_any_name(tables.sensors(root))
         block = self.after[("2", "block:107B-107C#1")]
-        self.assertEqual(field, {block["jmri_name"]: "M2S3305"})
+        self.assertEqual(field, {block["jmri_name"]: "M2S3304"})
         self.assertEqual(level_devices.field_detected(self.committed_tables.root), {})
         blocks = [(tables.user_name(b), tables.system_name(b),
                    tables.system_name(sensors[tables.text(b, "occupancysensor")])
@@ -181,7 +181,7 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
         self.assertNotIn("107_Loop_1", text)
         self.assertIn('"JMRIPREFIX": "M2T"', text)
         self.assertIn('"DECADDR": "3308"', text)
-        self.assertIn('"DECADDR": "3305"', text)
+        self.assertIn('"DECADDR": "3304"', text)
         # the desks differ from the committed ones only in those IOSPECs
         for key, path in (("ctc", bcp.OUT), ("abs", bcp.OUT_ABS)):
             old = path.read_text(encoding="utf-8").splitlines()

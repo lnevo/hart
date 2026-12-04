@@ -155,7 +155,8 @@ from hartlib import block_numbering, devices, head_lamps, layer_files, level_mas
 from hartlib.errors import FactsError  # noqa: E402
 from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: callers read them from this module
     CPS, NODES, OS_BLOCK, PINS, SOURCES, STATIONS, UID, WIRING, Places, StagingPin, frozen_wires,
-    helix_pins, loop_placeholder, read_mast_nodes, read_places, read_staging_pins, staging_nodes, wiring_rows)
+    helix_pins, loop_placeholder, read_mast_nodes, read_switch_nodes, read_places, read_staging_pins, staging_nodes,
+    wiring_rows)
 from hartlib.hand_lists import MastNode  # noqa: E402
 from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported: callers read them from this module
     BEAN_NAME, FIELD_LAYERS, PART_BLOCK_FIRST, STAGING_SHEET, WIRED_LAYERS, alias_note, field_row, helix_ends,
@@ -289,6 +290,7 @@ def build(bands: Bands, joined: Joined, runs: Runs, inputs: MapInputs, corners: 
     held = _held(inputs.node_rows, pins, frozen, found=found, split_names=planned.split_names, track_ids=track_ids)
     held.nodes.use_snapshot(head_lamps.read() if snapshot is None else snapshot)
     held.nodes.use_masts(read_mast_nodes() if masts is None else masts)
+    held.nodes.use_switches({s: n.node for s, n in read_switch_nodes().items()})
     dcc = {s: DCC_FIRST + i for i, s in enumerate(sorted(set(cp_of) | set(loc), key=natural))}
     st = MapBuild(bands=bands, by_level=by_level, switches=switches, cp_of=cp_of, loc=loc, found=found,
                   corner_blocks=planned.corner_blocks, split_names=planned.split_names, lay=planned.lay,

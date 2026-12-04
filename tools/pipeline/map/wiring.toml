@@ -152,6 +152,17 @@ links = [
 ]
 
 [[node]]
+id = "jmri/layouts/hart/data/schematic/switch_nodes.csv"
+label = "switch_nodes.csv"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/schematic/switch_nodes.csv"
+desc = "Each main and upper switch's LCOS node where ruling 19 moves it, by switch number: its turnout, feedback, OS detectors and masts go there."
+links = [
+  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads (read_switch_nodes)" },
+]
+
+[[node]]
 id = "jmri/layouts/hart/data/wiring.csv"
 label = "wiring.csv"
 kind = "structured"

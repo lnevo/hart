@@ -61,6 +61,13 @@ def wiring_rows(path: Path | None = None, levels: Iterable[int | str] | None = N
         raise MapError(str(exc)) from exc
 
 
+def read_switch_nodes(path: Path = hand_lists.SWITCH_NODES) -> dict[str, hand_lists.SwitchNode]:
+    try:
+        return hand_lists.read_switch_nodes(path)
+    except (railroad.FactsError, hand_lists.HandListError) as exc:
+        raise MapError(str(exc)) from exc
+
+
 def read_mast_nodes(path: Path = hand_lists.MAST_NODES) -> dict[str, hand_lists.MastNode]:
     try:
         return hand_lists.read_mast_nodes(path)
