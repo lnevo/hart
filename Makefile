@@ -26,7 +26,7 @@ housekeeping-uninstall:  ## Unload and remove the hourly housekeeping launchd ag
 	@python3 tools/agent/housekeeping.py uninstall
 
 .PHONY: land
-land:  ## The coordinator queues one PR to merge and returns (0 = queued; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1]; never deploys
+land:  ## The coordinator arms GitHub's auto-merge on one PR and returns (0 = started; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1]; never deploys
 	@test -n "$(PR)" || { echo 'make land: set PR=N' >&2; exit 2; }
 	@python3 tools/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash)
 
@@ -35,14 +35,10 @@ triage:  ## The coordinator verifies /code-review findings: make triage PR=N FIN
 	@test -n '$(subst ','"'"',$(value PR))' -a -n '$(subst ','"'"',$(value FINDINGS))' || { echo 'make triage: set PR=N FINDINGS=<file>' >&2; exit 2; }
 	@python3 tools/agent/triage.py '$(subst ','"'"',$(value PR))' --findings '$(subst ','"'"',$(value FINDINGS))' $(if $(value OUT),--out '$(subst ','"'"',$(value OUT))')
 
-.PHONY: land-status
-land-status:  ## The merge queue: each ticket's PR, session and state, the last lines of its log, and the last land events
-	@python3 tools/agent/land_queue.py status
-
 .PHONY: land-wait
 land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched)
 	@test -n "$(PR)" || { echo 'make land-wait: set PR=N' >&2; exit 2; }
-	@python3 tools/agent/land_queue.py wait $(PR)
+	@python3 tools/agent/land.py $(PR) --wait
 
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}

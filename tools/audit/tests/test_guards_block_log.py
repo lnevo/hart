@@ -121,8 +121,6 @@ class Rules(unittest.TestCase):
         self.assertIn("private-name check could not load", found or "")
         self.assertEqual(MAIN_GUARD.block_rule(found or ""), "private name")
         self.assertEqual(MAIN_GUARD.block_rule("Blocked: push to main. Use an agent/ branch"), "push to main")
-        self.assertEqual(MAIN_GUARD.block_rule("Blocked: gh pr merge --auto while the land queue holds 1"),
-                         "auto-merge beside the land queue")
         self.assertEqual(MAIN_GUARD.block_rule("Blocked: something new"), "other")
 
     def test_subagent_guard_rule_names(self) -> None:

@@ -1,4 +1,4 @@
-"""make land (tools/agent/land.py): every refusal, the waits for late check runs, the merge and the lines after it.
+"""make land (tools/agent/land.py): refusals, auto-merge, the wait for the merge, main's push run, the result line.
 
 GitHub is a fake: an injected callable answers each gh call from a FakeGitHub, and one test puts a fake gh script on
 PATH. Nothing here reaches the network or merges a real PR.
@@ -13,7 +13,6 @@ import os
 import stat
 import sys
 import tempfile
-import time
 import unittest
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,10 +21,8 @@ from typing import Any
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
-SLUG = "owner/repo"
 HEAD = "a" * 40
 NEW_HEAD = "b" * 40
-MAIN = "c" * 40
 MERGE = "d" * 40
 
 
@@ -41,63 +38,52 @@ def load(path: Path, name: str) -> ModuleType:
 LAND = load(ROOT / "tools/agent/land.py", "hart_land_test")
 
 
-def check_run(status: str, conclusion: str | None = None, sha: str = HEAD, run_id: int = 7) -> dict[str, object]:
-    return {"id": run_id, "name": "check", "head_sha": sha, "status": status, "conclusion": conclusion,
-            "html_url": f"https://example.test/check/{run_id}"}
+def check(status: str, conclusion: str = "") -> list[dict[str, str]]:
+    return [{"__typename": "CheckRun", "name": "check", "status": status, "conclusion": conclusion}]
 
 
-def push_run(status: str, conclusion: str | None = None, sha: str = MERGE) -> dict[str, object]:
-    return {"databaseId": 90, "headSha": sha, "status": status, "conclusion": conclusion or "",
+def push_run(status: str, conclusion: str = "", sha: str = MERGE) -> dict[str, object]:
+    return {"databaseId": 90, "headSha": sha, "status": status, "conclusion": conclusion,
             "url": "https://example.test/run/90"}
 
 
 @dataclass
 class FakeGitHub:
-    pr: dict[str, object] = field(default_factory=lambda: {
+    pr: dict[str, Any] = field(default_factory=lambda: {
         "state": "OPEN", "headRefOid": HEAD, "headRefName": "agent/x", "mergeable": "MERGEABLE",
-        "baseRefName": "main", "files": [{"path": "tools/agent/land.py"}, {"path": "www/index.html"},
-                                         {"path": "jmri/layouts/hart/output/tables.xml"},
-                                         {"path": "tools/audit/py_sizes.csv"}]})
-    heads: list[str] = field(default_factory=list)          # successive heads; the last one repeats
-    main_conclusion: str | None = "success"
-    check_runs: list[list[dict[str, object]]] = field(default_factory=lambda: [[check_run("completed", "success")]])
+        "baseRefName": "main", "isDraft": False, "autoMergeRequest": None, "mergeCommit": None,
+        "statusCheckRollup": check("IN_PROGRESS"),
+        "files": [{"path": "www/index.html"}, {"path": "jmri/layouts/hart/output/tables.xml"}]})
+    before: list[dict[str, Any]] = field(default_factory=list)      # changes for the reads before arming
+    polls: list[dict[str, Any]] = field(default_factory=list)
     push_runs: list[list[dict[str, object]]] = field(default_factory=lambda: [[push_run("completed", "success")]])
-    open_prs: list[dict[str, object]] = field(default_factory=list)
     calls: list[list[str]] = field(default_factory=list)
-    merged: bool = False
 
     def __call__(self, args: list[str]) -> str:
         self.calls.append(args)
-        if args[:2] == ["pr", "view"] and "state,headRefOid,headRefName,mergeable,files,baseRefName,isDraft" in args:
+        if args[:2] == ["pr", "view"]:
+            if self.pr["autoMergeRequest"] is None and self.before:
+                self.pr.update(self.before.pop(0))
+            elif self.pr["autoMergeRequest"] is not None:
+                self.pr.update(self.polls.pop(0) if len(self.polls) > 1 else (self.polls[0] if self.polls else {
+                    "state": "MERGED", "mergeCommit": {"oid": MERGE}, "statusCheckRollup": check("COMPLETED", "SUCCESS")}))
             return json.dumps(self.pr)
         if args[:2] == ["pr", "ready"]:
             self.pr["isDraft"] = False
             return ""
-        if args[:2] == ["pr", "view"] and "headRefOid,state,mergeable" in args:
-            head = self.heads.pop(0) if len(self.heads) > 1 else (self.heads[0] if self.heads else HEAD)
-            self.pr["headRefOid"] = head        # the whole PR read after this names the same head
-            return json.dumps({"headRefOid": head, "state": self.pr["state"], "mergeable": self.pr["mergeable"]})
-        if args[:2] == ["pr", "view"] and "state,mergeCommit" in args:
-            return json.dumps({"state": "MERGED" if self.merged else "OPEN",
-                               "mergeCommit": {"oid": MERGE} if self.merged else None})
-        if args[:2] == ["pr", "merge"]:
-            self.merged = True
+        if args[:2] == ["pr", "merge"] and "--disable-auto" in args:
+            self.pr["autoMergeRequest"] = None
             return ""
-        if args[:2] == ["pr", "list"]:
-            return json.dumps(self.open_prs)
-        if args == ["api", f"repos/{SLUG}/commits/main"]:
-            return json.dumps({"sha": MAIN})
-        if args[:1] == ["api"] and "actions/workflows/check.yml/runs" in " ".join(args):
-            runs = [] if self.main_conclusion is None else [{
-                "id": 1, "run_number": 1, "head_sha": MAIN, "event": "push", "head_branch": "main",
-                "path": ".github/workflows/check.yml", "status": "completed", "conclusion": self.main_conclusion,
-                "html_url": "https://example.test/main/1"}]
-            return json.dumps({"total_count": len(runs), "workflow_runs": runs})
-        if args[:1] == ["api"] and "/check-runs?" in args[1]:
-            return json.dumps({"check_runs": self.check_runs.pop(0) if len(self.check_runs) > 1 else self.check_runs[0]})
+        if args[:2] == ["pr", "merge"]:
+            assert "--admin" not in args
+            self.pr["autoMergeRequest"] = {"enabledAt": "now"}
+            return ""
         if args[:2] == ["run", "list"]:
             return json.dumps(self.push_runs.pop(0) if len(self.push_runs) > 1 else self.push_runs[0])
         raise AssertionError(f"unexpected gh call {args}")
+
+    def merge_call(self) -> list[str] | None:
+        return next((c for c in self.calls if c[:2] == ["pr", "merge"] and "--disable-auto" not in c), None)
 
 
 class Clock:
@@ -111,489 +97,277 @@ class Clock:
         self.now += seconds
 
 
-LOCKS = tempfile.TemporaryDirectory()      # every test's merge lock and queue live here, never in /tmp
-
-
-def lander(gh: FakeGitHub, root: Path = ROOT, lock: Path | None = None,
-           lock_sleep: Any = None, queue: Path | None = None) -> tuple[Any, Clock]:
+def lander(gh: FakeGitHub, **kw: Any) -> Any:
     clock = Clock()
-    path = lock or Path(tempfile.mkdtemp(dir=LOCKS.name)) / "land.lock"
-    return LAND.Lander(gh=gh, root=root, sleep=clock.sleep, clock=clock, poll=30,
-                       lock_sleep=lock_sleep or clock.sleep, queue_dir=queue or path.parent / "queue"), clock
+    return LAND.Lander(gh=gh, sleep=clock.sleep, clock=clock, poll=30, **kw)
 
 
-def land(gh: FakeGitHub, **kw: object) -> tuple[int, str]:
-    lnd, _ = lander(gh)
+def land(gh: FakeGitHub, **kw: Any) -> tuple[int, str]:
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        code = lnd.land(12, **kw)
+        code = lander(gh).land(12, **kw)
     return code, buf.getvalue()
 
 
-@mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG})
 class Refusals(unittest.TestCase):
     def assert_refused(self, gh: FakeGitHub, words: str) -> str:
         code, out = land(gh)
         self.assertEqual(code, 1, out)
         self.assertIn(words, out)
         self.assertIn("Nothing was merged", out)
-        self.assertFalse(gh.merged)
-        self.assertFalse(any(c[:2] == ["pr", "merge"] for c in gh.calls))
+        self.assertIsNone(gh.merge_call(), "auto-merge is never armed")
         return out
 
     def test_closed_pr(self) -> None:
         gh = FakeGitHub()
-        gh.pr["state"] = "MERGED"
-        self.assert_refused(gh, "is MERGED, not open")
+        gh.pr["state"] = "CLOSED"
+        self.assert_refused(gh, "PR #12 is CLOSED, not open")
 
     def test_base_not_main(self) -> None:
         gh = FakeGitHub()
         gh.pr["baseRefName"] = "release"
         self.assert_refused(gh, "targets 'release', not main")
 
-    def test_conflict_says_merge_locally(self) -> None:
+    def test_conflict_is_refused_naming_the_branch(self) -> None:
         gh = FakeGitHub()
         gh.pr["mergeable"] = "CONFLICTING"
-        out = self.assert_refused(gh, "merge origin/main into agent/x locally")
-        self.assertIn("never update-branch", out)
+        self.assert_refused(gh, "conflicts with main: merge origin/main into agent/x and push (make sync-main)")
 
-    def test_main_red(self) -> None:
-        for conclusion in ("failure", "cancelled", "timed_out"):
-            with self.subTest(conclusion=conclusion):
-                gh = FakeGitHub(main_conclusion=conclusion)
-                out = self.assert_refused(gh, "main is red")
-                self.assertIn("fixes forward", out)
+    def test_unknown_mergeable_is_read_again_until_known(self) -> None:
+        gh = FakeGitHub(before=[{"mergeable": "UNKNOWN"}, {"mergeable": "UNKNOWN"}, {"mergeable": "CONFLICTING"}])
+        gh.pr["mergeable"] = "UNKNOWN"
+        self.assert_refused(gh, "conflicts with main")
+        self.assertEqual(sum(c[:2] == ["pr", "view"] for c in gh.calls), 3)
 
-    def test_main_without_a_run_does_not_block(self) -> None:
-        code, out = land(FakeGitHub(main_conclusion=None), watch_main=False)
-        self.assertEqual(code, 0, out)
-        self.assertIn("not blocking", out)
-
-    def test_check_failed(self) -> None:
-        gh = FakeGitHub(check_runs=[[check_run("completed", "failure")]])
-        self.assert_refused(gh, "ended failure")
-
-    def test_check_never_registered(self) -> None:
-        gh = FakeGitHub(check_runs=[[]])
-        self.assert_refused(gh, f"registered after {LAND.REGISTER_WAIT} s")
-
-    def test_a_pr_closed_while_its_check_runs_is_refused(self) -> None:
-        gh = FakeGitHub(check_runs=[[check_run("in_progress")]])
-        calls = 0
-        real = gh.__call__
-
-        def closing(args: list[str]) -> str:
-            nonlocal calls
-            if "/check-runs?" in " ".join(args):
-                calls += 1
-                if calls == 2:
-                    gh.pr["state"] = "CLOSED"
-            return real(args)
-
-        lnd, _ = lander(gh)
-        lnd.gh = closing
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(1, lnd.land(12))
-        self.assertIn("PR #12 is CLOSED, not open", "\n".join(lnd.out))
-        self.assertFalse(gh.merged)
-
-    def test_a_pr_that_conflicts_while_waiting_is_refused(self) -> None:
-        gh = FakeGitHub(heads=[HEAD, HEAD, NEW_HEAD], check_runs=[[check_run("in_progress")]])
-        gh.pr["mergeable"] = "MERGEABLE"
-        real = gh.__call__
-
-        def conflicting(args: list[str]) -> str:
-            out = real(args)
-            if gh.pr["headRefOid"] == NEW_HEAD:
-                gh.pr["mergeable"] = "CONFLICTING"
-            return out
-
-        lnd, _ = lander(gh)
-        lnd.gh = conflicting
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(1, lnd.land(12))
-        self.assertIn("conflicts with main", "\n".join(lnd.out))
-
-    def test_a_check_run_for_another_sha_does_not_count(self) -> None:
-        gh = FakeGitHub(check_runs=[[check_run("completed", "success", sha=NEW_HEAD)]])
-        self.assert_refused(gh, "registered after")
+    def test_mergeable_never_known(self) -> None:
+        gh = FakeGitHub()
+        gh.pr["mergeable"] = "UNKNOWN"
+        self.assert_refused(gh, f"after {LAND.MERGEABLE_WAIT} s")
 
 
-@mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG})
-class HeadMoves(unittest.TestCase):
-    """A new head while the ticket waits re-targets the land: same ticket, the new head's check, that head merged."""
-
-    def test_a_new_head_while_its_check_runs_is_waited_for_and_merged(self) -> None:
-        gh = FakeGitHub(heads=[HEAD, NEW_HEAD], check_runs=[[check_run("in_progress")],
-                                                            [check_run("completed", "success", sha=NEW_HEAD)]])
-        code, out = land(gh)
-        self.assertEqual(0, code, out)
-        self.assertIn(f"head moved from {HEAD[:12]} to {NEW_HEAD[:12]}; waiting for its check", out)
-        self.assertEqual(1, out.count("head moved"))
-        merge = [c for c in gh.calls if c[:2] == ["pr", "merge"]]
-        self.assertEqual([["pr", "merge", "12", "--merge", "--match-head-commit", NEW_HEAD]], merge)
-
-    def test_a_new_head_while_waiting_for_its_turn_keeps_the_place(self) -> None:
-        lock = Path(tempfile.mkdtemp(dir=LOCKS.name)) / "land.lock"
-        root = lock.parent / "queue"
-        q = LAND.LandQueue(root, lambda line: None)
-        ahead = q.take(11, "hart-other")
-        gh = FakeGitHub(heads=[HEAD], check_runs=[[check_run("completed", "success")],
-                                                  [check_run("completed", "success", sha=NEW_HEAD)]])
-        states: list[tuple[int, str]] = []
-        lnd, clock = lander(gh, lock=lock, queue=root)
-
-        def sleep(seconds: float) -> None:      # a push lands while the ticket waits behind #11, then #11 ends
-            clock.sleep(seconds)
-            states.extend((t.number, t.state) for t in q.tickets() if t.pr == 12)
-            if gh.heads == [HEAD]:
-                gh.heads = [NEW_HEAD]
-            elif any(c[:1] == ["api"] and NEW_HEAD in c[1] for c in gh.calls):
-                ahead.path.unlink(missing_ok=True)
-
-        lnd.lock_sleep = sleep
-        with contextlib.redirect_stdout(io.StringIO()):
-            code = lnd.land(12, watch_main=False)
-        self.assertEqual(0, code, lnd.out)
-        self.assertIn(f"head moved from {HEAD[:12]} to {NEW_HEAD[:12]}; waiting for its check", "\n".join(lnd.out))
-        self.assertEqual({2}, {number for number, _ in states}, "the ticket kept its number")
-        merge = [c for c in gh.calls if c[:2] == ["pr", "merge"]]
-        self.assertEqual([["pr", "merge", "12", "--merge", "--match-head-commit", NEW_HEAD]], merge)
-
-
-    def turn_wait(self, change: Any) -> tuple[int, Any, Any]:
-        """A land of #12 whose check passed, behind a live #11: `change(gh, ahead)` runs at every queue poll."""
-        lock = Path(tempfile.mkdtemp(dir=LOCKS.name)) / "land.lock"
-        root = lock.parent / "queue"
-        ahead = LAND.LandQueue(root, lambda line: None).take(11, "hart-other")
-        gh = Flaky(heads=[HEAD])
-        lnd, clock = lander(gh, lock=lock, queue=root)
-
-        def sleep(seconds: float) -> None:
-            clock.sleep(seconds)
-            change(gh, ahead)
-
-        lnd.lock_sleep = sleep
-        with contextlib.redirect_stdout(io.StringIO()):
-            code = lnd.land(12, watch_main=False)
-        return code, lnd, gh
-
-    def test_a_gh_failure_while_waiting_for_its_turn_is_a_line_and_the_wait_goes_on(self) -> None:
-        polls: list[int] = []
-
-        def change(gh: Any, ahead: Any) -> None:     # the next two head reads fail (one read per 30 s), then #11 ends
-            polls.append(1)
-            if len(polls) == 1:
-                gh.fail_next = 2
-            if len(polls) == 12:
-                ahead.path.unlink(missing_ok=True)
-
-        code, lnd, gh = self.turn_wait(change)
-        self.assertEqual(0, code, lnd.out)
-        failed = [line for line in lnd.out if "not read again while waiting for its turn" in line]
-        self.assertEqual(2, len(failed), lnd.out)
-        self.assertIn("HTTP 502", failed[0])
-        self.assertEqual([["pr", "merge", "12", "--merge", "--match-head-commit", HEAD]],
-                         [c for c in gh.calls if c[:2] == ["pr", "merge"]])
-
-    def test_a_pr_closed_while_waiting_for_its_turn_still_stops(self) -> None:
-        def change(gh: Any, ahead: Any) -> None:
-            gh.pr["state"] = "CLOSED"
-
-        code, lnd, gh = self.turn_wait(change)
-        self.assertEqual(1, code)
-        self.assertIn("PR #12 is CLOSED, not open", "\n".join(lnd.out))
-        self.assertFalse(any(c[:2] == ["pr", "merge"] for c in gh.calls))
-
-
-@dataclass
-class Flaky(FakeGitHub):
-    """FakeGitHub whose next `fail_next` head reads fail."""
-    fail_next: int = 0
-
-    def __call__(self, args: list[str]) -> str:
-        if self.fail_next and args[:2] == ["pr", "view"] and "headRefOid,state,mergeable" in args:
-            self.fail_next -= 1
-            self.calls.append(args)
-            raise LAND.LandError("gh pr failed (exit 1): HTTP 502")
-        return super().__call__(args)
-
-
-@mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG})
 class Merging(unittest.TestCase):
-    def test_waits_for_a_late_check_then_merges_with_the_head(self) -> None:
-        gh = FakeGitHub(check_runs=[[], [], [check_run("queued")], [check_run("in_progress")],
-                                    [check_run("completed", "success")]])
-        code, out = land(gh)
+    def test_auto_merge_is_armed_with_the_head(self) -> None:
+        gh = FakeGitHub()
+        code, out = land(gh, watch_main=False)
         self.assertEqual(code, 0, out)
-        self.assertIn("waiting for GitHub to register", out)
-        merge = [c for c in gh.calls if c[:2] == ["pr", "merge"]]
-        self.assertEqual(merge, [["pr", "merge", "12", "--merge", "--match-head-commit", HEAD]])
+        self.assertEqual(gh.merge_call(), ["pr", "merge", "12", "--auto", "--merge", "--match-head-commit", HEAD])
         self.assertIn(f"Merged #12: {MERGE}", out)
-        self.assertNotIn("--admin", json.dumps(gh.calls))
 
     def test_squash_only_when_asked(self) -> None:
         gh = FakeGitHub()
-        land(gh, squash=True)
-        self.assertIn(["pr", "merge", "12", "--squash", "--match-head-commit", HEAD], gh.calls)
+        land(gh, squash=True, watch_main=False)
+        self.assertIn("--squash", gh.merge_call() or [])
+        self.assertNotIn("--merge", gh.merge_call() or [])
 
-    def test_main_push_run_is_found_by_the_full_sha(self) -> None:
-        gh = FakeGitHub(push_runs=[[], [push_run("in_progress")], [push_run("completed", "success")]])
-        code, out = land(gh)
-        self.assertEqual(code, 0, out)
-        lookups = [c for c in gh.calls if c[:2] == ["run", "list"]]
-        self.assertEqual(len(lookups), 3)
-        for call in lookups:
-            self.assertEqual(call[call.index("--commit") + 1], MERGE)
-        self.assertIn("main's push run 90 passed", out)
-
-    def test_short_sha_is_refused(self) -> None:
-        lnd, _ = lander(FakeGitHub())
-        with self.assertRaises(LAND.LandError):
-            lnd.push_run(MERGE[:12])
-
-    def test_red_main_after_merge(self) -> None:
-        gh = FakeGitHub(push_runs=[[push_run("completed", "failure")]])
-        code, out = land(gh)
-        self.assertEqual(code, LAND.MAIN_RED_EXIT, out)
-        self.assertIn("ended failure", out)
-        self.assertIn("fixes forward, or one PR reverts it", out)
-        self.assertIn("ships:", out)  # the lines after the merge still print
-
-    def test_push_run_never_registers(self) -> None:
-        code, out = land(FakeGitHub(push_runs=[[]]))
-        self.assertEqual(code, LAND.UNWATCHED_EXIT, out)
-        self.assertIn(f"--commit {MERGE}", out)
-
-    def test_no_watch_main(self) -> None:
-        gh = FakeGitHub()
-        code, _ = land(gh, watch_main=False)
-        self.assertEqual(code, 0)
-        self.assertFalse(any(c[:2] == ["run", "list"] for c in gh.calls))
-
-
-@mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG, "HART_SESSION_NAME": "hart-test"})
-class OneAtATime(unittest.TestCase):
-    """Two lands that share a queue folder merge one after the other."""
-
-    def setUp(self) -> None:
-        self.path = Path(tempfile.mkdtemp(dir=LOCKS.name)) / "land.lock"
-
-    def test_two_concurrent_lands_merge_one_at_a_time(self) -> None:
-        import threading
-        in_merge, second_waited = threading.Event(), threading.Event()
-        order: list[str] = []
-
-        class Slow(FakeGitHub):
-            def __call__(inner, args: list[str]) -> str:
-                if args[:2] == ["pr", "merge"]:
-                    order.append(f"merge {args[2]}")
-                    if args[2] == "12":
-                        in_merge.set()
-                        self.assertTrue(second_waited.wait(10))      # the second land is waiting meanwhile
-                return super().__call__(args)
-
-        def waiting_sleep(_seconds: float) -> None:
-            second_waited.set()
-            time.sleep(0.01)
-
-        one = lander(Slow(), lock=self.path)[0]
-        two = lander(Slow(), lock=self.path, lock_sleep=waiting_sleep)[0]
-        codes: dict[int, int] = {}
-        with contextlib.redirect_stdout(io.StringIO()):
-            t1 = threading.Thread(target=lambda: codes.__setitem__(12, one.land(12, watch_main=False)))
-            t1.start()
-            self.assertTrue(in_merge.wait(10))
-            t2 = threading.Thread(target=lambda: codes.__setitem__(13, two.land(13, watch_main=False)))
-            t2.start()
-            t1.join(10)
-            t2.join(10)
-        self.assertEqual({12: 0, 13: 0}, codes)
-        self.assertEqual(["merge 12", "merge 13"], order)
-        self.assertTrue(any("waiting in the merge queue" in line for line in two.out))
-
-
-@mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG})
-class Drafts(unittest.TestCase):
-    """A draft (make ready's GitHub gate) merges only after `check` passed on its head, marked ready first."""
-
-    def test_a_draft_whose_check_failed_is_refused_and_stays_a_draft(self) -> None:
-        gh = FakeGitHub(check_runs=[[check_run("completed", "failure")]])
-        gh.pr["isDraft"] = True
-        code, out = land(gh)
-        self.assertEqual(1, code, out)
-        self.assertIn("The PR stays a draft", out)
-        self.assertFalse(any(c[:2] in (["pr", "ready"], ["pr", "merge"]) for c in gh.calls), gh.calls)
-
-    def test_a_draft_still_waiting_is_never_marked_ready(self) -> None:
-        gh = FakeGitHub(heads=[HEAD, NEW_HEAD], check_runs=[[check_run("in_progress")]])
-        gh.pr["isDraft"] = True
-        code, out = land(gh)
-        self.assertEqual(1, code, out)
-        self.assertFalse(any(c[:2] == ["pr", "ready"] for c in gh.calls))
-
-    def test_a_draft_whose_check_passed_is_marked_ready_then_merged(self) -> None:
+    def test_a_draft_is_marked_ready_before_auto_merge(self) -> None:
         gh = FakeGitHub()
         gh.pr["isDraft"] = True
         code, out = land(gh, watch_main=False)
-        self.assertEqual(0, code, out)
-        names = [c[:2] for c in gh.calls if c[:2] in (["pr", "ready"], ["pr", "merge"])]
-        self.assertEqual([["pr", "ready"], ["pr", "merge"]], names)
-        self.assertIn(["pr", "ready", "12"], gh.calls)
-        self.assertIn("PR #12 is a draft", out)
+        self.assertEqual(code, 0, out)
+        verbs = [c[:2] for c in gh.calls if c[:2] in (["pr", "ready"], ["pr", "merge"])]
+        self.assertEqual(verbs, [["pr", "ready"], ["pr", "merge"]])
         self.assertIn("PR #12 marked ready", out)
 
-    def test_a_pr_that_is_not_a_draft_is_never_marked_ready(self) -> None:
+    def test_not_a_draft_is_never_marked_ready(self) -> None:
         gh = FakeGitHub()
-        code, _ = land(gh, watch_main=False)
-        self.assertEqual(0, code)
+        land(gh, watch_main=False)
         self.assertFalse(any(c[:2] == ["pr", "ready"] for c in gh.calls))
 
-
-@mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG})
-class After(unittest.TestCase):
-    OTHERS = [{"number": 20, "headRefName": "agent/y", "files": [{"path": "www/index.html"},
-                                                                 {"path": "tools/audit/py_sizes.csv"}]},
-              {"number": 21, "headRefName": "agent/z", "files": [{"path": "wiki/home.md"}]},
-              {"number": 12, "headRefName": "agent/x", "files": [{"path": "www/index.html"}]}]
-
-    def test_overlap_without_orient_overlap_is_one_line(self) -> None:
-        code, out = land(FakeGitHub(open_prs=list(self.OTHERS)), watch_main=False)
+    def test_merged_after_a_long_pending_check(self) -> None:
+        hours = int(5 * 3600 / 30)        # five hours of polls while `check` is queued, then running
+        gh = FakeGitHub(polls=[{"statusCheckRollup": check("QUEUED")}] * (hours // 2) +
+                        [{"statusCheckRollup": check("IN_PROGRESS")}] * (hours // 2) +
+                        [{"state": "MERGED", "mergeCommit": {"oid": MERGE}}])
+        code, out = land(gh, watch_main=False)
         self.assertEqual(code, 0, out)
-        self.assertIn("overlap not read (tools/ops/orient_overlap.py not found): check the open PRs by hand", out)
+        self.assertIn(f"Merged #12: {MERGE}", out)
+        beats = [line for line in out.splitlines() if "waiting for the merge" in line]
+        self.assertGreater(len(beats), 50, "a heartbeat line every few minutes")
+        self.assertLess(len(beats), hours // 5)
+        self.assertIn("`check` queued", beats[0])
 
-    def test_the_real_orient_overlap_skips_driver_paths(self) -> None:
-        module = LAND.load_tool(ROOT / "tools/ops/orient_overlap.py", "orient_overlap")
-        self.assertIsNotNone(module)
-        self.assertEqual(module.drivers(ROOT, ["tools/audit/py_sizes.csv", "www/index.html"]),
-                         {"tools/audit/py_sizes.csv"})
+    def test_a_new_head_is_a_line_and_its_merge_is_waited_for(self) -> None:
+        gh = FakeGitHub(polls=[{"headRefOid": NEW_HEAD}, {"statusCheckRollup": check("COMPLETED", "SUCCESS"),
+                                                          "state": "MERGED", "mergeCommit": {"oid": MERGE}}])
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"head moved to {NEW_HEAD[:12]}", out)
 
-    def test_a_failure_after_the_merge_is_a_line_not_exit_1(self) -> None:
-        def broken(*args: object, **kwargs: object) -> object:
-            raise RuntimeError("worktree list failed")
+    def test_a_network_error_while_waiting_reads_again(self) -> None:
+        gh = FakeGitHub()
+        answers = iter([LAND.LandError("gh pr view failed (exit 1): dial tcp: i/o timeout")])
 
-        module = ModuleType("orient_overlap")
-        module.overlaps_for = broken  # type: ignore[attr-defined]
-        module.parse_prs = lambda raw: raw  # type: ignore[attr-defined]
-        code, out = land(FakeGitHub(open_prs=list(self.OTHERS)), watch_main=False, overlap_module=module)
+        def flaky(args: list[str]) -> str:
+            if args[:2] == ["pr", "view"] and gh.pr["autoMergeRequest"] is not None:
+                err = next(answers, None)
+                if err is not None:
+                    raise err
+            return gh(args)
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = LAND.Lander(gh=flaky, sleep=lambda s: None, clock=lambda: 0.0).land(12, watch_main=False)
+        self.assertEqual(code, 0, buf.getvalue())
+        self.assertIn("reading again at the next poll", buf.getvalue())
+
+
+class Stops(unittest.TestCase):
+    def test_check_failed_turns_auto_merge_off(self) -> None:
+        gh = FakeGitHub(polls=[{"statusCheckRollup": check("COMPLETED", "FAILURE")}])
+        code, out = land(gh)
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"`check` on {HEAD[:12]} ended failure: not merged; auto-merge turned off", out)
+        self.assertIn(["pr", "merge", "12", "--disable-auto"], gh.calls)
+
+    def test_a_conflict_while_waiting_turns_auto_merge_off(self) -> None:
+        gh = FakeGitHub(polls=[{"mergeable": "CONFLICTING"}])
+        code, out = land(gh)
+        self.assertEqual(code, 1, out)
+        self.assertIn("merge origin/main into agent/x and push (make sync-main)", out)
+        self.assertIn(["pr", "merge", "12", "--disable-auto"], gh.calls)
+
+    def test_auto_merge_turned_off_on_github(self) -> None:
+        gh = FakeGitHub(polls=[{"autoMergeRequest": None}])
+        gh.polls[0]["autoMergeRequest"] = None
+        code, out = land(gh)
+        self.assertEqual(code, 1, out)
+        self.assertIn("was turned off on GitHub", out)
+
+
+class MainRun(unittest.TestCase):
+    def test_main_green(self) -> None:
+        code, out = land(FakeGitHub())
+        self.assertEqual(code, 0, out)
+        self.assertIn("main's push run 90 passed", out)
+
+    def test_main_red_after_the_merge(self) -> None:
+        gh = FakeGitHub(push_runs=[[], [push_run("in_progress")], [push_run("completed", "failure")]])
+        code, out = land(gh)
+        self.assertEqual(code, LAND.MAIN_RED_EXIT, out)
+        self.assertIn("ended failure", out)
+        self.assertIn("Main red: give no go", out)
+        self.assertIn("--commit", next(c for c in gh.calls if c[:2] == ["run", "list"]))
+
+    def test_a_run_for_another_sha_does_not_count(self) -> None:
+        code, out = land(FakeGitHub(push_runs=[[push_run("completed", "failure", sha="e" * 40)]]))
         self.assertEqual(code, LAND.UNWATCHED_EXIT, out)
-        self.assertIn("overlap not read after the merge (RuntimeError: worktree list failed)", out)
-        self.assertIn("ships: ", out)
-
-    def test_overlap_from_orient_overlap(self) -> None:
-        seen: dict[str, object] = {}
-
-        def overlaps_for(paths, exclude_worktree, *, root=None, prs=()):
-            seen.update(paths=list(paths), prs=prs)
-            return [SimpleNamespace(path="www/index.html", places=("PR #20 (agent/y)", "agent/w"), auto_merge=False),
-                    SimpleNamespace(path="tools/audit/py_sizes.csv", places=("PR #20 (agent/y)",), auto_merge=True),
-                    SimpleNamespace(path="tools/agent/land.py", places=("agent/v (PR #30)",), auto_merge=False)]
-
-        module = ModuleType("orient_overlap")
-        module.overlaps_for = overlaps_for  # type: ignore[attr-defined]
-        module.parse_prs = lambda raw: [p["number"] for p in raw]  # type: ignore[attr-defined]
-        code, out = land(FakeGitHub(open_prs=list(self.OTHERS)), watch_main=False, overlap_module=module)
-        self.assertEqual(code, 0, out)
-        self.assertIn("overlap (from tools/ops/orient_overlap.py):", out)
-        self.assertIn("PR #20 must merge origin/main locally: shares www/index.html\n", out)
-        self.assertIn("PR #30 must merge origin/main locally: shares tools/agent/land.py", out)
-        self.assertEqual(seen["prs"], [20, 21])
-
-    def test_no_overlap(self) -> None:
-        module = ModuleType("orient_overlap")
-        module.overlaps_for = lambda *a, **k: []  # type: ignore[attr-defined]
-        module.parse_prs = lambda raw: raw  # type: ignore[attr-defined]
-        _, out = land(FakeGitHub(), watch_main=False, overlap_module=module)
-        self.assertIn("overlap (from tools/ops/orient_overlap.py): none", out)
+        self.assertIn("not watched to the end", out)
 
     def test_ships_line(self) -> None:
-        lnd, _ = lander(FakeGitHub())
+        lnd = lander(FakeGitHub())
         self.assertEqual(lnd.ships(["wiki/home.md"]), "ships: nothing")
         line = lnd.ships(["jmri/layouts/hart/output/tables.xml", "www/index.html", "wiki/home.md"])
         self.assertIn("layout hosts (jmri/layouts/hart/output/tables.xml)", line)
         self.assertIn("site (www/index.html)", line)
         self.assertNotIn("wiki/home.md", line)
 
-    def test_status_events_go_beside_events_log(self) -> None:
-        """A land's end is also a status portal event (ADR-040 amendment of 2026-11-30): merge with its commit, else land with the exit."""
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("HART_EVENTS_DIR", None)
-            lnd, _ = lander(FakeGitHub())
-            lnd.events_dir = Path(tmp) / "land"
-            with contextlib.redirect_stdout(io.StringIO()):
-                lnd.event(12, 0, f"merged {MERGE}, main green")
-                lnd.event(13, 1, "STOP: check failed. Nothing was merged.")
-                lnd.event(14, None, "head moved")  # a job that goes on: no status event
-            (day,) = (Path(tmp) / "events").glob("*.jsonl")
-            got = [json.loads(line) for line in day.read_text().splitlines()]
-        self.assertEqual([(e["kind"], e["pr"]) for e in got], [("merge", 12), ("land", 13)])
-        self.assertEqual(got[0]["commit"], MERGE)
-        self.assertEqual(got[1]["exit"], 1)
 
-
-@mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG})
-class Housekeeping(unittest.TestCase):
-    """Step 9: after a merge the land job runs housekeeping.after_land; nothing there changes the exit code."""
-
-    def run_land(self, gh: FakeGitHub, housekeeping: Any) -> tuple[int, str, Any]:
-        lnd, _ = lander(gh)
-        lnd.housekeeping = housekeeping
+class Ends(unittest.TestCase):
+    def run_job(self, gh: Any, **kw: Any) -> tuple[int, str, Path, list[dict[str, Any]]]:
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(tmp, ignore_errors=True))
+        lnd = lander(gh, events=True, events_folder=tmp / "events", **kw)
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            code = lnd.land(12, watch_main=False)
-            lnd.after_merge()
-        return code, buf.getvalue(), lnd
+            code = LAND.run_job(lnd, 12, log_dir=tmp / "land")
+        events = [json.loads(line) for f in (tmp / "events").glob("*.jsonl") for line in f.read_text().splitlines()]
+        return code, buf.getvalue(), tmp / "land", events
 
-    def test_a_merge_runs_it_with_the_root_and_logs_its_lines(self) -> None:
-        roots: list[Path] = []
+    def test_an_exception_writes_the_result_line(self) -> None:
+        def broken(args: list[str]) -> str:
+            raise RuntimeError("gh exploded")
 
-        def tidy(root: Path) -> list[str]:
-            roots.append(root)
-            return ["swept 2"]
+        code, out, logs, events = self.run_job(broken)
+        self.assertEqual(code, 1, out)
+        self.assertIn("STOP: RuntimeError: gh exploded. Nothing was merged.", out)
+        self.assertTrue(out.rstrip().splitlines()[-1].startswith("land of #12 ended with exit 1"))
+        self.assertEqual(json.loads((logs / "12.result").read_text())["code"], 1)
+        self.assertEqual([(e["kind"], e["exit"]) for e in events], [("land", 1)])
 
-        code, out, lnd = self.run_land(FakeGitHub(), tidy)
-        self.assertEqual(code, 0, out)
-        self.assertEqual(roots, [lnd.root])
-        self.assertIn("swept 2", out)
+    def test_an_exception_after_arming_is_unwatched(self) -> None:
+        gh = FakeGitHub()
 
-    def test_main_green_names_the_merged_branch_for_the_sweep(self) -> None:
+        def dies(args: list[str]) -> str:
+            if args[:2] == ["pr", "view"] and gh.pr["autoMergeRequest"] is not None:
+                raise KeyboardInterrupt
+            return gh(args)
+
+        code, out, logs, _ = self.run_job(dies)
+        self.assertEqual(code, LAND.UNWATCHED_EXIT, out)
+        self.assertIn("Auto-merge is armed: check PR #12 on GitHub", out)
+        self.assertIn("land of #12 ended with exit 5", out)
+
+    def test_a_signal_ends_with_a_result_line(self) -> None:
+        def signalled(args: list[str]) -> str:
+            LAND.on_signal(LAND.signal.SIGTERM, None)
+            return ""
+
+        code, out, logs, _ = self.run_job(signalled)
+        self.assertEqual(code, 1, out)
+        self.assertIn("stopped by signal SIGTERM", out)
+        self.assertTrue((logs / "12.result").exists())
+
+    def test_a_merge_is_a_merge_event_and_runs_housekeeping(self) -> None:
         got: list[dict[str, str]] = []
 
         def tidy(root: Path, **kw: str) -> list[str]:
             got.append(kw)
-            return []
+            return ["swept 2"]
 
-        _, out, lnd = self.run_land(FakeGitHub(), tidy)
-        self.assertFalse(lnd.main_green, "no watch (watch_main=False) is never main green")
-        lnd.after_merge(main_green=True)
-        self.assertEqual(got, [{}, {"landed": lnd.merged_branch}])
-        self.assertTrue(lnd.merged_branch, out)
+        code, out, _, events = self.run_job(FakeGitHub(), housekeeping=tidy)
+        self.assertEqual(code, 0, out)
+        self.assertEqual([(e["kind"], e["commit"]) for e in events], [("merge", MERGE)])
+        self.assertIn(f"land of #12 ended with exit 0: merged {MERGE}, main green", out)
+        self.assertEqual(got, [{"landed": "agent/x"}])
+        self.assertIn("swept 2", out)
 
-    def test_a_failure_there_leaves_the_exit_code(self) -> None:
-        def broken(root: Path) -> list[str]:
+    def test_a_housekeeping_failure_leaves_the_exit_code(self) -> None:
+        def broken(root: Path, **kw: str) -> list[str]:
             raise RuntimeError("sweep broke")
 
-        code, out, _ = self.run_land(FakeGitHub(), broken)
+        code, out, _, _ = self.run_job(FakeGitHub(), housekeeping=broken)
         self.assertEqual(code, 0, out)
         self.assertIn("housekeeping not run (RuntimeError: sweep broke)", out)
 
-    def test_a_refused_land_runs_none(self) -> None:
+    def test_a_refused_land_runs_no_housekeeping(self) -> None:
         gh = FakeGitHub()
         gh.pr["state"] = "CLOSED"
         called: list[Path] = []
+        code, _, _, _ = self.run_job(gh, housekeeping=lambda root, **kw: called.append(root) or [])
+        self.assertEqual((code, called), (1, []))
 
-        def tidy(root: Path) -> list[str]:
-            called.append(root)
-            return []
+    def test_the_real_after_land_loads(self) -> None:
+        module = LAND.load_tool(ROOT / "tools/agent/housekeeping.py", "housekeeping")
+        self.assertTrue(callable(getattr(module, "after_land", None)))
 
-        code, _, _ = self.run_land(gh, tidy)
-        self.assertEqual(code, 1)
-        self.assertEqual(called, [])
 
-    def test_the_real_after_land_is_what_main_loads(self) -> None:
-        loaded = LAND.load_housekeeping()
-        self.assertIsNotNone(loaded)
-        self.assertEqual(getattr(loaded, "__name__", ""), "after_land")
+class Job(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.dir, ignore_errors=True))
+
+    def test_detach_starts_one_job_and_wait_reads_its_result(self) -> None:
+        spawned: list[list[str]] = []
+
+        def spawn(argv: list[str], **kw: Any) -> SimpleNamespace:
+            spawned.append(argv)
+            return SimpleNamespace(pid=os.getpid())         # a live PID stands in for the job
+
+        a = SimpleNamespace(pr=12, poll=15.0, squash=False, no_watch_main=False)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(LAND.detach(a, self.dir, spawn), 0)
+            self.assertEqual(LAND.detach(a, self.dir, spawn), 0)
+        self.assertEqual(len(spawned), 1, "a PR whose job runs is not started again")
+        self.assertIn("--watch", spawned[0])
+        self.assertIn("already has a land job", out.getvalue())
+        (self.dir / "12.result").write_text(json.dumps({"code": 4, "at": 1}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(LAND.wait(12, self.dir, sleep=lambda s: None), 4)
+
+    def test_wait_with_no_job_and_no_result(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(LAND.wait(12, self.dir, sleep=lambda s: None), 2)
+        self.assertIn("no result for a land of #12", out.getvalue())
 
 
 class Runner(unittest.TestCase):
@@ -607,62 +381,6 @@ class Runner(unittest.TestCase):
                 self.assertEqual(LAND.run_gh(["pr", "view", "1"]).strip(), "args: pr view 1")
                 with self.assertRaisesRegex(LAND.LandError, "exit 3.*boom"):
                     LAND.run_gh(["fail"])
-
-    def gh_runs(self, results: list[tuple[int, str]], args: list[str]) -> tuple[str | Exception, list[float], int]:
-        """run_gh with subprocess.run answering (returncode, stderr) from `results` in turn: what it returned or
-        raised, the waits it slept and the number of gh calls."""
-        answers = iter(results)
-        calls: list[list[str]] = []
-        slept: list[float] = []
-
-        def fake_run(argv: list[str], **_kw: object) -> SimpleNamespace:
-            calls.append(argv)
-            code, err = next(answers)
-            return SimpleNamespace(returncode=code, stdout="ok\n" if code == 0 else "", stderr=err)
-
-        with mock.patch.object(LAND.subprocess, "run", fake_run), contextlib.redirect_stdout(io.StringIO()):
-            try:
-                got: str | Exception = LAND.run_gh(args, sleep=slept.append)
-            except LAND.LandError as e:
-                got = e
-        return got, slept, len(calls)
-
-    def test_network_errors_are_tried_again(self) -> None:
-        timeout = 'Get "https://api.github.com/repos/o/r/actions": dial tcp 140.82.113.5:443: i/o timeout'
-        got, slept, calls = self.gh_runs([(1, timeout), (1, "error connecting to api.github.com"), (0, "")],
-                                         ["run", "list"])
-        self.assertEqual((got, slept, calls), ("ok\n", [10.0, 30.0], 3))
-        for err in ("read: connection reset by peer", "connect: connection refused",
-                    "net/http: TLS handshake timeout"):
-            self.assertEqual(self.gh_runs([(1, err), (0, "")], ["pr", "list"])[0], "ok\n")
-
-    def test_retries_run_out_with_the_old_message(self) -> None:
-        timeout = 'Post "https://api.github.com/graphql": dial tcp 140.82.113.5:443: i/o timeout'
-        got, slept, calls = self.gh_runs([(1, timeout)] * 4, ["pr", "list", "--state", "open"])
-        self.assertIsInstance(got, LAND.LandError)
-        self.assertEqual(str(got), f"gh pr list failed (exit 1): {timeout}")
-        self.assertEqual((slept, calls), (list(LAND.GH_RETRY_DELAYS), 4))
-        self.assertLessEqual(sum(LAND.GH_RETRY_DELAYS), 120)
-
-    def test_writes_are_never_tried_again(self) -> None:
-        reset = "read tcp 10.0.0.2:5000->140.82.113.5:443: read: connection reset by peer"
-        for args in (["pr", "merge", "9", "--merge"], ["pr", "ready", "9"], ["api", "-X", "PATCH", "repos/o/r"],
-                     ["api", "--method=POST", "x"], ["api", "repos/o/r/issues", "-f", "title=t"]):
-            got, slept, calls = self.gh_runs([(1, reset)], args)
-            self.assertEqual((str(got), slept, calls), (f"gh {' '.join(args[:2])} failed (exit 1): {reset}", [], 1))
-        self.assertTrue(LAND.reads_only(["api", "repos/o/r/commits/main"]))
-
-    def test_a_network_phrase_above_the_last_line_is_no_network_error(self) -> None:
-        got, slept, calls = self.gh_runs([(1, "log: connection refused by the test server\nX 1 check failed")],
-                                         ["pr", "view", "9"])
-        self.assertEqual((slept, calls), ([], 1))
-
-    def test_answers_are_never_tried_again(self) -> None:
-        for err in ("HTTP 404: Not Found (https://api.github.com/repos/o/r/pulls/9)",
-                    "HTTP 422: Validation Failed", "Pull request is not mergeable: the merge commit cannot be cleanly "
-                    "created", "X 1 check failed", "HTTP 502: Bad Gateway"):
-            got, slept, calls = self.gh_runs([(1, err)], ["pr", "merge", "9"])
-            self.assertEqual((str(got), slept, calls), (f"gh pr merge failed (exit 1): {err}", [], 1))
 
     def test_help_and_bad_call(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

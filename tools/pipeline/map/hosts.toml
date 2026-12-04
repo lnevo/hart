@@ -117,7 +117,6 @@ links = [
   { to = "tools/agent/sync_main.py", label = "make sync-main" },
   { to = "tools/agent/events.py", label = "make note" },
   { to = "tools/agent/land.py", label = "make land" },
-  { to = "tools/agent/land_queue.py", label = "make land-status" },
   { to = "tools/agent/triage.py", label = "make triage" },
   { to = "tools/agent/housekeeping.py", label = "make housekeeping (launchd, hourly)" },
   { to = "tools/agent/report_cards_page.py", label = "dashboard skill" },
@@ -483,7 +482,6 @@ path = "tools/hosts/deploy/ci_pass.py"
 desc = "Says whether CI's full check.sh pass covers the commit a deploy ships, so the gate may skip build_tables --check; reads the GitHub run log."
 links = [
   { to = "tools/hosts/deploy/gate.sh", label = "G4 skip verdict" },
-  { to = "tools/agent/land.py", label = "main red check" },
 ]
 
 [[node]]

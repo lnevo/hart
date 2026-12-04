@@ -202,10 +202,7 @@ label = "worktree_busy.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/worktree_busy.py"
-desc = "The sweep's busy rules: a worktree a live process or land ticket uses is kept; a merged, clean agent-* worktree goes despite its session's lock."
-links = [
-  { to = "tools/agent/land_queue.py", label = "reads the land tickets" },
-]
+desc = "The sweep's busy rules: a worktree a live process uses is kept; a merged, clean agent-* worktree goes despite its session's lock."
 
 [[node]]
 id = "tools/ops/orient.py"
@@ -293,8 +290,9 @@ label = "land.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/land.py"
-desc = "make land PR=N: the coordinator queues one PR and a background job merges it (check on the head, its turn in the merge queue, merge, main's push run, overlap and ships lines); never deploys."
+desc = "make land PR=N: a background job arms GitHub's auto-merge on one PR, waits for the merge, watches main's push run and says what ships; make land-wait reads its result; never deploys."
 links = [
+  { to = "tools/agent/friction.py", label = "land results" },
   { to = "tools/agent/housekeeping.py", label = "after the merge" },
 ]
 
@@ -327,18 +325,6 @@ desc = "make housekeeping (hourly launchd agent, make housekeeping-install) and 
 links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
-]
-
-[[node]]
-id = "tools/agent/land_queue.py"
-label = "land_queue.py"
-kind = "generator"
-status = "live"
-path = "tools/agent/land_queue.py"
-desc = "make land's merge queue: numbered tickets in /tmp/hart-land-queue, first come first merged, dead tickets skipped; make land-status lists it with each land log's last lines."
-links = [
-  { to = "tools/agent/friction.py", label = "land results" },
-  { to = "tools/agent/land.py", label = "merge queue" },
 ]
 
 [[node]]

@@ -188,7 +188,6 @@ unit-guards test_friction	0
 unit-guards test_generated_tables_writers	0
 unit-guards test_guards	27
 unit-guards test_guards_after_edit	1
-unit-guards test_guards_auto_merge	3
 unit-guards test_guards_block_log	2
 unit-guards test_guards_names	1
 unit-guards test_guards_shell_parse	1
@@ -201,7 +200,6 @@ unit-guards test_housekeeping	3
 unit-guards test_jmri_process_patterns	0
 unit-guards test_job_summary	8
 unit-guards test_land	0
-unit-guards test_land_queue	1
 unit-guards test_layout_facts	12
 unit-guards test_layout_facts_errors	1
 unit-guards test_layout_facts_xml	0

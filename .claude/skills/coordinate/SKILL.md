@@ -37,20 +37,20 @@ The status portal (www.hartrailroad.com/status/work/) builds itself from logs (A
 - A large diff to a file many branches touch (`checks.toml`, a lane file of `tools/pipeline/map/`) goes after the other open PRs that touch it, never between them.
 - Put each lane's exclusions in its brief, with the reason.
 
-## Merge queue
+## Merging
 
-One merge at a time, and no auto-merge while the queue runs.
+GitHub's auto-merge does the merges; several may land at once.
 
 1. Finish the PR's reviews: findings go through `make triage` before any fix ([`handoff-notes.md`](handoff-notes.md), "Review and merge order").
 2. Merge `origin/main` in only by the rule in `merging.md` (a conflict or a stale `check` run), regenerate what the PR owns, push.
 3. Send the coordinator `ready #N`, giving the head commit, what the PR touches and that its review is done.
-4. Wait for `go #N`. If you push again (a fix, an owner's choice, a merge of main by step 2's rule), tell the coordinator the new head and why: it stays in line.
+4. Wait for `go #N`. If you push again (a fix, an owner's choice, a merge of main by step 2's rule), tell the coordinator the new head and why.
 5. On go: `make land PR=N` (how it runs and its exit codes: [`merging.md`](merging.md)). Send back the merge commit and how main's push run ended. If it ends red, Main red applies (`merging.md`).
 6. In the same message, name what the PR ships: its paths in `tools/hosts/live_paths.txt` (layout hosts) and under `www/` (website). The coordinator runs both deploys, one at a time, and plans the layout deploy with the owner; a lane session does not deploy while others run.
 
 The coordinator may squash-merge a PR whose history later commits rewrote.
 
-**A merge out of turn:** tell the coordinator at once, giving the merge commit, what the PR changed and whether it ships. Then go back to the queue.
+**A merge without a go:** tell the coordinator at once, giving the merge commit, what the PR changed and whether it ships.
 
 ## Messages
 
