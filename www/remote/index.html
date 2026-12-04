@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Your invite — HART Railroad</title>
+  <link rel="stylesheet" href="/css/ops.css">
+  <link rel="stylesheet" href="/remote/remote.css">
+</head>
+<body>
+<main class="remote">
+  <p class="remote-kicker">Operating session invite</p>
+  <h1 id="title">Your invite</h1>
+
+  <section id="s-loading"><p>Reading your invite…</p></section>
+
+  <section id="s-problem" hidden>
+    <p class="remote-problem" id="problem"></p>
+    <p>Ask the person who invited you for a new link.</p>
+  </section>
+
+  <section id="s-start" hidden>
+    <p>Hello <b data-fill="name"></b>. You are invited as <b data-fill="job_label"></b> for the session on <b data-fill="session_date"></b>.</p>
+    <p>Open this link on the device you will use: a phone or tablet, or a computer. Each device needs its own invite.</p>
+    <p>Pressing the button makes your VPN key here, in this browser. Only its public half is sent; the private half never leaves this device. The link works once.</p>
+    <p><button id="make" class="remote-button" type="button">Make my key</button></p>
+  </section>
+
+  <section id="s-wait" hidden>
+    <p>Your key was sent. The railroad's network is setting it up; this usually takes a minute. Keep this page open.</p>
+  </section>
+
+  <section id="s-rejected" hidden>
+    <p class="remote-problem">The railroad's network did not accept the key: <span id="reason"></span>.</p>
+    <p>Ask the person who invited you for a new link.</p>
+  </section>
+
+  <section id="s-ready" hidden>
+    <p>You are set up. Your key works through the end of <b data-fill="expires"></b>.</p>
+    <p><b>Save it now:</b> this page will not show it again on another device, and nothing else holds your private key.</p>
+
+    <h2>1. Connect the VPN</h2>
+    <p>Install the official <b>WireGuard</b> app (App Store, Google Play, or wireguard.com/install for Windows and Mac).</p>
+    <div class="remote-key">
+      <figure>
+        <div id="qr" class="remote-qr" aria-label="QR code of your VPN key"></div>
+        <figcaption>On a phone or tablet: in WireGuard, <b>+</b> → <i>Create from QR code</i> (or <i>Scan from QR code</i>), and scan this from another screen.</figcaption>
+      </figure>
+      <div>
+        <p>On a computer: <button id="download" class="remote-button" type="button">Download railroad.conf</button>, then in WireGuard <i>Import tunnel(s) from file</i>.</p>
+        <p>On a phone, the same file can be opened in the WireGuard app instead of scanning.</p>
+      </div>
+    </div>
+    <p>Switch the tunnel on. Check it: <a data-href="panel" target="_blank" rel="noopener">the railroad's JMRI page</a> should open.</p>
+    <p>If it will not load, the network you are on may block VPNs (some hotels and offices do); try a phone hotspot.</p>
+
+    <div data-job="remote-dispatcher">
+    <h2>2. Join the voice channel</h2>
+    <table class="remote-table">
+      <tr><th>Device</th><th>App</th></tr>
+      <tr><td>Windows, Mac, Linux</td><td><b>Mumble</b> 1.5 from mumble.info. On a Mac, if it will not open the first time, right-click it and choose <i>Open</i>.</td></tr>
+      <tr><td>Android</td><td><b>Mumla</b> (F-Droid or Google Play)</td></tr>
+      <tr><td>iPhone, iPad</td><td><b>Mumble</b> from the App Store (old but works)</td></tr>
+    </table>
+    <p>Add a server:</p>
+    <dl class="remote-values">
+      <dt>Address</dt><dd><code data-fill="layout_address"></code></dd>
+      <dt>Port</dt><dd><code data-fill="mumble_port"></code></dd>
+      <dt>User name</dt><dd><code data-fill="name"></code></dd>
+      <dt>Password</dt><dd><code data-fill="mumble_password"></code></dd>
+    </dl>
+    <ul>
+      <li><b>Set push-to-talk.</b> Desktop: <i>Settings → Audio Input → Transmit: Push To Talk</i>, and pick a key. Mumla: <i>Settings → Audio → Input method: Push to talk</i>. Without it, every sound in your room goes out on the radio.</li>
+      <li><b>Use a headset.</b> A speaker next to your microphone sends the crews' calls back to them.</li>
+      <li>You will see <b>Desk radio</b> in the channel: that is the radio at the layout. Everything the crews say on the radio comes to you through it.</li>
+    </ul>
+
+    <h2>3. Talking to the crews</h2>
+    <ul>
+      <li>Hold push-to-talk, wait a moment, then speak: a short tone keys the radio before your voice. Release when you finish ("…over").</li>
+      <li>One talker at a time. While a crew is talking, wait; if another dispatcher holds the radio, your audio is not sent.</li>
+      <li>Keep each call short. After 60 seconds the radio stops sending you until you release and press again.</li>
+      <li>The operators at the layout can mute the desk radio at any time. If the crews do not answer, ask in the channel's chat.</li>
+    </ul>
+
+    <h2>4. The panel</h2>
+    <ul>
+      <li><b>JMRI web panel:</b> <a data-href="panel" target="_blank" rel="noopener"></a> → <i>Panels</i>. It shows the track, blocks and signals live.</li>
+      <li><b>Car orders (STS):</b> <a data-href="sts" target="_blank" rel="noopener"></a></li>
+      <li><b>CATS desk on your computer:</b> a downloadable JMRI profile with CATS is being prepared; until then use the web panel.</li>
+    </ul>
+
+    <h2>If something does not work</h2>
+    <table class="remote-table">
+      <tr><th>Problem</th><th>Try</th></tr>
+      <tr><td>Mumble says the server is unreachable</td><td>Is the VPN on? Is the port <span data-fill="mumble_port"></span>?</td></tr>
+      <tr><td>The crews cannot hear you</td><td>Is push-to-talk set and held? Is Desk radio in the channel? Ask the layout whether the desk is muted.</td></tr>
+      <tr><td>You hear yourself or an echo</td><td>Use a headset; turn your speaker down.</td></tr>
+      <tr><td>Everything stops at once</td><td>The VPN dropped: switch it off and on.</td></tr>
+    </table>
+    </div>
+  </section>
+</main>
+<script src="/remote/vendor/nacl-fast.min.js"></script>
+<script src="/remote/vendor/qrcode.js"></script>
+<script src="/remote/guest.js"></script>
+</body>
+</html>

@@ -60,11 +60,11 @@ pr-kind:  ## Does this branch need make remote? Prints docs, light (make static 
 	@python3 tools/ci/changed_kind.py --git
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
-ready:  ## Ship a lane's work from its worktree: make ready FILES="a b" MSG="..." | MSG_FILE=path [TITLE=...] [BODY=... | BODY_FILE=path] [BRANCH=agent/claude/<topic>] [REMOTE=1]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR, or a new description for the open one with BODY or BODY_FILE (never merges)
+ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR, or a new description for the open one with BODY or BODY_FILE (never merges)
 	@python3 tools/agent/ready.py --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) \
 	  --msg-file $(call ready_arg,MSG_FILE) --title $(call ready_arg,TITLE) \
 	  --body $(call ready_arg,BODY) --body-file $(call ready_arg,BODY_FILE) \
-	  --branch $(call ready_arg,BRANCH) $(if $(filter 1 yes true,$(REMOTE)),--remote)
+	  --branch $(call ready_arg,BRANCH) --topic $(call ready_arg,TOPIC) $(if $(filter 1 yes true,$(REMOTE)),--remote)
 
 # ready_arg: one ready.py argument from the variable named $(1), single-quoted. A newline would end the recipe line,
 # so each backslash becomes \\ and each newline \n; ready.py --escaped reads them back.

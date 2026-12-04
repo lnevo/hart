@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Invites — HART Railroad</title>
+  <link rel="stylesheet" href="/css/ops.css">
+  <link rel="stylesheet" href="/remote/remote.css">
+</head>
+<body>
+<main class="remote">
+  <p class="remote-kicker">Remote operators</p>
+  <h1>Invites</h1>
+
+  <section>
+    <h2>Signing key</h2>
+    <p id="key-state">Checking this browser for the signing key…</p>
+    <p id="key-public" hidden>Public key, for the home network's agent: <code id="pub"></code> <button id="copy-pub" class="remote-button" type="button">Copy</button></p>
+    <p><button id="make-key" class="remote-button" type="button" hidden>Make the signing key in this browser</button></p>
+  </section>
+
+  <section id="new" hidden>
+    <h2>New invite</h2>
+    <form id="form" class="remote-form">
+      <label>Name <input name="name" required maxlength="41" pattern="[A-Za-z0-9][A-Za-z0-9 ._\-]{0,40}"></label>
+      <label>Email <input name="email" type="email" required></label>
+      <label>Job <select name="job" id="job"></select></label>
+      <label>Session date <input name="session_date" type="date" required></label>
+      <label>Link works for <select name="hours"><option value="24">24 hours</option><option value="48" selected>48 hours</option></select></label>
+      <button class="remote-button" type="submit">Make the invite</button>
+    </form>
+    <div id="made" hidden>
+      <p>Send this link by email to <b id="made-to"></b>: <code id="link"></code> <button id="copy-link" class="remote-button" type="button">Copy</button> <a id="mail" class="remote-button">Open an email</a></p>
+    </div>
+    <p class="remote-problem" id="form-problem" hidden></p>
+  </section>
+
+  <section>
+    <h2>Invites so far</h2>
+    <table class="remote-table">
+      <thead><tr><th>Name</th><th>Job</th><th>Session</th><th>Invite</th><th>Key</th><th></th></tr></thead>
+      <tbody id="list"><tr><td colspan="6">Loading…</td></tr></tbody>
+    </table>
+  </section>
+</main>
+<script src="/remote/admin/admin.js"></script>
+</body>
+</html>
