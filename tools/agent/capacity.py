@@ -5,8 +5,11 @@ import argparse
 import fcntl
 import json
 import os
+import shlex
+import socket
 import subprocess
 import sys
+import threading
 import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -18,10 +21,18 @@ LIGHT = 0.5
 EDIT = 1.0
 POLL = 15.0
 USAGE = ("Weights in cores: read-only agent 0.5, editing agent 1, heavy job half the cores. Headroom is cores minus the 1-minute load. "
-         "`capacity.py heavy -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
-         "locks (default 1). Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, HART_HEAVY_DIR, "
-         "HART_HEAVY_MAX_LOAD_WAIT (default 600 s).")
+         "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
+         "locks (default 1); with --remote-ok, when the Mac has no heavy room and a Windows slot is free, it runs "
+         "`make remote CMD=...` on the pushed commit instead. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, "
+         "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 600 s), HART_WIN_CORES (default 8), WIN_RUN_SLOTS, "
+         "WIN_RUN_LOCK, HART_OPERATING_FLAG.")
 EXIT_GO, EXIT_HOLD, EXIT_USAGE = 0, 1, 2
+EXIT_BOX_DOWN = 3
+REMOTE_PROBE = 3.0
+REMOTE_SLOTS = 2
+REMOTE_CORES = 8
+REMOTE_STALE = 2700
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @dataclass(frozen=True)
@@ -78,6 +89,34 @@ class Snapshot:
     def line(self) -> str:
         return (f"agents: {self.free_light} light or {self.free_edit} editing free; heavy: {self.free_heavy} free; "
                 f"{self.describe()}")
+
+
+@dataclass(frozen=True)
+class Remote:
+    state: Literal["up", "unreachable", "operating", "unset"]
+    slots: int
+    busy: int
+    cores: int
+    host: str = ""
+
+    @property
+    def free(self) -> int:
+        return max(0, self.slots - self.busy) if self.state == "up" else 0
+
+    @property
+    def jobs(self) -> int:
+        share = self.cores // self.slots
+        return share if share > 1 else 2
+
+    def line(self) -> str:
+        held = f"{self.busy} of {self.slots} remote slot(s) held from this Mac"
+        if self.state == "up":
+            return (f"windows: {self.free} of {self.slots} remote slot(s) free, {self.jobs} check jobs each on "
+                    f"{self.cores} CPUs; {held}")
+        why = {"unreachable": f"{self.host or 'the box'} did not answer in {REMOTE_PROBE:g} s",
+               "operating": "the operating flag is set (the box is left to CATS)",
+               "unset": "HART_WIN_SSH is not set"}[self.state]
+        return f"windows: unusable: {why}; {held}"
 
 
 def env_int(name: str, default: int) -> int:
@@ -147,6 +186,79 @@ def snapshot(load: Callable[[], tuple[float, float, float]] = os.getloadavg,
                     heavy_busy=heavy_busy(heavy_dir(), slots))
 
 
+def host_setting(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if value:
+        return value
+    sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+    from hartlib import hosts
+    return (hosts.read_env_file().get(name) or hosts.read_env_file(hosts.DEFAULTS_FILE).get(name) or "").strip()
+
+
+def reachable(host: str, port: int, timeout: float = REMOTE_PROBE) -> bool:
+    answered: list[bool] = []
+
+    def connect() -> None:
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                answered.append(True)
+        except OSError:
+            pass
+
+    probe = threading.Thread(target=connect, daemon=True)
+    probe.start()
+    probe.join(timeout)
+    return bool(answered)
+
+
+def pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except (OSError, OverflowError):
+        return False
+    return True
+
+
+def remote_busy(base: str, slots: int, now: float | None = None, alive: Callable[[int], bool] = pid_alive) -> int:
+    now = time.time() if now is None else now
+    busy = 0
+    for i in range(1, slots + 1):
+        folder = Path(f"{base}.{i}")
+        if not folder.is_dir():
+            continue
+        try:
+            fields = (folder / "owner").read_text().split()
+        except OSError:
+            fields = []
+        pid = int(fields[0]) if fields[:1] and fields[0].isdigit() else 0
+        since = int(fields[1]) if fields[1:2] and fields[1].isdigit() else int(folder.stat().st_mtime)
+        if (pid and alive(pid)) or now - since <= REMOTE_STALE:
+            busy += 1
+    return busy
+
+
+def remote_snapshot(probe: Callable[[str, int], bool] = reachable) -> Remote:
+    slots = max(1, env_int("WIN_RUN_SLOTS", REMOTE_SLOTS))
+    busy = remote_busy(os.environ.get("WIN_RUN_LOCK") or "/tmp/hart-remote.lock", slots)
+    cores = env_int("HART_WIN_CORES", REMOTE_CORES)
+    flag = Path(os.environ.get("HART_OPERATING_FLAG") or Path.home() / ".hart_operating")
+    if flag.exists():
+        return Remote("operating", slots, busy, cores)
+    target = host_setting("HART_WIN_SSH")
+    if not target:
+        return Remote("unset", slots, busy, cores)
+    host = target.rpartition("@")[2]
+    try:
+        port = int(host_setting("HART_WIN_SSH_PORT") or 2222)
+    except ValueError:
+        port = 2222
+    return Remote("up" if probe(host, port) else "unreachable", slots, busy, cores, host)
+
+
 @contextmanager
 def heavy_slot(folder: Path, slots: int, say: Callable[[str], None],
                sleep: Callable[[float], None] = time.sleep) -> Iterator[TextIO]:
@@ -194,14 +306,71 @@ def run_heavy(cmd: list[str], say: Callable[[str], None], sleep: Callable[[float
         return subprocess.run(cmd, pass_fds=(lock.fileno(),)).returncode
 
 
+def git_out(*args: str) -> tuple[int, str]:
+    try:
+        done = subprocess.run(["git", *args], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as err:
+        return 1, str(err)
+    return done.returncode, done.stdout.strip()
+
+
+def not_pushed(git: Callable[..., tuple[int, str]] = git_out) -> str:
+    rc, head = git("rev-parse", "--verify", "HEAD")
+    if rc != 0 or not head:
+        return "this checkout has no commit"
+    rc, branches = git("branch", "-r", "--contains", head)
+    if rc != 0 or not branches:
+        return f"{head[:10]} is not on origin (push the branch first)"
+    rc, dirty = git("status", "--porcelain", "--untracked-files=no")
+    if rc != 0 or dirty:
+        return "uncommitted changes here would not be sent (commit and push them first)"
+    return ""
+
+
+def make_remote_argv(cmd: list[str]) -> list[str]:
+    return ["make", "remote", "CMD=" + shlex.join(cmd).replace("$", "$$")]
+
+
+def run_heavy_or_remote(cmd: list[str], say: Callable[[str], None], snap: Callable[[], Snapshot] = snapshot,
+                        remote: Callable[[], Remote] = remote_snapshot,
+                        pushed: Callable[[], str] = not_pushed,
+                        run: Callable[[list[str]], int] = lambda argv: subprocess.run(argv).returncode,
+                        local: Callable[[list[str]], int] | None = None) -> int:
+    on_mac = local or (lambda c: run_heavy(c, say))
+    mac = snap()
+    if mac.free_heavy > 0:
+        return on_mac(cmd)
+    box = remote()
+    if box.free == 0:
+        say(f"capacity: no heavy room on the Mac and no free Windows slot ({box.line()}); waiting on the Mac")
+        return on_mac(cmd)
+    problem = pushed()
+    if problem:
+        say(f"capacity: no heavy room on the Mac; not sent to Windows: {problem}. Push, or run without --remote-ok.")
+        return EXIT_USAGE
+    argv = make_remote_argv(cmd)
+    say(f"capacity: no heavy room on the Mac ({mac.describe()}); running on Windows: {shlex.join(argv)}")
+    code = run(argv)
+    if code == EXIT_BOX_DOWN:
+        say("capacity: the Windows box could not take it (exit 3); running on the Mac")
+        return on_mac(cmd)
+    return code
+
+
 def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:1] == ["heavy"]:
-        cmd = args[2:] if args[1:2] == ["--"] else args[1:]
+        rest = args[1:]
+        remote_ok = rest[:1] == ["--remote-ok"]
+        rest = rest[1:] if remote_ok else rest
+        cmd = rest[1:] if rest[:1] == ["--"] else rest
         if not cmd:
-            print("usage: capacity.py heavy -- CMD [ARG ...]", file=sys.stderr)
+            print("usage: capacity.py heavy [--remote-ok] -- CMD [ARG ...]", file=sys.stderr)
             return EXIT_USAGE
-        return run_heavy(cmd, lambda line: print(line, file=sys.stderr, flush=True))
+
+        def say(line: str) -> None:
+            print(line, file=sys.stderr, flush=True)
+        return run_heavy_or_remote(cmd, say) if remote_ok else run_heavy(cmd, say)
     parser = argparse.ArgumentParser(description="Free agent and heavy-job slots now.", epilog=USAGE)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--can", choices=("light", "edit", "heavy"))
@@ -211,12 +380,15 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
         go, line = snap.can(opts.can)
         print(line, file=out)
         return EXIT_GO if go else EXIT_HOLD
+    box = remote_snapshot()
     if opts.json:
         data = asdict(snap) | {"headroom": round(snap.headroom, 2), "free_light": snap.free_light,
-                               "free_edit": snap.free_edit, "free_heavy": snap.free_heavy}
+                               "free_edit": snap.free_edit, "free_heavy": snap.free_heavy,
+                               "remote": asdict(box) | {"free": box.free, "jobs": box.jobs}}
         print(json.dumps(data), file=out)
     else:
-        print(snap.line(), file=out)
+        print(f"mac: {snap.line()}", file=out)
+        print(box.line(), file=out)
     return EXIT_GO
 
 

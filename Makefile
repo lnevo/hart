@@ -49,8 +49,9 @@ orient:  ## Who works on what: claims, worktrees in progress, operating flag, la
 check:  ## Run every repo check
 	./tools/check.sh
 
-static:  ## Quick local checks before a push or make remote: check.sh's static group, less the panels-* jobs (about 20 s warm)
+static:  ## Quick local checks before a push or make remote: check.sh's static group, less the panels-* jobs (about 20 s warm); TESTS=changed adds the unit tests that import or name a changed file
 	CHECK_ONLY="^($$(python3 tools/pipeline/manifest.py jobs check --group static | awk '{print $$1}' | grep -v '^panels-' | paste -sd'|' -))$$" ./tools/check.sh
+	$(if $(filter changed,$(TESTS)),python3 tools/ci/changed_tests.py)
 
 pr-kind:  ## Does this branch need make remote? Prints docs, light (make static and the light checks, no make remote) or full, with the reason
 	@python3 tools/ci/changed_kind.py --git
