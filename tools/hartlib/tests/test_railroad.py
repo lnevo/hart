@@ -570,6 +570,8 @@ class Invariants(Copy):
         self.edit("lcos_nodes", "1,North,12,", "1,North,62,")        # and one that staging uses, left out
         got = self.problems("lcos-nodes")
         self.assertIn("no main or upper node in lcos_nodes.csv for Attic (switches 101)", got)
+        self.append("lcos_nodes", "1,Attic,15,a staging node serves no main or upper switch")
+        self.assertIn("no main or upper node in lcos_nodes.csv for Attic (switches 101)", self.problems("lcos-nodes"))
         self.assertTrue(any("node 4 is level 2, but it is staging's (turnout Switch 1 (M2T408))" in p for p in got),
                         got)
         self.assertTrue(any(p.startswith("staging node 12 (") and "is not in lcos_nodes.csv" in p for p in got), got)

@@ -208,7 +208,7 @@ def _lcos_nodes(rr: Railroad) -> list[str]:
     of a staging turnout's, sensor's, head's or mast head's packed address in its system_name, the device master) is a
     staging row of the node file and is the row's own node column; no main or upper row is a staging node; and every
     node is a valid radio route whose parent is listed (railroad_facts.lcos_route_problems)."""
-    pool = {n.area for n in rr.lcos_nodes if n.level != STAGING_LEVEL}     # a zone is an area, on any level (ruling 19)
+    pool = {n.area for n in rr.lcos_nodes if n.level != 1}     # a zone is an area, on any level (ruling 19); staging's are as built
     bad = [f"no main or upper node in {rr.sources.lcos_nodes.name} for {area} (switches "
            f"{', '.join(sorted((s for s, sw in rr.main_upper_switches.items() if sw.area == area), key=natural))})"
            for area in sorted({sw.area for sw in rr.main_upper_switches.values()} - pool)]
