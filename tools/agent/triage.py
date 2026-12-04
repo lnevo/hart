@@ -398,9 +398,10 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, TriageError) as exc:
         print(f"triage: {exc}", file=sys.stderr)
         return 2
-    ceiling = capacity.snapshot().max_agents
-    cap = SessionCap(env_int("HART_SESSION_CAP", ceiling), max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT),
-                     room=lambda: capacity.snapshot().can("light")[0])
+    fixed = env_int("HART_SESSION_CAP", 0)
+    cap = SessionCap(fixed or capacity.snapshot().max_agents,
+                     max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT),
+                     room=(lambda: True) if fixed else (lambda: capacity.snapshot().can("light")[0]))
     print(f"triage: PR #{args.pr}, {len(findings)} findings, {args.jobs} at once, head {head.sha}", flush=True)
     try:
         with verifier_tree(head.sha) as tree:

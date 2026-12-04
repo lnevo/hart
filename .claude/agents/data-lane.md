@@ -27,7 +27,7 @@ Rules:
 - Do not write to the live STS, Operations Pro on the Pi, DecoderPro or any host. Do not run a publish (`bin/cars publish`, card printing) or the waybill generator against the master.
 - Where sources disagree, pick a working value, mark it, and list the choice as an owner question: multiple choice, recommended option first. Do not guess.
 - Built outputs stay the same unless the lane changes them. Compare old and new (byte for byte, or field by field) and explain each difference.
-- Heavy jobs go through `make capacity CAN=heavy` or a make target that holds a heavy slot.
+- Heavy jobs run through `python3 tools/agent/capacity.py heavy -- CMD`, which holds a slot (`make panels` and `make panelpro-test` do it themselves); `make capacity CAN=heavy` only reports.
 - Finish with `make ready TITLE="<title>" BODY_FILE=<PR body file>` (it stages every changed file by name, names the branch agent/claude/<worktree folder>; FILES=, MSG= and TOPIC= override) in your worktree (on its `agent/claude/*` branch): it commits, merges `origin/main` only when needed, checks, pushes, runs `make remote` only when a change feeds a check that reads private files or REMOTE=1 is given (otherwise the PR opens as a draft and GitHub's check is the gate) and opens the PR. Report the PR number, the full head SHA and the remote log path; do not merge. If it stops, fix what it names and run it again.
 - Run `/code-review medium` on your PR and send each finding through `finding-verifier` before fixing it; fix what it confirms.
 - Do not edit `wiki/projects/`, ADR-039 or the Open work list in `wiki/home.md`. Write status lines to the progress file your brief names.

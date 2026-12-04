@@ -149,7 +149,7 @@ def snapshot(load: Callable[[], tuple[float, float, float]] = os.getloadavg,
 
 @contextmanager
 def heavy_slot(folder: Path, slots: int, say: Callable[[str], None],
-               sleep: Callable[[float], None] = time.sleep) -> Iterator[Path]:
+               sleep: Callable[[float], None] = time.sleep) -> Iterator[TextIO]:
     folder.mkdir(parents=True, exist_ok=True)
     waited = 0.0
     while True:
@@ -165,7 +165,7 @@ def heavy_slot(folder: Path, slots: int, say: Callable[[str], None],
                 handle.truncate()
                 handle.write(f"{os.getpid()} {' '.join(sys.argv)}\n")
                 handle.flush()
-                yield path
+                yield handle
             finally:
                 fcntl.flock(handle, fcntl.LOCK_UN)
                 handle.close()
@@ -180,7 +180,7 @@ def run_heavy(cmd: list[str], say: Callable[[str], None], sleep: Callable[[float
               snap: Callable[[], Snapshot] = snapshot) -> int:
     max_wait = env_int("HART_HEAVY_MAX_LOAD_WAIT", 600)
     waited = 0
-    with heavy_slot(heavy_dir(), env_int("HART_HEAVY_SLOTS", 1), say, sleep):
+    with heavy_slot(heavy_dir(), env_int("HART_HEAVY_SLOTS", 1), say, sleep) as lock:
         while True:
             current = snap()
             if current.headroom >= current.heavy_weight or waited >= max_wait:
@@ -191,7 +191,7 @@ def run_heavy(cmd: list[str], say: Callable[[str], None], sleep: Callable[[float
                 say(f"capacity: waiting for load headroom ({current.describe()})")
             sleep(POLL)
             waited += int(POLL)
-        return subprocess.run(cmd).returncode
+        return subprocess.run(cmd, pass_fds=(lock.fileno(),)).returncode
 
 
 def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:

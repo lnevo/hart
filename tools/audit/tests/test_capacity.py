@@ -77,6 +77,12 @@ class HeavyLocks(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertEqual(capacity.heavy_busy(self.dir, 1), 0)
 
+    def test_the_child_keeps_the_slot_if_the_wrapper_dies(self) -> None:
+        probe = "import fcntl,sys; f=open(sys.argv[1],'a+'); fcntl.flock(f, fcntl.LOCK_EX|fcntl.LOCK_NB)"
+        code = capacity.run_heavy([sys.executable, "-c", probe, str(self.dir / "slot-0.lock")], say=lambda _: None,
+                                  snap=lambda: snap(cores=64))
+        self.assertNotEqual(code, 0)
+
     def test_run_heavy_runs_anyway_after_the_load_wait(self) -> None:
         lines: list[str] = []
         with mock.patch.dict(os.environ, {"HART_HEAVY_MAX_LOAD_WAIT": "30"}):
