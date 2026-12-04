@@ -36,6 +36,7 @@ FIRST = 8
 SLOTS = 8
 UNKNOWN = "?"
 MAX_MOVES = 2
+MAX_OU = 5
 PLAN = _HERE.parents[1] / "docs/wiring/lcos-staging-plan.json"
 NOT_SIGNAL_NODE = re.compile(r"^inventory v\d+: [DM]\d+\b")
 BOARD = re.compile(r"^(C\d+-OU\d+)-\d+$")
@@ -239,7 +240,7 @@ class Zone:
 
 
 def zones(nodes: Iterable[railroad_facts.LcosNode]) -> dict[str, tuple[Zone, bool]]:
-    return {f"C{n.node}": (Zone("staging" if n.level == 1 else "main and upper", n.area),
+    return {f"C{n.node}": (Zone({1: "staging", 2: "main"}.get(n.level, "upper"), n.area),
                            not NOT_SIGNAL_NODE.match(n.source)) for n in nodes}
 
 
@@ -247,6 +248,10 @@ def _count(node: str, masts: Iterable[str], need: Mapping[str, tuple[dict[str, s
     bs = {b for m in masts for b, home in need[m][0].items() if home != node}
     ts = {t for m in masts for t, home in need[m][1].items() if home != node}
     return NodeCount(node, len(bs), len(ts))
+
+
+def _boards_on(node: str, place: Mapping[str, str], boards: Mapping[str, Iterable[str]]) -> int:
+    return max((int(b.rsplit("OU", 1)[1]) for m, p in place.items() if p == node for b in boards.get(m, ())), default=0)
 
 
 def _fits(c: NodeCount) -> bool:
@@ -285,6 +290,9 @@ def propose_moves(heads: Sequence[HeadStandard], detectors: Mapping[str, tuple[i
             for combo in itertools.combinations(movable, k):
                 for to in itertools.product(dests, repeat=k):
                     if any(place[u.masts[0]] == d for u, d in zip(combo, to)):
+                        continue
+                    if any(_boards_on(d, place, boards or {}) + sum(len(u.boards) for u, e in zip(combo, to) if e == d)
+                           > MAX_OU for d in set(to)):
                         continue
                     at = {**place, **{m: d for u, d in zip(combo, to) for m in u.masts}}
                     after = {c.node: c for c in counts(at, in_zone)}

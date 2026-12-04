@@ -558,14 +558,14 @@ class NoBoardRoomOnly(unittest.TestCase):
         self.assertEqual(place((2,)), [((2, 7), (2, 8))])          # red and yellow: board 2's last two pins
         self.assertEqual(place((1,)), [((1, 8),)])
 
-    def test_a_head_goes_on_another_level_s_node_of_its_zone_before_a_new_board(self):
+    def test_a_head_takes_a_new_board_of_its_zone_never_the_other_level_s_node(self):
         nodes = BD.Nodes([R.LcosNode(0, 2, "North", 42), R.LcosNode(0, 3, "North", 22)])
         nodes.used[22]["block"] = 1                             # node 22's first 5V board is in use (calibration)
         nodes.used[42]["block"] = 1
         nodes.boards[42][1].update(range(1, 8))                 # node 42's is full
-        self.assertEqual(nodes.zone(2, "North"), [42, 22])
+        self.assertEqual(nodes.zone(2, "North"), [42])
         node, (head,) = nodes.place_mast(2, "North", (3,), prefer=[42])
-        self.assertEqual((node, head.ports), (22, ((1, 1), (1, 2), (1, 3))))
+        self.assertEqual((node, head.ports), (42, ((2, 1), (2, 2), (2, 3))))
 
     def test_the_committed_map_places_every_main_and_upper_head(self):
         # every head has a place in its zone once the pins a head does not light are free

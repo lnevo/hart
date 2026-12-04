@@ -259,11 +259,9 @@ class Nodes:
         return None
 
     def zone(self, level: int, area: str) -> list[int]:
-        """The nodes a head of `level` and `area` may go on: its level's nodes of the area, then the other main or
-        upper level's (the owner's zone rule: main and upper nodes are not kept apart within a zone)."""
+        """The nodes a head of `level` and `area` may go on: the level's nodes of the area, its zone (ruling 19)."""
         self.staging(level)
-        return self.pool[(level, area)] + [n for (lv, a), ns in sorted(self.pool.items()) if a == area and lv != level
-                                           for n in ns]
+        return list(self.pool[(level, area)])
 
     def use_masts(self, masts: Mapping[str, MastNode]) -> None:
         known = {n for nodes in self.pool.values() for n in nodes}
@@ -271,6 +269,35 @@ class Nodes:
         if bad:
             raise MapError(f"mast_nodes.csv: {', '.join(bad)}, a node {NODES.name} does not list for main or upper")
         self.masts = dict(masts)
+
+    def check_homes(self, rows: Iterable[Mapping[str, object]], cp_of: Mapping[str, str]) -> None:
+        zone = {n: key for key, ns in self.pool.items() for n in ns}
+        turnout = {str(r["user_name"]): int(str(r["node"])) for r in rows
+                   if r["layer"] == "turnout" and r["role"] == "turnout" and r["node"]}
+        cp_nodes: defaultdict[str, set[int]] = defaultdict(set)
+        for s, cp in cp_of.items():
+            if f"Switch {s}" in turnout:
+                cp_nodes[cp].add(turnout[f"Switch {s}"])
+        bad: list[str] = []
+        on: defaultdict[str, set[int]] = defaultdict(set)
+        for r in rows:
+            mast = self.masts.get(str(r["id"])) if r["layer"] == "mast" else None
+            if mast is None:
+                continue
+            sw = str(r["switch"] or "")
+            homes = {turnout[f"Switch {sw}"]} if f"Switch {sw}" in turnout else set() if sw else cp_nodes[str(r["cp"])]
+            if sw:
+                on[sw].add(mast.node)
+            if not homes:
+                bad.append(f"{r['id']} has no home node")
+            elif zone.get(mast.node) not in {zone.get(h) for h in homes}:
+                bad.append(f"{r['id']} on node {mast.node} is off its home's zone (node {min(homes)})")
+            elif mast.node not in homes and not mast.notes:
+                bad.append(f"{r['id']} on node {mast.node} is off its home node {min(homes)} with no notes")
+        bad += [f"Switch {s}'s masts are on nodes {', '.join(map(str, sorted(ns)))}" for s, ns in on.items()
+                if len(ns) > 1]
+        if bad:
+            raise MapError(f"mast_nodes.csv (ruling 19): {'; '.join(bad)}")
 
     def _twelve_fit(self, node: int, pins: int) -> list[Port] | None:
         for board in sorted(self.twelve(node)):
