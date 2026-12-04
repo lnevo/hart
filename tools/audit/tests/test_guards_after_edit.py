@@ -184,6 +184,53 @@ class AfterEditMatchingTests(unittest.TestCase):
         self.assertEqual(self.ran, [])
 
 
+class AfterEditCommentTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(os.path.realpath(tmp.name))
+        self.write("tools/a.py", "x = 1  # kept\n# gone\n")
+        for args in (["init", "-q"], ["add", "tools"], ["commit", "-q", "-m", "base"]):
+            subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                           check=True, capture_output=True)
+        self.after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_comment_test")
+        self.after.toplevel = lambda directory: str(self.root)
+        self.after.ruff_problem = lambda root, path: ""
+
+    def write(self, rel: str, text: str) -> Path:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def hook(self, path: Path) -> tuple[int, str]:
+        saved, err = sys.stdin, io.StringIO()
+        sys.stdin = io.StringIO(json.dumps({"tool_input": {"file_path": str(path)}}))
+        try:
+            with contextlib.redirect_stderr(err):
+                return self.after.main(), err.getvalue()
+        finally:
+            sys.stdin = saved
+
+    def test_a_removed_comment_passes(self) -> None:
+        self.assertEqual(self.hook(self.write("tools/a.py", "x = 1  # kept\n")), (0, ""))
+
+    def test_an_added_inline_comment_blocks_and_says_where_the_why_goes(self) -> None:
+        code, err = self.hook(self.write("tools/a.py", "x = 1  # kept\n# gone\ny = 2  # why\n"))
+        self.assertEqual(code, 2)
+        self.assertIn("comments 2 -> 3, new at line(s) 3", err)
+        self.assertIn("a test named for the rule", err)
+
+    def test_a_new_file_with_a_comment_blocks(self) -> None:
+        code, err = self.hook(self.write("jmri/scripts/new.py", "print 'a'\n# why\n"))
+        self.assertEqual(code, 2)
+        self.assertIn("comments 0 -> 1, new at line(s) 2", err)
+
+    def test_a_file_outside_the_scope_is_not_checked(self) -> None:
+        self.assertEqual(self.hook(self.write("external/x/a.py", "# vendor\n")), (0, ""))
+
+
+
 class AfterEditRuffTests(unittest.TestCase):
     """check_after_edit.py runs tools/audit/check_ruff.py on each edited .py file of the checkout.
 
