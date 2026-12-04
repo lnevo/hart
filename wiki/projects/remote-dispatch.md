@@ -17,6 +17,8 @@ A dispatcher who is not in the house runs a session: they hear the crews on the 
 
 **Part 95 reading (2026-12-03, Cornell's copy; eCFR did not load):** §95.345 forbids operating a Personal Radio Services station by remote control unless the service's own subpart allows it, and the FRS subpart (§95.531 to §95.593) has no such exception as far as read. §95.347 says the same of automatic control, which bears on plan F's stage 2 and later. Check the official eCFR text before the first remote session.
 
+**Owner's position (2026-12-03):** local operators are present at the radio during a remote session (the control point §95.343 asks for), and they make sure nothing malfunctions and the band is not abused. Nothing transmits on its own: each transmission is a human's request, and the reply is monitored.
+
 ## Design
 
 ```
