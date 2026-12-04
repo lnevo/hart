@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import re
 import sys
 import unittest
@@ -87,6 +88,7 @@ class Report(unittest.TestCase):
                 unittest.mock.patch.object(cdm.lc, "plugin", side_effect=cdm.lc.BuildError("no plugin")), \
                 unittest.mock.patch.object(cdm, "check", return_value=[]), \
                 unittest.mock.patch.object(cdm.layer_files, "unnamed_preferences", return_value=[]), \
+                unittest.mock.patch.dict(os.environ, {"SCHEMATIC_REQUIRED": "0"}), \
                 contextlib.redirect_stdout(out):
             self.assertEqual(cdm.main(["--check"]), 0)
         self.assertIn("WARNING: C52: over", out.getvalue())
