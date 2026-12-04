@@ -252,6 +252,7 @@ jobs:
         run: ./tools/check.sh
         env:
           CHECK_SHARD: ${{ matrix.shard }}/3
+          CHECK_BASE: HEAD^1
           SCHEMATIC_REQUIRED: "1"
           CHECK_SKIP_FROM: ${{ needs.plan.outputs.skip_from }}
           CHECK_SKIP_NOTE: ${{ needs.plan.outputs.note }}
@@ -297,6 +298,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KIND: ${{ needs.plan.outputs.kind }}
+      CHECK_BASE: HEAD^1
     steps:
       - uses: actions/checkout@v4
         with:

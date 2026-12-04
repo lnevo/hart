@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+sys.path.insert(0, str(ROOT / "tools/audit"))
 from hartlib import level_masts, paths  # noqa: E402
 
 
@@ -40,7 +41,6 @@ SCANS = {
     "ai-speak": lambda: load("check_ai_speak", "tools/audit/check_ai_speak.py").DEFAULT_GLOBS,
     "agent-docs": lambda: load("check_agent_docs", "tools/audit/check_agent_docs.py").SCAN_GLOBS,
     "habits": lambda: load("check_habits", "tools/audit/check_habits.py").SCAN_GLOBS,
-    "process-budget": lambda: load("check_process_budget", "tools/audit/check_process_budget.py").SCAN_GLOBS,
     "devices-one-path": lambda: load("check_devices_one_path", "tools/audit/check_devices_one_path.py").SCAN_GLOBS,
     "data-readers": lambda: load("check_data_readers", "tools/audit/check_data_readers.py").SCAN_GLOBS,
     "data-schemas": lambda: load("check_data", "tools/ops/check_data.py").SCAN_GLOBS,

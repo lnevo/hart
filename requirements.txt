@@ -35,5 +35,5 @@ Markdown==3.11.2
 # CI and tools/hosts/win_run.sh install this exact pin.
 ruff==0.17.6
 
-# Type checks: tools/audit/check_mypy.py (settings in mypy.ini, per-file baseline in tools/audit/mypy_baseline.json).
+# Type checks: tools/audit/check_mypy.py (settings in mypy.ini, per-file counts against the base commit).
 mypy==2.4.1
