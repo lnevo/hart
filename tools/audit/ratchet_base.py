@@ -48,12 +48,12 @@ def texts(root: Path, base: str, paths: Iterable[str]) -> dict[str, str | None]:
         end = buf.index(b"\n", at)
         head = buf[at:end].split()
         at = end + 1
-        if len(head) == 3 and head[1] == b"blob":
+        out[name] = None
+        if len(head) == 3:
             size = int(head[2])
-            out[name] = buf[at:at + size].decode("utf-8", "replace")
+            if head[1] == b"blob":
+                out[name] = buf[at:at + size].decode("utf-8", "replace")
             at += size + 1
-        else:
-            out[name] = None
     return out
 
 
