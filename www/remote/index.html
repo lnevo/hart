@@ -89,8 +89,18 @@
     <ul>
       <li><b>JMRI web panel:</b> <a data-href="panel" target="_blank" rel="noopener"></a> → <i>Panels</i>. It shows the track, blocks and signals live.</li>
       <li><b>Car orders (STS):</b> <a data-href="sts" target="_blank" rel="noopener"></a></li>
-      <li><b>CATS desk on your computer:</b> a downloadable JMRI profile with CATS is being prepared; until then use the web panel.</li>
     </ul>
+
+    <h2>5. JMRI on your own computer (optional)</h2>
+    <p>The full JMRI panels, the same as at the layout, running on your computer over the VPN.</p>
+    <ol>
+      <li>Install <b>JMRI 5.16</b> from <a href="https://www.jmri.org/download/" target="_blank" rel="noopener">jmri.org</a>.</li>
+      <li>Download <a href="/remote/HART_Remote_JMRI.zip" download>the railroad's JMRI profile</a> and unzip it somewhere you keep files, such as Documents. It holds one folder, <code>HART_Remote.jmri</code>.</li>
+      <li>Connect the VPN first, then start <b>PanelPro</b>.</li>
+      <li>In <i>Edit &rarr; Preferences &rarr; Config Profiles</i>, press <i>Add Existing&hellip;</i>, choose the <code>HART_Remote.jmri</code> folder, press <i>Set Active</i>, save and restart PanelPro.</li>
+      <li>The layout's panels open in the <i>Panels</i> menu, live. Switches you throw move on the layout, and the signals follow the layout's own logic.</li>
+    </ol>
+    <p>You never need to save the panels or tables: the layout keeps its own copy. If PanelPro asks at exit, choose not to save.</p>
 
     <h2>If something does not work</h2>
     <table class="remote-table">

@@ -224,6 +224,16 @@ def _build_pages(dest: Path) -> bool:
     return True
 
 
+REMOTE_PROFILE = Path("remote/HART_Remote_JMRI.zip")
+
+
+def _remote_profile_stage(dest: Path) -> bool:
+    """Stage 1c: the remote dispatcher's JMRI profile zip, built from the repo, never committed. False (said on
+    stderr by the builder) when it cannot be built."""
+    builder = PORTAL.parent / "tools/hosts/remote/build_remote_profile.py"
+    return subprocess.run([sys.executable, str(builder), "--out", str(dest / REMOTE_PROFILE)], check=False).returncode == 0
+
+
 def _unsafe_dest(dest: Path) -> bool:
     """True when rmtree(dest) would delete the repo, the portal, or a folder holding either."""
     repo = Path(
@@ -310,6 +320,8 @@ def _prepare(args: argparse.Namespace) -> int:
         shutil.rmtree(dest)
     _copy_published(dest)
     if not _build_pages(dest):
+        return 1
+    if not _remote_profile_stage(dest):
         return 1
     _refresh_tables_page(dest)
     _scrub_site_json(dest)
