@@ -490,3 +490,16 @@ date = "2026-11-28"
 withdrawn = "2026-12-04"
 text = "Word and line caps on the root AGENTS.md and on every skill and agent file, with a growth ratchet."
 why = "caps traded words instead of placing rules; R42 and the rulings check replace them"
+
+[[ruling]]
+id = "R46"
+date = "2026-12-04"
+kind = "owner"
+text = "An LCOS node address is an octal radio route under the Beagle Bay address doc and its digits do not set the area; a zone is an area on any level (ruling 19, amended)."
+scope = "jmri/layouts/hart/data/**"
+enforcer = [
+  "test:tools/hartlib/tests/test_railroad.py::Invariants::test_a_node_is_a_radio_route",
+  "test:tools/schematic/tests/test_wiring_freeze.py::TheNodes::test_a_zone_is_an_area_on_any_level",
+]
+motive = "owner"
+gap = "a child node off its parent's area is only a warning, by the owner's choice of flexibility"
