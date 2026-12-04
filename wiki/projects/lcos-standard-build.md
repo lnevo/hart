@@ -46,6 +46,8 @@ Rulings 1 to 14 are on the [archived page](../../archive/history/wiki/projects/l
 
 **Ruling 17: remote slot overflow (owner, 2026-12-03, the advisor's picks).** Each node fills its remote slots in ruling 16's order. Past 8, the node drops optional blocks first, then next-signal Approach blocks, farthest first; an approved head's block is kept. A head that loses its next-signal Approach block shows yellow at most and keeps its three pins, so a later move restores green. A Stop block, an own-route Approach block or an approved head's block past 8 is an error, and only then is a move required. A move is counted in OU boards, not masts: masts that share a board move together, and a move stays within its area. Any other move stays printed as proposed, for the pin pass. On main and upper the device map takes remote-slot fit as a placement constraint; that part is not built yet and is the next lane.
 
+Main and upper calls are the advisor's picks, adopted as rulings; the owner judges main and upper from the finished sheets (owner, 2026-12-03). The advisor's dark-track rule (proposed ruling 18) was dropped by the owner on 2026-12-03; the 14 detectors it planned on spare inputs stay planned as a follow-up generator change (below).
+
 ## Review table
 
 Every switch call the code marks "proposed" on a main or upper sheet, for the owner to rule in one pass by letter. Filled when the code proposes the calls (step 4); empty until then.
@@ -56,6 +58,8 @@ Every switch call the code marks "proposed" on a main or upper sheet, for the ow
 ## Overflow results
 
 Built in `lcos_remote_slots.py` under ruling 17; nothing in the field changed. Masts 67 and 68 moved in the plan from C11 OU4 to a new C1 OU5: C11 holds 7 and C1 holds 4, with no error. C13 keeps 8LA until the pin pass and caps 8LA T, 8LA B and 8LB; C2 drops BS Switch 35a and caps 24RA B and 24RB.
+
+**Accepted caps (owner, 2026-12-03).** Next-signal caps (yellow at most) are accepted where no move or detector fixes them. Main and upper today, before the generator PR below: C14 202R T, 204RB T and 220R T (BS Switch 223); C23 222R T (BS Switch 217a), 204RA T (BS Switch 223) and 204RA B (BS Switch 127); C52 224LA and 224LB (BS Switch 221a). After that PR's detectors and mast moves, the advisor's simulation leaves five, which stay: 124LA T and 124LB T (C52), 128LA T (C22), 128LB B (C42), 220R T (C14).
 
 ## Steps
 
@@ -75,6 +79,7 @@ Small PRs in that order: code and tests, sheets, then the swap branch. One heavy
 ## Open
 
 - Remote slot overflow: ruled (ruling 17). Main and upper placement is checked, not re-placed: `make panels`' device-master guard (`tools/schematic/device_map_slots.py`) prints a warning for each node past 8 required remote blocks, with its proposed OU board moves, and for each required block with no node in the devices master, as not counted. It warns, not fails, while 26 required blocks or turnouts have no node (8 detectors planned but not wired, 17 blocks with no detector planned, hand-thrown Switch 207), so the counts are low. Today only C52 is over 8 (BS 119-123, A-own; move Mast 132RB to C42 proposed). Next: give those blocks nodes or rule them out of the standard, then make the warning an error.
+- **Generator PR (next): the 14 detectors and the three mast moves, one `tables.xml` comment change.** Detectors planned on spare inputs (owner, 2026-12-03), generator change pending: C24 BS 211-217 1, BS 217-219, BS Switch 211b, BS Switch 217b; C42 BS Switch 121, BS Switch 119b; C52 BS 119-121, BS 121-125; C21 BS Switch 241; C41 BS Switch 225b, 225c, 225d; C23 BS Switch 221b; C43 BS 107 Loop 2. Each node has the free inputs. `build_device_map.py` refuses a `wiring.csv` pin on a block the rule gives no detector (`device_map_plant.py`: off the main line, a second loop half or a crossover corner), so the rule changes with the pins. BS 203-207, BS 207-211 and the spur blocks stay without detectors. Mast moves (owner, 2026-12-03): 132RB from C52 to C42; 202R and 204RB (their shared C14-OU1 board) from C14 to C23; 120RA from C23 to C33. Main and upper heads are the device map's, not hand-kept in `docs/wiring/README.md`, and their packed IDs are in the `tables.xml` head comments. Board room: C42 and C33 have 6-pin runs only on their 12V OU2 (OU2-3 to 8); C23 has 7 free pins (OU2-1 to 7 once 120RA leaves; OU2-8 is the calibration relay) against the 8 that 202R and 204RB need; a sixth board is past `MAX_OU = 5` (`device_map_nodes.py`; `MAX_BOARDS` in `write_inventory.py`).
 
 Carried over from LCOS mast sheets:
 
