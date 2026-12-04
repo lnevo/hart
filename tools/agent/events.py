@@ -8,7 +8,7 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
   project   project, status (running | done), text          a project starts or ends
   lane      project, lane, status, text [pr, branch]        a lane starts, changes state or ends
   worktree  branch, topic [project, lane]                   make wt made a worktree (maps the branch to its lane)
-  merge     pr, commit, text                                a PR merged through the land queue
+  merge     pr, commit, text                                a PR merged through make land
   land      pr, exit, text                                  a land job ended without a merge
   deploy    host, exit, text [commit, counts]               a deploy to the Pi, Windows or the website ended
   remote    branch, exit, text                              a make remote run ended
