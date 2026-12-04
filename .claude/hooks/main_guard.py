@@ -89,7 +89,7 @@ LAND = "make land PR=N"
 BLOCK_RULES = (("in the main checkout", "main checkout"), ("force-push", "force-push"),
                ("push of every branch", "push of every branch"), ("push to main", "push to main"),
                ("commit on main", "commit on main"), ("--auto while", "auto-merge beside the land queue"),
-               ("admin merge", "admin merge"), ("the private", "private name"), ("docs_checks", "push gate"))
+               ("admin merge", "admin merge"), ("the private", "private name"))
 
 
 @dataclass(frozen=True)
