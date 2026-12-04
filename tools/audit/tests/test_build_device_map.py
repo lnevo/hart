@@ -243,7 +243,8 @@ class Output(unittest.TestCase):
                 if x["layer"] == "head":
                     pins = [p for _b, ps in groups for p in ps]
                     self.assertIn(len(pins), (1, 2, 3), x["user_name"])         # the pins it lights
-                    self.assertTrue(all(b > n12 for b, _ps in groups), x["user_name"])   # 5V after the 12V
+                    if x["notes"] != BD.TWELVE_NOTE:
+                        self.assertTrue(all(b > n12 for b, _ps in groups), x["user_name"])   # 5V after the 12V
                     if len(groups) == 1:
                         self.assertEqual(pins, sorted(set(pins)), x["user_name"])    # R, Y, G on rising pins
                     continue
@@ -261,7 +262,7 @@ class Output(unittest.TestCase):
     def test_the_balloon_loop_is_two_blocks_and_loop_1_keeps_its_detector(self):
         """Two masts facing one loop block into one OS block would be one mast to JMRI (LayoutBlockManager.
         getFacingBean returns one per block pair), so the loop is two blocks, parted halfway.
-        Loop 1 keeps the loop's detector (node 33 block 6); Loop 2's is not on a node yet, so no node or input moved."""
+        Loop 1 keeps the loop's detector (node 33 block 6); Loop 2's is the owner's pin, node 14 block 1."""
         have = {(x["layer"], x["user_name"]): x for x in rows()}
         self.assertNotIn(("block", "Track 107 Loop"), have)
         for half, leg in ((1, "B"), (2, "C")):
@@ -270,20 +271,20 @@ class Output(unittest.TestCase):
             self.assertTrue(block["notes"].startswith(f"388.1 cm, half of the balloon loop from leg {leg}"))
         self.assertEqual(have[("occupancy", "BS 107 Loop 1")]["system_name"], "M2S3305")
         loop2 = have[("occupancy", "BS 107 Loop 2")]
-        self.assertEqual((loop2["system_name"], loop2["node"], loop2["notes"]), ("", "", BD.NOT_WIRED))
+        self.assertEqual((loop2["system_name"], loop2["node"], loop2["detector"]), ("M2S1400", "14", "planned"))
         self.assertEqual(loop2["jmri_name"], "IS:HART:C3:B:107_Loop_2")
 
     def test_a_double_crossover_is_a_block_per_corner(self):
         """With one OS block, or two, JMRI 5.16 records a through path between the two legs on one side of a
         double crossover (LayoutBlock.addThroughPath) and discovery paired 226RA with 224LB across it. Each corner
-        is its own block, corner a keeps the detector, and each mast protects its own corner (226RA at A, 226RB at
+        is its own block, corner a keeps the detector, b to d take the owner's pins, and each mast protects its own corner (226RA at A, 226RB at
         D: the two legs on the west side, in different blocks)."""
         have = {(x["layer"], x["user_name"]): x for x in rows()}
         self.assertNotIn(("block", "OS Switch 225"), have)
         self.assertEqual(have[("occupancy", "BS Switch 225a")]["system_name"], "M2S2100")
-        for c in "bcd":
+        for c, packed in zip("bcd", ("M2S4104", "M2S4105", "M2S4106")):
             corner = have[("occupancy", f"BS Switch 225{c}")]
-            self.assertEqual((corner["system_name"], corner["notes"]), ("", BD.NOT_WIRED))
+            self.assertEqual((corner["system_name"], corner["detector"]), (packed, "planned"))
             self.assertEqual(corner["jmri_name"], f"IS:HART:C3:B:OS225{c}")
         self.assertEqual(have[("mast", "Mast 226RA")]["notes"], "home signal from Track 223-225 1 into OS Switch 225a")
         self.assertEqual(have[("mast", "Mast 226RB")]["notes"], "home signal from Track 223-225 2 into OS Switch 225d")

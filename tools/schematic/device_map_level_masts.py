@@ -25,6 +25,7 @@ from mast_plan import Intermediate, MastPlan, VirtualMast  # noqa: E402
 from mast_rule import HomeMast  # noqa: E402
 
 HEAD_NOT_WIRED = "head planned, no board room on the draft plant: placed when the wiring plan is reworked"
+TWELVE_NOTE = "on the node's 12V board, with dropping resistors (mast_nodes.csv)"
 LEVELS = ("2", "3")     # the main and upper levels, as the master writes them
 
 
@@ -233,7 +234,7 @@ def head_wiring(st: MapBuild, group: Group, first: str, m: VisibleMast, users: S
             heads = [Head(u, w.address, w.index, w.port_text) for u, w in zip(users, frozen)]
         else:
             pins = st.nodes.mast_pins(m["name"], m["kind"], m["heads"])
-            node, places = st.nodes.place_mast(group.level, group.area, pins, prefer=[st.home[first]])
+            node, places = st.nodes.place_mast(group.level, group.area, pins, prefer=[st.home[first]], mast=m["id"])
             heads = [Head(u, f"IH{p.packed}", p.signal, p.text) for u, p in zip(users, places)]
     except NoBoardRoom:
         return HeadWiring("", "", [Head(u, "", None, None) for u in users])
@@ -270,9 +271,10 @@ def mast_rows(st: MapBuild, group: Group, first: str, m: VisibleMast) -> None:
             add(st, lv, cp, "head", head.user, comment=where, notes=HEAD_NOT_WIRED, jmri=head_name(head.user, lv),
                 role="head", ident=ident)
             continue
+        listed = st.nodes.masts.get(m["id"])
         add(st, lv, cp, "head", head.user, system=head.system, node=wired.node,
             comment=f"Node: {wired.node} Signal: {head.signal} | {head.ports}", jmri=head_name(head.user, lv),
-            role="head", ident=ident)
+            notes=TWELVE_NOTE if listed and listed.twelve else "", role="head", ident=ident)
 
 
 def virtual_mast_rows(st: MapBuild, virtual: Iterable[VirtualMast], vnames: Mapping[str, str]) -> None:

@@ -667,6 +667,14 @@ class Invariants(Copy):
         got = self.problems("device-map")
         self.assertTrue(any("head Head 108LA Top is on node 22, no level 2 node" in p for p in got), got)
 
+    def test_a_detector_may_be_on_the_other_levels_node_of_its_zone_only(self) -> None:
+        change(self.src.devices, self.key("occupancy", "BS 107 Loop 2"), node="23")
+        got = self.problems("device-map")
+        self.assertFalse(any("BS 107 Loop 2 is on node 23" in p for p in got), got)
+        change(self.src.devices, self.key("occupancy", "BS 107 Loop 2"), node="22")
+        got = self.problems("device-map")
+        self.assertTrue(any("occupancy BS 107 Loop 2 is on node 22, no level 2 node" in p for p in got), got)
+
     def test_a_helix_block_is_never_on_a_staging_node(self) -> None:
         """A helix block may sit on either main or upper node, never on one of staging's (as built)."""
         change(self.src.devices, self.key("occupancy", "BS Helix Outer"), node="11")

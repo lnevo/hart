@@ -551,6 +551,7 @@ Each module's docstring gives its rules; these have no section above.
 | Module | What it holds |
 |--------|---------------|
 | `hartlib.errors` | `HartlibError`, the base of every error hartlib raises on purpose, and `FactsError` |
+| `hartlib.mast_nodes` | `mast_nodes.csv` read and checked: `read()` gives `{mast ID: MastNode(level, node, twelve)}`, the node `build_device_map.py` places each main and upper mast on |
 | `hartlib.levels` | the levels (1 staging, 2 main, 3 upper): `parse_level`, `level_text` |
 | `hartlib.level_devices` | the naming rule of the main and upper levels' virtual JMRI devices (`block_sensor`, `head_name`, `planned_note`, the startup actions' `turnout_states` and `clear_sensors`) |
 | `hartlib.railroad_facts` | the fact files read strictly into typed objects (`read_switch_rows`, `read_switches`, `read_interlockings`, `read_stations`); `hartlib.railroad` has the layers and rules |

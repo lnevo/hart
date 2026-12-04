@@ -16,7 +16,8 @@ import build_device_map as bdm  # noqa: E402
 import freeze_wiring as fw  # noqa: E402
 from unittest import mock  # noqa: E402
 
-from hartlib import railroad, wiring  # noqa: E402
+from hartlib import devices, mast_nodes, railroad, wiring  # noqa: E402
+from hartlib.mast_nodes import MastNode  # noqa: E402
 
 HEAD = ",".join(wiring.COLUMNS) + "\n"
 
@@ -136,6 +137,46 @@ class TheNodes(unittest.TestCase):
                                                      "mast of 2 pins"):
             nodes.place_mast(2, "North", (2,), prefer=[42])
 
+    def test_a_listed_mast_goes_on_its_node_only(self):
+        nodes = self.nodes()
+        nodes.use_masts({"mast:9:B:west": MastNode(2, 52, False)})
+        self.assertEqual(nodes.place_mast(2, "North", (3,), prefer=[42], mast="mast:9:B:west")[0], 52)
+        nodes.boards[52].update({b: set(range(1, 9)) for b in range(1, bdm.MAX_OU + 1)})
+        with self.assertRaisesRegex(bdm.NoBoardRoom, "mast:9:B:west: node 52 has no board room"):
+            nodes.place_mast(2, "North", (3,), prefer=[42], mast="mast:9:B:west")
+        with self.assertRaisesRegex(bdm.MapError, "mast:1:A:west on 99"):
+            nodes.use_masts({"mast:1:A:west": MastNode(2, 99, False)})
+
+    def test_a_12v_mast_takes_the_lowest_free_run_on_the_turnout_board(self):
+        nodes = self.nodes()
+        nodes.taken[(42, "turnout")] = {0, 1, 2, 3, 4}
+        nodes.use_masts({"mast:9:B:east": MastNode(2, 42, True)})
+        _node, (top, bottom) = nodes.place_mast(2, "North", (3, 3), mast="mast:9:B:east")
+        self.assertEqual((top.ports, bottom.ports), (((2, 3), (2, 4), (2, 5)), ((2, 6), (2, 7), (2, 8))))
+        nodes.check_boards()
+        with self.assertRaisesRegex(bdm.NoBoardRoom, "no run of 3 free pins on a 12V board"):
+            nodes.place_mast(2, "North", (3,), mast="mast:9:B:east")
+        nodes.twelve_pins[42].clear()
+        with self.assertRaisesRegex(bdm.MapError, "node 42: heads on OU2, a 12V board"):
+            nodes.check_boards()
+
+    def test_mast_nodes_csv_is_read_and_checked(self):
+        p = Path(tempfile.mkdtemp()) / "mast_nodes.csv"
+        p.write_text("level,id,node,supply,notes\n2,mast:9:B:east,42,12V,x\n3,mast:201:C:east,23,,\n")
+        self.assertEqual(mast_nodes.read(p), {"mast:9:B:east": MastNode(2, 42, True),
+                                              "mast:201:C:east": MastNode(3, 23, False)})
+        for bad, why in (("1,mast:9:B:east,42,,", "level"), ("2,switch:9,42,,", "no mast ID"),
+                         ("2,mast:9:B:east,x,,", "not a number"), ("2,mast:9:B:east,42,24V,", "supply")):
+            p.write_text("level,id,node,supply,notes\n" + bad + "\n")
+            with self.assertRaisesRegex(mast_nodes.MastNodeError, why):
+                mast_nodes.read(p)
+
+    def test_the_committed_masts_are_on_their_listed_nodes(self):
+        listed = mast_nodes.read()
+        placed = {r.id: r.node for r in devices.load(bdm.OUT)
+                  if r.level_cell in ("2", "3") and r.layer == "mast" and r.role != "hidden"}
+        self.assertEqual({k: str(v.node) for k, v in listed.items()}, placed)
+
     def test_a_frozen_row_with_no_lcos_number_stops_by_name(self):
         (wire,) = wires('2,turnout,switch:123,,,,,,42,0,OU1,"1,2",wired,\n')
         with self.assertRaisesRegex(bdm.MapError, "Switch 123 has no LCOS number to freeze"):
@@ -196,7 +237,8 @@ class TheBuild(unittest.TestCase):
                 ("Switch 123", "DCC Switch 123", "Head 124LA Top", "Head 124LA Bottom")]
         self.assertNotIn("Node: 42 Turnout: 7", " ".join(r["comment"] for r in on42))
         self.assertFalse([r for r in on42 if "OU: 4 Ports: 1," in r["comment"]], "another head on OU4-1")
-        self.assertFalse([r for r in on42 if r["layer"] == "head" and "OU: 2 " in r["comment"]],
+        self.assertFalse([r for r in on42 if r["layer"] == "head" and "OU: 2 " in r["comment"]
+                          and r["notes"] != bdm.TWELVE_NOTE],
                          "a head on OU2, the frozen turnout's 12V board")
 
     def test_a_frozen_heads_ports_are_its_own(self):
@@ -232,7 +274,8 @@ class TheBuild(unittest.TestCase):
         gone = next(w for w in frozen if w.kind == "fb")
         with self.assertRaisesRegex(bdm.MapError, f"CP 123 are frozen, but the rule proposes fb {gone.device}"):
             self.build([w for w in frozen if w is not gone], pins)
-        block = next(iter(bdm.read_pins(p)))
+        block = "OS Switch 123"
+        self.assertIn(block, bdm.read_pins(p))
         with self.assertRaisesRegex(bdm.MapError, "CP 123 are frozen, but the rule proposes .*occupancy of "):
             self.build(frozen, {k: v for k, v in pins.items() if k != block})
 

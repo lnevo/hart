@@ -242,16 +242,24 @@ def os_rows(st: MapBuild, group: Group, s: str, detect: bool = True) -> None:
     if halves:
         half_rows(st, group, s, halves, detect)
         return
-    lv, cp, block = group.level, group.cp, f"OS Switch {s}"
-    if not detect:
-        add(st, lv, cp, "block", block, comment=group.place, trial=block, notes=OFF_MAIN, role="os",
-            ident=device_ids.os_id(s))
-        occupancy(st, lv, cp, block, notes=NO_DETECTOR, role="os")
+    block = f"OS Switch {s}"
+    os_block_rows(st, group, s, block, device_ids.os_id(s), "os", "", detect)
+
+
+def os_block_rows(st: MapBuild, group: Group, s: str, block: str, ident: str, role: str, note: str,
+                  detect: bool) -> None:
+    lv, cp = group.level, group.cp
+    on = st.nodes.pinned(block, lv, st.os_pin_level)
+    if on is None and detect:
+        on = st.nodes.detector(block, lv, group.area, home_of(st, s), st.os_pin_level)
+    if on:
+        add(st, lv, cp, "block", block, node=on[0], comment=group.place, trial=block, notes=note, role=role,
+            ident=ident)
+        detected(st, lv, cp, block, on, role=role)
         return
-    on = st.nodes.detector(block, lv, group.area, home_of(st, s), st.os_pin_level)
-    add(st, lv, cp, "block", block, node=on[0], comment=group.place, trial=block, role="os",
-        ident=device_ids.os_id(s))
-    detected(st, lv, cp, block, on, role="os")
+    add(st, lv, cp, "block", block, comment=group.place, trial=block,
+        notes=note if detect else ", ".join(filter(None, (note, OFF_MAIN))), role=role, ident=ident)
+    occupancy(st, lv, cp, block, notes=NOT_WIRED if detect else NO_DETECTOR, role=role)
 
 
 def crossover_halves(level: int | str) -> dict[str, list[tuple[str, str]]]:
@@ -268,42 +276,26 @@ def crossover_halves(level: int | str) -> dict[str, list[tuple[str, str]]]:
 def half_rows(st: MapBuild, group: Group, s: str, halves: Sequence[tuple[str, str]], detect: bool) -> None:
     """A single crossover's block per half (crossover_halves), each with its occupancy row: half a keeps the
     switch's detector, half b is wired later (NOT_WIRED), as a double crossover's corners."""
-    lv, cp = group.level, group.cp
     for block, ident in halves:
-        note = f"half {block[-1]} of the single crossover"
-        if not detect:
-            add(st, lv, cp, "block", block, comment=group.place, trial=block, notes=f"{note}, {OFF_MAIN}",
-                role="os", ident=ident)
-            occupancy(st, lv, cp, block, notes=NO_DETECTOR, role="os")
-        elif not block.endswith("a"):
-            add(st, lv, cp, "block", block, comment=group.place, trial=block, notes=note, role="os", ident=ident)
-            occupancy(st, lv, cp, block, notes=NOT_WIRED, role="os")
-        else:
-            on = st.nodes.detector(block, lv, group.area, home_of(st, s), st.os_pin_level)
-            add(st, lv, cp, "block", block, node=on[0], comment=group.place, trial=block, notes=note, role="os",
-                ident=ident)
-            detected(st, lv, cp, block, on, role="os")
+        os_half_rows(st, group, s, block, ident, "os", f"half {block[-1]} of the single crossover", detect)
 
 
 def corner_rows(st: MapBuild, group: Group, s: str, detect: bool) -> None:
     """A double crossover's block per corner, each corner's ID by the schematic leg it serves (xover_corners: {leg:
     block}), in block name order: corner a keeps the switch's detector, the others are wired later (NOT_WIRED)."""
-    lv, cp = group.level, group.cp
     for leg, block in sorted(st.corner_blocks[s].items(), key=lambda kv: kv[1]):
-        ident = device_ids.os_id(s, leg)
-        note = f"corner {block[-1].upper()} of the double crossover"
-        if not detect:
-            add(st, lv, cp, "block", block, comment=group.place, trial=block, notes=f"{note}, {OFF_MAIN}",
-                role=CORNER, ident=ident)
-            occupancy(st, lv, cp, block, notes=NO_DETECTOR, role=CORNER)
-        elif not block.endswith("a"):
-            add(st, lv, cp, "block", block, comment=group.place, trial=block, notes=note, role=CORNER, ident=ident)
-            occupancy(st, lv, cp, block, notes=NOT_WIRED, role=CORNER)
-        else:
-            on = st.nodes.detector(block, lv, group.area, home_of(st, s), st.os_pin_level)
-            add(st, lv, cp, "block", block, node=on[0], comment=group.place, trial=block, notes=note, role=CORNER,
-                ident=ident)
-            detected(st, lv, cp, block, on, role=CORNER)
+        os_half_rows(st, group, s, block, device_ids.os_id(s, leg), CORNER,
+                     f"corner {block[-1].upper()} of the double crossover", detect)
+
+
+def os_half_rows(st: MapBuild, group: Group, s: str, block: str, ident: str, role: str, note: str,
+                 detect: bool) -> None:
+    if detect and not block.endswith("a") and block not in st.nodes.pins:
+        add(st, group.level, group.cp, "block", block, comment=group.place, trial=block, notes=note, role=role,
+            ident=ident)
+        occupancy(st, group.level, group.cp, block, notes=NOT_WIRED, role=role)
+        return
+    os_block_rows(st, group, s, block, ident, role, note, detect)
 
 
 def part_rows(st: MapBuild) -> list[MasterCells]:
@@ -343,11 +335,11 @@ def track_rows(st: MapBuild) -> None:
             track_half_rows(st, t, sws, half, split)
 
 
-def track_note(t: Track, half: int | None, split: bool) -> str:
+def track_note(t: Track, half: int | None, split: bool, pinned: bool = False) -> str:
     """The notes of the block row of track `t` (or of its `half`): its length, no detector off the main line, and
     which half it is."""
     cm = round(t["cm"] / 2, 1) if half else t["cm"]
-    note = f"{cm} cm" + ("" if t["main"] else f" {OFF_MAIN}")
+    note = f"{cm} cm" + ("" if t["main"] or pinned else f" {OFF_MAIN}")
     if half and split:
         return note + f", half {half} of the split track ({block_override_rows.OVERRIDES_NAME})"
     if half:
@@ -357,20 +349,17 @@ def track_note(t: Track, half: int | None, split: bool) -> str:
 
 def track_half_rows(st: MapBuild, t: Track, sws: list[str], half: int | None, split: bool) -> None:
     """The block row and occupancy row of track `t` (or of its `half`): its detector the owner's pin, none off the
-    main line, not wired yet for a second half, else the next free block input (track_detector). MapError on a pin
-    the rule gives no detector."""
+    main line, not wired yet for a second half, else the next free block input (track_detector)."""
     ends_cp = sorted({st.cp_of[v] for v in sws if v in st.cp_of}, key=railroad.natural)
     name, role, level = loop_placeholder(t["name"], half), line_role(t, half), t["level"]
     cp = line_cp(name, level, t, st.places, helix_ends(st.helix))
-    add(st, level, cp, "block", name, comment=" / ".join(ends_cp), trial=trial_of(st, name),
-        notes=track_note(t, half, split), role=role, ident=track_id(st, name))
     pinned = st.nodes.take_pinned(name)
-    if not (t["main"] and sws):
-        if pinned:
-            raise MapError(f"{PINS.name} pins a detector for {name}, which the rule gives none (off the main line)")
-        occupancy(st, level, cp, name, notes=NO_DETECTOR, role=role)
-    elif pinned:                                          # the owner's input (wiring.csv)
+    add(st, level, cp, "block", name, comment=" / ".join(ends_cp), trial=trial_of(st, name),
+        notes=track_note(t, half, split, pinned is not None), role=role, ident=track_id(st, name))
+    if pinned:                                            # the owner's input (wiring.csv)
         detected(st, level, cp, name, pinned, role=role)
+    elif not (t["main"] and sws):
+        occupancy(st, level, cp, name, notes=NO_DETECTOR, role=role)
     elif half and half > 1:                               # wired later: no node or input yet
         occupancy(st, level, cp, name, notes=NOT_WIRED, role=role)
     else:

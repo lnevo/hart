@@ -1,0 +1,6 @@
+column,description,type,required,key,refs,values
+level,"2 main, 3 upper: the mast's level.",enum,yes,,,2;3
+id,"The mast's device ID (mast:131B:B:east), as the device master gives it. Listed once.",str,yes,yes,,
+node,"The LCOS node the mast's heads go on: build_device_map.py places them on this node only (Nodes.place_mast).",int,yes,,jmri/layouts/hart/data/schematic/lcos_nodes.csv:node,
+supply,"12V: the heads go on the lowest free run of the node's 12V turnout board, with dropping resistors. Empty: a 5V board.",enum,,,,12V
+notes,"The mast's name when the row was written, and why the node was chosen.",str,,,,

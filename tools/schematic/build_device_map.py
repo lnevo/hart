@@ -155,7 +155,8 @@ from hartlib import block_numbering, devices, head_lamps, layer_files, level_mas
 from hartlib.errors import FactsError  # noqa: E402
 from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: callers read them from this module
     CPS, NODES, OS_BLOCK, PINS, SOURCES, STATIONS, UID, WIRING, Places, StagingPin, frozen_wires,
-    helix_pins, loop_placeholder, read_places, read_staging_pins, staging_nodes, wiring_rows)
+    helix_pins, loop_placeholder, read_mast_nodes, read_places, read_staging_pins, staging_nodes, wiring_rows)
+from hartlib.mast_nodes import MastNode  # noqa: E402
 from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported: callers read them from this module
     BEAN_NAME, FIELD_LAYERS, PART_BLOCK_FIRST, STAGING_SHEET, WIRED_LAYERS, alias_note, field_row, helix_ends,
     level_keys, level_trials, line_cp, new_spare, part_bean_names, part_row, piece_trials, staging_field, staging_layer,
@@ -176,7 +177,7 @@ from device_map_plant import (  # noqa: E402,F401  main and upper's switch, bloc
     CORNER, HAND_THROWN, NO_DETECTOR, NOT_WIRED, PIN_RE, VIRTUAL_TURNOUT, assign_ports, block_sensor, check_frozen_cps,
     occupancy_user, part_rows, switch_and_os_rows, track_rows)
 from device_map_level_masts import (  # noqa: E402,F401  main and upper's mast and head rows; re-exported
-    HEAD_NOT_WIRED, head_name, head_rows, master_virtual_names, name_masts, owner_mast_names, plan_rows,
+    HEAD_NOT_WIRED, TWELVE_NOTE, head_name, head_rows, master_virtual_names, name_masts, owner_mast_names, plan_rows,
     virtual_mast_rows, virtual_memory)
 from device_map_master import (  # noqa: E402,F401  the rows in the master's form; re-exported
     WRITER, block_beans, check_switch_ids, check_virtual, master_rows, owned_rows, startup_thrown)
@@ -264,7 +265,7 @@ def build(bands: Bands, joined: Joined, runs: Runs, inputs: MapInputs, corners: 
           helix: Mapping[str, Mapping[str, str]] | None = None, pins: dict[str, tuple[int, int]] | None = None,
           places: Places | None = None, virtual_names: VirtualNames | None = None,
           frozen: list[wiring.Wire] | None = None, owner: Mapping[str, str] | None = None,
-          snapshot: Mapping[str, Any] | None = None) -> MapOutput:
+          snapshot: Mapping[str, Any] | None = None, masts: Mapping[str, MastNode] | None = None) -> MapOutput:
     """MapOutput of the main and upper levels from the drawing (`bands`, `joined`, `runs`) and `inputs`.
     `corners`: dx_corners, needed when a band has a double crossover. `helix`:
     read_helix_tracks (None: plan_overrides.json; {}: no helix tracks); `pins`: read_pins (None: wiring.csv's
@@ -287,6 +288,7 @@ def build(bands: Bands, joined: Joined, runs: Runs, inputs: MapInputs, corners: 
     trials, track_ids = level_keys(bands, joined, planned.lay)
     held = _held(inputs.node_rows, pins, frozen, found=found, split_names=planned.split_names, track_ids=track_ids)
     held.nodes.use_snapshot(head_lamps.read() if snapshot is None else snapshot)
+    held.nodes.use_masts(read_mast_nodes() if masts is None else masts)
     dcc = {s: DCC_FIRST + i for i, s in enumerate(sorted(set(cp_of) | set(loc), key=natural))}
     st = MapBuild(bands=bands, by_level=by_level, switches=switches, cp_of=cp_of, loc=loc, found=found,
                   corner_blocks=planned.corner_blocks, split_names=planned.split_names, lay=planned.lay,
