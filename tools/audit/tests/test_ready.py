@@ -390,6 +390,37 @@ class Gates(ReadyCase):
                 self.assertEqual(([], False), (self.remote_calls, shipped.draft))
                 self.assertTrue(shipped.gate.startswith("no remote run: a " + kind.split(":")[0]), shipped.gate)
 
+    def fresh_branch(self) -> None:
+        self.gh.made = False
+        sh("git", "reset", "-q", "--hard", "origin/main", cwd=self.wt)
+        subprocess.run(("git", "push", "-q", "origin", "--delete", "agent/claude/topic"), cwd=self.wt,
+                       capture_output=True)
+
+    def test_process_code_forces_the_remote_even_when_light_after_pr_1600_failed_ci(self) -> None:
+        self.kind = "light: map presets"
+        self.gate = "github: nothing private"
+        for n, path in enumerate(("tools/ops/x.py", "tools/agent/x.py", "tools/audit/tests/test_x.py",
+                                  ".claude/hooks/x.py")):
+            with self.subTest(path):
+                self.fresh_branch()
+                (self.wt / path).parent.mkdir(parents=True, exist_ok=True)
+                self.change(path, f"x = {n}\n")
+                shipped = self.ship(files=(path,))
+                self.assertEqual(n + 1, len(self.remote_calls))
+                self.assertEqual((f"remote: process code changed ({path})", False), (shipped.gate, shipped.draft))
+
+    def test_docs_and_tools_wiring_changes_keep_their_gate(self) -> None:
+        for n, (kind, path) in enumerate((("docs: 1 changed path", "docs/x.md"),
+                                          ("full: code changed", "tools/wiring/x.py"))):
+            with self.subTest(path):
+                self.kind, self.gate = kind, "github: nothing private"
+                self.fresh_branch()
+                (self.wt / path).parent.mkdir(parents=True, exist_ok=True)
+                self.change(path, f"x = {n}\n")
+                shipped = self.ship(files=(path,))
+                self.assertEqual([], self.remote_calls)
+                self.assertEqual(kind.startswith("full"), shipped.draft)
+
     def test_a_gate_line_with_no_verdict_runs_the_remote(self) -> None:
         self.gate = "Traceback (most recent call last):"
         self.change()

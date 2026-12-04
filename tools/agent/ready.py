@@ -22,7 +22,7 @@ Each step stops the run with a message when it fails:
 5. The ratchets without --update (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, and the
    unit tests that read a changed data file (tools/ci/data_tests.py: by the pipeline map), which name each failure.
 6. Commit the regenerated outputs that changed, by name; push the branch to its own name on origin (`-u`, no force).
-7. The gate, said in one line. `make pr-kind`: docs or light skips the remote run. A full change runs
+7. The gate, said in one line. Process code (PROCESS_DIRS) runs the remote; else docs or light skips it. Full runs
    `make remote CMD="./tools/check.sh"` only when a changed path feeds a check step that reads a private file
    (`changed_kind.py --git --private`: the AnyRail plan, which only the Mac and the remote box have), or with
    REMOTE=1; the run waits for a free remote slot (tools/hosts/win_run.sh, the mac lock block), saves its whole
@@ -150,6 +150,8 @@ class PrView(NamedTuple):
 
 
 GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
+
+PROCESS_DIRS = ("tools/ops/", "tools/agent/", "tools/audit/", ".claude/hooks/")
 
 
 def default_remote(repo: Path, log: Path) -> int:
@@ -578,7 +580,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     kind = tools.pr_kind(repo)
     say(f"make pr-kind: {kind}")
     log: Path | None = None
-    gate, draft = choose_gate(repo, tools, req, kind)
+    gate, draft = choose_gate(repo, tools, req, kind, touched)
     twin = subprocess.run(TWIN_NOTE, cwd=repo, input="\n".join(sorted(touched)), capture_output=True, text=True)
     gate += f"\n{twin.stdout.strip()}" if twin.returncode == 0 and twin.stdout.strip() else ""
     say(gate)
@@ -588,10 +590,13 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     return Shipped(number, url, head, log, gate, draft, updated)
 
 
-def choose_gate(repo: Path, tools: Tools, req: Request, kind: str) -> tuple[str, bool]:
+def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[str]) -> tuple[str, bool]:
     """(the gate's one line, whether the PR opens as a draft). The line starts "remote" when make remote runs."""
     if req.remote:
         return "remote: REMOTE=1 asks for it", False
+    process = sorted(p for p in touched if p.startswith(PROCESS_DIRS))
+    if process:
+        return f"remote: process code changed ({process[0]})", False
     if kind.startswith(("docs", "light")):
         return f"no remote run: a {kind.split(':', 1)[0]} change (make pr-kind); GitHub's check runs on the PR", False
     line = tools.private_gate(repo)
