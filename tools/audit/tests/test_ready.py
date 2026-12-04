@@ -409,9 +409,11 @@ class Gates(ReadyCase):
                 self.assertEqual(n + 1, len(self.remote_calls))
                 self.assertEqual((f"remote: process code changed ({path})", False), (shipped.gate, shipped.draft))
 
-    def test_docs_and_tools_wiring_changes_keep_their_gate(self) -> None:
+    def test_docs_tools_wiring_and_process_folder_notes_keep_their_gate(self) -> None:
         for n, (kind, path) in enumerate((("docs: 1 changed path", "docs/x.md"),
-                                          ("full: code changed", "tools/wiring/x.py"))):
+                                          ("full: code changed", "tools/wiring/x.py"),
+                                          ("docs: 1 changed path", "tools/audit/notes.md"),
+                                          ("light: a note", "tools/ops/notes.txt"))):
             with self.subTest(path):
                 self.kind, self.gate = kind, "github: nothing private"
                 self.fresh_branch()

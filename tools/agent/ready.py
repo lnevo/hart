@@ -594,7 +594,7 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[
     """(the gate's one line, whether the PR opens as a draft). The line starts "remote" when make remote runs."""
     if req.remote:
         return "remote: REMOTE=1 asks for it", False
-    process = sorted(p for p in touched if p.startswith(PROCESS_DIRS))
+    process = sorted(p for p in touched if p.startswith(PROCESS_DIRS) and not p.endswith((".md", ".txt")))
     if process:
         return f"remote: process code changed ({process[0]})", False
     if kind.startswith(("docs", "light")):
