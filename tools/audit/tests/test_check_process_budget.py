@@ -71,9 +71,17 @@ class BaselineTest(unittest.TestCase):
     def test_round_trip(self) -> None:
         base = B.Baseline(START, {"description-words": 3, "process-lines": 4})
         self.assertEqual(B.parse_baseline(json.loads(B.baseline_text(base)), "x"), base)
+        self.assertNotIn("raised", B.baseline_text(base))
+        raised = B.Baseline(START, {"description-words": 3, "process-lines": 4}, {"agents": 11})
+        self.assertEqual(B.parse_baseline(json.loads(B.baseline_text(raised)), "x"), raised)
 
     def test_bad_baselines_name_the_problem(self) -> None:
-        cases = [([], "exactly the keys"), ({"start": "2026-11-28"}, "exactly the keys"),
+        cases = [([], "the keys start and counts"), ({"start": "2026-11-28"}, "the keys start and counts"),
+                 ({"start": "2026-11-28", "counts": {}, "extra": 1}, "the keys start and counts"),
+                 ({"start": "2026-11-28", "counts": {"description-words": 1, "process-lines": 2},
+                   "raised": {"skills": 3}}, "raised maps kinds"),
+                 ({"start": "2026-11-28", "counts": {"description-words": 1, "process-lines": 2},
+                   "raised": {"agents": 0}}, "raised maps kinds"),
                  ({"start": "28/11/2026", "counts": {}}, "YYYY-MM-DD"),
                  ({"start": "2026-11-28", "counts": {"description-words": 1}}, "exactly description-words"),
                  ({"start": "2026-11-28", "counts": {"description-words": 1, "process-lines": 0}}, "above 0"),
@@ -159,6 +167,13 @@ class OneInOneOutTest(unittest.TestCase):
 
     def test_one_in_one_out_and_falls_pass(self) -> None:
         self.assertEqual(B.one_in_one_out(kinds(agents={"n"}, hooks=set()), kinds(agents={"o"}, hooks={"h"}), "b"), [])
+
+    def test_a_raised_kind_grows_to_its_count_and_no_further(self) -> None:
+        self.assertEqual(B.one_in_one_out(kinds(agents={"a", "b"}), kinds(agents={"a"}), "b", {"agents": 2}), [])
+        got = B.one_in_one_out(kinds(agents={"a", "b", "c"}), kinds(agents={"a"}), "b", {"agents": 2})
+        self.assertEqual(len(got), 1)
+        self.assertIn("agents 1 -> 3", got[0])
+        self.assertEqual(len(B.one_in_one_out(kinds(checks={"a", "b"}), kinds(checks={"a"}), "b", {"agents": 5})), 1)
 
 
 class RepoTest(unittest.TestCase):
