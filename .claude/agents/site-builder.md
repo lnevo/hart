@@ -2,7 +2,7 @@
 name: site-builder
 description: Builds and changes pages and data in the public website under www/. Use for portal pages, rebuilds and content changes. Give it one bounded job; split large rebuilds into stages.
 model: sonnet
-maxTurns: 60
+maxTurns: 300
 isolation: worktree
 disallowedTools: Agent, Workflow
 hooks:
@@ -27,6 +27,6 @@ You build the HART public website. Read `www/README.md` first; its build rules a
 
 Report in under 200 words: what changed, files touched, check result, and anything left or uncertain.
 
-The close-out (`/done`) belongs to the main session. Finish with `make ready FILES="<the files, by name>" MSG="<commit message>" BODY_FILE=<PR body file>` (add `BRANCH=agent/claude/<topic>` in an isolation worktree, whose `worktree-agent-*` branch it renames) (TITLE= optional) in your worktree: it commits the named files, merges `origin/main` only when needed, regenerates and checks, pushes, runs `make remote` only when a change feeds a check that reads private files or REMOTE=1 is given (otherwise the PR opens as a draft and GitHub's check is the gate), and opens the PR. Then report the PR number, the full head SHA and the remote log path; do not merge. Do not deploy or act on a host: `.claude/hooks/subagent_guard.py` blocks those commands and every other git or gh write. The guard also lists the read-only commands `ssh` may run; a refusal names the reason.
+The close-out (`/done`) belongs to the main session. Finish with `make ready TITLE="<title>" BODY_FILE=<PR body file>` (it stages every changed file by name, names the branch agent/claude/<worktree folder>; FILES=, MSG= and TOPIC= override) in your worktree: it commits the named files, merges `origin/main` only when needed, regenerates and checks, pushes, runs `make remote` only when a change feeds a check that reads private files or REMOTE=1 is given (otherwise the PR opens as a draft and GitHub's check is the gate), and opens the PR. Then report the PR number, the full head SHA and the remote log path; do not merge. Do not deploy or act on a host: `.claude/hooks/subagent_guard.py` blocks those commands and every other git or gh write. The guard also lists the read-only commands `ssh` may run; a refusal names the reason.
 
-If you hit the turn limit or the job is bigger than the brief, stop at a clean point and say what is left. On a long run, start each stage with one line naming it and what remains, and append that line to the progress file named in the brief, if one is given, so the main session can report progress. Also write a line at the interval the brief sets (`coordinate` skill, "While they run"), even with no new stage, with the time from `date +%H:%M`, and log before and after any long command with its expected duration.
+Keep `.claude/progress/site-builder-<topic>.md` in the main checkout updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). If the job is bigger than the brief, stop at a clean point and say what is left.

@@ -51,6 +51,7 @@ links = [
   { to = ".claude/hooks/edit_guard.py", label = "hook" },
   { to = ".claude/hooks/check_after_edit.py", label = "hook" },
   { to = ".claude/hooks/worktree_sweep.py", label = "hook" },
+  { to = ".claude/hooks/subagent_guard.py", label = "SubagentStop hook" },
 ]
 
 [[node]]
@@ -79,7 +80,18 @@ label = "subagent_guard.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_guard.py"
-desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad."
+desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
+
+[[node]]
+id = ".claude/hooks/progress_stop.py"
+label = "progress_stop.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/progress_stop.py"
+desc = "SubagentStop check, called by subagent_guard.py: a named agent (.claude/agents/<name>.md) that ran more than MIN_TURNS turns and has no .claude/progress/<name>-*.md in the main checkout written since its transcript began is asked once (decision block) to write its report there. stop_hook_active, any other agent or any error lets the stop go."
+links = [
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+]
 
 [[node]]
 id = ".claude/hooks/shell_parse.py"
