@@ -1,10 +1,10 @@
 import unittest
 
 from hartlib.lcos_routes import lcos_area_warnings, lcos_parent, lcos_route_problems, main_upper_areas
-from hartlib.railroad_facts import LcosNode
+from hartlib.railroad_facts import Level, LcosNode
 
 
-def nodes(*rows: tuple[int, str, int]) -> list[LcosNode]:
+def nodes(*rows: tuple[Level, str, int]) -> list[LcosNode]:
     return [LcosNode(i, level, area, node) for i, (level, area, node) in enumerate(rows, 2)]
 
 
