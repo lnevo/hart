@@ -15,6 +15,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -60,7 +61,8 @@ def canonical(invite: dict) -> bytes:
 
 
 class Portal(unittest.TestCase):
-    proc: subprocess.Popen
+    proc: subprocess.Popen[bytes]
+    tmp: str
     base: str
     admin_key: Ed25519PrivateKey
 
@@ -101,7 +103,7 @@ class Portal(unittest.TestCase):
         cls.proc.wait(timeout=10)
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def call(self, method: str, path: str, body: dict | None = None, headers: dict | None = None) -> tuple[int, object]:
+    def call(self, method: str, path: str, body: dict | None = None, headers: dict | None = None) -> tuple[int, Any]:
         req = urllib.request.Request(self.base + path, method=method, headers=headers or {},
                                      data=json.dumps(body).encode() if body is not None else None)
         if body is not None:
@@ -122,7 +124,7 @@ class Portal(unittest.TestCase):
         return inv
 
     def admin(self, method: str, path: str, body: dict | None = None, key: Ed25519PrivateKey | None = None,
-              when: int | None = None) -> tuple[int, object]:
+              when: int | None = None) -> tuple[int, Any]:
         text = json.dumps(body) if body is not None else ""
         stamp = str(when if when is not None else int(time.time()))
         nonce = base64.urlsafe_b64encode(os.urandom(16)).decode().rstrip("=")
@@ -137,11 +139,11 @@ class Portal(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read())
 
-    def make(self, inv: dict, sig: bytes | None = None) -> tuple[int, object]:
+    def make(self, inv: dict, sig: bytes | None = None) -> tuple[int, Any]:
         sig = sig if sig is not None else self.admin_key.sign(canonical(inv))
         return self.admin("POST", "/api/admin/invites", {"invite": inv, "invite_sig": base64.b64encode(sig).decode()})
 
-    def agent(self, method: str, path: str, body: dict | None = None, token: str = AGENT_TOKEN) -> tuple[int, object]:
+    def agent(self, method: str, path: str, body: dict | None = None, token: str = AGENT_TOKEN) -> tuple[int, Any]:
         return self.call(method, "/remote/api/wg/v1" + path, body, {"Authorization": "Bearer " + token})
 
     def test_whole_flow_to_an_active_key(self) -> None:
