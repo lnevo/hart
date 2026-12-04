@@ -2153,6 +2153,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/schematic/device_map_slots.py"
+label = "device_map_slots.py"
+kind = "generator"
+status = "live"
+path = "tools/schematic/device_map_slots.py"
+desc = "Module of check_device_master.py: the remote slot fit of the placed main and upper heads (ruling 17, through tools/wiring/lcos_remote_slots.py), printed as warnings: a node past 8 required remote blocks with its proposed OU board moves, and the required blocks with no node, not counted."
+links = [
+  { to = "tools/schematic/check_device_master.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/schematic/device_map_rows.py"
 label = "device_map_rows.py"
 kind = "generator"

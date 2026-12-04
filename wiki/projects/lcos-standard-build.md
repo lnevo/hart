@@ -74,7 +74,7 @@ Small PRs in that order: code and tests, sheets, then the swap branch. One heavy
 
 ## Open
 
-- Remote slot overflow: ruled (ruling 17); next, the device map takes remote-slot fit as a placement constraint for main and upper.
+- Remote slot overflow: ruled (ruling 17). Main and upper placement is checked, not re-placed: `make panels`' device-master guard (`tools/schematic/device_map_slots.py`) prints a warning for each node past 8 required remote blocks, with its proposed OU board moves, and for each required block with no node in the devices master, as not counted. It warns, not fails, while 26 required blocks or turnouts have no node (8 detectors planned but not wired, 17 blocks with no detector planned, hand-thrown Switch 207), so the counts are low. Today only C52 is over 8 (BS 119-123, A-own; move Mast 132RB to C42 proposed). Next: give those blocks nodes or rule them out of the standard, then make the warning an error.
 
 Carried over from LCOS mast sheets:
 
