@@ -172,6 +172,18 @@ def checks_for(root, path):
     return narrowed, f"ran the {len(tests)} test file(s) that name {name}, not the whole {UNIT_JMRI} job: " + ", ".join(tests)
 
 
+def comment_problem(root, path):
+    full = os.path.realpath(path)
+    rel = os.path.relpath(full, os.path.realpath(root))
+    sys.path.insert(0, os.path.join(HOME, "tools/audit"))
+    import check_habits
+    if rel.startswith("..") or not check_habits.in_scope(rel.replace(os.sep, "/")) or not os.path.isfile(full):
+        return ""
+    with open(full, encoding="utf-8", errors="replace") as handle:
+        grown = check_habits.comment_growth(check_habits.committed(root, "HEAD", rel), handle.read())
+    return f"--- comments FAILED ({check_habits.WHY})\n" + "\n".join(grown) if grown else ""
+
+
 def ruff_problem(root, path):
     """pyflakes on the edited .py file: its findings as a failure text, or "" (clean, excluded by ruff.toml or ignored
     by git, as check.sh's whole-repo run leaves them, or a file outside root, which is not this checkout's). Paths are
@@ -220,9 +232,7 @@ def main():
     root = toplevel(os.path.dirname(os.path.abspath(path))) or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     failed = []
     if path.endswith(".py"):
-        problem = ruff_problem(root, path)
-        if problem:
-            failed.append(problem)
+        failed += [p for p in (ruff_problem(root, path), comment_problem(root, path)) if p]
     if not watched:
         if failed:
             print(f"Quick checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed), file=sys.stderr)

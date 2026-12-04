@@ -6,6 +6,8 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -91,6 +93,59 @@ class SourceAsserts(unittest.TestCase):
         self.assertEqual(counts(text, rel="tests/test_a.py"), {})
 
 
+def git(root: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                   check=True, capture_output=True)
+
+
+class CommentGrowth(unittest.TestCase):
+    def test_directive_lines_shebang_and_coding_are_exempt(self) -> None:
+        new = ("#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\nimport os  # noqa: F401\nx = 1  # type: int\n"
+               "# pragma: no cover\n# pylint: disable=x\n# fmt: off\n# ruff: noqa\n# mypy: strict\n")
+        self.assertEqual(H.comment_growth("", new), [])
+
+    def test_hash_inside_strings_is_not_a_comment(self) -> None:
+        self.assertEqual(H.comment_growth("", 'x = "# not"\ny = f"{x} # no"\nz = """\n# none\n"""\n'), [])
+
+    def test_a_removed_or_shortened_comment_passes(self) -> None:
+        self.assertEqual(H.comment_growth("# a\n# b\nx = 1  # c\n", "# a\nx = 1\n"), [])
+        self.assertEqual(H.comment_growth('def f():\n    """One.\n\n    Two."""\n', 'def f():\n    """One."""\n'), [])
+
+    def test_an_added_inline_comment_fails_and_names_its_line(self) -> None:
+        self.assertEqual(H.comment_growth("# a\nx = 1\n", "# a\nx = 1  # why\n"), ["comments 1 -> 2, new at line(s) 2"])
+
+    def test_a_reworded_comment_is_not_a_rise(self) -> None:
+        self.assertEqual(H.comment_growth("x = 1  # old\n", "x = 1  # new words\n"), [])
+
+    def test_docstring_growth_fails_per_name(self) -> None:
+        old = 'class C:\n    def f(self):\n        """One."""\n'
+        new = 'class C:\n    def f(self):\n        """One.\n\n        Three."""\n\n\ndef g():\n    """New."""\n'
+        self.assertEqual(H.comment_growth(old, new),
+                         ["docstring of <module>.C.f 1 -> 3 line(s)", "docstring of <module>.g 0 -> 1 line(s)"])
+
+    def test_a_new_file_with_a_comment_fails(self) -> None:
+        self.assertEqual(H.comment_growth("", "x = 1\n# why\n"), ["comments 0 -> 1, new at line(s) 2"])
+
+    def test_python2_text_still_counts_comments(self) -> None:
+        self.assertEqual(H.comment_growth("print 'a'\n", "print 'a'\n# why\nx = `1`\n"), ["comments 0 -> 1, new at line(s) 2"])
+
+    def test_the_branch_may_not_add_comments_against_the_merge_base(self) -> None:
+        root = Path(os.path.realpath(self.enterContext(tempfile.TemporaryDirectory())))
+        (root / "tools").mkdir()
+        (root / "tools/a.py").write_text("x = 1  # kept\n# gone\n", encoding="utf-8")
+        (root / "tools/b.py").write_text("y = 2\n", encoding="utf-8")
+        git(root, "init", "-q")
+        git(root, "add", "tools")
+        git(root, "commit", "-q", "-m", "base")
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        (root / "tools/a.py").write_text("x = 1  # kept\n", encoding="utf-8")
+        (root / "tools/b.py").write_text("y = 2  # why\n", encoding="utf-8")
+        (root / "tools/c.py").write_text("# new\n", encoding="utf-8")
+        git(root, "add", "tools")
+        self.assertEqual(H.comment_rises(root), ["tools/b.py: comments 0 -> 1, new at line(s) 1",
+                                                 "tools/c.py: comments 0 -> 1, new at line(s) 1"])
+
+
 class Ratchet(unittest.TestCase):
     def run_main(self, now: dict, base: dict | None, *argv: str) -> tuple[int, str, Path]:
         tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -98,7 +153,8 @@ class Ratchet(unittest.TestCase):
         if base is not None:
             baseline.write_text(json.dumps(base))
         out = io.StringIO()
-        with mock.patch.object(H, "scan", return_value=now), contextlib.redirect_stdout(out):
+        with (mock.patch.object(H, "scan", return_value=now), mock.patch.object(H, "comment_rises", return_value=[]),
+              contextlib.redirect_stdout(out)):
             code = H.main(list(argv), root=tmp, baseline=baseline)
         return code, out.getvalue(), baseline
 
