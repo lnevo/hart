@@ -37,7 +37,7 @@ The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, 
   - The log keeps the first 300 characters of the blocked command.
   - `subagent_guard` drops its variable resolution: an expansion blocks only in the program or subcommand word.
   - SessionStart says "the main checkout is read-only; `make wt TOPIC=`".
-- **Skills:** fold `whats-left` into `/done`, `session-lifecycle` into `coordinate`, and `owner-preview` into `panel-approval`. `coordinate` keeps lanes; `dashboard` keeps the portal and report cards. Agent boilerplate moves into `ready.py`'s usage text and the brief template.
+- **Skills:** `whats-left`, `session-lifecycle` and `owner-preview` stay. They are short runbooks for rare events, and with no budget an unused skill costs only its description; folding them would load their text into larger skills every time (agent's call, P-L3b). `coordinate` keeps lanes; `dashboard` keeps the portal and report cards. Agent boilerplate moves into `ready.py`'s usage text and the brief template.
 - **Cursor:** keep `.cursor/hooks.json`. Delete the copied rules and commands, since Cursor reads `AGENTS.md` itself (memory: Claude is the main tool and Cursor mirrors it).
 
 ## Evidence (2026-12-04)
@@ -84,6 +84,12 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 1. P-L1 (running); P-L6 capacity; P-L2a ratchets from the base commit, ledgers and drivers removed; P-L3a the rulings registry and check; P-L8 owner-marks sort (read-only).
 2. P-L2b `land.py` cut to auto-merge (after P-L1, which touches it); P-L2c the CI guards job; P-L4 audit prune; P-L3b the `AGENTS.md` and skills rewrite, the hook messages and the `subagent_guard` simplification.
 3. P-L7 the repo root and packaging sweep (touches about 300 files, so it runs alone); then P-L5 the quality bar (ruff rules, the mypy floor), one folder per PR.
+
+## Learned on the way
+
+- Claude Code reads agent definitions when a session starts. The raised `maxTurns` (#1623) applies to sessions started after it merged; agents launched later from an older session still stop at the old limit (P-L2b and P-L3b stopped at 80).
+- A `tool-fixer` always runs in its own worktree, so it cannot commit to another lane's PR. Fixes to an open PR go to an agent on that PR's branch, or the coordinator applies them.
+- The hand-off's "node digit = area" check would have enforced a wrong rule: the owner corrected it the same day (the address is an octal radio route; children sit near their parent hub). The formal source is the LCOS addressing doc, which the re-plan checks against.
 
 ## Done when
 

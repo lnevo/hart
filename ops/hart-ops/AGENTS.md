@@ -10,11 +10,13 @@ Car inventory, cards, waybills, publications and industries for HART. Part of th
 - Do not run `process_car_images.py`: it rewrites the repository from `Images/`.
 - **`HART_CAR_IMAGES_FINAL`** — local path to `CarImagesFinal/` (not in git).
 
+## Plugins
+
+The `car-cards` and `operations-pro` plugins are off by default: enable one for the task with `--scope local`, say so, and disable it after.
+
 ## STS
 
 Session/seed scripts live in **`external/sts-helpers`** (a submodule of the hart repo). Use `bin/apply_hart_seed.sh` etc.
-
-Do not duplicate `sts-docker-helpers/` in this repo.
 
 `sts/sts_snapshot.py` reads the live STS (GET only, through the sts-helpers client and readers) into the built folder `data/sts_snapshot/` and compares it with the STS-shaped masters: `make sts-snapshot`, `make sts-compare`. It never writes to STS. `sts/sts_push.py` pushes the masters to a stack through the same client: `diff` (read-only, the default), `apply` (one confirmed write at a time; the sts-docker #23 routes use the admin token in `STS_ADMIN_TOKEN_FILE`, the rest the editor token), `review` (`make sts-review`, after a session).
 
