@@ -1,0 +1,20 @@
+# Mumble voice server for the remote dispatcher (wiki/projects/remote-dispatch.md).
+# Passwords come from ~/.config/hart/mumble.env, made by mumble.sh; never from the repo.
+name: hart-mumble
+services:
+  mumble:
+    image: mumblevoip/mumble-server:v1.5.735
+    restart: unless-stopped
+    ports:
+      - "64738:64738/tcp"
+      - "64738:64738/udp"
+    env_file: ${HOME}/.config/hart/mumble.env
+    environment:
+      MUMBLE_CONFIG_WELCOMETEXT: "Railroad dispatcher channel. Push to talk: your voice goes out on the radio."
+      MUMBLE_CONFIG_USERS: "12"
+      MUMBLE_CONFIG_BANDWIDTH: "72000"
+      MUMBLE_CONFIG_OPUSTHRESHOLD: "0"
+    volumes:
+      - mumble-data:/data
+volumes:
+  mumble-data:

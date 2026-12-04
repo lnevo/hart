@@ -121,6 +121,8 @@ links = [
   { to = "tools/agent/triage.py", label = "make triage" },
   { to = "tools/agent/housekeeping.py", label = "make housekeeping (launchd, hourly)" },
   { to = "tools/agent/report_cards_page.py", label = "dashboard skill" },
+  { to = "tools/hosts/mac/mumble/mumble.sh", label = "remote dispatcher voice server" },
+  { to = "tools/hosts/mac/mumble/desk_bridge.py", label = "desk radio bridge" },
 ]
 
 [[node]]
@@ -916,3 +918,41 @@ links = [
   { to = "tools/hosts/deploy/common.sh", label = "jython list" },
   { to = "tools/hosts/pi/apply_hart_package_local.sh", label = "jython list" },
 ]
+
+[[node]]
+id = "tools/hosts/mac/mumble/mumble.sh"
+label = "mumble.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/mac/mumble/mumble.sh"
+desc = "Starts, stops and reports the remote dispatcher's Mumble server in Docker on the Mac; makes its owner-only password file outside the repo on first start, and mutes or unmutes the desk radio."
+links = [
+  { to = "tools/hosts/mac/mumble/compose.yml", label = "docker compose" },
+]
+
+[[node]]
+id = "tools/hosts/mac/mumble/compose.yml"
+label = "Mumble compose.yml"
+kind = "structured"
+status = "live"
+path = "tools/hosts/mac/mumble/compose.yml"
+desc = "The Mumble server container: pinned image, port 64738 TCP and UDP, passwords from the owner-only env file."
+
+[[node]]
+id = "tools/hosts/mac/mumble/desk_bridge.py"
+label = "desk_bridge.py"
+kind = "generator"
+status = "live"
+path = "tools/hosts/mac/mumble/desk_bridge.py"
+desc = "Joins the Mumble channel as the desk radio: radio audio from the cable goes to the channel through a voice gate, a dispatcher's audio plays out the cable (which keys the radio) after a lead-in tone; one talker at a time, a transmit timer, a mute file, half duplex, and a transmit log. Runs in its own venv (requirements.txt)."
+links = [
+  { to = "tools/hosts/mac/mumble/desk_logic.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/hosts/mac/mumble/desk_logic.py"
+label = "desk_logic.py"
+kind = "generator"
+status = "live"
+path = "tools/hosts/mac/mumble/desk_logic.py"
+desc = "The desk radio bridge's decisions with no audio or network code: voice gate, one talker, transmit timer, mute, half duplex, lead-in tone; tested in tools/hosts/tests/test_mumble_desk_logic.py."
