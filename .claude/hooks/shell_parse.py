@@ -15,23 +15,11 @@ fallback split, which ignores quotes. This is a guardrail against mistakes, not 
 With `marked=True` the words keep where a `$` or backtick came from: LITERAL_DOLLAR and LITERAL_TICK stand for one
 that is quoted or escaped (it expands nothing), QUOTED_DOLLAR for a `$` inside double quotes (it expands, but its
 value is not split into words), and ANSI_C for the `$` of a `$'...'` word; a bare `$` is an expansion whose value
-the shell splits. Without it the words hold plain `$` and backticks. A command gets `sets_line` when it sets
-variables for the rest of the line: a part of the top-level sequence (after `;`, a newline or the start, before
-`;`, `&&`, a newline or the end; outside parentheses, `{ }` and the bodies of if, while, until, for, case and
-functions; block keywords count after `do`, `then`, `else` or `!` too) that holds only assignments, or starts with
-one of SETTERS. A part after `&&` never gets it: when the left side fails, its names keep values the line does
-not show.
-
-A command in the body of `for NAME in WORDS; do ...; done`, or in a substitution there, carries the loop in
-`loops` (outermost first): the name and the words, or None for the words when the list is empty or missing or a
-word may expand (a `$` or backtick, quoted or not, a glob or brace character, a leading `~`). Loops count in the
-line's own text only. A command from text a shell reads again (a shell's -c text or heredoc, eval, watch, parallel,
-flock -c, env -S, su -c) gets `reparsed` and no `loops`, since that shell may not see the loop's name.
+the shell splits. Without it the words hold plain `$` and backticks.
 """
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from typing import NamedTuple
 
 MAX_DEPTH = 8                       # nested substitutions, shells and wrappers
 ROUGH_SPLIT = re.compile(r"&&|\|\||[;|\n]")
@@ -41,9 +29,6 @@ SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}
 CLOSERS = {"fi", "done", "esac", "}", "]]"}
 LOOP_HEADS = {"for", "select", "case", "function"}      # their own part runs nothing; the body is its own part
-BLOCK_OPENERS = {"if", "while", "until", "for", "select", "case", "function", "{"}
-BLOCK_CLOSERS = {"fi", "done", "esac", "}"}
-LEADERS = {"do", "then", "else", "elif", "!"}   # keywords that may lead a part before a block opener
 SETTERS = {"export", "declare", "typeset", "local", "readonly"}     # builtins whose NAME=value words set variables
 # Wrappers that run the rest of their words as a command, and their options that take the next word as a value.
 WRAPPERS: dict[str, frozenset[str]] = {
@@ -94,7 +79,6 @@ REDIRECT = re.compile(r"\d*(&>>?|>&|<&|>>|>\||<>|<<<|>|<)(.*)", re.S)
 LITERAL_DOLLAR, LITERAL_TICK, QUOTED_DOLLAR, ANSI_C = "\ue000", "\ue001", "\ue002", "\ue003"
 UNMARK = str.maketrans({LITERAL_DOLLAR: "$", LITERAL_TICK: "`", QUOTED_DOLLAR: "$", ANSI_C: "$"})
 LITERAL = str.maketrans({"$": LITERAL_DOLLAR, "`": LITERAL_TICK})
-LOOP_WORD = re.compile(r"(?!~)[^$`*?\[\]{}" + LITERAL_DOLLAR + LITERAL_TICK + QUOTED_DOLLAR + ANSI_C + "]+")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -106,27 +90,16 @@ class TooDeep(ParseError):
     """Substitutions, shells or wrappers nest deeper than MAX_DEPTH."""
 
 
-class Loop(NamedTuple):
-    """A `for` loop around a command: its name, and its words, or None when one may expand."""
-    name: str
-    words: tuple[str, ...] | None
-
-
 @dataclass(frozen=True)
 class SimpleCommand:
     """One command a line runs. `words` starts with the program (empty for a line of assignments only);
     `assigned` holds the VAR=value words in front of it; `stdin` holds the heredoc bodies it reads;
-    `from_input` is True when xargs or find adds words that the text does not show (such as `{}`); `sets_line` is
-    True when its assignments last for the rest of the line; `loops` holds the `for` loops around it;
-    `reparsed` is True for a command from text a shell reads again (see the module text); `input_unseen` is True
-    when its stdin comes from a pipe, or for a shell with no script, from a `<` file or `<(...)`."""
+    `from_input` is True when xargs or find adds words that the text does not show (such as `{}`); `input_unseen`
+    is True when its stdin comes from a pipe, or for a shell with no script, from a `<` file or `<(...)`."""
     words: tuple[str, ...]
     assigned: Mapping[str, str] = field(default_factory=dict)
     stdin: str = ""
     from_input: bool = False
-    sets_line: bool = False
-    reparsed: bool = False
-    loops: tuple[Loop, ...] = ()
     input_unseen: bool = False
 
 
@@ -140,8 +113,6 @@ class _Part:
     words: list[str] = field(default_factory=list)
     stdin: list[str] = field(default_factory=list)
     before: str = ""        # the separators between the last part with words and this one
-    level: int = 0          # how many parentheses are open where it starts
-    after: str = ""         # for the line's last part with words: the separators after it (a trailing `&`)
 
 
 @dataclass(frozen=True)
@@ -282,24 +253,21 @@ class _Scanner:
         self.text = text
         self.parts: list[_Part] = [_Part()]
         self.subs: list[str] = []
-        self.owners: list[_Part] = []      # the part each substitution stands in, by index in `subs`
         self.word: list[str] | None = None
         self.pending: list[_Heredoc] = []
         self.seps = ""
-        self.level = 0
 
     def end_word(self) -> None:
         if self.word is not None:
             part = self.parts[-1]
             if not part.words:
-                part.before, part.level, self.seps = self.seps, self.level, ""
+                part.before, self.seps = self.seps, ""
             part.words.append("".join(self.word))
             self.word = None
 
     def separator(self, c: str) -> None:
         self.end_word()
         self.seps += c
-        self.level += (c == "(") - (c == ")")
         self.parts.append(_Part())
 
     def add(self, chars: str) -> None:
@@ -311,7 +279,6 @@ class _Scanner:
         """Record the substitution whose `(` is at `opener`; the word keeps its text. Returns the index after it."""
         end = _match_paren(self.text, opener)
         self.subs.append(self.text[opener + 1:end])
-        self.owners.append(self.parts[-1])
         self.add(self.text[i:end + 1])
         return end + 1
 
@@ -334,7 +301,6 @@ class _Scanner:
             elif c == "`":
                 end = _skip_backtick(self.text, j)
                 self.subs.append(_unescape_backtick(self.text[j + 1:end - 1]))
-                self.owners.append(self.parts[-1])
                 chars.append(self.text[j:end])
                 j = end
             else:
@@ -350,7 +316,6 @@ class _Scanner:
             if doc.expands:
                 found = _substitutions(body)
                 self.subs.extend(found)
-                self.owners.extend([doc.part] * len(found))
         self.pending = []
         return j
 
@@ -371,7 +336,6 @@ class _Scanner:
             elif c == "`":
                 end = _skip_backtick(text, i)
                 self.subs.append(_unescape_backtick(text[i + 1:end - 1]))
-                self.owners.append(self.parts[-1])
                 self.add(text[i:end])
                 i = end
             elif text.startswith("$'", i):
@@ -401,10 +365,7 @@ class _Scanner:
                 self.add(c)
                 i += 1
         self.end_word()
-        kept = [p for p in self.parts if p.words or p.stdin]
-        if kept:
-            kept[-1].after = self.seps
-        return kept, self.subs
+        return [p for p in self.parts if p.words or p.stdin], self.subs
 
 
 def _option_words(words: list[str]) -> list[str]:
@@ -568,8 +529,8 @@ def _flock(args: list[str], assigned: dict[str, str], from_input: bool, stdin: s
 
 
 def _again(text: str, depth: int, rough: bool, from_input: bool, assigned: Mapping[str, str]) -> list[SimpleCommand]:
-    """The commands of text a shell reads again, one level deeper, marked `reparsed`."""
-    return [replace(c, reparsed=True) for c in _expand(text, depth + 1, rough, from_input, assigned)]
+    """The commands of text a shell reads again, one level deeper."""
+    return _expand(text, depth + 1, rough, from_input, assigned)
 
 
 def _expand(text: str, depth: int, rough: bool, from_input: bool = False,
@@ -584,64 +545,13 @@ def _expand(text: str, depth: int, rough: bool, from_input: bool = False,
         subs = [m.group(1) or m.group(2) or "" for m in re.finditer(r"\$\(([^()]*)\)|`([^`]*)`", text)]
     else:
         parts, subs = scanner.scan()
-    top = depth == 0 and not rough
-    blocks: list[tuple[int, tuple[Loop, ...]]] = _blocks(parts) if top else [(0, ())] * len(parts)
-    lasting = _lasting(parts, blocks) if top else set()
     found: list[SimpleCommand] = []
-    index = {id(part): k for k, part in enumerate(parts)}
-    for k, sub in enumerate(subs):
-        loops = blocks[index[id(scanner.owners[k])]][1] if top and id(scanner.owners[k]) in index else ()
-        found += [replace(c, loops=() if c.reparsed else loops + c.loops) for c in _expand(sub, depth + 1, rough)]
-    for k, part in enumerate(parts):
+    for sub in subs:
+        found += _expand(sub, depth + 1, rough)
+    for part in parts:
         cmds = _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), depth, rough)
         piped = rough or "|" in part.before.replace("||", "")
-        found += [replace(c, loops=() if c.reparsed else blocks[k][1], sets_line=k in lasting,
-                          input_unseen=c.input_unseen or piped) for c in cmds]
-    return found
-
-
-def _loop(words: list[str]) -> Loop | None:
-    """The Loop a `for` header (from `for` on) starts, or None for a header with no name (`for ((...))`)."""
-    name, listed = (words + [""])[1], words[3:] if words[2:3] == ["in"] else []
-    literal = bool(listed) and all(LOOP_WORD.fullmatch(w) for w in listed)
-    return Loop(name, tuple(listed) if literal else None) if NAME.fullmatch(name) else None
-
-
-def _blocks(parts: list[_Part]) -> list[tuple[int, tuple[Loop, ...]]]:
-    """For each part: how many blocks are open where its command starts, and the `for` loops among them. After a
-    closer with no block open the count is -1 for the rest of the line and no loops count."""
-    stack: list[Loop | None] = []
-    found: list[tuple[int, tuple[Loop, ...]]] = []
-    broken = False
-    for part in parts:
-        words, header = part.words, False
-        for i, head in enumerate(map(base, words)):
-            if head in BLOCK_CLOSERS:
-                broken = broken or not stack
-                stack = stack[:-1]
-            elif head in BLOCK_OPENERS:
-                stack.append(_loop(words[i:]) if head == "for" else None)
-                header = head in ("for", "select")      # the header runs before the loop sets its name
-                if head in LOOP_HEADS:
-                    break                               # its header holds the rest of the part
-            elif head not in LEADERS:
-                break
-        around = stack[:-1] if header else stack
-        found.append((-1, ()) if broken else (len(stack), tuple(loop for loop in around if loop)))
-    return found
-
-
-def _lasting(parts: list[_Part], blocks: list[tuple[int, tuple[Loop, ...]]]) -> set[int]:
-    """The indexes of the parts whose assignments last for the rest of the line (see the module text)."""
-    found = set()
-    for k, part in enumerate(parts):
-        first = base(part.words[0]) if part.words else ""
-        after = parts[k + 1].before if k + 1 < len(parts) else part.after
-        open_before = blocks[k - 1][0] if k else 0
-        if (open_before == 0 and blocks[k][0] == 0 and part.level == 0 and set(part.before) <= set(";\n)")
-                and set(after.replace("&&", "", 1)) <= set(";\n)") and part.words
-                and (first in SETTERS or all(ASSIGNMENT.fullmatch(w) for w in part.words))):
-            found.add(k)
+        found += [replace(c, input_unseen=c.input_unseen or piped) for c in cmds]
     return found
 
 

@@ -8,13 +8,24 @@ and so does anything outside a repo that uses agent worktrees. Uses main_guard's
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:        # loaded by path from the tests
     sys.path.insert(0, HERE)
-from block_log import log_block  # noqa: E402
+from block_log import Rule, refuse  # noqa: E402
+
+VENDOR = re.compile(r"(^|/)(external/lcos-bridge/(lcos|reference)|tools/cats/src-repo)(/|$)")
+RULES = {
+    "edit-main-checkout": Rule("The main checkout stays on main; another session's half-done edit there ends up in "
+                               "someone else's commit.",
+                               "make wt TOPIC=<topic>, then edit the same path under .claude/worktrees/<topic>/"),
+    "edit-vendor": Rule("Vendor source (external/lcos-bridge/lcos/, external/lcos-bridge/reference/, "
+                        "tools/cats/src-repo/) is not edited here.",
+                        "change the repo's own files that use it, or report the change the vendor code needs"),
+}
 
 
 def load_guard():
@@ -42,6 +53,8 @@ def main():
     if not path:
         return 0
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
+    if VENDOR.search(path.replace(os.sep, "/")):
+        return refuse(data, "edit_guard", RULES, "edit-vendor", f"edit {path}")
     top = lexical_top(path)
     if not top or not os.path.isdir(os.path.join(top, ".git")):
         return 0  # outside a repo, or in a worktree (whose .git is a file)
@@ -53,11 +66,8 @@ def main():
                              capture_output=True).returncode == 0
     if ignored:
         return 0
-    print(f"Blocked: {path} is in the main checkout, which stays on main. Edit in your own worktree: "
-          f"{guard.NEW_WORKTREE}, then work on the same path under .claude/worktrees/<topic>/ (AGENTS.md).",
-          file=sys.stderr)
-    log_block(data, "edit_guard", lambda: "edit in the main checkout")
-    return 2
+    return refuse(data, "edit_guard", RULES, "edit-main-checkout", f"edit {path}",
+                  f"{path} is in the main checkout, which stays on main.")
 
 
 if __name__ == "__main__":

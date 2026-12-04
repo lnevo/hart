@@ -38,17 +38,6 @@ class SimpleCommands(unittest.TestCase):
         self.assertIn(("x", "1"), programs("diff <(x 1) b"))
         self.assertNotIn(("x", "1"), programs("echo '$(x 1)'"))                 # single quotes do not expand
 
-    def test_sets_line_marks_top_level_assignments_only(self) -> None:
-        def lasting(text: str) -> list[tuple[str, ...]]:
-            return [tuple(c.assigned) or c.words for c in shell_parse.simple_commands(text) if c.sets_line]
-        # C=3 runs only when the command before && succeeds, so it does not count
-        self.assertEqual(lasting("A=1; export B=2 && C=3\nD=4; git log"), [("A",), ("export", "B=2"), ("D",)])
-        for text in ("(A=1)", "{ A=1; }", "if x; then A=1; fi", "x && A=1", "x || A=1", "A=1 | x", "A=1 &",
-                     "A=1 git log", "echo $(A=1)", "bash -c 'A=1'", "for i in 1; do A=1; done", "f() { A=1; }"):
-            with self.subTest(text=text):
-                self.assertEqual(lasting(text), [])
-        self.assertEqual(lasting("if x; then :; fi; A=1"), [("A",)])
-
     def test_marks_say_where_a_dollar_came_from(self) -> None:
         line = "echo '$a' \\$b \"$c \\$d\" $e '`f`'"
         lit, quoted, tick = shell_parse.LITERAL_DOLLAR, shell_parse.QUOTED_DOLLAR, shell_parse.LITERAL_TICK
@@ -123,46 +112,16 @@ class SimpleCommands(unittest.TestCase):
             line = f"echo $({line})"
         self.assertRaises(shell_parse.TooDeep, shell_parse.simple_commands, line)
 
-    def test_reread_text_is_marked_and_gets_no_loops(self) -> None:
-        for text in ("for p in a; do bash -c 'x $p'; done", "for p in a; do eval 'x $p'; done",
-                     "for p in a; do echo $(sh -c 'x $p'); done", "for p in a; do bash <<E\nx $p\nE\ndone"):
-            with self.subTest(text=text):
-                x = [c for c in shell_parse.simple_commands(text) if c.words[:1] == ("x",)]
-                self.assertEqual([(c.reparsed, c.loops) for c in x], [(True, ())])
-        self.assertFalse(any(c.sets_line for c in shell_parse.simple_commands("cd /x && F=1; git log")))
-
     def test_env_split_string_and_su_command_are_read_again(self) -> None:
         for text in ('env -S "git push"', "env --split-string='git push'", 'env -i -S"git push"',
                      'env -uX -S "git" push',
                      'su -c "git push"', "su root -c 'git push'", "su --command='git push' root", "su -lc 'git push'",
                      "for p in a; do su -c 'git push $p'; done"):
             with self.subTest(text=text):
-                found = [c for c in shell_parse.simple_commands(text) if c.words[:2] == ("git", "push")]
-                self.assertEqual([(c.reparsed, c.loops) for c in found], [(True, ())])
+                self.assertIn(("git", "push"), [c.words[:2] for c in shell_parse.simple_commands(text)])
         self.assertEqual(programs("env A=1 git log"), [("git", "log")])
         self.assertEqual(programs("su root"), [("su", "root")])
 
-    def test_loop_bodies_carry_their_loops(self) -> None:
-        def loops(text: str) -> list[tuple[str, tuple]]:
-            return [(c.words[0], c.loops) for c in shell_parse.simple_commands(text) if c.words]
-        Loop = shell_parse.Loop
-        self.assertEqual(loops("for p in a b; do x $p; done; y $p"),
-                         [("x", (Loop("p", ("a", "b")),)), ("y", ())])
-        self.assertEqual(loops("for a in 1; do for b in 2 3; do x; done; y; done"),
-                         [("x", (Loop("a", ("1",)), Loop("b", ("2", "3")))), ("y", (Loop("a", ("1",)),))])
-        self.assertEqual(loops("for p in a; do echo $(x $p); done"), [("x", (Loop("p", ("a",)),)), ("echo", (Loop("p", ("a",)),))])
-        self.assertEqual(loops("for p in a; do if t; then x; fi; done"),
-                         [("t", (Loop("p", ("a",)),)), ("x", (Loop("p", ("a",)),))])
-        for text in ("for p in *.py; do x; done", "for p in $(ls); do x; done", "for p in {a,b}; do x; done",
-                     "for p in '$a'; do x; done", "for p in ~/a; do x; done", "for p in; do x; done",
-                     "for p; do x; done", 'for p in "$a"; do x; done'):
-            with self.subTest(text=text):
-                self.assertEqual([c.loops for c in shell_parse.simple_commands(text) if c.words[:1] == ("x",)],
-                                 [(Loop("p", None),)])
-        # a loop's own header runs before its name is set; text in -c and a stray closer give no loops
-        self.assertEqual(loops("for p in a; do for q in $(x); do :; done; done")[0], ("x", (Loop("p", ("a",)),)))
-        self.assertEqual(loops("bash -c 'for p in a; do x; done'")[-1], ("x", ()))
-        self.assertEqual(loops("done; for p in a; do x; done")[-1], ("x", ()))
 
 
 class HiddenProgramsAndStdin(unittest.TestCase):

@@ -101,7 +101,8 @@ class UnreadableQueue(unittest.TestCase):
     def test_a_queue_that_cannot_be_read_blocks(self) -> None:
         with mock.patch.object(GUARD, "load_module", side_effect=ImportError("no land_queue.py")):
             found = GUARD.auto_merge_problem("gh pr merge 5 --auto")
-        self.assertIn("could not be read (ImportError: no land_queue.py)", found or "")
+        self.assertEqual((found or ("", ""))[0], "auto-merge-queue")
+        self.assertIn("could not be read (ImportError: no land_queue.py)", (found or ("", ""))[1])
         self.assertIsNone(GUARD.auto_merge_problem("gh pr merge 5 --merge"), "only --auto reads the queue")
 
 

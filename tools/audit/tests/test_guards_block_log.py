@@ -1,6 +1,6 @@
-"""The guard hooks' block log (.claude/hooks/block_log.py): main_guard.py, edit_guard.py and subagent_guard.py
-append one line per refusal, naming the hook and the rule, when Claude Code started them (a session_id in the
-payload). tools/agent/friction.py counts the lines."""
+"""The guard hooks' refusals (.claude/hooks/block_log.py): rule id, why and Do instead, and one log line per
+refusal (hook, rule, session, redacted command) when Claude Code started them (a session_id in the payload).
+tools/agent/friction.py counts the lines."""
 from __future__ import annotations
 
 import json
@@ -19,6 +19,7 @@ from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env  # noqa: E402
 HOOKS = ROOT / ".claude/hooks"
 MAIN_GUARD = load(HOOKS / "main_guard.py", "hart_main_guard_block_log_test")
 SUBAGENT_GUARD = load(HOOKS / "subagent_guard.py", "hart_subagent_guard_block_log_test")
+EDIT_GUARD = load(HOOKS / "edit_guard.py", "hart_edit_guard_block_log_test")
 BLOCK_LOG = load(HOOKS / "block_log.py", "hart_block_log_test")
 
 
@@ -33,13 +34,16 @@ class LogCase(unittest.TestCase):
         self.log = Path(self.tmp.name) / "hooks" / "blocks.jsonl"
 
     def hook(self, name: str, tool_input: dict, cwd: str, session: str | None = "s1", **env: str) -> int:
+        return self.started(name, tool_input, cwd, session, **env).returncode
+
+    def started(self, name: str, tool_input: dict, cwd: str, session: str | None = "s1",
+                **env: str) -> subprocess.CompletedProcess[str]:
         payload: dict[str, object] = {"tool_input": tool_input, "cwd": cwd}
         if session:
             payload["session_id"] = session
         run_env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, PATH=GIT_ONLY_PATH, HART_BLOCK_LOG=str(self.log), **env)
-        done = subprocess.run([sys.executable, str(HOOKS / name)], input=json.dumps(payload), capture_output=True,
+        return subprocess.run([sys.executable, str(HOOKS / name)], input=json.dumps(payload), capture_output=True,
                               text=True, env=run_env)
-        return done.returncode
 
     def lines(self) -> list[dict]:
         if not self.log.exists():
@@ -69,8 +73,8 @@ class Hooks(LogCase):
         self.assertEqual(self.hook("main_guard.py", {"command": "gh pr merge 5 --admin"}, self.tmp.name), 2)
         self.assertEqual(self.hook("main_guard.py", {"command": "./tools/hosts/sync_hart_package.sh --pi"},
                                    self.tmp.name, HART_GUARD_OPERATING="1"), 2)
-        self.assertEqual(self.rules(), [("main_guard", "main checkout"), ("main_guard", "force-push"),
-                                        ("main_guard", "admin merge"), ("main_guard", "operating flag")])
+        self.assertEqual(self.rules(), [("main_guard", "main-checkout"), ("main_guard", "force-push"),
+                                        ("main_guard", "admin-merge"), ("main_guard", "operating-flag")])
         row = self.lines()[0]
         self.assertEqual(row["session"], "s1")
         self.assertIsNotNone(BLOCK_LOG.datetime.datetime.fromisoformat(row["at"]).tzinfo)
@@ -78,15 +82,55 @@ class Hooks(LogCase):
     def test_edit_guard_logs_an_edit_in_the_main_checkout(self) -> None:
         top = self.repo()
         self.assertEqual(self.hook("edit_guard.py", {"file_path": os.path.join(top, "a.txt")}, top), 2)
-        self.assertEqual(self.rules(), [("edit_guard", "edit in the main checkout")])
+        self.assertEqual(self.rules(), [("edit_guard", "edit-main-checkout")])
 
     def test_subagent_guard_logs_the_blocked_program(self) -> None:
         cwd = self.tmp.name
         self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, cwd), 2)
         self.assertEqual(self.hook("subagent_guard.py", {"command": "git -C x push origin y"}, cwd), 2)
         self.assertEqual(self.hook("subagent_guard.py", {"command": "make ready FOO=1"}, cwd), 2)
-        self.assertEqual(self.rules(), [("subagent_guard", "blocked scp"), ("subagent_guard", "blocked git push"),
-                                        ("subagent_guard", "make ready options")])
+        self.assertEqual(self.rules(), [("subagent_guard", "host-program"), ("subagent_guard", "git-write"),
+                                        ("subagent_guard", "make-ready-options")])
+        self.assertEqual([row["command"] for row in self.lines()],
+                         ["scp a host:b", "git -C x push origin y", "make ready FOO=1"])
+
+    def test_the_message_names_the_rule_why_and_what_to_do_instead(self) -> None:
+        done = self.started("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name)
+        lines = done.stderr.strip().splitlines()
+        self.assertEqual(lines[0], "BLOCKED [host-program] scp a host:b")
+        self.assertTrue(lines[2].startswith("Do instead: ") and len(lines[2]) > len("Do instead: "))
+        self.assertEqual(lines[3], BLOCK_LOG.VARIANT)
+
+    def test_a_second_block_on_a_rule_within_ten_minutes_says_stop(self) -> None:
+        self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name), 2)
+        again = self.started("subagent_guard.py", {"command": "rsync a host:b"}, self.tmp.name)
+        self.assertRegex(again.stderr.splitlines()[0],
+                         r"^Second block on this rule in \d+ s\. Stop and run the Do instead line\.$")
+        other_session = self.started("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name, session="s2")
+        self.assertTrue(other_session.stderr.startswith("BLOCKED [host-program]"))
+        other_rule = self.started("subagent_guard.py", {"command": "make ready FOO=1"}, self.tmp.name)
+        self.assertTrue(other_rule.stderr.startswith("BLOCKED [make-ready-options]"))
+
+    def test_an_old_block_does_not_count_as_a_repeat(self) -> None:
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text(json.dumps({"at": "2026-01-01T00:00:00+00:00", "hook": "subagent_guard",
+                                        "rule": "host-program", "session": "s1"}) + "\n", encoding="utf-8")
+        done = self.started("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name)
+        self.assertTrue(done.stderr.startswith("BLOCKED [host-program]"))
+
+    def test_the_logged_command_is_cut_and_its_secrets_redacted(self) -> None:
+        token = "ghp_" + "a" * 36
+        command = f"GH_TOKEN={token} scp a host:b " + "x" * 400
+        self.assertEqual(self.hook("subagent_guard.py", {"command": command}, self.tmp.name), 2)
+        logged = self.lines()[0]["command"]
+        self.assertNotIn(token, logged)
+        self.assertIn("[redacted]", logged)
+        self.assertLessEqual(len(logged), BLOCK_LOG.COMMAND_CHARS)
+        for text in ("curl -H 'Authorization: Bearer abc.def' x", "git clone https://u:pw@example.invalid/r",
+                     "x --password hunter2", "API_KEY=xyz python3 a.py"):
+            with self.subTest(text=text):
+                self.assertNotRegex(BLOCK_LOG.redact(text), r"abc\.def|pw@|hunter2|xyz")
+        self.assertEqual(BLOCK_LOG.redact("gh auth status; git log --oneline"), "gh auth status; git log --oneline")
 
     def test_a_passing_command_logs_nothing(self) -> None:
         self.assertEqual(self.hook("main_guard.py", {"command": "git status"}, self.tmp.name), 0)
@@ -115,24 +159,32 @@ class Hooks(LogCase):
 
 
 class Rules(unittest.TestCase):
-    def test_main_guard_rule_names(self) -> None:
+    def test_every_rule_in_every_hook_has_a_why_and_a_do_instead(self) -> None:
+        for hook in (MAIN_GUARD, EDIT_GUARD, SUBAGENT_GUARD):
+            for rule_id, rule in hook.RULES.items():
+                with self.subTest(hook=hook.__name__, rule=rule_id):
+                    self.assertRegex(rule_id, r"^[a-z]+(-[a-z]+)*$")
+                    self.assertTrue(rule.why.strip())
+                    self.assertTrue(rule.instead.strip())
+
+    def test_main_guard_rule_ids(self) -> None:
         with tempfile.TemporaryDirectory() as cwd, mock.patch.object(MAIN_GUARD, "NAME_CHECK", "/nonexistent/x.py"):
             found = MAIN_GUARD.repo_problem("git commit -m x", cwd, cwd)
-        self.assertIn("private-name check could not load", found or "")
-        self.assertEqual(MAIN_GUARD.block_rule(found or ""), "private name")
-        self.assertEqual(MAIN_GUARD.block_rule("Blocked: push to main. Use an agent/ branch"), "push to main")
-        self.assertEqual(MAIN_GUARD.block_rule("Blocked: gh pr merge --auto while the land queue holds 1"),
-                         "auto-merge beside the land queue")
-        self.assertEqual(MAIN_GUARD.block_rule("Blocked: something new"), "other")
+        self.assertEqual((found or ("", ""))[0], "private-name")
+        self.assertIn("private-name check could not load", (found or ("", ""))[1])
+        for command, rule in (("git add -A", "stage-everything"), ("pkill -f speedmatch.py", "kill-shared-name")):
+            self.assertEqual((MAIN_GUARD.line_problem(command) or ("", ""))[0], rule)
 
-    def test_subagent_guard_rule_names(self) -> None:
-        rule = SUBAGENT_GUARD.block_rule
-        self.assertEqual(rule(SUBAGENT_GUARD.problem("$X push")), "unresolved expansion")
-        self.assertEqual(rule("the guard failed (ValueError('x'))"), "guard error")
-        self.assertEqual(rule("gh pr merge 5"), "blocked gh pr")
-        self.assertEqual(rule("make GOAL=1 deploy-layout"), "blocked make deploy-layout")
-        self.assertEqual(rule("rsync 'unclosed"), "blocked rsync")
-        self.assertEqual(rule(""), "blocked command")
+    def test_subagent_guard_rule_ids_are_in_its_table(self) -> None:
+        for command, rule in (("$X push", "expansion-program"), ("gh pr merge 5", "gh-write"),
+                              ("make GOAL=1 deploy-layout", "make-target"), ("rsync 'unclosed", "host-program"),
+                              ("git push", "git-write"), ("ssh pi rm x", "ssh-not-read-only"),
+                              ("echo x | bash", "stdin-code"), ("git -c core.pager=x log", "git-runs-program"),
+                              ("GIT_PAGER=x git log", "git-environment"), ("hash -p /bin/git g", "hash-program")):
+            with self.subTest(command=command):
+                found = SUBAGENT_GUARD.find(command)
+                self.assertEqual((found or ("", ""))[0], rule)
+                self.assertIn(rule, SUBAGENT_GUARD.RULES)
 
 
 if __name__ == "__main__":

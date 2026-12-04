@@ -18,6 +18,7 @@ summary names. At session start it also checks the project's Claude Code auto-me
 reads only) and adds at most one warning line (memory_line). A timeout or failure is one line. Never blocks: any
 failure exits 0.
 """
+import importlib.util
 import json
 import os
 import re
@@ -39,6 +40,7 @@ LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignor
 SEPARATORS = ";&|()<>\n"  # shell punctuation that ends one command and starts the next
 MERGE = re.compile(r"(^|[;&|\n]\s*)gh\s+pr\s+merge\b")  # fallback for a command shlex cannot split
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+MAIN_CHECKOUT = "The main checkout is read-only: start work with make wt TOPIC=<topic>"
 
 
 def is_merge(command: str) -> bool:
@@ -100,13 +102,25 @@ def main() -> int:
         context = orient_lines(*orient) + context
     context += report(swept, pruned, Path(project) / LOG)
     if event == "SessionStart":
-        context += memory_line(memory_folder(project))
+        context = main_checkout_line(cwd) + context + memory_line(memory_folder(project))
     if context and event in ("PostToolUse", "SessionStart"):
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": event,
             "additionalContext": "\n".join(context),
         }}))
     return 0
+
+
+def main_checkout_line(cwd: str) -> list[str]:
+    try:
+        spec = importlib.util.spec_from_file_location("hart_main_guard_for_sweep", Path(__file__).with_name("main_guard.py"))
+        if spec is None or spec.loader is None:
+            return []
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        return [MAIN_CHECKOUT] if guard.main_checkout(cwd) else []
+    except Exception:  # noqa: BLE001 - the session start never fails on this line
+        return []
 
 
 def start_orient(project: str, cwd: str) -> tuple[subprocess.Popen | str, float] | None:
