@@ -69,7 +69,8 @@ def creates_pr(part: str) -> bool:
         words.pop(0)                    # VAR=value before the command
     if not words or words[0] != "gh":
         return False
-    verbs, i = [], 1
+    verbs: list[str] = []
+    i = 1
     while i < len(words) and len(verbs) < 2:
         if words[i] in GH_VALUE_OPTS:
             i += 2
