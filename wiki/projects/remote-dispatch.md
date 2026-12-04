@@ -2,7 +2,7 @@
 
 Status: active
 
-Opened 2026-12-03. Stages 1 and 2 wait on the radio hardware.
+Opened 2026-12-03. Stage 1 waits on the radio hardware; the rest can go ahead.
 
 A dispatcher who is not in the house runs a session: they hear the crews on the FRS channel, answer on it, and work the CATS desk or the JMRI panel over the home VPN. The VPN is built and live (home network project, 2026-12-03); this plan is what the railroad side still needs. It shares its hardware and voice link with the AI dispatcher ([plan F](../../archive/history/wiki/projects/future-directions.md#f-an-ai-dispatcher-on-the-frs-radios)), so the link is built once for both.
 
@@ -27,9 +27,8 @@ remote dispatcher ── WireGuard ──► home VPN ──► Pi: JMRI web 120
 ```
 
 - **Radio to Mac:** the BF-88ST and the BTECH APRS-K1 PRO cable from plan F. The cable keys the radio whenever the Mac plays sound on it, so no PTT wiring. The radio's VOX stays off.
-- **Mumble server:** in Docker on the Mac (`mumblevoip/mumble-server`), one channel, a server password handed out with the VPN invite. It starts with the Mac and the Mac does not sleep during a session.
-- **Desk client:** the Mumble client on the Mac with the APRS-K1 as its input and output. Radio traffic comes in on voice activation and goes to the remote dispatcher; their push-to-talk audio plays out the cable and keys the radio. Noise suppression and echo cancellation off; macOS system sounds go to another output, since any sound on the cable transmits.
-- **No code in stages 1 to 3.** A small bridge service (pymumble) replaces the desk client only when plan F needs it: a mute key, a transmit log, one talker at a time.
+- **Mumble server:** in Docker on the Mac, `tools/hosts/mac/mumble/mumble.sh up` (pinned image, port 64738), one channel, a server password handed out with the VPN invite (`mumble.sh password`; the file is owner-only in `~/.config/hart/`, never in the repo). It restarts with Docker; the Mac does not sleep. It listens on the house network too (the VPN forward reaches the Mac there), so the server password is what keeps it private. `mumble.sh setup` needs `brew install opus`.
+- **Desk bridge:** `mumble.sh bridge --input <cable> --output <cable>` (`desk_bridge.py`, its own venv from `mumble.sh setup`) joins the channel as *Desk radio*. Radio audio passes a voice gate to the channel; a dispatcher's audio plays out the cable after a 250 ms tone so the radio has keyed before the first word. One talker at a time, a 60 s transmit timer, half duplex (nothing is sent while it transmits), `mumble.sh mute` / `unmute`, and every transmission logged in `~/Library/Logs/hart-mumble-desk.log`. The stock Mumble client was the first idea, but Homebrew dropped its Mac build (Gatekeeper, 2026-09); the bridge is what plan F needs anyway. macOS system sounds must not go to the cable, since any sound on it transmits.
 - **Desk view:** the JMRI web panel at port 12080 works with no change. The downloadable profile is JMRI 5.16 with CATS 3.2 and the ADR-034 overlay, its MQTT connection on the Pi's VPN address, the CATS desk from `cats/`. It never stores tables ([PanelPro owns `tables.xml`](../../AGENTS.md)).
 - **Addresses:** VPN and LAN addresses stay out of this repo; instructions get them from the invite (home network project's invite contract).
 
@@ -38,7 +37,7 @@ remote dispatcher ── WireGuard ──► home VPN ──► Pi: JMRI web 120
 | # | Stage | Who | Estimate | Done when |
 |---|-------|-----|----------|-----------|
 | 1 | Cable on the Mac: it lists the APRS-K1 as a sound device, a call from a second radio records cleanly, a played phrase keys the radio | owner + agent | 1 h, once the hardware is in | the three checks pass |
-| 2 | Mumble server and desk client on the Mac; test from the owner's phone on the VPN (admin key), both directions, delay measured | agent | half a day | the phone hears a radio call and its push-to-talk is heard on a second radio, under 1 s each way |
+| 2 | Mumble server and desk bridge on the Mac. **Built 2026-12-04** and checked end to end through the BlackHole loopback in place of the cable: radio to dispatcher heard in full after about 0.4 s, dispatcher to radio after about 0.2 s with the lead-in, nothing echoed back, mute held. Left: a test from the owner's phone on the VPN, then the real cable at stage 1 | agent | done but the phone test | the phone hears a radio call and its push-to-talk is heard on a second radio, under 1 s each way |
 | 3 | Guest port for Mumble: the home network project forwards port 64738 (TCP and UDP) on the Pi's VPN address to the Mac, so guests reach Mumble at the same address as the Pi's four ports and issued guest keys need no change (network agent, 2026-12-03); the Mac has a fixed address reservation for it | network agent | 1 h | the `test guest` key reaches Mumble and still nothing else |
 | 4 | Remote profile: a script builds the JMRI profile zip with CATS from the repo; a check that it holds no tables Store and the MQTT host is a placeholder the instructions fill in | agent | 1 day | the zip runs on a clean Windows and Mac account over the VPN |
 | 5 | Dispatcher instructions: WireGuard, Mumble (server, password, push-to-talk), the web panel, the profile; written for the invite portal's `dispatcher` job | agent | half a day | the owner reads them back |
