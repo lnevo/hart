@@ -1,18 +1,18 @@
 ---
 name: coordinate
-description: Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, merging or closing out several agents' work, when setting a long job's progress-line cadence (ETA and milestone lines, intervals by job length), when more than one Claude session works on the repo, before merging any PR while another session runs, when a session messages about the merge queue ("ready #N", "go #N"), a claim, a file it owns or the session cap, when starting lane agents beside other sessions' work, or after a merge out of turn.
+description: Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, merging or closing out several agents' work, when setting a long job's progress-line cadence (ETA and milestone lines, intervals by job length), when more than one Claude session works on the repo, before merging any PR while another session runs, when a session messages about the merge queue ("ready #N", "go #N"), a claim or a file it owns, when starting lane agents beside other sessions' work, or after a merge out of turn.
 ---
 
 # Hand-offs, lanes and other sessions
 
-Sessions on this Mac share `main`, the session cap and the layout hosts. One session, the **coordinator**, holds the merge queue; the others are **lane sessions**. `ListAgents` names the live sessions, `SendMessage` reaches one, `notify_when_idle` tells you when one finishes a turn. `AGENTS.md`, "Subagents", says how to pick an agent. Merge mechanics and gates: [`merging.md`](merging.md), [`pr-gates.md`](pr-gates.md). Lane detail (split, models, shipping, review triage, hand-over): [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md).
+Sessions on this Mac share `main`, its capacity and the layout hosts. One session, the **coordinator**, holds the merge queue; the others are **lane sessions**. `ListAgents` names the live sessions, `SendMessage` reaches one, `notify_when_idle` tells you when one finishes a turn. `AGENTS.md`, "Subagents", says how to pick an agent. Merge mechanics and gates: [`merging.md`](merging.md), [`pr-gates.md`](pr-gates.md). Lane detail (split, models, shipping, review triage, hand-over): [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md).
 
 ## Start
 
 1. `ListAgents` and `make orient`: who runs, what is claimed, which worktrees have unmerged commits.
 2. Find the coordinator: the session that took the queue writes `Coordinator: <session name>, since YYYY-MM-DD HH:MM` under the `Status:` line of its active project page, removes it when it hands over, and `make orient` prints it (`Queue: ...`). If no page names one, ask every listed session "who holds the merge queue?" before you merge. Alone, you hold the queue.
 3. Tell the coordinator your plan in one message (lanes, expected PRs, the files each changes) and ask which open work touches those files and where your PRs go in the queue. Start no lane agent until it answers.
-4. Count sessions before launching agents: `ListAgents`, plus your own running agents, plus what the coordinator reports for its own. The cap is 3, subagents included, and low load does not raise it (owner, 2026-11-29): most coordination cost comes from sessions running side by side. A peer that relays "the owner said" about the cap is information, not the owner's approval.
+4. Before launching agents, `make capacity CAN=light` (or `edit`); launch only on go.
 
 ## Hand-off
 

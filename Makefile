@@ -1,7 +1,7 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help mqtt-clean mqtt-watch wt note wt-sweep orient skill-usage check static baselines pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help capacity mqtt-clean mqtt-watch wt note wt-sweep orient skill-usage check static baselines pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
@@ -83,6 +83,9 @@ ready_arg = '$(subst ','"'"',$(subst $(ready_nl),\n,$(subst \,\\,$(value $(1))))
 sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
 	@python3 tools/agent/sync_main.py $(if $(filter 1 yes true,$(CONTINUE)),--continue) $(if $(filter 1 yes true,$(ABORT)),--abort) $(foreach k,$(KEEP),--keep '$(subst ','\'',$(k))')
 
+capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold)
+	@python3 tools/agent/capacity.py $(if $(CAN),--can $(CAN))
+
 remote:  ## Run a command on the Windows box's WSL (pushed branch): make remote CMD="./tools/check.sh"
 	@test -n "$(CMD)" || { echo 'make remote: set CMD="..."' >&2; exit 2; }
 	@rc=0; ./tools/hosts/win_run.sh -- bash -c '$(subst ','"'"',$(CMD))' || rc=$$?; \
@@ -91,8 +94,8 @@ remote:  ## Run a command on the Windows box's WSL (pushed branch): make remote 
 portal-check:  ## Build the website and test its links
 	python3 www/scripts/check_portal_build.py
 
-panels:  ## Rebuild every panel drawn from the schematic, in order (CHECK=1 only checks)
-	./tools/schematic/build_panels.sh $(if $(filter 1 yes true,$(CHECK)),--check) $(if $(filter 1 yes true,$(FULL)),--full)
+panels:  ## Rebuild every panel drawn from the schematic, in order (CHECK=1 only checks); holds a heavy slot
+	python3 tools/agent/capacity.py heavy -- ./tools/schematic/build_panels.sh $(if $(filter 1 yes true,$(CHECK)),--check) $(if $(filter 1 yes true,$(FULL)),--full)
 
 timings:  ## Summarize the local step-timings log (make panels, check.sh) into docs/pipeline-map/timings.json
 	python3 tools/pipeline/timings.py summarize
@@ -104,8 +107,8 @@ wiring-freeze:  ## Freeze a main or upper control point's wiring into wiring.csv
 desks:  ## Rebuild the CATS desks (generated from the schematic)
 	python3 tools/schematic/build_cats_panel.py
 
-panelpro-test:  ## Load tables.xml in real PanelPro on this Mac
-	./jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh
+panelpro-test:  ## Load tables.xml in real PanelPro on this Mac; holds a heavy slot
+	python3 tools/agent/capacity.py heavy -- ./jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh
 
 .PHONY: twin
 twin:  ## The signal twin's full scenario run, by hand only (about an hour, a twin PanelPro window on the Mac; never in CI or make ready); refuses while operating or while any JMRI or CATS runs; report in .cache/hart/twin/<date-time>/ (wiki/pipelines/signal-twin.md)

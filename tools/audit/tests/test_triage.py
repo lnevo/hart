@@ -204,13 +204,16 @@ class Concurrency(unittest.TestCase):
             results = triage.run_all([finding("a"), finding("b")], verify, jobs=1, cap=cap)
         self.assertEqual(ran, [])
         self.assertEqual([r.verdict for r in results], [triage.NOT_VERIFIED] * 2)
-        self.assertEqual(results[0].reason, "waited 60 s at the session cap of 10 Claude processes")
+        self.assertEqual(results[0].reason, "waited 60 s at the capacity ceiling of 10 Claude processes")
         self.assertEqual(slept, [15] * 8)  # 4 polls each, then the deadline
 
-    def test_defaults_keep_the_session_cap_of_three(self) -> None:
-        # The starting session is left out of the count, so a cap of 2 others makes 3 sessions (AGENTS.md).
-        self.assertEqual(triage.DEFAULT_CAP, 2)
-        self.assertLessEqual(triage.DEFAULT_JOBS, triage.DEFAULT_CAP)
+    def test_a_start_waits_while_capacity_has_no_room(self) -> None:
+        rooms = iter([False, False, True])
+        slept: list[float] = []
+        cap = triage.SessionCap(10, count=lambda: 0, sleep=slept.append, poll=15, settle=0,
+                                room=lambda: next(rooms))
+        self.assertTrue(cap.wait("f1"))
+        self.assertEqual(slept, [15, 15])
 
     def test_the_count_leaves_out_this_run_and_its_ancestors(self) -> None:
         ps = "\n".join(("    1     0 /sbin/launchd", "  100     1 /usr/local/bin/claude", "  200   100 /bin/zsh",
