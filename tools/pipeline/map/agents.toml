@@ -108,6 +108,18 @@ links = [
 ]
 
 [[node]]
+id = ".claude/hooks/push_gate.py"
+label = "push_gate.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/push_gate.py"
+desc = "The push gate main_guard imports: a git push or gh pr create waits until tools/ci/docs_checks.sh passed on its commit; run as a script it runs those checks and records the pass in ~/.cache/hart/docs-checks-passed."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "imports" },
+  { to = "tools/ci/docs_checks.sh", label = "runs" },
+]
+
+[[node]]
 id = ".claude/hooks/check_after_edit.py"
 label = "check_after_edit.py"
 kind = "generator"
@@ -200,6 +212,17 @@ path = "tools/ops/orient_pages.py"
 desc = "orient.py's Markdown half: the Claimed line's form and reading a project page's Status and Claimed lines."
 links = [
   { to = "tools/ops/orient.py", label = "re-exported" },
+]
+
+[[node]]
+id = "tools/ops/orient_caps.py"
+label = "orient_caps.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/orient_caps.py"
+desc = "orient.py's caps line: the capped totals within 5% of their cap, from the near_caps() of check_agent_docs.py and check_process_budget.py."
+links = [
+  { to = "tools/ops/orient.py", label = "caps line" },
 ]
 
 [[node]]

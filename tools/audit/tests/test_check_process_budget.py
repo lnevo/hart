@@ -176,6 +176,19 @@ class OneInOneOutTest(unittest.TestCase):
         self.assertEqual(len(B.one_in_one_out(kinds(checks={"a", "b"}), kinds(checks={"a"}), "b", {"agents": 5})), 1)
 
 
+class HeadroomTest(unittest.TestCase):
+    """Within 5% of a cap is near, over it is not (that fails); a raised kind is near at its count."""
+
+    def test_totals_and_raised_kinds(self) -> None:
+        base = B.Baseline(START, {"description-words": 100, "process-lines": 1000}, {"agents": 3})
+        room = B.headroom({"description-words": 95, "process-lines": 949}, kinds(agents={"a", "b", "c"}), base, START)
+        self.assertEqual(room, [("descriptions 95/100", True), ("process lines 949/1000", False),
+                                ("agents 3 (raised 3)", True)])
+        room = B.headroom({"description-words": 101, "process-lines": 900}, kinds(agents={"a"}), base, D(2027, 3, 1))
+        self.assertEqual(room, [("descriptions 101/100", False), ("process lines 900/900", True),
+                                ("agents 1 (raised 3)", False)])
+
+
 class RepoTest(unittest.TestCase):
     """main() on a temp git repo with no origin/main: the base is HEAD~."""
 

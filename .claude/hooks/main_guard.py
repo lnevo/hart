@@ -25,6 +25,9 @@ and wrappers such as env, timeout or sudo. An ssh target the text does not show 
 variable) counts as a layout host. A line shell_parse.py cannot split that names a layout host is
 blocked. HART_GUARD_OPERATING=1 or 0 overrides the flag file, for tests.
 
+A `git push` or `gh pr create` in this repo waits until tools/ci/docs_checks.sh has passed on the commit it ships
+(push_gate.py, an owner ruling); the block message names the command that runs the checks and records the pass.
+
 In the main checkout of a repo that uses agent worktrees (it holds tools/agent/worktrees.py)
 it blocks any commit and any switch to a branch other than main: agents work in their own
 worktree under .claude/worktrees/, so no session switches the branch under another.
@@ -45,6 +48,7 @@ from dataclasses import dataclass
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:        # loaded by path from the Cursor hook, edit_guard.py and the tests
     sys.path.insert(0, HERE)
+import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
 from block_log import log_block  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
@@ -85,7 +89,7 @@ LAND = "make land PR=N"
 BLOCK_RULES = (("in the main checkout", "main checkout"), ("force-push", "force-push"),
                ("push of every branch", "push of every branch"), ("push to main", "push to main"),
                ("commit on main", "commit on main"), ("--auto while", "auto-merge beside the land queue"),
-               ("admin merge", "admin merge"), ("the private", "private name"))
+               ("admin merge", "admin merge"), ("the private", "private name"), ("docs_checks", "push gate"))
 
 
 @dataclass(frozen=True)
@@ -447,6 +451,18 @@ def git_problem(part: str, cwd: str, project: str, branched: bool) -> str | None
     return None
 
 
+def gate_problem(part: str, cwd: str, project: str) -> str | None:
+    """push_gate's message for a `git push` or `gh pr create` in this project whose commit has no docs-checks pass."""
+    call = git_call(part)
+    if call and call[1] == "push":
+        target, revs = (os.path.join(cwd, call[0]) if call[0] else cwd), push_gate.pushed_revs(call[2])
+    elif push_gate.creates_pr(part):
+        target, revs = cwd, ["HEAD"]
+    else:
+        return None
+    return push_gate.problem(target, revs) if revs and in_project(target, project) else None
+
+
 def repo_problem(command: str, cwd: str, project: str) -> str | None:
     """The message for the first part of `command` that breaks a repo rule (git, private name, admin merge)."""
     branched = False  # an earlier step in this command left main
@@ -469,6 +485,9 @@ def repo_problem(command: str, cwd: str, project: str) -> str | None:
             return f"Blocked: {found}. The repo is public; see AGENTS.md. Reword it."
         if MERGE.search(part) and re.search(r"(^|\s)--admin\b", part):
             return "Blocked: an admin merge skips the required check. That override is the owner's."
+        found = gate_problem(part, cwd, project)
+        if found:
+            return found
     return None
 
 

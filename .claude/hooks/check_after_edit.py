@@ -19,6 +19,11 @@ Every edited .py file of the checkout also gets pyflakes (ruff's F rules, ruff.t
 tools/audit/check_ruff.py, check.sh's ruff job, on that one file. Findings block like a failed
 check; when ruff cannot run (not installed, another version than requirements.txt pins) the
 hook says so on one line and does not block.
+
+An edit to an AGENTS.md (any folder's), a named agent (.claude/agents/*.md) or a SKILL.md (the root's or a folder's
+.claude/skills/) runs the two cap checks, check_agent_docs.py and check_process_budget.py (about 1 s; an
+owner ruling in docs/pipeline-map/checks-and-remote.md), and shows their `headroom:` lines joined on one line, with any WARN line. A failure blocks like a
+failed check.
 """
 import importlib.util
 import json
@@ -35,6 +40,8 @@ WATCHED = re.compile(
     r"|jmri/layouts/hart/output/signal_head_plan\.csv"
     r"|jmri/scripts/(signal_coordinator|sml_[a-z_]+)\.py)$"  # the script and the sibling modules it loads
 )
+CAPPED = re.compile(r"(^|/)(AGENTS\.md|\.claude/agents/[^/]+\.md|\.claude/skills/.+/SKILL\.md)$")
+CAP_CHECKS = ("tools/audit/check_agent_docs.py", "tools/audit/check_process_budget.py")
 MANIFEST_PY = "tools/pipeline/manifest.py"
 HOME = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the checkout holding this hook
 # A unit-test job of tools/check.sh, so not a manifest step (ADR-037 point 4); test_guards checks check.sh has it.
@@ -200,6 +207,43 @@ def ruff_problem(root, path):
     return f"--- ruff FAILED ({count} pyflakes finding(s); ruff.toml says what is ignored)\n{out}" if count else ""
 
 
+def cap_checks(root):
+    """(failure texts, the shown lines) after an edit to a capped doc: each CAP_CHECKS script root holds, run in root.
+    The shown lines are the WARN lines, then the scripts' `headroom:` lines joined on one line. A script past
+    BUDGET is said on a line of its own, never a failure."""
+    failed, warns, room = [], [], []
+    for script in CAP_CHECKS:
+        if not os.path.isfile(os.path.join(root, script)):
+            continue
+        try:
+            done = subprocess.run(["python3", script], cwd=root, capture_output=True, text=True, timeout=BUDGET)
+            ok, out = done.returncode == 0, done.stdout + done.stderr
+        except subprocess.TimeoutExpired:
+            warns.append(OVER_BUDGET.format(name=script, budget=BUDGET))
+            continue
+        except OSError as err:
+            ok, out = False, str(err)
+        warns += [line for line in out.splitlines() if line.startswith("WARN ")]
+        room += [line.removeprefix("headroom: ") for line in out.splitlines() if line.startswith("headroom: ")]
+        if not ok:
+            failed.append(f"--- {script} FAILED\n{out.strip()[-2000:]}")
+    return failed, warns + ([f"check_after_edit: {'; '.join(room)}"] if room else [])
+
+
+def report_caps(root, path):
+    """Run cap_checks after an edit to `path`: exit 2 with the output on stderr on a failure, else 0 with the lines
+    on stderr and in Claude's context."""
+    failed, shown = cap_checks(root)
+    if failed:
+        print(f"Cap checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed + shown),
+              file=sys.stderr)
+        return 2
+    if shown:
+        print("\n".join(shown), file=sys.stderr)
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "\n".join(shown)}}))
+    return 0
+
+
 def toplevel(directory):
     try:
         done = subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"],
@@ -213,11 +257,14 @@ def main():
     data = json.load(sys.stdin)
     path = data.get("tool_input", {}).get("file_path", "")
     watched = WATCHED.search(path.replace(os.sep, "/"))
-    if not (watched or path.endswith(".py")):
+    capped = CAPPED.search(path.replace(os.sep, "/"))
+    if not (watched or capped or path.endswith(".py")):
         return 0
     # Check the checkout that holds the edited file: agents often edit in a worktree,
     # and CLAUDE_PROJECT_DIR would test the main checkout instead.
     root = toplevel(os.path.dirname(os.path.abspath(path))) or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    if capped:
+        return report_caps(root, path)
     failed = []
     if path.endswith(".py"):
         problem = ruff_problem(root, path)

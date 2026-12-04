@@ -299,5 +299,56 @@ class AfterEditRuffTests(unittest.TestCase):
         self.assertIn("F401", err)
 
 
+class AfterEditCapTests(unittest.TestCase):
+    """check_after_edit.py runs the two cap checks after an edit to an AGENTS.md, a named agent or a SKILL.md.
+
+    A scratch checkout holds stand-ins for the two scripts that print a WARN and a headroom line and exit with the
+    code in a marker file, so the hook really starts them."""
+
+    STAND_IN = ("import pathlib, sys\nprint('WARN {name} 99/100: near')\nprint('headroom: {name} 99/100')\n"
+                "sys.exit(int(pathlib.Path('exit-{name}').read_text()) if pathlib.Path('exit-{name}').exists() else 0)\n")
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(os.path.realpath(tmp.name))
+        self.after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_cap_test")
+        self.after.toplevel = lambda directory: str(self.root)
+        for script, name in zip(self.after.CAP_CHECKS, ("docs", "budget")):
+            (self.root / script).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / script).write_text(self.STAND_IN.format(name=name), encoding="utf-8")
+
+    def hook(self, rel: str) -> tuple[int, str, str]:
+        saved, out, err = sys.stdin, io.StringIO(), io.StringIO()
+        sys.stdin = io.StringIO(json.dumps({"tool_input": {"file_path": str(self.root / rel)}}))
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                return self.after.main(), out.getvalue(), err.getvalue()
+        finally:
+            sys.stdin = saved
+
+    def test_capped_docs_show_the_headroom_on_one_line(self) -> None:
+        for rel in ("AGENTS.md", "tools/AGENTS.md", ".claude/agents/advisor.md", ".claude/skills/deploy/SKILL.md",
+                    "tools/wiring/.claude/skills/lcos-signals/SKILL.md"):
+            code, out, err = self.hook(rel)
+            self.assertEqual(code, 0, err)
+            self.assertIn("check_after_edit: docs 99/100; budget 99/100", err)
+            self.assertIn("WARN docs 99/100: near", err)
+            self.assertIn("check_after_edit: docs 99/100; budget 99/100",
+                          json.loads(out)["hookSpecificOutput"]["additionalContext"])
+
+    def test_a_failed_cap_check_blocks_with_its_output(self) -> None:
+        (self.root / "exit-budget").write_text("1")
+        code, _, err = self.hook("AGENTS.md")
+        self.assertEqual(code, 2)
+        self.assertIn(f"--- {self.after.CAP_CHECKS[1]} FAILED", err)
+        self.assertNotIn(f"{self.after.CAP_CHECKS[0]} FAILED", err)
+
+    def test_other_markdown_runs_nothing(self) -> None:
+        (self.root / "exit-docs").write_text("1")
+        for rel in ("README.md", ".claude/skills/deploy/reference.md", "docs/AGENTS.md.bak", "wiki/home.md"):
+            self.assertEqual(self.hook(rel), (0, "", ""), rel)
+
+
 if __name__ == "__main__":
     unittest.main()
