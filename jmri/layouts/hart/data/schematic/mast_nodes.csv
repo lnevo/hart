@@ -6,28 +6,28 @@ level,id,node,supply,notes
 2,mast:117:C:west,43,,C33 is full at 5 boards; Switch 117's mast moves whole (ruling 19)
 2,mast:119A:B:east,33,12V,"moved from C23, 12V board (owner, 2026-12-03)"
 2,mast:119B:A:east,33,,
-2,mast:123:B:west,52,,"C42 is full at 5 boards; CP 123 (Switches 123, 125) moves whole (ruling 19)"
-2,mast:123:C:west,52,,"C42 is full at 5 boards; CP 123 (Switches 123, 125) moves whole (ruling 19)"
-2,mast:125A:B:east,52,,"C42 is full at 5 boards; CP 123 (Switches 123, 125) moves whole (ruling 19)"
-2,mast:125B:A:east,52,,"C42 is full at 5 boards; CP 123 (Switches 123, 125) moves whole (ruling 19)"
+2,mast:123:B:west,32,,"C42 is full at 5 boards; CP 123 (Switches 123, 125) moves whole (ruling 19)"
+2,mast:123:C:west,32,,"C42 is full at 5 boards; CP 123 (Switches 123, 125) moves whole (ruling 19)"
+2,mast:125A:B:east,32,,"C42 is full at 5 boards; CP 123 (Switches 123, 125) moves whole (ruling 19)"
+2,mast:125B:A:east,32,,"C42 is full at 5 boards; CP 123 (Switches 123, 125) moves whole (ruling 19)"
 2,mast:127A:A:west,42,,
 2,mast:127B:B:west,42,,
 2,mast:131A:A:east,42,,
 2,mast:131B:B:east,42,12V,"moved from C52, 12V board (owner, 2026-12-03)"
 2,mast:block:107B-107C#2:west,33,,
 2,mast:block:107B-107C#1:east,43,,C33 has no pins left; CP 107's zone (ruling 19)
-3,mast:201:C:east,14,,C23 is full at 5 boards; Switch 201's mast moves whole (ruling 19)
+3,mast:201:C:east,53,,C23 is full at 5 boards; Switch 201's mast moves whole (ruling 19)
 3,mast:203:B:east,23,,
 3,mast:203:C:east,23,,
-3,mast:211B:B:west,54,,C24 is full at 5 boards; Switch 211's masts move whole (ruling 19)
-3,mast:211A:A:west,54,,C24 is full at 5 boards; Switch 211's masts move whole (ruling 19)
-3,mast:211A:B:east,54,,C24 is full at 5 boards; Switch 211's masts move whole (ruling 19)
-3,mast:211B:A:east,54,,C24 is full at 5 boards; Switch 211's masts move whole (ruling 19)
+3,mast:211B:B:west,14,,C24 is full at 5 boards; Switch 211's masts move whole (ruling 19)
+3,mast:211A:A:west,14,,C24 is full at 5 boards; Switch 211's masts move whole (ruling 19)
+3,mast:211A:B:east,14,,C24 is full at 5 boards; Switch 211's masts move whole (ruling 19)
+3,mast:211B:A:east,14,,C24 is full at 5 boards; Switch 211's masts move whole (ruling 19)
 3,mast:217B:B:west,24,,
 3,mast:217A:A:west,24,,
 3,mast:217A:B:east,24,,
 3,mast:217B:A:east,24,,
-3,mast:219:C:east,14,,C23 is full at 5 boards; Switch 219's mast moves whole (ruling 19)
+3,mast:219:C:east,53,,C23 is full at 5 boards; Switch 219's mast moves whole (ruling 19)
 3,mast:221B:B:west,23,,
 3,mast:221A:B:west,23,,
 3,mast:221B:A:east,23,,
@@ -38,8 +38,8 @@ level,id,node,supply,notes
 3,mast:225:B:east,21,,
 3,mast:227:B:east,21,,
 3,mast:227:C:east,21,,
-3,mast:229:B:west,41,,C21 is full at 5 boards; Switch 229's masts move whole (ruling 19)
-3,mast:229:C:west,41,,C21 is full at 5 boards; Switch 229's masts move whole (ruling 19)
+3,mast:229:B:west,31,,C21 is full at 5 boards; Switch 229's masts move whole (ruling 19)
+3,mast:229:C:west,31,,C21 is full at 5 boards; Switch 229's masts move whole (ruling 19)
 3,mast:241:C:west,21,,
 3,mast:block:227C-241B#2:east,21,,
 3,mast:block:227C-241B#1:west,21,,

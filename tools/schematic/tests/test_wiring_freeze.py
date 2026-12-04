@@ -149,7 +149,7 @@ class TheNodes(unittest.TestCase):
 
     def homes(self, masts):
         nodes = bdm.Nodes([railroad.LcosNode(2, 2, "North", 42), railroad.LcosNode(3, 2, "North", 52),
-                           railroad.LcosNode(4, 3, "North", 22)])
+                           railroad.LcosNode(4, 3, "North", 22), railroad.LcosNode(5, 3, "West", 23)])
         nodes.use_masts(masts)
         rows = [dict(layer="turnout", role="turnout", user_name=f"Switch {s}", node=42, id=f"switch:{s}", switch="",
                      cp="") for s in ("9", "11")]
@@ -165,10 +165,19 @@ class TheNodes(unittest.TestCase):
                     "mast:block:9B-11C#1:east": MastNode(2, 52, False, "full")})
 
     def test_a_mast_on_another_zone_s_node_stops(self):
-        with self.assertRaisesRegex(bdm.MapError, "mast:11:C:west on node 22 is off its home's zone"):
-            self.homes({"mast:11:C:west": MastNode(3, 22, False, "full")})
-        with self.assertRaisesRegex(bdm.MapError, "mast:block:9B-11C#1:east on node 22 is off its home's zone"):
-            self.homes({"mast:block:9B-11C#1:east": MastNode(3, 22, False, "full")})
+        with self.assertRaisesRegex(bdm.MapError, "mast:11:C:west on node 23 is off its home's zone"):
+            self.homes({"mast:11:C:west": MastNode(3, 23, False, "full")})
+        with self.assertRaisesRegex(bdm.MapError, "mast:block:9B-11C#1:east on node 23 is off its home's zone"):
+            self.homes({"mast:block:9B-11C#1:east": MastNode(3, 23, False, "full")})
+
+    def test_a_zone_is_an_area_on_any_level(self):
+        """Ruling 19 as amended 2026-12-04: the upper North node is in a main North mast's zone, after the main ones."""
+        self.homes({"mast:11:C:west": MastNode(3, 22, False, "full")})
+        nodes = bdm.Nodes([railroad.LcosNode(2, 3, "North", 22), railroad.LcosNode(3, 2, "North", 42),
+                           railroad.LcosNode(4, 2, "North", 32), railroad.LcosNode(5, 2, "West", 33)])
+        self.assertEqual(nodes.zone(2, "North"), [42, 32, 22])
+        self.assertEqual(nodes.zone(3, "North"), [22, 42, 32])
+        self.assertEqual(nodes.zone(3, "West"), [33])
 
     def test_one_switch_s_masts_on_two_nodes_stop(self):
         with self.assertRaisesRegex(bdm.MapError, "Switch 9's masts are on nodes 42, 52"):

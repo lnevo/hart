@@ -262,7 +262,7 @@ class Output(unittest.TestCase):
     def test_the_balloon_loop_is_two_blocks_and_loop_1_keeps_its_detector(self):
         """Two masts facing one loop block into one OS block would be one mast to JMRI (LayoutBlockManager.
         getFacingBean returns one per block pair), so the loop is two blocks, parted halfway.
-        Loop 1 keeps the loop's detector (node 33 block 6); Loop 2's is the owner's pin, node 14 block 1."""
+        Loop 1 keeps the loop's detector (node 33 block 6); Loop 2's is the owner's pin, node 53 block 1."""
         have = {(x["layer"], x["user_name"]): x for x in rows()}
         self.assertNotIn(("block", "Track 107 Loop"), have)
         for half, leg in ((1, "B"), (2, "C")):
@@ -271,7 +271,7 @@ class Output(unittest.TestCase):
             self.assertTrue(block["notes"].startswith(f"388.1 cm, half of the balloon loop from leg {leg}"))
         self.assertEqual(have[("occupancy", "BS 107 Loop 1")]["system_name"], "M2S3305")
         loop2 = have[("occupancy", "BS 107 Loop 2")]
-        self.assertEqual((loop2["system_name"], loop2["node"], loop2["detector"]), ("M2S1400", "14", "planned"))
+        self.assertEqual((loop2["system_name"], loop2["node"], loop2["detector"]), ("M2S5300", "53", "planned"))
         self.assertEqual(loop2["jmri_name"], "IS:HART:C3:B:107_Loop_2")
 
     def test_a_double_crossover_is_a_block_per_corner(self):
@@ -282,7 +282,7 @@ class Output(unittest.TestCase):
         have = {(x["layer"], x["user_name"]): x for x in rows()}
         self.assertNotIn(("block", "OS Switch 225"), have)
         self.assertEqual(have[("occupancy", "BS Switch 225a")]["system_name"], "M2S2100")
-        for c, packed in zip("bcd", ("M2S4104", "M2S4105", "M2S4106")):
+        for c, packed in zip("bcd", ("M2S3104", "M2S3105", "M2S3106")):
             corner = have[("occupancy", f"BS Switch 225{c}")]
             self.assertEqual((corner["system_name"], corner["detector"]), (packed, "planned"))
             self.assertEqual(corner["jmri_name"], f"IS:HART:C3:B:OS225{c}")
@@ -558,12 +558,17 @@ class NoBoardRoomOnly(unittest.TestCase):
         self.assertEqual(place((2,)), [((2, 7), (2, 8))])          # red and yellow: board 2's last two pins
         self.assertEqual(place((1,)), [((1, 8),)])
 
-    def test_a_head_takes_a_new_board_of_its_zone_never_the_other_level_s_node(self):
-        nodes = BD.Nodes([R.LcosNode(0, 2, "North", 42), R.LcosNode(0, 3, "North", 22)])
+    def test_a_head_takes_a_board_in_use_in_its_zone_on_either_level_before_a_new_one(self):
+        # ruling 19 as amended 2026-12-04: a zone is an area on any level, the head's own level first
+        nodes = BD.Nodes([R.LcosNode(0, 2, "North", 42), R.LcosNode(0, 3, "North", 22), R.LcosNode(0, 2, "West", 33)])
         nodes.used[22]["block"] = 1                             # node 22's first 5V board is in use (calibration)
         nodes.used[42]["block"] = 1
+        nodes.used[33]["block"] = 1
         nodes.boards[42][1].update(range(1, 8))                 # node 42's is full
-        self.assertEqual(nodes.zone(2, "North"), [42])
+        self.assertEqual(nodes.zone(2, "North"), [42, 22])
+        node, (head,) = nodes.place_mast(2, "North", (3,), prefer=[42])
+        self.assertEqual((node, head.ports), (22, ((1, 1), (1, 2), (1, 3))))
+        nodes.boards[22][1].update(range(1, 9))                 # node 22's is full too: a new board on 42, never West
         node, (head,) = nodes.place_mast(2, "North", (3,), prefer=[42])
         self.assertEqual((node, head.ports), (42, ((2, 1), (2, 2), (2, 3))))
 

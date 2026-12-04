@@ -569,10 +569,34 @@ class Invariants(Copy):
         self.edit("lcos_nodes", "1,Peninsula,4,", "2,Peninsula,4,")   # a staging node given to the main level
         self.edit("lcos_nodes", "1,North,12,", "1,North,62,")        # and one that staging uses, left out
         got = self.problems("lcos-nodes")
-        self.assertIn("no node in lcos_nodes.csv for level 2 Attic (switches 101)", got)
+        self.assertIn("no main or upper node in lcos_nodes.csv for Attic (switches 101)", got)
         self.assertTrue(any("node 4 is level 2, but it is staging's (turnout Switch 1 (M2T408))" in p for p in got),
                         got)
         self.assertTrue(any(p.startswith("staging node 12 (") and "is not in lcos_nodes.csv" in p for p in got), got)
+
+    def test_a_node_is_a_radio_route(self) -> None:
+        """An address is an octal route from the master: digits 1 to 5, at most 4 of them, its parent listed."""
+        self.edit("lcos_nodes", "2,North,32,", "2,North,36,")       # 6 is no child number
+        self.edit("lcos_nodes", "2,West,43,", "2,West,12345,")     # 5 hops
+        self.append("lcos_nodes", "3,West,152,orphan")              # its parent 52 is not listed
+        got = self.problems("lcos-nodes")
+        self.assertTrue(any("node 36 is not an LCOS route" in p for p in got), got)
+        self.assertTrue(any("node 12345 is not an LCOS route" in p for p in got), got)
+        self.assertTrue(any("node 152 hangs from node 52, which is not listed" in p for p in got), got)
+        self.assertEqual(R.lcos_parent(43), 3)
+        self.assertEqual(R.lcos_parent(3), 0)
+        self.assertEqual(R.lcos_parent(153), 53)
+
+    def test_a_child_away_from_its_parents_area_is_a_warning(self) -> None:
+        """A child in another area than its parent's is a warning for review, never a lcos-nodes problem."""
+        nodes = R.Railroad(self.src, upto="inputs").lcos_nodes
+        self.assertEqual(R.lcos_area_warnings(nodes), [])
+        self.edit("lcos_nodes", "3,North,22,", "3,West,22,")
+        nodes = R.Railroad(self.src, upto="inputs").lcos_nodes
+        got = R.lcos_area_warnings(nodes)
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("node 22 is in West, its parent 02 in North", got[0])
+        self.assertEqual(self.problems("lcos-nodes"), [])
 
     def test_the_committed_nodes_hold(self) -> None:
         """lcos_nodes.csv lists every level's nodes: staging's as built, main and upper's to hand out."""

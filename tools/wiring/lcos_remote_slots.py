@@ -240,7 +240,9 @@ class Zone:
 
 
 def zones(nodes: Iterable[railroad_facts.LcosNode]) -> dict[str, tuple[Zone, bool]]:
-    return {f"C{n.node}": (Zone({1: "staging", 2: "main"}.get(n.level, "upper"), n.area),
+    """Each node's zone: its area, main and upper together (ruling 19 as amended 2026-12-04); staging's are a pool of
+    their own, as built."""
+    return {f"C{n.node}": (Zone("staging" if n.level == 1 else "main and upper", n.area),
                            not NOT_SIGNAL_NODE.match(n.source)) for n in nodes}
 
 

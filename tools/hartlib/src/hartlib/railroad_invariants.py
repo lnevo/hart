@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING
 
 from . import level_devices
 from .railroad_facts import (LEVEL_NUMBERS, STAGING_LEVEL, DeviceRow, StagingDevice, UNIQUE_HARDWARE,
-                             check_virtual_names, device_list, master_at, natural, switch_groups, switch_number)
+                             check_virtual_names, device_list, lcos_route_problems, master_at, natural, switch_groups,
+                             switch_number)
 
 if TYPE_CHECKING:
     from .railroad import Railroad
@@ -203,13 +204,14 @@ def _packed_addresses(r: StagingDevice) -> list[str]:
 
 @invariant("lcos-nodes", "inputs")
 def _lcos_nodes(rr: Railroad) -> list[str]:
-    """Every level and area a main or upper switch is in has an LCOS node to put it on; every staging node (the node
+    """Every area a main or upper switch is in has a main or upper LCOS node to put it on; every staging node (the node
     of a staging turnout's, sensor's, head's or mast head's packed address in its system_name, the device master) is a
-    staging row of the node file and is the row's own node column; and no main or upper row is a staging node."""
-    pool = {(n.level, n.area) for n in rr.lcos_nodes}
-    bad = [f"no node in {rr.sources.lcos_nodes.name} for level {lv} {area} (switches "
-           f"{', '.join(sorted((s for s, sw in rr.main_upper_switches.items() if (sw.level, sw.area) == (lv, area)), key=natural))})"
-           for lv, area in sorted({(sw.level, sw.area) for sw in rr.main_upper_switches.values()} - pool)]
+    staging row of the node file and is the row's own node column; no main or upper row is a staging node; and every
+    node is a valid radio route whose parent is listed (railroad_facts.lcos_route_problems)."""
+    pool = {n.area for n in rr.lcos_nodes if n.level != STAGING_LEVEL}     # a zone is an area, on any level (ruling 19)
+    bad = [f"no main or upper node in {rr.sources.lcos_nodes.name} for {area} (switches "
+           f"{', '.join(sorted((s for s, sw in rr.main_upper_switches.items() if sw.area == area), key=natural))})"
+           for area in sorted({sw.area for sw in rr.main_upper_switches.values()} - pool)]
     staging_nodes: dict[int, str] = {}
     wired: set[int] = set()            # LCOS turnouts and sensors; an IH number may be a panel lamp's (IH9990), on no node
     for r in rr.staging_devices.rows:
@@ -223,6 +225,7 @@ def _lcos_nodes(rr: Railroad) -> list[str]:
             if r.node and r.node != str(node):
                 bad.append(f"{_obj_at(rr.sources.devices, r)}: {r.layer} {r.user_name} is on node {r.node}, but its address "
                            f"{address} is node {node}'s")
+    bad += lcos_route_problems(rr.lcos_nodes, rr.sources.lcos_nodes.name)
     level_of = {n.node: n for n in rr.lcos_nodes}
     for node, what in sorted(staging_nodes.items()):
         n = level_of.get(node)
@@ -346,15 +349,15 @@ def _device_map(rr: Railroad) -> list[str]:
     # a helix block runs from staging up to main or upper: its detector may be on either main or upper level's node
     # (both helix tracks on helix node 41)
     helix = {b for h in rr.helix_tracks.values() for b in (h.block, level_devices.occupancy_user(h.block))}
-    # a main or upper mast, head or detector may be on the other level's node of its zone (the owner's zone rule in
-    # docs/wiring/README.md: "a head may go on any node of its zone"); its zone is its control point's area
+    # a main or upper device may be on the other level's node of its zone: a zone is an area, on any level (ruling 19
+    # as amended 2026-12-04, wiki/projects/lcos-standard-build.md); its zone is its control point's area
     zone = {sw.cp: sw.area for sw in mu.values() if sw.cp}
 
     def elsewhere(r: DeviceRow) -> bool:
         node = nodes[int(r.node)]
         if node.level == r.level or r.user_name in helix:
             return False
-        return not (r.layer in ("mast", "head", "occupancy") and zone.get(r.cp) == node.area)
+        return zone.get(r.cp) != node.area
 
     for r in dm.rows:
         if r.node and (not r.node.isdigit() or int(r.node) not in nodes or elsewhere(r)):

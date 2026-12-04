@@ -401,17 +401,17 @@ class AdvisorNodeCasesTest(unittest.TestCase):
     def test_c23_holds_204rb_with_no_cap(self):
         self.assertEqual(self.case("C23"), (6, [], [], [], []))
 
-    def test_c52_holds_cp_123_with_no_cap(self):
-        self.assertEqual(self.case("C52"), (8, [], [], [], []))
+    def test_c32_holds_cp_123_with_no_cap(self):
+        self.assertEqual(self.case("C32"), (8, [], [], [], []))
 
     def test_the_moved_masts_sit_on_their_ruled_nodes(self):
         heads = {h.id: h for h in self.std.heads}
-        self.assertEqual((heads["Mast 202R T"].node, heads["Mast 204RB T"].node), ("C14", "C23"))
+        self.assertEqual((heads["Mast 202R T"].node, heads["Mast 204RB T"].node), ("C53", "C23"))
         self.assertEqual(heads["Mast 120RA T"].node, "C33")
         self.assertEqual({heads[h].node for h in ("Mast 112L T", "Mast 118L T", "Mast A84 S")}, {"C43"})
-        self.assertEqual({heads[h].node for h in ("Mast 124LA T", "Mast 126RA T")}, {"C52"})
+        self.assertEqual({heads[h].node for h in ("Mast 124LA T", "Mast 126RA T")}, {"C32"})
         self.assertEqual(heads["Mast 128LA T"].node, "C42")
-        self.assertEqual(self.case("C14"), (8, [], [], [], []))
+        self.assertEqual(self.case("C53"), (8, [], [], [], []))
 
     def test_c22_and_c42_cap_no_head(self):
         self.assertEqual(self.case("C22")[2:], ([], [], []))
@@ -449,7 +449,7 @@ class AdvisorNodeCasesTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(SLOTS.main(["--level", "1"]), 0)
         self.assertTrue(SLOTS.failed(self.nodes))
-        self.assertTrue(self.nodes["C52"].errors)
+        self.assertTrue(self.nodes["C32"].errors)
         self.assertEqual(self.nodes["C13"].errors, [])
 
 

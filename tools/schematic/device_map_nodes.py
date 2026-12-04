@@ -66,14 +66,16 @@ class NoBoardRoom(MapError):
 
 
 class Nodes:
-    """Hands out LCOS UIDs per node, in each level and area's node order. Staging's rows of lcos_nodes.csv are the
-    nodes as built, never handed out or pinned here."""
+    """Hands out LCOS UIDs per node, in each area's node order, a device's own level's nodes first. Staging's rows of
+    lcos_nodes.csv are the nodes as built, never handed out or pinned here."""
 
     def __init__(self, rows: Iterable[railroad.LcosNode]) -> None:
         self.pool: defaultdict[tuple[int, str], list[int]] = defaultdict(list)    # (level, area) -> its nodes
+        self.area: dict[int, str] = {}                                           # node -> its area, its zone
         for r in rows:
             if r.level != STAGING_LEVEL:
                 self.pool[(r.level, r.area)].append(r.node)
+                self.area[r.node] = r.area
         # node -> {what: how many are given out or pinned}
         self.used: defaultdict[int, defaultdict[Input, int]] = defaultdict(lambda: defaultdict(int))
         # (node, what) -> the indices given out or pinned
@@ -161,10 +163,10 @@ class Nodes:
                            "none out")
 
     def pick(self, level: int, area: str, what: Input, n: int = 1, prefer: Sequence[int] = ()) -> int:
-        """The first node with room for `n` of `what`: those of `prefer`, then the level and area's in their order.
+        """The first node with room for `n` of `what`: those of `prefer`, then the zone's (zone()) in their order.
         MapError when none has room, or on staging's level."""
         self.staging(level)
-        for node in list(prefer) + self.pool[(level, area)]:
+        for node in list(prefer) + self.zone(level, area):
             if self.room(node, what, n):
                 return node
         raise MapError(f"level {level} {area}: no LCOS node left with room for {n} {what}(s); "
@@ -259,9 +261,11 @@ class Nodes:
         return None
 
     def zone(self, level: int, area: str) -> list[int]:
-        """The nodes a head of `level` and `area` may go on: the level's nodes of the area, its zone (ruling 19)."""
+        """The nodes a device of `level` and `area` may go on: its zone, every main and upper node of the area (ruling
+        19 as amended 2026-12-04: a zone is an area, on any level), the level's own nodes first, each in file order."""
         self.staging(level)
-        return list(self.pool[(level, area)])
+        others = [n for (lv, a), ns in sorted(self.pool.items()) if a == area and lv != level for n in ns]
+        return list(self.pool[(level, area)]) + others
 
     def use_masts(self, masts: Mapping[str, MastNode]) -> None:
         known = {n for nodes in self.pool.values() for n in nodes}
@@ -271,7 +275,7 @@ class Nodes:
         self.masts = dict(masts)
 
     def check_homes(self, rows: Iterable[Mapping[str, object]], cp_of: Mapping[str, str]) -> None:
-        zone = {n: key for key, ns in self.pool.items() for n in ns}
+        zone = self.area
         turnout = {str(r["user_name"]): int(str(r["node"])) for r in rows
                    if r["layer"] == "turnout" and r["role"] == "turnout" and r["node"]}
         cp_nodes: defaultdict[str, set[int]] = defaultdict(set)

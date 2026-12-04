@@ -54,7 +54,7 @@ class Readers(TempFiles):
             bdm.helix_pins(p, {"131B": "block:37B-helix"})
 
     def test_helix_pins_of_the_committed_file(self):
-        self.assertEqual(bdm.helix_pins(), {"block:39B-helix": (41, 1), "block:37B-helix": (41, 0)})
+        self.assertEqual(bdm.helix_pins(), {"block:39B-helix": (31, 1), "block:37B-helix": (31, 0)})
 
     def test_a_bad_wiring_file_is_a_map_error(self):
         p = self.file("wiring.csv", WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,41,9,,,planned,\n")

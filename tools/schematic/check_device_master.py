@@ -473,7 +473,7 @@ def main(argv=None) -> int:
     bad += [f"preferences: {m}" for m in layer_files.unnamed_preferences(pd.DATA)]
     for b in bad:
         print(f"device master: {b}", file=sys.stderr)
-    for w in device_map_slots.report():
+    for w in device_map_slots.report() + railroad.lcos_area_warnings(railroad.Railroad(upto="inputs").lcos_nodes):
         print(f"WARNING: {w}")
     if not bad:
         print("ok: " + ", ".join(p.name for p in (DEVICE_MAP, STATIONS, sdm.MASTS)) + " hold their rules"
