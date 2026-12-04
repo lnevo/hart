@@ -123,7 +123,7 @@ class Portal(unittest.TestCase):
     def invite(self, **over: object) -> dict:
         now = datetime.now(timezone.utc)
         inv = {"v": 1, "invite_id": "inv_" + base64.urlsafe_b64encode(os.urandom(18)).decode().rstrip("="),
-               "name": "Bob Smith", "email": "bob@example.com", "job": "dispatcher",
+               "name": "Bob Smith", "email": "bob@example.com", "job": "remote-dispatcher",
                "session_date": (now + timedelta(days=7)).strftime("%Y-%m-%d"),
                "invite_expires": iso(now + timedelta(hours=48)), "created": iso(now)}
         inv.update(over)
@@ -219,6 +219,7 @@ class Portal(unittest.TestCase):
         self.assertEqual(self.call("GET", "/remote/api/admin/invites", headers=headers)[0], 403)
         self.assertEqual(self.make(self.invite(invite_expires=iso(datetime.now(timezone.utc) + timedelta(hours=72))))[0], 400)
         self.assertEqual(self.make(self.invite(name="<script>"))[0], 400)
+        self.assertEqual(self.make(self.invite(job="dispatcher"))[0], 400)
 
     def test_agent_endpoints_need_the_token(self) -> None:
         self.assertEqual(self.agent("GET", "/requests?status=pending", token="wrong")[0], 401)

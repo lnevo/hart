@@ -132,6 +132,11 @@
     if (status === 404) return problem("No invite matches this link.");
     if (!body.ok) return problem("The portal could not read the invite: " + body.error + ".");
     invite = body;
+    const jobs = await fetch("/remote/jobs.json", { cache: "no-store" }).then((r) => r.json()).catch(() => []);
+    const job = jobs.find((j) => j.id === invite.job);
+    if (!job) return problem("This invite is for a job this page does not know (" + invite.job + ").");
+    invite.job_label = job.label;
+    document.querySelectorAll("[data-job]").forEach((el) => { el.hidden = el.dataset.job !== job.id; });
     fill(invite);
     document.getElementById("title").textContent = "Invite for " + invite.name;
     const saved = localStorage.getItem(store);

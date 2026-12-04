@@ -17,6 +17,7 @@ A dispatcher who is not in the house runs a session: they hear the crews on the 
 | 5 | A remote dispatcher's JMRI has the same access as a local JMRI host: JMRI owns Signal Mast Logic, CATS holds and releases signals for its routes (owner, 2026-12-04). |
 | 6 | The CATS desks at the layout are off during a remote session (owner, 2026-12-04). |
 | 7 | The invite portal is this project's current work, not a later one (owner, 2026-12-04). |
+| 8 | The invite form offers one job for now, **Remote Dispatcher**; jobs live in `www/remote/jobs.json` so local operators can be added later, with their own instructions and possibly no VPN key (owner, 2026-12-04). |
 
 **Part 95 reading (2026-12-03, Cornell's copy; eCFR did not load):** §95.345 forbids operating a Personal Radio Services station by remote control unless the service's own subpart allows it, and the FRS subpart (§95.531 to §95.593) has no such exception as far as read. §95.347 says the same of automatic control, which bears on plan F's stage 2 and later. Check the official eCFR text before the first remote session.
 

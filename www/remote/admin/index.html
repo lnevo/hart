@@ -26,7 +26,7 @@
     <form id="form" class="remote-form">
       <label>Name <input name="name" required maxlength="41" pattern="[A-Za-z0-9][A-Za-z0-9 ._\-]{0,40}"></label>
       <label>Email <input name="email" type="email" required></label>
-      <label>Job <select name="job"><option value="dispatcher">dispatcher</option></select></label>
+      <label>Job <select name="job" id="job"></select></label>
       <label>Session date <input name="session_date" type="date" required></label>
       <label>Link works for <select name="hours"><option value="24">24 hours</option><option value="48" selected>48 hours</option></select></label>
       <button class="remote-button" type="submit">Make the invite</button>

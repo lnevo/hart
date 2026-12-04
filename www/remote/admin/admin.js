@@ -6,6 +6,16 @@
   const b64url = (bytes) => b64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
   let signingKey = null;
+  let jobLabels = {};
+
+  async function loadJobs() {
+    const jobs = await fetch("/remote/jobs.json", { cache: "no-store" }).then((r) => r.json());
+    const select = $("job");
+    jobs.forEach((j) => {
+      jobLabels[j.id] = j.label;
+      select.appendChild(new Option(j.label, j.id));
+    });
+  }
 
   function canonical(obj) {
     const sorted = {};
@@ -104,7 +114,7 @@
     const link = location.origin + "/remote/#" + invite.invite_id;
     $("link").textContent = link;
     $("made-to").textContent = invite.name + " <" + invite.email + ">";
-    $("mail").href = "mailto:" + encodeURIComponent(invite.email) + "?subject=" + encodeURIComponent("Your invite to dispatch on " + invite.session_date)
+    $("mail").href = "mailto:" + encodeURIComponent(invite.email) + "?subject=" + encodeURIComponent("Your invite: " + (jobLabels[invite.job] || invite.job) + ", " + invite.session_date)
       + "&body=" + encodeURIComponent("Open this link on the device you will use, within " + f.get("hours") + " hours:\n\n" + link + "\n");
     $("made").hidden = false;
     $("form").reset();
@@ -138,7 +148,7 @@
       const tr = document.createElement("tr");
       const key = inv.request === "active" ? "active " + (inv.address || "")
         : inv.request === "rejected" ? "rejected: " + (inv.reason || "") : inv.request || "";
-      [inv.name, inv.job, inv.session_date, inv.state, key].forEach((t) => tr.appendChild(cell(t)));
+      [inv.name, jobLabels[inv.job] || inv.job, inv.session_date, inv.state, key].forEach((t) => tr.appendChild(cell(t)));
       const td = document.createElement("td");
       if (inv.state === "open") {
         const b = document.createElement("button");
@@ -160,5 +170,5 @@
   $("form").onsubmit = makeInvite;
   $("copy-pub").onclick = () => navigator.clipboard.writeText($("pub").textContent);
   $("copy-link").onclick = () => navigator.clipboard.writeText($("link").textContent);
-  loadKey();
+  loadJobs().then(loadKey);
 })();
