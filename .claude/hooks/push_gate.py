@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""The push gate (an owner ruling, docs/pipeline-map/checks-and-remote.md): a `git push` or `gh pr create` waits
-until tools/ci/docs_checks.sh has passed on the commit it ships.
-
-main_guard.py imports this module and blocks such a command line in this repo (a checkout that holds
-tools/ci/docs_checks.sh) when a pushed commit has no recorded pass. The commits are the source side of each refspec
-(HEAD when there is none); a delete, a dry run and a tags-only push are not gated; `gh pr create` ships HEAD.
-
-    python3 <path to this file>     run `bash tools/ci/docs_checks.sh` at the top of the checkout it is started in and,
-                                    when it passes on a clean tree, record the pass for that checkout's HEAD
-
-The block message names this file by its absolute path, so it also runs for a checkout cut before the gate.
-The gate is a fast local check of the commit, not a CI guarantee: a pass is kept per commit, while some checks also
-read origin/main, which moves.
-
-A pass is an empty file named by the commit's SHA under CACHE (~/.cache/hart/docs-checks-passed, or
-HART_PUSH_GATE_CACHE), so a second push of the same HEAD is not blocked again. A tree with changes to tracked files
-records nothing: the checks would have read those changes, not HEAD. `make ready` is not gated: the guard reads the
-command line, and ready.py pushes and runs gh as child processes after its own checks.
-"""
 from __future__ import annotations
 
 import os
@@ -29,14 +10,13 @@ from pathlib import Path
 
 DOCS_CHECKS = "tools/ci/docs_checks.sh"
 CACHE = Path(os.environ.get("HART_PUSH_GATE_CACHE") or Path.home() / ".cache/hart/docs-checks-passed")
-RUN = f"python3 {Path(__file__).resolve()}"     # this file: a checkout cut before the gate has no copy of it
-NOT_GATED = {"--delete", "-d", "--dry-run", "-n"}    # a delete pushes no commit; a dry run pushes nothing
+RUN = f"python3 {Path(__file__).resolve()}"
+NOT_GATED = {"--delete", "-d", "--dry-run", "-n"}
 PUSH_VALUE_OPTS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 GH_VALUE_OPTS = {"-R", "--repo"}
 
 
 def git(cwd: str | Path, *args: str) -> str:
-    """git's output in `cwd`, or "" when git fails or cannot start."""
     try:
         done = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
@@ -45,8 +25,6 @@ def git(cwd: str | Path, *args: str) -> str:
 
 
 def pushed_revs(args: Sequence[str]) -> list[str]:
-    """The revisions a `git push` with words `args` ships: each refspec's source side, HEAD with no refspec; [] for a
-    delete, a dry run or a tags-only push."""
     if any(a in NOT_GATED for a in args):
         return []
     words: list[str] = []
@@ -58,20 +36,19 @@ def pushed_revs(args: Sequence[str]) -> list[str]:
         if not args[i].startswith("-"):
             words.append(args[i])
         i += 1
-    refspecs = words[1:]        # the first is the remote
+    refspecs = words[1:]
     if not refspecs:
-        return [] if "--tags" in args else ["HEAD"]     # --tags with no refspec pushes tags only
+        return [] if "--tags" in args else ["HEAD"]
     return [src for src in (r.lstrip("+").split(":")[0] for r in refspecs) if src]
 
 
 def creates_pr(part: str) -> bool:
-    """True for `gh [-R REPO] pr create ...`."""
     try:
         words = shlex.split(part)
     except ValueError:
         words = part.split()
     while words and "=" in words[0] and not words[0].startswith("-"):
-        words.pop(0)                    # VAR=value before the command
+        words.pop(0)
     if not words or words[0] != "gh":
         return False
     verbs: list[str] = []
@@ -91,8 +68,6 @@ def passed(sha: str) -> bool:
 
 
 def problem(target: str, revs: Sequence[str]) -> str | None:
-    """The block message when a commit of `revs` in the checkout at `target` has no recorded pass, or None. A checkout
-    with no DOCS_CHECKS (another repo) and a revision git cannot resolve (git push says why) pass."""
     top = git(target, "rev-parse", "--show-toplevel")
     if not top or not os.path.isfile(os.path.join(top, DOCS_CHECKS)):
         return None

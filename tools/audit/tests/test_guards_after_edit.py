@@ -347,10 +347,6 @@ class AfterEditRuffTests(unittest.TestCase):
 
 
 class AfterEditCapTests(unittest.TestCase):
-    """check_after_edit.py runs the two cap checks after an edit to an AGENTS.md, a named agent or a SKILL.md.
-
-    A scratch checkout holds stand-ins for the two scripts that print a WARN and a headroom line and exit with the
-    code in a marker file, so the hook really starts them."""
 
     STAND_IN = ("import pathlib, sys\nprint('WARN {name} 99/100: near')\nprint('headroom: {name} 99/100')\n"
                 "sys.exit(int(pathlib.Path('exit-{name}').read_text()) if pathlib.Path('exit-{name}').exists() else 0)\n")
@@ -395,7 +391,7 @@ class AfterEditCapTests(unittest.TestCase):
         (self.root / "exit-docs").write_text("1")
         for rel in ("README.md", "docs/AGENTS.md.bak", "wiki/home.md", ".claude/skills/deploy/notes.txt"):
             self.assertEqual(self.hook(rel), (0, "", ""), rel)
-        for rel in (".claude/skills/deploy/reference.md", ".claude/agents/sub/nested.md"):   # capped too
+        for rel in (".claude/skills/deploy/reference.md", ".claude/agents/sub/nested.md"):
             self.assertEqual(self.hook(rel)[0], 2, rel)
 
 

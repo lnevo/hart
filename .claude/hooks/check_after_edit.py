@@ -18,13 +18,7 @@ through this hook and are not caught.
 Every edited .py file of the checkout also gets pyflakes (ruff's F rules, ruff.toml) through
 tools/audit/check_ruff.py, check.sh's ruff job, on that one file. Findings block like a failed
 check; when ruff cannot run (not installed, another version than requirements.txt pins) the
-hook says so on one line and does not block.
-
-An edit to an AGENTS.md (any folder's), a Markdown file under .claude/agents/ or under a
-.claude/skills/ (the root's or a folder's) runs the two cap checks, check_agent_docs.py and check_process_budget.py (about 1 s; an
-owner ruling in docs/pipeline-map/checks-and-remote.md), and shows their `headroom:` lines joined on one line, with any WARN line. A failure blocks like a
-failed check.
-"""
+hook says so on one line and does not block."""
 import importlib.util
 import json
 import os
@@ -220,9 +214,6 @@ def ruff_problem(root, path):
 
 
 def cap_checks(root):
-    """(failure texts, the shown lines) after an edit to a capped doc: each CAP_CHECKS script root holds, run in root.
-    The shown lines are the WARN lines, then the scripts' `headroom:` lines joined on one line. A script past
-    BUDGET is said on a line of its own, never a failure."""
     failed, warns, room = [], [], []
     for script in CAP_CHECKS:
         if not os.path.isfile(os.path.join(root, script)):
@@ -243,8 +234,6 @@ def cap_checks(root):
 
 
 def report_caps(root, path):
-    """Run cap_checks after an edit to `path`: exit 2 with the output on stderr on a failure, else 0 with the lines
-    on stderr and in Claude's context."""
     failed, shown = cap_checks(root)
     if failed:
         print(f"Cap checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed + shown),

@@ -12,8 +12,6 @@ words fails. Detail goes in a skill, /done, or the AGENTS.md of the folder it ap
 A fourth rule caps every Markdown file under .claude/skills/ and .claude/agents/ (each SKILL.md, its reference files
 and each agent definition) at MAX_SKILL_WORDS words, counted as the AGENTS.md cap counts them (whitespace-separated,
 frontmatter included). Detail goes in a reference file beside the skill or under docs/, linked from the file.
-Near the cap (an owner ruling on the RULINGS page): AGENTS.md's words or lines at NEAR_SHARE of the cap or more, and
-not over it, print a WARN line that does not fail. Every run ends with a `headroom:` line (check_after_edit.py shows it after an edit).
 The fifth and sixth rules are owner rulings, written with their date on the page RULINGS names.
 A fifth rule is a growth ratchet on the same files: a file over SKILL_RATCHET_WORDS words at the
 base may not grow; a file at or under it may grow up to MAX_SKILL_WORDS. The base is the merge base with origin/main,
@@ -59,7 +57,7 @@ MAX_CELL_WORDS = 80
 ROOT_DOC = "AGENTS.md"
 MAX_ROOT_LINES = 70
 MAX_ROOT_WORDS = 1000
-NEAR_SHARE = (19, 20)             # within 5% of a cap: total * 20 >= cap * 19
+NEAR_SHARE = (19, 20)
 HEADROOM = "headroom: "
 SKILL_GLOBS = ("**/.claude/skills/**/*.md", ".claude/agents/**/*.md")   # a folder's own skills too
 MAX_SKILL_WORDS = 1500
@@ -338,19 +336,16 @@ def root_size(text: str | None = None) -> list[str]:
 
 
 def root_caps(text: str | None = None) -> list[tuple[str, int, int]]:
-    """(name, total, cap) for the root AGENTS.md's words and lines."""
     text = (ROOT / ROOT_DOC).read_text(encoding="utf-8") if text is None else text
     return [(f"{ROOT_DOC} words", len(text.split()), MAX_ROOT_WORDS),
             (f"{ROOT_DOC} lines", len(text.splitlines()), MAX_ROOT_LINES)]
 
 
 def near(total: int, cap: int) -> bool:
-    """True when `total` is within 5% of `cap` and not over it."""
     return total * NEAR_SHARE[1] >= cap * NEAR_SHARE[0] and total <= cap
 
 
 def near_caps(text: str | None = None) -> list[str]:
-    """The root caps within 5%, each as "AGENTS.md words 994/1000" (make orient's caps line)."""
     return [f"{name} {total}/{cap}" for name, total, cap in root_caps(text) if near(total, cap)]
 
 

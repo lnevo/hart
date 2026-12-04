@@ -1,7 +1,3 @@
-"""The push gate (.claude/hooks/push_gate.py): main_guard.py blocks a `git push` or `gh pr create`
-until tools/ci/docs_checks.sh has passed on the commit it ships. Each test builds a throwaway repo whose
-docs_checks.sh is a stand-in that passes or fails on a marker file; command text is data, never run, except the
-gate's own CLI."""
 from __future__ import annotations
 
 import os
@@ -13,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from guards_case import ROOT, load, mock_env, run  # noqa: E402
+from guards_case import ROOT, load, mock_env, run
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 CURSOR_GUARD = ROOT / ".cursor/hooks/main_guard.py"
@@ -74,8 +70,6 @@ class PushGateTest(unittest.TestCase):
         return run(MAIN_GUARD, command, str(cwd or self.repo))
 
     def record(self) -> subprocess.CompletedProcess[str]:
-        """The gate's CLI started in the repo, with the test's cache. The repo holds no push_gate.py of its own (like
-        a worktree cut before the gate): this file, run by its path, checks and records the repo's HEAD."""
         return subprocess.run([sys.executable, str(PUSH_GATE)], cwd=self.repo, capture_output=True, text=True)
 
     def test_a_push_and_a_pr_wait_for_a_pass_then_go(self) -> None:

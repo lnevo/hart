@@ -2,8 +2,7 @@
 """Cursor beforeShellExecution hook: the same rules as the Claude Code guard.
 
 Loads `.claude/hooks/main_guard.py`, which holds the rules (no commit or push on main,
-no force-push, no admin merge, no push or PR before the docs checks pass on its commit
-(push_gate.py), ask before a track/cmd publish), runs it in this
+no force-push, no admin merge, ask before a track/cmd publish), runs it in this
 process on the command text, and turns its answer into Cursor's reply: exit 2
 becomes deny, an "ask" becomes ask, anything else allows. One rule set, two tools.
 Like the Claude guard, it only reads the command; it never runs it.

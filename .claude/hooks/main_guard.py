@@ -25,9 +25,6 @@ and wrappers such as env, timeout or sudo. An ssh target the text does not show 
 variable) counts as a layout host. A line shell_parse.py cannot split that names a layout host is
 blocked. HART_GUARD_OPERATING=1 or 0 overrides the flag file, for tests.
 
-A `git push` or `gh pr create` in this repo waits until tools/ci/docs_checks.sh has passed on the commit it ships
-(push_gate.py, an owner ruling); the block message names the command that runs the checks and records the pass.
-
 In the main checkout of a repo that uses agent worktrees (it holds tools/agent/worktrees.py)
 it blocks any commit and any switch to a branch other than main: agents work in their own
 worktree under .claude/worktrees/, so no session switches the branch under another.
@@ -452,7 +449,6 @@ def git_problem(part: str, cwd: str, project: str, branched: bool) -> str | None
 
 
 def gate_problem(part: str, cwd: str, project: str) -> str | None:
-    """push_gate's message for a `git push` or `gh pr create` in this project whose commit has no docs-checks pass."""
     call = git_call(part)
     if call and call[1] == "push":
         target, revs = (os.path.join(cwd, call[0]) if call[0] else cwd), push_gate.pushed_revs(call[2])

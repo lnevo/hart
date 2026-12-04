@@ -177,7 +177,6 @@ class OneInOneOutTest(unittest.TestCase):
 
 
 class HeadroomTest(unittest.TestCase):
-    """Within 5% of a cap is near, over it is not (that fails); a raised kind is shown but never near."""
 
     def test_totals_and_raised_kinds(self) -> None:
         base = B.Baseline(START, {"description-words": 100, "process-lines": 1000}, {"agents": 3})

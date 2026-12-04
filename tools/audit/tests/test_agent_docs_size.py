@@ -38,7 +38,6 @@ class RootSizeTest(unittest.TestCase):
 
 
 class NearCapTest(unittest.TestCase):
-    """Within 5% of a root cap and not over it is a WARN item; over it is a FAIL, not a WARN."""
 
     def test_words_within_five_percent(self) -> None:
         self.assertEqual(DOCS.near_caps(" ".join(["w"] * 949)), [])

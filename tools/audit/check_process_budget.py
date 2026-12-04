@@ -19,10 +19,6 @@ over its cap fails with the numbers and the date of the next cut. A total under 
 are UTC dates, so runners in other time zones agree. Lanes do not lower baselines (ADR-041), and this one needs no
 wave-end sweep either: its cap falls by date.
 
-Near the cap (an owner ruling, on the same page): a total within 5% of its cap and not over it prints a WARN line
-that does not fail (a raised kind is shown, not warned: one in, one out already blocks adding one). Every run that reads the baseline ends with a `headroom:` line
-(check_after_edit.py shows it after an edit; near_caps() feeds make orient's caps line).
-
 One in, one out. A PR that adds a hook (a .claude/hooks/*.py script that a hook command runs: one in .claude/settings.json, or in a named agent's frontmatter; a module the hooks only import is
 not one), a named agent (.claude/agents/<name>.md), a check (a [[step]] of tools/pipeline/checks.toml,
 which tools/check.sh runs) or an ADR (wiki/decisions/ADR-*.md) retires or merges one of the same kind: no kind's
@@ -83,7 +79,7 @@ KIND_DIRS = (".claude/hooks", ".claude/agents", "wiki/decisions", SETTINGS_REL)
 BASE_REFS = (("merge-base", "HEAD", "origin/main"), ("rev-parse", "--verify", "-q", "HEAD~"))
 CUT_NUM, CUT_DEN = 9, 10            # each quarter's cap is 9/10 of the one before
 QUARTER_MONTHS = 3
-NEAR_SHARE = (19, 20)               # within 5% of a cap: total * 20 >= cap * 19
+NEAR_SHARE = (19, 20)
 HEADROOM = "headroom: "
 LABELS = {"description-words": "descriptions", "process-lines": "process lines"}
 
@@ -345,8 +341,6 @@ def cap_lines(now: dict[str, int], baseline: Baseline, today: dt.date) -> tuple[
 
 def headroom(now: dict[str, int], kinds: dict[str, set[str]], baseline: Baseline,
              today: dt.date) -> list[tuple[str, bool]]:
-    """(item, near) for each total ("descriptions 1071/1100") and raised kind ("agents 11 (raised 11)"); near when a
-    total is within 5% of its cap and not over it. A raised kind is never near: one in, one out holds it."""
     out = []
     for total in TOTALS:
         start = baseline.counts[total]
@@ -359,7 +353,6 @@ def headroom(now: dict[str, int], kinds: dict[str, set[str]], baseline: Baseline
 
 
 def near_caps(root: Path = ROOT, today: dt.date | None = None) -> list[str]:
-    """The headroom items that are near their cap, for make orient; [] with no baseline. BudgetError as scan."""
     baseline = read_baseline(root / BASELINE_REL)
     if baseline is None:
         return []

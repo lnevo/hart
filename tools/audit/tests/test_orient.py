@@ -185,7 +185,6 @@ class UnlistedDashboardTest(unittest.TestCase):
 
 
 class CapsLineTest(unittest.TestCase):
-    """orient_caps.caps_line: one line naming the caps within 5%, from each cap check's near_caps()."""
 
     def caps(self, docs: str, budget: str) -> list[str]:
         import orient_caps
