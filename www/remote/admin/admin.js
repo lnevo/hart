@@ -1,0 +1,146 @@
+"use strict";
+(function () {
+  const api = "/remote/admin/api/invites";
+  const $ = (id) => document.getElementById(id);
+  const b64 = (buf) => btoa(String.fromCharCode.apply(null, new Uint8Array(buf)));
+  const b64url = (bytes) => b64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+  let signingKey = null;
+
+  function canonical(obj) {
+    const sorted = {};
+    Object.keys(obj).sort().forEach((k) => { sorted[k] = obj[k]; });
+    return new TextEncoder().encode(JSON.stringify(sorted));
+  }
+
+  function keyStore(mode, fn) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open("hart-remote-admin", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("keys");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction("keys", mode);
+        const req = fn(tx.objectStore("keys"));
+        tx.oncomplete = () => resolve(req && req.result);
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  }
+
+  async function showKey(pair) {
+    signingKey = pair.privateKey;
+    $("pub").textContent = b64(await crypto.subtle.exportKey("raw", pair.publicKey));
+    $("key-state").textContent = "This browser holds the signing key. It cannot be copied out; a lost key means making a new one and giving the home network the new public key.";
+    $("key-public").hidden = false;
+    $("make-key").hidden = true;
+    $("new").hidden = false;
+  }
+
+  async function loadKey() {
+    if (!crypto.subtle) {
+      $("key-state").textContent = "This page needs HTTPS and a current browser.";
+      return;
+    }
+    const pair = await keyStore("readonly", (s) => s.get("ed25519"));
+    if (pair) return showKey(pair);
+    $("key-state").textContent = "This browser has no signing key. Invites can only be made from a browser that holds it.";
+    $("make-key").hidden = false;
+  }
+
+  async function makeKey() {
+    let pair;
+    try {
+      pair = await crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]);
+    } catch (e) {
+      $("key-state").textContent = "This browser cannot make Ed25519 keys (" + e.message + "). Use a current Chrome, Safari or Firefox.";
+      return;
+    }
+    await keyStore("readwrite", (s) => s.put(pair, "ed25519"));
+    showKey(pair);
+  }
+
+  async function makeInvite(ev) {
+    ev.preventDefault();
+    const f = new FormData($("form"));
+    const created = Date.now();
+    const invite = {
+      v: 1,
+      invite_id: "inv_" + b64url(crypto.getRandomValues(new Uint8Array(18))),
+      name: String(f.get("name")).trim(),
+      email: String(f.get("email")).trim(),
+      job: String(f.get("job")),
+      session_date: String(f.get("session_date")),
+      invite_expires: iso(created + Number(f.get("hours")) * 3600 * 1000),
+      created: iso(created),
+    };
+    const sig = await crypto.subtle.sign({ name: "Ed25519" }, signingKey, canonical(invite));
+    const res = await fetch(api, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ invite, invite_sig: b64(sig) }),
+    });
+    const body = await res.json().catch(() => ({ ok: false, error: "no answer" }));
+    if (!body.ok) {
+      $("form-problem").textContent = "Not made: " + body.error;
+      $("form-problem").hidden = false;
+      return;
+    }
+    $("form-problem").hidden = true;
+    const link = location.origin + "/remote/#" + invite.invite_id;
+    $("link").textContent = link;
+    $("made-to").textContent = invite.name + " <" + invite.email + ">";
+    $("mail").href = "mailto:" + encodeURIComponent(invite.email) + "?subject=" + encodeURIComponent("Your invite to dispatch on " + invite.session_date)
+      + "&body=" + encodeURIComponent("Open this link on the device you will use, within " + f.get("hours") + " hours:\n\n" + link + "\n");
+    $("made").hidden = false;
+    $("form").reset();
+    list();
+  }
+
+  function cell(text) {
+    const td = document.createElement("td");
+    td.textContent = text || "";
+    return td;
+  }
+
+  async function list() {
+    const res = await fetch(api, { cache: "no-store" });
+    const body = await res.json().catch(() => ({ ok: false }));
+    const tbody = $("list");
+    tbody.textContent = "";
+    if (!body.ok) {
+      tbody.innerHTML = "<tr><td colspan='6'>Could not read the invites.</td></tr>";
+      return;
+    }
+    if (!body.invites.length) {
+      tbody.innerHTML = "<tr><td colspan='6'>None yet.</td></tr>";
+      return;
+    }
+    body.invites.forEach((inv) => {
+      const tr = document.createElement("tr");
+      const key = inv.request === "active" ? "active " + (inv.address || "")
+        : inv.request === "rejected" ? "rejected: " + (inv.reason || "") : inv.request || "";
+      [inv.name, inv.job, inv.session_date, inv.state, key].forEach((t) => tr.appendChild(cell(t)));
+      const td = document.createElement("td");
+      if (inv.state === "open") {
+        const b = document.createElement("button");
+        b.className = "remote-button";
+        b.type = "button";
+        b.textContent = "Cancel";
+        b.onclick = async () => {
+          await fetch(api + "/" + encodeURIComponent(inv.invite_id) + "/cancel", { method: "POST" });
+          list();
+        };
+        td.appendChild(b);
+      }
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    });
+  }
+
+  $("make-key").onclick = makeKey;
+  $("form").onsubmit = makeInvite;
+  $("copy-pub").onclick = () => navigator.clipboard.writeText($("pub").textContent);
+  $("copy-link").onclick = () => navigator.clipboard.writeText($("link").textContent);
+  loadKey();
+  list();
+})();
