@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
 """Ship a lane's work from its worktree: commit, merge main when the rule says so, check, push, remote run, PR.
 
-    make ready FILES="a.py b.md" MSG="fix(x): what changed" | MSG_FILE=path [TITLE="..."]
-               [BODY="..." | BODY_FILE=path] [BRANCH=agent/claude/<topic>] [REMOTE=1]
+    make ready TITLE="fix(x): what changed" BODY_FILE=path  [FILES= MSG= MSG_FILE= BODY= BRANCH= TOPIC= REMOTE=1]
 
-Run at the top of an agent worktree (under the main checkout's .claude/worktrees/) on an `agent/claude/*` branch.
-Each step stops the run with a message when it fails:
+Run at the top of an agent worktree (under .claude/worktrees/); each step stops the run with a message on failure:
 
-1. Refuse the main checkout, a worktree elsewhere, a subfolder, `main` and any branch not named `agent/claude/*`.
-   BRANCH= renames an isolation worktree's `worktree-agent-*` branch to that name first (a subagent cannot rename
-   it itself). The PR title and body are checked here, before the long steps; BODY_FILE and MSG_FILE (a commit
-   message with more than one line) are .md or .txt files inside the worktree or the temp folders, never private.
-2. Stage the named FILES (never `git add -A`; no directories, no .env.local, credentials or tools/cats/src-repo/)
-   and commit them with MSG and the attribution lines (the session line from the environment, see below). A named file with no change that the branch already commits
-   (a rerun after a later step failed) is skipped, so the same command runs again after a fix.
+1. Refuse the main checkout, a subfolder, `main` and branches not `agent/claude/*`; a `worktree-agent-*` branch is
+   renamed to BRANCH=, else agent/claude/<TOPIC or folder name>. Title and body are checked here; BODY_FILE and
+   MSG_FILE are .md or .txt files inside the worktree or the temp folders, never private.
+2. Stage FILES by name, or with none every changed file by name (CREDENTIAL_LIKE names stop it); never `git add
+   -A`, a directory, .env.local, credentials or tools/cats/src-repo/. Commit with MSG (default TITLE) and the
+   attribution lines, MSG trailers with their keys dropped. A named file the branch already commits is skipped,
+   so the same command runs again after a fix.
 3. `git fetch origin`, then merge `origin/main` only when main changed a file the branch touches since the merge
    base (the merge rule in .claude/skills/coordinate/merging.md). The merge is local, so the merge drivers in .gitattributes run. A
    conflict aborts the merge and stops.
@@ -57,7 +55,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 from pathlib import Path
 
@@ -73,6 +71,10 @@ PASS_LINE = "ALL PASSED"
 DOCS_INDEX = "docs/INDEX.md"
 FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
 FORBIDDEN_PREFIX = "tools/cats/src-repo"
+CREDENTIAL_LIKE = re.compile(r"(^|/)(\.env[^/]*|[^/]*credential[^/]*|[^/]*secret[^/]*|id_(rsa|dsa|ecdsa|ed25519)[^/]*"
+                             r"|[^/]*\.(pem|key|p12|pfx|keystore)|\.netrc|\.npmrc|\.pypirc|[^/]*token[^/]*"
+                             r"|settings\.local\.json)$", re.I)
+TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
 GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit")}
 SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"      # Claude Code's claude.ai session, inherited by subagents
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
@@ -120,6 +122,8 @@ class Request:
     body: str = ""
     branch: str = ""        # BRANCH=agent/claude/<topic>: renames an isolation worktree's worktree-agent-* branch
     remote: bool = False    # REMOTE=1: run make remote whatever the gate says
+    topic: str = ""
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -239,9 +243,9 @@ def main_checkout(repo: Path) -> Path:
     return Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 
 
-def check_place(repo: Path, rename_to: str = "") -> str:
+def check_place(repo: Path, rename_to: str = "", topic: str = "") -> str:
     """The branch name, once `repo` is the top of an agent worktree on an agent/claude/* branch. An isolation
-    worktree's worktree-agent-* branch is renamed to `rename_to` (BRANCH=) first, when given."""
+    worktree's worktree-agent-* branch is renamed to `rename_to`, else agent/claude/<topic or folder name>."""
     git_dir = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-dir"))
     common = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     if git_dir == common:
@@ -252,6 +256,8 @@ def check_place(repo: Path, rename_to: str = "") -> str:
     if top.parent != (common.parent / WORKTREES).resolve():
         raise ReadyError(f"{top} is not an agent worktree under {common.parent / WORKTREES}")
     current = git(repo, "branch", "--show-current")
+    if not rename_to and ISOLATION_BRANCH.fullmatch(current):
+        rename_to = f"agent/claude/{topic or top.name}"
     if rename_to and rename_to != current:
         if not ISOLATION_BRANCH.fullmatch(current):
             raise ReadyError(f"BRANCH= renames only an isolation worktree's worktree-agent-* branch, not {current}")
@@ -283,6 +289,23 @@ def branch_files(repo: Path) -> set[str]:
     except ReadyError:
         return set()
     return set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
+
+
+def changed_files(repo: Path, leave_out: Sequence[str] = ()) -> list[str]:
+    skip = {os.path.realpath(p) for p in leave_out if p}
+    found = sorted(name for entry in git_paths(repo, "status", "--no-renames", "--untracked-files=all", "--porcelain")
+                   if not ((repo / (name := entry[3:])).is_dir() or os.path.realpath(repo / name) in skip))
+    risky = [p for p in found if CREDENTIAL_LIKE.search(p)]
+    if risky:
+        raise ReadyError(f"with no FILES, make ready stages every changed file, and these look like credentials: "
+                         f"{' '.join(risky)}; remove them, or name the files to commit in FILES")
+    return found
+
+
+def without_trailers(message: str, attribution: Sequence[str]) -> str:
+    keys = {m.group(1).lower() for line in attribution if (m := TRAILER.match(line))}
+    kept = [line for line in message.splitlines() if not ((m := TRAILER.match(line)) and m.group(1).lower() in keys)]
+    return "\n".join(kept).rstrip()
 
 
 def file_problem(repo: Path, path: str) -> str:
@@ -374,7 +397,7 @@ def commit(repo: Path, paths: Sequence[str], message: str, attribution: Attribut
     to_add = [p for p in paths if (repo / p).exists() or os.path.normpath(p) in indexed]
     if to_add:
         run(repo, "git", "add", "--", *to_add, env=env)
-    text = message.rstrip() + "\n\n" + "\n".join(attribution.commit) + "\n"
+    text = without_trailers(message, attribution.commit) + "\n\n" + "\n".join(attribution.commit) + "\n"
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
         f.write(text)
     try:
@@ -547,7 +570,9 @@ def open_pr(repo: Path, tools: Tools, req: Request, branch: str, kind: str, attr
 def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     tools = tools or Tools()
     say = tools.say
-    branch = check_place(repo, req.branch)
+    branch = check_place(repo, req.branch, req.topic)
+    if not req.msg.strip() and req.title.strip():
+        req = replace(req, msg=req.title)
     name_check = private_name_check(repo)
     if name_check(req.msg) or name_check(req.title):
         raise ReadyError("MSG or TITLE holds the private name")
@@ -560,6 +585,9 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
             raise ReadyError("the PR title or body holds the private name")
     elif req.body.strip() and name_check(pr_body(req, "", attribution)):
         raise ReadyError("the PR body holds the private name")
+    if not req.files:
+        req = replace(req, files=tuple(changed_files(repo, req.notes)))
+        say("FILES (every changed file): " + (" ".join(req.files) or "none"))
     stage_and_commit(repo, req, attribution)
     merge_main_if_needed(repo, say)
     base = git(repo, "merge-base", "HEAD", "origin/main")
@@ -625,12 +653,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--body-file", default="", help="a .md or .txt file holding the PR body (with an open PR: "
                         "its new description)")
     parser.add_argument("--branch", default="", help="agent/claude/<topic>: rename an isolation worktree's branch")
+    parser.add_argument("--topic", default="", help="<topic>: rename an isolation worktree's branch to "
+                        "agent/claude/<topic> (when --branch is not given)")
     parser.add_argument("--remote", action="store_true", help="run make remote whatever the gate says (REMOTE=1)")
     parser.add_argument("--escaped", action="store_true", help="the text values carry backslash escapes (the "
                         "Makefile's form, so that MSG and BODY may hold newlines)")
     args = parser.parse_args(argv)
     if args.escaped:
-        for name in ("files", "msg", "msg_file", "title", "body", "body_file", "branch"):
+        for name in ("files", "msg", "msg_file", "title", "body", "body_file", "branch", "topic"):
             setattr(args, name, unescape(getattr(args, name)))
     try:
         if args.msg and args.msg_file:
@@ -638,7 +668,7 @@ def main(argv: list[str] | None = None) -> int:
         msg = read_body_file(Path.cwd(), args.msg_file, "MSG_FILE") if args.msg_file else args.msg
         body = read_body_file(Path.cwd(), args.body_file) if args.body_file else args.body
         shipped = ready(Path.cwd(), Request(tuple(args.files.split()), msg, args.title, body, args.branch,
-                                            args.remote))
+                                            args.remote, args.topic, (args.body_file, args.msg_file)))
     except (OSError, ReadyError) as exc:
         print(f"make ready: {exc}", file=sys.stderr)
         return 1
