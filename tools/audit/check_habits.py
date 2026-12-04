@@ -310,7 +310,7 @@ def find_base(root: Path) -> str | None:
         except ChangedFilesError:
             continue
         if out:
-            return out[0].split()[0]
+            return str(out[0].split()[0])
     return None
 
 

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib.util
 import os
 import subprocess
 import sys
@@ -11,9 +10,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/audit"))
-spec = importlib.util.spec_from_file_location("check_agent_docs_descriptions", ROOT / "tools/audit/check_agent_docs.py")
-DOCS = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(DOCS)
+import check_agent_docs as DOCS  # noqa: E402
 import ratchet_base  # noqa: E402
 
 REL = ".claude/skills/demo/SKILL.md"
