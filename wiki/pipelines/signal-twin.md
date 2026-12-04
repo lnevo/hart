@@ -15,7 +15,7 @@ The signal twin checks the Signal Mast Logic of the real `tables.xml` in a twin 
 make twin     # about an hour on the Mac; the report is in .cache/hart/twin/<date-time>/scenarios.txt
 ```
 
-After a run, `make sml-snapshot RUN=.cache/hart/twin/<date-time>` stores its resolved pairs and clear-case aspects in `jmri/layouts/hart/data/schematic/sml_resolved.json` (`tools/wiring/sml_snapshot.py`), the source of the LCOS mast sheets (`tools/wiring/lcos_head_rules.py`, [project](../projects/lcos-mast-sheets.md)); `sml_snapshot.py --check` fails when masts.csv has a mast added, removed or renamed since.
+After a run, `make sml-snapshot RUN=.cache/hart/twin/<date-time>` stores its resolved pairs and clear-case aspects in `jmri/layouts/hart/data/schematic/sml_resolved.json` (`tools/wiring/sml_snapshot.py`), the source of the LCOS mast sheets (`tools/wiring/lcos_head_rules.py`, [project](../../archive/history/wiki/projects/lcos-mast-sheets.md)); `sml_snapshot.py --check` fails when masts.csv has a mast added, removed or renamed since.
 
 Leave the twin's PanelPro window open while it runs: closing it ends the run. `scenarios.py --only "Mast 4RA"` or `--limit 5` runs a few pairs by hand. A failure only warns for now.
 
