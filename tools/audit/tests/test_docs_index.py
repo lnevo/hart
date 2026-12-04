@@ -130,8 +130,7 @@ class Tree(unittest.TestCase):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(body)
         for patch in (mock.patch.object(INDEX, "ROOT", self.root),
-                      mock.patch.object(INDEX, "doc_files", return_value=sorted(self.FILES)),
-                      mock.patch.object(INDEX, "untracked", return_value=[])):
+                      mock.patch.object(INDEX, "doc_files", return_value=sorted(self.FILES))):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -174,7 +173,7 @@ class Tree(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("WARNING: 1 Markdown documents have no summary", err)
         self.assertIn("docs/wiring/bare.md", err)
-        self.assertIn("lists all", out)
+        self.assertIn("docs/INDEX.md builds", out)
 
     def test_strict_fails_on_missing_summary(self) -> None:
         self.write_index()
@@ -188,22 +187,6 @@ class Tree(unittest.TestCase):
         self.write_index()
         self.assertEqual(self.run_main(["--check", "--strict"])[0], 0)
 
-    def test_check_ignores_summary_edits_but_not_new_files(self) -> None:
-        self.write_index()
-        (self.root / "docs/ops/A B.md").write_text("# A\nChanged words.\n")
-        self.assertEqual(self.run_main(["--check"])[0], 0)
-        (self.root / "docs/ops/new.md").write_text("# N\nNew doc.\n")
-        with mock.patch.object(INDEX, "doc_files", return_value=sorted(self.FILES) + ["docs/ops/new.md"]):
-            status, _, err = self.run_main(["--check"])
-        self.assertEqual(status, 1)
-        self.assertIn("missing: ops: ops/new.md", err)
-
-    def test_check_reads_only_the_rows_own_link(self) -> None:
-        self.write_index()
-        text = (self.root / "docs/INDEX.md").read_text().replace("Spaced name", "Spaced name see [x](../gone.md)")
-        (self.root / "docs/INDEX.md").write_text(text)
-        self.assertEqual(self.run_main(["--check"])[0], 0)
-
     def test_svg_is_a_listed_document_and_other_files_use_the_area_path(self) -> None:
         files = sorted(self.FILES) + ["docs/ops/maps/st.svg"]
         (self.root / "docs/ops/maps").mkdir()
@@ -213,54 +196,10 @@ class Tree(unittest.TestCase):
         self.assertIn("[sheet.docx](ops/sheet.docx)", text)
         self.assertIn("- Plus 3 image", text)
 
-    def test_new_asset_changes_the_count_and_fails(self) -> None:
-        self.write_index()
-        with mock.patch.object(INDEX, "doc_files", return_value=sorted(self.FILES) + ["docs/ops/more.png"]):
-            status, _, err = self.run_main(["--check"])
-        self.assertEqual(status, 1)
-        self.assertIn("Plus 4 image", err)
-
-    def test_a_row_left_twice_by_a_union_merge_fails(self) -> None:
-        """Two branches changed one row's summary; git's union merge kept both lines."""
-        self.write_index()
-        text = (self.root / "docs/INDEX.md").read_text()
-        row = "- [A B.md](ops/A%20B.md): Spaced name"
-        (self.root / "docs/INDEX.md").write_text(text.replace(row, row + "\n- [A B.md](ops/A%20B.md): Other words"))
-        status, out, err = self.run_main(["--check"])
-        self.assertEqual(status, 1)
-        self.assertIn("twice: ops: ops/A%20B.md", err)
-        self.assertNotIn("lists all", out)
-
-    def test_two_asset_counts_after_a_union_merge_fail(self) -> None:
-        self.write_index()
-        text = (self.root / "docs/INDEX.md").read_text()
-        line = next(l for l in text.splitlines() if l.startswith("- Plus "))
-        (self.root / "docs/INDEX.md").write_text(text.replace(line, line + "\n" + line))  # same line: only the repeat check sees it
-        status, _, err = self.run_main(["--check"])
-        self.assertEqual(status, 1)
-        self.assertIn("twice: ops: - Plus", err)
-
-    def test_an_intro_left_twice_by_a_union_merge_fails(self) -> None:
-        self.write_index()
-        text = (self.root / "docs/INDEX.md").read_text()
-        (self.root / "docs/INDEX.md").write_text(text.replace("The ops folder\n", "The ops folder\nThe ops folder, reworded\n"))
-        status, _, err = self.run_main(["--check"])
-        self.assertEqual(status, 1)
-        self.assertIn("more intro text than it should", err)
-        self.assertIn("ops", err)
-
-    def test_removed_document_fails(self) -> None:
-        self.write_index()
-        kept = [f for f in sorted(self.FILES) if f != "docs/wiring/x.csv"]
-        with mock.patch.object(INDEX, "doc_files", return_value=kept):
-            status, _, err = self.run_main(["--check"])
-        self.assertEqual(status, 1)
-        self.assertIn("not in docs/: wiring: wiring/x.csv", err)
-
-    def test_missing_index_fails(self) -> None:
-        status, _, err = self.run_main(["--check"])
-        self.assertEqual(status, 1)
-        self.assertIn("out of date", err)
+    def test_check_needs_no_index_file(self) -> None:
+        status, out, _ = self.run_main(["--check"])
+        self.assertEqual(status, 0)
+        self.assertIn("docs/INDEX.md builds", out)
 
     def test_no_argument_writes_the_index(self) -> None:
         status, _, _ = self.run_main([])
@@ -341,7 +280,6 @@ class DocFiles(unittest.TestCase):
             (root / "docs" / "ignored.md").write_text("# T\n")
             with mock.patch.object(INDEX, "ROOT", root), mock.patch.dict(os.environ, env, clear=True):
                 self.assertEqual(INDEX.doc_files(), ["docs/kept.md", "docs/new.md"])
-                self.assertEqual(INDEX.untracked(), ["docs/new.md"])
 
 
 if __name__ == "__main__":

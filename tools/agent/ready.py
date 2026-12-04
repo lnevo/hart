@@ -15,9 +15,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 3. `git fetch origin`, then merge `origin/main` only when main changed a file the branch touches since the merge
    base (the merge rule in .claude/skills/coordinate/merging.md). The merge is local, so the merge drivers in .gitattributes run. A
    conflict aborts the merge and stops.
-4. After the merge (or none): regenerate the docs index when the branch changes docs/; then
-   `manifest.py check` and `build_pipeline_map.py --check`.
-5. The ratchets without --update (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, and the
+4. After the merge (or none): `manifest.py check` and `build_pipeline_map.py --check`.
+5. The ratchets against the base commit (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, and the
    unit tests that read a changed data file (tools/ci/data_tests.py: by the pipeline map), which name each failure.
 6. Commit the regenerated outputs that changed, by name; push the branch to its own name on origin (`-u`, no force).
 7. The gate, said in one line. Process code (PROCESS_DIRS) runs the remote; else docs or light skips it. Full runs
@@ -68,7 +67,6 @@ ATTRIBUTION_FILE = ".claude/ready-attribution.json"
 WORKTREES = ".claude/worktrees"
 NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
 PASS_LINE = "ALL PASSED"
-DOCS_INDEX = "docs/INDEX.md"
 FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
 FORBIDDEN_PREFIX = "tools/cats/src-repo"
 CREDENTIAL_LIKE = re.compile(r"(^|/)(\.env[^/]*|[^/]*credential[^/]*|[^/]*secret[^/]*|id_(rsa|dsa|ecdsa|ed25519)[^/]*"
@@ -98,9 +96,7 @@ class Step:
     only_if_changed: str = ""       # run only when the branch changes a path under this prefix
 
 
-REGENERATE = (
-    Step("docs index", ("python3", "tools/ops/build_docs_index.py"), (DOCS_INDEX,), only_if_changed="docs/"),
-)
+REGENERATE: tuple[Step, ...] = ()
 CHECKS = (
     Step("manifest", ("python3", "tools/pipeline/manifest.py", "check")),
     Step("pipeline map check", ("python3", "tools/ops/build_pipeline_map.py", "--check")),

@@ -62,9 +62,9 @@ ai-speak	0
 tracked-policy	0
 py-sizes	0
 habits	13
-process-budget	0
 devices-one-path	2
 agent-docs	0
+rulings	0
 docs-index	0
 unit-jmri	30
 unit-hosts test_deploy_gates.EveryCheckRunsBeforeAnythingShips	15
@@ -147,10 +147,8 @@ unit-hosts test_pull_tables	2
 unit-hosts test_roster_master	37
 unit-hosts test_win_run	29
 unit-guards test_agent_docs_cells	0
-unit-guards test_agent_docs_growth	0
+unit-guards test_agent_docs_descriptions	1
 unit-guards test_agent_docs_map	2
-unit-guards test_agent_docs_size	0
-unit-guards test_agent_docs_skill_size	0
 unit-guards test_agent_launch_count	0
 unit-guards test_ai_speak	0
 unit-guards test_audit_fails	4
@@ -168,9 +166,9 @@ unit-guards test_check_json	0
 unit-guards test_check_locos	1
 unit-guards test_check_mqtt_no_static_lists	0
 unit-guards test_check_mypy	2
-unit-guards test_check_process_budget	1
 unit-guards test_check_py_sizes	1
 unit-guards test_check_roster	1
+unit-guards test_check_rulings	5
 unit-guards test_check_ruff	0
 unit-guards test_check_sh_early_failure	2
 unit-guards test_check_sh_job_status	1
@@ -234,6 +232,7 @@ unit-guards test_promo_diverging	0
 unit-guards test_promo_format	0
 unit-guards test_public_text	1
 unit-guards test_publish_draft	2
+unit-guards test_ratchet_base	1
 unit-guards test_ready	8
 unit-guards test_report_cards_page	0
 unit-guards test_schematic_required_default	1
@@ -255,7 +254,6 @@ unit-guards test_traced	2
 unit-guards test_tracked_policy	0
 unit-guards test_triage	4
 unit-guards test_turnout_startup	1
-unit-guards test_union_merge_lists	0
 unit-guards test_unit_declarations	3
 unit-guards test_watch_discard	0
 unit-guards test_wiring_crosswalk	1

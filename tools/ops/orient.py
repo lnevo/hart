@@ -39,7 +39,7 @@ time. A Pi that does not answer is one line per source ("Pi unreachable, not che
 
 Both views warn when an active page in this checkout's wiki/projects/ has a `Dashboard:` link that is not a
 dashboard's `link` in docs/report-cards/scores.json, so the master report-card page does not miss a new wave
-(dashboard skill, report-cards.md, Refresh step 1). Both name, on one line, the caps within 5% (orient_caps.py).
+(dashboard skill, report-cards.md, Refresh step 1).
 """
 from __future__ import annotations
 
@@ -57,7 +57,6 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING
 
-from orient_caps import caps_line
 from orient_overlap import OverlapError, full_lines, overlap_report, parse_prs, short_line
 from orient_overlap import git as quiet_git  # GIT_OPTIONAL_LOCKS=0: never rewrites another worktree's index
 from orient_pages import BRANCH, Claim, Coordinator, parse_page  # this folder is on sys.path when the script runs; the tests add it
@@ -615,7 +614,7 @@ def report(short: bool, here: str) -> list[str]:
     out = [] if short else [f"Orient {datetime.now():%Y-%m-%d %H:%M} ({fetched})", f"Operating flag: {flag}"]
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
-    out += queue_lines(queue_trees(trees)) + caps_line(ROOT)
+    out += queue_lines(queue_trees(trees))
     unlisted = unlisted_dashboards(ROOT)
     if unlisted:
         out.append(f"Dashboards missing from the master page ({len(unlisted)}):")

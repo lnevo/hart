@@ -979,9 +979,8 @@ domain = "extras"
 label = "check_tracked_policy"
 desc = "Audit that tracked files obey the tracking policy."
 
-# Owner, 2026-11-25 (wiki/projects/cleanup-streamline-handoff.md, D): a .py or .js file over 800 lines, or a .sh file
-# over 500, may not grow past its row in py_sizes.csv plus 10 percent headroom; only `--update --accept PATH` raises a row. It lists files with
-# git ls-files, so it keeps HEAD. Its name stays py-sizes (a new name would drop its stamp for nothing).
+# A .py or .js file over 800 lines, or a .sh file over 500, may not grow against the base commit
+# (tools/audit/ratchet_base.py). It lists files with git ls-files and reads the base with git, so it keeps HEAD and the base.
 [[step]]
 name = "py-sizes"
 runner = "check"
@@ -990,15 +989,12 @@ cmd = ["python3", "tools/audit/check_py_sizes.py"]
 git = ["head", "base"]
 domain = "extras"
 label = "check_py_sizes"
-desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, grows past its row in tools/audit/py_sizes.csv plus 10 percent headroom; warns at 90 percent of the limit; a shrink keeps its row; --update drops rows of files gone or under the limit, --accept raises a row by name."
-inputs = [
-  "tools/audit/py_sizes.csv",
-]
+desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, is longer than at the base commit (CHECK_BASE, else the merge base with origin/main; a rename is measured against its source); warns at 90 percent of the limit."
 # it counts the lines of every .py, .js and .sh (check_py_sizes.SCAN_GLOBS)
 quiet_inputs = ["**/*.py", "**/*.js", "**/*.sh"]
 
 # A ratchet on five code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded
-# parts): a file's count may go down, never up; a fall passes with a note until --update. It lists files with git ls-files, so it keeps HEAD.
+# parts) and comments, against the base commit. It lists files with git ls-files and reads the base with git.
 [[step]]
 name = "habits"
 runner = "check"
@@ -1007,34 +1003,30 @@ cmd = ["python3", "tools/audit/check_habits.py"]
 git = ["head", "base"]
 domain = "extras"
 label = "check_habits"
-desc = "Fails when a tracked .py file's count of a code habit (lost traceback, dated owner note, source-text test, exit on import, exec-loaded part) rises above tools/audit/habits_baseline.json; a fall passes with a note; --update lowers it and refuses any rise."
-inputs = [
-  "tools/audit/habits_baseline.json",
-]
+desc = "Fails when a tracked .py file's count of a code habit (lost traceback, dated owner note, source-text test, exit on import, exec-loaded part), or its comments, rose against the base commit while that count's total rose too."
 # it reads every tracked .py file (check_habits.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
-# The process budget (the owner's ruling in archive/history/wiki/projects/future-directions.md): skill words and process Python lines
-# under caps that fall 10 percent each full quarter, and one in, one out for skills, hooks, named agents, checks and
-# ADRs against the merge base. Skills are docs, so it runs on the docs-only path too. It reads the base with git.
+# The rulings registry and its diff-scoped rules (docs/pipeline-map/checks-and-remote.md, "Rulings"): every named
+# enforcer exists, a new owner mark cites a ruling, a row leaves only through [[withdrawn]], a number needs a check or
+# test. It diffs against CHECK_BASE, else the merge base with origin/main, and stops with exit 2 when neither resolves.
 [[step]]
-name = "process-budget"
+name = "rulings"
 runner = "check"
 group = "static"
-cmd = ["python3", "tools/audit/check_process_budget.py"]
+cmd = ["python3", "tools/audit/check_rulings.py"]
 git = ["head", "base"]
 domain = "extras"
-label = "check_process_budget"
-desc = "Fails when the description words of the top-level skills and named agents (what every session loads) are over their fixed cap, or the process Python lines (tools/ops, tools/agent, .claude/hooks, tools/audit, tests left out) over theirs, which falls 10 percent each full quarter, both in tools/audit/process_budget.json; or when a PR adds a hook, named agent, check or ADR without retiring one of the same kind."
+label = "check_rulings"
+desc = "Fails when a row of wiki/rulings.toml names an enforcer that does not exist, or when the branch adds an owner mark that cites no ruling, removes a row or turns its enforcer to judgment without moving it to [[withdrawn]], or gives a row with a number no check or test."
 docs_only = true
 inputs = [
-  "tools/audit/process_budget.json",
+  "wiki/rulings.toml",
   { path = "tools/pipeline/checks.toml", label = "step names", side = "check" },
-  { path = ".claude/settings.json", label = "hook commands", side = "check" },
 ]
-# the skills, the process scripts, the agents (and their hook commands) and the ADRs it counts (check_process_budget.SCAN_GLOBS)
-quiet_inputs = [".claude/skills/**/*.md", "tools/ops/**/*.py", "tools/agent/**/*.py", ".claude/hooks/**/*.py",
-                "tools/audit/**/*.py", ".claude/agents/*.md", "wiki/decisions/ADR-*.md"]
+# the files the rows name as enforcers, and the project pages it reads for their Status line
+quiet_inputs = [".claude/hooks/*.py", "**/tests/test_*.py", "tools/hosts/**", "tools/schematic/*.py",
+                "wiki/decisions/ADR-*.md", "wiki/projects/*.md"]
 
 # The device master's files are reached through hartlib.devices only: a static scan, out of the unit-hartlib suite.
 [[step]]
@@ -1100,13 +1092,10 @@ cmd = ["python3", "tools/ops/build_docs_index.py", "--check", "--strict"]
 git = ["head", "base"]
 domain = "extras"
 label = "build_docs_index.py"
-desc = "Lists docs/ documents (tracked or new) newest first into docs/INDEX.md; --check in tools/check.sh."
+desc = "Builds the docs/ index in memory (docs/INDEX.md is not committed; make docs-index writes it) and fails on a Markdown document with no summary."
 docs_only = true
 inputs = [
   "docs",
-]
-outputs = [
-  "docs/INDEX.md",
 ]
 
 [[step]]
@@ -1135,8 +1124,8 @@ desc = "Pyflakes (ruff F rules, ruff.toml) over every .py file; the edit hook ru
 # ruff is a program the trace cannot see into: what it reads (check_stamps.BY_KIND["ruff"])
 programs = { ruff = ["**/*.py", "ruff.toml", "requirements.txt", ".gitignore", "**/.gitignore"] }
 
-# mypy (mypy.ini): hartlib must have no errors, and no other file may rise above its count in the baseline.
-# --update rewrites the baseline and refuses a rise. It lists files with git ls-files, so it keeps HEAD.
+# mypy (mypy.ini): the strict folders must have no errors, and no other file's count may rise against the base
+# commit while the total rises. It lists files with git ls-files and extracts the base with git archive.
 [[step]]
 name = "mypy"
 runner = "check"
@@ -1144,10 +1133,7 @@ cmd = ["python3", "tools/audit/check_mypy.py"]
 git = ["head", "base"]
 domain = "extras"
 label = "check_mypy"
-desc = "mypy (mypy.ini) over the CPython files: hartlib with no errors, every other file at or below its error count in tools/audit/mypy_baseline.json (below passes with a note); --update lowers the baseline and refuses a rise."
-inputs = [
-  "tools/audit/mypy_baseline.json",
-]
+desc = "mypy (mypy.ini) over the CPython files: the strict folders with no errors; every other file fails when its error count rose against the base commit (checked with this checkout's mypy.ini) and the total rose too."
 # the file list comes from ruff.toml's excludes and Jython ignores and mypy.ini's exclude; the pin from requirements.txt
 quiet_inputs = ["mypy.ini", "ruff.toml", "requirements.txt"]
 # mypy runs as `python -m mypy` from the main checkout's .venv: it reads every .py file it checks and mypy.ini

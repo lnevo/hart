@@ -1,29 +1,19 @@
 #!/usr/bin/env python3
-"""Fail if agent instructions point at a repo path that does not exist, a wiki table cell runs too long, a skill file
-is too long or grew, or a doc repeats the `make land` steps.
+"""Fail if agent instructions point at a repo path that does not exist, a wiki table cell runs too long, a doc
+repeats the `make land` steps, or the branch writes a skill or agent description over MAX_DESCRIPTION_WORDS words.
 
 Covers the files agents load first, so a move or retirement cannot leave them
 stale. Checks relative Markdown links and backticked paths under a known root.
 A second rule keeps wiki/ and AGENTS.md tables readable: a table cell over MAX_CELL_WORDS words fails, naming file,
 line and count (wiki/archive/ holds history and is exempt). Long detail goes in a section
 below the table, linked from the cell.
-A third rule caps the root AGENTS.md, which every session loads whole: over MAX_ROOT_LINES lines or MAX_ROOT_WORDS
-words fails. Detail goes in a skill, /done, or the AGENTS.md of the folder it applies to.
-A fourth rule caps every Markdown file under .claude/skills/ and .claude/agents/ (each SKILL.md, its reference files
-and each agent definition) at MAX_SKILL_WORDS words, counted as the AGENTS.md cap counts them (whitespace-separated,
-frontmatter included). Detail goes in a reference file beside the skill or under docs/, linked from the file.
-The fifth and sixth rules are owner rulings, written with their date on the page RULINGS names.
-A fifth rule is a growth ratchet on the same files: a file over SKILL_RATCHET_WORDS words at the
-base may not grow; a file at or under it may grow up to MAX_SKILL_WORDS. The base is the merge base with origin/main,
-or HEAD~ when there is none (GitHub's pull request checkout: HEAD is the merge commit, HEAD~ the base branch), and the
-ratchet is skipped with a note when neither resolves. A file absent at the base meets the cap alone. The merge base
-uses the local origin/main as last fetched: a stale one puts the base further back, so a file that grew on main since
-counts as grown on the branch (`make ready` fetches first).
-A sixth rule keeps the `make land` steps in one place: LAND_HOME holds them. Any other agent doc or
+A third rule keeps the `make land` steps in one place: LAND_HOME holds them. Any other agent doc or
 wiki page may mention `make land` in one line with a link to LAND_HOME, and fails when it repeats the steps: a
 fenced code block that runs `make land`, or LAND_WINDOW lines that name `make land` and two or more of the step
 keywords (LAND_STEP_WORDS: land-wait, auto-merge, match-head-commit). The history pages the cell rule
 exempts are exempt here too.
+A fourth rule fails a skill or agent whose frontmatter description differs from the base (ratchet_base.resolve) and is
+over MAX_DESCRIPTION_WORDS words; an unchanged description passes whatever its length.
 
 `references()` is the one parser for what an agent doc points at; the pipeline
 map (tools/ops/agent_docs_map.py) draws its "points to" links from it too.
@@ -42,6 +32,9 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.files import GitError, tracked_files  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ratchet_base  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 # The tracked files it reads, as git globs (** crosses folders, * does not): the agent docs (PATTERNS, less EXCLUDED)
 # and the Markdown files the cell rule covers (CELL_GLOBS, less the exempt history). The step's quiet_inputs in
@@ -54,17 +47,12 @@ LINK = re.compile(r"\]\(\s*(?:<(?P<angled>[^>#]*)[^>]*>|(?P<bare>[^)#\s]+))")
 CODE = re.compile(r"`([^`\s]+)`")
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 MAX_CELL_WORDS = 80
-ROOT_DOC = "AGENTS.md"
-MAX_ROOT_LINES = 70
-MAX_ROOT_WORDS = 1000
-NEAR_SHARE = (19, 20)
-HEADROOM = "headroom: "
-SKILL_GLOBS = ("**/.claude/skills/**/*.md", ".claude/agents/**/*.md")   # a folder's own skills too
-MAX_SKILL_WORDS = 1500
-SKILL_RATCHET_WORDS = 1300        # over this at the base, a skill or agent file may not grow
-BASE_REFS = (("merge-base", "HEAD", "origin/main"), ("rev-parse", "--verify", "-q", "HEAD~"))
+DESCRIBED = ("**/.claude/skills/*/SKILL.md", ".claude/agents/*.md")
+FRONTMATTER = re.compile(r"\A---\n(.*?)\n---", re.S)
+DESCRIPTION = re.compile(r"^description:[ \t]*(.*(?:\n[ \t]+.*)*)", re.M)
+MAX_DESCRIPTION_WORDS = 60
 LAND_HOME = ".claude/skills/coordinate/merging.md"
-RULINGS = "docs/pipeline-map/checks-and-remote.md"   # the two owner rulings, dated, under "check.sh"
+RULINGS = "R28 in wiki/rulings.toml"
 LAND_DOC_SUFFIXES = (".md", ".mdc")
 LAND_NAME = re.compile(r"make land(?![-\w])|\bland\.py\b")     # `make land`, not `make land-wait`
 # the step keywords, one named group each: land-wait, auto-merge (or --auto), match-head-commit
@@ -319,116 +307,36 @@ def long_cells(rel: str, text: str | None = None) -> list[str]:
             f"section below the table and link it" for line, col, words in counted if words > MAX_CELL_WORDS]
 
 
-def root_size(text: str | None = None) -> list[str]:
-    """The root AGENTS.md over its line or word cap, as FAIL lines; [] when it fits."""
-    if text is None:
-        text = (ROOT / ROOT_DOC).read_text(encoding="utf-8")
-    lines, words = len(text.splitlines()), len(text.split())
-    out = []
-    if lines > MAX_ROOT_LINES:
-        out.append(f"{ROOT_DOC}: {lines} lines, over {MAX_ROOT_LINES}; move detail to a skill, /done or a folder AGENTS.md")
-    if words > MAX_ROOT_WORDS:
-        out.append(f"{ROOT_DOC}: {words} words, over {MAX_ROOT_WORDS}; move detail to a skill, /done or a folder AGENTS.md")
-    return out
+def description(text: str | None) -> str | None:
+    front = FRONTMATTER.match(text or "")
+    found = DESCRIPTION.search(front.group(1)) if front else None
+    return " ".join(found.group(1).split()) if found else None
 
 
-def root_caps(text: str | None = None) -> list[tuple[str, int, int]]:
-    text = (ROOT / ROOT_DOC).read_text(encoding="utf-8") if text is None else text
-    return [(f"{ROOT_DOC} words", len(text.split()), MAX_ROOT_WORDS),
-            (f"{ROOT_DOC} lines", len(text.splitlines()), MAX_ROOT_LINES)]
+def described_files() -> list[str]:
+    return [p for p in _tracked(*globs(DESCRIBED)) if (ROOT / p).exists() and not p.startswith(EXCLUDED)]
 
 
-def near(total: int, cap: int) -> bool:
-    return total * NEAR_SHARE[1] >= cap * NEAR_SHARE[0] and total <= cap
-
-
-def near_caps(text: str | None = None) -> list[str]:
-    return [f"{name} {total}/{cap}" for name, total, cap in root_caps(text) if near(total, cap)]
-
-
-def skill_files() -> list[str]:
-    """The tracked Markdown files the skill word cap covers (skills with their reference files, agent definitions),
-    those still in the working tree."""
-    return [p for p in _tracked(*globs(SKILL_GLOBS)) if (ROOT / p).exists()]
-
-
-def skill_size(rel: str, text: str | None = None) -> list[str]:
-    """The skill or agent file at repo path `rel` over MAX_SKILL_WORDS words, as one FAIL line; [] when it fits. Words are counted
-    as root_size counts them, frontmatter included. `text` stands in for its content in tests."""
-    if text is None:
-        try:
-            text = (ROOT / rel).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as err:
-            raise AgentDocsError(f"{rel}: cannot read: {err}") from err
-    words = len(text.split())
-    if words <= MAX_SKILL_WORDS:
+def long_description(rel: str, now: str | None, before: str | None) -> list[str]:
+    words = len((now or "").split())
+    if now is None or now == before or words <= MAX_DESCRIPTION_WORDS:
         return []
-    return [f"{rel}: {words} words, over {MAX_SKILL_WORDS}; move detail into a reference file beside the skill "
-            f"or under docs/ and link it"]
+    return [f"{rel}: description has {words} words, over {MAX_DESCRIPTION_WORDS} (R41 in wiki/rulings.toml); say "
+            f"when to use it and move the rest into the body"]
 
 
-def _git_out(*args: str) -> subprocess.CompletedProcess[bytes]:
+def long_descriptions(rels: list[str]) -> list[str]:
     try:
-        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
-    except OSError as err:
-        raise AgentDocsError(f"git {' '.join(args)} failed in {ROOT}: {err}") from err
-
-
-def ratchet_base() -> str | None:
-    """The commit the growth ratchet compares with: the merge base with origin/main, else HEAD~; None when neither
-    resolves (no origin/main and a single commit, or a shallow clone)."""
-    for args in BASE_REFS:
-        done = _git_out(*args)
-        out = done.stdout.decode("utf-8", "replace").split()
-        if done.returncode == 0 and out:
-            return out[0]
-    return None
-
-
-def base_skill_words(base: str, rels: list[str]) -> dict[str, int]:
-    """The word count of each of `rels` at commit `base`, counted as skill_size counts; a file absent there is left
-    out. AgentDocsError when git cannot list or read the base."""
-    if not rels:
-        return {}
-    listed = _git_out("ls-tree", "-r", "-z", "--name-only", base, "--", *rels)
-    if listed.returncode != 0:
-        raise AgentDocsError(f"git ls-tree {base} failed in {ROOT}: {listed.stderr.decode('utf-8', 'replace').strip()}")
-    present = set(listed.stdout.decode("utf-8").split("\0"))
-    counts = {}
-    for rel in rels:
-        if rel not in present:
-            continue
-        shown = _git_out("show", f"{base}:{rel}")
-        if shown.returncode != 0:
-            raise AgentDocsError(f"git show {base}:{rel} failed: {shown.stderr.decode('utf-8', 'replace').strip()}")
-        counts[rel] = len(shown.stdout.decode("utf-8", "replace").split())
-    return counts
-
-
-def skill_growth(rel: str, now: int, before: int | None, base: str = "the base") -> list[str]:
-    """`rel` as one FAIL line when it was over SKILL_RATCHET_WORDS words at the base (`before`) and has more now;
-    [] otherwise, and for a file absent at the base (`before` None), which meets MAX_SKILL_WORDS alone."""
-    if before is None or before <= SKILL_RATCHET_WORDS or now <= before:
-        return []
-    return [f"{rel}: {now} words, up from {before} at {base[:12]}; a skill or agent file over {SKILL_RATCHET_WORDS} "
-            f"words may not grow (owner ruling, {RULINGS}): move detail into a reference file beside the skill, "
-            f"or trim it"]
-
-
-def skill_ratchet(rels: list[str]) -> tuple[list[str], str | None]:
-    """(FAIL lines, note) for the growth ratchet over `rels`; the note says why it was skipped, else None."""
-    base = ratchet_base()
-    if base is None:
-        return [], "growth ratchet skipped: no merge base with origin/main and no HEAD~"
-    before = base_skill_words(base, rels)
-    out = []
-    for rel in rels:
-        try:
-            now = len((ROOT / rel).read_text(encoding="utf-8").split())
-        except (OSError, UnicodeDecodeError) as err:
-            raise AgentDocsError(f"{rel}: cannot read: {err}") from err
-        out += skill_growth(rel, now, before.get(rel), base)
-    return out, None
+        base = ratchet_base.resolve(ROOT)
+        out = []
+        for rel in rels:
+            now = description((ROOT / rel).read_text(encoding="utf-8"))
+            out += long_description(rel, now, description(ratchet_base.texts(ROOT, base, [rel])[rel]))
+    except ratchet_base.BaseError as err:
+        raise AgentDocsError(f"descriptions not compared: {err}") from err
+    except (OSError, UnicodeDecodeError) as err:
+        raise AgentDocsError(f"cannot read a description: {err}") from err
+    return out
 
 
 def land_doc_files() -> list[str]:
@@ -452,7 +360,7 @@ def land_copies(rel: str, text: str | None = None) -> list[str]:
             text = (ROOT / rel).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as err:
             raise AgentDocsError(f"{rel}: cannot read: {err}") from err
-    fix = (f"the make land steps live only in {LAND_HOME} (owner ruling, {RULINGS}): mention it in one line and "
+    fix = (f"the make land steps live only in {LAND_HOME} ({RULINGS}): mention it in one line and "
            f"link there")
     found = []
     fence: tuple[str, int] | None = None
@@ -489,28 +397,17 @@ def main() -> int:
     try:
         problems = [p for rel in agent_files() for p in problems_in(rel)]
         problems += [p for rel in cell_files() for p in long_cells(rel)]
-        problems += root_size()
-        skills = skill_files()
-        problems += [p for rel in skills for p in skill_size(rel)]
-        grown, note = skill_ratchet(skills)
-        problems += grown
         problems += [p for rel in land_doc_files() for p in land_copies(rel)]
+        problems += long_descriptions(described_files())
     except AgentDocsError as err:
         print(f"FAIL {err}")
         return 1
-    if note:
-        print(f"note: {note}")
-    for item in near_caps():
-        print(f"WARN {item}: within 5% of its cap; trim before adding")
     for line in problems:
         print(f"FAIL {line}")
     if not problems:
         print("OK: agent instructions point at real paths; no wiki table cell over "
-              f"{MAX_CELL_WORDS} words; {ROOT_DOC} within {MAX_ROOT_LINES} lines and {MAX_ROOT_WORDS} words; "
-              f"each skill and agent file within {MAX_SKILL_WORDS} words, none over {SKILL_RATCHET_WORDS} grew; "
-              f"the make land steps only in {LAND_HOME}")
-    (_, words, max_words), (_, lines, max_lines) = root_caps()
-    print(f"{HEADROOM}{ROOT_DOC} {words}/{max_words} words, {lines}/{max_lines} lines")
+              f"{MAX_CELL_WORDS} words; the make land steps only in {LAND_HOME}; no changed skill or agent "
+              f"description over {MAX_DESCRIPTION_WORDS} words")
     return 1 if problems else 0
 
 

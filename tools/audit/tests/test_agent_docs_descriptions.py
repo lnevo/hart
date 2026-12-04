@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/audit"))
+import check_agent_docs as DOCS  # noqa: E402
+import ratchet_base  # noqa: E402
+
+REL = ".claude/skills/demo/SKILL.md"
+
+
+def skill(words: int) -> str:
+    return "---\nname: demo\ndescription: " + " ".join(["w"] * words) + "\n---\nbody\n"
+
+
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+class DescriptionLimit(unittest.TestCase):
+    def test_reads_a_folded_description(self) -> None:
+        text = "---\nname: x\ndescription: one two\n  three four\nmodel: opus\n---\nbody\n"
+        self.assertEqual(DOCS.description(text), "one two three four")
+        self.assertIsNone(DOCS.description("no frontmatter"))
+        self.assertIsNone(DOCS.description(None))
+
+    def test_a_changed_long_description_fails(self) -> None:
+        long = " ".join(["w"] * (DOCS.MAX_DESCRIPTION_WORDS + 1))
+        found = DOCS.long_description(REL, long, "short")
+        self.assertEqual(len(found), 1)
+        self.assertIn("R41", found[0])
+        self.assertEqual(len(DOCS.long_description(REL, long, None)), 1)
+
+    def test_an_unchanged_or_short_description_passes(self) -> None:
+        long = " ".join(["w"] * (DOCS.MAX_DESCRIPTION_WORDS + 40))
+        self.assertEqual(DOCS.long_description(REL, long, long), [])
+        at_limit = " ".join(["w"] * DOCS.MAX_DESCRIPTION_WORDS)
+        self.assertEqual(DOCS.long_description(REL, at_limit, "other"), [])
+        self.assertEqual(DOCS.long_description(REL, None, long), [])
+
+
+class DescriptionsAgainstTheBase(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(os.path.realpath(tmp.name))
+        git(self.root, "init", "-q", "-b", "main")
+        git(self.root, "config", "user.email", "t@example.invalid")
+        git(self.root, "config", "user.name", "t")
+        (self.root / ".claude/skills/demo").mkdir(parents=True)
+        (self.root / ".claude/skills/kept").mkdir(parents=True)
+        (self.root / REL).write_text(skill(10), encoding="utf-8")
+        (self.root / ".claude/skills/kept/SKILL.md").write_text(skill(90), encoding="utf-8")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "base")
+        self.base = git(self.root, "rev-parse", "HEAD")
+
+    def run_check(self) -> list[str]:
+        rels = [REL, ".claude/skills/kept/SKILL.md"]
+        with mock.patch.object(DOCS, "ROOT", self.root), mock.patch.dict(os.environ, {ratchet_base.ENV: self.base}):
+            return DOCS.long_descriptions(rels)
+
+    def test_only_the_description_the_branch_grew_fails(self) -> None:
+        self.assertEqual(self.run_check(), [])
+        (self.root / REL).write_text(skill(DOCS.MAX_DESCRIPTION_WORDS + 5), encoding="utf-8")
+        found = self.run_check()
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].startswith(REL))
+
+    def test_no_base_is_an_error(self) -> None:
+        with mock.patch.object(DOCS, "ROOT", self.root), mock.patch.dict(os.environ, {ratchet_base.ENV: "nope"}):
+            with self.assertRaises(DOCS.AgentDocsError):
+                DOCS.long_descriptions([REL])
+
+
+if __name__ == "__main__":
+    unittest.main()
