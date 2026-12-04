@@ -32,12 +32,12 @@ SNAP = sys.modules["sml_snapshot"]
 EXTRA_UNCHECKED = {"Mast 34L T": {"Switch 9", "Switch 11"}}
 
 
-def pair(dest: str, blocks: list[tuple[str, str]], turnouts: dict[str, str]) -> "SNAP.Pair":
+def pair(dest: str, blocks: list[tuple[str, str]], turnouts: dict[str, str]):
     return SNAP.Pair("Mast X", dest, True, tuple(SNAP.Turnout(n, v) for n, v in turnouts.items()),
                      tuple(SNAP.Block(n, s) for n, s in blocks), None)
 
 
-def ctx(by_source: dict | None = None, interlocking: frozenset[str] = frozenset()) -> "STD.Context":
+def ctx(by_source: dict | None = None, interlocking: frozenset[str] = frozenset()):
     return STD.Context(by_source or {}, interlocking)
 
 

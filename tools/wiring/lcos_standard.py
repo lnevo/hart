@@ -172,8 +172,8 @@ class HeadStandard:
 
     @property
     def status(self) -> Status:
-        calls = [*self.checked, *self.unchecked]
-        return "proposed" if any(c.status == "proposed" for c in calls) else "ruled"
+        statuses = [c.status for c in self.checked] + [u.status for u in self.unchecked]
+        return "proposed" if "proposed" in statuses else "ruled"
 
 
 @dataclass(frozen=True)
@@ -277,6 +277,7 @@ def _blocks(routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: S
     for r in routes:
         if r.sensors[:len(stop)] == tuple(stop):
             rest = list(r.sensors[len(stop):])
+            first: str | None
             if rest:
                 first, more = rest[0], rest[1:]
                 cut = [r.os_at[n] for n in r.switches if n in yard and r.os_at[n] >= len(stop)]
@@ -344,7 +345,8 @@ def mast_heads(mast: Mapping[str, str], routes: Sequence[Route], nodes: Mapping[
         return ([head(name, "T", top.name, level, nodes.get("T"), routes, None, None, ctx)] if top else []), notes
     out: list[HeadStandard] = []
     notes = []
-    for role, side in (("T", "N"), ("B", "R")):
+    sides: tuple[tuple[str, Need], ...] = (("T", "N"), ("B", "R"))
+    for role, side in sides:
         mine = [r for r in routes if r.need[pick] == side]
         if role not in heads:
             continue
