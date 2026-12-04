@@ -1,0 +1,90 @@
+# Process reset (2026-12-04)
+
+Status: active
+Claimed: hart-f9
+
+The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, many are old or irrelevant, and the code base keeps growing. Goals: add a skill without a word budget, excellent code quality, the best agent experience, and a fast, efficient software factory. This page replaces the hand-off `.claude/progress/process-turns-rules-handoff.md` (from hart-1e) and takes a fresh look at it. The LCOS node re-plan waits on lanes P-L1 to P-L3.
+
+## Owner's choices (2026-12-04)
+
+- **The agent decides the process.** The owner judges results and is asked only about safety, live writes and new looks.
+- **Prune `tools/audit/` by evidence:** delete a check that caught nothing real in about 60 days and guards no safety rule. Every deletion is listed in its PR with its catch count. This reverses the 2026-11-29 "not chosen" in [slim-down](slim-down.md).
+- **GitHub enforces the merge order**, not our own queue. The repo is owned by a user, which GitHub's merge queue does not support, so the fallback is a branch rule that requires branches to be up to date, plus auto-merge.
+
+## Principles
+
+1. A rule a machine can check becomes a check or hook, and its prose is deleted. Prose stays only for judgment calls.
+2. Context loads only when needed: `AGENTS.md` is a short index; detail lives in skills and folder `AGENTS.md` files, which load when their work starts. No word budget.
+3. Every check has to justify itself with what it catches. A check that never fails is removed.
+4. Agents run to completion and their work survives a stop.
+6. A correction fixes the work, not the rules (owner, 2026-12-04: "a lot of times I'll tell you something or make a correction and those become rules. We need to prevent that"). A rule is written only when the owner says it stands ("always", "from now on", "never"), and then it is a row in `wiki/rulings.toml` with an enforcer. The `rulings` check fails any new `(owner, date)` mark outside the registry. Today there are 255 such marks in markdown and 41 code files; lane P-L8 sorts and prunes them.
+5. Concurrency follows capacity, not a number in prose (owner, 2026-12-04: "the process needs to be flexible"). The cap of 3 was about load; light work can run 8 agents, and more compute may come. A capacity tool reports free slots from the cores, the load and the remote workers, and heavy jobs take a slot from it. Adding a machine raises the limit with no rule edit.
+
+## Design (advisor on Fable, 2026-12-04; `.claude/progress/advisor-*.md`)
+
+- **One home per rule, at the lowest layer that can hold it:** a hook, check, lock or tool default; then the tool's own error text; then the skill, agent or folder `AGENTS.md` of that work; then the root `AGENTS.md`.
+- **Root `AGENTS.md`:** about 450 words, with no cap. A line is there to orient or route, or it cites a ruling id of kind safety or owner judgment.
+- **`wiki/rulings.toml`:** owner rulings and safety rules only, 30 to 50 rows. Each row has id, date, kind, text, scope, enforcer (hook, check, test, tool or judgment) and motive. The `rulings` check (diff-scoped) requires that:
+  - every enforcer named exists;
+  - a new `(owner, date)` mark cites a live id;
+  - a removed row or a lost enforcer goes to `[[withdrawn]]` with a date;
+  - a ruling with a number has a check or test.
+  `ready.py` requires a `Rulings:` line in the PR body.
+- **A check fails a PR only for what that PR did.** Totals, rollover dates and usage go to a report, never a gate. Each skill description is held to 60 words, with no shared total.
+- **Hooks:**
+  - Every block rule has an id and a "Do instead" command, which a test enforces.
+  - A repeat block within 10 minutes says to stop.
+  - The log keeps the first 300 characters of the blocked command.
+  - `subagent_guard` drops its variable resolution: an expansion blocks only in the program or subcommand word.
+  - SessionStart says "the main checkout is read-only; `make wt TOPIC=`".
+- **Skills:** fold `whats-left` into `/done`, `session-lifecycle` into `coordinate`, and `owner-preview` into `panel-approval`. `coordinate` keeps lanes; `dashboard` keeps the portal and report cards. Agent boilerplate moves into `ready.py`'s usage text and the brief template.
+- **Cursor:** keep `.cursor/hooks.json`. Delete the copied rules and commands, since Cursor reads `AGENTS.md` itself (memory: Claude is the main tool and Cursor mirrors it).
+
+## Evidence (2026-12-04)
+
+Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local).
+
+- **Code:** 231k lines of Python; 69% product, 25% process. `tools/audit` holds 7.5k lines of checks and 33.9k of tests, about half of which test other folders. 298 files compute their own repo root and 614 edit `sys.path`. There are 40 git or shell helper copies. ruff runs `F` only, and mypy is strict in three folders.
+- **CI:** about 10% of PR runs fail. 8 of 11 sampled failures were static guards that fail in seconds but report after 3 to 4 minutes. Main went red on 1 of 146 pushes. The median PR merges 5.4 minutes after opening.
+- **Git:** 3,566 commits in 14 days, 42% of them merges (about 674 merging main into a branch). The ledger files behind the merge drivers changed 70 to 115 times each. Local prune: `fetch.prune` is on, and 194 stale `origin/*` refs are gone.
+- **Checks:** with no catches and no safety role: py-sizes, habits, pipeline-map-coverage and process-budget (about 3.2k lines). About 11 generated-page checks fold into one step. The stamp machinery (about 4.7k lines) only buys speed.
+- **Agents:** turn limits stopped 2 of today's 5 audits; 12 such stops on 2026-11-28 alone. In 6 days there were 283 hook blocks: 38% were "unresolved expansion" and a quarter were repeats within 2 minutes. Subagents cannot run the read-only `gh run`. The process budget stopped `make ready` 5 times. 9 of 12 project pages are done. About half the always-loaded context comes from user-level skills HART never uses.
+
+## Lanes
+
+| Lane | What | Who |
+|------|------|-----|
+| P-L0 | This page; diagnosis (rule inventory, check evidence); target design with the advisor | hart-f9 |
+| P-L1 | Hand-off items 1 to 3: turn limits, progress files that survive a stop, subagents commit their own work, `make land` waits out queued runners | tool-fixer (opus) |
+| P-L2 | GitHub branch rule (up to date) and auto-merge; `make land` and the `coordinate` skill shrink to match | hart-f9 |
+| P-L3 | Rules to code: each checkable rule in `AGENTS.md`, folder `AGENTS.md` files and skills becomes a check or hook; prose deleted; process budget removed | hart-f9 + tool-fixer |
+| P-L4 | Audit prune by evidence | tool-fixer (opus) |
+| P-L6 | Capacity tool: free agent and heavy-job slots from cores, load and remote workers; replaces the fixed session cap in `AGENTS.md`, `coordinate` and `triage.py` | tool-fixer (opus) |
+| P-L7 | One repo root and real packaging. #1203 (2026-11-25) moved 36 scripts to `hartlib.paths`, its review moved about 20 back, and with no check the count grew to 298 own roots and 614 `sys.path` edits. Fix: a side-effect-free root module, a root `pyproject.toml` installed with `pip install -e .`, a ratchet check that fails on a new `parents[N]` root or `sys.path` edit, then a scripted sweep to zero (tests that fake a repo pass the root in) | tool-fixer (opus) |
+| P-L8 | Owner marks: sort the 255 dated marks and 22 memory files into decision, correction, process, superseded and history. Decisions become registry rows with enforcers; corrections and process rules are deleted | hart-f9 + repo-auditor |
+| P-L5 | One quality bar enforced in CI on changed code (lint, types, tests) | tool-fixer (opus) |
+
+### Merge and ratchet decisions (advisor; agent's calls on its open questions)
+
+- **Ratchets measure against the base commit at check time:** `CHECK_BASE`, else `HEAD^1` in CI, else the merge base with `origin/main`. If no base can be found the check stops; it never passes silently.
+  - A file over its size limit may shrink but never grow. A replay of the last 400 commits on main found 21 growths that the 10% headroom let through.
+  - Counts (habits, comments, mypy errors per file) fail when a key grows and the total grows too.
+  - Strict mypy folders stay at 0 errors, and ruff stays clean.
+- **No ledgers and no merge drivers.**
+  - `py_sizes.csv`, the habits baseline and `mypy_baseline.json` are deleted.
+  - `hand_tables.csv` becomes a `CodeTable` annotation in the code.
+  - `docs/INDEX.md` is built where it is read and no longer committed.
+  - `.gitattributes`, `merge_drivers.py`, `merge_hand_tables.py` and ADR-041 go.
+  - Without the drivers, GitHub's update-branch is safe to use.
+- **Merges:** `gh pr merge --auto --merge` with strict left off, plus the watch on main's push run. `land_queue.py` and the auto-merge hook rule go, and `land.py` shrinks to about 200 lines. A push while auto-merge is armed is allowed, because `check` gates every head. The deploy gate (`ci_pass.py`, G0c) stays.
+- **CI fails fast:** a `guards` job runs the cheap static guards beside `plan` and cancels the run when one fails. The same list runs first in `check.sh` and before a push.
+
+### Waves (each lane in its own worktree; `tools/agent/capacity.py` decides how many run once P-L6 lands)
+
+1. P-L1 (running); P-L6 capacity; P-L2a ratchets from the base commit, ledgers and drivers removed; P-L3a the rulings registry and check; P-L8 owner-marks sort (read-only).
+2. P-L2b `land.py` cut to auto-merge (after P-L1, which touches it); P-L2c the CI guards job; P-L4 audit prune; P-L3b the `AGENTS.md` and skills rewrite, the hook messages and the `subagent_guard` simplification.
+3. P-L7 the repo root and packaging sweep (touches about 300 files, so it runs alone); then P-L5 the quality bar (ruff rules, the mypy floor), one folder per PR.
+
+## Done when
+
+Every lane is merged with tests, `AGENTS.md` fits on one screen, no process budget check remains, and the owner has a short report with the before and after numbers.
