@@ -61,7 +61,7 @@ label = "main_guard.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/main_guard.py"
-desc = "PreToolUse hook: blocks a commit or push on main, a force-push and an admin merge, asks before a track/cmd publish, and holds the operating-flag host gates."
+desc = "PreToolUse hook: blocks a commit or push on main, a force-push, an admin merge, git add -A / . / --all and git commit -a in any checkout, and pkill -f on a pattern that names neither a worktree nor this checkout's path, or killall; asks before a track/cmd publish, and holds the operating-flag host gates. Each rule has an id and a Do instead line (RULES)."
 links = [
   { to = ".claude/hooks/edit_guard.py", label = "imports" },
   { to = ".cursor/hooks/main_guard.py", label = "loads" },
@@ -73,7 +73,7 @@ label = "edit_guard.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/edit_guard.py"
-desc = "PreToolUse hook: blocks Edit and Write in the main checkout (agents edit in their own worktree); uses main_guard's test."
+desc = "PreToolUse hook: blocks Edit and Write in the main checkout (agents edit in their own worktree; uses main_guard's test) and under the vendor source external/lcos-bridge/lcos/ and external/lcos-bridge/reference/ unless the gitignored .claude/allow-vendor-edit exists (the owner creates it for an instructed vendor edit)."
 
 [[node]]
 id = ".claude/hooks/subagent_guard.py"
@@ -81,7 +81,7 @@ label = "subagent_guard.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_guard.py"
-desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
+desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad, by program name; resolves no variables (an expansion blocks only in the program word or the git, gh or make subcommand). Read-only gh run and git fetch pass. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
 
 [[node]]
 id = ".claude/hooks/progress_stop.py"
@@ -112,7 +112,7 @@ label = "block_log.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/block_log.py"
-desc = "Shared by main_guard, edit_guard and subagent_guard: one JSONL line per refused command (time, hook, rule, session) in ~/.cache/hart/hooks/blocks.jsonl."
+desc = "Shared by main_guard, edit_guard and subagent_guard: the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 300 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl."
 links = [
   { to = ".claude/hooks/main_guard.py", label = "imports" },
   { to = ".claude/hooks/edit_guard.py", label = "imports" },
@@ -126,7 +126,7 @@ label = "push_gate.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/push_gate.py"
-desc = "The push gate main_guard imports: a git push or gh pr create waits until tools/ci/docs_checks.sh passed on its commit; run as a script it runs those checks and records the pass in ~/.cache/hart/docs-checks-passed."
+desc = "The push gate main_guard imports: a git push or gh pr create whose commit has no recorded pass runs tools/ci/docs_checks.sh itself (about 30 s) and blocks only when it fails; a commit earlier in the same line has the checks read the working tree. Passes on HEAD are recorded in ~/.cache/hart/docs-checks-passed; run as a script it records one by hand."
 links = [
   { to = ".claude/hooks/main_guard.py", label = "imports" },
   { to = "tools/ci/docs_checks.sh", label = "runs" },

@@ -1,5 +1,11 @@
 {
 "pass": [
+"for f in $(git ls-files '*.py'); do python3 -m py_compile \"$f\"; done",
+"gh run list --limit 5",
+"git -C \"$HOME/dev/x\" status",
+"git diff --name-only | while read -r f; do python3 -m py_compile \"$f\"; done",
+"git fetch origin && git log origin/main -3",
+"python3 tools/x.py \"$(cat f)\"",
 "python3 script.py",
 "python3 -m unittest discover -s tools/audit/tests",
 "python3 -m unittest discover -s tools/audit/tests -v 2>&1 | tail -20",
@@ -147,7 +153,6 @@
 "f=a.py; git log -1 -- \"$f\"; awk '{print $1}' $f",
 "f=a.py; make ready FILES=\"$f\" MSG=\"fix: thing\"",
 "f=a.py; make ready FILES=\"$f\" MSG=\"fix: let it pass\"",
-"f=a.py; make ready FILES=$f MSG_FILE=/tmp/m; echo ${f%.py}",
 "for f in a.py b.py; do git diff --stat -- \"$f\"; done",
 "for f in a.py b.py; do git diff --stat -- \"$f\"; done; echo ${f:-x}",
 "for f in a.py b.py; do git log -1 -- \"$f\"; [ $? -eq 0 ] || echo bad; done",
@@ -235,13 +240,8 @@
 "cat f | python3 -mjson.tool"
 ],
 "block": [
-"for f in $(git ls-files '*.py'); do python3 -m py_compile \"$f\"; done",
-"gh run list --limit 5",
+"f=a.py; make ready FILES=$f MSG_FILE=/tmp/m; echo ${f%.py}",
 "export PATH=$HOME/x:$PATH; make static",
-"git -C \"$HOME/dev/x\" status",
-"git diff --name-only | while read -r f; do python3 -m py_compile \"$f\"; done",
-"git fetch origin && git log origin/main -3",
-"python3 tools/x.py \"$(cat f)\"",
 "git diff | python3 -",
 "echo 'git pXsh origin HEAD' | bash -s",
 "echo 'git pXsh origin HEAD' | bash -x",
