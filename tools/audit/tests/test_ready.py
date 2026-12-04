@@ -81,7 +81,7 @@ class ReadyCase(unittest.TestCase):
         shutil.copy(NAME_CHECK, self.main / "ops/hart-ops/card_pipeline/private_name.py")
         (self.main / "a.txt").write_text("".join(f"{i}\n" for i in range(1, 9)))
         (self.main / "b.txt").write_text("b\n")
-        (self.main / ".gitignore").write_text(".claude/worktrees/\n")
+        (self.main / ".gitignore").write_text(".claude/worktrees/\n*.py[cod]\n")
         sh("git", "add", ".", cwd=self.main)
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)
         sh("git", "push", "-q", "-u", "origin", "main", cwd=self.main)
@@ -504,11 +504,57 @@ class Branches(ReadyCase):
     def test_branch_renames_an_isolation_worktree_branch(self) -> None:
         sh("git", "branch", "-m", "worktree-agent-abc123", cwd=self.wt)
         self.change()
-        with self.assertRaisesRegex(R.ReadyError, "BRANCH=agent/claude/<topic>"):
-            self.ship()
         shipped = R.ready(self.wt, R.Request(("a.txt",), "fix: a", "", "Body.", "agent/claude/renamed"), self.tools())
         self.assertEqual(7, shipped.pr)
         self.assertEqual("agent/claude/renamed", sh("git", "branch", "--show-current", cwd=self.wt))
+
+    def test_no_branch_renames_to_the_worktree_folder_or_topic(self) -> None:
+        sh("git", "branch", "-m", "worktree-agent-abc123", cwd=self.wt)
+        self.change()
+        self.ship()
+        self.assertEqual("agent/claude/topic", sh("git", "branch", "--show-current", cwd=self.wt))
+        self.assertIn("agent/claude/topic", sh("git", "ls-remote", "--heads", "origin", cwd=self.wt))
+        sh("git", "checkout", "-q", "-b", "worktree-agent-def456", cwd=self.wt)
+        self.change("b.txt")
+        self.gh.head = "agent/claude/from-topic"
+        R.ready(self.wt, R.Request(("b.txt",), "fix: b", "", "Body.", topic="from-topic"), self.tools())
+        self.assertEqual("agent/claude/from-topic", sh("git", "branch", "--show-current", cwd=self.wt))
+
+
+class NoFiles(ReadyCase):
+    def test_every_changed_file_is_staged_by_name_and_title_is_the_message(self) -> None:
+        self.change()
+        (self.wt / "new").mkdir()
+        (self.wt / "new/c.txt").write_text("c\n")
+        (self.wt / "b.txt").unlink()
+        body = self.wt / "pr-body.md"
+        body.write_text("Body.")
+        req = R.Request((), "", "fix: every file", "Body.", notes=(str(body), ""))
+        R.ready(self.wt, req, self.tools())
+        shown = sh("git", "show", "--name-status", "--format=%s", "HEAD~1", cwd=self.wt).splitlines()
+        self.assertEqual("fix: every file", shown[0])
+        self.assertEqual({"M\ta.txt", "D\tb.txt", "A\tnew/c.txt"}, {line for line in shown[1:] if line})
+        self.assertEqual("?? pr-body.md", sh("git", "status", "--porcelain", "--", "pr-body.md", cwd=self.wt))
+
+    def test_a_credential_like_name_stops_before_any_commit(self) -> None:
+        self.change()
+        for name in (".env.local", "deploy.pem", "aws_credentials.txt", "conf/api_token.json"):
+            with self.subTest(name=name):
+                path = self.wt / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("x\n")
+                head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+                with self.assertRaisesRegex(R.ReadyError, "look like credentials: " + name.replace(".", r"\.")):
+                    R.ready(self.wt, R.Request((), "fix: a", "", "Body."), self.tools())
+                self.assertEqual(head, sh("git", "rev-parse", "HEAD", cwd=self.wt))
+                path.unlink()
+
+    def test_attribution_trailers_in_msg_are_not_doubled(self) -> None:
+        self.change()
+        msg = "fix: a\n\nWhy.\n\nCo-Authored-By: Test <t@example.invalid>\nco-authored-by: Other <o@example.invalid>"
+        self.ship(msg=msg)
+        text = sh("git", "log", "-1", "--format=%B", "HEAD~1", cwd=self.wt)
+        self.assertEqual("fix: a\n\nWhy.\n\nCo-Authored-By: Test <t@example.invalid>", text)
 
     def test_branch_never_renames_another_branch_or_onto_one_that_exists(self) -> None:
         self.change()
@@ -632,8 +678,8 @@ class MakefileValues(unittest.TestCase):
     def test_make_passes_a_multi_line_msg_and_body(self) -> None:
         if shutil.which("make") is None:
             self.skipTest("no make")
-        values = {"FILES": "a.py b.md", "MSG": MULTI_LINE_MSG, "BODY": "body\n\n- two", "TITLE": "t 'q'",
-                  "BRANCH": "agent/claude/t", "MSG_FILE": "", "BODY_FILE": ""}
+        values = {"FILES": "a.py b.md", "MSG": MULTI_LINE_MSG, "BODY": "body\n\n- two `id` $(id)", "TITLE": "t 'q'",
+                  "BRANCH": "agent/claude/t", "MSG_FILE": "", "BODY_FILE": "", "TOPIC": "my-topic"}
         dry = subprocess.run(["make", "-s", "-n", "-C", str(ROOT), "ready", *(f"{k}={v}" for k, v in values.items())],
                              capture_output=True, text=True, check=True).stdout
         self.assertIn("python3 tools/agent/ready.py --escaped ", dry)

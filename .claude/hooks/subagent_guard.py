@@ -14,7 +14,7 @@ must be a bare program name from READ_ONLY, or one from READ_ONLY_SUB with its
 subcommand first. scp and rsync stay blocked.
 
 `make ready` (tools/agent/ready.py) is how a subagent commits, pushes and opens its PR. It passes only with the
-variables in READY_VARS (or, called directly, the options in READY_OPTIONS) and no assignments in front. The hook
+variables in READY_VARS (or the options in READY_OPTIONS), redirects and no assignments in front. The hook
 reads the command line only, so the git and gh calls ready.py makes as its children are not checked here; ready.py
 refuses the main checkout, other branches than agent/claude/*, pushes to another name, force and any gh call
 but `pr view`, `pr create` and `pr edit <its branch's PR> --body-file` (a new description after review fixes).
@@ -90,12 +90,12 @@ GH_WRITING = {"merge", "create", "close", "edit", "comment", "delete", "review",
 # make ready (tools/agent/ready.py): the one way a subagent commits, pushes and opens a PR. The guard sees only this
 # command line; the git and gh calls the script makes are child processes it never sees, so ready.py holds their rules.
 READY_SCRIPT = "tools/agent/ready.py"
-READY_VARS = {"FILES", "MSG", "MSG_FILE", "TITLE", "BODY", "BODY_FILE", "BRANCH", "REMOTE"}
+READY_VARS = {"FILES", "MSG", "MSG_FILE", "TITLE", "BODY", "BODY_FILE", "BRANCH", "TOPIC", "REMOTE"}
 # make expands $(...) and ${...} (a $(shell ...) among them) in a command-line value before ready.py starts, where
 # this hook never sees it; the Makefile reads the values with $(value V), and a value holding one is refused here too.
-MAKE_EXPANSION = re.compile(r"\$[({]|`|\n")
-READY_OPTIONS = {"--files", "--msg", "--msg-file", "--title", "--body", "--body-file", "--branch", "--remote",
-                 "-h", "--help"}
+MAKE_EXPANSION = re.compile(r"\$[({]")
+READY_OPTIONS = {"--files", "--msg", "--msg-file", "--title", "--body", "--body-file", "--branch", "--topic",
+                 "--remote", "-h", "--help"}
 # make sync-main (tools/agent/sync_main.py): the one way a subagent merges origin/main; its git calls are children too.
 SYNC_SCRIPT = "tools/agent/sync_main.py"
 SYNC_VARS = {"CONTINUE=1", "ABORT=1"}
@@ -223,10 +223,28 @@ def blocked_name(word: str) -> bool:
     return name in BLOCKED_PROGRAMS or name.startswith(BLOCKED_PREFIXES)
 
 
+READY_LOG_TARGET = re.compile(r"/dev/null|&[12]|/(private/)?tmp/[^\s]*")
+
+
+def ready_redirects_safe(args: list[str]) -> bool:
+    words = list(args)
+    while words:
+        redirect = shell_parse.REDIRECT.fullmatch(words.pop(0))
+        if redirect is None or redirect.group(1).startswith("<"):
+            continue
+        target = redirect.group(2) or (words.pop(0) if words else "")
+        if not READY_LOG_TARGET.fullmatch(target):
+            return False
+    return True
+
+
 def ready_call(program: str, args: list[str]) -> bool | None:
     """For `make ready ...` or `python3 tools/agent/ready.py ...`: True when allowed, False when it adds anything
     beyond READY_VARS or READY_OPTIONS (another target, a make flag, an option ready.py lacks). None for any other
     command."""
+    if not ready_redirects_safe(args):
+        return False
+    args = shell_parse.operands(args)[0]
     if program == "make" and "ready" in args:
         rest = [a for a in args if a != "ready"]
         return args.count("ready") == 1 and all(a.split("=", 1)[0] in READY_VARS and "=" in a
@@ -594,7 +612,9 @@ def check_command(cmd: SimpleCommand) -> str:
     program, args = base(words[0]), words[1:]
     allowed = ready_call(program, args)
     if allowed is not None:
-        return "" if allowed and not cmd.assigned else f"make ready takes only {sorted(READY_VARS)}: {shlex.join(words)}"
+        if cmd.assigned:
+            return f"make ready takes only {sorted(READY_VARS)}, with no VAR=value in front: {', '.join(cmd.assigned)}"
+        return "" if allowed else f"make ready takes only {sorted(READY_VARS)}: {shlex.join(words)}"
     allowed = sync_call(program, args)
     if allowed is not None:
         return "" if allowed and not cmd.assigned else \
@@ -711,11 +731,24 @@ def block_rule(found: str) -> str:
     return f"blocked {program} {sub}".rstrip()
 
 
+def stop_answer(payload: dict[str, object]) -> int:
+    try:
+        import progress_stop
+        why = progress_stop.reason(payload)
+        if why:
+            print(json.dumps({"decision": "block", "reason": why}))
+    except Exception:
+        pass
+    return 0
+
+
 def main() -> int:
     payload: object = {}
     try:
         loaded = json.load(sys.stdin)
         payload = loaded
+        if isinstance(loaded, dict) and loaded.get("hook_event_name") == "SubagentStop":
+            return stop_answer(loaded)
         command = loaded.get("tool_input", {}).get("command", "")
         found = problem(command)
     except Exception as exc:  # a broken guard must block, not wave the command through
