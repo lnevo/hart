@@ -27,6 +27,7 @@ def _load(name: str):
 STD = _load("lcos_standard")
 SLOTS = _load("lcos_remote_slots")
 SNAP = sys.modules["sml_snapshot"]
+SETUP = sys.modules["lcos_setup"]
 
 # Unchecked switches the code lists that the plan leaves out. Each lies past a yard switch the head checks
 # (clear away from it, otherwise Approach) on every route it is on: the plan watches nothing past that switch
@@ -309,10 +310,33 @@ class OverflowRuleTest(unittest.TestCase):
         self.assertEqual([w.name for w in ns.blocks.dropped], ["n"])
         self.assertTrue(SLOTS.failed({"C1": ns}))
 
-    def test_a_dropped_a_next_always_caps_at_approach(self):
+    def test_a_dropped_a_next_always_caps_a_three_lamp_head_at_approach(self):
         cap = SLOTS.Cap("Mast X S", "BS N", "C1")
         self.assertEqual({a: cap.setup.shows(a) for a in ("Clear", "Approach", "Stop")},
                          {"Clear": "Approach", "Approach": "Approach", "Stop": "Stop"})
+
+    def test_a_pinned_red_head_stays_red_when_capped(self):
+        cap = SLOTS.Cap("Mast X T", "BS N", "C1", SETUP.setup_of(("red",)))
+        self.assertEqual(dict(cap.setup.map), {"Stop": "red", "Clear": "red"})
+        self.assertTrue(cap.setup.pinned_red)
+
+    def test_only_heads_whose_own_class_is_a_next_are_capped(self):
+        x = _head("Mast X", "S", "C1", [(f"S{i}", "S") for i in range(8)] + [("far", "O")])
+        y = _head("Mast Y", "S", "C1", [("far", "A-next")], start=20)
+        ns = self.nodes([x, y])
+        self.assertEqual([w.name for w in ns.blocks.dropped], ["far"])
+        self.assertEqual([c.head for c in ns.caps], ["Mast Y S"])
+
+    def test_a_zone_no_move_set_fully_fixes_still_gets_its_best_partial_moves(self):
+        west = SLOTS.Zone("staging", "West")
+        zone = {"C1": (west, True), "C2": (west, True), "C3": (west, True)}
+        heads = [_head("Mast X", "S", "C1", [(f"x{i}", "S") for i in range(8)]),
+                 _head("Mast Y", "S", "C1", [("y1", "S")]),
+                 _head("Mast Z", "S", "C2", [(f"z{i}", "S") for i in range(12)])]
+        det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
+        moves = SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X S", "Mast Z S"}), zone)
+        self.assertEqual([(m.mast, m.dst) for m in moves["C1"]], [("Mast Y", "C3")])
+        self.assertEqual(moves["C2"], ())
 
     def test_moves_whole_masts_within_the_zone_fewest_first(self):
         west, north = SLOTS.Zone("staging", "West"), SLOTS.Zone("staging", "North")
@@ -368,7 +392,7 @@ class AdvisorNodeCasesTest(unittest.TestCase):
     def test_c52_moves_132rb_and_is_an_error(self):
         req, moves, _, _, overflow = self.case("C52")
         self.assertEqual((req, overflow), (10, ["BS 119-123"]))
-        self.assertIn(moves, ([("Mast 132RB", "C42")], [("Mast 132RB", "C32")]))
+        self.assertEqual(moves, [("Mast 132RB", "C42")])
 
     def test_c14_counts_its_node_less_heads(self):
         heads = {h.id: h for h in self.std.heads}
@@ -393,6 +417,8 @@ class AdvisorNodeCasesTest(unittest.TestCase):
         heads = {h.id: h for h in self.std.heads}
         for ns in self.nodes.values():
             capped = {(c.head, c.block) for c in ns.caps}
+            for c in ns.caps:
+                self.assertNotEqual(c.setup.shows("Clear"), "Clear")
             for w in ns.blocks.dropped:
                 self.assertEqual(w.cls, "A-next")
                 for hid in w.heads:

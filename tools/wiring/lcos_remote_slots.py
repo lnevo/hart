@@ -9,9 +9,8 @@ lcos_head_rules reads it) is not the head's node. A node has 8 remote block slot
 (8 to 15), shared by every head on it: an item entered once serves all of them. Each node takes its remote items in
 this order: required Stop first, then required Approach, then optional (for turnouts: otherwise Stop, then otherwise
 Approach); within each, closest to the signal first, then one several of the node's heads need before one only one
-head needs, then by name. Slots are numbered from 8 in that order. An optional block that does not fit is not
-entered; a required item that does not fit is an error of the node.
-
+head needs, then by name. Slots are numbered from 8 in that order. Past 8: O, then A-next drops (capping its
+heads at Approach), whole-mast moves are proposed; S and A-own, or an approved head's A-next, past 8 is an error.
 """
 from __future__ import annotations
 
@@ -20,7 +19,7 @@ import itertools
 import json
 import re
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterable, Literal, Mapping, Sequence
 
@@ -28,6 +27,7 @@ _HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(_HERE), str(_HERE.parents[1] / "tools/hartlib/src")]
 from hartlib import railroad_facts  # noqa: E402
 
+import lcos_head_rules  # noqa: E402
 import lcos_standard  # noqa: E402
 from lcos_setup import Setup, setup_of  # noqa: E402
 from lcos_standard import BlockClass, HeadStandard, Status  # noqa: E402
@@ -53,6 +53,7 @@ class Want:
     heads: tuple[str, ...]
     home: str
     cls: BlockClass
+    classes: tuple[BlockClass, ...] = ()
 
     @property
     def required(self) -> bool:
@@ -106,6 +107,7 @@ class Cap:
     head: str
     block: str
     node: str
+    own: Setup = setup_of(("red", "yellow", "green"))
     status: Status = "proposed"
 
     @property
@@ -114,7 +116,7 @@ class Cap:
 
     @property
     def setup(self) -> Setup:
-        return setup_of(("red", "yellow"))
+        return Setup(self.own.type, {**self.own.map, "Clear": self.own.map.get("Approach", self.own.map["Clear"])})
 
 
 @dataclass(frozen=True)
@@ -124,6 +126,7 @@ class NodeSlots:
     turnouts: Fill
     unknown: tuple[Want, ...] = ()
     moves: tuple[Move, ...] = ()
+    setups: Mapping[str, Setup] = field(default_factory=dict)
 
     @property
     def errors(self) -> list[str]:
@@ -141,7 +144,8 @@ class NodeSlots:
 
     @property
     def caps(self) -> list[Cap]:
-        return [Cap(h, w.name, self.node) for w in self.blocks.dropped for h in w.heads]
+        return [Cap(h, w.name, self.node, self.setups.get(h, Cap.own)) for w in self.blocks.dropped
+                for h, c in zip(w.heads, w.classes) if c == "A-next"]
 
 
 def fill(wants: Iterable[Want], first: int = FIRST, slots: int = SLOTS, approved: frozenset[str] = frozenset()) -> Fill:
@@ -163,11 +167,12 @@ def _merge(found: dict[str, Want], name: str, rank: Rank, cls: BlockClass, dista
            home: str) -> None:
     old = found.get(name)
     if old is None:
-        found[name] = Want(name, rank, distance, (head,), home, cls)
+        found[name] = Want(name, rank, distance, (head,), home, cls, (cls,))
         return
-    found[name] = Want(name, min(old.rank, rank, key=RANKS.index), min(old.distance, distance),
-                       old.heads if head in old.heads else (*old.heads, head), home,
-                       min(old.cls, cls, key=CLASSES.index))
+    own = dict(zip(old.heads, old.classes))
+    own[head] = min(own.get(head, cls), cls, key=CLASSES.index)
+    found[name] = Want(name, min(old.rank, rank, key=RANKS.index), min(old.distance, distance), tuple(own), home,
+                       min(old.cls, cls, key=CLASSES.index), tuple(own.values()))
 
 
 def _node(at: tuple[int, int] | None) -> str | None:
@@ -231,8 +236,8 @@ def _fits(c: NodeCount) -> bool:
 def propose_moves(heads: Sequence[HeadStandard], detectors: Mapping[str, tuple[int, int]],
                   turnouts: Mapping[str, tuple[int, int]], approved: frozenset[str],
                   zone_of: Mapping[str, tuple[Zone, bool]]) -> dict[str, tuple[Move, ...]]:
-    """Over node -> the fewest whole-mast moves within its zone that bring every node of the zone to 8 or fewer
-    required remote blocks and turnouts, the lowest fullest node first; none applied."""
+    """Over node -> whole-mast moves within its zone: fewest nodes left over 8 required remote blocks or turnouts,
+    then fewest moves, then lowest fullest node; none applied."""
     place: dict[str, str] = {}
     need: dict[str, tuple[dict[str, str], dict[str, str]]] = {}
     stay = {h.mast for h in heads if h.id in approved}
@@ -263,14 +268,13 @@ def propose_moves(heads: Sequence[HeadStandard], detectors: Mapping[str, tuple[i
                         continue
                     at = {**place, **dict(zip(combo, to))}
                     after = {c.node: c for c in counts(at, in_zone)}
-                    if not all(_fits(c) for c in after.values()):
+                    still = sum(not _fits(c) for c in after.values())
+                    if still >= len(mine):
                         continue
-                    rank = tuple(sorted((c.blocks for c in after.values()), reverse=True))
+                    rank = (still, k, *sorted((c.blocks for c in after.values()), reverse=True))
                     if best is None or rank < best[0]:
                         best = (rank, tuple(Move(m, place[m], d, (after[place[m]], after[d]))
                                             for m, d in zip(combo, to)))
-            if best:
-                break
         for n in mine:
             out[n] = tuple(m for m in best[1] if m.src == n) if best else ()
     return out
@@ -286,7 +290,8 @@ def build(std: lcos_standard.Standard, approved: frozenset[str] | None = None) -
     nodes = node_slots(std.heads, det, tw, approved)
     facts = railroad_facts.Sources.under()
     moves = propose_moves(std.heads, det, tw, approved, zones(railroad_facts.read_lcos_nodes(facts.lcos_nodes)))
-    return {n: replace(ns, moves=moves.get(n, ())) for n, ns in nodes.items()}
+    setups = {h["id"]: setup_of(h["signal"]["jmri_lamps"]) for h in lcos_head_rules.build(std.inputs)["heads"]}
+    return {n: replace(ns, moves=moves.get(n, ()), setups=setups) for n, ns in nodes.items()}
 
 
 def failed(nodes: Mapping[str, NodeSlots]) -> bool:
