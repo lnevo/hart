@@ -494,7 +494,8 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     key = (mast["mast"], head.role)
     node, ports = head_ports(key, head.name, inp)
     lamps = jmri_lamps(mtype, routes, head)
-    setup = setup_of(lamps)
+    three = ports and ports["from"] == "plan" and "C" in ports and int(mast["level"]) == 1
+    setup = setup_of(lamps | {"green"} if three else lamps)
     lit = [r for r in routes if lights(mtype, r, head)]
     kept = kept_routes(mast, head, lit)
     split = find_split(kept)
@@ -751,8 +752,10 @@ def text(doc: Mapping[str, Any]) -> str:
 def view() -> str:
     """The sheets' JSON for the site build and the local preview (site_views.VIEWS). A stale snapshot is listed in
     the JSON's "stale", not an error, so the page can say so."""
+    import lcos_sheets_data
     try:
-        doc = build(load_inputs())
+        inp = load_inputs()
+        doc = lcos_sheets_data.apply(build(inp), inp)
     except (sml_snapshot.SnapshotError, ValueError, KeyError) as exc:
         raise LcosRulesError(f"cannot build the LCOS sheets: {exc}") from exc
     bad = check(doc)

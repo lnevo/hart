@@ -25,8 +25,8 @@ Head 40LA Top (`IH:HART:C1:40LA_Top`), two-searchlight, faces Track K-1 into OS 
 |---|---|---|
 | LCOS signal | plan: 0 (UID 32, packed IH1132) | plan: README.md |
 | Port A (Stop) | plan: 8 (C11-OU2-1) | plan: README.md |
-| Port B (Approach) | none | plan: README.md, the head does not light this lamp |
-| Port C (Clear) | none | plan: README.md, the head does not light this lamp |
+| Port B (Approach) | plan: 9 (C11-OU2-2) | plan: README.md |
+| Port C (Clear) | plan: 10 (C11-OU2-3) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 
@@ -45,6 +45,8 @@ Head 40LA Top (`IH:HART:C1:40LA_Top`), two-searchlight, faces Track K-1 into OS 
 
 | Aspect | This head | Port lit | JMRI: route and destination |
 |---|---|---|---|
+| Clear | green | C (Clear) | - |
+| Approach | yellow | B (Approach) | - |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
 JMRI destinations (discovered_sml.xml, enabled): Mast 24L, Mast 34L.

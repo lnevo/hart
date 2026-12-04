@@ -315,22 +315,19 @@ class Mast2L(unittest.TestCase):
         self.assertEqual(none["differences"], [])
         self.assertFalse(self.bottom["lcos"]["no_route"])
 
-    def test_top_head_red_yellow_clear_on_the_yellow_pin(self):
-        # Ruling 12: 2L T shows only red or yellow in JMRI (its one route ends at a bumper): STOP/APPROACH/CLEAR,
-        # Clear on port B, wire red and yellow, its green pin free; LCOS's Clear toward W-1 lights yellow, as JMRI's
-        # Approach does, so the bumper difference is gone.
+    def test_top_head_has_three_lamps(self):
         sig = self.top["signal"]
         self.assertEqual(sig["type"], "STOP/APPROACH/CLEAR")
         self.assertEqual(sig["jmri_lamps"], ["red", "yellow"])
         self.assertEqual({a: (m["lamp"], m["port"], m["pin"]) for a, m in sig["map"].items()},
                          {"Stop": ("red", "A", "C4-OU3-1"), "Approach": ("yellow", "B", "C4-OU3-2"),
-                          "Clear": ("yellow", "B", "C4-OU3-2")})
-        self.assertEqual(sig["wire"], ["red", "yellow"])
-        self.assertEqual(sig["free_pins"], ["C4-OU3-3"])
+                          "Clear": ("green", "C", "C4-OU3-3")})
+        self.assertEqual(sig["wire"], ["red", "yellow", "green"])
+        self.assertEqual(sig["free_pins"], [])
         w1 = next(r for r in self.top["routes"] if r["dest"] == "Bumper W-1")
         self.assertEqual(w1["lcos_aspect"], {"next_clear": None, "next_stop": "Clear"})
-        self.assertEqual(w1["lcos"], {"next_clear": None, "next_stop": "Approach"})
-        self.assertFalse([d for d in self.top["differences"] if d["kind"] == "bumper"])
+        self.assertEqual(w1["lcos"], {"next_clear": None, "next_stop": "Clear"})
+        self.assertEqual([d["kind"] for d in self.top["differences"]], ["bumper"])
 
     def test_a_three_lamp_head_keeps_its_three_pins(self):
         sig = self.bottom["signal"]
@@ -356,7 +353,7 @@ class Mast2L(unittest.TestCase):
         w1 = next(r for r in m["all"] if r["dest"] == "Bumper W-1")
         self.assertEqual(w1["lamps"], {"T": {"next_clear": None, "next_stop": "Approach"},
                                        "B": {"next_clear": None, "next_stop": "Stop"}})
-        self.assertEqual(w1["lcos"]["T"]["next_stop"], "Approach")           # Clear on the yellow pin (ruling 12)
+        self.assertEqual(w1["lcos"]["T"]["next_stop"], "Clear")
         self.assertEqual(w1["heads"], ["T"])
 
 
@@ -626,10 +623,10 @@ class RepoHeads(unittest.TestCase):
 
     def test_2l_t_and_40la_t(self):
         two, forty = head(self.doc, "Mast 2L T"), head(self.doc, "Mast 40LA T")
-        self.assertEqual((two["signal"]["map"]["Clear"]["lamp"], two["signal"]["free_pins"]), ("yellow", []))
-        self.assertEqual(two["signal"]["map"]["Clear"]["pin"], "C4-OU3-2")
-        self.assertTrue(forty["signal"]["pinned_red"])
-        self.assertEqual((forty["signal"]["map"]["Clear"]["pin"], forty["signal"]["free_pins"]), ("C11-OU2-1", []))
+        self.assertEqual((two["signal"]["map"]["Clear"]["lamp"], two["signal"]["free_pins"]), ("green", []))
+        self.assertEqual(two["signal"]["map"]["Clear"]["pin"], "C4-OU2-7")
+        self.assertEqual((forty["signal"]["map"]["Clear"]["lamp"], forty["signal"]["pinned_red"]), ("green", False))
+        self.assertEqual((forty["signal"]["map"]["Clear"]["pin"], forty["signal"]["free_pins"]), ("C11-OU2-3", []))
 
     def test_each_placed_head_has_only_the_pins_it_lights(self):
         """docs/wiring/README.md: 1 pin pinned red, 2 red and yellow, otherwise 3; none reserved. Every head has a node
@@ -653,10 +650,10 @@ class RepoHeads(unittest.TestCase):
         self.assertEqual(pins("Mast 6LB S"), (0, ["C4-OU2-1", "C4-OU2-2", "C4-OU2-3"]))
 
     def test_red_only_and_red_yellow_counts(self):
-        self.assertEqual(self.heads(["red"], 1), ["Mast 40LA T"])
-        self.assertEqual(self.heads(["red", "yellow"], 1), ["Mast 2L T"])
-        self.assertEqual(len(self.heads(["red"])), 11)
-        self.assertEqual(len(self.heads(["red", "yellow"])), 6)
+        self.assertEqual(self.heads(["red"], 1), [])
+        self.assertEqual(self.heads(["red", "yellow"], 1), [])
+        self.assertEqual(len(self.heads(["red"])), 10)
+        self.assertEqual(len(self.heads(["red", "yellow"])), 5)
 
     def test_34l_b_stays_red_toward_8la_and_yellow_to_the_bumpers(self):
         # Ruling 13: Switch 13 checked, Stop when Normal (toward 8LA); Switch 23 clear Reverse, so the EH bumper
