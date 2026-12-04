@@ -48,6 +48,7 @@ Otherwise = Literal["Stop", "Approach"]
 Status = Literal["ruled", "proposed"]
 Kind = Literal["pick", "every_route", "not_every_route", "yard", "change_of_line", "track_pick"]
 BlockSet = Literal["Stop", "Approach"]
+BlockClass = Literal["S", "A-own", "A-next", "O"]
 STAGING = 1
 OS_RE = re.compile(r"^OS Switch (\d+)([a-d]?)$")
 SPLIT_RE = re.compile(r"^det:(block:.*)#([12])$")
@@ -111,7 +112,7 @@ class SwitchCall:
     otherwise: Otherwise
     kind: Kind
     status: Status
-    distance: int                 # the switch's OS sensor index on the nearest route: closest to the signal first
+    distance: int
 
     @property
     def reason(self) -> str:
@@ -132,21 +133,22 @@ class Unchecked:
 
 @dataclass(frozen=True)
 class HeadBlock:
-    """A block (occupancy sensor) the head watches: Stop or Approach, optional for the owner to add later, and its
-    distance (sensor index on the nearest route; a next mast's block counts as its route's length)."""
+    """A block (occupancy sensor) the head watches: Stop or Approach, optional, its distance from the signal and its
+    class (S, A-own, A-next or O)."""
     sensor: str
     set: BlockSet
     optional: bool
     distance: int
+    cls: BlockClass
 
 
 @dataclass(frozen=True)
 class HeadStandard:
     mast: str
-    role: str                     # T, B or S
-    name: str                     # the head's user name
+    role: str
+    name: str
     level: int
-    node: str | None              # C<n>: the node the head is on (lcos_head_rules' ports), None when not placed
+    node: str | None
     pick: str | None
     dests: tuple[str, ...]
     checked: tuple[SwitchCall, ...]
@@ -180,8 +182,8 @@ class HeadStandard:
 class Context:
     """What the standard reads besides a mast's own routes."""
     by_source: Mapping[str, Sequence[sml_snapshot.Pair]]
-    interlocking: frozenset[str]                 # Switch N names inside an interlocking
-    loop_half: Mapping[str, str] = field(default_factory=dict)   # sensor -> its other split-loop half
+    interlocking: frozenset[str]
+    loop_half: Mapping[str, str] = field(default_factory=dict)
 
 
 def picking(routes: Sequence[Route]) -> str | None:
@@ -267,7 +269,7 @@ def _blocks(routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: S
     end = r0.os_at[first_unchecked] if first_unchecked else len(r0.sensors) - 1
     stop = list(r0.sensors[:end + 1])
     dist: dict[str, int] = {s: i for i, s in enumerate(stop)}
-    approach: list[str] = []
+    approach: dict[str, BlockClass] = {}
     optional: list[str] = []
     notes: list[str] = []
 
@@ -278,6 +280,7 @@ def _blocks(routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: S
         if r.sensors[:len(stop)] == tuple(stop):
             rest = list(r.sensors[len(stop):])
             first: str | None
+            cls: BlockClass = "A-own"
             if rest:
                 first, more = rest[0], rest[1:]
                 cut = [r.os_at[n] for n in r.switches if n in yard and r.os_at[n] >= len(stop)]
@@ -286,11 +289,12 @@ def _blocks(routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: S
                 at(first, len(stop))
             else:
                 first = None if r.bumper else _first_sensor(r.dest, ctx)
+                cls = "A-next"
                 more = []
                 if first:
                     at(first, len(r.sensors))
-            if first and first not in approach:
-                approach.append(first)
+            if first and approach.get(first) != "A-own":
+                approach[first] = cls
         else:
             k = 0
             while k < len(r.sensors) and k < len(stop) and r.sensors[k] == stop[k]:
@@ -306,13 +310,13 @@ def _blocks(routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: S
     for a in list(approach):
         other = ctx.loop_half.get(a)
         if other and other not in approach and other not in stop:
-            approach.append(other)
+            approach[other] = approach[a]
             at(other, dist[a])
             notes.append(f"{other}: the other half of {a}'s loop block")
     optional = [x for x in optional if x not in approach and x not in stop]
-    out = ([HeadBlock(s, "Stop", False, dist[s]) for s in stop]
-           + [HeadBlock(s, "Approach", False, dist[s]) for s in approach]
-           + [HeadBlock(s, "Approach", True, dist[s]) for s in optional])
+    out = ([HeadBlock(s, "Stop", False, dist[s], "S") for s in stop]
+           + [HeadBlock(s, "Approach", False, dist[s], c) for s, c in approach.items()]
+           + [HeadBlock(s, "Approach", True, dist[s], "O") for s in optional])
     return out, notes
 
 
@@ -369,6 +373,18 @@ def loop_halves(rows: Iterable[devices.MasterRow]) -> dict[str, str]:
     return out
 
 
+def mast_nodes(mast: Mapping[str, str], inp: lcos_head_rules.Inputs) -> dict[str, str | None]:
+    heads = heads_of(dict(mast))
+    out: dict[str, str | None] = {h.role: lcos_head_rules.head_ports((mast["mast"], h.role), h.name, inp)[0]
+                                  for h in heads}
+    for h in heads:
+        dev = inp.device_heads.get(h.name)
+        if out[h.role] is None and dev is not None:
+            out[h.role] = f"C{dev.node}"
+    placed = next((n for n in out.values() if n), None)
+    return {role: n or placed for role, n in out.items()}
+
+
 @dataclass
 class Standard:
     heads: list[HeadStandard]
@@ -393,7 +409,7 @@ def build(inp: lcos_head_rules.Inputs | None = None, levels: Iterable[int] = (1,
     for mast in inp.masts:
         if int(mast["level"]) not in wanted:
             continue
-        nodes = {h.role: lcos_head_rules.head_ports((mast["mast"], h.role), h.name, inp)[0] for h in heads_of(mast)}
+        nodes = mast_nodes(mast, inp)
         built, why = mast_heads(mast, [Route.of(p) for p in by_source.get(mast["mast"], [])], nodes, ctx)
         heads += built
         notes += why

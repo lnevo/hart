@@ -3,7 +3,9 @@
 per-node remote slots (ruling 16): the reviewed staging heads' fill, numbering and order, and overflow."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import sys
 import unittest
@@ -25,6 +27,7 @@ def _load(name: str):
 STD = _load("lcos_standard")
 SLOTS = _load("lcos_remote_slots")
 SNAP = sys.modules["sml_snapshot"]
+SETUP = sys.modules["lcos_setup"]
 
 # Unchecked switches the code lists that the plan leaves out. Each lies past a yard switch the head checks
 # (clear away from it, otherwise Approach) on every route it is on: the plan watches nothing past that switch
@@ -100,6 +103,22 @@ class SyntheticTest(unittest.TestCase):
         yard = STD.head("Mast X", "S", "Head X", 1, "C1", r, None, None, ctx())
         self.assertEqual(inside.checked[0].otherwise, "Stop")
         self.assertEqual(yard.checked[0].otherwise, "Approach")
+
+    def test_block_classes_own_route_next_mast_and_optional(self):
+        top = {b.sensor: b.cls for b in self.heads(1)["T"].blocks}
+        self.assertEqual(top, {"BS 1": "S", "BS 2": "S", "BS 3": "S", "BS A": "A-own", "BS B": "A-own"})
+        r = [STD.Route.of(pair("Mast A", [("OS Switch 1", "BS 1"), ("Track A", "BS A")], {"Switch 1": "N"}))]
+        by_source = {"Mast A": [pair("Mast Z", [("Track A2", "BS A2")], {})]}
+        h = STD.head("Mast X", "S", "Head X", 1, "C1", r, None, None, ctx(by_source))
+        self.assertEqual({b.sensor: b.cls for b in h.blocks}, {"BS 1": "S", "BS A": "S", "BS A2": "A-next"})
+
+    def test_loop_half_takes_its_partners_class(self):
+        r = [STD.Route.of(pair("Mast A", [("OS Switch 1", "BS 1")], {"Switch 1": "N"}))]
+        by_source = {"Mast A": [pair("Mast Z", [("Loop 1", "BS L1")], {})]}
+        c = STD.Context(by_source, frozenset(), {"BS L1": "BS L2", "BS L2": "BS L1"})
+        h = STD.head("Mast X", "S", "Head X", 1, "C1", r, None, None, c)
+        self.assertEqual({b.sensor: b.cls for b in h.blocks if b.set == "Approach"},
+                         {"BS L1": "A-next", "BS L2": "A-next"})
 
     def test_two_head_type_missing_a_head_is_noted_not_built(self):
         mast = {**self.mast(1), "head_system_names": "IH:1=Head X Top"}
@@ -187,7 +206,8 @@ class MainUpperStatusTest(unittest.TestCase):
 
 class FillTest(unittest.TestCase):
     def want(self, name: str, rank: str, distance: int = 0, heads: int = 1):
-        return SLOTS.Want(name, rank, distance, tuple(f"H{i}" for i in range(heads)), "C9")
+        cls = {"Stop": "S", "Approach": "A-own", "optional": "O"}[rank]
+        return SLOTS.Want(name, rank, distance, tuple(f"H{i}" for i in range(heads)), "C9", cls)
 
     def test_order(self):
         wants = [self.want("opt", "optional"), self.want("app", "Approach"), self.want("far", "Stop", 3),
@@ -205,7 +225,7 @@ class FillTest(unittest.TestCase):
 
     def test_required_overflow_is_an_error(self):
         heads = []
-        blocks = tuple(STD.HeadBlock(f"BS R{i}", "Stop", False, i) for i in range(9))
+        blocks = tuple(STD.HeadBlock(f"BS R{i}", "Stop", False, i, "S") for i in range(9))
         heads.append(STD.HeadStandard("Mast X", "S", "Head X", 1, "C1", None, ("Mast Y",), (), (), blocks))
         nodes = SLOTS.node_slots(heads, {f"BS R{i}": (2, i) for i in range(9)}, {})
         self.assertEqual(len(nodes["C1"].blocks.slots), 8)
@@ -216,7 +236,7 @@ class FillTest(unittest.TestCase):
     def test_unknown_node_required_is_an_error_optional_a_note(self):
         h = STD.HeadStandard("Mast X", "S", "Head X", 1, "C1", None, ("Mast Y",),
                              (STD.SwitchCall("Switch 9", "N", "Stop", "every_route", "ruled", 0),), (),
-                             (STD.HeadBlock("BS Lost", "Stop", False, 0), STD.HeadBlock("BS Far", "Approach", True, 3)))
+                             (STD.HeadBlock("BS Lost", "Stop", False, 0, "S"), STD.HeadBlock("BS Far", "Approach", True, 3, "O")))
         ns = SLOTS.node_slots([h], {}, {})["C1"]
         self.assertEqual((ns.blocks.slots, ns.turnouts.slots), ((), ()))
         self.assertEqual(len(ns.errors), 2)
@@ -226,13 +246,186 @@ class FillTest(unittest.TestCase):
 
     def test_shared_block_takes_the_most_required_rank_and_local_blocks_take_no_slot(self):
         a = STD.HeadStandard("Mast X", "T", "Head XT", 1, "C1", None, (), (), (),
-                             (STD.HeadBlock("BS L", "Stop", False, 0), STD.HeadBlock("BS R", "Approach", True, 4)))
+                             (STD.HeadBlock("BS L", "Stop", False, 0, "S"), STD.HeadBlock("BS R", "Approach", True, 4, "O")))
         b = STD.HeadStandard("Mast X", "B", "Head XB", 1, "C1", None, (), (), (),
-                             (STD.HeadBlock("BS R", "Stop", False, 2),))
+                             (STD.HeadBlock("BS R", "Stop", False, 2, "S"),))
         nodes = SLOTS.node_slots([a, b], {"BS L": (1, 0), "BS R": (2, 0)}, {})
         (slot,) = nodes["C1"].blocks.slots
         self.assertEqual((slot.slot, slot.want.name, slot.want.rank, slot.want.distance, slot.want.heads),
                          (8, "BS R", "Stop", 2, ("Mast X T", "Mast X B")))
+
+
+
+def _head(mast: str, role: str, node: str, blocks: list[tuple[str, str]], start: int = 0):
+    sets = {"S": ("Stop", False), "A-own": ("Approach", False), "A-next": ("Approach", False), "O": ("Approach", True)}
+    hb = tuple(STD.HeadBlock(b, *sets[c], start + i, c) for i, (b, c) in enumerate(blocks))
+    return STD.HeadStandard(mast, role, f"Head {mast} {role}", 1, node, None, (), (), (), hb)
+
+
+class OverflowRuleTest(unittest.TestCase):
+
+    def nodes(self, heads, approved=frozenset()):
+        det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
+        return SLOTS.node_slots(heads, det, {}, approved)["C1"]
+
+    def test_required_within_eight_is_ruling_16(self):
+        blocks = [(f"S{i}", "S") for i in range(6)] + [("N", "A-next"), ("O", "O")]
+        ns = self.nodes([_head("Mast X", "S", "C1", blocks)])
+        self.assertEqual([s.want.name for s in ns.blocks.slots], ["S0", "S1", "S2", "S3", "S4", "S5", "N", "O"])
+        self.assertEqual((ns.blocks.dropped, ns.caps, ns.errors), ((), [], []))
+
+    def test_over_eight_drops_optional_then_a_next_and_caps_the_head(self):
+        x = _head("Mast X", "S", "C1", [(f"S{i}", "S") for i in range(7)] + [("near", "A-next"), ("O", "O")])
+        y = _head("Mast Y", "S", "C1", [("far", "A-next")], start=20)
+        ns = self.nodes([x, y])
+        self.assertEqual([w.name for w in ns.blocks.dropped], ["far"])
+        self.assertEqual([w.name for w in ns.blocks.not_entered], ["O"])
+        self.assertEqual([(c.head, c.block, c.status) for c in ns.caps], [("Mast Y S", "far", "proposed")])
+        self.assertEqual(ns.caps[0].line, "Approach not entered: far, no free remote slot on C1")
+        self.assertEqual(ns.errors, [])
+        self.assertFalse(SLOTS.failed({"C1": ns}))
+
+    def test_approved_heads_a_next_is_kept_first(self):
+        x = _head("Mast X", "S", "C1", [(f"S{i}", "S") for i in range(7)] + [("near", "A-next")])
+        y = _head("Mast Y", "S", "C1", [("far", "A-next")], start=20)
+        ns = self.nodes([x, y], frozenset({"Mast Y S"}))
+        self.assertEqual([w.name for w in ns.blocks.dropped], ["near"])
+        self.assertEqual(ns.blocks.slots[-1].want.name, "far")
+        self.assertEqual([s.slot for s in ns.blocks.slots], list(range(8, 16)))
+
+    def test_approved_heads_a_next_that_would_drop_is_an_error(self):
+        x = _head("Mast X", "S", "C1", [(f"S{i}", "S") for i in range(7)] + [("a", "A-next"), ("b", "A-next")])
+        ns = self.nodes([x], frozenset({"Mast X S"}))
+        self.assertEqual([w.name for w in ns.blocks.overflow], ["b"])
+        self.assertEqual(ns.caps, [])
+        self.assertTrue(SLOTS.failed({"C1": ns}))
+        self.assertIn("moves proposed: none", ns.errors[0])
+
+    def test_stop_and_a_own_past_eight_is_an_error(self):
+        x = _head("Mast X", "S", "C1", [(f"S{i}", "S") for i in range(8)] + [("own", "A-own"), ("n", "A-next")])
+        ns = self.nodes([x])
+        self.assertEqual([w.name for w in ns.blocks.overflow], ["own"])
+        self.assertEqual([w.name for w in ns.blocks.dropped], ["n"])
+        self.assertTrue(SLOTS.failed({"C1": ns}))
+
+    def test_a_dropped_a_next_always_caps_a_three_lamp_head_at_approach(self):
+        cap = SLOTS.Cap("Mast X S", "BS N", "C1")
+        self.assertEqual({a: cap.setup.shows(a) for a in ("Clear", "Approach", "Stop")},
+                         {"Clear": "Approach", "Approach": "Approach", "Stop": "Stop"})
+
+    def test_a_pinned_red_head_stays_red_when_capped(self):
+        cap = SLOTS.Cap("Mast X T", "BS N", "C1", SETUP.setup_of(("red",)))
+        self.assertEqual(dict(cap.setup.map), {"Stop": "red", "Clear": "red"})
+        self.assertTrue(cap.setup.pinned_red)
+
+    def test_only_heads_whose_own_class_is_a_next_are_capped(self):
+        x = _head("Mast X", "S", "C1", [(f"S{i}", "S") for i in range(8)] + [("far", "O")])
+        y = _head("Mast Y", "S", "C1", [("far", "A-next")], start=20)
+        ns = self.nodes([x, y])
+        self.assertEqual([w.name for w in ns.blocks.dropped], ["far"])
+        self.assertEqual([c.head for c in ns.caps], ["Mast Y S"])
+
+    def test_a_zone_no_move_set_fully_fixes_still_gets_its_best_partial_moves(self):
+        west = SLOTS.Zone("staging", "West")
+        zone = {"C1": (west, True), "C2": (west, True), "C3": (west, True)}
+        heads = [_head("Mast X", "S", "C1", [(f"x{i}", "S") for i in range(8)]),
+                 _head("Mast Y", "S", "C1", [("y1", "S")]),
+                 _head("Mast Z", "S", "C2", [(f"z{i}", "S") for i in range(12)])]
+        det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
+        moves = SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X S", "Mast Z S"}), zone)
+        self.assertEqual([(m.mast, m.dst) for m in moves["C1"]], [("Mast Y", "C3")])
+        self.assertEqual(moves["C2"], ())
+
+    def test_moves_whole_masts_within_the_zone_fewest_first(self):
+        west, north = SLOTS.Zone("staging", "West"), SLOTS.Zone("staging", "North")
+        zone = {"C1": (west, True), "C2": (west, True), "C3": (north, True), "C4": (west, False)}
+        heads = [_head("Mast X", "T", "C1", [(f"S{i}", "S") for i in range(6)]),
+                 _head("Mast X", "B", "C1", [("S0", "S")]),
+                 _head("Mast Y", "S", "C1", [("y1", "S"), ("y2", "S"), ("y3", "A-next")])]
+        det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
+        (m,) = SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X T"}), zone)["C1"]
+        self.assertEqual((m.mast, m.src, m.dst, m.status), ("Mast Y", "C1", "C2", "proposed"))
+        self.assertEqual(m.after, (SLOTS.NodeCount("C1", 6, 0), SLOTS.NodeCount("C2", 3, 0)))
+        self.assertIn("pins not checked", m.text)
+        self.assertEqual(SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X B", "Mast Y S"}), zone),
+                         {"C1": ()})
+
+
+class AdvisorNodeCasesTest(unittest.TestCase):
+
+    nodes: dict
+
+    @classmethod
+    def setUpClass(cls):
+        cls.std = STD.build()
+        cls.nodes = SLOTS.build(cls.std)
+        cls.approved = SLOTS.approved_heads()
+
+    def case(self, node: str):
+        ns = self.nodes[node]
+        return (ns.blocks.required, [(m.mast, m.dst) for m in ns.moves], [w.name for w in ns.blocks.dropped],
+                sorted(c.head for c in ns.caps), [w.name for w in ns.blocks.overflow])
+
+    def test_c11_one_move_and_an_error_for_40la(self):
+        self.assertEqual(self.case("C11"), (10, [("Mast 68", "C1")], ["BS Switch 37"], ["Mast 68 S"],
+                                            ["BS Switch 33"]))
+        after = self.nodes["C11"].moves[0].after
+        self.assertEqual(after, (SLOTS.NodeCount("C11", 8, 2), SLOTS.NodeCount("C1", 4, 0)))
+        self.assertIn("Mast 68 from C11 to C1", self.nodes["C11"].errors[0])
+
+    def test_c13_moves_8la_or_caps_it(self):
+        self.assertEqual(self.case("C13"), (9, [("Mast 8LA", "C3")], ["BS Switch 5"],
+                                            ["Mast 8LA B", "Mast 8LA T", "Mast 8LB S"], []))
+
+    def test_c2_no_move_drops_35a(self):
+        self.assertEqual(self.case("C2"), (9, [], ["BS Switch 35a"], ["Mast 24RA B", "Mast 24RB S"], []))
+
+    def test_c23_moves_120ra_or_drops_three(self):
+        dropped = ["BS Switch 217a", "BS Switch 223", "BS Switch 127"]
+        self.assertEqual(self.case("C23"), (11, [("Mast 120RA", "C33")], dropped,
+                                            ["Mast 204RA B", "Mast 204RA T", "Mast 222R T"], []))
+
+    def test_c52_moves_132rb_and_is_an_error(self):
+        req, moves, _, _, overflow = self.case("C52")
+        self.assertEqual((req, overflow), (10, ["BS 119-123"]))
+        self.assertEqual(moves, [("Mast 132RB", "C42")])
+
+    def test_c14_counts_its_node_less_heads(self):
+        heads = {h.id: h for h in self.std.heads}
+        self.assertEqual(heads["Mast 202R T"].node, "C14")
+        self.assertEqual(self.case("C14")[:2], (9, [("Mast 204RB", "C23")]))
+
+    def test_c12_and_c22_fit(self):
+        for n in ("C12", "C22"):
+            self.assertLessEqual(self.nodes[n].blocks.required, 8)
+            self.assertEqual((self.nodes[n].blocks.dropped, self.nodes[n].moves), ((), ()))
+
+    def test_every_head_has_a_node(self):
+        self.assertEqual([h.id for h in self.std.heads if not h.node], [])
+
+    def test_no_approved_head_capped_or_moved(self):
+        for ns in self.nodes.values():
+            self.assertEqual({c.head for c in ns.caps} & self.approved, set())
+            moved = {m.mast for m in ns.moves}
+            self.assertEqual({h for h in self.approved if h.rsplit(" ", 1)[0] in moved}, set())
+
+    def test_every_dropped_block_is_a_next_and_caps_every_head_that_needs_it(self):
+        heads = {h.id: h for h in self.std.heads}
+        for ns in self.nodes.values():
+            capped = {(c.head, c.block) for c in ns.caps}
+            for c in ns.caps:
+                self.assertNotEqual(c.setup.shows("Clear"), "Clear")
+            for w in ns.blocks.dropped:
+                self.assertEqual(w.cls, "A-next")
+                for hid in w.heads:
+                    self.assertIn((hid, w.name), capped)
+                    self.assertIn(w.name, heads[hid].approach)
+
+    def test_cli_fails_only_on_errors(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(SLOTS.main(["--level", "1"]), 1)
+        self.assertTrue(self.nodes["C11"].errors)
+        self.assertEqual(self.nodes["C13"].errors, [])
 
 
 if __name__ == "__main__":
