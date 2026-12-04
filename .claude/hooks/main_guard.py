@@ -4,9 +4,7 @@
 Blocks a commit on main, a push to main, any force-push from this repo and an
 admin merge, which would skip the required check. Asks first for a track/cmd
 publish. Other merges through gh pass: agents may merge a PR once its required
-check is green, and GitHub refuses it otherwise. A `gh pr merge --auto` is blocked while
-the land queue holds a live ticket (auto_merge_problem):
-beside other sessions merges go through `make land`. Submodules keep their own rules, so
+check is green, and GitHub refuses it otherwise. Submodules keep their own rules, so
 pushes from external/ pass.
 
 It also blocks a commit, tag, PR, issue, comment, review or release whose text or body
@@ -78,15 +76,10 @@ UNSHOWN = re.compile(r"[$`{}*?\[]")                # an ssh target the text does
 HOST_KEYS = ("HART_PI_SSH", "HART_WIN_SSH", "HART_PI_WEB_HOST", "HART_MQTT_BROKER")
 ENV_FILES = [os.path.join(HERE, "..", "..", "tools", "env", n) for n in ("defaults.env", "hart.env")]
 NAME_CHECK = os.path.join(HERE, "..", "..", "ops", "hart-ops", "card_pipeline", "private_name.py")
-# A queued auto-merge (auto_merge_problem): the land queue's tickets.
-LAND_QUEUE = os.path.join(HERE, "..", "..", "tools", "agent", "land_queue.py")
-GH_VALUE_OPTS = {"-R", "--repo"}    # gh options before `pr merge` that take the next word as their value
-LAND = "make land PR=N"
 # The rule a refusal falls under in block_log's line, by a phrase its message holds; the first that matches names it.
 BLOCK_RULES = (("in the main checkout", "main checkout"), ("force-push", "force-push"),
                ("push of every branch", "push of every branch"), ("push to main", "push to main"),
-               ("commit on main", "commit on main"), ("--auto while", "auto-merge beside the land queue"),
-               ("admin merge", "admin merge"), ("the private", "private name"))
+               ("commit on main", "commit on main"), ("admin merge", "admin merge"), ("the private", "private name"))
 
 
 @dataclass(frozen=True)
@@ -494,67 +487,8 @@ def operating_message(what: str, flag: OperatingFlag) -> str:
             "in use; ask the owner, or wait for the run to end (tools/hosts/operating.sh status).")
 
 
-def auto_merge(cmd: SimpleCommand) -> bool:
-    """True for `gh [-R REPO] pr merge ... --auto` (or `--auto=VALUE`, VALUE not false or 0)."""
-    if not cmd.words or shell_parse.base(cmd.words[0]) != "gh":
-        return False
-    words, i = list(cmd.words[1:]), 0
-    verbs: list[str] = []
-    while i < len(words) and len(verbs) < 2:
-        if words[i] in GH_VALUE_OPTS:
-            i += 2
-            continue
-        if not words[i].startswith("-"):
-            verbs.append(words[i])
-        i += 1
-    if verbs != ["pr", "merge"]:
-        return False
-    return any(w == "--auto" or (w.startswith("--auto=") and w[7:].lower() not in ("false", "0")) for w in words[i:])
-
-
-def load_module(path: str, name: str):
-    """The module at `path`, registered by `name` (a dataclass looks its module up by name)."""
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"no module at {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def live_tickets() -> list[str]:
-    """The merge queue's tickets that hold their place, as land_queue.py judges them (LandQueue.stale: the job's
-    PID is alive and the ticket is not past LOCK_CEILING)."""
-    lq = load_module(LAND_QUEUE, "hart_land_queue_for_guard")
-    queue = lq.LandQueue(lq.QUEUE_DIR, lambda _line: None)
-    return [t.label() for t in queue.tickets() if not queue.stale(t)]
-
-
-def auto_merge_problem(command: str) -> str | None:
-    """Why a `gh pr merge --auto` in `command` must wait, or None: the land queue holds a live ticket. Beside other
-    sessions merges go one at a time through `make land`
-    (.claude/skills/coordinate/merging.md). A queue that cannot be read blocks."""
-    try:
-        commands = shell_parse.simple_commands(command)
-    except shell_parse.ParseError:
-        commands = shell_parse.rough_commands(command)
-    if not any(auto_merge(c) for c in commands):
-        return None
-    try:
-        tickets = live_tickets()
-    except Exception as err:  # noqa: BLE001 - a queue the guard cannot read blocks the auto-merge
-        why = f"the merge queue could not be read ({type(err).__name__}: {err})"
-    else:
-        if not tickets:
-            return None
-        why = f"the land queue holds {len(tickets)} live ticket(s): {'; '.join(tickets)}"
-    return (f"Blocked: gh pr merge --auto while {why}. Beside other sessions merges go one at a time through the "
-            f"queue: use {LAND} (.claude/skills/coordinate/merging.md).")
-
-
 def block_rule(message: str) -> str:
-    """The BLOCK_RULES name of a repo_problem or auto_merge_problem message; "other" for one no phrase matches."""
+    """The BLOCK_RULES name of a repo_problem message; "other" for one no phrase matches."""
     return next((rule for phrase, rule in BLOCK_RULES if phrase in message), "other")
 
 
@@ -563,7 +497,7 @@ def main() -> int:
     command = data.get("tool_input", {}).get("command", "")
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
-    found = repo_problem(command, cwd, project) or auto_merge_problem(command)
+    found = repo_problem(command, cwd, project)
     if found:
         print(found, file=sys.stderr)
         log_block(data, "main_guard", lambda: block_rule(found))

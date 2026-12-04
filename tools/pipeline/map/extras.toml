@@ -639,7 +639,7 @@ links = [
   { to = "tools/ci/stamp_gate.py", label = "decide, record-skips" },
   { to = "tools/ci/docs_checks.sh", label = "Quick docs checks job" },
   { to = "tools/ci/watch_jmri_pr.sh", label = "watch-jmri-pr workflow" },
-  { to = "tools/agent/land.py", label = "check runs and main's push run" },
+  { to = "tools/agent/land.py", label = "the PR's check and main's push run" },
 ]
 
 [[node]]

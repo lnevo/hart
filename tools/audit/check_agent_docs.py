@@ -10,7 +10,7 @@ below the table, linked from the cell.
 A third rule keeps the `make land` steps in one place: LAND_HOME holds them. Any other agent doc or
 wiki page may mention `make land` in one line with a link to LAND_HOME, and fails when it repeats the steps: a
 fenced code block that runs `make land`, or LAND_WINDOW lines that name `make land` and two or more of the step
-keywords (LAND_STEP_WORDS: land-wait, land-status, the queue ticket, the queue lock). The history pages the cell rule
+keywords (LAND_STEP_WORDS: land-wait, auto-merge, match-head-commit). The history pages the cell rule
 exempts are exempt here too.
 A fourth rule fails a skill or agent whose frontmatter description differs from the base (ratchet_base.resolve) and is
 over MAX_DESCRIPTION_WORDS words; an unchanged description passes whatever its length.
@@ -54,13 +54,10 @@ MAX_DESCRIPTION_WORDS = 60
 LAND_HOME = ".claude/skills/coordinate/merging.md"
 RULINGS = "R28 in wiki/rulings.toml"
 LAND_DOC_SUFFIXES = (".md", ".mdc")
-LAND_NAME = re.compile(r"make land(?![-\w])|\bland\.py\b")     # `make land`, not `make land-status`
-# the step keywords, one named group each: land-wait, land-status, the queue ticket, the queue lock
-# (a bare "ticket" is not one: only a queue ticket, "a ticket in the merge queue" or a numbered or land ticket)
-LAND_STEP_WORDS = re.compile(r"(?P<land_wait>\bland-wait\b)|(?P<land_status>\bland-status\b)"
-                             r"|(?P<ticket>\b(?:queue|land|numbered)\s+tickets?\b"
-                             r"|\btickets?\s+(?:in|of|from)\s+the\s+(?:merge\s+|land\s+)?queue\b)"
-                             r"|(?P<queue_lock>hart-land\.lock|hart-land-queue|\bland_queue\b)", re.I)
+LAND_NAME = re.compile(r"make land(?![-\w])|\bland\.py\b")     # `make land`, not `make land-wait`
+# the step keywords, one named group each: land-wait, auto-merge (or --auto), match-head-commit
+LAND_STEP_WORDS = re.compile(r"(?P<land_wait>\bland-wait\b)|(?P<auto_merge>\bauto-merge\b|--auto\b)"
+                             r"|(?P<match_head>\bmatch-head-commit\b)", re.I)
 LAND_WINDOW = 3                   # consecutive prose lines read together for the step keywords; a fence breaks them
 # `make land` run in a code block: at the line's start, after a shell separator or after whitespace
 LAND_FENCE_LINE = re.compile(r"(?:^|[\s;&|])make land(?![-\w])")
@@ -350,7 +347,7 @@ def land_doc_files() -> list[str]:
 
 
 def _step_label(m: re.Match[str]) -> str:
-    """The step keyword a LAND_STEP_WORDS match found, as the FAIL line names it ("land-wait", "queue lock")."""
+    """The step keyword a LAND_STEP_WORDS match found, as the FAIL line names it ("land-wait", "match head")."""
     group = m.lastgroup or ""
     return group.replace("land_", "land-").replace("_", " ")
 

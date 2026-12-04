@@ -13,7 +13,7 @@
    checked-out submodule), so a worktree a live session holds is never touched; a dead session's lock is judged by
    the sweep's own rule. A Claude Code agent worktree (worktree_busy.is_agent_lock) is left to the sweep's rule even
    under a live lock: the sweep removes it once its PR is merged, it is clean and nothing runs in it, and keeps it
-   otherwise. The sweep also keeps any worktree a live process or land ticket uses (worktree_busy.py). The sweep never removes the main checkout or a worktree with changes, and keeps a
+   otherwise. The sweep also keeps any worktree a live process uses (worktree_busy.py). The sweep never removes the main checkout or a worktree with changes, and keeps a
    just-merged one for its 30-minute grace (a later hourly run takes it), except the one a land just merged with
    main green, when it is unlocked and its commit is on origin/main (after_land's `landed`).
 2. `tools/agent/progress_prune.py`.
@@ -27,8 +27,8 @@ failed. Runs that overlap (the hourly agent and a land job) take LOCK; the secon
 The log trim (below) runs under that lock.
 
 `after_land` is the land job's half (tools/agent/land.py runs it after a merge): steps 1 and 2, its lines for the
-land log, never an exception. The land job stays alive for it (up to SWEEP_TIMEOUT plus PRUNE_TIMEOUT) after
-make land-wait has returned.
+land log, never an exception. The land job writes its result only after it, so make land-wait returns once it
+has run (up to SWEEP_TIMEOUT plus PRUNE_TIMEOUT).
 
 The launchd agent (LABEL) runs `make -C <main checkout> housekeeping` every INTERVAL seconds and at login, with the
 installer's PATH (gh, git and python3 as the installer finds them), logging to LOG_DIR/housekeeping.log, which a run
