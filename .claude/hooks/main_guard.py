@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Stop or question the shell commands AGENTS.md rules out, in every session.
 
-Blocks a commit on main, a push to main, any force-push from this repo and an
-admin merge, which would skip the required check. Asks first for a track/cmd
-publish. Other merges through gh pass: agents may merge a PR once its required
-check is green, and GitHub refuses it otherwise. Submodules keep their own rules, so
-pushes from external/ pass.
+Blocks a commit on main, a push to main, any force-push from this repo, an admin merge,
+staging everything (`git add -A`, `.`, `--all`, `git commit -a`), `pkill -f` on a pattern
+naming neither a worktree nor this checkout, and killall (RULES: an id and a Do instead
+line each). Asks first for a track/cmd publish. A push or gh pr create runs the docs checks
+when its commit has no recorded pass (push_gate.py). Submodules keep their own rules.
 
 It also blocks a commit, tag, PR, issue, comment, review or release whose text or body
 file holds the railroad's private name (checked by fingerprint, never spelled out); if that
@@ -45,7 +45,7 @@ if HERE not in sys.path:        # loaded by path from the Cursor hook, edit_guar
     sys.path.insert(0, HERE)
 import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
-from block_log import log_block  # noqa: E402
+from block_log import Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
 
 SPLIT = shell_parse.ROUGH_SPLIT
@@ -76,10 +76,37 @@ UNSHOWN = re.compile(r"[$`{}*?\[]")                # an ssh target the text does
 HOST_KEYS = ("HART_PI_SSH", "HART_WIN_SSH", "HART_PI_WEB_HOST", "HART_MQTT_BROKER")
 ENV_FILES = [os.path.join(HERE, "..", "..", "tools", "env", n) for n in ("defaults.env", "hart.env")]
 NAME_CHECK = os.path.join(HERE, "..", "..", "ops", "hart-ops", "card_pipeline", "private_name.py")
-# The rule a refusal falls under in block_log's line, by a phrase its message holds; the first that matches names it.
-BLOCK_RULES = (("in the main checkout", "main checkout"), ("force-push", "force-push"),
-               ("push of every branch", "push of every branch"), ("push to main", "push to main"),
-               ("commit on main", "commit on main"), ("admin merge", "admin merge"), ("the private", "private name"))
+AGENT_PUSH = "git push -u origin HEAD:agent/claude/<topic>"
+RULES = {
+    "main-checkout": Rule("The main checkout stays on main; agents commit and switch branches in their own worktree.",
+                          "make wt TOPIC=<topic>, then work in .claude/worktrees/<topic>/"),
+    "force-push": Rule("A force-push rewrites history others may have fetched.",
+                       "git push -u origin HEAD (add a new commit instead of replacing one)"),
+    "push-every-branch": Rule("A push of every branch also pushes main and stale branches.", "git push -u origin HEAD"),
+    "push-to-main": Rule("A push to main skips the PR and its required check.", AGENT_PUSH),
+    "commit-on-main": Rule("A commit on main skips the PR and its required check.",
+                           "git switch -c agent/claude/<topic>, then commit there"),
+    "admin-merge": Rule("An admin merge skips the required check; that override is the owner's.",
+                        "gh pr checks N --watch, then gh pr merge N --merge"),
+    "private-name": Rule("The repo is public and the text holds the railroad's private name.",
+                         "the same command with the private name taken out of its text and body file"),
+    "docs-gate": Rule(f"{push_gate.DOCS_CHECKS} failed on the commit being pushed.",
+                      f"bash {push_gate.DOCS_CHECKS}, fix what it names, commit, then push again"),
+    "operating-flag": Rule("The operating flag is set: the layout is in use.",
+                           "tools/hosts/operating.sh status, and wait for the run to end or ask the owner"),
+    "stage-everything": Rule("Staging everything can take in another session's files, .env.local or credentials.",
+                             'git add <file> <file>, or make ready FILES="<files>" MSG="<message>"'),
+    "nested-shells": Rule("The line nests shells or substitutions deeper than the guard reads.",
+                          "the same commands one level deep, one per line"),
+    "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
+    "kill-shared-name": Rule("A name pattern also stops the same script run by other sessions and worktrees.",
+                             "kill <PID> (pgrep -fl <your worktree path> lists yours)"),
+}
+STAGE_ALL = {"-A", "--all", ".", "./", ":/"}
+COMMIT_ALL = re.compile(r"-[avnsqe]*a[avnsqe]*m?")
+PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
+PKILL_VALUE_OPTS = {"-P", "-g", "-G", "-s", "-t", "-u", "-U", "-F", "-J", "-j", "-L", "--signal", "--parent",
+                    "--pgroup", "--group", "--session", "--terminal", "--euid", "--uid", "--pidfile"}
 
 
 @dataclass(frozen=True)
@@ -357,7 +384,6 @@ def git_call(part: str) -> tuple[str | None, str, list[str]] | None:
 
 
 WORKTREE_TOOL = os.path.join("tools", "agent", "worktrees.py")
-NEW_WORKTREE = "python3 tools/agent/worktrees.py new <topic> (make wt TOPIC=<topic>)"
 
 
 def common_dir(path: str) -> str:
@@ -410,38 +436,59 @@ def push_problem(target: str, args: Sequence[str], branched: bool) -> str | None
     if any(a.startswith("+") for a in refs):
         return "force-push"
     if any(a == "--all" or a == "--mirror" for a in args):
-        return "push of every branch"
+        return "push-every-branch"
     if any(r.split(":")[-1] in ("main", "refs/heads/main") for r in refs):
-        return "push to main"
+        return "push-to-main"
     if on_main(target, branched) and (not refs or any(r.split(":")[-1] == "HEAD" for r in refs)):
-        return "push to main"
+        return "push-to-main"
     return None
 
 
-def git_problem(part: str, cwd: str, project: str, branched: bool) -> str | None:
-    """The message for a commit or switch in the main checkout, or a commit or push on main, or None."""
+Found = tuple[str, str]
+
+
+def git_problem(part: str, cwd: str, project: str, branched: bool) -> Found | None:
+    """(rule id, why) for a commit or switch in the main checkout, or a commit or push on main, or None."""
     call = git_call(part)
     if call and call[1] in ("commit", "switch", "checkout"):
         target = os.path.join(cwd, call[0]) if call[0] else cwd
         if main_checkout(target):
             what = "a commit" if call[1] == "commit" else switch_problem(target, call[1], call[2])
             if what:
-                return (f"Blocked: {what} in the main checkout, which stays on main. Work in your own "
-                        f"worktree: {NEW_WORKTREE} (AGENTS.md).")
+                return "main-checkout", f"{what.capitalize()} in the main checkout, which stays on main."
     if call and call[1] in ("push", "commit"):
         target = os.path.join(cwd, call[0]) if call[0] else cwd
-        problem = None
         if in_project(target, project):
             if call[1] == "push":
                 problem = push_problem(target, call[2], branched)
+                if problem:
+                    return problem, ""
             elif on_main(target, branched):
-                problem = "commit on main"
-        if problem:
-            return f"Blocked: {problem}. Use an agent/ branch and a PR (AGENTS.md)."
+                return "commit-on-main", ""
     return None
 
 
-def gate_problem(part: str, cwd: str, project: str) -> str | None:
+def staging_problem(cmd: SimpleCommand, top: str = "") -> Found | None:
+    if not cmd.words:
+        return None
+    head, args = shell_parse.base(cmd.words[0]), list(cmd.words[1:])
+    if head == "git":
+        call = git_call(shlex.join(cmd.words))
+        if call and call[1] == "add" and STAGE_ALL & set(call[2]):
+            return "stage-everything", ""
+        if call and call[1] == "commit" and any(a == "--all" or COMMIT_ALL.fullmatch(a) for a in call[2]):
+            return "stage-everything", ""
+    if head == "killall":
+        return "kill-shared-name", ""
+    if head == "pkill" and any(PKILL_FULL.fullmatch(a) or a == "--full" for a in args):
+        patterns = [a for k, a in enumerate(args) if not a.startswith("-") and (k == 0 or args[k - 1] not in PKILL_VALUE_OPTS)]
+        tops = {t + "/" for t in (top, os.path.realpath(top)) if t}
+        if not patterns or not all(".claude/worktrees/" in p or p.startswith(tuple(tops)) for p in patterns):
+            return "kill-shared-name", ""
+    return None
+
+
+def gate_problem(part: str, cwd: str, project: str, commits_first: bool = False) -> Found | None:
     call = git_call(part)
     if call and call[1] == "push":
         target, revs = (os.path.join(cwd, call[0]) if call[0] else cwd), push_gate.pushed_revs(call[2])
@@ -449,17 +496,21 @@ def gate_problem(part: str, cwd: str, project: str) -> str | None:
         target, revs = cwd, ["HEAD"]
     else:
         return None
-    return push_gate.problem(target, revs) if revs and in_project(target, project) else None
+    if not revs or not in_project(target, project):
+        return None
+    found = push_gate.problem(target, revs, commits_first=commits_first)
+    return ("docs-gate", found) if found else None
 
 
-def repo_problem(command: str, cwd: str, project: str) -> str | None:
-    """The message for the first part of `command` that breaks a repo rule (git, private name, admin merge)."""
-    branched = False  # an earlier step in this command left main
+def repo_problem(command: str, cwd: str, project: str) -> Found | None:
+    """(rule id, why) for the first part of `command` that breaks a repo rule (git, private name, admin merge)."""
+    branched = False
+    committed = False
     pos = 0
     for part in SPLIT.split(command):
         start = command.find(part, pos)
         pos = start + len(part) if start >= 0 else pos
-        rest = command[start:] if start >= 0 else part  # this part onward, so a heredoc body counts
+        rest = command[start:] if start >= 0 else part
         moved = re.match(r"\s*cd\s+(\S+)\s*$", part)
         if moved:
             cwd = os.path.join(cwd, os.path.expanduser(moved.group(1).strip("\"'")))
@@ -469,46 +520,60 @@ def repo_problem(command: str, cwd: str, project: str) -> str | None:
         found = git_problem(part, cwd, project, branched)
         if found:
             return found
-        found = private_name_problem(part, rest, cwd)
-        if found:
-            return f"Blocked: {found}. The repo is public; see AGENTS.md. Reword it."
+        found_name = private_name_problem(part, rest, cwd)
+        if found_name:
+            return "private-name", f"{found_name[0].upper()}{found_name[1:]}: the repo is public."
         if MERGE.search(part) and re.search(r"(^|\s)--admin\b", part):
-            return "Blocked: an admin merge skips the required check. That override is the owner's."
-        found = gate_problem(part, cwd, project)
+            return "admin-merge", ""
+        found = gate_problem(part, cwd, project, committed)
         if found:
             return found
+        committed = committed or (git_call(part) or ("", "", []))[1] == "commit"
     return None
+
+
+def line_problem(command: str, cwd: str = "") -> Found | None:
+    try:
+        try:
+            commands = shell_parse.simple_commands(command)
+        except shell_parse.TooDeep:
+            raise
+        except shell_parse.ParseError:
+            commands = shell_parse.rough_commands(command)
+    except shell_parse.TooDeep:
+        return "nested-shells", ""
+    top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
+    return next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
     since = f", since {flag.since}" if flag.since else ""
     reason = f": {flag.reason}" if flag.reason else ""
-    return (f"Blocked: {what} must wait: the operating flag is set (by {flag.by}{since}{reason}). The layout is "
-            "in use; ask the owner, or wait for the run to end (tools/hosts/operating.sh status).")
-
-
-def block_rule(message: str) -> str:
-    """The BLOCK_RULES name of a repo_problem message; "other" for one no phrase matches."""
-    return next((rule for phrase, rule in BLOCK_RULES if phrase in message), "other")
+    return f"While the operating flag is set (by {flag.by}{since}{reason}), {what} must wait."
 
 
 def main() -> int:
-    data = json.load(sys.stdin)
+    data: dict = {}
+    try:
+        data = json.load(sys.stdin)
+        return decide(data)
+    except Exception as exc:  # noqa: BLE001 - a broken guard must block, not wave the command through
+        return refuse(data, "main_guard", RULES, "guard-error", "", f"The guard failed ({exc!r}).")
+
+
+def decide(data: dict) -> int:
     command = data.get("tool_input", {}).get("command", "")
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
-    found = repo_problem(command, cwd, project)
+    found = line_problem(command, cwd) or repo_problem(command, cwd, project)
     if found:
-        print(found, file=sys.stderr)
-        log_block(data, "main_guard", lambda: block_rule(found))
-        return 2
+        shown = "" if found[0] == "private-name" else command
+        return refuse(data, "main_guard", RULES, found[0], shown, found[1])
     flag = operating()
     if flag is not None:
         what = host_problem(command, flag, layout_env())
         if what:
-            print(operating_message(what, flag), file=sys.stderr)
-            log_block(data, "main_guard", lambda: "operating flag")
-            return 2
+            return refuse(data, "main_guard", RULES, "operating-flag", command, operating_message(what, flag))
     if PUBLISH.search(command):
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",

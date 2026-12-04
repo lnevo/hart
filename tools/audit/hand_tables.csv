@@ -1,7 +1,7 @@
 file,table,entries,status,reason
 .claude/hooks/check_after_edit.py,UNIT_JMRI_ARGV,8,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
-.claude/hooks/main_guard.py,BLOCK_RULES,8,keep,"block-log rule names, each keyed by a phrase of the guard's own refusal messages: code vocabulary, not railroad data (marked by claude)"
-.claude/hooks/subagent_guard.py,BLOCK_RULES,8,keep,"block-log rule names, each keyed by a phrase of the guard's own refusal messages: code vocabulary, not railroad data (marked by claude)"
+.claude/hooks/main_guard.py,RULES,13,keep,"the guard's block rules: rule id, why and the command to run instead, shown in its refusal and logged by block_log.py: code vocabulary, not railroad data (marked by claude)"
+.claude/hooks/subagent_guard.py,RULES,18,keep,"the guard's block rules: rule id, why and the command to run instead, shown in its refusal and logged by block_log.py: code vocabulary, not railroad data (marked by claude)"
 cats/scripts/cats_inspect.py,OPP,4,keep,"grid geometry: edge words and offsets, vocabulary not data (Fable, pattern 1) (marked by claude (Fable's review))"
 cats/scripts/digicon_trace.py,STEP,4,keep,"grid geometry: edge words and offsets, vocabulary not data (Fable, pattern 1) (marked by claude (Fable's review))"
 jmri/layouts/hart/scripts/build_hart_signal_heads.py,PLAN_FIELDS,10,keep,its values are used only by this script: no reuse found in other tables or the masters (marked by claude)
