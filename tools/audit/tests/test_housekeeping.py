@@ -153,7 +153,7 @@ class Locks(unittest.TestCase):
     def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
         for rel in ("tools/agent/worktrees.py", "tools/agent/worktree_rules.py", "tools/agent/worktree_busy.py",
                     "tools/agent/worktree_setup.py", "tools/agent/land_queue.py", "tools/ops/orient.py",
-                    "tools/ops/orient_overlap.py", "tools/ops/orient_pages.py"):
+                    "tools/ops/orient_overlap.py", "tools/ops/orient_pages.py", "tools/ops/orient_caps.py"):
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.repo / rel)
         (self.repo / "tools/agent/progress_prune.py").write_text("", encoding="utf-8")  # nothing to prune here
