@@ -93,6 +93,7 @@ SUBMODULES = {
 # and store_items and store_plan of store_split.
 HARTLIB_MAIN = ("paths", "tables", "hosts", "railroad")
 HARTLIB_PARTS = {"railroad_facts": "railroad", "railroad_invariants": "railroad", "device_rows": "railroad",
+                 "lcos_routes": "railroad",
                  "store_items": "store_split", "store_plan": "store_split",
                  "tables_sections": "tables_build", "tables_normal": "tables_build", "jmri_bean": "tables_build",
                  "startup_logixng": "tables_build", "tables_sml": "tables_build", "tables_roundtrip": "tables_build"}
@@ -112,7 +113,6 @@ HARTLIB_OTHER = {
     "map_revision": "the station maps' revision",
     "layer_files": "the schematic's layer files, a section per sheet",
     "wiring": "the physical wiring source (wiring.csv)",
-    "lcos_routes": "the LCOS node addresses as radio routes: each node's parent, and the route check",
     "block_numbering": "the main and upper blocks' JMRI numbers, from block_numbering.csv",
     "head_lamps": "the lamps JMRI can show on each signal head, from the SML snapshot, and the pins each head takes",
     "hand_lists":"the owner's hand lists: block overrides, main lines and the parked USS board",
