@@ -181,7 +181,7 @@ def comment_problem(root, path):
     if rel.startswith("..") or not check_habits.in_scope(rel.replace(os.sep, "/")) or not os.path.isfile(full):
         return ""
     with open(full, encoding="utf-8", errors="replace") as handle:
-        grown = check_habits.comment_growth(check_habits.committed(root, "HEAD", rel), handle.read())
+        grown = check_habits.comment_growth(check_habits.committed(root, "HEAD", rel), handle.read(), root)
     return f"--- comments FAILED ({check_habits.WHY})\n" + "\n".join(grown) if grown else ""
 
 

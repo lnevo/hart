@@ -226,6 +226,13 @@ class AfterEditCommentTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("comments 0 -> 1, new at line(s) 2", err)
 
+    def test_a_module_pointer_is_checked_against_the_edited_checkout(self) -> None:
+        self.write("docs/only-here.md", "page\n")
+        self.assertEqual(self.hook(self.write("tools/b.py", '"""See docs/only-here.md."""\n')), (0, ""))
+        code, err = self.hook(self.write("tools/c.py", '"""See docs/gone.md."""\n'))
+        self.assertEqual(code, 2)
+        self.assertIn("docstring of <module> 0 -> 1 line(s): one line naming the ruling page", err)
+
     def test_a_file_outside_the_scope_is_not_checked(self) -> None:
         self.assertEqual(self.hook(self.write("external/x/a.py", "# vendor\n")), (0, ""))
 
