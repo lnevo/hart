@@ -1,7 +1,6 @@
 # Process reset (2026-12-04)
 
 Status: active
-Claimed: hart-f9
 
 The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, many are old or irrelevant, and the code base keeps growing. Goals: add a skill without a word budget, excellent code quality, the best agent experience, and a fast, efficient software factory. This page replaces the hand-off `.claude/progress/process-turns-rules-handoff.md` (from hart-1e) and takes a fresh look at it. The LCOS node re-plan waits on lanes P-L1 to P-L3.
 
@@ -62,6 +61,8 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L6 | Capacity tool: free agent and heavy-job slots from cores, load and remote workers; replaces the fixed session cap in `AGENTS.md`, `coordinate` and `triage.py` | tool-fixer (opus) |
 | P-L7 | One repo root and real packaging. #1203 (2026-11-25) moved 36 scripts to `hartlib.paths`, its review moved about 20 back, and with no check the count grew to 298 own roots and 614 `sys.path` edits. Fix: a side-effect-free root module, a root `pyproject.toml` installed with `pip install -e .`, a ratchet check that fails on a new `parents[N]` root or `sys.path` edit, then a scripted sweep to zero (tests that fake a repo pass the root in) | tool-fixer (opus) |
 | P-L8 | Owner marks: sort the 255 dated marks and 22 memory files into decision, correction, process, superseded and history. Decisions become registry rows with enforcers; corrections and process rules are deleted | hart-f9 + repo-auditor |
+| P-L9 | Use the Windows box fully. Every full `check.sh` already runs there (19 runs on 2026-12-04); `make static`, whole test suites and the capacity tool stayed on the Mac. `make capacity` shows the box's slots, `capacity.py heavy --remote-ok` sends a heavy job there when the Mac is full, and `make static TESTS=changed` runs only the tests a change touches (#1637) | tool-fixer (opus) |
+| P-L10 | Keep the main checkout current. Hooks run from it, and nothing fast-forwarded it after a merge: on 2026-12-04 it fell 17 commits behind, so agents ran the old guard after #1634 merged. `make land` fast-forwards a clean main checkout after each merge, and `make orient` warns when it is behind | tool-fixer (opus) |
 | P-L5 | One quality bar enforced in CI on changed code (lint, types, tests) | tool-fixer (opus) |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
@@ -90,6 +91,8 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 - Claude Code reads agent definitions when a session starts. The raised `maxTurns` (#1623) applies to sessions started after it merged; agents launched later from an older session still stop at the old limit (P-L2b and P-L3b stopped at 80).
 - A `tool-fixer` always runs in its own worktree, so it cannot commit to another lane's PR. Fixes to an open PR go to an agent on that PR's branch, or the coordinator applies them.
 - The hand-off's "node digit = area" check would have enforced a wrong rule: the owner corrected it the same day (the address is an octal radio route; children sit near their parent hub). The formal source is the LCOS addressing doc, which the re-plan checks against.
+
+- Hooks run from the main checkout, not the worktree. A guard fix takes effect only once the main checkout has it (lane P-L10).
 
 ## Done when
 
