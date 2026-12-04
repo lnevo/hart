@@ -1,6 +1,6 @@
 # Session host: coordinating the people at an operating session
 
-Status: proposed (2026-12-04); waits on the owner's four decisions below before any build.
+Status: proposed (2026-12-04); rulings 1 and 2 made, decisions 3 and 4 deferred; the build waits on the owner's go.
 
 The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispatch.md) is one piece of a wider need. HART wants a site that coordinates the **people** at an operating session, as STS does the trains: make a session with a date and time, send the save-the-date and follow-up mail, keep contacts, and offer a sign-up page. It is built as a white-box app that HART runs, so other layouts can use it. The plan below is the agent's draft after a review by the advisor (Fable, 2026-12-04), which made it smaller and changed its order.
 
@@ -16,7 +16,7 @@ The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispa
 
 | Choice | Plan | Why |
 |---|---|---|
-| Where | In-tree at `www/sessions/`; split into its own public repo when a second layout wants it | The site build publishes tracked `www/` files only and fails on `external` in its output, so a submodule does not fit. A check keeps the app folder free of layout text; everything HART-specific sits in one config file. |
+| Where | Its own public repo with a generic name, a submodule under `external/` as STS is (ruling 1). HART keeps an overlay in `www/sessions/`: the config (layout name, jobs, groups, text) and a theme that takes `/css/ops.css` and the site nav, so the pages look like the rest of the site | The site build publishes tracked `www/` files only and fails on `external` in its output, so it needs a stage that copies the app's public files from the submodule into `sessions/` and lays the overlay on top. The app holds no layout text; a check in its repo keeps it so. |
 | Stack | Static pages, one PHP front controller, SQLite outside the docroot, as `/remote` | It is what the server runs and what cheap shared hosting offers other layouts. |
 | Admin | The app ships its own password login (hash in the private config, HttpOnly SameSite cookie, CSRF token); HART keeps the `/status/` login in front | The browser signing key ties admin to one device and is lost when the browser is cleared; it suits VPN keys, not a guest list read on a phone. |
 | `/remote` | Stays separate; the session app links to it | An invite must be signed in the owner's browser and expires 1 to 48 hours after it is made, so the app cannot call it on assignment. It gives a prefilled link to `/remote/admin/` for the last two days before the session. |
@@ -25,9 +25,10 @@ The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispa
 
 ## Releases
 
-**Release 1, for session #5** (about 2 days of agent work, once the owner says go):
+**Release 1, for session #5** (about 3 days of agent work with the new repo and the build stage, once the owner says go):
 - Admin: make a session (number, date, the three times, capacity, minimum crew, jobs offered, story text).
 - One link per session that cannot be guessed. A guest gives name and email, answers yes, maybe or no, picks up to two jobs, in person or remote, adds a note, and gets an `.ics` file.
+- Contacts with groups (ruling 2): the owner makes groups (for example regulars, remote, Public) and invites a session by group; anyone who signs up joins the Public group.
 - Admin roster: a job column, counts against the minimum crew and the jobs that must be filled, CSV export, and a "copy invitation text" button filled from the template.
 - The server sends no mail and never stores the home address; the owner mails it to confirmed crew.
 
@@ -35,7 +36,7 @@ The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispa
 1. Mail from the server: provider, a personal link per contact, save-the-date, a reminder two days before, unsubscribe (link and `List-Unsubscribe` header). SPF, DKIM and DMARC first; the owner gets a test copy before each send.
 2. Assignments: crew sheet links in the mail, who may hold which job, who ran what last time (so jobs rotate), the `/remote` prefill for a remote job.
 3. After the session: attendance, hours per person (for a guest's own AP record), totals into the operations log, a thank-you mail, a short feedback form whose items feed the punch list.
-4. A "request an invitation" page; the owner approves each request before any mail goes to that address.
+4. The public sign-up page, open or closed by a setting (ruling 2); a new contact lands in the Public group.
 5. Repo split, install guide, sample config.
 
 ## Things to cover that were not in the ask
@@ -49,18 +50,25 @@ The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispa
 ## Privacy and safety
 
 - Names, mail addresses and phone numbers live only in SQLite and the private config, outside the docroot and git. A check fails on a tracked `.sqlite` file or CSV export. Backups to the Mac's `private/` need a route, since the deploy alias is rsync-only.
-- Session and guest pages: `noindex`, `no-store`, `Referrer-Policy: no-referrer`, kept out of the sitemap. Guests see no other names until the owner rules (decision 1).
+- Session and guest pages: `noindex`, `no-store`, `Referrer-Policy: no-referrer`, kept out of the sitemap. Guests see no other names until the owner rules (decision 3).
 - No free-text notes about people in the data model. A delete-contact button.
 - PHP: one front controller, a 16 KB body cap as `api.php` has, no uploads, no HTML built from user input, mail headers never built from user fields, a rate limit per IP.
 - Each new server change (a second PHP folder, mail, cron) is the owner's OK, as `/remote/api/` was.
 
 ## Owner decisions
 
+### Rulings
+
+| # | Ruling |
+|---|--------|
+| 1 | The app is its own repo, packaged as an external like STS, with a HART overlay; it takes its CSS from the HART site so it fits in (owner, 2026-12-04). |
+| 2 | Sign-up is open or closed by a setting. The contact manager groups people; anyone who signs up joins a default Public group (owner, 2026-12-04). |
+
+### Deferred (owner, 2026-12-04)
+
 | # | Decision | Recommended | Other choices |
 |---|---|---|---|
-| 1 | May confirmed crew see who else is coming? | First names only, on their own page after confirming | No names anywhere; the full roster in the assignment mail only |
-| 2 | Mail for session #5 | The owner's own mailbox with the session link | Set up a provider now |
-| 3 | Where it lives | `/sessions/` in-tree, split later | A separate public repo from the start |
-| 4 | Public sign-up | "Request an invitation", owner approves, in a later release | Open sign-up with double opt-in; none (the owner adds everyone) |
+| 3 | May confirmed crew see who else is coming? | First names only, on their own page after confirming | No names anywhere; the full roster in the assignment mail only |
+| 4 | Mail for session #5 | The owner's own mailbox with the session link | Set up a provider now |
 
-Rulings go into this page's table when made, and into an ADR if the app is built.
+Until 3 is ruled, guests see no other names. Rulings go into an ADR when the app is built.
