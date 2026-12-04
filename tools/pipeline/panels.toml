@@ -359,10 +359,13 @@ cmd = ["python3", "tools/schematic/check_device_master.py", "--check"]
 check_args = []
 domain = "layout"
 label = "check_device_master.py"
-desc = "Check only in make panels: device master rules (both files), rows against tables.xml and schematic."
+desc = "Check only in make panels: device master rules (both files), rows against tables.xml and schematic; warns where a main or upper node passes 8 remote blocks (ruling 17, device_map_slots.py)."
 inputs = [
   { path = "jmri/layouts/hart/output/tables.xml", label = "check only", side = "check" },
   { path = "jmri/layouts/hart/data/devices_generated.csv", label = "check only", side = "check" },
+  { path = "jmri/layouts/hart/data/schematic/masts.csv", label = "remote slot warnings, via lcos_standard", side = "check" },
+  { path = "jmri/layouts/hart/data/schematic/sml_resolved.json", label = "remote slot warnings, via lcos_standard", side = "check" },
+  { path = "jmri/layouts/hart/data/wiring.csv", label = "remote slot warnings, via lcos_standard", side = "check" },
 ]
 
 # The CATS desks (build_cats_panel.py); after tables, whose turnouts, sensors, layout blocks and masts they read, so

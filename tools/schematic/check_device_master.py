@@ -54,6 +54,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import device_map_slots  # noqa: E402
 import le_common as lc  # noqa: E402  the plugin
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
@@ -472,6 +473,8 @@ def main(argv=None) -> int:
     bad += [f"preferences: {m}" for m in layer_files.unnamed_preferences(pd.DATA)]
     for b in bad:
         print(f"device master: {b}", file=sys.stderr)
+    for w in device_map_slots.report():
+        print(f"WARNING: {w}")
     if not bad:
         print("ok: " + ", ".join(p.name for p in (DEVICE_MAP, STATIONS, sdm.MASTS)) + " hold their rules"
               + (" (but the drawing)" if skipped else ""))
