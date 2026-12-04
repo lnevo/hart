@@ -751,8 +751,10 @@ def text(doc: Mapping[str, Any]) -> str:
 def view() -> str:
     """The sheets' JSON for the site build and the local preview (site_views.VIEWS). A stale snapshot is listed in
     the JSON's "stale", not an error, so the page can say so."""
+    import lcos_sheets_data
     try:
-        doc = build(load_inputs())
+        inp = load_inputs()
+        doc = lcos_sheets_data.apply(build(inp), inp)
     except (sml_snapshot.SnapshotError, ValueError, KeyError) as exc:
         raise LcosRulesError(f"cannot build the LCOS sheets: {exc}") from exc
     bad = check(doc)

@@ -694,6 +694,18 @@ path = "tools/wiring/lcos_head_rules.py"
 desc = "Per signal head, the LCOS Signal Manager settings derived from the SML snapshot: the routes JMRI lights it for, Stop and Approach blocks, turnouts, JMRI and LCOS aspects per condition, and the differences; per mast an All view; a node picker. A site view (ADR-036)."
 links = [
   { to = "www/data/lcos-sheets.json", label = "view()" },
+  { to = "tools/wiring/lcos_sheets_data.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/wiring/lcos_sheets_data.py"
+label = "lcos_sheets_data.py"
+kind = "generator"
+status = "live"
+path = "tools/wiring/lcos_sheets_data.py"
+desc = "Lays the LCOS standard (lcos_standard.py) and the per-node remote slots (lcos_remote_slots.py) over the sheets' data: each head's turnout and block calls with status, remote slot numbers, blocks not entered, yellow-at-most caps, proposed moves; the routes' LCOS aspects from them."
+links = [
+  { to = "www/data/lcos-sheets.json", label = "view()" },
 ]
 
 [[node]]
