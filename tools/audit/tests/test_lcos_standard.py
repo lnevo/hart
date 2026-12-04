@@ -398,25 +398,22 @@ class AdvisorNodeCasesTest(unittest.TestCase):
     def test_c2_no_move_drops_35a(self):
         self.assertEqual(self.case("C2"), (9, [], ["BS Switch 35a"], ["Mast 24RA B", "Mast 24RB S"], []))
 
-    def test_c23_moves_120ra_or_drops_three(self):
-        dropped = ["BS Switch 217a", "BS Switch 223", "BS Switch 127"]
-        self.assertEqual(self.case("C23"), (11, [(("Mast 120RA",), "C33")], dropped,
-                                            ["Mast 204RA B", "Mast 204RA T", "Mast 222R T"], []))
+    def test_c23_holds_202r_and_204rb_with_no_cap(self):
+        self.assertEqual(self.case("C23"), (6, [], [], [], []))
 
-    def test_c52_moves_132rb_and_is_an_error(self):
-        req, moves, _, _, overflow = self.case("C52")
-        self.assertEqual((req, overflow), (10, ["BS 119-123"]))
-        self.assertEqual(moves, [(("Mast 132RB",), "C42")])
+    def test_c52_caps_124la_and_124lb_with_no_overflow(self):
+        self.assertEqual(self.case("C52"), (9, [], ["BS Switch 127"], ["Mast 124LA T", "Mast 124LB T"], []))
 
-    def test_c14_counts_its_node_less_heads(self):
+    def test_the_moved_masts_sit_on_their_ruled_nodes(self):
         heads = {h.id: h for h in self.std.heads}
-        self.assertEqual(heads["Mast 202R T"].node, "C14")
-        self.assertEqual(self.case("C14")[:2], (9, [(("Mast 202R", "Mast 204RB"), "C23")]))
+        self.assertEqual({heads[h].node for h in ("Mast 202R T", "Mast 204RB T")}, {"C23"})
+        self.assertEqual(heads["Mast 120RA T"].node, "C33")
+        self.assertEqual(self.case("C14"), (8, [], [], [], []))
 
-    def test_c12_and_c22_fit(self):
-        for n in ("C12", "C22"):
-            self.assertLessEqual(self.nodes[n].blocks.required, 8)
-            self.assertEqual((self.nodes[n].blocks.dropped, self.nodes[n].moves), ((), ()))
+    def test_c22_and_c42_cap_one_head_each(self):
+        self.assertEqual(self.case("C22")[2:], (["BS Switch 39"], ["Mast 128LA T"], []))
+        self.assertEqual(self.case("C42")[2:], (["BS Switch 39"], ["Mast 128LB B"], []))
+        self.assertLessEqual(self.case("C12")[0], 8)
 
     def test_every_head_has_a_node(self):
         self.assertEqual([h.id for h in self.std.heads if not h.node], [])
