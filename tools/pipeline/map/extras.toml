@@ -222,18 +222,10 @@ label = "ratchet_base.py"
 kind = "generator"
 status = "live"
 path = "tools/audit/ratchet_base.py"
-desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_agent_docs and check_rulings import it."
+desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_py_sizes, check_habits, check_mypy, check_agent_docs and check_rulings import it."
 links = [
   { to = "tools/check.sh", label = "imported by the ratchets", side = "check" },
 ]
-
-[[node]]
-id = "tools/audit/py_sizes.csv"
-label = "py_sizes.csv"
-kind = "structured"
-status = "live"
-path = "tools/audit/py_sizes.csv"
-desc = "The line count each .py or .js file over 800 lines, or .sh file over 500, may not pass (owner, 2026-11-25); check_py_sizes.py --update tightens it, --accept raises a row by name."
 
 [[node]]
 id = "tools/audit/hand_tables.csv"
@@ -252,28 +244,12 @@ path = "docs/data/entities.csv"
 desc = "Each kind of record on the layout, its key and the one repo file that is its master (ADR-039); hartlib.hand_tables reads the CSV masters it names for the railroad's names."
 
 [[node]]
-id = "tools/audit/habits_baseline.json"
-label = "habits_baseline.json"
-kind = "structured"
-status = "live"
-path = "tools/audit/habits_baseline.json"
-desc = "Per-file counts of five code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded parts) that may only go down; check_habits.py --update lowers them and refuses a rise."
-
-[[node]]
 id = "wiki/rulings.toml"
 label = "rulings.toml"
 kind = "structured"
 status = "live"
 path = "wiki/rulings.toml"
 desc = "The registry of owner rulings and safety rules, one row each with what enforces it (a hook, check, test, tool or judgment); a row leaves only through [[withdrawn]]."
-
-[[node]]
-id = "tools/audit/mypy_baseline.json"
-label = "mypy_baseline.json"
-kind = "structured"
-status = "live"
-path = "tools/audit/mypy_baseline.json"
-desc = "mypy's error count per CPython file outside hartlib, which may only go down; check_mypy.py --update lowers it and refuses a rise."
 
 [[node]]
 id = "archive/code/benchwork-tools/helix"

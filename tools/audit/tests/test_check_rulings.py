@@ -210,11 +210,6 @@ class Base(Repo):
             with self.assertRaises(ratchet_base.BaseError):
                 ratchet_base.resolve(self.root)
 
-    def test_habits_find_base_falls_back_to_the_parent(self) -> None:
-        import check_habits
-        self.write("docs/page.md", "second\n")
-        git(self.root, "commit", "-q", "-am", "second")
-        self.assertEqual(check_habits.find_base(self.root), self.base)
 
     def test_texts_reads_a_file_after_a_directory(self) -> None:
         found = ratchet_base.texts(self.root, self.base, ["docs", "docs/page.md", "gone.md"])

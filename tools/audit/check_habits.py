@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Ratchet on five code habits in the tracked Python files: a file's count of each may go down, never up.
+"""Five code habits in the tracked Python files, and comments, may not grow against the base commit.
 
-    python3 tools/audit/check_habits.py            fail when a count rises above tools/audit/habits_baseline.json
-    python3 tools/audit/check_habits.py --update   write the lower counts; refuses while any count is higher
+    python3 tools/audit/check_habits.py      exit 1 when a count rose, 2 when there is no base commit
 
 The habits, counted per file over tracked CPython and Jython .py files (not archive/, external/, reference/, the
 parked features or tools/cats/src-repo/):
@@ -14,16 +13,14 @@ parked features or tools/cats/src-repo/):
   file other files import.
 - exec-parts: `exec(...)` or `globals().update(...)`, the ways a script loads its parts into its own namespace.
 
-A count below the baseline passes with one note; --update locks the lower count in. A new file with a habit is a rise
-from 0, so it fails.
+The base is tools/audit/ratchet_base.py's. A file's count fails when it is above the base and the habit's total is
+above the base too, so code may move between files. Comments and docstring lines follow the same rule.
 """
 from __future__ import annotations
 
 import argparse
 import ast
 import io
-import json
-import os
 import re
 import subprocess
 import sys
@@ -37,8 +34,9 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.files import GitError, tracked_files  # noqa: E402
 
+import ratchet_base  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
-BASELINE = ROOT / "tools/audit/habits_baseline.json"
 # what it reads: every tracked .py file (the step's quiet_inputs in tools/pipeline/checks.toml are these)
 SCAN_GLOBS = ("**/*.py",)
 EXCLUDED = ("archive/", "external/", "reference/", "jmri/layouts/hart/parked/", "tools/cats/src-repo/")
@@ -61,7 +59,7 @@ WHY = "put the why in a test named for the rule, the ruling page or ADR, or the 
 
 
 class HabitsError(Exception):
-    """The files or the baseline cannot be read; the message names which and why."""
+    """The files cannot be read; the message names which and why."""
 
 
 def in_scope(rel: str) -> bool:
@@ -296,45 +294,30 @@ def committed(root: Path | str, ref: str, rel: str) -> str:
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else ""
 
 
-BASE_REFS = (("merge-base", "HEAD", "origin/main"), ("rev-parse", "--verify", "-q", "HEAD~"))
+def docstring_lines(text: str, root: Path | str) -> dict[str, int]:
+    found = docstrings(text)
+    if found.get("<module>") == 1 and points_to_page(text, root):
+        found["<module>"] = 0
+    return found
 
 
-def find_base(root: Path) -> str | None:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from portal_inputs import ChangedFilesError, GitCouldNotRun, git_lines
-    for args in BASE_REFS:
-        try:
-            out = git_lines(root, *args)
-        except GitCouldNotRun:
-            raise
-        except ChangedFilesError:
-            continue
-        if out:
-            return str(out[0].split()[0])
-    return None
+def comment_rises(root: Path, changed: Iterable[str], now: Mapping[str, str], was: Mapping[str, str]) -> list[str]:
+    files = sorted(set(changed))
+    out = []
+    count_now = {rel: len(comments(now.get(rel, ""))) for rel in files}
+    count_was = {rel: len(comments(was.get(rel, ""))) for rel in files}
+    for rel in ratchet_base.rises(count_now, count_was):
+        out += [f"{rel}: {p}" for p in comment_growth(was.get(rel, ""), now.get(rel, ""), root)
+                if p.startswith("comments ")]
+    doc_now = {f"{rel}\0{name}": n for rel in files for name, n in docstring_lines(now.get(rel, ""), root).items()}
+    doc_was = {f"{rel}\0{name}": n for rel in files for name, n in docstring_lines(was.get(rel, ""), root).items()}
+    for key, (a, b) in ratchet_base.rises(doc_now, doc_was).items():
+        rel, name = key.split("\0")
+        out.append(f"{rel}: docstring of {name} {a} -> {b} line(s)" + (f": {MODULE_FIX}" if name == "<module>" else ""))
+    return out
 
 
-def comment_rises(root: Path) -> list[str]:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from portal_inputs import ChangedFilesError, GitCouldNotRun, git_paths
-    try:
-        base = find_base(root)
-        if base is None:
-            if os.environ.get("GITHUB_ACTIONS"):
-                return ["no merge base with origin/main and no HEAD~ under CI; the workflow must fetch the base"]
-            print("comment growth not checked: no merge base with origin/main and no HEAD~")
-            return []
-        changed = [r for r in git_paths(root, "diff", "--name-only", base, "--") if in_scope(r) and (root / r).is_file()]
-        rises = []
-        for rel in changed:
-            new = (root / rel).read_text(encoding="utf-8", errors="replace")
-            rises += [f"{rel}: {p}" for p in comment_growth(committed(root, base, rel), new, root)]
-    except (ChangedFilesError, GitCouldNotRun, OSError, subprocess.SubprocessError) as err:
-        raise HabitsError(f"cannot compare comments with the base: {err}") from err
-    return rises
-
-
-def count_all(root: Path, files: Iterable[str]) -> Counts:
+def read_texts(root: Path, files: Iterable[str]) -> dict[str, str]:
     texts: dict[str, str] = {}
     for rel in files:
         path = root / rel
@@ -344,98 +327,77 @@ def count_all(root: Path, files: Iterable[str]) -> Counts:
             texts[rel] = path.read_text(encoding="utf-8", errors="replace")
         except OSError as err:
             raise HabitsError(f"cannot read {rel}: {err}") from err
+    return dict(sorted(texts.items()))
+
+
+def count_texts(texts: Mapping[str, str], known: Counts | None = None, same: Iterable[str] = ()) -> Counts:
     stems = imported_stems(texts)
-    out = {rel: count_file(rel, text, Path(rel).stem in stems) for rel, text in sorted(texts.items())}
+    reuse = set(same) if known is not None else set()
+    out = {rel: (known or {}).get(rel, {}) if rel in reuse else count_file(rel, text, Path(rel).stem in stems)
+           for rel, text in texts.items()}
     return {rel: c for rel, c in out.items() if c}
 
 
-def scan(root: Path = ROOT) -> Counts:
+def count_all(root: Path, files: Iterable[str]) -> Counts:
+    return count_texts(read_texts(root, files))
+
+
+def head_texts(root: Path = ROOT) -> dict[str, str]:
     try:
         files = tracked_files(root, *(f":(glob){g}" for g in SCAN_GLOBS))
     except GitError as err:
         raise HabitsError(str(err)) from err
-    return count_all(root, (f for f in files if in_scope(f)))
+    return read_texts(root, (f for f in files if in_scope(f)))
 
 
-def read_baseline(path: Path = BASELINE) -> Counts | None:
-    """The committed counts, or None when there is no baseline file yet."""
+def scan(root: Path = ROOT) -> Counts:
+    return count_texts(head_texts(root))
+
+
+def base_texts(root: Path, base: str, now: Mapping[str, str]) -> tuple[dict[str, str], list[str]]:
+    changed = [rel for rel in ratchet_base.changed(root, base, "*.py") if in_scope(rel)]
+    was = {rel: text for rel, text in now.items() if rel not in set(changed)}
+    was.update({rel: text for rel, text in ratchet_base.texts(root, base, changed).items() if text is not None})
+    return dict(sorted(was.items())), changed
+
+
+def habit_rises(now: Counts, was: Counts) -> list[str]:
+    out = []
+    for habit in HABITS:
+        per_now = {rel: c[habit] for rel, c in now.items() if habit in c}
+        per_was = {rel: c[habit] for rel, c in was.items() if habit in c}
+        out += [f"{rel}: {habit} {a} -> {b}" for rel, (a, b) in ratchet_base.rises(per_now, per_was).items()]
+    return out
+
+
+def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
+    argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0]).parse_args(argv)
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except (OSError, json.JSONDecodeError) as err:
-        raise HabitsError(f"cannot read {path}: {err}") from err
-    if not isinstance(data, dict):
-        raise HabitsError(f"{path}: must be an object of file -> habit -> count")
-    for rel, counts in data.items():
-        if not isinstance(counts, dict) or any(h not in HABITS or not isinstance(n, int) or n < 1
-                                               for h, n in counts.items()):
-            raise HabitsError(f"{path}: {rel}: each count must be a habit ({', '.join(HABITS)}) and a whole number "
-                              f"above 0")
-    return data
-
-
-def compare(now: Counts, base: Counts) -> tuple[list[str], list[str]]:
-    """(rises, falls): each file and habit whose count is above, or below, the baseline."""
-    rises, falls = [], []
-    for rel in sorted({*now, *base}):
-        for habit in HABITS:
-            a, b = base.get(rel, {}).get(habit, 0), now.get(rel, {}).get(habit, 0)
-            if b > a:
-                rises.append(f"{rel}: {habit} {a} -> {b}")
-            elif b < a:
-                falls.append(f"{rel}: {habit} {a} -> {b}")
-    return rises, falls
-
-
-def baseline_text(counts: Counts) -> str:
-    return json.dumps({rel: dict(sorted(c.items())) for rel, c in sorted(counts.items())}, indent=1) + "\n"
-
-
-def main(argv: list[str] | None = None, root: Path = ROOT, baseline: Path = BASELINE) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--update", action="store_true",
-                    help="write the lower counts to the baseline (or the first baseline, when there is none)")
-    args = ap.parse_args(argv)
-    try:
-        now, base = scan(root), read_baseline(baseline)
+        base = ratchet_base.resolve(root)
+        texts = head_texts(root)
+        was_texts, changed = base_texts(root, base, texts)
+    except ratchet_base.BaseError as err:
+        print(f"check_habits: {err}", file=sys.stderr)
+        return 2
     except HabitsError as err:
         print(f"FAIL {err}")
         return 1
-    if base is None:
-        if not args.update:
-            print(f"FAIL no baseline at {baseline}: run {Path(__file__).name} --update once to write the first one")
-            return 1
-        baseline.write_text(baseline_text(now), encoding="utf-8")
-        print(f"wrote the first baseline, {baseline}: {len(now)} file(s)")
-        return 0
-    rises, falls = compare(now, base)
+    now = count_texts(texts)
+    stems_now, stems_was = imported_stems(texts), imported_stems(was_texts)
+    same = [rel for rel in was_texts if rel not in set(changed)
+            and (Path(rel).stem in stems_now) == (Path(rel).stem in stems_was)]
+    was = count_texts(was_texts, now, same)
+    rises = habit_rises(now, was)
     for line in rises:
-        print(f"FAIL higher than the baseline: {line} (fix the new ones; the baseline never goes up)")
-    if not args.update:
-        try:
-            grown = comment_rises(root)
-        except HabitsError as err:
-            print(f"FAIL {err}")
-            return 1
-        for line in grown:
-            print(f"FAIL more comments than at the base: {line} ({WHY})")
-        rises += grown
-    if args.update:
-        if rises:
-            print(f"refused: {len(rises)} count(s) are higher; {baseline} is unchanged")
-            return 1
-        baseline.write_text(baseline_text(now), encoding="utf-8")
-        print(f"wrote {baseline}: {len(falls)} count(s) lowered")
-        return 0
-    if rises:
+        print(f"FAIL more than at the base ({base[:12]}): {line} (fix the new ones; a count may move between files "
+              f"but its total may not grow)")
+    grown = comment_rises(root, changed, texts, was_texts)
+    for line in grown:
+        print(f"FAIL more comments than at the base: {line} ({WHY})")
+    if rises or grown:
         return 1
-    if falls:
-        # a note, not a failure: with strict up-to-date merges a fall on main would otherwise fail every open branch
-        files_below = len({line.split(": ", 1)[0] for line in falls})
-        print(f"{files_below} file(s) below the baseline; `--update` locks them in")
     total = {h: sum(c.get(h, 0) for c in now.values()) for h in HABITS}
-    print("OK: no habit count rose (" + ", ".join(f"{h} {n}" for h, n in total.items()) + ")")
+    print(f"OK: no habit count rose since {base[:12]} (" + ", ".join(f"{h} {n}" for h, n in total.items()) + ")")
     return 0
 
 

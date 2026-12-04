@@ -1,6 +1,6 @@
 # ADR-041 — Baselines are lowered at the end of each wave
 
-- **Status:** Accepted
+- **Status:** Superseded (2026-12-04) by lane P-L2a of [process reset](../projects/process-reset.md): the ratchets measure against the base commit and no baseline file is committed.
 - **Date:** 2026-11-27
 - **Deciders:** lnevo
 
