@@ -49,7 +49,7 @@ OU1 stays 12V motors Switch 1 / 3 / 5 / 13 (this box is already at the plant). P
 | Board | Rail | Assignment |
 |-------|------|------------|
 | OU1 | 12V | Switch 1, 3, 5, 13 motors |
-| OU2 | 5V | 6LB, 6LA; OU2-7 spare; **OU2-8 block-sensor cal** |
+| OU2 | 5V | 6LB, 6LA, 2L T's green (OU2-7); **OU2-8 block-sensor cal** |
 | OU3 | 5V | 2L T (OU3-1/2), 2R (OU3-3, OU3-7, OU3-8), 2L B (OU3-4 to OU3-6) |
 | **OU4** | 5V **new** | 4RA, 4RB; OU4-7/8 spare |
 | **OU5** | 5V **new** | 6R T+B; OU5-7/8 spare |
@@ -60,7 +60,7 @@ Only `IH432` (Mast 6LB) is programmed and in the field. Every other head is inte
 |------|------|--------|----------|--------------|-----------|
 | 6LB | | `IH432` | OU2-1 | OU2-2 | OU2-3 |
 | 6LA | | `IH433` | OU2-4 | OU2-5 | OU2-6 |
-| 2L | T | `IH434` | OU3-1 | OU3-2 | - |
+| 2L | T | `IH434` | OU3-1 | OU3-2 | OU2-7 |
 | 2R | | `IH435` | OU3-3 | OU3-7 | OU3-8 |
 | 2L | B | `IH436` | OU3-4 | OU3-5 | OU3-6 |
 | 4RA | | `IH437` | OU4-1 | OU4-2 | OU4-3 |
@@ -68,7 +68,7 @@ Only `IH432` (Mast 6LB) is programmed and in the field. Every other head is inte
 | 6R | T | `IH439` | OU5-1 | OU5-2 | OU5-3 |
 | 6R | B | `IH440` | OU5-4 | OU5-5 | OU5-6 |
 
-Masts 2R and 6R are back (owner, 2026-12-01, ADR-024): Track Brick-Plane, inside the Brick Plane interlocking, is a signalled block between them that a train may stretch through. Their heads are internal; 2R takes OU3-3, OU3-7 and OU3-8 around 2L B, and 6R a new OU5 (owner, 2026-12-01). 2L T has red and yellow only (Clear on the yellow pin), so OU3-3 is free for 2R. 6LA stays on OU2-4 to OU2-6 (owner, 2026-11-29); OU2-7 is spare.
+Masts 2R and 6R are back (owner, 2026-12-01, ADR-024): Track Brick-Plane, inside the Brick Plane interlocking, is a signalled block between them that a train may stretch through. Their heads are internal; 2R takes OU3-3, OU3-7 and OU3-8 around 2L B, and 6R a new OU5 (owner, 2026-12-01). 2L T has three lamps (owner, 2026-12-03, ruling 15): red and yellow on OU3-1 and OU3-2, green on OU2-7, so OU3-3 is free for 2R. 6LA stays on OU2-4 to OU2-6 (owner, 2026-11-29); OU2-7 is 2L T's green.
 
 ### C13 — Barn (radio 13)
 
@@ -154,12 +154,12 @@ Place **OU2** at Switch 39 (40LA), **OU3** at 40LB. Masts 67 and 68 (named 2035 
 | Board | Rail | Assignment |
 |-------|------|------------|
 | OU1 | 12V | Switch 67 / 63 / 65 motors (was SW129 / SW127 / SW138); OU1-7/8 spare |
-| OU2 | 5V | 40LA T (OU2-1, pinned red) and B; OU2-2/3 and OU2-7 spare; **OU2-8 block-sensor cal** |
+| OU2 | 5V | 40LA T (OU2-1 to OU2-3) and B; OU2-7 spare; **OU2-8 block-sensor cal** |
 | OU3 | 5V | 40LB T+B; OU3-7/8 spare |
 
 | Mast | Disc | Packed | R (Stop) | Y (Approach) | G (Clear) |
 |------|------|--------|----------|--------------|-----------|
-| 40LA | T | `IH1132` | OU2-1 | - | - |
+| 40LA | T | `IH1132` | OU2-1 | OU2-2 | OU2-3 |
 | 40LA | B | `IH1133` | OU2-4 | OU2-5 | OU2-6 |
 | 40LB | T | `IH1134` | OU3-1 | OU3-2 | OU3-3 |
 | 40LB | B | `IH1135` | OU3-4 | OU3-5 | OU3-6 |

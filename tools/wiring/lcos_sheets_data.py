@@ -73,8 +73,7 @@ def _outcome(row: Mapping[str, Any], occupied: list[str], checks: list[rules.Che
 def _head(entry: dict[str, Any], h: standard.HeadStandard, inp: rules.Inputs, names: Mapping[str, list[str]],
           numbers: Mapping[tuple[str, str, str], int], ns: slots.NodeSlots | None) -> None:
     caps = [c for c in (ns.caps if ns else []) if c.head == h.id]
-    base = rules.setup_of(entry["signal"]["jmri_lamps"])
-    setup = caps[0].setup if caps else base
+    setup = caps[0].setup if caps else rules.setup_of(entry["signal"]["jmri_lamps"])
     if caps:
         entry["signal"] = signal_entry(setup, set(entry["signal"]["jmri_lamps"]), entry["ports"])
     turnouts = [{"name": c.name, "clear": c.clear, "otherwise": c.otherwise, "motion_only": False,

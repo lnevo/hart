@@ -494,7 +494,8 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     key = (mast["mast"], head.role)
     node, ports = head_ports(key, head.name, inp)
     lamps = jmri_lamps(mtype, routes, head)
-    setup = setup_of(lamps)
+    three = ports and ports["from"] == "plan" and "C" in ports and int(mast["level"]) == 1
+    setup = setup_of(lamps | {"green"} if three else lamps)
     lit = [r for r in routes if lights(mtype, r, head)]
     kept = kept_routes(mast, head, lit)
     split = find_split(kept)

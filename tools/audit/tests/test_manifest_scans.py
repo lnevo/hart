@@ -57,8 +57,9 @@ PORTAL_PAGES = ("tables-browser", "repo-guide", "jmri-additions", "pipeline-map"
 # what the site's data names outside www/ and the build copies in (prepare_github_pages._vendor_logo, MIRROR_PREFIXES)
 PORTAL_VENDORED = ("ops/hart-ops/operator_logos/**", "external/sts-docker-data/Rolling Stock photos/*.jpg")
 # what the site build's own views read that no step in PORTAL_PAGES declares (site_views: the LCOS mast sheets,
-# tools/wiring/lcos_head_rules.py, read masts.csv and the SML snapshot)
-PORTAL_VIEWS = tuple(p.relative_to(paths.REPO_ROOT).as_posix() for p in (level_masts.PATH, level_masts.SML_SNAPSHOT))
+# tools/wiring/lcos_head_rules.py, read masts.csv, the SML snapshot and the staging plan)
+PORTAL_VIEWS = tuple(p.relative_to(paths.REPO_ROOT).as_posix() for p in (
+    level_masts.PATH, level_masts.SML_SNAPSHOT, paths.REPO_ROOT / "docs/wiring/lcos-staging-plan.json"))
 
 
 def declared_scan(step, scan) -> set[str]:

@@ -26,7 +26,7 @@ Head 2L Top (`IH:HART:C1:2L_Top`), two-searchlight, faces Track Main West into O
 | LCOS signal | plan: 2 (UID 34, packed IH434) | plan: README.md |
 | Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |
 | Port B (Approach) | plan: 17 (C4-OU3-2) | plan: README.md |
-| Port C (Clear) | none | plan: README.md, the head does not light this lamp |
+| Port C (Clear) | plan: 14 (C4-OU2-7) | plan: README.md |
 
 **Screen 2: aligned turnout and OR aspect**
 
@@ -45,7 +45,7 @@ Head 2L Top (`IH:HART:C1:2L_Top`), two-searchlight, faces Track Main West into O
 
 | Aspect | This head | Port lit | JMRI: route and destination |
 |---|---|---|---|
-| Clear | yellow | B (Approach) | Switch 1 Main, into OS Switch 3; destination showing a proceed aspect |
+| Clear | green | C (Clear) | Switch 1 Main, into OS Switch 3; destination showing a proceed aspect |
 | Approach | yellow | B (Approach) | Switch 1 Main, into OS Switch 3; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 

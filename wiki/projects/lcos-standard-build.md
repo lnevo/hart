@@ -82,7 +82,6 @@ Carried over from LCOS mast sheets:
 - **Pins: optimize in a later pin pass (owner, 2026-12-03).** 2L T's green on C4-OU2-7 and the other plan pins are placeholders.
 - **No-route heads on main and upper** are pinned red under ruling 12 when their control points are wired (108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T); the advisor proposes lighting them by the picking switch (above).
 - **Layout deploy (Pi and Windows), on the owner's go only:** ships 2R, 6R, the new device addresses in `tables.xml` and both CATS desks. Before it, `make ops-pull` and `tables-pull`; after it, the owner sets 6LB's LCOS setup in the field from its sheet (its next signal becomes 2R).
-- **Portal stamp audit:** the website build step reads `masts.csv` and `sml_resolved.json` through `lcos_head_rules` without declaring them (warn-only). Add both to the portal step's `quiet_inputs` in `tools/pipeline/checks.toml` and to `PORTAL_PAGES` in `test_manifest_scans`.
 - **Three PLAUSIBLE findings from #1583's review,** none reachable on today's data: a mast with no control point under the relaxed zone invariant, span mode over 3 or more boards, and the device map's and the sheets' digicon sets drifting apart.
 - **At this project's close:** the rulings move to `docs/wiring/README.md`, and the `lcos-signals` folder skill (`tools/wiring/.claude/skills/lcos-signals/`) moves its links with them.
 - **Field wiring:** the v86 workbook and node pages are a plan; nothing in the field changed.
