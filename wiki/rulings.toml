@@ -43,7 +43,7 @@ kind = "safety"
 text = "While the operating flag is set, nothing reaches the layout hosts: no deploy, PanelPro start or stop, STS update or host shell."
 scope = "all"
 enforcer = [
-  "hook:.claude/hooks/main_guard.py:operating flag",
+  "hook:.claude/hooks/main_guard.py:operating-flag",
   "test:tools/audit/tests/test_guards.py::OperatingFlag::test_only_what_reaches_the_layout_hosts_waits",
   "tool:tools/hosts/operating.sh",
 ]
@@ -57,7 +57,7 @@ kind = "safety"
 text = "No file, commit, PR or page spells out what HART stands for: the repo and site are public."
 scope = "all"
 enforcer = [
-  "hook:.claude/hooks/main_guard.py:private name",
+  "hook:.claude/hooks/main_guard.py:private-name",
   "test:tools/audit/tests/test_guards_names.py::PrivateNameAndTables::test_private_name_blocked_in_publishing_text",
   "check:public-text",
 ]
@@ -70,8 +70,8 @@ kind = "safety"
 text = "Nobody commits, edits or switches branches in the main checkout; work happens in a worktree under .claude/worktrees/."
 scope = "all"
 enforcer = [
-  "hook:.claude/hooks/main_guard.py:main checkout",
-  "hook:.claude/hooks/edit_guard.py:edit in the main checkout",
+  "hook:.claude/hooks/main_guard.py:main-checkout",
+  "hook:.claude/hooks/edit_guard.py:edit-main-checkout",
   "test:tools/audit/tests/test_worktrees.py::MainCheckoutRules::test_main_checkout_blocks_commits_and_branch_moves",
   "test:tools/audit/tests/test_worktrees.py::MainCheckoutRules::test_edits_blocked_in_main_checkout_only",
 ]
@@ -84,8 +84,8 @@ kind = "safety"
 text = "Nothing is pushed or committed straight to main; changes reach it through a pull request whose required check passed."
 scope = "all"
 enforcer = [
-  "hook:.claude/hooks/main_guard.py:push to main",
-  "hook:.claude/hooks/main_guard.py:commit on main",
+  "hook:.claude/hooks/main_guard.py:push-to-main",
+  "hook:.claude/hooks/main_guard.py:commit-on-main",
   "test:tools/audit/tests/test_guards.py::MainGuard::test_push_to_main_is_blocked",
   "test:tools/audit/tests/test_guards.py::MainGuard::test_commit_on_main_is_blocked",
 ]
@@ -111,7 +111,7 @@ kind = "safety"
 text = "No admin merge, which would skip the required check."
 scope = "all"
 enforcer = [
-  "hook:.claude/hooks/main_guard.py:admin merge",
+  "hook:.claude/hooks/main_guard.py:admin-merge",
   "test:tools/audit/tests/test_guards.py::MainGuard::test_admin_merge_is_blocked",
 ]
 motive = "owner"
@@ -176,10 +176,9 @@ gap = "listing them as pending is judgment; wiki/not-pending.md holds the rule"
 id = "R14"
 date = "2026-11-21"
 kind = "safety"
-text = "A run is stopped by its PID or worktree path, never by pkill -f on a shared script name."
+text = "A run is stopped by its PID or worktree path, never by pkill -f on a shared script name or killall."
 scope = "all"
-enforcer = ["judgment"]
-why = "the guards block pkill only while the operating flag is set"
+enforcer = ["hook:.claude/hooks/main_guard.py:kill-shared-name"]
 motive = "incident: another session's run was killed"
 
 [[ruling]]
@@ -208,8 +207,7 @@ date = "2026-10-31"
 kind = "safety"
 text = "Vendor source (external/lcos-bridge/lcos/ and reference/) is not edited without the owner's explicit instruction."
 scope = "external/**"
-enforcer = ["judgment"]
-why = "no edit guard covers these paths yet"
+enforcer = ["hook:.claude/hooks/edit_guard.py:edit-vendor"]
 motive = "owner"
 
 [[ruling]]
@@ -230,8 +228,7 @@ date = "2026-10-31"
 kind = "safety"
 text = "Files are staged by name, never with git add -A."
 scope = "all"
-enforcer = ["judgment"]
-why = "make ready stages the files it is given by name; a hand commit is not checked"
+enforcer = ["hook:.claude/hooks/main_guard.py:stage-everything"]
 motive = "owner"
 
 [[ruling]]
@@ -501,3 +498,16 @@ date = "2026-11-28"
 withdrawn = "2026-12-04"
 text = "Word and line caps on the root AGENTS.md and on every skill and agent file, with a growth ratchet."
 why = "caps traded words instead of placing rules; R42 and the rulings check replace them"
+
+[[ruling]]
+id = "R46"
+date = "2026-12-04"
+kind = "owner"
+text = "An LCOS node address is an octal radio route under the Beagle Bay address doc and its digits do not set the area; a zone is an area on any level (ruling 19, amended)."
+scope = "jmri/layouts/hart/data/**"
+enforcer = [
+  "test:tools/hartlib/tests/test_lcos_routes.py::Routes::test_a_node_is_a_radio_route",
+  "test:tools/schematic/tests/test_wiring_freeze.py::TheNodes::test_a_zone_is_an_area_on_any_level",
+]
+motive = "owner"
+gap = "a child node off its parent's area is only a warning, by the owner's choice of flexibility"

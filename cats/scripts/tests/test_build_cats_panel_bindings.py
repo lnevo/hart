@@ -851,7 +851,7 @@ class CommittedMainAndUpper(unittest.TestCase):
         at_join = [se.find("BLOCK").get("NAME") for se in root.iter("SEC_EDGE")
                    if se.find("SHARED") is not None and se.find("BLOCK") is not None]
         self.assertEqual(at_join, [])                              # no block boundary at the joins
-        for name, planned in (("Track Helix Outer", "4101"), ("Track Helix Inner", "4100")):
+        for name, planned in (("Track Helix Outer", "3101"), ("Track Helix Inner", "3100")):
             with self.subTest(block=name):
                 bound = [e for k, e in self.bound["blocks"].items() if e.get("name", k) == name]
                 self.assertEqual(len(bound), 1)

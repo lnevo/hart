@@ -107,13 +107,13 @@
   },
   "107 Loop 2": {
    "_planned_occupied": {
-    "DECADDR": "1400",
+    "DECADDR": "5300",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS 107 Loop 2",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "1400",
+    "DECADDR": "5300",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
@@ -204,13 +204,13 @@
   },
   "119B-121B": {
    "_planned_occupied": {
-    "DECADDR": "5200",
+    "DECADDR": "3200",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS 119-121",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "5200",
+    "DECADDR": "3200",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
@@ -231,13 +231,13 @@
   },
   "121A-125B": {
    "_planned_occupied": {
-    "DECADDR": "5201",
+    "DECADDR": "3201",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS 121-125",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "5201",
+    "DECADDR": "3201",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
@@ -806,13 +806,13 @@
   },
   "225-229": {
    "_planned_occupied": {
-    "DECADDR": "4104",
+    "DECADDR": "3104",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS Switch 225b",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "4104",
+    "DECADDR": "3104",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
@@ -833,13 +833,13 @@
   },
   "227-241 1": {
    "_planned_occupied": {
-    "DECADDR": "4102",
+    "DECADDR": "3102",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS 227-241 1",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "4102",
+    "DECADDR": "3102",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
@@ -860,13 +860,13 @@
   },
   "227-241 2": {
    "_planned_occupied": {
-    "DECADDR": "4103",
+    "DECADDR": "3103",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS 227-241 2",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "4103",
+    "DECADDR": "3103",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
@@ -1250,13 +1250,13 @@
   },
   "Helix Inner": {
    "_planned_occupied": {
-    "DECADDR": "4100",
+    "DECADDR": "3100",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS Helix Inner",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "4100",
+    "DECADDR": "3100",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
@@ -1277,13 +1277,13 @@
   },
   "Helix Outer": {
    "_planned_occupied": {
-    "DECADDR": "4101",
+    "DECADDR": "3101",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS Helix Outer",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "4101",
+    "DECADDR": "3101",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
@@ -2523,13 +2523,13 @@
   },
   "OS Switch 225b": {
    "_planned_occupied": {
-    "DECADDR": "4104",
+    "DECADDR": "3104",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS Switch 225b",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "4104",
+    "DECADDR": "3104",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
@@ -2549,13 +2549,13 @@
   },
   "OS Switch 225c": {
    "_planned_occupied": {
-    "DECADDR": "4105",
+    "DECADDR": "3105",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS Switch 225c",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "4105",
+    "DECADDR": "3105",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
@@ -2575,13 +2575,13 @@
   },
   "OS Switch 225d": {
    "_planned_occupied": {
-    "DECADDR": "4106",
+    "DECADDR": "3106",
     "JMRIPREFIX": "M2S",
     "USER_NAME": "BS Switch 225d",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "4106",
+    "DECADDR": "3106",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },

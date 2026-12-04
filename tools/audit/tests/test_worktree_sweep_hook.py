@@ -211,5 +211,25 @@ class Memory(unittest.TestCase):
             self.assertEqual(HOOK.memory_folder(tmp), Path.home() / ".claude" / "projects" / slug / "memory")
 
 
+
+class MainCheckoutLine(unittest.TestCase):
+    def test_the_main_checkout_gets_one_line_and_a_worktree_none(self) -> None:
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            main = os.path.realpath(os.path.join(tmp, "main"))
+            os.makedirs(os.path.join(main, "tools", "agent"))
+            Path(main, "tools", "agent", "worktrees.py").write_text("", encoding="utf-8")
+            git = ["git", "-C", main, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+            subprocess.run(["git", "init", "-q", "-b", "main", main], check=True)
+            subprocess.run([*git, "add", "tools"], check=True)
+            subprocess.run([*git, "commit", "-qm", "x"], check=True)
+            tree = os.path.join(tmp, "wt")
+            subprocess.run([*git, "worktree", "add", "-q", "-b", "agent/claude/x", tree], check=True)
+            self.assertEqual(HOOK.main_checkout_line(main),
+                             ["The main checkout is read-only: start work with make wt TOPIC=<topic>"])
+            self.assertEqual(HOOK.main_checkout_line(tree), [])
+            self.assertEqual(HOOK.main_checkout_line(tmp), [])
+
+
 if __name__ == "__main__":
     unittest.main()
