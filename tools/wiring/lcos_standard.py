@@ -338,18 +338,18 @@ def mast_heads(mast: Mapping[str, str], routes: Sequence[Route], nodes: Mapping[
     if mast_type(dict(mast)) not in TWO_HEAD:
         role = next(iter(heads))
         return [head(name, role, heads[role].name, level, nodes.get(role), routes, None, None, ctx)], []
+    missing = [r for r in ("T", "B") if r not in heads]
+    if missing:
+        return [], [f"{name}: a two-head type without a {' or '.join(missing)} head in masts.csv; not built"]
     pick = picking(routes)
     if pick is None:
-        top = heads.get("T")
         notes = [f"{name}: its routes part in their switch order before any switch picks a head; top head only"]
-        return ([head(name, "T", top.name, level, nodes.get("T"), routes, None, None, ctx)] if top else []), notes
+        return [head(name, "T", heads["T"].name, level, nodes.get("T"), routes, None, None, ctx)], notes
     out: list[HeadStandard] = []
     notes = []
     sides: tuple[tuple[str, Need], ...] = (("T", "N"), ("B", "R"))
     for role, side in sides:
         mine = [r for r in routes if r.need[pick] == side]
-        if role not in heads:
-            continue
         if not mine:
             notes.append(f"{name} {role}: no route on the {side} side of {pick}")
             continue
@@ -393,8 +393,7 @@ def build(inp: lcos_head_rules.Inputs | None = None, levels: Iterable[int] = (1,
     for mast in inp.masts:
         if int(mast["level"]) not in wanted:
             continue
-        # the head's node as the sheets place it (wiring.csv, the README plan, the device map); reused, not copied
-        nodes = {h.role: lcos_head_rules._ports((mast["mast"], h.role), h.name, inp)[0] for h in heads_of(mast)}
+        nodes = {h.role: lcos_head_rules.head_ports((mast["mast"], h.role), h.name, inp)[0] for h in heads_of(mast)}
         built, why = mast_heads(mast, [Route.of(p) for p in by_source.get(mast["mast"], [])], nodes, ctx)
         heads += built
         notes += why
@@ -412,7 +411,7 @@ def text(h: HeadStandard) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=" ".join(__doc__.split("\n\n")[0].split()))
     ap.add_argument("--level", type=int, action="append", choices=(1, 2, 3), help="only masts on this level")
     args = ap.parse_args(argv)
     std = build(levels=args.level or (1, 2, 3))

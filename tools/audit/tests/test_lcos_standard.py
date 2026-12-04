@@ -101,6 +101,13 @@ class SyntheticTest(unittest.TestCase):
         self.assertEqual(inside.checked[0].otherwise, "Stop")
         self.assertEqual(yard.checked[0].otherwise, "Approach")
 
+    def test_two_head_type_missing_a_head_is_noted_not_built(self):
+        mast = {**self.mast(1), "head_system_names": "IH:1=Head X Top"}
+        built, notes = STD.mast_heads(mast, self.routes(), {"T": "C1"}, ctx())
+        self.assertEqual(built, [])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("without a T or B head", notes[0])     # one listed head is role S (heads_of)
+
     def test_status_staging_ruled_main_proposed_past_the_pick(self):
         for h in self.heads(1).values():
             self.assertEqual({c.status for c in (*h.checked, *h.unchecked)}, {"ruled"})
@@ -152,8 +159,7 @@ class StagingPlanTest(unittest.TestCase):
                     self.assertTrue(any(y in r.os_at and r.os_at[y] < r.os_at[name] for y in yard), (hid, name, r.dest))
 
     def test_remote_slots_of_the_reviewed_heads(self):
-        # Ruling 16's text says C13 8 (3 optional); the reviewed plan, and so the code, gives C13 two optional
-        # remote blocks (BS S-1, BS Switch 29): BS Switch 17 is a required Approach on 8RA S and 8RB B.
+        # Ruling 16: C13 8 (2 optional: BS S-1, BS Switch 29), C11 7, C12 6, C1 2.
         heads = [self.got[hid] for hid in self.plan]
         nodes = SLOTS.node_slots(heads, self.std.inputs.detectors, self.std.inputs.turnout_wiring)
         fit = {n: (len(ns.blocks.slots), sum(not s.want.required for s in ns.blocks.slots))
@@ -206,6 +212,17 @@ class FillTest(unittest.TestCase):
         self.assertEqual([w.name for w in nodes["C1"].blocks.overflow], ["BS R8"])
         self.assertEqual(len(nodes["C1"].errors), 1)
         self.assertIn("BS R8", nodes["C1"].errors[0])
+
+    def test_unknown_node_required_is_an_error_optional_a_note(self):
+        h = STD.HeadStandard("Mast X", "S", "Head X", 1, "C1", None, ("Mast Y",),
+                             (STD.SwitchCall("Switch 9", "N", "Stop", "every_route", "ruled", 0),), (),
+                             (STD.HeadBlock("BS Lost", "Stop", False, 0), STD.HeadBlock("BS Far", "Approach", True, 3)))
+        ns = SLOTS.node_slots([h], {}, {})["C1"]
+        self.assertEqual((ns.blocks.slots, ns.turnouts.slots), ((), ()))
+        self.assertEqual(len(ns.errors), 2)
+        self.assertTrue(any("BS Lost" in e for e in ns.errors) and any("Switch 9" in e for e in ns.errors))
+        self.assertEqual(len(ns.notes), 1)
+        self.assertIn("BS Far", ns.notes[0])
 
     def test_shared_block_takes_the_most_required_rank_and_local_blocks_take_no_slot(self):
         a = STD.HeadStandard("Mast X", "T", "Head XT", 1, "C1", None, (), (), (),

@@ -26,6 +26,7 @@ from lcos_standard import HeadStandard  # noqa: E402
 
 FIRST = 8
 SLOTS = 8
+UNKNOWN = "?"                     # the home of an item the devices master gives no node
 Kind = Literal["block", "turnout"]
 Rank = Literal["Stop", "Approach", "optional"]
 RANKS: tuple[Rank, ...] = ("Stop", "Approach", "optional")
@@ -66,13 +67,20 @@ class NodeSlots:
     node: str
     blocks: Fill
     turnouts: Fill
-    unknown: tuple[str, ...] = ()         # items whose node the devices master does not give
+    unknown: tuple[Want, ...] = ()        # items whose node the devices master does not give (home UNKNOWN)
 
     @property
     def errors(self) -> list[str]:
-        return [f"{self.node}: required remote {kind} {w.name} ({w.rank}, for {', '.join(w.heads)}) does not fit "
-                f"in slots {FIRST} to {FIRST + SLOTS - 1}"
-                for kind, fill in (("block", self.blocks), ("turnout", self.turnouts)) for w in fill.overflow]
+        out = [f"{self.node}: required remote {kind} {w.name} ({w.rank}, for {', '.join(w.heads)}) does not fit "
+               f"in slots {FIRST} to {FIRST + SLOTS - 1}"
+               for kind, fill in (("block", self.blocks), ("turnout", self.turnouts)) for w in fill.overflow]
+        return out + [f"{self.node}: required {w.name} ({w.rank}, for {', '.join(w.heads)}) has no node in the "
+                      "devices master" for w in self.unknown if w.required]
+
+    @property
+    def notes(self) -> list[str]:
+        return [f"{self.node}: optional {w.name} has no node in the devices master" for w in self.unknown
+                if not w.required]
 
 
 def fill(wants: Iterable[Want], first: int = FIRST, slots: int = SLOTS) -> Fill:
@@ -103,24 +111,22 @@ def node_slots(heads: Sequence[HeadStandard], detectors: Mapping[str, tuple[int,
     (node, block); `turnouts`: Switch N -> (node, turnout), as lcos_head_rules.Inputs gives them."""
     blocks: dict[str, dict[str, Want]] = {}
     switches: dict[str, dict[str, Want]] = {}
-    unknown: dict[str, list[str]] = {}
+    unknown: dict[str, dict[str, Want]] = {}
     for h in heads:
         if not h.node:
             continue
-        bs, ts, un = blocks.setdefault(h.node, {}), switches.setdefault(h.node, {}), unknown.setdefault(h.node, [])
+        bs, ts, un = blocks.setdefault(h.node, {}), switches.setdefault(h.node, {}), unknown.setdefault(h.node, {})
         for b in h.blocks:
             home = _node(detectors.get(b.sensor))
-            if home is None:
-                un += [b.sensor] if b.sensor not in un else []
-            elif home != h.node:
-                _merge(bs, b.sensor, "optional" if b.optional else b.set, b.distance, h.id, home)
+            if home != h.node:
+                _merge(un if home is None else bs, b.sensor, "optional" if b.optional else b.set, b.distance, h.id,
+                       home or UNKNOWN)
         for c in h.checked:
             home = _node(turnouts.get(c.name))
-            if home is None:
-                un += [c.name] if c.name not in un else []
-            elif home != h.node:
-                _merge(ts, c.name, c.otherwise, c.distance, h.id, home)
-    return {n: NodeSlots(n, fill(blocks[n].values()), fill(switches[n].values()), tuple(unknown[n]))
+            if home != h.node:
+                _merge(un if home is None else ts, c.name, c.otherwise, c.distance, h.id, home or UNKNOWN)
+    return {n: NodeSlots(n, fill(blocks[n].values()), fill(switches[n].values()),
+                         tuple(sorted(unknown[n].values(), key=Want.key)))
             for n in sorted(blocks, key=lambda n: (len(n), n))}
 
 
@@ -135,12 +141,12 @@ def text(ns: NodeSlots) -> str:
                   for s in f.slots]
         lines += [f"  {kind} not entered: {w.name} ({w.rank})" for w in f.not_entered]
     lines += [f"  error: {e}" for e in ns.errors]
-    lines += [f"  unknown node: {', '.join(ns.unknown)}"] if ns.unknown else []
+    lines += [f"  note: {n}" for n in ns.notes]
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=" ".join(__doc__.split("\n\n")[0].split()))
     ap.add_argument("--level", type=int, action="append", choices=(1, 2, 3), help="only masts on this level")
     args = ap.parse_args(argv)
     slots = build(lcos_standard.build(levels=args.level or (1, 2, 3)))
