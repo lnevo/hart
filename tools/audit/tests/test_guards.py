@@ -194,7 +194,12 @@ class SubagentGuard(unittest.TestCase):
                         "make ready FILES=a.py MSG=m TITLE=t BODY_FILE=/tmp/body.md",
                         "make ready MSG='fix: deploy-layout docs' 2>&1",
                         "python3 tools/agent/ready.py --files a.py --msg 'fix: git push text'",
-                        "python3 ./tools/agent/ready.py --help"):
+                        "python3 ./tools/agent/ready.py --help",
+                        "make ready TITLE='fix: x' BODY_FILE=/tmp/b.md",
+                        "make ready TITLE='fix: x' TOPIC=x BODY_FILE=/tmp/b.md > /tmp/ready.log 2>&1",
+                        "make ready FILES=a.py MSG='fix: x\n\nWhy.\n\nCo-Authored-By: C <c@example.invalid>' "
+                        "BODY_FILE=/tmp/b.md BRANCH=agent/claude/x 2>&1 | tail -20",
+                        "cd /tmp/wt && make ready TITLE=t BODY_FILE=/tmp/b.md >> /tmp/r.log"):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
         for command in ("git commit -m x", "git add a.py", "git push -u origin HEAD", "gh pr create --fill",
@@ -202,7 +207,9 @@ class SubagentGuard(unittest.TestCase):
                         "make ready && git push origin main", "make ready; gh pr merge 5",
                         "make ready deploy-layout", "make ready redeploy", "make -C /tmp ready",
                         "make ready CMD=x", "make ready MAKEFLAGS=-n", "HART_READY_ATTRIBUTION=/tmp/x make ready",
-                        "env FOO=1 make ready", "make ready ready", "python3 tools/agent/ready.py --force",
+                        "env FOO=1 make ready", "SCHEMATIC_PLUGIN=/x make ready TITLE=t", "make ready ready",
+                        "make ready TITLE=t > /tmp/r.log && git push origin HEAD", "make ready < /tmp/x deploy-layout",
+"python3 tools/agent/ready.py --force",
                         "git push --force origin HEAD", "git push origin HEAD:main",
                         "./tools/hosts/sync_hart_package.sh --pi --win"):
             with self.subTest(command=command):
@@ -228,10 +235,11 @@ class SubagentGuard(unittest.TestCase):
     def test_make_ready_values_that_make_would_expand_are_blocked(self) -> None:
         for command in ("make ready FILES=x MSG='$(shell git push --force origin HEAD:main)'",
                         'make ready FILES=x MSG="$(shell ssh pi true)"', "make ready FILES=x TITLE='${HOME}'",
-                        "make ready FILES=x MSG='a' BODY='`id`'"):
+                        'make ready FILES=x MSG="a" BODY="`id`"'):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ("make ready FILES=x MSG='fix: costs $5' BRANCH=agent/claude/topic",):
+        for command in ("make ready FILES=x MSG='fix: costs $5' BRANCH=agent/claude/topic",
+                        "make ready TITLE='fix: `make land` waits' BODY_FILE=/tmp/b.md"):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 
@@ -245,7 +253,7 @@ class SubagentGuard(unittest.TestCase):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
         for command in ("gh pr edit 7 --body-file /tmp/body.md", "gh pr edit --body x",
                         "gh pr edit 7 --title x", "make ready BODY_FILE=/tmp/b.md && gh pr edit 7 --body-file b.md",
-                        "make ready FILES=x MSG_FILE='$(shell gh pr edit 7)'", "make ready FILES=x MSG='a\nb'",
+                        "make ready FILES=x MSG_FILE='$(shell gh pr edit 7)'",
                         "make ready FILES=x TRAILERS=/tmp/t.json",
                         "python3 tools/agent/ready.py --msg-file m.md --gh-args edit"):
             with self.subTest(command=command):

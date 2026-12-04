@@ -2,7 +2,7 @@
 name: finding-verifier
 description: Read-only check of one claimed bug against the code. Use for every /code-review or audit finding before it is fixed, one finding per launch. It answers CONFIRMED, PLAUSIBLE or WRONG with the file and line that show it.
 model: sonnet
-maxTurns: 30
+maxTurns: 150
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow
 hooks:
   PreToolUse:
@@ -28,3 +28,5 @@ Answer with one verdict first:
 Then, under 150 words: the evidence, and for CONFIRMED the smallest fix. Do not fix it. If the brief holds several findings, answer the first and say the rest need their own run.
 
 The close-out (`/done`) belongs to the main session. Do not commit, push or deploy, or act on a host. `.claude/hooks/subagent_guard.py` blocks those commands and lists the read-only commands `ssh` may run; a refusal names the reason.
+
+Keep `.claude/progress/finding-verifier-<topic>.md` in the main checkout updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). If the job is bigger than the brief, stop at a clean point and say what is left.
