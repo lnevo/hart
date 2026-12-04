@@ -206,13 +206,12 @@ class Pages(unittest.TestCase):
                      "| Aligned | Main | lcos_signal_logic.csv |"):
             self.assertIn(line, section)
 
-    def test_a_two_pin_head_lights_clear_on_port_b_and_a_pinned_red_head_only_stop(self):
+    def test_2l_t_and_40la_t_light_all_three_lamps(self):
         two = self.section("node_C4.md", "Mast 2L, head T")
-        self.assertIn("| Clear | yellow | B (Approach) |", two)
-        self.assertNotIn("| C (Clear) |", two)
-        red = self.section("node_C11.md", "Mast 40LA, head T")
-        self.assertNotIn("| Clear |", red)
-        self.assertIn("| Stop | red | A (Stop) |", red)
+        self.assertIn("| Port C (Clear) | plan: 14 (C4-OU2-7) | plan: README.md |", two)
+        self.assertIn("| Clear | green | C (Clear) |", two)
+        three = self.section("node_C11.md", "Mast 40LA, head T")
+        self.assertIn("| Clear | green | C (Clear) |", three)
 
     def test_unwired_head_shows_its_plan(self):
         section = self.section("node_C4.md", "Mast 2L, head T")

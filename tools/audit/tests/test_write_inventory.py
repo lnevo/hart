@@ -246,18 +246,18 @@ class Inventory(unittest.TestCase):
         for board, head in (("C4-OU2", "Head 6LA"), ("C13-OU1", "Head 8LB"), ("C12-OU3", "Head 32R"),
                             ("C1-OU5", "Head 67"), ("C2-OU2", "Head 24RB"), ("C1-OU4", "Head 38LB")):
             self.assertEqual([rows[f"{board}-{pin}"][4] for pin in (4, 5, 6)], [f"{head} {lamp}" for lamp in "RYG"], head)
-        for pin in ("C4-OU2-7", "C13-OU1-7", "C13-OU2-7", "C13-OU2-8", "C2-OU2-7"):
+        for pin in ("C13-OU1-7", "C13-OU2-7", "C13-OU2-8", "C2-OU2-7"):
             self.assertIsNone(rows[pin][4], pin)
         self.assertFalse(any(r[0].startswith("C2-OU3-") for r in V86["DNOU8"][1:] if r[4]))   # C2 needs two boards
         c13 = dict(zip(V86["Nodes"][0], next(r for r in V86["Nodes"] if r[0] == "C13")))
         self.assertEqual((c13["12V Used"], c13["12V Free"]), (6, 2))   # three motors on OU2
-        # C4's board plan (docs/wiring/README.md): 2R around 2L B on OU3, 6R on a new OU5; 2L T and 40LA T have only
-        # the pins they light
+        # C4's board plan (docs/wiring/README.md): 2R around 2L B on OU3, 6R on a new OU5; 2L T and 40LA T have three lamps (ruling 15)
         self.assertEqual([rows[f"C4-OU3-{pin}"][4] for pin in (3, 7, 8)], [f"Head 2R {lamp}" for lamp in "RYG"])
         self.assertEqual([rows[f"C4-OU5-{pin}"][4] for pin in range(1, 7)],
                          [f"Head 6R {role} {lamp}" for role in "TB" for lamp in "RYG"])
         self.assertEqual([rows[f"C4-OU3-{pin}"][4] for pin in (1, 2)], ["Head 2L T R", "Head 2L T Y"])
-        self.assertEqual([rows[f"C11-OU2-{pin}"][4] for pin in (1, 2, 3)], ["Head 40LA T R", None, None])
+        self.assertEqual(rows["C4-OU2-7"][4], "Head 2L T G")
+        self.assertEqual([rows[f"C11-OU2-{pin}"][4] for pin in (1, 2, 3)], [f"Head 40LA T {lamp}" for lamp in "RYG"])
 
     def test_add_planned_skips_a_wired_head_and_lists_a_not_placed_one(self):
         nodes = WI.gather([], WI.read_node_rows())
