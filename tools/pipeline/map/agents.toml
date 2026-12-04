@@ -335,7 +335,18 @@ label = "triage.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/triage.py"
-desc = "make triage PR=N FINDINGS=<json>: the coordinator verifies /code-review findings, one headless finding-verifier each (2 at once, under the session cap of 3), and writes fix-brief.md in ~/.cache/hart/triage/<N>/."
+desc = "make triage PR=N FINDINGS=<json>: the coordinator verifies /code-review findings, one headless finding-verifier each (2 at once, each start held until capacity.py has room), and writes fix-brief.md in ~/.cache/hart/triage/<N>/."
+links = [
+  { to = "tools/agent/capacity.py", label = "room to start" },
+]
+
+[[node]]
+id = "tools/agent/capacity.py"
+label = "capacity.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/capacity.py"
+desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes; `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test). Replaces the fixed session cap."
 
 [[node]]
 id = "docs/report-cards/scores.json"
