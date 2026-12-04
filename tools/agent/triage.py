@@ -13,8 +13,8 @@ JSON list of {file, line, summary, failure_scenario, severity}. The run:
    (default 2) at once, each with a timeout, --max-turns and --max-budget-usd. The only tools are Read, Grep and
    Glob: no Bash, so text from the PR's findings cannot make a verifier write a file or run a command. Before each
    start it counts the `claude` processes on the Mac, leaving out this run's own ancestors (the session that
-   started it), and waits, with a line, while they are at or above HART_SESSION_CAP (default 2, which with the
-   starting session is the cap of 3 Claude sessions in AGENTS.md). A finding that waits longer than
+   started it), and waits, with a line, while they are at or above HART_SESSION_CAP (default: the agent ceiling from
+   tools/agent/capacity.py) or capacity.py has no free light slot. A finding that waits longer than
    HART_TRIAGE_MAX_WAIT seconds (default 1800) is not verified.
 3. Writes to DIR (default ~/.cache/hart/triage/<PR>/): one JSON per finding (the finding, the verdict, the evidence
    text, cost and duration), summary.json, and fix-brief.md: CONFIRMED findings with evidence and fix, PLAUSIBLE ones
@@ -47,10 +47,12 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Iterator, Literal
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import capacity  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = Path.home() / ".cache" / "hart" / "triage"
 DEFAULT_JOBS = 2
-DEFAULT_CAP = 2  # others plus verifiers; the starting session makes 3 (the cap in AGENTS.md)
 DEFAULT_TIMEOUT = 300
 MAX_TURNS = 12
 MAX_BUDGET_USD = 0.75
@@ -194,21 +196,7 @@ def verify(finding: Finding, head: Head, timeout: float, tree: Path = ROOT,
     return parse_verdict(finding, run, time.monotonic() - began, timeout)
 
 
-def count_claude(ps_out: str, me: int) -> int:
-    """From `ps -axo pid=,ppid=,comm=` output, the `claude` processes that are not `me` or one of its ancestors."""
-    parent: dict[int, int] = {}
-    names: dict[int, str] = {}
-    for line in ps_out.splitlines():
-        parts = line.split(None, 2)
-        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
-            pid = int(parts[0])
-            parent[pid], names[pid] = int(parts[1]), os.path.basename(parts[2].strip())
-    mine: set[int] = set()
-    pid = me
-    while pid and pid not in mine:
-        mine.add(pid)
-        pid = parent.get(pid, 0)
-    return sum(1 for pid, name in names.items() if name == "claude" and pid not in mine)
+count_claude = capacity.count_claude
 
 
 def running_claude() -> int:
@@ -227,8 +215,10 @@ class SessionCap:
 
     def __init__(self, cap: int, count: Callable[[], int] = running_claude,
                  sleep: Callable[[float], None] = time.sleep, poll: float = CAP_POLL, settle: float = 0.5,
-                 max_wait: float = DEFAULT_MAX_WAIT, clock: Callable[[], float] = time.monotonic) -> None:
+                 max_wait: float = DEFAULT_MAX_WAIT, clock: Callable[[], float] = time.monotonic,
+                 room: Callable[[], bool] = lambda: True) -> None:
         self.cap, self.count, self.sleep, self.poll, self.settle = cap, count, sleep, poll, settle
+        self.room = room
         self.max_wait, self.clock = max_wait, clock
         self.lock = threading.Lock()
 
@@ -237,7 +227,7 @@ class SessionCap:
         began = self.clock() if since is None else since
         while True:
             now = self.count()
-            if now < self.cap:
+            if now < self.cap and self.room():
                 return True
             if self.clock() - began >= self.max_wait:
                 return False
@@ -246,14 +236,14 @@ class SessionCap:
 
 
 def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: int, cap: SessionCap) -> list[Result]:
-    """Run work on each finding, at most `jobs` at once, each start held behind the session cap."""
+    """Run work on each finding, at most `jobs` at once, each start held behind capacity."""
 
     def one(index: int, finding: Finding) -> Result:
         label = f"finding {index} ({finding.file}:{finding.line})"
         since = cap.clock()  # time queued behind another worker's wait counts too
         with cap.lock:
             if not cap.wait(label, since):
-                result = Result(finding, NOT_VERIFIED, reason=f"waited {cap.max_wait:.0f} s at the session cap of "
+                result = Result(finding, NOT_VERIFIED, reason=f"waited {cap.max_wait:.0f} s at the capacity ceiling of "
                                                               f"{cap.cap} Claude processes")
                 print(f"triage: {label}: {result.verdict} - {result.reason}", flush=True)
                 return result
@@ -408,8 +398,10 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, TriageError) as exc:
         print(f"triage: {exc}", file=sys.stderr)
         return 2
-    cap = SessionCap(env_int("HART_SESSION_CAP", DEFAULT_CAP),
-                     max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT))
+    fixed = env_int("HART_SESSION_CAP", 0)
+    cap = SessionCap(fixed or capacity.snapshot().max_agents,
+                     max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT),
+                     room=(lambda: True) if fixed else (lambda: capacity.snapshot().can("light")[0]))
     print(f"triage: PR #{args.pr}, {len(findings)} findings, {args.jobs} at once, head {head.sha}", flush=True)
     try:
         with verifier_tree(head.sha) as tree:

@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -62,6 +63,20 @@ def iso(t: datetime) -> str:
 
 def canonical(invite: dict) -> bytes:
     return json.dumps(invite, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+class JobList(unittest.TestCase):
+    def test_every_job_fits_the_api_and_the_page(self) -> None:
+        jobs = json.loads((REMOTE / "jobs.json").read_text())
+        ids = [j["id"] for j in jobs]
+        self.assertTrue(ids)
+        self.assertEqual(len(ids), len(set(ids)))
+        for job in jobs:
+            self.assertRegex(job["id"], r"^[a-z][a-z0-9-]{0,19}$")
+            self.assertTrue(job["label"].strip())
+        tagged = set(re.findall(r'data-job="([^"]+)"', (REMOTE / "index.html").read_text()))
+        self.assertLessEqual(tagged, set(ids))
+        self.assertIn("^[a-z][a-z0-9-]{0,19}$", (REMOTE / "api.php").read_text())
 
 
 class Portal(unittest.TestCase):
@@ -123,7 +138,7 @@ class Portal(unittest.TestCase):
     def invite(self, **over: object) -> dict:
         now = datetime.now(timezone.utc)
         inv = {"v": 1, "invite_id": "inv_" + base64.urlsafe_b64encode(os.urandom(18)).decode().rstrip("="),
-               "name": "Bob Smith", "email": "bob@example.com", "job": "dispatcher",
+               "name": "Bob Smith", "email": "bob@example.com", "job": "remote-dispatcher",
                "session_date": (now + timedelta(days=7)).strftime("%Y-%m-%d"),
                "invite_expires": iso(now + timedelta(hours=48)), "created": iso(now)}
         inv.update(over)
@@ -219,6 +234,7 @@ class Portal(unittest.TestCase):
         self.assertEqual(self.call("GET", "/remote/api/admin/invites", headers=headers)[0], 403)
         self.assertEqual(self.make(self.invite(invite_expires=iso(datetime.now(timezone.utc) + timedelta(hours=72))))[0], 400)
         self.assertEqual(self.make(self.invite(name="<script>"))[0], 400)
+        self.assertEqual(self.make(self.invite(job="dispatcher"))[0], 400)
 
     def test_agent_endpoints_need_the_token(self) -> None:
         self.assertEqual(self.agent("GET", "/requests?status=pending", token="wrong")[0], 401)
