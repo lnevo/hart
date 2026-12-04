@@ -152,7 +152,8 @@ class Refusals(unittest.TestCase):
     def test_conflict_is_refused_naming_the_branch(self) -> None:
         gh = FakeGitHub()
         gh.pr["mergeable"] = "CONFLICTING"
-        self.assert_refused(gh, "conflicts with main: merge origin/main into agent/x and push (make sync-main)")
+        self.assert_refused(gh, "conflicts with main: merge origin/main into agent/x and push (make sync-main; "
+                                "gh pr update-branch 12 once nothing conflicts)")
 
     def test_unknown_mergeable_is_read_again_until_known(self) -> None:
         gh = FakeGitHub(before=[{"mergeable": "UNKNOWN"}, {"mergeable": "UNKNOWN"}, {"mergeable": "CONFLICTING"}])
@@ -283,7 +284,7 @@ class Stops(unittest.TestCase):
         gh = FakeGitHub(polls=[{"mergeable": "CONFLICTING"}])
         code, out = land(gh)
         self.assertEqual(code, 1, out)
-        self.assertIn("merge origin/main into agent/x and push (make sync-main)", out)
+        self.assertIn("merge origin/main into agent/x and push (make sync-main; gh pr update-branch", out)
         self.assertIn(["pr", "merge", "12", "--disable-auto"], gh.calls)
 
     def test_auto_merge_turned_off_on_github(self) -> None:

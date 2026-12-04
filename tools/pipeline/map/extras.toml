@@ -222,18 +222,10 @@ label = "ratchet_base.py"
 kind = "generator"
 status = "live"
 path = "tools/audit/ratchet_base.py"
-desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_py_sizes, check_habits, check_mypy, check_agent_docs and check_rulings import it."
+desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_py_sizes, check_habits, check_mypy, check_agent_docs, check_rulings and check_hand_tables import it."
 links = [
   { to = "tools/check.sh", label = "imported by the ratchets", side = "check" },
 ]
-
-[[node]]
-id = "tools/audit/hand_tables.csv"
-label = "hand_tables.csv"
-kind = "structured"
-status = "live"
-path = "tools/audit/hand_tables.csv"
-desc = "The tables in code that hold railroad data, each with its entries, a status (move, unreviewed or keep) and the reason (owner, 2026-11-26: anything kept by hand goes in a CSV); check_hand_tables.py --update drops rows of tables gone and lowers entries, never adds one."
 
 [[node]]
 id = "docs/data/entities.csv"
@@ -402,28 +394,6 @@ path = "tools/ops/pipeline_map_eff.py"
 desc = "Works out what the map page shows beside the graph: how each step runs (stamped or guard), writers per output, one summary per lane with the links between lanes counted, and step times from docs/pipeline-map/timings.json when it exists."
 links = [
   { to = "tools/ops/build_pipeline_map.py", label = "lane summaries, step marks" },
-]
-
-[[node]]
-id = "tools/ops/merge_drivers.py"
-label = "merge_drivers.py"
-kind = "generator"
-status = "live"
-path = "tools/ops/merge_drivers.py"
-desc = "Sets the repo's git merge drivers in git config (--install: hand_tables.csv's); make wt and the session-start hook run it."
-links = [
-  { to = "tools/ops/merge_hand_tables.py", label = "sets its git driver" },
-]
-
-[[node]]
-id = "tools/ops/merge_hand_tables.py"
-label = "merge_hand_tables.py"
-kind = "generator"
-status = "live"
-path = "tools/ops/merge_hand_tables.py"
-desc = "git merge driver for hand_tables.csv (by file and table: a row both sides changed keeps the higher count and both reasons); merge_drivers.py --install sets it."
-links = [
-  { to = "tools/audit/hand_tables.csv", label = "git merge driver" },
 ]
 
 [[node]]

@@ -10,9 +10,9 @@ The main session merges through `make land PR=N`, never with `--admin`; GitHub d
 
 A PR does not merge `origin/main` in just because main moved: only when GitHub shows a conflict. GitHub's `check` runs on the merge of the head with main at each push; what a check that predates a later change on main misses, main's push run after the merge catches. Merge locally (never rebase; force-push is blocked), regenerate what the branch owns, push, and say in the PR or to the coordinator why.
 
-## Merge drivers
+## Bringing main in
 
-`.gitattributes` lists the merge drivers: the hand-tables driver (`tools/audit/hand_tables.csv`, set up by `make wt` and the session-start hook, `tools/ops/merge_drivers.py`). They run only in a local `git merge origin/main`, not in GitHub's merge button, update-branch or web conflict editor, so a PR that touches any of these files merges main locally and pushes. The pipeline map has no driver (ADR-037, 2026-11-29 amendment); a branch that still changes the old `pipeline_map.json` gets a modify/delete conflict: carry its edits into `tools/pipeline/map/`, then `git rm` it. A branch from before ADR-036 that still changes `docs/pipeline-map/index.html` or `www/library/pipeline-map.html` gets a modify/delete conflict on them when it merges main: `git rm` them.
+The repo has no merge drivers and no committed ledgers, so GitHub's update-branch (`gh pr update-branch N`) and a local merge (`make sync-main` in the lane's worktree) give the same result; a conflict needs the local merge. The pipeline map is built from `tools/pipeline/map/` (ADR-037, 2026-11-29 amendment); a branch that still changes the old `pipeline_map.json` gets a modify/delete conflict: carry its edits into `tools/pipeline/map/`, then `git rm` it. A branch from before ADR-036 that still changes `docs/pipeline-map/index.html` or `www/library/pipeline-map.html` gets a modify/delete conflict on them when it merges main: `git rm` them.
 
 Generated files that several PRs regenerate: each branch regenerates its own; on a conflict, take main's copy and run the generator again, never merge one by hand.
 
@@ -24,7 +24,7 @@ Whoever merged watches main's push run of `check.yml` for the merge commit and r
 
 ## Ratchets
 
-The mypy, habits and py-sizes ratchets measure against the base commit (`tools/audit/ratchet_base.py`: `CHECK_BASE`, else the merge base with `origin/main`), so there is no baseline file to lower or merge. `hand_tables.csv` is still lowered with `check_hand_tables.py --update`.
+The mypy, habits and py-sizes ratchets measure against the base commit (`tools/audit/ratchet_base.py`: `CHECK_BASE`, else the merge base with `origin/main`), and so does `check_hand_tables.py` (a railroad table may not be added, and tables in code may not grow in total), so there is no baseline file to lower or merge and nothing to sweep at the end of a wave.
 
 ## No failed PRs
 

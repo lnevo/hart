@@ -180,13 +180,11 @@ label = "worktrees.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/worktrees.py"
-desc = "make wt: makes an agent worktree per task, sets the map merge driver, and sweeps merged ones; no pipeline file."
+desc = "make wt: makes an agent worktree per task and sweeps merged ones; no pipeline file."
 links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
   { to = "tools/agent/worktree_busy.py", label = "imports" },
-  { to = "tools/ops/merge_drivers.py", label = "sets the merge driver" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
-  { to = "tools/agent/worktree_setup.py", label = "imports" },
 ]
 
 [[node]]
@@ -258,10 +256,7 @@ label = "sync_main.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/sync_main.py"
-desc = "make sync-main: a lane merges origin/main into its own worktree's branch with the merge drivers; a conflict stays for the lane to edit, then CONTINUE=1 stages those files by name and commits, ABORT=1 gives up; never pushes."
-links = [
-  { to = "tools/ops/merge_drivers.py", label = "--install when the driver is unset" },
-]
+desc = "make sync-main: a lane merges origin/main into its own worktree's branch; a conflict stays for the lane to edit, then CONTINUE=1 stages those files by name and commits, ABORT=1 gives up; never pushes."
 
 [[node]]
 id = "tools/ops/orient_overlap.py"
@@ -355,17 +350,6 @@ kind = "generator"
 status = "live"
 path = "tools/agent/report_cards_page.py"
 desc = "Dashboard skill (report cards): validates the scores master and prints slippage; holds the letter-grade cutoffs the status portal's build copies into cards.json."
-
-[[node]]
-id = "tools/agent/worktree_setup.py"
-label = "worktree_setup.py"
-kind = "generator"
-status = "live"
-path = "tools/agent/worktree_setup.py"
-desc = "The steps make wt runs in a new worktree that need nothing from git: set the repo's git merge drivers."
-links = [
-  { to = "tools/ops/merge_drivers.py", label = "runs --install" },
-]
 
 [[link]]
 from = ".cursor"

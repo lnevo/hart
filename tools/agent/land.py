@@ -151,7 +151,7 @@ class Lander:
                 raise Refused(f"PR #{number} has no full head SHA ({pr.get('headRefOid')!r})")
             if pr.get("mergeable") == "CONFLICTING":
                 raise Refused(f"PR #{number} conflicts with main: merge origin/main into {pr.get('headRefName')} and "
-                              "push (make sync-main)")
+                              f"push (make sync-main; gh pr update-branch {number} once nothing conflicts)")
             if pr.get("mergeable") == "MERGEABLE":
                 return pr
             if self.clock() - start > MERGEABLE_WAIT:
@@ -197,7 +197,8 @@ class Lander:
                 status, conclusion = check_state(pr)
                 if pr.get("mergeable") == "CONFLICTING":
                     raise self.refuse(number, f"PR #{number} conflicts with main: merge origin/main into "
-                                      f"{self.branch} and push (make sync-main)")
+                                      f"{self.branch} and push (make sync-main; gh pr update-branch {number} once "
+                                      "nothing conflicts)")
                 if pr.get("headRefOid") != head:
                     head = str(pr.get("headRefOid"))
                     self.say(f"head moved to {head[:12]}")
