@@ -68,7 +68,7 @@ class HeavyLocks(unittest.TestCase):
     def test_a_held_slot_shows_busy_to_another_process(self) -> None:
         with capacity.heavy_slot(self.dir, 1, say=lambda _: None):
             probe = subprocess.run([sys.executable, str(SCRIPT), "--can", "heavy"], capture_output=True, text=True,
-                                   env=os.environ | {"HART_CORES": "64"})
+                                   env=os.environ | {"HART_CORES": "64", "HART_OPERATING_FLAG": __file__})
         self.assertEqual(probe.returncode, capacity.EXIT_HOLD, probe.stdout)
         self.assertIn("heavy slot(s) taken", probe.stdout)
         self.assertEqual(capacity.heavy_busy(self.dir, 1), 0)
@@ -104,7 +104,7 @@ class RemoteBox(unittest.TestCase):
         self.flag = self.dir / "operating"
         self.env = mock.patch.dict(os.environ, {"WIN_RUN_LOCK": str(self.dir / "lock"), "WIN_RUN_SLOTS": "2",
                                                 "HART_OPERATING_FLAG": str(self.flag), "HART_WIN_SSH": "u@box.example",
-                                                "HART_WIN_SSH_PORT": "2222", "HART_WIN_CORES": "8"})
+                                                "HART_WIN_SSH_PORT": "1234", "HART_WIN_CORES": "8"})
         self.env.start()
         self.addCleanup(self.env.stop)
 
@@ -129,7 +129,7 @@ class RemoteBox(unittest.TestCase):
 
     def test_free_slots_and_jobs_follow_the_win_run_split(self) -> None:
         self.hold(1, os.getpid(), time.time())
-        up = capacity.remote_snapshot(probe=lambda host, port: (host, port) == ("box.example", 2222))
+        up = capacity.remote_snapshot(probe=lambda host, port: (host, port) == ("box.example", 1234))
         self.assertEqual((up.state, up.free, up.jobs), ("up", 1, 4))
         self.assertIn("1 of 2 remote slot(s) free, 4 check jobs each", up.line())
         self.assertEqual(box(slots=8).jobs, 2)
@@ -148,6 +148,41 @@ class RemoteBox(unittest.TestCase):
             return True
         flagged = capacity.remote_snapshot(probe=probe)
         self.assertEqual((flagged.state, flagged.free, probed), ("operating", 0, []))
+
+    def test_no_host_or_port_in_the_hosts_env_is_unset_with_no_probe(self) -> None:
+        probed: list[str] = []
+
+        def probe(host: str, port: int) -> bool:
+            probed.append(host)
+            return True
+
+        def host_only(name: str) -> str:
+            return "u@box.example" if name == "HART_WIN_SSH" else ""
+        with mock.patch.object(capacity, "host_setting", side_effect=lambda name: ""):
+            self.assertEqual(capacity.remote_snapshot(probe=probe).state, "unset")
+        with mock.patch.object(capacity, "host_setting", side_effect=host_only):
+            self.assertEqual(capacity.remote_snapshot(probe=probe).state, "unset")
+        self.assertEqual(probed, [])
+
+    def test_a_probe_result_holds_for_30_s_per_host(self) -> None:
+        calls: list[tuple[str, int]] = []
+        clock = [1000.0]
+
+        def probe(host: str, port: int) -> bool:
+            calls.append((host, port))
+            return True
+
+        def ask(host: str) -> bool:
+            return capacity.cached_probe(host, 1234, probe, now=lambda: clock[0])
+        with mock.patch.dict(os.environ, {"HART_PROBE_CACHE": str(self.dir / "probe.json")}):
+            self.assertTrue(ask("box.example"))
+            clock[0] += 29
+            self.assertTrue(ask("box.example"))
+            self.assertEqual(len(calls), 1)
+            ask("other.example")
+            clock[0] += 31
+            ask("other.example")
+        self.assertEqual(len(calls), 3)
 
     def test_the_probe_gives_up_after_its_timeout(self) -> None:
         listener = socket.socket()
@@ -180,9 +215,9 @@ class RemoteHeavy(unittest.TestCase):
         self.assertEqual(self.route(snap(load1=0.0), box()), 7)
         self.assertEqual((self.ran, self.local), ([], [["./tools/check.sh"]]))
 
-    def test_a_busy_mac_sends_a_pushed_branch_to_make_remote(self) -> None:
+    def test_a_busy_mac_sends_a_pushed_branch_to_win_run(self) -> None:
         self.assertEqual(self.route(snap(load1=7.0), box(), code=1), 1)
-        self.assertEqual(self.ran, [["make", "remote", "CMD=./tools/check.sh"]])
+        self.assertEqual(self.ran, [capacity.make_remote_argv(["./tools/check.sh"])])
         self.assertEqual(self.local, [])
 
     def test_an_unpushed_branch_is_refused_with_the_reason(self) -> None:
@@ -201,9 +236,10 @@ class RemoteHeavy(unittest.TestCase):
         self.assertEqual(self.route(snap(load1=7.0), box(), code=capacity.EXIT_BOX_DOWN), 7)
         self.assertEqual(len(self.ran), 1)
 
-    def test_dollars_reach_the_remote_shell_through_make(self) -> None:
+    def test_the_command_goes_to_win_run_whole_so_its_exit_3_means_the_box(self) -> None:
         argv = capacity.make_remote_argv(["bash", "-c", "echo $HOME"])
-        self.assertEqual(argv[-1], "CMD=bash -c 'echo $$HOME'")
+        self.assertEqual(argv[0], str(capacity.ROOT / "tools/hosts/win_run.sh"))
+        self.assertEqual(argv[1:], ["--", "bash", "-c", "bash -c 'echo $HOME'"])
 
     def test_pushed_means_on_an_origin_branch_with_a_clean_tree(self) -> None:
         def git(answers: dict[str, tuple[int, str]]):
@@ -232,7 +268,21 @@ class Cli(unittest.TestCase):
             out = io.StringIO()
             capacity.main(["--json"], out)
             self.assertIn('"free_edit": 6', out.getvalue())
+            self.assertNotIn('"remote"', out.getvalue())
+            out = io.StringIO()
+            capacity.main(["--json", "--remote"], out)
             self.assertIn('"remote": {"state": "up"', out.getvalue())
+
+    def test_json_and_can_edit_do_not_probe_the_box_and_can_heavy_does(self) -> None:
+        with mock.patch.object(capacity, "snapshot", return_value=snap(load1=2.0)), \
+                mock.patch.object(capacity, "remote_snapshot", return_value=box()) as remote:
+            capacity.main(["--json"], io.StringIO())
+            capacity.main(["--can", "edit"], io.StringIO())
+            self.assertEqual(remote.call_count, 0)
+            out = io.StringIO()
+            capacity.main(["--can", "heavy"], out)
+            self.assertEqual(remote.call_count, 1)
+            self.assertIn("windows: 2 of 2", out.getvalue())
 
     def test_can_exits_one_on_hold(self) -> None:
         with mock.patch.object(capacity, "snapshot", return_value=snap(load1=8.0)):

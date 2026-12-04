@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import os
 import subprocess
 import tempfile
 import unittest
@@ -55,12 +56,38 @@ class Selection(unittest.TestCase):
         self.assertTrue(CT.names("tools/agent/capacity.py").search("sys.path.insert(0, d)\nimport capacity\n"))
         self.assertFalse(CT.names("tools/agent/capacity.py").search("free capacity left"))
 
-    def test_select_reads_the_tracked_tests_and_skips_deleted_paths(self) -> None:
+    def test_select_reads_the_tracked_tests_and_keeps_deleted_paths(self) -> None:
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
         tests, read = CT.select(["tools/lib/yard.py", "tools/lib/gone.py"], self.root,
                                 graph=lambda root: {"nodes": [], "edges": []})
-        self.assertEqual((tests, read), (["tools/lib/tests/test_yard.py"], ["tools/lib/yard.py"]))
+        self.assertEqual((tests, read), (["tools/lib/tests/test_yard.py"], ["tools/lib/yard.py", "tools/lib/gone.py"]))
+
+    def test_a_deleted_module_still_selects_the_tests_that_name_or_import_it(self) -> None:
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        (self.root / "tools/lib/rails.py").unlink()
+        tests, read = CT.select(["tools/lib/rails.py"], self.root, graph=lambda root: {"nodes": [], "edges": []})
+        self.assertEqual(read, ["tools/lib/rails.py"])
+        self.assertEqual(tests, ["tools/lib/tests/test_loaded.py", "tools/lib/tests/test_rails.py"])
+
+    def test_a_generic_or_shared_name_matches_only_its_module_path(self) -> None:
+        for path, shared in (("tools/lib/utils.py", ()), ("tools/lib/rails.py", {"rails.py"})):
+            stem = Path(path).stem
+            pattern = CT.names(path, shared)
+            self.assertIsNone(pattern.search(f"import {stem}\nrun('{stem}.py')\n"), path)
+            self.assertTrue(pattern.search(f"from tools.lib import {stem}\n"), path)
+            self.assertTrue(pattern.search(f"import tools.lib.{stem}\n"), path)
+            self.assertTrue(pattern.search(f"ROOT / '{path}'\n"), path)
+        self.assertIsNone(CT.names("tools/lib/__init__.py").search("import lib\n"))
+        self.assertTrue(CT.names("tools/lib/__init__.py").search("import tools.lib\n"))
+
+    def test_the_import_cache_sees_an_edited_file(self) -> None:
+        test = self.root / "tools/lib/tests/test_other.py"
+        self.assertNotIn("tools/lib/rails.py", CT.changed_kind.import_closure("tools/lib/tests/test_other.py", self.root))
+        test.write_text("from tools.lib import rails\n")
+        os.utime(test, ns=(test.stat().st_atime_ns, test.stat().st_mtime_ns + 10**9))
+        self.assertIn("tools/lib/rails.py", CT.changed_kind.import_closure("tools/lib/tests/test_other.py", self.root))
 
     def test_a_new_untracked_test_file_runs_too(self) -> None:
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)

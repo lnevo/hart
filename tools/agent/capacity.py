@@ -23,15 +23,16 @@ POLL = 15.0
 USAGE = ("Weights in cores: read-only agent 0.5, editing agent 1, heavy job half the cores. Headroom is cores minus the 1-minute load. "
          "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
          "locks (default 1); with --remote-ok, when the Mac has no heavy room and a Windows slot is free, it runs "
-         "`make remote CMD=...` on the pushed commit instead. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, "
+         "`tools/hosts/win_run.sh -- bash -c CMD` (what make remote runs) on the pushed commit instead. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, "
          "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 600 s), HART_WIN_CORES (default 8), WIN_RUN_SLOTS, "
-         "WIN_RUN_LOCK, HART_OPERATING_FLAG.")
+         "WIN_RUN_LOCK, HART_OPERATING_FLAG, HART_PROBE_CACHE (a probe holds 30 s).")
 EXIT_GO, EXIT_HOLD, EXIT_USAGE = 0, 1, 2
 EXIT_BOX_DOWN = 3
 REMOTE_PROBE = 3.0
 REMOTE_SLOTS = 2
 REMOTE_CORES = 8
 REMOTE_STALE = 2700
+PROBE_TTL = 30.0
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -115,7 +116,7 @@ class Remote:
                     f"{self.cores} CPUs; {held}")
         why = {"unreachable": f"{self.host or 'the box'} did not answer in {REMOTE_PROBE:g} s",
                "operating": "the operating flag is set (the box is left to CATS)",
-               "unset": "HART_WIN_SSH is not set"}[self.state]
+               "unset": "HART_WIN_SSH or HART_WIN_SSH_PORT is not set"}[self.state]
         return f"windows: unusable: {why}; {held}"
 
 
@@ -241,22 +242,40 @@ def remote_busy(base: str, slots: int, now: float | None = None, alive: Callable
     return busy
 
 
-def remote_snapshot(probe: Callable[[str, int], bool] = reachable) -> Remote:
+def probe_cache() -> Path:
+    return Path(os.environ.get("HART_PROBE_CACHE") or Path.home() / ".cache/hart/remote-probe.json")
+
+
+def cached_probe(host: str, port: int, probe: Callable[[str, int], bool] = reachable,
+                 now: Callable[[], float] = time.time) -> bool:
+    path = probe_cache()
+    try:
+        seen = json.loads(path.read_text())
+        if seen["host"] == host and seen["port"] == port and 0 <= now() - seen["at"] < PROBE_TTL:
+            return bool(seen["ok"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    ok = probe(host, port)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"host": host, "port": port, "ok": ok, "at": now()}))
+    except OSError:
+        pass
+    return ok
+
+
+def remote_snapshot(probe: Callable[[str, int], bool] = cached_probe) -> Remote:
     slots = max(1, env_int("WIN_RUN_SLOTS", REMOTE_SLOTS))
     busy = remote_busy(os.environ.get("WIN_RUN_LOCK") or "/tmp/hart-remote.lock", slots)
     cores = env_int("HART_WIN_CORES", REMOTE_CORES)
     flag = Path(os.environ.get("HART_OPERATING_FLAG") or Path.home() / ".hart_operating")
     if flag.exists():
         return Remote("operating", slots, busy, cores)
-    target = host_setting("HART_WIN_SSH")
-    if not target:
+    host = host_setting("HART_WIN_SSH").rpartition("@")[2]
+    port = host_setting("HART_WIN_SSH_PORT")
+    if not host or not port.isdigit():
         return Remote("unset", slots, busy, cores)
-    host = target.rpartition("@")[2]
-    try:
-        port = int(host_setting("HART_WIN_SSH_PORT") or 2222)
-    except ValueError:
-        port = 2222
-    return Remote("up" if probe(host, port) else "unreachable", slots, busy, cores, host)
+    return Remote("up" if probe(host, int(port)) else "unreachable", slots, busy, cores, host)
 
 
 @contextmanager
@@ -328,7 +347,7 @@ def not_pushed(git: Callable[..., tuple[int, str]] = git_out) -> str:
 
 
 def make_remote_argv(cmd: list[str]) -> list[str]:
-    return ["make", "remote", "CMD=" + shlex.join(cmd).replace("$", "$$")]
+    return [str(ROOT / "tools/hosts/win_run.sh"), "--", "bash", "-c", shlex.join(cmd)]
 
 
 def run_heavy_or_remote(cmd: list[str], say: Callable[[str], None], snap: Callable[[], Snapshot] = snapshot,
@@ -373,22 +392,26 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
         return run_heavy_or_remote(cmd, say) if remote_ok else run_heavy(cmd, say)
     parser = argparse.ArgumentParser(description="Free agent and heavy-job slots now.", epilog=USAGE)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--remote", action="store_true", help="with --json: probe the Windows box too")
     parser.add_argument("--can", choices=("light", "edit", "heavy"))
     opts = parser.parse_args(args)
     snap = snapshot()
     if opts.can:
         go, line = snap.can(opts.can)
         print(line, file=out)
+        if opts.can == "heavy":
+            print(remote_snapshot().line(), file=out)
         return EXIT_GO if go else EXIT_HOLD
-    box = remote_snapshot()
     if opts.json:
         data = asdict(snap) | {"headroom": round(snap.headroom, 2), "free_light": snap.free_light,
-                               "free_edit": snap.free_edit, "free_heavy": snap.free_heavy,
-                               "remote": asdict(box) | {"free": box.free, "jobs": box.jobs}}
+                               "free_edit": snap.free_edit, "free_heavy": snap.free_heavy}
+        if opts.remote:
+            box = remote_snapshot()
+            data["remote"] = asdict(box) | {"free": box.free, "jobs": box.jobs}
         print(json.dumps(data), file=out)
     else:
         print(f"mac: {snap.line()}", file=out)
-        print(box.line(), file=out)
+        print(remote_snapshot().line(), file=out)
     return EXIT_GO
 
 

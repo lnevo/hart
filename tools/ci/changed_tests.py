@@ -6,7 +6,8 @@ import argparse
 import os
 import re
 import sys
-from collections.abc import Callable, Iterable
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -20,24 +21,38 @@ CODE = (".py", ".sh", ".js")
 LIMIT = 40
 EXIT_TOO_MANY = 3
 REMOTE = 'make remote CMD="./tools/check.sh"'
+GENERIC = frozenset({"__init__", "main", "util", "utils", "common", "helpers"})
 
 
 def workers() -> int:
     return max(1, min(4, (os.cpu_count() or 2) // 2))
 
 
-def names(path: str) -> re.Pattern[str]:
-    base = re.escape(Path(path).name)
-    stem = re.escape(Path(path).stem)
-    form = rf"(?<![\w.-]){base}(?![\w-])"
+def names(path: str, shared: Collection[str] = ()) -> re.Pattern[str]:
+    p = Path(path)
+    forms = [rf"(?<![\w.-]){re.escape(path)}(?![\w-])"]
     if path.endswith(".py"):
-        form += rf"|\b(?:import|from)\s+{stem}\b"
-    return re.compile(form)
+        mod = list(p.with_suffix("").parts)
+        mod = mod[:-1] if p.stem == "__init__" else mod
+        if len(mod) >= 2:
+            parent, leaf = re.escape(mod[-2]), re.escape(mod[-1])
+            forms += [rf"(?<!\w){parent}\.{leaf}\b", rf"\bfrom\s+[\w.]*\b{parent}\s+import\s+[^\n]*\b{leaf}\b"]
+    if p.stem not in GENERIC and p.name not in shared:
+        forms.append(rf"(?<![\w.-]){re.escape(p.name)}(?![\w-])")
+        if path.endswith(".py"):
+            forms.append(rf"\b(?:import|from)\s+{re.escape(p.stem)}\b")
+    return re.compile("|".join(forms))
+
+
+def shared_names(root: Path) -> set[str]:
+    seen = Counter(Path(f).name for f in git_lines(root, "ls-files", *(f"*{s}" for s in CODE)))
+    return {name for name, count in seen.items() if count > 1}
 
 
 def tests_for_code(code: list[str], test_files: list[str], root: Path,
-                   read: Callable[[Path], str] = lambda p: p.read_text("utf-8")) -> list[str]:
-    patterns = [names(p) for p in code]
+                   read: Callable[[Path], str] = lambda p: p.read_text("utf-8"),
+                   shared: Collection[str] = ()) -> list[str]:
+    patterns = [names(p, shared) for p in code]
     wanted = set(code)
     found = []
     for rel in test_files:
@@ -56,15 +71,15 @@ def tests_for_code(code: list[str], test_files: list[str], root: Path,
 def test_files(root: Path, changed: Iterable[str] = ()) -> list[str]:
     tracked = git_lines(root, "ls-files", "*tests/test_*.py")
     new = [p for p in changed if re.search(r"tests/test_[^/]*\.py$", p) and p not in tracked]
-    return [t for t in tracked + new if not t.startswith(data_tests.LEFT_OUT)]
+    return [t for t in tracked + new if not t.startswith(data_tests.LEFT_OUT) and (root / t).is_file()]
 
 
 def select(paths: Iterable[str], root: Path = ROOT,
            graph: Callable[[Path], dict] = data_tests.load_graph) -> tuple[list[str], list[str]]:
-    paths = [p for p in paths if not p.startswith(data_tests.LEFT_OUT) and (root / p).is_file()]
+    paths = [p for p in paths if not p.startswith(data_tests.LEFT_OUT) and not (root / p).is_dir()]
     code = [p for p in paths if p.endswith(CODE)]
     all_tests = test_files(root, paths)
-    found = tests_for_code(code, all_tests, root) if code else []
+    found = tests_for_code(code, all_tests, root, shared=shared_names(root)) if code else []
     data = [p for p in paths if p not in code]
     if data:
         g = graph(root)

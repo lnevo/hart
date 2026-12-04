@@ -343,13 +343,17 @@ def import_closure(script: str, root: Path = ROOT) -> set[str]:
         if rel in seen:
             continue
         seen.add(rel)
-        todo += _direct_imports(path, root)
+        try:
+            mtime = path.stat().st_mtime_ns
+        except OSError:
+            continue
+        todo += _direct_imports(path, root, mtime)
     seen.discard(script)
     return seen
 
 
 @functools.cache
-def _direct_imports(path: Path, root: Path) -> list[Path]:
+def _direct_imports(path: Path, root: Path, mtime_ns: int) -> list[Path]:
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
