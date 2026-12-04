@@ -17,14 +17,16 @@ if HERE not in sys.path:        # loaded by path from the tests
     sys.path.insert(0, HERE)
 from block_log import Rule, refuse  # noqa: E402
 
-VENDOR = re.compile(r"(^|/)(external/lcos-bridge/(lcos|reference)|tools/cats/src-repo)(/|$)")
+VENDOR = re.compile(r"(^|/)external/lcos-bridge/(lcos|reference)(/|$)")
+ALLOW_VENDOR = os.path.join(".claude", "allow-vendor-edit")
 RULES = {
     "edit-main-checkout": Rule("The main checkout stays on main; another session's half-done edit there ends up in "
                                "someone else's commit.",
                                "make wt TOPIC=<topic>, then edit the same path under .claude/worktrees/<topic>/"),
-    "edit-vendor": Rule("Vendor source (external/lcos-bridge/lcos/, external/lcos-bridge/reference/, "
-                        "tools/cats/src-repo/) is not edited here.",
-                        "change the repo's own files that use it, or report the change the vendor code needs"),
+    "edit-vendor": Rule("Vendor source (external/lcos-bridge/lcos/, external/lcos-bridge/reference/) is edited only "
+                        "on the owner's instruction.",
+                        "report the change the vendor code needs; when the owner instructs a vendor edit they create "
+                        ".claude/allow-vendor-edit (gitignored) in the checkout, and the edit passes"),
 }
 
 
@@ -53,7 +55,8 @@ def main():
     if not path:
         return 0
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
-    if VENDOR.search(path.replace(os.sep, "/")):
+    vendor = VENDOR.search(path.replace(os.sep, "/"))
+    if vendor and not os.path.exists(os.path.join(path[:vendor.start()] or os.sep, ALLOW_VENDOR)):
         return refuse(data, "edit_guard", RULES, "edit-vendor", f"edit {path}")
     top = lexical_top(path)
     if not top or not os.path.isdir(os.path.join(top, ".git")):

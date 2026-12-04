@@ -103,11 +103,17 @@ RULES = {
                            "tools/hosts/operating.sh status, and wait for the run to end or ask the owner"),
     "stage-everything": Rule("Staging everything can take in another session's files, .env.local or credentials.",
                              'git add <file> <file>, or make ready FILES="<files>" MSG="<message>"'),
+    "nested-shells": Rule("The line nests shells or substitutions deeper than the guard reads.",
+                          "the same commands one level deep, one per line"),
+    "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
     "kill-shared-name": Rule("A name pattern also stops the same script run by other sessions and worktrees.",
                              "kill <PID> (pgrep -fl <your worktree path> lists yours)"),
 }
 STAGE_ALL = {"-A", "--all", ".", "./", ":/"}
-KILL_SCOPED = re.compile(r"[/~$].*|.*\.claude/worktrees/.*", re.S)
+COMMIT_ALL = re.compile(r"-[avnsqe]*a[avnsqe]*m?")
+PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
+PKILL_VALUE_OPTS = {"-P", "-g", "-G", "-s", "-t", "-u", "-U", "-F", "-J", "-j", "-L", "--signal", "--parent",
+                    "--pgroup", "--group", "--session", "--terminal", "--euid", "--uid", "--pidfile"}
 
 
 @dataclass(frozen=True)
@@ -469,7 +475,7 @@ def git_problem(part: str, cwd: str, project: str, branched: bool) -> Found | No
     return None
 
 
-def staging_problem(cmd: SimpleCommand) -> Found | None:
+def staging_problem(cmd: SimpleCommand, top: str = "") -> Found | None:
     if not cmd.words:
         return None
     head, args = shell_parse.base(cmd.words[0]), list(cmd.words[1:])
@@ -477,14 +483,14 @@ def staging_problem(cmd: SimpleCommand) -> Found | None:
         call = git_call(shlex.join(cmd.words))
         if call and call[1] == "add" and STAGE_ALL & set(call[2]):
             return "stage-everything", ""
-        if call and call[1] == "commit" and any(a == "--all" or re.fullmatch(r"-[a-zA-Z]*a[a-zA-Z]*", a)
-                                                for a in call[2]):
+        if call and call[1] == "commit" and any(a == "--all" or COMMIT_ALL.fullmatch(a) for a in call[2]):
             return "stage-everything", ""
     if head == "killall":
         return "kill-shared-name", ""
-    if head == "pkill" and any(re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", a) or a == "--full" for a in args):
-        patterns = [a for a in args if not a.startswith("-")]
-        if not patterns or not all(KILL_SCOPED.fullmatch(p) for p in patterns):
+    if head == "pkill" and any(PKILL_FULL.fullmatch(a) or a == "--full" for a in args):
+        patterns = [a for k, a in enumerate(args) if not a.startswith("-") and (k == 0 or args[k - 1] not in PKILL_VALUE_OPTS)]
+        tops = {t + "/" for t in (top, os.path.realpath(top)) if t}
+        if not patterns or not all(".claude/worktrees/" in p or p.startswith(tuple(tops)) for p in patterns):
             return "kill-shared-name", ""
     return None
 
@@ -533,12 +539,18 @@ def repo_problem(command: str, cwd: str, project: str) -> Found | None:
     return None
 
 
-def line_problem(command: str) -> Found | None:
+def line_problem(command: str, cwd: str = "") -> Found | None:
     try:
-        commands = shell_parse.simple_commands(command)
-    except shell_parse.ParseError:
-        commands = shell_parse.rough_commands(command)
-    return next((found for cmd in commands if (found := staging_problem(cmd))), None)
+        try:
+            commands = shell_parse.simple_commands(command)
+        except shell_parse.TooDeep:
+            raise
+        except shell_parse.ParseError:
+            commands = shell_parse.rough_commands(command)
+    except shell_parse.TooDeep:
+        return "nested-shells", ""
+    top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
+    return next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
@@ -606,13 +618,22 @@ def auto_merge_problem(command: str) -> Found | None:
 
 
 def main() -> int:
-    data = json.load(sys.stdin)
+    data: dict = {}
+    try:
+        data = json.load(sys.stdin)
+        return decide(data)
+    except Exception as exc:  # noqa: BLE001 - a broken guard must block, not wave the command through
+        return refuse(data, "main_guard", RULES, "guard-error", "", f"The guard failed ({exc!r}).")
+
+
+def decide(data: dict) -> int:
     command = data.get("tool_input", {}).get("command", "")
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
-    found = line_problem(command) or repo_problem(command, cwd, project) or auto_merge_problem(command)
+    found = line_problem(command, cwd) or repo_problem(command, cwd, project) or auto_merge_problem(command)
     if found:
-        return refuse(data, "main_guard", RULES, found[0], command, found[1])
+        shown = "" if found[0] == "private-name" else command
+        return refuse(data, "main_guard", RULES, found[0], shown, found[1])
     flag = operating()
     if flag is not None:
         what = host_problem(command, flag, layout_env())

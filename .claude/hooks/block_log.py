@@ -73,7 +73,7 @@ def last_block_age(session: str, hook: str, rule: str, now: datetime.datetime) -
 
 
 def message(rule_id: str, command: str, why: str, instead: str, repeat: int | None = None) -> str:
-    shown = " ".join(command.split())[:SHOWN_CHARS]
+    shown = redact(" ".join(command.split()))[:SHOWN_CHARS]
     lines = [f"Second block on this rule in {repeat} s. Stop and run the Do instead line."] if repeat is not None else []
     lines += [f"BLOCKED [{rule_id}] {shown}", why, f"Do instead: {instead}", VARIANT, NO_WORKAROUND]
     return "\n".join(lines)
@@ -92,7 +92,7 @@ def log_block(payload: object, hook: str, rule: Callable[[], str], command: str 
         if not session:
             return False
         line = {"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-                "hook": hook, "rule": rule(), "session": session, "command": redact(command[:COMMAND_CHARS])}
+                "hook": hook, "rule": rule(), "session": session, "command": redact(command)[:COMMAND_CHARS]}
         path = log_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:
@@ -110,7 +110,7 @@ def refuse(payload: object, hook: str, rules: Mapping[str, Rule], rule_id: str, 
         repeat = last_block_age(session, hook, rule_id, datetime.datetime.now().astimezone()) if session else None
         text = message(rule_id, command, why or rule.why, rule.instead, repeat)
     except Exception as err:  # noqa: BLE001 - a broken message must still block
-        text = f"BLOCKED [{rule_id}] {command[:SHOWN_CHARS]}\n{why or err!r}\n{VARIANT}\n{NO_WORKAROUND}"
+        text = f"BLOCKED [{rule_id}] {redact(command)[:SHOWN_CHARS]}\n{why or err!r}\n{VARIANT}\n{NO_WORKAROUND}"
     print(text, file=sys.stderr)
     log_block(payload, hook, lambda: rule_id, command)
     return 2

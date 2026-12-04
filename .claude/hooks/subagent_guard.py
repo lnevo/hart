@@ -90,7 +90,7 @@ FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
 EXPANDS = re.compile("[$" + shell_parse.QUOTED_DOLLAR + r"][A-Za-z_{(0-9@*#?!$=~^+-]|`")
 SPLITS = re.compile(r"\$[A-Za-z_{(0-9@*#?!$=~^+-]|`")
 UNSEEN = re.compile("[$`()" + shell_parse.QUOTED_DOLLAR + shell_parse.ANSI_C + "]")
-FOR_NAME = re.compile(r"(?<![\w.-])for\s+([A-Za-z_]\w*)")
+FETCH_FLAGS = {"-q", "--quiet", "--prune", "-p", "--tags", "-t", "--no-tags"}
 SOURCES = {"source", "."}
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")
 # Programs a subagent may run on a layout host. None of them can write a file or run another program.
@@ -134,6 +134,8 @@ RULES = {
                                    "make sync-main, then make sync-main CONTINUE=1 (or ABORT=1)"),
     "git-write": Rule("A subagent commits, pushes and merges only through make ready and make sync-main.",
                       f"{READY}; make sync-main merges origin/main"),
+    "git-fetch-form": Rule("git fetch passes only with -q, --prune, --tags, --no-tags or --depth N, and refspecs "
+                           "with no ':' and no leading '+'.", "git fetch origin (or git fetch --prune origin main)"),
     "git-runs-program": Rule("This git option or config key writes a file or runs a program.",
                              "the same git command without that option"),
     "git-environment": Rule("git reads a program, config or code from this variable.",
@@ -264,8 +266,8 @@ def blocked_local(program: str, args: list[str]) -> str:
             writes = any(a in ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
                          or a.startswith(("-X", "--method=")) for a in args)
             return "gh-write" if writes else ""
-        verbs = gh_words(args)
-        return "gh-write" if any(a in GH_WRITING for a in args[:3]) or \
+        verbs = gh_words(args, 3)
+        return "gh-write" if any(a in GH_WRITING for a in verbs) or \
             verbs[:1] == ["workflow"] and verbs[1:2] and verbs[1] in GH_WORKFLOW_WRITING else ""
     if program != "git":
         return ""
@@ -273,7 +275,24 @@ def blocked_local(program: str, args: list[str]) -> str:
         return "git-runs-program"
     sub = git_subcommand(args)
     rest = args[args.index(sub) + 1:] if sub in args else []
+    if sub == "fetch" and not plain_fetch(rest):
+        return "git-fetch-form"
     return "git-write" if sub in BLOCKED_GIT or set(rest) & GIT_WRITING.get(sub, set()) else ""
+
+
+def plain_fetch(args: list[str]) -> bool:
+    i = 0
+    while i < len(args):
+        word = args[i]
+        if word == "--depth" and i + 1 < len(args) and args[i + 1].isdigit():
+            i += 2
+            continue
+        if word.startswith("-") and word not in FETCH_FLAGS and not re.fullmatch(r"--depth=\d+", word):
+            return False
+        if not word.startswith("-") and (":" in word or word.startswith("+")):
+            return False
+        i += 1
+    return True
 
 
 def runs_blocked_script(program: str, args: list[str]) -> bool:
@@ -282,10 +301,10 @@ def runs_blocked_script(program: str, args: list[str]) -> bool:
     return script is not None and script >= 0 and blocked_name(ops[script])
 
 
-def gh_words(args: list[str]) -> list[str]:
+def gh_words(args: list[str], count: int = 2) -> list[str]:
     words: list[str] = []
     i = 0
-    while i < len(args) and len(words) < 2:
+    while i < len(args) and len(words) < count:
         if args[i] in GH_VALUE_OPTIONS:
             i += 2
             continue
@@ -293,6 +312,13 @@ def gh_words(args: list[str]) -> list[str]:
             words.append(args[i])
         i += 1
     return words
+
+
+def ssh_target_index(args: list[str]) -> int:
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if args[i] in SSH_VALUE_OPTIONS or args[i] == "-o" else 1
+    return i
 
 
 def remote_command(args: list[str]) -> tuple[str, str]:
@@ -401,8 +427,11 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
         at = plain_args.index(sub) if sub in plain_args else len(args)
         if args[at:at + 1] and expands(args[at]) or sub in GIT_WRITING and any(map(expands, args[at:])):
             return "expansion-subcommand", ""
-    if program == "gh" and any(expands(w) for w in gh_words(args)):
+    if program == "gh" and (any(expands(w) for w in gh_words(args))
+                            or gh_words(plain_args, 1) == ["api"] and any(map(expands, args))):
         return "expansion-subcommand", ""
+    if program == "ssh" and any(expands(w) for w in args[:ssh_target_index(plain_args) + 1]):
+        return "expansion-program", "An expansion stands in ssh's options or host."
     if program == "make":
         if any(SPLITS.search(w) for w in args):
             return "make-split", ""
@@ -469,11 +498,11 @@ def strip_harmless_redirects(command: str) -> str:
     return " ".join(kept)
 
 
-def git_env_names(command: str, cmd: SimpleCommand) -> list[str]:
-    names = list(cmd.assigned)
+def git_env_names(cmd: SimpleCommand) -> list[str]:
+    names = [*cmd.assigned, cmd.loop_name]
     if cmd.words and cmd.words[0] in shell_parse.SETTERS:
         names += [w.split("=", 1)[0] for w in cmd.words[1:] if shell_parse.NAME.match(w)]
-    return names + FOR_NAME.findall(command)
+    return names
 
 
 def find(command: str) -> Found | None:
@@ -497,7 +526,7 @@ def find(command: str) -> Found | None:
         if program in RUNS_GIT or cmd.words and (ready_call(program, args) is not None
                                                  or sync_call(program, args) is not None):
             runs_git = runs_git or program
-        git_env = git_env or next((n for n in git_env_names(command, cmd) if GIT_RUNNING_ENV.fullmatch(n)), "")
+        git_env = git_env or next((n for n in git_env_names(cmd) if GIT_RUNNING_ENV.fullmatch(n)), "")
     if runs_git and git_env:
         return "git-environment", f"{git_env} is set in a line that runs {runs_git}."
     return None

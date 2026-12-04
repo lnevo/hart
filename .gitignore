@@ -92,6 +92,7 @@ tools/cats/*.zip
 #   ./tools/cats/fetch_cats_src.sh
 # Do not commit the nested git checkout.
 tools/cats/src-repo
+.claude/allow-vendor-edit
 
 # Accidental `jar xf cats.jar` into this repo (runtime .class). Never commit.
 # Read Java from tools/cats/src-repo — do not explode the jar into cats/.

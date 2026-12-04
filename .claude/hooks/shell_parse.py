@@ -101,6 +101,7 @@ class SimpleCommand:
     stdin: str = ""
     from_input: bool = False
     input_unseen: bool = False
+    loop_name: str = ""
 
 
 def base(word: str) -> str:
@@ -412,7 +413,8 @@ def _unwrap(words: list[str], assigned: dict[str, str], from_input: bool, stdin:
     if head in CLOSERS:
         return _unwrap(words[1:], assigned, from_input, stdin, depth, rough) if len(words) > 1 else []
     if head in LOOP_HEADS:
-        return []
+        name = words[1] if head in ("for", "select") and len(words) > 1 and NAME.fullmatch(words[1]) else ""
+        return [SimpleCommand((), {}, "", from_input, loop_name=name)] if name else []
     inline = _env_text(words[1:]) if head == "env" else _su_text(words[1:]) if head == "su" else None
     if inline is not None:
         return _again(inline, depth, rough, from_input, assigned)
