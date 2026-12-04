@@ -244,7 +244,7 @@ class Inventory(unittest.TestCase):
         # the owner moved 6LA, 8LB, 32R, 67, 24RB and 38LB off split boards (docs/wiring/README.md)
         rows = {r[0]: r for r in V86["DNOU8"][1:]}
         for board, head in (("C4-OU2", "Head 6LA"), ("C13-OU1", "Head 8LB"), ("C12-OU3", "Head 32R"),
-                            ("C11-OU4", "Head 67"), ("C2-OU2", "Head 24RB"), ("C1-OU4", "Head 38LB")):
+                            ("C1-OU5", "Head 67"), ("C2-OU2", "Head 24RB"), ("C1-OU4", "Head 38LB")):
             self.assertEqual([rows[f"{board}-{pin}"][4] for pin in (4, 5, 6)], [f"{head} {lamp}" for lamp in "RYG"], head)
         for pin in ("C4-OU2-7", "C13-OU1-7", "C13-OU2-7", "C13-OU2-8", "C2-OU2-7"):
             self.assertIsNone(rows[pin][4], pin)
