@@ -123,6 +123,18 @@ class CommentGrowth(unittest.TestCase):
         self.assertEqual(H.comment_growth(old, new),
                          ["docstring of <module>.C.f 1 -> 3 line(s)", "docstring of <module>.g 0 -> 1 line(s)"])
 
+    def test_a_new_module_may_point_to_its_ruling_page_in_one_line(self) -> None:
+        page = "docs/pipeline-map/checks-and-remote.md"
+        fix = f"docstring of <module> 0 -> 1 line(s): {H.MODULE_FIX}"
+        self.assertEqual(H.comment_growth("", f'"""Rules: {page}."""\n', ROOT), [])
+        self.assertEqual(H.comment_growth("x = 1\n", f'"""See {page}."""\nx = 1\n', ROOT), [])
+        self.assertEqual(H.comment_growth("", '"""Counts habits per file."""\n', ROOT), [fix])
+        self.assertEqual(H.comment_growth("", '"""See docs/no-such-page.md."""\n', ROOT), [fix])
+        self.assertEqual(H.comment_growth("", f'"""See {page}.\n\nMore."""\n', ROOT),
+                         [f"docstring of <module> 0 -> 3 line(s): {H.MODULE_FIX}"])
+        self.assertEqual(H.comment_growth("", f'def f():\n    """See {page}."""\n', ROOT),
+                         ["docstring of <module>.f 0 -> 1 line(s)"])
+
     def test_a_new_file_with_a_comment_fails(self) -> None:
         self.assertEqual(H.comment_growth("", "x = 1\n# why\n"), ["comments 0 -> 1, new at line(s) 2"])
 

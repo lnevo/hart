@@ -264,7 +264,17 @@ def docstrings(text: str) -> dict[str, int]:
     return out
 
 
-def comment_growth(old: str, new: str) -> list[str]:
+POINTER = re.compile(r"(wiki|docs)/[\w./-]+\.md")
+MODULE_FIX = "one line naming the ruling page, or put the purpose in the map desc (tools/pipeline/map/)"
+
+
+def points_to_page(text: str, root: Path | str) -> bool:
+    doc = ast.get_docstring(ast.parse(text), clean=False) or ""
+    page = POINTER.search(doc)
+    return "\n" not in doc and len(doc) <= 120 and page is not None and (Path(root) / page.group()).is_file()
+
+
+def comment_growth(old: str, new: str, root: Path | str = ROOT) -> list[str]:
     before, after = comments(old), comments(new)
     out = []
     if len(after) > len(before):
@@ -272,8 +282,9 @@ def comment_growth(old: str, new: str) -> list[str]:
         added = [n for n, s in after if not left[s] or left.subtract([s])]
         out.append(f"comments {len(before)} -> {len(after)}, new at line(s) {', '.join(map(str, added))}")
     was = docstrings(old)
-    out += [f"docstring of {name} {was.get(name, 0)} -> {n} line(s)" for name, n in docstrings(new).items()
-            if n > was.get(name, 0)]
+    out += [f"docstring of {name} {was.get(name, 0)} -> {n} line(s)" + (f": {MODULE_FIX}" if name == "<module>" else "")
+            for name, n in docstrings(new).items()
+            if n > was.get(name, 0) and not (name == "<module>" and n == 1 and points_to_page(new, root))]
     return out
 
 
@@ -300,7 +311,7 @@ def comment_rises(root: Path) -> list[str]:
         rises = []
         for rel in changed:
             new = (root / rel).read_text(encoding="utf-8", errors="replace")
-            rises += [f"{rel}: {p}" for p in comment_growth(committed(root, base, rel), new)]
+            rises += [f"{rel}: {p}" for p in comment_growth(committed(root, base, rel), new, root)]
     except (BudgetError, ChangedFilesError, GitCouldNotRun, OSError, subprocess.SubprocessError) as err:
         raise HabitsError(f"cannot compare comments with the base: {err}") from err
     return rises
