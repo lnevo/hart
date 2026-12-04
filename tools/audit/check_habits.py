@@ -23,9 +23,12 @@ import argparse
 import ast
 import io
 import json
+import os
 import re
+import subprocess
 import sys
 import tokenize
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Literal, get_args
@@ -49,6 +52,12 @@ PY2_LOST_CAUSE = re.compile(r"\braise\b[^\n]*\b(?:str\(\w+\)|\{\w+[^}]*\})[^\n]*
 PY2_EXEC = re.compile(r"^\s*(?:exec\b|.*\bglobals\(\)\.update\()", re.M)
 IMPORT_NAME = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w., ]+))", re.M)
 FILE_NAME = re.compile(r"""["'/\\]([A-Za-z_]\w*)\.py["']""")
+
+
+DIRECTIVE = re.compile(r"#\s*(noqa|type:|pragma|pylint:|fmt:|ruff:|mypy:)")
+DEFS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+CODING = re.compile(r"#.*coding[:=]")
+WHY = "put the why in a test named for the rule, the ruling page or ADR, or the commit message"
 
 
 class HabitsError(Exception):
@@ -227,6 +236,76 @@ def count_file(rel: str, text: str, imported: bool) -> dict[str, int]:
     return {h: n for h, n in counts.items() if n}
 
 
+def comments(text: str) -> list[tuple[int, str]]:
+    try:
+        found = [(t.start[0], t.string) for t in tokenize.generate_tokens(io.StringIO(text).readline)
+                 if t.type == tokenize.COMMENT]
+    except (tokenize.TokenError, SyntaxError):
+        found = [(n, line.strip()) for n, line in enumerate(text.splitlines(), 1) if line.lstrip().startswith("#")]
+    return [(n, s) for n, s in found if not (DIRECTIVE.match(s) or n == 1 and s.startswith("#!")
+                                             or n <= 2 and CODING.match(s))]
+
+
+def docstrings(text: str) -> dict[str, int]:
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return {}
+    out: dict[str, int] = {}
+
+    def visit(node: ast.AST, name: str) -> None:
+        if isinstance(node, (ast.Module, *DEFS)):
+            doc = ast.get_docstring(node, clean=False)
+            if doc is not None:
+                out[name] = max(out.get(name, 0), doc.count("\n") + 1)
+        for child in ast.iter_child_nodes(node):
+            visit(child, f"{name}.{child.name}" if isinstance(child, DEFS) else name)
+    visit(tree, "<module>")
+    return out
+
+
+def comment_growth(old: str, new: str) -> list[str]:
+    before, after = comments(old), comments(new)
+    out = []
+    if len(after) > len(before):
+        left = Counter(s for _, s in before)
+        added = [n for n, s in after if not left[s] or left.subtract([s])]
+        out.append(f"comments {len(before)} -> {len(after)}, new at line(s) {', '.join(map(str, added))}")
+    was = docstrings(old)
+    out += [f"docstring of {name} {was.get(name, 0)} -> {n} line(s)" for name, n in docstrings(new).items()
+            if n > was.get(name, 0)]
+    return out
+
+
+def committed(root: Path | str, ref: str, rel: str) -> str:
+    try:
+        done = subprocess.run(["git", "-C", str(root), "show", f"{ref}:{rel}"], capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else ""
+
+
+def comment_rises(root: Path) -> list[str]:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from check_process_budget import BudgetError, find_base
+    from portal_inputs import ChangedFilesError, GitCouldNotRun, git_paths
+    try:
+        base = find_base(root)
+        if base is None:
+            if os.environ.get("GITHUB_ACTIONS"):
+                return ["no merge base with origin/main and no HEAD~ under CI; the workflow must fetch the base"]
+            print("comment growth not checked: no merge base with origin/main and no HEAD~")
+            return []
+        changed = [r for r in git_paths(root, "diff", "--name-only", base, "--") if in_scope(r) and (root / r).is_file()]
+        rises = []
+        for rel in changed:
+            new = (root / rel).read_text(encoding="utf-8", errors="replace")
+            rises += [f"{rel}: {p}" for p in comment_growth(committed(root, base, rel), new)]
+    except (BudgetError, ChangedFilesError, GitCouldNotRun, OSError, subprocess.SubprocessError) as err:
+        raise HabitsError(f"cannot compare comments with the base: {err}") from err
+    return rises
+
+
 def count_all(root: Path, files: Iterable[str]) -> Counts:
     texts: dict[str, str] = {}
     for rel in files:
@@ -305,6 +384,15 @@ def main(argv: list[str] | None = None, root: Path = ROOT, baseline: Path = BASE
     rises, falls = compare(now, base)
     for line in rises:
         print(f"FAIL higher than the baseline: {line} (fix the new ones; the baseline never goes up)")
+    if not args.update:
+        try:
+            grown = comment_rises(root)
+        except HabitsError as err:
+            print(f"FAIL {err}")
+            return 1
+        for line in grown:
+            print(f"FAIL more comments than at the base: {line} ({WHY})")
+        rises += grown
     if args.update:
         if rises:
             print(f"refused: {len(rises)} count(s) are higher; {baseline} is unchanged")
