@@ -1,6 +1,6 @@
 # Session host: coordinating the people at an operating session
 
-Status: proposed (2026-12-04); rulings 1 and 2 made, decisions 3 and 4 deferred; the build waits on the owner's go.
+Status: active (2026-12-04): release 1 built and running on the Mac only; not on GitHub or the website.
 
 The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispatch.md) is one piece of a wider need. HART wants a site that coordinates the **people** at an operating session, as STS does the trains: make a session with a date and time, send the save-the-date and follow-up mail, keep contacts, and offer a sign-up page. It is built as a white-box app that HART runs, so other layouts can use it. The plan below is the agent's draft after a review by the advisor (Fable, 2026-12-04), which made it smaller and changed its order.
 
@@ -12,11 +12,19 @@ The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispa
 - `docs/ap/operations.log` (gitignored): the session log for the NMRA AP; only totals are published.
 - `www/sessions/` is a "Moved" stub today, so the path is free.
 
+## Crew Call, release 1 (2026-12-04)
+
+The app is named **Crew Call** (owner, 2026-12-04). Its repo is on the Mac only, not on GitHub yet (owner: build it locally for now). HART's overlay is [`ops/crew-call/`](../../ops/crew-call/README.md), outside `www/`, so a site deploy cannot publish it; its README says how to run it.
+
+Built: sessions (number, date, the three times and an end, seats, minimum crew, jobs, story, state), one answer link per session with a calendar file, the roster (counts against the minimum crew, required jobs still open, job assignment, CSV, the invitation text filled in), contacts in groups with a BCC address list, the sign-up page with its open or closed setting (ruling 2), and a "make VPN invite" link to `/remote/admin/` for a remote guest on a job that allows remote. Checked: 41 API tests, PHPStan level 5, and the whole flow in Chrome on the Mac with HART's header, nav and CSS.
+
+Left before it goes on the site: a review of the code; the owner's look at it; the GitHub repo; the site build stage that copies the app and the overlay into `sessions/` (replacing today's "Moved" stub); PHP for `/sessions/api.php` and a private data folder on the server (each the owner's OK); decisions 3 and 4.
+
 ## Shape
 
 | Choice | Plan | Why |
 |---|---|---|
-| Where | Its own public repo with a generic name, a submodule under `external/` as STS is (ruling 1). HART keeps an overlay in `www/sessions/`: the config (layout name, jobs, groups, text) and a theme that takes `/css/ops.css` and the site nav, so the pages look like the rest of the site | The site build publishes tracked `www/` files only and fails on `external` in its output, so it needs a stage that copies the app's public files from the submodule into `sessions/` and lays the overlay on top. The app holds no layout text; a check in its repo keeps it so. |
+| Where | Its own public repo, `crew-call`, a submodule under `external/` as STS is (ruling 1). HART keeps an overlay in `www/sessions/`: the config (layout name, jobs, groups, text) and a theme that takes `/css/ops.css` and the site nav, so the pages look like the rest of the site | The site build publishes tracked `www/` files only and fails on `external` in its output, so it needs a stage that copies the app's public files from the submodule into `sessions/` and lays the overlay on top. The app holds no layout text; a check in its repo keeps it so. |
 | Stack | Static pages, one PHP front controller, SQLite outside the docroot, as `/remote` | It is what the server runs and what cheap shared hosting offers other layouts. |
 | Admin | The app ships its own password login (hash in the private config, HttpOnly SameSite cookie, CSRF token); HART keeps the `/status/` login in front | The browser signing key ties admin to one device and is lost when the browser is cleared; it suits VPN keys, not a guest list read on a phone. |
 | `/remote` | Stays separate; the session app links to it | An invite must be signed in the owner's browser and expires 1 to 48 hours after it is made, so the app cannot call it on assignment. It gives a prefilled link to `/remote/admin/` for the last two days before the session. |
