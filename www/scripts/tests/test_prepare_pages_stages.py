@@ -59,6 +59,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import zipfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -218,6 +219,17 @@ class LeakCheck(unittest.TestCase):
             _write(root, "e.html", '<a href="../external/x">kept in a page: scripts test for this prefix</a>')
             hits = build._check_leaks(root)
             self.assertEqual(sorted(h.rsplit(":", 1)[0] for h in hits), ["a/index.html:2", "b.css:1", "data/d.json:1"])
+
+    def test_a_published_zip_is_scanned_and_only_the_r46_address_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "remote").mkdir()
+            with zipfile.ZipFile(root / "remote/p.zip", "w") as z:
+                z.writestr("p/profile.xml", '<connection address="10.99.0.150"/>\n<connection address="10.0.0.150"/>')
+                z.writestr("p/x.py", "if host == 'localhost':\n    path = '/Users/someone/x'")
+                z.writestr("p/icon.gif", "10.0.0.1 localhost")
+            hits = build._check_leaks(root)
+            self.assertEqual(hits, ["remote/p.zip!p/profile.xml:2: 10.0.0.150", "remote/p.zip!p/x.py:2: /Users/"])
 
     def test_a_clean_tree_has_no_hits(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -520,7 +532,7 @@ class FullBuild(_Repo):
         "assets/gallery/night/p1.jpg", "assets/gallery/thumbs/night/p1.jpg", "assets/logos/a.png",
         "assets/search/assets-archive-thumbs-h1.jpg",
         "data/archive.json", "data/fleet-gallery.json", "data/gallery.json", "data/industries.json", "data/site.json",
-        "docs/page.html", "index.html", "library/map.html", "llms.txt", "robots.txt", "search-index.json",
+        "docs/page.html", "index.html", "library/map.html", "llms.txt", "remote/HART_Remote_JMRI.zip", "robots.txt", "search-index.json",
         "sitemap.xml",
     ]
 

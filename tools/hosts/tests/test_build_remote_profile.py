@@ -102,6 +102,13 @@ class Refusals(unittest.TestCase):
         with self.assertRaises(brp.ProfileError):
             brp.with_address(one + one, "b")
 
+    def test_tables_paths_in_any_quoting_are_collected_and_unknown_ones_refused(self) -> None:
+        xml = ("<a url='preference:resources/misc/one.png'/><b>preference:resources/misc/two.png</b>"
+               '<c url="preference:resources/misc/one.png"/><script>preference:jython/x.py</script>')
+        self.assertEqual(brp.preference_paths(xml), (["x.py"], ["resources/misc/one.png", "resources/misc/two.png"]))
+        with self.assertRaises(brp.ProfileError):
+            brp.preference_paths('<a url="preference:operations/OperationsCarRoster.xml"/>')
+
     def test_a_start_up_script_missing_from_the_jython_list_is_refused(self) -> None:
         with self.assertRaises(brp.ProfileError):
             brp.jython_files(["no_such_script.py"])

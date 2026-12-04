@@ -19,8 +19,7 @@ FIXED_DATE = (2026, 1, 1, 0, 0, 0)
 LOADED_ROLES = ("sibling", "part")
 
 _STARTUP_SCRIPT = re.compile(r'name="preference:jython/([^"/]+\.py)" type="ScriptFile"')
-_PREFERENCE = re.compile(r'"preference:(resources/[^"]+)"')
-_TABLES_SCRIPT = re.compile(r'>preference:jython/([^<"/]+\.py)<')
+_PREFERENCE = re.compile(r"""preference:([^"'<>\s]+)""")
 _MQTT_ADDRESS = re.compile(r'(<connection [^>]*\baddress=")([^"]*)("[^>]*\bmanufacturer="MQTT")')
 
 
@@ -58,12 +57,14 @@ def jython_files(scripts: list[str]) -> list[Path]:
     return files
 
 
-def tables_scripts(tables_xml: str) -> list[str]:
-    return sorted(set(_TABLES_SCRIPT.findall(tables_xml)))
-
-
-def preference_resources(tables_xml: str) -> list[str]:
-    return sorted(set(_PREFERENCE.findall(tables_xml)))
+def preference_paths(tables_xml: str) -> tuple[list[str], list[str]]:
+    paths = sorted(set(_PREFERENCE.findall(tables_xml)))
+    scripts = [p.removeprefix("jython/") for p in paths if p.startswith("jython/") and p.count("/") == 1]
+    resources = [p for p in paths if p.startswith("resources/")]
+    other = [p for p in paths if p.removeprefix("jython/") not in scripts and p not in resources]
+    if other:
+        raise ProfileError("tables.xml names preference: paths the profile cannot hold: " + ", ".join(other))
+    return scripts, resources
 
 
 def entries(address: str | None = None) -> list[Entry]:
@@ -76,10 +77,11 @@ def entries(address: str | None = None) -> list[Entry]:
         Entry(FOLDER + "/profile/profile.properties", (TEMPLATE / "profile/profile.properties").read_bytes()),
         Entry(FOLDER + "/tables.xml", tables_xml.encode("utf-8")),
     ]
+    named_scripts, resources = preference_paths(tables_xml)
     scripts = startup_scripts(profile_xml)
-    scripts += [s for s in tables_scripts(tables_xml) if s not in scripts]
+    scripts += [s for s in named_scripts if s not in scripts]
     out += [Entry(FOLDER + "/jython/" + f.name, f.read_bytes()) for f in jython_files(scripts)]
-    for rel in preference_resources(tables_xml):
+    for rel in resources:
         src = RESOURCES / rel.removeprefix("resources/")
         if not src.is_file():
             raise ProfileError("tables.xml names preference:%s, which is not in jmri/resources" % rel)

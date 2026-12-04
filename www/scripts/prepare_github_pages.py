@@ -30,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -86,6 +87,12 @@ SKIP_GLOBS = ("docs/*.md",)
 # prefix when resolving logos and photos, so only data files are checked for it.
 DATA_LEAK = re.compile(r"\.\./(?:external|media|ops|docs)/")
 LEAK_SUFFIXES = {".html", ".json", ".css", ".md", ".txt", ".svg"}
+# Text inside a published zip (the remote JMRI profile, code and settings) is scanned for home folders and for any
+# private address but the one ruling R46 publishes.
+ZIP_TEXT_SUFFIXES = {".xml", ".py", ".properties", ".txt", ".json"}
+ZIP_HOME = re.compile(r"/Users/|/home/[a-z]|[A-Za-z]:\\Users\\")
+PRIVATE_ADDRESS = re.compile(r"\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b")
+PUBLISHED_ADDRESSES = {"10.99.0.150"}
 
 
 def _published_files() -> list[Path]:
@@ -169,8 +176,23 @@ def _strip_external_data(dest_root: Path) -> None:
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _zip_leaks(path: Path, rel: Path) -> list[str]:
+    hits = []
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            if Path(name).suffix not in ZIP_TEXT_SUFFIXES:
+                continue
+            for n, line in enumerate(z.read(name).decode("utf-8", errors="replace").splitlines(), 1):
+                found = [m.group(0) for m in ZIP_HOME.finditer(line)]
+                found += [a for a in PRIVATE_ADDRESS.findall(line) if a not in PUBLISHED_ADDRESSES]
+                hits += [f"{rel}!{name}:{n}: {f}" for f in found]
+    return hits
+
+
 def _check_leaks(dest_root: Path) -> list[str]:
     hits = []
+    for path in sorted(dest_root.rglob("*.zip")):
+        hits += _zip_leaks(path, path.relative_to(dest_root))
     for path in sorted(dest_root.rglob("*")):
         if path.suffix not in LEAK_SUFFIXES or not path.is_file():
             continue
@@ -230,7 +252,7 @@ REMOTE_PROFILE = Path("remote/HART_Remote_JMRI.zip")
 def _remote_profile_stage(dest: Path) -> bool:
     """Stage 1c: the remote dispatcher's JMRI profile zip, built from the repo, never committed. False (said on
     stderr by the builder) when it cannot be built."""
-    builder = PORTAL.parent / "tools/hosts/remote/build_remote_profile.py"
+    builder = Path(__file__).resolve().parents[2] / "tools/hosts/remote/build_remote_profile.py"
     return subprocess.run([sys.executable, str(builder), "--out", str(dest / REMOTE_PROFILE)], check=False).returncode == 0
 
 
