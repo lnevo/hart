@@ -42,7 +42,7 @@ The status portal (www.hartrailroad.com/status/work/) builds itself from logs (A
 GitHub's auto-merge does the merges; several may land at once.
 
 1. Finish the PR's reviews: findings go through `make triage` before any fix ([`handoff-notes.md`](handoff-notes.md), "Review and merge order").
-2. Merge `origin/main` in only by the rule in `merging.md` (a conflict or a stale `check` run), regenerate what the PR owns, push.
+2. Merge `origin/main` in only by the rule in `merging.md` (a conflict), regenerate what the PR owns, push.
 3. Send the coordinator `ready #N`, giving the head commit, what the PR touches and that its review is done.
 4. Wait for `go #N`. If you push again (a fix, an owner's choice, a merge of main by step 2's rule), tell the coordinator the new head and why.
 5. On go: `make land PR=N` (how it runs and its exit codes: [`merging.md`](merging.md)). Send back the merge commit and how main's push run ended. If it ends red, Main red applies (`merging.md`).

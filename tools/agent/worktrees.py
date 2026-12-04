@@ -37,7 +37,7 @@ named agent/* are swept (the owner keeps other lines, such as the STS ones, even
 that submodule's own .claude/worktrees/ are removed (any other merged one is reported "outside, kept"), and vendor
 submodules (SKIP_SUBMODULES) are never entered. A submodule's default branch is fetched, whatever it is called.
 A worktree with nothing beyond the default branch also goes, PR or not, once clean and idle (worktree_rules.py).
-No worktree is removed while a live process runs in it or a live land ticket runs from it, and a merged, clean
+No worktree is removed while a live process runs in it, and a merged, clean
 agent-* worktree goes even while its session's lock is live (worktree_busy.py).
 Runs from the merge hook and at session start (.claude/hooks/worktree_sweep.py), and after each land and hourly
 (tools/agent/housekeeping.py).

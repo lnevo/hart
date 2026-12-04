@@ -11,6 +11,7 @@ import io
 import json
 import os
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -24,6 +25,17 @@ ROOT = Path(__file__).resolve().parents[3]
 HEAD = "a" * 40
 NEW_HEAD = "b" * 40
 MERGE = "d" * 40
+MAIN = "c" * 40
+SLUG = "owner/repo"
+ENV = mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG})
+
+
+def setUpModule() -> None:
+    ENV.start()
+
+
+def tearDownModule() -> None:
+    ENV.stop()
 
 
 def load(path: Path, name: str) -> ModuleType:
@@ -58,13 +70,22 @@ class FakeGitHub:
     polls: list[dict[str, Any]] = field(default_factory=list)
     push_runs: list[list[dict[str, object]]] = field(default_factory=lambda: [[push_run("completed", "success")]])
     calls: list[list[str]] = field(default_factory=list)
+    main_conclusion: str = "success"
+    armed: bool = False
 
     def __call__(self, args: list[str]) -> str:
         self.calls.append(args)
+        if args == ["api", f"repos/{SLUG}/commits/main"]:
+            return json.dumps({"sha": MAIN})
+        if args[:1] == ["api"] and "actions/workflows/check.yml/runs" in " ".join(args):
+            return json.dumps({"total_count": 1, "workflow_runs": [{
+                "id": 1, "run_number": 1, "head_sha": MAIN, "event": "push", "head_branch": "main",
+                "path": ".github/workflows/check.yml", "status": "completed", "conclusion": self.main_conclusion,
+                "html_url": "https://example.test/main/1"}]})
         if args[:2] == ["pr", "view"]:
-            if self.pr["autoMergeRequest"] is None and self.before:
+            if not self.armed and self.before:
                 self.pr.update(self.before.pop(0))
-            elif self.pr["autoMergeRequest"] is not None:
+            elif self.armed:
                 self.pr.update(self.polls.pop(0) if len(self.polls) > 1 else (self.polls[0] if self.polls else {
                     "state": "MERGED", "mergeCommit": {"oid": MERGE}, "statusCheckRollup": check("COMPLETED", "SUCCESS")}))
             return json.dumps(self.pr)
@@ -76,7 +97,7 @@ class FakeGitHub:
             return ""
         if args[:2] == ["pr", "merge"]:
             assert "--admin" not in args
-            self.pr["autoMergeRequest"] = {"enabledAt": "now"}
+            self.pr["autoMergeRequest"], self.armed = {"enabledAt": "now"}, True
             return ""
         if args[:2] == ["run", "list"]:
             return json.dumps(self.push_runs.pop(0) if len(self.push_runs) > 1 else self.push_runs[0])
@@ -144,6 +165,17 @@ class Refusals(unittest.TestCase):
         gh.pr["mergeable"] = "UNKNOWN"
         self.assert_refused(gh, f"after {LAND.MERGEABLE_WAIT} s")
 
+    def test_main_red_is_refused_before_arming(self) -> None:
+        gh = FakeGitHub(main_conclusion="failure")
+        gh.pr["isDraft"] = True
+        self.assert_refused(gh, f"main is red ({MAIN[:12]}): no merges. Main red: give no go")
+        self.assertFalse(any(c[:2] == ["pr", "ready"] for c in gh.calls), "a draft stays a draft")
+
+    def test_main_green_is_a_line_and_the_land_goes_on(self) -> None:
+        code, out = land(FakeGitHub(), watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"main red check: main's push run for {MAIN[:12]} passed", out)
+
 
 class Merging(unittest.TestCase):
     def test_auto_merge_is_armed_with_the_head(self) -> None:
@@ -186,12 +218,40 @@ class Merging(unittest.TestCase):
         self.assertLess(len(beats), hours // 5)
         self.assertIn("`check` queued", beats[0])
 
-    def test_a_new_head_is_a_line_and_its_merge_is_waited_for(self) -> None:
+    def test_a_new_head_is_armed_again_with_its_own_sha(self) -> None:
         gh = FakeGitHub(polls=[{"headRefOid": NEW_HEAD}, {"statusCheckRollup": check("COMPLETED", "SUCCESS"),
                                                           "state": "MERGED", "mergeCommit": {"oid": MERGE}}])
-        code, out = land(gh, watch_main=False)
+        code, out = land(gh, squash=True, watch_main=False)
         self.assertEqual(code, 0, out)
         self.assertIn(f"head moved to {NEW_HEAD[:12]}", out)
+        arms = [c for c in gh.calls if c[:2] == ["pr", "merge"]]
+        self.assertEqual(arms, [["pr", "merge", "12", "--auto", "--squash", "--match-head-commit", sha]
+                                for sha in (HEAD, NEW_HEAD)])
+        self.assertIn(f"auto-merge armed on #12 at {NEW_HEAD[:12]}", out)
+
+    def test_a_cancelled_or_skipped_check_waits_for_a_rerun(self) -> None:
+        for conclusion in ("CANCELLED", "SKIPPED"):
+            with self.subTest(conclusion=conclusion):
+                gh = FakeGitHub(polls=[{"statusCheckRollup": check("COMPLETED", conclusion)},
+                                       {"state": "MERGED", "mergeCommit": {"oid": MERGE}}])
+                code, out = land(gh, watch_main=False)
+                self.assertEqual(code, 0, out)
+                self.assertNotIn("--disable-auto", sum(gh.calls, []))
+
+    def test_the_newest_check_decides(self) -> None:
+        old = {"name": "check", "status": "COMPLETED", "conclusion": "FAILURE", "startedAt": "2026-12-04T10:00:00Z",
+               "completedAt": "2026-12-04T10:05:00Z"}
+        new = {"name": "check", "status": "IN_PROGRESS", "conclusion": "", "startedAt": "2026-12-04T11:00:00Z"}
+        self.assertEqual(LAND.check_state({"statusCheckRollup": [new, old]}), ("IN_PROGRESS", ""))
+        self.assertEqual(LAND.check_state({"statusCheckRollup": [old]}), ("COMPLETED", "FAILURE"))
+        self.assertEqual(LAND.check_state({"statusCheckRollup": []}), ("", ""))
+
+    def test_one_read_without_auto_merge_then_the_merge_is_a_merge(self) -> None:
+        gh = FakeGitHub(polls=[{"autoMergeRequest": None}, {"state": "MERGED", "mergeCommit": {"oid": MERGE}}])
+        gh.polls[0]["autoMergeRequest"] = None
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"Merged #12: {MERGE}", out)
 
     def test_a_network_error_while_waiting_reads_again(self) -> None:
         gh = FakeGitHub()
@@ -263,9 +323,12 @@ class MainRun(unittest.TestCase):
 
 
 class Ends(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.tmp, ignore_errors=True))
+
     def run_job(self, gh: Any, **kw: Any) -> tuple[int, str, Path, list[dict[str, Any]]]:
-        tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: __import__("shutil").rmtree(tmp, ignore_errors=True))
+        tmp = self.tmp
         lnd = lander(gh, events=True, events_folder=tmp / "events", **kw)
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -312,10 +375,15 @@ class Ends(unittest.TestCase):
 
         def tidy(root: Path, **kw: str) -> list[str]:
             got.append(kw)
+            self.assertFalse((self.tmp / "land/12.result").exists(), "the result comes after housekeeping")
             return ["swept 2"]
 
-        code, out, _, events = self.run_job(FakeGitHub(), housekeeping=tidy)
+        (self.tmp / "land").mkdir()
+        (self.tmp / "land/12.pid").write_text("1")
+        code, out, logs, events = self.run_job(FakeGitHub(), housekeeping=tidy)
         self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads((logs / "12.result").read_text())["code"], 0)
+        self.assertFalse((logs / "12.pid").exists(), "the PID file goes with the result")
         self.assertEqual([(e["kind"], e["commit"]) for e in events], [("merge", MERGE)])
         self.assertIn(f"land of #12 ended with exit 0: merged {MERGE}, main green", out)
         self.assertEqual(got, [{"landed": "agent/x"}])
@@ -351,12 +419,27 @@ class Job(unittest.TestCase):
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: __import__("shutil").rmtree(self.dir, ignore_errors=True))
 
+    def sleeper(self, *argv: str) -> int:
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", *argv])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        return proc.pid
+
+    def test_a_live_pid_counts_only_when_it_runs_land(self) -> None:
+        (self.dir / "12.pid").write_text(str(self.sleeper("land.py")))
+        self.assertIsNotNone(LAND.job_pid(12, self.dir))
+        (self.dir / "12.pid").write_text(str(self.sleeper("other.py")))
+        self.assertIsNone(LAND.job_pid(12, self.dir), "a reused PID is not the land job")
+        (self.dir / "12.pid").write_text("999999")
+        self.assertIsNone(LAND.job_pid(12, self.dir))
+
     def test_detach_starts_one_job_and_wait_reads_its_result(self) -> None:
         spawned: list[list[str]] = []
+        job = self.sleeper("land.py")
 
         def spawn(argv: list[str], **kw: Any) -> SimpleNamespace:
             spawned.append(argv)
-            return SimpleNamespace(pid=os.getpid())         # a live PID stands in for the job
+            return SimpleNamespace(pid=job)
 
         a = SimpleNamespace(pr=12, poll=15.0, squash=False, no_watch_main=False)
         with contextlib.redirect_stdout(io.StringIO()) as out:

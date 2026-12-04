@@ -109,15 +109,15 @@ class LandCopiesTest(unittest.TestCase):
 
     def test_a_copy_of_the_steps_fails_naming_file_and_line(self) -> None:
         text = ("# Merging\n\nIntro.\n"
-                "`make land PR=N` takes a ticket in the merge queue and returns; `make land-wait PR=N` waits for it.\n")
+                "`make land PR=N` arms auto-merge and returns; `make land-wait PR=N` waits for it.\n")
         problems = DOCS.land_copies("wiki/page.md", text)
         self.assertEqual(len(problems), 1)
-        self.assertTrue(problems[0].startswith("wiki/page.md:4: describes the make land steps (land-wait, ticket)"))
+        self.assertTrue(problems[0].startswith("wiki/page.md:4: describes the make land steps (auto merge, land-wait)"))
         self.assertIn(DOCS.LAND_HOME, problems[0])
         self.assertIn(f"owner ruling, {DOCS.RULINGS}", problems[0])
 
     def test_keywords_on_nearby_lines_count_together(self) -> None:
-        text = "Land with `make land PR=N`.\nIt takes a ticket in the queue.\n`make land-status` lists them.\n"
+        text = "Land with `make land PR=N`.\nIt arms auto-merge.\n`make land-wait` waits for it.\n"
         self.assertEqual(len(DOCS.land_copies("AGENTS.md", text)), 1)
 
     def test_a_code_block_that_runs_make_land_after_a_separator_or_variable_fails(self) -> None:
@@ -128,31 +128,31 @@ class LandCopiesTest(unittest.TestCase):
                 self.assertTrue(problems[0].startswith("AGENTS.md:2: a code block runs make land"))
 
     def test_a_code_block_with_other_make_land_targets_passes(self) -> None:
-        for cmd in ("make land-status", "make land-wait PR=3", "cd x && make landing", "make lands"):
+        for cmd in ("make land-wait PR=3", "cd x && make landing", "make lands"):
             with self.subTest(cmd=cmd):
                 self.assertEqual(DOCS.land_copies("AGENTS.md", f"```bash\n{cmd}\n```\n"), [])
 
-    def test_make_land_status_and_a_bare_ticket_pass(self) -> None:
-        text = "Run make land-status to see the queue. Separately, file a ticket for the bug.\n"
+    def test_one_keyword_alone_passes(self) -> None:
+        text = "Run make land-wait to see the result. Separately, file a ticket for the bug.\n"
         self.assertEqual(DOCS.land_copies("wiki/page.md", text), [])
 
-    def test_a_queue_ticket_with_make_land_fails(self) -> None:
-        for ticket in ("its queue ticket", "a ticket in the merge queue", "a numbered ticket"):
-            with self.subTest(ticket=ticket):
-                text = f"`make land PR=N` takes {ticket}; `make land-status` lists them.\n"
+    def test_each_auto_merge_form_with_make_land_fails(self) -> None:
+        for words in ("arms auto-merge", "runs gh pr merge --auto", "merges with --match-head-commit"):
+            with self.subTest(words=words):
+                text = f"`make land PR=N` {words}; `make land-wait` waits.\n"
                 problems = DOCS.land_copies("wiki/page.md", text)
                 self.assertEqual(len(problems), 1)
-                self.assertIn("(land-status, ticket)", problems[0])
+                self.assertIn("land-wait", problems[0])
 
     def test_a_fence_breaks_the_window(self) -> None:
-        text = "Use make land for merges.\n```\nls\n```\nSee land-status and the queue ticket.\n"
+        text = "Use make land for merges.\n```\nls\n```\nSee land-wait and auto-merge.\n"
         self.assertEqual(DOCS.land_copies("wiki/page.md", text), [])
 
     def test_the_same_lines_without_the_fence_fail(self) -> None:
-        text = "Use make land for merges.\nls\nSee land-status and the queue ticket.\n"
+        text = "Use make land for merges.\nls\nSee land-wait and auto-merge.\n"
         problems = DOCS.land_copies("wiki/page.md", text)
         self.assertEqual(len(problems), 1)
-        self.assertTrue(problems[0].startswith("wiki/page.md:1: describes the make land steps (land-status, ticket)"))
+        self.assertTrue(problems[0].startswith("wiki/page.md:1: describes the make land steps (auto merge, land-wait)"))
 
     def test_a_code_block_that_runs_make_land_fails(self) -> None:
         text = "Then:\n\n```bash\nmake land PR=12\n```\n"
@@ -166,9 +166,9 @@ class LandCopiesTest(unittest.TestCase):
         self.assertEqual(DOCS.land_copies(".claude/skills/coordinate/SKILL.md", text), [])
 
     def test_keywords_far_apart_or_without_make_land_pass(self) -> None:
-        far = "`make land PR=N` merges.\n\n\n\n\nA ticket and `land-wait` elsewhere.\n"
+        far = "`make land PR=N` merges.\n\n\n\n\nAuto-merge and `land-wait` elsewhere.\n"
         self.assertEqual(DOCS.land_copies("wiki/page.md", far), [])
-        self.assertEqual(DOCS.land_copies("wiki/page.md", "Each ticket has a land-status row.\n"), [])
+        self.assertEqual(DOCS.land_copies("wiki/page.md", "Auto-merge waits; land-wait reads it.\n"), [])
 
 
 class LandDocFilesTest(unittest.TestCase):
