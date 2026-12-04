@@ -26,6 +26,7 @@ class Nodes:
     def __init__(self, frozen=None, full=False):
         self.frozen = dict(frozen or {})
         self.full = full
+        self.masts = {}
 
     def take_frozen(self, kind, device):
         return self.frozen.get((kind, device))
@@ -33,7 +34,7 @@ class Nodes:
     def mast_pins(self, name, kind, heads):
         return (3,) * heads
 
-    def place_mast(self, level, area, pins, prefer=()):
+    def place_mast(self, level, area, pins, prefer=(), mast=""):
         if self.full:
             raise NoBoardRoom(f"no board room in {area}")
         return 7, [HeadPlace(k, 7 * 100 + 32 + k, tuple((3, 1 + 3 * k + i) for i in range(n)))

@@ -106,6 +106,17 @@
    }
   },
   "107 Loop 2": {
+   "_planned_occupied": {
+    "DECADDR": "1400",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS 107 Loop 2",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "1400",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "name": "Track 107 Loop 2",
    "occupied": {
@@ -192,6 +203,17 @@
    }
   },
   "119B-121B": {
+   "_planned_occupied": {
+    "DECADDR": "5200",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS 119-121",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "5200",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "name": "Track 119-121",
    "occupied": {
@@ -208,6 +230,17 @@
    }
   },
   "121A-125B": {
+   "_planned_occupied": {
+    "DECADDR": "5201",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS 121-125",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "5201",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "name": "Track 121-125",
    "occupied": {
@@ -492,6 +525,17 @@
    }
   },
   "211A-217B": {
+   "_planned_occupied": {
+    "DECADDR": "2404",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS 211-217 1",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "2404",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "name": "Track 211-217 1",
    "occupied": {
@@ -626,6 +670,17 @@
    }
   },
   "217B-219": {
+   "_planned_occupied": {
+    "DECADDR": "2405",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS 217-219",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "2405",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "name": "Track 217-219",
    "occupied": {
@@ -750,6 +805,17 @@
    }
   },
   "225-229": {
+   "_planned_occupied": {
+    "DECADDR": "4104",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 225b",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "4104",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "name": "Track 225-229",
    "occupied": {
@@ -1505,6 +1571,17 @@
    }
   },
   "OS 121A": {
+   "_planned_occupied": {
+    "DECADDR": "4206",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 121",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "4206",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "name": "OS Switch 121",
    "occupied": {
@@ -1521,6 +1598,17 @@
    }
   },
   "OS 121B": {
+   "_planned_occupied": {
+    "DECADDR": "4206",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 121",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "4206",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "name": "OS Switch 121",
    "occupied": {
@@ -2064,6 +2152,17 @@
    }
   },
   "OS 241": {
+   "_planned_occupied": {
+    "DECADDR": "2104",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 241",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "2104",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "name": "OS Switch 241",
    "occupied": {
@@ -2136,6 +2235,17 @@
    }
   },
   "OS Switch 119b": {
+   "_planned_occupied": {
+    "DECADDR": "4207",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 119b",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "4207",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "occupied": {
     "DECADDR": ":HART:C3:B:OS119b",
@@ -2252,6 +2362,17 @@
    }
   },
   "OS Switch 211b": {
+   "_planned_occupied": {
+    "DECADDR": "2406",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 211b",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "2406",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "occupied": {
     "DECADDR": ":HART:C3:B:OS211b",
@@ -2293,6 +2414,17 @@
    }
   },
   "OS Switch 217b": {
+   "_planned_occupied": {
+    "DECADDR": "2407",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 217b",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "2407",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "occupied": {
     "DECADDR": ":HART:C3:B:OS217b",
@@ -2334,6 +2466,17 @@
    }
   },
   "OS Switch 221b": {
+   "_planned_occupied": {
+    "DECADDR": "2307",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 221b",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "2307",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "occupied": {
     "DECADDR": ":HART:C3:B:OS221b",
@@ -2379,6 +2522,17 @@
    }
   },
   "OS Switch 225b": {
+   "_planned_occupied": {
+    "DECADDR": "4104",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 225b",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "4104",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "occupied": {
     "DECADDR": ":HART:C3:B:OS225b",
@@ -2394,6 +2548,17 @@
    }
   },
   "OS Switch 225c": {
+   "_planned_occupied": {
+    "DECADDR": "4105",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 225c",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "4105",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "occupied": {
     "DECADDR": ":HART:C3:B:OS225c",
@@ -2409,6 +2574,17 @@
    }
   },
   "OS Switch 225d": {
+   "_planned_occupied": {
+    "DECADDR": "4106",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 225d",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "4106",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
    "discipline": "CTC",
    "occupied": {
     "DECADDR": ":HART:C3:B:OS225d",

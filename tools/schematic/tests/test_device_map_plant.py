@@ -23,8 +23,7 @@ class Nodes:
 
     def __init__(self, frozen=None, pinned=None):
         self.frozen = dict(frozen or {})
-        self.pinned = dict(pinned or {})
-        self.pins = self.pinned         # device_map_nodes.Nodes.pins: {block: pin}
+        self.pins = dict(pinned or {})         # device_map_nodes.Nodes.pins: {block: pin}
         self.taken = []
 
     def take_frozen(self, kind, device):
@@ -42,7 +41,10 @@ class Nodes:
         return (prefer, 2, prefer * 100 + 2)
 
     def take_pinned(self, block):
-        return self.pinned.pop(block, None)
+        return self.pins.pop(block, None)
+
+    def pinned(self, block, level, pin_level):
+        return self.take_pinned(block)
 
 
 def state(**over) -> rec.MapBuild:
@@ -364,14 +366,15 @@ class Tracks(unittest.TestCase):
         self.assertEqual([r["detector"] for r in occ], ["planned", "not_wired"])
         self.assertEqual({r["role"] for r in st.rows}, {"loop_half"})
 
-    def test_a_track_off_the_main_line_has_no_detector_and_a_pin_there_stops(self):
+    def test_a_track_off_the_main_line_has_no_detector_but_a_planned_pin_wins(self):
         t = track("Track 201 Spur", [("sw", "201"), ("bumper", None)], main=False)
         st = self.lined(t)
         plant.track_rows(st)
         self.assertEqual((st.rows[0]["role"], st.rows[1]["detector"]), ("spur", "none"))
         pinned = self.lined(t, nodes=Nodes(pinned={"Track 201 Spur": (9, 3, 903)}))
-        with self.assertRaisesRegex(MapError, "wiring.csv pins a detector for Track 201 Spur, which the rule gives none"):
-            plant.track_rows(pinned)
+        plant.track_rows(pinned)
+        self.assertEqual((pinned.rows[1]["detector"], pinned.rows[1]["system_name"]), ("planned", "M2S903"))
+        self.assertNotIn("off the main line", pinned.rows[0]["notes"])
 
     def test_a_track_to_a_switch_of_neither_level_stops(self):
         st = self.lined(track("Track 201-57", [("sw", "201"), ("sw", "57")]))

@@ -26,7 +26,7 @@ from block_override_rows import resolve_track  # noqa: E402
 from hartlib.hand_lists import key_problem  # noqa: E402
 from map_error import MapError  # noqa: E402
 from plan_tracks import Track  # noqa: E402
-from hartlib import devices, layer_files, railroad, wiring  # noqa: E402
+from hartlib import devices, hand_lists, layer_files, railroad, wiring  # noqa: E402
 
 SOURCES = railroad.Sources.under()
 CPS = SOURCES.interlockings
@@ -58,6 +58,13 @@ def wiring_rows(path: Path | None = None, levels: Iterable[int | str] | None = N
     try:
         return wiring.read(path or WIRING, levels=levels, files=files)
     except railroad.FactsError as exc:
+        raise MapError(str(exc)) from exc
+
+
+def read_mast_nodes(path: Path = hand_lists.MAST_NODES) -> dict[str, hand_lists.MastNode]:
+    try:
+        return hand_lists.read_mast_nodes(path)
+    except (railroad.FactsError, hand_lists.HandListError) as exc:
         raise MapError(str(exc)) from exc
 
 

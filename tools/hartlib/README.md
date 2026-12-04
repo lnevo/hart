@@ -153,7 +153,8 @@ path, names)`: `main_lines.csv`, each stop's block IDs named from the name store
 `read_panel_items(path)`: `panel_items.json` parsed (`panel_items.load` checks the items, an `ItemsError`).
 `read_panel_lamps(path)`: `panel_lamps.csv`, one `PanelLamp` per status lamp keyed by system name, each value checked
 (`panel_items.status_rows` writes their device master rows). Their paths are `RETIRED_MASTS`, `SHEETS_FILE`,
-`PANEL_ITEMS` and `PANEL_LAMPS`.
+`PANEL_ITEMS` and `PANEL_LAMPS`. `read_mast_nodes(path)`: `mast_nodes.csv` (`MAST_NODES`), `{mast ID: MastNode(level,
+node, twelve)}`, the node `build_device_map.py` places each main and upper mast on.
 
 ### `hartlib.hand_tables`
 

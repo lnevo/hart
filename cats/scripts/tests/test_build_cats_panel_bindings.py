@@ -360,10 +360,10 @@ class MainAndUpper(unittest.TestCase):
         self.assertTrue(all(occ[b].user_name == B.bdm.occupancy_user(b) for b in dm.blocks))
         self.assertTrue(all(occ[b].jmri_name == B.bdm.block_sensor(b) for b in dm.blocks))
         planned = {r.user_name: r.system_name for r in occ.values() if r.system_name}
-        self.assertEqual(len(planned), 36)        # 227-241 2 on Block 41-4
+        self.assertEqual(len(planned), 50)        # 227-241 2 on Block 41-4; 14 planned for LCOS slots
         self.assertTrue(all(v.startswith("M2S") for v in planned.values()))
-        # Loop 2 and 225's corners b to d wait for wiring: a virtual sensor and no planned detector
-        self.assertFalse({"BS 107 Loop 2", "BS Switch 225b", "BS Switch 225c", "BS Switch 225d"} & set(planned))
+        # Loop 2 and 225's corners b to d are planned detectors (lcos-standard-build)
+        self.assertLessEqual({"BS 107 Loop 2", "BS Switch 225b", "BS Switch 225c", "BS Switch 225d"}, set(planned))
         self.assertEqual(dm.blocks["Track 107-109"].trial, {"Track 107A-109B"})
 
     def test_a_block_missing_from_the_desk_is_checked_on_the_drawing(self):
@@ -403,7 +403,7 @@ class MainAndUpper(unittest.TestCase):
             B.check_apart({"West": {"name": "Track West"}}, {"1-2": {"name": "Track West"}})
 
     def test_the_loop_halves_and_225s_corners_on_the_desk(self):
-        """The committed bindings: the 107 Loop is two dark desk blocks, Loop 2 on its virtual detector; double crossover
+        """The committed bindings: the 107 Loop is two dark desk blocks, each on a planned detector; double crossover
         225 is a desk block per corner on its corner's detector, as in the Layout Editor, and the
         middle of its X, OS Switch 225, has no detector."""
         got = json.loads(B.BINDINGS.read_text(encoding="utf-8"))
@@ -411,13 +411,12 @@ class MainAndUpper(unittest.TestCase):
         self.assertEqual({k: (v["occupied"]["JMRIPREFIX"] + v["occupied"]["DECADDR"], v["occupied"]["USER_NAME"],
                               v.get("_planned_occupied", {}).get("JMRIPREFIX")) for k, v in loop.items()},
                          {"Track 107 Loop 1": ("IS:HART:C3:B:107_Loop_1", "BS 107 Loop 1", "M2S"),
-                          "Track 107 Loop 2": ("IS:HART:C3:B:107_Loop_2", "BS 107 Loop 2", None)})
+                          "Track 107 Loop 2": ("IS:HART:C3:B:107_Loop_2", "BS 107 Loop 2", "M2S")})
         x225 = {e.get("name", k): e for k, e in got["blocks"].items() if e.get("name", k).startswith("OS Switch 225")}
         self.assertEqual({k: e.get("occupied", {}).get("USER_NAME") for k, e in x225.items()},
                          {"OS Switch 225": None, **{f"OS Switch 225{c}": f"BS Switch 225{c}" for c in "abcd"}})
         self.assertEqual({k: "_planned_occupied" in e for k, e in x225.items()},
-                         {"OS Switch 225": False, "OS Switch 225a": True,
-                          **{f"OS Switch 225{c}": False for c in "bcd"}})
+                         {"OS Switch 225": False, **{f"OS Switch 225{c}": True for c in "abcd"}})
         self.assertFalse([k for k in got["_main_upper_not_on_desk"] if k.startswith("OS Switch 225")])
 
     def test_main_and_upper_are_ctc(self):
