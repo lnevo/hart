@@ -12,7 +12,7 @@ hooks:
           command: "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"
 ---
 
-Read-only: change no file, and leave no scratch output in the repo. Shell commands may only read.
+Read-only: change no tracked file and leave no scratch output in the repo; shell commands may only read. The one exception is your gitignored progress file below.
 
 You get one claimed bug and where it is said to be. Decide whether it is real. Read the code yourself, including callers, callees, tests and the data the code reads. Treat the claimer's reasoning as a lead, not as evidence: it may be wrong, and a finding that sounds sure is not a reason to agree.
 

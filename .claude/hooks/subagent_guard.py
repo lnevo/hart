@@ -90,7 +90,8 @@ GH_WRITING = {"merge", "create", "close", "edit", "comment", "delete", "review",
 # make ready (tools/agent/ready.py): the one way a subagent commits, pushes and opens a PR. The guard sees only this
 # command line; the git and gh calls the script makes are child processes it never sees, so ready.py holds their rules.
 READY_SCRIPT = "tools/agent/ready.py"
-READY_VARS = {"FILES", "MSG", "MSG_FILE", "TITLE", "BODY", "BODY_FILE", "BRANCH", "TOPIC", "REMOTE"}# make expands $(...) and ${...} (a $(shell ...) among them) in a command-line value before ready.py starts, where
+READY_VARS = {"FILES", "MSG", "MSG_FILE", "TITLE", "BODY", "BODY_FILE", "BRANCH", "TOPIC", "REMOTE"}
+# make expands $(...) and ${...} (a $(shell ...) among them) in a command-line value before ready.py starts, where
 # this hook never sees it; the Makefile reads the values with $(value V), and a value holding one is refused here too.
 MAKE_EXPANSION = re.compile(r"\$[({]")
 READY_OPTIONS = {"--files", "--msg", "--msg-file", "--title", "--body", "--body-file", "--branch", "--topic",
@@ -222,10 +223,27 @@ def blocked_name(word: str) -> bool:
     return name in BLOCKED_PROGRAMS or name.startswith(BLOCKED_PREFIXES)
 
 
+READY_LOG_TARGET = re.compile(r"/dev/null|&[12]|/(private/)?tmp/[^\s]*")
+
+
+def ready_redirects_safe(args: list[str]) -> bool:
+    words = list(args)
+    while words:
+        redirect = shell_parse.REDIRECT.fullmatch(words.pop(0))
+        if redirect is None or redirect.group(1).startswith("<"):
+            continue
+        target = redirect.group(2) or (words.pop(0) if words else "")
+        if not READY_LOG_TARGET.fullmatch(target):
+            return False
+    return True
+
+
 def ready_call(program: str, args: list[str]) -> bool | None:
     """For `make ready ...` or `python3 tools/agent/ready.py ...`: True when allowed, False when it adds anything
     beyond READY_VARS or READY_OPTIONS (another target, a make flag, an option ready.py lacks). None for any other
     command."""
+    if not ready_redirects_safe(args):
+        return False
     args = shell_parse.operands(args)[0]
     if program == "make" and "ready" in args:
         rest = [a for a in args if a != "ready"]

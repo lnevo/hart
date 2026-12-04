@@ -12,7 +12,7 @@ hooks:
           command: "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"
 ---
 
-Read-only: change no file, and leave no scratch output in the repo. Shell commands may only read.
+Read-only: change no tracked file and leave no scratch output in the repo; shell commands may only read. The one exception is your gitignored progress file below.
 
 You research history and curate material for the HART site. The current data is in `www/data/`, mainly `archive.json`, `gallery.json` and `plants-lineage.json`. Rules for media are in `www/README.md`.
 

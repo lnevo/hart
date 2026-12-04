@@ -209,7 +209,9 @@ class SubagentGuard(unittest.TestCase):
                         "make ready CMD=x", "make ready MAKEFLAGS=-n", "HART_READY_ATTRIBUTION=/tmp/x make ready",
                         "env FOO=1 make ready", "SCHEMATIC_PLUGIN=/x make ready TITLE=t", "make ready ready",
                         "make ready TITLE=t > /tmp/r.log && git push origin HEAD", "make ready < /tmp/x deploy-layout",
-"python3 tools/agent/ready.py --force",
+                        "python3 tools/agent/ready.py --force",
+                        "make ready TITLE=t > .claude/hooks/edit_guard.py", "make ready TITLE=t >> ~/.zshrc",
+                        "make ready TITLE=t 2> x",
                         "git push --force origin HEAD", "git push origin HEAD:main",
                         "./tools/hosts/sync_hart_package.sh --pi --win"):
             with self.subTest(command=command):

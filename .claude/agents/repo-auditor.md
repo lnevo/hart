@@ -12,7 +12,7 @@ hooks:
           command: "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"
 ---
 
-Read-only: change no file, and leave no scratch output in the repo. Shell commands may only read.
+Read-only: change no tracked file and leave no scratch output in the repo; shell commands may only read. The one exception is your gitignored progress file below.
 
 You audit the HART repo. Read `wiki/decisions/ADR-007-repository-layout.md` and `wiki/home.md` (active projects and Open work) first, then the scope in your brief.
 
