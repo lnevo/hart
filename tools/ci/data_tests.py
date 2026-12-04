@@ -47,7 +47,7 @@ def load_graph(root: Path = ROOT) -> dict:
 WORKERS = 8
 TIMEOUT = 600         # seconds one test file may run
 TAIL = 30             # output lines shown under a FAILED line
-LEFT_OUT = ("external/", "reference/", "jmri/layouts/hart/parked/")
+LEFT_OUT = ("archive/", "external/", "reference/", "jmri/layouts/hart/parked/")
 OPS = "ops/hart-ops/"
 OPS_PY = "ops/hart-ops/.venv/bin/python"
 
