@@ -50,6 +50,16 @@ Every switch call the code marks "proposed" on a main or upper sheet, for the ow
 | Letter | Mast and head | Switch | Proposed call | Sheet | Recommended |
 |--------|---------------|--------|---------------|-------|-------------|
 
+## Proposed for the owner's end review
+
+The advisor's overflow rule, built in `lcos_remote_slots.py` with every result marked `proposed`; nothing is applied to placement data. A node's remote blocks are S (Stop), A-own (Approach on the head's own route), A-next (the next mast's first block) and O (optional), every head of a mast counted on the mast's node. Up to 8 required: ruling 16. Past 8: the fewest whole-mast moves within the zone (staging and main and upper apart, approved masts stay, lowest fullest node; pins not checked) are proposed; until one is made the node drops O, then A-next (an approved head's kept first), and each head that loses one shows yellow at most. S plus A-own past 8, or an approved head losing A-next, is an error. Results: C11 move 68 to C1 (else error, 40LA), C13 move 8LA to C3 (else cap 8LA, 8LB), C2 no move (cap 24RA B, 24RB), C23 move 120RA to C33 (else cap 222R T, 204RA), C52 move 132RB to C42 (else error), C14 move 204RB to C23.
+
+1. A head whose next-signal Approach block does not fit: (a) cap at Approach (built as default); (b) keep green, print the cost; (c) no drops, error until a mast moves.
+2. C2, which block gives way: (a) BS Switch 35a (built as default); (b) BS Switch 1; (c) BS Switch 35b; (d) a three-mast swap with C12.
+3. C13: (a) keep 8LA at the Barn and cap 8LA T, 8LA B, 8LB (built as default); (b) 8LA on a new 5V board on C3; (c) drop BS Switch 33 instead (changes reviewed 8RB T).
+4. Masts 67 and 68: (a) both to C1 on a new OU5, C11 loses OU4 (built as default); (b) only 68 to C1 (the code's fewest-moves proposal); (c) leave them, change reviewed 40LA.
+5. Main and upper: (a) the device map takes remote-slot fit as a placement constraint (built as default); (b) rule one mast at a time from the sheets.
+
 ## Steps
 
 Process agreed with the owner, 2026-12-03 18:50:
@@ -67,7 +77,7 @@ Small PRs in that order: code and tests, sheets, then the swap branch. One heavy
 
 ## Open
 
-- Remote slot overflow with every staging head: C2 (BS Switch 35a), C11 (BS Switch 23a, BS Switch 33), C13 (BS Switch 17); the advisor proposes a rule, built as proposed, owner reviews at the end (owner, 2026-12-03).
+- Remote slot overflow: the advisor's rule is built as proposed; the owner rules on it at the end (owner, 2026-12-03; see Proposed for the owner's end review).
 
 Carried over from LCOS mast sheets:
 
