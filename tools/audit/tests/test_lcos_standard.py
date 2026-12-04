@@ -333,8 +333,22 @@ class OverflowRuleTest(unittest.TestCase):
                  _head("Mast Z", "S", "C2", [(f"z{i}", "S") for i in range(12)])]
         det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
         moves = SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X S", "Mast Z S"}), zone)
-        self.assertEqual([(m.mast, m.dst) for m in moves["C1"]], [("Mast Y", "C3")])
+        self.assertEqual([(m.masts, m.dst) for m in moves["C1"]], [(("Mast Y",), "C3")])
         self.assertEqual(moves["C2"], ())
+
+    def test_masts_that_share_a_board_move_together(self):
+        west = SLOTS.Zone("staging", "West")
+        zone = {"C1": (west, True), "C2": (west, True)}
+        heads = [_head("Mast X", "S", "C1", [(f"x{i}", "S") for i in range(7)]),
+                 _head("Mast Y", "S", "C1", [("y1", "S"), ("y2", "S")]),
+                 _head("Mast Z", "S", "C1", [("z1", "S")])]
+        det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
+        boards = {"Mast X": {"C1-OU2"}, "Mast Y": {"C1-OU4"}, "Mast Z": {"C1-OU4"}}
+        approved = frozenset({"Mast X S"})
+        (m,) = SLOTS.propose_moves(heads, det, {}, approved, zone, boards)["C1"]
+        self.assertEqual((m.masts, m.boards, m.dst), (("Mast Y", "Mast Z"), ("C1-OU4",), "C2"))
+        self.assertIn("Mast Y and Mast Z (C1-OU4) from C1 to C2", m.text)
+        self.assertEqual(SLOTS.propose_moves(heads, det, {}, approved, zone)["C1"][0].masts, ("Mast Y",))
 
     def test_moves_whole_masts_within_the_zone_fewest_first(self):
         west, north = SLOTS.Zone("staging", "West"), SLOTS.Zone("staging", "North")
@@ -344,7 +358,7 @@ class OverflowRuleTest(unittest.TestCase):
                  _head("Mast Y", "S", "C1", [("y1", "S"), ("y2", "S"), ("y3", "A-next")])]
         det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
         (m,) = SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X T"}), zone)["C1"]
-        self.assertEqual((m.mast, m.src, m.dst, m.status), ("Mast Y", "C1", "C2", "proposed"))
+        self.assertEqual((m.masts, m.src, m.dst, m.status), (("Mast Y",), "C1", "C2", "proposed"))
         self.assertEqual(m.after, (SLOTS.NodeCount("C1", 6, 0), SLOTS.NodeCount("C2", 3, 0)))
         self.assertIn("pins not checked", m.text)
         self.assertEqual(SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X B", "Mast Y S"}), zone),
@@ -363,18 +377,22 @@ class AdvisorNodeCasesTest(unittest.TestCase):
 
     def case(self, node: str):
         ns = self.nodes[node]
-        return (ns.blocks.required, [(m.mast, m.dst) for m in ns.moves], [w.name for w in ns.blocks.dropped],
+        return (ns.blocks.required, [(m.masts, m.dst) for m in ns.moves], [w.name for w in ns.blocks.dropped],
                 sorted(c.head for c in ns.caps), [w.name for w in ns.blocks.overflow])
 
-    def test_c11_one_move_and_an_error_for_40la(self):
-        self.assertEqual(self.case("C11"), (10, [("Mast 68", "C1")], ["BS Switch 37"], ["Mast 68 S"],
-                                            ["BS Switch 33"]))
-        after = self.nodes["C11"].moves[0].after
-        self.assertEqual(after, (SLOTS.NodeCount("C11", 8, 2), SLOTS.NodeCount("C1", 4, 0)))
-        self.assertIn("Mast 68 from C11 to C1", self.nodes["C11"].errors[0])
+    def test_c11_holds_seven_with_67_and_68_on_c1(self):
+        self.assertEqual(self.case("C11"), (7, [], [], [], []))
+        self.assertEqual(self.nodes["C11"].errors, [])
+        self.assertEqual(self.case("C1"), (4, [], [], [], []))
+        heads = {h.id: h for h in self.std.heads}
+        self.assertEqual((heads["Mast 67 S"].node, heads["Mast 68 S"].node), ("C1", "C1"))
+        reviewed = SLOTS.node_slots([heads[h] for h in self.approved], self.std.inputs.detectors,
+                                    self.std.inputs.turnout_wiring)["C11"]
+        for got, want in ((self.nodes["C11"].blocks, reviewed.blocks), (self.nodes["C11"].turnouts, reviewed.turnouts)):
+            self.assertEqual([(s.slot, s.want.name) for s in got.slots], [(s.slot, s.want.name) for s in want.slots])
 
     def test_c13_moves_8la_or_caps_it(self):
-        self.assertEqual(self.case("C13"), (9, [("Mast 8LA", "C3")], ["BS Switch 5"],
+        self.assertEqual(self.case("C13"), (9, [(("Mast 8LA",), "C3")], ["BS Switch 5"],
                                             ["Mast 8LA B", "Mast 8LA T", "Mast 8LB S"], []))
 
     def test_c2_no_move_drops_35a(self):
@@ -382,18 +400,18 @@ class AdvisorNodeCasesTest(unittest.TestCase):
 
     def test_c23_moves_120ra_or_drops_three(self):
         dropped = ["BS Switch 217a", "BS Switch 223", "BS Switch 127"]
-        self.assertEqual(self.case("C23"), (11, [("Mast 120RA", "C33")], dropped,
+        self.assertEqual(self.case("C23"), (11, [(("Mast 120RA",), "C33")], dropped,
                                             ["Mast 204RA B", "Mast 204RA T", "Mast 222R T"], []))
 
     def test_c52_moves_132rb_and_is_an_error(self):
         req, moves, _, _, overflow = self.case("C52")
         self.assertEqual((req, overflow), (10, ["BS 119-123"]))
-        self.assertEqual(moves, [("Mast 132RB", "C42")])
+        self.assertEqual(moves, [(("Mast 132RB",), "C42")])
 
     def test_c14_counts_its_node_less_heads(self):
         heads = {h.id: h for h in self.std.heads}
         self.assertEqual(heads["Mast 202R T"].node, "C14")
-        self.assertEqual(self.case("C14")[:2], (9, [("Mast 204RB", "C23")]))
+        self.assertEqual(self.case("C14")[:2], (9, [(("Mast 202R", "Mast 204RB"), "C23")]))
 
     def test_c12_and_c22_fit(self):
         for n in ("C12", "C22"):
@@ -406,7 +424,7 @@ class AdvisorNodeCasesTest(unittest.TestCase):
     def test_no_approved_head_capped_or_moved(self):
         for ns in self.nodes.values():
             self.assertEqual({c.head for c in ns.caps} & self.approved, set())
-            moved = {m.mast for m in ns.moves}
+            moved = {x for m in ns.moves for x in m.masts}
             self.assertEqual({h for h in self.approved if h.rsplit(" ", 1)[0] in moved}, set())
 
     def test_every_dropped_block_is_a_next_and_caps_every_head_that_needs_it(self):
@@ -423,8 +441,9 @@ class AdvisorNodeCasesTest(unittest.TestCase):
 
     def test_cli_fails_only_on_errors(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(SLOTS.main(["--level", "1"]), 1)
-        self.assertTrue(self.nodes["C11"].errors)
+            self.assertEqual(SLOTS.main(["--level", "1"]), 0)
+        self.assertTrue(SLOTS.failed(self.nodes))
+        self.assertTrue(self.nodes["C52"].errors)
         self.assertEqual(self.nodes["C13"].errors, [])
 
 
