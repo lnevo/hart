@@ -227,17 +227,6 @@ links = [
 ]
 
 [[node]]
-id = "tools/ops/orient_caps.py"
-label = "orient_caps.py"
-kind = "generator"
-status = "live"
-path = "tools/ops/orient_caps.py"
-desc = "orient.py's caps line: the capped totals within 5% of their cap, from the near_caps() of check_agent_docs.py and check_process_budget.py."
-links = [
-  { to = "tools/ops/orient.py", label = "caps line" },
-]
-
-[[node]]
 id = "tools/ops/screenshot.py"
 label = "screenshot.py"
 kind = "generator"
@@ -312,7 +301,7 @@ label = "skill_usage.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/skill_usage.py"
-desc = "make skill-usage: read-only count of each repo skill's loads (Skill calls and typed commands) in the session transcripts, top-level and folder skills, for deciding a merge or retirement (process budget)."
+desc = "make skill-usage: read-only count of each repo skill's loads (Skill calls and typed commands) in the session transcripts, top-level and folder skills, for deciding a merge or retirement."
 links = [
   { to = "tools/agent/friction.py", label = "its transcript reader" },
 ]

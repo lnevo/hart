@@ -296,9 +296,26 @@ def committed(root: Path | str, ref: str, rel: str) -> str:
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else ""
 
 
+BASE_REFS = (("merge-base", "HEAD", "origin/main"), ("rev-parse", "--verify", "-q", "HEAD~"))
+
+
+def find_base(root: Path) -> str | None:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from portal_inputs import ChangedFilesError, GitCouldNotRun, git_lines
+    for args in BASE_REFS:
+        try:
+            out = git_lines(root, *args)
+        except GitCouldNotRun:
+            raise
+        except ChangedFilesError:
+            continue
+        if out:
+            return str(out[0].split()[0])
+    return None
+
+
 def comment_rises(root: Path) -> list[str]:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from check_process_budget import BudgetError, find_base
     from portal_inputs import ChangedFilesError, GitCouldNotRun, git_paths
     try:
         base = find_base(root)
@@ -312,7 +329,7 @@ def comment_rises(root: Path) -> list[str]:
         for rel in changed:
             new = (root / rel).read_text(encoding="utf-8", errors="replace")
             rises += [f"{rel}: {p}" for p in comment_growth(committed(root, base, rel), new, root)]
-    except (BudgetError, ChangedFilesError, GitCouldNotRun, OSError, subprocess.SubprocessError) as err:
+    except (ChangedFilesError, GitCouldNotRun, OSError, subprocess.SubprocessError) as err:
         raise HabitsError(f"cannot compare comments with the base: {err}") from err
     return rises
 
