@@ -204,7 +204,7 @@ class Concurrency(unittest.TestCase):
             results = triage.run_all([finding("a"), finding("b")], verify, jobs=1, cap=cap)
         self.assertEqual(ran, [])
         self.assertEqual([r.verdict for r in results], [triage.NOT_VERIFIED] * 2)
-        self.assertEqual(results[0].reason, "waited 60 s at the session cap of 10 Claude processes")
+        self.assertEqual(results[0].reason, "waited 60 s at the capacity ceiling of 10 Claude processes")
         self.assertEqual(slept, [15] * 8)  # 4 polls each, then the deadline
 
     def test_a_start_waits_while_capacity_has_no_room(self) -> None:
