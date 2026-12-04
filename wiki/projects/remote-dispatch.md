@@ -6,7 +6,7 @@ Opened 2026-12-03. Stage 1 waits on the radio hardware; the rest can go ahead.
 
 A dispatcher who is not in the house runs a session: they hear the crews on the FRS channel, answer on it, and work the CATS desk or the JMRI panel over the home VPN. The VPN is built and live (home network project, 2026-12-03); this plan is what the railroad side still needs. It shares its hardware and voice link with the AI dispatcher ([plan F](../../archive/history/wiki/projects/future-directions.md#f-an-ai-dispatcher-on-the-frs-radios)), so the link is built once for both.
 
-## Owner rulings (2026-12-03)
+## Owner rulings
 
 | # | Ruling |
 |---|--------|
@@ -14,6 +14,9 @@ A dispatcher who is not in the house runs a session: they hear the crews on the 
 | 2 | The Mac holds the radio cable and runs the voice link (the Pi has no free USB port; the Windows box has unexplained power-loss shutdowns, and the Mac sits away from the layout's radios). |
 | 3 | The voice link is Mumble, self-hosted on the Mac, reached only through the VPN. |
 | 4 | The remote dispatcher uses the JMRI web panel, or a downloaded JMRI profile with CATS, with instructions for the VPN and JMRI. |
+| 5 | A remote dispatcher's JMRI has the same access as a local JMRI host: JMRI owns Signal Mast Logic, CATS holds and releases signals for its routes (owner, 2026-12-04). |
+| 6 | The CATS desks at the layout are off during a remote session (owner, 2026-12-04). |
+| 7 | The invite portal is this project's current work, not a later one (owner, 2026-12-04). |
 
 **Part 95 reading (2026-12-03, Cornell's copy; eCFR did not load):** §95.345 forbids operating a Personal Radio Services station by remote control unless the service's own subpart allows it, and the FRS subpart (§95.531 to §95.593) has no such exception as far as read. §95.347 says the same of automatic control, which bears on plan F's stage 2 and later. Check the official eCFR text before the first remote session.
 
@@ -38,13 +41,21 @@ remote dispatcher ── WireGuard ──► home VPN ──► Pi: JMRI web 120
 |---|-------|-----|----------|-----------|
 | 1 | Cable on the Mac: it lists the APRS-K1 as a sound device, a call from a second radio records cleanly, a played phrase keys the radio | owner + agent | 1 h, once the hardware is in | the three checks pass |
 | 2 | Mumble server and desk bridge on the Mac. **Built 2026-12-04** and checked end to end through the BlackHole loopback in place of the cable: radio to dispatcher heard in full after about 0.4 s, dispatcher to radio after about 0.2 s with the lead-in, nothing echoed back, mute held. Left: a test from the owner's phone on the VPN, then the real cable at stage 1 | agent | done but the phone test | the phone hears a radio call and its push-to-talk is heard on a second radio, under 1 s each way |
-| 3 | Guest port for Mumble: the home network project forwards port 64738 (TCP and UDP) on the Pi's VPN address to the Mac, so guests reach Mumble at the same address as the Pi's four ports and issued guest keys need no change (network agent, 2026-12-03); the Mac has a fixed address reservation for it | network agent | 1 h | the `test guest` key reaches Mumble and still nothing else |
-| 4 | Remote profile: a script builds the JMRI profile zip with CATS from the repo; a check that it holds no tables Store and the MQTT host is a placeholder the instructions fill in | agent | 1 day | the zip runs on a clean Windows and Mac account over the VPN |
+| 3 | Guest port for Mumble: the home network project forwards port 64738 (TCP and UDP) on the Pi's VPN address to the Mac, so guests reach Mumble at the same address as the Pi's four ports and issued guest keys need no change (network agent, 2026-12-03); the Mac has a fixed address reservation for it | network agent | **done 2026-12-04**: guest test reached Mumble (TCP open, UDP ping answered 1.5) and still nothing else | the `test guest` key reaches Mumble and still nothing else |
+| 4 | Remote profile: a script builds the JMRI profile zip from the repo, the same as the Mac's (ruling 5); what it keeps and strips is under [Remote profile](#remote-profile), and a check holds the list | agent | 1 day | the zip runs on a clean Windows and Mac account over the VPN |
 | 5 | Dispatcher instructions: WireGuard, Mumble (server, password, push-to-talk), the web panel, the profile; written for the invite portal's `dispatcher` job | agent | half a day | the owner reads them back |
+| 7 | Invite portal (ruling 7), to the home network project's invite contract; how it works is under [Invite portal](#invite-portal) | agent + network agent | 2 days | a test invite from the owner's phone ends with a working tunnel, Mumble and the web panel |
 | 6 | First remote session with a friend as dispatcher | owner | one session | a log of delay, clipped words and desk problems |
+
+## Invite portal
+
+An admin page on the website (basic auth) makes an invite signed by an Ed25519 key that never leaves the owner's browser. The guest's link makes their WireGuard key in the browser and sends only the public half. The home agent (network project) polls, checks the signature, installs the key and answers with the address, server key and Mumble password, which never touch the repo. The guest page then shows the QR code, the `.conf` and the dispatcher instructions.
+
+## Remote profile
+
+Kept: the MQTT connection with the address left for the invite, the LCC loopback, `tables.xml`, `signal_coordinator.py` and the other Mac Start Up scripts, both CATS desks, the ADR-034 overlay. Stripped: `nodeIdentity.xml` and the per-node folders (a copied identity would collide on the broker), `jmri_cmd_watcher`, `mimic_relay`, the web and throttle servers, roster and Operations Pro files.
 
 ## Open
 
-- **One desk dispatches at a time.** A remote CATS desk and the Pi or Windows desk would both command routes. Decide: the local desks are view-only during a remote session, or they stay off.
-- **The invite portal** (contract in the home network project) is the HART side's to build; it is a project of its own and stage 5 only supplies its `dispatcher` text.
+- **A dropped VPN link:** the remote JMRI's MQTT last will is a retained `OFFLINE` on `track/state`, which the bridge's crash check reads; decide whether a remote profile keeps it.
 - **Sidetone:** whether the cable feeds the Mac's own transmit back into its input; if so, the desk client must not send while it plays.
