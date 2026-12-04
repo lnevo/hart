@@ -17,8 +17,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+try:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    HAVE_CRYPTO = True
+except ImportError:
+    HAVE_CRYPTO = False
 
 ROOT = Path(__file__).resolve().parents[3]
 REMOTE = ROOT / "www/remote"
@@ -68,6 +72,8 @@ class Portal(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        if not HAVE_CRYPTO:
+            raise unittest.SkipTest("needs the cryptography package")
         cls.tmp = tempfile.mkdtemp(prefix="remote-portal-")
         data = Path(cls.tmp)
         os.chmod(data, 0o777)
