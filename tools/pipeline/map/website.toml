@@ -1222,3 +1222,23 @@ label = "view()"
 from = "ops/hart-ops/publications/build_crew_json.py"
 to = "ops/hart-ops/publications/crew_master.py"
 label = "crew_master.build (import)"
+
+[[node]]
+id = "www/remote/api.php"
+label = "remote invite API"
+kind = "generator"
+status = "live"
+path = "www/remote/api.php"
+desc = "The remote dispatcher invite portal's API on the web server: the owner's signed invites (admin, behind basic auth), the guest's public key and claim, and the home network agent's polls and results (bearer token), in SQLite outside the docroot; tested in tools/audit/tests/test_remote_portal.py."
+links = [
+  { to = "www/remote/index.html", label = "guest page calls" },
+  { to = "host:web-server", label = "runs on" },
+]
+
+[[node]]
+id = "www/remote/index.html"
+label = "remote invite page"
+kind = "output"
+status = "live"
+path = "www/remote/index.html"
+desc = "The page an invited dispatcher opens: makes the WireGuard key in the browser, sends only the public half, then shows the QR code, the .conf and the dispatcher instructions filled with the agent's answer (guest.js; admin page in www/remote/admin/)."

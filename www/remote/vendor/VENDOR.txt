@@ -1,0 +1,2 @@
+tweetnacl 1.0.3 (npm, sha512-6rt+RN7aOi1nGMyC4Xa5DdYiukl2UWCbcJft7YhxReBGQD7OAM8Pbxw6YMo4r2diNEA8FEmu32YOn9rhaiE5yw==), Unlicense: nacl-fast.min.js
+qrcode-generator 1.4.4 (npm, sha512-HM7yY8O2ilqhmULxGMpcHSF1EhJJ9yBj8gvDEuZ6M+KGJ0YY2hKpnXvRD+hZPLrDVck3ExIGhmPtSdcjC+guuw==), MIT (licence in the file header): qrcode.js
