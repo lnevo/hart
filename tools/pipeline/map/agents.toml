@@ -10,7 +10,8 @@ label = "docs/INDEX.md"
 kind = "output"
 status = "live"
 path = "docs/INDEX.md"
-desc = "Generated index of every tracked document under docs/, newest change first."
+local = true
+desc = "Generated index of every document under docs/; not committed (ADR-036): make docs-index builds it, check.sh builds it in memory (--check)."
 links = [
   { to = "tools/check.sh", label = "docs-index --check", side = "check" },
 ]

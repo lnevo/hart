@@ -12,9 +12,9 @@ A PR does not merge `origin/main` in just because main moved: only when GitHub s
 
 ## Merge drivers
 
-`.gitattributes` lists the merge drivers: the union merge (`tools/audit/py_sizes.csv`, `docs/INDEX.md`) and the hand-tables driver (`tools/audit/hand_tables.csv`, set up by `make wt` and the session-start hook, `tools/ops/merge_drivers.py`). They run only in a local `git merge origin/main`, not in GitHub's merge button, update-branch or web conflict editor, so a PR that touches any of these files merges main locally and pushes. The pipeline map has no driver (ADR-037, 2026-11-29 amendment); a branch that still changes the old `pipeline_map.json` gets a modify/delete conflict: carry its edits into `tools/pipeline/map/`, then `git rm` it. A branch from before ADR-036 that still changes `docs/pipeline-map/index.html` or `www/library/pipeline-map.html` gets a modify/delete conflict on them when it merges main: `git rm` them.
+`.gitattributes` lists the merge drivers: the hand-tables driver (`tools/audit/hand_tables.csv`, set up by `make wt` and the session-start hook, `tools/ops/merge_drivers.py`). They run only in a local `git merge origin/main`, not in GitHub's merge button, update-branch or web conflict editor, so a PR that touches any of these files merges main locally and pushes. The pipeline map has no driver (ADR-037, 2026-11-29 amendment); a branch that still changes the old `pipeline_map.json` gets a modify/delete conflict: carry its edits into `tools/pipeline/map/`, then `git rm` it. A branch from before ADR-036 that still changes `docs/pipeline-map/index.html` or `www/library/pipeline-map.html` gets a modify/delete conflict on them when it merges main: `git rm` them.
 
-Generated files that several PRs regenerate (`docs/INDEX.md` and the like): each branch regenerates its own; on a conflict, take main's copy and run the generator again (`python3 tools/ops/build_docs_index.py` for the index), never merge one by hand.
+Generated files that several PRs regenerate: each branch regenerates its own; on a conflict, take main's copy and run the generator again, never merge one by hand.
 
 ## After a merge
 
@@ -22,16 +22,16 @@ Whoever merged watches main's push run of `check.yml` for the merge commit and r
 
 **Main red (owner, 2026-11-27):** while main's push run of `check` is red (failure, cancelled or timed out), the queue holder gives no "go". The PR that broke it fixes forward, or one PR reverts it. Nothing deploys: the deploy gate stops a red main itself (G0c, `ci_pass.py --main-red`).
 
-## Baseline sweep (owner, 2026-11-27)
+## Ratchets
 
-Lanes do not lower baselines (`mypy_baseline.json`, `habits_baseline.json`, `py_sizes.csv`, `hand_tables.csv`); a count that falls passes with a note. At the end of each wave the queue holder runs `make baselines` in one PR, which lowers the first two and `hand_tables.csv`. `py_sizes.csv` rows are caps with 10 percent headroom that are never lowered; the sweep only drops the rows of files gone or at or under their limit. A lane still adds or changes a row for a new or moved file.
+The mypy, habits and py-sizes ratchets measure against the base commit (`tools/audit/ratchet_base.py`: `CHECK_BASE`, else the merge base with `origin/main`), so there is no baseline file to lower or merge. `hand_tables.csv` is still lowered with `check_hand_tables.py --update`.
 
 ## No failed PRs
 
 A branch becomes a PR only after these pass on it, in order. A lane runs steps 1 to 5 with one `make ready FILES=... MSG=... TITLE=... BODY_FILE=...` (`tools/agent/ready.py`), which stops at the first failure and reports the PR, the head and the remote log.
 
 1. `git fetch`, merge `origin/main` when the rule above says so, then regenerate what the branch owns.
-2. The ratchets without `--update`: `check_mypy.py`, `check_habits.py`, `check_py_sizes.py` and `check_ruff.py`. The lane fixes any rise; baselines follow the sweep above.
+2. The ratchets: `check_mypy.py`, `check_habits.py`, `check_py_sizes.py` and `check_ruff.py`. The lane fixes any rise.
 3. `git add` new files, then `build_pipeline_map.py`, `manifest.py check` and `build_pipeline_map.py --check`.
 4. `make static`.
 5. Push without a PR, then the gate `make ready` prints in one line. When a changed path feeds a check step that reads a private file (`tools/ci/changed_kind.py --private`; today the AnyRail plan), or with `REMOTE=1`: run `make remote CMD="./tools/check.sh"` with the log saved, and open the PR only on ALL PASSED. Otherwise GitHub's check is the gate: the PR opens as a draft and leaves draft only once that check passes (owner, 2026-11-28).

@@ -236,6 +236,7 @@ unit-guards test_promo_diverging	0
 unit-guards test_promo_format	0
 unit-guards test_public_text	1
 unit-guards test_publish_draft	2
+unit-guards test_ratchet_base	1
 unit-guards test_ready	8
 unit-guards test_report_cards_page	0
 unit-guards test_schematic_required_default	1
@@ -257,7 +258,6 @@ unit-guards test_traced	2
 unit-guards test_tracked_policy	0
 unit-guards test_triage	4
 unit-guards test_turnout_startup	1
-unit-guards test_union_merge_lists	0
 unit-guards test_unit_declarations	3
 unit-guards test_watch_discard	0
 unit-guards test_wiring_crosswalk	1
