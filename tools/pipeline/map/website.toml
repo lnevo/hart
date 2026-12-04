@@ -1229,7 +1229,7 @@ label = "remote invite API"
 kind = "generator"
 status = "live"
 path = "www/remote/api.php"
-desc = "The remote dispatcher invite portal's API on the web server: the owner's signed invites (admin, every request signed by the owner's browser key), the guest's public key and claim, and the home network agent's polls and results (bearer token), in SQLite outside the docroot; tested in tools/audit/tests/test_remote_portal.py."
+desc = "The remote dispatcher invite portal's API on the web server: the owner's signed invites (admin page behind the status login, every admin request signed by the owner's browser key), the guest's public key and claim, and the home network agent's polls and results (bearer token), in SQLite outside the docroot; tested in tools/audit/tests/test_remote_portal.py."
 links = [
   { to = "www/remote/index.html", label = "guest page calls" },
   { to = "host:web-server", label = "runs on" },

@@ -18,6 +18,7 @@ A dispatcher who is not in the house runs a session: they hear the crews on the 
 | 6 | The CATS desks at the layout are off during a remote session (owner, 2026-12-04). |
 | 7 | The invite portal is this project's current work, not a later one (owner, 2026-12-04). |
 | 8 | The invite form offers one job for now, **Remote Dispatcher**; jobs live in `www/remote/jobs.json` so local operators can be added later, with their own instructions and possibly no VPN key (owner, 2026-12-04). |
+| 9 | `/remote/admin/` uses the same password as `/status/` (owner, 2026-12-04); the browser signing key stays as a second lock. |
 
 **Part 95 reading (2026-12-03, Cornell's copy; eCFR did not load):** §95.345 forbids operating a Personal Radio Services station by remote control unless the service's own subpart allows it, and the FRS subpart (§95.531 to §95.593) has no such exception as far as read. §95.347 says the same of automatic control, which bears on plan F's stage 2 and later. Check the official eCFR text before the first remote session.
 
@@ -50,7 +51,7 @@ remote dispatcher ── WireGuard ──► home VPN ──► Pi: JMRI web 120
 
 ## Invite portal
 
-An admin page on the website makes an invite signed by an Ed25519 key that never leaves the owner's browser. It has no password (owner, 2026-12-04): every admin request is signed by the same key, fresh to five minutes and used once, and the server checks it against the owner's public key. PHP runs only for `/remote/api/`; the rest of the site stays static. The guest's link makes their WireGuard key in the browser and sends only the public half. The home agent (network project) polls, checks the signature, installs the key and answers with the address, server key and Mumble password, which never touch the repo. The guest page then shows the QR code, the `.conf` and the dispatcher instructions.
+An admin page on the website makes an invite signed by an Ed25519 key that never leaves the owner's browser. The page asks for the same login as `/status/` (owner, 2026-12-04, replacing an earlier no-password ruling), and every admin request is signed by the same key, fresh to five minutes and used once, and the server checks it against the owner's public key. PHP runs only for `/remote/api/`; the rest of the site stays static. The guest's link makes their WireGuard key in the browser and sends only the public half. The home agent (network project) polls, checks the signature, installs the key and answers with the address, server key and Mumble password, which never touch the repo. The guest page then shows the QR code, the `.conf` and the dispatcher instructions.
 
 ## Remote profile
 
