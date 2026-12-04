@@ -498,7 +498,7 @@ kind = "owner"
 text = "An LCOS node address is an octal radio route under the Beagle Bay address doc and its digits do not set the area; a zone is an area on any level (ruling 19, amended)."
 scope = "jmri/layouts/hart/data/**"
 enforcer = [
-  "test:tools/hartlib/tests/test_railroad.py::Invariants::test_a_node_is_a_radio_route",
+  "test:tools/hartlib/tests/test_lcos_routes.py::Routes::test_a_node_is_a_radio_route",
   "test:tools/schematic/tests/test_wiring_freeze.py::TheNodes::test_a_zone_is_an_area_on_any_level",
 ]
 motive = "owner"

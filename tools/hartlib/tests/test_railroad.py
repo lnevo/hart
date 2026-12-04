@@ -570,33 +570,9 @@ class Invariants(Copy):
         self.edit("lcos_nodes", "1,North,12,", "1,North,62,")        # and one that staging uses, left out
         got = self.problems("lcos-nodes")
         self.assertIn("no main or upper node in lcos_nodes.csv for Attic (switches 101)", got)
-        self.append("lcos_nodes", "1,Attic,15,a staging node serves no main or upper switch")
-        self.assertIn("no main or upper node in lcos_nodes.csv for Attic (switches 101)", self.problems("lcos-nodes"))
         self.assertTrue(any("node 4 is level 2, but it is staging's (turnout Switch 1 (M2T408))" in p for p in got),
                         got)
         self.assertTrue(any(p.startswith("staging node 12 (") and "is not in lcos_nodes.csv" in p for p in got), got)
-
-    def test_a_node_is_a_radio_route(self) -> None:
-        self.edit("lcos_nodes", "2,North,32,", "2,North,36,")
-        self.edit("lcos_nodes", "2,West,43,", "2,West,12345,")
-        self.append("lcos_nodes", "3,West,152,orphan")
-        got = self.problems("lcos-nodes")
-        self.assertTrue(any("node 36 is not an LCOS route" in p for p in got), got)
-        self.assertTrue(any("node 12345 is not an LCOS route" in p for p in got), got)
-        self.assertTrue(any("node 152 hangs from node 52, which is not listed" in p for p in got), got)
-        self.assertEqual(R.lcos_parent(43), 3)
-        self.assertEqual(R.lcos_parent(3), 0)
-        self.assertEqual(R.lcos_parent(153), 53)
-
-    def test_a_child_away_from_its_parents_area_is_a_warning(self) -> None:
-        nodes = R.Railroad(self.src, upto="inputs").lcos_nodes
-        self.assertEqual(R.lcos_area_warnings(nodes), [])
-        self.edit("lcos_nodes", "3,North,22,", "3,West,22,")
-        nodes = R.Railroad(self.src, upto="inputs").lcos_nodes
-        got = R.lcos_area_warnings(nodes)
-        self.assertEqual(len(got), 1, got)
-        self.assertIn("node 22 is in West, its parent 02 in North", got[0])
-        self.assertEqual(self.problems("lcos-nodes"), [])
 
     def test_the_committed_nodes_hold(self) -> None:
         """lcos_nodes.csv lists every level's nodes: staging's as built, main and upper's to hand out."""

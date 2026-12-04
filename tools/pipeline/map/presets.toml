@@ -158,14 +158,8 @@ line = [
 also = [
   ".claude/agents/finding-verifier.md",
   ".claude/commands/done.md",
-  ".claude/skills/coordinate/SKILL.md",
-  ".claude/skills/deploy/SKILL.md",
-  ".cursor",
-  "tools/pipeline/map",
-  "wiki/AGENTS_GIT.md",
   "wiki/decisions",
   "wiki/home.md",
-  "wiki/not-pending.md",
   "wiki/pipelines",
   "wiki/projects",
 ]

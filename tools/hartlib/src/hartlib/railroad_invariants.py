@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import level_devices
+from .lcos_routes import lcos_route_problems, main_upper_areas
 from .railroad_facts import (LEVEL_NUMBERS, STAGING_LEVEL, DeviceRow, StagingDevice, UNIQUE_HARDWARE,
-                             check_virtual_names, device_list, lcos_route_problems, master_at, natural, switch_groups,
-                             switch_number)
+                             check_virtual_names, device_list, master_at, natural, switch_groups, switch_number)
 
 if TYPE_CHECKING:
     from .railroad import Railroad
@@ -207,7 +207,7 @@ def _lcos_nodes(rr: Railroad) -> list[str]:
     """Every area a main or upper switch is in has a main or upper LCOS node to put it on; every staging node (the node
     of a staging turnout's, sensor's, head's or mast head's packed address in its system_name, the device master) is a
     staging row of the node file and is the row's own node column; and no main or upper row is a staging node."""
-    pool = {n.area for n in rr.lcos_nodes if n.level != 1}
+    pool = main_upper_areas(rr.lcos_nodes)
     bad = [f"no main or upper node in {rr.sources.lcos_nodes.name} for {area} (switches "
            f"{', '.join(sorted((s for s, sw in rr.main_upper_switches.items() if sw.area == area), key=natural))})"
            for area in sorted({sw.area for sw in rr.main_upper_switches.values()} - pool)]

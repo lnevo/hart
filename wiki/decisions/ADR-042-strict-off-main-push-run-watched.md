@@ -1,6 +1,7 @@
 # ADR-042 — Main no longer requires branches to be up to date
 
 - **Status:** Accepted (owner, 2026-11-27); in force once the owner turns `strict` off on main's branch protection
+- **Amended 2026-12-04** (lane P-L2b of [process-reset](../projects/process-reset.md)): GitHub does the merges and `make land` watches main's push run ([`merging.md`](../../.claude/skills/coordinate/merging.md)); the land queue (`land_queue.py`) and its hook rule are gone. Several sessions may land at once.
 - **Date:** 2026-11-27
 - **Deciders:** lnevo
 - **Related:** [ADR-041](ADR-041-baselines-lowered-at-wave-end.md) (baselines lowered at wave end)

@@ -61,7 +61,7 @@ ENTRY_FILES = (
     "tools/hosts/sync_hart_package.sh",      # the layout deploy
     "tools/hosts/deploy",                    # its steps (gate, stage, ship_*)
     "www/scripts/deploy_hartrailroad.sh",    # the website deploy
-    "tools/agent/land.py", "tools/agent/land_queue.py",     # make land: it loads ci_pass.py and live_paths.py
+    "tools/agent/land.py",                   # make land: it loads live_paths.py
 )
 # Folders of generated files; a hand-kept file in one is in ALLOWED with its reason.
 OUTPUT_ROOTS = (

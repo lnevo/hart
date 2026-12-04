@@ -19,8 +19,8 @@ Answer "are you done", "what are you running" or "you have shells" from the stat
 
 On "hand off to hart-xx":
 
-1. Write the hand-off to `.claude/progress/<topic>-handoff.md` in the main checkout: what is done (PRs and their state), what is left with the agent or owner part of each, worktrees and files this session owns, running jobs and their logs, and owner rulings not yet in the repo.
-2. Put each owner ruling in its home first (a wiki page, skill, ADR or check, AGENTS.md "Working with the owner"); the hand-off only points to it.
+1. Write the hand-off to `.claude/progress/<topic>-handoff.md` in the main checkout: what is done (PRs and their state), what is left with the agent or owner part of each, worktrees and files this session owns, and running jobs and their logs.
+2. A standing ruling the owner gave goes in `wiki/rulings.toml` with its enforcer first; corrections are already in the work. The hand-off only points to them.
 3. `SendMessage` the target: one line with the topic and the hand-off file's path. Wait for its reply before you stand down.
 4. Move portal lanes to the new owner with `make note` and, as coordinator, move the `Coordinator:` line (coordinate skill).
 
@@ -34,7 +34,7 @@ Before saying "ready to /clear" (or `/exit`), each must hold:
 - Each subagent has finished and reported, or was handed off by name.
 - Work in a worktree is committed and pushed (`/done`), or its state is in the hand-off.
 - Claims released (`python3 tools/ops/orient.py unclaim <page>`), lanes on the portal show their state.
-- Owner rulings from this session are in the repo; memory keeps only what the repo has no place for.
+- Standing rulings from this session are rows in `wiki/rulings.toml`.
 
 Then answer in one line: "Ready to clear: nothing running, handed off to hart-xx" or what is left and why.
 
