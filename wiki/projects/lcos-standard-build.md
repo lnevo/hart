@@ -41,7 +41,7 @@ Rulings 1 to 14 are on the [archived page](../../archive/history/wiki/projects/l
 - **Sheet order of blocks:** Stop, then Approach; within each, local, remote, optional local, optional remote.
 - **Main and upper (owner, 2026-12-03):** ruling 15 applies there too, split heads included: the picking switch picks the head as in staging. The owner sorts main and upper switches (track pick, change of line, yard or spur) from the sheets, not in advance (see the review table).
 
-**Ruling 16: remote blocks by node (owner, 2026-12-03).** A node has 8 remote block slots (8 to 15), shared by every head on it: a remote block entered once serves all its heads, so the limit is per node, not per head. Each node takes the remote blocks closest to its signals that fit without a conflict (two blocks on one slot, or more than 8): required Stop first, then required Approach, then optional blocks, closest to the signal first, a block several heads share before one only one head needs. Slots are numbered in that order from 8, not 8 + the block's number on its own node (the old Legend rule, which collided). An optional block that does not fit is listed on the sheet as not entered. Remote turnouts follow the same rule: 8 slots per node, shared by its heads. Staging fits today: C13 8 (3 optional), C11 7, C12 6, C1 2.
+**Ruling 16: remote blocks by node (owner, 2026-12-03).** A node has 8 remote block slots (8 to 15), shared by every head on it: a remote block entered once serves all its heads, so the limit is per node, not per head. Each node takes the remote blocks closest to its signals that fit without a conflict (two blocks on one slot, or more than 8): required Stop first, then required Approach, then optional blocks, closest to the signal first, a block several heads share before one only one head needs. Slots are numbered in that order from 8, not 8 + the block's number on its own node (the old Legend rule, which collided). An optional block that does not fit is listed on the sheet as not entered. Remote turnouts follow the same rule: 8 slots per node, shared by its heads. Staging fits today: C13 8 (2 optional), C11 7, C12 6, C1 2.
 
 ## Review table
 
@@ -57,6 +57,7 @@ Process agreed with the owner, 2026-12-03 18:50:
 1. **Advisor agent to main** in its own small PR (agents load from the main checkout): #1597.
 2. **Fixtures.** The reviewed staging plan (`docs/wiring/lcos-staging-plan.json`, heads 2L, 8RA, 8RB, 34L, 36RB, 40LA) is the test fixture: the code must reproduce it. Approved main and upper sheets become fixtures the same way.
 3. **The standard as code, staging first.** A new module `tools/wiring/lcos_standard.py` (`lcos_head_rules.py` is near its 800-line limit): per head, the picking switch, the switches that only pick a track (unchecked), change of line and yard calls (yellow), Stop blocks through the first unchecked switch's OS, Approach on the next block of each route, the rest optional. Then `lcos_remote_slots.py` (ruling 16): per node, fill slots 8 to 15 in the ruling's order. Tests first against the staging plan. Then the sheets read the module, and the `PREVIEW ONLY` loader and `lcos-sheets-original.json` go (the page work is on branch `agent/claude/lcos-standard-plan`).
+   Built in #1599: `lcos_standard.py` and `lcos_remote_slots.py`, tested against the 11 staging heads; the sheets reading them is next.
 4. **Main and upper, proposed.** The code takes the picking switch and route order from the schematic and proposes a call for each switch past it (a spur to a bumper: yard; two routes that rejoin: track pick; a route between levels: change of line); each sheet marks those calls "proposed", and the review table above lists them. The owner rules by letter, then reviews the main and upper sheets on the page.
 5. **Switch 1, 33, 227 and 229 swap** in its own branch after step 3, with its twin run (below).
 
@@ -65,6 +66,8 @@ Small PRs in that order: code and tests, sheets, then the swap branch. One heavy
 **Advisor proposal for main and upper (2026-12-03, not ruled;** prototype in `.claude/progress/lcos-advisor/` in the main checkout, not in git): one tree walk per mast; the picking switch picks the head; a later switch is classed by its legs (both to bumpers: track pick; one to bumpers: yard, clear toward the mast, else Approach; both to masts: change of line only through both halves of a crossover, else track pick); a switch every route crosses one way is checked, else Stop at an interlocking, Approach at a yard. It reproduces the 11 reviewed staging heads. Its four recommendations go on the sheets as proposed: light the ten top heads JMRI never lights by the picking switch; check Switch 203 (Normal clear, else Approach) on 222LB T and 222R B; heads whose routes all end in undetected spurs get two lamps; move heads to their plant's node where C23 (11), C52 (10) and C14 (9) pass 8 remote blocks.
 
 ## Open
+
+- Remote slot overflow with every staging head: C2 (BS Switch 35a), C11 (BS Switch 23a, BS Switch 33), C13 (BS Switch 17); the advisor proposes a rule, built as proposed, owner reviews at the end (owner, 2026-12-03).
 
 Carried over from LCOS mast sheets:
 

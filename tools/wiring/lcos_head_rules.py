@@ -492,7 +492,7 @@ def _checkbox(at: tuple[int, int] | None, node: str | None, local_offset: int) -
 def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: Inputs) -> dict[str, Any]:
     mtype = mast_type(mast)
     key = (mast["mast"], head.role)
-    node, ports = _ports(key, head.name, inp)
+    node, ports = head_ports(key, head.name, inp)
     lamps = jmri_lamps(mtype, routes, head)
     setup = setup_of(lamps)
     lit = [r for r in routes if lights(mtype, r, head)]
@@ -622,7 +622,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     }
 
 
-def _ports(key: tuple[str, str], name: str, inp: Inputs) -> tuple[str | None, dict[str, Any] | None]:
+def head_ports(key: tuple[str, str], name: str, inp: Inputs) -> tuple[str | None, dict[str, Any] | None]:
     """(node, ports) of a head: wiring.csv's, else the README plan's marked "plan", else the device master's head
     wiring text (main and upper, a draft) marked "device map", else the README's not-placed node with no ports, else
     (None, None)."""
