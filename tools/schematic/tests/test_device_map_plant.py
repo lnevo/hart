@@ -32,6 +32,9 @@ class Nodes:
     def pick(self, level, area, what, n=1, prefer=()):
         return NODE
 
+    def switch_node(self, s, area):
+        return None
+
     def take(self, node, what):
         k = self.taken.count(what)
         self.taken.append(what)

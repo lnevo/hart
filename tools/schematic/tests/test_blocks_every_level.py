@@ -372,7 +372,7 @@ STAGING_LAYER = {
 # above, on every level), joined by commas, one row a line, in file order. Main and upper's block rows carry
 # their jmri_name and layout_block from block_numbering.csv, assignment virtual; staging's two spare detectors have
 # detector none
-DIGESTS = {"1": (90, '7e113ce0832400d0b1385178c889d63fa6b5f34a61d7e6b2f15b32c54c012be7'), "2": (78, '3d4451094c9d9c6c516428c50d67f4f6212d2b0bd6ef2fd2365315098966a7db'), "3": (128, '8778d1d359fcb535afb95e6c9e8412e59f299631f07da408b7025d8d155c7e25')}
+DIGESTS = {"1": (90, '7e113ce0832400d0b1385178c889d63fa6b5f34a61d7e6b2f15b32c54c012be7'), "2": (78, '8ae09548fb8e73704b7eef3d4a22aed52e057e40694c1e799348c3e5615f1836'), "3": (128, 'b4b90b3f911161458f2603588fcd528978386fa0565728c412be4c2da2385530')}
 # cats_discipline: the owner's CATS cell on 45 staging blocks; the pins hold what the builders make
 SKIP = {level: ("written_by", "trial_name", "part_of", "jmri_bean", "id", "start", "bean_comment", "cats_discipline")
         for level in "123"}

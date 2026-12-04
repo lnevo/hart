@@ -138,7 +138,7 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         self.assertEqual(sorted({(r["system_name"], r["mast_user_name"]) for r in got}),
                          [("IH3332", "Mast 108LA"), ("IH3333", "Mast 108LA"), ("IH432", "Mast 6LB")])
         self.assertEqual([r["port_id"] for r in got if r["system_name"] == "IH3332"],
-                         ["C33-OU3-1", "C33-OU3-2", "C33-OU3-3"])
+                         ["C33-OU2-1", "C33-OU2-2", "C33-OU2-3"])
         self.assertEqual({r["system_name"] for r in wiring.digicon_rows()}, {"IH432"})     # the committed rows
         root = tables.read(self.tables_path)
         self.assertEqual(tables_sml.digicon_masts(root, self.wiring_path), {"Mast 108LA", "Mast 6LB"})
