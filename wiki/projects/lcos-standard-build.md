@@ -51,6 +51,8 @@ Rulings 1 to 14 are on the [archived page](../../archive/history/wiki/projects/l
 
 Main and upper calls are the advisor's picks, adopted as rulings; the owner judges main and upper from the finished sheets (owner, 2026-12-03). The advisor's dark-track rule (proposed ruling 18) was dropped by the owner on 2026-12-03; the 14 detectors it planned on spare inputs stay planned as a follow-up generator change (below).
 
+**Sheets route schematic (owner, 2026-12-04).** Each route ends in two columns beside it, LCOS first, then JMRI, both on every route whether they agree or not.
+
 ## Review table
 
 Every switch call the code marks "proposed" on a main or upper sheet, for the owner to rule in one pass by letter. Filled when the code proposes the calls (step 4); empty until then.
