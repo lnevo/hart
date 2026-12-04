@@ -37,6 +37,14 @@ class PushedRevsTest(unittest.TestCase):
         for args in (["origin", "--delete", "agent/x"], ["-d", "origin", "x"], ["-n", "origin"],
                      ["--dry-run", "origin"], ["origin", "--tags"], ["origin", ":agent/x"]):
             self.assertEqual(GATE.pushed_revs(args), [], args)
+        self.assertEqual(GATE.pushed_revs(["--tags"]), [])
+
+    def test_tags_beside_a_refspec_still_gate_the_refspec(self) -> None:
+        self.assertEqual(GATE.pushed_revs(["origin", "agent/x", "--tags"]), ["agent/x"])
+        self.assertEqual(GATE.pushed_revs(["--tags", "origin", "HEAD:refs/heads/agent/x"]), ["HEAD"])
+
+    def test_the_run_command_names_this_file_by_its_absolute_path(self) -> None:
+        self.assertEqual(GATE.RUN, f"python3 {PUSH_GATE.resolve()}")
 
     def test_creates_pr(self) -> None:
         for part in ("gh pr create --title t", "GH_TOKEN=x gh -R o/r pr create", "gh --repo o/r pr create -d"):
@@ -66,7 +74,8 @@ class PushGateTest(unittest.TestCase):
         return run(MAIN_GUARD, command, str(cwd or self.repo))
 
     def record(self) -> subprocess.CompletedProcess[str]:
-        """The gate's CLI in the repo, with the test's cache."""
+        """The gate's CLI started in the repo, with the test's cache. The repo holds no push_gate.py of its own (like
+        a worktree cut before the gate): this file, run by its path, checks and records the repo's HEAD."""
         return subprocess.run([sys.executable, str(PUSH_GATE)], cwd=self.repo, capture_output=True, text=True)
 
     def test_a_push_and_a_pr_wait_for_a_pass_then_go(self) -> None:

@@ -346,8 +346,10 @@ class AfterEditCapTests(unittest.TestCase):
 
     def test_other_markdown_runs_nothing(self) -> None:
         (self.root / "exit-docs").write_text("1")
-        for rel in ("README.md", ".claude/skills/deploy/reference.md", "docs/AGENTS.md.bak", "wiki/home.md"):
+        for rel in ("README.md", "docs/AGENTS.md.bak", "wiki/home.md", ".claude/skills/deploy/notes.txt"):
             self.assertEqual(self.hook(rel), (0, "", ""), rel)
+        for rel in (".claude/skills/deploy/reference.md", ".claude/agents/sub/nested.md"):   # capped too
+            self.assertEqual(self.hook(rel)[0], 2, rel)
 
 
 if __name__ == "__main__":

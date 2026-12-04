@@ -20,8 +20,8 @@ tools/audit/check_ruff.py, check.sh's ruff job, on that one file. Findings block
 check; when ruff cannot run (not installed, another version than requirements.txt pins) the
 hook says so on one line and does not block.
 
-An edit to an AGENTS.md (any folder's), a named agent (.claude/agents/*.md) or a SKILL.md (the root's or a folder's
-.claude/skills/) runs the two cap checks, check_agent_docs.py and check_process_budget.py (about 1 s; an
+An edit to an AGENTS.md (any folder's), a Markdown file under .claude/agents/ or under a
+.claude/skills/ (the root's or a folder's) runs the two cap checks, check_agent_docs.py and check_process_budget.py (about 1 s; an
 owner ruling in docs/pipeline-map/checks-and-remote.md), and shows their `headroom:` lines joined on one line, with any WARN line. A failure blocks like a
 failed check.
 """
@@ -40,7 +40,7 @@ WATCHED = re.compile(
     r"|jmri/layouts/hart/output/signal_head_plan\.csv"
     r"|jmri/scripts/(signal_coordinator|sml_[a-z_]+)\.py)$"  # the script and the sibling modules it loads
 )
-CAPPED = re.compile(r"(^|/)(AGENTS\.md|\.claude/agents/[^/]+\.md|\.claude/skills/.+/SKILL\.md)$")
+CAPPED = re.compile(r"(^|/)(AGENTS\.md|\.claude/agents/.+\.md|\.claude/skills/.+\.md)$")
 CAP_CHECKS = ("tools/audit/check_agent_docs.py", "tools/audit/check_process_budget.py")
 MANIFEST_PY = "tools/pipeline/manifest.py"
 HOME = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the checkout holding this hook

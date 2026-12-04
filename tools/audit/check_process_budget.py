@@ -19,8 +19,8 @@ over its cap fails with the numbers and the date of the next cut. A total under 
 are UTC dates, so runners in other time zones agree. Lanes do not lower baselines (ADR-041), and this one needs no
 wave-end sweep either: its cap falls by date.
 
-Near the cap (an owner ruling, on the same page): a total within 5% of its cap and not over it, and a raised kind at
-its raised count or above, print a WARN line that does not fail. Every run that reads the baseline ends with a `headroom:` line
+Near the cap (an owner ruling, on the same page): a total within 5% of its cap and not over it prints a WARN line
+that does not fail (a raised kind is shown, not warned: one in, one out already blocks adding one). Every run that reads the baseline ends with a `headroom:` line
 (check_after_edit.py shows it after an edit; near_caps() feeds make orient's caps line).
 
 One in, one out. A PR that adds a hook (a .claude/hooks/*.py script that a hook command runs: one in .claude/settings.json, or in a named agent's frontmatter; a module the hooks only import is
@@ -346,14 +346,14 @@ def cap_lines(now: dict[str, int], baseline: Baseline, today: dt.date) -> tuple[
 def headroom(now: dict[str, int], kinds: dict[str, set[str]], baseline: Baseline,
              today: dt.date) -> list[tuple[str, bool]]:
     """(item, near) for each total ("descriptions 1071/1100") and raised kind ("agents 11 (raised 11)"); near when a
-    total is within 5% of its cap and not over it, or a raised kind is at its raised count or above."""
+    total is within 5% of its cap and not over it. A raised kind is never near: one in, one out holds it."""
     out = []
     for total in TOTALS:
         start = baseline.counts[total]
         cap = start if total in FIXED_TOTALS else cap_on(start, baseline.start, today).cap
         out.append((f"{LABELS[total]} {now[total]}/{cap}",
                     now[total] * NEAR_SHARE[1] >= cap * NEAR_SHARE[0] and now[total] <= cap))
-    out += [(f"{kind} {len(kinds[kind])} (raised {count})", len(kinds[kind]) >= count)
+    out += [(f"{kind} {len(kinds[kind])} (raised {count})", False)
             for kind, count in baseline.raised.items()]
     return out
 
@@ -413,7 +413,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, today: dt.date | None
         print(line)
     room = headroom(now, kinds, baseline, today)
     for item in (item for item, at in room if at):
-        print(f"WARN {item}: at or within 5% of its cap; trim or retire before adding")
+        print(f"WARN {item}: within 5% of its cap; trim or retire before adding")
     print(HEADROOM + "; ".join(item for item, _ in room))
     if fails:
         return 1

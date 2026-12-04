@@ -6,8 +6,12 @@ main_guard.py imports this module and blocks such a command line in this repo (a
 tools/ci/docs_checks.sh) when a pushed commit has no recorded pass. The commits are the source side of each refspec
 (HEAD when there is none); a delete, a dry run and a tags-only push are not gated; `gh pr create` ships HEAD.
 
-    python3 .claude/hooks/push_gate.py     run `bash tools/ci/docs_checks.sh` at the top of this checkout and, when
-                                           it passes on a clean tree, record the pass for HEAD
+    python3 <path to this file>     run `bash tools/ci/docs_checks.sh` at the top of the checkout it is started in and,
+                                    when it passes on a clean tree, record the pass for that checkout's HEAD
+
+The block message names this file by its absolute path, so it also runs for a checkout cut before the gate.
+The gate is a fast local check of the commit, not a CI guarantee: a pass is kept per commit, while some checks also
+read origin/main, which moves.
 
 A pass is an empty file named by the commit's SHA under CACHE (~/.cache/hart/docs-checks-passed, or
 HART_PUSH_GATE_CACHE), so a second push of the same HEAD is not blocked again. A tree with changes to tracked files
@@ -25,8 +29,8 @@ from pathlib import Path
 
 DOCS_CHECKS = "tools/ci/docs_checks.sh"
 CACHE = Path(os.environ.get("HART_PUSH_GATE_CACHE") or Path.home() / ".cache/hart/docs-checks-passed")
-RUN = "python3 .claude/hooks/push_gate.py"
-NOT_GATED = {"--delete", "-d", "--dry-run", "-n", "--tags"}
+RUN = f"python3 {Path(__file__).resolve()}"     # this file: a checkout cut before the gate has no copy of it
+NOT_GATED = {"--delete", "-d", "--dry-run", "-n"}    # a delete pushes no commit; a dry run pushes nothing
 PUSH_VALUE_OPTS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 GH_VALUE_OPTS = {"-R", "--repo"}
 
@@ -45,7 +49,8 @@ def pushed_revs(args: Sequence[str]) -> list[str]:
     delete, a dry run or a tags-only push."""
     if any(a in NOT_GATED for a in args):
         return []
-    words, i = [], 0
+    words: list[str] = []
+    i = 0
     while i < len(args):
         if args[i] in PUSH_VALUE_OPTS:
             i += 2
@@ -55,7 +60,7 @@ def pushed_revs(args: Sequence[str]) -> list[str]:
         i += 1
     refspecs = words[1:]        # the first is the remote
     if not refspecs:
-        return ["HEAD"]
+        return [] if "--tags" in args else ["HEAD"]     # --tags with no refspec pushes tags only
     return [src for src in (r.lstrip("+").split(":")[0] for r in refspecs) if src]
 
 
