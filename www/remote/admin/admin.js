@@ -9,8 +9,11 @@
   let jobLabels = {};
 
   async function loadJobs() {
-    const jobs = await fetch("/remote/jobs.json", { cache: "no-store" }).then((r) => r.json());
+    const res = await fetch("/remote/jobs.json", { cache: "no-store" });
+    if (!res.ok) throw new Error("the job list answered " + res.status);
+    const jobs = await res.json();
     const select = $("job");
+    select.textContent = "";
     jobs.forEach((j) => {
       jobLabels[j.id] = j.label;
       select.appendChild(new Option(j.label, j.id));
@@ -117,7 +120,9 @@
     $("mail").href = "mailto:" + encodeURIComponent(invite.email) + "?subject=" + encodeURIComponent("Your invite: " + (jobLabels[invite.job] || invite.job) + ", " + invite.session_date)
       + "&body=" + encodeURIComponent("Open this link on the device you will use, within " + f.get("hours") + " hours:\n\n" + link + "\n");
     $("made").hidden = false;
+    const job = $("job").value;
     $("form").reset();
+    $("job").value = job;
     list();
   }
 
@@ -170,5 +175,8 @@
   $("form").onsubmit = makeInvite;
   $("copy-pub").onclick = () => navigator.clipboard.writeText($("pub").textContent);
   $("copy-link").onclick = () => navigator.clipboard.writeText($("link").textContent);
-  loadJobs().then(loadKey);
+  loadJobs().catch((e) => {
+    $("form-problem").textContent = "Could not load the job list (" + e.message + "); reload the page to make invites.";
+    $("form-problem").hidden = false;
+  }).then(loadKey);
 })();

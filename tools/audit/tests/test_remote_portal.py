@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -62,6 +63,20 @@ def iso(t: datetime) -> str:
 
 def canonical(invite: dict) -> bytes:
     return json.dumps(invite, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+class JobList(unittest.TestCase):
+    def test_every_job_fits_the_api_and_the_page(self) -> None:
+        jobs = json.loads((REMOTE / "jobs.json").read_text())
+        ids = [j["id"] for j in jobs]
+        self.assertTrue(ids)
+        self.assertEqual(len(ids), len(set(ids)))
+        for job in jobs:
+            self.assertRegex(job["id"], r"^[a-z][a-z0-9-]{0,19}$")
+            self.assertTrue(job["label"].strip())
+        tagged = set(re.findall(r'data-job="([^"]+)"', (REMOTE / "index.html").read_text()))
+        self.assertLessEqual(tagged, set(ids))
+        self.assertIn("^[a-z][a-z0-9-]{0,19}$", (REMOTE / "api.php").read_text())
 
 
 class Portal(unittest.TestCase):

@@ -126,23 +126,31 @@
     poll(key);
   }
 
+  async function loadJob(jobId) {
+    for (;;) {
+      const { status, body } = await call("/remote/jobs.json");
+      if (status === 200 && Array.isArray(body)) return body.find((j) => j.id === jobId) || null;
+      show("wait");
+      await sleep(5000);
+    }
+  }
+
   async function start() {
     if (!/^inv_[A-Za-z0-9_-]{22,60}$/.test(id)) return problem("This link is incomplete: copy the whole link from the email.");
     const { status, body } = await call(api + encodeURIComponent(id));
     if (status === 404) return problem("No invite matches this link.");
     if (!body.ok) return problem("The portal could not read the invite: " + body.error + ".");
     invite = body;
-    const jobs = await fetch("/remote/jobs.json", { cache: "no-store" }).then((r) => r.json()).catch(() => []);
-    const job = jobs.find((j) => j.id === invite.job);
-    if (!job) return problem("This invite is for a job this page does not know (" + invite.job + ").");
-    invite.job_label = job.label;
-    document.querySelectorAll("[data-job]").forEach((el) => { el.hidden = el.dataset.job !== job.id; });
+    const job = await loadJob(invite.job);
+    invite.job_label = job ? job.label : invite.job;
+    document.querySelectorAll("[data-job]").forEach((el) => { el.hidden = !job || el.dataset.job !== job.id; });
     fill(invite);
     document.getElementById("title").textContent = "Invite for " + invite.name;
     const saved = localStorage.getItem(store);
     if (saved) return poll(JSON.parse(saved));
     if (invite.state !== "open") return problem("This invite has been " + invite.state + ".");
     if (Date.now() > Date.parse(invite.invite_expires)) return problem("This invite link has expired.");
+    if (!job) return problem("This invite is for a job this page does not know (" + invite.job + ").");
     document.getElementById("make").onclick = make;
     show("start");
   }

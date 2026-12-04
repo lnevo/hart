@@ -9,7 +9,11 @@ const RESULT_FIELDS = ['address', 'server_public_key', 'endpoint', 'allowed_ips'
 
 function job_ids(): array
 {
-    $jobs = json_decode((string) file_get_contents(__DIR__ . '/jobs.json'), true);
+    $file = __DIR__ . '/jobs.json';
+    if (!is_file($file)) {
+        fail(500, 'the job list is missing');
+    }
+    $jobs = json_decode((string) file_get_contents($file), true);
     return is_array($jobs) ? array_column($jobs, 'id') : [];
 }
 
