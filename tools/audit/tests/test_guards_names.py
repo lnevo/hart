@@ -34,6 +34,7 @@ class PrivateNameAndTables(unittest.TestCase):
         guard.contains_private_name = lambda text: self.MARK in text
         guard.main_checkout = lambda target: False  # CI's clone is a main checkout; tested in test_worktrees
         guard.on_main = lambda target, branched: False  # the checkout's branch must not matter; MainGuard tests the rule
+        guard.gate_problem = lambda part, cwd, project: None
         return guard
 
     def code(self, command: str) -> int:

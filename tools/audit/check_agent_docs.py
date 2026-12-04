@@ -57,6 +57,8 @@ MAX_CELL_WORDS = 80
 ROOT_DOC = "AGENTS.md"
 MAX_ROOT_LINES = 70
 MAX_ROOT_WORDS = 1000
+NEAR_SHARE = (19, 20)
+HEADROOM = "headroom: "
 SKILL_GLOBS = ("**/.claude/skills/**/*.md", ".claude/agents/**/*.md")   # a folder's own skills too
 MAX_SKILL_WORDS = 1500
 SKILL_RATCHET_WORDS = 1300        # over this at the base, a skill or agent file may not grow
@@ -333,6 +335,20 @@ def root_size(text: str | None = None) -> list[str]:
     return out
 
 
+def root_caps(text: str | None = None) -> list[tuple[str, int, int]]:
+    text = (ROOT / ROOT_DOC).read_text(encoding="utf-8") if text is None else text
+    return [(f"{ROOT_DOC} words", len(text.split()), MAX_ROOT_WORDS),
+            (f"{ROOT_DOC} lines", len(text.splitlines()), MAX_ROOT_LINES)]
+
+
+def near(total: int, cap: int) -> bool:
+    return total * NEAR_SHARE[1] >= cap * NEAR_SHARE[0] and total <= cap
+
+
+def near_caps(text: str | None = None) -> list[str]:
+    return [f"{name} {total}/{cap}" for name, total, cap in root_caps(text) if near(total, cap)]
+
+
 def skill_files() -> list[str]:
     """The tracked Markdown files the skill word cap covers (skills with their reference files, agent definitions),
     those still in the working tree."""
@@ -487,6 +503,8 @@ def main() -> int:
         return 1
     if note:
         print(f"note: {note}")
+    for item in near_caps():
+        print(f"WARN {item}: within 5% of its cap; trim before adding")
     for line in problems:
         print(f"FAIL {line}")
     if not problems:
@@ -494,6 +512,8 @@ def main() -> int:
               f"{MAX_CELL_WORDS} words; {ROOT_DOC} within {MAX_ROOT_LINES} lines and {MAX_ROOT_WORDS} words; "
               f"each skill and agent file within {MAX_SKILL_WORDS} words, none over {SKILL_RATCHET_WORDS} grew; "
               f"the make land steps only in {LAND_HOME}")
+    (_, words, max_words), (_, lines, max_lines) = root_caps()
+    print(f"{HEADROOM}{ROOT_DOC} {words}/{max_words} words, {lines}/{max_lines} lines")
     return 1 if problems else 0
 
 

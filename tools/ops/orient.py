@@ -39,7 +39,7 @@ time. A Pi that does not answer is one line per source ("Pi unreachable, not che
 
 Both views warn when an active page in this checkout's wiki/projects/ has a `Dashboard:` link that is not a
 dashboard's `link` in docs/report-cards/scores.json, so the master report-card page does not miss a new wave
-(dashboard skill, report-cards.md, Refresh step 1).
+(dashboard skill, report-cards.md, Refresh step 1). Both name, on one line, the caps within 5% (orient_caps.py).
 """
 from __future__ import annotations
 
@@ -57,6 +57,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING
 
+from orient_caps import caps_line
 from orient_overlap import OverlapError, full_lines, overlap_report, parse_prs, short_line
 from orient_overlap import git as quiet_git  # GIT_OPTIONAL_LOCKS=0: never rewrites another worktree's index
 from orient_pages import BRANCH, Claim, Coordinator, parse_page  # this folder is on sys.path when the script runs; the tests add it
@@ -146,10 +147,8 @@ def read_trees(wt: ModuleType) -> list[Tree]:
     known = base_exists()
     trees = [Tree(t.path, t.branch, t.head, lock_state(wt, t)) for t in raw]
     heads = sorted({t.head for t in trees if t.head and t.head.strip("0")})  # all zeros: no commit yet
-    times = {}
-    for line in git("log", "--no-walk=unsorted", "--format=%H %ct", *heads).splitlines():
-        sha, stamp = line.split()
-        times[sha] = datetime.fromtimestamp(int(stamp))
+    times = {sha: datetime.fromtimestamp(int(stamp)) for sha, stamp in
+             (line.split() for line in git("log", "--no-walk=unsorted", "--format=%H %ct", *heads).splitlines())}
     ahead = {sha: int(git("rev-list", "--count", f"{BASE}..{sha}")) for sha in heads} if known else {}
     for t in trees:
         if t.head and t.head.strip("0") and t.head not in times:
@@ -616,7 +615,7 @@ def report(short: bool, here: str) -> list[str]:
     out = [] if short else [f"Orient {datetime.now():%Y-%m-%d %H:%M} ({fetched})", f"Operating flag: {flag}"]
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
-    out += queue_lines(queue_trees(trees))
+    out += queue_lines(queue_trees(trees)) + caps_line(ROOT)
     unlisted = unlisted_dashboards(ROOT)
     if unlisted:
         out.append(f"Dashboards missing from the master page ({len(unlisted)}):")

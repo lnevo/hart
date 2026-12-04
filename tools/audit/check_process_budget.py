@@ -79,6 +79,9 @@ KIND_DIRS = (".claude/hooks", ".claude/agents", "wiki/decisions", SETTINGS_REL)
 BASE_REFS = (("merge-base", "HEAD", "origin/main"), ("rev-parse", "--verify", "-q", "HEAD~"))
 CUT_NUM, CUT_DEN = 9, 10            # each quarter's cap is 9/10 of the one before
 QUARTER_MONTHS = 3
+NEAR_SHARE = (19, 20)
+HEADROOM = "headroom: "
+LABELS = {"description-words": "descriptions", "process-lines": "process lines"}
 
 
 class BudgetError(Exception):
@@ -336,6 +339,28 @@ def cap_lines(now: dict[str, int], baseline: Baseline, today: dt.date) -> tuple[
     return fails, oks
 
 
+def headroom(now: dict[str, int], kinds: dict[str, set[str]], baseline: Baseline,
+             today: dt.date) -> list[tuple[str, bool]]:
+    out = []
+    for total in TOTALS:
+        start = baseline.counts[total]
+        cap = start if total in FIXED_TOTALS else cap_on(start, baseline.start, today).cap
+        out.append((f"{LABELS[total]} {now[total]}/{cap}",
+                    now[total] * NEAR_SHARE[1] >= cap * NEAR_SHARE[0] and now[total] <= cap))
+    out += [(f"{kind} {len(kinds[kind])} (raised {count})", False)
+            for kind, count in baseline.raised.items()]
+    return out
+
+
+def near_caps(root: Path = ROOT, today: dt.date | None = None) -> list[str]:
+    baseline = read_baseline(root / BASELINE_REL)
+    if baseline is None:
+        return []
+    now, kinds = scan(root)
+    return [item for item, at in headroom(now, kinds, baseline, today or dt.datetime.now(dt.timezone.utc).date())
+            if at]
+
+
 def main(argv: list[str] | None = None, root: Path = ROOT, today: dt.date | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--update", action="store_true",
@@ -379,6 +404,10 @@ def main(argv: list[str] | None = None, root: Path = ROOT, today: dt.date | None
         print(f"FAIL {line}")
     for line in oks:
         print(line)
+    room = headroom(now, kinds, baseline, today)
+    for item in (item for item, at in room if at):
+        print(f"WARN {item}: within 5% of its cap; trim or retire before adding")
+    print(HEADROOM + "; ".join(item for item, _ in room))
     if fails:
         return 1
     print("OK: the process budget holds")

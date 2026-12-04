@@ -45,6 +45,7 @@ from dataclasses import dataclass
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:        # loaded by path from the Cursor hook, edit_guard.py and the tests
     sys.path.insert(0, HERE)
+import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
 from block_log import log_block  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
@@ -447,6 +448,17 @@ def git_problem(part: str, cwd: str, project: str, branched: bool) -> str | None
     return None
 
 
+def gate_problem(part: str, cwd: str, project: str) -> str | None:
+    call = git_call(part)
+    if call and call[1] == "push":
+        target, revs = (os.path.join(cwd, call[0]) if call[0] else cwd), push_gate.pushed_revs(call[2])
+    elif push_gate.creates_pr(part):
+        target, revs = cwd, ["HEAD"]
+    else:
+        return None
+    return push_gate.problem(target, revs) if revs and in_project(target, project) else None
+
+
 def repo_problem(command: str, cwd: str, project: str) -> str | None:
     """The message for the first part of `command` that breaks a repo rule (git, private name, admin merge)."""
     branched = False  # an earlier step in this command left main
@@ -469,6 +481,9 @@ def repo_problem(command: str, cwd: str, project: str) -> str | None:
             return f"Blocked: {found}. The repo is public; see AGENTS.md. Reword it."
         if MERGE.search(part) and re.search(r"(^|\s)--admin\b", part):
             return "Blocked: an admin merge skips the required check. That override is the owner's."
+        found = gate_problem(part, cwd, project)
+        if found:
+            return found
     return None
 
 
