@@ -221,7 +221,7 @@ jobs:
           CHECK_GUARDS: elsewhere     # the guards job ran them
       # after a failed check.sh too, not when check.sh never ran
       - if: ${{ !cancelled() && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: check-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/check-results.tsv
@@ -230,7 +230,7 @@ jobs:
           if-no-files-found: error
       - name: Hand the schematic cache to the push run of the merge
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: schematic-cache-${{ matrix.shard }}
           path: .cache/hart/schematic/*.pickle
@@ -285,7 +285,7 @@ jobs:
         run: git diff -z --no-renames --name-only HEAD^1 HEAD | bash tools/ci/light_checks.sh -z --compare HEAD^1
       - name: Hand the schematic cache to the push run of the merge
         if: env.KIND == 'light' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: schematic-cache-light
           path: .cache/hart/schematic/*.pickle
