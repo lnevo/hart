@@ -322,9 +322,9 @@ def build_projects(
             if ev.get("blocker"):
                 ln.status = "blocked"
             if MERGED_NOTE.match(ev.get("text", "")):
-                ln.status, ln.blocker = "merged", ""  # the lane's PR landed: the old wait is over
+                ln.status, ln.blocker = "merged", ""
             elif "blocker" not in ev and ln.status == "blocked":
-                ln.status, ln.blocker = "running", ""  # a later progress note: the lane moved on
+                ln.status, ln.blocker = "running", ""
 
     lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for branch, key in branch_lane.items():
@@ -366,7 +366,6 @@ def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
 
 
 def old_head(text: str, head: str) -> bool:
-    """True when the stop names a commit (12 hex digits) that is no longer the PR's head."""
     m = re.search(r"\b([0-9a-f]{12})\b", text)
     return bool(m and head and not head.startswith(m.group(1)))
 
