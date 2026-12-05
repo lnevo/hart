@@ -19,9 +19,8 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
-import hartlib_path  # sibling modules, on sys.path with this one
-
-hartlib_path.ensure_on_path()
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import operations  # noqa: E402
 
 import numpy as np  # noqa: E402

@@ -1,19 +1,21 @@
-"""Behaviour of the card pipeline's shared helpers: the sticker deck writer, the hartlib path
-finder and the STS shipment export the CC/WB labels read."""
+"""Behaviour of the card pipeline's shared helpers: the sticker deck writer and the STS shipment export the
+CC/WB labels read."""
 from __future__ import annotations
 
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "card_pipeline"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/card_pipeline")
 
 from docx import Document  # noqa: E402
 
 import card_template_sheet as cts  # noqa: E402
-import hartlib_path  # noqa: E402
 from card_errors import CardPipelineError  # noqa: E402
 
 class TempDir(unittest.TestCase):
@@ -68,24 +70,6 @@ class StickerDeck(TempDir):
         self.assertEqual(len(Document(str(out)).tables), 2)
         self.assertEqual(cts.page_count(10), 2)
         self.assertEqual(cts.page_count(9), 1)
-
-
-class HartlibPath(TempDir):
-    def test_finds_the_nearest_src_and_puts_it_on_the_path_once(self):
-        src = self.tmp / "repo/tools/hartlib/src"
-        src.mkdir(parents=True)
-        start = self.write("repo/ops/hart-ops/card_pipeline/x.py", "")
-        with mock.patch.object(sys, "path", ["other"]):
-            self.assertEqual(hartlib_path.ensure_on_path(start), src.resolve())
-            hartlib_path.ensure_on_path(start)
-            self.assertEqual(sys.path, [str(src.resolve()), "other"])
-
-    def test_no_checkout_above_raises_a_named_error(self):
-        start = self.write("loose/x.py", "")
-        with self.assertRaises(hartlib_path.HartlibNotFoundError) as cm:
-            hartlib_path.find_hartlib_src(start)
-        self.assertIsInstance(cm.exception, CardPipelineError)
-        self.assertIn("hart checkout", str(cm.exception))
 
 
 if __name__ == "__main__":

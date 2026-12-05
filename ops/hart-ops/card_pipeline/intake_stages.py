@@ -19,14 +19,14 @@ import csv
 import html
 import os
 import re
+import sys
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 from typing import TypedDict
 
-import hartlib_path  # noqa: E402
-
-hartlib_path.ensure_on_path()
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from card_errors import CardPipelineError  # noqa: E402
 from car_records import CarRow, IntakeContext  # noqa: E402
 from hartlib import paths  # noqa: E402

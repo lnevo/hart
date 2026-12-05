@@ -9,19 +9,24 @@ from __future__ import annotations
 import csv
 import os
 import shutil
+import sys
 from datetime import date
 from pathlib import Path
 from typing import cast
 
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
 PIPELINE = Path(__file__).resolve().parent
-HART_ROOT = PIPELINE.parents[2]
+HART_ROOT = REPO_ROOT
 # The image trees live in the hart checkout's ops/car-cards unless the caller points elsewhere.
 # Set before car_paths is imported, because car_paths reads it at import.
 os.environ.setdefault("HART_CAR_CARDS_ROOT", str(HART_ROOT / "ops/car-cards"))
 
 from car_paths import DATA, ROOT, CardPipelineError  # noqa: E402
 from car_records import CarMerge, CarRow, MergeOutcome, QueueItem  # noqa: E402
-from hartlib import operations  # noqa: E402  (car_paths put it on sys.path)
+from hartlib import operations  # noqa: E402
 
 METADATA = DATA / "image_metadata.csv"
 QUEUE = DATA / "car_queue.csv"

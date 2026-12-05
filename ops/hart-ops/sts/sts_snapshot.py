@@ -36,7 +36,11 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-HART_ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+HART_ROOT = REPO_ROOT
 OPS_DATA = HART_ROOT / "ops/hart-ops/data"
 SNAPSHOT_DIR = OPS_DATA / "sts_snapshot"
 LOCATIONS_MASTER = OPS_DATA / "sts_locations.csv"
@@ -70,9 +74,7 @@ def load_helpers(root: Path | None = None) -> tuple[ModuleType, ModuleType]:
                 f"{path} does not exist: set HART_STS_HELPERS to an sts-helpers checkout "
                 "(the main checkout's external/sts-helpers)"
             )
-    lib = str(root / "lib")
-    if lib not in sys.path:
-        sys.path.insert(0, lib)
+    use("lib", root=root)
     import sts_api  # the module sync_hart_seed_config imports too
 
     spec = importlib.util.spec_from_file_location("sync_hart_seed_config", sync)
@@ -154,8 +156,7 @@ def read_all(api: Any, sync: Any) -> dict[str, Any]:
 
 def car_live_sts() -> ModuleType:
     """The car workflow's live-STS module, for its operating-flag and local-target helpers."""
-    if str(CARD_PIPELINE) not in sys.path:
-        sys.path.insert(0, str(CARD_PIPELINE))
+    use("ops/hart-ops/card_pipeline")
     import car_live_sts as module
 
     return module

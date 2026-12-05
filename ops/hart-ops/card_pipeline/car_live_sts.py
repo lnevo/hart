@@ -9,7 +9,6 @@ from __future__ import annotations
 import contextlib
 import os
 import subprocess
-import sys
 import time
 import urllib.request
 from collections.abc import Callable, Iterator, Sequence
@@ -21,6 +20,7 @@ from urllib.parse import urlsplit
 from car_fields import expected_cars, field_diffs, print_diffs, seed_helpers
 from car_records import CarRow, FieldDiff
 from car_repo import HART_ROOT, NO_SEED_DIR, STS_HELPERS
+from hartlib.root import use
 
 LIVE_STS_TIMEOUT = 20
 BACKUP_TIMEOUT = 120  # a database backup takes longer than a read
@@ -132,11 +132,9 @@ def capped_timeout(seconds: int) -> Iterator[None]:
 
 def load_sts_api() -> StsApi:
     """The sts-helpers client, the one place the car workflow imports it (and sts_paths beside it)."""
-    helpers_lib = str(STS_HELPERS / "lib")
     if not (STS_HELPERS / "lib/sts_api.py").is_file():
         raise LiveStsError(NO_SEED_DIR.format(path=STS_HELPERS / "lib"))
-    if helpers_lib not in sys.path:
-        sys.path.insert(0, helpers_lib)
+    use("lib", root=STS_HELPERS)
     import sts_api
 
     return sts_api  # type: ignore[no-any-return]  # the submodule is not on mypy's path

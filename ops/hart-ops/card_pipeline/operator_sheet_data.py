@@ -5,10 +5,7 @@ from __future__ import annotations
 
 from typing import NotRequired, TypedDict
 
-import car_paths  # noqa: F401  (puts ops/hart-ops/publications on sys.path)
-import hartlib_path  # noqa: E402
-
-hartlib_path.ensure_on_path()
+import car_paths  # noqa: F401  (puts hartlib and ops/hart-ops/publications on sys.path)
 from hartlib import operations  # noqa: E402
 import crew_master  # noqa: E402
 import industry_facts  # noqa: E402

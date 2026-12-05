@@ -10,7 +10,11 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+ROOT = REPO_ROOT / "ops/hart-ops"
 DATA = ROOT / "data"
 GOLDEN = ROOT / "tests/golden/NW32800.docx"
 CAR_ID = "NW32800"

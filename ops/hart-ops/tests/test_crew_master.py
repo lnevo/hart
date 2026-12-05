@@ -5,9 +5,13 @@ import sys
 import unittest
 from pathlib import Path
 
-PUB = Path(__file__).resolve().parents[1] / "publications"
-REPO = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(PUB))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+PUB = REPO_ROOT / "ops/hart-ops/publications"
+REPO = REPO_ROOT
+use("ops/hart-ops/publications")
 
 import build_crew_json  # noqa: E402
 import crew_master as cm  # noqa: E402

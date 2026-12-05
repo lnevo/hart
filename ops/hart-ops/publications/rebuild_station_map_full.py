@@ -19,8 +19,12 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
 
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
 PUB = Path(__file__).resolve().parent
-sys.path.insert(0, str(PUB))
+use("ops/hart-ops/publications")
 
 import crew_master  # noqa: E402
 from local_station_maps.east_end import TRACK_INDUSTRIES  # noqa: E402

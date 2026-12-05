@@ -31,10 +31,14 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Inches, Pt
 from docx.table import Table
 
-ROOT = Path(__file__).resolve().parents[1]
-DOCS = ROOT.parents[1] / "docs/ops"
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+ROOT = REPO_ROOT / "ops/hart-ops"
+DOCS = REPO_ROOT / "docs/ops"
 PUB = Path(__file__).resolve().parent
-sys.path.insert(0, str(PUB))
+use("ops/hart-ops/publications")
 
 from hart_pub_helpers import (  # noqa: E402
     BODY,

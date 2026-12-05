@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import re
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TypedDict
 
-import hartlib_path  # noqa: E402
-
-hartlib_path.ensure_on_path()
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import operations  # noqa: E402
+from hartlib.root import REPO_ROOT  # noqa: E402
 
-BASE = Path(__file__).resolve().parent.parent  # Car Cards project root (scripts live in card_pipeline/)
+BASE = REPO_ROOT / "ops/hart-ops"  # Car Cards project root (scripts live in card_pipeline/)
 ENGINE_ROSTER_XML = BASE / "data" / "OperationsEngineRoster.xml"
 
 class EngineRecord(TypedDict, total=False):

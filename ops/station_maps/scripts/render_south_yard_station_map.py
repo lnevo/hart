@@ -18,13 +18,15 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sheet_kit  # noqa: E402  (sibling module)
-from sheet_kit import Corner, Point  # noqa: E402
-
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
+from hartlib.root import use  # noqa: E402
+
+use("ops/station_maps/scripts")
+import sheet_kit  # noqa: E402  (sibling module)
+from sheet_kit import Corner, Point  # noqa: E402
+
 ROOT = paths.REPO_ROOT
 SRC = ROOT / "ops/station_maps/maps/src/south_yard_sheet.png"
 OUT_CATS = ROOT / "ops/station_maps/maps/Neville_Island_Station_Map_South_Yard_0.png"

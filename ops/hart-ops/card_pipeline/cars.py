@@ -47,6 +47,7 @@ from car_paths import FINAL_DIR, CardPipelineError
 from car_records import QueueItem
 from car_sync import cmd_sync
 from hartlib import operations  # car_paths put it on sys.path
+from hartlib.root import use
 
 __all__ = ["PI_HOST", "PI_OPS_DIR", "main"]
 
@@ -165,7 +166,8 @@ def publish_gate(args: argparse.Namespace) -> None:
     import intake_stages
     import publish_gate as gate
 
-    sys.path.insert(0, str(STS_HELPERS / "lib"))
+    if (STS_HELPERS / "lib").is_dir():
+        use("lib", root=STS_HELPERS)
     from sts_paths import backups_dir
 
     problems = gate.run_gate(
