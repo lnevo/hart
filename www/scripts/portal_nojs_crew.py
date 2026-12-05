@@ -89,9 +89,6 @@ class Crew:
     # —— shared pieces ——
     @staticmethod
     def ink(c) -> str:
-        """The chip's ink, or black or white when its own is under 4.5:1 on the chip (white on pure red is 4.0:1); the
-        same rule as inkFor in js/crew.js."""
-
         def lum(hex_: str) -> float:
             h = hex_.lstrip("#")
             h = "".join(ch * 2 for ch in h) if len(h) == 3 else h

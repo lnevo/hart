@@ -47,7 +47,8 @@ W, H = 1200, 630
 PUBLISHED = json.loads((PORTAL / "scripts/published-files.json").read_text(encoding="utf-8"))
 MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 STS_URL = "http://localhost:8980/sts/"  # the Mac working copy, never the live Pi
-PAPER = "linear-gradient(180deg,#edf2f5,var(--paper) 45%,var(--paper-2))"  # colour-ok: share cards are light
+PAPER_TOP = "#edf2f5"
+PAPER = f"linear-gradient(180deg,{PAPER_TOP},var(--paper) 45%,var(--paper-2))"
 
 _site = ""  # http://127.0.0.1:<port>/ while serving()
 _tmp = Path()
