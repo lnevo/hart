@@ -27,6 +27,12 @@
   --stripe: #e9eff3;
   --row-alt: rgba(211, 221, 229, 0.35);
   --row-on: #fbedc4;
+  --shadow-pop: 0 4px 14px rgba(0, 0, 0, 0.18);
+  --shadow-dialog: 0 20px 60px rgba(18, 26, 34, 0.35);
+  --backdrop: rgba(18, 26, 34, 0.55);
+  --target-bg: rgba(201, 146, 18, 0.14);
+  --toast-bg: #121a22;
+  --text-gold: #8a6508;
   --link: var(--brand-2);
   --link-hover: var(--text);
   --status-ok: #2d6a4f;
@@ -132,6 +138,12 @@
     --stripe: #1b252d;
     --row-alt: rgba(99, 182, 202, 0.07);
     --row-on: #3a2e0e;
+    --shadow-pop: 0 4px 14px rgba(0, 0, 0, 0.5);
+    --shadow-dialog: 0 20px 60px rgba(0, 0, 0, 0.6);
+    --backdrop: rgba(0, 0, 0, 0.65);
+    --target-bg: rgba(201, 146, 18, 0.22);
+    --toast-bg: #2e3d48;
+    --text-gold: #e0ab2a;
     --status-ok: #5dbb8a;
     --on-status-ok: #08180f;
     --status-ok-text: #5dbb8a;
@@ -186,6 +198,12 @@
     --stripe: #1b252d;
     --row-alt: rgba(99, 182, 202, 0.07);
     --row-on: #3a2e0e;
+    --shadow-pop: 0 4px 14px rgba(0, 0, 0, 0.5);
+    --shadow-dialog: 0 20px 60px rgba(0, 0, 0, 0.6);
+    --backdrop: rgba(0, 0, 0, 0.65);
+    --target-bg: rgba(201, 146, 18, 0.22);
+    --toast-bg: #2e3d48;
+    --text-gold: #e0ab2a;
     --status-ok: #5dbb8a;
     --on-status-ok: #08180f;
     --status-ok-text: #5dbb8a;

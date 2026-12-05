@@ -29,7 +29,7 @@
   display: block;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: #0b1116;
+  background: #0b1116; /* colour-ok: the video letterbox is black in both themes */
 }
 
 .video-frame img,
@@ -54,7 +54,7 @@
   height: 2.8rem;
   margin: -1.4rem 0 0 -2rem;
   border-radius: 0.6rem;
-  background: rgba(10, 61, 74, 0.88);
+  background: rgba(10, 61, 74, 0.88); /* colour-ok: the play button over a video, fixed */
   transition: background 0.15s ease, transform 0.15s ease;
 }
 
@@ -66,7 +66,7 @@
   margin: -0.6rem 0 0 -0.4rem;
   border-style: solid;
   border-width: 0.6rem 0 0.6rem 1rem;
-  border-color: transparent transparent transparent #fff;
+  border-color: transparent transparent transparent var(--on-media-strong);
 }
 
 .video-frame:hover .video-play,
@@ -98,8 +98,8 @@
   padding: 0.05rem 0.4rem;
   font-size: 0.78rem;
   font-weight: 600;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.72);
+  color: var(--on-media-strong);
+  background: rgba(0, 0, 0, 0.72); /* colour-ok: the length chip over a video, fixed */
 }
 
 .video-cap {
