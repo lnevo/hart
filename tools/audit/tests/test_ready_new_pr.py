@@ -25,6 +25,7 @@ def load(path: Path, name: str) -> Any:
 
 T = load(Path(__file__).with_name("test_ready.py"), "hart_test_ready_base")
 R, sh = T.R, T.sh
+ReadyCase: Any = T.ReadyCase
 ASK_NEW_PR = "this worktree's branch already has PR #7; to open another PR add NEW_PR=1 (stacked on #7)"
 
 
@@ -49,7 +50,7 @@ class BranchGitHub:
         return subprocess.CompletedProcess(args, 1, "", "no pull requests found")
 
 
-class NewPrCase(T.ReadyCase):
+class NewPrCase(ReadyCase):
     def setUp(self) -> None:
         super().setUp()
         self.gh = BranchGitHub()
