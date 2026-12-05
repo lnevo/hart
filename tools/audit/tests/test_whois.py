@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -237,6 +239,28 @@ class CommandLine(unittest.TestCase):
         self.assertTrue(text.startswith("whois tools/ops/whois.py\nClaims: stub\nOpen PRs: not checked (--offline)\n"))
         self.assertIn("Owner: tool-fixer (its description names tools/ops/)", text)
         self.assertIn("Rules: tools/AGENTS.md (then AGENTS.md)", text)
+
+
+@unittest.skipUnless(shutil.which("make"), "make not installed")
+class MakeTarget(unittest.TestCase):
+    def run_make(self, path: str) -> subprocess.CompletedProcess[str]:
+        env = {k: v for k, v in os.environ.items() if k not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")}
+        return subprocess.run(
+            ["make", "--no-print-directory", "whois", f"PATH={path}", "OFFLINE=1"],
+            cwd=hartlib.root.REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+
+    def test_path_with_quotes_and_shell_characters_reaches_whois_unchanged(self) -> None:
+        for path in ("a'b", "it's 'x'", 'a"b $HOME `true` c,d;e'):
+            with self.subTest(path=path):
+                done = self.run_make(path)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(done.stdout.splitlines()[0], f"whois {path} (not in this checkout)")
 
 
 if __name__ == "__main__":

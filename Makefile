@@ -48,9 +48,11 @@ orient:  ## Who works on what: claims, worktrees in progress, operating flag, la
 
 # PATH=<path> replaces the recipe's PATH, so the recipe takes back the PATH make started with (whois_path).
 whois_path = $(shell printf %s "$$PATH")
+# whois_quote: $(1) single-quoted for the shell, each ' written as '"'"'.
+whois_quote = '$(subst ','"'"',$(1))'
 whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the pipeline steps that read or write it, its AGENTS.md and agent, where a new check on it goes: make whois PATH=<path> [OFFLINE=1]
 	@test "$(origin PATH)" = "command line" || { echo 'make whois: set PATH=<path>' >&2; exit 2; }
-	@export PATH='$(whois_path)'; python3 tools/ops/whois.py '$(value PATH)' $(if $(OFFLINE),--offline)
+	@export PATH=$(call whois_quote,$(whois_path)); python3 tools/ops/whois.py $(call whois_quote,$(value PATH)) $(if $(OFFLINE),--offline)
 
 check:  ## Run every repo check
 	./tools/check.sh
