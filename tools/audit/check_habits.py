@@ -223,9 +223,9 @@ def _is_standard_line(node: ast.Assign) -> bool:
 
 def climbs_and_edits(tree: ast.Module) -> tuple[int, int]:
     file_names = {"__file__"}
-    for node in tree.body:
-        if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None and _names(node.value) & file_names:
-            file_names |= {t.id for t in (node.targets if isinstance(node, ast.Assign) else [node.target])
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None and _names(stmt.value) & file_names:
+            file_names |= {t.id for t in (stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target])
                            if isinstance(t, ast.Name)}
     climbs = edits = 0
     inner: set[int] = set()
