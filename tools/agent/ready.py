@@ -500,13 +500,16 @@ def open_pr_of(repo: Path, tools: Tools, branch: str) -> PrView | None:
 
 
 LIGHT_NOTE = "`make pr-kind` printed `light`."
+FOOTER_MARKER = "<!-- ready-footer -->"
+FOOTER_LINE = re.compile(r"Generated with|^Co-Authored-By:|claude\.ai/code/session_|^" + re.escape(LIGHT_NOTE) + "$|^"
+                         + re.escape(DRAFT_NOTE) + "$")
 
 
 def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = False, before: str = "") -> str:
-    """The PR body as gh gets it: `before`, BODY or BODY_FILE, the notes and the attribution footer."""
+    """The PR body as gh gets it: `before`, BODY or BODY_FILE, FOOTER_MARKER, the notes and the attribution."""
     if not req.body.strip():
         raise ReadyError('BODY="..." or BODY_FILE=path is needed to open the PR')
-    body = before + req.body.rstrip() + "\n"
+    body = before + req.body.rstrip() + "\n\n" + FOOTER_MARKER + "\n"
     if kind.startswith("light"):
         body += f"\n{LIGHT_NOTE}\n"
     if draft:
@@ -514,11 +517,25 @@ def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = Fal
     return body + "\n" + "\n".join(attribution.pr) + "\n"
 
 
-def without_footer(description: str, attribution: Attribution) -> str:
-    footer = {SESSION_ID.sub("session_", line.strip()) for line in (*attribution.pr, LIGHT_NOTE, DRAFT_NOTE)}
-    kept = [line for line in description.replace("\r\n", "\n").splitlines()
-            if not (line.strip() and SESSION_ID.sub("session_", line.strip()) in footer)]
-    return "\n".join(kept).strip()
+def kept_description(description: str, attribution: Attribution) -> str:
+    text = description.replace("\r\n", "\n")
+    if FOOTER_MARKER in text:
+        return text[:text.rindex(FOOTER_MARKER)].strip()
+    own = {line.strip() for line in attribution.pr}
+    lines = text.rstrip().splitlines()
+    while lines and (not lines[-1].strip() or lines[-1].strip() in own or FOOTER_LINE.search(lines[-1].strip())):
+        lines.pop()
+    return "\n".join(lines).strip()
+
+
+def check_update(req: Request, found: PrView, attribution: Attribution, name_check: Callable[[str], bool]) -> str:
+    if name_check(req.body):
+        raise ReadyError("the PR body holds the private name")
+    kept = "" if req.replace_body else kept_description(found.body, attribution)
+    if name_check(kept):
+        raise ReadyError(f"the description of open PR #{found.number} holds the private name; REPLACE_BODY=1 "
+                         "replaces it with BODY or BODY_FILE")
+    return kept
 
 
 def pr_text(req: Request, kind: str, attribution: Attribution, draft: bool = False) -> tuple[str, str]:
@@ -544,10 +561,8 @@ def update_body(repo: Path, tools: Tools, req: Request, found: PrView, kind: str
                 name_check: Callable[[str], bool]) -> None:
     """Add BODY or BODY_FILE to the description of `found` (the branch's open PR, from open_pr_of) under an Update
     heading, or replace the description with it (REPLACE_BODY=1). The draft note stays while the PR is a draft."""
-    kept = "" if req.replace_body else without_footer(found.body, attribution)
+    kept = check_update(req, found, attribution, name_check)
     body = pr_body(req, kind, attribution, found.draft, f"{kept}\n\n## Update {tools.clock()}\n\n" if kept else "")
-    if name_check(body):
-        raise ReadyError("the PR body holds the private name")
     done = gh_with_body(repo, tools, body, ["pr", "edit", str(found.number)])
     if done.returncode != 0:
         raise ReadyError(f"gh pr edit failed:\n{done.stdout}{done.stderr}")
@@ -556,7 +571,7 @@ def update_body(repo: Path, tools: Tools, req: Request, found: PrView, kind: str
 
 def open_pr(repo: Path, tools: Tools, req: Request, branch: str, kind: str, attribution: Attribution,
             name_check: Callable[[str], bool], draft: bool = False) -> tuple[int, str, bool]:
-    """(number, url, whether an open PR's description was replaced)."""
+    """(number, url, whether BODY or BODY_FILE went into an open PR's description)."""
     found = open_pr_of(repo, tools, branch)
     if found:
         tools.say(f"PR #{found.number} is already open: {found.url}")
@@ -587,13 +602,14 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("MSG or TITLE holds the private name")
     attribution = read_attribution(repo)
     say(attribution.source)
-    # the PR is opened, or its description replaced, at the end: check the text before the long steps
-    if not open_pr_of(repo, tools, branch):
+    # the PR is opened, or its description updated, at the end: check the text before the long steps
+    found = open_pr_of(repo, tools, branch)
+    if not found:
         title, body = pr_text(req, "", attribution)
         if name_check(title) or name_check(body):
             raise ReadyError("the PR title or body holds the private name")
-    elif req.body.strip() and name_check(pr_body(req, "", attribution)):
-        raise ReadyError("the PR body holds the private name")
+    elif req.body.strip():
+        check_update(req, found, attribution, name_check)
     if not req.files:
         req = replace(req, files=tuple(changed_files(repo, req.notes)))
         say("FILES (every changed file): " + (" ".join(req.files) or "none"))

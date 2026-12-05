@@ -17,7 +17,7 @@ subcommand first. scp and rsync stay blocked.
 variables in READY_VARS (or the options in READY_OPTIONS), redirects and no assignments in front. The hook
 reads the command line only, so the git and gh calls ready.py makes as its children are not checked here; ready.py
 refuses the main checkout, other branches than agent/claude/*, pushes to another name, force and any gh call
-but `pr view`, `pr create` and `pr edit <its branch's PR> --body-file` (a new description after review fixes).
+but `pr view`, `pr create` and `pr edit <its branch's PR> --body-file` (an update to its description after review fixes).
 A subagent's own `gh pr edit` stays blocked (GH_WRITING).
 
 `make sync-main` (tools/agent/sync_main.py) is how a subagent merges origin/main into its own worktree's branch. It
