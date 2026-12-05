@@ -267,7 +267,7 @@ function map(S){
     ...SIGS.map(sg=>RE.sigDots(G,sg)),
     ...(G.others||[]).map(t=>`<g transform="translate(${t.x} ${t.y})">`+
       tag("rect",{x:-13,y:-5,width:26,height:10,rx:2,fill:"var(--muted)",stroke:"var(--white)","stroke-width":".8"})+
-      tag("text",{x:0,y:"2.4","font-size":"6","text-anchor":"middle",fill:"var(--white)","font-weight":700},esc(t.label))+`</g>`),
+      tag("text",{x:0,y:"2.4","font-size":"6","text-anchor":"middle",class:"tag","font-weight":300},esc(t.label))+`</g>`),
     G.train?tag("rect",{x:470,y:55,width:40,height:10,rx:2,fill:"var(--muted)",stroke:"#fff","stroke-width":".8",
       transform:"rotate(-45 490 60)"}):"",
     // labels, clear of track
@@ -283,8 +283,8 @@ function map(S){
     `</g>`,
     // the engine
     `<g transform="translate(${P.x} ${P.y-1})">`,
-    tag("rect",{x:-13,y:-5,width:26,height:10,rx:2,fill:"var(--green)",stroke:"var(--glow)","stroke-width":"1.4"}),
-    tag("text",{x:0,y:"2.4","font-size":"6.4","text-anchor":"middle",fill:"#fff","font-weight":700},"PIR"),
+    tag("rect",{x:-13,y:-5,width:26,height:10,rx:2,fill:"var(--green)",stroke:"var(--red)","stroke-width":"1.4"}),
+    tag("text",{x:0,y:"2.4","font-size":"6.4","text-anchor":"middle",class:"tag","font-weight":300},"PIR"),
     `</g></svg>`];
   return out.join("");
 }
