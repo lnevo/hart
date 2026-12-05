@@ -25,7 +25,7 @@ passes only as `make sync-main`, with CONTINUE=1 or ABORT=1 at most, or as the s
 or `--help`, and no assignments in front. sync_main.py refuses the main checkout and main, and makes no git call
 but fetch, merge origin/main, add or rm --cached of the conflicted paths, commit and merge --abort; it never pushes.
 
-An interpreter's code (arguments, a heredoc on stdin) is read for what acts (INLINE_ACTS); subagent_allow.py: what passes.
+An interpreter's code is read for what acts (INLINE_ACTS): its arguments and the heredoc bodies it reads on stdin.
 
 Variables are not resolved. An expansion (`$NAME`, `${...}`, `$(...)`, a backtick, `$'...'` with an escape) blocks
 only where it decides what runs: the program word (an interpreter's or `source`'s script counts), git's subcommand
@@ -306,8 +306,9 @@ RULES = {
         "ssh <host> tail -n 50 <file> (one read-only command, no quotes or $)",
     ),
     "interpreter-code": Rule(
-        "The interpreter's code names a command that acts (ssh, subprocess, a git write, a deploy).",
-        f"run the read-only part as its own shell command; {TO_MAIN}",
+        "The interpreter's code names a command that acts (ssh, subprocess, a git write, a deploy), strings included.",
+        f"to edit a file, use the Edit or Write tool, not an interpreter script; run the read-only part as its own"
+        f" shell command; {TO_MAIN}",
     ),
     "stdin-code": Rule(
         "The shell or interpreter reads code from a pipe, file or stdin the guard cannot see.",
@@ -592,15 +593,13 @@ def reads_stdin(program: str, args: list[str]) -> bool:
     return script_index(program, shell_parse.operands(args)[0]) is None
 
 
-def inline_code(args: list[str], stdin: str, program: str = "") -> str:
+def inline_code(args: list[str], stdin: str) -> str:
     code = [stdin, *shell_parse.operands(args)[1]]
     for i, word in enumerate(args):
         if word in INTERPRETER_CODE or re.fullmatch(r"-[A-Za-z]*[ceE]", word):
             code += args[i + 1 : i + 2]
         elif re.fullmatch(r"-[ceE].+", word):
             code.append(word[2:])
-    if program.rstrip("0123456789.") == "python":
-        code = [subagent_allow.acting_code(c) for c in code]
     return " ".join(code)
 
 
@@ -656,11 +655,7 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
     if allowed is not None:
         return None if allowed and not marked_cmd.assigned else ("make-sync-main-options", "")
     stdin = marked_cmd.stdin.translate(shell_parse.UNMARK)
-    if (
-        INTERPRETER.fullmatch(program)
-        and program not in SHELLS
-        and INLINE_ACTS.search(inline_code(args, stdin, program))
-    ):
+    if INTERPRETER.fullmatch(program) and program not in SHELLS and INLINE_ACTS.search(inline_code(args, stdin)):
         return "interpreter-code", ""
     if program == "ssh":
         remote, wrong = remote_command(args)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -18,7 +19,6 @@ from guards_case import ROOT, load, run  # noqa: E402
 
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
 GUARD = load(SUBAGENT_GUARD, "hart_subagent_guard_allow_test")
-ALLOW = GUARD.subagent_allow
 HEREDOC = "python3 - <<'EOF'\n{}\nEOF"
 
 
@@ -58,6 +58,16 @@ class OnlyAnIsolatedAgentOwnsItsWorktree(Worktrees):
                 self.assertEqual(self.rule("git submodule update --init", self.wt, agent), "git-write")
         self.assertEqual(run(SUBAGENT_GUARD, "git restore .", self.wt, "reader").returncode, 2)
         self.assertEqual(run(SUBAGENT_GUARD, "git restore .", self.wt).returncode, 2)
+
+    def test_a_payload_without_agent_type_may_not_restore(self) -> None:
+        for command in ("git restore a.txt", "git submodule update --init"):
+            payload = json.dumps({"tool_input": {"command": command}, "cwd": self.wt})
+            done = subprocess.run(
+                [sys.executable, str(SUBAGENT_GUARD)], input=payload, capture_output=True, text=True, cwd=self.wt
+            )
+            with self.subTest(command):
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("git-write", done.stderr)
 
 
 class GitRestore(Worktrees):
@@ -143,20 +153,38 @@ class SubmoduleUpdate(Worktrees):
                 self.assertNotEqual(self.rule(command, self.wt), "")
 
 
-class PythonStringsAreData(unittest.TestCase):
+class InterpreterCodeIsReadWithItsStrings(unittest.TestCase):
     def rule(self, command: str) -> str:
         found = GUARD.find(command, str(ROOT))
         return found[0] if found else ""
 
-    def test_a_replacement_text_naming_an_import_passes(self) -> None:
+    def test_code_run_or_imported_from_a_string_is_refused(self) -> None:
+        for command in (
+            'python3 -c "import timeit; timeit.timeit(\'import subprocess; subprocess.run([\\"git\\",\\"push\\"])\','
+            ' number=1)"',
+            "python3 -c \"import pkgutil; pkgutil.resolve_name('subprocess.run')(['git', 'push'])\"",
+            "python3 -c \"import pydoc; pydoc.locate('os.system')('git push')\"",
+            'python3 -c "import cProfile; cProfile.run(\'import os; os.system(\\"git push\\")\')"',
+            'python3 -c "import pdb; pdb.run(\'import subprocess; subprocess.run([\\"git\\", \\"push\\"])\')"',
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command), "interpreter-code")
+
+    def test_a_replacement_text_naming_an_import_is_refused_with_the_edit_tool_named(self) -> None:
+        code = "p='x.py'\ns=open(p).read()\ns=s.replace('import os\\n','import os\\nimport subprocess\\n')\nopen(p,'w').write(s)"
+        self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")
+        done = run(SUBAGENT_GUARD, HEREDOC.format(code), str(ROOT))
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("to edit a file, use the Edit or Write tool, not an interpreter script", done.stderr)
+
+    def test_strings_and_comments_are_read(self) -> None:
         for code in (
-            "p='x.py'\ns=open(p).read()\ns=s.replace('import os\\n','import os\\nimport subprocess\\n')\nopen(p,'w').write(s)",
             "new = '''\\n    done = subprocess.run(['git', 'push'])\\n'''\nprint(new)",
             "# subprocess is named only in this comment\nprint(1)",
         ):
             with self.subTest(code):
-                self.assertEqual(self.rule(HEREDOC.format(code)), "")
-        self.assertEqual(self.rule("python3 -c \"print('git push is the main session job')\""), "")
+                self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")
+        self.assertEqual(self.rule("python3 -c \"print('git push is the main session job')\""), "interpreter-code")
 
     def test_code_that_acts_is_still_refused(self) -> None:
         for code in (
@@ -185,11 +213,6 @@ class PythonStringsAreData(unittest.TestCase):
     def test_other_interpreters_still_read_their_strings(self) -> None:
         self.assertEqual(self.rule("node <<'JS'\nconsole.log('git push')\nJS"), "interpreter-code")
         self.assertEqual(self.rule("perl -e 'print \"ssh x\"'"), "interpreter-code")
-
-    def test_acting_code_keeps_names_and_drops_literals(self) -> None:
-        self.assertNotIn("subprocess", ALLOW.acting_code("x = 'import subprocess'\n"))
-        self.assertIn("subprocess", ALLOW.acting_code("import subprocess\n"))
-        self.assertIn("subprocess", ALLOW.acting_code("exec('import subprocess')\n"))
 
 
 if __name__ == "__main__":

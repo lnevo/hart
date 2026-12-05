@@ -104,7 +104,7 @@ label = "subagent_allow.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_allow.py"
-desc = "What subagent_guard.py lets through that its plain rules refuse. Python code fed to an interpreter is read without its string literals and comments (a replacement text that says `import subprocess` runs nothing), unless the code outside them names a way to run a string (__import__, importlib, getattr, eval, exec, compile, pty and others in DYNAMIC) or does not tokenize; then it is read whole. `git restore <paths>` and `git submodule update` (no --remote, --merge, --rebase, --force or --reference) pass in the subagent's own linked worktree when every path lies inside it and nothing in the line changes directory (cd, pushd, -C); in the main checkout both stay refused."
+desc = "What subagent_guard.py lets through that its plain rules refuse. `git restore <paths>` and `git submodule update` (no --remote, --merge, --rebase, --force or --reference) pass in the subagent's own linked worktree when every path lies inside it and nothing in the line changes directory (cd, pushd, -C); in the main checkout both stay refused."
 links = [
   { to = ".claude/hooks/subagent_guard.py", label = "imports" },
 ]

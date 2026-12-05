@@ -2,17 +2,10 @@
 
 from __future__ import annotations
 
-import io
 import os
 import re
 import subprocess
-import tokenize
 
-DYNAMIC = re.compile(
-    r"__(?!name__|file__|main__)\w+__|importlib|runpy|getattr|\beval\b|\bexec\w*|\bcompile\b|\bglobals\b|\bvars\b"
-    r"|sys\.modules|\bpty\b|ctypes|spawn|pexpect|paramiko|fabric|multiprocessing|codecs|base64|\bchr\b|bytes"
-    r"|\bsystem\b|\bpopen\b|\bfrom\s+(os|posix|nt)\s+import\b|\b(posix|nt)\b"
-)
 AGENT = re.compile(r"[A-Za-z0-9_-]+")
 ISOLATED = re.compile(r"^isolation:\s*[\"']?worktree[\"']?\s*$", re.M)
 MOVES = re.compile(r"(^|[\s;&|(`])(cd|pushd|popd)(\s|$|[;&|)])|(^|\s)(-C|--chdir)(\s|=|$)|(^|\s)-C\S")
@@ -52,26 +45,6 @@ SUBMODULE_FLAGS = {
 }
 SUBMODULE_VALUES = {"--depth", "--jobs", "-j", "--filter"}
 SUBMODULE_ATTACHED = re.compile(r"--(depth|jobs|filter)=\S+|-j\d+")
-
-
-def acting_code(code: str) -> str:
-    lines = code.splitlines(keepends=True)
-    try:
-        for tok in tokenize.generate_tokens(io.StringIO(code).readline):
-            prefix = re.match(r"[A-Za-z]*", tok.string)
-            literal = tok.type == tokenize.STRING and prefix is not None and "f" not in prefix.group().lower()
-            if not (literal or tok.type == tokenize.COMMENT):
-                continue
-            (row, col), (end_row, end_col) = tok.start, tok.end
-            for n in range(row - 1, end_row):
-                line = lines[n]
-                left = col if n == row - 1 else 0
-                right = end_col if n == end_row - 1 else len(line.rstrip("\r\n"))
-                lines[n] = line[:left] + " " * (right - left) + line[right:]
-    except (tokenize.TokenError, SyntaxError, IndexError):
-        return code
-    outside = "".join(lines)
-    return code if DYNAMIC.search(outside) else outside
 
 
 def checkouts(cwd: str) -> tuple[str, str]:
