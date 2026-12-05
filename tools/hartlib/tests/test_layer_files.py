@@ -7,8 +7,10 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
+import hartlib.root  # noqa: E402
 from hartlib import layer_files as L  # noqa: E402
 from hartlib import track_names as T  # noqa: E402
 
@@ -31,11 +33,9 @@ class RepoFiles(unittest.TestCase):
         plugin = L.paths.REPO_ROOT / "external/model-railroad-skills/plugins/schematic-maps"
         if not (plugin / "schematic/layers.py").exists():
             self.skipTest("plugin submodule not checked out")
-        sys.path.insert(0, str(plugin))
-        try:
+        with unittest.mock.patch.object(sys, "path", list(sys.path)):
+            hartlib.root.use(".", root=plugin)
             from schematic import layers
-        finally:
-            sys.path.remove(str(plugin))
         if not hasattr(layers, "read_layer"):
             self.skipTest("plugin older than 0.1.49")
         for kind in L.KINDS:

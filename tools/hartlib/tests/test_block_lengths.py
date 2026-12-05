@@ -18,7 +18,8 @@ import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1]
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import block_lengths as BL  # noqa: E402
 from hartlib import paths, railroad_facts, tables  # noqa: E402
 
@@ -239,7 +240,8 @@ class Outputs(unittest.TestCase):
         """speedmatch/analyze.py reads the two files without hartlib (the Pi's copy), by sensor: a timed detector's
         length is its whole measured length, the operating lengths of its blocks added up; any other block's is its
         plan length."""
-        sys.path.insert(0, str(paths.LAYOUT_SCRIPTS / "speedmatch"))
+        self.enterContext(unittest.mock.patch.object(sys, "path", list(sys.path)))
+        hartlib.root.use("speedmatch", root=paths.LAYOUT_SCRIPTS)
         import analyze
         blocks, operating, measured = BL.plan_blocks(), BL.operating_lengths(), BL.measured_lengths()
         groups = BL.detector_blocks(blocks)
