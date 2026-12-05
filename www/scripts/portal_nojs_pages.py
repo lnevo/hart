@@ -32,6 +32,7 @@ _ART_ROOT = re.compile(r'<div class="catalog-grid" id="art-grid"><p class="muted
 _ART_NOTE = re.compile(r"\s*<noscript><style>#art-grid > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
 _LIN_NOTE = re.compile(r"\s*<noscript><p class=\"small\">The chart needs JavaScript\..*?</noscript>", re.S)
 _LAYOUT_NOTE = re.compile(r"<noscript><style>#layout-meta \{ display: none; \}</style>.*?</noscript>", re.S)
+_LAYOUT_JUMP = re.compile(r'\s*<nav class="jump" id="page-jump".*?</nav>', re.S)
 _LAYOUT_META = re.compile(r'<p class="muted" id="layout-meta">Loading layout map…</p>')
 
 # Without JavaScript: the lineage chart's year table shows under the lanes (its tabs and year picker do nothing),
@@ -282,6 +283,7 @@ def render_layout(text: str, data: dict, base: str = "../") -> str | None:
         new = new.replace('<div class="map-scroll map-scroll-explorer" id="map-scroll">',
                           '<div class="map-scroll map-scroll-explorer" id="map-scroll" style="aspect-ratio: '
                           f'{image["width"]} / {image["height"]}">', 1)
+    new = _LAYOUT_JUMP.sub("", new, count=1)
     return _LAYOUT_NOTE.sub(lambda _m: LAYOUT_NOSCRIPT, new, count=1)
 
 

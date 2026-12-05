@@ -140,7 +140,9 @@
         else mounted[cat] = HARTFleet.mount({ heading: false });
         mounted[cat].catch(function (err) {
           console.error(err);
+          // The built page carries each tab's items as plain HTML (data-static): keep them.
           var el = { historical: "archive-grid", layout: "layout-grid", "rolling-stock": "fleet-view" }[cat];
+          if (document.getElementById(el).hasAttribute("data-static")) return;
           HARTOps.renderError(document.getElementById(el), { what: "the photos", err: err });
         });
       }

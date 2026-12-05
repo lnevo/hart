@@ -17,6 +17,7 @@ hartlib.root.use("www/scripts")
 import portal_nojs  # noqa: E402
 import portal_nojs_crew  # noqa: E402
 import portal_nojs_pages  # noqa: E402
+import portal_nojs_photos  # noqa: E402
 
 WWW = hartlib.root.REPO_ROOT / "www"
 
@@ -404,6 +405,74 @@ class Pages(unittest.TestCase):
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_META)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_NOTE)
         self.assertRegex(self.real(portal_nojs_pages.ARTICLES_REL), portal_nojs_pages._ART_NOTE)
+
+
+class PhotosAndRoster(unittest.TestCase):
+    """portal_nojs_photos.py: Photos and the Device viewer."""
+
+    def real(self, rel: Path) -> str:
+        return (WWW / rel).read_text(encoding="utf-8")
+
+    def photos(self) -> str:
+        archive = {"kinds": [{"id": "photo", "label": "Photos"}, {"id": "ad", "label": "Ads"}],
+                   "items": [{"id": "a", "bucket": "curated", "kind": "photo", "title": "A & B", "src": "x/a.jpg",
+                              "thumb": "x/t/a.jpg", "width": 4, "height": 3, "date": "1949", "caption": "C", "credit": "Cr"},
+                             {"id": "b", "bucket": "review", "kind": "photo", "title": "Hidden", "src": "x/b.jpg"}]}
+        gallery = {"albums": [{"id": "l", "label": "Session night"}, {"id": "p", "label": "Panels"}],
+                   "items": [{"album": "p", "title": "P1", "src": "x/p.jpg", "caption": "pc"},
+                             {"album": "l", "title": "L1", "src": "x/l.jpg", "caption": "lc"}]}
+        fleet = {"albums": [{"id": "locos", "label": "Locomotives"}],
+                 "items": [{"album": "locos", "title": "CSX 2738", "src": "x/c.jpg", "caption": "cc"}]}
+        text = self.real(portal_nojs_photos.PHOTOS_REL)
+        return portal_nojs_photos.render_photos(text, {"archive": archive, "gallery": gallery, "fleet": fleet}) or ""
+
+    def test_photos_show_every_tab_with_links_to_the_full_pictures(self) -> None:
+        out = self.photos()
+        self.assertIn('<div id="archive-grid" data-static><h3>Photos</h3><div class="gallery-masonry"><figure class="g-item">'
+                      '<a href="../x/a.jpg"><img src="../x/t/a.jpg" alt="A &amp; B" width="4" height="3" loading="lazy"'
+                      ' decoding="async"></a><figcaption><strong>A &amp; B</strong><br><span>1949 · Photos</span><br><span>C</span>'
+                      '<br><span>Cr</span></figcaption></figure></div></div>', out)
+        self.assertNotIn("Hidden", out)
+        self.assertNotIn("<h3>Ads</h3>", out)
+        self.assertLess(out.index("<h3>Session night</h3>"), out.index("<h3>Panels</h3>"))
+        self.assertIn('id="fleet-view" data-static><h3>Locomotives</h3>', out)
+        self.assertNotIn("Loading…", out)
+
+    def test_photos_without_script_unhide_the_sections_and_head_each_one(self) -> None:
+        out = self.photos()
+        self.assertIn(".photo-cat[hidden] { display: block !important; }", out)
+        self.assertIn('id="cat-layout" role="tabpanel" aria-labelledby="tab-layout" hidden><noscript><h2 class="section-title">'
+                      "Layout</h2></noscript>", out)
+        self.assertNotIn("needs JavaScript", out)
+
+    def test_absolute_picture_addresses_are_kept(self) -> None:
+        fig = portal_nojs_photos._figure({"title": "T", "src": "https://example.org/a.jpg"}, "../", [])
+        self.assertIn('<a href="https://example.org/a.jpg"><img src="https://example.org/a.jpg"', fig)
+
+    def test_photos_jump_list_targets_the_sections(self) -> None:
+        out = self.photos()
+        for cat in portal_nojs_photos.SECTIONS:
+            self.assertIn(f'<a href="#cat-{cat}">', out)
+            self.assertIn(f'id="cat-{cat}"', out)
+
+    def test_roster_rows_and_count(self) -> None:
+        data = {"items": [{"id": "to-1", "kind": "turnout", "publicName": "Switch <1>", "systemName": "S1", "cp": "A;B",
+                           "hardware": "M1", "mqtt": "108", "comment": "n"}, {"id": "s-2", "kind": "sensor"}]}
+        out = portal_nojs_photos.render_roster(self.real(portal_nojs_photos.ROSTER_REL), data) or ""
+        self.assertIn('<tr id="to-1"><td><span class="kind-pill turnout">turnout</span></td><td>Switch &lt;1&gt;</td>'
+                      '<td class="mono">S1</td><td>A, B</td><td class="mono">M1</td><td class="mono">108</td><td>n</td></tr>', out)
+        self.assertIn('<td>—</td><td class="mono">—</td><td class="mono">—</td><td></td></tr>', out)
+        self.assertIn('id="roster-count">2 shown</span>', out)
+        self.assertNotIn('id="page-jump"', out)
+        self.assertNotIn("needs JavaScript", out)
+
+    def test_pages_without_the_markup_are_left_alone(self) -> None:
+        self.assertIsNone(portal_nojs_photos.render_photos("<main></main>", {}))
+        self.assertIsNone(portal_nojs_photos.render_roster("<main></main>", {}))
+
+    def test_layout_without_script_drops_the_jump_list_to_the_hidden_details(self) -> None:
+        out = portal_nojs_pages.render_layout(self.real(portal_nojs_pages.LAYOUT_REL), {"counts": {}}) or ""
+        self.assertNotIn('id="page-jump"', out)
 
 
 class RealTree(unittest.TestCase):
