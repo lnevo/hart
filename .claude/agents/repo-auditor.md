@@ -25,4 +25,4 @@ Report at most 20 findings, worst first. For each give file and line, the eviden
 
 The close-out (`/done`) belongs to the main session. Do not commit, push or deploy, or act on a host. `.claude/hooks/subagent_guard.py` blocks those commands and lists the read-only commands `ssh` may run; a refusal names the reason.
 
-Keep `.claude/progress/repo-auditor-<topic>.md` in the main checkout updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). If the job is bigger than the brief, stop at a clean point and say what is left.
+Keep `.claude/progress/repo-auditor-<topic>.md` in your worktree updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make land keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.
