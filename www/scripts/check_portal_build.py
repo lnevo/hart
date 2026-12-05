@@ -295,8 +295,8 @@ def theme_head_problems(root: Path) -> list[str]:
         rel = page.relative_to(root).as_posix()
         if rel in THEME_EXEMPT:
             continue
-        head = re.search(r"<head\b.*?</head>", page.read_text(encoding="utf-8", errors="replace"), re.S | re.I)
-        if not head or not THEME_SCRIPT.search(head.group(0)):
+        head = re.split(r"</head>|<body\b", page.read_text(encoding="utf-8", errors="replace"), maxsplit=1, flags=re.I)[0]
+        if not THEME_SCRIPT.search(head):
             out.append(f"{rel}: no <script src=\"...js/theme.js\"> in <head> (load it first, no defer)")
     return out
 
