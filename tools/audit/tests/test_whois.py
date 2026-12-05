@@ -246,7 +246,7 @@ class MakeTarget(unittest.TestCase):
     def run_make(self, path: str) -> subprocess.CompletedProcess[str]:
         env = {k: v for k, v in os.environ.items() if k not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")}
         return subprocess.run(
-            ["make", "--no-print-directory", "whois", f"PATH={path}", "OFFLINE=1"],
+            ["make", "--no-print-directory", "whois", f"FILE={path}", "OFFLINE=1"],
             cwd=hartlib.root.REPO_ROOT,
             env=env,
             capture_output=True,
@@ -261,6 +261,32 @@ class MakeTarget(unittest.TestCase):
                 done = self.run_make(path)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(done.stdout.splitlines()[0], f"whois {path} (not in this checkout)")
+
+    def test_the_recipe_keeps_the_callers_path_so_python3_is_found(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")}
+        env["PATH"] = os.path.dirname(sys.executable) + ":/usr/bin:/bin"
+        done = subprocess.run(
+            ["make", "--no-print-directory", "whois", "FILE=Makefile", "OFFLINE=1"],
+            cwd=hartlib.root.REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_no_file_says_how_to_call_it(self) -> None:
+        done = subprocess.run(
+            ["make", "--no-print-directory", "whois"],
+            cwd=hartlib.root.REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("set FILE=<path>", done.stderr)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make whois PATH=<path>, lane P-L26 of wiki/projects/process-reset.md; the map desc says what it prints."""
+"""make whois FILE=<path>, lane P-L26 of wiki/projects/process-reset.md; the map desc says what it prints."""
 
 from __future__ import annotations
 

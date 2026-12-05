@@ -46,13 +46,11 @@ skill-usage:  ## How often each repo skill was loaded in the last 30 days, from 
 orient:  ## Who works on what: claims, worktrees in progress, operating flag, last deploys, open PRs, what waits to be pulled in
 	@python3 tools/ops/orient.py
 
-# PATH=<path> replaces the recipe's PATH, so the recipe takes back the PATH make started with (whois_path).
-whois_path = $(shell printf %s "$$PATH")
 # whois_quote: $(1) single-quoted for the shell, each ' written as '"'"'.
 whois_quote = '$(subst ','"'"',$(1))'
-whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the pipeline steps that read or write it, its AGENTS.md and agent, where a new check on it goes: make whois PATH=<path> [OFFLINE=1]
-	@test "$(origin PATH)" = "command line" || { echo 'make whois: set PATH=<path>' >&2; exit 2; }
-	@export PATH=$(call whois_quote,$(whois_path)); python3 tools/ops/whois.py $(call whois_quote,$(value PATH)) $(if $(OFFLINE),--offline)
+whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the pipeline steps that read or write it, its AGENTS.md and agent, where a new check on it goes: make whois FILE=<path> [OFFLINE=1]
+	@$(if $(value FILE),:,echo 'make whois: set FILE=<path>' >&2; exit 2)
+	@python3 tools/ops/whois.py $(call whois_quote,$(value FILE)) $(if $(OFFLINE),--offline)
 
 check:  ## Run every repo check
 	./tools/check.sh

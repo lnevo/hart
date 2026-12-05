@@ -316,7 +316,7 @@ label = "whois.py"
 kind = "generator"
 status = "live"
 path = "tools/ops/whois.py"
-desc = "make whois PATH=<path>: for one file or folder, the claims and worktrees on it (orient.py), the open PRs touching it (one gh pr list), the map boxes that write and read it (pipeline_query.py), the nearest AGENTS.md and the named agent whose description names its folder (.claude/agents), and the checks.toml steps that run or read it with the guards among them, so where a new check on it goes; writes nothing."
+desc = "make whois FILE=<path>: for one file or folder, the claims and worktrees on it (orient.py), the open PRs touching it (one gh pr list), the map boxes that write and read it (pipeline_query.py), the nearest AGENTS.md and the named agent whose description names its folder (.claude/agents), and the checks.toml steps that run or read it with the guards among them, so where a new check on it goes; writes nothing."
 
 [[node]]
 id = "tools/agent/land.py"
