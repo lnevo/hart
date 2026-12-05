@@ -9,11 +9,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[5]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SM = ROOT / "jmri/layouts/hart/scripts/speedmatch"
 PROFILE = ROOT / "docs/jmri/speedmatching/profile-2026-11-08"
-sys.path.insert(0, str(SM))
-sys.path.insert(0, str(SM / "dashboard"))
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch/dashboard", "jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402
 import dashsources  # noqa: E402  REF_CSV: the speed table the dashboard and the Pi bundle read
 import speed_table as st  # noqa: E402

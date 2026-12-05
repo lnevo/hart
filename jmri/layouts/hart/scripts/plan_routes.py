@@ -29,6 +29,7 @@ from typing import Any, Literal, NamedTuple
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import layer_files, paths, track_names  # noqa: E402
 
 SCHEMATIC_TOOLS = paths.REPO_ROOT / "tools/schematic"
@@ -91,7 +92,7 @@ def plan_path() -> Path:
 def _plan_lengths() -> Any:
     """tools/schematic/plan_lengths.py, imported only when the plan is read. Any: a script module loaded by path."""
     if str(SCHEMATIC_TOOLS) not in sys.path:
-        sys.path.insert(0, str(SCHEMATIC_TOOLS))
+        hartlib.root.use("tools/schematic")
     import plan_lengths  # noqa: PLC0415  the plan path and the pinned plugin's reader
 
     return plan_lengths

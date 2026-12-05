@@ -14,8 +14,11 @@ from contextlib import redirect_stdout
 from unittest import mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))   # test_panelpro_smoke_steps, beside it
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests", "jmri/layouts/hart/scripts")  # test_panelpro_smoke_steps, beside it
 import audit_panel_contracts as apc  # noqa: E402
 import audit_panel_graph as apg  # noqa: E402
 from audit_panel_graph import (  # noqa: E402
@@ -24,7 +27,7 @@ from audit_panel_graph import (  # noqa: E402
 from hartlib.errors import FactsError  # noqa: E402
 from test_panelpro_smoke_steps import steps  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[5]
+ROOT = hartlib.root.REPO_ROOT
 WRAPPER = ROOT / "jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh"
 GOOD = {"masts": 3, "hand_drawn": {"sml": 4, "sections": 5, "transits": 6},
         "generated": {"sml": 7, "sections": 8, "transits": 9}, "traininfo": 10}

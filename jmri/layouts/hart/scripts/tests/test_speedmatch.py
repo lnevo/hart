@@ -16,10 +16,14 @@ import unittest
 from collections import defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[5]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SM = ROOT / "jmri/layouts/hart/scripts/speedmatch"
 EVENTS = ROOT / "docs/jmri/speedmatching/profile-2026-11-08/block_events.csv"
-sys.path.insert(0, str(SM))
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402
 from lengths_fixture import write_lengths  # noqa: E402
 import correct  # noqa: E402

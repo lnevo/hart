@@ -28,9 +28,11 @@ import urllib.error
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-sys.path[:0] = [str(p / sub) for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir() for sub in ("tools/hartlib/src", "tools/mqtt")][:2] \
-    or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/hartlib/src", "tools/mqtt")
 from hartlib.hosts import jmri_json_url, mqtt_broker  # noqa: E402
 
 import mosquitto_cli  # noqa: E402

@@ -32,8 +32,12 @@ import sys
 import time
 from pathlib import Path
 
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[4]
+ROOT = hartlib.root.REPO_ROOT
 SCRIPTS = HERE.parent
 LOAD_ENV = ROOT / "tools/env/load_env.sh"
 DROP_JOB = HERE / "drop_job.sh"
@@ -86,7 +90,7 @@ def ledger_dir(home=None):
 
 
 def load_guard():
-    sys.path.insert(0, str(HERE))
+    hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
     import pom_guard
     return pom_guard
 

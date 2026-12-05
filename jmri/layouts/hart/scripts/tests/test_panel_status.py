@@ -12,10 +12,14 @@ import types
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 import jmri_fake as jf  # noqa: E402
 
-SCRIPT = Path(__file__).resolve().parents[1] / "panel_status.py"
+SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/panel_status.py"
 T, S = jf.Turnout, jf.Sensor
 PLANTS = ["M2T308", "M2T309", "M2T310", "M2T311", "M2T1213", "M2T1211", "M2T1210", "M2T1209", "M2T1208"]
 

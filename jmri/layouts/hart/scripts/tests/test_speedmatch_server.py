@@ -16,8 +16,12 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-DASH = Path(__file__).resolve().parents[1] / "speedmatch" / "dashboard"
-sys.path.insert(0, str(DASH))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+DASH = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch/dashboard"
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch/dashboard")
 import dashsources as src  # noqa: E402
 import server  # noqa: E402
 
@@ -47,7 +51,6 @@ class LocoInfo(unittest.TestCase):
                 self.assertEqual(server.loco_info("NWR06")["road"], "NWR06")
 
     def test_the_roster_is_the_macs_jmri_user_files(self):
-        sys.path.insert(0, str(src.REPO / "tools/hartlib/src"))
         from hartlib import paths
         self.assertEqual(server.ROSTER_XML, paths.JMRI_USER_FILES / "roster")
 

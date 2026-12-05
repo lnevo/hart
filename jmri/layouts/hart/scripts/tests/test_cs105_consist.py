@@ -11,7 +11,11 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parent / "cs105_consist.py"
-sys.path.insert(0, str(HERE.parent / "speedmatch"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import pom_guard_roster  # noqa: E402  the log's reader in the POM guard
 
 A = "06.01.00.00.C8.49"

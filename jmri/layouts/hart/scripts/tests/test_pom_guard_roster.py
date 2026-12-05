@@ -13,7 +13,11 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 from test_pom_guard import DEFAULT, N06, N2121, N2738, long_cvs, loco_xml, make_roster, qlog  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("pom_guard_roster", HERE.parent / "speedmatch" / "pom_guard_roster.py")

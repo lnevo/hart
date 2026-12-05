@@ -9,8 +9,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-DASH = Path(__file__).resolve().parents[1] / "speedmatch" / "dashboard"
-sys.path.insert(0, str(DASH))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+DASH = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch/dashboard"
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch/dashboard")
 import publish_live as pl  # noqa: E402
 
 T = 1794300000.0

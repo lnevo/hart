@@ -18,11 +18,14 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-REPO = SCRIPTS.parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
+REPO = hartlib.root.REPO_ROOT
 DATA = REPO / "jmri/layouts/hart/data"
-sys.path.insert(0, str(SCRIPTS / "speedmatch"))
-sys.path.insert(0, str(SCRIPTS))
+hartlib.root.use("jmri/layouts/hart/scripts", "jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402
 import build_routes  # noqa: E402
 from hartlib import devices  # noqa: E402

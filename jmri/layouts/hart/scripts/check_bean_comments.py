@@ -21,13 +21,13 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths  # noqa: E402
-from hartlib import devices, levels  # noqa: E402
+import hartlib.root  # noqa: E402
+from hartlib import devices, levels, paths  # noqa: E402
 from hartlib.railroad_facts import FactsError  # noqa: E402
 from hartlib.names import jmri_comment  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(paths.LAYOUT_SCRIPTS))
+hartlib.root.use("jmri/layouts/hart/scripts")
 from lcc_turnout_contract import identity_lcc_rows  # noqa: E402  the one reader of the MTT rows of the device master
 
 WIRING = paths.WIRING                       # wiring.csv: the wired heads (hartlib.wiring.digicon_rows)

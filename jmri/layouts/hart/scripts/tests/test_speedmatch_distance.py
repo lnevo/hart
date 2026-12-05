@@ -14,11 +14,11 @@ from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_speedmatch import SM, analyze, lr, make_job, mover  # noqa: E402
 from lengths_fixture import LOOP2, write_lengths  # noqa: E402  LOOP2: loop 2 on the plan 5.3c
 
-sys.path.insert(0, str(SM.parent))
+import hartlib.root  # noqa: E402
+hartlib.root.use("jmri/layouts/hart/scripts")
 import infer_block_lengths as ibl  # noqa: E402
 import lengths_fixture  # noqa: E402
 
@@ -28,7 +28,7 @@ def read_rows(path, **kw):
     with open(path, **kw) as f:
         return list(csv.DictReader(f))
 
-RUNBOOK = SM.parents[4] / "docs/jmri/speedmatching/RUNBOOK.md"
+RUNBOOK = hartlib.root.REPO_ROOT / "docs/jmri/speedmatching/RUNBOOK.md"
 ORDER1 = analyze.route_order("loop1")
 LEN1 = {s: 1500.0 for s in ORDER1}
 

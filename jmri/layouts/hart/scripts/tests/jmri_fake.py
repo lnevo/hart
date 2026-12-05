@@ -17,8 +17,11 @@ import tempfile
 import types
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[5]
-sys.path.insert(0, str(REPO / "tools/hartlib/src"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+REPO = hartlib.root.REPO_ROOT
 from hartlib import coordinator  # noqa: E402
 
 # The loader signal_coordinator.py and panel_status.py import their sibling modules with; the deploy installs it

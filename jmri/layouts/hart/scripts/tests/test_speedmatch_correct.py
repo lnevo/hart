@@ -8,8 +8,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SM = Path(__file__).resolve().parents[1] / "speedmatch"
-sys.path.insert(0, str(SM))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SM = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch"
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import correct  # noqa: E402
 
 HEADER = "loco,direction,step,travel,blocks_per_reading,readings,readings_used,median_mm_s,rel_sd_pct,settled,reason\n"

@@ -5,9 +5,12 @@ import sys
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 PARKED = SCRIPTS.parent / "parked"  # apply_nx_layer.py lives with the parked features
-sys.path.insert(0, str(SCRIPTS.parents[3] / "tools/hartlib/src"))
 from hartlib import tables  # noqa: E402
 
 MARKER = f'<positionablelabel text="{tables.GENERATED_PANEL_MARKER}" hidden="yes" />'

@@ -10,10 +10,13 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[5]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SCRIPT = ROOT / "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py"
 NEW_TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
 from hartlib import tables, tables_sml as sml  # noqa: E402
 
 

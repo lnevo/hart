@@ -20,10 +20,11 @@ from typing import Iterable, Protocol, TypedDict
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, level_masts, levels, parked, paths, railroad_facts, tables, tables_build  # noqa: E402
 
 # Sibling modules in this script's folder (paths.LAYOUT_SCRIPTS), also when another tool loads this file by path.
-sys.path.insert(0, str(paths.LAYOUT_SCRIPTS))
+hartlib.root.use("jmri/layouts/hart/scripts")
 from audit_panel_base import SHOWN, Audit, text  # noqa: E402
 from audit_panel_graph import (  # noqa: E402,F401 (expected_*, TRAININFO and the SML reads: tests and tools)
     TRAININFO, PanelCountsError, audit_generated_dispatcher, audit_nx, audit_sml, band_panels_in,
@@ -104,7 +105,7 @@ def slots_index(panel: ET.Element) -> SlotIndex:
         raise SetupError(f"schematic-maps plugin not found at {folder}: run git submodule update --init "
                          "external/model-railroad-skills")
     if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
+        hartlib.root.use(folder.name, root=folder.parent)
     index: SlotIndex = importlib.import_module("schematic.slots").Index(panel)
     return index
 
