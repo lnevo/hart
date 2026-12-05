@@ -45,7 +45,7 @@ FOLDERS = {
     "ops": (True, "Operations: the car repository and its tools (<code>ops/hart-ops/</code>), station maps, "
                   "car-card intake batches, and runbooks for the parts that run outside JMRI."),
     "docs": (True, "Every document written for the railroad: wiring, CTC, benchwork, JMRI notes and the crew "
-                   "publications. <code>docs/INDEX.md</code> lists them, newest first."),
+                   "publications. <code>make docs-index</code> writes an index of them."),
     "www": (True, "The source of this website and the scripts that build and publish it."),
     "tools": (True, "Repository-wide tools: the checks, the shared library, the AnyRail plan reader, the schematic "
                     "and panel builders, host and deploy scripts, MQTT helpers and the LCOS mimic."),

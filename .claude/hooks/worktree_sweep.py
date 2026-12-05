@@ -7,8 +7,8 @@ on GitHub is caught at the next session start. The sweep also covers the worktre
 (agent/* branches only). The sweep runs under TIMEOUT (keep it below the hook's own 60 s in
 .claude/settings.json); no removal starts and no submodule is looked at after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
 backlog waits for the next sweep, or `make wt-sweep`, instead of being cut off mid-delete. At session start it
-also sets the repo's git merge drivers (tools/ops/merge_drivers.py --install, silent once set; a
-failure is shown in the session context), and starts tools/ops/orient.py --short (open claims and worktrees in
+removes the git config sections of the repo's old merge drivers (OLD_DRIVERS; one line names what it removed), and
+starts tools/ops/orient.py --short (open claims and worktrees in
 progress; local git and files only, no network) beside the sweep, under ORIENT_TIMEOUT. Its lines come first in the
 session context; it reads the worktrees while the sweep runs, so it may list one the sweep then removes. At session
 start tools/agent/progress_prune.py also runs beside the sweep, under PRUNE_TIMEOUT: it archives the progress files of
@@ -30,13 +30,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
-TIMEOUT = 45  # seconds for the whole sweep; with DRIVER_TIMEOUT before it, under the hook's 60 s
-DRIVER_TIMEOUT = 8  # seconds for setting the merge drivers (well under 1 s when they are set)
+TIMEOUT = 45  # seconds for the whole sweep, under the hook's 60 s
 BUDGET = TIMEOUT - 25  # no removal starts after this many seconds of removing
 ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the hook's total stays under 60 s
 PRUNE_TIMEOUT = 25  # seconds the progress prune may take (one GitHub call); it runs beside the sweep
 PRUNE_SCRIPT = "tools/agent/progress_prune.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
+# the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
+OLD_DRIVERS = ("hand-tables", "pipeline-map", "pipeline-map-page")
+CONFIG_TIMEOUT = 5  # seconds for each git config call
 SEPARATORS = ";&|()<>\n"  # shell punctuation that ends one command and starts the next
 MERGE = re.compile(r"(^|[;&|\n]\s*)gh\s+pr\s+merge\b")  # fallback for a command shlex cannot split
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
@@ -92,8 +94,7 @@ def main() -> int:
         return 0
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
-    # first, so a sweep that fails or runs out of time cannot leave a fresh clone without them
-    context = merge_drivers(project) if event == "SessionStart" else []
+    context = old_drivers_line(project) if event == "SessionStart" else []
     orient = start_orient(project, cwd) if event == "SessionStart" else None
     prune = start_prune(project) if event == "SessionStart" else None
     swept = sweep_lines(project, cwd)
@@ -109,6 +110,21 @@ def main() -> int:
             "additionalContext": "\n".join(context),
         }}))
     return 0
+
+
+def old_drivers_line(project: str) -> list[str]:
+    """Remove the merge.<driver> sections of OLD_DRIVERS from the git config at `project` (a section not there, or a
+    git that fails, is skipped). One line naming the sections removed, or none."""
+    removed = []
+    for name in OLD_DRIVERS:
+        try:
+            done = subprocess.run(["git", "-C", project, "config", "--remove-section", f"merge.{name}"],
+                                  capture_output=True, text=True, timeout=CONFIG_TIMEOUT)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if done.returncode == 0:
+            removed.append(f"merge.{name}")
+    return [f"Removed the old merge driver settings from git config: {', '.join(removed)}"] if removed else []
 
 
 def main_checkout_line(cwd: str) -> list[str]:
@@ -301,22 +317,6 @@ def memory_line(folder: Path) -> list[str]:
     if not problems:
         return []
     return [f"Memory: {', '.join(problems)}; move rulings into the skill or wiki they govern."]
-
-
-def merge_drivers(project: str) -> list[str]:
-    """Set the repo's git merge drivers (tools/ops/merge_drivers.py --install; git config is shared by every
-    worktree, so a no-op once set). Return the lines to show: what it changed, or why it failed; none when set."""
-    script = Path(project) / "tools" / "ops" / "merge_drivers.py"
-    if not script.exists():  # a checkout from before the driver: nothing to set
-        return []
-    try:
-        done = subprocess.run([sys.executable, str(script), "--install", "--repo", project],
-                              capture_output=True, text=True, timeout=DRIVER_TIMEOUT)
-    except (OSError, subprocess.SubprocessError) as err:
-        return [f"Merge drivers not set ({err}); run python3 tools/ops/merge_drivers.py --install"]
-    if done.returncode != 0:
-        return [f"Merge drivers not set: {done.stderr.strip()}; run python3 tools/ops/merge_drivers.py --install"]
-    return ["Merge drivers:", *done.stdout.splitlines()] if done.stdout.strip() else []
 
 
 if __name__ == "__main__":

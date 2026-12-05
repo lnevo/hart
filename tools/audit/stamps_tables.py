@@ -30,12 +30,12 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     "portal": (*CODE, *SITE),
     # its node scripts (www/scripts/tests/*.js, build_exam_answers.js, build_play_answers.js) read only www/, and a
     # package.json on the way up from them (none today) would set how node loads them. Outside www/ its Python reads
-    # the pages' sources (docs/ops, the helix models, the pipeline map, docs/INDEX.md, the inventory workbook in
+    # the pages' sources (docs/ops, the helix models, the pipeline map, the inventory workbook in
     # docs/wiring), the crew master and the waybill data the crew pages use, and the card and publication code. The
     # wiki and agent-doc Markdown it reads for the repo guide and the map lanes is in its trace only (docs-path files,
     # left off on purpose: tests/test_check_stamps.py NARROWED). www/ stays whole: node and the deploy script's bash
     # run untraced, so this declaration is its stamp, and its Python and node read files in most of www/'s folders
-    "unit-portal": (*CODE, "www/**/*", "package.json", "docs/INDEX.md", "docs/ops/**/*", "docs/benchwork/**/*",
+    "unit-portal": (*CODE, "www/**/*", "package.json", "docs/ops/**/*", "docs/benchwork/**/*",
                     "docs/pipeline-map/**/*", "docs/wiring/*.xlsx", "ops/hart-ops/AGENTS.md",
                     "ops/hart-ops/card_pipeline/**/*", "ops/hart-ops/publications/**/*", "ops/station_maps/**/*",
                     "ops/hart-ops/data/crew.json",
@@ -157,8 +157,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
                                   "www/ap/*.html", "www/exam/index.html", "www/exam/run.html"),
     # check_public_text.py imports private_name from ops/hart-ops/card_pipeline (on sys.path)
     "unit-guards test_public_text": ("ops/hart-ops/card_pipeline/**/*",),
-    # the hand_tables.csv driver's install, and the repo's own .gitattributes
-    "unit-guards test_merge_drivers": (".gitattributes",),
     "unit-guards test_portal_inputs": ("www/scripts/**/*",),
     # the drawings it compares in docs/ops, and hartlib.map_revision's pages: www/data/crew.json from the crew master
     # (ops/hart-ops/data/crew.json through ops/hart-ops/publications), publications.json and the map pages

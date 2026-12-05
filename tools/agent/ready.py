@@ -13,8 +13,7 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    attribution lines, MSG trailers with their keys dropped. A named file the branch already commits is skipped,
    so the same command runs again after a fix.
 3. `git fetch origin`, then merge `origin/main` only when main changed a file the branch touches since the merge
-   base (the merge rule in .claude/skills/coordinate/merging.md). The merge is local, so the merge drivers in .gitattributes run. A
-   conflict aborts the merge and stops.
+   base (the merge rule in .claude/skills/coordinate/merging.md). A conflict aborts the merge and stops.
 4. After the merge (or none): `manifest.py check` and `build_pipeline_map.py --check`.
 5. The ratchets against the base commit (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, and the
    unit tests that read a changed data file (tools/ci/data_tests.py: by the pipeline map), which name each failure.
