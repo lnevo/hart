@@ -302,9 +302,16 @@ class Pages(unittest.TestCase):
     def test_articles_drop_the_needs_javascript_note(self) -> None:
         data = {"title": "T", "lede": "L", "items": [{"kind": "K", "title": "A & B", "blurb": "Bl", "href": "a.html"}]}
         out = portal_nojs_pages.render_articles(self.real(portal_nojs_pages.ARTICLES_REL), data) or ""
-        self.assertIn('<article class="catalog-card"><p class="kind">K</p><h2>A &amp; B</h2><p>Bl</p>'
+        self.assertIn('<article class="catalog-card" id="kind-k"><p class="kind">K</p><h2>A &amp; B</h2><p>Bl</p>'
                       '<div class="actions"><a class="btn" href="../a.html">Read</a></div></article>', out)
         self.assertNotIn("needs JavaScript", out)
+
+    def test_articles_jump_list_links_each_kinds_first_card(self) -> None:
+        items = [{"kind": k, "title": "t", "blurb": "b", "href": "a.html"} for k in ("Chart", "Film", "Chart")]
+        out = portal_nojs_pages.render_articles(self.real(portal_nojs_pages.ARTICLES_REL), {"items": items}) or ""
+        self.assertIn('<li><a href="#kind-chart">Chart</a></li><li><a href="#kind-film">Film</a></li></ul></nav>', out)
+        self.assertEqual(out.count('id="kind-chart"'), 1)
+        self.assertIn('id="kind-chart"', out.split('id="art-grid"')[1])
 
     def test_lineage_with_trunk_and_table(self) -> None:
         card = {"name": "N", "years": "1–2", "from": 1, "to": None, "made": "M", "logo": "assets/logos/l.png",
