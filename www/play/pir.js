@@ -79,7 +79,7 @@ const POOL_3=[Qs.siding,Qs.whole,Qs.box9];
 const BOX5_WHY="Box 5: Not in effect until the time shown. Box 6 is the other timing box: This authority expires at the time shown.";
 /* Box 5's question: the warrant takes effect at `until`, the clock reads `now`; `late` is the end text for leaving early. */
 const box5Q=(until,now,late)=>({sec:"twc",src:"GC · 14.0 form",where:"Duff Junction",title:"Box 5",
-  body:`Warrant 114 has its OK time, and Box 5 reads “Not in effect until ${until}.” It is ${now}. May you leave now?`,
+  body:`Warrant 114 has its OK time, and Box 5 reads “Not in effect until ${until}.” It is ${now}, earlier than that. May you leave now?`,
   right:`No; wait until ${until}, when the warrant takes effect`,
   wrong:[["Yes; the OK time puts it in effect",{end:true,endText:late}],[`Yes, at restricted speed until ${until}`],
     ["Yes, if no train is in sight"]],
