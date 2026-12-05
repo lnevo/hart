@@ -37,7 +37,7 @@ The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, 
   - `subagent_guard` drops its variable resolution: an expansion blocks only in the program or subcommand word.
   - SessionStart says "the main checkout is read-only; `make wt TOPIC=`".
 - **Skills:** `whats-left`, `session-lifecycle` and `owner-preview` stay. They are short runbooks for rare events, and with no budget an unused skill costs only its description; folding them would load their text into larger skills every time (agent's call, P-L3b). `coordinate` keeps lanes; `dashboard` keeps the portal and report cards. Agent boilerplate moves into `ready.py`'s usage text and the brief template.
-- **Cursor:** keep `.cursor/hooks.json`. Delete the copied rules and commands, since Cursor reads `AGENTS.md` itself (memory: Claude is the main tool and Cursor mirrors it).
+- **Cursor:** `.cursor/` is generated from the Claude hooks, commands and skills, and Cursor runs the Claude hooks through an adapter (owner, 2026-12-05, re-confirming 2026-11-10; [ADR-043](../decisions/ADR-043-cursor-mirror.md), lane P-L15).
 
 ## Evidence (2026-12-04)
 
@@ -64,6 +64,7 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L9 | Use the Windows box fully. Every full `check.sh` already runs there (19 runs on 2026-12-04); `make static`, whole test suites and the capacity tool stayed on the Mac. `make capacity` shows the box's slots, `capacity.py heavy --remote-ok` sends a heavy job there when the Mac is full, and `make static TESTS=changed` runs only the tests a change touches (#1637) | tool-fixer (opus) |
 | P-L10 | Keep the main checkout current. Hooks run from it, and nothing fast-forwarded it after a merge: on 2026-12-04 it fell 17 commits behind, so agents ran the old guard after #1634 merged. `make land` fast-forwards a clean main checkout after each merge, and `make orient` warns when it is behind | tool-fixer (opus) |
 | P-L5 | One quality bar enforced in CI on changed code (lint, types, tests) | tool-fixer (opus) |
+| P-L15 | `.cursor/` generated from the Claude files (`tools/agent/cursor_mirror.py`, check `cursor-mirror`); `.cursor/hooks.json` runs the Claude hooks through `.claude/hooks/cursor_adapter.py`. Cursor cannot run the SubagentStop progress check or the named agents' frontmatter hooks ([ADR-043](../decisions/ADR-043-cursor-mirror.md)) | tool-fixer (opus) |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
