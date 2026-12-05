@@ -289,6 +289,10 @@ class FormatTests(unittest.TestCase):
         )
         self.assertEqual(cr.run(self.root, [path])[0], 0)
 
+    def test_fix_keeps_setattr_with_a_constant_name_that_mypy_relies_on(self) -> None:
+        text = 'import shutil\n\nsetattr(shutil, "which", len)\n'
+        self.assertEqual(cr.fixed_text(self.root, "tools/a.py", text), text)
+
     def test_fixed_text_keeps_text_that_does_not_parse(self) -> None:
         self.assertEqual(cr.fixed_text(self.root, "tools/a.py", "x = [1, 2,]\n"), "x = [\n    1,\n    2,\n]\n")
         self.assertEqual(cr.fixed_text(self.root, "tools/a.py", "print 'py2'\n"), "print 'py2'\n")

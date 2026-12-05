@@ -40,6 +40,7 @@ PIN = re.compile(r"ruff==(\S+)")
 VERSION = re.compile(r"ruff (\S+)")
 TIMEOUT = 120  # a whole-repo run takes about a second
 FIX_RULES = ("B", "SIM", "UP", "PERF", "RUF", "PLW", "C4", "RET", "PIE", "F401")
+KEPT = ("B010",)
 UNFORMATTED = ": unformatted: File would be reformatted"
 
 
@@ -235,10 +236,11 @@ def hold_noqa(root: Path, names: list[str], config: Path | None = None) -> None:
 
 def fix_passes() -> tuple[tuple[str, ...], ...]:
     rules = ",".join(FIX_RULES)
+    fixes = ("--extend-select", rules, "--ignore", "RUF100", "--fixable", rules, "--unfixable", ",".join(KEPT))
     return (
         ("format", "-q"),
         ("check", "--select", "ALL", "--fixable", "RUF100", "--fix", "--exit-zero", "-q"),
-        ("check", "--extend-select", rules, "--ignore", "RUF100", "--fixable", rules, "--fix", "--exit-zero", "-q"),
+        ("check", *fixes, "--fix", "--exit-zero", "-q"),
         ("format", "-q"),
     )
 

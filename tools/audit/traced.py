@@ -343,7 +343,7 @@ def _patch_stat() -> None:
             _note_probe(path, dir_fd, st)
             return st
 
-        probe.__wrapped__ = real  # inspect.unwrap finds the real function
+        setattr(probe, "__wrapped__", real)  # inspect.unwrap finds the real function
         probe.__name__ = real.__name__
         probe.__doc__ = real.__doc__
         return probe
@@ -374,9 +374,9 @@ def _patch_which() -> None:
             pass
         return found
 
-    which.__wrapped__ = real
+    setattr(which, "__wrapped__", real)
     which.__doc__ = real.__doc__
-    shutil.which = which  # shutil.which is overloaded; this wrapper takes the str form the jobs use
+    setattr(shutil, "which", which)  # shutil.which is overloaded; this wrapper takes the str form the jobs use
 
 
 def _patch_skips() -> None:
@@ -394,7 +394,7 @@ def _patch_skips() -> None:
             pass
         return real(self, test, reason)
 
-    unittest.result.TestResult.addSkip = add_skip
+    setattr(unittest.result.TestResult, "addSkip", add_skip)
 
 
 def _note_probe(path: object, dir_fd: int | None, st: os.stat_result | None) -> None:
