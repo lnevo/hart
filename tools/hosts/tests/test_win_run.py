@@ -298,7 +298,7 @@ class WinRunFetch(unittest.TestCase):
 
 
 class WinRunStampName(unittest.TestCase):
-    """stamp_name, the Mac's half: the name of a ref's stamp folder on Windows. Run alone in a scratch repo."""
+    """stamp_name: the name a ref's run logs start with. Run alone in a scratch repo."""
 
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
@@ -355,131 +355,6 @@ class WinRunStampName(unittest.TestCase):
         self.assertIn("not a commit sha", done.stderr)
         self.assertEqual("", done.stdout)
 
-
-class WinRunStamps(unittest.TestCase):
-    """The block that picks the run's CHECK_STAMPS_DIR on Windows: main keeps the shared folder, any other ref gets its
-    own copy under check-stamps-by-ref. Rendered with --print-script (the name replaced) and run alone."""
-
-    SHARED_STAMPS = ("a-1.json", "b-2.json")
-
-    def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.main = self.tmp / "main"      # not a git checkout: hart_main_checkout answers with the folder itself
-        self.shared = self.main / ".cache/hart/check-stamps"
-        self.byref = self.main / ".cache/hart/check-stamps-by-ref"
-        self.shared.mkdir(parents=True)
-        for n in self.SHARED_STAMPS:
-            (self.shared / n).write_text(n)
-        (self.shared / "filehash.json").write_text("{}")
-        (self.shared / "c-3.json.99.tmp").write_text("half")
-        self.bin = self.tmp / "bin"
-        self.bin.mkdir()
-        if not FLOCK:       # the Mac: the lock is not what these tests check
-            self.fake("flock", "exit 0")
-        env = dict(os.environ, HART_WIN_SSH="nobody@example.invalid")
-        script = subprocess.run(["bash", str(WIN_RUN), "--print-script", "--ref", "HEAD", "--", "true"], cwd=ROOT,
-                                env=env, capture_output=True, text=True, timeout=60, check=True).stdout
-        self.rendered = block_of(script, "stamps")
-        self.sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
-                                  check=True).stdout.strip()
-
-    def fake(self, name: str, body: str) -> None:
-        (self.bin / name).write_text(f"#!/bin/sh\n{body}\n")
-        (self.bin / name).chmod(0o755)
-
-    def run_block(self, name: str = "feat-x") -> subprocess.CompletedProcess:
-        block = self.tmp / "stamps.sh"
-        block.write_text(f'set -euo pipefail\ntrap "echo SETUP FAILED >&2; exit 3" ERR\nmain="{self.main}"\n'
-                         f'{self.rendered.replace(self.sha, name)}\necho "DIR=$CHECK_STAMPS_DIR"\n')
-        env = {k: v for k, v in os.environ.items() if k != "HART_CACHE_DIR"}
-        return subprocess.run(["bash", str(block)], env=dict(env, PATH=f"{self.bin}:{env['PATH']}"),
-                              capture_output=True, text=True, timeout=30)
-
-    def test_the_rendered_block_names_the_refs_folder(self) -> None:
-        self.assertIn(f'CHECK_STAMPS_DIR="$byref/{self.sha}"', self.rendered)
-
-    def test_first_use_copies_the_shared_stamps_and_the_second_reuses_them(self) -> None:
-        done = self.run_block()
-        self.assertEqual(0, done.returncode, done.stderr)
-        mine = self.byref / "feat-x"
-        self.assertIn(f"DIR={mine}\n", done.stdout)
-        self.assertIn("new, 2 stamps copied", done.stderr)
-        self.assertEqual(sorted(self.SHARED_STAMPS), sorted(p.name for p in mine.iterdir()))
-        self.assertFalse((mine / "a-1.json").is_symlink())
-        self.assertEqual([".lock", "feat-x"], sorted(p.name for p in self.byref.iterdir()))   # no temp folder left
-        (mine / "a-1.json").write_text("this ref's record")
-        (self.shared / "b-2.json").write_text("main's record")
-        done = self.run_block()
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("reused", done.stderr)
-        self.assertEqual("a-1.json", (self.shared / "a-1.json").read_text())    # a copy: neither changes the other
-        self.assertEqual("b-2.json", (mine / "b-2.json").read_text())
-
-    def test_main_writes_the_shared_folder(self) -> None:
-        done = self.run_block("main")
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn(f"DIR={self.shared}\n", done.stdout)
-        self.assertIn("main's, shared", done.stderr)
-        self.assertFalse(self.byref.exists())
-
-    def test_folders_untouched_for_14_days_are_removed(self) -> None:
-        old = time.time() - 15 * 86400
-        for n in ("gone-1", "gone-2", "feat-x", ".feat-y.tmp.123"):
-            (self.byref / n).mkdir(parents=True)
-            (self.byref / n / "stale.json").write_text("old")
-            os.utime(self.byref / n, (old, old))
-        (self.byref / "recent").mkdir()
-        os.utime(self.byref / "recent", (time.time() - 3 * 86400,) * 2)
-        done = self.run_block()
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("4 stamp folders untouched for 14 days removed", done.stderr)
-        self.assertEqual([".lock", "feat-x", "recent"], sorted(p.name for p in self.byref.iterdir()))
-        self.assertIn("new, 2 stamps copied", done.stderr)      # this ref's own old folder was made again
-        self.assertFalse((self.byref / "feat-x/stale.json").exists())
-        self.assertGreater((self.byref / "feat-x").stat().st_mtime, time.time() - 60)
-
-    def test_an_old_folder_that_will_not_go_warns_and_the_run_goes_on(self) -> None:
-        old = time.time() - 15 * 86400
-        (self.byref / "stuck").mkdir(parents=True)
-        os.utime(self.byref / "stuck", (old, old))
-        self.fake("rm", 'case "$*" in *stuck*) exit 1 ;; esac; exec /bin/rm "$@"')
-        done = self.run_block()
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("could not remove the old stamp folder", done.stderr)
-        self.assertIn("0 stamp folders untouched for 14 days removed", done.stderr)
-        self.assertIn(f"DIR={self.byref / 'feat-x'}\n", done.stdout)
-
-    def test_no_shared_folder_says_so_and_starts_empty(self) -> None:
-        shutil.rmtree(self.shared)
-        done = self.run_block()
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("no shared stamps", done.stderr)
-        self.assertEqual([], list((self.byref / "feat-x").iterdir()))
-
-    def test_a_failed_copy_stops_the_run_and_leaves_no_folder(self) -> None:
-        self.fake("cp", "echo 'cp: disk full' >&2; exit 1")
-        done = self.run_block()
-        self.assertEqual(3, done.returncode, done.stderr)
-        self.assertIn("could not copy the stamps", done.stderr)
-        self.assertIn("was not set up", done.stderr)
-        self.assertNotIn("SETUP FAILED", done.stderr)
-        self.assertNotIn("DIR=", done.stdout)
-        self.assertEqual([".lock"], sorted(p.name for p in self.byref.iterdir()))
-
-    def test_a_short_copy_is_caught_by_the_count(self) -> None:
-        self.fake("cp", "exit 0")
-        done = self.run_block()
-        self.assertEqual(3, done.returncode, done.stderr)
-        self.assertIn("copied 0 of 2 stamps", done.stderr)
-        self.assertEqual([".lock"], sorted(p.name for p in self.byref.iterdir()))
-
-    def test_a_by_ref_folder_that_cannot_be_made_stops_the_run(self) -> None:
-        (self.main / ".cache/hart/check-stamps-by-ref").write_text("a file, not a folder")
-        done = self.run_block()
-        self.assertEqual(3, done.returncode, done.stderr)
-        self.assertIn("could not make", done.stderr)
-        self.assertNotIn("DIR=", done.stdout)
 
 class WinRunLog(unittest.TestCase):
     """The log block, the Mac's half: every run's whole output saved, its failed jobs and the log's path printed last,

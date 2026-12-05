@@ -71,7 +71,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "ops/hart-ops/publications/industry_facts.py": {"spot_assignments.csv": OWN},
     "ops/hart-ops/sts/sts_snapshot.py": {n: "compares its rows, cell by cell, with the live STS snapshot's" for n in
                                          ("sts_jobs.csv", "sts_locations.csv", "sts_shipments.csv", "sts_stations.csv")},
-    "tools/audit/stamps_tables.py": {f"{n}.csv": LISTS for n in """HART_Spot_Waybills archive_catalogue car_queue
+    "tools/ci/unit_decls.py": {f"{n}.csv": LISTS for n in """HART_Spot_Waybills archive_catalogue car_queue
         image_metadata industries industry_history layout_docs_labels lcos_signal_logic loco_models
         lcos_signal_plan_notes loco_queue locos roads spot_assignments spot_usages sts_jobs sts_locations sts_shipments
         sts_stations trains""".split()},

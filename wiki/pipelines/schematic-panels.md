@@ -133,8 +133,7 @@ make desks            # only the CATS desks, then validate them
 
 Each step reads the plugin's cache (`.cache/hart/schematic` in the main checkout, shared by every worktree), so a run after a small change redoes only what that
 change reaches. `tools/check.sh` (and so CI) runs each step above as a job of its own, `panels-<step>`, with its `--check` arguments (ADR-037 stage 6): the same
-list as `make panels CHECK=1`, read from `tools/pipeline/panels.toml`. Each job is skipped while its traced reads, its outputs and the panel code are unchanged, locally and
-on a pull request run against main's stamps.
+list as `make panels CHECK=1`, read from `tools/pipeline/panels.toml`. Every job runs on each `check.sh` run (ADR-037, amendment of 2026-12-04).
 
 ### Row staging-sets: what it checks
 

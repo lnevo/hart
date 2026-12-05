@@ -26,8 +26,8 @@ empty list, is "full". The paths are
 repo-relative with "/" separators (git diff --name-only).
 
 Which checks read a data file comes from the declarations, never a list here: each check.sh job's step in
-tools/pipeline/checks.toml (inputs, quiet_inputs, outputs, programs; manifest.declarations), the unit jobs' stamp
-declarations in tools/audit/stamps_tables.py (BY_KIND, EXTRA, RUNS_JOBS: check_stamps.declared), and the writers of
+tools/pipeline/checks.toml (inputs, quiet_inputs, outputs, programs; manifest.declarations), the unit jobs'
+declarations in tools/ci/unit_decls.py (BY_KIND, EXTRA: unit_decls.declared), and the writers of
 each box of the pipeline map (derived from tools/pipeline/map/ at run time). A path those cannot settle is full, with the reason.
 
 With --git the paths are the branch against its merge base with --base, plus uncommitted and untracked files, read
@@ -59,7 +59,7 @@ ROOT_AGENTS = "AGENTS.md"
 # Generated from the repo and compared by tests that only the full run executes.
 GENERATED = ("docs/pipeline-map/",)
 # The folders under .claude/ whose Markdown is docs: the skills and the subagents. The unit suites that read them
-# declare them (tools/audit/stamps_tables.py AGENT_DOCS) and the docs path runs those (tools/ci/docs_unit_tests.py).
+# declare them (tools/ci/unit_decls.py AGENT_DOCS) and the docs path runs those (tools/ci/docs_unit_tests.py).
 # Every other file under .claude/ (hooks, settings, commands) is code or agent rules.
 CLAUDE_DOCS = (".claude/skills/", ".claude/agents/")
 # Code, for the light rule: the suffixes of programs, configuration and JMRI or CATS files, and the folders whose every
@@ -174,8 +174,10 @@ def load_declarations(root: Path = ROOT) -> Declarations:
     another `root` (a scratch repo) is refused rather than read half from each."""
     if root.resolve() != ROOT:
         raise ValueError(f"the declarations are read from {ROOT}, not {root}")
-    import check_stamps
-    pm = check_stamps.pm
+    sys.path.insert(0, str(ROOT / "tools" / "schematic"))
+    import panel_stamps
+    import unit_decls
+    pm = panel_stamps._load_manifest()
     steps = pm.load()
     by_name = {s.name: s for s in steps}
     panels = next((s for s in steps if pm.runs_panels(s.cmd)), None)
@@ -187,9 +189,8 @@ def load_declarations(root: Path = ROOT) -> Declarations:
         jobs[job] = JobDecl(tuple(decl.patterns), step.group == "static" or step.docs_only, decl.script)
     static = tuple(s.name for s in pm.select(steps, "check", group="static") if not pm.runs_panels(s.cmd))
     units: dict[str, tuple[str, ...]] = {}
-    for name in (*(k for k in check_stamps.BY_KIND if k.startswith("unit-")), *check_stamps.EXTRA,
-                 *check_stamps.RUNS_JOBS):
-        units[name] = tuple(p for p in (check_stamps.declared(name) or ()) if p != "tools/check.sh")
+    for name in (*unit_decls.BY_KIND, *unit_decls.EXTRA):
+        units[name] = tuple(p for p in (unit_decls.declared(name) or ()) if p != "tools/check.sh")
     live = tuple(line.strip() for line in (root / LIVE_PATHS).read_text(encoding="utf-8").splitlines()
                  if line.strip() and not line.lstrip().startswith("#"))
     graph = _map_module().graph()
@@ -233,7 +234,7 @@ def light_problem(p: str, d: Declarations) -> tuple[str | None, tuple[str, ...]]
     units = [u for u, pats in d.units.items() if any(d.covers(pat, p) for pat in pats)]
     if units:
         more = f" and {len(units) - 1} more" if len(units) > 1 else ""
-        return f"may be read by {units[0]}{more} (tools/audit/check_stamps.py), which only the full run runs", ()
+        return f"may be read by {units[0]}{more} (tools/ci/unit_decls.py), which only the full run runs", ()
     # a docs-only step in no group (public-text) runs from docs_checks.sh's list
     return None, tuple(j for j in readers if j.startswith("panels-"))
 

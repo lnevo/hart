@@ -1,4 +1,8 @@
-"""check_stamps.py's declaration tables, which it imports from this folder and re-exports (check_stamps.BY_KIND)."""
+"""The unit jobs' declarations: the files each check.sh unit job may read. tools/ci/changed_kind.py reads them to
+decide whether a data change is light (no unit job reads it), and tools/ci/docs_unit_tests.py to pick the unit tests
+the docs-only path runs. A job is named "<kind>" or "<kind> <test file>[.Class]", as tools/check.sh queues it."""
+from __future__ import annotations
+
 # Folder groups. TOOLS is the code and its tests; LAYOUT the shared source and generated data every build reads.
 TOOLS = ("tools/**/*",)
 LAYOUT = ("jmri/**/*", "cats/**/*")
@@ -13,28 +17,22 @@ REPO_FILES = ("Makefile", "AGENTS.md", "requirements.txt", ".github/**/*", ".git
               ".cursor/**/*", ".vscode/**/*")
 CODE = (*TOOLS, *LAYOUT, *REPO_FILES)       # what a unit job reads unless it says more
 SITE = ("www/**/*", "ops/**/*", "docs/**/*", "wiki/**/*", "media/**/*", "archive/**/*", "external/**/*")
-EVERYTHING = ("**/*",)
 # The files of ops/hart-ops/data/ that unit-hart-ops reads (a trace of the whole suite, the sts-helpers tests
 # included): the rest of that folder (trains.csv, locos.csv, the queues, the sidecars) is not its input.
 UNIT_HART_OPS_DATA = ("HART_MergedCarRoster.xml", "HART_Spot_Waybills.csv", "OperationsCarRoster.xml",
                       "OperationsEngineRoster.xml", "crew.json", "image_metadata.csv", "industries.csv",
                       "industry_history.csv", "loco_models.csv", "roads.csv", "spot_assignments.csv",
                       "spot_usages.csv")
-# job-name prefix -> patterns (tools/check.sh is always added): what a CHECK_AUDIT run saw each unit job read
-# (`check_stamps.py audit-report DIR`), widened to whole folders. Other manifest jobs fall back to MANIFEST_CHECK.
+# unit job kind -> patterns (tools/check.sh is always added): what a traced run saw each unit job read, widened to
+# whole folders. The manifest's jobs declare their own reads in tools/pipeline/checks.toml.
 BY_KIND: dict[str, tuple[str, ...]] = {
-    "public-text": EVERYTHING,
-    # ruff (a program the trace cannot see) reads every .py and ruff.toml, and skips what .gitignore files ignore; the
-    # version is requirements.txt's pin
-    "ruff": ("**/*.py", "ruff.toml", "requirements.txt", ".gitignore", "**/.gitignore"),
-    "portal": (*CODE, *SITE),
     # its node scripts (www/scripts/tests/*.js, build_exam_answers.js, build_play_answers.js) read only www/, and a
     # package.json on the way up from them (none today) would set how node loads them. Outside www/ its Python reads
     # the pages' sources (docs/ops, the helix models, the pipeline map, the inventory workbook in
     # docs/wiring), the crew master and the waybill data the crew pages use, and the card and publication code. The
     # wiki and agent-doc Markdown it reads for the repo guide and the map lanes is in its trace only (docs-path files,
-    # left off on purpose: tests/test_check_stamps.py NARROWED). www/ stays whole: node and the deploy script's bash
-    # run untraced, so this declaration is its stamp, and its Python and node read files in most of www/'s folders
+    # left off on purpose). www/ stays whole: node and the deploy script's bash run untraced, and its Python and node
+    # read files in most of www/'s folders
     "unit-portal": (*CODE, "www/**/*", "package.json", "docs/ops/**/*", "docs/benchwork/**/*",
                     "docs/pipeline-map/**/*", "docs/wiring/*.xlsx", "ops/hart-ops/AGENTS.md",
                     "ops/hart-ops/card_pipeline/**/*", "ops/hart-ops/publications/**/*", "ops/station_maps/**/*",
@@ -72,13 +70,6 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     "unit-hosts": CODE,
     "unit-guards": CODE,
 }
-# What a manifest job with no BY_KIND line falls back to after a program the trace cannot see: every file. A
-# Python step that starts no such program is keyed on its trace alone.
-MANIFEST_CHECK = EVERYTHING
-# Job names check.sh no longer runs, whose stamps every current-batch drops: "static" (the read-only checks as
-# one job until ADR-037 stage 4b) and "panels" (build_panels.sh --check as one job until stage 6).
-RETIRED = ("static", "panels")
-
 # The masters outside CODE that the data checks' tests read on the real checkout: those with a sidecar
 # (tools/ops/check_data.py master_files), and docs/data/entities.csv with the CSV masters it names
 # (hartlib.hand_tables.master_files). tests/test_unit_declarations.py checks each list against its source.
@@ -133,8 +124,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # check_sh_problems takes the steps' scripts from manifest.repo(), which reads the map
     # it loads changed_kind's declarations, the map's boxes among them
     "unit-guards test_unit_declarations": ("tools/pipeline/map/**/*",),
-    # SkipConditionTest reads every tracked tests/test*.py (git ls-files), ops/ and www/ included: .py files only
-    "unit-guards test_stamps_keys": ("**/*.py",),
     # the scanners' scan lists against the manifest: the map (manifest.repo()), the site build's sources and imports
     # and check_hand_tables' scan list, whose CSV masters entities.csv names (hartlib.hand_tables.master_files)
     "unit-guards test_manifest_scans": ("tools/pipeline/map/**/*", "docs/data/entities.csv",
@@ -205,19 +194,29 @@ DOCS_K: dict[str, str] = {"unit-jmri test_speedmatch_distance": "RunnerSource.",
                           "unit-guards test_check_docs_only": "DocsUnitTests.",
                           "unit-guards test_agent_docs_map": "AgentFrontMatter."}  # RUNBOOK.md's log tags
 
-# "kind test" -> folders the job only lists (a bare exists-or-not look; no file in them is read), left out of the stamp.
-LISTED_ONLY: dict[str, tuple[str, ...]] = {
-    "unit-hosts test_deploy_preflight": ("www",),
-}
 
-# The quick jobs tests/test_check_stamps.py runs under CHECK_AUDIT: one of each kind of folder a job tests.
-AUDIT_SAMPLE = ("unit-hartlib", "unit-mimic", "unit-anyrail", "unit-cats", "unit-jmri-scripts",
-                "unit-guards test_turnout_startup", "unit-hosts test_load_env", "unit-jmri test_speedmatch_distance")
-# "kind test" -> the jobs it runs through a check.sh of its own (bash, untraced: its stamp falls back to its
-# declaration): what their declarations name (its AuditTest checks they cover what each read), and RUNS_JOBS_ALSO:
-# .gitmodules (check.sh's start-up) and .gitignore (git check-ignore and ls-files). The rest of the start-up reads
-# tools/, except portal_inputs.py, whose answer only names the portal job, which CHECK_ONLY leaves out of that run.
-RUNS_JOBS: dict[str, tuple[str, ...]] = {
-    "unit-guards test_check_stamps": AUDIT_SAMPLE,
-}
-RUNS_JOBS_ALSO = (".gitmodules", ".gitignore")
+def test_key(name: str) -> str | None:
+    """"kind test" for job `name` ("unit-hosts test_deploy_gates.SomeTest" -> "unit-hosts test_deploy_gates"), or
+    None for a job named by its kind alone."""
+    parts = name.split(" ", 2)
+    return f"{parts[0]} {parts[1].split('.')[0]}" if len(parts) > 1 else None
+
+
+def declared(name: str) -> tuple[str, ...] | None:
+    """The patterns unit job `name` may read (its kind's, its test file's EXTRA line and tools/check.sh), or None for
+    a job of no kind in BY_KIND."""
+    pats = BY_KIND.get(name.split(" ", 1)[0])
+    if pats is None:
+        return None
+    tk = test_key(name)
+    extra = EXTRA.get(tk, ()) if tk else ()
+    return tuple(dict.fromkeys((*pats, *extra, "tools/check.sh")))
+
+
+def check_tables() -> None:
+    """Every EXTRA and DOCS_K key is "<kind in BY_KIND> <test file>". Raises ValueError."""
+    for label, table in (("EXTRA", EXTRA), ("DOCS_K", DOCS_K)):
+        for tk in table:
+            parts = tk.split(" ")
+            if len(parts) != 2 or parts[0] not in BY_KIND or not parts[1]:
+                raise ValueError(f"unit_decls.{label}: {tk!r} is not \"<kind in BY_KIND> <test file>\"")

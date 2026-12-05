@@ -283,7 +283,7 @@ def field(lines: list[str], key: str) -> str | None:
 class AgentFrontMatter(unittest.TestCase):
     """The subagents' front matter (.claude/agents/*.md): each one wires the Bash guard and cannot start agents, and
     one that may edit runs in a worktree. A change to these files alone is docs (tools/ci/changed_kind.py
-    CLAUDE_DOCS), so the docs path runs this class (check_stamps.DOCS_K)."""
+    CLAUDE_DOCS), so the docs path runs this class (unit_decls.DOCS_K)."""
 
     def setUp(self) -> None:
         self.files = sorted(AGENTS.glob("*.md"))

@@ -150,7 +150,6 @@ unit-guards test_agent_docs_descriptions	1
 unit-guards test_agent_docs_map	2
 unit-guards test_agent_launch_count	0
 unit-guards test_ai_speak	0
-unit-guards test_audit_fails	4
 unit-guards test_build_device_map	1
 unit-guards test_build_hands	0
 unit-guards test_check_data	1
@@ -174,7 +173,6 @@ unit-guards test_check_sh_job_status	1
 unit-guards test_check_sh_paths	1
 unit-guards test_check_sh_tables	4
 unit-guards test_check_sml_invariants	0
-unit-guards test_check_stamps	49
 unit-guards test_check_train_symbols	0
 unit-guards test_clear_mqtt_retain	0
 unit-guards test_docs_index	1
@@ -190,7 +188,6 @@ unit-guards test_guards_names	1
 unit-guards test_guards_shell_parse	1
 unit-guards test_hart_hosts	0
 unit-guards test_hart_tables_writers	2
-unit-guards test_hash_cache	0
 unit-guards test_helix_blocks	1
 unit-guards test_helix_stl_index	0
 unit-guards test_housekeeping	3
@@ -237,12 +234,6 @@ unit-guards test_schematic_required_default	1
 unit-guards test_site_device_names	0
 unit-guards test_staging_device_map	2
 unit-guards test_staging_wired_heads	0
-unit-guards test_stamp_audit_hook	0
-unit-guards test_stamps_audit	0
-unit-guards test_stamps_batch	3
-unit-guards test_stamps_keys	1
-unit-guards test_stamps_parts	1
-unit-guards test_stamps_record	1
 unit-guards test_step_timings	0
 unit-guards test_sync_main	1
 unit-guards test_sync_mqtt_turnouts	0

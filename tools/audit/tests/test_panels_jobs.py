@@ -5,22 +5,17 @@ merge base for a step that publishes, so a change reruns the panels jobs it can 
 not audited (panels.toml's inputs are map edges)."""
 from __future__ import annotations
 
-import contextlib
-import io
 import shutil
 import sys
 import tempfile
 import unittest
-import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "schematic"))
 
-import check_stamps as cs  # noqa: E402
-from stamps_case import RepoCase  # noqa: E402
+import panel_stamps  # noqa: E402
 
-M = cs.pm
+M = panel_stamps._load_manifest()
 REAL_PANELS = M.PANELS.read_text(encoding="utf-8")
 ANCHOR = ('[[step]]\nname = "panels"\nrunner = "check"\ngroup = "static"\n'
           'cmd = ["bash", "tools/schematic/build_panels.sh", "--check"]\ngit = []\n')
@@ -91,57 +86,6 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(d["a"][0].unaudited, "")
         self.assertEqual({d[k][0].unaudited for k in d if k != "a"}, {M.PANELS_UNAUDITED})
         self.assertEqual(d["panels-tables"][0].script, "tools/schematic/build_tables.py")
-
-
-class StampTest(RepoCase):
-    """A panels job's stamp in a fake repo: its key hashes its outputs and make panels' code, read or not."""
-
-    def setUp(self) -> None:
-        super().setUp()
-        (self.root / cs.MANIFEST).write_text(OTHER + ANCHOR)
-        (self.root / cs.MANIFEST).with_name("panels.toml").write_text(REAL_PANELS)
-        for rel in ("tools/schematic/helper.py", "jmri/layouts/hart/data/switches.csv", "www/index.html"):
-            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / rel).write_text("v1\n")
-        patch = unittest.mock.patch.object(cs.ps, "unstampable", return_value=None)
-        patch.start()
-        self.addCleanup(patch.stop)
-
-    def test_a_code_or_output_change_reruns_it_and_another_file_does_not(self) -> None:
-        self.assertIsNone(self.record("panels-hands", script="tools/schematic/build_hands.py"))
-        self.assertTrue(self.current("panels-hands"))
-        (self.root / "www/index.html").write_text("v2\n")                    # neither read nor hashed
-        self.assertTrue(self.current("panels-hands"))
-        for rel in ("tools/schematic/helper.py", "jmri/layouts/hart/data/switches.csv"):
-            with self.subTest(rel=rel):
-                self.assertIsNone(self.record("panels-hands", script="tools/schematic/build_hands.py"))
-                self.assertTrue(self.current("panels-hands"))
-                (self.root / rel).write_text("v3\n")
-                self.assertFalse(self.current("panels-hands"), f"{rel} changed and the job would be skipped")
-
-    def test_another_steps_entry_does_not_rerun_it(self) -> None:
-        self.assertIsNone(self.record("panels-hands", script="tools/schematic/build_hands.py"))
-        panels = (self.root / cs.MANIFEST).with_name("panels.toml")
-        panels.write_text(REAL_PANELS.replace('cmd = ["python3", "tools/schematic/build_masts.py"]\n',
-                                              'cmd = ["python3", "tools/schematic/build_masts.py", "--x"]\n'))
-        self.assertTrue(self.current("panels-hands"))
-        panels.write_text(REAL_PANELS.replace('cmd = ["python3", "tools/schematic/build_hands.py"]\n',
-                                              'cmd = ["python3", "tools/schematic/build_hands.py", "--x"]\n'))
-        self.assertFalse(self.current("panels-hands"))
-
-    def test_its_reads_are_not_audited_and_that_is_said(self) -> None:
-        log = self.run_job(script="tools/schematic/build_hands.py")
-        lines, audit, bad = cs.audit_trace("panels-hands", log, self.root, fails=True)
-        self.assertEqual((audit, bad), (None, 0))
-        self.assertEqual(lines, [f"stamp audit: panels-hands: not audited: {M.PANELS_UNAUDITED}"])
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-            rc = cs.audit_stamp(["panels-hands"], self.root, self.store)
-        self.assertEqual(rc, 0)
-        self.assertIn("panels-hands: not audited", out.getvalue())
-
-    def test_the_old_one_panels_job_is_retired(self) -> None:
-        self.assertIn("panels", cs.RETIRED)
 
 
 if __name__ == "__main__":
