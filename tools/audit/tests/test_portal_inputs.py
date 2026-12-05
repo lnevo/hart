@@ -36,12 +36,13 @@ class SiteInputs(unittest.TestCase):
         found = set()
         for script in sorted((ROOT / "www/scripts").glob("*.py")):
             for line in script.read_text(encoding="utf-8").splitlines():
-                if "sys.path" in line:
+                if "sys.path" in line or "root.use(" in line:
                     found |= set(re.findall(r'"([a-z][\w.-]*/[\w./-]+)"', line))
         self.assertIn("ops/hart-ops/card_pipeline", found)
         self.assertIn("tools/hartlib/src", found)
         for folder in sorted(found):
-            self.assertTrue(f"{folder}/".startswith(portal_inputs.SITE_PREFIXES), folder)
+            self.assertTrue(f"{folder}/".startswith(portal_inputs.SITE_PREFIXES)
+                            or any(t.startswith(f"{folder}/") for t in portal_inputs.SITE_TOOLS), folder)
 
     def test_manifest_sources_count_wherever_they_live(self) -> None:
         sources = portal_inputs.manifest_sources(ROOT)
