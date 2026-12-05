@@ -116,6 +116,12 @@ function map(S,o){
     if(st.il)s+=`<rect x="${x-3}" y="${y-5}" width="6" height="6" fill="var(--rust)" opacity=".85"/>`});
   lab.forEach(([x,yy,t])=>{s+=`<text x="${x}" y="${yy}" font-size="5.8" class="lbl">${t}</text>`});
   s+=`<text x="${xs[ARD]+16}" y="${y-16}" font-size="5.8" class="lbl">MANIFOLD</text><text x="${xs[BV]+38}" y="${y2+11}" font-size="5.8" class="lbl">P&amp;WV</text><text x="${xs[HOU]+24}" y="${y+25}" font-size="5.8" class="lbl">WESTLAND</text><text x="${xs[TYL]+26}" y="${y+13}" font-size="5.8" class="lbl">B&amp;O</text>`;
+  // the other trains a question is about: grey, on the main just short of the station on the side they come from, or on the
+  // Tylerdale Connecting; never in a siding, so the map does not answer which train takes it
+  (G.others||[]).forEach(t=>{
+    const cx=t.conn?xs[TYL]+12:xs[t.at]+t.side*28,cy=t.conn?y+10:y-1;
+    s+=`<g transform="translate(${cx} ${cy})"><rect x="-13" y="-5" width="26" height="10" rx="2" fill="var(--muted)" stroke="#fff" stroke-width=".8"/><text x="0" y="2.4" font-size="6" text-anchor="middle" fill="#fff" font-weight="700">${esc(t.label)}</text></g>`;
+  });
   // the engine, the job's own lit; between two stations it stands midway
   const ex=G.moving&&G.to!==undefined?(xs[at]+xs[G.to])/2:me;
   s+=`<g transform="translate(${ex} ${y-1})"><rect x="-13" y="-5" width="26" height="10" rx="2" fill="var(--green)" stroke="var(--glow)" stroke-width="1.4"/><text x="0" y="2.4" font-size="6.4" text-anchor="middle" fill="#fff" font-weight="700">${esc(o.label)}</text></g>`;
@@ -204,6 +210,13 @@ function sigDots(g,s){
   return o;
 }
 
+/* ---------- the other trains on the map ---------- */
+/* A step that shows these trains on the map (none clears them). Each is {label, at, side}: side 1 stands it south of station
+   at (a northward train coming up), -1 north of it; or {label, conn:true} on the Tylerdale Connecting. */
+function others(H,G,list){return ()=>{G.others=list||[];H.renderStatus();H.next()}}
+/* A train of the time-table as a marker near station at: northward trains come from the south. */
+const near=(tr,at)=>({label:tr.id,at,side:tr.dir===-1?1:-1});
+
 /* ---------- a draw from a pool, each question once per run ---------- */
 function draw(G,R,H,key,pool,p){
   if(R()>p)return null;
@@ -211,5 +224,5 @@ function draw(G,R,H,key,pool,p){
   return H.ask(pool[b.pop()]);
 }
 
-window.RoadEngine={ST,LAST,HOU,ARD,TYL,BV,HIL,LIB,WIKI,lib,fmt,esc,TT,newTT,train,run,checkMove,semSvg,map,sheet,clearNums,paper,take,Q,aspectQ,plateQ,PAIR,SPEEDS,sigDots,draw};
+window.RoadEngine={ST,LAST,HOU,ARD,TYL,BV,HIL,LIB,WIKI,lib,fmt,esc,TT,newTT,train,run,checkMove,semSvg,map,sheet,clearNums,paper,take,Q,aspectQ,plateQ,PAIR,SPEEDS,sigDots,draw,others,near};
 })();

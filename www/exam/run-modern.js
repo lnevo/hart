@@ -6,9 +6,9 @@
 "use strict";
 const X=window.ExtraEast;
 const {fmt,$,esc,reduced,randSetup,rnd,STATIONS,LAST,state,addTime,renderMap,renderStatus,leg,drawRoad,
-  finish,push,front,next,log,scene,ask,info}=X.take("run-modern.js",["fmt","$","esc","reduced","randSetup","rnd",
+  finish,push,front,next,log,scene,ask,info,others}=X.take("run-modern.js",["fmt","$","esc","reduced","randSetup","rnd",
   "STATIONS","LAST","state","addTime","renderMap","renderStatus","leg","drawRoad","finish","push","front",
-  "next","log","scene","ask","info"]);
+  "next","log","scene","ask","info","others"]);
 /* ---------- modern: track warrant control ---------- */
 /* The choices in the form's blanks: stations, tracks, warrant numbers, trains, times, speeds and the "other specific
    instructions". time grows by the Box 5 time when the crew calls (setBox5). */
@@ -208,6 +208,7 @@ function dunmore({w2,wait}){
       next();
     },
     warrantCopy(w2),
+    others([{label:"2211",at:STATIONS.findIndex(st=>st.n==="Dunmore"),side:1}]), // 2211 West, a mile out
     ask({sec:"twc",src:"GC · 14.0 form",ref:"w102",where:"Dunmore",title:"Box 7",
       body:"Warrant 102 has its OK time. A headlight is coming: 2211 West is a mile out of Dunmore. May you "+
         "pull out of the siding?",right:"No. The warrant is not in effect until 2211 West has arrived at Dunmore",
@@ -230,7 +231,7 @@ function dunmore({w2,wait}){
           why:"In the guide's worked example, 844 West's warrant is not in effect until after arrival of 2211 "+
             "East at Olga Yard. When 2211 East arrives, its warrant 701 is reported clear and voided. Here 2211 "+
             "West does the same at Dunmore. Unless a Box 6 time ends it sooner, a warrant stays in effect until "+
-            "the crew releases it."}));
+            "the crew releases it."}),others(null));
       next()},
     ()=>{
       state.inSiding=false;

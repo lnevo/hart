@@ -29,6 +29,8 @@ const SIGS=[
   {k:"dist",x:452,y:60,up:1,t:"Distant, D plate"},
   {k:"home",x:474,y:60,up:1,t:"McKees Rocks home"}];
 /* What each warrant authorises, by points, for the bar on the map; short: it stops short of the last siding switch (Box 8). */
+/* Local 2 on the map: on the main coming up to Bridgeville from Hills, or in the Canonsburg siding. */
+const LOCAL2_BRV={label:"L2",x:POINTS[BRV].x-30,y:87},LOCAL2_CAN={label:"L2",x:POINTS[CAN].x,y:79};
 const AUTH={"114":[DUFF,BRV],"118":[BRV,CAN],"121":[HIL,CAN],"125":[CAN,DUFF]};
 
 /* ---------- the warrants ---------- */
@@ -104,7 +106,7 @@ const run={group:"chartiers",covers:["def","sig","yl","twc","gcor"],code:"PIR Lo
 
   build(H){
     const S=H.S,rnd=H.rnd,R=()=>H.R();
-    const G={pos:MKR,at:POINTS[MKR].n,sig:{},train:null,bag:{},warrants:[],hold:false,box5:0};
+    const G={pos:MKR,at:POINTS[MKR].n,sig:{},train:null,others:[],bag:{},warrants:[],hold:false,box5:0};
     S.road=G;
     const work=["Interchange with Conrail at Duff Junction","Work Bridgeville and meet Local 2","Work Canonsburg",
       "Return and interchange at Duff Junction","Leave the cut for CSX at POV Junction"];
@@ -130,6 +132,7 @@ const run={group:"chartiers",covers:["def","sig","yl","twc","gcor"],code:"PIR Lo
     };
     const seen=(k,arms)=>()=>{G.sig[k]=arms;show()};
     const train=t=>()=>{G.train=t;show()};
+    const others=list=>()=>{G.others=list||[];show()}; // the other trains a question is about, on the map
     const rel=no=>()=>{TW.release(G,no);H.log("Warrant "+no+" released");show()};
     const eff=no=>()=>{TW.effect(G,no);show()};
     const copy=w=>TW.copy(H,G,Object.assign({to:"PIR Local 1"},w));
@@ -178,13 +181,14 @@ const run={group:"chartiers",covers:["def","sig","yl","twc","gcor"],code:"PIR Lo
       H.wait(65,"Worked the mills at Bridgeville"),
       H.ask(Qs.clear),
       rel("114"),
+      ...(meet?[]:[others([LOCAL2_CAN])]),
       info("Bridgeville","Warrant 118",`<p>You report clear of 114 and ask the dispatcher for the main to Canonsburg.${meet?" Local 2 is on its way up from Arden and will meet you here.":" Local 2 is waiting in the siding at Canonsburg."}</p>`,"Copy the warrant"),
       copy(w118),
       ...(meet
-        ?[H.ask(Qs.box7),H.wait(waitL,"Waited at Bridgeville for Local 2"),
+        ?[others([LOCAL2_BRV]),H.ask(Qs.box7),H.wait(waitL,"Waited at Bridgeville for Local 2"),
           info("Bridgeville","Local 2 arrives",`<p>Local 2 comes in on the main and clears into the siding.</p>`),
-          H.ask(Qs.other),eff("118")]
-        :[eff("118"),H.ask(Qs.box8),H.ask(Qs.farSwitch)]),
+          H.ask(Qs.other),others(null),eff("118")]
+        :[eff("118"),H.ask(Qs.box8),H.ask(Qs.farSwitch),others(null)]),
       H.done(1),
       go(HIL,16,"At Hills"),
       go(CAN,11,"At Canonsburg"),
@@ -261,6 +265,9 @@ function map(S){
     ...G.warrants.filter(w=>w.eff&&!w.released).map(w=>authorityBar(G,w)),
     tag("path",{d:"M490 55 L495 60 L490 65 L485 60 Z",fill:"var(--rust)",opacity:".85",stroke:"var(--ink)","stroke-width":".8"}),
     ...SIGS.map(sg=>RE.sigDots(G,sg)),
+    ...(G.others||[]).map(t=>`<g transform="translate(${t.x} ${t.y})">`+
+      tag("rect",{x:-13,y:-5,width:26,height:10,rx:2,fill:"var(--muted)",stroke:"#fff","stroke-width":".8"})+
+      tag("text",{x:0,y:"2.4","font-size":"6","text-anchor":"middle",fill:"#fff","font-weight":700},esc(t.label))+`</g>`),
     G.train?tag("rect",{x:470,y:55,width:40,height:10,rx:2,fill:"var(--muted)",stroke:"#fff","stroke-width":".8",
       transform:"rotate(-45 490 60)"}):"",
     // labels, clear of track

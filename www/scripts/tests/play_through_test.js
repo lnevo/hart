@@ -16,7 +16,17 @@ const MAX_STEPS = 4000;
 /* The road runs: the least and most questions on average over the draws that tie up, and the sections every such draw asks. */
 const ROAD = { coal: [14, 21, ["sup", "to", "sem"]], passenger: [15, 23, ["to"]], pcy: [15, 22, ["sig", "yl"]], pir: [15, 22, ["twc"]] };
 
-const { El, roots, rects, mk, doc } = require("./fake_dom.js"); // the fake page the runs are played in
+const { El, roots, rects, mk, doc } = require("./fake_dom.js");
+/* The questions about another train, by run, and the label that train shows on the map while they are asked; a "Too
+   close to" or "was close behind" question shows the time-table train it names. */
+const OTHERS = {
+  coal: { "Meeting Extra 2231 North": "2231" },
+  passenger: { "Meeting No 92": "92", "Right over, and the siding": "92", "The B&O extra at Tylerdale": "B&amp;O" },
+  pir: { "Box 7": "L2", "The other warrant": "L2", "The end of warrant 118": "L2", "The far switch": "L2" },
+  ym: { "Who gives way?": "PC&amp;Y" },
+};
+const marker = (label) => `font-weight="700">${label}</text>`;
+const othersSeen = new Set(); // the fake page the runs are played in
 
 /* ---------- load the page's scripts into one context ---------- */
 function load(seedBox, phone) { // phone: { scroll(o) } pretends to be a phone and records window.scrollTo
@@ -96,6 +106,12 @@ function play(env, id, seed, right, stats) {
     const opts = btns.filter((b) => b.cls.has("opt"));
     if (opts.length) {
       const title = (/<h2>([^<]*)<\/h2>/.exec(scene._inner) || [])[1] || "";
+      const t = unesc(title), named = /^Too close to No (\d+)$|^No (\d+) was close behind$/.exec(t);
+      const want = (OTHERS[id] || {})[t] || (named && (named[1] || named[2]));
+      if (want) { // the train the question is about is on the map
+        if (!doc.getElementById("xwMap")._inner.includes(marker(want))) throw new Error(`${id}: "${t}" asked with no ${want} on the map`);
+        othersSeen.add(id + " " + t);
+      }
       stats.cur.n++; stats.cur.secs.add(right.sec(unesc(title)));
       if (!right.sec(unesc(title))) stats.unlisted.add(unesc(title)); // a question the answer key does not list
       const good = opts.filter((b) => right.is(unesc(title), label(b)));
@@ -105,6 +121,8 @@ function play(env, id, seed, right, stats) {
     // the road's station decision: run to a siding, or wait for the next train. A patient player waits until nothing
     // more is due at the station and then runs; the others choose at random.
     const wait = btns.find((b) => b.id === "dw"), runs = btns.filter((b) => b !== wait);
+    // at a station decision no other train is on the Chartiers map: the markers go when their questions are done
+    if (wait && /var\(--muted\)" stroke="#fff"/.test(doc.getElementById("xwMap")._inner)) throw new Error(`${id}: another train left on the map at a station decision`);
     if (expert) { // Carnegie, Bridgeville (let No 305 by), Hills, Canonsburg, Houston; then wait for No 92 at Houston and run to Arden
       const at = /<h2>At ([^<,]*)/.exec(scene._inner)[1];
       const clk = (/<span>(\d+):(\d\d)<\/span>/.exec(scene._inner) || []).slice(1).reduce((h, m) => +h * 60 + +m);
@@ -145,6 +163,9 @@ function main() {
       stats.done.forEach((d) => { for (const sec of secs) if (!d.secs.has(sec)) failures.push(`${id} draw ${d.draw}: no ${sec} question`); });
     }
     if (stats.unlisted.size) failures.push(`${id}: asked questions that are not in the answer key: ${[...stats.unlisted].slice(0, 5).join(" | ")}`);
+  }
+  for (const [run, qs] of Object.entries(OTHERS)) for (const t of Object.keys(qs)) {
+    if (!othersSeen.has(run + " " + t)) failures.push(`${run}: no draw asked "${t}", so its map marker went unchecked`);
   }
   scrollCheck(failures);
   logicCheck(env.ctx, failures);

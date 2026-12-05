@@ -109,17 +109,19 @@ const run={group:"chartiers",covers:["def","sup","to","sig","sem","yl"],code:"No
     const meetHou=()=>{
       const a=t92.act[HOU],w=Math.max(0,Math.round(a-S.clock));
       H.front(
+        RE.others(H,G,[{label:"92",at:HOU,side:1}]),
         H.info("Houston","No 92 at Houston",w>0?`<p>No 92 is not in yet. You stand in the clear on the main for ${w} minutes. At ${fmt(a)} it comes in and goes into the siding.</p>`:`<p>No 92 is already in the siding, in since ${fmt(a)}. The head brakeman has lined the switch for you.</p>`),
         ...(w>0?[H.wait(w,"Waited at Houston for No 92")]:[]),
-        H.ask(Qs.meetHou(nm)),
+        H.ask(Qs.meetHou(nm)),RE.others(H,G,null),
         ()=>{H.log("No 307 and No 92 met at Houston");H.next()});
       H.next();
     };
     const meetArd=()=>{
       const a=t92.act[ARD],w=Math.max(0,Math.round(S.clock-a));
       H.front(
+        RE.others(H,G,[{label:"92",at:ARD,side:1}]),
         H.info("Arden","No 92 at Arden",`<p>No 92 has stood at Arden since ${fmt(a)}, held there by your order until you arrived. You are in at ${fmt(S.clock)}, ${w} minutes after it.</p>`),
-        H.ask(Qs.meetArd(nm)),
+        H.ask(Qs.meetArd(nm)),RE.others(H,G,null),
         ()=>{H.log("No 307 and No 92 met at Arden");H.next()});
       H.next();
     };
@@ -165,13 +167,14 @@ const run={group:"chartiers",covers:["def","sup","to","sig","sem","yl"],code:"No
       goTo(ARD,"Arden"),
       ...(set==="C"?[meetArd]:[]),
       H.done(3),
-      goTo(TYL,"Tylerdale"),
+      goTo(TYL,"Tylerdale"),RE.others(H,G,[{label:"B&O",conn:true}]),
       H.info("Tylerdale","Tylerdale",`<p>No 307 comes down to Tylerdale, 1.8 miles short of Washington, where the Tylerdale Connecting joins the main. ${waiting?"Extra B&amp;O 6129 North is already on the Connecting, waiting for the route.":"Extra B&amp;O 6129 North is coming over the Connecting as you come down to the interlocking."}</p>`),
       H.ask(RE.aspectQ(SIG292)),
       H.wait(waiting?3:8,"Waited for the route at Tylerdale"),
       H.info("Tylerdale","The route clears",`<p>The route is lined. The B&amp;O extra pulls into the siding on the Connecting, and No 307 holds the main.</p>`),
       lazy(()=>Q17(boNo,nm)),
       H.ask(RE.aspectQ(SIG287)),
+      RE.others(H,G,null),
       H.info("Tylerdale","The meet is made",`<p>No 307 goes by. The B&amp;O extra pulls out onto the main, bound north, and the meet order is fulfilled.</p>`),
       goTo(LAST,"Washington"),
       H.info("Washington","Washington",`<p>No 307 comes down to Washington, where the line from Carnegie ends, and stops at the station track.</p>`),
