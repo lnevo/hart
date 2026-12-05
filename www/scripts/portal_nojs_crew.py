@@ -88,13 +88,34 @@ class Crew:
 
     # —— shared pieces ——
     @staticmethod
+    def ink(c) -> str:
+        def lum(hex_: object) -> float:
+            m = re.fullmatch(r"#([0-9a-f]{3}|[0-9a-f]{6})", hex_ if isinstance(hex_, str) else "", re.I)
+            if not m:
+                return -1.0
+            h = m[1]
+            h = "".join(ch * 2 for ch in h) if len(h) == 3 else h
+            ch = [int(h[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+            ch = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in ch]
+            return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+
+        def ratio(a: str, b: str) -> float:
+            hi, lo = sorted((lum(a), lum(b)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        ink, hex_ = c.get("ink"), c.get("hex")
+        if lum(ink) < 0 or lum(hex_) < 0 or ratio(ink, hex_) >= 4.5:
+            return ink
+        return max(("#000", "#fff"), key=lambda k: ratio(k, hex_))
+
+    @staticmethod
     def chip(c, dim: bool = False, small: bool = False, swatch_only: bool = False) -> str:
         if not c:
             return ""
         cls = f"cchip{' is-dim' if dim else ''}{' is-small' if small else ''}"
         label = f' role="img" aria-label="{esc(c.get("label"))}"' if swatch_only else ""
         return (
-            f'<span class="{cls}" style="--chip:{esc(c.get("hex"))};--chip-ink:{esc(c.get("ink"))}"{label}>'
+            f'<span class="{cls}" style="--chip:{esc(c.get("hex"))};--chip-ink:{esc(Crew.ink(c))}"{label}>'
             f"{'' if swatch_only else esc(c.get('label'))}</span>"
         )
 

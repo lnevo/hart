@@ -5,6 +5,8 @@ import contextlib
 import io
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -361,6 +363,44 @@ class CrewPages(unittest.TestCase):
         self.assertNotIn("x.docx", out)
         self.assertNotIn("#print", out)
         self.assertNotIn("None", out)
+
+
+class ChipInk(unittest.TestCase):
+    def test_pure_red_with_white_turns_black(self) -> None:
+        self.assertEqual(portal_nojs_crew.Crew.ink({"hex": "#FF0000", "ink": "#fff"}), "#000")
+
+    def test_readable_inks_are_kept(self) -> None:
+        for hex_, ink in (("#0000CD", "#fff"), ("#FFFF00", "#000"), ("#008000", "#fff"), ("#800080", "#fff")):
+            self.assertEqual(portal_nojs_crew.Crew.ink({"hex": hex_, "ink": ink}), ink)
+
+    def test_the_chip_carries_the_corrected_ink(self) -> None:
+        out = portal_nojs_crew.Crew.chip({"label": "RED", "hex": "#FF0000", "ink": "#fff"})
+        self.assertIn("--chip-ink:#000", out)
+
+    def test_bad_input_keeps_the_ink(self) -> None:
+        ink = portal_nojs_crew.Crew.ink
+        self.assertIsNone(ink({"hex": "#FF0000"}))
+        self.assertEqual(ink({"ink": "#fff"}), "#fff")
+        self.assertEqual(ink({"hex": "red", "ink": "#fff"}), "#fff")
+        self.assertEqual(ink({"hex": 5, "ink": "#fff"}), "#fff")
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_python_and_js_rules_agree_on_the_real_colours(self) -> None:
+        colors = json.loads((WWW / "data/crew.json").read_text(encoding="utf-8"))["colors"]
+        colors += [{"hex": "red", "ink": "#fff"}, {"hex": "#FF0000"}, {"ink": "#fff"}, {"hex": "#f00", "ink": "#fff"}]
+        src = (WWW / "js/crew.js").read_text(encoding="utf-8")
+        start = src.index("function inkFor(c) {")
+        end = src.index("\n  function chip(", start)
+        script = f"{src[start:end]}\nconst out = JSON.parse(process.argv[1]).map(c => inkFor(c)); console.log(JSON.stringify(out));"
+        done = subprocess.run(["node", "-e", script, json.dumps(colors)], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(done.stdout), [portal_nojs_crew.Crew.ink(c) for c in colors])
+
+    def test_operators_cards_chips_match_the_rule(self) -> None:
+        page = (WWW / "operators/cards/index.html").read_text(encoding="utf-8")
+        pairs = re.findall(r"--chip:(#[0-9A-Fa-f]{3,6});--chip-ink:(#[0-9A-Fa-f]{3,6})", page)
+        self.assertTrue(pairs)
+        for hex_, ink in pairs:
+            self.assertEqual(portal_nojs_crew.Crew.ink({"hex": hex_, "ink": ink}), ink, hex_)
 
 
 class Pages(unittest.TestCase):

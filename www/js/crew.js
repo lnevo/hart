@@ -30,11 +30,25 @@
   }
 
   // —— Shared HTML pieces ——
+  // The chip's ink, or black or white when its own is under 4.5:1 on the chip (white on pure red is 4.0:1); the same rule as Crew.ink in scripts/portal_nojs_crew.py.
+  function inkFor(c) {
+    const lum = (hex) => {
+      const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex || "");
+      if (!m) return -1;
+      const h = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1];
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    if (lum(c.ink) < 0 || lum(c.hex) < 0 || ratio(c.ink, c.hex) >= 4.5) return c.ink;
+    return ratio("#000", c.hex) >= ratio("#fff", c.hex) ? "#000" : "#fff";
+  }
+
   function chip(c, opts = {}) {
     if (!c) return "";
     const cls = `cchip${opts.dim ? " is-dim" : ""}${opts.small ? " is-small" : ""}`;
     const label = opts.swatchOnly ? ` role="img" aria-label="${esc(c.label)}"` : "";
-    return `<span class="${cls}" style="--chip:${esc(c.hex)};--chip-ink:${esc(c.ink)}"${label}>${opts.swatchOnly ? "" : esc(c.label)}</span>`;
+    return `<span class="${cls}" style="--chip:${esc(c.hex)};--chip-ink:${esc(inkFor(c))}"${label}>${opts.swatchOnly ? "" : esc(c.label)}</span>`;
   }
 
   const chips = (ids, opts) => join(ids, (id) => chip(colorById(id), opts), " ");

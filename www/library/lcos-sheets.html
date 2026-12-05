@@ -189,10 +189,10 @@
           var all = idx < 0, me = all || i === idx;
           var L = Array.isArray(lit) ? lit[i] : lit;
           var c = me && L ? LAMP[L] : "var(--lamp-off)";
-          out += '<g opacity="' + (me ? 1 : 0.35) + '"><circle cx="60" cy="' + (y + 28) + '" r="30" fill="#111214"/>';
+          out += '<g opacity="' + (me ? 1 : 0.35) + '"><circle cx="60" cy="' + (y + 28) + '" r="30" fill="#111214"/>'; // colour-ok: lamp housing
           if (me && !all && two) out += '<circle cx="60" cy="' + (y + 28) + '" r="34" fill="none" stroke="var(--accent)" stroke-width="3"/>';
           out += '<circle cx="60" cy="' + (y + 28) + '" r="12" fill="' + c + '"/>';
-          if (me && L) out += '<circle cx="56" cy="' + (y + 24) + '" r="3.5" fill="#fff" opacity=".55"/>';
+          if (me && L) out += '<circle cx="56" cy="' + (y + 24) + '" r="3.5" fill="#fff" opacity=".55"/>'; // colour-ok: lamp highlight
           if (two) out += '<text x="98" y="' + (y + 33) + '" font-size="13" fill="currentColor">' + (i ? "B" : "T") + "</text>";
           out += "</g>";
         });

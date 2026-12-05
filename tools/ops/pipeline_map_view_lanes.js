@@ -165,8 +165,8 @@
   });
   // the badges, centred on (x, y); also drawn in the legend's key
   const BADGE = {
-    stamp: (x, y) => `<circle cx="${x}" cy="${y}" r="7" fill="#15803d"/><path d="M${x - 4},${y - 3} l3,3 l-3,3 M${x},${y - 3} l3,3 l-3,3" stroke="#fff" stroke-width="1.6" fill="none"/>`,
-    guard: (x, y) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" rx="3" fill="#1d4ed8"/><circle cx="${x}" cy="${y}" r="3.2" fill="none" stroke="#fff" stroke-width="1.6"/>`,
+    stamp: (x, y) => `<circle cx="${x}" cy="${y}" r="7" fill="var(--pm-green-700)"/><path d="M${x - 4},${y - 3} l3,3 l-3,3 M${x},${y - 3} l3,3 l-3,3" stroke="var(--pm-white)" stroke-width="1.6" fill="none"/>`,
+    guard: (x, y) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" rx="3" fill="var(--pm-blue-700)"/><circle cx="${x}" cy="${y}" r="3.2" fill="none" stroke="var(--pm-white)" stroke-width="1.6"/>`,
     writers: (x, y, n, cls) => `<circle class="wc ${cls}" cx="${x}" cy="${y}" r="8"/><text class="wn ${cls}" x="${x}" y="${y + 3.5}" text-anchor="middle">${n}</text>`,
     bar: (x, y, w, cls) => `<rect class="tb ${cls}" x="${x}" y="${y}" width="${w}" height="4" rx="2"/>`,
     ring: (x, y, w, h) => `<rect class="ring" x="${x}" y="${y}" width="${w}" height="${h}" rx="9"/>`,
