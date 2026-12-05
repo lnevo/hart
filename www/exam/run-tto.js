@@ -7,9 +7,9 @@
 "use strict";
 const X=window.ExtraEast;
 const {fmt,$,esc,rnd,pick,randSetup,randOrders,STATIONS,LAST,state,addTime,animateTo,runTime,drawRoad,drawStation,
-  semSvg,finish,push,front,next,log,scene,ask,info}=X.take("run-tto.js",["fmt","$","esc","rnd","pick","randSetup",
+  semSvg,finish,push,front,next,log,scene,ask,info,others,near}=X.take("run-tto.js",["fmt","$","esc","rnd","pick","randSetup",
   "randOrders","STATIONS","LAST","state","addTime","animateTo","runTime","drawRoad","drawStation","semSvg","finish",
-  "push","front","next","log","scene","ask","info"]);
+  "push","front","next","log","scene","ask","info","others","near"]);
 /* The regular trains and the time order: run-data.js, which the answer key reads too. */
 const {REGULARS,TIME_ORDER}=window.ExtraEastData;
 const DOUBLE_TRACK_FROM=7; // double track from Hollis (index 7) to Ironton
@@ -331,9 +331,10 @@ function resolveMove(from,to,delay,getProtection){
   }
   const stopCollision=stopProblems.find(p=>p.kind==="headon"||p.kind==="rear");
   const notes=[];
-  problems.filter(p=>p.kind==="margin").forEach(p=>notes.push(marginMiss(p,to)));
-  problems.filter(p=>p.kind==="r86").forEach(p=>notes.push(r86Miss(p,to)));
-  if(protection!=="ok")stopProblems.filter(p=>p.kind==="r86").forEach(p=>notes.push(r86Miss(p,to)));
+  problems.filter(p=>p.kind==="margin").forEach(p=>notes.push(others([near(p.tr,to)]),marginMiss(p,to)));
+  problems.filter(p=>p.kind==="r86").forEach(p=>notes.push(others([near(p.tr,to)]),r86Miss(p,to)));
+  if(protection!=="ok")stopProblems.filter(p=>p.kind==="r86").forEach(p=>notes.push(others([near(p.tr,to)]),r86Miss(p,to)));
+  if(notes.length)notes.push(others(null));
   if(stopCollision){
     if(protection!=="ok"){
       animateTo(to,()=>crash(stopCollision,from,to,true));
@@ -447,14 +448,14 @@ function arriveTTO(at,notes){
   }
   if(state.meet&&at===state.meet.at&&!state.used.has("s88")){
     state.used.add("s88");
-    scenes.push(ask({sec:"sup",src:"SC · Rule S-88",title:"Meeting Extra 530 West",
+    scenes.push(others([{label:"530",at,side:1}]),ask({sec:"sup",src:"SC · Rule S-88",title:"Meeting Extra 530 West",
       body:"Your order says Extra 812 East meet Extra 530 West at Granite. Westward trains are superior by "+
         "direction. Which extra takes the siding?",right:"Extra 812 East, the train in the inferior time-table direction",
       wrong:[["Extra 530 West, because it is the opposing train"],["Whichever arrives first"],
         ["The one with the higher engine number"]],
       why:"Rule S-88: when two extras meet, the train in the inferior time-table direction takes the siding, "+
         "unless otherwise provided. The TT&TO primer on Form S-A: neither train goes past Granite until both "+
-        "have arrived."}));
+        "have arrived."}),others(null));
   }
   if(!state.used.has("r104")&&at>0){
     state.used.add("r104");

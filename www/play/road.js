@@ -130,8 +130,9 @@ const coal={group:"chartiers",covers:["sup","to","sem","yl"],code:"Extra 4619 So
       const sev=fault.find(p=>p.kind==="headon"||p.kind==="rear");
       if(sev){crash(sev,k,j);return}
       const notes=[];
-      fault.filter(p=>p.kind==="margin").forEach(p=>notes.push(H.ask(q.margin(p.tr.name,ST[p.at].n,Math.max(0,p.by)))));
-      fault.filter(p=>p.kind==="r86").forEach(p=>notes.push(H.ask(q.r86(p.tr.name,ST[j].n))));
+      fault.filter(p=>p.kind==="margin").forEach(p=>notes.push(RE.others(H,G,[RE.near(p.tr,p.at)]),H.ask(q.margin(p.tr.name,ST[p.at].n,Math.max(0,p.by)))));
+      fault.filter(p=>p.kind==="r86").forEach(p=>notes.push(RE.others(H,G,[RE.near(p.tr,j)]),H.ask(q.r86(p.tr.name,ST[j].n))));
+      if(notes.length)notes.push(RE.others(H,G,null));
       S.clock=a0;G.pos=j;G.moving=null;G.inSiding=!!ST[j].sd&&j>0&&j<LAST;
       arrive(j,notes);
     }
@@ -178,8 +179,9 @@ const coal={group:"chartiers",covers:["sup","to","sem","yl"],code:"Extra 4619 So
     function arden(){
       G.phase="done-B";
       H.front(
+        RE.others(H,G,[{label:"2231",at:ARD,side:1}]),
         H.info("Arden","Extra 2231 North","<p>Extra 2231 North comes up from Washington and stops at Arden. The Manifold branch leaves the single track here.</p>"),
-        H.ask(Qs.s88),H.done(2),
+        H.ask(Qs.s88),RE.others(H,G,null),H.done(2),
         H.info("Arden","The Manifold branch",`<p>The Manifold branch is one of the coal branches the Chartiers Branch served (${lib("Railroads of the Chartiers Valley")}). The head brakeman lines the switch and the engine goes in for the loads.</p>`),
         ()=>{G.inSiding=false;H.next()}, // out of the siding onto the main for the Manifold switch
         H.ask(Qs.stopped),
