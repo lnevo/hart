@@ -40,6 +40,7 @@ def build_pairs() -> list[Pair]:
         Pair("accent-on-dark", "brand-bg", TEXT),
         Pair("on-accent", "accent", TEXT),
     ]
+    pairs += [Pair("fig-ink", bg, UI) for bg in SURFACES]
     pairs += [Pair("focus-ring", bg, UI) for bg in SURFACES] + [Pair("border-ui", bg, UI) for bg in SURFACES]
     for s in STATUSES:
         pairs += [

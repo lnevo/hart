@@ -94,6 +94,11 @@
   --hotspot-shade: rgba(0, 0, 0, 0.4);
   --play-outline: rgba(255, 255, 255, 0.2);
   --badge-bg: #0f4761;
+  /* Signal and semaphore drawings (exam/signals.js): pole and outline ink, lamp housing outline. */
+  --fig-ink: #1d2733;
+  --fig-edge: transparent;
+  /* Light paper behind a drawing that is a fixed light picture (image diagrams in dark). */
+  --paper-sheet: #ffffff;
   /* Old names, kept as aliases. */
   --ink: var(--text);
   --ink-soft: var(--text-soft);
@@ -171,6 +176,9 @@
     --sheet-head-bg: rgba(14, 20, 24, 0.97);
     --surface-hover: #1f2b34;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    --fig-ink: #dbe4ea;
+    --fig-edge: #7d909f;
+    --paper-sheet: #f3f6f8;
     color-scheme: dark;
   }
 }
@@ -231,7 +239,27 @@
     --sheet-head-bg: rgba(14, 20, 24, 0.97);
     --surface-hover: #1f2b34;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    --fig-ink: #dbe4ea;
+    --fig-edge: #7d909f;
+    --paper-sheet: #f3f6f8;
     color-scheme: dark;
+  }
+}
+/* Image diagrams drawn for white paper (layout drawings and schematic sheets): kept as they are and framed as a sheet on the dark page. */
+@media screen {
+  :root[data-theme="dark"] img[src*="/drawings/"][src$=".svg"],
+  :root[data-theme="dark"] img[src*="/schematic-maps/"] {
+    padding: 0.5rem;
+    background: var(--paper-sheet);
+    border-radius: 6px;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-theme-live]:not([data-theme="light"]) img[src*="/drawings/"][src$=".svg"],
+  :root[data-theme-live]:not([data-theme="light"]) img[src*="/schematic-maps/"] {
+    padding: 0.5rem;
+    background: var(--paper-sheet);
+    border-radius: 6px;
   }
 }
 
