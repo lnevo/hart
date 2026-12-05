@@ -2,7 +2,7 @@
 
 Status: active
 
-Goal: few rules, each enforced by a check or hook; code quality measured and ratcheted; agents ship lanes through workflows with little relaying; the owner sees state and decisions on the dashboard.
+Goal: Cut the agent rules down to a few that a check or hook enforces, so agents follow them without being reminded. Code quality is measured and can only improve, and agents ship each lane through a workflow instead of relaying messages by hand. When it is done, the owner sees the state of the work and the decisions waiting for them on the dashboard.
 
 The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, many are old or irrelevant, and the code base keeps growing. Goals: add a skill without a word budget, excellent code quality, the best agent experience, and a fast, efficient software factory. This page replaces the hand-off `.claude/progress/process-turns-rules-handoff.md` (from hart-1e) and takes a fresh look at it. The LCOS node re-plan waits on lanes P-L1 to P-L3.
 
