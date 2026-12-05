@@ -44,11 +44,12 @@ from openpyxl.utils import get_column_letter
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, paths, wiring  # noqa: E402
 from hartlib import railroad  # noqa: E402
 from hartlib.railroad import FactsError  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("tools/wiring")
 import head_plan  # noqa: E402
 
 class InventoryError(FactsError):

@@ -34,10 +34,11 @@ from typing import Literal, NamedTuple
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
+hartlib.root.use("ops/hart-ops/card_pipeline")
 import locos  # noqa: E402  (write_table: the one writer of locos.csv)
 
 ROSTER = ROOT / "jmri/layouts/hart/roster"

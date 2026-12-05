@@ -11,8 +11,12 @@ from collections.abc import Callable, Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "tools" / "ci"), str(ROOT / "tools" / "audit")]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/ci", "tools/audit")
 import changed_kind  # noqa: E402
 import data_tests  # noqa: E402
 from portal_inputs import ChangedFilesError, changed_files, git_lines  # noqa: E402

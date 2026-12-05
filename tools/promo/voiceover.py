@@ -22,11 +22,16 @@ from __future__ import annotations
 import argparse
 import json
 import pkgutil
+import sys
 import tempfile
 from pathlib import Path
 
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+ROOT = hartlib.root.REPO_ROOT
 SR, HOP = 24000, 256
 GENERIC_TEXT = "Some call me nature, others call me mother nature."
 

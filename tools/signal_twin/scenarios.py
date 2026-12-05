@@ -38,7 +38,11 @@ from pathlib import Path
 from collections.abc import Callable, Mapping
 from typing import Any, Literal, NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/signal_twin")
 from run_twin import (ACTIVE, CLOSED, INACTIVE, LAUNCHERS, THROWN, DeviceSetter, JsonClient, Names,  # noqa: E402
                       TwinSession, all_block_sensors, await_aspect, shared_feedback, turnout_feedback)
 from probe import PROBE_DIR, Prober, entry, probe_text  # noqa: E402

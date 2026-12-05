@@ -38,11 +38,12 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple, NotRequired, TypedDict
 
-SCHEMATIC_TOOLS = Path(__file__).resolve().parents[1] / "schematic"
-
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import railroad_facts  # noqa: E402
+
+SCHEMATIC_TOOLS = hartlib.root.REPO_ROOT / "tools/schematic"
 
 Level = Literal["staging", "main", "upper"]
 LEVELS: tuple[Level, Level, Level] = ("staging", "main", "upper")          # lowest to highest
@@ -52,7 +53,7 @@ def le_common() -> types.ModuleType:
     """tools/schematic/le_common.py, which finds the pinned schematic-maps plugin. Imported only when the plan is read,
     so levels_page.py (which imports this file for switch_key) never loads the Layout Editor build's modules."""
     if str(SCHEMATIC_TOOLS) not in sys.path:
-        sys.path.insert(0, str(SCHEMATIC_TOOLS))
+        hartlib.root.use("tools/schematic")
     return importlib.import_module("le_common")
 
 

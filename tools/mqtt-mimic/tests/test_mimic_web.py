@@ -17,14 +17,17 @@ from types import ModuleType
 from typing import TypedDict
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-ROOT = SCRIPTS.parents[1]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+SCRIPTS = ROOT / "tools/mqtt-mimic"
 WEB = ROOT / "jmri/resources/jmri-web/mimic"
 PAGE = WEB / "index.html"
 MAC_PAGE = SCRIPTS / "lcos_mqtt_mimic.html"
 SHARED = ("mimic.css", "mimic_view.js")
 INSTALL = ROOT / "cats/scripts/install_jmri_web_override.sh"
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
 from hartlib import level_devices  # noqa: E402
 
 RELAY_SCRIPT = ROOT / "jmri/layouts/hart/scripts/mimic_relay.py"
@@ -32,11 +35,12 @@ RELAY_SCRIPT = ROOT / "jmri/layouts/hart/scripts/mimic_relay.py"
 
 def relay_memory_name() -> str:
     """The memory the relay watches, from the relay loaded in the JMRI fake."""
-    sys.path.insert(0, str(RELAY_SCRIPT.parent / "tests"))
+    saved = sys.path[:]
     try:
+        hartlib.root.use("jmri/layouts/hart/scripts/tests")
         import jmri_fake
     finally:
-        sys.path.pop(0)
+        sys.path[:] = saved
     env = jmri_fake.load_script(RELAY_SCRIPT, jmri_fake.Layout())
     return env["MEMORY"]
 

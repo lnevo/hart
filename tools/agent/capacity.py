@@ -33,7 +33,11 @@ REMOTE_SLOTS = 2
 REMOTE_CORES = 8
 REMOTE_STALE = 2700
 PROBE_TTL = 30.0
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 
 
 @dataclass(frozen=True)
@@ -191,7 +195,6 @@ def host_setting(name: str) -> str:
     value = os.environ.get(name, "").strip()
     if value:
         return value
-    sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
     from hartlib import hosts
     return (hosts.read_env_file().get(name) or hosts.read_env_file(hosts.DEFAULTS_FILE).get(name) or "").strip()
 

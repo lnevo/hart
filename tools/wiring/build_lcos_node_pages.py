@@ -33,10 +33,11 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, head_lamps, level_masts, paths, railroad_facts, tables_sml, wiring  # noqa: E402
 from hartlib.errors import FactsError  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("tools/wiring")
 from build_lcos_signal_manager_plan import LOGIC, NOTES, load_keyed, mast_names, port_index  # noqa: E402
 from head_plan import WIRING_README, PlanHead, read_plan, read_unplaced  # noqa: E402  (re-exported for the tests)
 
