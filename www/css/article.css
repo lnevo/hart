@@ -231,7 +231,7 @@
 .feature-body figure img {
   width: 100%;
   border: 1px solid var(--rule);
-  background: #fff;
+  background: var(--matte);
 }
 
 .feature-body figcaption {
@@ -315,8 +315,8 @@
   height: 1.9rem;
   display: grid;
   place-items: center;
-  background: var(--brand);
-  color: #fff;
+  background: var(--brand-bg);
+  color: var(--on-brand);
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 1.05rem;
@@ -342,7 +342,7 @@
   flex: 1 1 0;
   min-width: 0;
   padding: 0.6rem 0.75rem;
-  background: #fff;
+  background: var(--surface-hover);
   border: 1px solid var(--rule);
   border-left: 3px solid var(--brand-2);
 }
@@ -389,7 +389,7 @@
 
 .feature-body .decision .from {
   padding: 0.6rem 0.75rem;
-  background: #fff;
+  background: var(--surface-hover);
   border: 1px solid var(--rule);
   border-left: 3px solid var(--brand-2);
 }
@@ -402,7 +402,7 @@
 
 .feature-body .decision .out {
   padding: 0.6rem 0.75rem;
-  background: #fff;
+  background: var(--surface-hover);
   border: 1px solid var(--rule);
 }
 
@@ -441,7 +441,7 @@
 
 .feature-body .chips li {
   padding: 0.3rem 0.65rem;
-  background: #fff;
+  background: var(--surface-hover);
   border: 1px solid var(--rule);
   font-weight: 600;
   font-size: 0.92rem;
@@ -465,7 +465,7 @@
 
 .feature-body .contrast > div {
   padding: 0.6rem 0.75rem;
-  background: #fff;
+  background: var(--surface-hover);
   border: 1px solid var(--rule);
 }
 
@@ -492,7 +492,7 @@
 
 .feature-body .stats > div {
   padding: 0.65rem 0.75rem;
-  background: #fff;
+  background: var(--surface-hover);
   border: 1px solid var(--rule);
 }
 
@@ -525,7 +525,7 @@
 }
 
 .feature-body .refs li:target {
-  background: rgba(201, 146, 18, 0.14);
+  background: var(--target-bg);
 }
 
 .feature-body .refs a {

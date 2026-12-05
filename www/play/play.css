@@ -3,19 +3,27 @@
   --sheet:#e8eaee; --sheet-2:#d7dbe2; --line:#a9b0bc; --ink:#1c1b22; --muted:#545b67;
   --red:#a4472b; --rust:#a4472b; --blue:#2f4a6b; --green:#2f6b3f; --flimsy:#f0f2f6; --stamp:#a4472b; --glow:#e8913a;
   --river:#3b4459; --land:#c9ced7;
+  --desk-1:#2c2142; --desk-2:#4a2a48; --desk-3:#26232b; --desk-4:#1f1d24;
+  --paper-soft:#3a4652; --paper-brand:#0a3d4a;
+  --btn-hover:#3a3644; --edge:#141319; --paper-shade:rgba(0,0,0,.28); --white:#fff;
+  --right-wash:#e1efe3; --wrong-wash:#f5e1dc; --here:#fbe9d4; --mine:#e8eef7; --water:#c9cfdc;
+  --title-bg:#1b1830; --glow-ring:rgba(232,145,58,.35); --title-shade:rgba(0,0,0,.35);
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   display:flex;flex-direction:column;gap:14px;color:var(--ink);font-family:var(--font-body);
-  background:linear-gradient(180deg,#2c2142 0,#4a2a48 140px,#26232b 420px,#1f1d24 100%);padding:14px;border-radius:4px}
+  background:linear-gradient(180deg,var(--desk-1) 0,var(--desk-2) 140px,var(--desk-3) 420px,var(--desk-4) 100%);padding:14px;border-radius:4px}
 .xw button{font:inherit;color:inherit}
 .xw [hidden]{display:none!important}
 .xw-btn{border:1.5px solid var(--ink);background:var(--sheet);border-radius:4px;padding:9px 14px;cursor:pointer;font-weight:600;text-align:left;line-height:1.35}
 .xw-btn:hover:not(:disabled){background:var(--sheet-2)}
 .xw-btn.primary{background:var(--ink);color:var(--sheet)}
-.xw-btn.primary:hover{background:#3a3644}
+.xw-btn.primary:hover{background:var(--btn-hover)}
 .xw-btn:disabled{opacity:.45;cursor:default}
 .xw-btn small{display:block;font-family:var(--mono);font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.02em}
-.xw-btn.primary small{color:#c9ced7}
-.xw-paper{background:var(--sheet);border:1.5px solid #141319;border-radius:2px;box-shadow:3px 4px 0 rgba(0,0,0,.28)}
+.xw-btn.primary small{color:var(--land)}
+.xw-paper{background:var(--sheet);border:1.5px solid var(--edge);border-radius:2px;box-shadow:3px 4px 0 var(--paper-shade)}
+/* A .card on the paper keeps ink-soft and brand text in dark too (the page tokens turn pale there). */
+.xw-paper.card p:not(.rules){color:var(--paper-soft)}
+.xw-paper.card h3{color:var(--paper-brand)}
 
 /* status strip */
 .xw-status{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;padding:8px 14px;font-family:var(--mono);font-size:13px}
@@ -41,37 +49,37 @@
 .xw-scene .result .verdict{font-family:var(--font-display);font-size:21px;font-weight:700}
 .xw-scene .result .ok{color:var(--green)}.xw-scene .result .no{color:var(--red)}
 .xw-scene .src{font-family:var(--mono);font-size:12px;color:var(--muted)}
-.xw-scene .opt.right{border-color:var(--green);background:#e1efe3}
-.xw-scene .opt.wrong{border-color:var(--red);background:#f5e1dc}
+.xw-scene .opt.right{border-color:var(--green);background:var(--right-wash)}
+.xw-scene .opt.wrong{border-color:var(--red);background:var(--wrong-wash)}
 .xw-scene .choices.done .opt:not(.right):not(.wrong){opacity:.5}
 .xw-dict{font-family:var(--mono);font-size:14px;line-height:1.6;background:var(--sheet-2);border-left:3px solid var(--blue);padding:8px 12px;white-space:pre-line;color:var(--blue)}
 .xw-tele{font-family:var(--mono);font-size:14px;line-height:1.6;background:var(--flimsy);border:1px solid var(--line);padding:10px 14px;white-space:pre-line}
 .xw-tele .no{color:var(--red);font-weight:700}
-.xw-clear{font-family:var(--mono);font-size:13px;line-height:1.6;background:#fff;border:1px solid var(--line);padding:10px 14px;white-space:pre-line}
+.xw-clear{font-family:var(--mono);font-size:13px;line-height:1.6;background:var(--white);border:1px solid var(--line);padding:10px 14px;white-space:pre-line}
 
 /* the train sheet */
 .xw-sheet{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .xw-sheet h3{font-family:var(--font-display);font-size:15px;letter-spacing:.08em;text-transform:uppercase;margin:0;font-weight:700;text-align:center;border-bottom:1.5px solid var(--ink);padding-bottom:4px}
 .xw-sheet .sub{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:center;margin-top:-6px}
 .xw-tt{overflow-x:auto}
-.xw-tt.fade{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent)}
+.xw-tt.fade{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent)} /* colour-ok: a mask, not a colour */
 .xw-more{margin:0;text-align:right;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--rust)}
 /* the station column stays while the trains scroll under it */
 .xw-tt th:first-child,.xw-tt td.stn{position:sticky;left:0;z-index:1;background:var(--sheet-2);box-shadow:1px 0 0 var(--line)}
 .xw-tt td.stn{background:var(--sheet);white-space:normal;min-width:82px;max-width:94px;line-height:1.25}
 .xw-tt th:first-child{max-width:88px}
-.xw-tt tr.here td.stn{background:#fbe9d4}
+.xw-tt tr.here td.stn{background:var(--here)}
 .xw-tt table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:12px}
 .xw-tt th,.xw-tt td{border:1px solid var(--line);padding:3px 4px;text-align:center;white-space:nowrap}
 .xw-tt th{font-size:12px;font-weight:600;background:var(--sheet-2);line-height:1.25}
 .xw-tt th small{display:block;font-weight:400;color:var(--muted)}
 .xw-tt td.stn{text-align:left;font-weight:600}
 .xw-tt td.stn small{display:block;font-weight:400;color:var(--muted);font-size:12px;line-height:1.2}
-.xw-tt tr.here td{background:#fbe9d4}
+.xw-tt tr.here td{background:var(--here)}
 .xw-tt tr.here td.stn::before{content:"\25B6 ";color:var(--red)}
 .xw-tt .pencil{color:var(--blue);font-style:italic}
-.xw-tt th.mine,.xw-tt td.mine{background:#e8eef7;font-weight:700}
-.xw-tt tr.here td.mine{background:#fbe9d4}
+.xw-tt th.mine,.xw-tt td.mine{background:var(--mine);font-weight:700}
+.xw-tt tr.here td.mine{background:var(--here)}
 .xw-tt .late s{color:var(--muted)}
 .xw-tt .late b{color:var(--red);font-weight:700;display:block}
 .xw-tt .gone{color:var(--muted);text-decoration:line-through}
@@ -82,18 +90,18 @@
 .xw-orders .ord .ok{color:var(--stamp);font-weight:700;border:1.5px solid var(--stamp);padding:0 4px;margin-left:6px;font-size:12px}
 
 /* track warrant form */
-.xw-tw{font-family:var(--mono);font-size:13px;background:#fff;border:1.5px solid var(--ink);padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.xw-tw{font-family:var(--mono);font-size:13px;background:var(--white);border:1.5px solid var(--ink);padding:10px 12px;display:flex;flex-direction:column;gap:3px}
 .xw-tw .hd{text-align:center;font-weight:700;letter-spacing:.06em;border-bottom:1px solid var(--ink);padding-bottom:4px;margin-bottom:4px}
 .xw-tw label.box{display:flex;gap:8px;align-items:flex-start;padding:3px 2px;border-bottom:1px dotted var(--line);line-height:1.9}
 .xw-tw label.box .n{min-width:22px;font-weight:700;padding-top:1px}
 .xw-tw label.box input[type=checkbox]{margin-top:7px;width:16px;height:16px;flex:none}
-.xw-tw label.box.bad{background:#f5e1dc}
+.xw-tw label.box.bad{background:var(--wrong-wash)}
 .xw-tw select{font:inherit;font-size:12.5px;border:0;border-bottom:1.5px solid var(--blue);color:var(--blue);background:transparent;padding:0 2px;max-width:10.5em}
 .xw-tw .okline{border-top:1px solid var(--ink);margin-top:4px;padding-top:6px;color:var(--muted)}
 .xw-tw .okline b{color:var(--stamp)}
 
 /* title: a pixel-art screen drawn on a canvas at 256x128 and scaled up without smoothing */
-.xw-title{margin-bottom:14px;border:1.5px solid #141319;border-radius:2px;background:#1b1830;box-shadow:0 0 0 1px rgba(232,145,58,.35),0 6px 18px rgba(0,0,0,.35);line-height:0}
+.xw-title{margin-bottom:14px;border:1.5px solid var(--edge);border-radius:2px;background:var(--title-bg);box-shadow:0 0 0 1px var(--glow-ring),0 6px 18px var(--title-shade);line-height:0}
 .xw-title canvas{width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 /* start screen */
 .xw-fig{display:flex;justify-content:center;margin:6px 0;color:var(--ink)}
@@ -110,14 +118,14 @@
 .xw-go{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.xw-go .xw-btn{flex:1 1 180px}
 .xw-daily{border-top:1.5px dashed var(--line);margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:8px}
 .xw-daily p{font-size:14px;margin:0}
-.xw-share{font-family:var(--mono);font-size:13px;background:#fff;border:1px solid var(--line);padding:8px 10px;user-select:all;line-height:1.5}
+.xw-share{font-family:var(--mono);font-size:13px;background:var(--white);border:1px solid var(--line);padding:8px 10px;user-select:all;line-height:1.5}
 
 /* end */
 .xw-end .score{display:flex;flex-wrap:wrap;gap:8px 26px;font-family:var(--mono)}
 .xw-end .score div{display:flex;flex-direction:column}
 .xw-end .score b{font-size:30px;font-family:var(--font-display)}
 .xw-end .score span{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.xw-end details{border:1px solid var(--line);background:#fff;border-radius:3px;padding:7px 10px}
+.xw-end details{border:1px solid var(--line);background:var(--white);border-radius:3px;padding:7px 10px}
 .xw-end summary{cursor:pointer;font-weight:600}
 .xw-end details p{font-size:14px;margin:6px 0 0}
 .xw-stamp{display:inline-block;font-family:var(--font-display);font-weight:700;font-size:22px;letter-spacing:.08em;text-transform:uppercase;color:var(--stamp);border:3px solid var(--stamp);padding:2px 12px;transform:rotate(-3deg);align-self:flex-start}
@@ -133,7 +141,7 @@
 
 /* Neville Island additions */
 .xw-map{background:var(--river)}
-.xw-map text.water{fill:#c9cfdc;letter-spacing:.12em}
+.xw-map text.water{fill:var(--water);letter-spacing:.12em}
 .xw-map text.lbl{fill:var(--muted);letter-spacing:.04em}
 .xw-status .over{color:var(--red);font-style:normal;font-weight:700}
 .xw-orders .ord.done{color:var(--muted);background:var(--sheet-2)}
@@ -157,8 +165,8 @@
 .xw-card:hover{transform:none;border-color:var(--rule);border-top-color:var(--glow)} /* only Start acts, so the card does not lift like a link card */
 .xw-ascii{aspect-ratio:5/2;container-type:inline-size;display:flex;align-items:center;justify-content:center;margin:0 -1.15rem .85rem;border-bottom:1px solid var(--rule);overflow:hidden}
 .xw-ascii pre{margin:0;font:600 clamp(9px,4cqi,15px)/1.2 var(--mono);white-space:pre;letter-spacing:0} /* about 34 columns fill the card's width */
-.xw-ascii.day{background:#fff;color:#111}
-.xw-ascii.night{background:#111;color:#f2f2f2} /* the night runs: #205, #305 and the PC&Y transfer called at 5:00 */
+.xw-ascii.day{background:#fff;color:#111} /* colour-ok: the day run, printed black on white */
+.xw-ascii.night{background:#111;color:#f2f2f2} /* colour-ok: the night run, white on black */ /* the night runs: #205, #305 and the PC&Y transfer called at 5:00 */
 /* a visually hidden run name inside each Start button, so screen readers and voice control tell the eleven apart */
 .xw-vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 .xw-card{display:flex;flex-direction:column;gap:8px}
@@ -191,7 +199,7 @@ details.xw-how summary{cursor:pointer;font-weight:600}
 .xw-filter .xw-chips{margin:0}
 .xw-filter .xw-chips button{display:inline-flex;align-items:center;padding:.4rem .65rem;min-height:2.5rem;background:var(--card);border:1px solid var(--rule);
   font:600 .9rem var(--font-body);color:var(--ink);cursor:pointer}
-.xw-filter .xw-chips button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.xw-filter .xw-chips button[aria-pressed="true"]{background:var(--brand-bg);border-color:var(--brand-bg);color:var(--on-brand)}
 .xw-filter .xw-chips button:focus-visible,.xw-filter a:focus-visible{outline:3px solid var(--rust);outline-offset:2px}
 .xw-filter .xw-showing{margin:.5rem 0 0}
 .xw-intro{margin:.25rem 0 .75rem}
@@ -199,3 +207,9 @@ details.xw-how summary{cursor:pointer;font-weight:600}
 .xw-cta button.btn{cursor:pointer;font-family:var(--font-body)}
 .xw-group .back-top{margin-top:.75rem}
 @media (max-width:860px){.xw-filter .xw-chips button{min-height:44px}} /* after the filter rule, so phones keep 44 px targets */
+
+/* Dark: the start page sits on the site's dark page, so its ink, rust and card colours follow the site tokens (the game screens keep the fixed paper palette). */
+:root[data-theme="dark"] .xw.on-start{--ink:var(--text);--muted:var(--text-muted);--rust:var(--accent-text);--red:var(--status-danger-text);--blue:var(--link);--line:var(--border);--sheet:var(--surface-raised);--sheet-2:var(--surface-hover);--flimsy:var(--surface-2);--btn-hover:var(--text-soft)}
+@media screen and (prefers-color-scheme: dark){
+  :root[data-theme-live]:not([data-theme="light"]) .xw.on-start{--ink:var(--text);--muted:var(--text-muted);--rust:var(--accent-text);--red:var(--status-danger-text);--blue:var(--link);--line:var(--border);--sheet:var(--surface-raised);--sheet-2:var(--surface-hover);--flimsy:var(--surface-2);--btn-hover:var(--text-soft)}
+}

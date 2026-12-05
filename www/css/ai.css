@@ -340,7 +340,7 @@
 }
 
 .cm-text.cm-on-dark {
-  fill: #fff;
+  fill: var(--on-media-strong);
 }
 
 .cm-text.cm-plain {
