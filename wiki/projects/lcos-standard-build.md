@@ -2,6 +2,7 @@
 
 Status: active
 Coordinator: hart-1e, since 2026-12-03 18:55
+Goal: Builds the LCOS signal standard as code, so the website's mast sheets come from the same code that sets up the nodes. The rulings and overflow checks are done; next are the detector and mast-move change, then a layout deploy on the owner's go.
 
 Builds the LCOS standard (ruling 15) and the per-node remote slots (ruling 16) as code, so the mast sheets on the website library page come from the code, not from a plan kept by hand. Opened 2026-12-03 when [LCOS mast sheets](../../archive/history/wiki/projects/lcos-mast-sheets.md) closed; the rulings below are the spec.
 

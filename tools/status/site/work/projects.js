@@ -128,14 +128,29 @@ function lanesTable(p){
 }
 
 /** One project's numbers, built once for every place that shows them: start and end times, duration (min),
-    lanes and lanes done, merges. `built` is the data's build time (a running project ends now). */
+    lanes and lanes done, merges, the blocked lanes, and the project's ETA: the latest ETA among its unfinished lanes
+    ("" when none of them logged one). `built` is the data's build time (a running project ends now). */
 function runSummary(p, built){
   const a=p.timeline[0]?.at||p.started||built, z=p.status==='running'?built:(p.ended||p.timeline[p.timeline.length-1]?.at||a);
-  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.lanes.length, done:p.lanes.filter(l=>DONE.includes(l.status)).length,
-    merges:p.timeline.filter(e=>e.kind==='merge').length};
+  const open=p.lanes.filter(l=>!DONE.includes(l.status)), etas=open.map(l=>l.eta_at).filter(Boolean).sort();
+  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.lanes.length, done:p.lanes.length-open.length,
+    merges:p.timeline.filter(e=>e.kind==='merge').length, open:open.length,
+    blocked:open.filter(l=>['blocked','failed'].includes(l.status)).map(l=>l.name||l.id), eta:etas[etas.length-1]||''};
+}
+
+/** The project in one line: state, lanes done, blockers and ETA. HTML, escaped. */
+function statusLine(p, built){
+  const s=runSummary(p,built), parts=[esc(p.status.charAt(0).toUpperCase()+p.status.slice(1))];
+  if(s.lanes) parts.push(`${s.done} of ${s.lanes} lanes done`);
+  if(p.status!=='running') return parts.concat(p.timeline.length?[`${esc(when(s.z.slice(0,16)))}`,dur(s.min)]:[]).join(' · ');
+  parts.push(s.blocked.length?`<span class="warn-t">blocked: ${esc(s.blocked.join(', '))}</span>`:'no blockers');
+  if(s.lanes&&!s.open) parts.push('closing out');
+  else if(s.eta) parts.push(`ETA ${esc(hm(s.eta))}${ms(s.eta)<ms(built)?' <span class="warn-t">(passed)</span>':''}`);
+  else parts.push('<span class="warn-t">no ETA logged</span>');
+  return parts.join(' · ');
 }
 
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
-window.Work={axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,lanesTable};
+window.Work={axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable};
 })();
