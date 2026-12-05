@@ -558,7 +558,7 @@ motive = "owner"
 gap = "a child node off its parent's area is only a warning, by the owner's choice of flexibility"
 
 [[ruling]]
-id = "R52"
+id = "R53"
 date = "2026-12-05"
 kind = "owner"
 text = ".cursor/ mirrors the Claude Code hooks and commands and is generated from them, so Cursor follows the same guards and close-out; there is no Cursor-only tooling (first ruled 2026-11-10)."
