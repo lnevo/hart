@@ -18,7 +18,11 @@ from photo_tabs import tab_subs
 from portal_common import LEAK_PATTERNS, PORTAL, SHARE_DESCRIPTION, PortalBuildError
 
 # The private-name check works by fingerprint, so the name itself is never written in this script.
-sys.path.insert(0, str(PORTAL.parent / "ops/hart-ops/card_pipeline"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("ops/hart-ops/card_pipeline")
 from private_name import contains_private_name  # noqa: E402
 
 

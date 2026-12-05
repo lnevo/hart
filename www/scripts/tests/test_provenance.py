@@ -6,10 +6,14 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("www/scripts")
 import provenance  # noqa: E402
 
-PORTAL = Path(__file__).resolve().parents[2]
+PORTAL = hartlib.root.REPO_ROOT / "www"
 SITE = "https://example.invalid/"
 DATA = {
     "site": {"name": "Test", "summary": "S.", "notes": ["N."],
@@ -131,7 +135,7 @@ class BuildPass(unittest.TestCase):
     """_add_provenance on a small built tree: where the tag goes, what is left out, the root files."""
 
     def test_tags_pages_and_writes_root_files(self):
-        sys.path.insert(0, str(PORTAL / "scripts"))
+        hartlib.root.use("www/scripts")
         import prepare_github_pages as pgp
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -154,7 +158,7 @@ class BuildPass(unittest.TestCase):
             self.assertTrue((root / "robots.txt").is_file())
 
     def test_unclassified_page_is_reported(self):
-        sys.path.insert(0, str(PORTAL / "scripts"))
+        hartlib.root.use("www/scripts")
         import prepare_github_pages as pgp
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -170,7 +174,7 @@ class RealMap(unittest.TestCase):
     def test_every_published_page_is_classified(self):
         data = provenance.load()
         out = subprocess.run(["git", "-C", str(PORTAL), "ls-files", "*.html"], capture_output=True, text=True, check=True)
-        sys.path.insert(0, str(PORTAL / "scripts"))
+        hartlib.root.use("www/scripts")
         import prepare_github_pages as pgp
         pages = {}
         for name in out.stdout.split():

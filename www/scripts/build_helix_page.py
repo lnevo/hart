@@ -9,15 +9,20 @@ from __future__ import annotations
 
 import html
 import re
+import sys
 from pathlib import Path
 from typing import NamedTuple
 
 import markdown
 import trimesh
 
-PORTAL = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+PORTAL = REPO_ROOT / "www"
 OUT = PORTAL / "helix"
-HELIX = PORTAL.parent / "docs" / "benchwork" / "helix"
+HELIX = REPO_ROOT / "docs" / "benchwork" / "helix"
 SRC = HELIX / "stl"
 DOCS = HELIX
 PLAN = 'helix_construction_plan_FINAL_31p75_18p75_2026-09-23.pdf'

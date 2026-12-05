@@ -8,10 +8,15 @@ list gives.
 import csv
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 DATA = ROOT / "ops" / "hart-ops" / "data"
 INTERCHANGE_HEADER = "INTERCHANGE"  # the industry cell of the interchange rows of HART_Spot_Waybills.csv
 

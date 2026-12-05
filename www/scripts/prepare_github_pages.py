@@ -33,7 +33,11 @@ import sys
 import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("www/scripts")
 import build_tables_browser  # noqa: E402
 import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
@@ -248,7 +252,7 @@ REMOTE_PROFILE = Path("remote/HART_Remote_JMRI.zip")
 
 
 def _remote_profile_stage(dest: Path) -> bool:
-    builder = Path(__file__).resolve().parents[2] / "tools/hosts/remote/build_remote_profile.py"
+    builder = hartlib.root.REPO_ROOT / "tools/hosts/remote/build_remote_profile.py"
     return subprocess.run([sys.executable, str(builder), "--out", str(dest / REMOTE_PROFILE)], check=False).returncode == 0
 
 
