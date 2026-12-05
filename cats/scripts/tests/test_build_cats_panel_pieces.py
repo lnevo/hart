@@ -9,9 +9,12 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/schematic"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
+root.use("cats/scripts/tests", "tools/schematic")
 
 import build_cats_panel as B  # noqa: E402
 from cats_panel_dress import Label  # noqa: E402

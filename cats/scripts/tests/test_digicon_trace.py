@@ -9,8 +9,11 @@ from pathlib import Path
 
 import desks  # noqa: E402  (cats/scripts/tests/desks.py: the live desks)
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+root.use("cats/scripts")
 import digicon_trace as trace  # noqa: E402
 
 # A plant at (2,1): points LEFT, legs RIGHT (straight) and BOTTOM (slash down to row 2).

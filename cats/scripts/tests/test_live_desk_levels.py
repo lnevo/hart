@@ -11,11 +11,13 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-ROOT = SCRIPTS.parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+ROOT = root.REPO_ROOT
+root.use("cats/scripts")
+
 from hartlib import devices, level_devices, level_masts, tables_build  # noqa: E402
 
 LEVEL_MASTS = level_masts.visible_names(levels=(2, 3))    # the hidden virtual masts are never drawn
