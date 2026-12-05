@@ -32,6 +32,7 @@ def _load(name: str):
 
 STD = _load("lcos_standard")
 SLOTS = _load("lcos_remote_slots")
+SHEETS = _load("lcos_sheets_data")
 SNAP = sys.modules["sml_snapshot"]
 SETUP = sys.modules["lcos_setup"]
 
@@ -355,6 +356,15 @@ class OverflowRuleTest(unittest.TestCase):
         self.assertEqual(ns.blocks.slots[-1].want.name, "far")
         self.assertEqual([s.slot for s in ns.blocks.slots], list(range(8, 16)))
 
+    def test_a_left_out_block_drops_first_even_for_an_approved_head(self):
+        x = _head("Mast X", "S", "C1", [(f"S{i}", "S") for i in range(7)] + [("near", "A-next")])
+        y = _head("Mast Y", "S", "C1", [("far", "A-next")], start=20)
+        det = {b.sensor: (9, 0) for h in (x, y) for b in h.blocks}
+        ns = SLOTS.node_slots([x, y], det, {}, frozenset({"Mast Y S"}), {"C1": frozenset({"far"})})["C1"]
+        self.assertEqual([w.name for w in ns.blocks.dropped], ["far"])
+        self.assertEqual([c.head for c in ns.caps], ["Mast Y S"])
+        self.assertEqual(ns.errors, [])
+
     def test_approved_heads_a_next_that_would_drop_is_an_error(self):
         x = _head("Mast X", "S", "C1", [(f"S{i}", "S") for i in range(7)] + [("a", "A-next"), ("b", "A-next")])
         ns = self.nodes([x], frozenset({"Mast X S"}))
@@ -465,14 +475,17 @@ class AdvisorNodeCasesTest(unittest.TestCase):
         for got, want in ((self.nodes["C11"].blocks, reviewed.blocks), (self.nodes["C11"].turnouts, reviewed.turnouts)):
             self.assertEqual([(s.slot, s.want.name) for s in got.slots], [(s.slot, s.want.name) for s in want.slots])
 
-    def test_c13_moves_8la_or_caps_it(self):
-        self.assertEqual(
-            self.case("C13"),
-            (9, [(("Mast 8LA",), "C3")], ["BS Switch 5"], ["Mast 8LA B", "Mast 8LA T", "Mast 8LB S"], []),
-        )
+    def test_c13_leaves_out_switch_33_and_caps_only_8rb_t(self):
+        self.assertEqual(self.case("C13"), (9, [], ["BS Switch 33"], ["Mast 8RB T"], []))
 
-    def test_c2_no_move_drops_35a(self):
-        self.assertEqual(self.case("C2"), (9, [], ["BS Switch 35a"], ["Mast 24RA B", "Mast 24RB S"], []))
+    def test_c2_leaves_out_35b_and_caps_only_24ra_t(self):
+        self.assertEqual(self.case("C2"), (9, [], ["BS Switch 35b"], ["Mast 24RA T"], []))
+
+    def test_a_left_out_node_says_its_blocks_wont_fit(self):
+        note = SHEETS.wont_fit(self.nodes["C2"])
+        self.assertIn("need 9 remote blocks", note)
+        self.assertIn("Left out: BS Switch 35b, the Approach block of Mast 24RA T", note)
+        self.assertIsNone(SHEETS.wont_fit(self.nodes["C11"]))
 
     def test_c23_holds_switches_203_221_with_no_cap(self):
         self.assertEqual(self.case("C23"), (8, [], [], [], []))
@@ -517,7 +530,8 @@ class AdvisorNodeCasesTest(unittest.TestCase):
 
     def test_no_approved_head_capped_or_moved(self):
         for ns in self.nodes.values():
-            self.assertEqual({c.head for c in ns.caps} & self.approved, set())
+            left = {h for r in json.loads(PLAN.read_text(encoding="utf-8"))["left_out"] for h in r["heads"]}
+            self.assertEqual({c.head for c in ns.caps} & self.approved - left, set())
             moved = {x for m in ns.moves for x in m.masts}
             self.assertEqual({h for h in self.approved if h.rsplit(" ", 1)[0] in moved}, set())
 

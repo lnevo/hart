@@ -205,6 +205,16 @@ def _head(
     entry["notes"] = list(h.notes)
 
 
+def wont_fit(ns: slots.NodeSlots) -> str | None:
+    f = ns.blocks
+    if not f.dropped:
+        return None
+    wants = [s.want.name for s in f.slots] + [w.name for w in f.overflow + f.dropped]
+    left = "; ".join(f"{w.name}, the Approach block of {', '.join(w.heads)} (yellow at most)" for w in f.dropped)
+    return (f"The blocks won't fit: the signals on {ns.node} need {len(wants)} remote blocks ({', '.join(wants)}), "
+            f"and a node has {slots.SLOTS} slots. Left out: {left}.")
+
+
 def apply(doc: dict[str, Any], inp: rules.Inputs) -> dict[str, Any]:
     std = standard.build(inp)
     nodes = slots.build(std)
@@ -219,6 +229,9 @@ def apply(doc: dict[str, Any], inp: rules.Inputs) -> dict[str, Any]:
     for m in doc["masts"]:
         for i, row in enumerate(m["all"]):
             row["lcos"] = {by_head[hid]["role"]: by_head[hid]["routes"][i]["lcos"] for hid in m["heads"]}
+        note = wont_fit(nodes[m["node"]]) if m["node"] in nodes else None
+        if note:
+            m["notes"].append(note)
     for n in doc["nodes"]:
         total = rules.Compare()
         for h in doc["heads"]:
