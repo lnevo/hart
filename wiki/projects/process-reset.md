@@ -69,8 +69,8 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L13 | `make ready NEW_PR=1 TOPIC=` opens a stacked PR | tool-fixer (opus) |
 | P-L5a | `ruff format` and the safe autofixes repo-wide; Jython excluded by its imports; size limits measured against the formatted base; `.git-blame-ignore-revs`; `make ready` merges older branches across the format commit | tool-fixer (opus) |
 | P-L5b | Bug-candidate rules (B, SIM, PLW, RUF, PERF, C4, UP): each hit fixed or marked deliberate, one folder per PR; a family is turned on once the repo is clean | tool-fixer (opus) |
-| P-L14 | Merges up to date with main (owner ruling 2026-11-25, confirmed 2026-12-05): `make land` updates a behind PR and waits for its check; then GitHub's strict rule goes on | tool-fixer (opus) |
-| P-L15 | `.cursor/` generated from the Claude hooks and commands, with a check that it is current (owner, 2026-12-05) | tool-fixer (opus) |
+| P-L14 | Merges up to date with main: `make land` updates a behind PR and waits for its check; then GitHub's strict rule goes on | tool-fixer (opus) |
+| P-L15 | `.cursor/` generated from the Claude hooks and commands, with a check that it is current | tool-fixer (opus) |
 | P-L16 | Review where risk is: `make land` refuses a PR touching hooks, guards, `tools/agent`, `tools/ci`, `tools/hosts`, deploy, hartlib or `tools/schematic` without a `Reviewed:` line naming the review and its verified findings | tool-fixer (opus) |
 | P-L17 | Skill trigger tests: an eval suite of sample prompts per skill, run on any PR that touches a skill or agent description | tool-fixer (opus) |
 | P-L18 | Agent outcomes on the report card: land success, guard blocks (real and false), review findings and the share confirmed, turn-limit hits; weekly | tool-fixer (opus) |
