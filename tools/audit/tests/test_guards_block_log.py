@@ -84,6 +84,13 @@ class Hooks(LogCase):
         self.assertEqual(self.hook("edit_guard.py", {"file_path": os.path.join(top, "a.txt")}, top), 2)
         self.assertEqual(self.rules(), [("edit_guard", "edit-main-checkout")])
 
+    def test_git_stash_says_to_commit_on_the_branch_not_make_ready(self) -> None:
+        done = self.started("subagent_guard.py", {"command": "git stash"}, self.tmp.name)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("Do instead: commit work in progress on your branch; the stash is shared across sessions",
+                      done.stdout + done.stderr)
+        self.assertNotIn("make ready", done.stdout + done.stderr)
+
     def test_subagent_guard_logs_the_blocked_program(self) -> None:
         cwd = self.tmp.name
         self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, cwd), 2)
@@ -180,7 +187,8 @@ class Rules(unittest.TestCase):
     def test_subagent_guard_rule_ids_are_in_its_table(self) -> None:
         for command, rule in (("$X push", "expansion-program"), ("gh pr merge 5", "gh-write"),
                               ("make GOAL=1 deploy-layout", "make-target"), ("rsync 'unclosed", "host-program"),
-                              ("git push", "git-write"), ("ssh pi rm x", "ssh-not-read-only"),
+                              ("git push", "git-write"), ("git stash list", "git-stash"),
+                              ("git -C x stash push -m t", "git-stash"), ("ssh pi rm x", "ssh-not-read-only"),
                               ("echo x | bash", "stdin-code"), ("git -c core.pager=x log", "git-runs-program"),
                               ("GIT_PAGER=x git log", "git-environment"), ("hash -p /bin/git g", "hash-program")):
             with self.subTest(command=command):
