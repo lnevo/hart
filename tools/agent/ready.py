@@ -54,7 +54,9 @@ from typing import NamedTuple
 from pathlib import Path
 
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
-ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)")  # the branch Claude Code gives an isolation worktree (Agent tool or a workflow)
+ISOLATION_BRANCH = re.compile(
+    r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)"
+)  # the branch Claude Code gives an isolation worktree (Agent tool or a workflow)
 BODY_SUFFIXES = (".md", ".txt")
 LOG_DIR = Path("/tmp/hart-ready")
 ATTRIBUTION_ENV = "HART_READY_ATTRIBUTION"
