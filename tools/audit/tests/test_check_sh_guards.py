@@ -65,7 +65,8 @@ class CheckShGuardsTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def run_check(self, **env: str) -> subprocess.CompletedProcess:
-        base = {"STUB_PIN": "", "STUB_STATIC": GUARD_LINES + POOL, "STUB_OWN": OWN, "FULL": "1", "CHECK_ONLY": ONLY}
+        base = {"STUB_PIN": "", "STUB_STATIC": GUARD_LINES + POOL, "STUB_OWN": OWN, "FULL": "1", "CHECK_ONLY": ONLY,
+                "GUARD_STAMPS": "0"}
         return self.s.check_sh(**{**base, **env})
 
     @staticmethod
@@ -120,11 +121,35 @@ class CheckShGuardsTest(unittest.TestCase):
         self.assertIn("CHECK_GUARDS=sometimes", done.stderr)
         self.assertNotIn("ran ", done.stdout)
 
-    def test_a_guard_the_manifest_does_not_list_stops_before_any_guard(self) -> None:
-        done = self.run_check(STUB_STATIC=GUARD_LINES.replace("habits python3", "habit python3") + POOL)
-        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
-        self.assertIn("STOP: guard habits is no step", done.stdout)
-        self.assertNotIn("guard ruff", done.stdout)
+    def test_a_guard_the_manifest_does_not_list_stops_before_any_guard_with_exit_2_even_with_go_on(self) -> None:
+        for how in ("first", "go-on"):
+            with self.subTest(how=how):
+                done = self.run_check(STUB_STATIC=GUARD_LINES.replace("habits python3", "habit python3") + POOL,
+                                      CHECK_GUARDS=how)
+                self.assertEqual(2, done.returncode, done.stdout + done.stderr)
+                self.assertIn("STOP: guard habits is no step", done.stdout)
+                self.assertIn("guards.sh exit 2", done.stdout)
+                self.assertNotIn("guard ruff", done.stdout)
+                self.assertNotIn("--- one", done.stdout)
+
+    def test_off_ci_a_guard_that_passed_on_the_same_tree_is_skipped_until_the_tree_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as cache:
+            env = {"GUARD_STAMPS": "1", "HART_CACHE_DIR": cache, "CHECK_ONLY": "^(habits|ruff|one)$"}
+            first = self.run_check(**env)
+            self.assertEqual(2, first.stdout.count("\nguard "), first.stdout)
+            again = self.run_check(**env, FAIL_GUARDS="habits")
+            self.assertEqual(0, again.returncode, again.stdout + again.stderr)
+            self.assertIn("habits: current, skipped", again.stdout)
+            self.assertEqual(0, again.stdout.count("\nguard "))
+            self.s.write("tools/new.txt", "x\n")
+            try:
+                changed = self.run_check(**env, FAIL_GUARDS="habits")
+            finally:
+                (self.s.repo / "tools/new.txt").unlink()
+            self.assertEqual(1, changed.returncode, changed.stdout + changed.stderr)
+            self.assertIn("--- habits FAILED", changed.stdout)
+            in_ci = self.run_check(**env, CI="true", FAIL_GUARDS="habits")
+            self.assertIn("--- habits FAILED", in_ci.stdout)
 
 
 if __name__ == "__main__":

@@ -2,9 +2,14 @@
 # The guards: the cheap static checks of tools/pipeline/checks.toml that fail most pull requests (the ratchets, the
 # name and data-file rules, the agent docs, the rulings), each a few seconds on a bare Python. One list for both
 # places they run first: CI's `guards` job (.github/workflows/check.yml), which cancels the run when one fails, and
-# tools/check.sh, which runs them before its job pool and stops on a failure (CHECK_GUARDS, there). They never use
-# stamps. Seconds on one 4-CPU GitHub runner (tools/ci/shard_weights.tsv): habits 13, the rest 0-2 each. mypy (13 s
-# there, 17 s cold on the Mac) and public-text (16 s) stay check.sh pool jobs.
+# tools/check.sh, which runs them before its job pool and stops on a failure (CHECK_GUARDS, there). Seconds, habits
+# being the longest: the Mac (M-series, warm) habits 9, the rest 0-2, 11 wall side by side; the WSL box (make remote)
+# habits 23; one 4-CPU GitHub runner (tools/ci/shard_weights.tsv) habits 13, the rest 0-2. mypy (13 s on the runner,
+# 17 s cold on the Mac) and public-text (16 s) stay check.sh pool jobs.
+# Off CI a guard that passed on this same tree is not run again ("<name>: current, skipped"). Its key: HEAD, the
+# ratchets' base (CHECK_BASE, else the merge base with origin/main), the uncommitted and untracked files' bytes, the
+# submodule pins, python3's version, this file and the guard's line. Passes are files under HART_CACHE_DIR, else
+# <main checkout>/.cache/hart, in guards/. CI (CI set) and GUARD_STAMPS=0 run every guard.
 #   bash tools/ci/guards.sh           run every guard side by side; print each one's log in list order
 #   bash tools/ci/guards.sh --names [HOW]
 #                                     the guards' names, one per line, for check.sh's CHECK_GUARDS=HOW: first (the
@@ -58,6 +63,15 @@ for name in "${GUARDS[@]}"; do
 done
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
+STAMPS="" tree=""
+if [[ -z "${CI:-}" && "${GUARD_STAMPS:-1}" == 1 ]] && common="$(git rev-parse --path-format=absolute --git-common-dir)" \
+    && base="$(git rev-parse -q --verify "${CHECK_BASE:-$(git merge-base HEAD origin/main)}^{commit}")" \
+    && tree="$( { git rev-parse HEAD; echo "$base"; git diff HEAD --binary; git submodule status; python3 --version
+                  git ls-files -z -o --exclude-standard | xargs -0 shasum --; cat "$0"; } | shasum | cut -c1-40)"; then
+  STAMPS="${HART_CACHE_DIR:-$(dirname "$common")/.cache/hart}/guards"
+  mkdir -p "$STAMPS" 2>/dev/null && find "$STAMPS" -type f -mtime +7 -delete 2>/dev/null || STAMPS=""
+fi
+stamp() { printf '%s\n%s\n' "$tree" "$1" | shasum | cut -c1-40; }   # stamp LINE: the guard's key on this tree
 run_guard() {   # run_guard I NAME WORD...: guard I's command, its log, exit code and seconds into $OUT
   local i=$1 start=$SECONDS rc=0
   shift 2
@@ -65,7 +79,15 @@ run_guard() {   # run_guard I NAME WORD...: guard I's command, its log, exit cod
   echo "$((SECONDS - start))" >"$OUT/$i.time"
   echo "$rc" >"$OUT/$i.rc"
 }
+skipped=0
 for i in "${!picked[@]}"; do
+  if [[ -n "$STAMPS" && -e "$STAMPS/$(stamp "${picked[$i]}")" ]]; then
+    echo "${GUARDS[$i]}: current, skipped (it passed on this same tree; GUARD_STAMPS=0 runs it)" >"$OUT/$i.log"
+    echo 0 >"$OUT/$i.time"
+    echo 0 >"$OUT/$i.rc"
+    skipped=$((skipped + 1))
+    continue
+  fi
   eval "run_guard $i ${picked[$i]}" &
 done
 wait
@@ -81,6 +103,7 @@ for i in "${!picked[@]}"; do
   rc="$(cat "$OUT/$i.rc" 2>/dev/null)" || rc=1
   if [[ "$rc" == 0 ]]; then
     echo "--- $name (${t}s)"
+    [[ -z "$STAMPS" ]] || : >"$STAMPS/$(stamp "${picked[$i]}")"
   else
     echo "--- $name FAILED (${t}s)"
     failed+=("$name")
@@ -95,4 +118,4 @@ if (( ${#failed[@]} > 0 )); then
   echo "guards FAILED: ${failed[*]}"
   exit 1
 fi
-echo "guards passed: ${GUARDS[*]}"
+echo "guards passed: ${GUARDS[*]}${STAMPS:+ ($skipped current, skipped)}"

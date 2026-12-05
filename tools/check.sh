@@ -213,8 +213,8 @@ has_step portal "${OWN_LINES[@]}" || { echo "STOP: no portal step in tools/pipel
 # The guards (tools/ci/guards.sh) run first and stop the run; CHECK_GUARDS: docs/pipeline-map/checks-and-remote.md.
 [[ -z "${CHECK_AUDIT:-}" && ${#AUDIT_FAILS[@]} -eq 0 ]] || GUARDS_HOW=pool
 GUARD_NAMES=" $(bash tools/ci/guards.sh --names "$GUARDS_HOW" | paste -sd' ' -) " || exit 2
-[[ "$GUARDS_HOW" != first && "$GUARDS_HOW" != go-on ]] || HOPS_PY="$HOPS_PY" bash tools/ci/guards.sh || fail=1
-(( ! fail )) || [[ "$GUARDS_HOW" == go-on ]] || { echo "FAILED (a guard above; no job ran: CHECK_GUARDS=go-on runs them)"; exit 1; }
+grc=0; [[ "$GUARDS_HOW" != first && "$GUARDS_HOW" != go-on ]] || HOPS_PY="$HOPS_PY" bash tools/ci/guards.sh || grc=$?
+(( grc == 0 )) || { [[ "$GUARDS_HOW" == go-on && $grc == 1 ]] || { echo "FAILED (guards.sh exit $grc above; no job ran)"; exit $(( grc == 1 ? 1 : 2 )); }; fail=1; }
 # The jobs run side by side, at most one per core, each in its own temp folders. `later` queues a job; `start_jobs`
 # checks every stamp in one process (check_stamps.py current-batch) and starts the jobs that must run, output to files;
 # `collect` prints each in queue order under its heading, and a failure sooner (early_failures). set -m gives each job
