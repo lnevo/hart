@@ -59,7 +59,7 @@ from typing import TYPE_CHECKING
 
 from orient_overlap import OverlapError, full_lines, overlap_report, parse_prs, short_line
 from orient_overlap import git as quiet_git  # GIT_OPTIONAL_LOCKS=0: never rewrites another worktree's index
-from orient_pages import BRANCH, Claim, Coordinator, parse_page  # this folder is on sys.path when the script runs; the tests add it
+from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, queue_holders  # this folder is on sys.path when the script runs; the tests add it
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 from housekeeping import main_state  # noqa: E402
 
@@ -274,25 +274,23 @@ def queue_trees(trees: list[Tree]) -> list[Tree]:
 
 
 def read_queue(trees: list[Tree]) -> tuple[list[Coordinator], list[str]]:
-    """The merge queue's holders (Coordinator lines under an active Status, parse_page) in every worktree's
-    wiki/projects/, each once, and a warning line for each Coordinator line that holds no queue."""
-    found: dict[tuple[str, str, str], Coordinator] = {}
-    warnings: dict[tuple[str, int, str], str] = {}
-    for t in trees:
-        folder = Path(t.path) / PROJECTS
-        if not folder.is_dir():
-            continue
-        for page_path in sorted(folder.glob("*.md")):
-            try:
-                page = parse_page(page_path.name, page_path.read_text(encoding="utf-8"))
-            except (OSError, UnicodeDecodeError):
-                continue        # read_claims reports a page it cannot read
-            for c in page.coordinators:
-                found.setdefault((c.page, c.name, c.since), c)
-            for no, msg in page.queue_problems:
-                warnings.setdefault((page_path.name, no, msg),
-                                    f"  warning: {PROJECTS / page_path.name}:{no} in {short_path(t.path)}: {msg}")
-    return sorted(found.values(), key=lambda c: (c.since, c.page)), list(warnings.values())
+    """The queue's holders, each once (not a worktree's copy of a page main has closed), and the warning lines."""
+    main = [t for t in trees if same_path(t.path, str(ROOT_MAIN))]
+    if not main:
+        raise OrientError(f"the main checkout {ROOT_MAIN} is not in the worktree list")
+    found: tuple[list[Coordinator], list[str]] = queue_holders(
+        [(Path(t.path) / PROJECTS, short_path(t.path)) for t in main + [t for t in trees if t is not main[0]]],
+        lambda names, main_status: closed_on_main(main[0].path, names, main_status))
+    return found
+
+
+def closed_on_main(main: str, names: set[str], main_status: dict[str, str | None]) -> tuple[set[str], str]:
+    try:
+        return closed_pages(names, main_status, lambda: git("ls-tree", "--name-only", BASE, f"{PROJECTS.as_posix()}/",
+                                                            f"archive/history/{PROJECTS.as_posix()}/", cwd=main),
+                            lambda path: git("show", f"{BASE}:{path}", cwd=main)), ""
+    except OrientError as err:
+        return set(), f"  warning: worktree Coordinator lines counted unchecked: {err}"
 
 
 def queue_lines(trees: list[Tree]) -> list[str]:

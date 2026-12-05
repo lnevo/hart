@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
@@ -47,6 +48,29 @@ class WebpCompanions(unittest.TestCase):
         self.assertIn('<picture><source srcset="a.webp" type="image/webp"><img src="a.jpg"', page.read_text())
         with Image.open(self.root / "a.webp") as w:
             self.assertEqual(w.size, (600, 900))
+
+    def test_png_gets_a_lossless_webp_that_keeps_its_transparency(self):
+        im = Image.new("RGBA", (400, 300), (30, 90, 160, 255))
+        for x in range(0, 400, 7):
+            for y in range(0, 300, 5):
+                im.putpixel((x, y), (x % 256, y % 256, 200, 128 if x % 2 else 255))
+        im.save(self.root / "d.png")
+        page = self.page('<img src="d.png" alt="">')
+        with mock.patch.dict(pgp._webp_companions.__globals__, {"_WEBP_MIN_BYTES": 100}):
+            pgp._webp_companions(self.root)
+        self.assertIn('<picture><source srcset="d.webp" type="image/webp"><img src="d.png"', page.read_text())
+        with Image.open(self.root / "d.webp") as w:
+            self.assertEqual(w.convert("RGBA").tobytes(), im.tobytes())
+
+    def test_animated_and_16_bit_pngs_get_no_webp(self):
+        frames = [Image.frombytes("RGB", (200, 200), os.urandom(120000)) for _ in range(2)]
+        frames[0].save(self.root / "f.png", save_all=True, append_images=frames[1:])
+        Image.frombytes("I;16", (200, 200), os.urandom(80000)).save(self.root / "g.png")
+        page = self.page('<img src="f.png" alt=""><img src="g.png" alt="">')
+        with mock.patch.dict(pgp._webp_companions.__globals__, {"_WEBP_MIN_BYTES": 100}):
+            self.assertEqual(pgp._webp_companions(self.root), 0)
+        self.assertNotIn("<picture>", page.read_text())
+        self.assertFalse((self.root / "f.webp").exists() or (self.root / "g.webp").exists())
 
     def test_existing_webp_is_left_alone(self):
         _noisy_jpeg(self.root / "b.jpg")

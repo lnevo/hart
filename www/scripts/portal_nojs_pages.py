@@ -40,7 +40,7 @@ LIN_NOSCRIPT_TABLE = ("<noscript><style>.lineage-page .year-pick, .lineage-page 
                       " #panel-years[hidden] { display: block !important; }</style></noscript>")
 LIN_NOSCRIPT = "<noscript><style>.lineage-page .year-pick, .lineage-page .panel-tabs { display: none; }</style></noscript>"
 LAYOUT_NOSCRIPT = (
-    "<noscript><style>.explorer-page .toolbar, .explorer-page .map-hint, #detail { display: none; }"
+    "<noscript><style>.explorer-page .toolbar, .explorer-page .map-hint, #detail, #page-jump { display: none; }"
     " .map-scroll-explorer { aspect-ratio: auto; max-height: none; min-height: 0; }"
     " #map-zoom-wrap, #map-stage { display: block; width: 100%; } #map-stage #schematic { width: 100%; }</style>"
     '<p class="small">Without JavaScript the map does not zoom, and its switches and masts do not open. The'
@@ -97,13 +97,32 @@ def render_about(text: str, data: dict, base: str = "../") -> str | None:
 def render_articles(text: str, data: dict, base: str = "../") -> str | None:
     if not _ART_ROOT.search(text):
         return None
-    cards = "".join(f'<article class="catalog-card"><p class="kind">{esc(a.get("kind"))}</p><h2>{esc(a.get("title"))}'
-                    f'</h2><p>{esc(a.get("blurb"))}</p><div class="actions"><a class="btn" href="'
-                    f'{esc(base + a["href"])}">Read</a></div></article>' for a in data.get("items") or [])
-    new = _ART_ROOT.sub(lambda _m: f'<div class="catalog-grid" id="art-grid" data-static>{cards}</div>', text, count=1)
+    cards, kinds, seen = [], [], set()
+    for a in data.get("items") or []:
+        kind = a.get("kind") or ""
+        ident = ""
+        if _kind_id(kind) != "kind-" and _kind_id(kind) not in seen:
+            seen.add(_kind_id(kind))
+            kinds.append(kind)
+            ident = _kind_id(kind)
+        attr = f' id="{ident}"' if ident else ""
+        cards.append(f'<article class="catalog-card"{attr}><p class="kind">{esc(kind)}</p><h2>{esc(a.get("title"))}'
+                     f'</h2><p>{esc(a.get("blurb"))}</p><div class="actions"><a class="btn" href="'
+                     f'{esc(base + a["href"])}">Read</a></div></article>')
+    new = _ART_ROOT.sub(lambda _m: f'<div class="catalog-grid" id="art-grid" data-static>{"".join(cards)}</div>',
+                        text, count=1)
     new = _set_text(new, "art-title", data.get("title") or "Articles")
     new = _set_text(new, "art-lede", data.get("lede") or "")
+    if kinds:
+        links = "".join(f'<li><a href="#{_kind_id(k)}">{esc(k)}</a></li>' for k in kinds)
+        new = new.replace('<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
+                          '<nav class="jump" id="page-jump" aria-label="On this page">'
+                          f'<p class="jump-label">On this page</p><ul>{links}</ul></nav>', 1)
     return _ART_NOTE.sub("", new, count=1)
+
+
+def _kind_id(kind: str) -> str:
+    return "kind-" + re.sub(r"[^a-z0-9]+", "-", kind.lower()).strip("-")
 
 
 # —— Lineage charts (js/lineage.js) ——
