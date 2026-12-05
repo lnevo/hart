@@ -8,8 +8,9 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 import ratchet_base  # noqa: E402
@@ -44,15 +45,32 @@ class Problem(NamedTuple):
 
 
 def in_scope(path: str) -> bool:
-    return path.endswith((".css", ".html", ".py", ".js")) and not path.startswith(EXCLUDED) and "node_modules" not in path.split("/")[:-1]
+    return (
+        path.endswith((".css", ".html", ".py", ".js"))
+        and not path.startswith(EXCLUDED)
+        and "node_modules" not in path.split("/")[:-1]
+    )
 
 
 def tracked(root: Path | None = None) -> list[str]:
     root = root or ROOT
     try:
-        done = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
-                               *(f":(glob){g}" for g in SCAN_GLOBS)],
-                              cwd=root, capture_output=True, text=True, timeout=60)
+        done = subprocess.run(
+            [
+                "git",
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+                "--",
+                *(f":(glob){g}" for g in SCAN_GLOBS),
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
     except (OSError, subprocess.SubprocessError) as e:
         raise CheckError(f"git ls-files could not run: {e}") from e
     if done.returncode != 0:
@@ -69,7 +87,7 @@ def drop_print(css: str) -> str:
         while i < len(css) and depth:
             depth += {"{": 1, "}": -1}.get(css[i], 0)
             i += 1
-        out.append(css[at:m.start()])
+        out.append(css[at : m.start()])
         at = i
     out.append(css[at:])
     return "".join(out)
@@ -132,8 +150,10 @@ def main(argv: list[str]) -> int:
         for p in left:
             print(f"  {p.path}: {p.was} -> {p.now}")
         return 1
-    print(f"check_colour_literals: no file gained colour literals since {base[:12]} ({sum(now.values())} left in "
-          f"{sum(1 for n in now.values() if n)} files)")
+    print(
+        f"check_colour_literals: no file gained colour literals since {base[:12]} ({sum(now.values())} left in "
+        f"{sum(1 for n in now.values() if n)} files)"
+    )
     return 0
 
 

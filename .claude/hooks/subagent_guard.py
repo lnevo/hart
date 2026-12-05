@@ -37,8 +37,6 @@ run or a file to read. A line that sets one of GIT_RUNNING_ENV (in front of a co
 name) and runs git, gh, make or ready.py is blocked. Any error inside the guard blocks the command (exit 2).
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re

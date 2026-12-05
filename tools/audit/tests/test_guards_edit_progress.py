@@ -88,18 +88,33 @@ class ProgressFiles(unittest.TestCase):
         self.assertEqual(self.edit(os.path.join(self.wt, "tools/x.py")), 0)
 
     def test_a_notebook_path_is_read(self) -> None:
-        payload = json.dumps({"tool_name": "NotebookEdit", "cwd": self.wt,
-                              "tool_input": {"notebook_path": os.path.join(self.main, "n.ipynb")}})
-        done = subprocess.run([sys.executable, str(EDIT_GUARD)], input=payload, capture_output=True, text=True,
-                              env=dict(os.environ, PATH=GIT_ONLY_PATH))
+        payload = json.dumps(
+            {
+                "tool_name": "NotebookEdit",
+                "cwd": self.wt,
+                "tool_input": {"notebook_path": os.path.join(self.main, "n.ipynb")},
+            }
+        )
+        done = subprocess.run(
+            [sys.executable, str(EDIT_GUARD)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, PATH=GIT_ONLY_PATH),
+        )
         self.assertEqual(done.returncode, 2)
         self.assertIn("edit-main-checkout", done.stderr)
 
 
 class EditGuardFailsClosed(unittest.TestCase):
     def guard(self, payload: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run([sys.executable, str(EDIT_GUARD)], input=payload, capture_output=True, text=True,
-                              env=dict(os.environ, PATH=GIT_ONLY_PATH))
+        return subprocess.run(
+            [sys.executable, str(EDIT_GUARD)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, PATH=GIT_ONLY_PATH),
+        )
 
     def test_an_edit_with_no_path_is_refused(self) -> None:
         for tool_input in ({}, {"file_path": ""}, {"file_path": ["a"]}):

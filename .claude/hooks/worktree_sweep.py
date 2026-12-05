@@ -19,8 +19,6 @@ reads only) and adds at most one warning line (memory_line). A timeout or failur
 failure exits 0.
 """
 
-from __future__ import annotations
-
 import importlib.util
 import json
 import os

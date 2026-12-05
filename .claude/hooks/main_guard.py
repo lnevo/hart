@@ -31,8 +31,6 @@ This is a guardrail against mistakes, not a security boundary: it reads the comm
 so a script that publishes is not seen.
 """
 
-from __future__ import annotations
-
 import importlib.util
 import json
 import os
