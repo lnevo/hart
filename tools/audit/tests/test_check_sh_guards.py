@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from test_check_docs_only import Scratch
 from test_pipeline_manifest import OWN, scratch_check_sh
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -48,6 +49,9 @@ class GuardsShTest(unittest.TestCase):
 
 
 class CheckShGuardsTest(unittest.TestCase):
+    tmp: tempfile.TemporaryDirectory[str]
+    s: Scratch
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.TemporaryDirectory()
