@@ -448,14 +448,15 @@ function arriveTTO(at,notes){
   }
   if(state.meet&&at===state.meet.at&&!state.used.has("s88")){
     state.used.add("s88");
-    scenes.push(others([{label:"530",at,side:1}]),ask({sec:"sup",src:"SC · Rule S-88",title:"Meeting Extra 530 West",
+    // our engine waits on the main while the question is asked, so the map does not show which extra takes the siding
+    scenes.push(()=>{state.inSiding=false;others([{label:"530",at,side:1}])()},ask({sec:"sup",src:"SC · Rule S-88",title:"Meeting Extra 530 West",
       body:"Your order says Extra 812 East meet Extra 530 West at Granite. Westward trains are superior by "+
         "direction. Which extra takes the siding?",right:"Extra 812 East, the train in the inferior time-table direction",
       wrong:[["Extra 530 West, because it is the opposing train"],["Whichever arrives first"],
         ["The one with the higher engine number"]],
       why:"Rule S-88: when two extras meet, the train in the inferior time-table direction takes the siding, "+
         "unless otherwise provided. The TT&TO primer on Form S-A: neither train goes past Granite until both "+
-        "have arrived."}),others(null));
+        "have arrived."}),()=>{state.inSiding=true;others(null)()});
   }
   if(!state.used.has("r104")&&at>0){
     state.used.add("r104");

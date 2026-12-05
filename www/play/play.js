@@ -113,11 +113,13 @@ function renderMap(){
   Object.values(LOC).forEach(L=>{if(L.t)s+=`<text x="${L.lx}" y="${L.ly}" font-size="${fs(6.8)}" text-anchor="${L.a||"middle"}" `+
       `class="lbl">${esc(L.t)}</text>`});
   // the engines, the job's own lit
+  // another road's train in its road's colour, so it does not look like one of the island's own engines
+  const ROAD={"PC&Y":"var(--pcy)"},ROAD_INK={"PC&Y":" pcy"},ROAD_EDGE={"PC&Y":"var(--pcy-ink)"};
   Object.entries(state.units).forEach(([u,at])=>{const L=LOC[at];if(!L)return;const me=u===state.lead;
     s+=`<g transform="translate(${L.x} ${L.y})"><rect x="-11" y="-5" width="22" height="10" rx="2" `+
-        `fill="${me?"var(--green)":"var(--muted)"}" stroke="${me?"var(--glow)":"#fff"}" `+
+        `fill="${me?"var(--green)":ROAD[u]||"var(--muted)"}" stroke="${me?"var(--red)":ROAD_EDGE[u]||"#fff"}" `+
         `stroke-width="${me?1.4:.8}"/><text x="0" y="2.6" font-size="${fs(6.8)}" text-anchor="middle" `+
-        `fill="#fff" font-weight="700">${esc(u)}</text></g>`});
+        `class="tag${me?"":ROAD_INK[u]||""}" font-weight="300">${esc(u)}</text></g>`});
   box.innerHTML=s+`</svg>`;
 }
 /* The next stop on a road run, from the run's own position (a run gives next(state)). Nothing on a run where the player chooses the next stop. */

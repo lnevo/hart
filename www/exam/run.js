@@ -117,13 +117,13 @@ function renderMap(){
   (state.others||[]).forEach(t=>{
     const ox=MX(STATIONS[t.at].mp)+t.side*(W>400?30:27);
     s+=`<g transform="translate(${ox} 0)"><rect x="-13" y="${y-6}" width="26" height="10" rx="2" fill="var(--muted)" `+
-      `stroke="var(--white)" stroke-width=".8"/><text x="0" y="${y+2}" font-size="7.5" text-anchor="middle" fill="var(--white)" `+
-      `font-weight="700">${esc(t.label)}</text></g>`;
+      `stroke="var(--white)" stroke-width=".8"/><text x="0" y="${y+2}" font-size="7.5" text-anchor="middle" class="tag" `+
+      `font-weight="300">${esc(t.label)}</text></g>`;
   });
   s+=`<g id="xwTrain" transform="translate(${trainX} 0)"><rect x="-13" `+
-    `y="${y-(state.inSiding&&!state.moving?15:6)}" width="26" height="10" rx="2" fill="#a3302b"/><text `+
+    `y="${y-(state.inSiding&&!state.moving?15:6)}" width="26" height="10" rx="2" fill="var(--green)" stroke="var(--red)" stroke-width="1.4"/><text `+
     `x="0" y="${y-(state.inSiding&&!state.moving?7:-2)}" font-size="7.5" text-anchor="middle" `+
-    `fill="#fff" font-weight="700">812</text></g>`;
+    `class="tag" font-weight="300">812</text></g>`;
   s+=`</svg>`;
   $("xwMap").innerHTML=s;
 }
@@ -363,7 +363,7 @@ document.querySelectorAll("[data-era]").forEach(b=>b.onclick=()=>begin(b.dataset
 showStart();
 
 /* A step that shows these trains on the line map, or clears them (none). Each is {label, at, side}. */
-const others=list=>()=>{state.others=list||[];renderMap();next()};
+const others=list=>()=>{state.others=list||[];renderStatus();renderMap();next()};
 /* A time-table train as a marker near station at: westward trains come from the east. */
 const near=(tr,at)=>({label:tr.id==="2nd2"?"2nd 2":tr.id,at,side:tr.dir==="W"?1:-1});
 
