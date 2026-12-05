@@ -27,8 +27,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    skips it: GitHub's check is the gate, and the PR opens as a draft that `make land` marks ready once that check
    passed.
 8. Open the PR with TITLE (default: MSG's first line) and BODY or BODY_FILE plus the attribution footer. When the
-   branch's PR is open already, print it, and with BODY or BODY_FILE replace its description (review fixes pushed
-   to the same PR); the title stays. Print the number, the full head SHA, the gate and the remote log path.
+   branch's PR is open, BODY or BODY_FILE goes under `## Update <date time>` at the end of its description (or
+   replaces it, REPLACE_BODY=1), attribution once at the end; the title stays. Print number, head, gate, log.
 
 It never merges a PR, deploys or touches a layout host: gh is called only for `pr view`, `pr create` and `pr edit
 <number of this branch's PR> --body-file` (GH_ALLOWED), and git pushes only HEAD to the branch's own name. The
@@ -119,6 +119,7 @@ class Request:
     remote: bool = False    # REMOTE=1: run make remote whatever the gate says
     topic: str = ""
     notes: tuple[str, ...] = ()
+    replace_body: bool = False
 
 
 @dataclass(frozen=True)
@@ -136,7 +137,7 @@ class Shipped:
     log: Path | None
     gate: str = ""          # the gate's one line: why make remote ran or did not
     draft: bool = False
-    body_updated: bool = False      # an open PR's description was replaced with BODY or BODY_FILE
+    body_updated: bool = False
 
 
 class PrView(NamedTuple):
@@ -146,6 +147,7 @@ class PrView(NamedTuple):
     state: str
     head: str = ""          # headRefName: the PR's branch
     draft: bool = False
+    body: str = ""
 
 
 GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
@@ -199,6 +201,7 @@ class Tools:
     data_tests: Sequence[Step] = (DATA_TESTS,)
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
+    clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
 
     def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
         """gh, for `pr view`, `pr create` and `pr edit <number> --body-file <file>` only: this script never merges,
@@ -475,13 +478,13 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
 
 
 def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
-    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state,headRefName,isDraft"])
+    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state,headRefName,isDraft,body"])
     if view.returncode != 0:
         return None
     try:
         data = json.loads(view.stdout)
         return PrView(int(data["number"]), str(data["url"]), str(data["state"]), str(data.get("headRefName", "")),
-                      bool(data.get("isDraft", False)))
+                      bool(data.get("isDraft", False)), str(data.get("body") or ""))
     except (ValueError, KeyError, TypeError) as exc:
         raise ReadyError(f"gh pr view gave no number, url and state: {view.stdout.strip()}") from exc
 
@@ -496,16 +499,43 @@ def open_pr_of(repo: Path, tools: Tools, branch: str) -> PrView | None:
     return found
 
 
-def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = False) -> str:
-    """The PR body as gh gets it: BODY or BODY_FILE, the notes and the attribution footer."""
+LIGHT_NOTE = "`make pr-kind` printed `light`."
+FOOTER_MARKER = "<!-- ready-footer -->"
+FOOTER_LINE = re.compile(r"Generated with|^Co-Authored-By:|claude\.ai/code/session_|^" + re.escape(LIGHT_NOTE) + "$|^"
+                         + re.escape(DRAFT_NOTE) + "$")
+
+
+def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = False, before: str = "") -> str:
+    """The PR body as gh gets it: `before`, BODY or BODY_FILE, FOOTER_MARKER, the notes and the attribution."""
     if not req.body.strip():
         raise ReadyError('BODY="..." or BODY_FILE=path is needed to open the PR')
-    body = req.body.rstrip() + "\n"
+    body = before + req.body.rstrip() + "\n\n" + FOOTER_MARKER + "\n"
     if kind.startswith("light"):
-        body += "\n`make pr-kind` printed `light`.\n"
+        body += f"\n{LIGHT_NOTE}\n"
     if draft:
         body += f"\n{DRAFT_NOTE}\n"
     return body + "\n" + "\n".join(attribution.pr) + "\n"
+
+
+def kept_description(description: str, attribution: Attribution) -> str:
+    text = description.replace("\r\n", "\n")
+    if FOOTER_MARKER in text:
+        return text[:text.rindex(FOOTER_MARKER)].strip()
+    own = {line.strip() for line in attribution.pr}
+    lines = text.rstrip().splitlines()
+    while lines and (not lines[-1].strip() or lines[-1].strip() in own or FOOTER_LINE.search(lines[-1].strip())):
+        lines.pop()
+    return "\n".join(lines).strip()
+
+
+def check_update(req: Request, found: PrView, attribution: Attribution, name_check: Callable[[str], bool]) -> str:
+    if name_check(req.body):
+        raise ReadyError("the PR body holds the private name")
+    kept = "" if req.replace_body else kept_description(found.body, attribution)
+    if name_check(kept):
+        raise ReadyError(f"the description of open PR #{found.number} holds the private name; REPLACE_BODY=1 "
+                         "replaces it with BODY or BODY_FILE")
+    return kept
 
 
 def pr_text(req: Request, kind: str, attribution: Attribution, draft: bool = False) -> tuple[str, str]:
@@ -529,20 +559,19 @@ def gh_with_body(repo: Path, tools: Tools, body: str, args: Sequence[str],
 
 def update_body(repo: Path, tools: Tools, req: Request, found: PrView, kind: str, attribution: Attribution,
                 name_check: Callable[[str], bool]) -> None:
-    """Replace the description of `found` (the branch's open PR, from open_pr_of) with BODY or BODY_FILE. The draft
-    note stays while the PR is a draft."""
-    body = pr_body(req, kind, attribution, found.draft)
-    if name_check(body):
-        raise ReadyError("the PR body holds the private name")
+    """Add BODY or BODY_FILE to the description of `found` (the branch's open PR, from open_pr_of) under an Update
+    heading, or replace the description with it (REPLACE_BODY=1). The draft note stays while the PR is a draft."""
+    kept = check_update(req, found, attribution, name_check)
+    body = pr_body(req, kind, attribution, found.draft, f"{kept}\n\n## Update {tools.clock()}\n\n" if kept else "")
     done = gh_with_body(repo, tools, body, ["pr", "edit", str(found.number)])
     if done.returncode != 0:
         raise ReadyError(f"gh pr edit failed:\n{done.stdout}{done.stderr}")
-    tools.say(f"PR #{found.number}: description replaced with BODY/BODY_FILE")
+    tools.say(f"PR #{found.number}: description {'added to' if kept else 'replaced'} with BODY/BODY_FILE")
 
 
 def open_pr(repo: Path, tools: Tools, req: Request, branch: str, kind: str, attribution: Attribution,
             name_check: Callable[[str], bool], draft: bool = False) -> tuple[int, str, bool]:
-    """(number, url, whether an open PR's description was replaced)."""
+    """(number, url, whether BODY or BODY_FILE went into an open PR's description)."""
     found = open_pr_of(repo, tools, branch)
     if found:
         tools.say(f"PR #{found.number} is already open: {found.url}")
@@ -573,13 +602,14 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("MSG or TITLE holds the private name")
     attribution = read_attribution(repo)
     say(attribution.source)
-    # the PR is opened, or its description replaced, at the end: check the text before the long steps
-    if not open_pr_of(repo, tools, branch):
+    # the PR is opened, or its description updated, at the end: check the text before the long steps
+    found = open_pr_of(repo, tools, branch)
+    if not found:
         title, body = pr_text(req, "", attribution)
         if name_check(title) or name_check(body):
             raise ReadyError("the PR title or body holds the private name")
-    elif req.body.strip() and name_check(pr_body(req, "", attribution)):
-        raise ReadyError("the PR body holds the private name")
+    elif req.body.strip():
+        check_update(req, found, attribution, name_check)
     if not req.files:
         req = replace(req, files=tuple(changed_files(repo, req.notes)))
         say("FILES (every changed file): " + (" ".join(req.files) or "none"))
@@ -646,7 +676,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--title", default="", help="the PR title (default: the first line of --msg)")
     parser.add_argument("--body", default="", help="the PR body")
     parser.add_argument("--body-file", default="", help="a .md or .txt file holding the PR body (with an open PR: "
-                        "its new description)")
+                        "added to its description under an Update heading)")
+    parser.add_argument("--replace-body", action="store_true", help="with an open PR, the body replaces its "
+                        "description (REPLACE_BODY=1)")
     parser.add_argument("--branch", default="", help="agent/claude/<topic>: rename an isolation worktree's branch")
     parser.add_argument("--topic", default="", help="<topic>: rename an isolation worktree's branch to "
                         "agent/claude/<topic> (when --branch is not given)")
@@ -663,12 +695,13 @@ def main(argv: list[str] | None = None) -> int:
         msg = read_body_file(Path.cwd(), args.msg_file, "MSG_FILE") if args.msg_file else args.msg
         body = read_body_file(Path.cwd(), args.body_file) if args.body_file else args.body
         shipped = ready(Path.cwd(), Request(tuple(args.files.split()), msg, args.title, body, args.branch,
-                                            args.remote, args.topic, (args.body_file, args.msg_file)))
+                                            args.remote, args.topic, (args.body_file, args.msg_file),
+                                            args.replace_body))
     except (OSError, ReadyError) as exc:
         print(f"make ready: {exc}", file=sys.stderr)
         return 1
     print(f"PR #{shipped.pr} {shipped.url}{' (draft)' if shipped.draft else ''}"
-          f"{' (description replaced)' if shipped.body_updated else ''}")
+          f"{' (description updated)' if shipped.body_updated else ''}")
     print(f"head {shipped.head}")
     print(f"gate {shipped.gate}")
     print(f"remote log {shipped.log if shipped.log else '(none: no make remote run)'}")

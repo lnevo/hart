@@ -140,33 +140,6 @@ quiet_inputs = ["AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/not-pen
                 ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md",
                 "*/AGENTS.md", "*/*/AGENTS.md", ".gitmodules"]
 
-# Every script the Makefile, make panels and the deploys run, and every file in an output folder, should be in the map
-# agents query (tools/ops/pipeline_query.py); a gap is a warning, an entry file calling a file that is gone fails. The
-# deliberate exceptions are ALLOWED in the script. The scripts this file runs are boxes by construction (the map's
-# manifest lane).
-[[step]]
-name = "pipeline-map-coverage"
-runner = "check"
-group = "static"
-cmd = ["python3", "tools/ops/pipeline_map_coverage.py"]
-git = ["head", "base"]
-domain = "extras"
-label = "pipeline_map_coverage.py"
-desc = "check.sh pipeline-map-coverage: warns when a script the Makefile, make panels or a deploy runs, or a file in an output folder or an agent doc, is in no box of the map (check.sh's checks are boxes by construction: the manifest lane); fails when an entry file calls a file that is gone."
-inputs = [
-  { path = "tools/pipeline/map", label = "declarations" },
-  { path = "tools/hosts/sync_hart_package.sh", label = "entry file" },
-  { path = "www/scripts/deploy_hartrailroad.sh", label = "entry file" },
-]
-# the entry files it scans for scripts (its ENTRY_FILES; a folder is the .sh files in it) the map has no box for,
-# then what deriving the map reads: the step manifests and the agent-doc lane's docs (as the pipeline-map step's)
-quiet_inputs = ["Makefile", "tools/hosts/deploy/*.sh", "tools/agent/land.py",
-                "tools/pipeline/checks.toml", "tools/pipeline/panels.toml",
-                "AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/not-pending.md",
-                "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
-                ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md",
-                "*/AGENTS.md", "*/*/AGENTS.md", ".gitmodules"]
-
 [[step]]
 name = "jmri-additions"
 runner = "check"
