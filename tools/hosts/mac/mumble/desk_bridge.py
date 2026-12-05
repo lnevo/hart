@@ -1,4 +1,5 @@
 """Desk radio bridge between the Mumble channel and the radio cable (wiki/projects/remote-dispatch.md)."""
+
 from __future__ import annotations
 
 import argparse
@@ -54,8 +55,9 @@ class Bridge:
         self.tx = Transmitter(max_tx_s=args.max_tx_s)
         self.lead = np.array(lead_in(args.lead_in_ms), dtype=np.int16) if args.lead_in_ms else None
         self.log = open(args.log, "a", buffering=1)
-        self.mumble = pymumble.Mumble(args.server, args.name, port=args.port,
-                                      password=server_password(args.env_file), reconnect=True)
+        self.mumble = pymumble.Mumble(
+            args.server, args.name, port=args.port, password=server_password(args.env_file), reconnect=True
+        )
         self.mumble.set_application_string("railroad desk radio")
         self.mumble.callbacks.set_callback(PYMUMBLE_CLBK_SOUNDRECEIVED, self.on_sound)
         self.mumble.set_receive_sound(True)
@@ -80,7 +82,7 @@ class Bridge:
         while filled < frames and self.play:
             head = self.play[0]
             n = min(frames - filled, len(head))
-            out[filled:filled + n] = head[:n]
+            out[filled : filled + n] = head[:n]
             filled += n
             if n == len(head):
                 self.play.popleft()
@@ -109,14 +111,19 @@ class Bridge:
         deadline = time.monotonic() + self.args.connect_timeout_s
         while self.mumble.connected != PYMUMBLE_CONN_STATE_CONNECTED:
             if time.monotonic() > deadline:
-                raise SystemExit(f"no answer from Mumble at {self.args.server}:{self.args.port} in "
-                                 f"{self.args.connect_timeout_s:.0f} s: is it up (mumble.sh status), is the password right?")
+                raise SystemExit(
+                    f"no answer from Mumble at {self.args.server}:{self.args.port} in "
+                    f"{self.args.connect_timeout_s:.0f} s: is it up (mumble.sh status), is the password right?"
+                )
             time.sleep(0.2)
         self.write(f"joined {self.args.server}:{self.args.port} as {self.args.name!r}")
         devices = (find_device(self.args.input, "input"), find_device(self.args.output, "output"))
-        with sd.Stream(samplerate=RATE, blocksize=FRAME_SAMPLES, dtype="int16", channels=1,
-                       device=devices, callback=self.on_audio):
-            self.write(f"audio in {sd.query_devices(devices[0])['name']!r}, out {sd.query_devices(devices[1])['name']!r}")
+        with sd.Stream(
+            samplerate=RATE, blocksize=FRAME_SAMPLES, dtype="int16", channels=1, device=devices, callback=self.on_audio
+        ):
+            self.write(
+                f"audio in {sd.query_devices(devices[0])['name']!r}, out {sd.query_devices(devices[1])['name']!r}"
+            )
             while True:
                 muted = self.args.mute_file.exists()
                 with self.lock:

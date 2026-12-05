@@ -1,4 +1,5 @@
 """tools/ops/check_data.py: each sidecar rule passes and fails, the glob, the pair master and the repo's readers."""
+
 from __future__ import annotations
 
 import csv
@@ -10,8 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -50,7 +52,7 @@ class Base(unittest.TestCase):
 
 class Types(Base):
     def test_int(self) -> None:
-        self.passes("n,x,int,,,,\n", "n\n1\n-4\n\"\"\n")
+        self.passes("n,x,int,,,,\n", 'n\n1\n-4\n""\n')
         self.fails("n,x,int,,,,\n", "n\n1\n2.5\n", r"'2.5' is not an integer")
 
     def test_float(self) -> None:
@@ -58,7 +60,7 @@ class Types(Base):
         self.fails("n,x,float,,,,\n", "n\nabc\n", r"'abc' is not a number")
 
     def test_bool(self) -> None:
-        self.passes("b,x,bool,,,,\n", "b\nyes\nno\n\"\"\n")
+        self.passes("b,x,bool,,,,\n", 'b\nyes\nno\n""\n')
         self.fails("b,x,bool,,,,\n", "b\ntrue\n", r"'true' is not yes or no")
 
     def test_enum(self) -> None:
@@ -78,7 +80,7 @@ class Types(Base):
 class Required(Base):
     def test_yes(self) -> None:
         self.passes("a,x,,yes,,,\n", "a\n1\n")
-        self.fails("a,x,,yes,,,\n", "a\n1\n\"\"\n", r"a is required: t.csv line 3")
+        self.fails("a,x,,yes,,,\n", 'a\n1\n""\n', r"a is required: t.csv line 3")
 
     def test_condition(self) -> None:
         rows = "lv,x,,,,,\nh,x,,lv=2;3,,,\n"
@@ -93,11 +95,11 @@ class Keys(Base):
     def test_one_column(self) -> None:
         self.passes("id,x,,,yes,,\n", "id\na\nb\n")
         self.fails("id,x,,,yes,,\n", "id\na\na\n", r"key id is not unique: a")
-        self.fails("id,x,,,yes,,\n", "id\na\n\"\"\n", r"key id is empty: t.csv line 3")
+        self.fails("id,x,,,yes,,\n", 'id\na\n""\n', r"key id is empty: t.csv line 3")
 
     def test_composite_key_with_a_condition(self) -> None:
         rows = "lv,x,,,lv=1;2,,\nid,x,,,lv=1;2,,\n"
-        self.passes(rows, "lv,id\n1,a\n2,a\n,\n,\n")               # (1,a) and (2,a) differ; level-less rows are out
+        self.passes(rows, "lv,id\n1,a\n2,a\n,\n,\n")  # (1,a) and (2,a) differ; level-less rows are out
         self.fails(rows, "lv,id\n1,a\n1,a\n", r"key lv,id is not unique: 1/a")
 
     def test_two_keys(self) -> None:
@@ -129,28 +131,32 @@ class Refs(Base):
             self.write("empty.csv", "n\n")
             self.assertRaisesRegex(C.DataError, "no column q", self.problems, "p,x,,,,empty.csv:q,\n", "p\nx\n")
             self.write("gappy.csv", "n\nx\n\ny\n")
-            self.assertRaisesRegex(C.DataError, "gappy.csv line 3: 0 fields", self.problems, "p,x,,,,gappy.csv:n,\n",
-                                   "p\nx\n")
+            self.assertRaisesRegex(
+                C.DataError, "gappy.csv line 3: 0 fields", self.problems, "p,x,,,,gappy.csv:n,\n", "p\nx\n"
+            )
         finally:
             C.ROOT = old
 
 
 class Sidecars(Base):
     def test_a_bad_sidecar_is_an_error(self) -> None:
-        cases = [("t.columns.csv", "column,colour\n", "header"),
-                 ("t.columns.csv", HEAD + "a,x,date,,,,\n", "type 'date'"),
-                 ("t.columns.csv", HEAD + "a,x,enum,,,,\n", "enum column has values"),
-                 ("t.columns.csv", HEAD + "a,x,,maybe,,,\n", "not yes or a condition"),
-                 ("t.columns.csv", HEAD + "a,x,,,,nofile,\n", "is not path/file.csv:column"),
-                 ("t.columns.csv", HEAD + "a,x\n", "2 fields, expected 7"),
-                 ("t.columns.csv", HEAD + "a,x,,,,,\na,y,,,,,\n", "described twice")]
+        cases = [
+            ("t.columns.csv", "column,colour\n", "header"),
+            ("t.columns.csv", HEAD + "a,x,date,,,,\n", "type 'date'"),
+            ("t.columns.csv", HEAD + "a,x,enum,,,,\n", "enum column has values"),
+            ("t.columns.csv", HEAD + "a,x,,maybe,,,\n", "not yes or a condition"),
+            ("t.columns.csv", HEAD + "a,x,,,,nofile,\n", "is not path/file.csv:column"),
+            ("t.columns.csv", HEAD + "a,x\n", "2 fields, expected 7"),
+            ("t.columns.csv", HEAD + "a,x,,,,,\na,y,,,,,\n", "described twice"),
+        ]
         for name, text, pattern in cases:
             with self.subTest(pattern):
                 self.assertRaisesRegex(C.DataError, pattern, C.read_sidecar, self.write(name, text))
 
     def test_the_master_header_is_the_sidecar_columns(self) -> None:
-        self.assertRaisesRegex(C.DataError, "header is not the sidecar", self.problems, "a,x,,,,,\nb,x,,,,,\n",
-                               "b,a\n1,2\n")
+        self.assertRaisesRegex(
+            C.DataError, "header is not the sidecar", self.problems, "a,x,,,,,\nb,x,,,,,\n", "b,a\n1,2\n"
+        )
 
     def test_no_master(self) -> None:
         side = self.write("lone.columns.csv", HEAD + "a,x,,,,,\n")
@@ -163,9 +169,11 @@ class Sidecars(Base):
 
 
 class Pair(Base):
-    RULES = "column,file,description,type,required,key,refs,values\n" \
-            "level,field,x,enum,,level=1;2,,1;2\nid,field,x,,level=1;2,level=1;2,,\n" \
-            "role,field,x,enum,level=1;2,,,a;b\nname,field,x,,yes,level=,,\n"
+    RULES = (
+        "column,file,description,type,required,key,refs,values\n"
+        "level,field,x,enum,,level=1;2,,1;2\nid,field,x,,level=1;2,level=1;2,,\n"
+        "role,field,x,enum,level=1;2,,,a;b\nname,field,x,,yes,level=,,\n"
+    )
 
     def test_field_cells_win_and_unmatched_field_rows_are_added(self) -> None:
         side = self.write("dev.columns.csv", self.RULES)
@@ -174,8 +182,9 @@ class Pair(Base):
         checker = C.Checker()
         self.assertEqual(checker.check(side), [])
         _, _, rows, _ = checker.master(side)
-        self.assertEqual([(r["level"], r["role"], r["name"]) for r in rows], [("1", "a", "X"), ("2", "b", "X2"),
-                                                                              ("", "", "Loose")])
+        self.assertEqual(
+            [(r["level"], r["role"], r["name"]) for r in rows], [("1", "a", "X"), ("2", "b", "X2"), ("", "", "Loose")]
+        )
 
     def test_a_rule_the_merge_breaks_fails(self) -> None:
         side = self.write("dev.columns.csv", self.RULES)
@@ -187,8 +196,12 @@ class Pair(Base):
         side = self.write("dev.columns.csv", self.RULES)
         self.write("dev_generated.csv", "level,id,role,name\n1,x,a,X\n")
         self.write("dev_field.csv", "level,id,role,name\n1,gone,a,\n")
-        self.assertRaisesRegex(C.DataError, r"field rows with no dev_generated.csv row: dev_field.csv line 2 \(1/gone\)",
-                               C.Checker().check, side)
+        self.assertRaisesRegex(
+            C.DataError,
+            r"field rows with no dev_generated.csv row: dev_field.csv line 2 \(1/gone\)",
+            C.Checker().check,
+            side,
+        )
 
     def test_a_problem_names_the_file_and_line_of_its_row(self) -> None:
         side = self.write("dev.columns.csv", self.RULES.replace("name,field,x,,yes,level=,,", "name,field,x,,yes,,,"))
@@ -211,28 +224,37 @@ class Pair(Base):
 
 class Glob(Base):
     def test_finds_sidecars_and_skips_the_left_out_folders(self) -> None:
-        for p in ("a/x.columns.csv", "a/b/y.columns.csv", "archive/z.columns.csv", "external/q.columns.csv",
-                  "reference/r.columns.csv", ".claude/w/s.columns.csv", "tools/cats/src-repo/u.columns.csv",
-                  "tools/v.columns.csv", "a/not_a_sidecar.csv"):
+        for p in (
+            "a/x.columns.csv",
+            "a/b/y.columns.csv",
+            "archive/z.columns.csv",
+            "external/q.columns.csv",
+            "reference/r.columns.csv",
+            ".claude/w/s.columns.csv",
+            "tools/cats/src-repo/u.columns.csv",
+            "tools/v.columns.csv",
+            "a/not_a_sidecar.csv",
+        ):
             self.write(p, "column,description\n")
         self.write("ignored/i.columns.csv", "column,description\n")
         self.write(".gitignore", "ignored/\n")
         subprocess.run(["git", "init", "-q"], cwd=self.tmp, check=True)
-        subprocess.run(["git", "add", "a/x.columns.csv"], cwd=self.tmp, check=True)     # tracked and untracked alike
+        subprocess.run(["git", "add", "a/x.columns.csv"], cwd=self.tmp, check=True)  # tracked and untracked alike
         self.write("gone.columns.csv", "column,description\n")
         subprocess.run(["git", "add", "gone.columns.csv"], cwd=self.tmp, check=True)
-        (self.tmp / "gone.columns.csv").unlink()                                        # deleted, not staged
+        (self.tmp / "gone.columns.csv").unlink()  # deleted, not staged
         found = [p.relative_to(self.tmp).as_posix() for p in C.find_sidecars(self.tmp)]
         self.assertEqual(found, ["a/b/y.columns.csv", "a/x.columns.csv", "tools/v.columns.csv"])
 
     def test_git_failing_is_an_error(self) -> None:
-        self.assertRaisesRegex(C.DataError, "git ls-files failed", C.find_sidecars, self.tmp)   # not a repo
+        self.assertRaisesRegex(C.DataError, "git ls-files failed", C.find_sidecars, self.tmp)  # not a repo
 
     def test_main_reports_and_exits_1(self) -> None:
         side = self.write("t.columns.csv", HEAD + "a,x,int,,,,\n")
         self.write("t.csv", "a\nz\n")
         import io
         from contextlib import redirect_stderr, redirect_stdout
+
         err, out = io.StringIO(), io.StringIO()
         with redirect_stderr(err), redirect_stdout(out):
             self.assertEqual(C.main([str(side)]), 1)
@@ -246,11 +268,12 @@ class TheRepo(unittest.TestCase):
     @staticmethod
     def hartlib_devices():
         from hartlib import devices
+
         return devices
 
     def test_every_sidecar_passes(self) -> None:
         sidecars = C.find_sidecars()
-        self.assertIn(self.hartlib_devices().Files.here().dictionary, sidecars)     # the device master's path is hartlib's
+        self.assertIn(self.hartlib_devices().Files.here().dictionary, sidecars)  # the device master's path is hartlib's
         self.assertIn(ROOT / "jmri/layouts/hart/data/switches.columns.csv", sidecars)
         checker = C.Checker()
         self.assertEqual([p for s in sidecars for p in checker.check(s)], [])
@@ -266,17 +289,22 @@ class TheRepo(unittest.TestCase):
         for sidecar in C.find_sidecars():
             for master in C.master_files(sidecar):
                 path = master.relative_to(ROOT).as_posix()
-                self.assertIn(path, inputs, f"{sidecar.relative_to(ROOT).as_posix()}: add "
-                              f'{{ path = "{path}", label = "rules", side = "check" }} to data-schemas\' inputs '
-                              "in tools/pipeline/checks.toml")
+                self.assertIn(
+                    path,
+                    inputs,
+                    f"{sidecar.relative_to(ROOT).as_posix()}: add "
+                    f'{{ path = "{path}", label = "rules", side = "check" }} to data-schemas\' inputs '
+                    "in tools/pipeline/checks.toml",
+                )
 
     def test_hartlib_reads_the_device_dictionary(self) -> None:
         D = self.hartlib_devices()
         self.assertEqual(set(D.read_dictionary(D.Files.here().dictionary)), set(D.COLUMNS))
-        with tempfile.TemporaryDirectory() as d:                    # an empty one is its error, not a crash
+        with tempfile.TemporaryDirectory() as d:  # an empty one is its error, not a crash
             (Path(d) / "x.csv").write_text("", encoding="utf-8")
-            self.assertRaisesRegex(D.DevicesError, "the header is column,file,description", D.read_dictionary,
-                                   Path(d) / "x.csv")
+            self.assertRaisesRegex(
+                D.DevicesError, "the header is column,file,description", D.read_dictionary, Path(d) / "x.csv"
+            )
 
     def test_the_switch_dictionary_names_the_columns_in_order(self) -> None:
         with (ROOT / "jmri/layouts/hart/data/switches.columns.csv").open(newline="", encoding="utf-8") as fh:

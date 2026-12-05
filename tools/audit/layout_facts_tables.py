@@ -1,5 +1,6 @@
 """The Layout Editor part of tools/audit/check_layout_facts.py: tables.xml read once (Tables), and each switch's
 turnout, layout turnout, legs and stored block paths against switches.csv (check_tables)."""
+
 from __future__ import annotations
 
 import re
@@ -14,29 +15,32 @@ from layout_facts_base import CLOSED, PLAIN_TURNOUTS, THROWN, Cells, Report, fac
 from layout_facts_xml import LayoutFactsError, need, parse_tables
 
 XOVERS = frozenset({"RH_XOVER", "LH_XOVER", "DOUBLE_XOVER"})
-XOVER_HALVES = (("A", "B"), ("C", "D"))     # a crossover's connections by half: A-B is one track, C-D the other
+XOVER_HALVES = (("A", "B"), ("C", "D"))  # a crossover's connections by half: A-B is one track, C-D the other
 # The connections a crossover's diverging route joins (JMRI ConnectivityUtil: a right-hand crossover throws A to C,
 # a left-hand one B to D). A train in a half reaches the half's closed leg at the other connection; a double
 # crossover diverges at all four, so its closed leg is only held to the half's ends.
 XOVER_DIVERGING = {"RH_XOVER": frozenset("AC"), "LH_XOVER": frozenset("BD"), "DOUBLE_XOVER": frozenset("ABCD")}
-TRACK_WALK_LIMIT = 200      # segments a leg walk follows before the track counts as a loop
+TRACK_WALK_LIMIT = 200  # segments a leg walk follows before the track counts as a loop
 TURNOUT_BLOCK_ATTR = {"A": "blockname", "B": "blockbname", "C": "blockcname", "D": "blockdname"}
 
 
 class Turnout(NamedTuple):
     """A turnout of tables.xml by its user name."""
+
     system: str
     comment: str
 
 
 class Setting(NamedTuple):
     """One beansetting of a stored block path: the turnout's system name and its setting (CLOSED or THROWN)."""
+
     turnout: str
     setting: str
 
 
 class BlockPath(NamedTuple):
     """A stored block path: the system name of the block it leads to, and the turnout settings it needs."""
+
     dest: str
     settings: list[Setting]
 
@@ -66,15 +70,19 @@ class Tables:
             if sensor and user:
                 self.block_sensor[user] = sensor
             for p in b.findall("path"):
-                settings = [Setting(need(to, "systemName"), need(bs, "setting"))
-                            for bs in p.findall("beansetting") if (to := bs.find("turnout")) is not None]
+                settings = [
+                    Setting(need(to, "systemName"), need(bs, "setting"))
+                    for bs in p.findall("beansetting")
+                    if (to := bs.find("turnout")) is not None
+                ]
                 self.paths.setdefault(user, []).append(BlockPath(need(p, "block"), settings))
         self.turnouts: dict[str, Turnout] = {}
         for t in hart_tables.turnouts(self.root):
             user = (t.findtext("userName") or "").strip()
             if user:
-                self.turnouts[user] = Turnout((t.findtext("systemName") or "").strip(),
-                                              (t.findtext("comment") or "").strip())
+                self.turnouts[user] = Turnout(
+                    (t.findtext("systemName") or "").strip(), (t.findtext("comment") or "").strip()
+                )
         # the full panel only: the band panels (tables.BAND_PANEL_NAMES) copy its elements under the same idents,
         # and a lookup over the whole file would take the copy
         panel = hart_tables.layout_editor(self.root)
@@ -116,11 +124,14 @@ class Tables:
                     if (joined_lt := self.turnout_block(self.layout_turnouts[name], kind[-1])) is not None:
                         out.add(joined_lt)
                 elif kind.startswith(("SLIP_", "LEVEL_XING_")):
-                    raise LayoutFactsError(f"{user}: track segment {seg.get('ident')} ends at {kind} {name}, a slip "
-                                           "or level crossing the panel check does not read; give the block a cp")
+                    raise LayoutFactsError(
+                        f"{user}: track segment {seg.get('ident')} ends at {kind} {name}, a slip "
+                        "or level crossing the panel check does not read; give the block a cp"
+                    )
                 elif kind:
-                    raise LayoutFactsError(f"{user}: track segment {seg.get('ident')} ends at {kind} {name!r}, "
-                                           "which is not on the panel")
+                    raise LayoutFactsError(
+                        f"{user}: track segment {seg.get('ident')} ends at {kind} {name!r}, which is not on the panel"
+                    )
         return out - {user}
 
     @overload
@@ -135,8 +146,7 @@ class Tables:
         if not user:
             return user
         m = re.match(r"^(.*) (?:East|West)$", user)
-        if m and m.group(1) in self.block_sensor and \
-                self.block_sensor.get(m.group(1)) == self.block_sensor.get(user):
+        if m and m.group(1) in self.block_sensor and self.block_sensor.get(m.group(1)) == self.block_sensor.get(user):
             return m.group(1)
         return user
 
@@ -158,9 +168,15 @@ class Tables:
         it), a part read as the block it is part of (os_of). None when the track ends first; LayoutFactsError when
         the walk passes TRACK_WALK_LIMIT segments (a loop of track inside `own`)."""
         came: tuple[str | None, str | None] = (ident, f"TURNOUT_{conn}")
-        seg = next((s for s in self.segments.values()
-                    for i in ("1", "2")
-                    if (s.get(f"connect{i}name"), s.get(f"type{i}")) == came), None)
+        seg = next(
+            (
+                s
+                for s in self.segments.values()
+                for i in ("1", "2")
+                if (s.get(f"connect{i}name"), s.get(f"type{i}")) == came
+            ),
+            None,
+        )
         for _ in range(TRACK_WALK_LIMIT):
             if seg is None:
                 return None
@@ -181,8 +197,10 @@ class Tables:
                 return block if block != own else None
             else:
                 return None
-        raise LayoutFactsError(f"{self.path}: the track from layout turnout {ident} {conn} runs past "
-                               f"{TRACK_WALK_LIMIT} segments inside {own} without leaving it")
+        raise LayoutFactsError(
+            f"{self.path}: the track from layout turnout {ident} {conn} runs past "
+            f"{TRACK_WALK_LIMIT} segments inside {own} without leaving it"
+        )
 
 
 def desk_leg(t: Tables, cells: Cells, xy: tuple[int, int], edge: str, own: str) -> str | None:
@@ -200,26 +218,38 @@ def check_crossover_legs(sw: facts.Switch, lt: ET.Element, t: Tables, r: Report)
     pairs = [(t.turnout_block(lt, a), (a, b)) for a, b in XOVER_HALVES]
     blocks = [h for h, _c in pairs]
     if not all(blocks) or len(set(blocks)) != 2:
-        r.add(f"le:{n}", f"{n}: Layout Editor {sw.le_ident}'s halves are blocks {blocks}: a crossover needs two "
-                         "halves, each its own block (blockname for A-B, blockcname for C-D)")
+        r.add(
+            f"le:{n}",
+            f"{n}: Layout Editor {sw.le_ident}'s halves are blocks {blocks}: a crossover needs two "
+            "halves, each its own block (blockname for A-B, blockcname for C-D)",
+        )
         return
-    halves = {h: c for h, c in pairs if h}     # every half is a block (checked above)
+    halves = {h: c for h, c in pairs if h}  # every half is a block (checked above)
     for leg in sw.legs:
         conns = halves.get(leg.os_block)
         if conns is None:
-            r.add(f"le:{n}", f"{n}: {leg.os_block} is no half of Layout Editor {sw.le_ident} "
-                             f"({', '.join(sorted(halves))})")
+            r.add(
+                f"le:{n}",
+                f"{n}: {leg.os_block} is no half of Layout Editor {sw.le_ident} ({', '.join(sorted(halves))})",
+            )
             continue
         other = [h for h in halves if h != leg.os_block]
         if [t.track_name(leg.thrown)] != [t.track_name(h) for h in other]:
-            r.add(f"le:{n}", f"{n}: switches.csv throws {leg.os_block} to {leg.thrown}, Layout Editor "
-                             f"{sw.le_ident}'s other half is {', '.join(other) or 'none'}")
+            r.add(
+                f"le:{n}",
+                f"{n}: switches.csv throws {leg.os_block} to {leg.thrown}, Layout Editor "
+                f"{sw.le_ident}'s other half is {', '.join(other) or 'none'}",
+            )
         ends = [c for c in conns if c not in XOVER_DIVERGING[need(lt, "type")]] or list(conns)
-        reach = {reached for c in ends
-                 if (reached := t.track_name(t.leg_block(sw.le_ident, c, leg.os_block))) is not None}
+        reach = {
+            reached for c in ends if (reached := t.track_name(t.leg_block(sw.le_ident, c, leg.os_block))) is not None
+        }
         if t.track_name(leg.closed) not in reach:
-            r.add(f"le:{n}", f"{n}: switches.csv closes {leg.os_block} to {leg.closed}, the panel's track from "
-                             f"that half's closed end reaches {sorted(reach) or 'nothing'}")
+            r.add(
+                f"le:{n}",
+                f"{n}: switches.csv closes {leg.os_block} to {leg.closed}, the panel's track from "
+                f"that half's closed end reaches {sorted(reach) or 'nothing'}",
+            )
 
 
 def _check_turnout_bean(sw: facts.Switch, t: Tables, r: Report) -> str | None:
@@ -240,8 +270,7 @@ def _check_turnout_bean(sw: facts.Switch, t: Tables, r: Report) -> str | None:
         dcc = "?"
         r.add(f"le:{n}", f"{n}: tables.xml {err}")
     if sw.dcc and dcc != sw.dcc:
-        r.add(f"le:{n}", f"{n}: tables.xml comment DCC {dcc or '-'}, "
-                         f"the device master says DCC {sw.dcc}")
+        r.add(f"le:{n}", f"{n}: tables.xml comment DCC {dcc or '-'}, the device master says DCC {sw.dcc}")
     return bean.system
 
 
@@ -259,13 +288,18 @@ def _check_stored_paths(sw: facts.Switch, system: str, t: Tables, r: Report) -> 
             dest = t.track_name(t.block_user.get(bp.dest, bp.dest))
             mine = {s.setting for s in bp.settings if s.turnout in (sw.turnout, system)}
             seen.setdefault(dest, set()).update(mine or {"none"})
-        for want, ok, bad, label in ((leg.closed, {CLOSED, "none"}, THROWN, "closed"),
-                                     (leg.thrown, {THROWN}, CLOSED, "thrown")):
+        for want, ok, bad, label in (
+            (leg.closed, {CLOSED, "none"}, THROWN, "closed"),
+            (leg.thrown, {THROWN}, CLOSED, "thrown"),
+        ):
             got = seen.get(want)
             if got is None or not (got & ok) or bad in got:
-                r.add(f"le:{n}", f"{n}: {leg.os_block} block paths reach {want} with "
-                                 f"{sorted(got) if got else 'no path'} for {sw.turnout}; "
-                                 f"switches.csv says it is the {label} leg")
+                r.add(
+                    f"le:{n}",
+                    f"{n}: {leg.os_block} block paths reach {want} with "
+                    f"{sorted(got) if got else 'no path'} for {sw.turnout}; "
+                    f"switches.csv says it is the {label} leg",
+                )
 
 
 def check_tables(sw: facts.Switch, t: Tables, r: Report) -> None:
@@ -280,22 +314,29 @@ def check_tables(sw: facts.Switch, t: Tables, r: Report) -> None:
         r.add(f"le:{n}", f"{n}: switches.csv names layout turnout {sw.le_ident}, not in tables.xml")
         return
     if lt.get("turnoutname") not in (sw.turnout, system):
-        r.add(f"le:{n}", f"{n}: Layout Editor {sw.le_ident} drives {lt.get('turnoutname')}, "
-                         f"switches.csv says {sw.turnout}")
+        r.add(
+            f"le:{n}",
+            f"{n}: Layout Editor {sw.le_ident} drives {lt.get('turnoutname')}, switches.csv says {sw.turnout}",
+        )
     primary = sw.legs[0]
     if lt.get("blockname") != primary.os_block:
-        r.add(f"le:{n}", f"{n}: Layout Editor {sw.le_ident} is in {lt.get('blockname')}, "
-                         f"switches.csv says {primary.os_block}")
+        r.add(
+            f"le:{n}",
+            f"{n}: Layout Editor {sw.le_ident} is in {lt.get('blockname')}, switches.csv says {primary.os_block}",
+        )
     if lt.get("type") in PLAIN_TURNOUTS:
         cont = lt.get("continuing", CLOSED)
         b = t.track_name(t.leg_block(sw.le_ident, "B", primary.os_block))
         c = t.track_name(t.leg_block(sw.le_ident, "C", primary.os_block))
         closed, thrown = (b, c) if cont == CLOSED else (c, b)
         if (closed, thrown) != (primary.closed, primary.thrown):
-            r.add(f"le:{n}", f"{n}: Layout Editor {sw.le_ident} (continuing={cont}) closes to {closed} "
-                             f"and throws to {thrown}; switches.csv says closed {primary.closed}, "
-                             f"thrown {primary.thrown}")
+            r.add(
+                f"le:{n}",
+                f"{n}: Layout Editor {sw.le_ident} (continuing={cont}) closes to {closed} "
+                f"and throws to {thrown}; switches.csv says closed {primary.closed}, "
+                f"thrown {primary.thrown}",
+            )
     if lt.get("type") in XOVERS:
         check_crossover_legs(sw, lt, t, r)
-    if t.paths_stored:          # the generated tables.xml (ADR-029) stores no paths to hold to the legs
+    if t.paths_stored:  # the generated tables.xml (ADR-029) stores no paths to hold to the legs
         _check_stored_paths(sw, system, t, r)

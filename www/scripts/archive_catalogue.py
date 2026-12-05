@@ -22,6 +22,7 @@ local Photos page changes the catalogue too.
     python3 www/scripts/archive_catalogue.py           # check; exit 1 on a difference
     python3 www/scripts/archive_catalogue.py --write   # set each lineage card's logo from its logo_id
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,21 +32,44 @@ import os
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
+
 ROOT = paths.REPO_ROOT
 WWW = ROOT / "www"
 CATALOGUE = Path(__file__).resolve().parent / "archive_catalogue.csv"
 ARCHIVE = WWW / "data" / "archive.json"
 LINEAGE_GLOB = "*-lineage.json"
 
-COLUMNS = ("id", "collection", "path", "pdf", "title", "caption", "credit", "source_url", "credit_confidence",
-           "rights", "origin", "derived_from")
+COLUMNS = (
+    "id",
+    "collection",
+    "path",
+    "pdf",
+    "title",
+    "caption",
+    "credit",
+    "source_url",
+    "credit_confidence",
+    "rights",
+    "origin",
+    "derived_from",
+)
 # catalogue column -> archive.json item key, for the columns archive.json copies
-ARCHIVE_FIELDS = {"id": "id", "path": "src", "pdf": "pdf", "title": "title", "caption": "caption", "credit": "credit",
-                  "source_url": "source_url", "credit_confidence": "credit_confidence", "rights": "rights",
-                  "origin": "origin"}
+ARCHIVE_FIELDS = {
+    "id": "id",
+    "path": "src",
+    "pdf": "pdf",
+    "title": "title",
+    "caption": "caption",
+    "credit": "credit",
+    "source_url": "source_url",
+    "credit_confidence": "credit_confidence",
+    "rights": "rights",
+    "origin": "origin",
+}
 
 
 def read(path: Path = CATALOGUE) -> list[dict]:
@@ -117,8 +141,10 @@ def check_archive(rows: list[dict], data: dict) -> list[str]:
         seen.add(item_id)
         for col, key in ARCHIVE_FIELDS.items():
             if _text(item.get(key)) != row[col]:
-                problems.append(f"archive.json item {item_id!r} {key} is {_text(item.get(key))!r}; "
-                                f"the catalogue's {col} is {row[col]!r}")
+                problems.append(
+                    f"archive.json item {item_id!r} {key} is {_text(item.get(key))!r}; "
+                    f"the catalogue's {col} is {row[col]!r}"
+                )
     for item_id in by_id.keys() - seen:
         problems.append(f"catalogue archive row {item_id!r} is not an item of archive.json")
     return problems
@@ -134,8 +160,10 @@ def check_lineage(rows: list[dict], name: str, data: dict) -> list[str]:
         if row is None:
             problems.append(f"{name}: card {label!r} logo_id {logo_id!r} is not a logo row of the catalogue")
         elif card.get("logo") != row["path"]:
-            problems.append(f"{name}: card {label!r} logo is {card.get('logo')!r}; its catalogue row "
-                            f"{logo_id!r} has {row['path']!r} (run with --write)")
+            problems.append(
+                f"{name}: card {label!r} logo is {card.get('logo')!r}; its catalogue row "
+                f"{logo_id!r} has {row['path']!r} (run with --write)"
+            )
     return problems
 
 

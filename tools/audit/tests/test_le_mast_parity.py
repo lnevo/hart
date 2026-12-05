@@ -25,6 +25,7 @@ is retired, owner 2026-11-17). The staging-only drawing (levels staging) ends bo
 HELIX_ENTRANCE listed the helix-foot masts 38RA and 40RA as exceptions from the helix-join release (2026-11-17)
 until each helix track became one block and they went: it is empty now.
 """
+
 from __future__ import annotations
 
 import math
@@ -32,8 +33,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
@@ -58,6 +60,7 @@ def masts_by_name(ix) -> dict:
 
 class MastParity(unittest.TestCase):
     """The checks on the three-level cut-over candidate, whose panel is "HART Railroad"."""
+
     PANEL = "HART Railroad"
 
     @classmethod
@@ -69,13 +72,21 @@ class MastParity(unittest.TestCase):
         # the staging masts' facts in the device map's form (masts.csv's staging rows): slot kind, blocks,
         # hidden, and a turnout mast's turnout
         cls.frozen = B.sdm.mast_facts()
-        cls.live = {n: dict(mast=n, kind=m["kind"], facing=m["facing"], protects=m["protects"],
-                            **({"turnout": m["turnout"]} if m["kind"] == "turnout" else {}))
-                    for n, m in cls.frozen.items()}
+        cls.live = {
+            n: dict(
+                mast=n,
+                kind=m["kind"],
+                facing=m["facing"],
+                protects=m["protects"],
+                **({"turnout": m["turnout"]} if m["kind"] == "turnout" else {}),
+            )
+            for n, m in cls.frozen.items()
+        }
         cls.gen_ix = cls.slots.Index(cls.gen_le)
         cls.gen = masts_by_name(cls.gen_ix)
-        cls.hidden = {s.get("ident"): s.get("blockname") for s in cls.gen_le.findall("tracksegment")
-                      if s.get("hidden") == "yes"}
+        cls.hidden = {
+            s.get("ident"): s.get("blockname") for s in cls.gen_le.findall("tracksegment") if s.get("hidden") == "yes"
+        }
 
     def test_live_panel_has_its_masts(self) -> None:
         # 49 less the helix-foot 38RA and 40RA and the 12 yard-end and rear masts, then less 8LC, 10RA, 10RB, 12R and 14R
@@ -90,11 +101,13 @@ class MastParity(unittest.TestCase):
             with self.subTest(mast=name):
                 gen = self.gen.get(name)
                 self.assertIsNotNone(gen, f"{name} is not on the generated panel")
-                self.assertEqual((gen["kind"], gen["facing"], gen["protects"]),
-                                 (live["kind"], live["facing"], live["protects"]),
-                                 f"{name}: live {live['kind']} {live['facing']} into {live['protects']}, generated "
-                                 f"{gen['kind']} {gen['ident']} {gen['slot']}")
-                if live["kind"] == "turnout":            # the same switch, not only the same blocks
+                self.assertEqual(
+                    (gen["kind"], gen["facing"], gen["protects"]),
+                    (live["kind"], live["facing"], live["protects"]),
+                    f"{name}: live {live['kind']} {live['facing']} into {live['protects']}, generated "
+                    f"{gen['kind']} {gen['ident']} {gen['slot']}",
+                )
+                if live["kind"] == "turnout":  # the same switch, not only the same blocks
                     self.assertEqual(gen["turnout"], live["turnout"], name)
 
     def test_every_mast_is_placed_once(self) -> None:
@@ -109,14 +122,14 @@ class MastParity(unittest.TestCase):
         for name in HELIX_ENTRANCE:
             with self.subTest(mast=name):
                 live, gen = self.live[name], self.gen[name]
-                self.assertEqual((live["kind"], live["protects"]), ("end bumper", []))      # a buffer stop live
-                self.assertEqual(gen["facing"], live["facing"])                              # the same track
+                self.assertEqual((live["kind"], live["protects"]), ("end bumper", []))  # a buffer stop live
+                self.assertEqual(gen["facing"], live["facing"])  # the same track
                 self.assertEqual(gen["kind"], "anchor")
                 p = self.gen_ix.points[gen["ident"]]
                 conns = [p.get("connect1name"), p.get("connect2name")]
                 helix = [c for c in conns if c in self.hidden]
                 self.assertEqual(len(helix), 1, "the anchor at the helix entrance, where the hidden run starts")
-                self.assertEqual(gen["protects"], [self.hidden[helix[0]]])                   # the helix run
+                self.assertEqual(gen["protects"], [self.hidden[helix[0]]])  # the helix run
                 self.assertNotEqual(gen["protects"], [live["facing"]])
 
     def test_icons_beside_the_track_on_the_right_of_the_train(self) -> None:
@@ -129,7 +142,10 @@ class MastParity(unittest.TestCase):
         live_hidden = {n: "yes" if m["hidden"] else "no" for n, m in self.frozen.items()}
         # and for a main or upper virtual mast, a destination at a buffer stop (mast_plan, owner 2026-11-20)
         from hartlib import level_masts
-        live_hidden |= {r["mast"]: "yes" for r in level_masts.read(levels=(2, 3)) if level_masts.is_level_virtual(r["system_name"])}
+
+        live_hidden |= {
+            r["mast"]: "yes" for r in level_masts.read(levels=(2, 3)) if level_masts.is_level_virtual(r["system_name"])
+        }
         size = {m["mast"]: m["box"][2:] for m in self.P.masts}
         for name, m in sorted(self.gen.items()):
             with self.subTest(mast=name):
@@ -139,7 +155,7 @@ class MastParity(unittest.TestCase):
                 bw, bh = size[name]
                 c = (float(icon.get("x")) + bw / 2, float(icon.get("y")) + bh / 2)
                 v = (c[0] - p[0], c[1] - p[1])
-                right = (-d[1], d[0])                   # the train's right hand, y growing down
+                right = (-d[1], d[0])  # the train's right hand, y growing down
                 across = v[0] * right[0] + v[1] * right[1]
                 along = v[0] * d[0] + v[1] * d[1]
                 self.assertGreater(across, 4, "on the right-hand side of the train")

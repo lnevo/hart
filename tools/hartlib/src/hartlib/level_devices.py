@@ -18,6 +18,7 @@ device, so a physical device is later swapped in by that mapping alone.
 Used by tools/schematic/build_device_map.py (and its device_map_masts.py), hartlib.tables_build, build_cats_panel.py,
 hartlib.level_masts, tools/audit/check_layout_facts.py and www/scripts/tables_page.py.
 """
+
 from __future__ import annotations
 
 import re
@@ -39,7 +40,7 @@ BUMPER_TRACK = r"[A-Z0-9][A-Za-z0-9-]*(?: [A-Za-z0-9-]+)*"
 BUMPER_USER = re.compile(BUMPER_PREFIX + "(" + BUMPER_TRACK + ")")
 # a main or upper mast's user name: its heads' key (group 1), or a bumper mast's, which has no heads
 MAST_USER = re.compile(r"Mast (\d+[LR][A-Z]?|[AB]\d+)|" + BUMPER_PREFIX + BUMPER_TRACK)
-HEAD = re.compile(re.escape(HEAD_PREFIX) + r"(?:\d+[LR][A-Z]?|[AB]\d+)(?:_Top|_Bottom)?")    # its virtual system name
+HEAD = re.compile(re.escape(HEAD_PREFIX) + r"(?:\d+[LR][A-Z]?|[AB]\d+)(?:_Top|_Bottom)?")  # its virtual system name
 _KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 # The sensors-clear LogixNG. LogixNG system names with "$" may hold any characters
@@ -47,9 +48,9 @@ _KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 CLEAR_LOGIXNG = "IQ$HART:C3:BlockSensorsClear"
 CLEAR_CONDITIONAL = "IQC$HART:C3:BlockSensorsClear"
 CLEAR_MANY = "IQDA$HART:C3:BlockSensorsClear"
-CLEAR_ACTION = "IQDA$HART:C3:B:"          # + the block key: one ActionSensor per sensor
+CLEAR_ACTION = "IQDA$HART:C3:B:"  # + the block key: one ActionSensor per sensor
 CLEAR_USER = "Main and upper block sensors clear on start"
-TURNOUT_ACTION = "IQDA$HART:C3:T:"          # + the switch number: one ActionTurnout per virtual turnout, same LogixNG
+TURNOUT_ACTION = "IQDA$HART:C3:T:"  # + the switch number: one ActionTurnout per virtual turnout, same LogixNG
 CLEAR_PREFIX = re.compile(r"IQ(?:C|DA)?\$HART:C3:")
 # The JMRI word the startup LogixNG sets for a device-master row's start (hartlib.devices.START)
 START_ENUM = {"inactive": "Inactive", "closed": "Closed", "thrown": "Thrown"}
@@ -59,7 +60,7 @@ START_ENUM = {"inactive": "Inactive", "closed": "Closed", "thrown": "Thrown"}
 # by " | ", the place first; a bean no field device drives says
 # VIRTUAL_NOTE, as a staging head on an internal name does, then the planned physical device, a draft.
 VIRTUAL_NOTE = "internal, not wired"
-UNPLACED_NOTE = "not on a node yet"     # a head or mast with no board room on the draft plant (ADR-024, ADR-028)
+UNPLACED_NOTE = "not on a node yet"  # a head or mast with no board room on the draft plant (ADR-024, ADR-028)
 # A main or upper switch with no leg on the main route and no owner's exception: thrown by hand, so no turnout motor,
 # feedback or node is planned (the owner's rule in docs/wiring/README.md: only mainline turnouts are wired on levels 2
 # and 3). HAND_THROWN starts its turnout row's notes, the one mark readers know it by (hand_thrown); HAND_THROWN_NOTE is
@@ -84,8 +85,9 @@ def block_key(block: str) -> str:
     """The stable key of a main or upper block, from its user name alone: "Track " dropped, "OS Switch " shortened to
     "OS", spaces to "_" ("Track 107 Loop 2" -> 107_Loop_2, "OS Switch 225b" -> OS225b). ValueError on a name that
     would give a key with anything but letters, digits, "-" and "_"."""
-    key = ("OS" + block.removeprefix("OS Switch ") if block.startswith("OS Switch ") else
-           block.removeprefix("Track ")).replace(" ", "_")
+    key = (
+        "OS" + block.removeprefix("OS Switch ") if block.startswith("OS Switch ") else block.removeprefix("Track ")
+    ).replace(" ", "_")
     if not _KEY.fullmatch(key) or key == block:
         raise ValueError(f"block {block!r} gives no clean sensor key ({key!r})")
     return key
@@ -117,15 +119,21 @@ BLOCK_PREFIX = "IB:C3:"
 # the main and upper layout blocks: ILB1001 up (hartlib.block_numbering numbers them with the blocks); staging's stop
 # well below
 LAYOUT_BLOCK_FIRST = 1001
-LEVEL_USER = re.compile(r"(?:Switch|OS Switch|Track|BS|BS Switch|Mast|Head|Bumper) [12]\d\d(?!\d).*|(?:Mast|Head) [AB]\d+(?: .*)?"
-                        r"|BS Helix .+")
+LEVEL_USER = re.compile(
+    r"(?:Switch|OS Switch|Track|BS|BS Switch|Mast|Head|Bumper) [12]\d\d(?!\d).*|(?:Mast|Head) [AB]\d+(?: .*)?"
+    r"|BS Helix .+"
+)
 
 
 def is_level_name(name: str) -> bool:
     """Whether `name` (a system or user name) is a main or upper device's by the naming rule, present or not."""
     name = (name or "").strip()
-    return (name.startswith((TURNOUT_PREFIX, SENSOR_PREFIX, HEAD_PREFIX, BLOCK_PREFIX)) or HEAD_PREFIX in name
-            or bool(CLEAR_PREFIX.match(name)) or bool(LEVEL_USER.fullmatch(name)))
+    return (
+        name.startswith((TURNOUT_PREFIX, SENSOR_PREFIX, HEAD_PREFIX, BLOCK_PREFIX))
+        or HEAD_PREFIX in name
+        or bool(CLEAR_PREFIX.match(name))
+        or bool(LEVEL_USER.fullmatch(name))
+    )
 
 
 def head_name(user: str) -> str:
@@ -156,8 +164,10 @@ def _check_turnout_action(a: ET.Element) -> tuple[str, str]:
     not a main or upper virtual one (the LogixNG must never command a field turnout)."""
     turnout, state = a.findtext("namedBean/name") or "", a.findtext("state/enum") or ""
     if not turnout.startswith(TURNOUT_PREFIX) or state not in ("Closed", "Thrown"):
-        raise ValueError(f"{a.findtext('systemName')}: sets {turnout or 'no turnout'} {state or 'to nothing'}; a startup "
-                         f"action sets a {TURNOUT_PREFIX}* turnout Closed or Thrown")
+        raise ValueError(
+            f"{a.findtext('systemName')}: sets {turnout or 'no turnout'} {state or 'to nothing'}; a startup "
+            f"action sets a {TURNOUT_PREFIX}* turnout Closed or Thrown"
+        )
     return turnout, state
 
 
@@ -179,6 +189,7 @@ def turnout_states(root: ET.Element) -> dict[str, str]:
             out[turnout] = state
     return out
 
+
 def clear_sensors(root: ET.Element) -> list[str]:
     """The sensors the sensors-clear LogixNG in tables `root` sets INACTIVE, in its order ([] when the tables have
     none). ValueError when its DigitalMany names an action that is missing or is not an ActionSensor setting a sensor
@@ -195,11 +206,13 @@ def clear_sensors(root: ET.Element) -> list[str]:
         name = sock.findtext("systemName") or ""
         a = by_name.get(name)
         if name.startswith(TURNOUT_ACTION) and a is not None and a.tag == "ActionTurnout":
-            _check_turnout_action(a)    # a virtual turnout's startup position (turnout_states)
+            _check_turnout_action(a)  # a virtual turnout's startup position (turnout_states)
             continue
         if a is None or a.tag != "ActionSensor" or a.findtext("state/enum") != "Inactive":
-            raise ValueError(f"{CLEAR_MANY}: socket {sock.findtext('socketName')} names {name or 'no action'}, which "
-                             "is not an ActionSensor setting a sensor Inactive")
+            raise ValueError(
+                f"{CLEAR_MANY}: socket {sock.findtext('socketName')} names {name or 'no action'}, which "
+                "is not an ActionSensor setting a sensor Inactive"
+            )
         out.append(a.findtext("namedBean/name") or "")
     return out
 
@@ -211,7 +224,8 @@ def field_detected(root: ET.Element) -> dict[str, str]:
     run_panelpro_smoke_test.sh, which reads the tables.xml it loads, so it holds such a block to that sensor and every
     other one to its virtual sensor. A block with no occupancy sensor is not here. ValueError on a block whose
     occupancy sensor names no sensor bean of the tables."""
-    from . import tables     # here: tables is the reader of a whole file, this module the naming rule
+    from . import tables  # here: tables is the reader of a whole file, this module the naming rule
+
     sensors = tables.by_any_name(tables.sensors(root))
     out = {}
     for b in tables.blocks(root):
@@ -220,8 +234,9 @@ def field_detected(root: ET.Element) -> dict[str, str]:
             continue
         bean = sensors.get(sensor)
         if bean is None:
-            raise ValueError(f"block {name} ({tables.user_name(b)}): its occupancy sensor {sensor!r} is no sensor of "
-                             "the tables")
+            raise ValueError(
+                f"block {name} ({tables.user_name(b)}): its occupancy sensor {sensor!r} is no sensor of the tables"
+            )
         if not is_block_sensor(tables.system_name(bean)):
             out[name] = tables.system_name(bean)
     return out
@@ -233,6 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
     import sys
     from . import tables
+
     ap = argparse.ArgumentParser(prog="python3 -m hartlib.level_devices")
     ap.add_argument("what", choices=("field-detected",))
     ap.add_argument("tables")

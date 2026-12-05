@@ -1,6 +1,7 @@
 """backup_pi_pull.sh and backup_win_push.sh, run against local folders (no host is reached): dated snapshots that
 share unchanged files, retention, a stopped run never counted, replaced files kept, a missing folder reported and
 the last-ok stamps written only after a full run (ADR-035)."""
+
 from __future__ import annotations
 
 import os
@@ -11,8 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
@@ -48,8 +50,9 @@ class PiPull(Base):
             write(self.home / folder / "f", folder)
 
     def pull(self, **env: str) -> subprocess.CompletedProcess:
-        return self.run_script(PULL, BACKUP_PI_HOST="", BACKUP_PI_SKIP_STS="1",
-                               HART_PI_USERFILES=str(self.home / "JMRI_UserFiles"), **env)
+        return self.run_script(
+            PULL, BACKUP_PI_HOST="", BACKUP_PI_SKIP_STS="1", HART_PI_USERFILES=str(self.home / "JMRI_UserFiles"), **env
+        )
 
     def snapshots(self) -> list[Path]:
         return sorted(p for p in (self.backups / "pi").iterdir() if p.is_dir())
@@ -72,8 +75,9 @@ class PiPull(Base):
         r = self.pull()
         self.assertEqual(r.returncode, 0, r.stderr)
         first, second = self.snapshots()  # two runs in one second still make two snapshots
-        self.assertEqual((first / "jmri/profile/prefs.xml").stat().st_ino,
-                         (second / "jmri/profile/prefs.xml").stat().st_ino)
+        self.assertEqual(
+            (first / "jmri/profile/prefs.xml").stat().st_ino, (second / "jmri/profile/prefs.xml").stat().st_ino
+        )
         self.assertEqual((first / "speedmatch/ledger.csv").read_text(), "ledger")
         self.assertEqual((second / "speedmatch/ledger.csv").read_text(), "ledger 2")
 
@@ -119,8 +123,9 @@ class WinPush(Base):
 
     def push(self, *folders: Path, **env: str) -> subprocess.CompletedProcess:
         lines = "\n".join(f"{p.name.replace(' ', '-')}|{p}" for p in (folders or (self.a, self.b)))
-        return self.run_script(PUSH, BACKUP_WIN_HOST="", BACKUP_WIN_DIR=str(self.target), BACKUP_WIN_FOLDERS=lines,
-                               **env)
+        return self.run_script(
+            PUSH, BACKUP_WIN_HOST="", BACKUP_WIN_DIR=str(self.target), BACKUP_WIN_FOLDERS=lines, **env
+        )
 
     def test_folders_are_mirrored_and_last_ok_is_stamped(self) -> None:
         r = self.push()
@@ -137,8 +142,11 @@ class WinPush(Base):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.target / "media/photo.jpg").read_text(), "two!")
         self.assertFalse((self.target / "NMRA-AP/form.pdf").exists())
-        kept = {p.relative_to(self.target / "replaced").parts[1:] : p.read_text()
-                for p in (self.target / "replaced").rglob("*") if p.is_file()}
+        kept = {
+            p.relative_to(self.target / "replaced").parts[1:]: p.read_text()
+            for p in (self.target / "replaced").rglob("*")
+            if p.is_file()
+        }
         self.assertEqual(kept, {("media", "photo.jpg"): "one", ("NMRA-AP", "form.pdf"): "form"})
 
     def test_a_missing_folder_is_reported_the_rest_copied_and_last_ok_not_stamped(self) -> None:
@@ -150,21 +158,25 @@ class WinPush(Base):
         self.assertFalse((self.backups / "win-last-ok").exists())
 
     def test_a_windows_name_with_a_space_is_refused(self) -> None:
-        r = self.run_script(PUSH, BACKUP_WIN_HOST="", BACKUP_WIN_DIR=str(self.target),
-                            BACKUP_WIN_FOLDERS=f"NMRA AP|{self.b}")
+        r = self.run_script(
+            PUSH, BACKUP_WIN_HOST="", BACKUP_WIN_DIR=str(self.target), BACKUP_WIN_FOLDERS=f"NMRA AP|{self.b}"
+        )
         self.assertEqual(r.returncode, 2)
         self.assertIn("space", r.stderr)
 
     def test_hard_links_stay_hard_links_on_the_far_side(self) -> None:
         (self.a / "same.jpg").hardlink_to(self.a / "photo.jpg")
         self.assertEqual(self.push(self.a).returncode, 0)
-        self.assertEqual((self.target / "media/photo.jpg").stat().st_ino, (self.target / "media/same.jpg").stat().st_ino)
+        self.assertEqual(
+            (self.target / "media/photo.jpg").stat().st_ino, (self.target / "media/same.jpg").stat().st_ino
+        )
 
     def test_a_single_file_entry_lands_in_its_own_folder(self) -> None:
         env = self.tmp / "mac/.env.local"
         write(env, "KEY=1")
-        r = self.run_script(PUSH, BACKUP_WIN_HOST="", BACKUP_WIN_DIR=str(self.target),
-                            BACKUP_WIN_FOLDERS=f"secrets-env|{env}")
+        r = self.run_script(
+            PUSH, BACKUP_WIN_HOST="", BACKUP_WIN_DIR=str(self.target), BACKUP_WIN_FOLDERS=f"secrets-env|{env}"
+        )
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.target / "secrets-env/.env.local").read_text(), "KEY=1")
         self.assertNotIn("KEY=1", r.stdout + r.stderr)  # a secret's contents are never printed
@@ -188,7 +200,7 @@ class WinPush(Base):
         self.assertEqual(mode(self.target / "secrets-pi-os") & 0o077, 0)
         self.assertEqual(mode(self.target / "secrets-pi-os/wifi.txt"), 0o600)
         self.assertEqual(mode(self.target / "secrets-pi-os/tool.sh"), 0o700)  # the owner's bits are kept
-        self.assertEqual(mode(self.target / "media/photo.jpg"), 0o644)        # other folders are not touched
+        self.assertEqual(mode(self.target / "media/photo.jpg"), 0o644)  # other folders are not touched
         write(keys / "wifi.txt", "psk2")
         (keys / "wifi.txt").chmod(0o644)
         push()
@@ -213,8 +225,9 @@ class WinPush(Base):
         link = self.tmp / "mac/.env.local"
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(real)
-        r = self.run_script(PUSH, BACKUP_WIN_HOST="", BACKUP_WIN_DIR=str(self.target),
-                            BACKUP_WIN_FOLDERS=f"secrets-env|{link}")
+        r = self.run_script(
+            PUSH, BACKUP_WIN_HOST="", BACKUP_WIN_DIR=str(self.target), BACKUP_WIN_FOLDERS=f"secrets-env|{link}"
+        )
         self.assertEqual(r.returncode, 0, r.stderr)
         copy = self.target / "secrets-env/.env.local"
         self.assertFalse(copy.is_symlink())
@@ -230,12 +243,16 @@ class WinPush(Base):
 AGENTS = ROOT / "tools/hosts/backup_launchagents.sh"
 
 
-@unittest.skipUnless(sys.platform == "darwin", "LaunchAgents, plutil and BSD date are macOS only; the jobs run on the Mac")
+@unittest.skipUnless(
+    sys.platform == "darwin", "LaunchAgents, plutil and BSD date are macOS only; the jobs run on the Mac"
+)
 class LaunchAgents(Base):
     def test_both_plists_are_valid_and_run_the_main_checkouts_scripts(self) -> None:
         r = self.run_script(AGENTS)  # no command: usage
         self.assertEqual(r.returncode, 2)
-        out = subprocess.run(["bash", str(AGENTS), "plist"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(
+            ["bash", str(AGENTS), "plist"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout
         plists = ["<?xml" + part for part in out.split("<?xml")[1:]]
         self.assertEqual(len(plists), 2)
         for text in plists:
@@ -247,8 +264,13 @@ class LaunchAgents(Base):
         self.assertIn("<key>Weekday</key><integer>0</integer>", plists[1])
 
     def status(self) -> str:
-        r = subprocess.run(["bash", str(AGENTS), "status"], cwd=ROOT, capture_output=True, text=True,
-                           env=dict(os.environ, HART_BACKUP_DIR=str(self.backups)))
+        r = subprocess.run(
+            ["bash", str(AGENTS), "status"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, HART_BACKUP_DIR=str(self.backups)),
+        )
         return r.stdout
 
     def test_status_says_overdue_unreadable_or_fine_and_reports_both_jobs(self) -> None:
@@ -258,8 +280,10 @@ class LaunchAgents(Base):
         self.assertIn("com.hart.backup-pi", out)
         self.assertIn("unreadable", out)
         self.assertIn("OVERDUE", out)  # the Windows job, still reported after the Pi one failed to parse
-        write(self.backups / "pi/last-ok", subprocess.run(["date", "+%Y-%m-%d %H:%M:%S"], capture_output=True,
-                                                          text=True).stdout.strip())
+        write(
+            self.backups / "pi/last-ok",
+            subprocess.run(["date", "+%Y-%m-%d %H:%M:%S"], capture_output=True, text=True).stdout.strip(),
+        )
         pi_line = next(l for l in self.status().splitlines() if "backup-pi" in l)
         self.assertNotIn("OVERDUE", pi_line)
         self.assertNotIn("unreadable", pi_line)

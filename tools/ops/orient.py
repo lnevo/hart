@@ -41,6 +41,7 @@ Both views warn when an active page in this checkout's wiki/projects/ has a `Das
 dashboard's `link` in docs/report-cards/scores.json, so the master report-card page does not miss a new wave
 (dashboard skill, report-cards.md, Refresh step 1).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -59,7 +60,13 @@ from typing import TYPE_CHECKING
 
 from orient_overlap import OverlapError, full_lines, overlap_report, parse_prs, short_line
 from orient_overlap import git as quiet_git  # GIT_OPTIONAL_LOCKS=0: never rewrites another worktree's index
-from orient_pages import BRANCH, Claim, Coordinator, parse_page  # this folder is on sys.path when the script runs; the tests add it
+from orient_pages import (
+    BRANCH,
+    Claim,
+    Coordinator,
+    parse_page,
+)  # this folder is on sys.path when the script runs; the tests add it
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 from housekeeping import main_state  # noqa: E402
 
@@ -95,11 +102,13 @@ class Tree:
 @dataclass
 class DeployNote:
     """A line of a host's deploy status; paths counts the path lines listed under it when it ends in ":"."""
+
     text: str
     paths: int = 0
 
 
 # ---------------------------------------------------------------- git
+
 
 def git(*args: str, cwd: str | Path | None = None, timeout: int = GIT_TIMEOUT) -> str:
     """git's output (in cwd, default the repo); an OrientError naming the command when it fails or hangs."""
@@ -148,8 +157,12 @@ def read_trees(wt: ModuleType) -> list[Tree]:
     known = base_exists()
     trees = [Tree(t.path, t.branch, t.head, lock_state(wt, t)) for t in raw]
     heads = sorted({t.head for t in trees if t.head and t.head.strip("0")})  # all zeros: no commit yet
-    times = {sha: datetime.fromtimestamp(int(stamp)) for sha, stamp in
-             (line.split() for line in git("log", "--no-walk=unsorted", "--format=%H %ct", *heads).splitlines())}
+    times = {
+        sha: datetime.fromtimestamp(int(stamp))
+        for sha, stamp in (
+            line.split() for line in git("log", "--no-walk=unsorted", "--format=%H %ct", *heads).splitlines()
+        )
+    }
     ahead = {sha: int(git("rev-list", "--count", f"{BASE}..{sha}")) for sha in heads} if known else {}
     for t in trees:
         if t.head and t.head.strip("0") and t.head not in times:
@@ -190,6 +203,7 @@ def in_progress(trees: list[Tree]) -> list[Tree]:
 
 # ---------------------------------------------------------------- claims
 
+
 def same_path(a: str, b: str) -> bool:
     return os.path.realpath(os.path.normpath(a)) == os.path.realpath(os.path.normpath(b))
 
@@ -211,7 +225,8 @@ def read_claims(trees: list[Tree], wt: ModuleType) -> tuple[list[tuple[Claim, st
                     raise OrientError(str(err)) from err
             if os.path.realpath(t.path) in listed:
                 problems.setdefault(("", t.path), []).append(
-                    f"worktree {t.path} is missing on disk (git worktree prune)")
+                    f"worktree {t.path} is missing on disk (git worktree prune)"
+                )
             continue
         folder = Path(t.path) / PROJECTS
         if not folder.is_dir():
@@ -231,7 +246,8 @@ def read_claims(trees: list[Tree], wt: ModuleType) -> tuple[list[tuple[Claim, st
             for no, msg in page.problems:
                 line = raw[no - 1] if 0 < no <= len(raw) else ""
                 problems.setdefault((page_path.name, no, msg, line), []).append(
-                    f"{PROJECTS / page_path.name}:{no} in {short_path(t.path)}: {msg}")
+                    f"{PROJECTS / page_path.name}:{no} in {short_path(t.path)}: {msg}"
+                )
     out = []
     for key, c in sorted(claims.items(), key=lambda kv: (kv[1].page, kv[1].since)):
         out.append((c, claim_state(c, trees, sources[key])))
@@ -286,12 +302,14 @@ def read_queue(trees: list[Tree]) -> tuple[list[Coordinator], list[str]]:
             try:
                 page = parse_page(page_path.name, page_path.read_text(encoding="utf-8"))
             except (OSError, UnicodeDecodeError):
-                continue        # read_claims reports a page it cannot read
+                continue  # read_claims reports a page it cannot read
             for c in page.coordinators:
                 found.setdefault((c.page, c.name, c.since), c)
             for no, msg in page.queue_problems:
-                warnings.setdefault((page_path.name, no, msg),
-                                    f"  warning: {PROJECTS / page_path.name}:{no} in {short_path(t.path)}: {msg}")
+                warnings.setdefault(
+                    (page_path.name, no, msg),
+                    f"  warning: {PROJECTS / page_path.name}:{no} in {short_path(t.path)}: {msg}",
+                )
     return sorted(found.values(), key=lambda c: (c.since, c.page)), list(warnings.values())
 
 
@@ -327,6 +345,7 @@ ROOT_MAIN = ROOT  # the main checkout, set in main() once the worktree list is r
 
 # ---------------------------------------------------------------- the network parts (full view only)
 
+
 def run(cmd: list[str], timeout: int) -> tuple[int | None, str, str]:
     """(exit code, stdout, stderr) of cmd run in the repo; exit code None when it could not start or timed out, with
     the reason in stderr."""
@@ -361,8 +380,20 @@ PR_LIMIT = 200
 
 
 def open_prs() -> list[dict] | str:
-    code, out, err = run(["gh", "pr", "list", "--state", "open", "--limit", str(PR_LIMIT),
-                          "--json", "number,title,headRefName,isDraft,updatedAt,files"], NET_TIMEOUT)
+    code, out, err = run(
+        [
+            "gh",
+            "pr",
+            "list",
+            "--state",
+            "open",
+            "--limit",
+            str(PR_LIMIT),
+            "--json",
+            "number,title,headRefName,isDraft,updatedAt,files",
+        ],
+        NET_TIMEOUT,
+    )
     if code != 0:
         return f"gh pr list failed ({first_line(err or out)})"
     try:
@@ -405,8 +436,9 @@ def summarize_deploy(out: str, code: int, err: str) -> list[str]:
     lines = []
     for host, fields, notes in blocks:
         commit = fields.get("commit")
-        lines.append(f"{host}: {commit[:8]} at {fields.get('date', '?')} ({fields.get('source', '?')})" if commit
-                     else f"{host}:")
+        lines.append(
+            f"{host}: {commit[:8]} at {fields.get('date', '?')} ({fields.get('source', '?')})" if commit else f"{host}:"
+        )
         for note in notes:
             text, count = note.text, note.paths
             if count:
@@ -477,8 +509,12 @@ def not_checked(result: tuple[int | None, str, str], host: str) -> str | None:
 
 # What the Pi and Mac checks compare a host with: the Store splits, the generated tables.xml, the Operations files and
 # the DecoderPro roster master.
-INGEST_REFS = ("jmri/layouts/hart/data/store_splits.csv", "jmri/layouts/hart/output/tables.xml",
-               "jmri/layouts/hart/operations", "jmri/layouts/hart/roster")
+INGEST_REFS = (
+    "jmri/layouts/hart/data/store_splits.csv",
+    "jmri/layouts/hart/output/tables.xml",
+    "jmri/layouts/hart/operations",
+    "jmri/layouts/hart/roster",
+)
 
 
 def ingest_base_note() -> str | None:
@@ -488,8 +524,10 @@ def ingest_base_note() -> str | None:
     if code == 0:
         return None
     if code == 1:
-        return (f"NOTE: compared with this checkout, whose Store splits, tables.xml or Operations files differ from "
-                f"{BASE}; merge it in for exact answers")
+        return (
+            f"NOTE: compared with this checkout, whose Store splits, tables.xml or Operations files differ from "
+            f"{BASE}; merge it in for exact answers"
+        )
     return f"NOTE: compared with this checkout; cannot tell whether it matches {BASE} ({first_line(err)})"
 
 
@@ -500,24 +538,50 @@ def ingest_lines(pi: tuple[int | None, str, str], mac: tuple[int | None, str, st
     words = set(pi[1].split()) if why is None else set()
     if why is None and words - {"ops", "tables", "roster"}:
         why = f"cannot read the check's answer {pi[1].strip()!r}"
-    lines.append("JMRI tables, Pi: " + (why or ("a PanelPro Store not yet split in (pulled or not)" if "tables" in words
-                                                 else "nothing waiting")) + " (make tables-pull-pi)")
+    lines.append(
+        "JMRI tables, Pi: "
+        + (why or ("a PanelPro Store not yet split in (pulled or not)" if "tables" in words else "nothing waiting"))
+        + " (make tables-pull-pi)"
+    )
     code, out, err = mac
     answer = out.strip()
     if code == 0 and answer in ("waiting", "nothing", "absent"):
-        state = {"waiting": "a PanelPro Store not yet split in (pulled or not)", "nothing": "nothing waiting",
-                 "absent": "nothing waiting (no ~/JMRI_UserFiles/tables.xml)"}[answer]
+        state = {
+            "waiting": "a PanelPro Store not yet split in (pulled or not)",
+            "nothing": "nothing waiting",
+            "absent": "nothing waiting (no ~/JMRI_UserFiles/tables.xml)",
+        }[answer]
     else:
         state = not_checked(mac, "Mac") or f"cannot read the check's answer {answer!r}"
     lines.append(f"JMRI tables, Mac: {state} (make tables-pull)")
-    lines.append("Operations Pro, Pi: " + (why or ("the Pi's session changed the Operations files since the last "
-                                                    "deploy or pull" if "ops" in words else "nothing waiting"))
-                 + " (make ops-pull)")
-    lines.append(f"STS, Pi: not checked: the live database keeps no change marker, only a dump shows a change; "
-                 f"{last_sts_pull()} (make sts-pull)")
-    lines.append("DecoderPro roster, Pi: " + (why or ("DecoderPro changed the roster since the last deploy (a "
-                                                       "programming session or a new loco)" if "roster" in words
-                                                       else "nothing waiting")) + " (make roster-pull)")
+    lines.append(
+        "Operations Pro, Pi: "
+        + (
+            why
+            or (
+                "the Pi's session changed the Operations files since the last deploy or pull"
+                if "ops" in words
+                else "nothing waiting"
+            )
+        )
+        + " (make ops-pull)"
+    )
+    lines.append(
+        f"STS, Pi: not checked: the live database keeps no change marker, only a dump shows a change; "
+        f"{last_sts_pull()} (make sts-pull)"
+    )
+    lines.append(
+        "DecoderPro roster, Pi: "
+        + (
+            why
+            or (
+                "DecoderPro changed the roster since the last deploy (a programming session or a new loco)"
+                if "roster" in words
+                else "nothing waiting"
+            )
+        )
+        + " (make roster-pull)"
+    )
     return lines
 
 
@@ -547,8 +611,13 @@ def last_sts_pull() -> str:
 
 # ---------------------------------------------------------------- output
 
+
 def tree_line(t: Tree, prs: dict[str, int], here: str) -> str:
-    bits = [t.branch or "(detached)", "commits ahead unknown" if t.ahead is None else f"{t.ahead} ahead", f"last commit {t.last:%Y-%m-%d %H:%M}" if t.last else "no commit"]
+    bits = [
+        t.branch or "(detached)",
+        "commits ahead unknown" if t.ahead is None else f"{t.ahead} ahead",
+        f"last commit {t.last:%Y-%m-%d %H:%M}" if t.last else "no commit",
+    ]
     if t.lock:
         bits.append(t.lock if t.lock.startswith("locked") else f"locked, {t.lock}")
     if t.branch in prs:
@@ -570,8 +639,10 @@ def capped(lines: list[str], limit: int | None) -> list[str]:
 def unlisted_dashboards(root: Path) -> list[str]:
     """One line per `Dashboard:` link on an active project page that scores.json's dashboards do not list."""
     try:
-        listed = {str(d.get("link", "")).rstrip("/").rsplit("/", 1)[-1] for d in
-                  json.loads((root / SCORES).read_text(encoding="utf-8")).get("dashboards", [])}
+        listed = {
+            str(d.get("link", "")).rstrip("/").rsplit("/", 1)[-1]
+            for d in json.loads((root / SCORES).read_text(encoding="utf-8")).get("dashboards", [])
+        }
     except (OSError, ValueError, AttributeError) as err:
         return [f"{SCORES}: not read ({err}); dashboards on active pages not checked"]
     out = []
@@ -582,10 +653,13 @@ def unlisted_dashboards(root: Path) -> list[str]:
         for line in text.splitlines():
             m = DASHBOARD_LINE.match(line)
             if m:
-                out += [f"{PROJECTS / path.name}: dashboard {url} is not in {SCORES} dashboards; add it "
-                        "(dashboard skill, report-cards.md)" for url in ARTIFACT_LINK.findall(m.group(1))
-                        if url.rsplit("/", 1)[-1] not in listed]   # by id: either link form names it
-                break    # the page's own line, under its Status line; later mentions are prose
+                out += [
+                    f"{PROJECTS / path.name}: dashboard {url} is not in {SCORES} dashboards; add it "
+                    "(dashboard skill, report-cards.md)"
+                    for url in ARTIFACT_LINK.findall(m.group(1))
+                    if url.rsplit("/", 1)[-1] not in listed
+                ]  # by id: either link form names it
+                break  # the page's own line, under its Status line; later mentions are prose
     return out
 
 
@@ -628,8 +702,11 @@ def report(short: bool, here: str) -> list[str]:
         out.append(f"Claim problems ({len(problems)}):")
         out += capped(["  " + p for p in problems], limit)
     by_branch = {p["headRefName"]: p["number"] for p in prs} if isinstance(prs, list) else {}
-    rule = (f"{BASE} not found, so all but the main checkout" if any(t.ahead is None for t in trees)
-            else f"commits not on {BASE}, or locked by a running session")
+    rule = (
+        f"{BASE} not found, so all but the main checkout"
+        if any(t.ahead is None for t in trees)
+        else f"commits not on {BASE}, or locked by a running session"
+    )
     out.append(f"Worktrees in progress ({len(busy)}; {rule})" + (":" if busy else ": none"))
     out += capped([tree_line(t, by_branch, here) for t in busy], limit)
     pr_files = parse_prs(prs)
@@ -642,8 +719,11 @@ def report(short: bool, here: str) -> list[str]:
     else:
         more = f", the first {PR_LIMIT} only" if len(prs) >= PR_LIMIT else ""
         out.append(f"Open PRs ({len(prs)}{more})" + (":" if prs else ": none"))
-        out += [f"  #{p['number']}{' (draft)' if p.get('isDraft') else ''} {p.get('headRefName', '?')}: "
-                f"{p.get('title', '')}" for p in prs]
+        out += [
+            f"  #{p['number']}{' (draft)' if p.get('isDraft') else ''} {p.get('headRefName', '?')}: "
+            f"{p.get('title', '')}"
+            for p in prs
+        ]
     out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
     out.append("Last deploys (compared with this checkout):")
     out += ["  " + line for line in deploys]
@@ -654,6 +734,7 @@ def report(short: bool, here: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- claim / unclaim
+
 
 def toplevel(cwd: str) -> Path:
     return Path(git("rev-parse", "--show-toplevel", cwd=cwd))
@@ -708,9 +789,14 @@ def claim(page_path: Path, branch: str, top: Path, now: datetime) -> str:
     lines.insert(at, entry)
     new = "".join(lines)
     after = parse_page(page_path.name, new)
-    if after.problems or len(after.claims) != len(page.claims) + 1 or \
-            not any(c.branch == branch and same_path(c.path, str(top)) for c in after.claims):
-        raise OrientError(f"writing the claim would not leave one valid claim for {branch} in {page_path}; nothing written")
+    if (
+        after.problems
+        or len(after.claims) != len(page.claims) + 1
+        or not any(c.branch == branch and same_path(c.path, str(top)) for c in after.claims)
+    ):
+        raise OrientError(
+            f"writing the claim would not leave one valid claim for {branch} in {page_path}; nothing written"
+        )
     page_path.write_text(new, encoding="utf-8")
     return f"claimed {page_path.name}: {entry.strip()}"
 
@@ -751,13 +837,15 @@ def drop_stale(trees: list[Tree], wt: ModuleType) -> list[str]:
             if t is trees[0] or committed:
                 out.append(f"action: remove the stale claim line '{line}' from {path} and commit it")
                 continue
-            path.write_text("".join(x for x in text.splitlines(keepends=True) if x.rstrip("\n") != line),
-                            encoding="utf-8")
+            path.write_text(
+                "".join(x for x in text.splitlines(keepends=True) if x.rstrip("\n") != line), encoding="utf-8"
+            )
             out.append(f"removed the stale claim line '{line}' from {path}")
     return out
 
 
 # ---------------------------------------------------------------- main
+
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])

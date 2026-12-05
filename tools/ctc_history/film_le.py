@@ -20,24 +20,31 @@ from PIL import Image, ImageDraw
 HERE = HISTORY
 OUT_MP4 = HERE / "LE_Panel_Evolution.mp4"
 OUT_POSTER = HERE / "le-poster.jpg"
-CANVAS = (1280, 720)    # 16:9 so the three-level panel of November is not tiny
+CANVAS = (1280, 720)  # 16:9 so the three-level panel of November is not tiny
 BG = (186, 205, 230)  # the panel's own light blue, so letterboxing is invisible
 CAPTION_H = 48
 CAPTION_BG = (32, 32, 36)
 
 
 class Frame(NamedTuple):
-    name: str     # screenshot file in docs/ctc/history
+    name: str  # screenshot file in docs/ctc/history
     caption: str
 
 
 FRAMES: list[Frame] = [
     Frame("le_panel_20260520_092004.png", "20 May: first panel, one long schematic with switch numbers 100 to 115"),
-    Frame("le_panel_20260607_020155.png", "7 June: redrawn with named tracks, the loop, and Brick, Plane, East End, Princess"),
-    Frame("le_panel_20260820_080629.png", "20 August: signals and occupancy on the panel; Barn and Switches 116 to 119"),
+    Frame(
+        "le_panel_20260607_020155.png",
+        "7 June: redrawn with named tracks, the loop, and Brick, Plane, East End, Princess",
+    ),
+    Frame(
+        "le_panel_20260820_080629.png", "20 August: signals and occupancy on the panel; Barn and Switches 116 to 119"
+    ),
     Frame("le_panel_20260831_215346.png", "31 August: SW numbers, block labels and status lamps"),
     Frame("le_panel_20261115_hand_drawn.png", "15 November: the last hand-drawn panel"),
-    Frame("le_panel_20261116_generated.png", "16 November: generated from the schematic, staging, main and upper level"),
+    Frame(
+        "le_panel_20261116_generated.png", "16 November: generated from the schematic, staging, main and upper level"
+    ),
 ]
 
 

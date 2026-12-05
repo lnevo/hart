@@ -30,6 +30,7 @@ Windows, whose Dialog is another font, they may differ by a pixel). The label mu
 Dialog. Only the item tags below are taken, and an item whose element names a sensor, head or text it had before
 keeps it as written, so panel_status.py finds its icons by the same names.
 """
+
 from __future__ import annotations
 
 import math
@@ -37,8 +38,9 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -46,14 +48,23 @@ hartlib.root.use("tools/schematic")
 import pi_dialog  # noqa: E402  the Pi's Dialog widths, for a member placed by its right edge
 from hartlib import hand_lists  # noqa: E402  the items file's reader (read_panel_items)
 
-POINTS = {"top-left": (0, 0), "top": (0.5, 0), "top-right": (1, 0), "left": (0, 0.5), "centre": (0.5, 0.5),
-          "right": (1, 0.5), "bottom-left": (0, 1), "bottom": (0.5, 1), "bottom-right": (1, 1)}
+POINTS = {
+    "top-left": (0, 0),
+    "top": (0.5, 0),
+    "top-right": (1, 0),
+    "left": (0, 0.5),
+    "centre": (0.5, 0.5),
+    "right": (1, 0.5),
+    "bottom-left": (0, 1),
+    "bottom": (0.5, 1),
+    "bottom-right": (1, 1),
+}
 TAGS = ("sensoricon", "positionablelabel", "signalheadicon", "turnouticon", "memoryicon", "signalmasticon")
-EDGE = 20               # px kept free beyond the furthest item at the right and the bottom
+EDGE = 20  # px kept free beyond the furthest item at the right and the bottom
 ITEM_FIELDS = {"id", "anchor", "xml", "size", "members", "note"}
 MEMBER_FIELDS = {"dx", "dy", "xml", "size", "right"}
 ANCHOR_FIELDS = {"to", "at", "block", "dx", "dy"}
-FILE_FIELDS = {"_note", "attributes", "drawing_options", "items"}    # the panel is the build's (TEMPLATE_PANEL)
+FILE_FIELDS = {"_note", "attributes", "drawing_options", "items"}  # the panel is the build's (TEMPLATE_PANEL)
 # the panel attributes the build writes (the plugin's to_xml: name, place and size), never the file
 SET_BY_BUILD = {"class", "name", "x", "y", "panelwidth", "panelheight", "windowwidth", "windowheight"}
 
@@ -112,8 +123,10 @@ def member_box(m: dict, what: str) -> tuple[float, tuple[float, float]]:
     if el.tag != "positionablelabel" or not text:
         raise ItemsError(f"{what}: right needs a positionablelabel with text")
     if el.get("fontFamily") != "Dialog" or el.get("fontname") != "Dialog":
-        raise ItemsError(f"{what}: right measures the Dialog font; the label must name fontFamily and fontname "
-                         f"Dialog, not {el.get('fontFamily')!r} and {el.get('fontname')!r}")
+        raise ItemsError(
+            f"{what}: right measures the Dialog font; the label must name fontFamily and fontname "
+            f"Dialog, not {el.get('fontFamily')!r} and {el.get('fontname')!r}"
+        )
     if style not in ("0", "1") or not (size or "").isdigit():
         raise ItemsError(f"{what}: right needs a whole font size and style 0 or 1, not size {size!r} style {style!r}")
     bold = style == "1"
@@ -137,8 +150,9 @@ def load(path: Path | None = None) -> dict:
     if set(data) - FILE_FIELDS:
         raise ItemsError(f"{path.name}: unknown keys {sorted(set(data) - FILE_FIELDS)}")
     attrs = data.get("attributes")
-    if attrs is not None and (not isinstance(attrs, dict) or not all(isinstance(k, str) and isinstance(v, str)
-                                                                     for k, v in attrs.items())):
+    if attrs is not None and (
+        not isinstance(attrs, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in attrs.items())
+    ):
         raise ItemsError(f"{path.name}: attributes must be an object of text values")
     if attrs is not None and set(attrs) & SET_BY_BUILD:
         raise ItemsError(f"{path.name}: attributes {sorted(set(attrs) & SET_BY_BUILD)} are the build's to set")
@@ -197,8 +211,11 @@ def drawn_boxes(panel: ET.Element, le_mod, slots_mod, frame_idents=None) -> tupl
         b = ix.coords(s.get("connect2name"), s.get("type2"))
         if s.get("bezier") == "yes":
             raise ItemsError(f"track segment {s.get('ident')} is a Bezier, which drawn_boxes does not read")
-        pts = le_mod.arc_points(a, b, float(s.get("angle") or 0) or 90.0, s.get("flip") == "yes", 12) \
-            if s.get("arc") == "yes" and s.get("circle") == "yes" else [a, b]
+        pts = (
+            le_mod.arc_points(a, b, float(s.get("angle") or 0) or 90.0, s.get("flip") == "yes", 12)
+            if s.get("arc") == "yes" and s.get("circle") == "yes"
+            else [a, b]
+        )
         block = s.get("blockname") or ""
         if framed(s):
             allp += pts
@@ -212,12 +229,15 @@ def drawn_boxes(panel: ET.Element, le_mod, slots_mod, frame_idents=None) -> tupl
                     allp.append(p)
                 by_block.setdefault(block, []).append(p)
     if not allp:
-        raise ItemsError(f"panel {panel.get('name')!r}: nothing drawn"
-                         + (" of the frame's track" if frame_idents is not None else ""))
+        raise ItemsError(
+            f"panel {panel.get('name')!r}: nothing drawn"
+            + (" of the frame's track" if frame_idents is not None else "")
+        )
 
     def box(pts):
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
         return (min(xs), min(ys), max(xs), max(ys))
+
     return box(allp), {b: box(p) for b, p in by_block.items() if b}
 
 
@@ -233,8 +253,9 @@ def anchor_point(anchor: dict, whole: tuple, blocks: dict, what: str) -> tuple[f
     return base[0] + anchor.get("dx", 0), base[1] + anchor.get("dy", 0)
 
 
-def place(panel: ET.Element, data: dict, le_mod, slots_mod, fit: tuple[int, int], chrome: tuple[int, int],
-          frame_idents=None) -> dict:
+def place(
+    panel: ET.Element, data: dict, le_mod, slots_mod, fit: tuple[int, int], chrome: tuple[int, int], frame_idents=None
+) -> dict:
     """Put every item of `data` (load()) on `panel`, at its place, after the panel's own elements; grow the panel to
     hold them (EDGE px beyond the furthest, the window at most `fit`). `frame_idents`: as drawn_boxes. Stops on an
     item outside the panel's top or left. Returns {count: elements put on, size: (panel w, h), bottom: the lowest
@@ -269,8 +290,8 @@ def place(panel: ET.Element, data: dict, le_mod, slots_mod, fit: tuple[int, int]
 
 # ---------------------------------------------------------------- the status beans (device-master rows)
 
-WRITER = "panel_items.json"      # the device master written_by of the status beans, one of hartlib.devices.WRITERS
-ITEMS = hand_lists.PANEL_ITEMS   # the items file, kept by hand
+WRITER = "panel_items.json"  # the device master written_by of the status beans, one of hartlib.devices.WRITERS
+ITEMS = hand_lists.PANEL_ITEMS  # the items file, kept by hand
 # The beans the status cluster's icons show (panel_status.py finds them by name), kept by hand
 LAMPS = hand_lists.PANEL_LAMPS
 
@@ -278,6 +299,7 @@ LAMPS = hand_lists.PANEL_LAMPS
 def _devices():
     """hartlib.devices, imported on first use."""
     from hartlib import devices
+
     return devices
 
 
@@ -289,26 +311,40 @@ def status_rows(data: dict, lamps_path: Path = LAMPS) -> list[dict]:
     devices = _devices()
     lamps = hand_lists.read_panel_lamps(lamps_path)
     from hartlib import device_ids
-    named = {}                  # (icon tag, the bean it names) -> the key of the item it is in
+
+    named = {}  # (icon tag, the bean it names) -> the key of the item it is in
     for it in data["items"]:
         for m in it.get("members") or [it]:
             el = _element(m["xml"], f"item {it['id']}")
             for k in ((el.tag, el.get(a)) for a in ("sensor", "signalhead") if el.get(a)):
                 if named.setdefault(k, it["id"]) != it["id"]:
-                    raise ItemsError(f"{k[0]} {k[1]!r} is in items {named[k]!r} and {it['id']!r}; a status bean "
-                                     "is in one item, which its device ID names")
+                    raise ItemsError(
+                        f"{k[0]} {k[1]!r} is in items {named[k]!r} and {it['id']!r}; a status bean "
+                        "is in one item, which its device ID names"
+                    )
     rows = []
     for lamp in lamps:
         system = lamp.system_name
         tag, name = ("sensoricon", lamp.user_name) if lamp.icon == "sensor" else ("signalheadicon", system)
         if (tag, name) not in named:
-            raise ItemsError(f"status bean {lamp.user_name!r} ({system}) has no {tag} naming {name!r} in the items "
-                             "file")
+            raise ItemsError(
+                f"status bean {lamp.user_name!r} ({system}) has no {tag} naming {name!r} in the items file"
+            )
         row = {c: "" for c in devices.COLUMNS}
         # its device ID: the item its icon is in and the bean's system name (hartlib.device_ids.panel_id)
-        row.update(level="1", layer=lamp.layer, role="panel_status",
-                   id=device_ids.panel_id(named[(tag, name)], system), user_name=lamp.user_name, assignment=lamp.assignment, system_name=system, jmri_name=system,
-                   jmri_comment=lamp.jmri_comment, written_by=WRITER, description=lamp.description)
+        row.update(
+            level="1",
+            layer=lamp.layer,
+            role="panel_status",
+            id=device_ids.panel_id(named[(tag, name)], system),
+            user_name=lamp.user_name,
+            assignment=lamp.assignment,
+            system_name=system,
+            jmri_name=system,
+            jmri_comment=lamp.jmri_comment,
+            written_by=WRITER,
+            description=lamp.description,
+        )
         rows.append(row)
     return rows
 
@@ -318,6 +354,7 @@ def main(argv=None) -> int:
     generates), or, with --check, exit 1 when they are not as the items file gives them."""
     import argparse
     import sys
+
     ap = argparse.ArgumentParser(description=main.__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="exit 1 if the device master is out of date")
     args = ap.parse_args(argv)
@@ -325,7 +362,7 @@ def main(argv=None) -> int:
         devices = _devices()
         files = devices.Files.here()
         want = devices.outputs_after_rows(WRITER, status_rows(load(ITEMS)), files)
-    except (ItemsError, ValueError) as exc:          # devices.DevicesError is a ValueError
+    except (ItemsError, ValueError) as exc:  # devices.DevicesError is a ValueError
         print(f"panel_items.py: {exc}", file=sys.stderr)
         return 2
     stale = [p for p, text in want.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
@@ -340,4 +377,5 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     import sys
+
     sys.exit(main())

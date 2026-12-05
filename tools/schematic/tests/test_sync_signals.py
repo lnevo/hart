@@ -2,6 +2,7 @@
 Logic naming a mast that went or changed goes. Every test works on a small hand-written tables file and CSVs in a
 temporary directory; only CommittedData reads the repo's files, as data checks under a guard that fails any write
 into the repo (repo_read_only.py)."""
+
 from __future__ import annotations
 
 import contextlib
@@ -16,11 +17,12 @@ import unittest.mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests", "tools/schematic")     # repo_read_only.py
+hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
 
 import sync_signals as sss  # noqa: E402
 from hartlib import devices, level_masts, paths, railroad, tables  # noqa: E402
@@ -33,49 +35,64 @@ VSM_XML = "jmri.implementation.configurexml.VirtualSignalMastXml"
 
 def head_xml(system, user, comment="internal"):
     note = f"<comment>{comment}</comment>" if comment else "<comment />"
-    return (f'    <signalhead class="{HEAD_XML}">\n      <systemName>{system}</systemName>\n'
-            f"      <userName>{user}</userName>\n      {note}\n    </signalhead>\n")
+    return (
+        f'    <signalhead class="{HEAD_XML}">\n      <systemName>{system}</systemName>\n'
+        f"      <userName>{user}</userName>\n      {note}\n    </signalhead>\n"
+    )
 
 
 def mast_xml(system, user, comment, extra=""):
-    return (f'    <signalmast class="{SHSM_XML}">\n      <systemName>{system}</systemName>\n'
-            f"      <userName>{user}</userName>\n      <comment>{comment}</comment>\n"
-            f'      <unlit allowed="no" />\n{extra}    </signalmast>\n')
+    return (
+        f'    <signalmast class="{SHSM_XML}">\n      <systemName>{system}</systemName>\n'
+        f"      <userName>{user}</userName>\n      <comment>{comment}</comment>\n"
+        f'      <unlit allowed="no" />\n{extra}    </signalmast>\n'
+    )
 
 
 def vsm_xml(system, user, comment):
-    return (f'    <virtualsignalmast class="{VSM_XML}">\n      <systemName>{system}</systemName>\n'
-            f"      <userName>{user}</userName>\n      <comment>{comment}</comment>\n"
-            f'      <unlit allowed="yes" />\n    </virtualsignalmast>\n')
+    return (
+        f'    <virtualsignalmast class="{VSM_XML}">\n      <systemName>{system}</systemName>\n'
+        f"      <userName>{user}</userName>\n      <comment>{comment}</comment>\n"
+        f'      <unlit allowed="yes" />\n    </virtualsignalmast>\n'
+    )
 
 
 def logic_xml(source, *destinations):
-    dests = "".join(f'      <destinationMast destination="{d}">\n'
-                    f"        <destinationSignalMast>{d}</destinationSignalMast>\n"
-                    f"        <enabled>yes</enabled>\n      </destinationMast>\n" for d in destinations)
-    return (f'    <signalmastlogic source="{source}">\n      <sourceSignalMast>{source}</sourceSignalMast>\n'
-            f"{dests}    </signalmastlogic>\n")
+    dests = "".join(
+        f'      <destinationMast destination="{d}">\n'
+        f"        <destinationSignalMast>{d}</destinationSignalMast>\n"
+        f"        <enabled>yes</enabled>\n      </destinationMast>\n"
+        for d in destinations
+    )
+    return (
+        f'    <signalmastlogic source="{source}">\n      <sourceSignalMast>{source}</sourceSignalMast>\n'
+        f"{dests}    </signalmastlogic>\n"
+    )
 
 
 # The masts of the fixture, as the tables file holds them before a sync.
-MAST_2R = mast_xml("IF$shsm:basic:one-searchlight(IH:HART:C1:2R)", "Mast 2R", "kept by hand &amp; never rewritten",
-                   '      <disabledAspects>\n        <disabledAspect>Approach</disabledAspect>\n'
-                   "      </disabledAspects>\n")
+MAST_2R = mast_xml(
+    "IF$shsm:basic:one-searchlight(IH:HART:C1:2R)",
+    "Mast 2R",
+    "kept by hand &amp; never rewritten",
+    "      <disabledAspects>\n        <disabledAspect>Approach</disabledAspect>\n      </disabledAspects>\n",
+)
 MAST_6LB = mast_xml("IF$shsm:basic:one-searchlight(IH432)", "Mast 6LB", "Plane | Switch 5")
-MAST_4RA = mast_xml("IF$shsm:basic:one-low(IH:HART:C1:4RA)", "Mast 4RA", "Brick | Switch 3")       # changes type
+MAST_4RA = mast_xml("IF$shsm:basic:one-low(IH:HART:C1:4RA)", "Mast 4RA", "Brick | Switch 3")  # changes type
 MAST_9L = mast_xml("IF$shsm:basic:two-searchlight(IH:HART:C1:9L_Top)(IH:HART:C1:9L_Bottom)", "Mast 9L", "gone")
 MAST_4LA = vsm_xml("IF$vsm:basic:one-low($1001)", "Mast 4LA", "Brick | virtual, kept")
 MAST_5R = vsm_xml("IF$vsm:basic:one-low($1005)", "Mast 5R", "virtual, gone")
-MAST_101L = mast_xml("IF$shsm:basic:two-searchlight(IH:HART:C3:101L_Top)(IH:HART:C3:101L_Bottom)", "Mast 101L",
-                     "a main level mast")
+MAST_101L = mast_xml(
+    "IF$shsm:basic:two-searchlight(IH:HART:C3:101L_Top)(IH:HART:C3:101L_Bottom)", "Mast 101L", "a main level mast"
+)
 HEAD_LAMP = head_xml("IH9990", "Turnout FB status", "a lamp, no staging head")
 HEAD_2R = head_xml("IH:HART:C1:2R", "Head 2R")
 HEAD_4RA = head_xml("IH:HART:C1:4RA", "Head 4RA", "hand comment on a head")
 LEVEL_HEADS = head_xml("IH:HART:C3:101L_Top", "Head 101L Top") + head_xml("IH:HART:C3:101L_Bottom", "Head 101L Bottom")
-LOGIC_KEPT = logic_xml("Mast 2R", "Mast 6LB")                 # names only unchanged masts
+LOGIC_KEPT = logic_xml("Mast 2R", "Mast 6LB")  # names only unchanged masts
 LOGIC_LEVEL = logic_xml("Mast 101L", "Mast 2R")
 LOGIC_MIXED_BEFORE = logic_xml("Mast 6LB", "Mast 4RA", "Mast 2R")
-LOGIC_MIXED_AFTER = logic_xml("Mast 6LB", "Mast 2R")          # its destination Mast 4RA went, the logic stays
+LOGIC_MIXED_AFTER = logic_xml("Mast 6LB", "Mast 2R")  # its destination Mast 4RA went, the logic stays
 
 TABLES = (
     "<?xml version='1.0' encoding='UTF-8'?>\n"
@@ -91,16 +108,24 @@ TABLES = (
     + LEVEL_HEADS
     + "  </signalheads>\n"
     '  <signalmasts class="jmri.managers.configurexml.DefaultSignalMastManagerXml">\n'
-    + MAST_2R + MAST_4RA + MAST_6LB + MAST_9L + MAST_101L + MAST_4LA + MAST_5R
+    + MAST_2R
+    + MAST_4RA
+    + MAST_6LB
+    + MAST_9L
+    + MAST_101L
+    + MAST_4LA
+    + MAST_5R
     + "  </signalmasts>\n"
     '  <signalmastlogics class="jmri.managers.configurexml.DefaultSignalMastLogicManagerXml">\n'
     "    <logicDelay>500</logicDelay>\n"
     + LOGIC_KEPT
-    + logic_xml("Mast 4RA", "Mast 2R")                         # source changed
+    + logic_xml("Mast 4RA", "Mast 2R")  # source changed
     + LOGIC_MIXED_BEFORE
-    + logic_xml("Mast 9L", "Mast 2R")                          # source removed
+    + logic_xml("Mast 9L", "Mast 2R")  # source removed
     + LOGIC_LEVEL
-    + logic_xml("IF$vsm:basic:one-low($1001)", "IF$vsm:basic:one-low($1005)")   # its one destination removed, by system name
+    + logic_xml(
+        "IF$vsm:basic:one-low($1001)", "IF$vsm:basic:one-low($1005)"
+    )  # its one destination removed, by system name
     + "  </signalmastlogics>\n"
     "</layout-config>"
 )
@@ -108,9 +133,20 @@ TABLES = (
 
 def mast_row(mast, system, cp="", switch="", heads="", level="1"):
     virtual = system.startswith("IF$vsm:")
-    return dict(level=level, mast=mast, cp=cp, switch=switch, facing="Track X",
-                protects="" if virtual else "OS Switch 1", dir="west", leg="", system_name=system,
-                head_system_names=heads, device_system_name=system, **dict.fromkeys(level_masts.PLAN_FIELDS, ""))
+    return dict(
+        level=level,
+        mast=mast,
+        cp=cp,
+        switch=switch,
+        facing="Track X",
+        protects="" if virtual else "OS Switch 1",
+        dir="west",
+        leg="",
+        system_name=system,
+        head_system_names=heads,
+        device_system_name=system,
+        **dict.fromkeys(level_masts.PLAN_FIELDS, ""),
+    )
 
 
 # masts.csv of the fixture: 2R, 6LB, 4LA and the main level's 101L as the tables file has them, 4RA with another
@@ -119,29 +155,54 @@ ROWS = [
     mast_row("Mast 2R", "IF$shsm:basic:one-searchlight(IH:HART:C1:2R)", "Brick", "1", "IH:HART:C1:2R=Head 2R"),
     mast_row("Mast 4RA", "IF$shsm:basic:one-searchlight(IH:HART:C1:4RA)", "Brick", "3", "IH:HART:C1:4RA=Head 4RA"),
     mast_row("Mast 6LB", "IF$shsm:basic:one-searchlight(IH432)", "Plane", "5", "IH432=Head 6LB"),
-    mast_row("Mast 10L", "IF$shsm:basic:two-searchlight(IH:HART:C1:10L_Top)(IH:HART:C1:10L_Bottom)", "Barn", "",
-             "IH:HART:C1:10L_Top=Head 10L Top;IH:HART:C1:10L_Bottom=Head 10L Bottom"),
+    mast_row(
+        "Mast 10L",
+        "IF$shsm:basic:two-searchlight(IH:HART:C1:10L_Top)(IH:HART:C1:10L_Bottom)",
+        "Barn",
+        "",
+        "IH:HART:C1:10L_Top=Head 10L Top;IH:HART:C1:10L_Bottom=Head 10L Bottom",
+    ),
     mast_row("Mast 4LA", "IF$vsm:basic:one-low($1001)", "Brick"),
     mast_row("Mast 12R", "IF$vsm:basic:one-low($1012)", "Barn"),
-    mast_row("Mast 101L", "IF$shsm:basic:two-searchlight(IH:HART:C3:101L_Top)(IH:HART:C3:101L_Bottom)", "CP 101", "101",
-             "IH:HART:C3:101L_Top=Head 101L Top;IH:HART:C3:101L_Bottom=Head 101L Bottom", level="2"),
+    mast_row(
+        "Mast 101L",
+        "IF$shsm:basic:two-searchlight(IH:HART:C3:101L_Top)(IH:HART:C3:101L_Bottom)",
+        "CP 101",
+        "101",
+        "IH:HART:C3:101L_Top=Head 101L Top;IH:HART:C3:101L_Bottom=Head 101L Bottom",
+        level="2",
+    ),
 ]
 COMMENTS = {"IH:HART:C1:10L_Top": "Barn | from the device map"}
-NO_CHANGE = dict.fromkeys(("masts added", "masts removed", "heads added", "heads removed", "logics removed",
-                           "destinations removed"), 0)
+NO_CHANGE = dict.fromkeys(
+    ("masts added", "masts removed", "heads added", "heads removed", "logics removed", "destinations removed"), 0
+)
 
 
 def device_row(layer, user, system, comment="", notes="", role=None):
     """A staging device-map row with the role its writer gives it: a head's is head, a mast's home unless given."""
-    return dict(level="1", cp="", layer=layer, user_name=user, system_name=system, jmri_name=system, node="", dcc="",
-                comment=comment, trial_name="", notes=notes, role=role or ("head" if layer == "head" else "home"),
-                **dict.fromkeys(railroad.DEVICE_FACTS, ""))
+    return dict(
+        level="1",
+        cp="",
+        layer=layer,
+        user_name=user,
+        system_name=system,
+        jmri_name=system,
+        node="",
+        dcc="",
+        comment=comment,
+        trial_name="",
+        notes=notes,
+        role=role or ("head" if layer == "head" else "home"),
+        **dict.fromkeys(railroad.DEVICE_FACTS, ""),
+    )
 
 
 def write_master(path: Path, rows) -> Path:
     """A devices.csv of just these staging device-map rows (hartlib.devices makes the master rows and holds them)."""
-    mine = [devices.master_row(dict(r, id=f"test:{r['layer']}:{r['user_name']}"), "build_device_map.py")
-            for r in rows]                    # a test id: check_rows wants one on every row with a level
+    mine = [
+        devices.master_row(dict(r, id=f"test:{r['layer']}:{r['user_name']}"), "build_device_map.py") for r in rows
+    ]  # a test id: check_rows wants one on every row with a level
     path.write_text(devices.master_text(devices.replace_rows([], "build_device_map.py", mine)), encoding="utf-8")
     return path
 
@@ -175,7 +236,9 @@ class Names(unittest.TestCase):
             self.assertTrue(sss.is_mast(name), name)
         for name in ("Mast A 5.7", "Mast 4r", "Head 2L", "Signal 2L", "", None, "Mast 2L "):
             self.assertFalse(sss.is_mast(name), name)
-        self.assertTrue(sss.is_head("Head 101L Top") and sss.is_head("Head 67") and not sss.is_head("Turnout FB status"))
+        self.assertTrue(
+            sss.is_head("Head 101L Top") and sss.is_head("Head 67") and not sss.is_head("Turnout FB status")
+        )
 
 
 class Inputs(unittest.TestCase):
@@ -185,8 +248,10 @@ class Inputs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = write_csv(Path(d) / "masts.csv", level_masts.FIELDS, ROWS)
             got = sss.want_masts(path)
-            self.assertEqual([{c: r[c] for c in level_masts.FIELDS if c != "level"} for r in got],
-                             [{c: r[c] for c in level_masts.FIELDS if c != "level"} for r in ROWS])
+            self.assertEqual(
+                [{c: r[c] for c in level_masts.FIELDS if c != "level"} for r in got],
+                [{c: r[c] for c in level_masts.FIELDS if c != "level"} for r in ROWS],
+            )
             self.assertEqual([r["level"] for r in got], [1, 1, 1, 1, 1, 1, 2])
             bad = write_csv(Path(d) / "bad.csv", ["mast", "system_name"], [dict(mast="Mast 2R", system_name="x")])
             with self.assertRaisesRegex(railroad.FactsError, "columns"):
@@ -196,16 +261,27 @@ class Inputs(unittest.TestCase):
 
     def test_head_comments_join_comment_and_notes_of_head_rows_only(self):
         with tempfile.TemporaryDirectory() as d:
-            path = write_master(Path(d) / devices.ONE_FILE, [
-                device_row("head", "Head 2R", "IH:HART:C1:2R", "Brick | Switch 1", "internal, not wired"),
-                device_row("head", "Head 6LB", "IH432", "", "wired"),
-                device_row("head", "Head 4RA", "IH:HART:C1:4RA", "Brick", ""),
-                device_row("head", "Head 9L", "IH:HART:C1:9L"),
-                device_row("mast", "Mast 2R", "IF$shsm:basic:one-searchlight(IH:HART:C1:2R)", "a mast", "no head"),
-                dict(device_row("head", "Head 101L", "IH:HART:C3:101L", "CP 101", "virtual"), level="2")])
-            self.assertEqual(sss.head_comments(path), {"IH:HART:C1:2R": "Brick | Switch 1 | internal, not wired",
-                                                       "IH432": "wired", "IH:HART:C1:4RA": "Brick",
-                                                       "IH:HART:C1:9L": "", "IH:HART:C3:101L": "CP 101 | virtual"})
+            path = write_master(
+                Path(d) / devices.ONE_FILE,
+                [
+                    device_row("head", "Head 2R", "IH:HART:C1:2R", "Brick | Switch 1", "internal, not wired"),
+                    device_row("head", "Head 6LB", "IH432", "", "wired"),
+                    device_row("head", "Head 4RA", "IH:HART:C1:4RA", "Brick", ""),
+                    device_row("head", "Head 9L", "IH:HART:C1:9L"),
+                    device_row("mast", "Mast 2R", "IF$shsm:basic:one-searchlight(IH:HART:C1:2R)", "a mast", "no head"),
+                    dict(device_row("head", "Head 101L", "IH:HART:C3:101L", "CP 101", "virtual"), level="2"),
+                ],
+            )
+            self.assertEqual(
+                sss.head_comments(path),
+                {
+                    "IH:HART:C1:2R": "Brick | Switch 1 | internal, not wired",
+                    "IH432": "wired",
+                    "IH:HART:C1:4RA": "Brick",
+                    "IH:HART:C1:9L": "",
+                    "IH:HART:C3:101L": "CP 101 | virtual",
+                },
+            )
 
 
 class HeadCommentsErrors(unittest.TestCase):
@@ -232,8 +308,18 @@ class Sync(unittest.TestCase):
         cls.out = text_of(cls.t)
 
     def test_counts(self):
-        self.assertEqual(self.counts, {"masts kept": 4, "masts added": 3, "masts removed": 3, "heads added": 2,
-                                       "heads removed": 3, "logics removed": 3, "destinations removed": 2})
+        self.assertEqual(
+            self.counts,
+            {
+                "masts kept": 4,
+                "masts added": 3,
+                "masts removed": 3,
+                "heads added": 2,
+                "heads removed": 3,
+                "logics removed": 3,
+                "destinations removed": 2,
+            },
+        )
 
     def test_an_unchanged_mast_stays_byte_for_byte(self):
         # its hand comment and extra children carry over; system name, user name and class are all that is compared
@@ -248,8 +334,9 @@ class Sync(unittest.TestCase):
 
     def test_a_changed_mast_is_rewritten_with_the_csv_name_and_a_new_comment(self):
         self.assertNotIn("IF$shsm:basic:one-low(IH:HART:C1:4RA)", self.out)
-        self.assertIn(mast_xml("IF$shsm:basic:one-searchlight(IH:HART:C1:4RA)", "Mast 4RA", "Brick | Switch 3"),
-                      self.out)
+        self.assertIn(
+            mast_xml("IF$shsm:basic:one-searchlight(IH:HART:C1:4RA)", "Mast 4RA", "Brick | Switch 3"), self.out
+        )
         self.assertEqual(users(self.t.root, tables.masts).count("Mast 4RA"), 1)
 
     def test_a_changed_mast_keeps_the_head_it_still_uses(self):
@@ -264,19 +351,33 @@ class Sync(unittest.TestCase):
         self.assertNotIn("Head 30R", self.out)
 
     def test_new_masts_and_heads_are_added_as_jmri_writes_them(self):
-        self.assertIn(mast_xml("IF$shsm:basic:two-searchlight(IH:HART:C1:10L_Top)(IH:HART:C1:10L_Bottom)", "Mast 10L",
-                               "Barn"), self.out)
+        self.assertIn(
+            mast_xml("IF$shsm:basic:two-searchlight(IH:HART:C1:10L_Top)(IH:HART:C1:10L_Bottom)", "Mast 10L", "Barn"),
+            self.out,
+        )
         self.assertIn(vsm_xml("IF$vsm:basic:one-low($1012)", "Mast 12R", "Barn"), self.out)
         # a new head takes the device map's comment and notes, or an empty comment
         self.assertIn(head_xml("IH:HART:C1:10L_Top", "Head 10L Top", "Barn | from the device map"), self.out)
         self.assertIn(head_xml("IH:HART:C1:10L_Bottom", "Head 10L Bottom", ""), self.out)
 
     def test_order_kept_elements_in_place_then_new_ones_in_csv_order_virtual_last(self):
-        self.assertEqual(users(self.t.root, tables.masts),
-                         ["Mast 2R", "Mast 6LB", "Mast 101L", "Mast 4LA", "Mast 4RA", "Mast 10L", "Mast 12R"])
-        self.assertEqual(users(self.t.root, tables.signal_heads),
-                         ["Head 6LB", "Turnout FB status", "Head 2R", "Head 4RA", "Head 101L Top", "Head 101L Bottom",
-                          "Head 10L Top", "Head 10L Bottom"])
+        self.assertEqual(
+            users(self.t.root, tables.masts),
+            ["Mast 2R", "Mast 6LB", "Mast 101L", "Mast 4LA", "Mast 4RA", "Mast 10L", "Mast 12R"],
+        )
+        self.assertEqual(
+            users(self.t.root, tables.signal_heads),
+            [
+                "Head 6LB",
+                "Turnout FB status",
+                "Head 2R",
+                "Head 4RA",
+                "Head 101L Top",
+                "Head 101L Bottom",
+                "Head 10L Top",
+                "Head 10L Bottom",
+            ],
+        )
 
     def test_logic_naming_a_changed_or_removed_mast_goes_and_other_logic_stays(self):
         self.assertIn(LOGIC_KEPT, self.out)
@@ -308,20 +409,30 @@ class Sync(unittest.TestCase):
 
 class SyncEdges(unittest.TestCase):
     def test_tables_that_already_follow_the_csv_are_left_byte_for_byte(self):
-        rows = [ROWS[0], mast_row("Mast 4RA", "IF$shsm:basic:one-low(IH:HART:C1:4RA)", heads="IH:HART:C1:4RA=Head 4RA"),
-                ROWS[2], mast_row("Mast 9L", "IF$shsm:basic:two-searchlight(IH:HART:C1:9L_Top)(IH:HART:C1:9L_Bottom)",
-                                  heads="IH:HART:C1:9L_Top=Head 9L Top;IH:HART:C1:9L_Bottom=Head 9L Bottom"),
-                ROWS[4], mast_row("Mast 5R", "IF$vsm:basic:one-low($1005)"),
-                mast_row("Mast 30R", "IF$shsm:basic:one-low(IH:HART:C1:30R)", heads="IH:HART:C1:30R=Head 30R"),
-                ROWS[-1]]                                       # the main level's 101L, in the same file
-        text = TABLES.replace(MAST_5R, MAST_5R + mast_xml("IF$shsm:basic:one-low(IH:HART:C1:30R)", "Mast 30R", "added by hand"))
+        rows = [
+            ROWS[0],
+            mast_row("Mast 4RA", "IF$shsm:basic:one-low(IH:HART:C1:4RA)", heads="IH:HART:C1:4RA=Head 4RA"),
+            ROWS[2],
+            mast_row(
+                "Mast 9L",
+                "IF$shsm:basic:two-searchlight(IH:HART:C1:9L_Top)(IH:HART:C1:9L_Bottom)",
+                heads="IH:HART:C1:9L_Top=Head 9L Top;IH:HART:C1:9L_Bottom=Head 9L Bottom",
+            ),
+            ROWS[4],
+            mast_row("Mast 5R", "IF$vsm:basic:one-low($1005)"),
+            mast_row("Mast 30R", "IF$shsm:basic:one-low(IH:HART:C1:30R)", heads="IH:HART:C1:30R=Head 30R"),
+            ROWS[-1],
+        ]  # the main level's 101L, in the same file
+        text = TABLES.replace(
+            MAST_5R, MAST_5R + mast_xml("IF$shsm:basic:one-low(IH:HART:C1:30R)", "Mast 30R", "added by hand")
+        )
         t, counts = synced(text, rows)
         self.assertEqual(counts, dict(NO_CHANGE, **{"masts kept": 8}))
         self.assertFalse(t.changed())
         self.assertEqual(text_of(t), text)
 
     def test_a_mast_of_another_level_the_file_does_not_hold_goes_as_a_staging_one_does(self):
-        _t, counts = synced(rows=ROWS[:-1])                     # 101L left out: one check for every level
+        _t, counts = synced(rows=ROWS[:-1])  # 101L left out: one check for every level
         self.assertEqual((counts["masts removed"], counts["heads removed"]), (4, 5))
 
     def test_a_mast_whose_class_does_not_fit_its_system_name_is_replaced(self):
@@ -341,18 +452,19 @@ class SyncEdges(unittest.TestCase):
         text = TABLES.replace("<userName>Head 2R</userName>", "<userName>Head 2R Top</userName>")
         with self.assertRaises(sss.SyncError) as stop:
             synced(text)
-        self.assertIn("head IH:HART:C1:2R is 'Head 2R Top' in tables.xml, 'Head 2R' in masts.csv",
-                      str(stop.exception))
+        self.assertIn("head IH:HART:C1:2R is 'Head 2R Top' in tables.xml, 'Head 2R' in masts.csv", str(stop.exception))
 
     def test_tables_without_a_heads_or_masts_section_stop(self):
-        for text in ("<layout-config><signalheads /></layout-config>",
-                     "<layout-config><signalmasts /></layout-config>"):
+        for text in (
+            "<layout-config><signalheads /></layout-config>",
+            "<layout-config><signalmasts /></layout-config>",
+        ):
             with self.assertRaises(sss.SyncError) as stop:
                 synced(text)
             self.assertIn("no signalheads or signalmasts section", str(stop.exception))
 
     def test_no_logic_section_is_fine(self):
-        text = TABLES[:TABLES.index("  <signalmastlogics")] + "</layout-config>"
+        text = TABLES[: TABLES.index("  <signalmastlogics")] + "</layout-config>"
         _t, counts = synced(text)
         self.assertEqual((counts["logics removed"], counts["destinations removed"]), (0, 0))
 
@@ -378,8 +490,10 @@ class Cli(unittest.TestCase):
         self.tables = d / "tables.xml"
         self.tables.write_bytes(TABLES.encode("utf-8"))
         masts = write_csv(d / "masts.csv", level_masts.FIELDS, ROWS)
-        device_map = write_master(d / devices.ONE_FILE,
-                                  [device_row("head", "Head 10L Top", "IH:HART:C1:10L_Top", "Barn", "from the device map")])
+        device_map = write_master(
+            d / devices.ONE_FILE,
+            [device_row("head", "Head 10L Top", "IH:HART:C1:10L_Top", "Barn", "from the device map")],
+        )
         for name, path in (("want_masts", masts), ("head_comments", device_map)):
             patch = unittest.mock.patch.object(sss, name, functools.partial(getattr(sss, name), path))
             patch.start()
@@ -403,17 +517,23 @@ class Cli(unittest.TestCase):
         self.assertIn("'masts added': 3", err)
         self.assertIn("'logics removed': 3", err)
         self.assertNotIn("masts kept", err)
-        self.assertIn("run tools/schematic/build_masts.py, then tools/schematic/build_tables.py", err)       # tables.xml is generated: sync_signals.py only checks
+        self.assertIn(
+            "run tools/schematic/build_masts.py, then tools/schematic/build_tables.py", err
+        )  # tables.xml is generated: sync_signals.py only checks
         self.assertEqual(self.tables.read_bytes(), before)
         self.assertEqual(self.tables.stat().st_mtime_ns, stat.st_mtime_ns)
-        self.assertEqual(sorted(p.name for p in self.tables.parent.iterdir()),
-                         [devices.ONE_FILE, "masts.csv", "tables.xml"])
+        self.assertEqual(
+            sorted(p.name for p in self.tables.parent.iterdir()), [devices.ONE_FILE, "masts.csv", "tables.xml"]
+        )
 
     def test_sync_writes_then_check_reports_current_and_a_second_sync_is_the_same_file(self):
         code, out, err = self.run_main()
         self.assertEqual((code, err), (0, ""))
-        self.assertEqual(out.strip(), "4 masts kept, 3 masts added, 3 masts removed, 2 heads added, 3 heads removed, "
-                                      "3 logics removed, 2 destinations removed")
+        self.assertEqual(
+            out.strip(),
+            "4 masts kept, 3 masts added, 3 masts removed, 2 heads added, 3 heads removed, "
+            "3 logics removed, 2 destinations removed",
+        )
         first = self.tables.read_bytes()
         self.assertEqual(first.decode("utf-8"), text_of(synced()[0]))
         code, out, err = self.run_main("--check")
@@ -423,8 +543,11 @@ class Cli(unittest.TestCase):
         self.assertEqual(self.tables.read_bytes(), first)
         code, out, _err = self.run_main()
         self.assertEqual(code, 0)
-        self.assertEqual(out.strip(), "7 masts kept, 0 masts added, 0 masts removed, 0 heads added, 0 heads removed, "
-                                      "0 logics removed, 0 destinations removed")
+        self.assertEqual(
+            out.strip(),
+            "7 masts kept, 0 masts added, 0 masts removed, 0 heads added, 0 heads removed, "
+            "0 logics removed, 0 destinations removed",
+        )
         self.assertEqual(self.tables.read_bytes(), first)
 
     def test_a_running_jmri_stops_the_write_but_not_the_check(self):

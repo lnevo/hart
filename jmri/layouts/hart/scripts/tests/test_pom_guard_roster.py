@@ -3,6 +3,7 @@
 test_pom_guard.py covers the guard as a whole; these cases pin each refusal in the roster module
 itself. In-process only: a fake roster in a temp folder and consist query logs as text.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -13,8 +14,9 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
@@ -96,8 +98,11 @@ class LoadRosterTest(RosterCase):
 
     def test_entry_file_address_disagrees(self) -> None:
         body = loco_xml("CSX 2738", "2738.xml", 2739, "yes", long_cvs(2739))
-        self.refused("roster.xml says 2738L, 2738.xml says 2739L", r.load_roster,
-                     self.roster_dir(file_overrides={"2738.xml": body}))
+        self.refused(
+            "roster.xml says 2738L, 2738.xml says 2739L",
+            r.load_roster,
+            self.roster_dir(file_overrides={"2738.xml": body}),
+        )
 
     def test_no_locoaddress(self) -> None:
         d = self.write_index('<locomotive id="A 1" fileName="a.xml" />')
@@ -108,8 +113,10 @@ class LoadRosterTest(RosterCase):
         self.refused("has no <dcclocoaddress>", r.load_roster, d)
 
     def test_no_longaddress_flag(self) -> None:
-        d = self.write_index('<locomotive id="A 1" fileName="a.xml"><locoaddress>'
-                             '<dcclocoaddress number="5" /></locoaddress></locomotive>')
+        d = self.write_index(
+            '<locomotive id="A 1" fileName="a.xml"><locoaddress>'
+            '<dcclocoaddress number="5" /></locoaddress></locomotive>'
+        )
         self.refused("has no longaddress flag", r.load_roster, d)
 
     def test_address_not_a_number(self) -> None:
@@ -131,8 +138,11 @@ class LoadRosterTest(RosterCase):
 
     def test_entry_cvs_skips_named_and_non_numeric_values(self) -> None:
         import xml.etree.ElementTree as ET
-        root = ET.fromstring('<c><CVvalue name="3" value="26" /><CVvalue name="12.3" value="1" />'
-                             '<CVvalue name="4" value="x" /><CVvalue name="5" /></c>')
+
+        root = ET.fromstring(
+            '<c><CVvalue name="3" value="26" /><CVvalue name="12.3" value="1" />'
+            '<CVvalue name="4" value="x" /><CVvalue name="5" /></c>'
+        )
         self.assertEqual(r._entry_cvs(root), {3: 26})
 
 

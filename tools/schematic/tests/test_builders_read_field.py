@@ -8,6 +8,7 @@ part bean numbers, virtual mast ordinals), taken before the hook and passed in. 
 generated file only to keep the other writers' rows when it writes (devices.outputs_after_rows) and for its --check
 compare, and the masts builder reads the staging rows build_device_map wrote before it (an earlier step's output).
 """
+
 from __future__ import annotations
 
 import os
@@ -16,8 +17,9 @@ import unittest
 from contextlib import contextmanager
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -60,6 +62,7 @@ class TheStagingRows(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import build_layout_le as bl
+
         try:
             cls.bands, cls.joined, runs, _corners = bdm.solve()
             cls.runs = staticmethod(runs)
@@ -67,7 +70,7 @@ class TheStagingRows(unittest.TestCase):
             raise unittest.SkipTest(str(exc))
 
     def test_staging_rows_read_the_field_file_and_never_the_generated_one(self):
-        names = bdm.staging_part_names()            # the name memory: the generated file, read before the watch
+        names = bdm.staging_part_names()  # the name memory: the generated file, read before the watch
         with opens() as got:
             rows, drawn = bdm.staging_rows(self.bands, self.joined, self.runs, part_names=names)
         self.assertNotIn(GENERATED, got)
@@ -76,12 +79,12 @@ class TheStagingRows(unittest.TestCase):
         # drawn: every block row's id, and only those, by the name the drawing gives it
         blocks = {r["id"]: r for r in rows if r["layer"] == "block" and not r["part_of"]}
         self.assertEqual(set(drawn), set(blocks))
-        self.assertEqual(len(set(drawn.values())), len(drawn))                 # one generated name per block
+        self.assertEqual(len(set(drawn.values())), len(drawn))  # one generated name per block
 
     def test_staging_wired_rows_read_the_field_file_and_never_the_generated_one(self):
         with opens() as got:
             rows = bdm.staging_wired_rows()
-        self.assertEqual(set(got), {FIELD})       # the field file only (wiring.csv names staging by it too)
+        self.assertEqual(set(got), {FIELD})  # the field file only (wiring.csv names staging by it too)
         self.assertEqual(len(rows), 80)
 
     def test_a_blanked_generated_file_gives_the_same_staging_rows(self):
@@ -98,7 +101,7 @@ class TheMasts(unittest.TestCase):
         with opens() as got:
             owned = dmm.field_by_id(devices.Files.here())
             wired = dmm.wired_heads(owned)
-        self.assertEqual(set(got), {FIELD})       # the field file only (wiring.csv names staging by it too)
+        self.assertEqual(set(got), {FIELD})  # the field file only (wiring.csv names staging by it too)
         self.assertIn("Mast 6LB", [r["user_name"] for r in owned.values() if r["layer"] == "mast"])
         self.assertEqual(wired["mast:5:B:west:single"]["notes"], "one high head (owner 2026-11-19); IH433 dropped")
 

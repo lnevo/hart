@@ -30,6 +30,7 @@ worktree under .claude/worktrees/, so no session switches the branch under anoth
 This is a guardrail against mistakes, not a security boundary: it reads the command text,
 so a script that publishes is not seen.
 """
+
 import importlib.util
 import json
 import os
@@ -41,7 +42,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:        # loaded by path from the Cursor hook, edit_guard.py and the tests
+if HERE not in sys.path:  # loaded by path from the Cursor hook, edit_guard.py and the tests
     sys.path.insert(0, HERE)
 import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
@@ -55,63 +56,127 @@ BRANCHED = re.compile(r"^\s*git\s+(checkout\s+(-q\s+)?-[bB]|switch\s+(-q\s+)?-[c
 # Commands that publish text: commits, tags, PRs, issues, comments, reviews and releases.
 PUBLISHING = re.compile(
     r"^\s*(gh\s+(pr|issue)\s+(create|edit|comment|review)|gh\s+release\s+(create|edit)"
-    r"|git\s+(-\S+\s+)*(commit|tag)|git\s+(-\S+\s+)*notes\s+(add|append|edit))\b")
+    r"|git\s+(-\S+\s+)*(commit|tag)|git\s+(-\S+\s+)*notes\s+(add|append|edit))\b"
+)
 FILE_FLAGS = ("-F", "--file", "--body-file", "--notes-file")
 # The operating flag file (tools/hosts/operating.sh) and what it rules out (host_control).
 OPERATING_FLAG = os.environ.get("HART_OPERATING_FLAG") or os.path.expanduser("~/.hart_operating")
 HOST_SCRIPTS = {"pi_quit_panelpro.sh", "pi_start_panelpro.sh", "pi_sts_update.sh"}
-HOST_FLAGS = ("--pi", "--win", "--all")          # sync_hart_package.sh and redeploy_commit.sh: a layout host
+HOST_FLAGS = ("--pi", "--win", "--all")  # sync_hart_package.sh and redeploy_commit.sh: a layout host
 # The deploy steps in tools/hosts/deploy/: the entry point's own steps. The ship steps for a host always reach one;
 # the gate does with a host flag (it asks the hosts over ssh); the Mac step and staging never do.
 DEPLOY_ENTRY = ("sync_hart_package.sh", "redeploy_commit.sh")
 DEPLOY_SHIP_HOST = ("ship_pi.sh", "ship_win.sh")
-SSH_VALUE_OPTS = {"-b", "-c", "-D", "-E", "-e", "-F", "-I", "-i", "-J", "-L", "-l", "-m", "-O", "-o", "-p", "-Q",
-                  "-R", "-S", "-W", "-w"}     # ssh options that take the next word as their value
-HOST_TARGETS = {"deploy-layout", "deploy-all"}    # make targets that deploy to the hosts (redeploy: by HOSTS)
-REMOTE_TOUCH = re.compile(r"PanelPro|JMRI|\bcats\b|\bjava\b|\bdocker\b|\breboot\b|\bshutdown\b|\bsystemctl\b|"
-                          r"\bkill(all)?\b|\bpkill\b|jmri_cmd|speedrun|\btaskkill\b|Stop-Process|Restart-Computer|"
-                          r"Stop-Computer|serial_to_mqtt|\bpython|(?<![.\w-])(ba|z|da|k)?sh\b|\bpowershell|"
-                          r"\bpwsh\b|\bcmd(\.exe)?\s+/[ck]\b", re.I)     # Windows runs LCOS MASTER and takes the deploys
-UNSHOWN = re.compile(r"[$`{}*?\[]")                # an ssh target the text does not spell out
+SSH_VALUE_OPTS = {
+    "-b",
+    "-c",
+    "-D",
+    "-E",
+    "-e",
+    "-F",
+    "-I",
+    "-i",
+    "-J",
+    "-L",
+    "-l",
+    "-m",
+    "-O",
+    "-o",
+    "-p",
+    "-Q",
+    "-R",
+    "-S",
+    "-W",
+    "-w",
+}  # ssh options that take the next word as their value
+HOST_TARGETS = {"deploy-layout", "deploy-all"}  # make targets that deploy to the hosts (redeploy: by HOSTS)
+REMOTE_TOUCH = re.compile(
+    r"PanelPro|JMRI|\bcats\b|\bjava\b|\bdocker\b|\breboot\b|\bshutdown\b|\bsystemctl\b|"
+    r"\bkill(all)?\b|\bpkill\b|jmri_cmd|speedrun|\btaskkill\b|Stop-Process|Restart-Computer|"
+    r"Stop-Computer|serial_to_mqtt|\bpython|(?<![.\w-])(ba|z|da|k)?sh\b|\bpowershell|"
+    r"\bpwsh\b|\bcmd(\.exe)?\s+/[ck]\b",
+    re.I,
+)  # Windows runs LCOS MASTER and takes the deploys
+UNSHOWN = re.compile(r"[$`{}*?\[]")  # an ssh target the text does not spell out
 HOST_KEYS = ("HART_PI_SSH", "HART_WIN_SSH", "HART_PI_WEB_HOST", "HART_MQTT_BROKER")
 ENV_FILES = [os.path.join(HERE, "..", "..", "tools", "env", n) for n in ("defaults.env", "hart.env")]
 NAME_CHECK = os.path.join(HERE, "..", "..", "ops", "hart-ops", "card_pipeline", "private_name.py")
 AGENT_PUSH = "git push -u origin HEAD:agent/claude/<topic>"
 RULES = {
-    "main-checkout": Rule("The main checkout stays on main; agents commit and switch branches in their own worktree.",
-                          "make wt TOPIC=<topic>, then work in .claude/worktrees/<topic>/"),
-    "force-push": Rule("A force-push rewrites history others may have fetched.",
-                       "git push -u origin HEAD (add a new commit instead of replacing one)"),
+    "main-checkout": Rule(
+        "The main checkout stays on main; agents commit and switch branches in their own worktree.",
+        "make wt TOPIC=<topic>, then work in .claude/worktrees/<topic>/",
+    ),
+    "force-push": Rule(
+        "A force-push rewrites history others may have fetched.",
+        "git push -u origin HEAD (add a new commit instead of replacing one)",
+    ),
     "push-every-branch": Rule("A push of every branch also pushes main and stale branches.", "git push -u origin HEAD"),
     "push-to-main": Rule("A push to main skips the PR and its required check.", AGENT_PUSH),
-    "commit-on-main": Rule("A commit on main skips the PR and its required check.",
-                           "git switch -c agent/claude/<topic>, then commit there"),
-    "admin-merge": Rule("An admin merge skips the required check; that override is the owner's.",
-                        "gh pr checks N --watch, then gh pr merge N --merge"),
-    "private-name": Rule("The repo is public and the text holds the railroad's private name.",
-                         "the same command with the private name taken out of its text and body file"),
-    "docs-gate": Rule(f"{push_gate.DOCS_CHECKS} failed on the commit being pushed.",
-                      f"bash {push_gate.DOCS_CHECKS}, fix what it names, commit, then push again"),
-    "operating-flag": Rule("The operating flag is set: the layout is in use.",
-                           "tools/hosts/operating.sh status, and wait for the run to end or ask the owner"),
-    "stage-everything": Rule("Staging everything can take in another session's files, .env.local or credentials.",
-                             'git add <file> <file>, or make ready FILES="<files>" MSG="<message>"'),
-    "nested-shells": Rule("The line nests shells or substitutions deeper than the guard reads.",
-                          "the same commands one level deep, one per line"),
+    "commit-on-main": Rule(
+        "A commit on main skips the PR and its required check.", "git switch -c agent/claude/<topic>, then commit there"
+    ),
+    "admin-merge": Rule(
+        "An admin merge skips the required check; that override is the owner's.",
+        "gh pr checks N --watch, then gh pr merge N --merge",
+    ),
+    "private-name": Rule(
+        "The repo is public and the text holds the railroad's private name.",
+        "the same command with the private name taken out of its text and body file",
+    ),
+    "docs-gate": Rule(
+        f"{push_gate.DOCS_CHECKS} failed on the commit being pushed.",
+        f"bash {push_gate.DOCS_CHECKS}, fix what it names, commit, then push again",
+    ),
+    "operating-flag": Rule(
+        "The operating flag is set: the layout is in use.",
+        "tools/hosts/operating.sh status, and wait for the run to end or ask the owner",
+    ),
+    "stage-everything": Rule(
+        "Staging everything can take in another session's files, .env.local or credentials.",
+        'git add <file> <file>, or make ready FILES="<files>" MSG="<message>"',
+    ),
+    "nested-shells": Rule(
+        "The line nests shells or substitutions deeper than the guard reads.",
+        "the same commands one level deep, one per line",
+    ),
     "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
-    "kill-shared-name": Rule("A name pattern also stops the same script run by other sessions and worktrees.",
-                             "kill <PID> (pgrep -fl <your worktree path> lists yours)"),
+    "kill-shared-name": Rule(
+        "A name pattern also stops the same script run by other sessions and worktrees.",
+        "kill <PID> (pgrep -fl <your worktree path> lists yours)",
+    ),
 }
 STAGE_ALL = {"-A", "--all", ".", "./", ":/"}
 COMMIT_ALL = re.compile(r"-[avnsqe]*a[avnsqe]*m?")
 PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
-PKILL_VALUE_OPTS = {"-P", "-g", "-G", "-s", "-t", "-u", "-U", "-F", "-J", "-j", "-L", "--signal", "--parent",
-                    "--pgroup", "--group", "--session", "--terminal", "--euid", "--uid", "--pidfile"}
+PKILL_VALUE_OPTS = {
+    "-P",
+    "-g",
+    "-G",
+    "-s",
+    "-t",
+    "-u",
+    "-U",
+    "-F",
+    "-J",
+    "-j",
+    "-L",
+    "--signal",
+    "--parent",
+    "--pgroup",
+    "--group",
+    "--session",
+    "--terminal",
+    "--euid",
+    "--uid",
+    "--pidfile",
+}
 
 
 @dataclass(frozen=True)
 class OperatingFlag:
     """The operating flag file's fields (tools/hosts/operating.sh writes them as key=value lines)."""
+
     by: str = "?"
     since: str = ""
     reason: str = ""
@@ -120,6 +185,7 @@ class OperatingFlag:
 @dataclass(frozen=True)
 class LayoutEnv:
     """The layout hosts' names (host part only, lower case) and the HART_ values they came from."""
+
     hosts: frozenset[str]
     values: Mapping[str, str]
 
@@ -210,11 +276,11 @@ def speedmatch_call(head: str, args: list[str], assigned: Mapping[str, str]) -> 
             # -W and -X take the next word as their value unless it is joined (-Wignore)
             args = args[2:] if args[0] in ("-W", "-X") else args[1:]
         if args[:1] == ["-m"]:
-            args = args[1:]         # python3 -m speedmatch ...: the module stands for the script
+            args = args[1:]  # python3 -m speedmatch ...: the module stands for the script
         head, args = (os.path.basename(args[0]), args[1:]) if args and args[0] not in ("-c", "-") else (head, [])
         head = "speedmatch.py" if head == "speedmatch" else head
     if head == "make" and "speedmatch" in args:
-        make_args = [a[len("ARGS="):] for a in args if a.startswith("ARGS=")] or [assigned.get("ARGS", "")]
+        make_args = [a[len("ARGS=") :] for a in args if a.startswith("ARGS=")] or [assigned.get("ARGS", "")]
         try:
             return "speedmatch.py", shlex.split(make_args[-1])
         except ValueError:
@@ -232,8 +298,9 @@ def expand_vars(word: str, values: Mapping[str, str]) -> str:
     return re.sub(r"\$\{?(\w+)\}?", lambda m: values.get(m.group(1), m.group(0)), word)
 
 
-def ssh_problem(cmd: SimpleCommand, args: list[str], values: Mapping[str, str], env: LayoutEnv,
-                line: str) -> str | None:
+def ssh_problem(
+    cmd: SimpleCommand, args: list[str], values: Mapping[str, str], env: LayoutEnv, line: str
+) -> str | None:
     """An ssh command to a layout host that touches the layout software or opens a shell there, or None.
     A target the text does not show counts as a layout host; xargs may add remote words from its input,
     so then the whole line counts as the remote command."""
@@ -251,7 +318,7 @@ def ssh_problem(cmd: SimpleCommand, args: list[str], values: Mapping[str, str], 
     if not (unshown or host in env.hosts):
         return None
     where = target or "a host from xargs' input"
-    remote = " ".join(args[i + 1:]) if target else ""
+    remote = " ".join(args[i + 1 :]) if target else ""
     if not remote and not cmd.from_input:
         return f"an ssh shell on {where}, which runs whatever it reads"
     if REMOTE_TOUCH.search("\n".join((remote, cmd.stdin, line if cmd.from_input else ""))):
@@ -259,8 +326,9 @@ def ssh_problem(cmd: SimpleCommand, args: list[str], values: Mapping[str, str], 
     return None
 
 
-def host_control(cmd: SimpleCommand, flag: OperatingFlag, exported: Mapping[str, str], env: LayoutEnv,
-                 line: str = "") -> str | None:
+def host_control(
+    cmd: SimpleCommand, flag: OperatingFlag, exported: Mapping[str, str], env: LayoutEnv, line: str = ""
+) -> str | None:
     """What this command reaches on a layout host while the operating flag `flag` is set, or None: a host
     deploy, a Pi PanelPro or STS script, an ssh command to the Pi or Windows that touches the layout software,
     or (under the owner's flag) a new speed-matching job. `line` is the whole command line."""
@@ -272,15 +340,14 @@ def host_control(cmd: SimpleCommand, flag: OperatingFlag, exported: Mapping[str,
     found = deploy_problem(head, args, assigned)
     if found:
         return found
-    if head == "drop_job.sh" and flag.by == "owner" and args and \
-            args[0] not in ("--fetch", "--kill", "-h", "--help"):
+    if head == "drop_job.sh" and flag.by == "owner" and args and args[0] not in ("--fetch", "--kill", "-h", "--help"):
         return "a speed-matching job during the owner's session"
     head, args = speedmatch_call(head, args, assigned)
     if head == "speedmatch.py" and flag.by == "owner" and speedmatch_sends(args):
         return "a speed-matching job during the owner's session"
     if head == "ssh":
         return ssh_problem(cmd, args, {**env.values, **assigned}, env, line)
-    if re.search(r"[$`]", cmd.words[0]):         # a program the text does not show may be ssh
+    if re.search(r"[$`]", cmd.words[0]):  # a program the text does not show may be ssh
         rest = " ".join(args)
         if names_host(rest, env.hosts) and REMOTE_TOUCH.search(rest):
             return f"{cmd.words[0]}, a program the guard cannot see, aimed at a layout host"
@@ -298,7 +365,7 @@ def host_problem(command: str, flag: OperatingFlag, env: LayoutEnv) -> str | Non
         if names_host(command, env.hosts):
             return f"a command the guard cannot split ({err}) that names a layout host"
         commands = shell_parse.rough_commands(command)
-    exported: dict[str, str] = {}     # VAR=value and export VAR=value commands seen so far (make redeploy's HOSTS)
+    exported: dict[str, str] = {}  # VAR=value and export VAR=value commands seen so far (make redeploy's HOSTS)
     for cmd in commands:
         if not cmd.words:
             exported.update(cmd.assigned)
@@ -327,7 +394,7 @@ def file_values(words: Sequence[str]) -> Iterator[str]:
             if word == flag and i + 1 < len(words):
                 yield words[i + 1]
             elif flag.startswith("--") and word.startswith(flag + "="):
-                yield word[len(flag) + 1:]
+                yield word[len(flag) + 1 :]
             elif flag == "-F" and word.startswith("-F") and len(word) > 2 and not word.startswith("--"):
                 yield word[2:]
 
@@ -380,7 +447,7 @@ def git_call(part: str) -> tuple[str | None, str, list[str]] | None:
             i += 1
     if i >= len(words):
         return None
-    return where, words[i], words[i + 1:]
+    return where, words[i], words[i + 1 :]
 
 
 WORKTREE_TOOL = os.path.join("tools", "agent", "worktrees.py")
@@ -481,7 +548,9 @@ def staging_problem(cmd: SimpleCommand, top: str = "") -> Found | None:
     if head == "killall":
         return "kill-shared-name", ""
     if head == "pkill" and any(PKILL_FULL.fullmatch(a) or a == "--full" for a in args):
-        patterns = [a for k, a in enumerate(args) if not a.startswith("-") and (k == 0 or args[k - 1] not in PKILL_VALUE_OPTS)]
+        patterns = [
+            a for k, a in enumerate(args) if not a.startswith("-") and (k == 0 or args[k - 1] not in PKILL_VALUE_OPTS)
+        ]
         tops = {t + "/" for t in (top, os.path.realpath(top)) if t}
         if not patterns or not all(".claude/worktrees/" in p or p.startswith(tuple(tops)) for p in patterns):
             return "kill-shared-name", ""
@@ -575,11 +644,17 @@ def decide(data: dict) -> int:
         if what:
             return refuse(data, "main_guard", RULES, "operating-flag", command, operating_message(what, flag))
     if PUBLISH.search(command):
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
-            "permissionDecisionReason": "This publishes to track/cmd, which commands field turnouts.",
-        }}))
+        print(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": "ask",
+                        "permissionDecisionReason": "This publishes to track/cmd, which commands field turnouts.",
+                    }
+                }
+            )
+        )
     return 0
 
 

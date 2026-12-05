@@ -8,8 +8,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import ClassVar
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import level_masts, paths, sml_qa  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -20,7 +21,7 @@ TABLES = paths.TABLES_XML
 def load_module() -> ModuleType:
     spec = importlib.util.spec_from_file_location("run_native_sml_qa", SCRIPT)
     assert spec is not None and spec.loader is not None
-    mod = sys.modules["run_native_sml_qa"] = importlib.util.module_from_spec(spec)   # its dataclasses look it up
+    mod = sys.modules["run_native_sml_qa"] = importlib.util.module_from_spec(spec)  # its dataclasses look it up
     spec.loader.exec_module(mod)
     return mod
 
@@ -40,7 +41,7 @@ class NativeSmlQaTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.qa = load_module()
-        cls.qa.MAST_HEADS.update(cls.qa.load_mast_heads())     # as main() does
+        cls.qa.MAST_HEADS.update(cls.qa.load_mast_heads())  # as main() does
 
     def test_masts_and_heads_match_tables(self) -> None:
         masts = table_masts()
@@ -55,11 +56,12 @@ class NativeSmlQaTest(unittest.TestCase):
 
     def test_live_masts_are_staging_visible_masts(self) -> None:
         self.assertIn("Mast 67", self.qa.LIVE_MASTS)
-        self.assertNotIn("Mast 4LA", self.qa.LIVE_MASTS)     # hidden virtual mast
-        self.assertNotIn("Mast 108LA", self.qa.LIVE_MASTS)   # main level
+        self.assertNotIn("Mast 4LA", self.qa.LIVE_MASTS)  # hidden virtual mast
+        self.assertNotIn("Mast 108LA", self.qa.LIVE_MASTS)  # main level
 
     def test_unreadable_head_mast_fails_loudly(self) -> None:
         import tempfile
+
         xml = (
             "<layout-config><signalmasts>"
             "<signalmast><systemName>IF$shsm:basic:one-low(IH1)</systemName><userName>Mast A</userName></signalmast>"
@@ -85,39 +87,48 @@ class NativeSmlQaTest(unittest.TestCase):
         self.assertEqual(set(drives), driven)
         for d in drives.values():
             self.assertTrue(d.address.isdigit(), d)
-        self.assertEqual(drives["switch:35"].feedback, ("167", "168"))      # FB Switch 35 N and R
+        self.assertEqual(drives["switch:35"].feedback, ("167", "168"))  # FB Switch 35 N and R
 
     def test_writes_set_feedback_before_the_turnout(self) -> None:
-        drives = {"switch:1": sml_qa.Drive("switch:1", "Switch 1", "turnout", "408", ("470", "471")),
-                  "switch:7": sml_qa.Drive("switch:7", "Switch 7", "turnout", "1308", None),
-                  "det:os:1": sml_qa.Drive("det:os:1", "BS Switch 1", "occupancy", "401", None)}
+        drives = {
+            "switch:1": sml_qa.Drive("switch:1", "Switch 1", "turnout", "408", ("470", "471")),
+            "switch:7": sml_qa.Drive("switch:7", "Switch 7", "turnout", "1308", None),
+            "det:os:1": sml_qa.Drive("det:os:1", "BS Switch 1", "occupancy", "401", None),
+        }
         change = sml_qa.Change
-        self.assertEqual(self.qa.writes(change("switch:1", "THROWN", 2), drives),
-                         [("track/sensor/470", "INACTIVE"), ("track/sensor/471", "ACTIVE"),
-                          ("track/turnout/408", "THROWN")])
-        self.assertEqual(self.qa.writes(change("switch:1", "CLOSED", 2), drives),
-                         [("track/sensor/470", "ACTIVE"), ("track/sensor/471", "INACTIVE"),
-                          ("track/turnout/408", "CLOSED")])
+        self.assertEqual(
+            self.qa.writes(change("switch:1", "THROWN", 2), drives),
+            [("track/sensor/470", "INACTIVE"), ("track/sensor/471", "ACTIVE"), ("track/turnout/408", "THROWN")],
+        )
+        self.assertEqual(
+            self.qa.writes(change("switch:1", "CLOSED", 2), drives),
+            [("track/sensor/470", "ACTIVE"), ("track/sensor/471", "INACTIVE"), ("track/turnout/408", "CLOSED")],
+        )
         self.assertEqual(self.qa.writes(change("switch:7", "CLOSED", 2), drives), [("track/turnout/1308", "CLOSED")])
         self.assertEqual(self.qa.writes(change("det:os:1", "ACTIVE", 2), drives), [("track/sensor/401", "ACTIVE")])
-        self.assertEqual(self.qa.touched_topics(drives), ["track/turnout/408", "track/turnout/1308",
-                                                          "track/sensor/470", "track/sensor/471", "track/sensor/401"])
+        self.assertEqual(
+            self.qa.touched_topics(drives),
+            ["track/turnout/408", "track/turnout/1308", "track/sensor/470", "track/sensor/471", "track/sensor/401"],
+        )
 
     def test_list_prints_the_steps_and_publishes_nothing(self) -> None:
         import io
         from unittest import mock
+
         out = io.StringIO()
-        with mock.patch.object(self.qa, "pub", side_effect=AssertionError("published")), \
-                mock.patch.object(self.qa.subprocess, "run", side_effect=AssertionError("ran a client")), \
-                mock.patch.object(self.qa.subprocess, "check_call", side_effect=AssertionError("ran a client")), \
-                mock.patch("sys.stdout", out):
+        with (
+            mock.patch.object(self.qa, "pub", side_effect=AssertionError("published")),
+            mock.patch.object(self.qa.subprocess, "run", side_effect=AssertionError("ran a client")),
+            mock.patch.object(self.qa.subprocess, "check_call", side_effect=AssertionError("ran a client")),
+            mock.patch("sys.stdout", out),
+        ):
             self.assertEqual(self.qa.main(["--list"]), 0)
         steps, drives = self.qa.load_steps()
         lines = out.getvalue().splitlines()
         self.assertEqual(lines, self.qa.step_list(steps, drives))
         self.assertEqual([ln[3:] for ln in lines if ln.startswith("## ")], [st.tag for st in steps])
         self.assertEqual(lines[0], f"touched {len(self.qa.touched_topics(drives))}")
-        self.assertIn("  before track/turnout/110 THROWN", lines)       # qa01: Switch 39 thrown
+        self.assertIn("  before track/turnout/110 THROWN", lines)  # qa01: Switch 39 thrown
         self.assertNotIn("cmd", out.getvalue())
 
     def test_a_bad_steps_file_ends_main_with_one_line(self) -> None:
@@ -125,12 +136,15 @@ class NativeSmlQaTest(unittest.TestCase):
         import io
         import tempfile
         from unittest import mock
+
         err = io.StringIO()
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "steps.csv"
             path.write_text("tag,n,part\n", encoding="utf-8")
-            with mock.patch.object(self.qa, "load_steps", functools.partial(self.qa.load_steps, path)), \
-                    mock.patch("sys.stderr", err):
+            with (
+                mock.patch.object(self.qa, "load_steps", functools.partial(self.qa.load_steps, path)),
+                mock.patch("sys.stderr", err),
+            ):
                 self.assertEqual(self.qa.main(["--list"]), 2)
         self.assertRegex(err.getvalue(), r"^run_native_sml_qa: steps.csv: no column device")
         self.assertEqual(len(err.getvalue().splitlines()), 1)
@@ -144,23 +158,36 @@ class NativeSmlQaTest(unittest.TestCase):
 
     def test_run_drives_and_checks_each_step_with_no_broker(self) -> None:
         from unittest import mock
+
         published, seen = [], []
         snap = {"Mast A": {"aspect": "Stop", "held": None}}
-        drives = {"switch:35": sml_qa.Drive("switch:35", "Switch 35", "turnout", "108", None),
-                  "det:os:1": sml_qa.Drive("det:os:1", "BS Switch 1", "occupancy", "401", None)}
-        steps = (sml_qa.Step("t1", "d", (("Mast A", "stop"),), before=(sml_qa.Change("switch:35", "THROWN", 2),),
-                             after=(sml_qa.Change("det:os:1", "INACTIVE", 3),)),
-                 sml_qa.Step("t2", "d", (("Mast A", "nonstop"),), (), ()))
+        drives = {
+            "switch:35": sml_qa.Drive("switch:35", "Switch 35", "turnout", "108", None),
+            "det:os:1": sml_qa.Drive("det:os:1", "BS Switch 1", "occupancy", "401", None),
+        }
+        steps = (
+            sml_qa.Step(
+                "t1",
+                "d",
+                (("Mast A", "stop"),),
+                before=(sml_qa.Change("switch:35", "THROWN", 2),),
+                after=(sml_qa.Change("det:os:1", "INACTIVE", 3),),
+            ),
+            sml_qa.Step("t2", "d", (("Mast A", "nonstop"),), (), ()),
+        )
         run = self.qa.Run()
 
         def snapshot() -> dict:
             seen.append(1)
             return snap
 
-        with mock.patch.object(self.qa, "pub", lambda t, p: published.append((t, p))), \
-                mock.patch.object(self.qa, "jmri_snapshot", snapshot), \
-                mock.patch.object(self.qa, "mqtt_heads", lambda: {}), mock.patch.object(self.qa, "SETTLE", 0), \
-                mock.patch("sys.stdout"):
+        with (
+            mock.patch.object(self.qa, "pub", lambda t, p: published.append((t, p))),
+            mock.patch.object(self.qa, "jmri_snapshot", snapshot),
+            mock.patch.object(self.qa, "mqtt_heads", lambda: {}),
+            mock.patch.object(self.qa, "SETTLE", 0),
+            mock.patch("sys.stdout"),
+        ):
             self.qa.run_scenario(run, steps, drives)
         self.assertEqual(published, [("track/turnout/108", "THROWN"), ("track/sensor/401", "INACTIVE")])
         self.assertEqual(len(seen), 2)
@@ -169,6 +196,7 @@ class NativeSmlQaTest(unittest.TestCase):
 
     def test_missing_client_is_a_qa_error(self) -> None:
         from unittest import mock
+
         with mock.patch.object(self.qa, "CLIENT_DIRS", ("/nonexistent",)):
             with self.assertRaisesRegex(self.qa.QAError, "mosquitto_pub is not in PATH"):
                 self.qa.client("mosquitto_pub")
@@ -176,11 +204,14 @@ class NativeSmlQaTest(unittest.TestCase):
     def test_bad_tables_end_main_with_one_line_and_nothing_driven(self) -> None:
         import io
         from unittest import mock
+
         err = io.StringIO()
-        with mock.patch.object(self.qa, "client", lambda name: f"/bin/{name}"), \
-                mock.patch.object(self.qa, "load_mast_heads", side_effect=self.qa.QAError("tables.xml head masts x")), \
-                mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")), \
-                mock.patch("sys.stderr", err):
+        with (
+            mock.patch.object(self.qa, "client", lambda name: f"/bin/{name}"),
+            mock.patch.object(self.qa, "load_mast_heads", side_effect=self.qa.QAError("tables.xml head masts x")),
+            mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")),
+            mock.patch("sys.stderr", err),
+        ):
             self.assertEqual(self.qa.main([]), 2)
         self.assertEqual(err.getvalue(), "run_native_sml_qa: tables.xml head masts x\n")
 
@@ -188,17 +219,25 @@ class NativeSmlQaTest(unittest.TestCase):
         import http.client
         import io
         from unittest import mock
-        with mock.patch.object(self.qa.urllib.request, "urlopen", side_effect=http.client.BadStatusLine("x")), \
-                mock.patch.object(self.qa, "mqtt_heads", lambda: {}), mock.patch("sys.stderr", io.StringIO()):
+
+        with (
+            mock.patch.object(self.qa.urllib.request, "urlopen", side_effect=http.client.BadStatusLine("x")),
+            mock.patch.object(self.qa, "mqtt_heads", lambda: {}),
+            mock.patch("sys.stderr", io.StringIO()),
+        ):
             self.assertEqual(set(self.qa.jmri_snapshot()), set(self.qa.MAST_HEADS))
 
     def test_snapshot_names_each_server_that_did_not_answer(self) -> None:
         import io
         import urllib.error
         from unittest import mock
+
         err = io.StringIO()
-        with mock.patch.object(self.qa.urllib.request, "urlopen", side_effect=urllib.error.URLError("refused")), \
-                mock.patch.object(self.qa, "mqtt_heads", lambda: {}), mock.patch("sys.stderr", err):
+        with (
+            mock.patch.object(self.qa.urllib.request, "urlopen", side_effect=urllib.error.URLError("refused")),
+            mock.patch.object(self.qa, "mqtt_heads", lambda: {}),
+            mock.patch("sys.stderr", err),
+        ):
             snap = self.qa.jmri_snapshot()
         self.assertIn("refused", err.getvalue())
         self.assertIn("no JMRI JSON", err.getvalue())
@@ -236,13 +275,16 @@ class SubscribeExitTest(unittest.TestCase):
     def setUp(self) -> None:
         import tempfile
         from unittest import mock
+
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.bin = Path(tmp.name)
         self.fake("mosquitto_pub", 99, "the fake publisher ran")
-        for patch in (mock.patch.object(self.qa, "CLIENT_DIRS", (str(self.bin),)),
-                      mock.patch.object(self.qa, "OUT", self.bin / "out"),
-                      mock.patch.object(self.qa, "SETTLE", 0)):
+        for patch in (
+            mock.patch.object(self.qa, "CLIENT_DIRS", (str(self.bin),)),
+            mock.patch.object(self.qa, "OUT", self.bin / "out"),
+            mock.patch.object(self.qa, "SETTLE", 0),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -259,6 +301,7 @@ class SubscribeExitTest(unittest.TestCase):
     def test_a_retained_value_is_read_on_exit_zero(self) -> None:
         import subprocess
         from unittest import mock
+
         self.fake("mosquitto_sub", 0)
         done = subprocess.CompletedProcess([], 0, stdout="a/b ACTIVE\n", stderr="")
         with mock.patch.object(self.qa.subprocess, "run", return_value=done) as run:
@@ -281,25 +324,36 @@ class SubscribeExitTest(unittest.TestCase):
     def test_a_failed_baseline_ends_main_with_nothing_driven(self) -> None:
         import io
         from unittest import mock
+
         self.fake("mosquitto_sub", 14, "Error: Connection refused")
         err = io.StringIO()
-        with mock.patch.object(self.qa, "pub", side_effect=AssertionError("published")), \
-                mock.patch.object(self.qa, "run_scenario", side_effect=AssertionError("ran")), \
-                mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", err):
+        with (
+            mock.patch.object(self.qa, "pub", side_effect=AssertionError("published")),
+            mock.patch.object(self.qa, "run_scenario", side_effect=AssertionError("ran")),
+            mock.patch("sys.stdout", io.StringIO()),
+            mock.patch("sys.stderr", err),
+        ):
             self.assertEqual(self.qa.main([]), 2)
-        self.assertRegex(err.getvalue(), r"^run_native_sml_qa: baseline not captured, nothing driven: mosquitto_sub "
-                                         r".* exited 14: Error: Connection refused\n$")
+        self.assertRegex(
+            err.getvalue(),
+            r"^run_native_sml_qa: baseline not captured, nothing driven: mosquitto_sub "
+            r".* exited 14: Error: Connection refused\n$",
+        )
         self.assertFalse((self.bin / "out/native_sml_qa_baseline.json").exists())
 
     def test_a_failed_read_mid_run_restores_the_baseline_keeps_the_notes_and_ends_main(self) -> None:
         import io
         from unittest import mock
+
         self.fake("mosquitto_sub", 14, "Error: Connection refused")
         published: list[tuple[str, str]] = []
-        with mock.patch.object(self.qa, "capture_baseline", return_value={"a/b": "ACTIVE"}), \
-                mock.patch.object(self.qa, "pub", lambda t, p: published.append((t, p))), \
-                mock.patch.object(self.qa, "jmri_snapshot", dict), \
-                mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()) as err:
+        with (
+            mock.patch.object(self.qa, "capture_baseline", return_value={"a/b": "ACTIVE"}),
+            mock.patch.object(self.qa, "pub", lambda t, p: published.append((t, p))),
+            mock.patch.object(self.qa, "jmri_snapshot", dict),
+            mock.patch("sys.stdout", io.StringIO()),
+            mock.patch("sys.stderr", io.StringIO()) as err,
+        ):
             self.assertEqual(self.qa.main([]), 2)
         self.assertEqual(published[-1], ("a/b", "ACTIVE"))
         self.assertIn("exited 14: Error: Connection refused", err.getvalue())

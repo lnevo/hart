@@ -1,6 +1,7 @@
 """build_tables.py: tables.xml generated from the template, devices.csv, the Layout Editor build and the discovered
 Signal Mast Logic (ADR-029). The command runs the real build over the repo's committed files under repo_read_only (a
 write into the repo fails the test); the files it writes are pointed at a temporary folder."""
+
 from __future__ import annotations
 
 import contextlib
@@ -14,11 +15,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests", "tools/schematic")     # repo_read_only.py
+hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
 
 import build_tables as bt  # noqa: E402
 import publish_draft as pd  # noqa: E402
@@ -57,7 +59,7 @@ class Generated(unittest.TestCase):
     def test_the_committed_tables_are_what_it_writes(self) -> None:
         data, counts = generated()
         self.assertEqual(paths.REPO_TABLES_XML.read_bytes(), data)
-        self.assertEqual(1, counts["digicon masts"])                # Mast 6LB, on the wired head IH432
+        self.assertEqual(1, counts["digicon masts"])  # Mast 6LB, on the wired head IH432
         code, out, _err = run("--check")
         self.assertEqual(0, code)
         self.assertIn("current", out)
@@ -72,10 +74,11 @@ class Generated(unittest.TestCase):
 
     def test_the_output_holds_its_sources_once(self) -> None:
         root = tables.loads(generated()[0]).root
-        bt.check(root)                                   # the invariants hold on the committed output
+        bt.check(root)  # the invariants hold on the committed output
         # the full panel and its three band panels (band_panels.py, 2026-11-22)
-        self.assertEqual(["HART Railroad", *tables.BAND_PANEL_NAMES.values()],
-                         [p.get("name") for p in root.findall("LayoutEditor")])
+        self.assertEqual(
+            ["HART Railroad", *tables.BAND_PANEL_NAMES.values()], [p.get("name") for p in root.findall("LayoutEditor")]
+        )
         self.assertEqual("LayoutEditor", list(tables.elements(root))[-1].tag)
         dup = tables.loads(generated()[0]).root
         dup.find("memories").append(tables.section(dup, "memories", "memory")[0].__copy__())
@@ -96,15 +99,19 @@ class Generated(unittest.TestCase):
         store = self.tmp / "store.xml"
         doc = tables.load(paths.REPO_TABLES_XML)
         masts = tables_sml.digicon_masts(doc.root)
-        self.assertTrue(tables_sml.disable_digicon(doc.root, masts)[1])        # the committed tables hold them disabled
+        self.assertTrue(tables_sml.disable_digicon(doc.root, masts)[1])  # the committed tables hold them disabled
         for logic in tables.mast_logics(doc.root):
             if logic.get("source") in masts:
                 for dest in logic.findall("destinationMast"):
                     dest.find("enabled").text = "yes"
         store.write_bytes(doc.tobytes())
         out, disc = self.tmp / "tables.xml", self.tmp / "discovered_sml.xml"
-        with mock.patch.object(bt, "OUT", out), mock.patch.object(tables_sml, "DISCOVERED", disc), \
-                mock.patch.object(bt.ble, "build", wraps=bt.ble.build), pd.cache_on():
+        with (
+            mock.patch.object(bt, "OUT", out),
+            mock.patch.object(tables_sml, "DISCOVERED", disc),
+            mock.patch.object(bt.ble, "build", wraps=bt.ble.build),
+            pd.cache_on(),
+        ):
             code, stdout, err = run("--discovered-from", str(store))
         self.assertEqual(0, code, err)
         self.assertEqual(paths.REPO_TABLES_XML.read_bytes(), out.read_bytes())
@@ -150,14 +157,16 @@ class Generated(unittest.TestCase):
         self.assertEqual([], tables.mast_logics(root))
         self.assertFalse([m for m in tables.masts(root) if m.find("properties") is not None])
         with mock.patch.object(bt, "OUT", out):
-            self.assertEqual(1, run("--check")[0])          # the base is stale until discovery has run
+            self.assertEqual(1, run("--check")[0])  # the base is stale until discovery has run
 
     def test_a_mast_with_no_discovered_logic_stops_the_build(self) -> None:
         """Every head mast is a logic's source and every virtual mast a logic's destination (missing_logic): a mast
         added since discovery fails the build, naming the mast and the wrapper to run."""
+
         def drop_source(text: str) -> str:
             start = text.index('<signalmastlogic source="Mast 4RA">')
-            return text[:start] + text[text.index("</signalmastlogic>", start) + len("</signalmastlogic>\n  "):]
+            return text[:start] + text[text.index("</signalmastlogic>", start) + len("</signalmastlogic>\n  ") :]
+
         disc = self.discovered_copy(drop_source)
         with mock.patch.object(tables_sml, "DISCOVERED", disc):
             code, _stdout, err = run("--check")
@@ -175,8 +184,11 @@ class Generated(unittest.TestCase):
         doc.root.remove(doc.root.find("memories"))
         bad = self.tmp / "template.xml"
         bad.write_bytes(doc.tobytes())
-        with mock.patch.object(tb, "TEMPLATE", bad), mock.patch.object(tb.read_template, "__defaults__", (bad,)), \
-                mock.patch.object(tb.base, "__defaults__", (None, bad, None)):
+        with (
+            mock.patch.object(tb, "TEMPLATE", bad),
+            mock.patch.object(tb.read_template, "__defaults__", (bad,)),
+            mock.patch.object(tb.base, "__defaults__", (None, bad, None)),
+        ):
             code, _out, err = run("--check")
         self.assertEqual(2, code)
         self.assertIn("no <memories", err)
@@ -184,14 +196,14 @@ class Generated(unittest.TestCase):
 
 class Skipped(unittest.TestCase):
     def test_check_skips_without_the_plugin_unless_required(self) -> None:
-        env = {k: v for k, v in os.environ.items() if k != "SCHEMATIC_REQUIRED"}   # CI sets it for every job
+        env = {k: v for k, v in os.environ.items() if k != "SCHEMATIC_REQUIRED"}  # CI sets it for every job
         with mock.patch.object(bt.ble, "plugin", side_effect=bt.ble.BuildError("no plugin")):
             with mock.patch.dict(os.environ, env, clear=True):
                 code, out, _err = run("--check")
             self.assertEqual((0, True), (code, "SKIPPED" in out))
             with mock.patch.dict(os.environ, {"SCHEMATIC_REQUIRED": "1"}):
                 self.assertEqual(bt.EXIT_NO_PLUGIN, run("--check")[0])
-            self.assertEqual(bt.EXIT_NO_PLUGIN, run()[0])         # a write needs the plugin
+            self.assertEqual(bt.EXIT_NO_PLUGIN, run()[0])  # a write needs the plugin
 
 
 class ReviewFlagRetired(unittest.TestCase):
@@ -210,7 +222,9 @@ class ReviewFlagRetired(unittest.TestCase):
         text = (paths.LAYOUT_SCRIPTS / "run_sml_discover.sh").read_text()
         self.assertNotIn("--review", text)
         self.assertEqual([line for line in text.splitlines() if "REVIEW" in line and "build_tables.py" in line], [])
-        notes = [line for line in text.splitlines() if "build_tables.py" in line and ("Restore" in line or "Fix" in line)]
+        notes = [
+            line for line in text.splitlines() if "build_tables.py" in line and ("Restore" in line or "Fix" in line)
+        ]
         self.assertEqual(len(notes), 2)
 
 
@@ -246,27 +260,32 @@ class DiscoveryDigest(unittest.TestCase):
             le.set("defaulttrackcolor", "red")
             arc = root.find(".//tracksegment[@arc]")
             arc.set("angle", "12")
+
         self.assertEqual(self.digest(), self.digest(move))
 
     def test_a_connection_change_changes_it(self) -> None:
         def swap(root):
             segs = root.findall(".//tracksegment")
             segs[0].set("connect1name", segs[1].get("connect1name"))
+
         self.assertNotEqual(self.digest(), self.digest(swap))
 
     def test_a_block_change_changes_it(self) -> None:
         def block(root):
             root.find(".//tracksegment").set("blockname", "NO-SUCH-BLOCK")
+
         self.assertNotEqual(self.digest(), self.digest(block))
 
     def test_a_mast_slot_change_changes_it(self) -> None:
         def slot(root):
             pp = root.find(".//positionablepoint[@eastboundsignalmast]")
             pp.set("eastboundsignalmast", "Other mast")
+
         self.assertNotEqual(self.digest(), self.digest(slot))
 
     def test_a_turnout_type_change_changes_it(self) -> None:
         def kind(root):
             lt = root.find(".//layoutturnout")
             lt.set("type", "99")
+
         self.assertNotEqual(self.digest(), self.digest(kind))

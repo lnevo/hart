@@ -1,12 +1,14 @@
 """Shared paths for car card + waybill print pipeline."""
+
 from __future__ import annotations
 
 import os
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
@@ -64,6 +66,8 @@ def require_sticker_sheet() -> Path:
             f"and save it there under that name."
         )
     return STICKER_SHEET
+
+
 EQUIPMENT_TEMPLATE = OUTPUT_DIR / "HART_Equipment_Card_Template.docx"
 ALL_CAR_CARDS = OUTPUT_DIR / "HART_All_Car_Cards.docx"
 

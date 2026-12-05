@@ -1,6 +1,7 @@
 """hide_band_panels.py: it hides the band panels once JMRI has opened them, keeps them hidden for a few passes, and
 gives up saying which never opened. The script runs as it loads, so each test gives it fake JMRI and AWT modules and
 runs the delayed passes itself."""
+
 import ast
 import contextlib
 import io
@@ -9,8 +10,9 @@ import types
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
@@ -51,10 +53,15 @@ class Jvm:
             m = types.ModuleType(name)
             m.__dict__.update(attrs)
             return m
+
         awt = mod("java.awt", Frame=Frame, Window=types.SimpleNamespace(getWindows=lambda: list(self.plain)))
-        util = mod("jmri.util", JmriJFrame=types.SimpleNamespace(getFrame=self.frames.get),
-                   ThreadingUtil=types.SimpleNamespace(runOnGUI=lambda f: f(),
-                                                       runOnGUIDelayed=lambda f, ms: self.delayed.append((f, ms))))
+        util = mod(
+            "jmri.util",
+            JmriJFrame=types.SimpleNamespace(getFrame=self.frames.get),
+            ThreadingUtil=types.SimpleNamespace(
+                runOnGUI=lambda f: f(), runOnGUIDelayed=lambda f, ms: self.delayed.append((f, ms))
+            ),
+        )
         fakes = {"java": mod("java", awt=awt), "java.awt": awt, "jmri": mod("jmri", util=util), "jmri.util": util}
         saved = {k: sys.modules.get(k) for k in fakes}
         sys.modules.update(fakes)
@@ -65,10 +72,13 @@ class Jvm:
                     sys.modules.pop(k, None)
                 else:
                     sys.modules[k] = v
+
         case.addCleanup(restore)
         with contextlib.redirect_stdout(self.out):
-            exec(compile(SCRIPT.read_text(encoding="ascii"), str(SCRIPT), "exec"),
-                 {"__name__": "under_test"} if scope is None else scope)
+            exec(
+                compile(SCRIPT.read_text(encoding="ascii"), str(SCRIPT), "exec"),
+                {"__name__": "under_test"} if scope is None else scope,
+            )
 
     def tick(self, n=1000, between=None):
         ran = 0
@@ -121,6 +131,7 @@ class HideBandPanels(unittest.TestCase):
             if ran == 3:
                 for t in names:
                     jvm.open(t)
+
         jvm.tick(between=opening)
         self.assertTrue(all(not jvm.frames[t].visible for t in names))
         self.assertEqual(jvm.delayed, [])
@@ -133,6 +144,7 @@ class HideBandPanels(unittest.TestCase):
         def reshow(ran):
             if ran == 2:
                 frames[1].visible = True
+
         jvm.tick(between=reshow)
         self.assertFalse(frames[1].visible)
         self.assertEqual(frames[1].hides, 2)
@@ -154,8 +166,9 @@ class HideBandPanels(unittest.TestCase):
         jvm.load(self)
         jvm.tick()
         self.assertEqual(jvm.delayed, [])
-        self.assertEqual(jvm.printed(), ["HART: band panels not all open after 120 passes; never found: "
-                                         "Main Level, Upper Level"])
+        self.assertEqual(
+            jvm.printed(), ["HART: band panels not all open after 120 passes; never found: Main Level, Upper Level"]
+        )
 
     def test_the_script_stays_ascii(self):
         SCRIPT.read_bytes().decode("ascii")

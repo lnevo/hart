@@ -28,8 +28,9 @@ import urllib.error
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/hartlib/src", "tools/mqtt")
@@ -79,9 +80,7 @@ def diagnose(by_name: Mapping[str, Mapping[str, object]], retain: Callable[[int]
         rows.append((sw if sw is not None else 9999, sw, name, mqtt, jmri, fb, mode_s, mismatch))
 
     rows.sort()
-    print(
-        f"{'sw':>4} {'sys':8} {'mqtt':8} {'jmri':12} {'fb→':8} {'fbMode':12}  note"
-    )
+    print(f"{'sw':>4} {'sys':8} {'mqtt':8} {'jmri':12} {'fb→':8} {'fbMode':12}  note")
     print("-" * 90)
     for _k, sw, name, mqtt, jmri, fb, mode_s, mismatch in rows:
         sw_s = f"{sw}" if sw is not None else "?"

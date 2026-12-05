@@ -1,4 +1,5 @@
 """Deploy guards: a build without the photo mirrors, or with no last-deploy record, must stop."""
+
 import io
 import json
 import sys
@@ -8,8 +9,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
@@ -64,7 +66,9 @@ class PreviousManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp) / "dist"
             dist.mkdir()
-            (dist / "search-index.json").write_text('{"version": 1, "generated": "2026-01-01T00:00:00Z", "records": []}')
+            (dist / "search-index.json").write_text(
+                '{"version": 1, "generated": "2026-01-01T00:00:00Z", "records": []}'
+            )
             argv = ["check_portal_build.py", "--dist", str(dist), "--previous", str(Path(tmp) / "absent.json"), *extra]
             with mock.patch.object(sys, "argv", argv), mock.patch.object(check.share_cards, "report", return_value=0):
                 with redirect_stdout(io.TextIOWrapper(io.BytesIO())), redirect_stderr(io.StringIO()):
@@ -108,10 +112,13 @@ class SkippedLinksTest(unittest.TestCase):
                 encoding="utf-8",
             )
             bad = check.skipped_links(root, {Path("helix/build-status.html")}, {Path("scripts")})
-        self.assertEqual(bad, [
-            "ai/construction.html: ../helix/build-status.html (skipped by the build)",
-            "ai/construction.html: /scripts/x.py (skipped by the build)",
-        ])
+        self.assertEqual(
+            bad,
+            [
+                "ai/construction.html: ../helix/build-status.html (skipped by the build)",
+                "ai/construction.html: /scripts/x.py (skipped by the build)",
+            ],
+        )
 
     def test_build_skip_lists_are_read(self):
         self.assertIn(Path("helix/build-status.html"), build.SKIP_FILES)

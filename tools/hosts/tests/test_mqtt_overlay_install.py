@@ -2,6 +2,7 @@
 
 Each test works in a temp folder with a fake jmri.jar holding only jmri/Version.properties; no JMRI is touched.
 """
+
 from __future__ import annotations
 
 import io
@@ -13,8 +14,9 @@ import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
@@ -28,8 +30,10 @@ JAR = ROOT / "tools/jmri/mqtt_overlay" / io_.JAR_NAME
 def fake_jmri(home: Path, minor: str = "16", rev: str = "909e15189e") -> Path:
     home.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(home / "jmri.jar", "w") as z:
-        z.writestr("jmri/Version.properties",
-                   f"release.major=5\nrelease.minor={minor}\nrelease.build=0\nrelease.revision_id={rev}\n")
+        z.writestr(
+            "jmri/Version.properties",
+            f"release.major=5\nrelease.minor={minor}\nrelease.build=0\nrelease.revision_id={rev}\n",
+        )
     return home
 
 
@@ -43,7 +47,9 @@ class EditConf(unittest.TestCase):
         self.assertEqual(out, '# c\ndefault_options="--cp:p=/u/.jmri/hart-mqtt-race-fix.jar -Dpi4j.linking=dynamic"\n')
 
     def test_idempotent_and_moves_old_path(self):
-        once = io_.edit_conf('default_options="--cp:p=/old/hart-mqtt-race-fix.jar -J-Xmx2g"\n', "/new/hart-mqtt-race-fix.jar")
+        once = io_.edit_conf(
+            'default_options="--cp:p=/old/hart-mqtt-race-fix.jar -J-Xmx2g"\n', "/new/hart-mqtt-race-fix.jar"
+        )
         self.assertEqual(once, 'default_options="--cp:p=/new/hart-mqtt-race-fix.jar -J-Xmx2g"\n')
         self.assertEqual(io_.edit_conf(once, "/new/hart-mqtt-race-fix.jar"), once)
 
@@ -60,8 +66,12 @@ class EditConf(unittest.TestCase):
         self.assertEqual(out.splitlines()[1], 'default_options="--cp:p=/y/hart-mqtt-race-fix.jar --cp:p=/x/other.jar"')
 
     def test_other_forms_refuse_rather_than_shadow(self):
-        for src in ("default_options='-J-Xmx2g'\n", 'export default_options="-J-Xmx2g"\n',
-                    'default_options="-J-Xmx2g" # heap\n', "default_options=-J-Xmx2g\n"):
+        for src in (
+            "default_options='-J-Xmx2g'\n",
+            'export default_options="-J-Xmx2g"\n',
+            'default_options="-J-Xmx2g" # heap\n',
+            "default_options=-J-Xmx2g\n",
+        ):
             with self.subTest(src=src), self.assertRaises(io_.UnknownConf):
                 io_.edit_conf(src, "/u/hart-mqtt-race-fix.jar")
 
@@ -96,8 +106,9 @@ class Install(unittest.TestCase):
         self.assertEqual(rc, 0)
         dest = self.settings / io_.JAR_NAME
         self.assertEqual(dest.read_bytes(), JAR.read_bytes())
-        self.assertEqual((self.settings / "jmri.conf").read_text(),
-                         f'default_options="--cp:p={dest} -Dpi4j.linking=dynamic"\n')
+        self.assertEqual(
+            (self.settings / "jmri.conf").read_text(), f'default_options="--cp:p={dest} -Dpi4j.linking=dynamic"\n'
+        )
         rc, out = self.run_main("--jar", str(JAR), "--settings-dir", str(self.settings), "--jmri-home", str(home))
         self.assertIn("already loads it", out)
 
@@ -112,8 +123,9 @@ class Install(unittest.TestCase):
         self.assertNotIn(io_.JAR_NAME, (self.settings / "jmri.conf").read_text())
 
     def test_missing_jmri_jar_warns_and_runs_stock(self):
-        rc, out = self.run_main("--jar", str(JAR), "--settings-dir", str(self.settings),
-                                "--jmri-home", str(self.tmp / "nowhere"))
+        rc, out = self.run_main(
+            "--jar", str(JAR), "--settings-dir", str(self.settings), "--jmri-home", str(self.tmp / "nowhere")
+        )
         self.assertEqual(rc, 0)
         self.assertIn("WARNING", out)
 

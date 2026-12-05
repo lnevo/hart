@@ -21,9 +21,7 @@ import argparse
 import re
 from pathlib import Path
 
-_BTN_RE = re.compile(
-    r'(PRIMARY|ALTERNATE)="[^"]*?[/\\](?:cats[/\\])?resources[/\\]buttons[/\\]([^"]+)"'
-)
+_BTN_RE = re.compile(r'(PRIMARY|ALTERNATE)="[^"]*?[/\\](?:cats[/\\])?resources[/\\]buttons[/\\]([^"]+)"')
 
 
 def buttons_dir(user_files: str) -> str:

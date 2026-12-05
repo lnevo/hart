@@ -53,6 +53,7 @@ The checks live in layout_facts_tables (Layout Editor), layout_facts_desks (CATS
 and layout_facts_levels (data and levels), on the sources and report of layout_facts_base. A missing file, element
 or source row is a LayoutFactsError, which main prints and exits 1 on.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -61,21 +62,47 @@ import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import devices, level_masts, parked, paths  # noqa: E402,F401  devices, level_masts: read by the tests
 
-hartlib.root.use("tools/audit")     # the layout_facts_* parts beside this
+hartlib.root.use("tools/audit")  # the layout_facts_* parts beside this
 hartlib.root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)
 
 # the parts' names the tests and cats/scripts/tests/test_mast_cells.py read through this module
-from layout_facts_base import (DESKS, DEVICE_MAP, GUI, HART, MASTS, ROOT, TABLES, Report,  # noqa: E402,F401
-                               facts, trace)
-from layout_facts_desks import (check_desk, check_level_desk, desk_block_of, desk_mast_blocks,  # noqa: E402,F401
-                                desk_plants, device_map_blocks, device_map_rows, field_sensors, level_turnouts,
-                                same_place)
-from layout_facts_levels import check_data, check_levels, check_mast_cells, protected_blocks, staging_mast_rows  # noqa: E402,F401,E501
+from layout_facts_base import (  # noqa: E402,F401
+    DESKS,
+    DEVICE_MAP,
+    GUI,
+    HART,
+    MASTS,
+    ROOT,
+    TABLES,
+    Report,
+    facts,
+    trace,
+)
+from layout_facts_desks import (  # noqa: E402,F401
+    check_desk,
+    check_level_desk,
+    desk_block_of,
+    desk_mast_blocks,
+    desk_plants,
+    device_map_blocks,
+    device_map_rows,
+    field_sensors,
+    level_turnouts,
+    same_place,
+)
+from layout_facts_levels import (  # noqa: E402,F401,E501
+    check_data,
+    check_levels,
+    check_mast_cells,
+    protected_blocks,
+    staging_mast_rows,
+)
 from layout_facts_tables import Tables, check_tables, desk_leg, part_map  # noqa: E402,F401
 from layout_facts_uss import check_ctc_buttons, check_uss_panel, occupancy_sensors, uss_panel  # noqa: E402
 from layout_facts_xml import LayoutFactsError, parse  # noqa: E402,F401
@@ -93,8 +120,13 @@ def need_inputs(data: Path, files: Sequence[tuple[str, Path]]) -> None:
             raise LayoutFactsError(f"--{option} {path}: no such file")
 
 
-def run(data: Path = facts.DATA, tables: Path = TABLES, desks: Sequence[Path] = DESKS, gui: Path = GUI,
-        device_map: Path = DEVICE_MAP) -> Report:
+def run(
+    data: Path = facts.DATA,
+    tables: Path = TABLES,
+    desks: Sequence[Path] = DESKS,
+    gui: Path = GUI,
+    device_map: Path = DEVICE_MAP,
+) -> Report:
     """Every check on these sources. `device_map`: the master that goes with `tables` (its parts, part_map).
     LayoutFactsError when an input is missing or lacks what a check reads."""
     need_inputs(data, [("tables", tables), ("gui", gui), ("devices", device_map), *(("desk", d) for d in desks)])
@@ -123,7 +155,7 @@ def run(data: Path = facts.DATA, tables: Path = TABLES, desks: Sequence[Path] = 
         uss, uss_text = t, Path(tables).read_text(encoding="utf-8")
     else:
         uss = Tables(tables, root=uss_root, parts=parts)
-        pe = next(iter(uss_root.iter("paneleditor")), None)       # only the USS panel is read from the text
+        pe = next(iter(uss_root.iter("paneleditor")), None)  # only the USS panel is read from the text
         uss_text = ET.tostring(pe, encoding="unicode") if pe is not None else ""
     check_ctc_buttons(switches, uss, occupancy_sensors(device_map), r)
     cells = facts.load_uss_cells(data)  # the board's grid, frozen from the hand-wired desk (uss_board_cells.csv)
@@ -137,11 +169,16 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data", type=Path, default=facts.DATA)
     ap.add_argument("--tables", type=Path, default=TABLES)
-    ap.add_argument("--desk", type=Path, action="append",
-                    help="CATS desk (repeat); default the last hand-wired CTC and ABS (git)")
+    ap.add_argument(
+        "--desk", type=Path, action="append", help="CATS desk (repeat); default the last hand-wired CTC and ABS (git)"
+    )
     ap.add_argument("--gui", type=Path, default=GUI)
-    ap.add_argument("--devices", type=Path, default=DEVICE_MAP,
-                    help="the master that goes with --tables (its parts: a part is read as the block it is in)")
+    ap.add_argument(
+        "--devices",
+        type=Path,
+        default=DEVICE_MAP,
+        help="the master that goes with --tables (its parts: a part is read as the block it is in)",
+    )
     args = ap.parse_args(argv)
     try:
         r = run(args.data, args.tables, tuple(args.desk) if args.desk else DESKS, args.gui, device_map=args.devices)
@@ -154,8 +191,10 @@ def main(argv: list[str] | None = None) -> int:
     for line in failures:
         print(f"FAIL {line}", file=sys.stderr)
     if not r.paths_stored:
-        print(f"note: {paths.rel(args.tables)} stores no block paths (ADR-029: JMRI derives them from the panel); the "
-              "stored-path leg check runs on a tables file that stores them (--tables, a PanelPro Store)")
+        print(
+            f"note: {paths.rel(args.tables)} stores no block paths (ADR-029: JMRI derives them from the panel); the "
+            "stored-path leg check runs on a tables file that stores them (--tables, a PanelPro Store)"
+        )
     print(f"layout facts: {r.switch_count} switches, {len(failures)} failure(s), {len(r.known(KNOWN))} known")
     return 1 if failures else 0
 

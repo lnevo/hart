@@ -13,8 +13,16 @@ class Routes(unittest.TestCase):
         self.assertEqual((lcos_parent(43), lcos_parent(3), lcos_parent(153)), (3, 0, 53))
 
     def test_a_node_is_a_radio_route(self) -> None:
-        got = lcos_route_problems(nodes((1, "Helix", 0), (2, "North", 2), (2, "North", 36), (2, "West", 12345),
-                                        (3, "West", 152), (3, "North", 42)))
+        got = lcos_route_problems(
+            nodes(
+                (1, "Helix", 0),
+                (2, "North", 2),
+                (2, "North", 36),
+                (2, "West", 12345),
+                (3, "West", 152),
+                (3, "North", 42),
+            )
+        )
         self.assertEqual(len(got), 3, got)
         self.assertIn("node 36 is not an LCOS route", got[0])
         self.assertIn("node 12345 is not an LCOS route", got[1])
@@ -28,8 +36,9 @@ class Routes(unittest.TestCase):
         self.assertIn("node 22 is in West, its parent 02 in North", got[0])
 
     def test_staging_nodes_serve_no_main_or_upper_area(self) -> None:
-        self.assertEqual(main_upper_areas(nodes((1, "Attic", 15), (2, "North", 42), (3, "West", 23))),
-                         {"North", "West"})
+        self.assertEqual(
+            main_upper_areas(nodes((1, "Attic", 15), (2, "North", 42), (3, "West", 23))), {"North", "West"}
+        )
 
 
 if __name__ == "__main__":

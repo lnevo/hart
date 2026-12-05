@@ -8,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 HERE = Path(__file__).resolve()
@@ -23,9 +24,13 @@ class RepoRootTest(unittest.TestCase):
 
     def test_import_reads_no_environment(self):
         env = dict(os.environ, HART_TABLES="/no/such/tables.xml", HART_REPO_ROOT="/elsewhere")
-        done = subprocess.run([sys.executable, "-c", "import hartlib.root as r; print(r.REPO_ROOT)"],
-                              env=dict(env, PYTHONPATH=str(root.REPO_ROOT / root.MARKER)),
-                              capture_output=True, text=True, timeout=60)
+        done = subprocess.run(
+            [sys.executable, "-c", "import hartlib.root as r; print(r.REPO_ROOT)"],
+            env=dict(env, PYTHONPATH=str(root.REPO_ROOT / root.MARKER)),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.strip(), str(root.REPO_ROOT))
 
@@ -66,8 +71,9 @@ class FindRootTest(unittest.TestCase):
         for name in ("__init__.py", "root.py"):
             shutil.copy(Path(root.__file__).parent / name, package / name)
         code = "import sys; sys.path.insert(0, sys.argv[1]); import hartlib.root as r; print(r.REPO_ROOT)"
-        return subprocess.run([sys.executable, "-I", "-c", code, str(package.parent)],
-                              capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            [sys.executable, "-I", "-c", code, str(package.parent)], capture_output=True, text=True, timeout=60
+        )
 
     def test_a_copy_installed_in_a_venv_inside_a_checkout_will_not_import(self):
         (self.tmp / root.MARKER).mkdir(parents=True)

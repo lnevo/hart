@@ -34,6 +34,7 @@ follow it, and its required columns are the ones a reader stops on when blank. T
 keeps its cells as text, and read_car_rows and queue_row give the car master and a queue row as text, for the card
 pipeline scripts that edit a master and write it back.
 """
+
 from __future__ import annotations
 
 import datetime
@@ -62,7 +63,7 @@ def root(path: Path | str) -> ET.Element:
         return ET.parse(path).getroot()
     except ET.ParseError as err:
         named = ET.ParseError(f"{path}: {err}")
-        named.code, named.position = err.code, err.position   # where the damage is, as the parser said
+        named.code, named.position = err.code, err.position  # where the damage is, as the parser said
         raise named from err
 
 
@@ -102,15 +103,16 @@ class OpsDataError(HartlibError, ValueError):
 
 @dataclass(frozen=True)
 class Roads:
-    codes: tuple[str, ...]                                          # every road code, in file order
-    display: dict[str, str] = field(default_factory=dict)          # code -> marks, for the codes that have marks
-    car_aliases: dict[str, str] = field(default_factory=dict)      # spelling -> code (process_car_images)
-    engine_aliases: dict[str, str] = field(default_factory=dict)   # spelling -> code (engine_lookup)
+    codes: tuple[str, ...]  # every road code, in file order
+    display: dict[str, str] = field(default_factory=dict)  # code -> marks, for the codes that have marks
+    car_aliases: dict[str, str] = field(default_factory=dict)  # spelling -> code (process_car_images)
+    engine_aliases: dict[str, str] = field(default_factory=dict)  # spelling -> code (engine_lookup)
 
 
 def _rows(path: Path, required: list[str], optional: tuple[str, ...] = ()) -> list[tuple[int, dict[str, str]]]:
     """(line, row) of a CSV: the `required` columns, then `optional` and notes ("" when the header has none)."""
-    from .railroad_facts import FactsError, read_rows   # here, so reading a roster loads no layout modules
+    from .railroad_facts import FactsError, read_rows  # here, so reading a roster loads no layout modules
+
     try:
         return read_rows(path, required, optional=[*optional, "notes"])
     except FactsError as exc:
@@ -126,7 +128,7 @@ def read_roads(path: Path = ROADS_CSV) -> Roads:
     its code; marks_road could not tell them apart), or a spelling given to two roads."""
     codes: list[str] = []
     display: dict[str, str] = {}
-    shown: dict[str, str] = {}                                      # marks a road shows -> its code
+    shown: dict[str, str] = {}  # marks a road shows -> its code
     aliases: dict[str, dict[str, str]] = {"car_spellings": {}, "engine_spellings": {}}
     for line, row in _rows(path, ROAD_COLUMNS):
         code = row["road"]
@@ -143,7 +145,7 @@ def read_roads(path: Path = ROADS_CSV) -> Roads:
             display[code] = row["marks"]
         for col, table in aliases.items():
             for s in _spellings(row[col]):
-                if s != s.upper():   # the matchers upper-case what they look up, so a lower-case spelling never matches
+                if s != s.upper():  # the matchers upper-case what they look up, so a lower-case spelling never matches
                     raise OpsDataError(f"{path}:{line}: {col} {s!r} must be in capitals ({s.upper()!r})")
                 if table.get(s, code) != code:
                     raise OpsDataError(f"{path}:{line}: {col} {s!r} is already road {table[s]}'s")
@@ -175,15 +177,18 @@ INDUSTRY_NAMES = ("public_name", "slug", "blurb")
 @dataclass(frozen=True)
 class IndustrySheet:
     """One industry of the operator sheet and the retired waybill decks (industries.csv)."""
-    industry_id: str      # industries.csv's key
-    name: str             # the accurate company name; STS prints it, and the sheet and spot_assignments.csv key by it
-    sheet_order: int      # its place among the sheet's island industries
-    waybill_order: int | None   # its place in the retired waybill deck; only test_industry_sheet_data.py reads it; None: no waybills (Shenango)
-    logo: str             # a file in ops/hart-ops/operator_logos/
-    logo_width: float     # the logo's width on the page, in inches
-    public_name: str = "" # the name the website shows
-    slug: str = ""        # the anchor of its spot sheet on the site (crew/industries/#slug)
-    blurb: str = ""       # the short public description
+
+    industry_id: str  # industries.csv's key
+    name: str  # the accurate company name; STS prints it, and the sheet and spot_assignments.csv key by it
+    sheet_order: int  # its place among the sheet's island industries
+    waybill_order: (
+        int | None
+    )  # its place in the retired waybill deck; only test_industry_sheet_data.py reads it; None: no waybills (Shenango)
+    logo: str  # a file in ops/hart-ops/operator_logos/
+    logo_width: float  # the logo's width on the page, in inches
+    public_name: str = ""  # the name the website shows
+    slug: str = ""  # the anchor of its spot sheet on the site (crew/industries/#slug)
+    blurb: str = ""  # the short public description
 
 
 def _whole(path: Path, line: int, col: str, cell: str) -> int:
@@ -207,28 +212,37 @@ def read_industry_sheet(path: Path = INDUSTRIES) -> list[IndustrySheet]:
         for col in ("sheet_order", "waybill_order"):
             if row[col] and any(str(getattr(r, col)) == row[col] for r in out):
                 raise OpsDataError(f"{path}:{line}: {col} {row[col]} is another industry's too")
-        out.append(IndustrySheet(row["industry_id"], row["name"],
-                                 _whole(path, line, "sheet_order", row["sheet_order"]),
-                                 _whole(path, line, "waybill_order", waybill) if waybill else None,
-                                 row["logo"], width, *(row[c] for c in INDUSTRY_NAMES)))
+        out.append(
+            IndustrySheet(
+                row["industry_id"],
+                row["name"],
+                _whole(path, line, "sheet_order", row["sheet_order"]),
+                _whole(path, line, "waybill_order", waybill) if waybill else None,
+                row["logo"],
+                width,
+                *(row[c] for c in INDUSTRY_NAMES),
+            )
+        )
     return out
 
 
 @dataclass(frozen=True)
 class IndustryHistory:
     """One era of an industry's history (industry_history.csv; ruling 7 of 2026-11-28)."""
+
     industry_id: str
     line: int
     era_from: int
-    era_to: int | None    # None: to the present (an empty cell)
+    era_to: int | None  # None: to the present (an empty cell)
     owner_name: str
     text: str
     source: str
-    verified: str         # one of HISTORY_VERIFIED
+    verified: str  # one of HISTORY_VERIFIED
 
 
-def read_industry_history(path: Path = INDUSTRY_HISTORY,
-                          industries: Path = INDUSTRIES) -> dict[str, list[IndustryHistory]]:
+def read_industry_history(
+    path: Path = INDUSTRY_HISTORY, industries: Path = INDUSTRIES
+) -> dict[str, list[IndustryHistory]]:
     """{industry_id: its rows, by line} of industry_history.csv. Stops on an industry not in `industries`, an
     industry of `industries` with no row, a repeated line, an empty cell (era_to may be empty: to the present), a
     year that is not four digits, an era that ends before it starts, or a verified value outside HISTORY_VERIFIED.
@@ -248,12 +262,15 @@ def read_industry_history(path: Path = INDUSTRY_HISTORY,
         if end is not None and end < start:
             raise OpsDataError(f"{path}:{line}: the era ends ({end}) before it starts ({start})")
         if row["verified"] not in HISTORY_VERIFIED:
-            raise OpsDataError(f"{path}:{line}: verified {row['verified']!r} is not one of {', '.join(HISTORY_VERIFIED)}")
+            raise OpsDataError(
+                f"{path}:{line}: verified {row['verified']!r} is not one of {', '.join(HISTORY_VERIFIED)}"
+            )
         n = _whole(path, line, "line", row["line"])
         if n in out.setdefault(row["industry_id"], {}):
             raise OpsDataError(f"{path}:{line}: {row['industry_id']} line {n} is listed twice")
-        out[row["industry_id"]][n] = IndustryHistory(row["industry_id"], n, start, end, row["owner_name"],
-                                                     row["text"], row["source"], row["verified"])
+        out[row["industry_id"]][n] = IndustryHistory(
+            row["industry_id"], n, start, end, row["owner_name"], row["text"], row["source"], row["verified"]
+        )
     if missing := [i for i in known if i not in out]:
         raise OpsDataError(f"{path}: no history row for {', '.join(missing)} ({industries.name})")
     return {i: [v[n] for n in sorted(v)] for i, v in out.items()}
@@ -275,21 +292,22 @@ def read_spot_usages(path: Path = SPOT_USAGES) -> dict[str, str]:
 
 TRAINS_CSV = HART_OPS_DATA / "trains.csv"
 TRAIN_COLUMNS = ["train_symbol", "train_name", "road_name", "card_number", "on_desks"]
-TRAIN_MORE = ("engine", "font", "runs_job", "opspro_name")   # "" when the header has none, unless a caller needs them
+TRAIN_MORE = ("engine", "font", "runs_job", "opspro_name")  # "" when the header has none, unless a caller needs them
 
 
 @dataclass(frozen=True)
 class Train:
     """A train of trains.csv (ADR-039), the columns the train cards read."""
-    symbol: str           # train_symbol, the key (R23A, D749)
-    name: str             # train_name, the CATS desk name; empty on a staging train
-    road: str             # road_name, the railroad that runs it (CSX, POHC, PRC, HART)
-    card_number: str      # the number its train card shows; empty: it has no card of its own
+
+    symbol: str  # train_symbol, the key (R23A, D749)
+    name: str  # train_name, the CATS desk name; empty on a staging train
+    road: str  # road_name, the railroad that runs it (CSX, POHC, PRC, HART)
+    card_number: str  # the number its train card shows; empty: it has no card of its own
     on_desks: bool
-    engine: str = ""      # the lead engine's locos.csv roster_id (PRC 4678); "" for none
-    font: str = ""        # the CATS label font: East, West or FONT_TRAIN
-    runs_job: str = ""    # true or false, as CATS writes it
-    opspro_name: str = "" # the Operations Pro name when it is not the symbol
+    engine: str = ""  # the lead engine's locos.csv roster_id (PRC 4678); "" for none
+    font: str = ""  # the CATS label font: East, West or FONT_TRAIN
+    runs_job: str = ""  # true or false, as CATS writes it
+    opspro_name: str = ""  # the Operations Pro name when it is not the symbol
     notes: str = ""
 
 
@@ -299,8 +317,9 @@ def read_trains(path: Path = TRAINS_CSV, need: tuple[str, ...] = ()) -> dict[str
     TRAIN_MORE the caller needs, which the header must then hold."""
     out: dict[str, Train] = {}
     cards: dict[str, str] = {}
-    for line, row in _rows(path, TRAIN_COLUMNS + [c for c in TRAIN_MORE if c in need],
-                           tuple(c for c in TRAIN_MORE if c not in need)):
+    for line, row in _rows(
+        path, TRAIN_COLUMNS + [c for c in TRAIN_MORE if c in need], tuple(c for c in TRAIN_MORE if c not in need)
+    ):
         symbol = row["train_symbol"]
         if not symbol:
             raise OpsDataError(f"{path}:{line}: train_symbol is empty")
@@ -313,8 +332,14 @@ def read_trains(path: Path = TRAINS_CSV, need: tuple[str, ...] = ()) -> dict[str
         card = row["card_number"]
         if card and cards.setdefault(card, symbol) != symbol:
             raise OpsDataError(f"{path}:{line}: card_number {card} is {cards[card]}'s too")
-        out[symbol] = Train(symbol, row["train_name"], row["road_name"], card, row["on_desks"] == "yes",
-                            *(row[c] for c in (*TRAIN_MORE, "notes")))
+        out[symbol] = Train(
+            symbol,
+            row["train_name"],
+            row["road_name"],
+            card,
+            row["on_desks"] == "yes",
+            *(row[c] for c in (*TRAIN_MORE, "notes")),
+        )
     return out
 
 
@@ -324,45 +349,76 @@ CARS_CSV = HART_OPS_DATA / "image_metadata.csv"
 CAR_QUEUE = HART_OPS_DATA / "car_queue.csv"
 LOCO_QUEUE = HART_OPS_DATA / "loco_queue.csv"
 # Each list is its file's columns in the order of the .columns.csv beside it; test_ops_masters holds them to it.
-CAR_COLUMNS = ["source_image", "cropped_image", "ocr_zoom_image", "crop_status", "duplicate_of", "reporting_marks",
-               "road_number", "full_name", "car_type", "car_class", "color", "capy_lbs", "ld_lmt_lbs", "lt_wt_lbs",
-               "built", "roster_id", "roster_road", "roster_length_ft", "roster_weight_oz", "roster_weight_tons",
-               "ocr_text", "match_confidence", "notes", "out_of_service"]
+CAR_COLUMNS = [
+    "source_image",
+    "cropped_image",
+    "ocr_zoom_image",
+    "crop_status",
+    "duplicate_of",
+    "reporting_marks",
+    "road_number",
+    "full_name",
+    "car_type",
+    "car_class",
+    "color",
+    "capy_lbs",
+    "ld_lmt_lbs",
+    "lt_wt_lbs",
+    "built",
+    "roster_id",
+    "roster_road",
+    "roster_length_ft",
+    "roster_weight_oz",
+    "roster_weight_tons",
+    "ocr_text",
+    "match_confidence",
+    "notes",
+    "out_of_service",
+]
 CAR_WHOLE = ("capy_lbs", "ld_lmt_lbs", "lt_wt_lbs")
 CAR_REAL = ("roster_length_ft", "roster_weight_oz", "roster_weight_tons")
 MATCH_CONFIDENCE = ("visual_review", "operations-pro", "intake", "questionnaire")
 CAR_QUEUE_COLUMNS = ["roster_id", "reason", "queued", "card_built", "card_printed", "sts", "ops"]
-LOCO_QUEUE_COLUMNS = ["roster_id", "queued", "published", "card_built", "card_printed", "jmri_roster", "cs105",
-                      "traininfo"]
-NOT_NEEDED = "n/a"   # loco_queue.csv traininfo: the step has nothing to do per loco
+LOCO_QUEUE_COLUMNS = [
+    "roster_id",
+    "queued",
+    "published",
+    "card_built",
+    "card_printed",
+    "jmri_roster",
+    "cs105",
+    "traininfo",
+]
+NOT_NEEDED = "n/a"  # loco_queue.csv traininfo: the step has nothing to do per loco
 
 
 @dataclass(frozen=True)
 class Car:
     """A row of the car master image_metadata.csv: a car photo, a roster car, or both. A blank number is None."""
+
     line: int
-    source_image: str          # the photo; "" on a roster car with no photo yet
+    source_image: str  # the photo; "" on a roster car with no photo yet
     cropped_image: str
     ocr_zoom_image: str
-    crop_status: str           # "ok" when the photo was cropped, else ""
+    crop_status: str  # "ok" when the photo was cropped, else ""
     duplicate_of: str
-    reporting_marks: str       # as painted on the car (N&W)
+    reporting_marks: str  # as painted on the car (N&W)
     road_number: str
     full_name: str
-    car_type: str              # Operations Pro's car type; Locomotive and Streetcar rows are loco photos
+    car_type: str  # Operations Pro's car type; Locomotive and Streetcar rows are loco photos
     car_class: str
     color: str
     capy_lbs: int | None
     ld_lmt_lbs: int | None
     lt_wt_lbs: int | None
     built: str
-    roster_id: str             # roster_road + road_number (NW32800); "" on a photo with no roster car
-    roster_road: str           # roads.csv's code for reporting_marks; "" with roster_id
+    roster_id: str  # roster_road + road_number (NW32800); "" on a photo with no roster car
+    roster_road: str  # roads.csv's code for reporting_marks; "" with roster_id
     roster_length_ft: float | None
     roster_weight_oz: float | None
     roster_weight_tons: float | None
     ocr_text: str
-    match_confidence: str      # one of MATCH_CONFIDENCE
+    match_confidence: str  # one of MATCH_CONFIDENCE
     notes: str
     out_of_service: bool
 
@@ -410,16 +466,27 @@ def read_cars(path: Path = CARS_CSV) -> list[Car]:
         if bool(rid) != bool(road):
             raise OpsDataError(f"{path}:{line}: roster_id and roster_road go together")
         if rid and rid != road + row["road_number"]:
-            raise OpsDataError(f"{path}:{line}: roster_id {rid} is not roster_road {road} and road_number "
-                               f"{row['road_number']} run together")
+            raise OpsDataError(
+                f"{path}:{line}: roster_id {rid} is not roster_road {road} and road_number "
+                f"{row['road_number']} run together"
+            )
         if row["match_confidence"] not in MATCH_CONFIDENCE:
-            raise OpsDataError(f"{path}:{line}: match_confidence {row['match_confidence']!r} is not one of "
-                               f"{', '.join(MATCH_CONFIDENCE)}")
+            raise OpsDataError(
+                f"{path}:{line}: match_confidence {row['match_confidence']!r} is not one of "
+                f"{', '.join(MATCH_CONFIDENCE)}"
+            )
         whole = {c: _whole(path, line, c, row[c]) if row[c] else None for c in CAR_WHOLE}
         real = {c: _number(path, line, c, row[c]) if row[c] else None for c in CAR_REAL}
         text = {c: row[c] for c in CAR_COLUMNS if c not in CAR_WHOLE + CAR_REAL and c != "out_of_service"}
-        out.append(Car(line=line, **text, **whole, **real,   # type: ignore[arg-type]
-                       out_of_service=_yes_no(path, line, "out_of_service", row["out_of_service"])))
+        out.append(
+            Car(
+                line=line,
+                **text,
+                **whole,
+                **real,  # type: ignore[arg-type]
+                out_of_service=_yes_no(path, line, "out_of_service", row["out_of_service"]),
+            )
+        )
     return out
 
 
@@ -453,11 +520,12 @@ def road_mismatches(cars: list[Car], roads: Roads) -> list[Car]:
 @dataclass(frozen=True)
 class QueueItem:
     """A row of car_queue.csv or loco_queue.csv: the steps a car or loco owes and the date each was done."""
+
     line: int
     roster_id: str
-    queued: str                # YYYY-MM-DD
-    reason: str                # car_queue.csv only (new car, photo added); "" for a loco
-    steps: dict[str, str]      # step column -> its date, "" while open, NOT_NEEDED for none; in column order
+    queued: str  # YYYY-MM-DD
+    reason: str  # car_queue.csv only (new car, photo added); "" for a loco
+    steps: dict[str, str]  # step column -> its date, "" while open, NOT_NEEDED for none; in column order
 
     @property
     def open_steps(self) -> list[str]:
@@ -481,7 +549,7 @@ def _is_date(cell: str) -> bool:
 
 def _queue(path: Path, cols: list[str], may_be_not_needed: tuple[str, ...]) -> list[QueueItem]:
     out: list[QueueItem] = []
-    steps = cols[cols.index("queued") + 1:]
+    steps = cols[cols.index("queued") + 1 :]
     for line, row in _rows(path, cols):
         _needed(path, line, row, [c for c in ("roster_id", "reason", "queued") if c in cols])
         for col in ["queued", *steps]:
@@ -491,8 +559,7 @@ def _queue(path: Path, cols: list[str], may_be_not_needed: tuple[str, ...]) -> l
             if not _is_date(cell):
                 also = f" or {NOT_NEEDED}" if col in may_be_not_needed else ""
                 raise OpsDataError(f"{path}:{line}: {col} {cell!r} is not a date (YYYY-MM-DD){also}")
-        out.append(QueueItem(line, row["roster_id"], row["queued"], row.get("reason", ""),
-                             {c: row[c] for c in steps}))
+        out.append(QueueItem(line, row["roster_id"], row["queued"], row.get("reason", ""), {c: row[c] for c in steps}))
     return out
 
 
@@ -504,8 +571,10 @@ def read_car_queue(path: Path = CAR_QUEUE) -> list[QueueItem]:
     unprinted: dict[str, int] = {}
     for item in out:
         if not item.steps["card_printed"] and unprinted.setdefault(item.roster_id, item.line) != item.line:
-            raise OpsDataError(f"{path}:{item.line}: {item.roster_id} is queued without card_printed on line "
-                               f"{unprinted[item.roster_id]} too")
+            raise OpsDataError(
+                f"{path}:{item.line}: {item.roster_id} is queued without card_printed on line "
+                f"{unprinted[item.roster_id]} too"
+            )
     return out
 
 
@@ -531,27 +600,43 @@ def queue_row(item: QueueItem, cols: list[str]) -> dict[str, str]:
 
 LOCOS_CSV = HART_OPS_DATA / "locos.csv"
 # locos.columns.csv's columns in its order; test_ops_masters holds the list to it.
-LOCO_COLUMNS = ["roster_id", "road_name", "road_number", "dcc_address", "long_address", "mfg", "model", "loco_type",
-                "length_ft", "weight_tons", "hp", "decoder", "sound", "source_image", "notes"]
+LOCO_COLUMNS = [
+    "roster_id",
+    "road_name",
+    "road_number",
+    "dcc_address",
+    "long_address",
+    "mfg",
+    "model",
+    "loco_type",
+    "length_ft",
+    "weight_tons",
+    "hp",
+    "decoder",
+    "sound",
+    "source_image",
+    "notes",
+]
 
 
 @dataclass(frozen=True)
 class Loco:
     """A row of the loco master locos.csv. Every cell stays text as the file gives it (NWR 06 keeps its zero, a
     length of 59 stays 59): the card pipeline writes the rows back."""
-    roster_id: str        # road_name, a space, road_number (CSX 2121); tools/ops/check_locos.py checks the form
+
+    roster_id: str  # road_name, a space, road_number (CSX 2121); tools/ops/check_locos.py checks the form
     road_name: str
     road_number: str
-    dcc_address: str      # whole, or ""
-    long_address: str     # yes, no or ""
+    dcc_address: str  # whole, or ""
+    long_address: str  # yes, no or ""
     mfg: str
     model: str
-    loco_type: str        # Diesel, Steam or Electric
-    length_ft: str        # a number, or ""
-    weight_tons: str      # a number, or ""
-    hp: str               # whole, or ""
+    loco_type: str  # Diesel, Steam or Electric
+    length_ft: str  # a number, or ""
+    weight_tons: str  # a number, or ""
+    hp: str  # whole, or ""
     decoder: str
-    sound: str            # yes, no or ""
+    sound: str  # yes, no or ""
     source_image: str
     notes: str
 
@@ -577,43 +662,59 @@ STS_SHIPMENTS = HART_OPS_DATA / "sts_shipments.csv"
 STS_JOBS = HART_OPS_DATA / "sts_jobs.csv"
 STS_STATION_COLUMNS = ["name", "station_nbr", "sort_seq", "color1", "color2", "instructions"]
 STS_LOCATION_COLUMNS = ["code", "station_name", "track", "spot", "rpt_station", "color", "remarks"]
-STS_SHIPMENT_COLUMNS = ["code", "description", "commodity", "car_code", "loading_location", "unloading_location",
-                        "min_interval", "max_interval", "min_amount", "max_amount", "min_load_time", "max_load_time",
-                        "min_unload_time", "max_unload_time", "special_instructions", "remarks", "consignment_id"]
+STS_SHIPMENT_COLUMNS = [
+    "code",
+    "description",
+    "commodity",
+    "car_code",
+    "loading_location",
+    "unloading_location",
+    "min_interval",
+    "max_interval",
+    "min_amount",
+    "max_amount",
+    "min_load_time",
+    "max_load_time",
+    "min_unload_time",
+    "max_unload_time",
+    "special_instructions",
+    "remarks",
+    "consignment_id",
+]
 STS_JOB_COLUMNS = ["name", "description"]
 SHIPMENT_WHOLE = ("min_amount", "max_amount", "consignment_id")
-SHIPMENT_TIMES = ("min_load_time", "max_load_time", "min_unload_time", "max_unload_time")   # blank: STS holds none
+SHIPMENT_TIMES = ("min_load_time", "max_load_time", "min_unload_time", "max_unload_time")  # blank: STS holds none
 
 
 @dataclass(frozen=True)
 class StsStation:
-    name: str             # the key (South Yard, Mckeesport-PA)
-    station_nbr: int      # two stations may share one
+    name: str  # the key (South Yard, Mckeesport-PA)
+    station_nbr: int  # two stations may share one
     sort_seq: int
     color1: int
     color2: int
-    instructions: str     # may run over several lines
+    instructions: str  # may run over several lines
 
 
 @dataclass(frozen=True)
 class StsLocation:
-    code: str             # the key (ARIS-PELLETS)
-    station_name: str     # an sts_stations.csv name
+    code: str  # the key (ARIS-PELLETS)
+    station_name: str  # an sts_stations.csv name
     track: str
     spot: str
-    rpt_station: str      # the shipper or receiver STS prints on a waybill
-    color: str            # a CSS colour name, or ""
+    rpt_station: str  # the shipper or receiver STS prints on a waybill
+    color: str  # a CSS colour name, or ""
     remarks: str
 
 
 @dataclass(frozen=True)
 class StsShipment:
-    code: str                  # the key; interchange shipments start IX-
+    code: str  # the key; interchange shipments start IX-
     description: str
     commodity: str
     car_code: str
-    loading_location: str      # an sts_locations.csv code
-    unloading_location: str    # an sts_locations.csv code
+    loading_location: str  # an sts_locations.csv code
+    unloading_location: str  # an sts_locations.csv code
     min_interval: float
     max_interval: float
     min_amount: int
@@ -629,8 +730,8 @@ class StsShipment:
 
 @dataclass(frozen=True)
 class StsJob:
-    name: str             # the key, a trains.csv train_symbol
-    description: str      # may run over several lines
+    name: str  # the key, a trains.csv train_symbol
+    description: str  # may run over several lines
 
 
 def _keyed(path: Path, cols: list[str], needed: list[str]) -> list[tuple[int, dict[str, str]]]:
@@ -672,7 +773,7 @@ def read_sts_shipments(path: Path = STS_SHIPMENTS) -> dict[str, StsShipment]:
         whole = {c: _whole(path, line, c, row[c]) for c in SHIPMENT_WHOLE}
         times = {c: _whole(path, line, c, row[c]) if row[c] else None for c in SHIPMENT_TIMES}
         text = {c: v for c, v in row.items() if c not in intervals and c not in whole and c not in times}
-        out[row["code"]] = StsShipment(**text, **intervals, **whole, **times)   # type: ignore[arg-type]
+        out[row["code"]] = StsShipment(**text, **intervals, **whole, **times)  # type: ignore[arg-type]
     return out
 
 
@@ -700,13 +801,16 @@ def read_sts_masters(data: Path = HART_OPS_DATA) -> StsMasters:
     trains = read_trains(data / TRAINS_CSV.name)
     for loc in locations.values():
         if loc.station_name not in stations:
-            raise OpsDataError(f"{data / STS_LOCATIONS.name}: location {loc.code}'s station_name "
-                               f"{loc.station_name!r} is not in {STS_STATIONS.name}")
+            raise OpsDataError(
+                f"{data / STS_LOCATIONS.name}: location {loc.code}'s station_name "
+                f"{loc.station_name!r} is not in {STS_STATIONS.name}"
+            )
     for ship in shipments.values():
         for col, code in (("loading_location", ship.loading_location), ("unloading_location", ship.unloading_location)):
             if code not in locations:
-                raise OpsDataError(f"{data / STS_SHIPMENTS.name}: shipment {ship.code}'s {col} {code!r} is not in "
-                                   f"{STS_LOCATIONS.name}")
+                raise OpsDataError(
+                    f"{data / STS_SHIPMENTS.name}: shipment {ship.code}'s {col} {code!r} is not in {STS_LOCATIONS.name}"
+                )
     for name in jobs:
         if name not in trains:
             raise OpsDataError(f"{data / STS_JOBS.name}: job {name} is not a train of {TRAINS_CSV.name}")

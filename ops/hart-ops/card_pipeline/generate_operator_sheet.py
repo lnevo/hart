@@ -67,6 +67,7 @@ class SpotRow(TypedDict):
     outbound: str
     sort: int
 
+
 PAGE_W = Inches(5)
 PAGE_H = Inches(8)
 MARGIN = Inches(0.4)
@@ -95,13 +96,27 @@ SHENANGO = "shenango"
 # accent is the crew master's fill for the colours it has (mediumblue is its blue); lightblue and lightgrey are
 # STS-only. Yellow prints FFD400, richer than the master's FFFF00, because pure yellow washes out as a thin rule.
 _SPUR_MASTER_ID: dict[str, str] = {
-    "green": "green", "blue": "blue", "red": "red", "orange": "orange", "purple": "purple", "pink": "pink",
-    "mediumblue": "blue", "black": "black",
+    "green": "green",
+    "blue": "blue",
+    "red": "red",
+    "orange": "orange",
+    "purple": "purple",
+    "pink": "pink",
+    "mediumblue": "blue",
+    "black": "black",
 }
 _SPUR_FIXED_ACCENT: dict[str, str] = {"yellow": "FFD400", "lightblue": "ADD8E6", "lightgrey": "D3D3D3"}
 _SPUR_TEXT: dict[str, str] = {
-    "yellow": "000000", "green": "008000", "blue": "0000CD", "red": "FF0000", "orange": "000000",
-    "purple": "800080", "pink": "000000", "lightblue": "000000", "mediumblue": "0000CD", "lightgrey": "000000",
+    "yellow": "000000",
+    "green": "008000",
+    "blue": "0000CD",
+    "red": "FF0000",
+    "orange": "000000",
+    "purple": "800080",
+    "pink": "000000",
+    "lightblue": "000000",
+    "mediumblue": "0000CD",
+    "lightgrey": "000000",
     "black": "000000",
 }
 
@@ -121,7 +136,8 @@ def industry_colours() -> dict[str, str]:
         found = sorted({loc["color"].strip().lower() for loc in industry_facts.locations(industry_id)} - {""})
         if len(found) != 1:
             raise IndustryColourMissingError(
-                f"{name}: its STS locations in sts_locations.csv give the colours {found} (the sheet needs one)")
+                f"{name}: its STS locations in sts_locations.csv give the colours {found} (the sheet needs one)"
+            )
         out[name] = found[0]
     return out
 
@@ -136,8 +152,12 @@ def load_industry_styles(colours: dict[str, str] | None = None) -> dict[str, Ind
         if not palette:
             raise IndustryColourMissingError(f"{industry}: the sheet has no palette for the colour {color_name!r}")
         logo, logo_width = INDUSTRY_LOGOS.get(industry, (None, 0.0))
-        styles[industry] = {"accent": palette["accent"], "text": palette["text"], "logo": logo,
-                            "logo_width": logo_width}
+        styles[industry] = {
+            "accent": palette["accent"],
+            "text": palette["text"],
+            "logo": logo,
+            "logo_width": logo_width,
+        }
     return styles
 
 
@@ -336,9 +356,7 @@ def _style_data_table(table: Table, accent: str, *, center_first: bool = True) -
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
         _set_cell_border(cell, bottom_size=8, bottom_color=accent)
         for p in cell.paragraphs:
-            p.alignment = (
-                WD_ALIGN_PARAGRAPH.CENTER if center_first and idx == 0 else WD_ALIGN_PARAGRAPH.LEFT
-            )
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if center_first and idx == 0 else WD_ALIGN_PARAGRAPH.LEFT
             for run in p.runs:
                 run.bold = True
                 run.font.size = FONT_TABLE_HEAD
@@ -350,11 +368,7 @@ def _style_data_table(table: Table, accent: str, *, center_first: bool = True) -
             _set_cell_margins(cell, top=28, bottom=28, left=45, right=45)
             cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
             for p in cell.paragraphs:
-                p.alignment = (
-                    WD_ALIGN_PARAGRAPH.CENTER
-                    if center_first and idx == 0
-                    else WD_ALIGN_PARAGRAPH.LEFT
-                )
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER if center_first and idx == 0 else WD_ALIGN_PARAGRAPH.LEFT
                 for run in p.runs:
                     run.font.size = FONT_TABLE
                     run.font.name = "Georgia"

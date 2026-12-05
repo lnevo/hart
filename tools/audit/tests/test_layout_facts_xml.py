@@ -1,4 +1,5 @@
 """tools/audit/layout_facts_xml.py: a missing element or attribute is a named error; a changed file is read again."""
+
 from __future__ import annotations
 
 import os
@@ -8,8 +9,9 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit")

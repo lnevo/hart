@@ -26,6 +26,7 @@ Approach block on one half of a split loop block (det:block:X#1 and #2) brings t
 Staging heads (masts.csv level 1) are ruled; on a main or upper head every call past the picking switch is the
 advisor's proposal (status "proposed") until the owner rules it from the page's review table.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,9 +36,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Literal, Mapping, Sequence
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+
 hartlib.root.use("tools/wiring")
 from hartlib import devices, railroad_facts  # noqa: E402
 
@@ -72,6 +75,7 @@ class StandardError(ValueError):
 class Route:
     """An SML pair of the mast, read for the standard: the switches in the order their OS blocks come (only those the
     pair needs), the occupancy sensors in order, each switch's OS halves and the index of its last OS sensor."""
+
     dest: str
     need: Mapping[str, Need]
     sensors: tuple[str, ...]
@@ -102,13 +106,15 @@ class Route:
                 if name not in switches:
                     switches.append(name)
                 os_at[name] = sensors.index(b.sensor)
-        return cls(pair.dest, need, tuple(sensors), tuple(switches),
-                   {k: frozenset(v) for k, v in halves.items()}, os_at)
+        return cls(
+            pair.dest, need, tuple(sensors), tuple(switches), {k: frozenset(v) for k, v in halves.items()}, os_at
+        )
 
 
 @dataclass(frozen=True)
 class SwitchCall:
     """A switch the head checks: clear position, the aspect when it is not there, and why."""
+
     name: str
     clear: Need
     otherwise: Otherwise
@@ -137,6 +143,7 @@ class Unchecked:
 class HeadBlock:
     """A block (occupancy sensor) the head watches: Stop or Approach, optional, its distance from the signal and its
     class (S, A-own, A-next or O)."""
+
     sensor: str
     set: BlockSet
     optional: bool
@@ -183,6 +190,7 @@ class HeadStandard:
 @dataclass(frozen=True)
 class Context:
     """What the standard reads besides a mast's own routes."""
+
     by_source: Mapping[str, Sequence[sml_snapshot.Pair]]
     interlocking: frozenset[str]
     loop_half: Mapping[str, str] = field(default_factory=dict)
@@ -207,8 +215,9 @@ def _status(level: int, kind: Kind) -> Status:
     return "ruled" if level == STAGING or kind == "pick" else "proposed"
 
 
-def _classify(routes: Sequence[Route], pick: str | None, side: Need | None, level: int,
-              ctx: Context) -> tuple[list[SwitchCall], list[Unchecked], set[str]]:
+def _classify(
+    routes: Sequence[Route], pick: str | None, side: Need | None, level: int, ctx: Context
+) -> tuple[list[SwitchCall], list[Unchecked], set[str]]:
     """(checked, unchecked, the yard switches checked) for a head's routes."""
     order: list[str] = []
     for r in routes:
@@ -259,8 +268,9 @@ def _first_sensor(dest: str, ctx: Context) -> str | None:
     return pairs[0].blocks[0].sensor if pairs and pairs[0].blocks else None
 
 
-def _blocks(routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: Sequence[Unchecked],
-            yard: set[str], ctx: Context) -> tuple[list[HeadBlock], list[str]]:
+def _blocks(
+    routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: Sequence[Unchecked], yard: set[str], ctx: Context
+) -> tuple[list[HeadBlock], list[str]]:
     clear = {c.name: c.clear for c in checked}
     skipped = {u.name for u in unchecked}
     lined = [r for r in routes if all(r.need[n] == clear[n] for n in r.switches if n in clear)]
@@ -269,7 +279,7 @@ def _blocks(routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: S
     r0 = lined[0]
     first_unchecked = next((n for n in r0.switches if n in skipped), None)
     end = r0.os_at[first_unchecked] if first_unchecked else len(r0.sensors) - 1
-    stop = list(r0.sensors[:end + 1])
+    stop = list(r0.sensors[: end + 1])
     dist: dict[str, int] = {s: i for i, s in enumerate(stop)}
     approach: dict[str, BlockClass] = {}
     optional: list[str] = []
@@ -279,8 +289,8 @@ def _blocks(routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: S
         dist[sensor] = min(dist.get(sensor, d), d)
 
     for r in routes:
-        if r.sensors[:len(stop)] == tuple(stop):
-            rest = list(r.sensors[len(stop):])
+        if r.sensors[: len(stop)] == tuple(stop):
+            rest = list(r.sensors[len(stop) :])
             first: str | None
             cls: BlockClass = "A-own"
             if rest:
@@ -316,23 +326,46 @@ def _blocks(routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: S
             at(other, dist[a])
             notes.append(f"{other}: the other half of {a}'s loop block")
     optional = [x for x in optional if x not in approach and x not in stop]
-    out = ([HeadBlock(s, "Stop", False, dist[s], "S") for s in stop]
-           + [HeadBlock(s, "Approach", False, dist[s], c) for s, c in approach.items()]
-           + [HeadBlock(s, "Approach", True, dist[s], "O") for s in optional])
+    out = (
+        [HeadBlock(s, "Stop", False, dist[s], "S") for s in stop]
+        + [HeadBlock(s, "Approach", False, dist[s], c) for s, c in approach.items()]
+        + [HeadBlock(s, "Approach", True, dist[s], "O") for s in optional]
+    )
     return out, notes
 
 
-def head(mast: str, role: str, name: str, level: int, node: str | None, routes: Sequence[Route],
-         pick: str | None, side: Need | None, ctx: Context) -> HeadStandard:
+def head(
+    mast: str,
+    role: str,
+    name: str,
+    level: int,
+    node: str | None,
+    routes: Sequence[Route],
+    pick: str | None,
+    side: Need | None,
+    ctx: Context,
+) -> HeadStandard:
     """One head's settings under the standard, for the routes it lights."""
     checked, unchecked, yard = _classify(routes, pick, side, level, ctx)
     blocks, notes = _blocks(routes, checked, unchecked, yard, ctx)
-    return HeadStandard(mast, role, name, level, node, pick, tuple(r.dest for r in routes), tuple(checked),
-                        tuple(unchecked), tuple(blocks), tuple(notes))
+    return HeadStandard(
+        mast,
+        role,
+        name,
+        level,
+        node,
+        pick,
+        tuple(r.dest for r in routes),
+        tuple(checked),
+        tuple(unchecked),
+        tuple(blocks),
+        tuple(notes),
+    )
 
 
-def mast_heads(mast: Mapping[str, str], routes: Sequence[Route], nodes: Mapping[str, str | None],
-               ctx: Context) -> tuple[list[HeadStandard], list[str]]:
+def mast_heads(
+    mast: Mapping[str, str], routes: Sequence[Route], nodes: Mapping[str, str | None], ctx: Context
+) -> tuple[list[HeadStandard], list[str]]:
     """(the mast's heads under the standard, notes on heads it cannot build). `nodes`: head role -> node."""
     heads = {h.role: h for h in heads_of(dict(mast))}
     level = int(mast["level"])
@@ -377,8 +410,9 @@ def loop_halves(rows: Iterable[devices.MasterRow]) -> dict[str, str]:
 
 def mast_nodes(mast: Mapping[str, str], inp: lcos_head_rules.Inputs) -> dict[str, str | None]:
     heads = heads_of(dict(mast))
-    out: dict[str, str | None] = {h.role: lcos_head_rules.head_ports((mast["mast"], h.role), h.name, inp)[0]
-                                  for h in heads}
+    out: dict[str, str | None] = {
+        h.role: lcos_head_rules.head_ports((mast["mast"], h.role), h.name, inp)[0] for h in heads
+    }
     for h in heads:
         dev = inp.device_heads.get(h.name)
         if out[h.role] is None and dev is not None:
@@ -402,8 +436,7 @@ def build(inp: lcos_head_rules.Inputs | None = None, levels: Iterable[int] = (1,
     for p in pairs:
         by_source.setdefault(p.source, []).append(p)
     facts = railroad_facts.Sources.under()
-    inter = frozenset(f"Switch {s}" for i in railroad_facts.read_interlockings(facts.interlockings)
-                      for s in i.switches)
+    inter = frozenset(f"Switch {s}" for i in railroad_facts.read_interlockings(facts.interlockings) for s in i.switches)
     ctx = Context(by_source, inter, loop_halves(devices.load()))
     wanted = set(levels)
     heads: list[HeadStandard] = []
@@ -422,8 +455,10 @@ def text(h: HeadStandard) -> str:
     lines = [f"{h.id} ({h.node or 'no node'}, {h.status}): pick {h.pick or '-'}; toward {', '.join(h.dests)}"]
     lines += [f"  check {c.name} {c.clear} else {c.otherwise}: {c.reason} [{c.status}]" for c in h.checked]
     lines += [f"  leave {u.name}: {u.reason} [{u.status}]" for u in h.unchecked]
-    lines += [f"  {label}: {', '.join(s) or '-'}"
-              for label, s in (("Stop", h.stop), ("Approach", h.approach), ("optional", h.optional))]
+    lines += [
+        f"  {label}: {', '.join(s) or '-'}"
+        for label, s in (("Stop", h.stop), ("Approach", h.approach), ("optional", h.optional))
+    ]
     lines += [f"  note: {n}" for n in h.notes]
     return "\n".join(lines)
 

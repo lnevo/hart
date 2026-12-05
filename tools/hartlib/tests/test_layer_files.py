@@ -1,4 +1,5 @@
 """hartlib.layer_files: one file per layer kind, a section per sheet, read and written in one format."""
+
 import json
 import shutil
 import sys
@@ -7,14 +8,15 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 import hartlib.root  # noqa: E402
 from hartlib import layer_files as L  # noqa: E402
 from hartlib import track_names as T  # noqa: E402
 
-SHEETS = ["staging", "main_upper"]       # publish_draft.INPUTS' layer stems
+SHEETS = ["staging", "main_upper"]  # publish_draft.INPUTS' layer stems
 
 
 class RepoFiles(unittest.TestCase):
@@ -68,16 +70,23 @@ class Temp(unittest.TestCase):
         got = L.texts({("plan_overrides", "staging"): {"a": 3}}, self.data)
         p = self.data / "plan_overrides.json"
         self.assertEqual(list(got), [p])
-        self.assertEqual(got[p], L.dumps({"_sections": True, "_note": "n", "staging": {"a": 3}, "main_upper": {"b": [2]}}))
-        self.assertEqual(got[p], '{\n "_sections": true,\n "_note": "n",\n "staging": {\n  "a": 3\n },\n'
-                                 ' "main_upper": {\n  "b": [\n   2\n  ]\n }\n}\n')
+        self.assertEqual(
+            got[p], L.dumps({"_sections": True, "_note": "n", "staging": {"a": 3}, "main_upper": {"b": [2]}})
+        )
+        self.assertEqual(
+            got[p],
+            '{\n "_sections": true,\n "_note": "n",\n "staging": {\n  "a": 3\n },\n'
+            ' "main_upper": {\n  "b": [\n   2\n  ]\n }\n}\n',
+        )
 
     def test_write_two_sections_at_once_and_only_when_changed(self) -> None:
         p = self.data / "plan_overrides.json"
-        self.assertEqual(L.write({("plan_overrides", "staging"): {"a": 4}, ("plan_overrides", "main_upper"): {"é": 5}},
-                                 self.data), [p])
+        self.assertEqual(
+            L.write({("plan_overrides", "staging"): {"a": 4}, ("plan_overrides", "main_upper"): {"é": 5}}, self.data),
+            [p],
+        )
         self.assertEqual(json.loads(p.read_text(encoding="utf-8"))["main_upper"], {"é": 5})
-        self.assertIn("é", p.read_text(encoding="utf-8"))           # written as UTF-8, not escaped
+        self.assertIn("é", p.read_text(encoding="utf-8"))  # written as UTF-8, not escaped
         before = p.stat().st_mtime_ns
         self.assertEqual(L.write({("plan_overrides", "staging"): {"a": 4}}, self.data), [])
         self.assertEqual(p.stat().st_mtime_ns, before)
@@ -112,7 +121,9 @@ class Temp(unittest.TestCase):
         self.fails(lambda: L.read("plan_overrides", "main_upper", self.data), r"section\(s\) staging are not objects")
 
     def test_missing_section_is_an_error_not_empty(self) -> None:
-        self.fails(lambda: L.read("plan_overrides", "upper", self.data), "no section 'upper' .it has staging, main_upper")
+        self.fails(
+            lambda: L.read("plan_overrides", "upper", self.data), "no section 'upper' .it has staging, main_upper"
+        )
         self.fails(lambda: L.texts({("plan_overrides", "upper"): {}}, self.data), "no section 'upper'")
 
     def test_a_note_key_is_no_sheet(self) -> None:
@@ -120,19 +131,25 @@ class Temp(unittest.TestCase):
         self.fails(lambda: L.texts({("plan_overrides", "_note"): {}}, self.data), "is no sheet name")
 
     def test_a_new_section_must_be_an_object(self) -> None:
-        self.fails(lambda: L.texts({("plan_overrides", "staging"): [1]}, self.data),
-                   "section 'staging': must be an object, not list")
+        self.fails(
+            lambda: L.texts({("plan_overrides", "staging"): [1]}, self.data),
+            "section 'staging': must be an object, not list",
+        )
 
     def test_an_old_per_sheet_file_beside_it_stops(self) -> None:
         (self.data / "staging.plan_overrides.json").write_text("{}", encoding="utf-8")
-        self.fails(lambda: L.read("plan_overrides", "main_upper", self.data),
-                   "staging.plan_overrides.json beside plan_overrides.json: move each into its section")
+        self.fails(
+            lambda: L.read("plan_overrides", "main_upper", self.data),
+            "staging.plan_overrides.json beside plan_overrides.json: move each into its section",
+        )
         self.fails(lambda: L.write({("plan_overrides", "main_upper"): {}}, self.data), "beside plan_overrides.json")
 
 
 # what the three builders write (T6b): the keys that moved out of plan_overrides.json into plan_generated.json
-MOVED = {"staging": ["stations", "control_points", "station_tracks", "_control_points", "milepost_route", "_main_lines"],
-         "main_upper": ["control_points", "stations", "_control_points", "main_route"]}
+MOVED = {
+    "staging": ["stations", "control_points", "station_tracks", "_control_points", "milepost_route", "_main_lines"],
+    "main_upper": ["control_points", "stations", "_control_points", "main_route"],
+}
 
 
 def split_one_file(whole: dict) -> tuple[dict, dict]:
@@ -141,7 +158,7 @@ def split_one_file(whole: dict) -> tuple[dict, dict]:
     for sheet, keys in MOVED.items():
         for k in keys:
             gen[sheet][k] = hand[sheet].pop(k)
-    return hand, gen       # the main flags stayed on its `name` edit then; the name store makes that edit now
+    return hand, gen  # the main flags stayed on its `name` edit then; the name store makes that edit now
 
 
 class PlanGenerated(unittest.TestCase):
@@ -154,14 +171,18 @@ class PlanGenerated(unittest.TestCase):
         self.assertEqual(L.merge(hand, gen), whole)
 
     def test_a_hand_value_wins_and_a_generated_key_is_never_taken_from_the_hand_file(self) -> None:
-        merged = L.merge({"_sections": True, "staging": {"a": 1, "edits": []}},
-                         {"_sections": True, "staging": {"a": 2, "b": 3}})
+        merged = L.merge(
+            {"_sections": True, "staging": {"a": 1, "edits": []}}, {"_sections": True, "staging": {"a": 2, "b": 3}}
+        )
         self.assertEqual(merged["staging"], {"a": 1, "edits": [], "b": 3})
 
     def test_a_generated_section_with_no_hand_section_is_its_own(self) -> None:
-        self.assertEqual(L.merge({"_sections": True}, {"_sections": True, "main_upper": {"a": 1}})["main_upper"], {"a": 1})
-        self.assertNotIn(L.NAME_MAIN, L.merge({"_sections": True}, {"_sections": True, "staging": {L.NAME_MAIN: []}})
-                         ["staging"])
+        self.assertEqual(
+            L.merge({"_sections": True}, {"_sections": True, "main_upper": {"a": 1}})["main_upper"], {"a": 1}
+        )
+        self.assertNotIn(
+            L.NAME_MAIN, L.merge({"_sections": True}, {"_sections": True, "staging": {L.NAME_MAIN: []}})["staging"]
+        )
 
     def test_the_repo_files_merge_to_a_whole_view_and_the_hand_file_has_no_generated_key(self) -> None:
         hand = L.read_file("plan_overrides")
@@ -200,7 +221,7 @@ class PlanGenerated(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as cache:
             data = Path(tmp) / "schematic"
             data.mkdir()
-            T.repo_inputs(data)         # the name store's plan graphs and owner rows: the repo's, by opt-in
+            T.repo_inputs(data)  # the name store's plan graphs and owner rows: the repo's, by opt-in
             hand, gen = split_one_file(json.loads(self.ONE_FILE.read_text(encoding="utf-8")))
             (data / "plan_overrides.json").write_text(L.dumps(hand), encoding="utf-8")
             (data / "plan_generated.json").write_text(L.dumps(gen), encoding="utf-8")
@@ -215,8 +236,9 @@ class PlanGenerated(unittest.TestCase):
             (data / "plan_overrides.json").write_text(L.dumps(hand), encoding="utf-8")
             with unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
                 folder = L.view(data)
-                self.assertEqual(json.loads((folder / "plan_overrides.json").read_text(encoding="utf-8")),
-                                 L.merged(data))
+                self.assertEqual(
+                    json.loads((folder / "plan_overrides.json").read_text(encoding="utf-8")), L.merged(data)
+                )
                 self.assertTrue((folder / "preferences.json").is_symlink())
                 self.assertFalse((folder / "plan_generated.json").exists())
                 stamp = (folder / "plan_overrides.json").stat().st_mtime_ns
@@ -230,13 +252,18 @@ class PreferencesGenerated(unittest.TestCase):
     def setUp(self) -> None:
         self.data = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.data)
-        self.hand = {"_sections": True, "_note": "hand", "staging": {"title": "S", "capacity": 1},
-                     "main_upper": {"detail_sheets": {"Main level": ["1"]}}}
+        self.hand = {
+            "_sections": True,
+            "_note": "hand",
+            "staging": {"title": "S", "capacity": 1},
+            "main_upper": {"detail_sheets": {"Main level": ["1"]}},
+        }
         self.gen = {"_sections": True, "_note": "gen", "staging": {"detail_sheets": {"Barn": ["7", "9"]}}}
         (self.data / "preferences.json").write_text(L.dumps(self.hand), encoding="utf-8")
         (self.data / "preferences_generated.json").write_text(L.dumps(self.gen), encoding="utf-8")
-        (self.data / "plan_overrides.json").write_text(L.dumps({"_sections": True, "staging": {"a": 1}}),
-                                                       encoding="utf-8")
+        (self.data / "plan_overrides.json").write_text(
+            L.dumps({"_sections": True, "staging": {"a": 1}}), encoding="utf-8"
+        )
 
     def test_the_view_is_the_hand_keys_then_the_generated_ones(self) -> None:
         merged = L.merged(self.data, "preferences")
@@ -244,7 +271,7 @@ class PreferencesGenerated(unittest.TestCase):
         self.assertEqual(merged["staging"]["detail_sheets"], {"Barn": ["7", "9"]})
         self.assertEqual(merged["main_upper"], self.hand["main_upper"])
         self.assertEqual(merged["_note"], "hand")
-        self.assertEqual(L.merged(self.data), L.read_file("plan_overrides", self.data))   # no plan_generated here
+        self.assertEqual(L.merged(self.data), L.read_file("plan_overrides", self.data))  # no plan_generated here
 
     def test_a_hand_value_wins_as_in_plan_generated(self) -> None:
         self.hand["staging"]["detail_sheets"] = {"Hand": ["1"]}
@@ -257,8 +284,9 @@ class PreferencesGenerated(unittest.TestCase):
         self.assertEqual([p.name for p in changed], ["preferences_generated.json"])
         self.assertEqual((self.data / "preferences.json").read_bytes(), before)
         self.assertEqual(L.read(L.PREFS_GENERATED, "staging", self.data), {"detail_sheets": {"Barn": ["7"]}})
-        self.assertEqual(L.write_generated({"staging": {"detail_sheets": {"Barn": ["7"]}}}, self.data,
-                                           L.PREFS_GENERATED), [])
+        self.assertEqual(
+            L.write_generated({"staging": {"detail_sheets": {"Barn": ["7"]}}}, self.data, L.PREFS_GENERATED), []
+        )
 
     def test_errors_name_the_file(self) -> None:
         with self.assertRaisesRegex(L.LayerFileError, "written key by key"):
@@ -271,32 +299,35 @@ class PreferencesGenerated(unittest.TestCase):
             L.generated_texts({"main_upper": {"x": 1}}, self.data, L.PREFS_GENERATED)
         self.gen["staging"][L.NAME_MAIN] = [0]
         (self.data / "preferences_generated.json").write_text(L.dumps(self.gen), encoding="utf-8")
-        with self.assertRaisesRegex(L.LayerFileError, r"preferences_generated.json\[staging\]: name_main belongs in "
-                                                      "plan_generated.json"):
+        with self.assertRaisesRegex(
+            L.LayerFileError,
+            r"preferences_generated.json\[staging\]: name_main belongs in "
+            "plan_generated.json",
+        ):
             L.merged(self.data, "preferences")
         (self.data / "preferences_generated.json").write_text("[]", encoding="utf-8")
         with self.assertRaisesRegex(L.LayerFileError, "preferences_generated.json: not a layer file"):
             L.merged(self.data, "preferences")
 
     def test_the_plugin_folder_holds_the_merged_preferences(self) -> None:
-        with tempfile.TemporaryDirectory() as cache, \
-                unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
+        with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
             folder = L.view(self.data)
             self.assertNotEqual(folder, self.data.resolve())
             self.assertFalse((folder / "preferences.json").is_symlink())
-            self.assertEqual(json.loads((folder / "preferences.json").read_text(encoding="utf-8")),
-                             L.merged(self.data, "preferences"))
-            self.assertTrue((folder / "plan_overrides.json").is_symlink())   # nothing generated for the plan here
+            self.assertEqual(
+                json.loads((folder / "preferences.json").read_text(encoding="utf-8")),
+                L.merged(self.data, "preferences"),
+            )
+            self.assertTrue((folder / "plan_overrides.json").is_symlink())  # nothing generated for the plan here
             self.assertFalse((folder / "preferences_generated.json").exists())
             stamp = (folder / "preferences.json").stat().st_mtime_ns
             self.assertEqual(L.view(self.data), folder)
             self.assertEqual((folder / "preferences.json").stat().st_mtime_ns, stamp)
-            (self.data / "preferences_generated.json").unlink()                 # nothing generated: the folder itself
+            (self.data / "preferences_generated.json").unlink()  # nothing generated: the folder itself
             self.assertEqual(L.view(self.data), self.data.resolve())
 
     def test_an_older_view_with_a_linked_preferences_file_gets_the_merged_one(self) -> None:
-        with tempfile.TemporaryDirectory() as cache, \
-                unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
+        with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
             folder = L.view(self.data)
             (folder / "preferences.json").unlink()
             (folder / "preferences.json").symlink_to(self.data / "preferences.json")

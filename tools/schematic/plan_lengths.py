@@ -44,6 +44,7 @@ Track lengths need the plan file itself (PLAN, private, never committed; ANYRAIL
 is on which track comes from the staging device map (staging_device_map.load) on the staging band, and from
 the device master on main and upper.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -57,8 +58,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -75,18 +77,18 @@ def anyplan():
 LENGTHS = block_lengths.PLAN
 PARTS = pd.GRAPHS / "parts.json"
 GRAPH = pd.GRAPHS / "staging.json"
-MAIN_GRAPH = pd.GRAPHS / "main.json"            # main and upper's plan graph
+MAIN_GRAPH = pd.GRAPHS / "main.json"  # main and upper's plan graph
 MAIN_UPPER = ("2", "3")
-RUN_TOLERANCE_CM = 0.1                          # main.json's runs are the plan's, rounded to 0.1 cm
+RUN_TOLERANCE_CM = 0.1  # main.json's runs are the plan's, rounded to 0.1 cm
 PLAN = Path(os.environ.get("ANYRAIL_PLAN") or Path.home() / "Documents/Layout/Lee Nevo Design Version 5.3c.any")
 CM = 2.54
 # A turnout's class comes from its geometry, never from a maker's part name (any maker's track reads the same way).
 # TURNOUT_NUMBERS: the leg-end chord number of each class, cot(angle at the points between the two leg ends); it reads
 # above the printed frog number because the diverging route curves. A reading must fall in a class's range.
 # TURNOUT_INCHES: the points-to-frog-end length per class, in inches: a check on turnout_inches, not a source.
-TURNOUT_NUMBERS = {"#5": (7.7, 8.6), "#6": (8.65, 9.65), "#8": (10.6, 11.6)}     # #5: main and upper only
+TURNOUT_NUMBERS = {"#5": (7.7, 8.6), "#6": (8.65, 9.65), "#8": (10.6, 11.6)}  # #5: main and upper only
 TURNOUT_INCHES = {"#5": (8.2, 8.4), "#6": (9.1, 9.3), "#8": (10.9, 11.3)}
-LEG_OF = {"points": "A", "straight": "B", "diverging": "C"}     # anyplan.classify's ends as the graph names legs
+LEG_OF = {"points": "A", "straight": "B", "diverging": "C"}  # anyplan.classify's ends as the graph names legs
 
 
 class LengthError(RuntimeError):
@@ -100,7 +102,7 @@ def _points_end(xy: list) -> int:
 
 
 def turnout_class(part: dict) -> str:
-    """"#6" or "#8", from the part's end points alone: the angle at the points end between the two leg ends gives the
+    """ "#6" or "#8", from the part's end points alone: the angle at the points end between the two leg ends gives the
     chord number cot(angle), matched to TURNOUT_NUMBERS. LengthError on a part that is not a three-ended turnout or
     whose number is in no class's range (the part's name is a label in the message only). parts.json holds end
     points but no headings, so this cannot tell a straight turnout from a curved one or a wye whose leg ends happen
@@ -119,8 +121,10 @@ def turnout_class(part: dict) -> str:
     for cls, (lo, hi) in TURNOUT_NUMBERS.items():
         if lo <= number <= hi:
             return cls
-    raise LengthError(f"part {part.get('name')!r} has leg-end angle {math.degrees(angle):.2f} deg (chord number "
-                      f"{number:.2f}), in no class of TURNOUT_NUMBERS {TURNOUT_NUMBERS}")
+    raise LengthError(
+        f"part {part.get('name')!r} has leg-end angle {math.degrees(angle):.2f} deg (chord number "
+        f"{number:.2f}), in no class of TURNOUT_NUMBERS {TURNOUT_NUMBERS}"
+    )
 
 
 def turnout_inches(part: dict) -> float:
@@ -133,8 +137,9 @@ def turnout_inches(part: dict) -> float:
     inches = math.dist(xy[p], ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) / CM
     lo, hi = TURNOUT_INCHES[cls]
     if not lo <= inches <= hi:
-        raise LengthError(f"part {part.get('name')!r} ({cls}) reads {inches:.2f} in from points to frog end, "
-                          f"outside {lo} to {hi}")
+        raise LengthError(
+            f"part {part.get('name')!r} ({cls}) reads {inches:.2f} in from points to frog end, outside {lo} to {hi}"
+        )
     return inches
 
 
@@ -173,7 +178,7 @@ def plan_runs(plan: Path) -> dict:
     out = {}
     for a, ka, b, kb, cm in anyplan().runs(parts, links):
         if a not in legs:
-            continue                    # a three-way or crossing: staging has none
+            continue  # a three-way or crossing: staging has none
         far = (b, legs[b][kb]) if b is not None and b in legs else (None if b is None else (b, kb))
         out[(a, legs[a][ka])] = (cm / CM, far)
     return out
@@ -202,8 +207,10 @@ def edge_runs(graph: dict, runs: dict) -> dict:
         if kind == "switch":
             want = (part_index(nodes[other[0]]["label"]), other[1])
             if far != want:
-                bad.append(f"edge {e['id']}: the plan's run from {nodes[n]['label']} leg {p} ends at {far}, the graph "
-                           f"says T{want[0]} leg {want[1]}")
+                bad.append(
+                    f"edge {e['id']}: the plan's run from {nodes[n]['label']} leg {p} ends at {far}, the graph "
+                    f"says T{want[0]} leg {want[1]}"
+                )
                 continue
         elif nodes[other[0]].get("sub") == "bumper" and far is not None:
             bad.append(f"edge {e['id']}: ends at a bumper in the graph, at {far} in the plan file")
@@ -243,8 +250,9 @@ def track_lengths(band, names: dict, runs: dict, os_blocks: set, parts: dict) ->
             elif len(own) == 1:
                 pieces = {b: parts[b] / CM for b in tracks if b in parts}
                 if sum(pieces.values()) >= share:
-                    bad.append("; ".join(f"{b}: {parts[b]:g} cm is not under the track's {share:.1f} in"
-                                         for b in pieces))
+                    bad.append(
+                        "; ".join(f"{b}: {parts[b]:g} cm is not under the track's {share:.1f} in" for b in pieces)
+                    )
                     continue
                 for b, inches in pieces.items():
                     out[b] += inches
@@ -267,6 +275,7 @@ def compute(plan: Path | None) -> tuple[dict, bool]:
     if plan is None:
         return out, False
     import build_device_map as bdm
+
     with pd.cache_on():
         bands, joined, runs, _corners = bdm.solve()
     lay, _bi, _found = bdm.staging_layer(bands, joined, runs)
@@ -284,9 +293,11 @@ def part_span_inches(part: dict) -> float:
     LengthError on a part with other than four ends."""
     eps = part.get("eps") or []
     if len(eps) != 4:
-        raise LengthError(f"part {part.get('name')!r} has {len(eps)} ends, not a three-way's or double crossover's four")
+        raise LengthError(
+            f"part {part.get('name')!r} has {len(eps)} ends, not a three-way's or double crossover's four"
+        )
     xy = [(e["x"], e["y"]) for e in eps]
-    return max(math.dist(a, b) for i, a in enumerate(xy) for b in xy[i + 1:]) / CM
+    return max(math.dist(a, b) for i, a in enumerate(xy) for b in xy[i + 1 :]) / CM
 
 
 def main_edge_inches(graph: dict, runs: dict, threeway_bumper: float | None) -> dict:
@@ -341,10 +352,12 @@ def main_upper_os(bands, graph: dict, parts: list, threeways: list[int]) -> dict
     node it is) and the corner blocks of the double crossover (device_map_schematic.corner_blocks_of). `threeways`: the plan
     file's three-way parts (their graph nodes carry no part number)."""
     import build_device_map as bdm
+
     out, bad = defaultdict(float), []
     three = defaultdict(list)
     corners = None
     from device_map_schematic import half_blocks
+
     halves = half_blocks()
     for title, band, _o in bands:
         if not bdm.band_level(title):
@@ -369,7 +382,7 @@ def main_upper_os(bands, graph: dict, parts: list, threeways: list[int]) -> dict
                 blocks = sorted(corners[number].values())
                 for b in blocks:
                     out[b] += part_span_inches(part) / len(blocks)
-            elif (bdm.band_level(title), d["label"]) in halves:     # a crossover half with a block of its own
+            elif (bdm.band_level(title), d["label"]) in halves:  # a crossover half with a block of its own
                 out[halves[(bdm.band_level(title), d["label"])]] += turnout_inches(part)
             else:
                 out[f"OS Switch {number}"] += turnout_inches(part)
@@ -421,8 +434,9 @@ def track_inches(r: dict, pieces: dict, edge_in: dict, bad: list) -> float | Non
             return None
         for edge, share in sorted(pieces[piece].items()):
             if edge not in edge_in:
-                bad.append(f"{where}: trial name {trial!r} is drawn on plan edge {edge}, which {MAIN_GRAPH.name} "
-                           "does not have")
+                bad.append(
+                    f"{where}: trial name {trial!r} is drawn on plan edge {edge}, which {MAIN_GRAPH.name} does not have"
+                )
                 return None
             total += edge_in[edge] * share / n
     return total
@@ -435,6 +449,7 @@ def main_upper_lengths(plan: Path) -> dict:
     text). LengthError on a row whose trial names give no plan edge, or a block left with no length."""
     import build_device_map as bdm
     from hartlib import devices
+
     graph = json.loads(MAIN_GRAPH.read_text(encoding="utf-8"))
     parts = json.loads(PARTS.read_text(encoding="utf-8"))
     plan_parts = anyplan().read(plan)
@@ -442,21 +457,22 @@ def main_upper_lengths(plan: Path) -> dict:
     edge_in = main_edge_inches(graph, runs, threeway_bumper_inches(plan_parts))
     helix = {h["block"] for h in bdm.read_helix_tracks().values()}
     bands, joined, _runs, _corners = bdm.solve()
-    mine = [bi for bi, lv in enumerate(sdm.lc.band_levels(bands)) if lv not in sdm.lc.STAGING_LEVELS]   # main, upper
+    mine = [bi for bi, lv in enumerate(sdm.lc.band_levels(bands)) if lv not in sdm.lc.STAGING_LEVELS]  # main, upper
     try:
-        pieces = piece_edges({bi: bands[bi][1]["strands"] for bi in mine},
-                             {bi: sdm.band_refs(bands, joined, bi) for bi in mine})
+        pieces = piece_edges(
+            {bi: bands[bi][1]["strands"] for bi in mine}, {bi: sdm.band_refs(bands, joined, bi) for bi in mine}
+        )
     except sdm.StagingMapError as exc:
         raise LengthError(str(exc)) from exc
     os_in = main_upper_os(bands, graph, parts, [p["index"] for p in plan_parts if p["kind"] == "threeway"])
     out, bad = {}, []
-    ix = devices.index()                        # built once: a row's location text only for a message
+    ix = devices.index()  # built once: a row's location text only for a message
     for _n, r in ix.lines:
         level = r.level_cell
         if level not in MAIN_UPPER or r.layer != "block" or r.user_name in helix:
             continue
         name = r.user_name
-        sensor = r.part_of or name           # a part's occupancy sensor is its OS block's
+        sensor = r.part_of or name  # a part's occupancy sensor is its OS block's
         if devices.is_os(r, ix.where(r)):
             if name not in os_in:
                 bad.append(f"{name} (level {level}): no turnout part found for it")
@@ -475,6 +491,7 @@ def block_ids(files=None) -> dict[tuple[str, str], str]:
     """{(level, block name): device ID} of every block row of the device master (the name store's names): how a
     length worked out by name finds its block_lengths.csv row, which is keyed by (level, id)."""
     from hartlib import devices
+
     return {(r.level_cell, r.user_name): r.id for r in devices.load(files) if r.level and r.layer == "block"}
 
 
@@ -494,8 +511,9 @@ def _text(rows: list[dict]) -> str:
     return buf.getvalue()
 
 
-def csv_with(lengths: dict, main_upper: dict, path: Path = LENGTHS, parts: dict | None = None,
-             ids: dict | None = None) -> str:
+def csv_with(
+    lengths: dict, main_upper: dict, path: Path = LENGTHS, parts: dict | None = None, ids: dict | None = None
+) -> str:
     """block_lengths.csv's text with plan_in set from `lengths` (staging's blocks, rounded to 0.1 in) and from
     `main_upper` ({block: (level, inches, sensor block)}, main_upper_lengths). Each length finds its row by its block's
     level and device ID (`ids`: block_ids, default the device master's). A row keeps its note; only plan_in is set. A
@@ -505,11 +523,14 @@ def csv_with(lengths: dict, main_upper: dict, path: Path = LENGTHS, parts: dict 
     ids = block_ids() if ids is None else ids
     rows = _read_rows(path)
     parts = parts or {}
-    no_id = sorted({n for n in lengths if ("1", n) not in ids} |
-                   {n for n, (lv, _i, _s) in main_upper.items() if (lv, n) not in ids}, key=railroad.natural)
+    no_id = sorted(
+        {n for n in lengths if ("1", n) not in ids}
+        | {n for n, (lv, _i, _s) in main_upper.items() if (lv, n) not in ids},
+        key=railroad.natural,
+    )
     if no_id:
         raise LengthError(f"blocks with no device ID in the device master: {no_id}")
-    key_of = {n: ("1", ids[("1", n)]) for n in lengths}          # a helix block is staging's row
+    key_of = {n: ("1", ids[("1", n)]) for n in lengths}  # a helix block is staging's row
     name_of = {k: n for n, k in key_of.items()}
     staging = [r for r in rows if (r["level"], r["id"]) in name_of]
     rest = [r for r in rows if (r["level"], r["id"]) not in name_of]
@@ -518,11 +539,12 @@ def csv_with(lengths: dict, main_upper: dict, path: Path = LENGTHS, parts: dict 
     lost = [b for b in new if b not in parts]
     if lost:
         raise LengthError(f"{paths.rel(path)} and the staging drawing hold different blocks: only drawn {lost}")
-    for b in new:            # a staging part (a JMRI block of its own since 2026-11-20): on its block's detector
+    for b in new:  # a staging part (a JMRI block of its own since 2026-11-20): on its block's detector
         if parts[b] not in have:
             raise LengthError(f"{b} is part of {parts[b]}, which has no row in {paths.rel(path)}")
-        staging.append(dict(level="1", id=key_of[b][1],
-                            note=f"staging, the plan's length; a part of {parts[b]}, on its detector"))
+        staging.append(
+            dict(level="1", id=key_of[b][1], note=f"staging, the plan's length; a part of {parts[b]}, on its detector")
+        )
     for r in staging:
         r["plan_in"] = f"{lengths[name_of[(r['level'], r['id'])]]:.1f}"
     want = {(lv, ids[(lv, n)]): n for n, (lv, _i, _s) in main_upper.items()}
@@ -531,11 +553,13 @@ def csv_with(lengths: dict, main_upper: dict, path: Path = LENGTHS, parts: dict 
         raise LengthError(f"{paths.rel(path)}: rows of no drawn block on any level: {stray}")
     held = {(r["level"], r["id"]): r for r in rest}
     rest = []
-    for name, (level, inches, _sensor) in sorted(main_upper.items(),
-                                                key=lambda kv: (kv[1][0], railroad.natural(kv[0]))):
+    for name, (level, inches, _sensor) in sorted(
+        main_upper.items(), key=lambda kv: (kv[1][0], railroad.natural(kv[0]))
+    ):
         key = (level, ids[(level, name)])
-        row = held.get(key) or dict(level=level, id=key[1],
-                                    note=f"{'main' if level == '2' else 'upper'} level, the plan's length")
+        row = held.get(key) or dict(
+            level=level, id=key[1], note=f"{'main' if level == '2' else 'upper'} level, the plan's length"
+        )
         rest.append(dict(row, plan_in=f"{inches:.1f}"))
     return _text([{c: r.get(c, "") for c in block_lengths.PLAN_COLUMNS} for r in staging + rest])
 
@@ -569,8 +593,11 @@ def main(argv=None) -> int:
             return 0
         if not whole:
             have = block_lengths.plan_lengths(LENGTHS)
-            bad = [f"{b}: plan_in {have[b] if b in have else 'missing'}, the part gives {v:.1f}"
-                   for b, v in sorted(lengths.items()) if b not in have or abs(have[b] - round(v, 1)) > 1e-9]
+            bad = [
+                f"{b}: plan_in {have[b] if b in have else 'missing'}, the part gives {v:.1f}"
+                for b, v in sorted(lengths.items())
+                if b not in have or abs(have[b] - round(v, 1)) > 1e-9
+            ]
             print(f"plan lengths: no plan file {PLAN.name}; the OS rows only are checked")
             for b in bad:
                 print(f"{LENGTHS.name}: {b}", file=sys.stderr)

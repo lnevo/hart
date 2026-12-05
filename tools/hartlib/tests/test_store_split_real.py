@@ -3,6 +3,7 @@ the real tables by known edits, and the kind of item each edit gives. test_store
 tables; this file checks that they hold on the real file's sections, names and rows.
 
 `scenarios()` is also what a before/after comparison of a refactor runs: `dump()` gives every field of a plan."""
+
 from __future__ import annotations
 
 import copy
@@ -13,14 +14,15 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, paths, tables, tables_normal, tables_sections as ts  # noqa: E402
 from hartlib import store_split as ss  # noqa: E402
 from hartlib import tables_build as tb  # noqa: E402
 from hartlib.store_keys import canon  # noqa: E402
 
-STEP = 9            # every STEP-th bean of a device-master section is edited
+STEP = 9  # every STEP-th bean of a device-master section is edited
 NEW_TURNOUT = "MTT9901"
 NEW_BLOCK = "IB:AUTO:9901"
 NEW_LAYOUT_BLOCK = "ILB9901"
@@ -88,7 +90,7 @@ def bean_edits(root: ET.Element) -> None:
         for n, el in enumerate(beans(sec)):
             if n % STEP == 0:
                 set_child(el, "userName", (tables.user_name(el) or "unnamed") + " X")
-            elif n % STEP == 3 and ts.sort_group(el) != "block-names":     # a names-only pass has no comment
+            elif n % STEP == 3 and ts.sort_group(el) != "block-names":  # a names-only pass has no comment
                 set_child(el, "comment", f"owner note {n}")
             elif n % STEP == 6:
                 sec.remove(el)
@@ -102,10 +104,12 @@ def added_devices(root: ET.Element) -> None:
     full = new_bean("block", NEW_BLOCK, "Test Siding", systemName=NEW_BLOCK, length="100.0", curve="0")
     ET.SubElement(full, "permissive").text = "no"
     blocks.append(full)
-    section(root, ts.LAYOUT_BLOCKS).append(new_bean("layoutblock", NEW_LAYOUT_BLOCK, "Test Siding",
-                                                    systemName=NEW_LAYOUT_BLOCK))
-    section(root, ts.LAYOUT_BLOCKS).append(new_bean("layoutblock", LONE_LAYOUT_BLOCK, "Nowhere Block",
-                                                    systemName=LONE_LAYOUT_BLOCK))
+    section(root, ts.LAYOUT_BLOCKS).append(
+        new_bean("layoutblock", NEW_LAYOUT_BLOCK, "Test Siding", systemName=NEW_LAYOUT_BLOCK)
+    )
+    section(root, ts.LAYOUT_BLOCKS).append(
+        new_bean("layoutblock", LONE_LAYOUT_BLOCK, "Nowhere Block", systemName=LONE_LAYOUT_BLOCK)
+    )
 
 
 def template_edits(root: ET.Element) -> None:
@@ -123,7 +127,7 @@ def build_edits(root: ET.Element) -> None:
     panel.set("xloc", "1234")
     logic = next(el for el in root.iter(ss.LOGIC))
     set_child(logic, "enabled", "no")
-    set_child(root.find("jmriversion"), "minor", "99")      # type: ignore[arg-type]
+    set_child(root.find("jmriversion"), "minor", "99")  # type: ignore[arg-type]
 
 
 def repo_since_base(root: ET.Element) -> None:
@@ -139,8 +143,13 @@ def unplaced_rows(real: Real) -> tuple[ET.Element, list[dict[str, str]]]:
     if len(adds) != 2:
         raise AssertionError(f"{len(adds)} rows added, not 2")
     rows = real.rows + [e.row for e in adds]
-    return edited(real.repo, added_devices, lambda r: section(r, ts.LAYOUT_BLOCKS).remove(
-        next(el for el in beans(section(r, ts.LAYOUT_BLOCKS)) if tables.system_name(el) == LONE_LAYOUT_BLOCK))), rows
+    return edited(
+        real.repo,
+        added_devices,
+        lambda r: section(r, ts.LAYOUT_BLOCKS).remove(
+            next(el for el in beans(section(r, ts.LAYOUT_BLOCKS)) if tables.system_name(el) == LONE_LAYOUT_BLOCK)
+        ),
+    ), rows
 
 
 def unplaced_edits(root: ET.Element) -> None:
@@ -170,11 +179,17 @@ def scenarios(real: Real) -> list[Scenario]:
         Scenario("repo-moved", old_base, real.repo, edited(old_base, *every), real.rows),
         Scenario("unplaced", placed_repo, placed_repo, edited(placed_repo, unplaced_edits), placed_rows),
         Scenario("unplaced-delete", placed_repo, placed_repo, edited(placed_repo, unplaced_delete), placed_rows),
-        Scenario("older-jmri", base, real.repo, edited(real.repo, lambda r: set_child(
-            r.find("jmriversion"), "major", "1")), real.rows),                 # type: ignore[arg-type]
+        Scenario(
+            "older-jmri",
+            base,
+            real.repo,
+            edited(real.repo, lambda r: set_child(r.find("jmriversion"), "major", "1")),
+            real.rows,
+        ),  # type: ignore[arg-type]
         # every row as if the owner wrote it, so renames and comments reach the DEVICE rules
-        Scenario("owner-rows", base, real.repo, edited(real.repo, bean_edits),
-                 [{**r, "written_by": ""} for r in real.rows]),
+        Scenario(
+            "owner-rows", base, real.repo, edited(real.repo, bean_edits), [{**r, "written_by": ""} for r in real.rows]
+        ),
     ]
 
 
@@ -185,10 +200,25 @@ def plan_of(real: Real, s: Scenario) -> ss.Plan:
 def dump(p: ss.Plan) -> dict[str, object]:
     """Every field of a plan as plain data, the elements by their canonical text."""
     return {
-        "fingerprint": p.fingerprint, "has_base": p.has_base, "by_content": sorted(map(repr, p.by_content)),
-        "items": [[i.id, i.kind, repr(i.key), i.what, i.note, repr(i.edits), i.part,
-                   [[repr(k), canon(el)] for k, el in i.also], canon(i.store), canon(i.repo), canon(i.base)]
-                  for i in p.items],
+        "fingerprint": p.fingerprint,
+        "has_base": p.has_base,
+        "by_content": sorted(map(repr, p.by_content)),
+        "items": [
+            [
+                i.id,
+                i.kind,
+                repr(i.key),
+                i.what,
+                i.note,
+                repr(i.edits),
+                i.part,
+                [[repr(k), canon(el)] for k, el in i.also],
+                canon(i.store),
+                canon(i.repo),
+                canon(i.base),
+            ]
+            for i in p.items
+        ],
         "report": ss.report(p, verbose=True),
     }
 
@@ -271,7 +301,7 @@ class RealTables(unittest.TestCase):
         adds = [i for i in self.plans["base"].of(ss.DEVICE) if i.part == ss.ROW]
         self.assertEqual({NEW_TURNOUT, NEW_BLOCK}, {bean_name(i.key) for i in adds})
         block = next(i for i in adds if bean_name(i.key) == NEW_BLOCK)
-        self.assertEqual([NEW_BLOCK, NEW_LAYOUT_BLOCK], [bean_name(k) for k, _ in block.also])     # its other pass too
+        self.assertEqual([NEW_BLOCK, NEW_LAYOUT_BLOCK], [bean_name(k) for k, _ in block.also])  # its other pass too
 
     def test_a_level_less_device_changed_or_deleted_rewrites_or_deletes_its_row(self) -> None:
         rewrites = self.plans["unplaced"].of(ss.DEVICE)

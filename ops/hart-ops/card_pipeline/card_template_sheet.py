@@ -26,6 +26,7 @@ from card_template_layout import (
 
 # ── sticker-sheet assembly ────────────────────────────────────────────────────
 
+
 def ensure_sect_pr_last(body) -> None:
     """sectPr must be the final body child; mid-document sectPr causes blank pages."""
     sect = body.find(qn("w:sectPr"))
@@ -218,8 +219,9 @@ def page_count(cards: int) -> int:
     return (cards + CARDS_PER_PAGE - 1) // CARDS_PER_PAGE
 
 
-def write_sticker_deck(deck: Sequence[R], fill_slot: Callable[[_Cell, int, R], None], *, sticker_sheet: Path,
-                       output: Path) -> None:
+def write_sticker_deck(
+    deck: Sequence[R], fill_slot: Callable[[_Cell, int, R], None], *, sticker_sheet: Path, output: Path
+) -> None:
     """Write ``deck`` to ``output``, CARDS_PER_PAGE cards a page on the sticker sheet's grid.
 
     ``fill_slot(cell, idx, record)`` builds one card; ``idx`` counts slots from the first page, so each card's frame
@@ -233,7 +235,7 @@ def write_sticker_deck(deck: Sequence[R], fill_slot: Callable[[_Cell, int, R], N
     keep_sticker_grid(doc)
     for page_idx, start in enumerate(range(0, len(deck), CARDS_PER_PAGE)):
         sheet = doc.tables[0] if page_idx == 0 else append_grid(doc, blank_grid)
-        for i, record in enumerate(deck[start:start + CARDS_PER_PAGE]):
+        for i, record in enumerate(deck[start : start + CARDS_PER_PAGE]):
             r, c = CARD_SLOTS[i]
             fill_slot(sheet.rows[r].cells[c], start + i, record)
     add_document_tail(doc.element.body)

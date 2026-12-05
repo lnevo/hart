@@ -27,7 +27,11 @@ def _head_tags(rel: Path, title: str, desc: str | None = None, canonical: bool =
     url = portal_common.SITE_URL + provenance.url_path(rel)
     title = html.escape(title, quote=True)
     # A page with its own description keeps its tag; the share tags repeat it.
-    meta_desc = "" if desc is not None else f'\n  <meta name="description" content="{html.escape(SHARE_DESCRIPTION, quote=True)}">'
+    meta_desc = (
+        ""
+        if desc is not None
+        else f'\n  <meta name="description" content="{html.escape(SHARE_DESCRIPTION, quote=True)}">'
+    )
     desc = html.escape(desc or SHARE_DESCRIPTION, quote=True)
     card = share_cards.card_for(rel)  # the page's own thumbnail, or the site card
     image, alt = card["image"], html.escape(card["alt"], quote=True)
@@ -116,11 +120,17 @@ def _add_provenance(dest_root: Path) -> list[str]:
         title = provenance.page_title(text) or "HART Railroad"
         desc = _own_description(text) or SHARE_DESCRIPTION
         tag = provenance.json_ld(rel, title, portal_common.SITE_URL, desc, data, provenance.sources(text))
-        new = text.replace("</head>", tag + "\n</head>", 1) if anchor == "</head>" else text.replace("</title>", "</title>" + tag, 1)
+        new = (
+            text.replace("</head>", tag + "\n</head>", 1)
+            if anchor == "</head>"
+            else text.replace("</title>", "</title>" + tag, 1)
+        )
         (dest_root / rel).write_text(new, encoding="utf-8")
         own = _own_description(text)
         listed[rel] = (title, "" if own in (None, SHARE_DESCRIPTION) else own)
     (dest_root / "llms.txt").write_text(provenance.llms_txt(listed, data, portal_common.SITE_URL), encoding="utf-8")
     (dest_root / "robots.txt").write_text(provenance.robots_txt(portal_common.SITE_URL), encoding="utf-8")
-    (dest_root / "sitemap.xml").write_text(provenance.sitemap_xml(list(listed), portal_common.SITE_URL), encoding="utf-8")
+    (dest_root / "sitemap.xml").write_text(
+        provenance.sitemap_xml(list(listed), portal_common.SITE_URL), encoding="utf-8"
+    )
     return []

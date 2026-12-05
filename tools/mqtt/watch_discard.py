@@ -22,8 +22,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.hosts import mqtt_broker  # noqa: E402
 
 TOPIC = "_discard/#"
@@ -49,8 +50,12 @@ def main() -> int:
         print("watch_discard: mosquitto_sub is not installed (brew install mosquitto)", file=sys.stderr)
         return 2
     host = mqtt_broker()
-    print(f"watching {TOPIC} on {host} (read-only; Ctrl-C stops). 'stored' = already on the broker "
-          f"when the watch started; 'NEW' = written since", file=sys.stderr, flush=True)
+    print(
+        f"watching {TOPIC} on {host} (read-only; Ctrl-C stops). 'stored' = already on the broker "
+        f"when the watch started; 'NEW' = written since",
+        file=sys.stderr,
+        flush=True,
+    )
     try:
         with subprocess.Popen(command(host), stdout=subprocess.PIPE, text=True) as proc:
             for line in proc.stdout:

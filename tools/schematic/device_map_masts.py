@@ -31,6 +31,7 @@ ADR-024): staging's 4LA, 4LB, 10LA, 10LB and 12L. Each keeps the system name its
 one takes the next ordinal of its level's thousand (mast_plan.virtual_system_names); a dropped one's ordinal stays in
 retired_virtual_masts.csv. The ordinals are the builder's one read-back of its own output (devices.allocated_names).
 """
+
 from __future__ import annotations
 
 import re
@@ -55,15 +56,15 @@ from plan_bands import Band, Bands
 from mast_rule import HomeMast
 from plan_tracks import Joined, Leg, Runs
 
-WRITER = "build_device_map.py"              # the one writer of every level's mast and head rows
-LEVEL = sdm.LEVEL                           # staging
+WRITER = "build_device_map.py"  # the one writer of every level's mast and head rows
+LEVEL = sdm.LEVEL  # staging
 STATIONS = sdm.STATIONS
-INTERLOCKINGS = pd.DATA / "interlockings.csv"   # the signal rule's control points, every level
-FACTS = railroad.DEVICE_FACTS               # the device map's fact columns; a mast row fills switch, facing, protects, dir
-WIRED_HEAD = level_masts.WIRED_HEAD         # an LCOS head: signal_coordinator.py publishes IH and digits to MQTT
+INTERLOCKINGS = pd.DATA / "interlockings.csv"  # the signal rule's control points, every level
+FACTS = railroad.DEVICE_FACTS  # the device map's fact columns; a mast row fills switch, facing, protects, dir
+WIRED_HEAD = level_masts.WIRED_HEAD  # an LCOS head: signal_coordinator.py publishes IH and digits to MQTT
 # the note of a head on its internal name (no field head drives it)
 INTERNAL_HEAD_NOTE = "internal, not wired"
-WIRING_TEXT = devices._NODE_TEXT            # a wired head's comment is its wiring (Node: ...), as the master tells it
+WIRING_TEXT = devices._NODE_TEXT  # a wired head's comment is its wiring (Node: ...), as the master tells it
 VIRTUAL_KIND = "one-low"
 LAYERS = ("mast", "head")
 
@@ -73,8 +74,8 @@ class RuleError(MapError):
 
 
 Role = Literal["home", "intermediate", "hidden"]
-BlockNames = Mapping[str, Any]      # staging_device_map.load's names of the staging band: os, blocks, ...
-DeviceCells = dict[str, str]        # a mast or head row of the device map, its cells by column
+BlockNames = Mapping[str, Any]  # staging_device_map.load's names of the staging band: os, blocks, ...
+DeviceCells = dict[str, str]  # a mast or head row of the device map, its cells by column
 
 
 class StagingMast(TypedDict):
@@ -82,6 +83,7 @@ class StagingMast(TypedDict):
     "<toward>;<far switch>", `edge` and `node` the plan graph's edge and the node it is measured from. A home mast
     has its leg, strand and running; an intermediate its milepost; device_rows sets signal_kind and owner_names
     `generated` (the rule's name when the owner's differs)."""
+
     mast: str
     cp: str
     switch: str
@@ -109,6 +111,7 @@ class StagingMast(TypedDict):
 class WiredHead(TypedDict):
     """A wired head's values from wiring.csv (wired_heads): its address as system and JMRI name, node, wiring text
     (comment) and notes."""
+
     system_name: str
     jmri_name: str
     node: str
@@ -118,6 +121,7 @@ class WiredHead(TypedDict):
 
 class PlanFacts(TypedDict):
     """A staging mast's plan facts as masts.csv writes them (level_masts.PLAN_FIELDS), each cell text."""
+
     toward: str
     run: str
     names: str
@@ -130,6 +134,7 @@ class PlanFacts(TypedDict):
 class StagingMasts(TypedDict):
     """staging_masts' result: the masts placed (final names, number then name order), their mast and head rows and
     their plan facts by (level, mast)."""
+
     placed: list[StagingMast]
     rows: list[DeviceCells]
     facts: dict[tuple[int, str], PlanFacts]
@@ -164,12 +169,16 @@ def internal_head(user: str, level: int = LEVEL) -> str:
 def field_by_id(files: devices.Files) -> dict[str, dict]:
     """{id: field row} of staging's mast and head rows in devices_field.csv (the owner's cells), from the field file
     alone, by ID."""
-    return {f["id"]: dict(f) for f in devices.field_index(files).values()
-            if f["level"] == str(LEVEL) and f["layer"] in LAYERS}
+    return {
+        f["id"]: dict(f)
+        for f in devices.field_index(files).values()
+        if f["level"] == str(LEVEL) and f["layer"] in LAYERS
+    }
 
 
-def wired_heads(field: Mapping[str, Mapping[str, str]], path: Path | None = None, files: devices.Files | None = None
-                ) -> dict[str, WiredHead]:
+def wired_heads(
+    field: Mapping[str, Mapping[str, str]], path: Path | None = None, files: devices.Files | None = None
+) -> dict[str, WiredHead]:
     """{head id: its wired values} of wiring.csv's level 1 head rows (`path`, default the committed file), the
     physical wiring source: system_name and jmri_name (the address), node and comment (its wiring text) from there,
     notes from the head's field row (`field`, field_by_id), else wiring.csv's, else "wired". RuleError on a wired
@@ -178,22 +187,34 @@ def wired_heads(field: Mapping[str, Mapping[str, str]], path: Path | None = None
     try:
         heads = [w for w in wiring.read(path, levels=(1,), files=files) if w.level == LEVEL and w.kind == "head"]
         import device_map_inputs as dmi
+
         nodes = dmi.staging_nodes()
     except (railroad.FactsError, MapError) as exc:
         raise RuleError(str(exc)) from exc
-    bad = [f"{wiring.PATH.name} line {w.line}: {w.device} is on node {w.node}, no staging node "
-           f"({', '.join(map(str, sorted(nodes)))})" for w in heads if w.node not in nodes]
+    bad = [
+        f"{wiring.PATH.name} line {w.line}: {w.device} is on node {w.node}, no staging node "
+        f"({', '.join(map(str, sorted(nodes)))})"
+        for w in heads
+        if w.node not in nodes
+    ]
     out: dict[str, WiredHead] = {}
     for w in heads:
         if not w.mast.startswith("Mast ") or not w.place:
             bad.append(f"{wiring.PATH.name} line {w.line}: {w.id!r} is no head of a staging mast")
             continue
         f = field.get(w.id)
-        out[w.id] = WiredHead(system_name=w.address, jmri_name=w.address, node=str(w.node), comment=w.wiring_text,
-                              notes=(f or {}).get("notes") or w.notes or "wired")
+        out[w.id] = WiredHead(
+            system_name=w.address,
+            jmri_name=w.address,
+            node=str(w.node),
+            comment=w.wiring_text,
+            notes=(f or {}).get("notes") or w.notes or "wired",
+        )
     for ident in sorted(i for i, f in field.items() if f["layer"] == "head" and i not in out):
-        bad.append(f"{devices.FIELD_FILE}: head {ident} has no head row in {wiring.PATH.name}: add its wiring there, "
-                   "or remove the field row")
+        bad.append(
+            f"{devices.FIELD_FILE}: head {ident} has no head row in {wiring.PATH.name}: add its wiring there, "
+            "or remove the field row"
+        )
     if bad:
         raise RuleError("; ".join(bad))
     return out
@@ -204,10 +225,14 @@ def block_cm(rows: Iterable[Mapping[str, str]], path: Path | None = None) -> dic
     found by its (level, id) and named by its row in `rows` (the master's rows as the builder writes them), not by
     the device master the last run wrote."""
     from hartlib import block_lengths
+
     plan = block_lengths.read_plan(path or block_lengths.PLAN)
     by_id = {(b.level, b.id): b.plan_in * 2.54 for b in plan.values()}
-    return {r["user_name"]: by_id[(r["level"], r["id"])] for r in rows
-            if r["level"] == str(LEVEL) and r["layer"] == "block" and (r["level"], r["id"]) in by_id}
+    return {
+        r["user_name"]: by_id[(r["level"], r["id"])]
+        for r in rows
+        if r["level"] == str(LEVEL) and r["layer"] == "block" and (r["level"], r["id"]) in by_id
+    }
 
 
 def with_lengths(runs: list[mast_plan.Run], cm: Mapping[str, float]) -> list[mast_plan.Run]:
@@ -227,8 +252,9 @@ def plan_edge(band: Band, sids: Iterable[str], stored: Mapping[str, str]) -> tup
     edges = sorted({re.sub(r"\.\d+$", "", strands[s]["edge"]) for s in sids})
     if len(edges) != 1:
         raise RuleError(f"a mast's run spans plan edges {edges}")
-    names = sorted({stored[s] for s in strands
-                    if re.sub(r"\.\d+$", "", strands[s]["edge"]) == edges[0] and stored.get(s)})
+    names = sorted(
+        {stored[s] for s in strands if re.sub(r"\.\d+$", "", strands[s]["edge"]) == edges[0] and stored.get(s)}
+    )
     return edges[0], names
 
 
@@ -241,7 +267,9 @@ def run_strands(band: Band) -> dict[Leg, list[str]]:
     return out
 
 
-Seqs = dict[Leg, tuple[list[str], Leg]]     # (node, leg) -> the JMRI blocks from that switch leg along its run, its far end
+Seqs = dict[
+    Leg, tuple[list[str], Leg]
+]  # (node, leg) -> the JMRI blocks from that switch leg along its run, its far end
 
 
 def run_seqs(band: Band, names: BlockNames, cm: Mapping[str, float]) -> Seqs:
@@ -254,8 +282,16 @@ def run_seqs(band: Band, names: BlockNames, cm: Mapping[str, float]) -> Seqs:
     return seqs
 
 
-def home_entry(band: Band, m: HomeMast, names: BlockNames, seqs: Seqs, chains: Mapping[Leg, list[str]],
-               cm: Mapping[str, float], parts: Mapping[str, str], stored: Mapping[str, str]) -> StagingMast:
+def home_entry(
+    band: Band,
+    m: HomeMast,
+    names: BlockNames,
+    seqs: Seqs,
+    chains: Mapping[Leg, list[str]],
+    cm: Mapping[str, float],
+    parts: Mapping[str, str],
+    stored: Mapping[str, str],
+) -> StagingMast:
     """One home mast of the plan (`m`) in generate's columns: at its switch's leg when the block boundary is there,
     else at the anchor where its OS block ends; RuleError when it has no block to face."""
     strands, nodes = band["strands"], band["nodes"]
@@ -263,8 +299,9 @@ def home_entry(band: Band, m: HomeMast, names: BlockNames, seqs: Seqs, chains: M
     seq, far = seqs[(n, p)]
     own = names["os"][n]
 
-    def inside(b: str) -> bool:          # the OS block or a part of it
+    def inside(b: str) -> bool:  # the OS block or a part of it
         return parts.get(b, b) == own
+
     at_turnout = not seq or not inside(seq[0])
     facing = next((b for b in seq if not inside(b)), None)
     if facing is None:
@@ -279,32 +316,68 @@ def home_entry(band: Band, m: HomeMast, names: BlockNames, seqs: Seqs, chains: M
         # the boundary from this switch by block lengths, or from the track's far end when the timed blocks (which
         # count the switches' own length) put it past the track the plan draws: build_signals.check_lengths takes
         # either end, and the plugin draws the mast at that distance from its toward end (draw.mast_piece)
-        back = sum(cm[b] for b in seq[:seq.index(facing)])
+        back = sum(cm[b] for b in seq[: seq.index(facing)])
         drawn = sum(strands[s]["cm"] for s in chains[(n, p)])
         if back > drawn:
             back = track_cm - back
     far_label = nodes[far[0]].get("label") if nodes[far[0]]["kind"] == "switch" else ""
-    return StagingMast(mast=f"Mast {m['name']}", cp=m["cp"], switch=m["switch"] if at_turnout else "",
-                       facing=facing, protects=own, kind=m["kind"], heads=m["heads"],
-                       dir=m["dir"], toward=m["switch"],
-                       run=f"{m['switch']};{plan_tracks.base(far_label) if far_label else ''}", names=names_,
-                       edge_cm=round(track_cm, 1), cm_from_toward=round(back, 1), edge=edge, node=n,
-                       leg=p, strand=m["strand"], running=m["running"], role="home")
+    return StagingMast(
+        mast=f"Mast {m['name']}",
+        cp=m["cp"],
+        switch=m["switch"] if at_turnout else "",
+        facing=facing,
+        protects=own,
+        kind=m["kind"],
+        heads=m["heads"],
+        dir=m["dir"],
+        toward=m["switch"],
+        run=f"{m['switch']};{plan_tracks.base(far_label) if far_label else ''}",
+        names=names_,
+        edge_cm=round(track_cm, 1),
+        cm_from_toward=round(back, 1),
+        edge=edge,
+        node=n,
+        leg=p,
+        strand=m["strand"],
+        running=m["running"],
+        role="home",
+    )
 
 
-def intermediate_entry(band: Band, x: Intermediate, chains: Mapping[Leg, list[str]], stored: Mapping[str, str]
-                       ) -> StagingMast:
+def intermediate_entry(
+    band: Band, x: Intermediate, chains: Mapping[Leg, list[str]], stored: Mapping[str, str]
+) -> StagingMast:
     """One intermediate of the plan (`x`) in generate's columns: one searchlight head, at no switch."""
     edge, track_names = plan_edge(band, chains[(x["start"][0], x["start"][1])], stored)
-    return StagingMast(mast=f"Mast {x['name']}", cp=x["cp"], switch="", facing=x["facing"],
-                       protects=x["protects"], kind="one-searchlight", heads=1, dir=x["dir"],
-                       toward=x["toward"], run=f"{x['toward']};{x['other']}", names=track_names,
-                       edge_cm=x["total"], cm_from_toward=x["dist"], edge=edge, node=x["to"][0],
-                       milepost=x["milepost"], role="intermediate")
+    return StagingMast(
+        mast=f"Mast {x['name']}",
+        cp=x["cp"],
+        switch="",
+        facing=x["facing"],
+        protects=x["protects"],
+        kind="one-searchlight",
+        heads=1,
+        dir=x["dir"],
+        toward=x["toward"],
+        run=f"{x['toward']};{x['other']}",
+        names=track_names,
+        edge_cm=x["total"],
+        cm_from_toward=x["dist"],
+        edge=edge,
+        node=x["to"][0],
+        milepost=x["milepost"],
+        role="intermediate",
+    )
 
 
-def generate(band: Band, names: BlockNames, planned: MastPlan, cm: Mapping[str, float], parts: Mapping[str, str],
-             stored: Mapping[str, str]) -> list[StagingMast]:
+def generate(
+    band: Band,
+    names: BlockNames,
+    planned: MastPlan,
+    cm: Mapping[str, float],
+    parts: Mapping[str, str],
+    stored: Mapping[str, str],
+) -> list[StagingMast]:
     """The visible staging masts in the columns the files take, from mast_plan.plan's home masts and intermediates on
     the staging band (`names`: the block layer, `cm`: block_cm): StagingMast entries in the plan's order; role
     (hartlib.devices.ROLES) is home or intermediate, as the plan places the mast. A home mast stands at its switch's
@@ -316,12 +389,14 @@ def generate(band: Band, names: BlockNames, planned: MastPlan, cm: Mapping[str, 
     `band`, plan_edge)."""
     seqs = run_seqs(band, names, cm)
     chains = run_strands(band)
-    return ([home_entry(band, m, names, seqs, chains, cm, parts, stored) for m in planned["home"]]
-            + [intermediate_entry(band, x, chains, stored) for x in planned["intermediates"]])
+    return [home_entry(band, m, names, seqs, chains, cm, parts, stored) for m in planned["home"]] + [
+        intermediate_entry(band, x, chains, stored) for x in planned["intermediates"]
+    ]
 
 
-def virtual_masts(band: Band, planned: MastPlan, cps: Mapping[str, str], stored: Mapping[str, str]
-                  ) -> list[StagingMast]:
+def virtual_masts(
+    band: Band, planned: MastPlan, cps: Mapping[str, str], stored: Mapping[str, str]
+) -> list[StagingMast]:
     """Staging's hidden routing masts in the columns generate() gives, from mast_plan.plan's virtual masts (only where
     a visible mast's route reaches a buffer stop first: 4LA, 4LB, 10LA, 10LB, 12L), `cps` naming
     each switch's control point (the drawings'), `stored` the name store's strand names (generate)."""
@@ -329,10 +404,27 @@ def virtual_masts(band: Band, planned: MastPlan, cps: Mapping[str, str], stored:
     out = []
     for m in planned["virtual"]:
         edge, track_names = plan_edge(band, chains[(m["node"], m["leg"])], stored)
-        out.append(StagingMast(mast=level_masts.user_name(m["name"]), cp=cps[m["switch"]], kind=VIRTUAL_KIND, heads=1,
-                               toward=m["switch"], run=f"{m['switch']};", names=track_names, edge_cm=m["total"],
-                               edge=edge, node=m["node"], signal_kind="virtual", switch="", facing=m["facing"],
-                               protects="", cm_from_toward=m["total"], dir=m["dir"], role="hidden"))
+        out.append(
+            StagingMast(
+                mast=level_masts.user_name(m["name"]),
+                cp=cps[m["switch"]],
+                kind=VIRTUAL_KIND,
+                heads=1,
+                toward=m["switch"],
+                run=f"{m['switch']};",
+                names=track_names,
+                edge_cm=m["total"],
+                edge=edge,
+                node=m["node"],
+                signal_kind="virtual",
+                switch="",
+                facing=m["facing"],
+                protects="",
+                cm_from_toward=m["total"],
+                dir=m["dir"],
+                role="hidden",
+            )
+        )
     return out
 
 
@@ -410,32 +502,42 @@ def owner_names(placed: Sequence[StagingMast], ids: Sequence[str], field: Mappin
         if name:
             m["generated"], m["mast"] = m["mast"], name
     taken = [m["mast"] for m in placed]
-    bad += [f"two masts are named {x} (an owner's name in {devices.FIELD_FILE} takes a generated one?)"
-            for x in sorted({x for x in taken if taken.count(x) > 1})]
+    bad += [
+        f"two masts are named {x} (an owner's name in {devices.FIELD_FILE} takes a generated one?)"
+        for x in sorted({x for x in taken if taken.count(x) > 1})
+    ]
     if bad:
         raise RuleError("; ".join(bad))
 
 
-def virtual_names(vgen: Sequence[StagingMast], ids: Mapping[str, str], old_rows: Iterable[Mapping[str, str]]
-                  ) -> dict[str, str]:
+def virtual_names(
+    vgen: Sequence[StagingMast], ids: Mapping[str, str], old_rows: Iterable[Mapping[str, str]]
+) -> dict[str, str]:
     """{mast: system name} of the virtual masts: each keeps the system name its row had by its ID (a
     VirtualSignalMast's ordinal, $1001 ...; `old_rows`: staging's mast rows as last written, allocated_names), and a
     new one takes the next ordinal of staging's thousand (mast_plan.virtual_system_names), so no system name shifts.
     The memory is every level's one rule (device_map_level_masts.virtual_memory): an old row whose ID the rule no
     longer places keeps its old name, so mast_plan asks for it in retired_virtual_masts.csv. RuleError when that old
     name is now another mast's, or an old name is no virtual mast's of a level."""
-    old = {r["id"]: OldVirtual(r["user_name"], r["system_name"]) for r in old_rows
-           if r["layer"] == "mast" and level_masts.virtual_ordinal(r["system_name"])}
+    old = {
+        r["id"]: OldVirtual(r["user_name"], r["system_name"])
+        for r in old_rows
+        if r["layer"] == "mast" and level_masts.virtual_ordinal(r["system_name"])
+    }
     now = [dmlm.NamedMast(id=ids[m["mast"]], name=level_masts.mast_key(m["mast"])) for m in vgen]
     try:
         by_level = dmlm.virtual_memory(now, old)
         others = sorted(set(by_level) - {LEVEL})
         if others:
-            raise RuleError(f"staging's old mast rows hold virtual system names of level {others[0]}: "
-                            f"{', '.join(sorted(by_level[others[0]].values()))}")
+            raise RuleError(
+                f"staging's old mast rows hold virtual system names of level {others[0]}: "
+                f"{', '.join(sorted(by_level[others[0]].values()))}"
+            )
         memory = by_level.get(LEVEL, {})
-        return {level_masts.user_name(k): v for k, v in mast_plan.virtual_system_names(
-            [m["name"] for m in now], LEVEL, memory).items()}
+        return {
+            level_masts.user_name(k): v
+            for k, v in mast_plan.virtual_system_names([m["name"] for m in now], LEVEL, memory).items()
+        }
     except MapError as exc:
         raise RuleError(str(exc)) from exc
 
@@ -450,13 +552,16 @@ def mast_node(mast: str, field_row: Mapping[str, str] | None, heads: Sequence[Wi
         return node
     nodes = sorted({h["node"] for h in heads})
     if len(nodes) != 1 or not nodes[0]:
-        raise RuleError(f"wired {mast} has no node and its head rows give {nodes or 'none'}: set the mast's node in "
-                        f"{devices.FIELD_FILE}")
+        raise RuleError(
+            f"wired {mast} has no node and its head rows give {nodes or 'none'}: set the mast's node in "
+            f"{devices.FIELD_FILE}"
+        )
     return nodes[0]
 
 
-def head_rows(m: StagingMast, mid: str, wired: Mapping[str, WiredHead], where: str
-              ) -> tuple[list[DeviceCells], list[WiredHead]]:
+def head_rows(
+    m: StagingMast, mid: str, wired: Mapping[str, WiredHead], where: str
+) -> tuple[list[DeviceCells], list[WiredHead]]:
     """The head rows of visible mast `m` (device ID `mid`), top first, and the wired heads among them: a head in
     `wired` takes its address, node, comment and notes from there, the rest are internal; `where` is the mast's
     comment, the comment of a head with no wiring text."""
@@ -468,16 +573,34 @@ def head_rows(m: StagingMast, mid: str, wired: Mapping[str, WiredHead], where: s
         if w:
             on.append(w)
         h = w["jmri_name"] if w else internal_head(user)
-        rows.append(dict(level=str(LEVEL), cp=m["cp"], layer="head", role="head", id=hid, user_name=user,
-                         system_name=h, jmri_name=h, node=w["node"] if w else "", dcc="",
-                         comment=w["comment"] if w and WIRING_TEXT.match(w["comment"]) else where,
-                         trial_name="", notes=w["notes"] if w else INTERNAL_HEAD_NOTE,
-                         **dict.fromkeys(FACTS, "")))
+        rows.append(
+            dict(
+                level=str(LEVEL),
+                cp=m["cp"],
+                layer="head",
+                role="head",
+                id=hid,
+                user_name=user,
+                system_name=h,
+                jmri_name=h,
+                node=w["node"] if w else "",
+                dcc="",
+                comment=w["comment"] if w and WIRING_TEXT.match(w["comment"]) else where,
+                trial_name="",
+                notes=w["notes"] if w else INTERNAL_HEAD_NOTE,
+                **dict.fromkeys(FACTS, ""),
+            )
+        )
     return rows, on
 
 
-def device_rows(placed: list[StagingMast], ids: Mapping[str, str], wired: Mapping[str, WiredHead],
-                field: Mapping[str, Mapping[str, str]], virtual: Mapping[str, str]) -> list[DeviceCells]:
+def device_rows(
+    placed: list[StagingMast],
+    ids: Mapping[str, str],
+    wired: Mapping[str, WiredHead],
+    field: Mapping[str, Mapping[str, str]],
+    virtual: Mapping[str, str],
+) -> list[DeviceCells]:
     """Staging's mast and head rows, in the device-map form with role and id (devices.master_row makes the master's):
     one mast row per mast of `placed` (generate's and virtual_masts', each with its final name) and one head row per
     head of a visible mast (head_rows), every name its JMRI name; `ids` {mast: device ID} (mast_ids), a head's ID its
@@ -491,7 +614,7 @@ def device_rows(placed: list[StagingMast], ids: Mapping[str, str], wired: Mappin
         # a head mast's names the switch it stands at
         switch = m["switch"] or (m["toward"] if m["role"] == "hidden" else "")
         where = " | ".join(x for x in (m["cp"], f"Switch {switch}" if switch else "") if x)
-        note = (f"facing {m['facing']} into {m['protects']}" if m["protects"] else f"facing {m['facing']}, buffer stop")
+        note = f"facing {m['facing']} into {m['protects']}" if m["protects"] else f"facing {m['facing']}, buffer stop"
         if m["role"] == "hidden":
             system, node = virtual[m["mast"]], ""
         else:
@@ -500,41 +623,89 @@ def device_rows(placed: list[StagingMast], ids: Mapping[str, str], wired: Mappin
             system = mast_system_name(m["kind"], [r["jmri_name"] for r in rows])
             node = mast_node(m["mast"], field.get(mid), on)
             m["signal_kind"] = "field" if on else "planned"
-        masts.append(dict(level=str(LEVEL), cp=m["cp"], layer="mast", role=m["role"], id=mid, user_name=m["mast"],
-                          system_name=system, jmri_name=system, node=node, dcc="", comment=where, trial_name="",
-                          notes=note, **{**dict.fromkeys(FACTS, ""), "switch": m["switch"], "facing": m["facing"],
-                                         "protects": m["protects"], "dir": m["dir"]}))
+        masts.append(
+            dict(
+                level=str(LEVEL),
+                cp=m["cp"],
+                layer="mast",
+                role=m["role"],
+                id=mid,
+                user_name=m["mast"],
+                system_name=system,
+                jmri_name=system,
+                node=node,
+                dcc="",
+                comment=where,
+                trial_name="",
+                notes=note,
+                **{
+                    **dict.fromkeys(FACTS, ""),
+                    "switch": m["switch"],
+                    "facing": m["facing"],
+                    "protects": m["protects"],
+                    "dir": m["dir"],
+                },
+            )
+        )
     lost = sorted(set(wired) - {r["id"] for r in heads})
     if lost:
-        raise RuleError(f"wiring.csv wires head(s) {', '.join(lost)}, which the rule does not place (its mast is not "
-                        "placed, or the rule gives it other heads)")
+        raise RuleError(
+            f"wiring.csv wires head(s) {', '.join(lost)}, which the rule does not place (its mast is not "
+            "placed, or the rule gives it other heads)"
+        )
     return sorted(masts, key=lambda r: r["user_name"]) + sorted(heads, key=lambda r: r["user_name"])
 
 
-def plan(band: Band, bands: Bands, joined: Joined, runs: Runs, names: BlockNames, locks: Mapping[str, str],
-         cm: Mapping[str, float], no_train: frozenset[frozenset[str]] = frozenset()) -> MastPlan:
+def plan(
+    band: Band,
+    bands: Bands,
+    joined: Joined,
+    runs: Runs,
+    names: BlockNames,
+    locks: Mapping[str, str],
+    cm: Mapping[str, float],
+    no_train: frozenset[frozenset[str]] = frozenset(),
+) -> MastPlan:
     """mast_plan.plan over the staging level: its tracks by mast_rule (a helix end tagged H, no helix blocks), its
     interlockings (`locks`), its block layer (`names`, of `band`, the staging band of `bands`) and block lengths
     (`cm`), the owner's block splits and the tracks inside an interlocking that hold no train (`no_train`,
     no_train_tracks). RuleError when `band` is not the staging band `bands` holds."""
     import device_map_schematic as dms
+
     found = plan_tracks.tracks(bands, runs, joined, {1: "H"}, levels=levels())
     plan_tracks.track_names(found)
     bi = [i for i, (title, _b, _o) in enumerate(bands) if plan_bands.band_level(title, levels())]
     if len(bi) != 1 or set(bands[bi[0]][1]["strands"]) != set(band["strands"]):
         raise RuleError(f"the solved sheet has {len(bi)} staging band(s), or its staging band is not the device map's")
-    return mast_plan.plan(bands, joined, found, levels=levels(), cp_of=locks, layer={bi[0]: names}, cm=cm,
-                          split=block_override_rows.read_block_splits(dms.block_overrides(), found, levels()),
-                          no_train=no_train)
+    return mast_plan.plan(
+        bands,
+        joined,
+        found,
+        levels=levels(),
+        cp_of=locks,
+        layer={bi[0]: names},
+        cm=cm,
+        split=block_override_rows.read_block_splits(dms.block_overrides(), found, levels()),
+        no_train=no_train,
+    )
 
 
 def plan_facts(placed: Iterable[StagingMast]) -> dict[tuple[int, str], PlanFacts]:
     """{(level, mast): its plan facts (level_masts.PLAN_FIELDS)} of the masts placed: where the drawing puts each (its
     run, lengths and plan graph edge and node). The signal's name, kind and heads are not facts of their own: they
     follow from the row (level_masts.signal_name, signal_kind, head_count)."""
-    return {(LEVEL, m["mast"]): PlanFacts(toward=m["toward"], run=m["run"], names=level_masts.LIST.join(m["names"]),
-                                          edge_cm=f"{m['edge_cm']:.1f}", cm_from_toward=f"{m['cm_from_toward']:.1f}",
-                                          schematic_edge=m["edge"], schematic_toward_node=m["node"]) for m in placed}
+    return {
+        (LEVEL, m["mast"]): PlanFacts(
+            toward=m["toward"],
+            run=m["run"],
+            names=level_masts.LIST.join(m["names"]),
+            edge_cm=f"{m['edge_cm']:.1f}",
+            cm_from_toward=f"{m['cm_from_toward']:.1f}",
+            schematic_edge=m["edge"],
+            schematic_toward_node=m["node"],
+        )
+        for m in placed
+    }
 
 
 def check_control_points(gen: Iterable[StagingMast], planned: MastPlan, cp_of: Mapping[str, str]) -> None:
@@ -557,16 +728,16 @@ def mast_number(name: str) -> int:
     return int(m.group())
 
 
-def staging_masts(bands: Bands, joined: Joined, runs: Runs, rows: Sequence[Mapping[str, str]], files: devices.Files
-                  ) -> StagingMasts:
+def staging_masts(
+    bands: Bands, joined: Joined, runs: Runs, rows: Sequence[Mapping[str, str]], files: devices.Files
+) -> StagingMasts:
     """Staging's masts by the rule over `rows` (the device master's rows as the builder writes them: its block layer,
     parts and block IDs; `bands`, `joined`, `runs` the solved sheet) and `files`' field file and its last generated
     rows (the virtual ordinals): {"placed": generate's and virtual_masts' masts, final names, in the rule's order,
     "rows": their mast and head rows (device_rows, role and id set), "facts": plan_facts}."""
     with pd.cache_on():
         band, _opts, _core = sdm.staging_band()
-    names = sdm.load(band, sdm.LoadOptions(master_rows=rows, with_masts=False, turnout_idents=False,
-                                                   with_normal=False))
+    names = sdm.load(band, sdm.LoadOptions(master_rows=rows, with_masts=False, turnout_idents=False, with_normal=False))
     cp_of = sdm.switch_areas(STATIONS)
     locks = interlockings(set(cp_of))
     field = field_by_id(files)
@@ -574,14 +745,18 @@ def staging_masts(bands: Bands, joined: Joined, runs: Runs, rows: Sequence[Mappi
     cm = block_cm(rows)
     missing = sorted({b for v in names["blocks"].values() for b in v} - set(cm))
     if missing:
-        raise MissingLengths(f"block_lengths.csv has no plan length for {missing}: the masts are not placed again "
-                             "until it does (python3 tools/schematic/plan_lengths.py)")
+        raise MissingLengths(
+            f"block_lengths.csv has no plan length for {missing}: the masts are not placed again "
+            "until it does (python3 tools/schematic/plan_lengths.py)"
+        )
     parts = sdm.staging_parts(rows=rows)
-    planned = plan(band, bands, joined, runs, sdm.os_layer(names, parts), locks, cm, no_train_tracks())   # parts inside their blocks
-    stored = sdm.staging_names(band, pd.DATA)     # the name store's of the folder solved from, by each strand's ID
+    planned = plan(
+        band, bands, joined, runs, sdm.os_layer(names, parts), locks, cm, no_train_tracks()
+    )  # parts inside their blocks
+    stored = sdm.staging_names(band, pd.DATA)  # the name store's of the folder solved from, by each strand's ID
     gen = generate(band, names, planned, cm, parts, stored)
     check_control_points(gen, planned, cp_of)
-    for m in gen:                    # the cp column names the control point (the drawings') of the mast's switch
+    for m in gen:  # the cp column names the control point (the drawings') of the mast's switch
         m["cp"] = cp_of[m["toward"]]
     vgen = virtual_masts(band, planned, cp_of, stored)
     placed = gen + vgen

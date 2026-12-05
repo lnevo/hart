@@ -6,6 +6,7 @@ connections while a script runs, so a test cannot reach a broker or a host by mi
 Timers and threads never run on their own: a test fires them with `fire_timers()` /
 `run_threads()`.
 """
+
 from __future__ import annotations
 
 import atexit
@@ -17,8 +18,9 @@ import tempfile
 import types
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
@@ -42,8 +44,17 @@ class Sensor:
 
 class SignalHead:
     DARK, RED, FLASHRED, YELLOW, FLASHYELLOW, GREEN, FLASHGREEN, LUNAR, FLASHLUNAR = 0, 1, 2, 4, 8, 16, 32, 64, 128
-    NAMES = {0: "Dark", 1: "Red", 2: "Flashing Red", 4: "Yellow", 8: "Flashing Yellow", 16: "Green",
-             32: "Flashing Green", 64: "Lunar", 128: "Flashing Lunar"}
+    NAMES = {
+        0: "Dark",
+        1: "Red",
+        2: "Flashing Red",
+        4: "Yellow",
+        8: "Flashing Yellow",
+        16: "Green",
+        32: "Flashing Green",
+        64: "Lunar",
+        128: "Flashing Lunar",
+    }
 
 
 class PowerManager:
@@ -494,46 +505,93 @@ def _modules(layout):
 
     power_cls = type("PowerManager", (PowerManager,), {})
     instance_manager = types.SimpleNamespace(getDefault=layout.instance, getNullableDefault=layout.instance)
-    mqtt = mod("jmri.jmrix.mqtt", MqttSystemConnectionMemo=MqttSystemConnectionMemo,
-               MqttEventListener=iface("MqttEventListener"))
-    display = mod("jmri.jmrit.display", EditorManager=EditorManager, SensorIcon=iface("SensorIcon"),
-                  SignalHeadIcon=iface("SignalHeadIcon"), BlockContentsIcon=iface("BlockContentsIcon"))
-    implementation = mod("jmri.implementation", AbstractShutDownTask=AbstractShutDownTask,
-                         VirtualSignalHead=FakeHead)
-    jmri = mod("jmri", Turnout=Turnout, Sensor=Sensor, SignalHead=SignalHead, PowerManager=power_cls,
-               InstanceManager=instance_manager, TurnoutManager=TurnoutManager, SignalHeadManager=SignalHeadManager,
-               SignalMastManager=SignalMastManager, SignalMastLogicManager=SignalMastLogicManager,
-               ShutDownManager=ShutDownManager, implementation=implementation,
-               jmrix=mod("jmri.jmrix", mqtt=mqtt), jmrit=mod("jmri.jmrit", display=display),
-               util=mod("jmri.util", ThreadingUtil=types.SimpleNamespace(),
-                        FileUtil=types.SimpleNamespace(getExternalFilename=external_filename),
-                        swing=mod("jmri.util.swing", JmriJOptionPane=types.SimpleNamespace())))
+    mqtt = mod(
+        "jmri.jmrix.mqtt",
+        MqttSystemConnectionMemo=MqttSystemConnectionMemo,
+        MqttEventListener=iface("MqttEventListener"),
+    )
+    display = mod(
+        "jmri.jmrit.display",
+        EditorManager=EditorManager,
+        SensorIcon=iface("SensorIcon"),
+        SignalHeadIcon=iface("SignalHeadIcon"),
+        BlockContentsIcon=iface("BlockContentsIcon"),
+    )
+    implementation = mod("jmri.implementation", AbstractShutDownTask=AbstractShutDownTask, VirtualSignalHead=FakeHead)
+    jmri = mod(
+        "jmri",
+        Turnout=Turnout,
+        Sensor=Sensor,
+        SignalHead=SignalHead,
+        PowerManager=power_cls,
+        InstanceManager=instance_manager,
+        TurnoutManager=TurnoutManager,
+        SignalHeadManager=SignalHeadManager,
+        SignalMastManager=SignalMastManager,
+        SignalMastLogicManager=SignalMastLogicManager,
+        ShutDownManager=ShutDownManager,
+        implementation=implementation,
+        jmrix=mod("jmri.jmrix", mqtt=mqtt),
+        jmrit=mod("jmri.jmrit", display=display),
+        util=mod(
+            "jmri.util",
+            ThreadingUtil=types.SimpleNamespace(),
+            FileUtil=types.SimpleNamespace(getExternalFilename=external_filename),
+            swing=mod("jmri.util.swing", JmriJOptionPane=types.SimpleNamespace()),
+        ),
+    )
     # A fake bean or Swing call fails with RuntimeError: here it is java.lang.RuntimeException, which the scripts
     # catch for a Java failure.
-    lang = mod("java.lang", Runnable=iface("Runnable"), Thread=Thread, RuntimeException=RuntimeError,
-               InterruptedException=type("InterruptedException", (Exception,), {}))
-    reflect = mod("java.lang.reflect",
-                  InvocationTargetException=type("InvocationTargetException", (Exception,), {}))
+    lang = mod(
+        "java.lang",
+        Runnable=iface("Runnable"),
+        Thread=Thread,
+        RuntimeException=RuntimeError,
+        InterruptedException=type("InterruptedException", (Exception,), {}),
+    )
+    reflect = mod("java.lang.reflect", InvocationTargetException=type("InvocationTargetException", (Exception,), {}))
     lang.reflect = reflect
-    awt_event = mod("java.awt.event", ActionListener=iface("ActionListener"), MouseAdapter=iface("MouseAdapter"),
-                    MouseEvent=types.SimpleNamespace(BUTTON1=1), WindowAdapter=iface("WindowAdapter"))
+    awt_event = mod(
+        "java.awt.event",
+        ActionListener=iface("ActionListener"),
+        MouseAdapter=iface("MouseAdapter"),
+        MouseEvent=types.SimpleNamespace(BUTTON1=1),
+        WindowAdapter=iface("WindowAdapter"),
+    )
     beans = mod("java.beans", PropertyChangeListener=iface("PropertyChangeListener"))
     java = mod("java", lang=lang, beans=beans, awt=mod("java.awt", event=awt_event))
-    swing = mod("javax.swing", SwingUtilities=SwingUtilities, Timer=Timer, JButton=FakeButton,
-                JOptionPane=types.SimpleNamespace(showMessageDialog=lambda *a: None))
+    swing = mod(
+        "javax.swing",
+        SwingUtilities=SwingUtilities,
+        Timer=Timer,
+        JButton=FakeButton,
+        JOptionPane=types.SimpleNamespace(showMessageDialog=lambda *a: None),
+    )
     return {
-        "jmri": jmri, "jmri.jmrix": jmri.jmrix, "jmri.jmrix.mqtt": mqtt, "jmri.jmrit": jmri.jmrit,
-        "jmri.jmrit.display": display, "jmri.implementation": implementation, "jmri.util": jmri.util,
-        "jmri.util.swing": jmri.util.swing, "java": java, "java.lang": lang, "java.lang.reflect": reflect,
+        "jmri": jmri,
+        "jmri.jmrix": jmri.jmrix,
+        "jmri.jmrix.mqtt": mqtt,
+        "jmri.jmrit": jmri.jmrit,
+        "jmri.jmrit.display": display,
+        "jmri.implementation": implementation,
+        "jmri.util": jmri.util,
+        "jmri.util.swing": jmri.util.swing,
+        "java": java,
+        "java.lang": lang,
+        "java.lang.reflect": reflect,
         "java.beans": beans,
-        "java.awt": java.awt, "java.awt.event": awt_event, "javax": mod("javax", swing=swing),
-        "javax.swing": swing, "apps": mod("apps", Apps=types.SimpleNamespace(buttonSpace=lambda: layout.button_space)),
+        "java.awt": java.awt,
+        "java.awt.event": awt_event,
+        "javax": mod("javax", swing=swing),
+        "javax.swing": swing,
+        "apps": mod("apps", Apps=types.SimpleNamespace(buttonSpace=lambda: layout.button_space)),
     }
 
 
 @contextlib.contextmanager
 def no_network():
     """Refuse every socket connection while a script runs."""
+
     def refuse(*args, **kwargs):
         raise OSError("network blocked in HART script tests")
 
@@ -631,9 +689,15 @@ def load_script(path: Path, layout: Layout) -> ScriptGlobals:
         else:
             layout.jython_dir = path.resolve().parent
     source = path.read_text(encoding="utf-8").replace(".await(", ".await_(")
-    env = ScriptGlobals(__name__="hart_script_under_test", turnouts=layout.turnouts, sensors=layout.sensors,
-                        routes=layout.routes, signals=layout.heads, masts=layout.masts,
-                        memories=layout.memories)
+    env = ScriptGlobals(
+        __name__="hart_script_under_test",
+        turnouts=layout.turnouts,
+        sensors=layout.sensors,
+        routes=layout.routes,
+        signals=layout.heads,
+        masts=layout.masts,
+        memories=layout.memories,
+    )
     saved_path, saved_bytecode = list(sys.path), sys.dont_write_bytecode
     sys.dont_write_bytecode = True
     try:

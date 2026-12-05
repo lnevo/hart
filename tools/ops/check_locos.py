@@ -18,6 +18,7 @@ Pi's, and phase 2 of ADR-039 reconciles them.
 
     python3 tools/ops/check_locos.py
 """
+
 from __future__ import annotations
 
 import csv
@@ -26,8 +27,9 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import operations, paths  # noqa: E402
 
@@ -41,8 +43,10 @@ TRAINS = ROOT / "cats/data/hart_trains.csv"
 
 # (file, value) -> why it is a known gap. Owner questions of lane L4d; remove an entry when it is settled.
 REPORTED: dict[tuple[str, str], str] = {
-    ("ops/hart-ops/data/OperationsEngineRoster.xml", "CWRY2091"):
-        "the owner chose POHC 2091 (2026-11-25); the snapshot roster keeps CWRY until phase 2 reconciles it",
+    (
+        "ops/hart-ops/data/OperationsEngineRoster.xml",
+        "CWRY2091",
+    ): "the owner chose POHC 2091 (2026-11-25); the snapshot roster keeps CWRY until phase 2 reconciles it",
 }
 
 

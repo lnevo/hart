@@ -16,6 +16,7 @@ listing every problem) on a turnout or block row with no key or no id, a key two
 level, an LCC alias with a key, a part whose `part_of` names no block row of its own level, or a staging key with
 the plan's trailing "*" (staging's keys are written exactly; only a main or upper plan label carries one, 223).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -27,10 +28,10 @@ from . import devices
 from .railroad_facts import STAGING_LEVEL
 from .errors import HartlibError
 
-LAYERS = ("turnout", "block")       # the rows that hold pieces of the drawing
-LIST = ","                          # between the keys of a trial_name cell
+LAYERS = ("turnout", "block")  # the rows that hold pieces of the drawing
+LIST = ","  # between the keys of a trial_name cell
 
-Key = tuple[str, str]               # (level, device ID): hartlib.devices.KEY
+Key = tuple[str, str]  # (level, device ID): hartlib.devices.KEY
 
 
 class DrawingKeyError(HartlibError, ValueError):
@@ -52,6 +53,7 @@ def keys_of(row: Mapping[str, str]) -> list[str]:
 class Keys:
     """`ids`: {drawing key: (level, device ID)}; `rows`: {(level, device ID): its row} of the levels read (turnout
     and block rows, parts among them; no LCC alias)."""
+
     ids: Mapping[str, Key]
     rows: Mapping[Key, Mapping[str, str]]
 
@@ -93,8 +95,11 @@ class Keys:
         return {r["user_name"]: r["part_of"] for r in self.rows.values() if r["role"] == "part"}
 
 
-def read(levels: Iterable[str], source: devices.Files | Path | str | None = None,
-         rows: Iterable[Mapping[str, str]] | None = None) -> Keys:
+def read(
+    levels: Iterable[str],
+    source: devices.Files | Path | str | None = None,
+    rows: Iterable[Mapping[str, str]] | None = None,
+) -> Keys:
     """The Keys of the turnout and block rows of `levels` ("1", "2", "3") of the merged master (`source`: a master's
     path or Files, as devices.load takes it), or of `rows` (master rows a builder is writing). Either way the rows
     are read and kept as the master's text (MasterRow.cells for the merged view's). DrawingKeyError on the problems
@@ -137,8 +142,9 @@ def read(levels: Iterable[str], source: devices.Files | Path | str | None = None
     blocks = {(r["level"], r["user_name"]) for r in by_id.values() if r["layer"] == "block" and r["role"] != "part"}
     for r in by_id.values():
         if r["role"] == "part" and (r["level"], r.get("part_of")) not in blocks:
-            bad.append(f"part {devices.row_text(r)} is part of {r.get('part_of')!r}, no block row of level "
-                       f"{r['level']}")
+            bad.append(
+                f"part {devices.row_text(r)} is part of {r.get('part_of')!r}, no block row of level {r['level']}"
+            )
     if bad:
         raise DrawingKeyError("; ".join(bad))
     return Keys(ids=MappingProxyType(ids), rows=MappingProxyType(by_id))

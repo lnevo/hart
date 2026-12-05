@@ -17,6 +17,7 @@ commit and environment), so each computes the same split and every job lands on 
 merge-results refuses a missing or empty shard file and a job named twice: either is a split that went wrong, never
 a merge to keep. Exit 0 done, 2 a bad call or input, with the reason on stderr.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,9 +27,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 WEIGHTS = Path(__file__).resolve().with_name("shard_weights.tsv")
-DEFAULT_SECONDS = 4.0      # about the mean job of the measured run (1,136 s over 310 jobs)
-START_SECONDS = 0.5        # a job's process start, and the measured seconds' rounding down
-MAX_SHARDS = 3             # each runner costs about a minute of setup
+DEFAULT_SECONDS = 4.0  # about the mean job of the measured run (1,136 s over 310 jobs)
+START_SECONDS = 0.5  # a job's process start, and the measured seconds' rounding down
+MAX_SHARDS = 3  # each runner costs about a minute of setup
 PANELS_PREFIX = "panels-"
 SPEC = re.compile(r"(?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)")
 
@@ -88,7 +89,9 @@ def pick(spec: str, names: Sequence[str], weights: dict[str, float], count: int 
     length than `count` (check.sh's queue) is refused: the places would point at other jobs."""
     i, n = parse_spec(spec)
     if count is not None and len(names) != count:
-        raise ShardError(f"{len(names)} job names for {count} queued jobs: a name holds a newline, or the list is short")
+        raise ShardError(
+            f"{len(names)} job names for {count} queued jobs: a name holds a newline, or the list is short"
+        )
     for k, name in enumerate(names):
         if not name or "\t" in name or "\n" in name or "\r" in name:
             raise ShardError(f"job {k}: name {name!r} is empty or holds a tab or a line break")
@@ -131,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     try:
         if a.cmd == "pick":
-            names = a.names.read_text(encoding="utf-8").splitlines()     # line k is job k: none dropped
+            names = a.names.read_text(encoding="utf-8").splitlines()  # line k is job k: none dropped
             for k in pick(a.spec, names, read_weights(), a.count):
                 print(k)
         else:

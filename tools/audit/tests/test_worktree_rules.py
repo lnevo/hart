@@ -4,6 +4,7 @@ clean and idle, PR or not; one with work of its own, a stopped merge, an open PR
 Temporary repos stand in for hart; GitHub is replaced (no merged PRs, a canned set of open PR branches), so nothing
 here touches the network or the real worktrees.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -17,8 +18,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -61,8 +63,16 @@ class NothingUnique(unittest.TestCase):
 
     def tree(self, name: str, branch: str | None = None, idle_hours: float = 2) -> str:
         path = f"{self.main}/.claude/worktrees/{name}"
-        sh("git", "worktree", "add", "-q", *(["-b", branch] if branch else ["--detach"]), path, "origin/main",
-           cwd=self.main)
+        sh(
+            "git",
+            "worktree",
+            "add",
+            "-q",
+            *(["-b", branch] if branch else ["--detach"]),
+            path,
+            "origin/main",
+            cwd=self.main,
+        )
         self.age(path, idle_hours)
         return path
 
@@ -72,15 +82,18 @@ class NothingUnique(unittest.TestCase):
             os.utime(sh("git", "rev-parse", "--path-format=absolute", "--git-path", name, cwd=path), (stamp, stamp))
 
     def sweep(self, dry_run: bool = False) -> list[str]:
-        with mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}), \
-                mock.patch.object(WT, "open_branches", lambda main, limit=1000: self.open):
+        with (
+            mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}),
+            mock.patch.object(WT, "open_branches", lambda main, limit=1000: self.open),
+        ):
             return WT.sweep_repo(self.main, WT.worktrees(self.main), dry_run, [], None, WT.Clock(), "main", None, None)
 
     def test_a_clean_agent_worktree_on_main_is_removed_with_its_branch(self) -> None:
         path = self.tree("agent-a1", "agent/claude/done-lane")
         lines = self.sweep()
-        self.assertIn(f"removed {path} (agent/claude/done-lane, nothing beyond origin/main, untouched 1 hour(s))",
-                      lines)
+        self.assertIn(
+            f"removed {path} (agent/claude/done-lane, nothing beyond origin/main, untouched 1 hour(s))", lines
+        )
         self.assertFalse(os.path.isdir(path))
         self.assertIsNone(WT.branch_head("agent/claude/done-lane", self.main))
 
@@ -132,8 +145,9 @@ class NothingUnique(unittest.TestCase):
         topic = self.tree("my-topic", "agent/claude/my-topic", idle_hours=6.9 * 24)
         old_topic = self.tree("old-topic", "agent/claude/old-topic", idle_hours=7.1 * 24)
         self.sweep()
-        self.assertEqual([os.path.isdir(p) for p in (fresh_agent, old_agent, topic, old_topic)],
-                         [True, False, True, False])
+        self.assertEqual(
+            [os.path.isdir(p) for p in (fresh_agent, old_agent, topic, old_topic)], [True, False, True, False]
+        )
 
     def test_a_dead_sessions_agent_worktree_goes_an_hour_after_its_lock_is_gone(self) -> None:
         path = self.tree("agent-k1", "agent/claude/k1", idle_hours=0.5)
@@ -175,12 +189,15 @@ class Rule(unittest.TestCase):
             def opened() -> frozenset[str]:
                 asked.append(1)
                 return frozenset()
+
             self.assertIsNone(RULES.nothing_unique_since(path, "b", self.probe(on_base=False), opened, self.NOW))
-            self.assertIsNone(RULES.nothing_unique_since(path, "b", self.probe(idle=timedelta(minutes=5)), opened,
-                                                         self.NOW))
+            self.assertIsNone(
+                RULES.nothing_unique_since(path, "b", self.probe(idle=timedelta(minutes=5)), opened, self.NOW)
+            )
             self.assertEqual(asked, [])
-            self.assertEqual(RULES.nothing_unique_since(path, "b", self.probe(), opened, self.NOW),
-                             self.NOW - timedelta(hours=2))
+            self.assertEqual(
+                RULES.nothing_unique_since(path, "b", self.probe(), opened, self.NOW), self.NOW - timedelta(hours=2)
+            )
             self.assertEqual(asked, [1])
             self.assertIsNone(RULES.nothing_unique_since(path, "b", self.probe(dirty=True), opened, self.NOW))
 

@@ -3,6 +3,7 @@
 The sections are roster ids per tool, the STS seed copies, the STS seed's cars, the out-of-service
 flags, the field differences (car_fields) and, with --live-sts, the live STS (car_live_sts).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,7 +19,15 @@ from car_live_sts import print_live_sts
 from car_ops_roster import ops_ids, ops_out_of_service
 from car_records import CarRow, FieldDiff
 from car_repo import (
-    HART_ROOT, MERGED, NO_SEED_DIR, OPS, SEED_COPIES, SEED_INPUTS, STS_HELPERS, out_of_service_ids, read_rows,
+    HART_ROOT,
+    MERGED,
+    NO_SEED_DIR,
+    OPS,
+    SEED_COPIES,
+    SEED_INPUTS,
+    STS_HELPERS,
+    out_of_service_ids,
+    read_rows,
     row_id,
 )
 
@@ -109,9 +118,7 @@ def print_seed_and_service(rows: list[CarRow], master: set[str], locos: set[str]
     live_flags = ops_out_of_service(ops_live)
     print(f"  Operations Pro should add: {' '.join(sorted(out - live_flags)) or 'none'}")
     print(f"  Operations Pro should clear: {' '.join(sorted(live_flags - out)) or 'none'}")
-    subprocess.run(
-        [sys.executable, str(STS_HELPERS / "tools/sync_hart_status.py"), "--check"], check=False
-    )
+    subprocess.run([sys.executable, str(STS_HELPERS / "tools/sync_hart_status.py"), "--check"], check=False)
     photo_ids = {row_id(r) for r in rows if r.get("source_image")} - locos
     print(f"  Photographed cars not in STS: {' '.join(sorted(photo_ids - marks)) or 'none'}")
 

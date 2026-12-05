@@ -1,6 +1,7 @@
 """band_panels.py: the "Staging Level", "Main Level" and "Upper Level" panels, copies of the built "HART Railroad"
 panel trimmed to one band each and joined by edge connectors. The real-build tests run the Layout Editor build over
 the repo's committed files under repo_read_only; the error tests use a small panel made here."""
+
 from __future__ import annotations
 
 import collections
@@ -15,11 +16,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests", "tools/schematic")     # repo_read_only.py
+hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
 
 import band_panels as bp  # noqa: E402
 import build_layout_le as ble  # noqa: E402
@@ -70,8 +72,10 @@ class RealBuild(unittest.TestCase):
         self.bands = {r["name"]: panel(self.after, r["name"]) for r in self.report}
 
     def test_four_panels_full_first_then_the_bands(self) -> None:
-        self.assertEqual([bp.FULL_PANEL, "Staging Level", "Main Level", "Upper Level"],
-                         [p.get("name") for p in tables.layout_editors(self.after)])
+        self.assertEqual(
+            [bp.FULL_PANEL, "Staging Level", "Main Level", "Upper Level"],
+            [p.get("name") for p in tables.layout_editors(self.after)],
+        )
 
     def test_the_full_panel_is_unchanged(self) -> None:
         self.assertEqual(text(panel(self.before, bp.FULL_PANEL)), text(self.full))
@@ -83,12 +87,17 @@ class RealBuild(unittest.TestCase):
         return el
 
     def test_each_kept_element_is_its_source_and_every_band_element_is_kept_once(self) -> None:
-        source = collections.Counter(text(el) for el in tables.elements(self.full)
-                                     if el.tag not in bp.EVERY_PANEL and not marker(el))
+        source = collections.Counter(
+            text(el) for el in tables.elements(self.full) if el.tag not in bp.EVERY_PANEL and not marker(el)
+        )
         anchors = {el.get("ident"): el for el in self.full.findall("positionablepoint")}
-        joins = {el.get("ident") for el in self.full.findall("tracksegment") if el.get("hidden") == "yes"
-                 and {anchors.get(el.get("connect1name")) is not None, anchors.get(el.get("connect2name")) is not None}
-                 == {True}}
+        joins = {
+            el.get("ident")
+            for el in self.full.findall("tracksegment")
+            if el.get("hidden") == "yes"
+            and {anchors.get(el.get("connect1name")) is not None, anchors.get(el.get("connect2name")) is not None}
+            == {True}
+        }
         kept = collections.Counter()
         edges = 0
         for r in self.report:
@@ -97,8 +106,12 @@ class RealBuild(unittest.TestCase):
                 if el.tag in bp.EVERY_PANEL:
                     self.assertEqual(r["name"], el.get("name"))
                     src = self.full.find(el.tag)
-                    self.assertEqual(text(src), text(copy.deepcopy(el)).replace(
-                        f'name="{r["name"]}"'.encode(), f'name="{bp.FULL_PANEL}"'.encode()))
+                    self.assertEqual(
+                        text(src),
+                        text(copy.deepcopy(el)).replace(
+                            f'name="{r["name"]}"'.encode(), f'name="{bp.FULL_PANEL}"'.encode()
+                        ),
+                    )
                     continue
                 if marker(el):
                     continue
@@ -106,18 +119,21 @@ class RealBuild(unittest.TestCase):
                 if el.get("type") == bp.EDGE:
                     edges += 1
                     src = anchors[el.get("ident")]
-                    join = next(c for c in (src.get("connect1name"), src.get("connect2name"))
-                                if c != el.get("connect1name"))
+                    join = next(
+                        c for c in (src.get("connect1name"), src.get("connect2name")) if c != el.get("connect1name")
+                    )
                     self.assertIn(join, joins)
                     want = {k: v for k, v in src.attrib.items() if k not in ("type", "connect1name", "connect2name")}
-                    got = {k: v for k, v in el.attrib.items()
-                           if k not in ("type", "connect1name", "linkedpanel", "linkpointid")}
+                    got = {
+                        k: v
+                        for k, v in el.attrib.items()
+                        if k not in ("type", "connect1name", "linkedpanel", "linkpointid")
+                    }
                     self.assertEqual(want, got)
                     kept[text(src)] += 1
                     continue
                 kept[text(el)] += 1
-        dropped = collections.Counter(text(el) for el in self.full.findall("tracksegment")
-                                      if el.get("ident") in joins)
+        dropped = collections.Counter(text(el) for el in self.full.findall("tracksegment") if el.get("ident") in joins)
         self.assertEqual(4, len(joins))
         self.assertEqual(8, edges)
         self.assertEqual(source - dropped, kept)
@@ -133,8 +149,10 @@ class RealBuild(unittest.TestCase):
                 self.assertIn(el.get("connect1name"), idents)
                 other = self.bands[el.get("linkedpanel")]
                 partner = next(e for e in other.findall("positionablepoint") if e.get("ident") == el.get("linkpointid"))
-                self.assertEqual((bp.EDGE, name, el.get("ident")),
-                                 (partner.get("type"), partner.get("linkedpanel"), partner.get("linkpointid")))
+                self.assertEqual(
+                    (bp.EDGE, name, el.get("ident")),
+                    (partner.get("type"), partner.get("linkedpanel"), partner.get("linkpointid")),
+                )
 
     def test_each_band_opens_on_its_track_with_a_margin_above_and_below(self) -> None:
         """Owner, 2026-11-22: every band panel's topmost element MARGIN px from the top, the panel its band plus
@@ -144,16 +162,17 @@ class RealBuild(unittest.TestCase):
         self.assertLess(moves["Upper Level"][1], 0)
         for name in bp.tables.BAND_PANEL_NAMES.values():
             p = self.bands[name]
-            band = [el for el in p if el.tag not in bp.EVERY_PANEL and not marker(el)]     # the band's own
+            band = [el for el in p if el.tag not in bp.EVERY_PANEL and not marker(el)]  # the band's own
             ys = [float(e.get(a)) for el in band for e in el.iter() for a in bp.Y_ATTRS if e.get(a) is not None]
             self.assertEqual(round(min(ys)), bp.MARGIN, name)
             self.assertEqual(int(p.get("panelheight")), round(max(ys)) + bp.MARGIN, name)
-            chrome = ble.plugin()[1].CHROME             # the frame built() passed to bp.add
+            chrome = ble.plugin()[1].CHROME  # the frame built() passed to bp.add
             self.assertEqual(int(p.get("windowheight")), int(p.get("panelheight")) + chrome[1], name)
             self.assertEqual(p.get("windowwidth"), self.full.get("windowwidth"), name)
 
 
 # ---------------------------------------------------------------- a small panel
+
 
 def point(ident, kind, c1, c2=None):
     at = {"ident": ident, "type": kind, "x": "0.0", "y": "20.0", "connect1name": c1}
@@ -163,14 +182,25 @@ def point(ident, kind, c1, c2=None):
 
 
 def seg(ident, a, b, hidden="no"):
-    return ET.Element("tracksegment", {"ident": ident, "blockname": "Track X", "connect1name": a, "type1": "POS_POINT",
-                                       "connect2name": b, "type2": "POS_POINT", "hidden": hidden})
+    return ET.Element(
+        "tracksegment",
+        {
+            "ident": ident,
+            "blockname": "Track X",
+            "connect1name": a,
+            "type1": "POS_POINT",
+            "connect2name": b,
+            "type2": "POS_POINT",
+            "hidden": hidden,
+        },
+    )
 
 
 def small():
     """(root, P): two bands, each an end bumper, a track and an anchor, joined by hidden segment J."""
-    full = ET.Element("LayoutEditor", {"name": bp.FULL_PANEL, "panelheight": "100", "windowheight": "1032",
-                                       "windowwidth": "1920"})
+    full = ET.Element(
+        "LayoutEditor", {"name": bp.FULL_PANEL, "panelheight": "100", "windowheight": "1032", "windowwidth": "1920"}
+    )
     full.append(ET.Element("layoutTrackDrawingOptions", {"name": bp.FULL_PANEL}))
     for b, y in ((1, "20.0"), (2, "70.0")):
         e = point(f"E{b}", "END_BUMPER", f"T{b}")
@@ -182,10 +212,18 @@ def small():
     root = ET.Element("layout-config")
     root.append(full)
     P = SimpleNamespace(
-        turnouts=[], shapes=[], masts=[], bcis=[], labels=[],
+        turnouts=[],
+        shapes=[],
+        masts=[],
+        bcis=[],
+        labels=[],
         segments=[{"ident": "T1", "band": 0}, {"ident": "T2", "band": 1}, {"ident": "J", "band": None}],
         points={"E1": {"band": 0}, "A1": {"band": 0}, "E2": {"band": 1}, "A2": {"band": 1}},
-        joins=["J"], band_boxes=[(0, 10, 100, 40), (0, 60, 100, 90)], items={"bottom": 45}, name=lambda i: i)
+        joins=["J"],
+        band_boxes=[(0, 10, 100, 40), (0, 60, 100, 90)],
+        items={"bottom": 45},
+        name=lambda i: i,
+    )
     return root, P
 
 
@@ -196,20 +234,34 @@ class SmallPanel(unittest.TestCase):
 
     def test_two_bands_become_two_panels_joined_by_edge_connectors(self) -> None:
         root, P = small()
-        with mock.patch.object(bp, "PANELS", {1: "One", 2: "Two"}), \
-                mock.patch.object(bp, "band_levels", return_value=[1, 2]):
+        with (
+            mock.patch.object(bp, "PANELS", {1: "One", 2: "Two"}),
+            mock.patch.object(bp, "band_levels", return_value=[1, 2]),
+        ):
             report = bp.add(root, P, bands=None, chrome=(18, 60))
         self.assertEqual([("A1", "Two", "A2")], report[0]["edges"])
         self.assertEqual([("A2", "One", "A1")], report[1]["edges"])
-        for name in ("One", "Two"):          # the window: the panel's height and the frame's, the full panel's width
+        for name in ("One", "Two"):  # the window: the panel's height and the frame's, the full panel's width
             self.assertEqual(int(panel(root, name).get("windowheight")), int(panel(root, name).get("panelheight")) + 60)
             self.assertEqual(panel(root, name).get("windowwidth"), root.find("LayoutEditor").get("windowwidth"))
         one = panel(root, "One")
-        self.assertEqual(["layoutTrackDrawingOptions", "positionablepoint", "tracksegment", "positionablepoint"],
-                         [el.tag for el in one])
+        self.assertEqual(
+            ["layoutTrackDrawingOptions", "positionablepoint", "tracksegment", "positionablepoint"],
+            [el.tag for el in one],
+        )
         self.assertEqual("One", one.find("layoutTrackDrawingOptions").get("name"))
-        self.assertEqual({"ident": "A1", "type": "EDGE_CONNECTOR", "x": "0.0", "y": f"{float(bp.MARGIN):.1f}", "connect1name": "T1",
-                          "linkedpanel": "Two", "linkpointid": "A2"}, one[3].attrib)
+        self.assertEqual(
+            {
+                "ident": "A1",
+                "type": "EDGE_CONNECTOR",
+                "x": "0.0",
+                "y": f"{float(bp.MARGIN):.1f}",
+                "connect1name": "T1",
+                "linkedpanel": "Two",
+                "linkpointid": "A2",
+            },
+            one[3].attrib,
+        )
 
     def test_an_element_in_no_band_stops(self) -> None:
         root, P = small()
@@ -257,8 +309,18 @@ class SmallPanel(unittest.TestCase):
 
 class EdgeConnectorAndMove(unittest.TestCase):
     def test_an_anchor_with_an_attribute_the_connector_would_drop_stops(self) -> None:
-        point = ET.Element("positionablepoint", {"ident": "A1", "type": "ANCHOR", "x": "0", "y": "0",
-                                                 "connect1name": "T1", "connect2name": "J1", "decoration": "x"})
+        point = ET.Element(
+            "positionablepoint",
+            {
+                "ident": "A1",
+                "type": "ANCHOR",
+                "x": "0",
+                "y": "0",
+                "connect1name": "T1",
+                "connect2name": "J1",
+                "decoration": "x",
+            },
+        )
         with self.assertRaisesRegex(bp.BandPanelError, "anchor A1 has decoration, which an edge connector"):
             bp.edge_connector(point, "J1", "Two", "A2")
         point.attrib.pop("decoration")
@@ -272,8 +334,10 @@ class EdgeConnectorAndMove(unittest.TestCase):
         _, of = SmallPanel().membership(root, P)
         self.assertEqual((bp.MARGIN - 70, bp.MARGIN * 2), bp.translation(full, of, 1, (18, 60)))
         full.set("windowheight", str(60 + bp.MARGIN * 2 - 1))
-        with self.assertRaisesRegex(bp.BandPanelError, f"band 1 needs a {bp.MARGIN * 2} px panel with its "
-                                                       f"margins, more than the window's {bp.MARGIN * 2 - 1} px"):
+        with self.assertRaisesRegex(
+            bp.BandPanelError,
+            f"band 1 needs a {bp.MARGIN * 2} px panel with its margins, more than the window's {bp.MARGIN * 2 - 1} px",
+        ):
             bp.translation(full, of, 1, (18, 60))
 
 
@@ -281,9 +345,13 @@ class SmokeTestNames(unittest.TestCase):
     def test_the_panelpro_smoke_test_checks_the_same_band_panels(self):
         """The Jython smoke test cannot import hartlib, so it keeps its own list; this holds the two equal."""
         import ast
+
         src = (paths.LAYOUT_SCRIPTS / "panelpro_smoke_test.py").read_text()
-        node = next(n for n in ast.parse(src).body if isinstance(n, ast.Assign)
-                    and getattr(n.targets[0], "id", "") == "BAND_PANELS")
+        node = next(
+            n
+            for n in ast.parse(src).body
+            if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "BAND_PANELS"
+        )
         self.assertEqual(tuple(ast.literal_eval(node.value)), tuple(bp.tables.BAND_PANEL_NAMES.values()))
 
 

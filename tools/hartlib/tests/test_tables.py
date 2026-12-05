@@ -1,4 +1,5 @@
 """hartlib.tables: unchanged saves are byte-identical, and the lookups find every bean."""
+
 import os
 import sys
 import tempfile
@@ -6,8 +7,9 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib import paths, tables  # noqa: E402
 
@@ -18,50 +20,50 @@ STORE = (
     '<?xml-stylesheet href="/xml/XSLT/panelfile-5-5-5.xsl" type="text/xsl"?>\n'
     '<layout-config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
     'xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/layout-5-5-5.xsd">\n'
-    '  <jmriversion>\n    <major>5</major>\n    <modifier />\n  </jmriversion>\n'
+    "  <jmriversion>\n    <major>5</major>\n    <modifier />\n  </jmriversion>\n"
     '  <sensors class="a.MqttSensorManagerXml">\n'
     '    <sensor inverted="false">\n      <systemName>M2S1</systemName>\n'
-    '      <userName>BS K-1</userName>\n    </sensor>\n  </sensors>\n'
+    "      <userName>BS K-1</userName>\n    </sensor>\n  </sensors>\n"
     '  <sensors class="a.InternalSensorManagerXml">\n'
-    '    <defaultInitialState>unknown</defaultInitialState>\n'
+    "    <defaultInitialState>unknown</defaultInitialState>\n"
     '    <sensor inverted="false">\n      <systemName>ISNX:1</systemName>\n    </sensor>\n'
-    '  </sensors>\n'
+    "  </sensors>\n"
     '  <turnouts class="a.OlcbTurnoutManagerXml">\n'
     '    <operations automate="false" />\n'
     '    <turnout feedback="DIRECT" inverted="false">\n      <systemName>MTT1</systemName>\n'
-    '      <userName>DCC Switch 1</userName>\n    </turnout>\n  </turnouts>\n'
+    "      <userName>DCC Switch 1</userName>\n    </turnout>\n  </turnouts>\n"
     '  <turnouts class="a.MqttTurnoutManagerXml">\n'
     '    <turnout feedback="DIRECT" inverted="false">\n      <systemName>M2T1</systemName>\n'
     '      <userName>Switch 1</userName>\n      <comment>A &amp; B &lt;2&gt; "q"</comment>\n'
-    '    </turnout>\n  </turnouts>\n'
+    "    </turnout>\n  </turnouts>\n"
     '  <signalmasts class="a.DefaultSignalMastManagerXml">\n'
     '    <signalmast class="a.SignalHeadSignalMastXml">\n'
-    '      <systemName>IF$shsm:basic:one-low(IH1)</systemName>\n'
-    '      <userName>Mast 2R</userName>\n    </signalmast>\n'
+    "      <systemName>IF$shsm:basic:one-low(IH1)</systemName>\n"
+    "      <userName>Mast 2R</userName>\n    </signalmast>\n"
     '    <virtualsignalmast class="a.VirtualSignalMastXml">\n'
-    '      <systemName>IF$vsm:basic:one-low($1)</systemName>\n'
+    "      <systemName>IF$vsm:basic:one-low($1)</systemName>\n"
     '      <userName>Mast 4LA</userName>\n      <unlit allowed="yes" />\n'
-    '    </virtualsignalmast>\n  </signalmasts>\n'
+    "    </virtualsignalmast>\n  </signalmasts>\n"
     '  <blocks class="a.BlockManagerXml">\n'
-    '    <defaultspeed>Normal</defaultspeed>\n'
+    "    <defaultspeed>Normal</defaultspeed>\n"
     '    <block systemName="IB1">\n      <systemName>IB1</systemName>\n'
-    '      <userName>OS Switch 1</userName>\n    </block>\n'
+    "      <userName>OS Switch 1</userName>\n    </block>\n"
     '    <block systemName="IB1" length="254.0" curve="0">\n      <systemName>IB1</systemName>\n'
-    '      <userName>OS Switch 1</userName>\n      <permissive>no</permissive>\n    </block>\n'
-    '  </blocks>\n'
+    "      <userName>OS Switch 1</userName>\n      <permissive>no</permissive>\n    </block>\n"
+    "  </blocks>\n"
     '  <signalmastlogics class="a.DefaultSignalMastLogicManagerXml">\n'
-    '    <logicDelay>500</logicDelay>\n'
+    "    <logicDelay>500</logicDelay>\n"
     '    <signalmastlogic source="Mast 2R">\n      <sourceSignalMast>Mast 2R</sourceSignalMast>\n'
     '      <destinationMast destination="Mast 4LA">\n'
-    '        <destinationSignalMast>Mast 4LA</destinationSignalMast>\n      </destinationMast>\n'
-    '    </signalmastlogic>\n  </signalmastlogics>\n'
+    "        <destinationSignalMast>Mast 4LA</destinationSignalMast>\n      </destinationMast>\n"
+    "    </signalmastlogic>\n  </signalmastlogics>\n"
     '  <LayoutEditor name="HART Railroad" class="a.LayoutEditorXml">\n'
     '    <layoutturnout ident="TO1" type="RH_TURNOUT" continuing="4" turnoutname="Switch 1" />\n'
     '    <layoutturnout ident="TO2" type="LH_TURNOUT" turnoutname="MTT1" />\n'
-    '  </LayoutEditor>\n'
+    "  </LayoutEditor>\n"
     '  <LayoutEditor name="Dispatcher System" class="a.LayoutEditorXml" />\n'
-    '  <!--Written by JMRI version 5.16 on Mon Sep 07 15:46:05 EDT 2026-->\n'
-    '</layout-config>\n'
+    "  <!--Written by JMRI version 5.16 on Mon Sep 07 15:46:05 EDT 2026-->\n"
+    "</layout-config>\n"
 ).encode("utf-8")
 
 
@@ -100,9 +102,11 @@ class RoundTripTest(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in Path(d).iterdir()), ["tables.xml"])
 
     def test_bom_doctype_and_self_closing_root(self):
-        for data in (b"\xef\xbb\xbf<?xml version='1.0' encoding='UTF-8'?>\n<a>\n  <b />\n</a>",
-                     b"<!DOCTYPE a>\n<!-- c -->\n<a x=\"1\" />\n<!-- after -->\n",
-                     b"<a><b>t</b></a>"):
+        for data in (
+            b"\xef\xbb\xbf<?xml version='1.0' encoding='UTF-8'?>\n<a>\n  <b />\n</a>",
+            b'<!DOCTYPE a>\n<!-- c -->\n<a x="1" />\n<!-- after -->\n',
+            b"<a><b>t</b></a>",
+        ):
             self.assertEqual(tables.loads(data).tobytes(), data)
 
     def test_rejects_non_utf8_and_text(self):
@@ -123,11 +127,11 @@ class EscapeTest(unittest.TestCase):
     # Quotes and apostrophes stay literal in text, apostrophes in attributes.
     JDOM = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<layout-config>\n'
-        '  <memory value="a&#xA;b&#x9;c&#xD;d &quot;q&quot; &lt;x&gt; &amp; \'s\'">\n'
-        '    <comment>line one&#xD;\nline two &lt;3&gt; &amp; "q" \'s\'</comment>\n'
-        '  </memory>\n'
-        '</layout-config>\n'
+        "<layout-config>\n"
+        "  <memory value=\"a&#xA;b&#x9;c&#xD;d &quot;q&quot; &lt;x&gt; &amp; 's'\">\n"
+        "    <comment>line one&#xD;\nline two &lt;3&gt; &amp; \"q\" 's'</comment>\n"
+        "  </memory>\n"
+        "</layout-config>\n"
     ).encode("utf-8")
     ELEMENTTREE = (
         "<?xml version='1.0' encoding='UTF-8'?>\n"
@@ -150,7 +154,7 @@ class EscapeTest(unittest.TestCase):
     def test_new_values_get_jdom_escapes(self):
         doc = tables.loads(STORE)
         sw = tables.by_user_name(tables.turnouts(doc.root))["Switch 1"]
-        sw.set("note", "x\ny\tz\r\"")
+        sw.set("note", 'x\ny\tz\r"')
         sw.find("comment").text = "a\rb"
         out = doc.tobytes()
         self.assertIn(b'note="x&#xA;y&#x9;z&#xD;&quot;"', out)
@@ -186,6 +190,7 @@ class LinkTest(unittest.TestCase):
             self.assertEqual(b.read_bytes(), doc.tobytes())
             self.assertEqual(a.stat().st_ino, b.stat().st_ino)
 
+
 class LookupTest(unittest.TestCase):
     def setUp(self):
         self.root = tables.loads(STORE).root
@@ -200,8 +205,9 @@ class LookupTest(unittest.TestCase):
         self.assertEqual(tables.user_name(sensors[1]), "")
         self.assertEqual(set(tables.by_user_name(sensors)), {"BS K-1"})
         self.assertEqual(set(tables.by_system_name(sensors)), {"M2S1", "ISNX:1"})
-        self.assertEqual(set(tables.by_any_name(tables.turnouts(self.root))),
-                         {"MTT1", "DCC Switch 1", "M2T1", "Switch 1"})
+        self.assertEqual(
+            set(tables.by_any_name(tables.turnouts(self.root))), {"MTT1", "DCC Switch 1", "M2T1", "Switch 1"}
+        )
         self.assertEqual(tables.text(None, "x"), "")
 
     def test_masts_include_virtual(self):
@@ -217,16 +223,14 @@ class LookupTest(unittest.TestCase):
     def test_layout_editor_and_continuing(self):
         le = tables.layout_editor(self.root)
         self.assertEqual(le.get("name"), "HART Railroad")
-        self.assertEqual(tables.layout_editor(self.root, "Dispatcher System").get("name"),
-                         "Dispatcher System")
+        self.assertEqual(tables.layout_editor(self.root, "Dispatcher System").get("name"), "Dispatcher System")
         self.assertIsNone(tables.layout_editor(self.root, "Nope"))
         senses = [tables.continuing_sense(lt) for lt in tables.layout_turnouts(le)]
         self.assertEqual(senses, [tables.THROWN, tables.CLOSED])
 
     def test_mast_logic(self):
         self.assertEqual(list(tables.mast_logic_sources(self.root)), ["Mast 2R"])
-        self.assertEqual([(s, d) for s, d, _ in tables.mast_logic_pairs(self.root)],
-                         [("Mast 2R", "Mast 4LA")])
+        self.assertEqual([(s, d) for s, d, _ in tables.mast_logic_pairs(self.root)], [("Mast 2R", "Mast 4LA")])
 
     def test_elements_skips_comments(self):
         self.assertTrue(any(not isinstance(c.tag, str) for c in self.root))
@@ -243,8 +247,10 @@ class RepoTablesTest(unittest.TestCase):
     def test_counts(self):
         r = self.root
         self.assertEqual(len(tables.turnouts(r)), sum(len(b.findall("turnout")) for b in r.findall("turnouts")))
-        self.assertEqual(len(tables.masts(r)), len(r.findall("signalmasts/signalmast"))
-                         + len(r.findall("signalmasts/virtualsignalmast")))
+        self.assertEqual(
+            len(tables.masts(r)),
+            len(r.findall("signalmasts/signalmast")) + len(r.findall("signalmasts/virtualsignalmast")),
+        )
         full = tables.blocks(r)
         self.assertEqual(len(full), len(tables.blocks(r, full=False)))
         self.assertEqual(len({tables.system_name(b) for b in full}), len(full))
@@ -260,15 +266,18 @@ class MastIconTest(unittest.TestCase):
         self.assertEqual(tables.mast_appearance("IF$vsm:basic:one-low($1001)"), "one-low")
         self.assertEqual(tables.mast_appearance("IM1"), "")
         self.assertEqual(tables.mast_icon_size("IF$shsm:basic:one-low(IH143)"), (tables.MAST_ICON_DWARF, True))
-        self.assertEqual(tables.mast_icon_size("IF$shsm:basic:two-searchlight(IH1)(IH2)"),
-                         (tables.MAST_ICON_HIGH, True))
+        self.assertEqual(
+            tables.mast_icon_size("IF$shsm:basic:two-searchlight(IH1)(IH2)"), (tables.MAST_ICON_HIGH, True)
+        )
         self.assertEqual(tables.mast_icon_size("IF$shsm:basic:slow-lowish(IH1)"), (tables.MAST_ICON_HIGH, False))
         self.assertEqual(tables.mast_icon_size(""), (tables.MAST_ICON_HIGH, False))
 
     def test_masts_found_by_user_or_system_name(self):
-        root = ET.fromstring("<layout-config><signalmasts><signalmast><systemName>IF$shsm:basic:one-low(IH1)"
-                             "</systemName><userName>Mast 1</userName></signalmast><virtualsignalmast><systemName>"
-                             "IF$vsm:basic:one-low($1)</systemName></virtualsignalmast></signalmasts></layout-config>")
+        root = ET.fromstring(
+            "<layout-config><signalmasts><signalmast><systemName>IF$shsm:basic:one-low(IH1)"
+            "</systemName><userName>Mast 1</userName></signalmast><virtualsignalmast><systemName>"
+            "IF$vsm:basic:one-low($1)</systemName></virtualsignalmast></signalmasts></layout-config>"
+        )
         names = tables.mast_system_names(root)
         self.assertEqual(names["Mast 1"], "IF$shsm:basic:one-low(IH1)")
         self.assertEqual(names["IF$shsm:basic:one-low(IH1)"], "IF$shsm:basic:one-low(IH1)")
@@ -286,8 +295,10 @@ class GeneratedPanelMarkerTest(unittest.TestCase):
 
     def test_marker_is_a_hidden_label_with_the_marker_text(self):
         label = tables.generated_marker_label()
-        self.assertEqual(("positionablelabel", "yes", tables.GENERATED_PANEL_MARKER),
-                         (label.tag, label.get("hidden"), label.get("text")))
+        self.assertEqual(
+            ("positionablelabel", "yes", tables.GENERATED_PANEL_MARKER),
+            (label.tag, label.get("hidden"), label.get("text")),
+        )
 
     def test_found_once_or_not_at_all(self):
         self.assertFalse(tables.generated_panel(None))
@@ -324,7 +335,8 @@ class BlockContentsTest(unittest.TestCase):
             'fontname="LucidaGrande-Bold" size="12" red="51" green="51" blue="51" />'
             '<BlockContentsIcon blockcontents="Track K-1" x="10" y="20" level="4" fontFamily="Dialog" '
             'fontname="Dialog" red="0" green="0" blue="0" />'
-            "</LayoutEditor>")
+            "</LayoutEditor>"
+        )
         self.assertEqual(6, len(tables.ensure_block_contents_visible(le, check=True)[1]))
         changes, errors = tables.ensure_block_contents_visible(le, check=False, spots={"Track K-1": (30, 40)})
         self.assertEqual((7, []), (changes, errors))
@@ -346,6 +358,7 @@ class OverrideSaveTest(unittest.TestCase):
 
     def test_saves_refused_under_hart_tables(self):
         import subprocess
+
         src = str(Path(paths.__file__).resolve().parents[1])
         code = (
             "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path\n"
@@ -357,15 +370,21 @@ class OverrideSaveTest(unittest.TestCase):
             "    except RuntimeError as exc:\n"
             "        print('REFUSED', 'HART_TABLES is set' in str(exc))\n"
             "print('OTHER', doc.save(Path(sys.argv[2])))\n"
-            "try:\n    paths.exit_if_overridden('x.py')\nexcept SystemExit as exc:\n    print('EXIT', exc.code[:5])\n")
+            "try:\n    paths.exit_if_overridden('x.py')\nexcept SystemExit as exc:\n    print('EXIT', exc.code[:5])\n"
+        )
         with tempfile.TemporaryDirectory() as d:
             home = Path(d) / "home"
             (home / "JMRI_UserFiles").mkdir(parents=True)
             copy = Path(d) / "tables.xml"
             copy.write_bytes(b"<layout-config><LayoutEditor name='HART Railroad'/></layout-config>")
             env = {**os.environ, "HART_TABLES": str(copy), "HOME": str(home), "HART_GUARD_JMRI_RUNNING": "0"}
-            done = subprocess.run([sys.executable, "-c", code, src, str(Path(d) / "other.xml")], env=env,
-                                  capture_output=True, text=True, timeout=60)
+            done = subprocess.run(
+                [sys.executable, "-c", code, src, str(Path(d) / "other.xml")],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
             self.assertEqual(0, done.returncode, done.stderr)
             self.assertEqual(["REFUSED True"] * 3 + ["OTHER True", "EXIT x.py:"], done.stdout.splitlines())
             self.assertEqual([], list((home / "JMRI_UserFiles").iterdir()))

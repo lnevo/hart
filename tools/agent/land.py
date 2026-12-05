@@ -25,6 +25,7 @@ Exit 0 merged and main green, 1 stopped with nothing merged, 2 a bad call or no 
 merged and main red, 5 (UNWATCHED_EXIT) auto-merge armed or merged but not watched to the end. Every gh call goes
 through one runner (Lander.gh), which the tests replace.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -42,26 +43,32 @@ from pathlib import Path
 from types import FrameType, ModuleType
 from typing import Any
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 LOG_DIR = Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
 CHECK, WORKFLOW, SITE = "check", "check.yml", "www/"
 GH_TIMEOUT = 60
-POLL = 15                   # seconds between polls
-HEARTBEAT = 180             # seconds between "still waiting" lines
-MERGEABLE_WAIT = 300        # seconds for GitHub to compute `mergeable`
-REGISTER_WAIT = 600         # seconds for main's push run to appear
-RUN_WAIT = 3600             # seconds for main's push run to finish once it exists
-GH_NETWORK_ERROR = re.compile(r"i/o timeout|connection refused|connection reset|error connecting to|TLS handshake "
-                              r"timeout|no such host|network is unreachable|temporary failure in name resolution", re.I)
+POLL = 15  # seconds between polls
+HEARTBEAT = 180  # seconds between "still waiting" lines
+MERGEABLE_WAIT = 300  # seconds for GitHub to compute `mergeable`
+REGISTER_WAIT = 600  # seconds for main's push run to appear
+RUN_WAIT = 3600  # seconds for main's push run to finish once it exists
+GH_NETWORK_ERROR = re.compile(
+    r"i/o timeout|connection refused|connection reset|error connecting to|TLS handshake "
+    r"timeout|no such host|network is unreachable|temporary failure in name resolution",
+    re.I,
+)
 REFUSED_EXIT, MAIN_RED_EXIT, UNWATCHED_EXIT = 1, 4, 5
 FAILED = ("FAILURE", "TIMED_OUT")
 SHA = re.compile(r"[0-9a-f]{40}")
-MAIN_RED_RULE = ("Main red: give no go and deploy nothing until main is green again. The PR that broke it fixes "
-                 "forward, or one PR reverts it (.claude/skills/coordinate/merging.md, After a merge).")
+MAIN_RED_RULE = (
+    "Main red: give no go and deploy nothing until main is green again. The PR that broke it fixes "
+    "forward, or one PR reverts it (.claude/skills/coordinate/merging.md, After a merge)."
+)
 VIEW = "state,headRefOid,headRefName,baseRefName,mergeable,isDraft,files,autoMergeRequest,mergeCommit,statusCheckRollup"
 
 
@@ -77,8 +84,14 @@ def run_gh(args: list[str]) -> str:
     """gh's stdout; LandError naming the call when it fails. No prompts."""
     call = f"gh {' '.join(args[:2])}"
     try:
-        done = subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True, timeout=GH_TIMEOUT,
-                              env={**os.environ, "GH_PROMPT_DISABLED": "1"})
+        done = subprocess.run(
+            ["gh", *args],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=GH_TIMEOUT,
+            env={**os.environ, "GH_PROMPT_DISABLED": "1"},
+        )
     except (OSError, subprocess.SubprocessError) as e:
         raise LandError(f"{call} could not run: {e}") from e
     if done.returncode:
@@ -111,8 +124,8 @@ class Lander:
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
     poll: float = POLL
-    events: bool = False                # write the status portal event (main sets it; the tests leave it off)
-    events_folder: Path | None = None   # None: events.py's own folder
+    events: bool = False  # write the status portal event (main sets it; the tests leave it off)
+    events_folder: Path | None = None  # None: events.py's own folder
     housekeeping: Callable[..., list[str]] | None = None
     out: list[str] = field(default_factory=list)
     armed: bool = False
@@ -154,8 +167,10 @@ class Lander:
             if not SHA.fullmatch(str(pr.get("headRefOid", ""))):
                 raise Refused(f"PR #{number} has no full head SHA ({pr.get('headRefOid')!r})")
             if pr.get("mergeable") == "CONFLICTING":
-                raise Refused(f"PR #{number} conflicts with main: merge origin/main into {pr.get('headRefName')} and "
-                              f"push (make sync-main; gh pr update-branch {number} once nothing conflicts)")
+                raise Refused(
+                    f"PR #{number} conflicts with main: merge origin/main into {pr.get('headRefName')} and "
+                    f"push (make sync-main; gh pr update-branch {number} once nothing conflicts)"
+                )
             if pr.get("mergeable") == "MERGEABLE":
                 return pr
             if self.clock() - start > MERGEABLE_WAIT:
@@ -200,9 +215,12 @@ class Lander:
                     raise self.refuse(number, f"PR #{number} is {pr.get('state')}, not merged")
                 status, conclusion = check_state(pr)
                 if pr.get("mergeable") == "CONFLICTING":
-                    raise self.refuse(number, f"PR #{number} conflicts with main: merge origin/main into "
-                                      f"{self.branch} and push (make sync-main; gh pr update-branch {number} once "
-                                      "nothing conflicts)")
+                    raise self.refuse(
+                        number,
+                        f"PR #{number} conflicts with main: merge origin/main into "
+                        f"{self.branch} and push (make sync-main; gh pr update-branch {number} once "
+                        "nothing conflicts)",
+                    )
                 if pr.get("headRefOid") != head:
                     head = str(pr.get("headRefOid"))
                     self.say(f"head moved to {head[:12]}")
@@ -213,21 +231,39 @@ class Lander:
                 if status == "COMPLETED" and conclusion in FAILED:
                     raise self.refuse(number, f"`{CHECK}` on {head[:12]} ended {conclusion.lower()}: not merged")
                 unarmed = 0 if pr.get("autoMergeRequest") or oid else unarmed + 1
-                if unarmed > 1:         # one read may race a direct merge
+                if unarmed > 1:  # one read may race a direct merge
                     self.armed = False
                     raise Refused(f"auto-merge on PR #{number} was turned off on GitHub: not merged")
                 if self.clock() - said >= HEARTBEAT:
                     said = self.clock()
-                    self.say(f"{time.strftime('%H:%M')} #{number} waiting for the merge: `{CHECK}` "
-                             f"{(status or 'not registered').lower()} on {head[:12]}")
+                    self.say(
+                        f"{time.strftime('%H:%M')} #{number} waiting for the merge: `{CHECK}` "
+                        f"{(status or 'not registered').lower()} on {head[:12]}"
+                    )
             self.sleep(self.poll)
 
     def watch_main(self, sha: str) -> int:
         start, seen = self.clock(), 0.0
         while True:
             try:
-                runs = json.loads(self.gh(["run", "list", "--workflow", WORKFLOW, "--branch", "main", "--event",
-                                           "push", "--commit", sha, "--json", "databaseId,status,conclusion,url,headSha"]))
+                runs = json.loads(
+                    self.gh(
+                        [
+                            "run",
+                            "list",
+                            "--workflow",
+                            WORKFLOW,
+                            "--branch",
+                            "main",
+                            "--event",
+                            "push",
+                            "--commit",
+                            sha,
+                            "--json",
+                            "databaseId,status,conclusion,url,headSha",
+                        ]
+                    )
+                )
             except LandError as e:
                 self.say(f"{e}; reading again at the next poll")
                 runs = []
@@ -237,13 +273,17 @@ class Lander:
                 if run.get("conclusion") == "success":
                     self.say(f"main's push run {run['databaseId']} passed ({run.get('url')})")
                     return 0
-                self.say(f"main's push run {run['databaseId']} ended {run.get('conclusion')} ({run.get('url')}). "
-                         f"{MAIN_RED_RULE}")
+                self.say(
+                    f"main's push run {run['databaseId']} ended {run.get('conclusion')} ({run.get('url')}). "
+                    f"{MAIN_RED_RULE}"
+                )
                 return MAIN_RED_EXIT
             seen = seen or (self.clock() if run is not None else 0.0)
             if self.clock() - (seen or start) > (RUN_WAIT if seen else REGISTER_WAIT):
-                self.say(f"main's push run not watched to the end. Watch it by hand: gh run list --workflow "
-                         f"{WORKFLOW} --branch main --event push --commit {sha}")
+                self.say(
+                    f"main's push run not watched to the end. Watch it by hand: gh run list --workflow "
+                    f"{WORKFLOW} --branch main --event push --commit {sha}"
+                )
                 return UNWATCHED_EXIT
             self.sleep(self.poll)
 
@@ -252,7 +292,9 @@ class Lander:
         listed = list(live.shipped()) if live is not None else []
         hosts = sorted(f for f in files if any(f == p or f.startswith(p + "/") for p in listed))
         site = sorted(f for f in files if f.startswith(SITE))
-        parts = ([f"layout hosts ({', '.join(hosts)})"] if hosts else []) + ([f"site ({', '.join(site)})"] if site else [])
+        parts = ([f"layout hosts ({', '.join(hosts)})"] if hosts else []) + (
+            [f"site ({', '.join(site)})"] if site else []
+        )
         return "ships: " + ("; ".join(parts) + ". A deploy is due; land does not deploy." if parts else "nothing")
 
     def land(self, number: int, *, squash: bool = False, watch_main: bool = True) -> int:
@@ -294,15 +336,18 @@ def on_signal(signum: int, _frame: FrameType | None) -> None:
     raise LandError(f"stopped by signal {signal.Signals(signum).name}")
 
 
-def run_job(lander: Lander, number: int, *, squash: bool = False, watch_main: bool = True,
-            log_dir: Path = LOG_DIR) -> int:
+def run_job(
+    lander: Lander, number: int, *, squash: bool = False, watch_main: bool = True, log_dir: Path = LOG_DIR
+) -> int:
     code = REFUSED_EXIT
     try:
         try:
             code = lander.land(number, squash=squash, watch_main=watch_main)
         except BaseException as e:  # every end gets its result line
             code = UNWATCHED_EXIT if lander.armed or lander.merged_sha else REFUSED_EXIT
-            tail = f"Auto-merge is armed: check PR #{number} on GitHub." if code != REFUSED_EXIT else "Nothing was merged."
+            tail = (
+                f"Auto-merge is armed: check PR #{number} on GitHub." if code != REFUSED_EXIT else "Nothing was merged."
+            )
             lander.say(f"STOP: {type(e).__name__}: {e}. {tail}")
         lander.finish(number, code)
         if lander.merged_sha and lander.housekeeping is not None:
@@ -326,8 +371,9 @@ def run_job(lander: Lander, number: int, *, squash: bool = False, watch_main: bo
 def job_pid(number: int, log_dir: Path) -> int | None:
     try:
         pid = int((log_dir / f"{number}.pid").read_text(encoding="utf-8"))
-        command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True,
-                                 timeout=GH_TIMEOUT).stdout
+        command = subprocess.run(
+            ["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, timeout=GH_TIMEOUT
+        ).stdout
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
     return pid if Path(__file__).name in command else None
@@ -342,15 +388,25 @@ def detach(a: argparse.Namespace, log_dir: Path = LOG_DIR, spawn: Callable[..., 
         return 0
     log_dir.mkdir(parents=True, exist_ok=True)
     result.unlink(missing_ok=True)
-    args = [str(a.pr), "--watch", "--poll", str(a.poll)] + ["--squash"] * a.squash + ["--no-watch-main"] * a.no_watch_main
+    args = (
+        [str(a.pr), "--watch", "--poll", str(a.poll)] + ["--squash"] * a.squash + ["--no-watch-main"] * a.no_watch_main
+    )
     with log.open("a", encoding="utf-8") as out:
         out.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} make land PR={a.pr}\n")
         out.flush()
-        job = spawn([sys.executable, str(Path(__file__).resolve()), *args], cwd=ROOT, stdin=subprocess.DEVNULL,
-                    stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        job = spawn(
+            [sys.executable, str(Path(__file__).resolve()), *args],
+            cwd=ROOT,
+            stdin=subprocess.DEVNULL,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
     (log_dir / f"{a.pr}.pid").write_text(str(job.pid), encoding="utf-8")
-    print(f"landing #{a.pr} in the background (PID {job.pid}); log: {log}. Exit 0 means started, not merged: "
-          f"make land-wait PR={a.pr} waits for the result.")
+    print(
+        f"landing #{a.pr} in the background (PID {job.pid}); log: {log}. Exit 0 means started, not merged: "
+        f"make land-wait PR={a.pr} waits for the result."
+    )
     return 0
 
 
@@ -368,8 +424,11 @@ def wait(number: int, log_dir: Path = LOG_DIR, sleep: Callable[[float], None] = 
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="land.py", description="Merge one PR through GitHub's auto-merge and watch "
-                                 "main's push run. A background job unless --watch. Never deploys.")
+    ap = argparse.ArgumentParser(
+        prog="land.py",
+        description="Merge one PR through GitHub's auto-merge and watch "
+        "main's push run. A background job unless --watch. Never deploys.",
+    )
     ap.add_argument("pr", type=int, help="the PR number")
     ap.add_argument("--squash", action="store_true", help="squash-merge (the coordinator's choice only)")
     ap.add_argument("--poll", type=float, default=POLL, help=f"seconds between polls (default {POLL})")

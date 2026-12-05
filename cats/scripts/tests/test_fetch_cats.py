@@ -1,5 +1,6 @@
 """tools/cats/fetch_cats_3.2.sh checks the zip against its pinned sha256 and its contents before it replaces the
 install folder: run on local zips, with a stub curl for the download path, no network."""
+
 from __future__ import annotations
 
 import hashlib
@@ -11,8 +12,9 @@ import sys
 import zipfile
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
@@ -59,8 +61,11 @@ class FetchCats(unittest.TestCase):
         stub.chmod(0o755)
 
     def run_with(self, zip_path: Path | None) -> subprocess.CompletedProcess[str]:
-        env = {"PATH": f"{self.bin}:/usr/bin:/bin:/usr/sbin:/sbin", "CATS_DEST": str(self.dest),
-               "TMPDIR": str(self.tmpdir)}
+        env = {
+            "PATH": f"{self.bin}:/usr/bin:/bin:/usr/sbin:/sbin",
+            "CATS_DEST": str(self.dest),
+            "TMPDIR": str(self.tmpdir),
+        }
         if zip_path is not None:
             env["CATS_ZIP"] = str(zip_path)
         return subprocess.run(["bash", str(self.script)], env=env, capture_output=True, text=True, timeout=30)

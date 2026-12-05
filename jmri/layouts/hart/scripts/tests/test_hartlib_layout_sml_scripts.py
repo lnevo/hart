@@ -4,6 +4,7 @@ Proves what the move relied on: each script finds this checkout's files through
 hartlib.paths, reads tables.xml through hartlib.tables (comments inside the file do not
 break it), and a refused ``doc.save`` (JMRI open) is a clean exit, not a traceback.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -12,8 +13,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
@@ -59,14 +61,17 @@ class PathsTest(unittest.TestCase):
         for name, attrs in {
             "cleanup_uss_ctc_leftovers": {"ROOT": REPO, "TABLES": [TABLES]},
             "disable_digicon_sml_in_tables": {
-                "ROOT": REPO, "NEW_TABLES": TABLES,
-                "WIRING": REPO / "jmri/layouts/hart/data/wiring.csv"},
+                "ROOT": REPO,
+                "NEW_TABLES": TABLES,
+                "WIRING": REPO / "jmri/layouts/hart/data/wiring.csv",
+            },
             "polish_hart_layout_editor": {"ROOT": REPO, "DEFAULT_PANEL": TABLES},
-            "reconcile_dispatcher_stations": {
-                "ROOT": REPO, "DEFAULT_PANEL": TABLES, "SYNC_PANEL": TABLES},
+            "reconcile_dispatcher_stations": {"ROOT": REPO, "DEFAULT_PANEL": TABLES, "SYNC_PANEL": TABLES},
             "check_bean_comments": {
-                "ROOT": REPO, "TABLES": TABLES,
-                "DEVICES": REPO / "jmri/layouts/hart/data" / devices.MASTER_FILE},
+                "ROOT": REPO,
+                "TABLES": TABLES,
+                "DEVICES": REPO / "jmri/layouts/hart/data" / devices.MASTER_FILE,
+            },
             "layout_facts": {"DATA": REPO / "jmri/layouts/hart/data"},
         }.items():
             mod = load(name)
@@ -89,15 +94,16 @@ class ReadsThroughHartlibTest(unittest.TestCase):
 
     def test_retarget_reads_transit_names_past_comments(self):
         mod = load("retarget_dispatcher_traininfo_transits")
-        self.assertEqual({"Run via OS Switch 7", "Run via OS Switch 9"},
-                         mod.live_transit_names(self.mini))
+        self.assertEqual({"Run via OS Switch 7", "Run via OS Switch 9"}, mod.live_transit_names(self.mini))
         self.assertEqual("Run via OS Switch 7", mod.rewrite_name("Run via Track 7"))
 
     def test_cleanup_drops_only_the_listed_leftovers(self):
         mod = load("cleanup_uss_ctc_leftovers")
         gone = sorted(mod.DELETE_SYSTEM_NAMES)[0]
-        text = (f"  <sensors>\n    <sensor><systemName>{gone}</systemName></sensor>\n"
-                "    <sensor><systemName>MTT1</systemName></sensor>\n  </sensors>\n")
+        text = (
+            f"  <sensors>\n    <sensor><systemName>{gone}</systemName></sensor>\n"
+            "    <sensor><systemName>MTT1</systemName></sensor>\n  </sensors>\n"
+        )
         out, n = mod.delete_orphans(text)
         self.assertEqual(1, n)
         self.assertNotIn(gone, out)

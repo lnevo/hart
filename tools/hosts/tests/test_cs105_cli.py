@@ -2,6 +2,7 @@
 
 Stub `ssh` and `scp` on PATH stand in for the Pi: ssh answers the watcher's files from a scratch folder and scp keeps
 the dropped script there, so nothing here touches the network or the CS-105."""
+
 from __future__ import annotations
 
 import os
@@ -11,8 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
@@ -56,16 +58,22 @@ class Cs105Cli(unittest.TestCase):
         (self.pi / "hart.env").write_text("", encoding="utf-8")
         self.flag = self.pi / "operating"
         self.env = {k: v for k, v in os.environ.items() if k not in CLEAR}
-        self.env.update(PATH=f"{stub}:/usr/bin:/bin", FAKE_PI=str(self.pi), HART_PI_SSH="fakepi.invalid",
-                        HART_ENV_FILE=str(self.pi / "hart.env"), HART_OPERATING_FLAG=str(self.flag),
-                        CS105_TIMEOUT="3")
+        self.env.update(
+            PATH=f"{stub}:/usr/bin:/bin",
+            FAKE_PI=str(self.pi),
+            HART_PI_SSH="fakepi.invalid",
+            HART_ENV_FILE=str(self.pi / "hart.env"),
+            HART_OPERATING_FLAG=str(self.flag),
+            CS105_TIMEOUT="3",
+        )
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
     def run_cli(self, *args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["bash", str(CLI), *args], env=self.env, capture_output=True, text=True,
-                              cwd=self.pi, timeout=60)
+        return subprocess.run(
+            ["bash", str(CLI), *args], env=self.env, capture_output=True, text=True, cwd=self.pi, timeout=60
+        )
 
     def dropped(self) -> str:
         return (self.pi / "dropped.py").read_text(encoding="utf-8")
@@ -106,13 +114,17 @@ class Cs105Cli(unittest.TestCase):
             self.skipTest("external/jmri-cs105-roster-sync is not checked out here")
         done = self.run_cli("roster-sync")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertTrue(self.dropped().startswith(
-            'CS105_APPLY=False\nCS105_RENAME=False\nCS105_ONLY=""\nCS105_NAMES="id"\n'))
+        self.assertTrue(
+            self.dropped().startswith('CS105_APPLY=False\nCS105_RENAME=False\nCS105_ONLY=""\nCS105_NAMES="id"\n')
+        )
         self.assertIn("[PLAN]", done.stdout)
         done = self.run_cli("roster-sync", "--apply", "--rename", "--only", "1993,572", "--names", "road")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertTrue(self.dropped().startswith(
-            'CS105_APPLY=True\nCS105_RENAME=True\nCS105_ONLY="1993,572"\nCS105_NAMES="road"\n'))
+        self.assertTrue(
+            self.dropped().startswith(
+                'CS105_APPLY=True\nCS105_RENAME=True\nCS105_ONLY="1993,572"\nCS105_NAMES="road"\n'
+            )
+        )
         self.assertTrue(self.dropped().endswith(ROSTER.read_text(encoding="utf-8")))
         for args in (("--force",), ("--names", "full"), ("--only", '1993"; import os'), ("--only",)):
             self.assertEqual(self.run_cli("roster-sync", *args).returncode, 2, args)
@@ -131,8 +143,10 @@ class Cs105Cli(unittest.TestCase):
     def test_consist_attach_and_detach_set_lead_follow_and_flags(self) -> None:
         done = self.run_cli("consist", "attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn('ACTION = "attach"\nNODES = []\nLEAD = "06.01.00.00.C8.49"\nFOLLOW = "06.01.00.00.CA.B2"\n'
-                      'FLAGS = 6\n', self.dropped())
+        self.assertIn(
+            'ACTION = "attach"\nNODES = []\nLEAD = "06.01.00.00.C8.49"\nFOLLOW = "06.01.00.00.CA.B2"\nFLAGS = 6\n',
+            self.dropped(),
+        )
         done = self.run_cli("consist", "attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2", "--flags", "2")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("FLAGS = 2\n", self.dropped())
@@ -141,19 +155,26 @@ class Cs105Cli(unittest.TestCase):
         self.assertIn('ACTION = "detach"\n', self.dropped())
 
     def test_consist_bad_arguments_send_nothing(self) -> None:
-        for args in (("query",), ("query", "06.01.00.00.C8"), ("attach", "06.01.00.00.C8.49"),
-                     ("attach", "06.01.00.00.C8.49", "06.01.00.00.C8.49"),
-                     ("attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2", "--flags", "256"),
-                     ("attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2", "--flags"),
-                     ("detach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2", "--flags", "6")):
+        for args in (
+            ("query",),
+            ("query", "06.01.00.00.C8"),
+            ("attach", "06.01.00.00.C8.49"),
+            ("attach", "06.01.00.00.C8.49", "06.01.00.00.C8.49"),
+            ("attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2", "--flags", "256"),
+            ("attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2", "--flags"),
+            ("detach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2", "--flags", "6"),
+        ):
             done = self.run_cli("consist", *args)
             self.assertEqual(done.returncode, 2, (args, done.stderr))
         self.assertEqual(self.ssh_calls(), "")
 
     def test_consist_is_refused_while_operating(self) -> None:
         self.flag.write_text("by=owner\nsince=now\nreason=session\n", encoding="utf-8")
-        for args in (("query", "06.01.00.00.C8.49"), ("attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2"),
-                     ("detach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2")):
+        for args in (
+            ("query", "06.01.00.00.C8.49"),
+            ("attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2"),
+            ("detach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2"),
+        ):
             done = self.run_cli("consist", *args)
             self.assertEqual(done.returncode, 3, done.stderr)
             self.assertIn("REFUSED: the operating flag is set", done.stderr)

@@ -1,5 +1,6 @@
 """hartlib.sml_qa: the native SML QA's steps file, read in run order, and the staging devices it drives, by device ID
 from the device master; each bad shape stops with a QAError naming the file and line or the device."""
+
 from __future__ import annotations
 
 import sys
@@ -8,8 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import sml_qa  # noqa: E402
 from hartlib.device_rows import MasterRow  # noqa: E402
 from hartlib.sml_qa import QAError  # noqa: E402
@@ -28,18 +30,23 @@ GOOD = HEADER + (
 
 
 def rows(fb: tuple[str, ...] = ("N", "R")) -> list[MasterRow]:
-    out = [MasterRow(1, "turnout", "Switch 1", "turnout", system_name="M2T408", id="switch:1"),
-           MasterRow(1, "turnout", "Switch 7", "turnout", system_name="M2T1308", id="switch:7"),
-           MasterRow(1, "turnout", "DCC Switch 1", "lcc_alias", id="dcc:1"),
-           MasterRow(1, "occupancy", "BS Switch 1", "os", system_name="M2S401", id="det:os:1"),
-           MasterRow(1, "occupancy", "BS Spare", "spare", system_name="MTS1", id="det:spare"),
-           MasterRow(2, "turnout", "Switch 101", "turnout", system_name="IT:HART:101", id="switch:101"),
-           MasterRow(1, "mast", "Mast 2L", "home", id="mast:1:A:west"),
-           MasterRow(1, "mast", "Mast 2R", "home", id="mast:1:A:east"),
-           MasterRow(1, "head", "Head 2L", "head", id="mast:1:A:west:single"),
-           MasterRow(2, "mast", "Mast 102L", "home", id="mast:101:A:west")]
-    out += [MasterRow(1, "fb", f"FB Switch 1 {end}", "fb", system_name=f"M2S47{i}", id=f"fb:1:{end}")
-            for i, end in enumerate(("N", "R")) if end in fb]
+    out = [
+        MasterRow(1, "turnout", "Switch 1", "turnout", system_name="M2T408", id="switch:1"),
+        MasterRow(1, "turnout", "Switch 7", "turnout", system_name="M2T1308", id="switch:7"),
+        MasterRow(1, "turnout", "DCC Switch 1", "lcc_alias", id="dcc:1"),
+        MasterRow(1, "occupancy", "BS Switch 1", "os", system_name="M2S401", id="det:os:1"),
+        MasterRow(1, "occupancy", "BS Spare", "spare", system_name="MTS1", id="det:spare"),
+        MasterRow(2, "turnout", "Switch 101", "turnout", system_name="IT:HART:101", id="switch:101"),
+        MasterRow(1, "mast", "Mast 2L", "home", id="mast:1:A:west"),
+        MasterRow(1, "mast", "Mast 2R", "home", id="mast:1:A:east"),
+        MasterRow(1, "head", "Head 2L", "head", id="mast:1:A:west:single"),
+        MasterRow(2, "mast", "Mast 102L", "home", id="mast:101:A:west"),
+    ]
+    out += [
+        MasterRow(1, "fb", f"FB Switch 1 {end}", "fb", system_name=f"M2S47{i}", id=f"fb:1:{end}")
+        for i, end in enumerate(("N", "R"))
+        if end in fb
+    ]
     return out
 
 
@@ -62,9 +69,16 @@ class Read(unittest.TestCase):
 
     def test_steps_in_tag_order_and_rows_in_n_order(self) -> None:
         first, second = self.read(GOOD)
-        self.assertEqual(first, sml_qa.Step(
-            "qa00_first", "First.", (("Mast 2L", "Diverging Clear"), ("Mast 2R", "nonstop")),
-            (sml_qa.Change("det:os:1", "ACTIVE", 5), sml_qa.Change("switch:1", "THROWN", 7)), ()))
+        self.assertEqual(
+            first,
+            sml_qa.Step(
+                "qa00_first",
+                "First.",
+                (("Mast 2L", "Diverging Clear"), ("Mast 2R", "nonstop")),
+                (sml_qa.Change("det:os:1", "ACTIVE", 5), sml_qa.Change("switch:1", "THROWN", 7)),
+                (),
+            ),
+        )
         self.assertEqual(second.tag, "qa01_second")
         self.assertEqual(second.after, (sml_qa.Change("det:os:1", "INACTIVE", 3),))
 
@@ -81,12 +95,13 @@ class Read(unittest.TestCase):
         about = "qa00_x,1,about,,,,,d\n"
         for ident in ("mast:9:A:west", "mast:101:A:west", "mast:1:A:west:single", "Mast 2L"):
             with self.subTest(ident=ident):
-                self.fails(HEADER + about + f"qa00_x,2,expect,,,{ident},stop,\n",
-                           f":3: {ident} is no staging mast ID of the device master")
+                self.fails(
+                    HEADER + about + f"qa00_x,2,expect,,,{ident},stop,\n",
+                    f":3: {ident} is no staging mast ID of the device master",
+                )
 
     def test_no_expect_row_reads_no_master(self) -> None:
-        self.assertEqual(self.read(HEADER + "qa00_x,1,about,,,,,d\n", []),
-                         (sml_qa.Step("qa00_x", "d", (), (), ()),))
+        self.assertEqual(self.read(HEADER + "qa00_x,1,about,,,,,d\n", []), (sml_qa.Step("qa00_x", "d", (), (), ()),))
 
     def test_the_repo_file_reads(self) -> None:
         steps = sml_qa.read()
@@ -121,21 +136,26 @@ class Read(unittest.TestCase):
         self.fails(HEADER + about + "qa00_y,1,about,,,,,d\n", "qa00_y has the number of qa00_x")
         self.fails(HEADER + "qa00_x,1,expect,,,mast:1:A:west,stop,\n", "qa00_x has 0 about rows, not one")
         self.fails(HEADER + about + "qa00_x,2,about,,,,,e\n", "qa00_x has 2 about rows, not one")
-        self.fails(HEADER + about + "qa00_x,2,expect,,,mast:1:A:west,stop,\nqa00_x,3,expect,,,mast:1:A:west,nonstop,\n",
-                   r":4: qa00_x expects Mast 2L \(mast:1:A:west\) twice")
+        self.fails(
+            HEADER + about + "qa00_x,2,expect,,,mast:1:A:west,stop,\nqa00_x,3,expect,,,mast:1:A:west,nonstop,\n",
+            r":4: qa00_x expects Mast 2L \(mast:1:A:west\) twice",
+        )
 
 
 class Drives(unittest.TestCase):
     def steps(self, *changes: tuple[str, str]) -> tuple[sml_qa.Step, ...]:
-        return (sml_qa.Step("qa00_x", "d", (), tuple(sml_qa.Change(d, s, n) for n, (d, s)
-                                                     in enumerate(changes, 2)), ()),)
+        return (
+            sml_qa.Step("qa00_x", "d", (), tuple(sml_qa.Change(d, s, n) for n, (d, s) in enumerate(changes, 2)), ()),
+        )
 
     def test_turnouts_take_their_feedback_and_occupancy_its_address(self) -> None:
-        got = sml_qa.drives(self.steps(("switch:1", "THROWN"), ("det:os:1", "ACTIVE"),
-                                       ("switch:7", "CLOSED"), ("switch:1", "CLOSED")), rows())
+        got = sml_qa.drives(
+            self.steps(("switch:1", "THROWN"), ("det:os:1", "ACTIVE"), ("switch:7", "CLOSED"), ("switch:1", "CLOSED")),
+            rows(),
+        )
         self.assertEqual(list(got), ["switch:1", "det:os:1", "switch:7"])
         self.assertEqual(got["switch:1"], sml_qa.Drive("switch:1", "Switch 1", "turnout", "408", ("470", "471")))
-        self.assertEqual(got["switch:7"].feedback, None)              # no fb rows: driven without feedback
+        self.assertEqual(got["switch:7"].feedback, None)  # no fb rows: driven without feedback
         self.assertEqual(got["det:os:1"], sml_qa.Drive("det:os:1", "BS Switch 1", "occupancy", "401", None))
 
     def test_unknown_or_other_level_id(self) -> None:

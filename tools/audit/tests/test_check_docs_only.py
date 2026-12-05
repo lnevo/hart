@@ -2,6 +2,7 @@
 runs the quick docs checks (tools/ci/docs_checks.sh, CI's list) and stops; a light one (docs, or data only static
 checks read) runs tools/ci/light_checks.sh; anything else, or no merge base, runs in full. changed_kind.py is run on
 example path lists, on the real declarations and on stand-ins, and light_checks.sh on stand-in scripts."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -15,8 +16,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -25,6 +27,7 @@ import changed_kind  # noqa: E402
 import docs_unit_tests  # noqa: E402
 import portal_inputs  # noqa: E402
 import unit_decls  # noqa: E402
+
 hartlib.root.use("tools/schematic")
 import panel_stamps  # noqa: E402
 from hartlib import devices  # noqa: E402
@@ -34,9 +37,9 @@ assert _spec is not None and _spec.loader is not None
 AGENT_DOCS_MAP = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(AGENT_DOCS_MAP)
 
-FIELD_MASTER = devices.field_path().relative_to(ROOT).as_posix()   # a CSV master, by the one path
+FIELD_MASTER = devices.field_path().relative_to(ROOT).as_posix()  # a CSV master, by the one path
 
-manifest = panel_stamps._load_manifest()      # tools/pipeline/manifest.py, as changed_kind loads it
+manifest = panel_stamps._load_manifest()  # tools/pipeline/manifest.py, as changed_kind loads it
 
 
 def kind_of(paths: list[str]) -> str:
@@ -48,14 +51,14 @@ def checkout_line(root: Path, base: str) -> str:
     v = changed_kind.checkout(root, base)
     return v if isinstance(v, str) else v.line
 
+
 # check.sh's variables that pick a path; the tests start each run without them.
-PATH_VARS = ("CI", "FULL", "CHECK_ONLY", "HART_TABLES", "PORTAL_CHECK", "CHECK_SHARD", "PYTHONPATH",
-             "CHECK_GUARDS")
+PATH_VARS = ("CI", "FULL", "CHECK_ONLY", "HART_TABLES", "PORTAL_CHECK", "CHECK_SHARD", "PYTHONPATH", "CHECK_GUARDS")
 # Stand-ins for what check.sh calls before and on the docs path: the plugin pin guard (STUB_PIN stops the run there,
 # before any job, so a full-path run ends at once) and the docs checks (they print what they were given).
 GUARD_STUB = 'hart_plugin_pin_problem() { echo "${STUB_PIN:-}"; }\n'
 DOCS_STUB = '#!/usr/bin/env bash\necho "STUB DOCS CHECKS HOPS_PY=$HOPS_PY"\nexit "${STUB_DOCS_RC:-0}"\n'
-NO_GUARDS_STUB = '#!/usr/bin/env bash\nexit 0\n'
+NO_GUARDS_STUB = "#!/usr/bin/env bash\nexit 0\n"
 
 
 def git(repo: Path, *args: str) -> str:
@@ -74,7 +77,7 @@ class Scratch:
         self.write("wiki/a.md", "# A\n")
         self.write("tools/x.py", "x = 1\n")
         self.write("AGENTS.md", "# Agents\n")
-        self.write(".gitignore", "/media\n__pycache__/\n")   # as the repo's
+        self.write(".gitignore", "/media\n__pycache__/\n")  # as the repo's
         if with_check_sh:
             for rel in ("tools/check.sh", "tools/ci/changed_kind.py", "tools/audit/portal_inputs.py"):
                 self.write(rel, (ROOT / rel).read_text(encoding="utf-8"))
@@ -103,8 +106,14 @@ class Scratch:
         return {**base, "SCHEMATIC_CACHE": "", "STUB_PIN": "stub: stopped before any job", **env}
 
     def check_sh(self, **env: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["bash", str(self.repo / "tools/check.sh")], cwd=self.repo, env=self.check_sh_env(**env),
-                              capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            ["bash", str(self.repo / "tools/check.sh")],
+            cwd=self.repo,
+            env=self.check_sh_env(**env),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
 
 class Verdict(unittest.TestCase):
@@ -134,10 +143,10 @@ class Verdict(unittest.TestCase):
         self.s.write("docs/INDEX.md", "# Index\n")
         self.s.commit("index")
         git(self.s.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-        self.s.write(".claude/skills/s/SKILL.md", "# S\n")                 # untracked
+        self.s.write(".claude/skills/s/SKILL.md", "# S\n")  # untracked
         self.s.write(".claude/agents/a.md", "# A\n")
-        git(self.s.repo, "add", ".claude/agents/a.md")                     # staged
-        self.s.write("docs/INDEX.md", "# Index\n\n- s\n")                  # unstaged, as make docs-index leaves it
+        git(self.s.repo, "add", ".claude/agents/a.md")  # staged
+        self.s.write("docs/INDEX.md", "# Index\n\n- s\n")  # unstaged, as make docs-index leaves it
         uncommitted = self.s.verdict()
         self.assertEqual("docs: 3 changed paths, all Markdown docs", uncommitted)
         self.s.commit("skill")
@@ -152,10 +161,12 @@ class Verdict(unittest.TestCase):
     def test_one_non_docs_path_makes_it_full(self) -> None:
         # a Markdown file under docs/pipeline-map/ is data to the light rule, whose declarations this scratch repo
         # does not hold: full, with that reason
-        for rel, text, why in (("tools/x.py", "x = 2\n", "tools/x.py is code"),
-                               (".claude/commands/s.md", "# S\n", ".claude/commands/s.md is under .claude/"),
-                               ("ops/AGENTS.md", "# A2\n", "ops/AGENTS.md is code or agent rules"),
-                               ("docs/pipeline-map/notes.md", "# Map\n", "the declarations cannot be read")):
+        for rel, text, why in (
+            ("tools/x.py", "x = 2\n", "tools/x.py is code"),
+            (".claude/commands/s.md", "# S\n", ".claude/commands/s.md is under .claude/"),
+            ("ops/AGENTS.md", "# A2\n", "ops/AGENTS.md is code or agent rules"),
+            ("docs/pipeline-map/notes.md", "# Map\n", "the declarations cannot be read"),
+        ):
             with self.subTest(rel):
                 git(self.s.repo, "reset", "-q", "--hard", "origin/main")
                 git(self.s.repo, "clean", "-qfd")
@@ -203,16 +214,19 @@ class Paths(unittest.TestCase):
         self.assertEqual("docs", kind_of(["./wiki/a.md"]))
 
     def test_describe_names_the_first_path_that_is_not_light_and_why(self) -> None:
-        self.assertEqual("full: tools/x.py is code or configuration (.py)",
-                         changed_kind.verdict(["wiki/a.md", "tools/x.py", "AGENTS.md"]).line)
+        self.assertEqual(
+            "full: tools/x.py is code or configuration (.py)",
+            changed_kind.verdict(["wiki/a.md", "tools/x.py", "AGENTS.md"]).line,
+        )
 
 
 class Cli(unittest.TestCase):
     SCRIPT = ROOT / "tools/ci/changed_kind.py"
 
     def cli(self, *args: str, stdin: str = "") -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(self.SCRIPT), *args], input=stdin, capture_output=True, text=True,
-                              timeout=60)
+        return subprocess.run(
+            [sys.executable, str(self.SCRIPT), *args], input=stdin, capture_output=True, text=True, timeout=60
+        )
 
     def test_bad_calls_are_usage_errors(self) -> None:
         for args in (("--base", "origin/main"), ("--git", "--base", ""), ("--git", "--base=-x")):
@@ -233,8 +247,8 @@ class OneList(unittest.TestCase):
         # Source text on purpose: which commands the CI workflow lists is visible only in check.yml (no CI run and
         # no YAML parser here), and the check is that no docs check is spelled out there instead of in docs_checks.sh.
         workflow = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
-        step = workflow[workflow.index("      - name: Quick docs checks\n"):]
-        step = step[:step.index("\n      - ", 1)]
+        step = workflow[workflow.index("      - name: Quick docs checks\n") :]
+        step = step[: step.index("\n      - ", 1)]
         self.assertIn("if: env.KIND == 'docs'", step)
         self.assertIn("run: bash tools/ci/docs_checks.sh", step)
         self.assertNotIn("python3 ", step, "a docs check listed in the workflow, not in tools/ci/docs_checks.sh")
@@ -267,21 +281,21 @@ class OneList(unittest.TestCase):
             # a python3 that answers the manifest's docs-only lines, logs each other script and fails the ai-speak
             # check only
             (bin_dir / "python3").write_text(
-                '#!/usr/bin/env bash\n'
+                "#!/usr/bin/env bash\n"
                 f'if [[ "$*" == "tools/pipeline/manifest.py jobs check --docs-only" ]]; then cat "{repo}/lines"; exit 0; fi\n'
                 f'if [[ "$1" == tools/ci/docs_unit_tests.py ]]; then cat "{repo}/units"; exit 0; fi\n'
                 'if [[ "$1" == tools/pipeline/manifest.py ]]; then echo "manifest.py: not the docs-only list: $*" >&2; exit 1; fi\n'
-                'echo "ran $1"\n[[ "$1" != *check_ai_speak.py ]]\n')
+                'echo "ran $1"\n[[ "$1" != *check_ai_speak.py ]]\n'
+            )
             (bin_dir / "python3").chmod(0o755)
             env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
             env.pop("HOPS_PY", None)
-            done = subprocess.run(["bash", str(repo / "tools/ci/docs_checks.sh")], env=env, capture_output=True,
-                                  text=True, timeout=30)
+            done = subprocess.run(
+                ["bash", str(repo / "tools/ci/docs_checks.sh")], env=env, capture_output=True, text=True, timeout=30
+            )
             self.assertEqual(1, done.returncode)
-            self.assertEqual(len(docs) + len(units), len(re.findall(r"^ran ", done.stdout, re.M)),
-                             done.stdout)
-            self.assertEqual(len(docs) + len(units), len(re.findall(r"^--- ", done.stdout, re.M)),
-                             done.stdout)
+            self.assertEqual(len(docs) + len(units), len(re.findall(r"^ran ", done.stdout, re.M)), done.stdout)
+            self.assertEqual(len(docs) + len(units), len(re.findall(r"^--- ", done.stdout, re.M)), done.stdout)
             self.assertIn("quick docs checks FAILED: ai-speak", done.stdout)
 
 
@@ -303,8 +317,15 @@ class DocsUnitTests(unittest.TestCase):
         tests = docs_unit_tests.tests()
         stamps = [stamp for stamp, *_ in tests]
         self.assertIn("unit-guards test_agent_docs_map", stamps)
-        self.assertIn(("unit-jmri test_speedmatch_distance", "jmri/layouts/hart/scripts/tests",
-                       "test_speedmatch_distance.py", "RunnerSource."), tests)
+        self.assertIn(
+            (
+                "unit-jmri test_speedmatch_distance",
+                "jmri/layouts/hart/scripts/tests",
+                "test_speedmatch_distance.py",
+                "RunnerSource.",
+            ),
+            tests,
+        )
         check_sh = (ROOT / "tools/check.sh").read_text(encoding="utf-8")  # the folders it discovers are in its text
         for stamp, folder, file, _k in tests:
             with self.subTest(stamp):
@@ -312,8 +333,9 @@ class DocsUnitTests(unittest.TestCase):
                 # check.sh runs these files under another job name (the Layout Editor job, one job per class)
                 self.assertNotIn(file.removesuffix(".py"), check_sh_list("LE_TESTS"))
                 self.assertNotIn(file, check_sh_list("BY_CLASS"))
-        done = subprocess.run([sys.executable, str(ROOT / "tools/ci/docs_unit_tests.py")], capture_output=True,
-                              text=True, timeout=60)
+        done = subprocess.run(
+            [sys.executable, str(ROOT / "tools/ci/docs_unit_tests.py")], capture_output=True, text=True, timeout=60
+        )
         self.assertEqual((0, docs_unit_tests.lines(tests)), (done.returncode, done.stdout.splitlines()), done.stderr)
 
     def test_each_k_filter_names_a_test_class_of_its_file(self) -> None:
@@ -321,22 +343,33 @@ class DocsUnitTests(unittest.TestCase):
             if k is None:
                 continue
             with self.subTest(stamp):
-                done = subprocess.run([sys.executable, str(ROOT / "tools/audit/test_classes.py"),
-                                       str(ROOT / folder / file)], capture_output=True, text=True, timeout=60)
+                done = subprocess.run(
+                    [sys.executable, str(ROOT / "tools/audit/test_classes.py"), str(ROOT / folder / file)],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
                 self.assertEqual(0, done.returncode, done.stderr)
                 classes = {c.split(".")[-1] for c in done.stdout.split()}
                 self.assertIn(k.split(".")[0], classes, f"-k {k} names no test class of {file}")
 
     def stamps(self, extra: dict, by_kind: dict | None = None, docs_k: dict | None = None):
         """A stand-in for unit_decls with only these declarations."""
-        return type("Stamps", (), {"BY_KIND": by_kind or {"unit-guards": ("tools/**/*",)}, "EXTRA": extra,
-                                   "DOCS_K": docs_k or {}})
+        return type(
+            "Stamps",
+            (),
+            {"BY_KIND": by_kind or {"unit-guards": ("tools/**/*",)}, "EXTRA": extra, "DOCS_K": docs_k or {}},
+        )
 
     def test_problems_fail_the_list_and_name_the_reason(self) -> None:
         real = "unit-guards test_name_copies"
         cases = (
             (self.stamps({}), {}, "no unit test is declared on docs/ or wiki/ outside LEFT_OUT"),
-            (self.stamps({real: ("docs/**/*",)}), {"unit-guards test_gone": "x"}, "LEFT_OUT names 'unit-guards test_gone'"),
+            (
+                self.stamps({real: ("docs/**/*",)}),
+                {"unit-guards test_gone": "x"},
+                "LEFT_OUT names 'unit-guards test_gone'",
+            ),
             (self.stamps({real: ("docs/**/*",)}, {"unit-guards": ("wiki/**/*",)}), {}, "'unit-guards' is declared"),
             (self.stamps({"unit-guards test_no_such_file": ("docs/**/*",)}), {}, "test_no_such_file.py is gone"),
             (self.stamps({real: ("docs/**/*",)}, docs_k={"unit-jmri test_x": "A."}), {}, "DOCS_K names 'unit-jmri"),
@@ -345,13 +378,21 @@ class DocsUnitTests(unittest.TestCase):
         for stamps, left_out, why in cases:
             with self.subTest(why), self.assertRaisesRegex(docs_unit_tests.Problem, why):
                 docs_unit_tests.tests(stamps, left_out)
-        self.assertEqual([docs_unit_tests.UnitTest(real, "tools/audit/tests", "test_name_copies.py", "Copies.")],
-                         docs_unit_tests.tests(self.stamps({real: ("docs/x.md",)}, docs_k={real: "Copies."}), {}))
-        self.assertEqual(docs_unit_tests.lines(docs_unit_tests.tests(self.stamps({real: ("docs/x.md",)}), {})),
-                         ["unit-guards-test_name_copies python3 -m unittest discover -b -q -s tools/audit/tests "
-                          "-p test_name_copies.py"])
-        with mock.patch.object(docs_unit_tests, "tests", side_effect=docs_unit_tests.Problem("none")), \
-                mock.patch("sys.stderr"):
+        self.assertEqual(
+            [docs_unit_tests.UnitTest(real, "tools/audit/tests", "test_name_copies.py", "Copies.")],
+            docs_unit_tests.tests(self.stamps({real: ("docs/x.md",)}, docs_k={real: "Copies."}), {}),
+        )
+        self.assertEqual(
+            docs_unit_tests.lines(docs_unit_tests.tests(self.stamps({real: ("docs/x.md",)}), {})),
+            [
+                "unit-guards-test_name_copies python3 -m unittest discover -b -q -s tools/audit/tests "
+                "-p test_name_copies.py"
+            ],
+        )
+        with (
+            mock.patch.object(docs_unit_tests, "tests", side_effect=docs_unit_tests.Problem("none")),
+            mock.patch("sys.stderr"),
+        ):
             self.assertEqual(1, docs_unit_tests.main())
 
     def test_the_probe_reads_patterns_as_make_panels_does(self) -> None:
@@ -361,7 +402,7 @@ class DocsUnitTests(unittest.TestCase):
         self.assertTrue(covers(("docs/INDEX.md",)))
         self.assertFalse(covers(("**/*.py", "www/**/*", "tools/**/*")))
         self.assertFalse(covers(("docs/x.json",)))
-        self.assertTrue(covers(("docs/jmri/*/**/*",)))     # a wildcard segment in the middle
+        self.assertTrue(covers(("docs/jmri/*/**/*",)))  # a wildcard segment in the middle
         self.assertTrue(covers(("wiki/*/notes/*.md",)))
         self.assertTrue(covers(unit_decls.AGENT_DOCS))
         self.assertTrue(covers((".claude/skills/*/SKILL.md",)))
@@ -378,15 +419,20 @@ class DocsUnitTests(unittest.TestCase):
     def test_every_claude_file_is_code_or_an_agent_doc(self) -> None:
         # the unit suites declare .claude/ code whole (unit_decls.CLAUDE_CODE in CODE) and the agent docs only where
         # read: each tracked file under .claude/ is in exactly one, and the agent docs are what changed_kind calls docs
-        files = subprocess.run(["git", "-C", str(ROOT), "ls-files", ".claude"], capture_output=True, text=True,
-                               check=True).stdout.splitlines()
+        files = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", ".claude"], capture_output=True, text=True, check=True
+        ).stdout.splitlines()
         self.assertTrue(files)
         for path in files:
             with self.subTest(path):
                 code = any(_glob(path, pat) for pat in unit_decls.CODE)
                 doc = any(_glob(path, pat) for pat in unit_decls.AGENT_DOCS)
-                self.assertNotEqual(code, doc, "in both or in neither of unit_decls.CLAUDE_CODE and AGENT_DOCS: "
-                                    "add its kind to CLAUDE_CODE, or name it so changed_kind.is_docs agrees")
+                self.assertNotEqual(
+                    code,
+                    doc,
+                    "in both or in neither of unit_decls.CLAUDE_CODE and AGENT_DOCS: "
+                    "add its kind to CLAUDE_CODE, or name it so changed_kind.is_docs agrees",
+                )
                 self.assertEqual(doc, changed_kind.is_docs(path))
 
     def test_a_skill_doc_reruns_no_whole_suite_and_a_hook_reruns_them_all(self) -> None:
@@ -437,13 +483,25 @@ class Kinds(unittest.TestCase):
         self.assertEqual(kind_of(["wiki/a.md", ".claude/skills/x/SKILL.md", ".claude/agents/a.md"]), "docs")
 
     def test_the_rest_of_claude_is_full(self):
-        for p in (".claude/commands/done.md", ".claude/hooks/a.md", ".claude/hooks/main_guard.py", ".claude/a.md",
-                  ".claude/skills/x/run.sh", ".claude/skills/x/page.html", ".claude/agents/a.json",
-                  ".claude/settings.json", ".claude/skillsx/a.md", ".claude/skills/../hooks/a.md"):
+        for p in (
+            ".claude/commands/done.md",
+            ".claude/hooks/a.md",
+            ".claude/hooks/main_guard.py",
+            ".claude/a.md",
+            ".claude/skills/x/run.sh",
+            ".claude/skills/x/page.html",
+            ".claude/agents/a.json",
+            ".claude/settings.json",
+            ".claude/skillsx/a.md",
+            ".claude/skills/../hooks/a.md",
+        ):
             self.assertEqual(kind_of([p]), "full", p)
         v = changed_kind.verdict([".claude/commands/done.md"])
-        self.assertEqual("full: .claude/commands/done.md is under .claude/, where every file is code, JMRI or CATS "
-                         "data, or agent rules", v.line)
+        self.assertEqual(
+            "full: .claude/commands/done.md is under .claude/, where every file is code, JMRI or CATS "
+            "data, or agent rules",
+            v.line,
+        )
 
     def test_the_map_declarations_and_its_folder_are_full(self):
         self.assertEqual(kind_of(["tools/pipeline/map/layout.toml"]), "full")
@@ -471,6 +529,7 @@ class Kinds(unittest.TestCase):
 
 class RealDeclarations(unittest.TestCase):
     """Example paths against the repo's own checks.toml, stamp declarations, live_paths.txt and map."""
+
     d: changed_kind.Declarations
 
     @classmethod
@@ -482,11 +541,11 @@ class RealDeclarations(unittest.TestCase):
 
     def test_each_example_is_full_with_its_reason(self) -> None:
         for paths, reason in (
-            (["www/data/crew.json"], "is written by"),                 # a built www/data JSON
+            (["www/data/crew.json"], "is written by"),  # a built www/data JSON
             (["www/data/site.json"], "is read by check.sh job portal"),  # a hand-kept one the site build reads
-            ([FIELD_MASTER], "is under jmri/"),   # a CSV master
-            (["tools/hosts/pi/settings.json"], "ships to the layout hosts"),    # under a live_paths.txt folder
-            (["tools/hosts/live_paths.txt"], "may be read by unit-"),            # the list itself: tests read it
+            ([FIELD_MASTER], "is under jmri/"),  # a CSV master
+            (["tools/hosts/pi/settings.json"], "ships to the layout hosts"),  # under a live_paths.txt folder
+            (["tools/hosts/live_paths.txt"], "may be read by unit-"),  # the list itself: tests read it
             (["tools/ci/changed_kind.py"], "is code or configuration (.py)"),
             (["tools/pipeline/checks.toml"], "is code or configuration (.toml)"),
             (["wiki/a.md", "media/photo.jpg"], "is not a data file"),
@@ -499,8 +558,12 @@ class RealDeclarations(unittest.TestCase):
                 self.assertEqual((), v.jobs)
 
     def test_static_jobs_are_make_static_s(self) -> None:
-        lines = subprocess.run([sys.executable, str(ROOT / "tools/pipeline/manifest.py"), "jobs", "check", "--group",
-                                "static"], capture_output=True, text=True, check=True).stdout.splitlines()
+        lines = subprocess.run(
+            [sys.executable, str(ROOT / "tools/pipeline/manifest.py"), "jobs", "check", "--group", "static"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.splitlines()
         want = [ln.split()[0] for ln in lines if not ln.startswith("panels-")]
         self.assertEqual(want, list(self.d.static))
 
@@ -513,8 +576,9 @@ class RealDeclarations(unittest.TestCase):
     def test_unit_declarations_match_as_make_panels_matches_them(self) -> None:
         # the unit jobs' patterns go through manifest.covers here; on plain repo paths it must agree with
         # make panels' glob rule (panel_stamps), on every declared pattern
-        paths = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True,
-                               check=True).stdout.splitlines()
+        paths = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=True
+        ).stdout.splitlines()
         paths += [".claude/skills/x/SKILL.md", "a.md", "x/y/z.md", "AGENTS.md.bak"]
         plain = [p for p in paths if changed_kind.plain(p) == p]
         pats = sorted({pat for v in self.d.units.values() for pat in v})
@@ -528,20 +592,30 @@ class StandIns(unittest.TestCase):
 
     def decl(self, **over) -> changed_kind.Declarations:
         base = dict(
-            jobs={"lint": changed_kind.JobDecl(("data/a.csv",), True),
-                  "panels-x": changed_kind.JobDecl(("data/a.csv",), True),
-                  "public-text": changed_kind.JobDecl(("**/*",), True),
-                  "portal": changed_kind.JobDecl(("site/**",), False)},
-            static=("lint", "other"), units={"unit-guards": ("tools/**/*",)}, live=("ship",),
-            nodes=[{"id": "data", "path": "data", "kind": "structured"},
-                   {"id": "site", "path": "site", "kind": "output"},
-                   {"id": "built.csv", "path": "built.csv", "kind": "output"},
-                   {"id": "make.py", "path": "make.py", "kind": "generator"},
-                   {"id": "ship", "path": "ship", "kind": "structured"},
-                   {"id": "tools", "path": "tools", "kind": "unstructured"}],
-            edges=[{"from": "make.py", "to": "built.csv"}, {"from": "data", "to": "make.py"},
-                   {"from": "make.py", "to": "data", "side": "pointer"}],
-            covers=_covers)
+            jobs={
+                "lint": changed_kind.JobDecl(("data/a.csv",), True),
+                "panels-x": changed_kind.JobDecl(("data/a.csv",), True),
+                "public-text": changed_kind.JobDecl(("**/*",), True),
+                "portal": changed_kind.JobDecl(("site/**",), False),
+            },
+            static=("lint", "other"),
+            units={"unit-guards": ("tools/**/*",)},
+            live=("ship",),
+            nodes=[
+                {"id": "data", "path": "data", "kind": "structured"},
+                {"id": "site", "path": "site", "kind": "output"},
+                {"id": "built.csv", "path": "built.csv", "kind": "output"},
+                {"id": "make.py", "path": "make.py", "kind": "generator"},
+                {"id": "ship", "path": "ship", "kind": "structured"},
+                {"id": "tools", "path": "tools", "kind": "unstructured"},
+            ],
+            edges=[
+                {"from": "make.py", "to": "built.csv"},
+                {"from": "data", "to": "make.py"},
+                {"from": "make.py", "to": "data", "side": "pointer"},
+            ],
+            covers=_covers,
+        )
         base.update(over)
         return changed_kind.Declarations(**base)
 
@@ -551,9 +625,13 @@ class StandIns(unittest.TestCase):
         self.assertEqual(("lint", "other", "panels-x"), v.jobs)
 
     def test_each_rule_makes_it_full(self) -> None:
-        for path, reason in (("ship/a.json", "ships to the layout hosts"), ("built.csv", "is written by make.py"),
-                             ("site/a.json", "is read by check.sh job portal"), ("tools/a.json", "unit-guards"),
-                             ("elsewhere/a.json", "is in no box of")):
+        for path, reason in (
+            ("ship/a.json", "ships to the layout hosts"),
+            ("built.csv", "is written by make.py"),
+            ("site/a.json", "is read by check.sh job portal"),
+            ("tools/a.json", "unit-guards"),
+            ("elsewhere/a.json", "is in no box of"),
+        ):
             with self.subTest(path):
                 v = changed_kind.verdict([path], load=lambda _r: self.decl())
                 self.assertEqual("full", v.kind)
@@ -562,12 +640,14 @@ class StandIns(unittest.TestCase):
     def test_declarations_that_cannot_be_read_make_it_full(self) -> None:
         def broken(_root):
             raise ValueError("no manifest")
+
         v = changed_kind.verdict(["data/a.csv"], load=broken)
         self.assertEqual(("full", "the declarations cannot be read (ValueError: no manifest)"), (v.kind, v.why))
 
     def test_code_is_full_before_any_declaration_is_read(self) -> None:
         def never(_root):
             raise AssertionError("read")
+
         self.assertEqual("full", changed_kind.verdict(["data/a.py"], load=never).kind)
 
 
@@ -600,13 +680,14 @@ class PipelineMap(unittest.TestCase):
         v = self.verdict(changed_kind.PRESETS)
         self.assertEqual("light", v.kind, v.why)
         self.assertIn("pipeline-map", v.jobs)
-        self.assertEqual(self.d.static, v.jobs[:len(self.d.static)])
+        self.assertEqual(self.d.static, v.jobs[: len(self.d.static)])
         self.assertIn(changed_kind.PRESETS, v.why)
 
     def test_presets_with_docs_are_light_and_with_code_full(self) -> None:
         self.assertEqual("light", self.verdict(changed_kind.PRESETS, "wiki/a.md").kind)
-        self.assertEqual("full: tools/x.py is code or configuration (.py)",
-                         self.verdict(changed_kind.PRESETS, "tools/x.py").line)
+        self.assertEqual(
+            "full: tools/x.py is code or configuration (.py)", self.verdict(changed_kind.PRESETS, "tools/x.py").line
+        )
 
     def test_a_lane_or_the_lanes_file_is_full(self) -> None:
         for p in ("tools/pipeline/map/layout.toml", "tools/pipeline/map/domains.toml"):
@@ -623,8 +704,9 @@ class PipelineMap(unittest.TestCase):
 
     def test_a_data_file_in_no_box_is_full(self) -> None:
         v = self.verdict("nowhere/new.csv")
-        self.assertEqual(f"full: nowhere/new.csv is in no box of {changed_kind.MAP}, so whether a build writes it "
-                         f"is unknown", v.line)
+        self.assertEqual(
+            f"full: nowhere/new.csv is in no box of {changed_kind.MAP}, so whether a build writes it is unknown", v.line
+        )
 
     def test_the_old_graph_file_is_full(self) -> None:
         """A branch from before the amendment that still edits it gets the full checks (and the map check's
@@ -636,8 +718,9 @@ class LightCli(unittest.TestCase):
     SCRIPT = ROOT / "tools/ci/changed_kind.py"
 
     def cli(self, *args: str, stdin: str = "") -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(self.SCRIPT), *args], input=stdin, capture_output=True, text=True,
-                              timeout=60)
+        return subprocess.run(
+            [sys.executable, str(self.SCRIPT), *args], input=stdin, capture_output=True, text=True, timeout=60
+        )
 
     def test_why_and_jobs(self) -> None:
         done = self.cli("--why", stdin="tools/x.py\n")

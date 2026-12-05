@@ -2,6 +2,7 @@
 key's parts by name and tells the kinds apart by class. index() builds every key as its NamedTuple; a bare tuple of
 the same shape hashes and compares as the same key, but the readers that test a key's kind (claimed_by,
 new_template) do not take one."""
+
 from __future__ import annotations
 
 import copy
@@ -9,58 +10,62 @@ import xml.etree.ElementTree as ET
 from typing import NamedTuple, overload
 
 BY_ID, BY_CONTENT = "id", "="
-SecKey = tuple[str, str | None]     # a section's (tag, class): tables_sections.section_key
+SecKey = tuple[str, str | None]  # a section's (tag, class): tables_sections.section_key
 
 
 class ById(NamedTuple):
     """A repeated setting keyed by its own id (_ident)."""
-    how: str            # BY_ID
+
+    how: str  # BY_ID
     ident: str | None
 
 
 class ByContent(NamedTuple):
     """A repeated setting keyed by its content: the nth copy (from 0) of the same canonical text."""
-    how: str            # BY_CONTENT
+
+    how: str  # BY_CONTENT
     content: str
     copy: int
 
 
 class PanelKey(NamedTuple):
-    kind: str           # "panel"
+    kind: str  # "panel"
     name: str
 
 
 class SectionKey(NamedTuple):
     """A whole section outside tables_sections.SECTIONS."""
-    kind: str           # "section"
+
+    kind: str  # "section"
     tag: str
     cls: str | None
 
 
 class AttrsKey(NamedTuple):
     """A known section's own attributes."""
-    kind: str           # "attrs"
+
+    kind: str  # "attrs"
     section: SecKey
 
 
 class LogicKey(NamedTuple):
-    kind: str           # "logic"
+    kind: str  # "logic"
     source: str | None
 
 
 class BeanKey(NamedTuple):
-    kind: str           # "bean"
+    kind: str  # "bean"
     section: SecKey
     tag: str
-    group: str          # tables_sections.sort_group: "block-names" for the names-only pass of blocks
-    name: str           # its system name
+    group: str  # tables_sections.sort_group: "block-names" for the names-only pass of blocks
+    name: str  # its system name
 
 
 class SettingKey(NamedTuple):
-    kind: str           # "setting"
+    kind: str  # "setting"
     section: SecKey
     tag: str
-    which: ById | ByContent | int   # an int counts the copies of a tag that is not repeated (0 when given once)
+    which: ById | ByContent | int  # an int counts the copies of a tag that is not repeated (0 when given once)
 
 
 ItemKey = PanelKey | SectionKey | AttrsKey | LogicKey | BeanKey | SettingKey

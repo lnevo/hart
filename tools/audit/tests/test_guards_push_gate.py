@@ -7,8 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
@@ -34,8 +35,14 @@ class PushedRevsTest(unittest.TestCase):
         self.assertEqual(GATE.pushed_revs(["-o", "ci.skip", "origin", "+agent/x", "abc:main"]), ["agent/x", "abc"])
 
     def test_deletes_dry_runs_and_tags_are_not_gated(self) -> None:
-        for args in (["origin", "--delete", "agent/x"], ["-d", "origin", "x"], ["-n", "origin"],
-                     ["--dry-run", "origin"], ["origin", "--tags"], ["origin", ":agent/x"]):
+        for args in (
+            ["origin", "--delete", "agent/x"],
+            ["-d", "origin", "x"],
+            ["-n", "origin"],
+            ["--dry-run", "origin"],
+            ["origin", "--tags"],
+            ["origin", ":agent/x"],
+        ):
             self.assertEqual(GATE.pushed_revs(args), [], args)
         self.assertEqual(GATE.pushed_revs(["--tags"]), [])
 
@@ -82,8 +89,11 @@ class PushGateTest(unittest.TestCase):
         sh(self.repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name)
 
     def test_a_push_or_a_pr_runs_the_checks_and_records_a_pass(self) -> None:
-        for command in ("git push -u origin HEAD:refs/heads/agent/x", "gh pr create --title t --body b",
-                        "cd . && git push origin agent/x"):
+        for command in (
+            "git push -u origin HEAD:refs/heads/agent/x",
+            "gh pr create --title t --body b",
+            "cd . && git push origin agent/x",
+        ):
             done = self.guard(command)
             self.assertEqual(done.returncode, 0, (command, done.stderr))
         self.assertTrue((self.cache / self.head).is_file())
@@ -149,8 +159,9 @@ class PushGateTest(unittest.TestCase):
     def test_the_cursor_mirror_denies_the_same_push(self) -> None:
         (self.repo / "fail-marker").write_text("x")
         cursor = load(CURSOR_GUARD, "hart_cursor_guard_push_gate_test")
-        reply = cursor.decide({"command": "git push origin agent/x", "cwd": str(self.repo),
-                               "workspace_roots": [str(self.repo)]})
+        reply = cursor.decide(
+            {"command": "git push origin agent/x", "cwd": str(self.repo), "workspace_roots": [str(self.repo)]}
+        )
         self.assertEqual(reply["permission"], "deny")
         self.assertIn("docs_checks.sh", reply["agent_message"])
 

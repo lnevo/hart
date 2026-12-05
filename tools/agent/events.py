@@ -17,6 +17,7 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
 
 Shell: python3 tools/agent/events.py KIND "TEXT" [key=value ...]   (pr and exit must be integers; the rest stays text)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,7 +39,9 @@ def now() -> datetime:
     return datetime.now().astimezone().replace(microsecond=0)
 
 
-def append(kind: str, text: str = "", *, at: datetime | None = None, folder: Path | None = None, **fields: Any) -> dict[str, Any]:
+def append(
+    kind: str, text: str = "", *, at: datetime | None = None, folder: Path | None = None, **fields: Any
+) -> dict[str, Any]:
     """Append one event and return it. One write call per line, so lines from several processes never interleave.
     HART_EVENTS_DIR=off writes nothing: tests of the tools that log set it."""
     if kind not in KINDS:
@@ -47,8 +50,12 @@ def append(kind: str, text: str = "", *, at: datetime | None = None, folder: Pat
         if fields.get(key) is not None and type(fields[key]) is not int:
             raise ValueError(f"{key} must be an integer, not {fields[key]!r}")
     when = at or now()
-    event = {"at": when.isoformat(), "kind": kind, **({"text": text} if text else {}),
-             **{k: v for k, v in fields.items() if v is not None and v != ""}}
+    event = {
+        "at": when.isoformat(),
+        "kind": kind,
+        **({"text": text} if text else {}),
+        **{k: v for k, v in fields.items() if v is not None and v != ""},
+    }
     if folder is None and os.environ.get("HART_EVENTS_DIR") == "off":
         return event
     folder = folder or events_dir()
@@ -80,7 +87,7 @@ def read(since: date, folder: Path | None = None) -> Iterator[dict[str, Any]]:
                     yield ev
 
 
-NUMBERS = ("pr", "exit")   # the only CLI fields stored as numbers: a lane id, sha or ETA of digits stays a string
+NUMBERS = ("pr", "exit")  # the only CLI fields stored as numbers: a lane id, sha or ETA of digits stays a string
 
 
 def parse_value(key: str, raw: str) -> Any:
@@ -93,7 +100,9 @@ def parse_value(key: str, raw: str) -> Any:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Append one event to the HART event log (ADR-040 amendment of 2026-11-30).")
+    ap = argparse.ArgumentParser(
+        description="Append one event to the HART event log (ADR-040 amendment of 2026-11-30)."
+    )
     ap.add_argument("kind", choices=KINDS)
     ap.add_argument("text")
     ap.add_argument("fields", nargs="*", metavar="key=value")

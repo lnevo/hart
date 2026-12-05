@@ -1,10 +1,12 @@
 """The whole-railroad station map: where the Barn crossover (switch 7) is drawn."""
+
 import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/publications")
@@ -41,12 +43,14 @@ class EngineLead(unittest.TestCase):
 class SwitchNumbers(unittest.TestCase):
     def test_full_map_labels_switches_like_the_local_maps(self):
         from local_station_maps import kit
+
         self.assertIs(full.SWNUM, kit.SWNUM)
 
 
 class Fonts(unittest.TestCase):
     def test_fonts_load_on_draw_in_field_order(self):
         from unittest import mock
+
         calls = []
         with mock.patch.object(full, "_font", lambda path, size: calls.append((path, size)) or size):
             fonts = full.load_fonts()
@@ -71,6 +75,7 @@ class Draw(unittest.TestCase):
 
     def test_an_industry_colour_missing_from_the_crew_master_names_the_track(self):
         import crew_master
+
         master = crew_master.load()
         master = dict(master, colors=[c for c in master["colors"] if c["id"] != "pink"])
         with self.assertRaisesRegex(full.FullMapError, "Track S-3: colour pink"):
@@ -79,6 +84,7 @@ class Draw(unittest.TestCase):
     def test_brick_lead_off_the_west_lead_row_is_refused(self):
         from unittest import mock
         from PIL import ImageDraw, Image
+
         pen = full._Pen(ImageDraw.Draw(Image.new("RGB", (10, 10))), None)
         with mock.patch.object(full, "VERT", full.VERT + 1):
             with self.assertRaisesRegex(full.FullMapError, "not on the West Lead row"):

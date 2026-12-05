@@ -6,6 +6,7 @@ and fail, so nothing reaches a host. pgrep on PATH matches its pattern (grep -E)
 test gives, and ps lists them with made-up pids; with none, nothing runs.
 install_ops_files.sh and install_roster.sh in the drop only log their call: their own tests cover them.
 """
+
 from __future__ import annotations
 
 import os
@@ -21,8 +22,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
@@ -49,8 +51,10 @@ LOGGER = '#!/bin/bash\necho "$(basename "$0") $*" >>"$PI_DROP_LOG"\n'
 # pgrep [options] PATTERN: exit 0 when a line of the process list matches PATTERN, 1 when none does.
 PGREP = LOGGER + 'grep -Eq -- "${@: -1}" "$PI_DROP_PROCESSES"\n'
 # ps (any options): the process list as "<pid> <command line>", pids from 1001; PI_DROP_PS_FAILS=1 makes it fail.
-PS = LOGGER + ('[ "${PI_DROP_PS_FAILS:-0}" = 1 ] && exit 1\n'
-               'n=1000; while IFS= read -r line; do n=$((n + 1)); echo "$n $line"; done <"$PI_DROP_PROCESSES"\n')
+PS = LOGGER + (
+    '[ "${PI_DROP_PS_FAILS:-0}" = 1 ] && exit 1\n'
+    'n=1000; while IFS= read -r line; do n=$((n + 1)); echo "$n $line"; done <"$PI_DROP_PROCESSES"\n'
+)
 # The helper the apply step sources from the drop, as the deploy stages it (tools/hosts/pi -> cats/scripts/pi).
 PROFILE_MATCH = ROOT / "tools/hosts/pi/jmri_profile_match.sh"
 # The list of the jython the hosts install and its reader, which the apply step sources from the drop.
@@ -60,6 +64,7 @@ JYTHON_READER = ROOT / "tools/hosts/pi/jython_list.sh"
 
 class JythonRow(NamedTuple):
     """One row of jython_scripts.txt: its role (startup, macpi, pi, sibling, part) and its path in the repo and package."""
+
     role: str
     path: str
 
@@ -67,8 +72,13 @@ class JythonRow(NamedTuple):
 def jython_rows(listing: Path = JYTHON_LIST) -> tuple[JythonRow, ...]:
     """The rows of `listing` as jython_list.sh reads them (the reader runs in bash); ValueError with its message
     when it refuses the file."""
-    done = subprocess.run(["bash", "-c", 'source "$1" && jython_list "$2"', "jython_list", str(JYTHON_READER),
-                           str(listing)], capture_output=True, text=True, timeout=30, check=False)
+    done = subprocess.run(
+        ["bash", "-c", 'source "$1" && jython_list "$2"', "jython_list", str(JYTHON_READER), str(listing)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
     if done.returncode != 0:
         raise ValueError(f"jython_list.sh refused {listing}: {done.stderr.strip()}")
     return tuple(JythonRow(*line.split(" ", 1)) for line in done.stdout.splitlines())
@@ -97,17 +107,23 @@ START_UP = """<?xml version="1.0" encoding="UTF-8"?>
   </startup>
 </auxiliary-configuration>
 """
-PERFORM = ('    <perform name="{name}" type="ScriptFile" enabled="yes" '
-           'class="jmri.util.startup.configurexml.PerformScriptModelXml"/>')
+PERFORM = (
+    '    <perform name="{name}" type="ScriptFile" enabled="yes" '
+    'class="jmri.util.startup.configurexml.PerformScriptModelXml"/>'
+)
 
 
 def profile_scripts() -> dict[str, str]:
     """The package's two JMRI profile scripts and the part of hartlib they import, at their paths in the package."""
     hartlib = ROOT / "tools/hartlib/src/hartlib"
-    return {"cats/scripts/patch_jmri_startup.py": PATCH.read_text(encoding="utf-8"),
-            "cats/scripts/panel_window_sizes.py": WINDOW_SIZES.read_text(encoding="utf-8"),
-            **{f"tools/hartlib/src/hartlib/{name}": (hartlib / name).read_text(encoding="utf-8")
-               for name in HARTLIB_HOST_MODULES}}
+    return {
+        "cats/scripts/patch_jmri_startup.py": PATCH.read_text(encoding="utf-8"),
+        "cats/scripts/panel_window_sizes.py": WINDOW_SIZES.read_text(encoding="utf-8"),
+        **{
+            f"tools/hartlib/src/hartlib/{name}": (hartlib / name).read_text(encoding="utf-8")
+            for name in HARTLIB_HOST_MODULES
+        },
+    }
 
 
 def start_up(*names: str) -> str:
@@ -118,6 +134,7 @@ def start_up(*names: str) -> str:
 @dataclass(frozen=True)
 class PiHost:
     """The made-up Pi after one apply: where it installed, what it printed, and the calls it logged."""
+
     drop: Path
     home: Path
     user_files: Path
@@ -144,17 +161,29 @@ def _write(root: Path, files: Mapping[str, str | bytes]) -> None:
 
 def _env(drop: Path, home: Path, user_files: Path, bin_dir: Path, log: Path) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("HART", "JMRI_", "XDG_", "DBUS_"))}
-    env.update(PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", HART=str(drop), HOME=str(home), HART_EVENTS_DIR="off",
-               JMRI_USERFILES=str(user_files), JMRI_HOME=str(home / "JMRI"), PI_DROP_LOG=str(log),
-               PI_DROP_PROCESSES=str(log.parent / "processes.txt"),
-               PYTHONDONTWRITEBYTECODE="1")
+    env.update(
+        PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        HART=str(drop),
+        HOME=str(home),
+        HART_EVENTS_DIR="off",
+        JMRI_USERFILES=str(user_files),
+        JMRI_HOME=str(home / "JMRI"),
+        PI_DROP_LOG=str(log),
+        PI_DROP_PROCESSES=str(log.parent / "processes.txt"),
+        PYTHONDONTWRITEBYTECODE="1",
+    )
     return env
 
 
 @contextmanager
-def applied(package: Mapping[str, str | bytes], installed: Mapping[str, str | bytes] | None = None,
-            profile: str | None = None, processes: Sequence[str] = (),
-            env: Mapping[str, str] | None = None, omit: Collection[str] = ()) -> Iterator[PiHost]:
+def applied(
+    package: Mapping[str, str | bytes],
+    installed: Mapping[str, str | bytes] | None = None,
+    profile: str | None = None,
+    processes: Sequence[str] = (),
+    env: Mapping[str, str] | None = None,
+    omit: Collection[str] = (),
+) -> Iterator[PiHost]:
     """Run the apply step on a drop holding REQUIRED and `package` (paths inside the package). `installed` is what
     the Pi holds before, by path under its home; `profile`, when given, is its JMRI profile.xml. `processes`: the command
     lines of the processes running, which pgrep searches. `env`: more variables for the apply step (as ship_pi.sh passes HART_PI_PROFILE).
@@ -183,11 +212,21 @@ def applied(package: Mapping[str, str | bytes], installed: Mapping[str, str | by
             log.touch()
             procs = tmp / "processes.txt"
             procs.write_text("".join(f"{line}\n" for line in processes), encoding="utf-8")
-            done = subprocess.run(["bash", str(APPLY)],
-                                  env={**_env(drop, home, user_files, bin_dir, log), **dict(env or {})},
-                                  capture_output=True, text=True, timeout=120)
-            yield PiHost(drop, home, user_files, done.returncode, done.stdout + done.stderr,
-                         log.read_text(encoding="utf-8").splitlines())
+            done = subprocess.run(
+                ["bash", str(APPLY)],
+                env={**_env(drop, home, user_files, bin_dir, log), **dict(env or {})},
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            yield PiHost(
+                drop,
+                home,
+                user_files,
+                done.returncode,
+                done.stdout + done.stderr,
+                log.read_text(encoding="utf-8").splitlines(),
+            )
         finally:
             shutil.rmtree(drop, ignore_errors=True)
 

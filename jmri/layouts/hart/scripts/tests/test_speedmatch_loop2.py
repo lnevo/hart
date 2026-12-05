@@ -1,5 +1,6 @@
 """Speed-match routes: loop 2 (S-R, Scale, Barn) beside loop 1 -- sensor and row names, guards,
 the lineup, the logged route, the events converter, and placing Switch 13 from timed laps."""
+
 from __future__ import annotations
 
 import csv
@@ -11,8 +12,9 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
@@ -30,10 +32,13 @@ from lengths_fixture import LOOP2  # noqa: E402  loop 2 on the plan 5.3c (test_p
 DATA = SM.parents[1] / "data"
 TABLES = SM.parents[1] / "output" / "tables.xml"
 BS_NAMES = set(re.findall(r"<userName>(BS [^<]*)</userName>", TABLES.read_text()))
-PLAN_ROWS = {r["id"]: r for r in csv.DictReader(open(DATA / "block_lengths.csv", newline=""))}   # by block id
+PLAN_ROWS = {r["id"]: r for r in csv.DictReader(open(DATA / "block_lengths.csv", newline=""))}  # by block id
 # staging: one row per OS block; its names are the name store's of its IDs (hartlib.railroad_facts.read_switch_rows)
-LEGS = {(str(r.switch), r.os_block): dict(switch=str(r.switch), closed_leg=r.closed_leg, thrown_leg=r.thrown_leg)
-        for r in railroad_facts.read_switch_rows(DATA / "switches.csv") if r.level == 1}
+LEGS = {
+    (str(r.switch), r.os_block): dict(switch=str(r.switch), closed_leg=r.closed_leg, thrown_leg=r.thrown_leg)
+    for r in railroad_facts.read_switch_rows(DATA / "switches.csv")
+    if r.level == 1
+}
 
 
 class Routes(unittest.TestCase):
@@ -52,8 +57,9 @@ class Routes(unittest.TestCase):
     def test_loop2_order(self):
         o = analyze.route_order("loop2")
         self.assertEqual(len(o), 22)
-        self.assertEqual(o[:7], ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn", "BS Switch 13",
-                                 "BS Switch 15", "BS S-R"])
+        self.assertEqual(
+            o[:7], ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn", "BS Switch 13", "BS Switch 15", "BS S-R"]
+        )
         self.assertEqual(o[-1], "BS Brick-Plane")
 
     def test_unknown_route(self):
@@ -90,6 +96,7 @@ class Guards(unittest.TestCase):
         """Same list, same order, as a plain ElementTree walk of tables.xml (what guard_for did
         before it moved onto hartlib), so the guard a job carries has not shifted."""
         import xml.etree.ElementTree as ET
+
         names = list(ET.parse(str(TABLES)).getroot().iter("userName"))
         for route in analyze.ROUTES:
             on_route, want = set(analyze.route_order(route)), []
@@ -114,8 +121,23 @@ class Guards(unittest.TestCase):
 
     def test_job_carries_route_guard_and_order(self):
         d = Path(tempfile.mkdtemp())
-        make_job.main(["steps", "--loco", "L", "--direction", "forward", "--route", "loop2",
-                       "--steps", "32,48", "--guard", "default", "--out", str(d / "j.py")])
+        make_job.main(
+            [
+                "steps",
+                "--loco",
+                "L",
+                "--direction",
+                "forward",
+                "--route",
+                "loop2",
+                "--steps",
+                "32,48",
+                "--guard",
+                "default",
+                "--out",
+                str(d / "j.py"),
+            ]
+        )
         ns: dict = {}
         exec(compile((d / "j.py").read_text().split(make_job.RUNNER_MARK)[0], "job", "exec"), ns)
         self.assertEqual(ns["ROUTE"], "loop2")
@@ -127,8 +149,9 @@ class Guards(unittest.TestCase):
 
     def test_default_route_is_loop1(self):
         d = Path(tempfile.mkdtemp())
-        make_job.main(["steps", "--loco", "L", "--direction", "forward", "--guard", "default",
-                       "--out", str(d / "j.py")])
+        make_job.main(
+            ["steps", "--loco", "L", "--direction", "forward", "--guard", "default", "--out", str(d / "j.py")]
+        )
         ns: dict = {}
         exec(compile((d / "j.py").read_text().split(make_job.RUNNER_MARK)[0], "job", "exec"), ns)
         self.assertEqual(ns["ROUTE"], "loop1")
@@ -137,8 +160,19 @@ class Guards(unittest.TestCase):
 
     def test_stoptest_trigger_must_be_on_the_route(self):
         d = Path(tempfile.mkdtemp())
-        args = ["stoptest", "--loco", "L", "--direction", "forward", "--step", "30", "--guard", "default",
-                "--out", str(d / "s.py")]
+        args = [
+            "stoptest",
+            "--loco",
+            "L",
+            "--direction",
+            "forward",
+            "--step",
+            "30",
+            "--guard",
+            "default",
+            "--out",
+            str(d / "s.py"),
+        ]
         with self.assertRaises(SystemExit):
             make_job.main(args + ["--trigger", "BS Switch 13"])  # loop2 sensor, loop1 route
         make_job.main(args + ["--route", "loop2", "--trigger", "BS Switch 13"])
@@ -257,15 +291,21 @@ class RunsAndLocate(unittest.TestCase):
         lengths, centre = planted()
         runs = analyze.parse_log(synthetic_log(lengths))
         rows = analyze.block_events(runs, "loop2")
-        self.assertEqual({r["lap_index"] for r in rows if r["step"] == 32}, {0, 1, 2})  # the first lap is cut by the settle events
+        self.assertEqual(
+            {r["lap_index"] for r in rows if r["step"] == 32}, {0, 1, 2}
+        )  # the first lap is cut by the settle events
         out = Path(tempfile.mkdtemp()) / "ev.csv"
         analyze.write_events(rows, out)
         rows = list(csv.DictReader(open(out, newline="")))
         names = list(ibl.route_rows("loop2"))
         # pins taken at the planted centres, so the fit is exact
         pins = {s: centre[s] for s in LOOP2.turnouts}
-        res = ibl.pinned(ibl.infer(rows, loop_mm=LOOP2.loop_mm, ref=ibl.route_ref("loop2"), blocks=names),
-                         LOOP2.loop_mm, pins, ibl.route_from_sw5("loop2"))
+        res = ibl.pinned(
+            ibl.infer(rows, loop_mm=LOOP2.loop_mm, ref=ibl.route_ref("loop2"), blocks=names),
+            LOOP2.loop_mm,
+            pins,
+            ibl.route_from_sw5("loop2"),
+        )
         for n in names:
             self.assertAlmostEqual(res[n][0], lengths[n], delta=3, msg=n)
         loc = ibl.locate(res, pins, ibl.route_from_sw5("loop2"))
@@ -293,6 +333,7 @@ class RunsAndLocate(unittest.TestCase):
 
     def test_run_without_events_warns(self):
         import contextlib
+
         err = io.StringIO()
         runs = analyze.parse_log(["1.0 RUN loco=L direction=forward", "1.0 " + CFG, "2.0 STEP 32"])
         with contextlib.redirect_stderr(err):
@@ -310,6 +351,7 @@ class RunsAndLocate(unittest.TestCase):
         bad = [l.replace("route=loop2", "route=loop9") for l in synthetic_log(lengths)]
         good = synthetic_log(lengths, t0=5000.0)
         import contextlib
+
         err = io.StringIO()
         mm = {"BS " + n: v for n, v in lengths.items()}
         with contextlib.redirect_stderr(err):
@@ -319,8 +361,8 @@ class RunsAndLocate(unittest.TestCase):
 
     def test_import_reads_no_tables(self):
         import subprocess
-        code = ("import sys; sys.path.insert(0, %r); import make_job; "
-                "print('make_job' in sys.modules)" % str(SM))
+
+        code = "import sys; sys.path.insert(0, %r); import make_job; print('make_job' in sys.modules)" % str(SM)
         # tables.xml is only read on first use of a guard
         self.assertEqual(make_job._GUARD_CACHE is not None, True)
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
@@ -372,5 +414,8 @@ class LineupWalk(unittest.TestCase):
                 leg = legs[block]
                 state = lineup[leg["switch"]]
                 want = leg["closed_leg"] if state == "closed" else leg["thrown_leg"]
-                self.assertIn(want, (rows[i - 1], rows[(i + 1) % len(rows)]),
-                              "%s %s: switch %s %s leads to %s" % (route, block, leg["switch"], state, want))
+                self.assertIn(
+                    want,
+                    (rows[i - 1], rows[(i + 1) % len(rows)]),
+                    "%s %s: switch %s %s leads to %s" % (route, block, leg["switch"], state, want),
+                )

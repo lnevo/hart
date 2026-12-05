@@ -32,6 +32,7 @@ track it ends (Bumper W-1: bumper_name; user_name and mast_key turn mast_plan's 
 and comes from its level's own thousand: staging $1001 up, main $2001 up and upper $3001 up, so no level's new mast
 can take another's number and a main or upper one is known by its name alone (is_level_virtual).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -51,12 +52,22 @@ PATH = paths.LAYOUT_DATA / "schematic" / "masts.csv"
 # the signal twin's resolved SML pairs between these masts, stored by tools/wiring/sml_snapshot.py (its one reader
 # and writer) for the LCOS mast sheets
 SML_SNAPSHOT = PATH.parent / "sml_resolved.json"
-LEVELS = (1, 2, 3)                   # staging, main, upper
-MAST_FIELDS = ["mast", "cp", "switch", "facing", "protects", "dir", "leg", "system_name", "head_system_names",
-               "device_system_name"]
+LEVELS = (1, 2, 3)  # staging, main, upper
+MAST_FIELDS = [
+    "mast",
+    "cp",
+    "switch",
+    "facing",
+    "protects",
+    "dir",
+    "leg",
+    "system_name",
+    "head_system_names",
+    "device_system_name",
+]
 PLAN_FIELDS = ["toward", "run", "names", "edge_cm", "cm_from_toward", "schematic_edge", "schematic_toward_node"]
 FIELDS = ["level", *MAST_FIELDS, *PLAN_FIELDS]
-LIST = ";"                           # between the items of a run, names or head_system_names cell
+LIST = ";"  # between the items of a run, names or head_system_names cell
 # `leg` of two masts sharing one facing and protected block pair, by their names' last letter
 LEGS = {"A": "normal", "B": "diverging"}
 # a level's internal head prefix, data by level: staging's C1, main and upper's C3 (hartlib.level_devices); every
@@ -67,16 +78,16 @@ HEAD_PREFIXES = {1: "IH:HART:C1:", 2: HEAD_PREFIX, 3: HEAD_PREFIX}
 # (Bumper W-1, level_devices.BUMPER_USER); a head's is its mast's key (group 1; a bumper mast has no heads)
 MAST_USER = re.compile(r"Mast (\d+[LR]?[A-Z]?|[AB]\d+)|" + BUMPER_PREFIX + BUMPER_TRACK)
 HEAD_USER = re.compile(r"Head (\d+[LR]?[A-Z]?|[AB]\d+)(?: (Top|Bottom))?")
-WIRED_HEAD = re.compile(r"IH\d+")    # an LCOS head: signal_coordinator.py publishes IH and digits to MQTT
+WIRED_HEAD = re.compile(r"IH\d+")  # an LCOS head: signal_coordinator.py publishes IH and digits to MQTT
 # A masts.csv row may name a wired (LCOS) head only where it is the row's planned physical head at its place (its
 # device_system_name's): a head swapped in by its device row, its assignment field (build_masts.file_rows checks the
 # row). Staging's rows are bound to their physical masts (device_system_name the same), and main and upper's heads stay
 # internal until such a swap, so nothing else of theirs reaches MQTT: any other wired head stops
 # the read.
-SHSM = re.compile(r"IF\$shsm:(\w+):([\w-]+)((?:\(IH[^()]+\))+)")    # a SignalHeadSignalMast over its heads
+SHSM = re.compile(r"IF\$shsm:(\w+):([\w-]+)((?:\(IH[^()]+\))+)")  # a SignalHeadSignalMast over its heads
 
 VIRTUAL = re.compile(r"IF\$vsm:basic:one-low\(\$(\d+)\)")
-VIRTUAL_BASE = {1: 1000, 2: 2000, 3: 3000}      # a level's virtual mast ordinals run from base + 1 to base + 999
+VIRTUAL_BASE = {1: 1000, 2: 2000, 3: 3000}  # a level's virtual mast ordinals run from base + 1 to base + 999
 
 
 def virtual_ordinal(system_name: str) -> int | None:
@@ -119,8 +130,10 @@ def head_name(user: str, level: int) -> str:
     Head <key>[ Top| Bottom] or a level that is not one of LEVELS."""
     m = HEAD_USER.fullmatch(user or "")
     if not m or level not in HEAD_PREFIXES:
-        raise ValueError(f"head {user!r} on level {level!r} is not named Head <mast key>[ Top| Bottom] on one of "
-                         f"levels {', '.join(map(str, LEVELS))}")
+        raise ValueError(
+            f"head {user!r} on level {level!r} is not named Head <mast key>[ Top| Bottom] on one of "
+            f"levels {', '.join(map(str, LEVELS))}"
+        )
     return HEAD_PREFIXES[level] + m.group(1) + (f"_{m.group(2)}" if m.group(2) else "")
 
 
@@ -135,8 +148,14 @@ def head_problem(system: str, user: str, level: int, wired_ok: bool) -> str | No
     if system == internal:
         return None
     if WIRED_HEAD.fullmatch(system or ""):
-        return None if wired_ok else (f"head {user} is the wired LCOS head {system!r}, but a level {level} head is "
-                                      f"internal ({internal}) until it is a field head, so nothing reaches MQTT")
+        return (
+            None
+            if wired_ok
+            else (
+                f"head {user} is the wired LCOS head {system!r}, but a level {level} head is "
+                f"internal ({internal}) until it is a field head, so nothing reaches MQTT"
+            )
+        )
     return f"head {user} is {system!r}, neither its internal name {internal} nor a wired IH<digits>"
 
 
@@ -201,13 +220,15 @@ def read(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> list[di
     each its level's internal name or a wired LCOS head that is the row's planned physical head at its place (its
     device_system_name's: a field head). A virtual mast (IF$vsm) is in its level's thousand, has no
     heads, the same device_system_name, no switch and no protected block."""
-    from . import railroad                  # railroad imports this module, so not at the top
-    if not isinstance(path, (str, Path)):           # read(levels) by position: say so, never guess
+    from . import railroad  # railroad imports this module, so not at the top
+
+    if not isinstance(path, (str, Path)):  # read(levels) by position: say so, never guess
         raise TypeError(f"level_masts.read takes the path, then levels= by keyword, not {path!r}")
     path = Path(path)
     if levels is not None and set(levels) - set(LEVELS):
-        raise railroad.FactsError(f"{path.name}: levels {sorted(set(levels) - set(LEVELS))} are not "
-                                  f"{', '.join(map(str, LEVELS))}")
+        raise railroad.FactsError(
+            f"{path.name}: levels {sorted(set(levels) - set(LEVELS))} are not {', '.join(map(str, LEVELS))}"
+        )
     try:
         with path.open(encoding="utf-8") as fh:
             header = fh.readline().rstrip("\r\n").split(",")
@@ -216,8 +237,8 @@ def read(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> list[di
     if header != FIELDS:
         raise railroad.FactsError(f"{path.name} line 1: columns {','.join(header)}, not {','.join(FIELDS)}")
     rows: list[dict[str, Any]] = []
-    first: dict[str, int] = {}              # mast -> its line
-    table = places.table(places.lists_beside(path))    # a copy's cp cells by the lists beside it
+    first: dict[str, int] = {}  # mast -> its line
+    table = places.table(places.lists_beside(path))  # a copy's cp cells by the lists beside it
     for line, r in railroad.read_rows(path, FIELDS):
         where = f"{path.name} line {line}"
         bad = row_problems(r)
@@ -226,9 +247,13 @@ def read(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> list[di
         if r["mast"] in first:
             raise railroad.FactsError(f"{where}: mast {r['mast']} is on line {first[r['mast']]} already")
         first[r["mast"]] = line
-        table.with_names(r, where)             # the cp cell holds place ids (hartlib.places)
-        row: dict[str, Any] = {**r, "level": int(r["level"]), "line": line,
-                               "heads": [tuple(h.split("=", 1)) for h in r["head_system_names"].split(LIST) if h]}
+        table.with_names(r, where)  # the cp cell holds place ids (hartlib.places)
+        row: dict[str, Any] = {
+            **r,
+            "level": int(r["level"]),
+            "line": line,
+            "heads": [tuple(h.split("=", 1)) for h in r["head_system_names"].split(LIST) if h],
+        }
         if levels is None or row["level"] in levels:
             rows.append(row)
     return rows
@@ -240,13 +265,15 @@ def row_problems(r: dict) -> str:
         return f"level {r['level']!r} is not one of {', '.join(map(str, LEVELS))}"
     level = int(r["level"])
     if not MAST_USER.fullmatch(r["mast"]):
-        return f"the name {r['mast']!r} is not Mast <number>[L|R][letter], Mast <A|B><milepost number> or Bumper <track>"
+        return (
+            f"the name {r['mast']!r} is not Mast <number>[L|R][letter], Mast <A|B><milepost number> or Bumper <track>"
+        )
     if r["dir"] not in ("east", "west"):
         return f"dir {r['dir']!r} is not east or west"
     if r["leg"] not in ("", *LEGS.values()):
         return f"leg {r['leg']!r} is not one of {', '.join(LEGS.values())} or empty"
     facts = [r[c] for c in PLAN_FIELDS]
-    if any(facts) and not all(facts[:2] + facts[3:]):     # names may be empty (a plan edge with no names)
+    if any(facts) and not all(facts[:2] + facts[3:]):  # names may be empty (a plan edge with no names)
         return f"plan facts {dict(zip(PLAN_FIELDS, facts))}: a row has all of them (names may be empty) or none"
     if any(facts):
         ends = r["run"].split(LIST)
@@ -258,10 +285,17 @@ def row_problems(r: dict) -> str:
             return f"run {r['run']!r} is not <toward>;<far end>"
     heads = [tuple(h.split("=", 1)) for h in r["head_system_names"].split(LIST) if h]
     if r["system_name"].startswith("IF$vsm:"):
-        if virtual_level(r["system_name"]) != level or heads or r["device_system_name"] != r["system_name"] \
-                or r["switch"] or r["protects"]:
-            return (f"virtual mast {r['system_name']!r} is a VirtualSignalMast of its level's thousand with no heads, "
-                    "its device_system_name the same, standing at a buffer stop (no switch, nothing protected)")
+        if (
+            virtual_level(r["system_name"]) != level
+            or heads
+            or r["device_system_name"] != r["system_name"]
+            or r["switch"]
+            or r["protects"]
+        ):
+            return (
+                f"virtual mast {r['system_name']!r} is a VirtualSignalMast of its level's thousand with no heads, "
+                "its device_system_name the same, standing at a buffer stop (no switch, nothing protected)"
+            )
         return ""
     if not SHSM.fullmatch(r["system_name"]):
         return f"system name {r['system_name']!r} is neither IF$shsm:<aspects>:<type>(<heads>) nor IF$vsm"
@@ -269,9 +303,12 @@ def row_problems(r: dict) -> str:
         return "a visible mast faces a block and protects one"
     if not heads or any(len(h) != 2 for h in heads) or [h for h, _u in heads] != mast_heads(r["system_name"]):
         return f"heads {r['head_system_names']!r} are not system=user pairs of its system name's heads"
-    planned = mast_heads(r["device_system_name"])     # the planned physical mast's heads, in order
-    bad = [p for p in (head_problem(h, u, level, i < len(planned) and planned[i] == h)
-                       for i, (h, u) in enumerate(heads)) if p]
+    planned = mast_heads(r["device_system_name"])  # the planned physical mast's heads, in order
+    bad = [
+        p
+        for p in (head_problem(h, u, level, i < len(planned) and planned[i] == h) for i, (h, u) in enumerate(heads))
+        if p
+    ]
     return "; ".join(bad)
 
 
@@ -398,47 +435,62 @@ def crowded_levers(masts: Iterable[Mapping[str, str]]) -> list[str]:
 
 
 def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequence[str] = ()) -> str:
-    crowd = ("Levers that list three or more masts: " + "; ".join(crowded) + ".") if crowded else \
-        "No lever lists more than two masts."
-    head = ("# Mast names and the lever plan\n\n"
-            "Every signal mast name held to the US&S lever plan: even levers, the switch number plus one, L west and "
-            "R east, route letters A, B, ... only when a lever lists two or more masts. Intermediates are named by "
-            "milepost and stand outside the lever plan. A hidden mast is a virtual bumper mast at a buffer stop, "
-            "with no real signal or lever, named Bumper and the track it ends (Bumper W-1), outside the lever plan "
-            "(owner ruling 47, 2026-11-29; ADR-024). A retired "
-            "mast has no direction, switch or lever left, so only its name shape and even number are checked, and that "
-            "no live mast uses its name.\n\n"
-            f"{crowd}\n\n"
-            "Written by `python3 -m hartlib.level_masts` from the device master and `retired_virtual_masts.csv`; "
-            "`python3 -m hartlib.devices check` fails on a break. The rules are in `hartlib/level_masts.py` "
-            "(ADR-005, ADR-024). Masts keep their names: a rename is the owner's call.\n\n")
+    crowd = (
+        ("Levers that list three or more masts: " + "; ".join(crowded) + ".")
+        if crowded
+        else "No lever lists more than two masts."
+    )
+    head = (
+        "# Mast names and the lever plan\n\n"
+        "Every signal mast name held to the US&S lever plan: even levers, the switch number plus one, L west and "
+        "R east, route letters A, B, ... only when a lever lists two or more masts. Intermediates are named by "
+        "milepost and stand outside the lever plan. A hidden mast is a virtual bumper mast at a buffer stop, "
+        "with no real signal or lever, named Bumper and the track it ends (Bumper W-1), outside the lever plan "
+        "(owner ruling 47, 2026-11-29; ADR-024). A retired "
+        "mast has no direction, switch or lever left, so only its name shape and even number are checked, and that "
+        "no live mast uses its name.\n\n"
+        f"{crowd}\n\n"
+        "Written by `python3 -m hartlib.level_masts` from the device master and `retired_virtual_masts.csv`; "
+        "`python3 -m hartlib.devices check` fails on a break. The rules are in `hartlib/level_masts.py` "
+        "(ADR-005, ADR-024). Masts keep their names: a rename is the owner's call.\n\n"
+    )
     if not found:
-        return head + (f"No mast breaks a rule: {live} masts and {retired} retired masts checked. "
-                       "`python3 -m hartlib.devices check` fails on a break, so this holds while that check passes.\n")
+        return head + (
+            f"No mast breaks a rule: {live} masts and {retired} retired masts checked. "
+            "`python3 -m hartlib.devices check` fails on a break, so this holds while that check passes.\n"
+        )
     counts: dict[str, int] = defaultdict(int)
     for b in found:
         counts[b.rule] += 1
     summary = ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
-    lines = [f"{live} masts and {retired} retired masts checked: {len(found)} breaks ({summary}).", "",
-             "| Mast | Rule broken | The rule expects |", "|---|---|---|"]
+    lines = [
+        f"{live} masts and {retired} retired masts checked: {len(found)} breaks ({summary}).",
+        "",
+        "| Mast | Rule broken | The rule expects |",
+        "|---|---|---|",
+    ]
     lines += [f"| {b.mast} | {b.rule} | {b.expects} |" for b in found]
     return head + "\n".join(lines) + "\n"
 
 
 def name_report() -> tuple[str, list[NameBreak], tuple[int, int]]:
     """The report as the data stands, its breaks, and how many masts and retired masts it checked."""
-    from . import devices, hand_lists     # both import this module
+    from . import devices, hand_lists  # both import this module
+
     masts = [r for r in devices.load() if r.layer == "mast"]
-    rows = [{"user_name": r.user_name, "role": r.role, "id": r.id, "switch": r.switch, "dir": r.dir, "facing": r.facing}
-            for r in masts]
+    rows = [
+        {"user_name": r.user_name, "role": r.role, "id": r.id, "switch": r.switch, "dir": r.dir, "facing": r.facing}
+        for r in masts
+    ]
     retired = sorted(hand_lists.read_retired_masts())
     found = name_breaks(rows, retired)
     return report_text(len(rows), len(retired), found, crowded_levers(rows)), found, (len(rows), len(retired))
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python3 -m hartlib.level_masts",
-                                 description="Writes or checks docs/jmri/MAST_NAMES.md")
+    ap = argparse.ArgumentParser(
+        prog="python3 -m hartlib.level_masts", description="Writes or checks docs/jmri/MAST_NAMES.md"
+    )
     ap.add_argument("--check", action="store_true", help="exit 1 when the report is stale")
     args = ap.parse_args(argv)
     try:
@@ -449,8 +501,9 @@ def main(argv: list[str] | None = None) -> int:
     old = REPORT.read_text(encoding="utf-8") if REPORT.exists() else ""
     if args.check:
         if old != text:
-            print(f"{REPORT.relative_to(paths.REPO_ROOT)} is stale: run python3 -m hartlib.level_masts",
-                  file=sys.stderr)
+            print(
+                f"{REPORT.relative_to(paths.REPO_ROOT)} is stale: run python3 -m hartlib.level_masts", file=sys.stderr
+            )
             return 1
         print(f"mast names: {len(found)} breaks; report current")
         return 0

@@ -1,4 +1,5 @@
 """tools/ci/guards.sh and the guards tools/check.sh runs before its jobs (wiki/projects/process-reset.md, lane P-L2c)."""
+
 from __future__ import annotations
 
 import os
@@ -11,39 +12,58 @@ from pathlib import Path
 from test_check_docs_only import Scratch
 from test_pipeline_manifest import OWN, scratch_check_sh
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 GUARDS_SH = ROOT / "tools/ci/guards.sh"
-NAMES = subprocess.run(["bash", str(GUARDS_SH), "--names"], check=True, capture_output=True,
-                       text=True).stdout.split()
+NAMES = subprocess.run(["bash", str(GUARDS_SH), "--names"], check=True, capture_output=True, text=True).stdout.split()
 GUARD_LINES = "".join(f"{n} python3 tools/g.py {n}\n" for n in NAMES)
 POOL = "one python3 tools/a.py --check\npanels-tables python3 tools/a.py panels-tables\n"
 ONLY = "^(one|panels-tables|" + "|".join(NAMES) + ")$"
-G_PY = "import os, sys\nprint('guard', sys.argv[1])\nsys.exit(sys.argv[1] in os.environ.get('FAIL_GUARDS', '').split())\n"
+G_PY = (
+    "import os, sys\nprint('guard', sys.argv[1])\nsys.exit(sys.argv[1] in os.environ.get('FAIL_GUARDS', '').split())\n"
+)
 
 
 class GuardsShTest(unittest.TestCase):
     def test_the_list_holds_the_cheap_guards_and_not_mypy(self) -> None:
-        for name in ("ruff", "py-sizes", "habits", "name-copies", "data-readers", "agent-docs", "rulings",
-                     "tracked-policy", "docs-index", "hand-tables"):
+        for name in (
+            "ruff",
+            "py-sizes",
+            "habits",
+            "name-copies",
+            "data-readers",
+            "agent-docs",
+            "rulings",
+            "tracked-policy",
+            "docs-index",
+            "hand-tables",
+        ):
             self.assertIn(name, NAMES)
         self.assertNotIn("mypy", NAMES)
 
     def test_each_guard_is_a_step_of_this_repos_manifest(self) -> None:
         lines = ""
         for which in (["--group", "static"], ["--ungrouped"]):
-            lines += subprocess.run(["python3", "tools/pipeline/manifest.py", "jobs", "check", *which], cwd=ROOT,
-                                    check=True, capture_output=True, text=True).stdout
+            lines += subprocess.run(
+                ["python3", "tools/pipeline/manifest.py", "jobs", "check", *which],
+                cwd=ROOT,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
         steps = {line.split(" ", 1)[0] for line in lines.splitlines()}
         self.assertEqual([], [n for n in NAMES if n not in steps])
 
     def test_names_by_mode(self) -> None:
         def names(*args: str, **env: str) -> subprocess.CompletedProcess:
-            return subprocess.run(["bash", str(GUARDS_SH), "--names", *args], capture_output=True, text=True,
-                                  env={**os.environ, **env})
+            return subprocess.run(
+                ["bash", str(GUARDS_SH), "--names", *args], capture_output=True, text=True, env={**os.environ, **env}
+            )
+
         for how in ("first", "go-on", "elsewhere"):
             self.assertEqual(NAMES, names(how).stdout.split())
         self.assertEqual("", names("pool").stdout)
@@ -70,8 +90,14 @@ class CheckShGuardsTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def run_check(self, **env: str) -> subprocess.CompletedProcess:
-        base = {"STUB_PIN": "", "STUB_STATIC": GUARD_LINES + POOL, "STUB_OWN": OWN, "FULL": "1", "CHECK_ONLY": ONLY,
-                "GUARD_STAMPS": "0"}
+        base = {
+            "STUB_PIN": "",
+            "STUB_STATIC": GUARD_LINES + POOL,
+            "STUB_OWN": OWN,
+            "FULL": "1",
+            "CHECK_ONLY": ONLY,
+            "GUARD_STAMPS": "0",
+        }
         return self.s.check_sh(**{**base, **env})
 
     @staticmethod
@@ -129,8 +155,9 @@ class CheckShGuardsTest(unittest.TestCase):
     def test_a_guard_the_manifest_does_not_list_stops_before_any_guard_with_exit_2_even_with_go_on(self) -> None:
         for how in ("first", "go-on"):
             with self.subTest(how=how):
-                done = self.run_check(STUB_STATIC=GUARD_LINES.replace("habits python3", "habit python3") + POOL,
-                                      CHECK_GUARDS=how)
+                done = self.run_check(
+                    STUB_STATIC=GUARD_LINES.replace("habits python3", "habit python3") + POOL, CHECK_GUARDS=how
+                )
                 self.assertEqual(2, done.returncode, done.stdout + done.stderr)
                 self.assertIn("STOP: guard habits is no step", done.stdout)
                 self.assertIn("guards.sh exit 2", done.stdout)

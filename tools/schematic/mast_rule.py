@@ -7,6 +7,7 @@ running_tracks (passing sidings between interlockings) and signalled_spurs (exit
 rules that replaced hand lists. mast_plan.py runs them, over plan_tracks' named tracks and block_override_rows' splits,
 as the one mast process of every level.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -22,9 +23,9 @@ from plan_tracks import Joined, Leg, LegKey, Track, TrackEnd, by_leg, leg_ends, 
 base = railroad.switch_number
 natural = railroad.natural
 
-TAU = {"A": -1, "B": 1, "C": 1, "D": -1}      # the plugin's leg sides (schematic.core.TAU)
-LOOP_HALF = {"B": 1, "C": 2}          # a balloon loop's half by the switch leg it leaves from
-LetterOrder = tuple[Any, ...]         # letter_order of a mast's track: sorts a switch's A and B masts
+TAU = {"A": -1, "B": 1, "C": 1, "D": -1}  # the plugin's leg sides (schematic.core.TAU)
+LOOP_HALF = {"B": 1, "C": 2}  # a balloon loop's half by the switch leg it leaves from
+LetterOrder = tuple[Any, ...]  # letter_order of a mast's track: sorts a switch's A and B masts
 
 
 class MastOrderError(MapError):
@@ -33,6 +34,7 @@ class MastOrderError(MapError):
 
 class HomeMast(TypedDict):
     """A home mast (masts); `name` is filled once its letters are known, the rest by the device map's build."""
+
     level: int
     cp: str
     switch: str
@@ -56,6 +58,7 @@ class HomeMast(TypedDict):
 
 
 # ---------------------------------------------------------------- rules that replace hand lists
+
 
 def through_leg(band: Band, node: str, leg: str) -> str | None:
     """The leg a train leaves a single crossover's half `node` by when it enters at `leg` and keeps to the half's
@@ -124,17 +127,22 @@ def signalled_spurs(found: Sequence[Track], cp_of: Mapping[str, str]) -> set[str
         sw = [v for k, v in t["ends"] if k == "sw"]
         if len(sw) != 1 or not any(k == "bumper" for k, _v in t["ends"]) or sw[0] in cp_of:
             continue
-        if any(u["main"] for u in found if u is not t and u["level"] == t["level"]
-               and sw[0] in [v for k, v in u["ends"] if k == "sw"]):
+        if any(
+            u["main"]
+            for u in found
+            if u is not t and u["level"] == t["level"] and sw[0] in [v for k, v in u["ends"] if k == "sw"]
+        ):
             out.add(t["name"])
     return out
 
 
 # ---------------------------------------------------------------- home masts
 
+
 class LegSpot(NamedTuple):
     """Where a home mast stands: leg `leg` of switch node `node` on band `band` (level `level`), at strand `strand`
     (drawn on row `row`), reading eastward or not by the leg's side and the node's rail."""
+
     level: int
     band: int
     node: str
@@ -149,6 +157,7 @@ class MastInputs(NamedTuple):
     switch: {leg: corner block}}, `running_extra` the passing sidings, `spurs` the spurs with an exit dwarf and
     `split` the tracks parted into two blocks at their turnback; `no_train` the tracks inside an interlocking, by
     their pair of switch numbers, that the owner says hold no train however long (hartlib.railroad.no_train_pairs)."""
+
     cp_of: Mapping[str, str]
     corner_blocks: Mapping[str, Mapping[str, str]]
     running_extra: frozenset[str] | set[str]
@@ -157,11 +166,19 @@ class MastInputs(NamedTuple):
     no_train: frozenset[frozenset[str]] = frozenset()
 
 
-def masts(bands: Bands, found: Sequence[Track], cp_of: Mapping[str, str],
-          corner_blocks: Mapping[str, Mapping[str, str]] | None = None,
-          running_extra: frozenset[str] | set[str] = frozenset(), spurs: frozenset[str] | set[str] = frozenset(),
-          split: frozenset[str] | set[str] = frozenset(), *, joined: Joined, levels: Levels,
-          no_train: frozenset[frozenset[str]] = frozenset()) -> list[HomeMast]:
+def masts(
+    bands: Bands,
+    found: Sequence[Track],
+    cp_of: Mapping[str, str],
+    corner_blocks: Mapping[str, Mapping[str, str]] | None = None,
+    running_extra: frozenset[str] | set[str] = frozenset(),
+    spurs: frozenset[str] | set[str] = frozenset(),
+    split: frozenset[str] | set[str] = frozenset(),
+    *,
+    joined: Joined,
+    levels: Levels,
+    no_train: frozenset[frozenset[str]] = frozenset(),
+) -> list[HomeMast]:
     """Home masts where a track from outside a control point meets one of its switches, or where a track inside one
     is long enough to hold a train (over LONG_CM: running track inside an interlocking, staging's K-1/K-2), or where a
     track ending at a bumper that can hold a train leaves one (staging's W-1 and W-2); never at the ends of a track
@@ -178,7 +195,7 @@ def masts(bands: Bands, found: Sequence[Track], cp_of: Mapping[str, str],
     rule = MastInputs(cp_of, corner_blocks or {}, running_extra, spurs, split, no_train)
     ends = leg_ends(found)
     out: list[HomeMast] = []
-    order: dict[LegKey, LetterOrder] = {}      # (band, node, leg) of a mast: letter_order of its track
+    order: dict[LegKey, LetterOrder] = {}  # (band, node, leg) of a mast: letter_order of its track
     for bi, (title, band, _) in enumerate(bands):
         lv = band_level(title, levels)
         if not lv:
@@ -202,8 +219,9 @@ def masts(bands: Bands, found: Sequence[Track], cp_of: Mapping[str, str],
     return out
 
 
-def leg_mast(spot: LegSpot, d: Mapping[str, Any], hit: TrackEnd, rule: MastInputs
-             ) -> tuple[HomeMast, LetterOrder] | None:
+def leg_mast(
+    spot: LegSpot, d: Mapping[str, Any], hit: TrackEnd, rule: MastInputs
+) -> tuple[HomeMast, LetterOrder] | None:
     """The home mast at switch leg `spot` (switch node `d`, the track `hit` leaving it) with its letter order, or None
     where the rule (masts) puts none. MapError on a balloon loop leaving from a leg that is no loop half's."""
     t, (kind, far) = hit
@@ -213,9 +231,11 @@ def leg_mast(spot: LegSpot, d: Mapping[str, Any], hit: TrackEnd, rule: MastInput
     if cp is None or t["name"] in rule.spurs:
         if t["name"] not in rule.spurs:
             return None
-        return (home_mast(spot, cp=cp or "", switch=num, protects="", heads=1, track=t["name"], half=0,
-                          running=False), letter_order(t, 0, p))
-    loop = kind == "sw" and far == num and t["loop"]   # comes back to this switch
+        return (
+            home_mast(spot, cp=cp or "", switch=num, protects="", heads=1, track=t["name"], half=0, running=False),
+            letter_order(t, 0, p),
+        )
+    loop = kind == "sw" and far == num and t["loop"]  # comes back to this switch
     inside = kind == "sw" and far is not None and rule.cp_of.get(far) == cp and not loop
     # a track ending at a bumper gets a mast only when it can hold a train (a staging track trains leave from, W-1
     # and W-2), and then a dwarf, unless it is main route
@@ -223,10 +243,12 @@ def leg_mast(spot: LegSpot, d: Mapping[str, Any], hit: TrackEnd, rule: MastInput
     holds_none = t["cm"] <= LONG_CM or (inside and frozenset((num, far)) in rule.no_train)
     if (kind == "bumper" and t["cm"] <= LONG_CM) or (inside and holds_none):
         return None
-    running = t["main"] or inside or t["name"] in rule.running_extra   # long inside track, passing siding
+    running = t["main"] or inside or t["name"] in rule.running_extra  # long inside track, passing siding
     if t["loop"] and p not in LOOP_HALF:
-        raise MapError(f"Switch {num}: balloon loop {t['name']} leaves from leg {p}; a loop's halves "
-                       f"leave from legs {' and '.join(LOOP_HALF)}")
+        raise MapError(
+            f"Switch {num}: balloon loop {t['name']} leaves from leg {p}; a loop's halves "
+            f"leave from legs {' and '.join(LOOP_HALF)}"
+        )
     heads = 2 if (p == "A" or d["kind"] == "dx") else 1
     # a split track's half at this end: half 1 at its lower-numbered switch (block_layer.loop_halves)
     sw_ends = sorted((v for k, v in t["ends"] if k == "sw" and v is not None), key=natural)
@@ -234,8 +256,10 @@ def leg_mast(spot: LegSpot, d: Mapping[str, Any], hit: TrackEnd, rule: MastInput
     half = LOOP_HALF[p] if t["loop"] else 0
     track = f"{t['name']} {half}" if half else f"{t['name']} {split_half}" if split_half else t["name"]
     protects = rule.corner_blocks[num][p] if d["kind"] == "dx" else ""
-    return (home_mast(spot, cp=cp, switch=num, protects=protects, heads=heads, track=track, half=half,
-                      running=running), letter_order(t, half, p))
+    return (
+        home_mast(spot, cp=cp, switch=num, protects=protects, heads=heads, track=track, half=half, running=running),
+        letter_order(t, half, p),
+    )
 
 
 def signalled(bands: Bands, out: list[HomeMast], joined: Joined) -> list[HomeMast]:
@@ -271,18 +295,35 @@ def put_order(order: dict[LegKey, LetterOrder], key: LegKey, value: LetterOrder)
     """Record a mast's letter order under its (band, node, leg); MastOrderError when that leg already has a mast, so
     two masts on one leg cannot share the key that sorts them into A and B."""
     if key in order:
-        raise MastOrderError(f"two masts on band {key[0]}, node {key[1]}, leg {key[2]}: (band, node, leg) {key} "
-                             f"already has a letter order")
+        raise MastOrderError(
+            f"two masts on band {key[0]}, node {key[1]}, leg {key[2]}: (band, node, leg) {key} "
+            f"already has a letter order"
+        )
     order[key] = value
 
 
-def home_mast(spot: LegSpot, *, cp: str, switch: str, protects: str, heads: int, track: str, half: int,
-              running: bool) -> HomeMast:
+def home_mast(
+    spot: LegSpot, *, cp: str, switch: str, protects: str, heads: int, track: str, half: int, running: bool
+) -> HomeMast:
     """A home mast at `spot` (a leg of switch `switch`), facing `track`: numbered one above its switch, lettered L
     when it reads eastward (it faces west) and R otherwise, its kind from its heads and whether it stands on running
     track."""
-    return HomeMast(level=spot.level, cp=cp, switch=switch, number=int(switch) + 1,
-                    letter="L" if spot.eastward else "R", dir="west" if spot.eastward else "east", protects=protects,
-                    heads=heads, row=spot.row, track=track, band=spot.band, half=half, node=spot.node, leg=spot.leg,
-                    strand=spot.strand, running=running,
-                    kind="two-searchlight" if heads == 2 else "one-searchlight" if running else "one-low")
+    return HomeMast(
+        level=spot.level,
+        cp=cp,
+        switch=switch,
+        number=int(switch) + 1,
+        letter="L" if spot.eastward else "R",
+        dir="west" if spot.eastward else "east",
+        protects=protects,
+        heads=heads,
+        row=spot.row,
+        track=track,
+        band=spot.band,
+        half=half,
+        node=spot.node,
+        leg=spot.leg,
+        strand=spot.strand,
+        running=running,
+        kind="two-searchlight" if heads == 2 else "one-searchlight" if running else "one-low",
+    )

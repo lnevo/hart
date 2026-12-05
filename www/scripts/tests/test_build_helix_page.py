@@ -1,5 +1,6 @@
 """build_helix_page.py: every STL on disk is in the index, and the status page links the files it names. Needs
 markdown and trimesh (the root .venv); skipped without them."""
+
 import importlib.util
 import sys
 import tempfile
@@ -7,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
@@ -44,8 +46,10 @@ class Helix(unittest.TestCase):
 @unittest.skipUnless(HAVE, "markdown and trimesh not installed")
 class MainExitTest(unittest.TestCase):
     def test_main_exits_with_the_list_of_files(self) -> None:
-        with mock.patch.object(helix, "listed_files", side_effect=helix.HelixPageError("unclassified: ['x.stl']")), \
-                self.assertRaises(SystemExit) as cm:
+        with (
+            mock.patch.object(helix, "listed_files", side_effect=helix.HelixPageError("unclassified: ['x.stl']")),
+            self.assertRaises(SystemExit) as cm,
+        ):
             helix.main()
         self.assertEqual(cm.exception.code, "unclassified: ['x.stl']")
 

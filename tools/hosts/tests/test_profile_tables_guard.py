@@ -1,5 +1,6 @@
 """tools/hosts/profile_tables_guard.sh: profile_tables_unpulled (the Mac deploy's unpulled-Store guard) and
 hart_pulled_dir (where taken Stores are kept, in the main checkout's gitignored media/) and the main-checkout and cache helpers."""
+
 from __future__ import annotations
 
 import hashlib
@@ -11,8 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -20,8 +22,13 @@ GUARD = ROOT / "tools/hosts/profile_tables_guard.sh"
 
 
 def bash(script: str, env: dict | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(["bash", "-c", f'source "{GUARD}"; {script}'], capture_output=True, text=True,
-                          env={**os.environ, **(env or {})}, timeout=30)
+    return subprocess.run(
+        ["bash", "-c", f'source "{GUARD}"; {script}'],
+        capture_output=True,
+        text=True,
+        env={**os.environ, **(env or {})},
+        timeout=30,
+    )
 
 
 class Unpulled(unittest.TestCase):
@@ -64,29 +71,48 @@ class Unpulled(unittest.TestCase):
         (self.uf / ".tables_deployed.sha256").write_text(hashlib.sha256(b"<deployed/>").hexdigest() + "\n")
 
         def unpulled() -> bool:
-            return subprocess.run(["bash", "-c", f'source "{guard}"; profile_tables_unpulled "{self.src}" "{self.uf}"'],
-                                  capture_output=True, text=True, timeout=30).returncode == 0
+            return (
+                subprocess.run(
+                    ["bash", "-c", f'source "{guard}"; profile_tables_unpulled "{self.src}" "{self.uf}"'],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                ).returncode
+                == 0
+            )
 
         self.assertTrue(unpulled())
         splits = root / "jmri/layouts/hart/data/store_splits.csv"
         splits.parent.mkdir(parents=True)
-        splits.write_text("store_sha256,host,store_file,base,plan,split_date\n"
-                          f"{hashlib.sha256(b'<stored/>').hexdigest()},mac,mac-1.xml,none,abc,2026-11-20\n")
+        splits.write_text(
+            "store_sha256,host,store_file,base,plan,split_date\n"
+            f"{hashlib.sha256(b'<stored/>').hexdigest()},mac,mac-1.xml,none,abc,2026-11-20\n"
+        )
         self.assertFalse(unpulled())
-        listed = subprocess.run(["bash", "-c", f'source "{guard}"; hart_split_shas "{root}"'], capture_output=True,
-                                text=True, timeout=30)
+        listed = subprocess.run(
+            ["bash", "-c", f'source "{guard}"; hart_split_shas "{root}"'], capture_output=True, text=True, timeout=30
+        )
         self.assertEqual([hashlib.sha256(b"<stored/>").hexdigest()], listed.stdout.split())
 
 
 class PulledDir(unittest.TestCase):
-    GIT_ENV = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "HART_PULLED_DIR"},
-               "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+    GIT_ENV = {
+        **{k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "HART_PULLED_DIR"},
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_CONFIG_SYSTEM": "/dev/null",
+    }
 
     def repo_with_worktree(self, tmp: str) -> tuple[Path, Path]:
         """A throwaway main checkout (media/ ignored, the guard in it) and a linked worktree of it, also with the guard."""
+
         def git(*args: str) -> None:
-            subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                            *args], check=True, env=self.GIT_ENV, capture_output=True)
+            subprocess.run(
+                ["git", "-c", "commit.gpgsign=false", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                check=True,
+                env=self.GIT_ENV,
+                capture_output=True,
+            )
+
         main = Path(tmp).resolve() / "main"
         git("init", "-q", str(main))
         (main / ".gitignore").write_text("/media\n")
@@ -100,25 +126,31 @@ class PulledDir(unittest.TestCase):
         return main, work
 
     def pulled(self, root: Path, **env: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["bash", "-c", f'source "{root}/tools/hosts/profile_tables_guard.sh"; hart_pulled_dir'],
-                              capture_output=True, text=True, timeout=30, env={**self.GIT_ENV, **env})
+        return subprocess.run(
+            ["bash", "-c", f'source "{root}/tools/hosts/profile_tables_guard.sh"; hart_pulled_dir'],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env={**self.GIT_ENV, **env},
+        )
 
     def test_the_default_is_media_in_the_main_checkout_and_made_on_demand(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             main, work = self.repo_with_worktree(tmp)
-            for root in (main, work):               # a worktree finds the same folder
+            for root in (main, work):  # a worktree finds the same folder
                 done = self.pulled(root)
                 self.assertEqual(0, done.returncode, done.stderr)
                 self.assertEqual(main / "media/pulled-stores", Path(done.stdout.strip()).resolve())
             self.assertTrue((main / "media/pulled-stores").is_dir())
-            ignored = subprocess.run(["git", "-C", str(main), "check-ignore", "-q", "media/pulled-stores"],
-                                     env=self.GIT_ENV)
+            ignored = subprocess.run(
+                ["git", "-C", str(main), "check-ignore", "-q", "media/pulled-stores"], env=self.GIT_ENV
+            )
             self.assertEqual(0, ignored.returncode, "the default pulled folder must be git-ignored")
 
     def test_a_folder_in_a_linked_worktree_is_refused_but_one_outside_every_checkout_is_fine(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             main, work = self.repo_with_worktree(tmp)
-            (work / ".gitignore").write_text("/media\n")           # ignored there too: still refused
+            (work / ".gitignore").write_text("/media\n")  # ignored there too: still refused
             for root in (main, work):
                 done = self.pulled(root, HART_PULLED_DIR=str(work / "media/pulled-stores"))
                 self.assertEqual(1, done.returncode, done.stdout)
@@ -133,18 +165,22 @@ class PulledDir(unittest.TestCase):
         done = bash(f'hart_cache_dir "{ROOT}" schematic', {"HART_CACHE_DIR": ""})
         main = Path(bash(f'hart_main_checkout "{ROOT}"').stdout.strip())
         self.assertEqual(main / ".cache/hart/schematic", Path(done.stdout.strip()))
-        self.assertEqual(0, subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", ".cache/hart/schematic"]).returncode)
+        self.assertEqual(
+            0, subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", ".cache/hart/schematic"]).returncode
+        )
         self.assertEqual("/x/web", bash(f'hart_cache_dir "{ROOT}" web', {"HART_CACHE_DIR": "/x"}).stdout.strip())
         self.assertEqual("/x/web", bash(f'hart_cache_dir "{ROOT}" web', {"HART_CACHE_DIR": "  /x  "}).stdout.strip())
-        self.assertEqual(f"{os.environ['HOME']}/c/web",
-                         bash(f'hart_cache_dir "{ROOT}" web', {"HART_CACHE_DIR": "~/c"}).stdout.strip())
+        self.assertEqual(
+            f"{os.environ['HOME']}/c/web",
+            bash(f'hart_cache_dir "{ROOT}" web', {"HART_CACHE_DIR": "~/c"}).stdout.strip(),
+        )
 
     def test_a_folder_inside_a_checkout_is_refused(self) -> None:
         inside = ROOT / "jmri/layouts/hart/output/pulled-test/kept"
         done = bash("hart_pulled_dir", {"HART_PULLED_DIR": str(inside)})
         self.assertEqual(1, done.returncode)
         self.assertIn("pulled Stores live in", done.stderr)
-        self.assertFalse(inside.parent.exists())          # refused before anything was made
+        self.assertFalse(inside.parent.exists())  # refused before anything was made
 
 
 class UnrestoredProfile(unittest.TestCase):
@@ -155,7 +191,11 @@ class UnrestoredProfile(unittest.TestCase):
             Path(f"{profile}.hart-run.bak").write_text("<profile/>")
             done = subprocess.run(
                 ["bash", "-c", f'set -u; unset ROOT; source "{GUARD}"; refuse_unrestored_profile "start JMRI"'],
-                capture_output=True, text=True, env={**os.environ, "HOME": home}, timeout=30)
+                capture_output=True,
+                text=True,
+                env={**os.environ, "HOME": home},
+                timeout=30,
+            )
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertNotIn("unbound variable", done.stderr)
         self.assertIn("not going to start JMRI", done.stderr)
@@ -163,8 +203,13 @@ class UnrestoredProfile(unittest.TestCase):
 
     def test_no_backup_passes(self) -> None:
         with tempfile.TemporaryDirectory() as home:
-            done = subprocess.run(["bash", "-c", f'set -u; source "{GUARD}"; refuse_unrestored_profile x'],
-                                  capture_output=True, text=True, env={**os.environ, "HOME": home}, timeout=30)
+            done = subprocess.run(
+                ["bash", "-c", f'set -u; source "{GUARD}"; refuse_unrestored_profile x'],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "HOME": home},
+                timeout=30,
+            )
         self.assertEqual(0, done.returncode, done.stderr)
 
 

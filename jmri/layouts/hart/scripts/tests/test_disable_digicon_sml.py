@@ -1,5 +1,6 @@
 """disable_digicon_sml_in_tables.py: a check over hartlib.tables_sml's Digicon rule (R9c); the generator applies it
 and the deploy no longer rewrites tables.xml."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -10,8 +11,9 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -58,15 +60,18 @@ class DisableDigiconSmlTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.wiring = Path(self.tmp.name) / "wiring.csv"
         # Head 6LB and Head 6LA by their device IDs (the repo's name store names them)
-        self.wiring.write_text("level,kind,id,device,switch_a,switch_b,parallel,half,node,index,board,ports,status,notes\n"
-                               "1,head,mast:5:B:west:single,,,,,,4,0,OU2,\"1,2,3\",wired,\n"
-                               "1,head,mast:5:C:west:single,,,,,,4,1,OU2,\"4,5,6\",wired,\n", encoding="utf-8")
+        self.wiring.write_text(
+            "level,kind,id,device,switch_a,switch_b,parallel,half,node,index,board,ports,status,notes\n"
+            '1,head,mast:5:B:west:single,,,,,,4,0,OU2,"1,2,3",wired,\n'
+            '1,head,mast:5:C:west:single,,,,,,4,1,OU2,"4,5,6",wired,\n',
+            encoding="utf-8",
+        )
         self.panel = Path(self.tmp.name) / "tables.xml"
         self.panel.write_bytes(SAMPLE)
 
     def test_only_planned_masts_on_wired_heads_are_digicon(self) -> None:
         root = tables.loads(SAMPLE).root
-        self.assertEqual({"Mast 6LB"}, sml.digicon_masts(root, self.wiring))   # 6LA is on an internal head
+        self.assertEqual({"Mast 6LB"}, sml.digicon_masts(root, self.wiring))  # 6LA is on an internal head
 
     def test_disable_flips_digicon_source_destinations_only(self) -> None:
         root = tables.loads(SAMPLE).root
@@ -103,7 +108,7 @@ class DisableDigiconSmlTest(unittest.TestCase):
 
     def test_deploy_ships_the_committed_bytes(self) -> None:
         """The deploy only checks the rule (it refuses an enabled destination) and never rewrites the file."""
-        text = (ROOT / "tools/hosts/deploy/gate.sh").read_text(encoding="utf-8")   # the deploy's checks
+        text = (ROOT / "tools/hosts/deploy/gate.sh").read_text(encoding="utf-8")  # the deploy's checks
         calls = [line for line in text.splitlines() if "disable_digicon_sml_in_tables.py" in line]
         self.assertTrue(calls)
         self.assertTrue(all('--check --panel "$TABLES"' in line for line in calls), calls)

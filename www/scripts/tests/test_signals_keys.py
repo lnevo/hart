@@ -1,5 +1,6 @@
 """Extra East signal tables: an unknown arm, lamp or plate key throws a named error (signals_keys_test.js).
 Skipped when node is missing."""
+
 import shutil
 import subprocess
 import unittest

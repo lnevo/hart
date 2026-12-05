@@ -5,6 +5,7 @@ Edge every input and output becomes, the Repo of tracked files and map facts the
 and path rules, and reading a manifest file's [[step]] tables. tools/pipeline/manifest.py is the entry point and
 re-exports every name here; load it, not this module (its docstring says what the loader checks).
 """
+
 from __future__ import annotations
 
 import functools
@@ -46,6 +47,7 @@ class Edge:
 class Repo:
     """What a manifest is checked against: the tracked files and folders, the map's domains, edge sides and the paths
     of its nodes marked local."""
+
     files: frozenset[str]
     folders: frozenset[str]
     domains: frozenset[str]
@@ -197,5 +199,6 @@ def _path_list_problems(paths: list, where: Repo) -> list[str]:
 
 
 def _edges(items: list) -> tuple[Edge, ...]:
-    return tuple(Edge(i, "", "") if isinstance(i, str) else Edge(i["path"], i.get("label", ""), i.get("side", ""))
-                 for i in items)
+    return tuple(
+        Edge(i, "", "") if isinstance(i, str) else Edge(i["path"], i.get("label", ""), i.get("side", "")) for i in items
+    )

@@ -3,6 +3,7 @@
 Each module's own error (FactsError, TablesBuildError, SplitError and the rest) derives from HartlibError and keeps
 its standard base (ValueError or RuntimeError), so a caller may catch either.
 """
+
 from __future__ import annotations
 
 

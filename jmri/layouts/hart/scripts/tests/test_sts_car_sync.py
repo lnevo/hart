@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 
 import sys
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/sts_car_sync.py"
@@ -149,8 +151,21 @@ def railroad():
 class PlanTest(unittest.TestCase):
     def test_full_update_sets_location_load_and_final_destination(self):
         rr, south, stucki, _ = railroad()
-        out = sync.run_batch(rr, {"cars": [{"car": "BO8476", "location": "A. Stucki Co.", "track": "Team Track",
-                                            "load": "Steel", "final_location": "South Yard", "final_track": ""}]})
+        out = sync.run_batch(
+            rr,
+            {
+                "cars": [
+                    {
+                        "car": "BO8476",
+                        "location": "A. Stucki Co.",
+                        "track": "Team Track",
+                        "load": "Steel",
+                        "final_location": "South Yard",
+                        "final_track": "",
+                    }
+                ]
+            },
+        )
         car = rr.cars.getById("BO8476")
         self.assertEqual(out["summary"], {"changed": 1})
         self.assertEqual((car.location, car.track.name, car.load), (stucki, "Team Track", "Steel"))
@@ -185,8 +200,11 @@ class PlanTest(unittest.TestCase):
     def test_dry_run_reports_but_changes_nothing_and_does_not_save(self):
         rr, _, _, _ = railroad()
         saved = []
-        out = sync.run_batch(rr, {"dry_run": True, "cars": [{"car": "BO8476", "location": "A. Stucki Co.",
-                                                             "load": "Steel"}]}, save=lambda: saved.append(1))
+        out = sync.run_batch(
+            rr,
+            {"dry_run": True, "cars": [{"car": "BO8476", "location": "A. Stucki Co.", "load": "Steel"}]},
+            save=lambda: saved.append(1),
+        )
         car = rr.cars.getById("BO8476")
         self.assertEqual(out["cars"][0]["status"], "changed")
         self.assertEqual((car.track.name, car.load), ("S-2", "E"))
@@ -205,12 +223,17 @@ class PlanTest(unittest.TestCase):
     def test_cars_on_a_train_unknown_cars_and_bad_names_are_reported_not_applied(self):
         rr, _, _, _ = railroad()
         rr.cars.getById("UTLX1").train = Train()
-        out = sync.run_batch(rr, {"cars": [
-            {"car": "UTLX1", "location": "Ferrellgas"},
-            {"car": "XX9", "location": "South Yard"},
-            {"car": "BO8476", "location": "Nowhere"},
-            {"car": "BO8476", "location": "South Yard", "track": "S-9"},
-        ]})
+        out = sync.run_batch(
+            rr,
+            {
+                "cars": [
+                    {"car": "UTLX1", "location": "Ferrellgas"},
+                    {"car": "XX9", "location": "South Yard"},
+                    {"car": "BO8476", "location": "Nowhere"},
+                    {"car": "BO8476", "location": "South Yard", "track": "S-9"},
+                ]
+            },
+        )
         self.assertEqual([c["status"] for c in out["cars"]], ["skipped", "skipped", "error", "error"])
         self.assertIn("NVL", out["cars"][0]["reason"])
         self.assertIsNone(rr.cars.getById("UTLX1").location)
@@ -223,8 +246,19 @@ class PlanTest(unittest.TestCase):
 
     def test_change_text_names_none_for_a_blank_side(self):
         rr, _, _, _ = railroad()
-        out = sync.run_batch(rr, {"cars": [{"car": "BO8476", "location": "South Yard", "final_location": "Ferrellgas",
-                                            "final_track": "LPG Unload"}]})
+        out = sync.run_batch(
+            rr,
+            {
+                "cars": [
+                    {
+                        "car": "BO8476",
+                        "location": "South Yard",
+                        "final_location": "Ferrellgas",
+                        "final_track": "LPG Unload",
+                    }
+                ]
+            },
+        )
         self.assertIn("final destination none -> Ferrellgas / LPG Unload", out["cars"][0]["changes"])
 
     def test_unknown_load_is_still_set_with_a_note(self):

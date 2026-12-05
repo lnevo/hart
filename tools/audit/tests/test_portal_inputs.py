@@ -1,4 +1,5 @@
 """tools/audit/portal_inputs.py: which changes make check.sh run the portal build check."""
+
 from __future__ import annotations
 
 import ast
@@ -9,8 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -39,11 +41,13 @@ def _path_args(node: ast.AST) -> list[ast.AST]:
     if isinstance(node, ast.Call):
         func = node.func
         name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
-        if name == "use" or (name in ("insert", "append", "extend") and isinstance(func, ast.Attribute)
-                             and _is_sys_path(func.value)):
+        if name == "use" or (
+            name in ("insert", "append", "extend") and isinstance(func, ast.Attribute) and _is_sys_path(func.value)
+        ):
             return list(node.args)
-    if isinstance(node, ast.Assign) and any(_is_sys_path(t) or isinstance(t, ast.Subscript) and _is_sys_path(t.value)
-                                            for t in node.targets):
+    if isinstance(node, ast.Assign) and any(
+        _is_sys_path(t) or isinstance(t, ast.Subscript) and _is_sys_path(t.value) for t in node.targets
+    ):
         return [node.value]
     return []
 
@@ -60,9 +64,14 @@ def _imported(tree: ast.AST) -> set[str]:
 
 def path_folders_and_unlisted(root: Path, scripts: list[Path]) -> tuple[set[str], list[str]]:
     trees = {s: ast.parse(s.read_text(encoding="utf-8")) for s in scripts}
-    folders = {c.value for tree in trees.values() for node in ast.walk(tree) for arg in _path_args(node)
-               for c in ast.walk(arg) if isinstance(c, ast.Constant) and isinstance(c.value, str)
-               and FOLDER.fullmatch(c.value)}
+    folders = {
+        c.value
+        for tree in trees.values()
+        for node in ast.walk(tree)
+        for arg in _path_args(node)
+        for c in ast.walk(arg)
+        if isinstance(c, ast.Constant) and isinstance(c.value, str) and FOLDER.fullmatch(c.value)
+    }
     outside = sorted(f for f in folders if not f"{f}/".startswith(portal_inputs.SITE_PREFIXES))
     missing = set()
     for script, tree in trees.items():
@@ -98,8 +107,10 @@ class SiteInputs(unittest.TestCase):
             for name in ("write_inventory", "head_plan"):
                 (root / f"tools/wiring/{name}.py").write_text("")
             script = root / "site.py"
-            script.write_text('import hartlib.root\nhartlib.root.use(\n    "www/scripts",\n    "tools/wiring",\n)\n'
-                              "import write_inventory\nfrom head_plan import x\n")
+            script.write_text(
+                'import hartlib.root\nhartlib.root.use(\n    "www/scripts",\n    "tools/wiring",\n)\n'
+                "import write_inventory\nfrom head_plan import x\n"
+            )
             folders, missing = path_folders_and_unlisted(root, [script])
         self.assertEqual({"www/scripts", "tools/wiring"}, folders)
         self.assertEqual(["site.py imports tools/wiring/head_plan.py"], missing)
@@ -120,12 +131,17 @@ class SiteInputs(unittest.TestCase):
 
     def test_every_renderer_part_is_a_site_input(self) -> None:
         # the schematic PNG on the site is drawn by render_le_layout.py and the parts it imports
-        parts = ["jmri/layouts/hart/scripts/render_le_layout.py", "jmri/layouts/hart/scripts/render_le_geometry.py",
-                 "jmri/layouts/hart/scripts/render_le_draw.py"]
+        parts = [
+            "jmri/layouts/hart/scripts/render_le_layout.py",
+            "jmri/layouts/hart/scripts/render_le_geometry.py",
+            "jmri/layouts/hart/scripts/render_le_draw.py",
+        ]
         self.assertEqual(parts, portal_inputs.site_inputs(parts, set()))
         for path in parts:
             self.assertTrue((ROOT / path).is_file(), path)
-        self.assertEqual([], portal_inputs.site_inputs(["jmri/layouts/hart/scripts/tests/test_render_le_layout.py"], set()))
+        self.assertEqual(
+            [], portal_inputs.site_inputs(["jmri/layouts/hart/scripts/tests/test_render_le_layout.py"], set())
+        )
 
     def test_a_tables_or_cats_change_is_not_a_site_input(self) -> None:
         paths = ["jmri/layouts/hart/output/tables.xml", "cats/scripts/digicon_trace.py", "tools/check.sh"]
@@ -165,7 +181,7 @@ class ChangedFiles(unittest.TestCase):
             repo = Path(d)
             self.init(repo)
             (repo / "www").mkdir()
-            (repo / "www/data.json").write_text("{\"a\": 1}\n" * 20)
+            (repo / "www/data.json").write_text('{"a": 1}\n' * 20)
             self.commit(repo, "base")
             self.git(repo, "branch", "base")
             (repo / "tools").mkdir()

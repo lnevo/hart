@@ -1,6 +1,7 @@
 """lcos_standard.py and lcos_remote_slots.py: the LCOS standard (ruling 15) reproduces the reviewed staging plan
 (docs/wiring/lcos-staging-plan.json) head by head, its switch classes and statuses on small synthetic masts, and the
 per-node remote slots (ruling 16): the reviewed staging heads' fill, numbering and order, and overflow."""
+
 from __future__ import annotations
 
 import contextlib
@@ -11,8 +12,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -23,7 +25,7 @@ def _load(name: str):
     spec = importlib.util.spec_from_file_location(name, ROOT / f"tools/wiring/{name}.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module        # its dataclasses look their module up while the module loads
+    sys.modules[name] = module  # its dataclasses look their module up while the module loads
     spec.loader.exec_module(module)
     return module
 
@@ -40,8 +42,14 @@ EXTRA_UNCHECKED = {"Mast 34L T": {"Switch 9", "Switch 11"}}
 
 
 def pair(dest: str, blocks: list[tuple[str, str]], turnouts: dict[str, str]):
-    return SNAP.Pair("Mast X", dest, True, tuple(SNAP.Turnout(n, v) for n, v in turnouts.items()),
-                     tuple(SNAP.Block(n, s) for n, s in blocks), None)
+    return SNAP.Pair(
+        "Mast X",
+        dest,
+        True,
+        tuple(SNAP.Turnout(n, v) for n, v in turnouts.items()),
+        tuple(SNAP.Block(n, s) for n, s in blocks),
+        None,
+    )
 
 
 def ctx(by_source: dict | None = None, interlocking: frozenset[str] = frozenset()):
@@ -53,21 +61,33 @@ class SyntheticTest(unittest.TestCase):
     (yard), Switch 3 leads to two masts (track pick) and Switch 4 to a mast through a crossover (change of line)."""
 
     def routes(self) -> list:
-        os1, os2, os3, os4a, os4b = (("OS Switch 1", "BS 1"), ("OS Switch 2", "BS 2"), ("OS Switch 3", "BS 3"),
-                                     ("OS Switch 4a", "BS 4a"), ("OS Switch 4b", "BS 4b"))
+        os1, os2, os3, os4a, os4b = (
+            ("OS Switch 1", "BS 1"),
+            ("OS Switch 2", "BS 2"),
+            ("OS Switch 3", "BS 3"),
+            ("OS Switch 4a", "BS 4a"),
+            ("OS Switch 4b", "BS 4b"),
+        )
         pairs = [
             pair("Bumper Y", [os1, os2, ("Track Y", "BS Y")], {"Switch 1": "N", "Switch 2": "R"}),
             pair("Mast A", [os1, os2, os3, ("Track A", "BS A")], {"Switch 1": "N", "Switch 2": "N", "Switch 3": "N"}),
             pair("Mast B", [os1, os2, os3, ("Track B", "BS B")], {"Switch 1": "N", "Switch 2": "N", "Switch 3": "R"}),
-            pair("Mast C", [os1, ("Track C", "BS C"), os4a, os4b, ("Track D", "BS D")],
-                 {"Switch 1": "R", "Switch 4": "R"}),
+            pair(
+                "Mast C",
+                [os1, ("Track C", "BS C"), os4a, os4b, ("Track D", "BS D")],
+                {"Switch 1": "R", "Switch 4": "R"},
+            ),
             pair("Mast E", [os1, ("Track C", "BS C"), os4a, ("Track E", "BS E")], {"Switch 1": "R", "Switch 4": "N"}),
         ]
         return [STD.Route.of(p) for p in pairs]
 
     def mast(self, level: int) -> dict[str, str]:
-        return {"mast": "Mast X", "level": str(level), "system_name": "IF$shsm:basic:two-searchlight(IH:1)(IH:2)",
-                "head_system_names": "IH:1=Head X Top;IH:2=Head X Bottom"}
+        return {
+            "mast": "Mast X",
+            "level": str(level),
+            "system_name": "IF$shsm:basic:two-searchlight(IH:1)(IH:2)",
+            "head_system_names": "IH:1=Head X Top;IH:2=Head X Bottom",
+        }
 
     def heads(self, level: int) -> dict:
         by_source = {"Mast A": [pair("Mast Z", [("Track A2", "BS A2")], {})]}
@@ -93,7 +113,7 @@ class SyntheticTest(unittest.TestCase):
         top = self.heads(1)["T"]
         self.assertEqual(top.stop, ("BS 1", "BS 2", "BS 3"))
         self.assertEqual(set(top.approach), {"BS A", "BS B"})
-        self.assertEqual(top.optional, ())     # Track Y lies past the yard switch's OS: not listed
+        self.assertEqual(top.optional, ())  # Track Y lies past the yard switch's OS: not listed
 
     def test_one_route_head_stops_on_its_whole_route_and_takes_the_next_mast(self):
         r = [STD.Route.of(pair("Mast A", [("OS Switch 1", "BS 1"), ("Track A", "BS A")], {"Switch 1": "N"}))]
@@ -121,15 +141,16 @@ class SyntheticTest(unittest.TestCase):
         by_source = {"Mast A": [pair("Mast Z", [("Loop 1", "BS L1")], {})]}
         c = STD.Context(by_source, frozenset(), {"BS L1": "BS L2", "BS L2": "BS L1"})
         h = STD.head("Mast X", "S", "Head X", 1, "C1", r, None, None, c)
-        self.assertEqual({b.sensor: b.cls for b in h.blocks if b.set == "Approach"},
-                         {"BS L1": "A-next", "BS L2": "A-next"})
+        self.assertEqual(
+            {b.sensor: b.cls for b in h.blocks if b.set == "Approach"}, {"BS L1": "A-next", "BS L2": "A-next"}
+        )
 
     def test_two_head_type_missing_a_head_is_noted_not_built(self):
         mast = {**self.mast(1), "head_system_names": "IH:1=Head X Top"}
         built, notes = STD.mast_heads(mast, self.routes(), {"T": "C1"}, ctx())
         self.assertEqual(built, [])
         self.assertEqual(len(notes), 1)
-        self.assertIn("without a T or B head", notes[0])     # one listed head is role S (heads_of)
+        self.assertIn("without a T or B head", notes[0])  # one listed head is role S (heads_of)
 
     def test_status_staging_ruled_main_proposed_past_the_pick(self):
         for h in self.heads(1).values():
@@ -158,11 +179,15 @@ class StagingPlanTest(unittest.TestCase):
             with self.subTest(hid):
                 g = self.got[hid]
                 self.assertEqual(g.node, p["node"])
-                self.assertEqual({(c.name, c.clear, c.otherwise) for c in g.checked},
-                                 {(t["name"], t["clear"], t["otherwise"]) for t in p["turnouts"]})
+                self.assertEqual(
+                    {(c.name, c.clear, c.otherwise) for c in g.checked},
+                    {(t["name"], t["clear"], t["otherwise"]) for t in p["turnouts"]},
+                )
                 self.assertEqual(set(g.stop), {b["sensor"] for b in p["blocks"] if b["set"] == "Stop"})
-                self.assertEqual(set(g.approach), {b["sensor"] for b in p["blocks"]
-                                                   if b["set"] == "Approach" and not b.get("optional")})
+                self.assertEqual(
+                    set(g.approach),
+                    {b["sensor"] for b in p["blocks"] if b["set"] == "Approach" and not b.get("optional")},
+                )
                 self.assertEqual(set(g.optional), {b["sensor"] for b in p["blocks"] if b.get("optional")})
                 self.assertEqual(g.status, "ruled")
                 mine, theirs = {u.name for u in g.unchecked}, {t["name"] for t in p.get("unchecked", [])}
@@ -185,8 +210,11 @@ class StagingPlanTest(unittest.TestCase):
         # Ruling 16: C13 8 (2 optional: BS S-1, BS Switch 29), C11 7, C12 6, C1 2.
         heads = [self.got[hid] for hid in self.plan]
         nodes = SLOTS.node_slots(heads, self.std.inputs.detectors, self.std.inputs.turnout_wiring)
-        fit = {n: (len(ns.blocks.slots), sum(not s.want.required for s in ns.blocks.slots))
-               for n, ns in nodes.items() if ns.blocks.slots}
+        fit = {
+            n: (len(ns.blocks.slots), sum(not s.want.required for s in ns.blocks.slots))
+            for n, ns in nodes.items()
+            if ns.blocks.slots
+        }
         self.assertEqual(fit, {"C13": (8, 2), "C11": (7, 0), "C12": (6, 1), "C1": (2, 0)})
         for ns in nodes.values():
             self.assertEqual(ns.errors, [])
@@ -214,14 +242,24 @@ class FillTest(unittest.TestCase):
         return SLOTS.Want(name, rank, distance, tuple(f"H{i}" for i in range(heads)), "C9", cls)
 
     def test_order(self):
-        wants = [self.want("opt", "optional"), self.want("app", "Approach"), self.want("far", "Stop", 3),
-                 self.want("near", "Stop", 1), self.want("lone", "Stop", 2), self.want("shared", "Stop", 2, heads=2)]
+        wants = [
+            self.want("opt", "optional"),
+            self.want("app", "Approach"),
+            self.want("far", "Stop", 3),
+            self.want("near", "Stop", 1),
+            self.want("lone", "Stop", 2),
+            self.want("shared", "Stop", 2, heads=2),
+        ]
         got = SLOTS.fill(wants)
-        self.assertEqual([(s.slot, s.want.name) for s in got.slots],
-                         [(8, "near"), (9, "shared"), (10, "lone"), (11, "far"), (12, "app"), (13, "opt")])
+        self.assertEqual(
+            [(s.slot, s.want.name) for s in got.slots],
+            [(8, "near"), (9, "shared"), (10, "lone"), (11, "far"), (12, "app"), (13, "opt")],
+        )
 
     def test_optional_overflow_is_not_entered(self):
-        wants = [self.want(f"s{i}", "Stop", i) for i in range(7)] + [self.want(f"o{i}", "optional", i) for i in range(3)]
+        wants = [self.want(f"s{i}", "Stop", i) for i in range(7)] + [
+            self.want(f"o{i}", "optional", i) for i in range(3)
+        ]
         got = SLOTS.fill(wants)
         self.assertEqual([s.slot for s in got.slots], list(range(8, 16)))
         self.assertEqual([w.name for w in got.not_entered], ["o1", "o2"])
@@ -238,9 +276,18 @@ class FillTest(unittest.TestCase):
         self.assertIn("BS R8", nodes["C1"].errors[0])
 
     def test_unknown_node_required_is_an_error_optional_a_note(self):
-        h = STD.HeadStandard("Mast X", "S", "Head X", 1, "C1", None, ("Mast Y",),
-                             (STD.SwitchCall("Switch 9", "N", "Stop", "every_route", "ruled", 0),), (),
-                             (STD.HeadBlock("BS Lost", "Stop", False, 0, "S"), STD.HeadBlock("BS Far", "Approach", True, 3, "O")))
+        h = STD.HeadStandard(
+            "Mast X",
+            "S",
+            "Head X",
+            1,
+            "C1",
+            None,
+            ("Mast Y",),
+            (STD.SwitchCall("Switch 9", "N", "Stop", "every_route", "ruled", 0),),
+            (),
+            (STD.HeadBlock("BS Lost", "Stop", False, 0, "S"), STD.HeadBlock("BS Far", "Approach", True, 3, "O")),
+        )
         ns = SLOTS.node_slots([h], {}, {})["C1"]
         self.assertEqual((ns.blocks.slots, ns.turnouts.slots), ((), ()))
         self.assertEqual(len(ns.errors), 2)
@@ -249,15 +296,27 @@ class FillTest(unittest.TestCase):
         self.assertIn("BS Far", ns.notes[0])
 
     def test_shared_block_takes_the_most_required_rank_and_local_blocks_take_no_slot(self):
-        a = STD.HeadStandard("Mast X", "T", "Head XT", 1, "C1", None, (), (), (),
-                             (STD.HeadBlock("BS L", "Stop", False, 0, "S"), STD.HeadBlock("BS R", "Approach", True, 4, "O")))
-        b = STD.HeadStandard("Mast X", "B", "Head XB", 1, "C1", None, (), (), (),
-                             (STD.HeadBlock("BS R", "Stop", False, 2, "S"),))
+        a = STD.HeadStandard(
+            "Mast X",
+            "T",
+            "Head XT",
+            1,
+            "C1",
+            None,
+            (),
+            (),
+            (),
+            (STD.HeadBlock("BS L", "Stop", False, 0, "S"), STD.HeadBlock("BS R", "Approach", True, 4, "O")),
+        )
+        b = STD.HeadStandard(
+            "Mast X", "B", "Head XB", 1, "C1", None, (), (), (), (STD.HeadBlock("BS R", "Stop", False, 2, "S"),)
+        )
         nodes = SLOTS.node_slots([a, b], {"BS L": (1, 0), "BS R": (2, 0)}, {})
         (slot,) = nodes["C1"].blocks.slots
-        self.assertEqual((slot.slot, slot.want.name, slot.want.rank, slot.want.distance, slot.want.heads),
-                         (8, "BS R", "Stop", 2, ("Mast X T", "Mast X B")))
-
+        self.assertEqual(
+            (slot.slot, slot.want.name, slot.want.rank, slot.want.distance, slot.want.heads),
+            (8, "BS R", "Stop", 2, ("Mast X T", "Mast X B")),
+        )
 
 
 def _head(mast: str, role: str, node: str, blocks: list[tuple[str, str]], start: int = 0):
@@ -267,7 +326,6 @@ def _head(mast: str, role: str, node: str, blocks: list[tuple[str, str]], start:
 
 
 class OverflowRuleTest(unittest.TestCase):
-
     def nodes(self, heads, approved=frozenset()):
         det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
         return SLOTS.node_slots(heads, det, {}, approved)["C1"]
@@ -314,8 +372,10 @@ class OverflowRuleTest(unittest.TestCase):
 
     def test_a_dropped_a_next_always_caps_a_three_lamp_head_at_approach(self):
         cap = SLOTS.Cap("Mast X S", "BS N", "C1")
-        self.assertEqual({a: cap.setup.shows(a) for a in ("Clear", "Approach", "Stop")},
-                         {"Clear": "Approach", "Approach": "Approach", "Stop": "Stop"})
+        self.assertEqual(
+            {a: cap.setup.shows(a) for a in ("Clear", "Approach", "Stop")},
+            {"Clear": "Approach", "Approach": "Approach", "Stop": "Stop"},
+        )
 
     def test_a_pinned_red_head_stays_red_when_capped(self):
         cap = SLOTS.Cap("Mast X T", "BS N", "C1", SETUP.setup_of(("red",)))
@@ -332,9 +392,11 @@ class OverflowRuleTest(unittest.TestCase):
     def test_a_zone_no_move_set_fully_fixes_still_gets_its_best_partial_moves(self):
         west = SLOTS.Zone("staging", "West")
         zone = {"C1": (west, True), "C2": (west, True), "C3": (west, True)}
-        heads = [_head("Mast X", "S", "C1", [(f"x{i}", "S") for i in range(8)]),
-                 _head("Mast Y", "S", "C1", [("y1", "S")]),
-                 _head("Mast Z", "S", "C2", [(f"z{i}", "S") for i in range(12)])]
+        heads = [
+            _head("Mast X", "S", "C1", [(f"x{i}", "S") for i in range(8)]),
+            _head("Mast Y", "S", "C1", [("y1", "S")]),
+            _head("Mast Z", "S", "C2", [(f"z{i}", "S") for i in range(12)]),
+        ]
         det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
         moves = SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X S", "Mast Z S"}), zone)
         self.assertEqual([(m.masts, m.dst) for m in moves["C1"]], [(("Mast Y",), "C3")])
@@ -343,9 +405,11 @@ class OverflowRuleTest(unittest.TestCase):
     def test_masts_that_share_a_board_move_together(self):
         west = SLOTS.Zone("staging", "West")
         zone = {"C1": (west, True), "C2": (west, True)}
-        heads = [_head("Mast X", "S", "C1", [(f"x{i}", "S") for i in range(7)]),
-                 _head("Mast Y", "S", "C1", [("y1", "S"), ("y2", "S")]),
-                 _head("Mast Z", "S", "C1", [("z1", "S")])]
+        heads = [
+            _head("Mast X", "S", "C1", [(f"x{i}", "S") for i in range(7)]),
+            _head("Mast Y", "S", "C1", [("y1", "S"), ("y2", "S")]),
+            _head("Mast Z", "S", "C1", [("z1", "S")]),
+        ]
         det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
         boards = {"Mast X": {"C1-OU2"}, "Mast Y": {"C1-OU4"}, "Mast Z": {"C1-OU4"}}
         approved = frozenset({"Mast X S"})
@@ -357,20 +421,20 @@ class OverflowRuleTest(unittest.TestCase):
     def test_moves_whole_masts_within_the_zone_fewest_first(self):
         west, north = SLOTS.Zone("staging", "West"), SLOTS.Zone("staging", "North")
         zone = {"C1": (west, True), "C2": (west, True), "C3": (north, True), "C4": (west, False)}
-        heads = [_head("Mast X", "T", "C1", [(f"S{i}", "S") for i in range(6)]),
-                 _head("Mast X", "B", "C1", [("S0", "S")]),
-                 _head("Mast Y", "S", "C1", [("y1", "S"), ("y2", "S"), ("y3", "A-next")])]
+        heads = [
+            _head("Mast X", "T", "C1", [(f"S{i}", "S") for i in range(6)]),
+            _head("Mast X", "B", "C1", [("S0", "S")]),
+            _head("Mast Y", "S", "C1", [("y1", "S"), ("y2", "S"), ("y3", "A-next")]),
+        ]
         det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
         (m,) = SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X T"}), zone)["C1"]
         self.assertEqual((m.masts, m.src, m.dst, m.status), (("Mast Y",), "C1", "C2", "proposed"))
         self.assertEqual(m.after, (SLOTS.NodeCount("C1", 6, 0), SLOTS.NodeCount("C2", 3, 0)))
         self.assertIn("pins not checked", m.text)
-        self.assertEqual(SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X B", "Mast Y S"}), zone),
-                         {"C1": ()})
+        self.assertEqual(SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X B", "Mast Y S"}), zone), {"C1": ()})
 
 
 class AdvisorNodeCasesTest(unittest.TestCase):
-
     nodes: dict
 
     @classmethod
@@ -381,8 +445,13 @@ class AdvisorNodeCasesTest(unittest.TestCase):
 
     def case(self, node: str):
         ns = self.nodes[node]
-        return (ns.blocks.required, [(m.masts, m.dst) for m in ns.moves], [w.name for w in ns.blocks.dropped],
-                sorted(c.head for c in ns.caps), [w.name for w in ns.blocks.overflow])
+        return (
+            ns.blocks.required,
+            [(m.masts, m.dst) for m in ns.moves],
+            [w.name for w in ns.blocks.dropped],
+            sorted(c.head for c in ns.caps),
+            [w.name for w in ns.blocks.overflow],
+        )
 
     def test_c11_holds_seven_with_67_and_68_on_c1(self):
         self.assertEqual(self.case("C11"), (7, [], [], [], []))
@@ -390,14 +459,17 @@ class AdvisorNodeCasesTest(unittest.TestCase):
         self.assertEqual(self.case("C1"), (4, [], [], [], []))
         heads = {h.id: h for h in self.std.heads}
         self.assertEqual((heads["Mast 67 S"].node, heads["Mast 68 S"].node), ("C1", "C1"))
-        reviewed = SLOTS.node_slots([heads[h] for h in self.approved], self.std.inputs.detectors,
-                                    self.std.inputs.turnout_wiring)["C11"]
+        reviewed = SLOTS.node_slots(
+            [heads[h] for h in self.approved], self.std.inputs.detectors, self.std.inputs.turnout_wiring
+        )["C11"]
         for got, want in ((self.nodes["C11"].blocks, reviewed.blocks), (self.nodes["C11"].turnouts, reviewed.turnouts)):
             self.assertEqual([(s.slot, s.want.name) for s in got.slots], [(s.slot, s.want.name) for s in want.slots])
 
     def test_c13_moves_8la_or_caps_it(self):
-        self.assertEqual(self.case("C13"), (9, [(("Mast 8LA",), "C3")], ["BS Switch 5"],
-                                            ["Mast 8LA B", "Mast 8LA T", "Mast 8LB S"], []))
+        self.assertEqual(
+            self.case("C13"),
+            (9, [(("Mast 8LA",), "C3")], ["BS Switch 5"], ["Mast 8LA B", "Mast 8LA T", "Mast 8LB S"], []),
+        )
 
     def test_c2_no_move_drops_35a(self):
         self.assertEqual(self.case("C2"), (9, [], ["BS Switch 35a"], ["Mast 24RA B", "Mast 24RB S"], []))
@@ -410,10 +482,23 @@ class AdvisorNodeCasesTest(unittest.TestCase):
 
     def test_each_mast_sits_on_its_switchs_node(self):
         heads = {h.id: h for h in self.std.heads}
-        want = {"Mast 202R T": "C53", "Mast 220R T": "C53", "Mast 204RB T": "C23", "Mast 222LA S": "C23", "Mast 120RA T": "C43",
-                "Mast 112L T": "C33", "Mast 118L T": "C33", "Mast A84 S": "C43", "Mast 124LA T": "C22",
-                "Mast 126RA T": "C42", "Mast 128LA T": "C32", "Mast 230LA T": "C21", "Mast 226RA T": "C31",
-                "Mast 212LA S": "C14", "Mast 218LA S": "C24"}
+        want = {
+            "Mast 202R T": "C53",
+            "Mast 220R T": "C53",
+            "Mast 204RB T": "C23",
+            "Mast 222LA S": "C23",
+            "Mast 120RA T": "C43",
+            "Mast 112L T": "C33",
+            "Mast 118L T": "C33",
+            "Mast A84 S": "C43",
+            "Mast 124LA T": "C22",
+            "Mast 126RA T": "C42",
+            "Mast 128LA T": "C32",
+            "Mast 230LA T": "C21",
+            "Mast 226RA T": "C31",
+            "Mast 212LA S": "C14",
+            "Mast 218LA S": "C24",
+        }
         self.assertEqual({h: heads[h].node for h in want}, want)
         self.assertEqual(self.case("C53"), (6, [], [], [], []))
 

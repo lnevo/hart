@@ -4,6 +4,7 @@ hartlib.devices.load() returns these rows, and hartlib.railroad_facts.DeviceMap 
 upper. A reader takes a row's fields; a writer or a check that works on the master's text takes MasterRow.cells(),
 the row as the file holds it. railroad_facts re-exports every name here.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -13,7 +14,7 @@ from typing import cast
 from .errors import FactsError
 from .levels import Level, level_text, parse_level
 
-DEVICE_LIST = ";"           # the separator of a list column (blocks, protects, a line block's cp)
+DEVICE_LIST = ";"  # the separator of a list column (blocks, protects, a line block's cp)
 
 
 def device_list(cell: str) -> list[str]:
@@ -22,10 +23,38 @@ def device_list(cell: str) -> list[str]:
 
 
 # The device master's columns in file order (hartlib.devices.COLUMNS, which the file headers are held to).
-MASTER_COLUMNS = ("level", "cp", "layer", "role", "id", "user_name", "assignment", "system_name", "jmri_name", "node",
-                  "dcc", "wiring", "jmri_comment", "trial_name", "notes", "blocks", "detector", "stop", "layout_block",
-                  "cats_discipline", "part_of", "switch", "facing", "protects", "dir", "start", "bean_comment",
-                  "written_by", "description", "jmri_bean")
+MASTER_COLUMNS = (
+    "level",
+    "cp",
+    "layer",
+    "role",
+    "id",
+    "user_name",
+    "assignment",
+    "system_name",
+    "jmri_name",
+    "node",
+    "dcc",
+    "wiring",
+    "jmri_comment",
+    "trial_name",
+    "notes",
+    "blocks",
+    "detector",
+    "stop",
+    "layout_block",
+    "cats_discipline",
+    "part_of",
+    "switch",
+    "facing",
+    "protects",
+    "dir",
+    "start",
+    "bean_comment",
+    "written_by",
+    "description",
+    "jmri_bean",
+)
 
 
 @dataclass(frozen=True, eq=False)
@@ -38,6 +67,7 @@ class MasterRow:
     A reader takes the fields. A writer or a check that works on the master's text takes cells(): the row as the
     file holds it, {column: text} in MASTER_COLUMNS order, the level as "1", "2", "3" or "" (level_cell). `comment`
     (the device-map form's built comment) and `line` are not columns of the master and are not among the cells."""
+
     level: Level | None
     layer: str
     user_name: str
@@ -57,9 +87,9 @@ class MasterRow:
     facing: str = ""
     protects: str = ""
     dir: str = ""
-    id: str = ""        # its device ID (hartlib.device_ids); empty on a row made without one (a test's)
-    assignment: str = ""    # the master's assignment (devices.ASSIGNMENTS): field for a device swapped in (ADR-028);
-                            # empty on a row made without one (a test's), read as virtual
+    id: str = ""  # its device ID (hartlib.device_ids); empty on a row made without one (a test's)
+    assignment: str = ""  # the master's assignment (devices.ASSIGNMENTS): field for a device swapped in (ADR-028);
+    # empty on a row made without one (a test's), read as virtual
     wiring: str = ""
     jmri_comment: str = ""
     layout_block: str = ""
@@ -80,11 +110,14 @@ class MasterRow:
 
     def __post_init__(self) -> None:
         from . import devices
-        if self.level is None and not self.role:     # a Store's level-less row: no role until it has a level
+
+        if self.level is None and not self.role:  # a Store's level-less row: no role until it has a level
             return
-        if self.role not in devices.ROLES:      # no role is read off a name (hand-off row 8)
-            raise FactsError(f"level {self.level} {self.layer} {self.user_name!r} has role {self.role!r}, not one of "
-                             f"{', '.join(devices.ROLES)}")
+        if self.role not in devices.ROLES:  # no role is read off a name (hand-off row 8)
+            raise FactsError(
+                f"level {self.level} {self.layer} {self.user_name!r} has role {self.role!r}, not one of "
+                f"{', '.join(devices.ROLES)}"
+            )
 
     @property
     def level_cell(self) -> str:
@@ -128,6 +161,7 @@ class MasterRow:
 class DeviceRow(MasterRow):
     """A row of the device master with a level (every row of the device map, and every row devices.load() gives but
     a Store's level-less one)."""
+
     level: Level
 
     @property
@@ -148,7 +182,7 @@ class DeviceRow(MasterRow):
     @classmethod
     def from_dict(cls, row: dict, line: int = 0) -> "DeviceRow":
         """A row as build_device_map.py makes it (str or int level); its role is the row's own (a row with none stops)."""
-        row = {"role": "", **row}           # a row with no role stops in __post_init__, naming it
+        row = {"role": "", **row}  # a row with no role stops in __post_init__, naming it
         cells = {k: str(v) for k, v in row.items() if k not in ("line", "level")}
         return cls(line=line, level=cast(Level, int(row["level"])), **cells)
 

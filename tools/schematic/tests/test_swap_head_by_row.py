@@ -11,6 +11,7 @@ heads (device_map_rows.mast_on_heads) onto IH3332 and IH3333, masts.csv's check 
 (level_masts.read), and the heads are Digicon heads by their rows' assignment; every other row, bean and desk is as
 committed. Runs over the committed drawing (needs the plugin; skipped without it, failing with SCHEMATIC_REQUIRED=1).
 """
+
 from __future__ import annotations
 
 import json
@@ -21,11 +22,12 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests", "tools/schematic")     # repo_read_only.py, test_swap_by_row.py
+hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py, test_swap_by_row.py
 
 import build_device_map as bdm  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
@@ -57,6 +59,7 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         super().setUpClass()
         import build_layout_le as bl
         import build_masts as bm
+
         try:
             cls.bands, cls.joined, runs, corners = bdm.solve()
         except bl.BuildError as exc:
@@ -65,10 +68,13 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         _cp, main_rows, parts = bdm.build(cls.bands, cls.joined, runs, bdm.MapInputs.of(rr), corners)
         cls.before = {devices.key_of(r): r.cells() for r in devices.load()}
         cls.files = devices.pair_copy(cls.tmp / "data")
-        cls.files.field.write_text(devices.master_text(swap_rows(list(devices.field_rows(cls.files)))),
-                                   encoding="utf-8")
-        devices.write_all(cls.files, bdm.master_outputs(cls.bands, cls.joined, runs, main_rows, parts, cls.files,
-                                                        warn=lambda line: None))
+        cls.files.field.write_text(
+            devices.master_text(swap_rows(list(devices.field_rows(cls.files)))), encoding="utf-8"
+        )
+        devices.write_all(
+            cls.files,
+            bdm.master_outputs(cls.bands, cls.joined, runs, main_rows, parts, cls.files, warn=lambda line: None),
+        )
         cls.rows = [r.cells() for r in devices.load(cls.files)]
         cls.after = {devices.key_of(r): dict(r) for r in cls.rows}
         with unittest.mock.patch.object(bm, "DEVICE_MAP", cls.files.master):
@@ -82,8 +88,9 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         # the wiring file beside the copy's device master, so the Digicon heads read the copy's rows
         cls.wiring_path = cls.files.master.parent / paths.WIRING.name
         shutil.copy2(paths.WIRING, cls.wiring_path)
-        cls.rr = railroad.Railroad(railroad.Sources.under().but(devices=cls.files.master, tables=cls.tables_path,
-                                                                masts=cls.masts_path))
+        cls.rr = railroad.Railroad(
+            railroad.Sources.under().but(devices=cls.files.master, tables=cls.tables_path, masts=cls.masts_path)
+        )
 
     # ---- the device master and masts.csv
 
@@ -106,7 +113,8 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         self.assertIn("Mast 108LA", diff[0])
         [row] = [r for r in level_masts.read(self.masts_path) if r["mast"] == "Mast 108LA"]
         self.assertEqual(row["heads"], [("IH3332", "Head 108LA Top"), ("IH3333", "Head 108LA Bottom")])
-        import le_names       # the Layout Editor build's reader takes the swapped mast for the field
+        import le_names  # the Layout Editor build's reader takes the swapped mast for the field
+
         [le_row] = [r for r in le_names.read_level_masts(self.masts_path) if r["mast"] == "Mast 108LA"]
         self.assertEqual(le_row["system_name"], WIRED_MAST)
 
@@ -117,19 +125,30 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
 
     def test_the_beans_bind_the_physical_heads(self):
         def beans(root):
-            return {(el.tag, tables.system_name(el)): tables.user_name(el)
-                    for el in tables.signal_heads(root) + tables.masts(root)}
+            return {
+                (el.tag, tables.system_name(el)): tables.user_name(el)
+                for el in tables.signal_heads(root) + tables.masts(root)
+            }
+
         got = beans(tables.read(self.tables_path))
         was = beans(self.committed_tables.root)
         gone, new = set(was) - set(got), set(got) - set(was)
-        self.assertEqual({n for _t, n in gone}, {"IH:HART:C3:108LA_Top", "IH:HART:C3:108LA_Bottom",
-                                                 "IF$shsm:basic:two-searchlight(IH:HART:C3:108LA_Top)"
-                                                 "(IH:HART:C3:108LA_Bottom)"})
-        self.assertEqual({n: got[(t, n)] for t, n in new},
-                         {"IH3332": "Head 108LA Top", "IH3333": "Head 108LA Bottom", WIRED_MAST: "Mast 108LA"})
+        self.assertEqual(
+            {n for _t, n in gone},
+            {
+                "IH:HART:C3:108LA_Top",
+                "IH:HART:C3:108LA_Bottom",
+                "IF$shsm:basic:two-searchlight(IH:HART:C3:108LA_Top)(IH:HART:C3:108LA_Bottom)",
+            },
+        )
+        self.assertEqual(
+            {n: got[(t, n)] for t, n in new},
+            {"IH3332": "Head 108LA Top", "IH3333": "Head 108LA Bottom", WIRED_MAST: "Mast 108LA"},
+        )
 
     def test_the_device_master_check_passes_on_the_copy(self):
         import check_device_master as cdm
+
         lines = [dict(r) for r in self.rows if r["role"] not in devices.OUT_OF_MAPS and not devices.is_unplaced(r)]
         self.assertEqual(cdm.check_tables(lines, self.rr), [])
         self.assertEqual(cdm.check_bean_cells([dict(r) for r in self.rows], self.rr.tables.root), [])
@@ -138,11 +157,14 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
 
     def test_the_heads_are_digicon_heads_by_their_rows(self):
         got = wiring.digicon_rows(self.wiring_path)
-        self.assertEqual(sorted({(r["system_name"], r["mast_user_name"]) for r in got}),
-                         [("IH3332", "Mast 108LA"), ("IH3333", "Mast 108LA"), ("IH432", "Mast 6LB")])
-        self.assertEqual([r["port_id"] for r in got if r["system_name"] == "IH3332"],
-                         ["C33-OU2-1", "C33-OU2-2", "C33-OU2-3"])
-        self.assertEqual({r["system_name"] for r in wiring.digicon_rows()}, {"IH432"})     # the committed rows
+        self.assertEqual(
+            sorted({(r["system_name"], r["mast_user_name"]) for r in got}),
+            [("IH3332", "Mast 108LA"), ("IH3333", "Mast 108LA"), ("IH432", "Mast 6LB")],
+        )
+        self.assertEqual(
+            [r["port_id"] for r in got if r["system_name"] == "IH3332"], ["C33-OU2-1", "C33-OU2-2", "C33-OU2-3"]
+        )
+        self.assertEqual({r["system_name"] for r in wiring.digicon_rows()}, {"IH432"})  # the committed rows
         root = tables.read(self.tables_path)
         self.assertEqual(tables_sml.digicon_masts(root, self.wiring_path), {"Mast 108LA", "Mast 6LB"})
 
@@ -152,6 +174,7 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         import build_cats_panel as bcp
         import cats_panel_facts as cpf
         import publish_draft as pd
+
         out = self.tmp / "desks"
         out.mkdir()
         paths_ = {"ctc": out / "ctc.xml", "abs": out / "abs.xml", "bindings": out / "bindings.json"}
@@ -159,8 +182,12 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
             bcp.generate(pd.plugin(), paths_["ctc"], paths_["bindings"], paths_["abs"])
         got = json.loads(paths_["bindings"].read_text(encoding="utf-8"))
         was = json.loads(bcp.BINDINGS.read_text(encoding="utf-8"))
-        changed = {(part, k) for part in ("switches", "blocks", "masts")
-                   for k in set(got[part]) | set(was[part]) if got[part].get(k) != was[part].get(k)}
+        changed = {
+            (part, k)
+            for part in ("switches", "blocks", "masts")
+            for k in set(got[part]) | set(was[part])
+            if got[part].get(k) != was[part].get(k)
+        }
         self.assertTrue(all(part == "masts" for part, _k in changed), changed)
         text = json.dumps({f"{p}/{k}": got[p][k] for p, k in changed})
         self.assertNotIn("HART:C3:108LA", text)

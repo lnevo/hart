@@ -3,6 +3,7 @@
 GitHub is a fake: an injected callable answers each gh call from a FakeGitHub, and one test puts a fake gh script on
 PATH. Nothing here reaches the network or merges a real PR.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -21,8 +22,9 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -59,18 +61,32 @@ def check(status: str, conclusion: str = "") -> list[dict[str, str]]:
 
 
 def push_run(status: str, conclusion: str = "", sha: str = MERGE) -> dict[str, object]:
-    return {"databaseId": 90, "headSha": sha, "status": status, "conclusion": conclusion,
-            "url": "https://example.test/run/90"}
+    return {
+        "databaseId": 90,
+        "headSha": sha,
+        "status": status,
+        "conclusion": conclusion,
+        "url": "https://example.test/run/90",
+    }
 
 
 @dataclass
 class FakeGitHub:
-    pr: dict[str, Any] = field(default_factory=lambda: {
-        "state": "OPEN", "headRefOid": HEAD, "headRefName": "agent/x", "mergeable": "MERGEABLE",
-        "baseRefName": "main", "isDraft": False, "autoMergeRequest": None, "mergeCommit": None,
-        "statusCheckRollup": check("IN_PROGRESS"),
-        "files": [{"path": "www/index.html"}, {"path": "jmri/layouts/hart/output/tables.xml"}]})
-    before: list[dict[str, Any]] = field(default_factory=list)      # changes for the reads before arming
+    pr: dict[str, Any] = field(
+        default_factory=lambda: {
+            "state": "OPEN",
+            "headRefOid": HEAD,
+            "headRefName": "agent/x",
+            "mergeable": "MERGEABLE",
+            "baseRefName": "main",
+            "isDraft": False,
+            "autoMergeRequest": None,
+            "mergeCommit": None,
+            "statusCheckRollup": check("IN_PROGRESS"),
+            "files": [{"path": "www/index.html"}, {"path": "jmri/layouts/hart/output/tables.xml"}],
+        }
+    )
+    before: list[dict[str, Any]] = field(default_factory=list)  # changes for the reads before arming
     polls: list[dict[str, Any]] = field(default_factory=list)
     push_runs: list[list[dict[str, object]]] = field(default_factory=lambda: [[push_run("completed", "success")]])
     calls: list[list[str]] = field(default_factory=list)
@@ -82,16 +98,41 @@ class FakeGitHub:
         if args == ["api", f"repos/{SLUG}/commits/main"]:
             return json.dumps({"sha": MAIN})
         if args[:1] == ["api"] and "actions/workflows/check.yml/runs" in " ".join(args):
-            return json.dumps({"total_count": 1, "workflow_runs": [{
-                "id": 1, "run_number": 1, "head_sha": MAIN, "event": "push", "head_branch": "main",
-                "path": ".github/workflows/check.yml", "status": "completed", "conclusion": self.main_conclusion,
-                "html_url": "https://example.test/main/1"}]})
+            return json.dumps(
+                {
+                    "total_count": 1,
+                    "workflow_runs": [
+                        {
+                            "id": 1,
+                            "run_number": 1,
+                            "head_sha": MAIN,
+                            "event": "push",
+                            "head_branch": "main",
+                            "path": ".github/workflows/check.yml",
+                            "status": "completed",
+                            "conclusion": self.main_conclusion,
+                            "html_url": "https://example.test/main/1",
+                        }
+                    ],
+                }
+            )
         if args[:2] == ["pr", "view"]:
             if not self.armed and self.before:
                 self.pr.update(self.before.pop(0))
             elif self.armed:
-                self.pr.update(self.polls.pop(0) if len(self.polls) > 1 else (self.polls[0] if self.polls else {
-                    "state": "MERGED", "mergeCommit": {"oid": MERGE}, "statusCheckRollup": check("COMPLETED", "SUCCESS")}))
+                self.pr.update(
+                    self.polls.pop(0)
+                    if len(self.polls) > 1
+                    else (
+                        self.polls[0]
+                        if self.polls
+                        else {
+                            "state": "MERGED",
+                            "mergeCommit": {"oid": MERGE},
+                            "statusCheckRollup": check("COMPLETED", "SUCCESS"),
+                        }
+                    )
+                )
             return json.dumps(self.pr)
         if args[:2] == ["pr", "ready"]:
             self.pr["isDraft"] = False
@@ -156,8 +197,11 @@ class Refusals(unittest.TestCase):
     def test_conflict_is_refused_naming_the_branch(self) -> None:
         gh = FakeGitHub()
         gh.pr["mergeable"] = "CONFLICTING"
-        self.assert_refused(gh, "conflicts with main: merge origin/main into agent/x and push (make sync-main; "
-                                "gh pr update-branch 12 once nothing conflicts)")
+        self.assert_refused(
+            gh,
+            "conflicts with main: merge origin/main into agent/x and push (make sync-main; "
+            "gh pr update-branch 12 once nothing conflicts)",
+        )
 
     def test_unknown_mergeable_is_read_again_until_known(self) -> None:
         gh = FakeGitHub(before=[{"mergeable": "UNKNOWN"}, {"mergeable": "UNKNOWN"}, {"mergeable": "CONFLICTING"}])
@@ -211,10 +255,12 @@ class Merging(unittest.TestCase):
         self.assertFalse(any(c[:2] == ["pr", "ready"] for c in gh.calls))
 
     def test_merged_after_a_long_pending_check(self) -> None:
-        hours = int(5 * 3600 / 30)        # five hours of polls while `check` is queued, then running
-        gh = FakeGitHub(polls=[{"statusCheckRollup": check("QUEUED")}] * (hours // 2) +
-                        [{"statusCheckRollup": check("IN_PROGRESS")}] * (hours // 2) +
-                        [{"state": "MERGED", "mergeCommit": {"oid": MERGE}}])
+        hours = int(5 * 3600 / 30)  # five hours of polls while `check` is queued, then running
+        gh = FakeGitHub(
+            polls=[{"statusCheckRollup": check("QUEUED")}] * (hours // 2)
+            + [{"statusCheckRollup": check("IN_PROGRESS")}] * (hours // 2)
+            + [{"state": "MERGED", "mergeCommit": {"oid": MERGE}}]
+        )
         code, out = land(gh, watch_main=False)
         self.assertEqual(code, 0, out)
         self.assertIn(f"Merged #12: {MERGE}", out)
@@ -224,28 +270,42 @@ class Merging(unittest.TestCase):
         self.assertIn("`check` queued", beats[0])
 
     def test_a_new_head_is_armed_again_with_its_own_sha(self) -> None:
-        gh = FakeGitHub(polls=[{"headRefOid": NEW_HEAD}, {"statusCheckRollup": check("COMPLETED", "SUCCESS"),
-                                                          "state": "MERGED", "mergeCommit": {"oid": MERGE}}])
+        gh = FakeGitHub(
+            polls=[
+                {"headRefOid": NEW_HEAD},
+                {"statusCheckRollup": check("COMPLETED", "SUCCESS"), "state": "MERGED", "mergeCommit": {"oid": MERGE}},
+            ]
+        )
         code, out = land(gh, squash=True, watch_main=False)
         self.assertEqual(code, 0, out)
         self.assertIn(f"head moved to {NEW_HEAD[:12]}", out)
         arms = [c for c in gh.calls if c[:2] == ["pr", "merge"]]
-        self.assertEqual(arms, [["pr", "merge", "12", "--auto", "--squash", "--match-head-commit", sha]
-                                for sha in (HEAD, NEW_HEAD)])
+        self.assertEqual(
+            arms, [["pr", "merge", "12", "--auto", "--squash", "--match-head-commit", sha] for sha in (HEAD, NEW_HEAD)]
+        )
         self.assertIn(f"auto-merge armed on #12 at {NEW_HEAD[:12]}", out)
 
     def test_a_cancelled_or_skipped_check_waits_for_a_rerun(self) -> None:
         for conclusion in ("CANCELLED", "SKIPPED"):
             with self.subTest(conclusion=conclusion):
-                gh = FakeGitHub(polls=[{"statusCheckRollup": check("COMPLETED", conclusion)},
-                                       {"state": "MERGED", "mergeCommit": {"oid": MERGE}}])
+                gh = FakeGitHub(
+                    polls=[
+                        {"statusCheckRollup": check("COMPLETED", conclusion)},
+                        {"state": "MERGED", "mergeCommit": {"oid": MERGE}},
+                    ]
+                )
                 code, out = land(gh, watch_main=False)
                 self.assertEqual(code, 0, out)
                 self.assertNotIn("--disable-auto", sum(gh.calls, []))
 
     def test_the_newest_check_decides(self) -> None:
-        old = {"name": "check", "status": "COMPLETED", "conclusion": "FAILURE", "startedAt": "2026-12-04T10:00:00Z",
-               "completedAt": "2026-12-04T10:05:00Z"}
+        old = {
+            "name": "check",
+            "status": "COMPLETED",
+            "conclusion": "FAILURE",
+            "startedAt": "2026-12-04T10:00:00Z",
+            "completedAt": "2026-12-04T10:05:00Z",
+        }
         new = {"name": "check", "status": "IN_PROGRESS", "conclusion": "", "startedAt": "2026-12-04T11:00:00Z"}
         self.assertEqual(LAND.check_state({"statusCheckRollup": [new, old]}), ("IN_PROGRESS", ""))
         self.assertEqual(LAND.check_state({"statusCheckRollup": [old]}), ("COMPLETED", "FAILURE"))
@@ -467,8 +527,9 @@ class Runner(unittest.TestCase):
     def test_gh_on_path(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / "gh"
-            fake.write_text('#!/bin/sh\nif [ "$1" = fail ]; then echo boom >&2; exit 3; fi\necho "args: $*"\n',
-                            encoding="utf-8")
+            fake.write_text(
+                '#!/bin/sh\nif [ "$1" = fail ]; then echo boom >&2; exit 3; fi\necho "args: $*"\n', encoding="utf-8"
+            )
             fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
             with mock.patch.dict(os.environ, {"PATH": f"{tmp}{os.pathsep}{os.environ['PATH']}"}):
                 self.assertEqual(LAND.run_gh(["pr", "view", "1"]).strip(), "args: pr view 1")

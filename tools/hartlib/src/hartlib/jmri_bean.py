@@ -1,6 +1,7 @@
 """The jmri_bean column of the device master: a device not on the layout yet, its beans as the PanelPro Store wrote
 them, as compact JSON (bean_json writes it, row_beans reads it back, kept_beans gives the beans to the build).
 """
+
 from __future__ import annotations
 
 import json
@@ -44,8 +45,9 @@ def _element(node: Mapping[str, Any], row: Mapping[str, str], where: str) -> ET.
         raise TablesBuildError(f"{where}: an element of jmri_bean has no tag")
     if "column" in node:
         if node["column"] not in BEAN_COLUMNS.values():
-            raise TablesBuildError(f"{where}: jmri_bean names column {node['column']!r}, not "
-                                   f"{' or '.join(BEAN_COLUMNS.values())}")
+            raise TablesBuildError(
+                f"{where}: jmri_bean names column {node['column']!r}, not {' or '.join(BEAN_COLUMNS.values())}"
+            )
         el = ET.Element(node["tag"])
         el.text = row[node["column"]]
         return el
@@ -62,8 +64,11 @@ def _element(node: Mapping[str, Any], row: Mapping[str, str], where: str) -> ET.
 
 def bean_json(beans: Iterable[tuple[SectionKey, ET.Element]], row: Mapping[str, str]) -> str:
     """The jmri_bean text of `row` for `beans` ((section key, element) as the Store holds them)."""
-    return json.dumps({"beans": [{"section": list(k), "element": _node(el, row)} for k, el in beans]},
-                      separators=(",", ":"), ensure_ascii=False)
+    return json.dumps(
+        {"beans": [{"section": list(k), "element": _node(el, row)} for k, el in beans]},
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
 
 
 def row_beans(row: Mapping[str, str]) -> list[tuple[SectionKey, ET.Element]]:
@@ -76,7 +81,7 @@ def row_beans(row: Mapping[str, str]) -> list[tuple[SectionKey, ET.Element]]:
         raise TablesBuildError(f"{where}: jmri_bean is not JSON ({exc.msg})") from exc
     beans = doc.get("beans") if isinstance(doc, dict) else None
     if not isinstance(beans, list) or not beans:
-        raise TablesBuildError(f"{where}: jmri_bean is not {{\"beans\": [...]}} with at least one bean")
+        raise TablesBuildError(f'{where}: jmri_bean is not {{"beans": [...]}} with at least one bean')
     out: list[tuple[SectionKey, ET.Element]] = []
     for b in beans:
         given = tuple(b.get("section") or ()) if isinstance(b, dict) else ()

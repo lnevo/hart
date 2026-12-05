@@ -1,12 +1,14 @@
 """publications/update_tt23_station_map.py on a small stand-in deck (the real deck is never touched)."""
+
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 HERE = REPO_ROOT / "ops/hart-ops"
@@ -76,16 +78,20 @@ class UpdateDeck(unittest.TestCase):
     def test_missing_original_map_stops_after_the_backup(self) -> None:
         deck = stand_in_deck(self.tmp / "tt23.pptx")
         backup = self.tmp / "backup.pptx"
-        with mock.patch.object(tt23, "BACKUP_PPTX", backup), \
-                mock.patch.object(tt23, "ORIG_MAP", self.tmp / "orig.png"), \
-                mock.patch.object(tt23, "ASSETS", self.tmp):
+        with (
+            mock.patch.object(tt23, "BACKUP_PPTX", backup),
+            mock.patch.object(tt23, "ORIG_MAP", self.tmp / "orig.png"),
+            mock.patch.object(tt23, "ASSETS", self.tmp),
+        ):
             with self.assertRaisesRegex(tt23.TT23Missing, "orig.png missing"):
                 tt23.update_pptx(deck)
         self.assertTrue(backup.exists())
 
     def test_main_exits_1_with_the_message(self) -> None:
-        with mock.patch.object(tt23, "update_pptx", side_effect=tt23.TT23Missing("x.pptx: gone")), \
-                mock.patch("sys.stderr") as err:
+        with (
+            mock.patch.object(tt23, "update_pptx", side_effect=tt23.TT23Missing("x.pptx: gone")),
+            mock.patch("sys.stderr") as err,
+        ):
             with self.assertRaises(SystemExit) as caught:
                 tt23.main()
         self.assertEqual(caught.exception.code, 1)

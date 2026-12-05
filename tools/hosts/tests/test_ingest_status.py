@@ -6,6 +6,7 @@ ssh is a stand-in that runs the piped script here against a local folder (or fai
 exit 255) and logs every call; scp and rsync stand-ins fail the test if a status check ever calls them. Nothing
 reaches a host, and the pulls' own behaviour stays covered by test_pull_tables.py and test_pi_unpulled_changes.py.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -18,8 +19,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
@@ -28,15 +30,24 @@ with unittest.mock.patch.object(sys, "path", list(sys.path)):
 
 ROOT = root.REPO_ROOT
 PI_UNPULLED = ROOT / "tools/hosts/deploy/pi_unpulled.sh"
-OPS_FILES = ("Operations.xml", "OperationsCarRoster.xml", "OperationsEngineRoster.xml",
-             "OperationsLocationRoster.xml", "OperationsRouteRoster.xml", "OperationsTrainRoster.xml")
+OPS_FILES = (
+    "Operations.xml",
+    "OperationsCarRoster.xml",
+    "OperationsEngineRoster.xml",
+    "OperationsLocationRoster.xml",
+    "OperationsRouteRoster.xml",
+    "OperationsTrainRoster.xml",
+)
 
 
 def stand_ins(bin_dir: Path, log: Path, down: bool = False) -> None:
     """ssh runs its last argument here (bash -s -- ..., the piped script), or answers as a host that is down."""
     bin_dir.mkdir(parents=True, exist_ok=True)
-    body = ('echo "ssh: connect to host pi.example.invalid port 22: Operation timed out" >&2\nexit 255\n' if down
-            else 'cmd="${@: -1}"\nif [[ "$cmd" == "bash -s -- "* ]]; then eval "exec $cmd"; fi\nexit 99\n')
+    body = (
+        'echo "ssh: connect to host pi.example.invalid port 22: Operation timed out" >&2\nexit 255\n'
+        if down
+        else 'cmd="${@: -1}"\nif [[ "$cmd" == "bash -s -- "* ]]; then eval "exec $cmd"; fi\nexit 99\n'
+    )
     (bin_dir / "ssh").write_text(f'#!/bin/bash\necho "ssh $*" >>"{log}"\n{body}', encoding="utf-8")
     for tool in ("scp", "rsync"):
         (bin_dir / tool).write_text(f'#!/bin/bash\necho "{tool} $*" >>"{log}"\nexit 98\n', encoding="utf-8")
@@ -46,8 +57,14 @@ def stand_ins(bin_dir: Path, log: Path, down: bool = False) -> None:
 
 def clean_env(tmp: Path, **extra: str) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("HART_", "_hart"))}
-    env.update(HOME=str(tmp / "home"), PATH=f"{tmp / 'bin'}{os.pathsep}{env['PATH']}",
-               HART_ENV_FILE=str(tmp / "none.env"), HART_PI_SSH="pi.example.invalid", HART_SSH_MUX="0", **extra)
+    env.update(
+        HOME=str(tmp / "home"),
+        PATH=f"{tmp / 'bin'}{os.pathsep}{env['PATH']}",
+        HART_ENV_FILE=str(tmp / "none.env"),
+        HART_PI_SSH="pi.example.invalid",
+        HART_SSH_MUX="0",
+        **extra,
+    )
     return env
 
 
@@ -65,15 +82,23 @@ class PiUnpulledTest(unittest.TestCase):
         for name in OPS_FILES:
             (ops / name).write_text(f"deployed {name}")
         (ops / ".deployed.sha256").write_text(
-            hashlib.sha256(b"".join((ops / n).read_bytes() for n in OPS_FILES)).hexdigest() + "\n")
+            hashlib.sha256(b"".join((ops / n).read_bytes() for n in OPS_FILES)).hexdigest() + "\n"
+        )
         (self.uf / "tables.xml").write_text("<layout-config/>")
         (self.uf / "cats").mkdir()
         (self.uf / "cats/deploy_stamp.txt").write_text(
-            f"commit=abc\ntables_sha256={hashlib.sha256(b'<layout-config/>').hexdigest()}\n")
+            f"commit=abc\ntables_sha256={hashlib.sha256(b'<layout-config/>').hexdigest()}\n"
+        )
 
     def ask(self) -> subprocess.CompletedProcess:
-        return subprocess.run(["bash", str(PI_UNPULLED)], cwd=self.tmp, capture_output=True, text=True, timeout=60,
-                              env=clean_env(self.tmp, HART_PI_USERFILES=str(self.uf)))
+        return subprocess.run(
+            ["bash", str(PI_UNPULLED)],
+            cwd=self.tmp,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env=clean_env(self.tmp, HART_PI_USERFILES=str(self.uf)),
+        )
 
     def calls(self) -> list[str]:
         return self.log.read_text().splitlines() if self.log.exists() else []
@@ -103,8 +128,13 @@ class PiUnpulledTest(unittest.TestCase):
         self.assertIn("Operation timed out", done.stderr)
 
     def test_it_takes_no_arguments(self) -> None:
-        done = subprocess.run(["bash", str(PI_UNPULLED), "--pi"], capture_output=True, text=True, timeout=30,
-                              env=clean_env(self.tmp, HART_PI_USERFILES=str(self.uf)))
+        done = subprocess.run(
+            ["bash", str(PI_UNPULLED), "--pi"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=clean_env(self.tmp, HART_PI_USERFILES=str(self.uf)),
+        )
         self.assertEqual(done.returncode, 2)
         self.assertEqual(self.calls(), [])
 
@@ -114,10 +144,17 @@ class MacTablesStatusTest(PullCase):
 
     def status(self) -> str:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("HART_", "_hart"))}
-        env.update(HOME=str(self.home), PATH=f"{self.bin}{os.pathsep}{env['PATH']}",
-                   HART_ENV_FILE=str(self.tmp / "none.env"))
-        done = subprocess.run(["bash", str(self.root / "tools/ops/pull_tables.sh"), "--status"], env=env,
-                              cwd=self.tmp, capture_output=True, text=True, timeout=60)
+        env.update(
+            HOME=str(self.home), PATH=f"{self.bin}{os.pathsep}{env['PATH']}", HART_ENV_FILE=str(self.tmp / "none.env")
+        )
+        done = subprocess.run(
+            ["bash", str(self.root / "tools/ops/pull_tables.sh"), "--status"],
+            env=env,
+            cwd=self.tmp,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.pulled(), [])
         self.assertFalse((self.root / "media").exists())

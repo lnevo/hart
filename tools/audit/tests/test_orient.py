@@ -4,6 +4,7 @@ network, and the session-start hook's short form.
 Temporary repos stand in for hart; gh, the hosts and the operating flag are replaced, so nothing here touches the
 network or the real worktrees.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -19,8 +20,9 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -34,9 +36,10 @@ def load(path: Path, name: str):
     return module
 
 
-hartlib.root.use("tools/ops")   # orient.py imports orient_pages from its own folder, as when it runs
+hartlib.root.use("tools/ops")  # orient.py imports orient_pages from its own folder, as when it runs
 OR = load(ROOT / "tools/ops/orient.py", "hart_orient_test")
 import orient_pages as PAGES  # noqa: E402
+
 WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_for_orient_test")
 HOOK = load(ROOT / ".claude/hooks/worktree_sweep.py", "hart_sweep_hook_for_orient_test")
 
@@ -57,7 +60,9 @@ class ParsePageTest(unittest.TestCase):
         return [msg for _, msg in OR.parse_page("p.md", page(text)).problems]
 
     def test_claims_directly_under_the_status_line(self):
-        got = OR.parse_page("p.md", page(f"""
+        got = OR.parse_page(
+            "p.md",
+            page(f"""
             # Title
 
             Status: active
@@ -65,39 +70,52 @@ class ParsePageTest(unittest.TestCase):
             Claimed: agent/claude/y, /r/wt/y, since 2026-11-25 09:30
 
             Text.
-            """))
+            """),
+        )
         self.assertEqual(got.status, "active")
-        self.assertEqual([(c.branch, c.path, c.since, c.line) for c in got.claims],
-                         [("agent/claude/x", "/r/wt/x", "2026-11-25 08:00", 4),
-                          ("agent/claude/y", "/r/wt/y", "2026-11-25 09:30", 5)])
+        self.assertEqual(
+            [(c.branch, c.path, c.since, c.line) for c in got.claims],
+            [
+                ("agent/claude/x", "/r/wt/x", "2026-11-25 08:00", 4),
+                ("agent/claude/y", "/r/wt/y", "2026-11-25 09:30", 5),
+            ],
+        )
         self.assertEqual(got.problems, [])
 
     def test_a_blank_line_between_makes_it_misplaced(self):
-        self.assertEqual(self.problems(f"""
+        self.assertEqual(
+            self.problems(f"""
             Status: active
 
             {CLAIM}
-            """), ["Claimed line not directly under the Status line"])
+            """),
+            ["Claimed line not directly under the Status line"],
+        )
 
     def test_a_claim_later_in_the_page_is_misplaced(self):
-        got = OR.parse_page("p.md", page(f"""
+        got = OR.parse_page(
+            "p.md",
+            page(f"""
             Status: active
             {CLAIM}
 
             ## Steps
 
-            {CLAIM.replace('/x,', '/z,')}
-            """))
+            {CLAIM.replace("/x,", "/z,")}
+            """),
+        )
         self.assertEqual(len(got.claims), 1)
         self.assertEqual(got.problems, [(6, "Claimed line not directly under the Status line")])
 
     def test_near_misses_are_reported_not_skipped(self):
-        for line in ("**Claimed:** agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
-                     "**Claimed**: agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
-                     "- Claimed: agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
-                     "> Claimed: agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
-                     "Claimed: agent/claude/x /r/wt/x since 2026-11-25 08:00",
-                     "Claimed: agent/claude/x, /r/wt/x, since 2026-11-25"):
+        for line in (
+            "**Claimed:** agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
+            "**Claimed**: agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
+            "- Claimed: agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
+            "> Claimed: agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
+            "Claimed: agent/claude/x /r/wt/x since 2026-11-25 08:00",
+            "Claimed: agent/claude/x, /r/wt/x, since 2026-11-25",
+        ):
             with self.subTest(line=line):
                 got = self.problems(f"Status: active\n{line}\n")
                 self.assertEqual(len(got), 1)
@@ -109,13 +127,26 @@ class ParsePageTest(unittest.TestCase):
         self.assertEqual(len(got.problems), 1)
 
     def test_bad_fields(self):
-        self.assertIn("not absolute", self.problems("Status: active\nClaimed: agent/claude/x, ./wt/x, since 2026-11-25 08:00\n")[0])
-        self.assertIn("not absolute", self.problems("Status: active\nClaimed: agent/claude/x, ../wt/x, since 2026-11-25 08:00\n")[0])
-        self.assertIn("not a real date", self.problems("Status: active\nClaimed: agent/claude/x, /r/x, since 2026-13-01 08:00\n")[0])
-        self.assertIn("invalid branch", self.problems("Status: active\nClaimed: agent/../x, /r/x, since 2026-11-25 08:00\n")[0])
+        self.assertIn(
+            "not absolute",
+            self.problems("Status: active\nClaimed: agent/claude/x, ./wt/x, since 2026-11-25 08:00\n")[0],
+        )
+        self.assertIn(
+            "not absolute",
+            self.problems("Status: active\nClaimed: agent/claude/x, ../wt/x, since 2026-11-25 08:00\n")[0],
+        )
+        self.assertIn(
+            "not a real date",
+            self.problems("Status: active\nClaimed: agent/claude/x, /r/x, since 2026-13-01 08:00\n")[0],
+        )
+        self.assertIn(
+            "invalid branch", self.problems("Status: active\nClaimed: agent/../x, /r/x, since 2026-11-25 08:00\n")[0]
+        )
 
     def test_fences_and_comments_are_not_read(self):
-        got = OR.parse_page("p.md", page(f"""
+        got = OR.parse_page(
+            "p.md",
+            page(f"""
             ```
             Status: done
             {CLAIM}
@@ -130,19 +161,21 @@ class ParsePageTest(unittest.TestCase):
             ```
             still fenced: {CLAIM}
             ~~~~
-            """))
+            """),
+        )
         self.assertEqual((got.status, got.claims, got.problems), ("active", [], []))
 
     def test_a_comment_marker_in_inline_code_opens_no_comment(self):
-        got = OR.parse_page("p.md", "Wrap it in `<!--` and ``a ` <!-- b``; an open ` tick.\nStatus: active\n"
-                                    f"{CLAIM}\n")
+        got = OR.parse_page("p.md", f"Wrap it in `<!--` and ``a ` <!-- b``; an open ` tick.\nStatus: active\n{CLAIM}\n")
         self.assertEqual((got.status, len(got.claims), got.problems), ("active", 1, []))
         self.assertEqual(PAGES.comment_start("`x` <!-- y"), 4)
         self.assertEqual(PAGES.comment_start("` <!-- y"), 2)  # an unclosed backtick is literal
 
     def test_a_claim_on_a_page_that_is_not_active(self):
-        self.assertEqual(self.problems(f"Status: done (2026-11-24)\n{CLAIM}\n"),
-                         ["claimed, but the page's Status is done, not active"])
+        self.assertEqual(
+            self.problems(f"Status: done (2026-11-24)\n{CLAIM}\n"),
+            ["claimed, but the page's Status is done, not active"],
+        )
         self.assertEqual(self.problems(f"# T\n{CLAIM}\n"), ["Claimed line not directly under the Status line"])
 
     def test_bold_status_bullets_are_not_the_status_line(self):
@@ -167,18 +200,23 @@ class UnlistedDashboardTest(unittest.TestCase):
 
     def test_only_active_pages_and_their_own_line_are_read(self):
         known, new, old = (f"https://claude.ai/artifact/{x}" for x in ("Known1", "New2", "Old3"))
-        root = self.tree({
-            "a.md": f"# A\n\nStatus: active\nDashboard: {known} (run); {new} (fixes)\n\nDashboard: {old} in prose\n",
-            "b.md": f"# B\n\nStatus: done (2026-11-28)\nDashboard: {old}\n",
-            "c.md": "# C\n\nStatus: active\n",
-        }, [{"id": "k", "link": known}])
+        root = self.tree(
+            {
+                "a.md": f"# A\n\nStatus: active\nDashboard: {known} (run); {new} (fixes)\n\nDashboard: {old} in prose\n",
+                "b.md": f"# B\n\nStatus: done (2026-11-28)\nDashboard: {old}\n",
+                "c.md": "# C\n\nStatus: active\n",
+            },
+            [{"id": "k", "link": known}],
+        )
         got = OR.unlisted_dashboards(root)
         self.assertEqual(len(got), 1)
         self.assertIn(f"wiki/projects/a.md: dashboard {new} is not in docs/report-cards/scores.json", got[0])
 
     def test_either_link_form_names_the_same_dashboard(self):
-        root = self.tree({"a.md": "Status: active\nDashboard: https://claude.ai/code/artifact/Same1\n"},
-                         [{"id": "s", "link": "https://claude.ai/artifact/Same1"}])
+        root = self.tree(
+            {"a.md": "Status: active\nDashboard: https://claude.ai/code/artifact/Same1\n"},
+            [{"id": "s", "link": "https://claude.ai/artifact/Same1"}],
+        )
         self.assertEqual(OR.unlisted_dashboards(root), [])
 
     def test_an_unreadable_master_is_one_line(self):
@@ -192,19 +230,24 @@ class CoordinatorLineTest(unittest.TestCase):
     """The merge queue's holder: a Coordinator line in the run directly under an active Status line."""
 
     def test_a_coordinator_under_an_active_status_with_a_claim(self):
-        got = OR.parse_page("p.md", page(f"""
+        got = OR.parse_page(
+            "p.md",
+            page(f"""
             Status: active
             Coordinator: hart-4e, since 2026-11-27 22:20
             {CLAIM}
-            """))
+            """),
+        )
         self.assertEqual([PAGES.Coordinator("p.md", 2, "hart-4e", "2026-11-27 22:20")], got.coordinators)
         self.assertEqual(1, len(got.claims))
         self.assertEqual(([], []), (got.problems, got.queue_problems))
 
     def test_each_line_that_holds_no_queue_is_a_warning(self):
         for text, words in (
-            ("Status: done (2026-11-27)\nCoordinator: hart-6d, since 2026-11-27 18:13\n",
-             "Coordinator hart-6d on a page whose Status is done, not active"),
+            (
+                "Status: done (2026-11-27)\nCoordinator: hart-6d, since 2026-11-27 18:13\n",
+                "Coordinator hart-6d on a page whose Status is done, not active",
+            ),
             ("Status: active\nCoordinator: hart-4e\n", "malformed Coordinator line"),
             ("Status: active\n\nCoordinator: hart-4e, since 2026-11-27 22:20\n", "not directly under the Status"),
             ("Status: active\nCoordinator: hart-4e, since 2026-13-40 22:20\n", "not a real date and time"),
@@ -235,8 +278,11 @@ class Repo(unittest.TestCase):
         sh("git", "add", ".", cwd=self.main)
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)
         sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.main)
-        for patch in (mock.patch.object(OR, "ROOT", self.main), mock.patch.object(OR, "ROOT_MAIN", self.main),
-                      mock.patch.object(OR, "load_worktrees_module", return_value=WT)):
+        for patch in (
+            mock.patch.object(OR, "ROOT", self.main),
+            mock.patch.object(OR, "ROOT_MAIN", self.main),
+            mock.patch.object(OR, "load_worktrees_module", return_value=WT),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -281,11 +327,14 @@ class ClaimTest(Repo):
         gone = "Claimed: agent/claude/gone, /nowhere/gone, since 2026-11-24 10:00"
         self.assertIn(f"removed the stale claim line '{gone}' from {page_path}", lines)
         self.assertIn(f"action: remove the stale claim line '{gone}' from {main_page} and commit it", lines)
-        self.assertEqual([c.branch for c in OR.parse_page("work.md", page_path.read_text()).claims],
-                         ["agent/claude/live"])
+        self.assertEqual(
+            [c.branch for c in OR.parse_page("work.md", page_path.read_text()).claims], ["agent/claude/live"]
+        )
         self.assertEqual(main_page.read_text(), before_main)
-        self.assertEqual(OR.drop_stale(OR.read_trees(WT), WT), [lines[0]] if lines[0].startswith("action") else
-                         [x for x in lines if x.startswith("action")])
+        self.assertEqual(
+            OR.drop_stale(OR.read_trees(WT), WT),
+            [lines[0]] if lines[0].startswith("action") else [x for x in lines if x.startswith("action")],
+        )
 
     def test_claim_refuses_what_it_cannot_write(self):
         wt = self.worktree("t2")
@@ -309,8 +358,12 @@ class ClaimTest(Repo):
         self.assertEqual(OR.resolve_page("work.md", wt, "/"), folder / "work.md")
         self.assertEqual(OR.resolve_page("./projects/../projects/work.md", wt, str(wt / "wiki")), folder / "work.md")
         self.assertEqual(OR.resolve_page("wiki/projects/work.md", wt, str(wt)), folder / "work.md")
-        for bad, cwd in (("../work.md", folder), ("wiki/home.md", wt), (str(self.main / "wiki/projects/work.md"), wt),
-                         ("", wt)):
+        for bad, cwd in (
+            ("../work.md", folder),
+            ("wiki/home.md", wt),
+            (str(self.main / "wiki/projects/work.md"), wt),
+            ("", wt),
+        ):
             with self.subTest(bad=bad), self.assertRaises(OR.OrientError):
                 OR.resolve_page(bad, wt, str(cwd))
         with self.assertRaisesRegex(OR.OrientError, "does not exist"):
@@ -338,8 +391,10 @@ class ReportTest(Repo):
         self.assertNotIn("main checkout is", "\n".join(OR.report(short=True, here=str(self.main))))
         ahead = self.worktree("ahead", commits=2)
         sh("git", "update-ref", "refs/remotes/origin/main", sh("git", "rev-parse", "HEAD", cwd=ahead), cwd=self.main)
-        self.assertIn("main checkout is 2 behind origin/main; hooks run from it (make land and housekeeping "
-                      "fast-forward it)", OR.report(short=True, here=str(self.main)))
+        self.assertIn(
+            "main checkout is 2 behind origin/main; hooks run from it (make land and housekeeping fast-forward it)",
+            OR.report(short=True, here=str(self.main)),
+        )
         sh("git", "checkout", "-q", "-b", "side", cwd=self.main)
         out = OR.report(short=True, here=str(self.main))
         self.assertIn("main checkout: make land and housekeeping will not fast-forward it: on side, not main", out)
@@ -352,7 +407,8 @@ class ReportTest(Repo):
         OR.claim(page_path, "agent/claude/busy", busy, datetime(2026, 11, 25, 8, 0))
         (self.main / "wiki/projects/work.md").write_text(
             "Status: active\nClaimed: agent/claude/gone, /nowhere/gone, since 2026-11-24 10:00\n"
-            f"Claimed: agent/claude/wrong, {busy}, since 2026-11-24 11:00\n")
+            f"Claimed: agent/claude/wrong, {busy}, since 2026-11-24 11:00\n"
+        )
         out = "\n".join(OR.report(short=True, here=str(busy)))
         self.assertIn("Claims (3):", out)
         self.assertIn(f"work.md: agent/claude/busy, {busy}, since 2026-11-25 08:00 [worktree present]", out)
@@ -369,9 +425,11 @@ class ReportTest(Repo):
         out = OR.report(short=True, here=str(self.main))
         self.assertIn(OR.QUEUE_NOBODY, out)
         (self.main / "wiki/projects/work.md").write_text(
-            "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n")
+            "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n"
+        )
         (self.main / "wiki/projects/old.md").write_text(
-            "Status: done (2026-11-01)\nCoordinator: hart-6d, since 2026-11-27 18:13\n")
+            "Status: done (2026-11-01)\nCoordinator: hart-6d, since 2026-11-27 18:13\n"
+        )
         out = OR.report(short=True, here=str(self.main))
         self.assertIn("Queue: hart-4e, since 2026-11-27 22:20 (wiki/projects/work.md)", out)
         warning = [line for line in out if line.startswith("  warning: wiki/projects/old.md:2")]
@@ -395,12 +453,14 @@ class ReportTest(Repo):
 
         def warnings() -> list[str]:
             return [line for line in OR.report(short=True, here="/") if line.startswith("  warning:")]
+
         self.assertEqual(warnings(), [], "idle clean worktrees on origin/main's history, home or outside, are not read")
         (home / "old/wiki/projects/old.md").write_text(bad + "\n")
         self.assertEqual(len(warnings()), 1, "an uncommitted change under wiki/projects/ makes the copy live")
         (home / "old/wiki/projects/old.md").write_text(bad)
-        with mock.patch.object(OR, "lock_state", side_effect=lambda wt, t: "session running"
-                               if t.path == str(outside) else ""):
+        with mock.patch.object(
+            OR, "lock_state", side_effect=lambda wt, t: "session running" if t.path == str(outside) else ""
+        ):
             self.assertIn(f"in {outside}:", "\n".join(warnings()), "a running session's worktree counts wherever it is")
         (outside / "wiki/projects/old.md").write_text(bad + "\n")
         self.assertIn(f"in {outside}:", "\n".join(warnings()), "so does one outside with uncommitted changes")
@@ -420,8 +480,15 @@ class ReportTest(Repo):
 
     def test_a_live_lock_counts_as_in_progress(self):
         wt = self.worktree("locked")
-        sh("git", "worktree", "lock", "--reason", f"claude agent x (pid {os.getpid()} start Mon Jan  1 00:00:00 2001)",
-           str(wt), cwd=self.main)
+        sh(
+            "git",
+            "worktree",
+            "lock",
+            "--reason",
+            f"claude agent x (pid {os.getpid()} start Mon Jan  1 00:00:00 2001)",
+            str(wt),
+            cwd=self.main,
+        )
         with mock.patch.object(WT, "lock_session_gone", return_value=False):
             busy = OR.in_progress(OR.read_trees(WT))
         self.assertEqual([(t.branch, t.lock) for t in busy], [("agent/claude/locked", "session running")])
@@ -443,10 +510,17 @@ class ReportTest(Repo):
 
     def test_a_worktree_with_no_commit_yet_does_not_stop_orient(self):
         real = WT.worktrees
-        unborn = WT.Worktree(str(self.base / "orphan"), "0" * 40, "agent/claude/orphan", True,
-                             f"claude agent x (pid {os.getpid()} start x)")
-        with mock.patch.object(WT, "worktrees", side_effect=lambda cwd=None: real(cwd) + [unborn]), \
-                mock.patch.object(WT, "lock_session_gone", return_value=False):
+        unborn = WT.Worktree(
+            str(self.base / "orphan"),
+            "0" * 40,
+            "agent/claude/orphan",
+            True,
+            f"claude agent x (pid {os.getpid()} start x)",
+        )
+        with (
+            mock.patch.object(WT, "worktrees", side_effect=lambda cwd=None: real(cwd) + [unborn]),
+            mock.patch.object(WT, "lock_session_gone", return_value=False),
+        ):
             trees = OR.read_trees(WT)
             line = OR.tree_line(OR.in_progress(trees)[0], {}, "/")
         tree = trees[-1]
@@ -462,8 +536,10 @@ class ReportTest(Repo):
 
     def test_a_stale_claim_names_the_worktree_that_holds_it(self):
         wt = self.worktree("holder")
-        (wt / "wiki/projects/work.md").write_text("Status: active\nClaimed: agent/claude/gone, /nowhere, since 2026-11-24 10:00\n")
-        (claim, state), = OR.read_claims(OR.read_trees(WT), WT)[0]
+        (wt / "wiki/projects/work.md").write_text(
+            "Status: active\nClaimed: agent/claude/gone, /nowhere, since 2026-11-24 10:00\n"
+        )
+        ((claim, state),) = OR.read_claims(OR.read_trees(WT), WT)[0]
         self.assertEqual(state, f"STALE: no worktree at that path; remove the line in {wt}")
 
     def test_no_origin_main_is_a_stated_case(self):
@@ -485,8 +561,9 @@ class ReportTest(Repo):
             self.assertEqual(OR.main(["--short"]), 0)
 
     def test_a_broken_origin_main_lookup_is_an_error(self):
-        with mock.patch.object(OR.subprocess, "run",
-                               return_value=subprocess.CompletedProcess([], 128, "", "fatal: not a git repository")):
+        with mock.patch.object(
+            OR.subprocess, "run", return_value=subprocess.CompletedProcess([], 128, "", "fatal: not a git repository")
+        ):
             with self.assertRaisesRegex(OR.OrientError, "not a git repository"):
                 OR.base_exists()
 
@@ -497,8 +574,12 @@ class ReportTest(Repo):
             calls.append(cmd[0])
             return 1, "", "offline"
 
-        with mock.patch.object(OR, "run", side_effect=fake), mock.patch.object(WT, "worktrees", return_value=[]), \
-                mock.patch.object(OR, "ROOT", self.base), self.assertRaisesRegex(OR.OrientError, "worktree list"):
+        with (
+            mock.patch.object(OR, "run", side_effect=fake),
+            mock.patch.object(WT, "worktrees", return_value=[]),
+            mock.patch.object(OR, "ROOT", self.base),
+            self.assertRaisesRegex(OR.OrientError, "worktree list"),
+        ):
             OR.report(short=False, here="/")
         self.assertEqual(calls, ["git"])  # the fetch only; gh, the hosts and the flag were never asked
 
@@ -584,25 +665,32 @@ class NetworkPartsTest(unittest.TestCase):
             == win
               No deploy stamp (host unreachable, or no deploy since stamps began).
             """)
-        self.assertEqual(OR.summarize_deploy(out, 1, ""), [
-            "pi: 7b1d9479 at 2026-11-25T08:10:08-0500 (deploy)",
-            "  NOTE: shipped from a detached checkout.",
-            "  This checkout is 4 commit(s) ahead and 0 behind the deployed one.",
-            "  Of them, 2 touch live artifacts; a deploy would ship 2 paths (make deploy-status lists them)",
-            "  WARNING: the host has 1 live-touching commit(s) this checkout lacks; a deploy from here would roll back "
-            "1 path (make deploy-status lists them)",
-            "win:",
-            "  No deploy stamp (host unreachable, or no deploy since stamps began).",
-        ])
-        self.assertEqual(OR.summarize_deploy("", 2, "Unknown option: --x\n"),
-                         ["deploy status printed nothing (exit 2: Unknown option: --x)"])
-        self.assertEqual(OR.summarize_deploy("== pi\n  No deploy stamp.\n", 3, "boom\n")[-1],
-                         "deploy_status.sh exit 3: boom")
+        self.assertEqual(
+            OR.summarize_deploy(out, 1, ""),
+            [
+                "pi: 7b1d9479 at 2026-11-25T08:10:08-0500 (deploy)",
+                "  NOTE: shipped from a detached checkout.",
+                "  This checkout is 4 commit(s) ahead and 0 behind the deployed one.",
+                "  Of them, 2 touch live artifacts; a deploy would ship 2 paths (make deploy-status lists them)",
+                "  WARNING: the host has 1 live-touching commit(s) this checkout lacks; a deploy from here would roll back "
+                "1 path (make deploy-status lists them)",
+                "win:",
+                "  No deploy stamp (host unreachable, or no deploy since stamps began).",
+            ],
+        )
+        self.assertEqual(
+            OR.summarize_deploy("", 2, "Unknown option: --x\n"),
+            ["deploy status printed nothing (exit 2: Unknown option: --x)"],
+        )
+        self.assertEqual(
+            OR.summarize_deploy("== pi\n  No deploy stamp.\n", 3, "boom\n")[-1], "deploy_status.sh exit 3: boom"
+        )
 
 
 class IngestTest(unittest.TestCase):
     """make orient's "waiting to ingest" lines: each source's states (nothing waiting, waiting, the Pi unreachable,
     not checked), from stubbed checks; nothing here runs a check or reaches a host."""
+
     OK = (0, "", "")
     DOWN = (255, "", "ssh: connect to host pi.example.invalid port 22: Operation timed out\n")
 
@@ -616,19 +704,33 @@ class IngestTest(unittest.TestCase):
         self.assertEqual(got["JMRI tables, Mac"], "nothing waiting (make tables-pull)")
         self.assertEqual(got["Operations Pro, Pi"], "nothing waiting (make ops-pull)")
         self.assertEqual(got["DecoderPro roster, Pi"], "nothing waiting (make roster-pull)")
-        self.assertEqual(got["STS, Pi"], "not checked: the live database keeps no change marker, only a dump shows a "
-                                         "change; no dump pulled to this Mac yet (make sts-pull)")
-        self.assertEqual(self.lines(mac=(0, "absent\n", ""))["JMRI tables, Mac"],
-                         "nothing waiting (no ~/JMRI_UserFiles/tables.xml) (make tables-pull)")
+        self.assertEqual(
+            got["STS, Pi"],
+            "not checked: the live database keeps no change marker, only a dump shows a "
+            "change; no dump pulled to this Mac yet (make sts-pull)",
+        )
+        self.assertEqual(
+            self.lines(mac=(0, "absent\n", ""))["JMRI tables, Mac"],
+            "nothing waiting (no ~/JMRI_UserFiles/tables.xml) (make tables-pull)",
+        )
 
     def test_waiting(self):
         got = self.lines(pi=(0, "ops\ntables\nroster\n", ""), mac=(0, "waiting\n", ""))
-        self.assertEqual(got["JMRI tables, Pi"], "a PanelPro Store not yet split in (pulled or not) (make tables-pull-pi)")
-        self.assertEqual(got["JMRI tables, Mac"], "a PanelPro Store not yet split in (pulled or not) (make tables-pull)")
-        self.assertEqual(got["Operations Pro, Pi"], "the Pi's session changed the Operations files since the last "
-                                                    "deploy or pull (make ops-pull)")
-        self.assertEqual(got["DecoderPro roster, Pi"], "DecoderPro changed the roster since the last deploy (a "
-                                                       "programming session or a new loco) (make roster-pull)")
+        self.assertEqual(
+            got["JMRI tables, Pi"], "a PanelPro Store not yet split in (pulled or not) (make tables-pull-pi)"
+        )
+        self.assertEqual(
+            got["JMRI tables, Mac"], "a PanelPro Store not yet split in (pulled or not) (make tables-pull)"
+        )
+        self.assertEqual(
+            got["Operations Pro, Pi"],
+            "the Pi's session changed the Operations files since the last deploy or pull (make ops-pull)",
+        )
+        self.assertEqual(
+            got["DecoderPro roster, Pi"],
+            "DecoderPro changed the roster since the last deploy (a "
+            "programming session or a new loco) (make roster-pull)",
+        )
         self.assertEqual(self.lines(pi=(0, "ops\n", ""))["JMRI tables, Pi"], "nothing waiting (make tables-pull-pi)")
         self.assertEqual("nothing waiting (make roster-pull)", self.lines(pi=(0, "ops\n", ""))["DecoderPro roster, Pi"])
 
@@ -644,19 +746,26 @@ class IngestTest(unittest.TestCase):
         hung = (None, "", "timed out after 40 s")
         got = self.lines(pi=hung, mac=(1, "", "Could not check it; nothing pulled.\n"))
         self.assertEqual(got["JMRI tables, Pi"], "Pi check timed out after 40 s, not checked (make tables-pull-pi)")
-        self.assertEqual(got["JMRI tables, Mac"],
-                         "cannot check (exit 1: Could not check it; nothing pulled.) (make tables-pull)")
+        self.assertEqual(
+            got["JMRI tables, Mac"], "cannot check (exit 1: Could not check it; nothing pulled.) (make tables-pull)"
+        )
         self.assertEqual(got["DecoderPro roster, Pi"], "Pi check timed out after 40 s, not checked (make roster-pull)")
-        self.assertIn("cannot read the check's answer 'tables junk'",
-                      self.lines(pi=(0, "tables junk\n", ""))["Operations Pro, Pi"])
+        self.assertIn(
+            "cannot read the check's answer 'tables junk'",
+            self.lines(pi=(0, "tables junk\n", ""))["Operations Pro, Pi"],
+        )
         self.assertTrue(self.lines()["STS, Pi"].startswith("not checked: "))
 
     def test_the_last_sts_dump(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"STS_PI_COPY": tmp}):
             (Path(tmp) / "db").mkdir()
-            for name in ("sts_db3_20261124-210500.sql.gz", "sts_db3_20261125-102733.sql.gz", "other.sql.gz",
-                         "sts_db3_99999999-999999.sql.gz",
-                         "sts_db3_20261126-000000.sql.gz.part"):
+            for name in (
+                "sts_db3_20261124-210500.sql.gz",
+                "sts_db3_20261125-102733.sql.gz",
+                "other.sql.gz",
+                "sts_db3_99999999-999999.sql.gz",
+                "sts_db3_20261126-000000.sql.gz.part",
+            ):
                 (Path(tmp) / "db" / name).write_text("")
             self.assertEqual(OR.last_sts_pull(), "last dump 2026-11-25 10:27")
 
@@ -679,8 +788,10 @@ class IngestTest(unittest.TestCase):
         with mock.patch.object(OR, "run", side_effect=fake):
             OR.pi_unpulled(), OR.mac_tables()
         self.assertEqual([c[0][1:] for c in calls], [[], ["--status"]])
-        self.assertEqual([Path(c[0][0]).relative_to(OR.ROOT).as_posix() for c in calls],
-                         ["tools/hosts/deploy/pi_unpulled.sh", "tools/ops/pull_tables.sh"])
+        self.assertEqual(
+            [Path(c[0][0]).relative_to(OR.ROOT).as_posix() for c in calls],
+            ["tools/hosts/deploy/pi_unpulled.sh", "tools/ops/pull_tables.sh"],
+        )
         self.assertTrue(all(t == OR.NET_TIMEOUT for _, t in calls))
         self.assertTrue(all(os.access(c[0][0], os.X_OK) for c in calls), calls)  # run directly, so executable
 
@@ -701,25 +812,45 @@ class SiteDeployTest(unittest.TestCase):
         self.assertEqual(self.lines({"files": 3}), ["website: the last deploy kept counts only (before ADR-040)"])
 
     def test_record_on_main(self):
-        record = {"files": 3, "deploy": {"commit": "0123456789abcdef", "branch": "main", "dirty": False,
-                                         "worktree": "/elsewhere", "finished": "2026-11-25T21:40:00Z"}}
+        record = {
+            "files": 3,
+            "deploy": {
+                "commit": "0123456789abcdef",
+                "branch": "main",
+                "dirty": False,
+                "worktree": "/elsewhere",
+                "finished": "2026-11-25T21:40:00Z",
+            },
+        }
         self.assertEqual(self.lines(record), ["website: 01234567 at 2026-11-25T21:40:00Z (main, /elsewhere)"])
 
     def test_record_behind_and_off_main(self):
-        record = {"deploy": {"commit": "0123456789abcdef", "branch": "agent/x", "dirty": True,
-                             "worktree": "/w", "finished": "t"}}
-        self.assertEqual(self.lines(record, ((0, "2\n", ""), (1, "", ""))), [
-            "website: 01234567 at t (agent/x, /w, uncommitted changes)",
-            "  origin/main has 2 commit(s) under www/ that the site lacks",
-            "  NOTE: the deployed commit is not on origin/main",
-        ])
+        record = {
+            "deploy": {
+                "commit": "0123456789abcdef",
+                "branch": "agent/x",
+                "dirty": True,
+                "worktree": "/w",
+                "finished": "t",
+            }
+        }
+        self.assertEqual(
+            self.lines(record, ((0, "2\n", ""), (1, "", ""))),
+            [
+                "website: 01234567 at t (agent/x, /w, uncommitted changes)",
+                "  origin/main has 2 commit(s) under www/ that the site lacks",
+                "  NOTE: the deployed commit is not on origin/main",
+            ],
+        )
 
 
 class SiteDeployUnknownCommitTest(SiteDeployTest):
     def test_unknown_commit_is_named(self):
         record = {"deploy": {"commit": "0123456789abcdef", "branch": "main", "worktree": "/w", "finished": "t"}}
-        self.assertEqual(self.lines(record, ((128, "", "fatal: bad revision\n"),))[1:],
-                         ["  cannot compare the deployed commit with origin/main (fatal: bad revision)"])
+        self.assertEqual(
+            self.lines(record, ((128, "", "fatal: bad revision\n"),))[1:],
+            ["  cannot compare the deployed commit with origin/main (fatal: bad revision)"],
+        )
 
 
 class HookTest(unittest.TestCase):
@@ -728,18 +859,24 @@ class HookTest(unittest.TestCase):
 
     def test_lines_failure_and_timeout(self):
         import time
+
         got = HOOK.orient_lines(self.proc("print('Claims (0): none')"), time.monotonic())
         self.assertEqual(got[1:], ["Claims (0): none"])
-        got = HOOK.orient_lines(self.proc("import sys; print('orient: git broke', file=sys.stderr); sys.exit(2)"),
-                                time.monotonic())
+        got = HOOK.orient_lines(
+            self.proc("import sys; print('orient: git broke', file=sys.stderr); sys.exit(2)"), time.monotonic()
+        )
         self.assertEqual(got, ["Orient failed: orient: git broke; run make orient"])
         got = HOOK.orient_lines(self.proc("int('x')"), time.monotonic())
-        self.assertEqual(got, ["Orient failed: ValueError: invalid literal for int() with base 10: 'x'; run make orient"])
+        self.assertEqual(
+            got, ["Orient failed: ValueError: invalid literal for int() with base 10: 'x'; run make orient"]
+        )
         with mock.patch.object(HOOK, "ORIENT_TIMEOUT", 0.5):
             got = HOOK.orient_lines(self.proc("import time; time.sleep(30)"), time.monotonic())
         self.assertEqual(got, ["Orient took over 0.5 s and was stopped; run make orient"])
-        self.assertEqual(HOOK.orient_lines("Orient did not start (x); run make orient", 0.0),
-                         ["Orient did not start (x); run make orient"])
+        self.assertEqual(
+            HOOK.orient_lines("Orient did not start (x); run make orient", 0.0),
+            ["Orient did not start (x); run make orient"],
+        )
 
     def test_old_checkout_and_start_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -750,6 +887,7 @@ class HookTest(unittest.TestCase):
 
     def test_the_real_short_form_runs_fast_and_without_network(self):
         import time
+
         with mock.patch.object(OR.subprocess, "run", wraps=subprocess.run) as run:
             start = time.monotonic()
             lines = OR.report(short=True, here=str(ROOT))

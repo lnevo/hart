@@ -2,6 +2,7 @@
 
 Each test runs a small Python script in a scratch repo under the real hook, records a stamp from its trace and then
 changes the repo the way an edit would."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -17,8 +18,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit")
@@ -34,9 +36,12 @@ def run_traced(root: Path, code: str, log: Path, roots: int = 1, env_extra: dict
     script = root / "job.py"
     script.write_text(textwrap.dedent(code))
     env = {k: v for k, v in os.environ.items() if not k.startswith("HART_TRACE")}
-    env.update(HART_TRACE_LOG=str(log), HART_TRACE_ROOT=str(root),
-               PYTHONPATH=str(HOOK) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""),
-               **(env_extra or {}))
+    env.update(
+        HART_TRACE_LOG=str(log),
+        HART_TRACE_ROOT=str(root),
+        PYTHONPATH=str(HOOK) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""),
+        **(env_extra or {}),
+    )
     return subprocess.run([sys.executable, str(script)], cwd=root, env=env, capture_output=True).returncode
 
 
@@ -81,8 +86,10 @@ class ReadSetTest(unittest.TestCase):
         self.assertFalse(self.current(stamp))
 
     def test_a_missing_file_that_appears_misses(self) -> None:
-        for probe in ("from pathlib import Path\nPath('data/later.csv').exists()\n",
-                      "try:\n    open('data/later.csv')\nexcept FileNotFoundError:\n    pass\n"):
+        for probe in (
+            "from pathlib import Path\nPath('data/later.csv').exists()\n",
+            "try:\n    open('data/later.csv')\nexcept FileNotFoundError:\n    pass\n",
+        ):
             with self.subTest(probe=probe):
                 (self.root / "data/later.csv").unlink(missing_ok=True)
                 stamp = self.record(probe)
@@ -114,7 +121,7 @@ class ReadSetTest(unittest.TestCase):
         (self.root / "lib").mkdir()
         (self.root / "lib/mod.py").write_text("X = 1\n")
         code = "import sys\nsys.path.insert(0, 'lib')\nimport mod\n"
-        self.record(code)                      # writes the .pyc: the second run reads it instead of the source
+        self.record(code)  # writes the .pyc: the second run reads it instead of the source
         stamp = self.record(code)
         self.assertIn("lib/mod.py", stamp["state"]["files"])
 
@@ -122,28 +129,37 @@ class ReadSetTest(unittest.TestCase):
         """The "c" lines (ADR-037 stage 4c): the main script, an import (from its source and from its .pyc), runpy and
         a traceback's source are code; a .py read with open(), pkgutil.get_data and a file under tools/ are data.
         Every one of them is still a read, which the stamps hash."""
-        for rel, text in (("lib/mod.py", "X = 1\n"), ("lib/pkg/__init__.py", ""), ("lib/pkg/res.txt", "r\n"),
-                          ("lib/text.py", "Y = 2\n"), ("lib/run.py", "Z = 3\n"), ("lib/boom.py", "def f():\n  1/0\n"),
-                          ("tools/levels/main.svg", "<svg/>\n")):
+        for rel, text in (
+            ("lib/mod.py", "X = 1\n"),
+            ("lib/pkg/__init__.py", ""),
+            ("lib/pkg/res.txt", "r\n"),
+            ("lib/text.py", "Y = 2\n"),
+            ("lib/run.py", "Z = 3\n"),
+            ("lib/boom.py", "def f():\n  1/0\n"),
+            ("tools/levels/main.svg", "<svg/>\n"),
+        ):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.root / rel).write_text(text)
-        code = ("import sys, runpy, pkgutil, traceback\nsys.path.insert(0, 'lib')\nimport mod, pkg, boom\n"
-                "open('lib/text.py').read()\npkgutil.get_data('pkg', 'res.txt')\nrunpy.run_path('lib/run.py')\n"
-                "open('tools/levels/main.svg').read()\n"
-                "try:\n    boom.f()\nexcept ZeroDivisionError:\n    traceback.format_exc()\n")
-        for _ in range(2):                     # the second run imports mod and boom from their .pyc
+        code = (
+            "import sys, runpy, pkgutil, traceback\nsys.path.insert(0, 'lib')\nimport mod, pkg, boom\n"
+            "open('lib/text.py').read()\npkgutil.get_data('pkg', 'res.txt')\nrunpy.run_path('lib/run.py')\n"
+            "open('tools/levels/main.svg').read()\n"
+            "try:\n    boom.f()\nexcept ZeroDivisionError:\n    traceback.format_exc()\n"
+        )
+        for _ in range(2):  # the second run imports mod and boom from their .pyc
             self.record(code)
             t = traced.parse(self.log)
             reads = {r for r in (traced.keep(p, str(self.root), ()) for p in t.reads) if r and not os.path.isabs(r)}
             marked = {r for r in (traced.keep(p, str(self.root), ()) for p in t.code) if r and not os.path.isabs(r)}
             self.assertEqual(marked, {"job.py", "lib/mod.py", "lib/pkg/__init__.py", "lib/run.py", "lib/boom.py"})
             self.assertLessEqual(marked, reads)
-            self.assertNotIn(f"\tr\t{self.root}/job.py\n", self.log.read_text())    # a code open is no data read
+            self.assertNotIn(f"\tr\t{self.root}/job.py\n", self.log.read_text())  # a code open is no data read
             self.assertLessEqual({"lib/text.py", "lib/pkg/res.txt", "tools/levels/main.svg"}, reads - marked)
 
     def test_opened_as_code_reads_the_calling_frame(self) -> None:
         def frame(name: str, file: str, up=None):
             return unittest.mock.Mock(f_code=unittest.mock.Mock(co_name=name, co_filename=file), f_back=up)
+
         boot = "<frozen importlib._bootstrap_external>"
         self.assertTrue(traced._opened_as_code(frame("get_data", boot, frame("get_code", boot))))
         self.assertFalse(traced._opened_as_code(frame("get_data", boot, frame("get_data", "/py/pkgutil.py"))))
@@ -151,20 +167,25 @@ class ReadSetTest(unittest.TestCase):
         self.assertTrue(traced._opened_as_code(frame("_get_code_from_file", "/py/runpy.py")))
         self.assertTrue(traced._opened_as_code(frame("_get_code_from_file", "<frozen runpy>")))
         self.assertTrue(traced._opened_as_code(frame("_read_directory", "<frozen zipimport>")))
-        self.assertTrue(traced._opened_as_code(frame("open", "/py/tokenize.py", frame("updatecache", "/py/linecache.py"))))
+        self.assertTrue(
+            traced._opened_as_code(frame("open", "/py/tokenize.py", frame("updatecache", "/py/linecache.py")))
+        )
         self.assertFalse(traced._opened_as_code(frame("open", "/py/tokenize.py", frame("main", "/repo/job.py"))))
         self.assertFalse(traced._opened_as_code(frame("<module>", "/repo/job.py")))
 
     def test_a_python_child_is_traced(self) -> None:
-        stamp = self.record("import subprocess, sys\n"
-                            "subprocess.run([sys.executable, '-c', \"open('data/sub/c.csv').read()\"], check=True)\n")
+        stamp = self.record(
+            "import subprocess, sys\n"
+            "subprocess.run([sys.executable, '-c', \"open('data/sub/c.csv').read()\"], check=True)\n"
+        )
         self.assertIn("data/sub/c.csv", stamp["state"]["files"])
         self.assertEqual(traced.untraced(traced.parse(self.log), str(self.root))[0], [])
 
     def test_a_shell_or_a_python_child_without_the_hook_is_untraced(self) -> None:
-        for code, prog in (("import subprocess\nsubprocess.run(['sh', '-c', 'cat data/a.csv'])\n", "sh"),
-                           ("import subprocess, sys\nsubprocess.run([sys.executable, '-I', '-c', '1'])\n",
-                            Path(sys.executable).name)):
+        for code, prog in (
+            ("import subprocess\nsubprocess.run(['sh', '-c', 'cat data/a.csv'])\n", "sh"),
+            ("import subprocess, sys\nsubprocess.run([sys.executable, '-I', '-c', '1'])\n", Path(sys.executable).name),
+        ):
             with self.subTest(prog=prog):
                 self.assertEqual(run_traced(self.root, code, self.log), 0)
                 self.assertEqual(traced.untraced(traced.parse(self.log), str(self.root))[0], [prog])
@@ -222,21 +243,26 @@ class ReviewTest(ReadSetTest):
         return traced.changed_since(t, traced.read_set(t, str(self.root)), str(self.root))
 
     def test_a_folder_that_gains_a_file_mid_run_records_nothing(self) -> None:
-        late = self.late("import os\nos.listdir('data/sub')\n", lambda: (self.root / "data/sub/new.csv").write_text("x"))
+        late = self.late(
+            "import os\nos.listdir('data/sub')\n", lambda: (self.root / "data/sub/new.csv").write_text("x")
+        )
         self.assertIn("data/sub", late)
 
     def test_litter_or_a_missing_folder_mid_run_still_records(self) -> None:
         # a first run elsewhere makes __pycache__ in listed folders (the Windows box's fresh worktrees did)
-        late = self.late("import os\nos.listdir('data/sub')\ntry:\n    os.listdir('data/none')\nexcept OSError:\n    pass\n",
-                         lambda: (self.root / "data/sub/__pycache__").mkdir())
+        late = self.late(
+            "import os\nos.listdir('data/sub')\ntry:\n    os.listdir('data/none')\nexcept OSError:\n    pass\n",
+            lambda: (self.root / "data/sub/__pycache__").mkdir(),
+        )
         self.assertEqual(late, [])
 
     def test_a_read_file_deleted_mid_run_records_nothing(self) -> None:
         self.assertIn("data/a.csv", self.late("open('data/a.csv').read()\n", (self.root / "data/a.csv").unlink))
 
     def test_an_absent_file_that_appears_mid_run_records_nothing(self) -> None:
-        late = self.late("import os\nos.path.exists('data/soon.csv')\n",
-                         lambda: (self.root / "data/soon.csv").write_text("x"))
+        late = self.late(
+            "import os\nos.path.exists('data/soon.csv')\n", lambda: (self.root / "data/soon.csv").write_text("x")
+        )
         self.assertIn("data/soon.csv", late)
 
     def test_a_file_stated_for_its_size_misses_when_the_size_changes(self) -> None:
@@ -245,33 +271,39 @@ class ReviewTest(ReadSetTest):
         self.assertFalse(self.current(stamp))
 
     def test_a_python_started_by_a_shell_string_does_not_hide_the_shell(self) -> None:
-        code = ("import subprocess, sys\n"
-                "subprocess.run(f'cat data/a.csv >/dev/null; exec {sys.executable} -c 1', shell=True, check=True)\n")
+        code = (
+            "import subprocess, sys\n"
+            "subprocess.run(f'cat data/a.csv >/dev/null; exec {sys.executable} -c 1', shell=True, check=True)\n"
+        )
         self.assertEqual(self.untraced(code), ["sh"])
 
     def test_a_stale_token_in_the_environment_does_not_mark_a_spawn_traced(self) -> None:
         # the sh spawn leaves its token in os.environ; a multiprocessing worker (no Popen event) inherits it
-        code = ("import multiprocessing, subprocess\n"
-                "def work():\n    pass\n"
-                "if __name__ == '__main__':\n"
-                "    subprocess.run(['sh', '-c', 'cat data/a.csv >/dev/null'])\n"
-                "    p = multiprocessing.get_context('spawn').Process(target=work)\n"
-                "    p.start()\n    p.join()\n")
+        code = (
+            "import multiprocessing, subprocess\n"
+            "def work():\n    pass\n"
+            "if __name__ == '__main__':\n"
+            "    subprocess.run(['sh', '-c', 'cat data/a.csv >/dev/null'])\n"
+            "    p = multiprocessing.get_context('spawn').Process(target=work)\n"
+            "    p.start()\n    p.join()\n"
+        )
         self.assertEqual(self.untraced(code), ["sh"])
 
     def test_an_exec_keeps_the_tokens_apart(self) -> None:
-        code = ("import os, subprocess, sys\n"
-                "if len(sys.argv) == 1:\n"
-                "    subprocess.run(['sh', '-c', 'true'])\n"
-                "    os.execv(sys.executable, [sys.executable, sys.argv[0], 'again'])\n"
-                "subprocess.run([sys.executable, '-c', '1'], check=True)\n")
+        code = (
+            "import os, subprocess, sys\n"
+            "if len(sys.argv) == 1:\n"
+            "    subprocess.run(['sh', '-c', 'true'])\n"
+            "    os.execv(sys.executable, [sys.executable, sys.argv[0], 'again'])\n"
+            "subprocess.run([sys.executable, '-c', '1'], check=True)\n"
+        )
         self.assertEqual(self.untraced(code), ["sh"])
 
     def test_a_glob_with_a_root_dir_lists_that_folder(self) -> None:
         stamp = self.record("import glob\nglob.glob('*.csv', root_dir='data/sub')\n")
         self.assertIn("data/sub", stamp["state"]["dirs"])
-        self.assertIn("glob.glob/2", traced._EVENTS)        # the event that carries root_dir
-        self.assertNotIn("glob.glob", traced._EVENTS)       # the same call's plain event has none
+        self.assertIn("glob.glob/2", traced._EVENTS)  # the event that carries root_dir
+        self.assertNotIn("glob.glob", traced._EVENTS)  # the same call's plain event has none
 
 
 class ProblemTest(unittest.TestCase):
@@ -282,7 +314,7 @@ class ProblemTest(unittest.TestCase):
         self.root.mkdir()
 
     def test_no_trace_is_a_problem(self) -> None:
-        self.assertIsNotNone(traced.problem(traced.parse(self.log)))     # no file at all
+        self.assertIsNotNone(traced.problem(traced.parse(self.log)))  # no file at all
         self.log.write_text("0\tb\n")
         self.assertIn("did not load", traced.problem(traced.parse(self.log)))
 
@@ -293,10 +325,12 @@ class ProblemTest(unittest.TestCase):
         self.assertIsNone(traced.problem(t))
         self.assertEqual(t.started_ns, 1700000000000000000)
         self.assertEqual(traced.untraced(t, str(self.root)), (["bash"], []))
-        for text in (f"0\tt\t1\n0\tb\n0\tx\tcheck.sh-run\t{self.root}\tbash\tx.sh\n",   # Python expected
-                     f"0\tx\tcheck.sh-run\t{self.root}\tbash\tx.sh\n",              # no start time
-                     f"5\tx\ttok\t{self.root}\tbash\tx.sh\n",                    # a hooked process's spawn, no start
-                     ""):
+        for text in (
+            f"0\tt\t1\n0\tb\n0\tx\tcheck.sh-run\t{self.root}\tbash\tx.sh\n",  # Python expected
+            f"0\tx\tcheck.sh-run\t{self.root}\tbash\tx.sh\n",  # no start time
+            f"5\tx\ttok\t{self.root}\tbash\tx.sh\n",  # a hooked process's spawn, no start
+            "",
+        ):
             with self.subTest(text=text):
                 self.log.write_text(text)
                 self.assertIn("did not load", traced.problem(traced.parse(self.log)))
@@ -359,18 +393,22 @@ class WhichAndSkipTest(unittest.TestCase):
         self.assertIn("finds " + str(tool), traced.mismatch(stamp, "k", str(self.root)))
 
     def test_a_lookup_on_a_stub_path_or_another_path_is_no_input(self) -> None:
-        code = ("import os, shutil\nshutil.which('hart-no-such-tool', path='/nowhere')\n"
-                "os.environ['PATH'] = '/elsewhere'\nshutil.which('hart-no-such-tool')\n")
+        code = (
+            "import os, shutil\nshutil.which('hart-no-such-tool', path='/nowhere')\n"
+            "os.environ['PATH'] = '/elsewhere'\nshutil.which('hart-no-such-tool')\n"
+        )
         self.assertEqual(run_traced(self.root, code, self.log), 0)
         self.assertEqual(traced.parse(self.log).which, set())
 
     def test_a_child_started_on_a_stub_path_notes_nothing(self) -> None:
         """A test's Python child whose PATH puts a stub folder first finds the stub: no input of the job."""
         self.install_tool()
-        code = ("import os, subprocess, sys\n"
-                f"env = dict(os.environ, PATH={str(self.bin)!r} + os.pathsep + '/usr/bin')\n"
-                "subprocess.run([sys.executable, '-c', 'import shutil; shutil.which(\"hart-no-such-tool\")'], env=env,"
-                " check=True)\n")
+        code = (
+            "import os, subprocess, sys\n"
+            f"env = dict(os.environ, PATH={str(self.bin)!r} + os.pathsep + '/usr/bin')\n"
+            "subprocess.run([sys.executable, '-c', 'import shutil; shutil.which(\"hart-no-such-tool\")'], env=env,"
+            " check=True)\n"
+        )
         empty = self.root.parent / "empty-bin"
         empty.mkdir()
         stub_free = f"{empty}{os.pathsep}{os.environ['PATH'].split(os.pathsep, 1)[1]}"
@@ -379,7 +417,8 @@ class WhichAndSkipTest(unittest.TestCase):
         self.assertEqual(traced.parse(self.log).which, set())
 
     def write_tests(self) -> None:
-        (self.root / "test_s.py").write_text(textwrap.dedent("""\
+        (self.root / "test_s.py").write_text(
+            textwrap.dedent("""\
             import shutil, unittest
             TOOL = shutil.which("hart-no-such-tool")
 
@@ -390,7 +429,8 @@ class WhichAndSkipTest(unittest.TestCase):
 
                 def test_plain(self):
                     pass
-            """))
+            """)
+        )
 
     def run_unittest(self, *args: str) -> subprocess.CompletedProcess:
         self.log.write_text("0\tb\n")
@@ -424,15 +464,22 @@ class KeepTest(unittest.TestCase):
     def test_what_a_stamp_leaves_out(self) -> None:
         root, skip = "/r", traced._skip_prefixes("/r")
         self.assertEqual(traced.keep("/r/data/a.csv", root, skip), "data/a.csv")
-        for p in ("/r/.cache/x", "/home/u/hart/.cache/hart/schematic/x", "/r/tools/__pycache__/m.pyc",
-                  "/r/external/model-railroad-skills/a.py", "/r/.git/index", "/usr/lib/x.py", "/tmp/x"):
+        for p in (
+            "/r/.cache/x",
+            "/home/u/hart/.cache/hart/schematic/x",
+            "/r/tools/__pycache__/m.pyc",
+            "/r/external/model-railroad-skills/a.py",
+            "/r/.git/index",
+            "/usr/lib/x.py",
+            "/tmp/x",
+        ):
             with self.subTest(path=p):
                 self.assertIsNone(traced.keep(p, root, skip))
-        self.assertEqual(traced.keep("/r/.git", root, skip), ".git")          # a worktree's .git file
+        self.assertEqual(traced.keep("/r/.git", root, skip), ".git")  # a worktree's .git file
         with tempfile.TemporaryDirectory() as home:
             target = Path(home) / "cpython-3.13.7-platform"
             target.mkdir()
-            link = Path(home) / "cpython-3.13-platform"       # uv's link to the interpreter it installed
+            link = Path(home) / "cpython-3.13-platform"  # uv's link to the interpreter it installed
             link.symlink_to(target)
             only_interpreter = (os.path.realpath(target) + os.sep,)
             self.assertEqual(traced.keep(str(target / "x"), root, ()), str(target / "x"))
@@ -453,21 +500,24 @@ class KeepTest(unittest.TestCase):
 
 
 class LoadTest(unittest.TestCase):
-    PROBE = ("import importlib.util, json, sys\n"
-             "before = list(sys.path)\n"
-             "spec = importlib.util.spec_from_file_location('_hart_traced', sys.argv[1])\n"
-             "t = importlib.util.module_from_spec(spec)\n"
-             "spec.loader.exec_module(t)\n"
-             "print(json.dumps([t.HOOK_FILES, callable(t.parse), callable(t.listing), t.VERSION,\n"
-             "                  t.Trace.__name__, sorted(k for k in sys.modules if 'traced' in k),\n"
-             "                  sys.path == before, t.parse is sys.modules['traced_read'].parse]))\n")
+    PROBE = (
+        "import importlib.util, json, sys\n"
+        "before = list(sys.path)\n"
+        "spec = importlib.util.spec_from_file_location('_hart_traced', sys.argv[1])\n"
+        "t = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(t)\n"
+        "print(json.dumps([t.HOOK_FILES, callable(t.parse), callable(t.listing), t.VERSION,\n"
+        "                  t.Trace.__name__, sorted(k for k in sys.modules if 'traced' in k),\n"
+        "                  sys.path == before, t.parse is sys.modules['traced_read'].parse]))\n"
+    )
 
     def probe(self, path: Path) -> subprocess.CompletedProcess:
         """Load `path` as the hook and panel_stamps do: by path, isolated (-I: nothing of the repo on sys.path),
         from another folder."""
         with tempfile.TemporaryDirectory() as cwd:
-            return subprocess.run([sys.executable, "-I", "-c", self.PROBE, str(path)], cwd=cwd,
-                                  capture_output=True, text=True, timeout=60)
+            return subprocess.run(
+                [sys.executable, "-I", "-c", self.PROBE, str(path)], cwd=cwd, capture_output=True, text=True, timeout=60
+            )
 
     def test_traced_and_its_parts_load_by_path_from_any_cwd(self) -> None:
         """The part is imported as a module of its own, its names are traced's, sys.path is left as it was, and
@@ -477,15 +527,20 @@ class LoadTest(unittest.TestCase):
         files, parse, listing, version, trace, registered, path_kept, same = json.loads(done.stdout)
         self.assertEqual(files, list(traced.HOOK_FILES))
         self.assertIn("tools/audit/traced_read.py", files)
-        self.assertEqual((parse, listing, version, trace, registered), (True, True, traced.VERSION, "Trace",
-                                                                        ["traced_read"]))
+        self.assertEqual(
+            (parse, listing, version, trace, registered), (True, True, traced.VERSION, "Trace", ["traced_read"])
+        )
         self.assertTrue(path_kept)
         self.assertTrue(same)
 
     def test_every_name_of_the_part_is_traceds(self) -> None:
         import traced_read
-        names = {k for k, v in vars(traced_read).items()
-                 if not k.startswith("__") and k != "annotations" and not isinstance(v, types.ModuleType)}
+
+        names = {
+            k
+            for k, v in vars(traced_read).items()
+            if not k.startswith("__") and k != "annotations" and not isinstance(v, types.ModuleType)
+        }
         self.assertEqual(sorted(k for k in names if getattr(traced, k, None) is not getattr(traced_read, k)), [])
 
     def test_a_missing_part_is_named(self) -> None:

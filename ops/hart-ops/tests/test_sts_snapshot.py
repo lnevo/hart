@@ -12,8 +12,9 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/sts")
@@ -43,9 +44,11 @@ class FakeApi:
         if path == "/health":
             return {"stack": self.stack}
         if path == "/settings":
-            return [{"name": "session_nbr", "description": "Session Number", "value": "5"},
-                    {"name": "api_token", "description": "x", "value": "abc"},
-                    {"name": "smtp_password", "description": "x", "value": "abc"}]
+            return [
+                {"name": "session_nbr", "description": "Session Number", "value": "5"},
+                {"name": "api_token", "description": "x", "value": "abc"},
+                {"name": "smtp_password", "description": "x", "value": "abc"},
+            ]
         if path.startswith("/stations/"):
             sid = int(path.rsplit("/", 1)[1])
             return {"id": sid, "name": "x", "instructions": f"detail {sid}"}
@@ -77,8 +80,17 @@ class FakeSync:
         return {1: "COAL"}, {1: "HT"}, {7: "SCULLY-1"}
 
     def fetch_shipments(self, commodities, car_codes, locations):
-        return [{"id": 4, "code": "IX-1", "commodity": commodities[1], "car_code": car_codes[1],
-                 "loading_location": locations[7], "min_interval": 1.0, "max_amount": 2}]
+        return [
+            {
+                "id": 4,
+                "code": "IX-1",
+                "commodity": commodities[1],
+                "car_code": car_codes[1],
+                "loading_location": locations[7],
+                "min_interval": 1.0,
+                "max_amount": 2,
+            }
+        ]
 
 
 def write_csv(path, header, rows):
@@ -96,7 +108,9 @@ class PullTests(unittest.TestCase):
         self.now = lambda: datetime(2026, 11, 29, 3, 0, tzinfo=timezone.utc)
 
     def pull(self, operating=lambda: None, out=None):
-        return sts_snapshot.pull(out or self.out, helpers=lambda: (self.api, FakeSync()), operating=operating, now=self.now)
+        return sts_snapshot.pull(
+            out or self.out, helpers=lambda: (self.api, FakeSync()), operating=operating, now=self.now
+        )
 
     def load(self, name):
         return json.loads((self.out / f"{name}.json").read_text(encoding="utf-8"))
@@ -195,13 +209,21 @@ class CompareTests(unittest.TestCase):
         self.snap = self.tmp / "snap"
         self.snap.mkdir()
         (self.snap / "meta.json").write_text(json.dumps({"source": "pi", "stack": "live", "taken_at": "t"}))
-        (self.snap / "locations.json").write_text(json.dumps([
-            {"code": "A", "track": "1", "color": "orange", "station_name": "Scully Yard"},
-            {"code": "B", "track": "2", "color": None},
-        ]))
-        (self.snap / "shipments.json").write_text(json.dumps([
-            {"code": "S1", "min_interval": 1.0, "max_amount": 2, "commodity": "COAL"},
-        ]))
+        (self.snap / "locations.json").write_text(
+            json.dumps(
+                [
+                    {"code": "A", "track": "1", "color": "orange", "station_name": "Scully Yard"},
+                    {"code": "B", "track": "2", "color": None},
+                ]
+            )
+        )
+        (self.snap / "shipments.json").write_text(
+            json.dumps(
+                [
+                    {"code": "S1", "min_interval": 1.0, "max_amount": 2, "commodity": "COAL"},
+                ]
+            )
+        )
         self.loc = self.tmp / "sts_locations.csv"
         self.ship = self.tmp / "sts_shipments.csv"
 
@@ -226,8 +248,9 @@ class CompareTests(unittest.TestCase):
         self.assertIn("agrees with the snapshot", text)
 
     def test_differences_listed(self):
-        write_csv(self.loc, ["code", "track", "color", "printed_name"],
-                  [["A", "1", "blue", "Scully"], ["C", "3", "", ""]])
+        write_csv(
+            self.loc, ["code", "track", "color", "printed_name"], [["A", "1", "blue", "Scully"], ["C", "3", "", ""]]
+        )
         code, text = self.run_compare()
         self.assertEqual(code, 1)
         self.assertIn("only in the master: C", text)
@@ -250,8 +273,17 @@ class CompareTests(unittest.TestCase):
     def test_missing_snapshot_exits_2(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            code = sts_snapshot.main(["compare", "--snapshot", str(self.tmp / "none"),
-                                      "--locations", str(self.loc), "--shipments", str(self.ship)])
+            code = sts_snapshot.main(
+                [
+                    "compare",
+                    "--snapshot",
+                    str(self.tmp / "none"),
+                    "--locations",
+                    str(self.loc),
+                    "--shipments",
+                    str(self.ship),
+                ]
+            )
         self.assertEqual(code, 2)
         self.assertIn("make sts-snapshot", err.getvalue())
 

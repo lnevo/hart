@@ -17,6 +17,7 @@ pages and the data that feeds them are never from two commits; cron's main check
 
 Usage: python3 tools/status/build.py OUT [--from-checkout] [--no-sample]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -51,8 +52,9 @@ CODE_KEPT = 3
 
 
 def git(*args: str, binary: bool = False) -> Any:
-    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, check=True, timeout=60,
-                          text=not binary).stdout
+    return subprocess.run(
+        ["git", "-C", str(REPO), *args], capture_output=True, check=True, timeout=60, text=not binary
+    ).stdout
 
 
 def fetch_if_due() -> None:
@@ -82,7 +84,10 @@ def read(path: str, from_checkout: bool) -> str:
 def cards(scores_text: str, built: str) -> dict[str, Any]:
     """scores.json as is, with `grades` (one copy of the cutoffs, report_cards_page.py's) and the build time."""
     data = json.loads(scores_text)
-    data["grades"] = {"letters": list(report_cards_page.LETTERS), "cutoffs": {str(k): v for k, v in report_cards_page.CUTOFFS.items()}}
+    data["grades"] = {
+        "letters": list(report_cards_page.LETTERS),
+        "cutoffs": {str(k): v for k, v in report_cards_page.CUTOFFS.items()},
+    }
     data["built"] = built
     return data
 
@@ -120,7 +125,11 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     except OSError as e:
         warnings.append(f"netdata.json not copied from {src}: {e}")
     try:
-        net = json.loads((data / "netdata.json").read_text(encoding="utf-8")) if (data / "netdata.json").exists() else None
+        net = (
+            json.loads((data / "netdata.json").read_text(encoding="utf-8"))
+            if (data / "netdata.json").exists()
+            else None
+        )
         write(data / "layout.json", layout.build(net, built))
     except (OSError, ValueError) as e:
         warnings.append(f"layout.json not built: {e}")
@@ -139,9 +148,12 @@ def main_code() -> Optional[Path]:
                 t.extractall(tmp, filter="data")
             try:
                 os.rename(tmp, dest)
-            except OSError:                 # another build got there first
+            except OSError:  # another build got there first
                 shutil.rmtree(tmp, ignore_errors=True)
-            old = sorted((p for p in CODE_CACHE.iterdir() if p.is_dir() and not p.name.startswith(".")), key=lambda p: p.stat().st_mtime)
+            old = sorted(
+                (p for p in CODE_CACHE.iterdir() if p.is_dir() and not p.name.startswith(".")),
+                key=lambda p: p.stat().st_mtime,
+            )
             for p in old[:-CODE_KEPT]:
                 shutil.rmtree(p, ignore_errors=True)
         return dest / "tools" / "status" / "build.py"
@@ -155,19 +167,27 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("out", type=Path)
     ap.add_argument("--from-checkout", action="store_true", help="pages and shelf from this checkout, not origin/main")
     ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
-    ap.add_argument("--this-code", action="store_true", help="run this copy's code, not origin/main's (set by the re-run)")
+    ap.add_argument(
+        "--this-code", action="store_true", help="run this copy's code, not origin/main's (set by the re-run)"
+    )
     args = ap.parse_args(argv)
     if not (args.from_checkout or args.this_code):
         fetch_if_due()
         code = main_code()
         if code and code.resolve() != Path(__file__).resolve():
             env = {**os.environ, "HART_REPO": str(REPO)}
-            rc = subprocess.run([sys.executable, str(code), str(args.out.resolve()), "--this-code"] +
-                                (["--no-sample"] if args.no_sample else []), env=env).returncode
+            rc = subprocess.run(
+                [sys.executable, str(code), str(args.out.resolve()), "--this-code"]
+                + (["--no-sample"] if args.no_sample else []),
+                env=env,
+            ).returncode
             if rc == 0:
                 return 0
-            print(f"status build: origin/main's code exited {rc}; building with this checkout's, without a sample", file=sys.stderr)
-            args.no_sample = True           # the failed run may have logged this minute's sample already
+            print(
+                f"status build: origin/main's code exited {rc}; building with this checkout's, without a sample",
+                file=sys.stderr,
+            )
+            args.no_sample = True  # the failed run may have logged this minute's sample already
     for w in build(args.out, args.from_checkout, not args.no_sample):
         print(f"status build: {w}", file=sys.stderr)
     return 0

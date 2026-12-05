@@ -1,4 +1,5 @@
 """The Pi keeps one tables.xml, in JMRI_UserFiles, and its profile's saved panel windows take that file's sizes."""
+
 from __future__ import annotations
 
 import sys
@@ -6,8 +7,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
@@ -16,6 +18,7 @@ with unittest.mock.patch.object(sys, "path", list(sys.path)):
 
 SCRIPT = root.REPO_ROOT / "tools/hosts/pi/apply_hart_package_local.sh"
 WIN_SRC = root.REPO_ROOT / "tools/hosts/windows"
+
 
 class PiTablesTest(unittest.TestCase):
     def test_deploy_moves_tables_out_of_hart(self) -> None:
@@ -45,9 +48,12 @@ class PiTablesTest(unittest.TestCase):
         self.assertLess(path_merge, find, "user PATH must be loaded before Python is looked up")
         self.assertLess(find, call)
         self.assertIn("$env:Path = (@($first) + @($rest)) -join ';'", source, "user PATH goes first")
-        after = source[call:call + 300]
-        self.assertLess(after.index("$LASTEXITCODE"), after.index("Start Up retargeted"),
-                        "a failed retarget must not report success")
+        after = source[call : call + 300]
+        self.assertLess(
+            after.index("$LASTEXITCODE"),
+            after.index("Start Up retargeted"),
+            "a failed retarget must not report success",
+        )
 
     def test_windows_scripts_find_jmri_by_command_line_from_one_shared_file(self) -> None:
         """No PowerShell on the Mac: the scripts are read as text. A bare java process (the STS or another tool) must
@@ -57,13 +63,13 @@ class PiTablesTest(unittest.TestCase):
         kill = (win / "kill_cats.ps1").read_text(encoding="utf-8")
         shared = (win / "jmri_processes.ps1").read_text(encoding="utf-8")
         self.assertNotIn("Get-Process java", apply)
-        self.assertEqual(apply.count("Get-JmriProcesses"), 4)    # the Operations step and the window-size step
+        self.assertEqual(apply.count("Get-JmriProcesses"), 4)  # the Operations step and the window-size step
         self.assertIn(". (Join-Path $hart 'cats\\scripts\\windows\\jmri_processes.ps1')", apply)
         self.assertIn(". (Join-Path $PSScriptRoot 'jmri_processes.ps1')", kill)
         self.assertNotIn("$rx", kill)
         self.assertIn("Get-CimInstance Win32_Process", shared)
         self.assertIn("cats\\.apps\\.Crandic", shared)
-        self.assertIn("Format-JmriProcesses", apply)    # the skip messages name what was found
+        self.assertIn("Format-JmriProcesses", apply)  # the skip messages name what was found
         self.assertIn("'jmri_processes.ps1'", (win / "create_cats_desktop.ps1").read_text(encoding="utf-8"))
 
     def test_windows_window_size_step_takes_an_empty_result_as_an_empty_array(self) -> None:
@@ -77,10 +83,10 @@ class PiTablesTest(unittest.TestCase):
         self.assertIn("foreach ($c in @(@('py', '-3'), @('python'), @('python3')))", source)
         self.assertIn("-notmatch '\\\\WindowsApps\\\\'", source)
         self.assertNotIn("& python @pyArgs", source)
-        finder = source[source.index("function Find-Python"):source.index("$python = Find-Python")]
+        finder = source[source.index("function Find-Python") : source.index("$python = Find-Python")]
         self.assertIn("sys.version_info[0] == 3", finder, "each candidate must start a Python 3")
         self.assertLess(finder.index("$LASTEXITCODE -eq 0"), finder.index("return [pscustomobject]"))
-        block = source[source.index("if (Test-Path $patchPy)"):source.index("& $python.Exe @pyArgs")]
+        block = source[source.index("if (Test-Path $patchPy)") : source.index("& $python.Exe @pyArgs")]
         self.assertIn("if (-not $python)", block)
         self.assertIn("Write-Warning", block)
         self.assertNotIn("throw", block, "a missing Python warns instead of failing the deploy")
@@ -108,7 +114,7 @@ UI = ".jmri/TCS_MQTT.jmri/profile/0badf00d/user-interface.xml"
 # A PanelPro JVM as ps shows it on the Pi (PanelPro -p <profile>).
 JAVA = "java -Djava.awt.headless=false -Dorg.jmri.profile={profile} -cp .:jmri.jar apps.PanelPro.PanelPro"
 CTC = "/home/pi/JMRI_UserFiles/cats/panels/HART_CTC.xml"
-PROFILE = start_up("preference:jython/jmri_cmd_watcher.py")     # the Start Up list the apply step edits first
+PROFILE = start_up("preference:jython/jmri_cmd_watcher.py")  # the Start Up list the apply step edits first
 
 
 class PiPanelWindowSizes(unittest.TestCase):
@@ -117,7 +123,7 @@ class PiPanelWindowSizes(unittest.TestCase):
 
     def apply(self, saved: str = "1018.0", ui: str = UI, **kw):
         package = {**profile_scripts(), "tables.xml": TABLES.format(main="1032"), "cats/deploy_stamp.txt": "x\n"}
-        installed = {"JMRI_UserFiles/tables.xml": TABLES.format(main="900")}     # the last deploy's tables
+        installed = {"JMRI_UserFiles/tables.xml": TABLES.format(main="900")}  # the last deploy's tables
         if ui:
             installed[ui] = WINDOWS.format(saved=saved)
         return applied(package, installed=installed, profile=PROFILE, **kw)
@@ -150,8 +156,11 @@ class PiPanelWindowSizes(unittest.TestCase):
                 self.assertIn("Panel window sizes NOT set: JMRI runs on the profile TCS_MQTT", pi.out)
 
     def test_jmri_on_a_profile_that_only_starts_the_same_is_not_this_profile(self) -> None:
-        others = [JAVA.format(profile="TCS_MQTT_test"), JAVA.format(profile="TCS_MQTT_test.0badf00d"),
-                  JAVA.format(profile="TCS_MQTTX")]
+        others = [
+            JAVA.format(profile="TCS_MQTT_test"),
+            JAVA.format(profile="TCS_MQTT_test.0badf00d"),
+            JAVA.format(profile="TCS_MQTTX"),
+        ]
         with self.apply(processes=others) as pi:
             self.assertEqual(pi.code, 0, pi.out)
             self.assertNotIn("NOT set", pi.out)
@@ -205,8 +214,11 @@ class PiPanelWindowSizes(unittest.TestCase):
         with self.apply(ui=other, env={"HART_PI_PROFILE": "Rehearsal.0badf00d"}) as pi:
             self.assertEqual(pi.code, 0, pi.out)
             self.assertIn('height="1032.0"', (pi.home / other).read_text(encoding="utf-8"))
-        with self.apply(ui=other, env={"HART_PI_PROFILE": "Rehearsal.0badf00d"},
-                        processes=[JAVA.format(profile="Rehearsal.0badf00d")]) as pi:
+        with self.apply(
+            ui=other,
+            env={"HART_PI_PROFILE": "Rehearsal.0badf00d"},
+            processes=[JAVA.format(profile="Rehearsal.0badf00d")],
+        ) as pi:
             self.assertIn("JMRI runs on the profile Rehearsal.0badf00d", pi.out)
 
     def test_a_file_it_cannot_read_warns_and_the_deploy_goes_on(self) -> None:

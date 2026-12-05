@@ -38,6 +38,7 @@ plugin draws the cached page again with them). build_layout_le.py also keeps its
 grids there (cache_on). SCHEMATIC_CACHE= (empty) turns it off, as must any test that patches plugin code. tools/check.sh sets it
 to the same folder for every job, the unit tests included.
 """
+
 import contextlib
 import datetime
 import functools
@@ -51,20 +52,22 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import devices, layer_files, map_revision, paths  # noqa: E402
 
 REPO = paths.REPO_ROOT
-CACHE = paths.cache_dir("schematic")      # <main checkout>/.cache/hart/schematic, shared by every worktree
+CACHE = paths.cache_dir("schematic")  # <main checkout>/.cache/hart/schematic, shared by every worktree
 DATA = REPO / "jmri/layouts/hart/data/schematic"
 GRAPHS = DATA / "inputs"
 OUT = REPO / "docs/ops"
-STATIONS = OUT / "stations"                                              # one SVG per station detail sheet
-INPUTS = [("staging.json", "staging"), ("main.json", "main_upper")]     # graph, layer file stem; the last sets the page
+STATIONS = OUT / "stations"  # one SVG per station detail sheet
+INPUTS = [("staging.json", "staging"), ("main.json", "main_upper")]  # graph, layer file stem; the last sets the page
 hartlib.root.use("tools/ops")  # screenshot.py is a script, not a package: import it by folder
 from screenshot import ChromeMissing, find_chrome  # noqa: E402
+
 hartlib.root.use("tools/schematic")
 import host_screen  # noqa: E402
 
@@ -116,10 +119,14 @@ def main_base() -> str:
         elif _git("rev-parse", "--is-shallow-repository").stdout.strip() == "true":
             fix = "This clone is shallow, so the shared commit is not in it: run `git fetch --unshallow origin`"
         else:
-            fix = ("HEAD and origin/main share no commit: check out a branch made from main "
-                   "(`make wt TOPIC=<topic>`) and bring the drawing change there")
-        raise PublishError(f"`git merge-base HEAD origin/main` failed ({why}), so the revision cannot be counted from "
-                           f"main; nothing written. {fix}, then run `python3 tools/schematic/publish_draft.py` again")
+            fix = (
+                "HEAD and origin/main share no commit: check out a branch made from main "
+                "(`make wt TOPIC=<topic>`) and bring the drawing change there"
+            )
+        raise PublishError(
+            f"`git merge-base HEAD origin/main` failed ({why}), so the revision cannot be counted from "
+            f"main; nothing written. {fix}, then run `python3 tools/schematic/publish_draft.py` again"
+        )
     return base
 
 
@@ -129,14 +136,16 @@ def on_main(path: Path) -> str | None:
     base, rel = main_base(), path.relative_to(REPO).as_posix()
     r = _git("ls-tree", "--name-only", base, "--", rel)
     if r.returncode == 0 and not r.stdout.strip():
-        return None                                            # git read the commit; the path is not in it
+        return None  # git read the commit; the path is not in it
     if r.returncode == 0:
         r = _git("show", f"{base}:{rel}")
     if r.returncode != 0:
-        raise PublishError(f"git could not read {rel} at {base} ({r.stderr.strip() or f'exit {r.returncode}'}), so "
-                           "the drawing cannot be compared with main; the files this run changed are put back. Run "
-                           "`git fsck` if git names a missing or corrupt object, then "
-                           "`python3 tools/schematic/publish_draft.py` again")
+        raise PublishError(
+            f"git could not read {rel} at {base} ({r.stderr.strip() or f'exit {r.returncode}'}), so "
+            "the drawing cannot be compared with main; the files this run changed are put back. Run "
+            "`git fsck` if git names a missing or corrupt object, then "
+            "`python3 tools/schematic/publish_draft.py` again"
+        )
     return r.stdout
 
 
@@ -150,14 +159,17 @@ def plugin() -> Path:
     sub = REPO / "external/model-railroad-skills"
     p = sub / "plugins/schematic-maps"
     if not (p / "bin/schematic").exists():
-        raise PluginMissing("schematic-maps plugin not found: run git submodule update --init "
-                            "external/model-railroad-skills")
+        raise PluginMissing(
+            "schematic-maps plugin not found: run git submodule update --init external/model-railroad-skills"
+        )
     git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True).stdout.strip()
     have = git("-C", str(sub), "rev-parse", "HEAD")
     pinned = git("-C", str(REPO), "ls-files", "-s", "external/model-railroad-skills").split()[1]
     if have != pinned:
-        raise PluginMissing(f"submodule is at {have[:8]}, pinned {pinned[:8]}: run git submodule update, "
-                            "or set SCHEMATIC_PLUGIN to draw with other plugin code on purpose")
+        raise PluginMissing(
+            f"submodule is at {have[:8]}, pinned {pinned[:8]}: run git submodule update, "
+            "or set SCHEMATIC_PLUGIN to draw with other plugin code on purpose"
+        )
     print(f"plugin: submodule at {have[:8]}")
     return p
 
@@ -168,7 +180,7 @@ def cache_env():
     env = dict(os.environ)
     if "SCHEMATIC_CACHE" not in env:
         CACHE.mkdir(parents=True, exist_ok=True)
-        CACHE.chmod(0o700)                       # the plugin unpickles what is in it: nobody else may write there
+        CACHE.chmod(0o700)  # the plugin unpickles what is in it: nobody else may write there
         env["SCHEMATIC_CACHE"] = str(CACHE)
     return env
 
@@ -204,16 +216,16 @@ def apply_host_screen(opts, data=DATA):
     (host_screen.apply, over every section of the file in `data`). Every stop is a host_screen.HostScreenError,
     a preferences file that cannot be read included."""
     try:
-        map_revision.page_prefs(data)                   # stops on a sheet.preferences.json beside it
+        map_revision.page_prefs(data)  # stops on a sheet.preferences.json beside it
         sections = layer_files.read_file("preferences", data)
-    except ValueError as exc:                           # LayerFileError is one
+    except ValueError as exc:  # LayerFileError is one
         raise host_screen.HostScreenError(f"the page's preferences: {exc}") from exc
     return host_screen.apply(opts, sections, map_revision.PAGE_SHEET)
 
 
 STAMP_VERSION = b"publish_draft check 4"
-HARTLIB = Path(devices.__file__).resolve().parents[1]   # the hartlib source tree this run imports (tools/hartlib/src)
-STAMP_KEEP = 8                 # digests kept, newest first: one per worktree that runs --check in turn
+HARTLIB = Path(devices.__file__).resolve().parents[1]  # the hartlib source tree this run imports (tools/hartlib/src)
+STAMP_KEEP = 8  # digests kept, newest first: one per worktree that runs --check in turn
 
 
 def stamp_file():
@@ -248,13 +260,13 @@ def check_digest(plugin_dir):
     _tree(h, Path(plugin_dir), "plugin")
     _tree(h, DATA, "data")
     _tree(h, HARTLIB, "hartlib")
-    field = devices.field_path(DATA.parent)       # the owner's track names the view draws (hartlib.track_names)
+    field = devices.field_path(DATA.parent)  # the owner's track names the view draws (hartlib.track_names)
     h.update(b"field\0" + (field.read_bytes() if field.exists() else b"-") + b"\0")
-    for kind in ("plan_overrides", "preferences"):      # what the plugin's view holds, its track names resolved
+    for kind in ("plan_overrides", "preferences"):  # what the plugin's view holds, its track names resolved
         try:
             merged = layer_files.dumps(layer_files.merged(DATA, kind)).encode()
         except layer_files.LayerFileError:
-            merged = b"-"           # the drawing stops on it; the hand files above are hashed whole
+            merged = b"-"  # the drawing stops on it; the hand files above are hashed whole
         h.update(kind.encode() + b"\0" + merged + b"\0")
     target = OUT / "schematic-system-draft.svg"
     h.update(b"target\0" + (b"+" + target.read_bytes() if target.exists() else b"-") + b"\0")
@@ -283,7 +295,7 @@ def write_stamp(stamp, digest):
     fails is said on stderr: the stamp only saves time."""
     if stamp is None:
         return
-    kept = [digest] + [d for d in read_stamp(stamp) if d != digest][:STAMP_KEEP - 1]
+    kept = [digest] + [d for d in read_stamp(stamp) if d != digest][: STAMP_KEEP - 1]
     tmp = None
     try:
         stamp.parent.mkdir(parents=True, exist_ok=True)
@@ -331,9 +343,19 @@ def draw() -> str:
     """The schematic SVG as the plugin draws it now. DrawFailed when bin/schematic fails."""
     with tempfile.TemporaryDirectory() as tmp:
         svg = Path(tmp) / "sheet.svg"
-        run = subprocess.run([str(plugin() / "bin/schematic"), "draw", str(svg), "--data", str(layer_files.view(DATA)),
-                              *(f"{GRAPHS}/{g}:{n}" for g, n in INPUTS)],
-                             capture_output=True, text=True, env=cache_env())
+        run = subprocess.run(
+            [
+                str(plugin() / "bin/schematic"),
+                "draw",
+                str(svg),
+                "--data",
+                str(layer_files.view(DATA)),
+                *(f"{GRAPHS}/{g}:{n}" for g, n in INPUTS),
+            ],
+            capture_output=True,
+            text=True,
+            env=cache_env(),
+        )
         print(run.stdout + run.stderr, end="")
         if run.returncode:
             raise DrawFailed(run.returncode)
@@ -345,9 +367,19 @@ def draw_stations() -> dict[str, str]:
     inputs so the sheet-wide look (helix coils, mileposts) reaches them as it does the overall sheet. DrawFailed
     when bin/schematic fails."""
     with tempfile.TemporaryDirectory() as tmp:
-        run = subprocess.run([str(plugin() / "bin/schematic"), "detail", f"{tmp}/", "--data", str(layer_files.view(DATA)),
-                              *(f"{GRAPHS}/{g}:{n}" for g, n in INPUTS)],
-                             capture_output=True, text=True, env=cache_env())
+        run = subprocess.run(
+            [
+                str(plugin() / "bin/schematic"),
+                "detail",
+                f"{tmp}/",
+                "--data",
+                str(layer_files.view(DATA)),
+                *(f"{GRAPHS}/{g}:{n}" for g, n in INPUTS),
+            ],
+            capture_output=True,
+            text=True,
+            env=cache_env(),
+        )
         print(run.stdout + run.stderr, end="")
         if run.returncode:
             raise DrawFailed(run.returncode)
@@ -357,8 +389,9 @@ def draw_stations() -> dict[str, str]:
 def stations_differ(sheets):
     """Names of station sheets that differ from (or are missing in, or no longer belong to) docs/ops/stations."""
     have = {f.name for f in STATIONS.glob("*.svg")} if STATIONS.exists() else set()
-    return sorted(n for n in have | set(sheets)
-                  if n not in sheets or n not in have or (STATIONS / n).read_text() != sheets[n])
+    return sorted(
+        n for n in have | set(sheets) if n not in sheets or n not in have or (STATIONS / n).read_text() != sheets[n]
+    )
 
 
 def write_stations(sheets, folder):
@@ -373,7 +406,7 @@ def write_stations(sheets, folder):
 def drawing_only(svg):
     """The sheet up to the title block (which the plugin draws last), to tell a real drawing change."""
     box = TITLE_BOX.search(svg)
-    return svg[:box.start()] if box else svg
+    return svg[: box.start()] if box else svg
 
 
 def next_fields(main_prefs, today):
@@ -391,8 +424,10 @@ def prefs_on_main(prefs: layer_files.Section) -> dict:
     file or section: counted from nothing, the revision would restart at 1."""
     text = on_main(prefs.path)
     if text is None:
-        raise PublishError(f"{prefs.path.relative_to(REPO)} is not on main, so the revision cannot be counted from "
-                           "main; nothing written. Publish from a branch made from a main that has it")
+        raise PublishError(
+            f"{prefs.path.relative_to(REPO)} is not on main, so the revision cannot be counted from "
+            "main; nothing written. Publish from a branch made from a main that has it"
+        )
     try:
         return prefs.of(text, f"{prefs.path.name} on main")
     except layer_files.LayerFileError as exc:
@@ -415,12 +450,25 @@ def pdf(svg_path: Path, pdf_path: Path) -> None:
         raise PublishError(str(exc)) from exc
     with tempfile.TemporaryDirectory() as tmp:
         page = Path(tmp) / "page.html"
-        page.write_text("<!doctype html><style>@page{size:11in 8.5in;margin:0}html,body{margin:0}"
-                        "img{width:11in;height:8.5in;display:block}</style>"
-                        f'<img src="{svg_path.resolve().as_uri()}">')
-        subprocess.run([chrome, "--headless", "--disable-gpu", f"--user-data-dir={tmp}/profile",
-                        "--no-pdf-header-footer", f"--print-to-pdf={pdf_path}", page.as_uri()],
-                       capture_output=True, timeout=120, check=True)
+        page.write_text(
+            "<!doctype html><style>@page{size:11in 8.5in;margin:0}html,body{margin:0}"
+            "img{width:11in;height:8.5in;display:block}</style>"
+            f'<img src="{svg_path.resolve().as_uri()}">'
+        )
+        subprocess.run(
+            [
+                chrome,
+                "--headless",
+                "--disable-gpu",
+                f"--user-data-dir={tmp}/profile",
+                "--no-pdf-header-footer",
+                f"--print-to-pdf={pdf_path}",
+                page.as_uri(),
+            ],
+            capture_output=True,
+            timeout=120,
+            check=True,
+        )
 
 
 def main(argv: list[str]) -> int:
@@ -439,7 +487,7 @@ def run(argv: list[str]) -> int:
     target = OUT / "schematic-system-draft.svg"
     i = argv.index("--preview") + 1 if "--preview" in argv else None
     unknown = [a for n, a in enumerate(argv) if a not in ("--check", "--preview") and n != i]
-    if unknown or ("--check" in argv and i):     # anything else would publish: say how to call it instead
+    if unknown or ("--check" in argv and i):  # anything else would publish: say how to call it instead
         print(__doc__.split("\n\n")[0])
         return 2
     if "--preview" in argv:
@@ -458,20 +506,27 @@ def run(argv: list[str]) -> int:
         print(f"station sheets differ: {', '.join(differ)}" if differ else "station sheets are current")
         try:
             pages = [p.relative_to(REPO).as_posix() for p in map_revision.drift(prefs=page_prefs())]
-            pages = [f"{p} (differs from crew_master.build: the crew master or the title block)"
-                     if p == "www/data/crew.json" else p for p in pages]
+            pages = [
+                f"{p} (differs from crew_master.build: the crew master or the title block)"
+                if p == "www/data/crew.json"
+                else p
+                for p in pages
+            ]
         except ValueError as e:
             pages = [str(e)]
-        print(f"station map pages differ from the title block: {', '.join(pages)}" if pages
-              else "station map pages carry the title block's revision and date")
+        print(
+            f"station map pages differ from the title block: {', '.join(pages)}"
+            if pages
+            else "station map pages carry the title block's revision and date"
+        )
         return 0 if same and not differ and not pages else 1
     try:
         prefs = page_prefs()
-        map_revision.planned(REPO / "www", prefs)             # the station map data holds together before any write
+        map_revision.planned(REPO / "www", prefs)  # the station map data holds together before any write
     except ValueError as e:
         raise PublishError(f"station map pages: {e}; nothing written") from e
-    main_base()                                               # stops here, before any write, if git cannot find it
-    kept = {p: p.read_text() for p in (prefs.path,)}        # put back if anything below fails
+    main_base()  # stops here, before any write, if git cannot find it
+    kept = {p: p.read_text() for p in (prefs.path,)}  # put back if anything below fails
     try:
         publish(draw(), target, prefs, kept[prefs.path], stations_changed(draw_stations()))
         write_stations(draw_stations(), STATIONS)
@@ -492,7 +547,7 @@ def preview(sheet, folder):
     folder.mkdir(parents=True, exist_ok=True)
     svg, printed = folder / "schematic-system-draft.svg", folder / "schematic-system-draft.pdf"
     svg.write_text(sheet)
-    printed.unlink(missing_ok=True)                           # never report an old PDF as this one
+    printed.unlink(missing_ok=True)  # never report an old PDF as this one
     try:
         pdf(svg, printed)
     except (subprocess.SubprocessError, OSError) as e:
@@ -504,8 +559,7 @@ def preview(sheet, folder):
 def stations_changed(sheets):
     """Names of the station sheets whose drawing (title block left out) differs from main's, a new sheet included:
     the station maps carry the schematic's revision, so such a change moves it too."""
-    return sorted(n for n, svg in sheets.items()
-                  if drawing_only(on_main(STATIONS / n) or "") != drawing_only(svg))
+    return sorted(n for n, svg in sheets.items() if drawing_only(on_main(STATIONS / n) or "") != drawing_only(svg))
 
 
 def publish(sheet: str, target: Path, prefs: layer_files.Section, original: str, stations: Sequence[str] = ()) -> None:
@@ -516,7 +570,9 @@ def publish(sheet: str, target: Path, prefs: layer_files.Section, original: str,
         fields = next_fields(prefs_on_main(prefs), datetime.date.today())
         now = prefs.of(original)
         if fields is None:
-            print(f"drawing changed; revision {now.get('revision')!r} is not a number, so date and revision are left as set")
+            print(
+                f"drawing changed; revision {now.get('revision')!r} is not a number, so date and revision are left as set"
+            )
         elif (now.get("date"), now.get("revision")) != fields:
             set_fields(prefs, *fields)
             print(f"drawing changed: title block set to {fields[0]}, revision {fields[1]}")
@@ -534,8 +590,8 @@ def publish(sheet: str, target: Path, prefs: layer_files.Section, original: str,
             raise PublishError(f"PDF not printed, nothing written: {e}") from e
         if not printed.exists():
             raise PublishError("Chrome wrote no PDF, nothing written")
-        shutil.copyfile(printed, pdf_file)          # the PDF first: a run stopped between the two leaves the SVG
-        shutil.copyfile(svg, target)                # old, so the next publish sees it differ and prints again
+        shutil.copyfile(printed, pdf_file)  # the PDF first: a run stopped between the two leaves the SVG
+        shutil.copyfile(svg, target)  # old, so the next publish sees it differ and prints again
     print(f"wrote {target} and the PDF (--check compares the SVG only; the PDF follows it)")
 
 

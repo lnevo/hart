@@ -45,16 +45,17 @@ if TYPE_CHECKING:
     from tools.pipeline.manifest_checks import Step
     from tools.pipeline.manifest_panels import PanelStep
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-if "pipeline_manifest" not in sys.modules:      # once per process: changed_kind.py and the tests load it by this name
+if "pipeline_manifest" not in sys.modules:  # once per process: changed_kind.py and the tests load it by this name
     _spec = importlib.util.spec_from_file_location("pipeline_manifest", ROOT / "tools/pipeline/manifest.py")
     if _spec is None or _spec.loader is None:
         raise ImportError(f"cannot load {ROOT / 'tools/pipeline/manifest.py'}")
-    sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)    # its dataclasses look it up there
+    sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)  # its dataclasses look it up there
     _spec.loader.exec_module(sys.modules["pipeline_manifest"])
 MANIFEST = sys.modules["pipeline_manifest"]
 
@@ -62,7 +63,7 @@ MANIFEST = sys.modules["pipeline_manifest"]
 # uses them too, and validate() checks a kind, status or side against these fixed sets.
 NodeKind = Literal["structured", "unstructured", "generator", "output", "external", "host", "human"]
 Status = Literal["live", "parked", "retired"]
-Side = Literal["check", "pointer", "pull", "mirror", "capture", "history"]   # why a link carries no content
+Side = Literal["check", "pointer", "pull", "mirror", "capture", "history"]  # why a link carries no content
 NODE_KINDS: tuple[str, ...] = get_args(NodeKind)
 STATUSES: tuple[str, ...] = get_args(Status)
 SIDES: tuple[str, ...] = get_args(Side)
@@ -71,6 +72,7 @@ SIDES: tuple[str, ...] = get_args(Side)
 class Node(TypedDict, total=False):
     """One box. "gen" names the lane that generated it; "local" marks a box the public copy leaves out; "runner"
     marks the box that runs the others (make panels)."""
+
     id: Required[str]
     label: Required[str]
     kind: Required[NodeKind]
@@ -84,14 +86,15 @@ class Node(TypedDict, total=False):
 
 
 # One link, keyed by its two ends. "from" is a Python keyword, so the class syntax cannot name it.
-Edge = TypedDict("Edge", {"from": Required[str], "to": Required[str], "label": str, "side": Side, "gen": str},
-                 total=False)
+Edge = TypedDict(
+    "Edge", {"from": Required[str], "to": Required[str], "label": str, "side": Side, "gen": str}, total=False
+)
 
 
 class Graph(TypedDict, total=False):
     updated: str
     domains: list[dict[str, str]]
-    presets: list[dict[str, object]]   # a preset's fields belong to the viewer; the build reads only "label"
+    presets: list[dict[str, object]]  # a preset's fields belong to the viewer; the build reads only "label"
     nodes: Required[list[Node]]
     edges: Required[list[Edge]]
 
@@ -99,7 +102,7 @@ class Graph(TypedDict, total=False):
 EdgeKey = tuple[str, str]
 
 GEN = "manifest"
-RUNNER = "tools/check.sh"           # the box every step links to: check.sh runs each step as a job
+RUNNER = "tools/check.sh"  # the box every step links to: check.sh runs each step as a job
 # steps of checks.toml whose box and links stay hand-kept, with the reason (none since stage 5 drew make panels)
 HAND_KEPT_STEPS: dict[str, str] = {}
 
@@ -111,6 +114,7 @@ class MapLaneError(Exception):
 class Lane(NamedTuple):
     """What lane() or panels_lane() generates: the boxes, the links, each box's id in manifest order, and each link's
     own box (the step that lists it)."""
+
     nodes: list[Node]
     edges: list[Edge]
     order: list[str]
@@ -145,19 +149,33 @@ def lane(steps: Sequence["Step"], path_ids: dict[str, str], runner_id: str) -> L
         if step.name in HAND_KEPT_STEPS:
             continue
         if step.script in seen:
-            problems.append(f"steps {seen[step.script]!r} and {step.name!r} both run {step.script}; the map draws "
-                            f"one box per script")
+            problems.append(
+                f"steps {seen[step.script]!r} and {step.name!r} both run {step.script}; the map draws "
+                f"one box per script"
+            )
             continue
         seen[step.script] = step.name
-        nodes.append({"id": step.script, "label": step.label, "kind": "generator", "status": "live",
-                      "domain": step.domain, "desc": step.desc, "path": step.script, "gen": GEN})
+        nodes.append(
+            {
+                "id": step.script,
+                "label": step.label,
+                "kind": "generator",
+                "status": "live",
+                "domain": step.domain,
+                "desc": step.desc,
+                "path": step.script,
+                "gen": GEN,
+            }
+        )
         order.append(step.script)
         for kind, items in (("input", step.inputs), ("output", step.outputs)):
             for item in items:
                 other = path_ids.get(item.path)
                 if other is None:
-                    problems.append(f"step {step.name!r}: {kind} {item.path} is no box of the map; add a hand-kept box "
-                                    f"with that path, or drop the {kind}")
+                    problems.append(
+                        f"step {step.name!r}: {kind} {item.path} is no box of the map; add a hand-kept box "
+                        f"with that path, or drop the {kind}"
+                    )
                 elif other == step.script:
                     problems.append(f"step {step.name!r}: {kind} {item.path} is the step's own script")
                 elif kind == "input":
@@ -167,7 +185,9 @@ def lane(steps: Sequence["Step"], path_ids: dict[str, str], runner_id: str) -> L
         edges.append(_edge(step.script, runner_id, f"check {step.name}", "check"))
         owner.update((_key(e), step.script) for e in edges if _key(e) not in owner)
     keys = [_key(e) for e in edges]
-    problems += sorted({f"{a} -> {b} comes from two entries of the manifest" for a, b in keys if keys.count((a, b)) > 1})
+    problems += sorted(
+        {f"{a} -> {b} comes from two entries of the manifest" for a, b in keys if keys.count((a, b)) > 1}
+    )
     if problems:
         raise MapLaneError("\n".join(problems))
     return Lane(nodes, edges, order, owner)
@@ -180,7 +200,7 @@ def _glob_boxes(path: str, path_ids: dict[str, str], named: set[str]) -> list[st
     hits = sorted(p for p in path_ids if rx.fullmatch(p))
     if hits:
         return [path_ids[p] for p in hits if p not in named]
-    folder = path[:min(i for i in (path.find("*"), path.find("?"), len(path)) if i >= 0)].rsplit("/", 1)[0]
+    folder = path[: min(i for i in (path.find("*"), path.find("?"), len(path)) if i >= 0)].rsplit("/", 1)[0]
     while "/" in folder:
         if folder in path_ids:
             return [path_ids[folder]]
@@ -200,8 +220,18 @@ def panels_lane(steps: Sequence["PanelStep"], path_ids: dict[str, str], runner_i
     for step in steps:
         if step.box not in order:
             order.append(step.box)
-            nodes.append({"id": step.box, "label": step.label, "kind": "generator", "status": "live",
-                          "domain": step.domain, "desc": step.desc, "path": step.script, "gen": GEN})
+            nodes.append(
+                {
+                    "id": step.box,
+                    "label": step.label,
+                    "kind": "generator",
+                    "status": "live",
+                    "domain": step.domain,
+                    "desc": step.desc,
+                    "path": step.script,
+                    "gen": GEN,
+                }
+            )
     for step in steps:
         named = {i.path for i in (*step.inputs, *step.outputs)}
         links: list[Edge] = []
@@ -214,8 +244,10 @@ def panels_lane(steps: Sequence["PanelStep"], path_ids: dict[str, str], runner_i
                 else:
                     targets = [path_ids[item.path]] if item.path in path_ids else None
                 if targets is None:
-                    problems.append(f"step {step.name!r}: {kind} {item.path} is no box of the map; add a hand-kept box "
-                                    f"with that path, or drop the {kind}")
+                    problems.append(
+                        f"step {step.name!r}: {kind} {item.path} is no box of the map; add a hand-kept box "
+                        f"with that path, or drop the {kind}"
+                    )
                     continue
                 for other in targets:
                     if other == step.box:
@@ -234,8 +266,10 @@ def panels_lane(steps: Sequence["PanelStep"], path_ids: dict[str, str], runner_i
                 edges[_key(e)] = e
                 owner[_key(e)] = step.box
             elif have != e:
-                problems.append(f"{e['from']} -> {e['to']}: listed by steps of box {step.box} as "
-                                f"{have.get('label', '')!r} and {e.get('label', '')!r}; give it one label and side")
+                problems.append(
+                    f"{e['from']} -> {e['to']}: listed by steps of box {step.box} as "
+                    f"{have.get('label', '')!r} and {e.get('label', '')!r}; give it one label and side"
+                )
             elif owner[_key(e)] != step.box:
                 problems.append(f"{e['from']} -> {e['to']} comes from two entries of tools/pipeline/panels.toml")
     for box, names in guards.items():
@@ -252,8 +286,13 @@ def panels_lane(steps: Sequence["PanelStep"], path_ids: dict[str, str], runner_i
 Entry = TypeVar("Entry", Node, Edge)
 
 
-def _place(old: list[Entry], fresh: dict, owned: Callable[[Entry], bool], key: Callable[[Entry], object],
-           after: Callable[[list[Entry], Entry], int]) -> list[Entry]:
+def _place(
+    old: list[Entry],
+    fresh: dict,
+    owned: Callable[[Entry], bool],
+    key: Callable[[Entry], object],
+    after: Callable[[list[Entry], Entry], int],
+) -> list[Entry]:
     """`old` with each owned entry replaced by its fresh version in place (dropped when it has none), then each fresh
     entry not yet placed inserted after the index `after` gives (-1: first)."""
     out = []
@@ -271,14 +310,15 @@ def _place(old: list[Entry], fresh: dict, owned: Callable[[Entry], bool], key: C
     return out
 
 
-def regenerate(data: Graph, steps: Sequence["Step"] | None = None,
-               panels: Sequence["PanelStep"] | None = None) -> Graph:
+def regenerate(
+    data: Graph, steps: Sequence["Step"] | None = None, panels: Sequence["PanelStep"] | None = None
+) -> Graph:
     """The graph with its manifest lane replaced by a fresh one from the manifests (or from `steps` and `panels`, the
     panels steps; none when only `steps` is given)."""
     if steps is None:
         try:
             where = MANIFEST.repo_from(MANIFEST.tracked_files(), data)
-            if panels is None:      # both manifests, checked against each other too (no file with two writers)
+            if panels is None:  # both manifests, checked against each other too (no file with two writers)
                 steps, panels = MANIFEST.load_both(where=where)
             else:
                 steps = MANIFEST.load(where=where)
@@ -288,47 +328,70 @@ def regenerate(data: Graph, steps: Sequence["Step"] | None = None,
     names = {s.name for s in steps}
     stale = sorted(set(HAND_KEPT_STEPS) - names)
     if stale:
-        raise MapLaneError(f"HAND_KEPT_STEPS in tools/pipeline/map_lane.py names {', '.join(stale)}, no step of the "
-                           f"manifest; remove it")
+        raise MapLaneError(
+            f"HAND_KEPT_STEPS in tools/pipeline/map_lane.py names {', '.join(stale)}, no step of the "
+            f"manifest; remove it"
+        )
     others = [n for n in data["nodes"] if n.get("gen") != GEN]
     other_paths = {n["path"].rstrip("/"): n["id"] for n in others if n.get("path")}
     other_ids = {n["id"] for n in others}
     scripts = {s.script: s.name for s in steps if s.name not in HAND_KEPT_STEPS}
-    boxes: dict[str, tuple[str, str]] = {}          # a panels box -> (its path, its first step)
+    boxes: dict[str, tuple[str, str]] = {}  # a panels box -> (its path, its first step)
     for s in panels:
         boxes.setdefault(s.box, (s.script, s.name))
     clash = sorted(p for p in scripts if p in other_paths or p in other_ids)
     clash_p = sorted(b for b, (p, _) in boxes.items() if {b, p} & (set(other_paths) | other_ids))
     both = sorted(b for b, (p, _) in boxes.items() if {b, p} & set(scripts))
     if clash or clash_p or both:
-        raise MapLaneError("; ".join(
-            [f"{p} is a hand-kept box, but step {scripts[p]!r} of tools/pipeline/checks.toml generates it: remove "
-             f"the hand-kept box and its links to and from the files the step lists" for p in clash]
-            + [f"{b} is a hand-kept box, but step {boxes[b][1]!r} of tools/pipeline/panels.toml generates it: remove "
-               f"the hand-kept box and its links to and from the files the step lists" for b in clash_p]
-            + [f"{b}: step {boxes[b][1]!r} of tools/pipeline/panels.toml and a step of tools/pipeline/checks.toml "
-               f"both draw it; the map draws one box per script" for b in both]))
+        raise MapLaneError(
+            "; ".join(
+                [
+                    f"{p} is a hand-kept box, but step {scripts[p]!r} of tools/pipeline/checks.toml generates it: remove "
+                    f"the hand-kept box and its links to and from the files the step lists"
+                    for p in clash
+                ]
+                + [
+                    f"{b} is a hand-kept box, but step {boxes[b][1]!r} of tools/pipeline/panels.toml generates it: remove "
+                    f"the hand-kept box and its links to and from the files the step lists"
+                    for b in clash_p
+                ]
+                + [
+                    f"{b}: step {boxes[b][1]!r} of tools/pipeline/panels.toml and a step of tools/pipeline/checks.toml "
+                    f"both draw it; the map draws one box per script"
+                    for b in both
+                ]
+            )
+        )
     missing = sorted(s.script for s in steps if s.name in HAND_KEPT_STEPS and s.script not in other_paths)
     if RUNNER not in other_paths:
         missing.append(RUNNER)
     if missing:
-        raise MapLaneError(f"the graph has no hand-kept box for {', '.join(missing)}, which the manifest lane links "
-                           f"to or leaves hand-kept; add it")
+        raise MapLaneError(
+            f"the graph has no hand-kept box for {', '.join(missing)}, which the manifest lane links "
+            f"to or leaves hand-kept; add it"
+        )
     path_ids = {**other_paths, **{p: p for p in scripts}, **{p: b for b, (p, _) in boxes.items()}}
     nodes, edges, order, owner = lane(steps, path_ids, other_paths[RUNNER])
     if panels:
         if MANIFEST.PANELS_RUNNER not in path_ids:
-            raise MapLaneError(f"the graph has no box for {MANIFEST.PANELS_RUNNER}, which runs the steps of "
-                               f"tools/pipeline/panels.toml; it is checks.toml's panels step")
+            raise MapLaneError(
+                f"the graph has no box for {MANIFEST.PANELS_RUNNER}, which runs the steps of "
+                f"tools/pipeline/panels.toml; it is checks.toml's panels step"
+            )
         runner = path_ids[MANIFEST.PANELS_RUNNER]
         p_nodes, p_edges, p_order, p_owner = panels_lane(panels, path_ids, runner)
         twice = sorted({_key(e) for e in edges} & {_key(e) for e in p_edges})
         if twice:
-            raise MapLaneError("\n".join(f"{a} -> {b} comes from both tools/pipeline/checks.toml and "
-                                         f"tools/pipeline/panels.toml; list it in one" for a, b in twice))
+            raise MapLaneError(
+                "\n".join(
+                    f"{a} -> {b} comes from both tools/pipeline/checks.toml and "
+                    f"tools/pipeline/panels.toml; list it in one"
+                    for a, b in twice
+                )
+            )
         nodes, edges, order, owner = nodes + p_nodes, edges + p_edges, order + p_order, {**owner, **p_owner}
     for n in nodes:
-        if n["path"] == MANIFEST.PANELS_RUNNER:     # it only runs other steps: a hovered chain stops there
+        if n["path"] == MANIFEST.PANELS_RUNNER:  # it only runs other steps: a hovered chain stops there
             n.pop("gen")
             n["runner"] = True
             n["gen"] = GEN
@@ -340,13 +403,17 @@ def regenerate(data: Graph, steps: Sequence["Step"] | None = None,
         if have is None:
             fresh_edges[_key(e)] = e
         elif not have.get("gen"):
-            problems.append(f"hand-kept link {e['from']} -> {e['to']}: the manifest lane generates it; remove it from "
-                            f"the graph (its label and side come from tools/pipeline/checks.toml)")
+            problems.append(
+                f"hand-kept link {e['from']} -> {e['to']}: the manifest lane generates it; remove it from "
+                f"the graph (its label and side come from tools/pipeline/checks.toml)"
+            )
         elif (have.get("label", ""), have.get("side", "")) != (e.get("label", ""), e.get("side", "")):
-            problems.append(f"link {e['from']} -> {e['to']} is drawn by the {have['gen']} lane as "
-                            f"{have.get('label', '')!r} ({have.get('side', 'content')}) and listed in "
-                            f"tools/pipeline/checks.toml as {e.get('label', '')!r} ({e.get('side', 'content')}); "
-                            f"make them agree")
+            problems.append(
+                f"link {e['from']} -> {e['to']} is drawn by the {have['gen']} lane as "
+                f"{have.get('label', '')!r} ({have.get('side', 'content')}) and listed in "
+                f"tools/pipeline/checks.toml as {e.get('label', '')!r} ({e.get('side', 'content')}); "
+                f"make them agree"
+            )
         # else: the same link, drawn by the other lane
     if problems:
         raise MapLaneError("\n".join(problems))
@@ -359,14 +426,15 @@ def regenerate(data: Graph, steps: Sequence["Step"] | None = None,
         return entry.get("gen") in (None, GEN)
 
     def after_node(out: list[Node], node: Node) -> int:
-        before = set(order[:rank[node["id"]]])
+        before = set(order[: rank[node["id"]]])
         at = [i for i, n in enumerate(out) if n["id"] in before] or [i for i, n in enumerate(out) if stays(n)]
         return at[-1] if at else -1
 
     def after_edge(out: list[Edge], edge: Edge) -> int:
         script = owner[_key(edge)]
-        at = ([i for i, e in enumerate(out) if stays(e) and script in _key(e)]
-              or [i for i, e in enumerate(out) if stays(e)])
+        at = [i for i, e in enumerate(out) if stays(e) and script in _key(e)] or [
+            i for i, e in enumerate(out) if stays(e)
+        ]
         return at[-1] if at else -1
 
     new_nodes = _place(data["nodes"], fresh_nodes, lambda n: n.get("gen") == GEN, lambda n: n["id"], after_node)
@@ -374,10 +442,12 @@ def regenerate(data: Graph, steps: Sequence["Step"] | None = None,
     # invariants: the lane is exactly what was generated, and nothing else moved or went
     got_nodes = [n for n in new_nodes if n.get("gen") == GEN]
     got_edges = [e for e in new_edges if e.get("gen") == GEN]
-    if (sorted(n["id"] for n in got_nodes) != sorted(fresh_nodes)
-            or sorted(_key(e) for e in got_edges) != sorted(fresh_edges)
-            or [n for n in new_nodes if n.get("gen") != GEN] != others
-            or [e for e in new_edges if e.get("gen") != GEN] != [e for e in data["edges"] if e.get("gen") != GEN]):
+    if (
+        sorted(n["id"] for n in got_nodes) != sorted(fresh_nodes)
+        or sorted(_key(e) for e in got_edges) != sorted(fresh_edges)
+        or [n for n in new_nodes if n.get("gen") != GEN] != others
+        or [e for e in new_edges if e.get("gen") != GEN] != [e for e in data["edges"] if e.get("gen") != GEN]
+    ):
         raise MapLaneError("internal: placing the lane lost, repeated or moved an entry")
     return {**data, "nodes": new_nodes, "edges": new_edges}
 
@@ -388,7 +458,7 @@ def main() -> int:
     build = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(build)
     try:
-        graph = build.AGENT_DOCS.regenerate(build.hand_kept())     # the declarations and the agent-doc lane
+        graph = build.AGENT_DOCS.regenerate(build.hand_kept())  # the declarations and the agent-doc lane
     except (build.GraphError, build.AGENT_DOCS.AgentDocsMapError) as err:
         print(f"manifest map lane: cannot derive the map: {err}", file=sys.stderr)
         return 1

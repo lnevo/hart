@@ -1,14 +1,16 @@
 """audit_sml and audit_generated_dispatcher expect the hand-drawn panel's counts on a hand-drawn panel and the
 rehearsed three-level counts on a generated one; a generated panel before discovery may hold the staging logic the
 build carries from the live tables (carried_destinations)."""
+
 import sys
 import unittest
 from unittest import mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
@@ -65,7 +67,7 @@ class ExpectedCounts(unittest.TestCase):
         self.assertTrue(any("run Stage 1 or stock discovery" in w for w in audit.warnings), audit.warnings)
         for other in (staging[:-1], staging + [("Mast 4", "Mast 6")]):
             self.assertTrue(errors(apc.audit_sml, pairs_root(other), required=True, generated=True, live=live))
-        self.assertTrue(errors(apc.audit_sml, pairs_root(staging), required=True, live=live))     # hand-drawn kind
+        self.assertTrue(errors(apc.audit_sml, pairs_root(staging), required=True, live=live))  # hand-drawn kind
 
     @mock.patch.object(apc.parked, "PARKED", frozenset())
     def test_dispatcher_graph_follows_the_panel_kind(self):
@@ -76,7 +78,7 @@ class ExpectedCounts(unittest.TestCase):
             if not generated:
                 other = apc.expected_graph(True)
                 self.assertTrue(errors(apc.audit_generated_dispatcher, graph_root(*other)))
-        before = apc.expected_graph(False)       # a generated panel before Stage 1: allowed with a warning
+        before = apc.expected_graph(False)  # a generated panel before Stage 1: allowed with a warning
         self.assertEqual(errors(apc.audit_generated_dispatcher, graph_root(*before), generated=True), [])
         self.assertTrue(errors(apc.audit_generated_dispatcher, graph_root(before[0] + 1, before[1]), generated=True))
 
@@ -87,8 +89,10 @@ class ExpectedCounts(unittest.TestCase):
         empty = ET.Element("layout-config")
         for generated in (False, True):
             self.assertEqual(errors(apc.audit_generated_dispatcher, empty, generated=generated), [])
-            self.assertEqual(errors(apc.audit_generated_dispatcher, graph_root(*apc.expected_graph(generated)),
-                                    generated=generated), [])
+            self.assertEqual(
+                errors(apc.audit_generated_dispatcher, graph_root(*apc.expected_graph(generated)), generated=generated),
+                [],
+            )
             self.assertTrue(errors(apc.audit_generated_dispatcher, graph_root(1, 1), generated=generated))
 
 

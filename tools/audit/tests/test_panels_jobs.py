@@ -1,6 +1,7 @@
 """The panels checks as check.sh jobs of their own (ADR-037 stage 6): checks.toml's panels step stands for one job per
 step of tools/pipeline/panels.toml, panels-<step>, which runs that step's check and declares its step's inputs,
 outputs and programs."""
+
 from __future__ import annotations
 
 import shutil
@@ -9,8 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -19,8 +21,10 @@ import panel_stamps  # noqa: E402
 
 M = panel_stamps._load_manifest()
 REAL_PANELS = M.PANELS.read_text(encoding="utf-8")
-ANCHOR = ('[[step]]\nname = "panels"\nrunner = "check"\ngroup = "static"\n'
-          'cmd = ["bash", "tools/schematic/build_panels.sh", "--check"]\n')
+ANCHOR = (
+    '[[step]]\nname = "panels"\nrunner = "check"\ngroup = "static"\n'
+    'cmd = ["bash", "tools/schematic/build_panels.sh", "--check"]\n'
+)
 OTHER = '[[step]]\nname = "a"\nrunner = "check"\ngroup = "static"\ncmd = ["python3", "tools/a.py"]\n'
 
 
@@ -37,8 +41,9 @@ class ManifestTest(unittest.TestCase):
 
     def test_the_jobs_are_the_panels_steps_with_their_check_args(self) -> None:
         steps = M.panel_steps()
-        self.assertEqual(M.panel_check_lines(steps),
-                         [" ".join(("panels-" + s.name, *s.cmd, *s.check_args)) for s in steps])
+        self.assertEqual(
+            M.panel_check_lines(steps), [" ".join(("panels-" + s.name, *s.cmd, *s.check_args)) for s in steps]
+        )
         self.assertEqual(list(self.jobs()), ["a", *("panels-" + s.name for s in steps)])
         with self.assertRaisesRegex(M.ManifestError, "no panels step"):
             M.panel_check_lines(())
@@ -49,8 +54,9 @@ class ManifestTest(unittest.TestCase):
             with self.subTest(step=s.name):
                 (d,) = jobs["panels-" + s.name]
                 self.assertEqual(d.script, s.script)
-                self.assertEqual(set(d.patterns), {e.path for e in (*s.inputs, *s.outputs)}
-                                 | {g for _, gs in s.programs for g in gs})
+                self.assertEqual(
+                    set(d.patterns), {e.path for e in (*s.inputs, *s.outputs)} | {g for _, gs in s.programs for g in gs}
+                )
         self.assertIn("jmri/layouts/hart/data/switches.csv", jobs["panels-hands"][0].patterns)
         self.assertEqual(jobs["panels-tables"][0].script, "tools/schematic/build_tables.py")
 
@@ -63,7 +69,6 @@ class ManifestTest(unittest.TestCase):
         self.panels.write_text("[[step]\n")
         with self.assertRaises(M.ManifestError):
             self.jobs()
-
 
 
 if __name__ == "__main__":

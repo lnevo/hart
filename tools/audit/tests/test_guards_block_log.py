@@ -1,6 +1,7 @@
 """The guard hooks' refusals (.claude/hooks/block_log.py): rule id, why and Do instead, and one log line per
 refusal (hook, rule, session, redacted command) when Claude Code started them (a session_id in the payload).
 tools/agent/friction.py counts the lines."""
+
 from __future__ import annotations
 
 import json
@@ -12,8 +13,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
@@ -40,14 +42,16 @@ class LogCase(unittest.TestCase):
     def hook(self, name: str, tool_input: dict, cwd: str, session: str | None = "s1", **env: str) -> int:
         return self.started(name, tool_input, cwd, session, **env).returncode
 
-    def started(self, name: str, tool_input: dict, cwd: str, session: str | None = "s1",
-                **env: str) -> subprocess.CompletedProcess[str]:
+    def started(
+        self, name: str, tool_input: dict, cwd: str, session: str | None = "s1", **env: str
+    ) -> subprocess.CompletedProcess[str]:
         payload: dict[str, object] = {"tool_input": tool_input, "cwd": cwd}
         if session:
             payload["session_id"] = session
         run_env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, PATH=GIT_ONLY_PATH, HART_BLOCK_LOG=str(self.log), **env)
-        return subprocess.run([sys.executable, str(HOOKS / name)], input=json.dumps(payload), capture_output=True,
-                              text=True, env=run_env)
+        return subprocess.run(
+            [sys.executable, str(HOOKS / name)], input=json.dumps(payload), capture_output=True, text=True, env=run_env
+        )
 
     def lines(self) -> list[dict]:
         if not self.log.exists():
@@ -75,10 +79,24 @@ class Hooks(LogCase):
         self.assertEqual(self.hook("main_guard.py", {"command": "git commit -m x"}, top), 2)
         self.assertEqual(self.hook("main_guard.py", {"command": "git push --force origin x"}, top), 2)
         self.assertEqual(self.hook("main_guard.py", {"command": "gh pr merge 5 --admin"}, self.tmp.name), 2)
-        self.assertEqual(self.hook("main_guard.py", {"command": "./tools/hosts/sync_hart_package.sh --pi"},
-                                   self.tmp.name, HART_GUARD_OPERATING="1"), 2)
-        self.assertEqual(self.rules(), [("main_guard", "main-checkout"), ("main_guard", "force-push"),
-                                        ("main_guard", "admin-merge"), ("main_guard", "operating-flag")])
+        self.assertEqual(
+            self.hook(
+                "main_guard.py",
+                {"command": "./tools/hosts/sync_hart_package.sh --pi"},
+                self.tmp.name,
+                HART_GUARD_OPERATING="1",
+            ),
+            2,
+        )
+        self.assertEqual(
+            self.rules(),
+            [
+                ("main_guard", "main-checkout"),
+                ("main_guard", "force-push"),
+                ("main_guard", "admin-merge"),
+                ("main_guard", "operating-flag"),
+            ],
+        )
         row = self.lines()[0]
         self.assertEqual(row["session"], "s1")
         self.assertIsNotNone(BLOCK_LOG.datetime.datetime.fromisoformat(row["at"]).tzinfo)
@@ -93,10 +111,17 @@ class Hooks(LogCase):
         self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, cwd), 2)
         self.assertEqual(self.hook("subagent_guard.py", {"command": "git -C x push origin y"}, cwd), 2)
         self.assertEqual(self.hook("subagent_guard.py", {"command": "make ready FOO=1"}, cwd), 2)
-        self.assertEqual(self.rules(), [("subagent_guard", "host-program"), ("subagent_guard", "git-write"),
-                                        ("subagent_guard", "make-ready-options")])
-        self.assertEqual([row["command"] for row in self.lines()],
-                         ["scp a host:b", "git -C x push origin y", "make ready FOO=1"])
+        self.assertEqual(
+            self.rules(),
+            [
+                ("subagent_guard", "host-program"),
+                ("subagent_guard", "git-write"),
+                ("subagent_guard", "make-ready-options"),
+            ],
+        )
+        self.assertEqual(
+            [row["command"] for row in self.lines()], ["scp a host:b", "git -C x push origin y", "make ready FOO=1"]
+        )
 
     def test_the_message_names_the_rule_why_and_what_to_do_instead(self) -> None:
         done = self.started("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name)
@@ -104,14 +129,17 @@ class Hooks(LogCase):
         self.assertEqual(lines[0], "BLOCKED [host-program] scp a host:b")
         self.assertTrue(lines[2].startswith("Do instead: ") and len(lines[2]) > len("Do instead: "))
         self.assertEqual(lines[3], BLOCK_LOG.VARIANT)
-        self.assertEqual(lines[4], "If this blocks legitimate work, report it and stop; never rebuild the command to "
-                                   "get around a guard.")
+        self.assertEqual(
+            lines[4],
+            "If this blocks legitimate work, report it and stop; never rebuild the command to get around a guard.",
+        )
 
     def test_a_second_block_on_a_rule_within_ten_minutes_says_stop(self) -> None:
         self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name), 2)
         again = self.started("subagent_guard.py", {"command": "rsync a host:b"}, self.tmp.name)
-        self.assertRegex(again.stderr.splitlines()[0],
-                         r"^Second block on this rule in \d+ s\. Stop and run the Do instead line\.$")
+        self.assertRegex(
+            again.stderr.splitlines()[0], r"^Second block on this rule in \d+ s\. Stop and run the Do instead line\.$"
+        )
         other_session = self.started("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name, session="s2")
         self.assertTrue(other_session.stderr.startswith("BLOCKED [host-program]"))
         other_rule = self.started("subagent_guard.py", {"command": "make ready FOO=1"}, self.tmp.name)
@@ -119,8 +147,13 @@ class Hooks(LogCase):
 
     def test_an_old_block_does_not_count_as_a_repeat(self) -> None:
         self.log.parent.mkdir(parents=True)
-        self.log.write_text(json.dumps({"at": "2026-01-01T00:00:00+00:00", "hook": "subagent_guard",
-                                        "rule": "host-program", "session": "s1"}) + "\n", encoding="utf-8")
+        self.log.write_text(
+            json.dumps(
+                {"at": "2026-01-01T00:00:00+00:00", "hook": "subagent_guard", "rule": "host-program", "session": "s1"}
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         done = self.started("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name)
         self.assertTrue(done.stderr.startswith("BLOCKED [host-program]"))
 
@@ -132,8 +165,12 @@ class Hooks(LogCase):
         self.assertNotIn(token, logged)
         self.assertIn("[redacted]", logged)
         self.assertLessEqual(len(logged), BLOCK_LOG.COMMAND_CHARS)
-        for text in ("curl -H 'Authorization: Bearer abc.def' x", "git clone https://u:pw@example.invalid/r",
-                     "x --password hunter2", "API_KEY=xyz python3 a.py"):
+        for text in (
+            "curl -H 'Authorization: Bearer abc.def' x",
+            "git clone https://u:pw@example.invalid/r",
+            "x --password hunter2",
+            "API_KEY=xyz python3 a.py",
+        ):
             with self.subTest(text=text):
                 self.assertNotRegex(BLOCK_LOG.redact(text), r"abc\.def|pw@|hunter2|xyz")
         self.assertEqual(BLOCK_LOG.redact("gh auth status; git log --oneline"), "gh auth status; git log --oneline")
@@ -157,6 +194,7 @@ class Hooks(LogCase):
     def test_a_rule_that_raises_writes_nothing_and_raises_nothing(self) -> None:
         def broken() -> str:
             raise IndexError("x")
+
         with mock_env(HART_BLOCK_LOG=str(self.log)):
             self.assertFalse(BLOCK_LOG.log_block({"session_id": "s"}, "h", broken))
             self.assertFalse(BLOCK_LOG.log_block(["not", "a", "payload"], "h", lambda: "r"))
@@ -182,11 +220,18 @@ class Rules(unittest.TestCase):
             self.assertEqual((MAIN_GUARD.line_problem(command) or ("", ""))[0], rule)
 
     def test_subagent_guard_rule_ids_are_in_its_table(self) -> None:
-        for command, rule in (("$X push", "expansion-program"), ("gh pr merge 5", "gh-write"),
-                              ("make GOAL=1 deploy-layout", "make-target"), ("rsync 'unclosed", "host-program"),
-                              ("git push", "git-write"), ("ssh pi rm x", "ssh-not-read-only"),
-                              ("echo x | bash", "stdin-code"), ("git -c core.pager=x log", "git-runs-program"),
-                              ("GIT_PAGER=x git log", "git-environment"), ("hash -p /bin/git g", "hash-program")):
+        for command, rule in (
+            ("$X push", "expansion-program"),
+            ("gh pr merge 5", "gh-write"),
+            ("make GOAL=1 deploy-layout", "make-target"),
+            ("rsync 'unclosed", "host-program"),
+            ("git push", "git-write"),
+            ("ssh pi rm x", "ssh-not-read-only"),
+            ("echo x | bash", "stdin-code"),
+            ("git -c core.pager=x log", "git-runs-program"),
+            ("GIT_PAGER=x git log", "git-environment"),
+            ("hash -p /bin/git g", "hash-program"),
+        ):
             with self.subTest(command=command):
                 found = SUBAGENT_GUARD.find(command)
                 self.assertEqual((found or ("", ""))[0], rule)

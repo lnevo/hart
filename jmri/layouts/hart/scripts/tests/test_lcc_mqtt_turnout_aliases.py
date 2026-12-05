@@ -8,8 +8,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import sys
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
@@ -31,10 +33,9 @@ def load_module(name: str, path: Path):
 contract = load_module("lcc_turnout_contract", SCRIPTS / "lcc_turnout_contract.py")
 devices = contract.devices
 from hartlib.device_rows import MasterRow  # noqa: E402  (on the path the contract module puts hartlib)
+
 CSV_PATH = HART_ROOT / "data" / devices.MASTER_FILE
-cleanup = load_module(
-    "cleanup_uss_ctc_leftovers", SCRIPTS / "cleanup_uss_ctc_leftovers.py"
-)
+cleanup = load_module("cleanup_uss_ctc_leftovers", SCRIPTS / "cleanup_uss_ctc_leftovers.py")
 
 
 def master(rows: list[dict], path: Path) -> Path:
@@ -52,9 +53,21 @@ def master_row(cells: dict) -> MasterRow:
     return MasterRow.from_master(dict(dict.fromkeys(devices.COLUMNS, ""), **cells), 0, "a test row")
 
 
-TURNOUT = dict(level="1", layer="turnout", role="turnout", id="switch:1", user_name="Switch 1", assignment="field",
-               system_name="M2T408", jmri_name="M2T408", node="4", dcc="100",
-               wiring="Node: 4 Turnout: 0 | OU: 1 Ports: 1,2", written_by="build_device_map.py", description="x")
+TURNOUT = dict(
+    level="1",
+    layer="turnout",
+    role="turnout",
+    id="switch:1",
+    user_name="Switch 1",
+    assignment="field",
+    system_name="M2T408",
+    jmri_name="M2T408",
+    node="4",
+    dcc="100",
+    wiring="Node: 4 Turnout: 0 | OU: 1 Ports: 1,2",
+    written_by="build_device_map.py",
+    description="x",
+)
 ALIAS = dict(TURNOUT, role="lcc_alias", id="dcc:1", user_name="DCC Switch 1", system_name="MTT100", jmri_name="MTT100")
 MQTT = """
   <turnout feedback="TWOSENSOR" sensor1="FB Switch 1 R" sensor2="FB Switch 1 N">
@@ -76,8 +89,9 @@ class LccMqttTurnoutAliasContractTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
 
     def violations(self, xml: str, rows: list[dict]) -> list[str]:
-        return contract.contract_violations(ET.fromstring(f"<layout-config>{xml}</layout-config>"),
-                                            master(rows, self.tmp / devices.ONE_FILE))
+        return contract.contract_violations(
+            ET.fromstring(f"<layout-config>{xml}</layout-config>"), master(rows, self.tmp / devices.ONE_FILE)
+        )
 
     def test_live_tables_match_device_map(self) -> None:
         root = ET.parse(TABLES).getroot()
@@ -89,16 +103,20 @@ class LccMqttTurnoutAliasContractTest(unittest.TestCase):
     def test_a_renamed_turnout_keeps_its_alias_by_id(self) -> None:
         """naming-layers step 4: the owner renames a staging turnout in its field row; it still pairs with its alias by
         the switch number of their ids (switch:1, dcc:1), not by name."""
-        plants, refused, bad = contract.field_plants(master([dict(TURNOUT, user_name="Switch Brick West"), ALIAS],
-                                                            self.tmp / devices.ONE_FILE))
+        plants, refused, bad = contract.field_plants(
+            master([dict(TURNOUT, user_name="Switch Brick West"), ALIAS], self.tmp / devices.ONE_FILE)
+        )
         self.assertEqual((refused, bad), (set(), []))
         self.assertEqual((plants["M2T408"].user, plants["M2T408"].alias), ("Switch Brick West", "MTT100"))
 
     def test_a_turnout_id_that_names_no_switch_stops(self) -> None:
         """The master refuses a turnout row whose id is not switch:<n> or dcc:<n> (check_rows), so no pair falls
         back to its name; pair_key refuses one that did not come through a load."""
-        with self.assertRaisesRegex(devices.DevicesError, r"Switch 1 \(level 1, turnout\): id 'test:turnout:Switch 1' "
-                                                          "is not switch:<switch number>"):
+        with self.assertRaisesRegex(
+            devices.DevicesError,
+            r"Switch 1 \(level 1, turnout\): id 'test:turnout:Switch 1' "
+            "is not switch:<switch number>",
+        ):
             contract.field_plants(master([dict(TURNOUT, id=""), ALIAS], self.tmp / devices.ONE_FILE))
         with self.assertRaisesRegex(devices.DevicesError, "id 'switch:1a' is not switch:<n> or dcc:<n>"):
             contract.pair_key(master_row(dict(TURNOUT, id="switch:1a")))
@@ -122,8 +140,9 @@ class LccMqttTurnoutAliasContractTest(unittest.TestCase):
         xml = MQTT + TWIN.replace("DCC Switch 1", "Switch X").replace("OU: 1 Ports: 1,2", "OU: 2")
         got = self.violations(xml, [TURNOUT, ALIAS])
         self.assertIn("MTT100 userName 'Switch X' expected 'DCC Switch 1'", got)
-        self.assertIn("MTT100 comment 'Node: 4 Turnout: 0 | OU: 2' expected 'Node: 4 Turnout: 0 | OU: 1 Ports: 1,2'",
-                      got)
+        self.assertIn(
+            "MTT100 comment 'Node: 4 Turnout: 0 | OU: 2' expected 'Node: 4 Turnout: 0 | OU: 1 Ports: 1,2'", got
+        )
 
     def test_rows_with_no_pair_are_violations(self) -> None:
         got = self.violations(MQTT + TWIN, [TURNOUT])
@@ -151,13 +170,12 @@ class LccMqttTurnoutAliasContractTest(unittest.TestCase):
 
     def test_a_dcc_turnout_needs_no_lcos_plant(self) -> None:
         """Every LCOS turnout is a DCC turnout, but not every DCC turnout is LCOS (owner, 2026-11-20)."""
-        self.assertEqual([], self.violations('<turnout feedback="MONITORING"><systemName>MTT999</systemName></turnout>',
-                                             []))
+        self.assertEqual(
+            [], self.violations('<turnout feedback="MONITORING"><systemName>MTT999</systemName></turnout>', [])
+        )
 
     def test_cleanup_must_not_list_or_delete_mtt(self) -> None:
-        self.assertFalse(
-            any(name.startswith("MTT") for name in cleanup.DELETE_SYSTEM_NAMES)
-        )
+        self.assertFalse(any(name.startswith("MTT") for name in cleanup.DELETE_SYSTEM_NAMES))
         snippet = (
             '    <turnout feedback="TWOSENSOR">\n'
             "      <systemName>MTT100</systemName>\n"

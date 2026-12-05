@@ -14,6 +14,7 @@ masts both masts.csv and the run hold (the run's twin/tables.xml), so --check se
 renamed since; the page builder (lcos_head_rules.py) reads only this file, never a twin run (owner ruling 7, archive/history/wiki/projects/lcos-mast-sheets.md).
 No extraction time is written: the same run gives the same bytes.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,17 +26,18 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterable, Literal, Mapping
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, level_masts, paths  # noqa: E402
 
 OUT = level_masts.SML_SNAPSHOT
-DUMP = Path("jmri/settings/twin.jmri/sml_dump.json")      # inside a twin run folder
+DUMP = Path("jmri/settings/twin.jmri/sml_dump.json")  # inside a twin run folder
 SCENARIOS = Path("scenarios.json")
-TWIN_TABLES = Path("twin/tables.xml")                      # the tables the twin loaded (twin_tables.py)
-TWIN_PREFIX = re.compile(r"^I[STLR]:TWIN:")                # twin_tables.py: I<type>:TWIN:<old system name>
+TWIN_TABLES = Path("twin/tables.xml")  # the tables the twin loaded (twin_tables.py)
+TWIN_PREFIX = re.compile(r"^I[STLR]:TWIN:")  # twin_tables.py: I<type>:TWIN:<old system name>
 RUN_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
-NEED = {2: "N", 4: "R"}                                    # JMRI turnout states: 2 closed, 4 thrown
+NEED = {2: "N", 4: "R"}  # JMRI turnout states: 2 closed, 4 thrown
 REFRESH = "run make twin, then python3 tools/wiring/sml_snapshot.py extract <run folder>"
 
 
@@ -51,8 +53,8 @@ class Turnout:
 
 @dataclass(frozen=True)
 class Block:
-    name: str              # JMRI's layout block
-    sensor: str            # its occupancy sensor's user name (BS ...), or the system name when the master has none
+    name: str  # JMRI's layout block
+    sensor: str  # its occupancy sensor's user name (BS ...), or the system name when the master has none
 
 
 @dataclass(frozen=True)
@@ -95,8 +97,9 @@ def clear_aspects(scenarios: Mapping[str, Any]) -> dict[tuple[str, str], str]:
     return out
 
 
-def pairs_of(dump: list[Mapping[str, Any]], aspects: Mapping[tuple[str, str], str], names: Mapping[str, str],
-             masts: set[str]) -> tuple[list[Pair], list[str], list[str]]:
+def pairs_of(
+    dump: list[Mapping[str, Any]], aspects: Mapping[tuple[str, str], str], names: Mapping[str, str], masts: set[str]
+) -> tuple[list[Pair], list[str], list[str]]:
     """(the pairs whose masts are both in `masts`, sorted; "source -> dest" of each dropped pair; each sensor system
     name the device master does not hold). SnapshotError on a turnout state that is neither closed nor thrown, or a
     block with no occupancy sensor (blocks are told apart by their sensors downstream)."""
@@ -108,11 +111,11 @@ def pairs_of(dump: list[Mapping[str, Any]], aspects: Mapping[tuple[str, str], st
             continue
         turnouts = []
         for t in p.get("turnouts", []):
-            if "error" in t or "state" not in t:                # the dumper's getter failed for it
+            if "error" in t or "state" not in t:  # the dumper's getter failed for it
                 raise SnapshotError(f"{label}: turnout {t.get('name', '?')}: {t.get('error', 'no state')}")
             if t["state"] not in NEED:
                 raise SnapshotError(f"{label}: {t['name']} needs state {t['state']}, neither closed (2) nor thrown (4)")
-            turnouts.append(Turnout(t["name"], NEED[t["state"]]))   # type: ignore[arg-type]
+            turnouts.append(Turnout(t["name"], NEED[t["state"]]))  # type: ignore[arg-type]
         blocks = []
         for b in p.get("blocks", []):
             if "name" not in b:
@@ -123,8 +126,16 @@ def pairs_of(dump: list[Mapping[str, Any]], aspects: Mapping[tuple[str, str], st
             if system not in names:
                 unnamed.add(system)
             blocks.append(Block(b["name"], names.get(system, system)))
-        kept.append(Pair(p["source"], p["dest"], bool(p.get("enabled", True)), tuple(turnouts), tuple(blocks),
-                         aspects.get((p["source"], p["dest"]))))
+        kept.append(
+            Pair(
+                p["source"],
+                p["dest"],
+                bool(p.get("enabled", True)),
+                tuple(turnouts),
+                tuple(blocks),
+                aspects.get((p["source"], p["dest"])),
+            )
+        )
     kept.sort(key=lambda q: (q.source, q.dest))
     return kept, sorted(dropped), sorted(unnamed)
 
@@ -160,14 +171,17 @@ def snapshot(run: Path, masts: Iterable[str], names: Mapping[str, str]) -> dict[
     scen = _read_json(scen_path) if scen_path.is_file() else {}
     current = set(masts)
     pairs, dropped, unnamed = pairs_of(dump, clear_aspects(scen), names, current)
-    covered = current & run_masts(run, dump)        # a mast added to masts.csv after the run stays out: --check sees it
+    covered = current & run_masts(run, dump)  # a mast added to masts.csv after the run stays out: --check sees it
     date = RUN_DATE.search(run.name)
     return {
         "about": "JMRI's resolved Signal Mast Logic from a signal twin run; written by tools/wiring/sml_snapshot.py. "
-                 "Turnout need: N closed, R thrown. Blocks in path order, each with its sensor's user name. "
-                 "clear_aspect: the source's aspect in the twin's clear case (null: none).",
-        "run": {"folder": run.name, "date": date.group(1) if date else None,
-                "clear_cases": "scenarios.json" if scen else None},
+        "Turnout need: N closed, R thrown. Blocks in path order, each with its sensor's user name. "
+        "clear_aspect: the source's aspect in the twin's clear case (null: none).",
+        "run": {
+            "folder": run.name,
+            "date": date.group(1) if date else None,
+            "clear_cases": "scenarios.json" if scen else None,
+        },
         "masts": sorted(covered),
         "dropped": dropped,
         "unnamed_sensors": unnamed,
@@ -179,7 +193,7 @@ def snapshot(run: Path, masts: Iterable[str], names: Mapping[str, str]) -> dict[
 def _pair_json(p: Pair) -> dict[str, Any]:
     out = asdict(p)
     if p.enabled:
-        del out["enabled"]          # compact: only a disabled pair says so
+        del out["enabled"]  # compact: only a disabled pair says so
     return out
 
 
@@ -200,10 +214,17 @@ def load(path: Path = OUT) -> dict[str, Any]:
 
 def pairs(snap: Mapping[str, Any]) -> list[Pair]:
     """The snapshot's pairs as records."""
-    return [Pair(p["source"], p["dest"], p.get("enabled", True),
-                 tuple(Turnout(t["name"], t["need"]) for t in p["turnouts"]),
-                 tuple(Block(b["name"], b["sensor"]) for b in p["blocks"]), p.get("clear_aspect"))
-            for p in snap["pairs"]]
+    return [
+        Pair(
+            p["source"],
+            p["dest"],
+            p.get("enabled", True),
+            tuple(Turnout(t["name"], t["need"]) for t in p["turnouts"]),
+            tuple(Block(b["name"], b["sensor"]) for b in p["blocks"]),
+            p.get("clear_aspect"),
+        )
+        for p in snap["pairs"]
+    ]
 
 
 def stale(snap: Mapping[str, Any], masts: Iterable[str]) -> list[str]:
@@ -212,8 +233,11 @@ def stale(snap: Mapping[str, Any], masts: Iterable[str]) -> list[str]:
     now, then = set(masts), set(snap.get("masts", []))
     out = [f"{m} is in masts.csv, not in the snapshot" for m in sorted(now - then)]
     out += [f"{m} is in the snapshot, no longer in masts.csv" for m in sorted(then - now)]
-    out += [f"pair {p['source']} -> {p['dest']} names a mast masts.csv no longer has" for p in snap.get("pairs", [])
-            if (p["source"] not in now or p["dest"] not in now) and p["source"] in then and p["dest"] in then]
+    out += [
+        f"pair {p['source']} -> {p['dest']} names a mast masts.csv no longer has"
+        for p in snap.get("pairs", [])
+        if (p["source"] not in now or p["dest"] not in now) and p["source"] in then and p["dest"] in then
+    ]
     return out
 
 
@@ -243,8 +267,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{me}: {exc}", file=sys.stderr)
         return 1
     args.out.write_text(text(snap), encoding="utf-8")
-    print(f"wrote {paths.rel(args.out)}: {len(snap['pairs'])} pairs from run {snap['run']['folder']}"
-          + (f", {len(snap['dropped'])} dropped (masts no longer in masts.csv)" if snap["dropped"] else ""))
+    print(
+        f"wrote {paths.rel(args.out)}: {len(snap['pairs'])} pairs from run {snap['run']['folder']}"
+        + (f", {len(snap['dropped'])} dropped (masts no longer in masts.csv)" if snap["dropped"] else "")
+    )
     for s in snap["unnamed_sensors"]:
         print(f"{me}: warning: sensor {s} is in no device master row; kept by its system name", file=sys.stderr)
     return 0

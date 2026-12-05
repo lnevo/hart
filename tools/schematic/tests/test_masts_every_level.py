@@ -17,6 +17,7 @@ The rules the pins hold (ADR-024):
   their letters as owner names in the field file.
 archive/history/wiki/STATUS_LOG.md and git log record when each of these changed.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -27,11 +28,12 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests", "tools/schematic")     # repo_read_only.py
+hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
 
 import build_device_map as bdm  # noqa: E402
 import build_masts as bsm  # noqa: E402
@@ -56,7 +58,7 @@ STAGING_VISIBLE = (
     ("24L", "one-searchlight", 1, "23", "Track West Ext", "OS Switch 23a", "west"),
     ("24RA", "two-searchlight", 2, "23", "Track Main West", "OS Switch 23a", "east"),
     ("24RB", "one-low", 1, "23", "Track S-R", "OS Switch 23b", "east"),
-    ("32R", "one-low", 1, "31", "Track 29-31", "OS Switch 31", "east"),     # a part, its own JMRI block
+    ("32R", "one-low", 1, "31", "Track 29-31", "OS Switch 31", "east"),  # a part, its own JMRI block
     ("34L", "two-searchlight", 2, "33", "Track East Lead", "OS Switch 33", "west"),
     ("34R", "one-searchlight", 1, "33", "Track Main East", "OS Switch 33", "east"),
     ("36RA", "two-searchlight", 2, "35", "Track West Ext", "OS Switch 35b", "east"),
@@ -205,9 +207,12 @@ class CommittedMastFiles(unittest.TestCase):
 
     def test_virtual_mast_counts_per_level(self):
         self.assertEqual(len(file_masts(level_masts.PATH, STAGING)[1]), 5)
-        levels = [level_masts.virtual_level(r["system_name"]) for r in level_masts.read(levels=(2, 3))
-                  if r["system_name"].startswith("IF$vsm:")]
-        self.assertEqual((levels.count(2), levels.count(3)), (10, 14))      # by each level's ordinal thousand
+        levels = [
+            level_masts.virtual_level(r["system_name"])
+            for r in level_masts.read(levels=(2, 3))
+            if r["system_name"].startswith("IF$vsm:")
+        ]
+        self.assertEqual((levels.count(2), levels.count(3)), (10, 14))  # by each level's ordinal thousand
 
     def test_the_intermediates_stand_at_no_switch_and_show_high(self):
         for table in (STAGING_VISIBLE, MAIN_UPPER_VISIBLE):
@@ -226,6 +231,7 @@ def main_upper_rule(no_pruning: bool = False) -> dict:
     """mast_plan.plan's main and upper masts over the committed plan, through build_device_map.plan_masts, the
     function build() calls. `no_pruning` turns reaches_signal off, to show what it leaves out."""
     import build_layout_le as bl
+
     try:
         bands, joined, runs, corners = bdm.solve()
     except bl.BuildError as exc:
@@ -247,6 +253,7 @@ class SignalsNameTracksAsTheDeviceMap(RepoReadOnly, unittest.TestCase):
         rule), so a stored main or upper name cannot give the signals other track names than the device map's."""
         import build_layout_le as bl
         import build_signals as bs
+
         try:
             bdm.solve()
         except bl.BuildError as exc:
@@ -257,6 +264,7 @@ class SignalsNameTracksAsTheDeviceMap(RepoReadOnly, unittest.TestCase):
         def spy(*a, **k):
             calls.append(a)
             return real(*a, **k)
+
         with unittest.mock.patch.object(bdm, "named_tracks", spy):
             rows = bs.main_upper_rows()
         self.assertTrue(calls)
@@ -279,22 +287,37 @@ class RuleOutput(RepoReadOnly, unittest.TestCase):
         cls.mu = cls.planned["home"] + cls.planned["intermediates"]
 
     def test_staging_visible(self):
-        got = [(m["mast"].removeprefix("Mast "), m["kind"], m["heads"], m["switch"], m["facing"], m["protects"],
-                m["dir"]) for m in self.gen]
+        got = [
+            (m["mast"].removeprefix("Mast "), m["kind"], m["heads"], m["switch"], m["facing"], m["protects"], m["dir"])
+            for m in self.gen
+        ]
         self.assertEqual(sorted(got), sorted(STAGING_VISIBLE))
 
     def test_staging_virtual(self):
-        got = [(m["mast"].removeprefix("Mast "), m["switch"], m["facing"], m["protects"], m["dir"])
-               for m in self.virtual]
+        got = [
+            (m["mast"].removeprefix("Mast "), m["switch"], m["facing"], m["protects"], m["dir"]) for m in self.virtual
+        ]
         self.assertEqual(sorted(got), sorted(STAGING_VIRTUAL))
 
     def test_main_and_upper_visible(self):
         # a home mast's facing is its track's block (half), its protects the switch's OS block or, at a double
         # crossover, its corner block; an intermediate names both blocks
-        got = [(m["name"], m["kind"], m["heads"], m["switch"], m["facing"],
-                m["protects"] or f"OS Switch {m['switch']}", m["dir"]) for m in self.planned["home"]]
-        got += [(m["name"], "one-searchlight", 1, "", m["facing"], m["protects"], m["dir"])
-                for m in self.planned["intermediates"]]
+        got = [
+            (
+                m["name"],
+                m["kind"],
+                m["heads"],
+                m["switch"],
+                m["facing"],
+                m["protects"] or f"OS Switch {m['switch']}",
+                m["dir"],
+            )
+            for m in self.planned["home"]
+        ]
+        got += [
+            (m["name"], "one-searchlight", 1, "", m["facing"], m["protects"], m["dir"])
+            for m in self.planned["intermediates"]
+        ]
         # the rule names a crossover half's switch; build_masts finds the half's own OS block from the mast's ID
         # (test_masts_file), so here a half block (block_overrides.csv crossover_half) reads as its switch's
         halves = set(bdm.half_blocks().values())
@@ -311,8 +334,10 @@ class RuleOutput(RepoReadOnly, unittest.TestCase):
             self.assertTrue(m["needed_by"] and set(m["needed_by"]) <= visible, m["name"])
 
     def test_the_rule_gives_no_name_twice(self):
-        for names in ([m["name"] for m in self.mu + self.planned["virtual"]],
-                      [m["mast"] for m in self.gen + self.virtual]):
+        for names in (
+            [m["name"] for m in self.mu + self.planned["virtual"]],
+            [m["mast"] for m in self.gen + self.virtual],
+        ):
             self.assertEqual(len(names), len(set(names)), "a mast name is given twice")
 
     def test_126L_is_left_out_only_by_the_reaches_signal_pruning(self):

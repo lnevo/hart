@@ -9,8 +9,9 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import operations  # noqa: E402
 from hartlib.root import REPO_ROOT  # noqa: E402
 
@@ -138,7 +139,7 @@ def format_car_line(attrs: dict[str, str]) -> str:
 
 
 def load_manifest_freight() -> list[dict]:
-    rows: list[dict] = list(operations.read_car_rows(MANIFEST_CSV, check=False))   # rows mid-intake too
+    rows: list[dict] = list(operations.read_car_rows(MANIFEST_CSV, check=False))  # rows mid-intake too
     freight: list[dict] = []
     for row in rows:
         ctype = (row.get("car_type") or "").strip()
@@ -223,9 +224,7 @@ def merge_roster() -> tuple[dict[str, dict[str, str]], list[str]]:
     for cid, attrs in cars.items():
         if "color" in attrs:
             continue
-        color = by_id_color.get(cid) or by_key_color.get(
-            (attrs.get("roadName", ""), attrs.get("roadNumber", "")), ""
-        )
+        color = by_id_color.get(cid) or by_key_color.get((attrs.get("roadName", ""), attrs.get("roadNumber", "")), "")
         if color:
             attrs["color"] = color
 
@@ -272,8 +271,7 @@ def write_roster(cars: dict[str, dict[str, str]], skipped: list[str]) -> None:
         '<?xml-stylesheet href="/xml/XSLT/operations-cars.xsl" type="text/xsl"?>',
         '<!DOCTYPE operations-config SYSTEM "/xml/DTD/operations-cars.dtd">',
         "<operations-config>",
-        f"  <!--Merged HART car roster — {len(sorted_cars)} cars — "
-        f"{datetime.now():%a %b %d %H:%M:%S %Y}-->",
+        f"  <!--Merged HART car roster — {len(sorted_cars)} cars — {datetime.now():%a %b %d %H:%M:%S %Y}-->",
         "  <roads>",
     ]
     for road in sections["roads"]:
@@ -291,7 +289,7 @@ def write_roster(cars: dict[str, dict[str, str]], skipped: list[str]) -> None:
     for length in sections["lengths"]:
         lines.append(f'    <length value="{length}" />')
     lines.append("  </lengths>")
-    lines.append('  <owners>')
+    lines.append("  <owners>")
     lines.append('    <owner name="" />')
     lines.append("  </owners>")
     lines.append("  <loads>")

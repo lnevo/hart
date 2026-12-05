@@ -4,6 +4,7 @@
 queue of cars that still need a card, STS or Operations Pro. The ``bin/cars`` commands
 (cars.py and the car_* modules) read and write them only through this module.
 """
+
 from __future__ import annotations
 
 import csv
@@ -14,8 +15,9 @@ from datetime import date
 from pathlib import Path
 from typing import cast
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT  # noqa: E402
 
 PIPELINE = Path(__file__).resolve().parent
@@ -198,8 +200,7 @@ def finish_row(row: CarRow, columns: list[str]) -> str:
     return roster_id
 
 
-def merge_car(row: CarRow, rows: list[CarRow], columns: list[str], queue: list[QueueItem],
-              dry_run: bool) -> CarMerge:
+def merge_car(row: CarRow, rows: list[CarRow], columns: list[str], queue: list[QueueItem], dry_run: bool) -> CarMerge:
     """Fill the derived fields of a new car row and merge it into the repository rows.
 
     A new roster id is appended and queued as a new car. A car already in the repository

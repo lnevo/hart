@@ -35,8 +35,9 @@ import threading
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
@@ -122,10 +123,21 @@ def shot(url: str, size: tuple[int, int] = (W, H), scale: int = 2, flags: tuple[
 
     out = _tmp / f"shot-{abs(hash((url, size, scale, flags)))}.png"
     subprocess.run(
-        [_chrome(), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files",
-         f"--force-device-scale-factor={scale}", f"--window-size={size[0]},{size[1]}",
-         "--virtual-time-budget=8000", *flags, f"--screenshot={out}", url],
-        check=True, capture_output=True,
+        [
+            _chrome(),
+            "--headless=new",
+            "--disable-gpu",
+            "--hide-scrollbars",
+            "--allow-file-access-from-files",
+            f"--force-device-scale-factor={scale}",
+            f"--window-size={size[0]},{size[1]}",
+            "--virtual-time-budget=8000",
+            *flags,
+            f"--screenshot={out}",
+            url,
+        ],
+        check=True,
+        capture_output=True,
     )
     if _view_errors:  # the page read a view that did not build: its picture shows the load error
         raise ShareCardError(f"{url}: a file the page reads does not build:\n" + "\n".join(_view_errors))
@@ -186,16 +198,36 @@ def _slices(layers, cuts, line=7):
 # serving() never ran.
 sys.modules.setdefault("make_share_cards", sys.modules[__name__])
 # The drawing helpers the tests call (_jfn_svg, _highlight, _crop_drawing) are re-exported here with the recipes.
-from share_card_recipes.composites import (  # noqa: E402
-    _crop_drawing, ai_construction, ai_mmr, ai_operations, ap_opsig, build_track_plan, crew_dispatcher, crew_nvl,  # noqa: F401
-    link_build_main_level, link_exam_run_title, link_play_title, panel_evolution, station_map_east_end, station_maps,
-    sts_home, tt23,
+from share_card_recipes.composites import (  # noqa: E402,F401
+    _crop_drawing,
+    ai_construction,
+    ai_mmr,
+    ai_operations,
+    ap_opsig,
+    build_track_plan,
+    crew_dispatcher,
+    crew_nvl,
+    link_build_main_level,
+    link_exam_run_title,
+    link_play_title,
+    panel_evolution,
+    station_map_east_end,
+    station_maps,
+    sts_home,
+    tt23,
 )
 from share_card_recipes.editor_view import _highlight, ai_electronics  # noqa: E402,F401
 from share_card_recipes.forms import ap_exam, ap_exam_run, lcos_sheets, play_neville  # noqa: E402
 from share_card_recipes.opspro import _jfn_svg, opspro_article, opspro_walkthrough  # noqa: E402,F401
 from share_card_recipes.page_figures import (  # noqa: E402
-    ai_locomotives, build_story, coraopolis_record, pipeline_map, plants, railroads, repo_guide, speed_runs,
+    ai_locomotives,
+    build_story,
+    coraopolis_record,
+    pipeline_map,
+    plants,
+    railroads,
+    repo_guide,
+    speed_runs,
     wiring_node,
 )
 from share_card_recipes.panel_image import jmri_additions, roster  # noqa: E402

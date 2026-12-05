@@ -5,6 +5,7 @@ live STS takes only ``remarks`` ("{type} {length}ft"): PATCH /cars/{id} is the A
 update, and remarks is the only identity column compare reads there. A changed road or number would
 be a new reporting mark, which sync leaves to a person. Every refusal comes before the first write.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -16,14 +17,33 @@ from pathlib import Path
 
 from car_fields import SeedHelpers, field_targets, seed_helpers
 from car_live_sts import (
-    LiveCar, LiveStsError, StsApi, fetch_live_cars, live_sts_diffs, load_sts_api, operating_reason,
-    refuse_while_operating, take_sts_backup, target_is_local, target_url, write_live_cars,
+    LiveCar,
+    LiveStsError,
+    StsApi,
+    fetch_live_cars,
+    live_sts_diffs,
+    load_sts_api,
+    operating_reason,
+    refuse_while_operating,
+    take_sts_backup,
+    target_is_local,
+    target_url,
+    write_live_cars,
 )
 from car_ops_roster import update_ops_fields
 from car_records import CarRow, FieldDiff
 from car_repo import (
-    DEPLOY_NOTE, METADATA, NO_SEED_DIR, OPS_MERGED, PI_HOST, PI_OPS_DIR, SEED_COPIES, SEED_INPUTS, read_rows,
-    row_id, sync_seed_copies,
+    DEPLOY_NOTE,
+    METADATA,
+    NO_SEED_DIR,
+    OPS_MERGED,
+    PI_HOST,
+    PI_OPS_DIR,
+    SEED_COPIES,
+    SEED_INPUTS,
+    read_rows,
+    row_id,
+    sync_seed_copies,
 )
 from hartlib import operations
 
@@ -53,8 +73,12 @@ class SyncRequest:
 
     @classmethod
     def from_args(cls, args: argparse.Namespace) -> SyncRequest:
-        request = cls(Path(args.ops_live), getattr(args, "apply", False), getattr(args, "live_sts", False),
-                      getattr(args, "sts_url", None))
+        request = cls(
+            Path(args.ops_live),
+            getattr(args, "apply", False),
+            getattr(args, "live_sts", False),
+            getattr(args, "sts_url", None),
+        )
         if request.url and not request.use_live:
             raise SyncRefused("--sts-url only applies together with --live-sts")
         if request.apply and request.use_live and not request.url:
@@ -88,8 +112,9 @@ class SyncPlan:
         return sum(len(d) for d in self.diffs.values())
 
 
-def sync_plan(rows: list[CarRow], ops_path: Path, live: list[LiveCar] | None, gen: SeedHelpers | None
-              ) -> dict[str, list[FieldDiff]]:
+def sync_plan(
+    rows: list[CarRow], ops_path: Path, live: list[LiveCar] | None, gen: SeedHelpers | None
+) -> dict[str, list[FieldDiff]]:
     """Field differences per target, from the same field_targets compare prints."""
     plan: dict[str, list[FieldDiff]] = {}
     for key, _heading, path, make_diffs in field_targets(rows, ops_path, gen, SEED_INPUTS):
@@ -120,9 +145,11 @@ def seed_extra_changes() -> list[str]:
             lines.append(f"{master.name}: the copy is missing and would be created")
             continue
         want, have = out_of_service_flags(master), out_of_service_flags(copy)
-        for label, ids in (("added", sorted(want.keys() - have.keys())),
-                           ("removed", sorted(have.keys() - want.keys())),
-                           ("out_of_service changed", sorted(i for i in want.keys() & have.keys() if want[i] != have[i]))):
+        for label, ids in (
+            ("added", sorted(want.keys() - have.keys())),
+            ("removed", sorted(have.keys() - want.keys())),
+            ("out_of_service changed", sorted(i for i in want.keys() & have.keys() if want[i] != have[i])),
+        ):
             if ids:
                 lines.append(f"{master.name}: cars {label}: {' '.join(ids)}")
     return lines

@@ -1,13 +1,15 @@
 """hartlib.railroad_facts: the stations of stations.csv, staging's desk areas built from their desk codes (the stations
 that share a code, a nested station's switches its own), and station_group_rows, the desk areas in the older
 control_points.csv shape (level-unification step 8; owner 2026-11-20)."""
+
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, hand_lists, paths, railroad_facts as rf  # noqa: E402
 from master_edit import name_store  # noqa: E402  a fixture's name store
 
@@ -39,19 +41,27 @@ class Files(unittest.TestCase):
 class TheRepo(Files):
     def test_the_desk_areas_are_todays(self):
         areas = rf.read_desk_areas(STATIONS)
-        self.assertEqual([(a.name, a.code, a.switches) for a in areas], [
-            ("Brick Plane", "BK", ("1", "5", "3")), ("Barn", "BN", ("7",)),
-            ("South Yard", "SY", ("15", "17", "19", "21")),
-            ("East End", "EE", ("25", "27", "29", "31", "23", "33")), ("Princess", "PR", ("35", "37", "39")),
-            ("Engine House", "EH", ("9", "11", "13"))])
+        self.assertEqual(
+            [(a.name, a.code, a.switches) for a in areas],
+            [
+                ("Brick Plane", "BK", ("1", "5", "3")),
+                ("Barn", "BN", ("7",)),
+                ("South Yard", "SY", ("15", "17", "19", "21")),
+                ("East End", "EE", ("25", "27", "29", "31", "23", "33")),
+                ("Princess", "PR", ("35", "37", "39")),
+                ("Engine House", "EH", ("9", "11", "13")),
+            ],
+        )
         self.assertEqual(areas[0].stations, ("Brick Plane", "West Yard"))
         self.assertEqual({a.level for a in areas}, {1})
 
     def test_the_desk_plates_are_the_hand_built_desks_less_plane(self):
         # owner, 2026-11-21: the control point plates the hand-built CATS desk had, now from stations.csv; Brick and
         # Plane are one, Brick Plane (ADR-024)
-        self.assertEqual([s.name for s in rf.read_stations(STATIONS) if s.desk_plate],
-                         ["Brick Plane", "Barn", "East End", "Princess"])
+        self.assertEqual(
+            [s.name for s in rf.read_stations(STATIONS) if s.desk_plate],
+            ["Brick Plane", "Barn", "East End", "Princess"],
+        )
 
     def test_desk_plate_is_yes_or_empty(self):
         path = self.dir() / "stations.csv"
@@ -76,16 +86,19 @@ class StationTracks(Files):
             rf.read_stations(self.stations("1,West Yard,3,block:3B-end;;block:3C-end,BK,\n"))
         with self.assertRaisesRegex(rf.FactsError, "not 'W-1'"):
             rf.read_stations(self.stations("1,West Yard,3,W-1;block:3C-end,BK,\n"))
-        st = rf.read_stations(self.stations("1,West Yard,3,block:3B-end;block:3C-end,BK,\n1,B,5,none,BB,\n1,C,7,,CC,\n"))
+        st = rf.read_stations(
+            self.stations("1,West Yard,3,block:3B-end;block:3C-end,BK,\n1,B,5,none,BB,\n1,C,7,,CC,\n")
+        )
         self.assertEqual([s.track_ids for s in st], [("block:3B-end", "block:3C-end"), (), None])
 
 
 class DeskAreas(Files):
     def test_stations_that_share_a_code_are_one_area_named_by_the_first(self):
         areas = self.areas('1,Brick,"1,3",none,BK,a\n1,West Yard,3,block:3B-end;block:3C-end,BK,b\n1,Plane,5,,PL,\n')
-        self.assertEqual([(a.name, a.code, a.switches, a.stations, a.notes, a.line) for a in areas],
-                         [("Brick", "BK", ("1", "3"), ("Brick", "West Yard"), "a", 2),
-                          ("Plane", "PL", ("5",), ("Plane",), "", 4)])
+        self.assertEqual(
+            [(a.name, a.code, a.switches, a.stations, a.notes, a.line) for a in areas],
+            [("Brick", "BK", ("1", "3"), ("Brick", "West Yard"), "a", 2), ("Plane", "PL", ("5",), ("Plane",), "", 4)],
+        )
 
     def test_a_nested_station_takes_its_switches_for_its_own_area(self):
         areas = self.areas('1,Barn,"7,9,11,13",,BN,\n1,Engine House,"9,11,13",,EH,\n')
@@ -96,7 +109,7 @@ class DeskAreas(Files):
         self.assertEqual([a.name for a in areas], ["Barn", "South Yard", "Engine House"])
 
     def test_areas_follow_the_first_station_of_each_code(self):
-        areas = self.areas('1,A,1,,AA,\n1,B,2,,BB,\n1,C,3,,AA,\n')
+        areas = self.areas("1,A,1,,AA,\n1,B,2,,BB,\n1,C,3,,AA,\n")
         self.assertEqual([(a.name, a.switches) for a in areas], [("A", ("1", "3")), ("B", ("2",))])
 
     def test_a_station_with_no_code_stops(self):
@@ -111,23 +124,31 @@ class DeskAreas(Files):
         self.stops("1,A,1,,bn,\n", "stations.csv line 2 (A)", "'bn'")
 
     def test_partly_overlapping_stations_stop_naming_both(self):
-        self.stops('1,A,"1,3",,AA,\n1,B,"3,5",,BB,\n', "stations.csv lines 2 and 3", "A and B",
-                   "share switch 3")
+        self.stops('1,A,"1,3",,AA,\n1,B,"3,5",,BB,\n', "stations.csv lines 2 and 3", "A and B", "share switch 3")
 
     def test_stations_with_the_same_switches_stop_naming_both(self):
         self.stops('1,A,"1,3",,AA,\n1,B,"3,1",,BB,\n', "stations.csv lines 2 and 3", "A and B", "same switches")
 
     def test_a_switch_in_two_nested_stations_stops_naming_both(self):
-        self.stops('1,A,"1,3,5",,AA,\n1,B,"3,5",,BB,\n1,C,5,,CC,\n', "stations.csv lines 3 and 4", "B and C",
-                   "switch 5", "desk areas nested in another area's station")
+        self.stops(
+            '1,A,"1,3,5",,AA,\n1,B,"3,5",,BB,\n1,C,5,,CC,\n',
+            "stations.csv lines 3 and 4",
+            "B and C",
+            "switch 5",
+            "desk areas nested in another area's station",
+        )
 
     def test_stations_nested_in_their_own_area_do_not_clash(self):
         areas = self.areas('1,A,"1,3,5",,AA,\n1,B,"3,5",,AA,\n1,C,5,,AA,\n')
         self.assertEqual([(a.name, a.switches, a.stations) for a in areas], [("A", ("1", "3", "5"), ("A", "B", "C"))])
 
     def test_an_area_named_by_a_station_inside_one_of_its_own_stops(self):
-        self.stops('1,West Yard,3,,BK,\n1,Brick,"1,3",none,BK,\n', "stations.csv line 2 (West Yard)",
-                   "inside Brick (line 3)", "desk area BK")
+        self.stops(
+            '1,West Yard,3,,BK,\n1,Brick,"1,3",none,BK,\n',
+            "stations.csv line 2 (West Yard)",
+            "inside Brick (line 3)",
+            "desk area BK",
+        )
 
     def test_an_area_nested_in_its_own_area_does_not_move_it_to_the_end(self):
         areas = self.areas('1,Brick,"1,3",,BK,\n1,West Yard,3,,BK,\n1,Barn,"7,9",,BN,\n1,EH,9,,EH,\n1,Yard,15,,SY,\n')
@@ -138,8 +159,11 @@ class DeskAreas(Files):
         self.stops('1,A,"1,3",,AA,\n1,B,"1,3,5",,BB,\n1,C,"5,7",,AA,\n', "B and C", "share switch 5")
 
     def test_an_area_left_with_no_switches_stops(self):
-        self.stops('1,A,3,,AA,\n1,B,"3,5",,BB,\n1,C,5,,CC,\n', "desk area BB (B, stations.csv line 3)",
-                   "no switches of its own")
+        self.stops(
+            '1,A,3,,AA,\n1,B,"3,5",,BB,\n1,C,5,,CC,\n',
+            "desk area BB (B, stations.csv line 3)",
+            "no switches of its own",
+        )
 
     def test_one_code_on_two_levels_stops(self):
         self.stops("1,A,1,,AA,\n2,B,101,,AA,\n", "stations.csv line 3 (B)", "AA", "level 1", "line 2")
@@ -163,7 +187,9 @@ class DeskAreas(Files):
             rf.read_desk_areas(path)
 
     def test_the_level_switches_given_are_each_in_one_area(self):
-        self.stops("1,A,1,,AA,\n", "stations.csv: staging switch(es) 3, 5 are in no desk area", switches={"1", "3", "5"})
+        self.stops(
+            "1,A,1,,AA,\n", "stations.csv: staging switch(es) 3, 5 are in no desk area", switches={"1", "3", "5"}
+        )
         self.stops("1,A,9,,AA,\n", "stations.csv line 2 (A)", "switch 9 is no staging switch", switches={"9x"})
         self.assertEqual(len(self.areas("1,A,1,,AA,\n2,B,101,,BB,\n", switches={"1"})), 2)
 
@@ -171,7 +197,7 @@ class DeskAreas(Files):
 class NestedStations(unittest.TestCase):
     def test_only_a_station_nested_in_another_desk_area_is_an_area_of_its_own(self):
         rows = rf.read_stations(STATIONS)
-        self.assertEqual(rf.nested_own_areas(rows), {"Engine House"})        # not West Yard, nested in Brick (BK)
+        self.assertEqual(rf.nested_own_areas(rows), {"Engine House"})  # not West Yard, nested in Brick (BK)
 
 
 class StationGroupRows(Files):
@@ -201,16 +227,25 @@ class StationGroupRows(Files):
         (st.parent / hand_lists.OVERRIDES_NAME).write_text(",".join(hand_lists.OVERRIDE_COLUMNS) + "\n" + text)
 
     def test_a_crossover_is_listed_by_its_halves_in_order(self):
-        st, sw = self.files('1,X Y,"7,5",,XX,n\n', "1,7,OS Switch 7b,os:7:A-5B\n1,7,OS Switch 7,os:7:A-13C\n"
-                                                        "1,5,OS Switch 5\n")
+        st, sw = self.files(
+            '1,X Y,"7,5",,XX,n\n', "1,7,OS Switch 7b,os:7:A-5B\n1,7,OS Switch 7,os:7:A-13C\n1,5,OS Switch 5\n"
+        )
         self.halves(st, "13,1,os:7:A-13C", "5,2,os:7:A-5B")
-        self.assertEqual(rf.station_group_rows(st, sw),
-                         [dict(cp_key="x_y", cp_name="X Y", level="1", switches="7,7b,5", notes="n", code="XX")])
+        self.assertEqual(
+            rf.station_group_rows(st, sw),
+            [dict(cp_key="x_y", cp_name="X Y", level="1", switches="7,7b,5", notes="n", code="XX")],
+        )
 
     def test_half_text(self):
-        self.assertEqual([rf.half_text(7, "OS Switch 7", "a"), rf.half_text(7, "OS Switch 7", "b"),
-                          rf.half_text(23, "OS Switch 23b", "a"), rf.half_text(23, "OS East West", "b")],
-                         ["7", "7b", "23a", "23b"])
+        self.assertEqual(
+            [
+                rf.half_text(7, "OS Switch 7", "a"),
+                rf.half_text(7, "OS Switch 7", "b"),
+                rf.half_text(23, "OS Switch 23b", "a"),
+                rf.half_text(23, "OS East West", "b"),
+            ],
+            ["7", "7b", "23a", "23b"],
+        )
 
     def test_every_level_is_given(self):
         st, sw = self.files("1,X,5,,XX,\n1,Y,7,,YY,\n", "1,5,OS Switch 5\n1,7,OS Switch 7\n")
@@ -227,8 +262,9 @@ class StationGroupRows(Files):
 
     def test_errors_name_the_file_and_line(self):
         st, sw = self.files("1,X,9,,XX,\n", "1,5,OS Switch 5\n")
-        with self.assertRaisesRegex(rf.FactsError,
-                                    r"stations.csv line 2 \(X\): switch 9 has no OS block in switches.csv"):
+        with self.assertRaisesRegex(
+            rf.FactsError, r"stations.csv line 2 \(X\): switch 9 has no OS block in switches.csv"
+        ):
             rf.station_group_rows(st, sw)
 
     def test_a_renamed_os_block_is_listed_by_its_switch(self):
@@ -245,8 +281,11 @@ class StationGroupRows(Files):
         self.halves(st, "13,1,os:7:A-13C", "5,2,os:7:A-5B")
         self.assertEqual(rf.station_group_rows(st, sw)[0]["switches"], "7a,7b")
         self.halves(st, "5,2,os:7:A-5B")
-        with self.assertRaisesRegex(rf.FactsError, r"switches.csv line 2 \(Switch 7\): os:7:A-13C \(OS Switch 7b\) "
-                                                   "is a crossover half with no crossover_half row"):
+        with self.assertRaisesRegex(
+            rf.FactsError,
+            r"switches.csv line 2 \(Switch 7\): os:7:A-13C \(OS Switch 7b\) "
+            "is a crossover half with no crossover_half row",
+        ):
             rf.station_group_rows(st, sw)
         (st.parent / hand_lists.OVERRIDES_NAME).unlink()
         with self.assertRaisesRegex(rf.FactsError, "cannot read"):

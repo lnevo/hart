@@ -4,6 +4,7 @@ The subcommands run their scripts unchanged. pom builds a drop for pom_write.py 
 drop_job.sh: here with stub ssh and scp on PATH and a temp operating flag, so nothing reaches the Pi, and the drop
 itself runs in-process against the stand-in jmri module of test_pom_guard.py. No hardware, no MQTT, no network.
 """
+
 from __future__ import annotations
 
 import json
@@ -16,8 +17,9 @@ from pathlib import Path
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
@@ -25,8 +27,14 @@ import test_pom_guard as tpg  # noqa: E402  (its roster, consist log and jmri st
 
 SM = HERE.parent / "speedmatch"
 CLI = SM / "speedmatch.py"
-CLEAR_ENV = ("HART_PI_SSH", "HART_PI_USERFILES", "HART_ENV_FILE", "HART_REPO_ROOT", "_hart_env_loaded",
-             "HART_OPERATING_FLAG")
+CLEAR_ENV = (
+    "HART_PI_SSH",
+    "HART_PI_USERFILES",
+    "HART_ENV_FILE",
+    "HART_REPO_ROOT",
+    "_hart_env_loaded",
+    "HART_OPERATING_FLAG",
+)
 
 # A stub ssh that answers drop_job.sh's tests from files in $FAKE_PI (a folder standing for the Pi's /tmp) and
 # logs every command; a stub scp that copies into $FAKE_PI. Neither opens a connection.
@@ -60,9 +68,14 @@ class Base(unittest.TestCase):
             (stub / name).chmod(0o755)
         self.flag = self.dir / "operating"
         self.env = {k: v for k, v in os.environ.items() if k not in CLEAR_ENV}
-        self.env.update(PATH="%s:/usr/bin:/bin" % stub, FAKE_PI=str(self.pi), HART_PI_SSH="fakepi.invalid",
-                        HART_PI_USERFILES="/home/tester/JMRI_UserFiles", HART_ENV_FILE=str(self.dir / "none.env"),
-                        HART_OPERATING_FLAG=str(self.flag))
+        self.env.update(
+            PATH="%s:/usr/bin:/bin" % stub,
+            FAKE_PI=str(self.pi),
+            HART_PI_SSH="fakepi.invalid",
+            HART_PI_USERFILES="/home/tester/JMRI_UserFiles",
+            HART_ENV_FILE=str(self.dir / "none.env"),
+            HART_OPERATING_FLAG=str(self.flag),
+        )
         self.prop = self.dir / "proposal.json"
         self.prop.write_text(json.dumps(tpg.proposal([(67, 14), (68, 30)])))
 
@@ -70,25 +83,41 @@ class Base(unittest.TestCase):
         self.tmp.cleanup()
 
     def cli(self, *args):
-        return subprocess.run([sys.executable, str(CLI), *map(str, args)], env=self.env, capture_output=True,
-                              text=True, cwd=self.dir, timeout=60)
+        return subprocess.run(
+            [sys.executable, str(CLI), *map(str, args)],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            cwd=self.dir,
+            timeout=60,
+        )
 
 
 class PassThrough(Base):
     def test_help_lists_every_subcommand(self):
         out = self.cli("--help").stdout
-        for cmd in ("job", "drop", "pom", "compare preflight", "compare stoptest", "to-roster", "lengths",
-                    "rename-ext", "ledger-dir"):
+        for cmd in (
+            "job",
+            "drop",
+            "pom",
+            "compare preflight",
+            "compare stoptest",
+            "to-roster",
+            "lengths",
+            "rename-ext",
+            "ledger-dir",
+        ):
             self.assertIn("speedmatch.py " + cmd, out)
 
     def test_a_subcommand_runs_its_script_with_the_arguments_as_given(self):
         log = self.dir / "old.log"
         log.write_text("1.0 SENS BS East Main Ext ACTIVE\n")
-        direct = subprocess.run([sys.executable, str(SM / "rename_extension_tracks.py"), str(log)],
-                                capture_output=True, text=True)
+        direct = subprocess.run(
+            [sys.executable, str(SM / "rename_extension_tracks.py"), str(log)], capture_output=True, text=True
+        )
         via = self.cli("rename-ext", log)
         self.assertEqual((via.returncode, via.stdout), (direct.returncode, direct.stdout))
-        self.assertEqual(log.read_text(), "1.0 SENS BS East Main Ext ACTIVE\n")   # a dry run stays one
+        self.assertEqual(log.read_text(), "1.0 SENS BS East Main Ext ACTIVE\n")  # a dry run stays one
         self.assertEqual(self.cli("rename-ext", "--apply", log).returncode, 0)
         self.assertIn("BS East Ext", log.read_text())
 
@@ -118,20 +147,22 @@ class PomBuild(Base):
         self.assertFalse((self.dir / "d.py").exists())
 
     def test_rollback_is_a_name_and_the_paths_come_from_the_pi_user_files(self):
-        self.assertEqual(self.cli("pom", self.prop, "--rollback", "../x.json", "--out", self.dir / "d.py")
-                         .returncode, 2)
+        self.assertEqual(
+            self.cli("pom", self.prop, "--rollback", "../x.json", "--out", self.dir / "d.py").returncode, 2
+        )
         r = self.cli("pom", self.prop, "--out", self.dir / "d.py", "--rollback", "rb.json", "--absent-ok", "NWR 06")
         self.assertEqual(r.returncode, 0, r.stderr)
         ns = {}
         text = (self.dir / "d.py").read_text()
         exec(text.split("import base64")[0], ns)
-        self.assertEqual((ns["ROLLBACK"], ns["LEDGER_DIR"]),
-                         ("/home/tester/speedmatch/rb.json", "/home/tester/speedmatch/ledger"))
+        self.assertEqual(
+            (ns["ROLLBACK"], ns["LEDGER_DIR"]), ("/home/tester/speedmatch/rb.json", "/home/tester/speedmatch/ledger")
+        )
         self.assertEqual((ns["APPLY"], ns["CONSISTS_BROKEN"], ns["ABSENT_OK"]), (False, False, ["NWR 06"]))
         self.assertEqual(ns["PROPOSAL"], "/tmp/speedmatch/proposal.json")
-        self.assertIn("--ledger-dir /home/tester/speedmatch/ledger", r.stdout)       # the same folder, printed
+        self.assertIn("--ledger-dir /home/tester/speedmatch/ledger", r.stdout)  # the same folder, printed
         self.assertEqual(self.cli("ledger-dir").stdout, "/home/tester/speedmatch/ledger\n")
-        self.assertIn("speedrun.active", text)     # what makes drop_job.sh run its runner checks
+        self.assertIn("speedrun.active", text)  # what makes drop_job.sh run its runner checks
         self.assertTrue(text.endswith((SM / "pom_write.py").read_text()))
         self.assertNotRegex(text, r"""\bf["']""")  # Jython 2 source
 
@@ -153,9 +184,16 @@ class PomBuild(Base):
         def execfile(path, e):
             self.seen.append(active.read_text() if active.exists() else None)
             exec(fake_query, e)
+
         calls = []
-        env = {"__name__": "pom_drop_test", "RUN_INLINE": True, "OP_TIMEOUT": 0.05, "CONSIST_TIMEOUT": 2.0,
-               "ACTIVE_FILE": str(active), "execfile": execfile}
+        env = {
+            "__name__": "pom_drop_test",
+            "RUN_INLINE": True,
+            "OP_TIMEOUT": 0.05,
+            "CONSIST_TIMEOUT": 2.0,
+            "ACTIVE_FILE": str(active),
+            "execfile": execfile,
+        }
         with mock.patch.dict(sys.modules, {"jmri": tpg.fake_jmri(roster_dir, calls)}):
             exec(compile(text, "d.py", "exec"), env)
         return logf.read_text().splitlines(), calls, active
@@ -164,8 +202,9 @@ class PomBuild(Base):
         lines, calls, active = self.run_drop()
         pidir = self.dir / "pidir"
         for p in ("pom_guard.py", "pom_guard_cli.py", "cs105_consist.py"):
-            self.assertEqual((pidir / p).read_bytes(), (SM.parent / p if p.startswith("cs105") else SM / p)
-                             .read_bytes())
+            self.assertEqual(
+                (pidir / p).read_bytes(), (SM.parent / p if p.startswith("cs105") else SM / p).read_bytes()
+            )
         self.assertEqual(json.loads((pidir / "proposal.json").read_text())["roster_id"], "CSX 2738")
         self.assertTrue((self.dir / "home/speedmatch/ledger").is_dir())
         self.assertIn("PLAN 2738L CV67 old=12 (roster (may be a default)) new=14", lines)
@@ -174,15 +213,15 @@ class PomBuild(Base):
 
     def test_the_writer_holds_the_runners_active_marker_until_its_end(self):
         lines, calls, active = self.run_drop()
-        self.assertEqual(self.seen, [str(self.dir / "pom.log")])   # held, naming its log, while it ran
-        self.assertFalse(active.exists())                           # and gone at END
+        self.assertEqual(self.seen, [str(self.dir / "pom.log")])  # held, naming its log, while it ran
+        self.assertFalse(active.exists())  # and gone at END
         self.assertEqual(lines[-1], "END")
 
     def test_a_runner_holding_the_marker_stops_the_writer_and_keeps_its_marker(self):
         (self.dir / "speedrun.active").write_text("steps CSX 2121")
         lines, calls, active = self.run_drop()
         self.assertTrue(lines[0].startswith("REFUSED") and "active" in lines[0], lines)
-        self.assertEqual((calls, self.seen), ([], []))               # no programmer, no consist query
+        self.assertEqual((calls, self.seen), ([], []))  # no programmer, no consist query
         self.assertEqual(active.read_text(), "steps CSX 2121")
         self.assertEqual(lines[-1], "END")
 
@@ -203,7 +242,7 @@ class PomSend(Base):
         self.assertIn("a runner is still active", r.stderr)
         self.assertFalse((self.pi / "jmri_cmd.py").exists())
         self.assertFalse(self.flag.exists())
-        self.assertTrue((self.pi / "speedrun.active").exists())   # never --force
+        self.assertTrue((self.pi / "speedrun.active").exists())  # never --force
 
     def test_a_kill_flag_stops_the_drop(self):
         (self.pi / "speedrun.kill").write_text("")
@@ -233,8 +272,9 @@ class PomSend(Base):
         self.assertEqual((self.pi / "jmri_cmd.py").read_text(), (self.dir / "d.py").read_text())
         self.assertIn("by=speedmatch", self.flag.read_text())
         self.assertIn("started", r.stdout)
-        self.assertTrue(all(line.startswith("fakepi.invalid ") for line in
-                            (self.pi / "ssh.log").read_text().splitlines()))
+        self.assertTrue(
+            all(line.startswith("fakepi.invalid ") for line in (self.pi / "ssh.log").read_text().splitlines())
+        )
 
 
 if __name__ == "__main__":

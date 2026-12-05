@@ -1,5 +1,6 @@
 """hartlib.parked: the build splits the parked features out of the tables, the check holds both files to it, and a
 restore puts them back."""
+
 import sys
 import tempfile
 import unittest
@@ -7,8 +8,9 @@ from unittest import mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import parked  # noqa: E402
 
 TABLES = """<layout-config>
@@ -97,14 +99,16 @@ class Parked(unittest.TestCase):
         # the fixture's sensor counts are below the real ones: only that complaint is expected
         bad = [b for b in parked.check(self.root, self.doc, parked.FEATURES) if "sensors, expected" not in b]
         self.assertEqual(bad, [])
-        self.root.find("sensors").append(ET.fromstring(
-            "<sensor><systemName>IS2:LEVER</systemName><userName>CTC 1 lever</userName></sensor>"))
+        self.root.find("sensors").append(
+            ET.fromstring("<sensor><systemName>IS2:LEVER</systemName><userName>CTC 1 lever</userName></sensor>")
+        )
         self.assertTrue(any("still holds parked uss" in b for b in parked.check(self.root, self.doc, parked.FEATURES)))
 
     def test_a_reference_to_a_parked_name_is_caught(self):
         self.root.find("LayoutEditor").append(ET.fromstring('<sensoricon sensor="CTC 3 lever"/>'))
-        self.assertTrue(any("refers to" in b or "still holds" in b
-                            for b in parked.check(self.root, self.doc, parked.FEATURES)))
+        self.assertTrue(
+            any("refers to" in b or "still holds" in b for b in parked.check(self.root, self.doc, parked.FEATURES))
+        )
 
     def test_restore_puts_everything_back(self):
         back = parked.restore(self.root, self.doc)
@@ -145,13 +149,13 @@ class Parked(unittest.TestCase):
             with mock.patch.object(parked.ET, "fromstring", wraps=parked.ET.fromstring) as parse:
                 first = parked.read(path)
                 second = parked.read(path)
-            self.assertEqual(parse.call_count, 1)                   # parsed once
-            self.assertIsNot(second, first)                         # each caller gets its own copy
+            self.assertEqual(parse.call_count, 1)  # parsed once
+            self.assertIsNot(second, first)  # each caller gets its own copy
             second.set("source", "changed")
             self.assertNotEqual(parked.read(path).get("source"), "changed")
             self.assertEqual([f.get("name") for f in first], ["nx", "dispatcher", "uss"])
             path.write_bytes(parked.to_bytes(parked.split(ET.fromstring(TABLES), {"uss"}), "3bd3ac65"))
-            again = parked.read(path)                               # a new version of the file is parsed again
+            again = parked.read(path)  # a new version of the file is parsed again
             self.assertIsNot(again, first)
             self.assertEqual(([f.get("name") for f in again], again.get("source")), (["uss"], "3bd3ac65"))
 
@@ -162,9 +166,9 @@ class Parked(unittest.TestCase):
             before = ET.tostring(self.root)
             back = parked.with_parked({"uss"}, Path(tmp) / "no-such-tables.xml", path, root=self.root)
             self.assertIsNotNone(back.find("ctcdata"))
-            self.assertIsNone(back.find("sections"))                # only the features asked for
+            self.assertIsNone(back.find("sections"))  # only the features asked for
             self.assertEqual(ET.tostring(self.root), before)
-            whole = ET.fromstring(TABLES)                            # tables that still hold the feature: as they are
+            whole = ET.fromstring(TABLES)  # tables that still hold the feature: as they are
             self.assertIs(parked.with_parked({"uss"}, Path(tmp) / "no-such-tables.xml", path, root=whole), whole)
 
     def test_unknown_feature_stops(self):

@@ -1,5 +1,6 @@
 """build_staging_sets.py: stations.csv and sheets.csv give staging's control points (desk areas), stations and sheets in every place they are
 read, drift is caught by --check, and a bad master row stops with the file and line."""
+
 import contextlib
 import io
 import json
@@ -10,8 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -19,10 +21,10 @@ import build_staging_sets as S  # noqa: E402
 from hartlib import devices  # noqa: E402  (build_staging_sets put hartlib on the path)
 
 HEAD = "level,station,switches,tracks,desk_code,notes\n"
-ID_HEAD = "station_id," + HEAD          # a stations.csv a sheet can name its stations from
+ID_HEAD = "station_id," + HEAD  # a stations.csv a sheet can name its stations from
 SHEET_HEAD = "sheet_id,level,sheet,stations,notes\n"
 SWITCHES = {"1", "3", "5"}
-KINDS = ("plan_overrides", "plan_generated", "preferences", "preferences_generated")   # the layer files it reads
+KINDS = ("plan_overrides", "plan_generated", "preferences", "preferences_generated")  # the layer files it reads
 
 
 class Tmp(unittest.TestCase):
@@ -69,8 +71,9 @@ class RealFiles(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in got), ["plan_generated.json", "preferences_generated.json"])
         for p, text in got.items():
             whole = json.loads(text)
-            self.assertEqual(whole.get("main_upper"), json.loads(p.read_text(encoding="utf-8")).get("main_upper"),
-                             p.name)
+            self.assertEqual(
+                whole.get("main_upper"), json.loads(p.read_text(encoding="utf-8")).get("main_upper"), p.name
+            )
 
     def test_detail_sheets_reach_the_merged_preferences_and_not_the_hand_file(self):
         self.assertNotIn("detail_sheets", S.layer_files.read("preferences", "staging"))
@@ -139,12 +142,19 @@ class BadMasters(Tmp):
         self.assertEqual([s.switches for s in stations], [("1", "3", "5"), ("3", "5")])
 
     def test_an_unknown_switch_names_file_and_line(self):
-        self.assertStops(lambda: self.masters('1,A,"1,3",,AA,\n1,B,"5,99",,BB,\n'),
-                         "stations.csv line 3 (B)", "switch 99 is no staging switch")
+        self.assertStops(
+            lambda: self.masters('1,A,"1,3",,AA,\n1,B,"5,99",,BB,\n'),
+            "stations.csv line 3 (B)",
+            "switch 99 is no staging switch",
+        )
 
     def test_overlapping_stations_name_both(self):
-        self.assertStops(lambda: self.masters('1,A,"1,3",,AA,\n1,B,"3,5",,BB,\n'),
-                         "stations.csv lines 2 and 3", "A and B", "share switch 3")
+        self.assertStops(
+            lambda: self.masters('1,A,"1,3",,AA,\n1,B,"3,5",,BB,\n'),
+            "stations.csv lines 2 and 3",
+            "A and B",
+            "share switch 3",
+        )
 
     def test_a_staging_switch_in_no_desk_area_stops(self):
         self.assertStops(lambda: self.masters('1,A,"1,3",,AA,\n'), "switch(es) 5 are in no desk area")
@@ -160,8 +170,9 @@ class BadMasters(Tmp):
         for name in (devices.FIELD_FILE, devices.GENERATED_FILE):
             shutil.copyfile(devices.field_path().parent / name, self.tmp / name)
         path = folder / "stations.csv"
-        path.write_text(HEAD + '1,One,1,,AA,\n1,Two,3,none,AA,\n1,Three,5,"block:3B-end;block:3C-end",BB,\n',
-                        encoding="utf-8")
+        path.write_text(
+            HEAD + '1,One,1,,AA,\n1,Two,3,none,AA,\n1,Three,5,"block:3B-end;block:3C-end",BB,\n', encoding="utf-8"
+        )
         _cps, stations = S.read_masters(path, SWITCHES)
         self.assertEqual([s.tracks for s in stations], [None, (), ("W-1", "W-2")])
         field = self.tmp / devices.FIELD_FILE
@@ -170,16 +181,21 @@ class BadMasters(Tmp):
         self.assertEqual(stations[2].tracks, ("Brick 1", "W-2"))
 
     def test_a_station_track_by_name_or_unknown_id_stops(self):
-        self.assertStops(lambda: self.masters('1,One,"1,3",,AA,\n1,Three,5,"W-1;W-2",BB,\n'),
-                         "stations.csv line 3 (Three)", "block IDs", "'W-1'")
+        self.assertStops(
+            lambda: self.masters('1,One,"1,3",,AA,\n1,Three,5,"W-1;W-2",BB,\n'),
+            "stations.csv line 3 (Three)",
+            "block IDs",
+            "'W-1'",
+        )
         folder = self.tmp / "schematic"
         folder.mkdir()
         shutil.copyfile(devices.field_path(), self.tmp / devices.FIELD_FILE)
         shutil.copyfile(devices.field_path().parent / devices.GENERATED_FILE, self.tmp / devices.GENERATED_FILE)
         path = folder / "stations.csv"
         path.write_text(HEAD + '1,One,"1,3",,AA,\n1,Three,5,block:3X-end,BB,\n', encoding="utf-8")
-        self.assertStops(lambda: S.read_masters(path, SWITCHES), "stations.csv line 3 (Three) tracks",
-                         "block:3X-end is no block")
+        self.assertStops(
+            lambda: S.read_masters(path, SWITCHES), "stations.csv line 3 (Three) tracks", "block:3X-end is no block"
+        )
 
     def id_masters(self, body):
         return S.read_masters(self.write("stations.csv", ID_HEAD + body), SWITCHES)
@@ -188,7 +204,7 @@ class BadMasters(Tmp):
         _cps, stations = self.id_masters('st:one,1,One,"1,3,5",,AA,\n')
         path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,1,S,st:one;st:nowhere,\n")
         self.assertStops(lambda: S.read_sheets(stations, path), "sheets.csv line 2", "st:nowhere is no station_id")
-        path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,1,S,One,\n")       # a name, not its id
+        path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,1,S,One,\n")  # a name, not its id
         self.assertStops(lambda: S.read_sheets(stations, path), "sheets.csv line 2", "One is no station_id")
 
     def test_a_sheet_names_its_stations_by_station_id(self):
@@ -212,18 +228,23 @@ class BadMasters(Tmp):
         self.assertIn("sheet:south-yard", ids)
 
     def test_a_row_of_another_level_stops(self):
-        self.assertStops(lambda: self.masters('1,One,"1,3,5",,AA,\n2,Yard,107,,YD,\n'), "stations.csv line 3",
-                         "level '2'; only staging")
+        self.assertStops(
+            lambda: self.masters('1,One,"1,3,5",,AA,\n2,Yard,107,,YD,\n'),
+            "stations.csv line 3",
+            "level '2'; only staging",
+        )
         _cps, stations = self.id_masters('st:one,1,One,"1,3,5",,AA,\n')
         path = self.write("sheets.csv", SHEET_HEAD + "sheet:upper,3,Upper level,st:one,\n")
         self.assertStops(lambda: S.read_sheets(stations, path), "sheets.csv line 2", "level '3'; only staging")
         path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,1.0,S,st:one,\n")
-        self.assertStops(lambda: S.read_sheets(stations, path), "sheets.csv line 2", "level '1.0' is not a level number")
+        self.assertStops(
+            lambda: S.read_sheets(stations, path), "sheets.csv line 2", "level '1.0' is not a level number"
+        )
         path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,01,S,st:one,\n")
         self.assertEqual([x.name for x in S.read_sheets(stations, path)], ["S"])
 
     def test_a_missing_column_stops(self):
-        path = self.write("stations.csv", "level,station,switches,tracks,notes\n1,A,\"1,3,5\",,\n")
+        path = self.write("stations.csv", 'level,station,switches,tracks,notes\n1,A,"1,3,5",,\n')
         self.assertStops(lambda: S.read_masters(path, SWITCHES), "no column desk_code")
 
 

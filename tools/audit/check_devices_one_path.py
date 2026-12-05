@@ -17,6 +17,7 @@ file that may name them (tools/hartlib/tests/test_devices_one_path.py pins its c
 whose own tables or patterns name the files (tools/audit/check_data_readers.py holds every layout data file the same
 way, and lists panel_stamps' two names too).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,8 +26,9 @@ import re
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.files import GitError, tracked_files  # noqa: E402
 
@@ -34,17 +36,21 @@ ROOT = hartlib.root.REPO_ROOT
 # What it reads, as git globs: every tracked .py (less SKIP, ALLOWED and CHECKS). The step's quiet_inputs in
 # tools/pipeline/checks.toml are these (tools/audit/tests/test_manifest_scans.py).
 SCAN_GLOBS = ("**/*.py",)
-SKIP = ("tools/hartlib/", "reference/", "archive/", "external/")     # hartlib and its tests; vendor and retired code
-ALLOWED = ("tools/schematic/panel_stamps.py",)      # cannot import hartlib in its shell test; pinned by a hartlib test
-CHECKS = ("tools/audit/check_data_readers.py",      # the data-readers check: its table names the files it allows
-          "tools/audit/check_devices_one_path.py")  # this check: its patterns name them
+SKIP = ("tools/hartlib/", "reference/", "archive/", "external/")  # hartlib and its tests; vendor and retired code
+ALLOWED = ("tools/schematic/panel_stamps.py",)  # cannot import hartlib in its shell test; pinned by a hartlib test
+CHECKS = (
+    "tools/audit/check_data_readers.py",  # the data-readers check: its table names the files it allows
+    "tools/audit/check_devices_one_path.py",
+)  # this check: its patterns name them
 NAME = re.compile(r"^\S*devices\S*\.csv\S*$")
 PY2_NAME = re.compile(r"""["'](\S*/)?devices\.csv["']""")
-LINE_END = re.compile(r"\r\n|\r|\n")           # the line ends ast counts lines by
+LINE_END = re.compile(r"\r\n|\r|\n")  # the line ends ast counts lines by
 IO = {"open", "read_text", "write_text", "read_bytes", "write_bytes"}
 # an expression that holds the master's path
-MASTER_REF = re.compile(r"\bdevices\.MASTER\b|\bdevice_master\.MASTER\b|\bDEVICE_MAP\b|\bDEVICES\b|\.master\b|"
-                        r"\bmaster_path\(")
+MASTER_REF = re.compile(
+    r"\bdevices\.MASTER\b|\bdevice_master\.MASTER\b|\bDEVICE_MAP\b|\bDEVICES\b|\.master\b|"
+    r"\bmaster_path\("
+)
 HINT = "reach the master through hartlib.devices (load, index, field_index, write_field)"
 
 
@@ -54,25 +60,31 @@ def in_scope(rel: str) -> bool:
 
 def offences(rel: str, src: str) -> list[str]:
     """Each place in one file's source that names a devices file or opens the master itself, as "path:line: why"."""
-    if "devices" not in src and not MASTER_REF.search(src):     # neither can match: skip the parse
+    if "devices" not in src and not MASTER_REF.search(src):  # neither can match: skip the parse
         return []
     try:
         tree = ast.parse(src)
-    except SyntaxError:                  # Jython 2 (jmri/jython): a text scan for the quoted name
-        return [f"{rel}:{n}: names the master's file" for n, line in enumerate(src.splitlines(), 1)
-                if PY2_NAME.search(line)]
+    except SyntaxError:  # Jython 2 (jmri/jython): a text scan for the quoted name
+        return [
+            f"{rel}:{n}: names the master's file" for n, line in enumerate(src.splitlines(), 1) if PY2_NAME.search(line)
+        ]
     lines = LINE_END.split(src)
     bad = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and NAME.match(node.value):
-            bad.append(f"{rel}:{node.lineno}: names {node.value!r}; use hartlib.devices.MASTER_FILE, FIELD_FILE, "
-                       "master_path() or field_path()")
+            bad.append(
+                f"{rel}:{node.lineno}: names {node.value!r}; use hartlib.devices.MASTER_FILE, FIELD_FILE, "
+                "master_path() or field_path()"
+            )
         elif isinstance(node, ast.Call):
             f = node.func
             name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
             # the call's whole lines first (cheap, and they hold the call), then the call's own text
-            if (name in IO and MASTER_REF.search("\n".join(lines[node.lineno - 1:node.end_lineno or node.lineno]))
-                    and MASTER_REF.search(ast.get_source_segment(src, node) or "")):
+            if (
+                name in IO
+                and MASTER_REF.search("\n".join(lines[node.lineno - 1 : node.end_lineno or node.lineno]))
+                and MASTER_REF.search(ast.get_source_segment(src, node) or "")
+            ):
                 bad.append(f"{rel}:{node.lineno}: reads or writes the master directly; use hartlib.devices")
     return bad
 
@@ -80,8 +92,12 @@ def offences(rel: str, src: str) -> list[str]:
 def problems(root: Path = ROOT) -> list[str]:
     """Every offence in the tracked .py files under `root` that the check covers. GitError when git cannot list them."""
     files = tracked_files(root, *(f":(glob){g}" for g in SCAN_GLOBS))
-    return [m for rel in files if in_scope(rel) and (root / rel).is_file()
-            for m in offences(rel, (root / rel).read_text(encoding="utf-8"))]
+    return [
+        m
+        for rel in files
+        if in_scope(rel) and (root / rel).is_file()
+        for m in offences(rel, (root / rel).read_text(encoding="utf-8"))
+    ]
 
 
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:

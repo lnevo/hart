@@ -5,6 +5,7 @@ build_device_map.build() calls plan_rows over the masts mast_plan.plan placed (a
 (device_map_records), once every switch, OS block and track has its row (device_map_plant): heads take the 5V board
 room left after the turnouts' 12V boards. plan_rows runs name_masts, head_rows and virtual_mast_rows, in that order.
 """
+
 from __future__ import annotations
 
 import sys
@@ -12,8 +13,9 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple, NotRequired, TypedDict, TypeIs
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -22,7 +24,14 @@ import mast_plan  # noqa: E402  virtual_system_names
 from device_map_nodes import NoBoardRoom  # noqa: E402
 from device_map_plant import add  # noqa: E402
 from device_map_records import (  # noqa: E402
-    Group, LineMast, MapBuild, OldVirtual, PlacedMast, VirtualNames, VisibleMast)
+    Group,
+    LineMast,
+    MapBuild,
+    OldVirtual,
+    PlacedMast,
+    VirtualNames,
+    VisibleMast,
+)
 from hartlib import device_ids, devices, level_masts, railroad  # noqa: E402
 from map_error import MapError  # noqa: E402
 from mast_plan import Intermediate, MastPlan, VirtualMast  # noqa: E402
@@ -30,19 +39,21 @@ from mast_rule import HomeMast  # noqa: E402
 
 HEAD_NOT_WIRED = "head planned, no board room on the draft plant: placed when the wiring plan is reworked"
 TWELVE_NOTE = "on the node's 12V board, with dropping resistors (mast_nodes.csv)"
-LEVELS = ("2", "3")     # the main and upper levels, as the master writes them
+LEVELS = ("2", "3")  # the main and upper levels, as the master writes them
 
 
 class Head(NamedTuple):
     """One head of a mast and where it is wired: `system` empty (and no index or ports) with no board room yet."""
+
     user: str
     system: str
-    signal: int | None      # its signal number on the node
-    ports: str | None       # its board and pins, as the comment gives them
+    signal: int | None  # its signal number on the node
+    ports: str | None  # its board and pins, as the comment gives them
 
 
 class HeadWiring(NamedTuple):
     """A mast's heads on their node: `node` and `mast` (the physical mast's system name) empty with no board room."""
+
     node: int | str
     mast: str
     heads: list[Head]
@@ -62,9 +73,11 @@ def master_virtual_names(files: devices.Files) -> VirtualNames:
     """{mast id: its old names} of the main and upper virtual masts as the builder last wrote them (each keeps its
     ordinal by its ID, so a mast whose letter changed keeps its system name): name memory, its one read-back of its
     own output (devices.allocated_names)."""
-    return {r["id"]: OldVirtual(u, r["jmri_name"])
-            for u, r in devices.allocated_names(LEVELS, "mast", files=files).items()
-            if level_masts.virtual_ordinal(r["jmri_name"])}
+    return {
+        r["id"]: OldVirtual(u, r["jmri_name"])
+        for u, r in devices.allocated_names(LEVELS, "mast", files=files).items()
+        if level_masts.virtual_ordinal(r["jmri_name"])
+    }
 
 
 def owner_name(ident: str, generated: str, name: str) -> str | None:
@@ -74,7 +87,9 @@ def owner_name(ident: str, generated: str, name: str) -> str | None:
     if not name or name == generated:
         return None
     if not level_masts.MAST_USER.fullmatch(name):
-        raise MapError(f"{devices.FIELD_FILE}: mast {ident} named {name!r}, not Mast <number>[L|R][letter] or Bumper <track>")
+        raise MapError(
+            f"{devices.FIELD_FILE}: mast {ident} named {name!r}, not Mast <number>[L|R][letter] or Bumper <track>"
+        )
     return name
 
 
@@ -90,19 +105,22 @@ def head_users(mast: str, heads: int) -> list[str]:
 def owner_mast_names(files: devices.Files) -> dict[str, str]:
     """{mast id: the owner's user name} of the main and upper masts the field file names (by ID, hartlib.devices
     .KEY): the owner's name wins, and the mast's heads are named from it."""
-    return {f["id"]: f["user_name"] for f in devices.field_index(files).values()
-            if f["level"] in LEVELS and f["layer"] == "mast" and f["user_name"]}
+    return {
+        f["id"]: f["user_name"]
+        for f in devices.field_index(files).values()
+        if f["level"] in LEVELS and f["layer"] == "mast" and f["user_name"]
+    }
 
 
 class NamedMast(TypedDict):
     """What virtual_memory reads of a planned virtual mast: its ID and its final key (level_masts.user_name); a
     mast_plan.VirtualMast is one, its `id` filled by the device map's build."""
+
     id: NotRequired[str]
     name: str
 
 
-def virtual_memory(virtual: Iterable[NamedMast], old: Mapping[str, OldVirtual]
-                   ) -> dict[int, dict[str, str]]:
+def virtual_memory(virtual: Iterable[NamedMast], old: Mapping[str, OldVirtual]) -> dict[int, dict[str, str]]:
     """{level: {user name: system name}} of the virtual masts' old system names (`old`: master_virtual_names,
     by ID), each under its mast's name now (`virtual`: the planned virtual masts, each with its `id` and final
     `name`), an old ID the rule no longer places under its old name (mast_plan.virtual_system_names asks for it in
@@ -117,9 +135,11 @@ def virtual_memory(virtual: Iterable[NamedMast], old: Mapping[str, OldVirtual]
             raise MapError(f"{user}: {system} (id {ident}) is no level's virtual mast system name")
         mine = out.setdefault(level, {})
         if key in mine or (ident not in now and key in now.values()):
-            bad.append(f"{key}: the virtual mast of id {ident} had that name, and another mast now has it: add "
-                       f"{user} ({system}) to retired_virtual_masts.csv under another name, or give the mast its old "
-                       "ID back")
+            bad.append(
+                f"{key}: the virtual mast of id {ident} had that name, and another mast now has it: add "
+                f"{user} ({system}) to retired_virtual_masts.csv under another name, or give the mast its old "
+                "ID back"
+            )
         mine[key] = system
     if bad:
         raise MapError("; ".join(bad))
@@ -159,8 +179,9 @@ def block_mast_id(st: MapBuild, m: LineMast | VirtualMast) -> str:
     return device_ids.block_mast_id(facing_id(st, m["level"], m["facing"]), m["dir"])
 
 
-def mast_ids(st: MapBuild, home: Iterable[HomeMast], line: Iterable[LineMast], virtual: Iterable[VirtualMast]
-             ) -> Iterator[tuple[PlacedMast, str]]:
+def mast_ids(
+    st: MapBuild, home: Iterable[HomeMast], line: Iterable[LineMast], virtual: Iterable[VirtualMast]
+) -> Iterator[tuple[PlacedMast, str]]:
     """Each mast with its device ID, the home masts first, then the intermediates, then the virtual masts; each ID
     is worked out as its mast is reached. MapError as facing_id stops."""
     for h in home:
@@ -183,8 +204,14 @@ def owner_renames(masts: Iterable[tuple[PlacedMast, str]], owner: Mapping[str, s
     return renamed
 
 
-def name_masts(st: MapBuild, home: list[HomeMast], line: list[LineMast], virtual: list[VirtualMast],
-               owner: Mapping[str, str], old_names: VirtualNames) -> dict[str, str]:
+def name_masts(
+    st: MapBuild,
+    home: list[HomeMast],
+    line: list[LineMast],
+    virtual: list[VirtualMast],
+    owner: Mapping[str, str],
+    old_names: VirtualNames,
+) -> dict[str, str]:
     """Every mast's ID, then the owner's name by it (the field file): a mast and its heads take it, as on staging
     (owner_name, as device_map_masts.owner_names); a virtual mast's needed_by follows the renames. Returns {virtual mast name: its
     system name}, each level's ordinals from its own thousand (hartlib.level_masts); `old_names`: the virtual masts
@@ -195,15 +222,18 @@ def name_masts(st: MapBuild, home: list[HomeMast], line: list[LineMast], virtual
     taken = [m["name"] for m in placed]
     twice = sorted({x for x in taken if taken.count(x) > 1}, key=railroad.natural)
     if twice:
-        raise MapError(f"two masts are named {', '.join(level_masts.user_name(x) for x in twice)} (an owner's name in "
-                       f"{devices.FIELD_FILE} takes a generated one?)")
+        raise MapError(
+            f"two masts are named {', '.join(level_masts.user_name(x) for x in twice)} (an owner's name in "
+            f"{devices.FIELD_FILE} takes a generated one?)"
+        )
     for m in virtual:
         m["needed_by"] = [renamed.get(x, x) for x in m["needed_by"]]
     old_virtual = virtual_memory(virtual, old_names)
     vnames: dict[str, str] = {}
     for lv in (2, 3):
-        vnames |= mast_plan.virtual_system_names([m["name"] for m in virtual if m["level"] == lv], lv,
-                                                 old_virtual.get(lv, {}))
+        vnames |= mast_plan.virtual_system_names(
+            [m["name"] for m in virtual if m["level"] == lv], lv, old_virtual.get(lv, {})
+        )
     return vnames
 
 
@@ -213,13 +243,21 @@ def head_rows(st: MapBuild, cps: Sequence[railroad.Interlocking], ms: Sequence[V
     takes the pins it lights), since a big mast placed after small ones may find no board run left and need a board
     of its own. As many heads are placed as the boards hold; the rest wait as HEAD_NOT_WIRED."""
     groups = [(Group(cp.level, cp.area, cp.name), cp.switches[0]) for cp in cps]
-    groups += [(Group(st.loc[s].level, st.loc[s].area, ""), s)
-               for s in sorted({m["switch"] for m in ms if not m["cp"] and m["switch"]}, key=railroad.natural)]
-    placing = [(group, first, m) for group, first in groups
-               for m in sorted((m for m in ms if m["cp"] == group.cp and (group.cp or m["switch"] == first)),
-                               key=lambda m: railroad.natural(m["name"]))]
-    for group, first, m in sorted(placing, key=lambda g: -sum(st.nodes.mast_pins(g[2]["name"], g[2]["kind"],
-                                                                                  g[2]["heads"]))):
+    groups += [
+        (Group(st.loc[s].level, st.loc[s].area, ""), s)
+        for s in sorted({m["switch"] for m in ms if not m["cp"] and m["switch"]}, key=railroad.natural)
+    ]
+    placing = [
+        (group, first, m)
+        for group, first in groups
+        for m in sorted(
+            (m for m in ms if m["cp"] == group.cp and (group.cp or m["switch"] == first)),
+            key=lambda m: railroad.natural(m["name"]),
+        )
+    ]
+    for group, first, m in sorted(
+        placing, key=lambda g: -sum(st.nodes.mast_pins(g[2]["name"], g[2]["kind"], g[2]["heads"]))
+    ):
         mast_rows(st, group, first, m)
 
 
@@ -230,10 +268,12 @@ def head_wiring(st: MapBuild, group: Group, first: str, m: VisibleMast, users: S
     MapError on a mast frozen in part, or on two nodes."""
     frozen = [w for u in users if (w := st.nodes.take_frozen("head", u))]
     try:
-        if frozen:                               # wired and frozen (wiring.csv): every head of the mast, one node
+        if frozen:  # wired and frozen (wiring.csv): every head of the mast, one node
             if len(frozen) != len(users) or len({w.node for w in frozen}) != 1:
-                raise MapError(f"Mast {m['name']}: wiring.csv freezes {len(frozen)} of its "
-                               f"{len(users)} head(s), or puts them on two nodes; freeze the mast whole")
+                raise MapError(
+                    f"Mast {m['name']}: wiring.csv freezes {len(frozen)} of its "
+                    f"{len(users)} head(s), or puts them on two nodes; freeze the mast whole"
+                )
             node = frozen[0].node
             heads = [Head(u, w.address, w.index, w.port_text) for u, w in zip(users, frozen)]
         else:
@@ -265,20 +305,56 @@ def mast_rows(st: MapBuild, group: Group, first: str, m: VisibleMast) -> None:
         stands, role = f"Switch {m['switch']}", "home"
         notes = f"home signal from {m['track']}" + (f" into {m['protects']}" if m["protects"] else "")
         facts = {"switch": m["switch"]}
-    add(st, lv, cp, "mast", f"Mast {m['name']}", system=wired.mast, node=wired.node,
-        comment=f"{group.place} | {stands}", notes=notes, jmri=virtual, facing=m["facing"], protects=m["protects"],
-        dir=m["dir"], role=role, ident=m["id"], **facts)
+    add(
+        st,
+        lv,
+        cp,
+        "mast",
+        f"Mast {m['name']}",
+        system=wired.mast,
+        node=wired.node,
+        comment=f"{group.place} | {stands}",
+        notes=notes,
+        jmri=virtual,
+        facing=m["facing"],
+        protects=m["protects"],
+        dir=m["dir"],
+        role=role,
+        ident=m["id"],
+        **facts,
+    )
     for i, head in enumerate(wired.heads):
         ident = device_ids.head_id(m["id"], device_ids.head_place(i, len(users)))
-        if not head.system:             # no node yet: the mast's comment says where it stands
+        if not head.system:  # no node yet: the mast's comment says where it stands
             where = f"{group.place} | " + (f"Switch {m['switch']}" if m["switch"] else "intermediate")
-            add(st, lv, cp, "head", head.user, comment=where, notes=HEAD_NOT_WIRED, jmri=head_name(head.user, lv),
-                role="head", ident=ident)
+            add(
+                st,
+                lv,
+                cp,
+                "head",
+                head.user,
+                comment=where,
+                notes=HEAD_NOT_WIRED,
+                jmri=head_name(head.user, lv),
+                role="head",
+                ident=ident,
+            )
             continue
         listed = st.nodes.masts.get(m["id"])
-        add(st, lv, cp, "head", head.user, system=head.system, node=wired.node,
-            comment=f"Node: {wired.node} Signal: {head.signal} | {head.ports}", jmri=head_name(head.user, lv),
-            notes=TWELVE_NOTE if listed and listed.twelve else "", role="head", ident=ident)
+        add(
+            st,
+            lv,
+            cp,
+            "head",
+            head.user,
+            system=head.system,
+            node=wired.node,
+            comment=f"Node: {wired.node} Signal: {head.signal} | {head.ports}",
+            jmri=head_name(head.user, lv),
+            notes=TWELVE_NOTE if listed and listed.twelve else "",
+            role="head",
+            ident=ident,
+        )
 
 
 def virtual_mast_rows(st: MapBuild, virtual: Iterable[VirtualMast], vnames: Mapping[str, str]) -> None:
@@ -286,15 +362,31 @@ def virtual_mast_rows(st: MapBuild, virtual: Iterable[VirtualMast], vnames: Mapp
     for m in virtual:
         sw = st.switches[m["switch"]]
         system = vnames[m["name"]]
-        add(st, m["level"], sw.cp, "mast", level_masts.user_name(m["name"]), system=system,
+        add(
+            st,
+            m["level"],
+            sw.cp,
+            "mast",
+            level_masts.user_name(m["name"]),
+            system=system,
             comment=f"{sw.cp or sw.area} | buffer stop",
             notes=f"virtual bumper mast facing {m['facing']} at its buffer stop: the destination of "
-                  f"{', '.join('Mast ' + x for x in m['needed_by'])}",
-            jmri=system, facing=m["facing"], dir=m["dir"], role="hidden", ident=m["id"])
+            f"{', '.join('Mast ' + x for x in m['needed_by'])}",
+            jmri=system,
+            facing=m["facing"],
+            dir=m["dir"],
+            role="hidden",
+            ident=m["id"],
+        )
 
 
-def plan_rows(st: MapBuild, cps: Sequence[railroad.Interlocking], planned: MastPlan, owner: Mapping[str, str],
-              old_names: VirtualNames) -> None:
+def plan_rows(
+    st: MapBuild,
+    cps: Sequence[railroad.Interlocking],
+    planned: MastPlan,
+    owner: Mapping[str, str],
+    old_names: VirtualNames,
+) -> None:
     """Every mast and head row of the plan's masts into st.rows: each mast named (name_masts; `owner` and
     `old_names` its), the home and intermediate masts with their heads (head_rows), then the virtual masts.
     MapError as those stop."""

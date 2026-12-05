@@ -29,6 +29,7 @@ The grammar, one function per kind below:
 - panel:<item key>:<system name>  a panel lamp of panel_items.json, by its item and the system name of the bean its
                       icon shows
 """
+
 from __future__ import annotations
 
 import re
@@ -36,7 +37,7 @@ from collections.abc import Iterable
 
 HEAD_PLACES = ("top", "bottom", "single")
 DIRS = ("east", "west")
-_LABEL = re.compile(r"\d+[A-Z]?")          # a switch label as the plan prints it: 101, 101A
+_LABEL = re.compile(r"\d+[A-Z]?")  # a switch label as the plan prints it: 101, 101A
 _NUMBER = re.compile(r"\d+")
 # a staging crossover half: where its leg A runs, as staging_device_map.end_key gives it (A-13C, A-5B, A-121AB, and
 # A-helix or A-end at a helix or a bumper)
@@ -100,15 +101,18 @@ def spare_id(system_name: str) -> str:
 def home_mast_id(label: str, leg: str, direction: str, half: str = "") -> str:
     """mast:<label>:<leg>:<dir>; with `half` (a staging crossover half's A-<end>, as os_id takes it)
     mast:<label>:<half>:<leg>:<dir>, so the masts of the two halves of one label differ by more than direction."""
-    _need(bool(_LABEL.fullmatch(label or "")) and leg in ("A", "B", "C", "D") and direction in DIRS
-          and (not half or bool(_HALF.fullmatch(half))),
-          f"a home mast at {label!r} {half + ' ' if half else ''}leg {leg!r} looking {direction!r}")
+    _need(
+        bool(_LABEL.fullmatch(label or ""))
+        and leg in ("A", "B", "C", "D")
+        and direction in DIRS
+        and (not half or bool(_HALF.fullmatch(half))),
+        f"a home mast at {label!r} {half + ' ' if half else ''}leg {leg!r} looking {direction!r}",
+    )
     return f"mast:{label}:{half}:{leg}:{direction}" if half else f"mast:{label}:{leg}:{direction}"
 
 
 def block_mast_id(facing: str, direction: str) -> str:
-    _need(facing.startswith(("block:", "os:")) and direction in DIRS,
-          f"a mast facing {facing!r} looking {direction!r}")
+    _need(facing.startswith(("block:", "os:")) and direction in DIRS, f"a mast facing {facing!r} looking {direction!r}")
     return f"mast:{facing}:{direction}"
 
 

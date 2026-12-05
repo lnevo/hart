@@ -45,6 +45,7 @@ Track names are the occupancy names the CATS desks use (Track S-R, not the
 Layout Editor's hidden Track S-R West throat). check_layout_facts.py proves
 tables.xml, the CATS desks and the USS CTC agree with these files.
 """
+
 from __future__ import annotations
 
 import re
@@ -52,8 +53,9 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, hand_lists, levels, paths, railroad, railroad_facts  # noqa: E402
 from hartlib.railroad import Leg, Switch  # noqa: E402,F401  one definition, in hartlib.railroad
 
@@ -61,7 +63,7 @@ DATA = paths.LAYOUT_DATA
 _SWITCH_NAME = re.compile(r"(?:DCC |FB )?Switch (\d+)(?: [NR])?")
 
 
-MastCell = hand_lists.MastCell          # one definition, in hartlib.hand_lists
+MastCell = hand_lists.MastCell  # one definition, in hartlib.hand_lists
 
 
 def staging_rows(data: Path = DATA) -> list[dict[str, str]]:
@@ -146,9 +148,12 @@ def switch_block_levels(switches: dict[int, Switch]) -> dict[str, set[str]]:
     return out
 
 
-def staging_levels(data: Path = DATA, switches: dict[int, Switch] | None = None,
-                   rows: list[dict[str, str]] | None = None,
-                   track_name: Callable[[str], str] | None = None) -> dict[tuple[str, str], str]:
+def staging_levels(
+    data: Path = DATA,
+    switches: dict[int, Switch] | None = None,
+    rows: list[dict[str, str]] | None = None,
+    track_name: Callable[[str], str] | None = None,
+) -> dict[tuple[str, str], str]:
     """(layer, user name) -> level for staging's rows of the device master (staging_rows).
 
     A turnout or feedback sensor of Switch N (``Switch N``, ``DCC Switch N``,
@@ -179,7 +184,7 @@ def staging_levels(data: Path = DATA, switches: dict[int, Switch] | None = None,
             level = levels.level_text(switches[int(m.group(1))].level)
         elif len(from_switch) == 1:
             level = next(iter(from_switch))
-        elif row["role"] in devices.LINE_ROLES:     # its places: every one with a level, all the same
+        elif row["role"] in devices.LINE_ROLES:  # its places: every one with a level, all the same
             got = [places.get(p) for p in row["cp"].split(";") if p]
             level = got[0] if None not in got and len(set(got)) == 1 else ""
         elif row["cp"] in by_cp:

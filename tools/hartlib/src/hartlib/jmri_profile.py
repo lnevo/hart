@@ -18,6 +18,7 @@ tools/hosts/deploy/common.sh), where there is no checkout for hartlib.paths to f
 hartlib (files.py imports only errors.py) and reads tables.xml with ElementTree directly. The command lines are
 cats/scripts/patch_jmri_startup.py and tools/hosts/panel_window_sizes.py.
 """
+
 from __future__ import annotations
 
 import html
@@ -35,7 +36,7 @@ from .files import write_atomic
 PANEL_WINDOW_PREFIX = "jmri.jmrit.display.layoutEditor.LayoutEditor:"
 _WINDOW = re.compile(r'<window\b[^>]*\bclass="' + re.escape(PANEL_WINDOW_PREFIX) + r'(?P<name>[^"]*)"[^>]*>')
 BACKUP_STAMP = "%Y%m%d-%H%M%S"
-BACKUPS_KEPT = 5    # write_user_interface keeps this many <name>.hart-<stamp>.bak copies beside the file
+BACKUPS_KEPT = 5  # write_user_interface keeps this many <name>.hart-<stamp>.bak copies beside the file
 
 
 class StartupPatchError(HartlibError, ValueError):
@@ -48,12 +49,14 @@ class WindowSizesError(HartlibError, ValueError):
 
 class WindowChange(NamedTuple):
     """One saved panel window whose size changed; sizes as "WxH", as the file writes them."""
+
     panel: str
     before: str
     after: str
 
 
 # ---- Start Up (profile.xml) ----
+
 
 def _perform_for(sample: str, script_path: str) -> str:
     if "xmlns=" in sample:
@@ -116,8 +119,10 @@ def insert_after(profile: Path, script_path: str, after: str) -> str:
     if not anchors:
         raise StartupPatchError(f"{profile}: no Start Up entry named {after!r} to insert {needle} after")
     if len(anchors) > 1:
-        raise StartupPatchError(f"{profile}: {len(anchors)} Start Up entries named {after!r}; cannot tell which one "
-                                f"to insert {needle} after")
+        raise StartupPatchError(
+            f"{profile}: {len(anchors)} Start Up entries named {after!r}; cannot tell which one "
+            f"to insert {needle} after"
+        )
     end = anchors[0].end()
     new = txt[:end] + "\n" + _perform_for(anchors[0].group(0), script_path) + txt[end:]
     if len(_script_entries(new, needle)) != 1:
@@ -211,6 +216,7 @@ def load_tables_from(profile: Path, path: str) -> str:
 
 # ---- Panel windows (user-interface.xml) ----
 
+
 def panel_sizes(tables_path: Path) -> dict[str, tuple[str, str]]:
     """{panel name: (windowwidth, windowheight)} of every Layout Editor panel in the tables at `tables_path`."""
     try:
@@ -256,14 +262,14 @@ def read_user_interface(path: Path) -> str:
 def _set_attr(tag: str, name: str, value: str) -> str:
     """`tag` with attribute `name` set to `value` (as JMRI writes it, a float: 652 -> "652.0")."""
     value = f"{float(value):.1f}"
-    pattern = re.compile(r'\b' + name + r'="[^"]*"')
+    pattern = re.compile(r"\b" + name + r'="[^"]*"')
     if pattern.search(tag):
         return pattern.sub(f'{name}="{value}"', tag, count=1)
     return tag[:-1].rstrip("/").rstrip() + f' {name}="{value}"' + ("/>" if tag.endswith("/>") else ">")
 
 
 def _get_attr(tag: str, name: str) -> str:
-    m = re.search(r'\b' + name + r'="([^"]*)"', tag)
+    m = re.search(r"\b" + name + r'="([^"]*)"', tag)
     return m.group(1) if m else "?"
 
 
@@ -272,7 +278,7 @@ def resize(text: str, sizes: dict[str, tuple[str, str]]) -> tuple[str, list[Wind
     changes: list[WindowChange] = []
 
     def one(m: re.Match[str]) -> str:
-        name = html.unescape(m.group("name"))     # the attribute as written: P&amp;CV is P&CV
+        name = html.unescape(m.group("name"))  # the attribute as written: P&amp;CV is P&CV
         if name not in sizes:
             return m.group(0)
         tag = m.group(0)

@@ -1,4 +1,5 @@
 """jython/sml_probe.py's logic under CPython, with stand-ins for the JMRI classes it reads (no JMRI runs)."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -11,8 +12,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "tools/signal_twin/jython/sml_probe.py"
@@ -80,8 +82,11 @@ class SmlProbeTest(unittest.TestCase):
         logics.getSignalMastLogic.return_value = sml
         blocks = mock.Mock(name="lbm")
         blocks.getNamedBeanSet.return_value = [facing, other, by_user_name]
-        managers = {id(self.jmri.SignalMastManager): masts, id(self.jmri.SignalMastLogicManager): logics,
-                    id(self.jmri.jmrit.display.layoutEditor.LayoutBlockManager): blocks}
+        managers = {
+            id(self.jmri.SignalMastManager): masts,
+            id(self.jmri.SignalMastLogicManager): logics,
+            id(self.jmri.jmrit.display.layoutEditor.LayoutBlockManager): blocks,
+        }
         self.jmri.InstanceManager.getDefault.side_effect = lambda cls: managers[id(cls)]
 
     def test_probe_reads_the_pair(self) -> None:
@@ -94,8 +99,9 @@ class SmlProbeTest(unittest.TestCase):
         checks = [(c["kind"], c.get("name"), c.get("want"), c.get("have")) for c in out["checks"]]
         self.assertEqual(checks[:2], [("block", "OS Switch 225", 4, 2), ("turnout", "Switch 225", 4, 4)])
         self.assertIn("boom", out["checks"][2]["error"])
-        self.assertEqual(self.module._probe({"source": "Mast 9", "dest": "Mast 224LA"}),
-                         {"error": "no signal mast named Mast 9"})
+        self.assertEqual(
+            self.module._probe({"source": "Mast 9", "dest": "Mast 224LA"}), {"error": "no signal mast named Mast 9"}
+        )
 
     def test_it_only_reads(self) -> None:
         self.module._probe({"source": "IF$228RA", "dest": "Mast 224LA"})

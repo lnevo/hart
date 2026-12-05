@@ -6,6 +6,7 @@ beyond it so a track cut by one is counted once. track_names() names them ("Trac
 block_overrides.csv and wiring.csv name a track by; plan_order() and letter_order() order parallel tracks and the A
 and B masts facing them from the plan, never from the drawn rows.
 """
+
 from __future__ import annotations
 
 import re
@@ -21,17 +22,18 @@ from plan_bands import Band, Bands, HelixTags, Levels, band_level
 base = railroad.switch_number
 natural = railroad.natural
 
-Joined = dict[tuple[int, str], tuple[int, str]]      # the plugin's connector partners: (band, node) -> (band, node)
-End = tuple[str, str | None]         # what a track ends at (end_ref): ("sw", number), ("helix", "H1"), ("bumper", None)
-Leg = tuple[str, str]                # a switch leg on a band: (node, port)
-TrackKey = tuple[int, str]           # a track entry's band and first strand (entry_key): one entry per track
-BandRun = tuple[Leg, Sequence[tuple[str, bool]], Leg]   # le_names.runs: (start, [(strand, reversed)], end)
-Runs = Callable[[Band], Sequence[BandRun]]              # le_names.runs over one band
+Joined = dict[tuple[int, str], tuple[int, str]]  # the plugin's connector partners: (band, node) -> (band, node)
+End = tuple[str, str | None]  # what a track ends at (end_ref): ("sw", number), ("helix", "H1"), ("bumper", None)
+Leg = tuple[str, str]  # a switch leg on a band: (node, port)
+TrackKey = tuple[int, str]  # a track entry's band and first strand (entry_key): one entry per track
+BandRun = tuple[Leg, Sequence[tuple[str, bool]], Leg]  # le_names.runs: (start, [(strand, reversed)], end)
+Runs = Callable[[Band], Sequence[BandRun]]  # le_names.runs over one band
 
 
 class Track(TypedDict):
     """One track of the bands (tracks); `name` is filled by track_names (or block_layer.name_tracks), `names` by
     block_layer.store_names ({(band index, strand): the name store's name})."""
+
     level: int
     ends: tuple[End, End]
     legs: list[Leg]
@@ -47,8 +49,8 @@ class Track(TypedDict):
     names: NotRequired[dict[tuple[int, str], str]]
 
 
-TrackEnd = tuple[Track, End]        # a track at a switch leg and what its far end is
-LegKey = tuple[int, str, str]       # a switch leg on the drawing: (band, node, leg)
+TrackEnd = tuple[Track, End]  # a track at a switch leg and what its far end is
+LegKey = tuple[int, str, str]  # a switch leg on the drawing: (band, node, leg)
 
 
 def edge_key(edge: str) -> str:
@@ -156,13 +158,21 @@ def tracks(bands: Bands, runs: Runs, joined: Joined, helix_tag: HelixTags, level
                 continue
             seen.add(key)
             ends: list[Leg] = [(start[0], start[1]), (end[0], end[1])]
-            found.append(Track(level=lv, ends=(a, b), legs=ends, band=bi,
-                               plan_ends=tuple(end_leg(bands, joined, bi, e) for e in ends),
-                               cm=round(sum(edges.values()), 1), loop=start[0] == end[0] and a[0] == "sw",
-                               main=any(strands[sid]["main"] for sid, _ in chain),
-                               row=min(srow.get(sid, 0) for sid, _ in chain),
-                               strands=[sid for sid, _ in chain],
-                               trial=sorted({"Track " + edge_key(strands[sid]["edge"]) for sid, _ in chain})))
+            found.append(
+                Track(
+                    level=lv,
+                    ends=(a, b),
+                    legs=ends,
+                    band=bi,
+                    plan_ends=tuple(end_leg(bands, joined, bi, e) for e in ends),
+                    cm=round(sum(edges.values()), 1),
+                    loop=start[0] == end[0] and a[0] == "sw",
+                    main=any(strands[sid]["main"] for sid, _ in chain),
+                    row=min(srow.get(sid, 0) for sid, _ in chain),
+                    strands=[sid for sid, _ in chain],
+                    trial=sorted({"Track " + edge_key(strands[sid]["edge"]) for sid, _ in chain}),
+                )
+            )
     return found
 
 
@@ -179,8 +189,10 @@ def track_names(found: Sequence[Track], helix: Mapping[str, str] | None = None) 
             raise MapError(f"a track ({', '.join(t['trial'])}) has no switch at either end, so it has no name")
         if hx and helix is not None:
             if len(hx) != 1 or hx[0] not in helix:
-                raise MapError(f"track {', '.join(t['trial'])} reaches helix {', '.join(hx)}, which "
-                               "is no helix track of the plan overrides")
+                raise MapError(
+                    f"track {', '.join(t['trial'])} reaches helix {', '.join(hx)}, which "
+                    "is no helix track of the plan overrides"
+                )
             groups[helix[hx[0]]].append(t)
             continue
         if len(sw) == 2 and sw[0] == sw[1]:

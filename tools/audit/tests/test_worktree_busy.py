@@ -3,6 +3,7 @@
 Temporary repos stand in for hart and GitHub is a dict of merged PR heads, so nothing here touches the network or
 the real worktrees.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -16,8 +17,9 @@ from pathlib import Path
 from types import ModuleType
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -92,8 +94,9 @@ class Sweep(unittest.TestCase):
 
     def sweep(self, busy) -> list[str]:
         with mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: self.prs):
-            return WT.sweep_repo(self.main, WT.worktrees(self.main), False, [], None, WT.Clock(), "main", None,
-                                 None, busy)
+            return WT.sweep_repo(
+                self.main, WT.worktrees(self.main), False, [], None, WT.Clock(), "main", None, None, busy
+            )
 
     def test_a_merged_clean_agent_worktree_goes_despite_its_live_session_lock(self) -> None:
         path = self.tree("agent-a1")

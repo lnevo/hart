@@ -1,6 +1,7 @@
 """tools/agent/triage.py: verdicts from a stub `claude` on PATH (confirmed, wrong, error, timeout), the jobs limit,
 the session-cap wait and its deadline, the ancestor-free count, the verifier worktree, the SHA check, the Makefile
 quoting, the brief and the whole run. No real verifier starts."""
+
 from __future__ import annotations
 
 import contextlib
@@ -18,8 +19,9 @@ import time
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -30,7 +32,7 @@ SHA = "0123456789abcdef0123456789abcdef01234567"
 HEAD = triage.Head(branch="agent/claude/topic", sha=SHA)
 
 # The stub picks its answer from a word in the prompt's summary.
-STUB_CLAUDE = r'''#!/usr/bin/env python3
+STUB_CLAUDE = r"""#!/usr/bin/env python3
 import json, sys, time
 import os, subprocess
 prompt = sys.argv[sys.argv.index("-p") + 1]
@@ -51,18 +53,18 @@ if "STUB-ERROR" in prompt:
 word = "CONFIRMED" if "STUB-CONFIRM" in prompt else "PLAUSIBLE" if "STUB-PLAUSIBLE" in prompt else "WRONG"
 text = f"**{word}**\nlib.py:12 reads the guard.\nFix: check x before y."
 print(json.dumps({"is_error": False, "result": text, "total_cost_usd": 0.12, "num_turns": 4, "duration_ms": 7000}))
-'''
+"""
 STUB_GH = f'''#!/bin/sh
 echo '{{"headRefName": "agent/claude/topic", "headRefOid": "{SHA}"}}'
 '''
-STUB_GIT = f'''#!/bin/sh
+STUB_GIT = f"""#!/bin/sh
 case "$1" in
   rev-parse) echo {SHA} ;;
   cat-file) [ -n "$STUB_GIT_NO_SHA" ] && exit 1 ;;
   worktree) [ "$2" = add ] && mkdir -p "$4" && echo "$4" >> "$STUB_GIT_LOG" ;;
 esac
 exit 0
-'''
+"""
 
 
 def finding(summary: str, file: str = "tools/x.py", line: int = 3) -> triage.Finding:
@@ -91,8 +93,7 @@ class StubPath(unittest.TestCase):
 
 class Verdicts(StubPath):
     def test_confirmed_wrong_and_plausible(self) -> None:
-        for word, verdict in (("STUB-CONFIRM", "CONFIRMED"), ("STUB-WRONG", "WRONG"),
-                              ("STUB-PLAUSIBLE", "PLAUSIBLE")):
+        for word, verdict in (("STUB-CONFIRM", "CONFIRMED"), ("STUB-WRONG", "WRONG"), ("STUB-PLAUSIBLE", "PLAUSIBLE")):
             with self.subTest(verdict=verdict):
                 result = triage.verify(finding(word), HEAD, timeout=20)
                 self.assertEqual(result.verdict, verdict)
@@ -134,12 +135,17 @@ class Verdicts(StubPath):
 
     def test_the_prompt_names_the_branch_the_sha_and_the_answer_form(self) -> None:
         prompt = triage.prompt_for(finding("summary text"), HEAD)
-        for part in (SHA, "The working tree is the PR's head: branch agent/claude/topic", "summary text", "when y",
-                     "CONFIRMED, PLAUSIBLE or WRONG on the first line"):
+        for part in (
+            SHA,
+            "The working tree is the PR's head: branch agent/claude/topic",
+            "summary text",
+            "when y",
+            "CONFIRMED, PLAUSIBLE or WRONG on the first line",
+        ):
             self.assertIn(part, prompt)
         self.assertNotIn("git show", prompt)
         argv = triage.claude_command(prompt)
-        tools = argv[argv.index("--allowedTools") + 1:argv.index("--max-turns")]
+        tools = argv[argv.index("--allowedTools") + 1 : argv.index("--max-turns")]
         self.assertEqual(tools, ["Read", "Grep", "Glob"])  # no Bash: finding text must not reach a shell
         self.assertEqual(argv[argv.index("--agent") + 1], "finding-verifier")
         self.assertEqual(argv[argv.index("--max-turns") + 1], "12")
@@ -154,9 +160,14 @@ class Verdicts(StubPath):
             run = triage.Run(code=0, out=json.dumps({"result": first + "\nevidence"}), err="")
             return triage.parse_verdict(finding("x"), run, 1.0, 5).verdict
 
-        for first, want in (("**CONFIRMED**", "CONFIRMED"), ("WRONG: the guard holds", "WRONG"),
-                            ("## PLAUSIBLE", "PLAUSIBLE"), ("Not CONFIRMED yet", triage.NOT_VERIFIED),
-                            ("The finding is WRONG", triage.NOT_VERIFIED), ("CONFIRMEDISH", triage.NOT_VERIFIED)):
+        for first, want in (
+            ("**CONFIRMED**", "CONFIRMED"),
+            ("WRONG: the guard holds", "WRONG"),
+            ("## PLAUSIBLE", "PLAUSIBLE"),
+            ("Not CONFIRMED yet", triage.NOT_VERIFIED),
+            ("The finding is WRONG", triage.NOT_VERIFIED),
+            ("CONFIRMEDISH", triage.NOT_VERIFIED),
+        ):
             with self.subTest(first=first):
                 self.assertEqual(verdict(first), want)
 
@@ -196,8 +207,9 @@ class Concurrency(unittest.TestCase):
             slept.append(s)
             clock[0] += s
 
-        cap = triage.SessionCap(10, count=lambda: 12, sleep=sleep, poll=15, settle=0, max_wait=60,
-                                clock=lambda: clock[0])
+        cap = triage.SessionCap(
+            10, count=lambda: 12, sleep=sleep, poll=15, settle=0, max_wait=60, clock=lambda: clock[0]
+        )
         ran: list[triage.Finding] = []
 
         def verify(f: triage.Finding) -> triage.Result:
@@ -214,15 +226,24 @@ class Concurrency(unittest.TestCase):
     def test_a_start_waits_while_capacity_has_no_room(self) -> None:
         rooms = iter([False, False, True])
         slept: list[float] = []
-        cap = triage.SessionCap(10, count=lambda: 0, sleep=slept.append, poll=15, settle=0,
-                                room=lambda: next(rooms))
+        cap = triage.SessionCap(10, count=lambda: 0, sleep=slept.append, poll=15, settle=0, room=lambda: next(rooms))
         self.assertTrue(cap.wait("f1"))
         self.assertEqual(slept, [15, 15])
 
     def test_the_count_leaves_out_this_run_and_its_ancestors(self) -> None:
-        ps = "\n".join(("    1     0 /sbin/launchd", "  100     1 /usr/local/bin/claude", "  200   100 /bin/zsh",
-                        "  300   200 make", "  400   300 python3", "  500   400 claude", "  600     1 claude",
-                        "  700   600 node", "junk line"))
+        ps = "\n".join(
+            (
+                "    1     0 /sbin/launchd",
+                "  100     1 /usr/local/bin/claude",
+                "  200   100 /bin/zsh",
+                "  300   200 make",
+                "  400   300 python3",
+                "  500   400 claude",
+                "  600     1 claude",
+                "  700   600 node",
+                "junk line",
+            )
+        )
         self.assertEqual(triage.count_claude(ps, 400), 2)  # 500 (a verifier) and 600; 100 started this run
         self.assertEqual(triage.count_claude(ps, 999), 3)  # an unknown pid leaves all three in
 
@@ -239,10 +260,15 @@ class Concurrency(unittest.TestCase):
 class Brief(unittest.TestCase):
     def test_sections_and_cost(self) -> None:
         results = [
-            triage.Result(finding("real bug", "a.py", 5), "CONFIRMED", text="CONFIRMED\na.py:5 x is None.\nFix: guard.",
-                          cost_usd=0.1),
-            triage.Result(finding("maybe", "b.py", 6), "PLAUSIBLE", text="PLAUSIBLE\nb.py:6 depends on input.",
-                          cost_usd=0.2),
+            triage.Result(
+                finding("real bug", "a.py", 5),
+                "CONFIRMED",
+                text="CONFIRMED\na.py:5 x is None.\nFix: guard.",
+                cost_usd=0.1,
+            ),
+            triage.Result(
+                finding("maybe", "b.py", 6), "PLAUSIBLE", text="PLAUSIBLE\nb.py:6 depends on input.", cost_usd=0.2
+            ),
             triage.Result(finding("not real", "c.py", 7), "WRONG", text="WRONG\nc.py:2 guards it.\nmore", cost_usd=0.3),
             triage.Result(finding("lost", "d.py", 8), triage.NOT_VERIFIED, reason="timed out after 300 s"),
         ]
@@ -269,15 +295,22 @@ class Tree(unittest.TestCase):
         self.repo = Path(self.tmp.name, "repo")
         self.repo.mkdir()
         env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-        for argv in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",
-                                      "-m", "one"]):
+        for argv in (
+            ["init", "-q"],
+            ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one"],
+        ):
             subprocess.run(["git", *argv], cwd=self.repo, check=True, env=env, capture_output=True)
         (self.repo / "a.txt").write_text("head\n")
         subprocess.run(["git", "add", "a.txt"], cwd=self.repo, check=True, env=env)
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "two"],
-                       cwd=self.repo, check=True, env=env)
-        self.sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, check=True, capture_output=True,
-                                  text=True).stdout.strip()
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "two"],
+            cwd=self.repo,
+            check=True,
+            env=env,
+        )
+        self.sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=self.repo, check=True, capture_output=True, text=True
+        ).stdout.strip()
         (self.repo / "a.txt").write_text("working copy\n")
 
     def worktrees(self) -> str:
@@ -307,8 +340,9 @@ class Tree(unittest.TestCase):
         bare = Path(self.tmp.name, "origin.git")
         subprocess.run(["git", "clone", "-q", "--bare", str(self.repo), str(bare)], check=True, capture_output=True)
         subprocess.run(["git", "remote", "add", "origin", str(bare)], cwd=self.repo, check=True)
-        branch = subprocess.run(["git", "branch", "--show-current"], cwd=self.repo, capture_output=True,
-                                text=True).stdout.strip()
+        branch = subprocess.run(
+            ["git", "branch", "--show-current"], cwd=self.repo, capture_output=True, text=True
+        ).stdout.strip()
         with contextlib.redirect_stdout(io.StringIO()) as out:
             triage.fetch(triage.Head(branch, self.sha), self.repo)
         self.assertEqual(out.getvalue(), "")
@@ -322,8 +356,13 @@ class Makefile(unittest.TestCase):
         if not shutil.which("make"):
             self.skipTest("no make")
         values = {"PR": "12", "FINDINGS": "/tmp/it's here.json", "OUT": "/tmp/o'ut $(shell echo EXPANDED)"}
-        done = subprocess.run(["make", "-n", "-s", "triage", *(f"{k}={v}" for k, v in values.items())], cwd=ROOT,
-                              capture_output=True, text=True, timeout=60)
+        done = subprocess.run(
+            ["make", "-n", "-s", "triage", *(f"{k}={v}" for k, v in values.items())],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertNotIn("EXPANDED", done.stderr)
         line = next(x for x in done.stdout.splitlines() if "triage.py" in x)
@@ -339,18 +378,30 @@ class WholeRun(StubPath):
         log = Path(self.tmp.name, "git.log")
         os.environ["STUB_GIT_LOG"] = str(log)
         findings = Path(self.tmp.name, "findings.json")
-        findings.write_text(json.dumps([
-            {"file": "a.py", "line": 1, "summary": "STUB-CONFIRM one", "failure_scenario": "s", "severity": "high"},
-            {"file": "b.py", "line": 2, "summary": "STUB-WRONG two"},
-            {"file": "c.py", "line": 3, "summary": "STUB-ERROR three"},
-        ]))
+        findings.write_text(
+            json.dumps(
+                [
+                    {
+                        "file": "a.py",
+                        "line": 1,
+                        "summary": "STUB-CONFIRM one",
+                        "failure_scenario": "s",
+                        "severity": "high",
+                    },
+                    {"file": "b.py", "line": 2, "summary": "STUB-WRONG two"},
+                    {"file": "c.py", "line": 3, "summary": "STUB-ERROR three"},
+                ]
+            )
+        )
         out_dir = Path(self.tmp.name, "out")
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
             code = triage.main(["12", "--findings", str(findings), "--out", str(out_dir), "--timeout", "20"])
         self.assertEqual(code, 1)  # one not verified
-        self.assertEqual(sorted(p.name for p in out_dir.iterdir()),
-                         ["finding-01.json", "finding-02.json", "finding-03.json", "fix-brief.md", "summary.json"])
+        self.assertEqual(
+            sorted(p.name for p in out_dir.iterdir()),
+            ["finding-01.json", "finding-02.json", "finding-03.json", "fix-brief.md", "summary.json"],
+        )
         one = json.loads((out_dir / "finding-01.json").read_text())
         self.assertEqual((one["verdict"], one["finding"]["file"], one["cost_usd"]), ("CONFIRMED", "a.py", 0.12))
         summary = json.loads((out_dir / "summary.json").read_text())

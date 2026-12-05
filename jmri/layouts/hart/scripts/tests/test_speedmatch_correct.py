@@ -1,5 +1,6 @@
 """correct.py's error paths and its split steps: the table and roster readers, the profile error, the notes, and the
 exit status. The proposal's logic is covered in test_speedmatch.py and test_speedmatch_review.py."""
+
 import contextlib
 import io
 import json
@@ -8,8 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SM = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch"
@@ -22,8 +24,10 @@ HEADER = "loco,direction,step,travel,blocks_per_reading,readings,readings_used,m
 def profile(rows):
     d = Path(tempfile.mkdtemp())
     p = d / "profile.csv"
-    p.write_text(HEADER + "".join(f"{loco},{direction},{step},,1,5,5,{mm},1.0,True,settled\n"
-                                  for loco, direction, step, mm in rows))
+    p.write_text(
+        HEADER
+        + "".join(f"{loco},{direction},{step},,1,5,5,{mm},1.0,True,settled\n" for loco, direction, step, mm in rows)
+    )
     return p
 
 
@@ -111,8 +115,9 @@ class Main(unittest.TestCase):
     def test_a_matched_loco_is_done_with_exit_0(self):
         steps = range(4, 127, 6)
         p = profile([("A", "forward", s, 1.0 * s) for s in steps] + [("B", "reverse", s, 1.0 * s) for s in steps])
-        code, _ = run_main(["--table", ",".join(["100"] * 28), "--profile", str(p), "--out", str(p.parent / "o")]
-                           + self.ARGS)
+        code, _ = run_main(
+            ["--table", ",".join(["100"] * 28), "--profile", str(p), "--out", str(p.parent / "o")] + self.ARGS
+        )
         self.assertEqual(code, 0)
 
 
@@ -136,8 +141,10 @@ class Steps(unittest.TestCase):
         self.assertEqual((kept["kind"], v, kept["within"]), ("keep", 10, True))
 
     def test_start_low_raises_from_the_next_entry(self):
-        rows = [correct._anchor(k, 1 if k == 1 else 100, s, 50.0, 100.0, 0.03, 1.0, 1.5)[0]
-                for k, s in enumerate(correct.ANCHOR_STEPS, start=1)]
+        rows = [
+            correct._anchor(k, 1 if k == 1 else 100, s, 50.0, 100.0, 0.03, 1.0, 1.5)[0]
+            for k, s in enumerate(correct.ANCHOR_STEPS, start=1)
+        ]
         raw = [2] + [150] * 27
         correct._start_low_raises(raw, rows)
         self.assertEqual(raw[0], 75)

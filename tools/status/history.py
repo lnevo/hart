@@ -11,6 +11,7 @@ Their times are HH:MM with no date: a time earlier than the dashboard's start fa
 Each becomes a project in the shape tools/status/work.py writes, so one page draws both. A dashboard whose copy is
 missing is listed with its link only.
 """
+
 from __future__ import annotations
 
 import json
@@ -67,18 +68,44 @@ def project(dash: dict[str, Any], dumps: Path, start: datetime) -> dict[str, Any
     for ln in sorted(docs(store / "lanes"), key=lambda x: (x.get("order", 0), x["_id"])):
         raw = ln.get("pr")
         prs = [int(str(p)) for p in (raw if isinstance(raw, list) else [raw]) if str(p).isdigit()]
-        lanes.append({"id": ln["_id"], "name": ln.get("lane", ""), "short": ln.get("short", ""), "status": ln.get("status", "queued"),
-                      "text": ln.get("stage", "") or ln.get("scope", ""), "branch": "", "prs": prs, "eta": ln.get("eta", ""),
-                      "blocker": "", "started": start.isoformat(),
-                      "updated": stamp(ln["updated"], start) if ln.get("updated") else ""})
-    samples = [{"at": stamp(s["at"], start), "kind": "sample", **{k: v for k, v in s.items() if k not in ("at", "_id")}}
-               for s in docs(store / "samples") if s.get("at")]
+        lanes.append(
+            {
+                "id": ln["_id"],
+                "name": ln.get("lane", ""),
+                "short": ln.get("short", ""),
+                "status": ln.get("status", "queued"),
+                "text": ln.get("stage", "") or ln.get("scope", ""),
+                "branch": "",
+                "prs": prs,
+                "eta": ln.get("eta", ""),
+                "blocker": "",
+                "started": start.isoformat(),
+                "updated": stamp(ln["updated"], start) if ln.get("updated") else "",
+            }
+        )
+    samples = [
+        {"at": stamp(s["at"], start), "kind": "sample", **{k: v for k, v in s.items() if k not in ("at", "_id")}}
+        for s in docs(store / "samples")
+        if s.get("at")
+    ]
     samples.sort(key=lambda s: s["at"])
     times = [e["at"] for e in evs] + [ln["updated"] for ln in lanes if ln["updated"]] + [s["at"] for s in samples]
-    return {"id": dash["id"], "title": dash.get("title", dash["id"]), "status": "running" if dash.get("running") else "done",
-            "page": dash.get("wiki", ""), "coordinator": "", "claims": [], "started": start.isoformat(),
-            "ended": max(times) if times else "", "lanes": lanes, "timeline": evs, "samples": samples,
-            "summary": dash.get("summary", ""), "link": dash.get("link", ""), "copied": store.is_dir()}
+    return {
+        "id": dash["id"],
+        "title": dash.get("title", dash["id"]),
+        "status": "running" if dash.get("running") else "done",
+        "page": dash.get("wiki", ""),
+        "coordinator": "",
+        "claims": [],
+        "started": start.isoformat(),
+        "ended": max(times) if times else "",
+        "lanes": lanes,
+        "timeline": evs,
+        "samples": samples,
+        "summary": dash.get("summary", ""),
+        "link": dash.get("link", ""),
+        "copied": store.is_dir(),
+    }
 
 
 def build(scores: dict[str, Any], dumps: Optional[Path] = None) -> dict[str, Any]:

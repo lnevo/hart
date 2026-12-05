@@ -1,6 +1,7 @@
 """The main guard keeps the private name out of publishing text and no longer blocks table work. Split from
 test_guards.py, whose rule holds here too: command text is data, never run.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -14,8 +15,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
@@ -31,13 +33,16 @@ class PrivateNameAndTables(unittest.TestCase):
     Checked in this process with the command as data. The name check is replaced by a stand-in
     for a marker word, so no test file holds the real name.
     """
+
     MARK = "zz-private-marker"
 
     def guard(self):
         guard = load(MAIN_GUARD, "hart_main_guard_names_test")
         guard.contains_private_name = lambda text: self.MARK in text
         guard.main_checkout = lambda target: False  # CI's clone is a main checkout; tested in test_worktrees
-        guard.on_main = lambda target, branched: False  # the checkout's branch must not matter; MainGuard tests the rule
+        guard.on_main = lambda target, branched: (
+            False
+        )  # the checkout's branch must not matter; MainGuard tests the rule
         guard.gate_problem = lambda *_args: None
         return guard
 
@@ -46,8 +51,11 @@ class PrivateNameAndTables(unittest.TestCase):
         saved = sys.stdin
         sys.stdin = io.StringIO(json.dumps({"tool_input": {"command": command}, "cwd": str(ROOT)}))
         try:
-            with mock_env(CLAUDE_PROJECT_DIR=str(ROOT)), contextlib.redirect_stdout(io.StringIO()), \
-                    contextlib.redirect_stderr(io.StringIO()):
+            with (
+                mock_env(CLAUDE_PROJECT_DIR=str(ROOT)),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
                 return guard.main()
         finally:
             sys.stdin = saved
@@ -55,16 +63,26 @@ class PrivateNameAndTables(unittest.TestCase):
     def test_table_writers_and_deploys_pass(self) -> None:
         # Owner's call (2026-11-18): a PanelPro or CATS open on the Mac blocks nothing; JMRI changes
         # tables.xml only on a Store, and the Mac is expendable. What must be kept lives on the Pi.
-        for cmd in ("make tables-pull", "make ops-pull", "make deploy-all", "make redeploy COMMIT=abc123 HOSTS=--pi",
-                    "./tools/hosts/sync_hart_package.sh --pi --win", "./tools/ops/pull_tables.sh"):
+        for cmd in (
+            "make tables-pull",
+            "make ops-pull",
+            "make deploy-all",
+            "make redeploy COMMIT=abc123 HOSTS=--pi",
+            "./tools/hosts/sync_hart_package.sh --pi --win",
+            "./tools/ops/pull_tables.sh",
+        ):
             self.assertEqual(self.code(cmd), 0, cmd)
 
     def test_private_name_blocked_in_publishing_text(self) -> None:
         m = self.MARK
-        for cmd in (f'git commit -m "fix {m} text"', f"git -C . commit --message='{m}'",
-                    f'gh pr create --title "{m}" --body ok', f'gh pr edit 3 --body "see {m}"',
-                    f'gh issue create --title t --body "{m}"',
-                    f'git commit -m "$(cat <<EOF\nfirst line\nmore {m}\nEOF\n)"'):
+        for cmd in (
+            f'git commit -m "fix {m} text"',
+            f"git -C . commit --message='{m}'",
+            f'gh pr create --title "{m}" --body ok',
+            f'gh pr edit 3 --body "see {m}"',
+            f'gh issue create --title t --body "{m}"',
+            f'git commit -m "$(cat <<EOF\nfirst line\nmore {m}\nEOF\n)"',
+        ):
             self.assertEqual(self.code(cmd), 2, cmd)
 
     def test_clean_publishing_text_passes(self) -> None:
@@ -82,17 +100,21 @@ class PrivateNameAndTables(unittest.TestCase):
 
     def test_more_publishing_text_checked(self) -> None:
         m = self.MARK
-        for cmd in (f'gh pr comment 3 --body "{m}"', f'gh issue comment 3 --body "{m}"',
-                    f'gh issue edit 3 --body "{m}"', f'gh pr review 3 --comment --body "{m}"',
-                    f'gh release create v1 --notes "{m}"', f'git tag -a v1 -m "{m}"'):
+        for cmd in (
+            f'gh pr comment 3 --body "{m}"',
+            f'gh issue comment 3 --body "{m}"',
+            f'gh issue edit 3 --body "{m}"',
+            f'gh pr review 3 --comment --body "{m}"',
+            f'gh release create v1 --notes "{m}"',
+            f'git tag -a v1 -m "{m}"',
+        ):
             self.assertEqual(self.code(cmd), 2, cmd)
 
     def test_attached_body_file_forms_read(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp, "bad.md")
             bad.write_text(f"body {self.MARK}\n")
-            for cmd in (f"gh pr create --title t --body-file={bad}", f"git commit -F{bad}",
-                        f"git commit --file={bad}"):
+            for cmd in (f"gh pr create --title t --body-file={bad}", f"git commit -F{bad}", f"git commit --file={bad}"):
                 self.assertEqual(self.code(cmd), 2, cmd)
 
     def test_name_in_an_earlier_part_does_not_block_a_clean_commit(self) -> None:
@@ -103,8 +125,9 @@ class PrivateNameAndTables(unittest.TestCase):
         guard = load(MAIN_GUARD, "hart_main_guard_missing_check_test")
         guard.NAME_CHECK = str(ROOT / "no" / "such" / "private_name.py")
         saved = sys.stdin
-        sys.stdin = io.StringIO(json.dumps({"tool_input": {"command": "gh pr create --title t --body ok"},
-                                            "cwd": str(ROOT)}))
+        sys.stdin = io.StringIO(
+            json.dumps({"tool_input": {"command": "gh pr create --title t --body ok"}, "cwd": str(ROOT)})
+        )
         try:
             with mock_env(CLAUDE_PROJECT_DIR=str(ROOT)), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(guard.main(), 2)
@@ -114,31 +137,38 @@ class PrivateNameAndTables(unittest.TestCase):
     def test_after_edit_reads_its_checks_from_the_manifest(self) -> None:
         after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_test")
         steps = tomllib.loads((ROOT / "tools/pipeline/checks.toml").read_text(encoding="utf-8"))["step"]
-        want = [(e["name"], e["cmd"]) for e in steps if e.get("after_edit")]    # `manifest.py check` checks each field
+        want = [(e["name"], e["cmd"]) for e in steps if e.get("after_edit")]  # `manifest.py check` checks each field
         # Read without git: a hook that ran git, or the map check, here would cost seconds on every edit.
         with mock.patch("subprocess.run", side_effect=AssertionError("the manifest read ran a process")):
             got = after.manifest_checks(str(ROOT))
         self.assertEqual((got, len(got) >= 7), (want, True))
         self.assertEqual(after.quick_checks(str(ROOT))[-1], (after.UNIT_JMRI, after.UNIT_JMRI_ARGV))
         # unit-jmri is a unit-test job, not a manifest step (ADR-037 point 4): check.sh runs it as the hook does.
-        self.assertIn(f"unit {after.UNIT_JMRI} " + " ".join(after.UNIT_JMRI_ARGV),
-                      (ROOT / "tools/check.sh").read_text(encoding="utf-8"))
+        self.assertIn(
+            f"unit {after.UNIT_JMRI} " + " ".join(after.UNIT_JMRI_ARGV),
+            (ROOT / "tools/check.sh").read_text(encoding="utf-8"),
+        )
 
     def test_after_edit_manifest_problems_are_errors_not_an_empty_list(self) -> None:
         after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_broken_test")
         step = '[[step]]\nname = "a"\ncmd = ["python3", "a.py"]\n'
         with tempfile.TemporaryDirectory() as tmp:
-            for i, (text, why) in enumerate((("[[step]\n", "not valid TOML"), (step, "no step is marked after_edit"),
-                                             (step.replace("python3", "{python}") + "after_edit = true\n",
-                                              "but its name or cmd"), (None, "cannot read it"))):
+            for i, (text, why) in enumerate(
+                (
+                    ("[[step]\n", "not valid TOML"),
+                    (step, "no step is marked after_edit"),
+                    (step.replace("python3", "{python}") + "after_edit = true\n", "but its name or cmd"),
+                    (None, "cannot read it"),
+                )
+            ):
                 path = Path(tmp, f"{i}.toml")
                 _ = text is None or path.write_text(text, encoding="utf-8")
                 with self.subTest(why), self.assertRaisesRegex(after.ManifestLoadError, why):
                     after.manifest_checks(str(ROOT), path)
             self.assertRaisesRegex(after.NotMarked, "has no tools/pipeline/manifest.py", after.manifest_checks, tmp)
             shutil.copytree(ROOT / "tools/pipeline", Path(tmp, "tools/pipeline"), ignore=lambda d, n: ["checks.toml"])
-            Path(tmp, "tools/pipeline/checks.toml").write_text(step, encoding="utf-8")    # split, but no marks yet
-            with contextlib.redirect_stderr(io.StringIO()) as err:      # a worktree from before the marks
+            Path(tmp, "tools/pipeline/checks.toml").write_text(step, encoding="utf-8")  # split, but no marks yet
+            with contextlib.redirect_stderr(io.StringIO()) as err:  # a worktree from before the marks
                 self.assertEqual(after.quick_checks(tmp), after.quick_checks(str(ROOT)))
             self.assertIn("ran the checks", err.getvalue())
             after.HOME = tmp
@@ -149,12 +179,16 @@ class PrivateNameAndTables(unittest.TestCase):
         tests = after.matching_tests(str(ROOT), "jmri/scripts/signal_coordinator.py")
         self.assertIn("jmri/layouts/hart/scripts/tests/test_signal_coordinator_behaviour.py", tests)
         from hartlib import coordinator
-        for path in coordinator.files():    # an edit to the script or a module it loads is checked, by its tests
+
+        for path in coordinator.files():  # an edit to the script or a module it loads is checked, by its tests
             rel = path.relative_to(ROOT).as_posix()
             self.assertTrue(after.WATCHED.search(rel), path.name)
             checks, _note = after.checks_for(str(ROOT), rel)
-            self.assertIn("unit jmri/layouts/hart/scripts/tests/test_signal_coordinator_behaviour.py",
-                          [name for name, _argv in checks], path.name)
+            self.assertIn(
+                "unit jmri/layouts/hart/scripts/tests/test_signal_coordinator_behaviour.py",
+                [name for name, _argv in checks],
+                path.name,
+            )
         check_sh = (ROOT / "tools/check.sh").read_text(encoding="utf-8")
         for folder in after.TEST_DIRS:  # each searched folder is a unit job of check.sh, so nothing only runs here
             self.assertIn(f"python3 -m unittest discover -b -q -s {folder}\n", check_sh, folder)

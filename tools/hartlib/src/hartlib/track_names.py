@@ -41,6 +41,7 @@ stations.csv's `tracks` cell by hartlib.railroad_facts.station_tracks; both thro
 TrackNameError names the file and row: an owner ID no plan track has, a name on part of a piece (":1/2"), a run whose
 pieces are not all named, a `name` edit or a five-item `end` entry left in plan_overrides.json.
 """
+
 from __future__ import annotations
 
 import csv
@@ -54,13 +55,13 @@ from . import paths
 from .errors import FactsError, HartlibError
 
 # A plan override section and the plan graph are JSON read as is: Any is their values' type (json.loads).
-End = tuple[str, str, str]                   # a plan run end: (junction, leg, end key)
-TrackFn = Callable[[Any, str, str], Any]     # _map_pref_tracks' fn(value, form, where): the value to keep
+End = tuple[str, str, str]  # a plan run end: (junction, leg, end key)
+TrackFn = Callable[[Any, str, str], Any]  # _map_pref_tracks' fn(value, form, where): the value to keep
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
-PLAN_GRAPHS = {"staging": "inputs/staging.json", "main_upper": "inputs/main.json"}   # sheet -> its plan graph
-FIELD_FILE = "devices_field.csv"            # beside the schematic folder (hartlib.devices.FIELD_FILE)
-NAME_MAIN = "name_main"                     # plan_generated.json: the runs of the staging main lines
+PLAN_GRAPHS = {"staging": "inputs/staging.json", "main_upper": "inputs/main.json"}  # sheet -> its plan graph
+FIELD_FILE = "devices_field.csv"  # beside the schematic folder (hartlib.devices.FIELD_FILE)
+NAME_MAIN = "name_main"  # plan_generated.json: the runs of the staging main lines
 TRACK_PREFIX = "Track "
 _STRAND = re.compile(r"(?P<run>[^#:+]+)(?:#(?P<piece>\d+))?(?::(?P<k>\d+)/(?P<n>\d+))?")
 _END = re.compile(r"(\d+)([A-Z]?)([A-D])")
@@ -107,8 +108,10 @@ def end_key(node: Mapping[str, Any], port: str, node_id: str = "", helix: bool |
 def edge_run(nodes: Mapping[str, Any], edge: Mapping[str, Any], helix_ends: Collection[str] | None = None) -> str:
     """The run key (run_of) of plan graph edge `edge`, each end by end_key over `nodes` (the graph's, relabelled);
     `helix_ends`, the end nodes that are the helix (default: those whose sub is helix)."""
+
     def key(n: str, port: str) -> str:
         return end_key(nodes[n], port, n, None if helix_ends is None else n in helix_ends)
+
     return run_of(key(edge["u"], edge["up"]), key(edge["v"], edge["vp"]))
 
 
@@ -118,8 +121,10 @@ def _beside(data: Path, rel: str, what: str) -> Path:
     and devices_field.csv with repo_inputs."""
     p = Path(data) / rel
     if not p.exists():
-        raise TrackNameError(f"{what} {p} is missing (the name store reads the plan graphs in the schematic folder it "
-                             f"is given and {FIELD_FILE} beside it; a test's copy: hartlib.track_names.repo_inputs)")
+        raise TrackNameError(
+            f"{what} {p} is missing (the name store reads the plan graphs in the schematic folder it "
+            f"is given and {FIELD_FILE} beside it; a test's copy: hartlib.track_names.repo_inputs)"
+        )
     return p
 
 
@@ -128,13 +133,15 @@ def repo_inputs(data: Path) -> Path:
     devices_generated.csv (the generated names of preferences.json's block IDs) beside it, each only where missing: the explicit opt-in of a test whose copy of the schematic folder holds only the
     layer files. Returns `data`."""
     import shutil
+
     data = Path(data)
     for rel in PLAN_GRAPHS.values():
         if not (data / rel).exists():
             (data / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(SCHEMATIC / rel, data / rel)
     from . import devices
-    for name in (FIELD_FILE, devices.GENERATED_FILE):   # the generated names of the IDs preferences.json gives
+
+    for name in (FIELD_FILE, devices.GENERATED_FILE):  # the generated names of the IDs preferences.json gives
         if not (data.parent / name).exists():
             shutil.copyfile(SCHEMATIC.parent / name, data.parent / name)
     return data
@@ -153,10 +160,10 @@ def owner_names(data: Path = SCHEMATIC) -> dict[tuple[str, str], str]:
             name = r.get("user_name") or ""
             if not rid.startswith("block:") or r.get("layer") != "block" or not name:
                 continue
-            if not name.startswith(TRACK_PREFIX) or not name[len(TRACK_PREFIX):].strip():
-                bad.append(f"line {i}: block {rid} is named {name!r}, not \"Track <name>\"")
+            if not name.startswith(TRACK_PREFIX) or not name[len(TRACK_PREFIX) :].strip():
+                bad.append(f'line {i}: block {rid} is named {name!r}, not "Track <name>"')
             else:
-                out[(r["level"], rid)] = name[len(TRACK_PREFIX):]
+                out[(r["level"], rid)] = name[len(TRACK_PREFIX) :]
     if bad:
         raise TrackNameError(f"{path.name}: " + "; ".join(bad))
     return out
@@ -220,8 +227,10 @@ def plan_switches(sheet: str, section: Mapping[str, Any], data: Path = SCHEMATIC
         label = relabel.get(d.get("label") or n, d.get("label") or n)
         m = re.match(r"\d+", label)
         if not m:
-            raise TrackNameError(f"{PLAN_GRAPHS[sheet]}: switch {n} ({d.get('label')}) has label {label!r}, no switch "
-                                 "number (the section's relabel edit gives each plan switch its number)")
+            raise TrackNameError(
+                f"{PLAN_GRAPHS[sheet]}: switch {n} ({d.get('label')}) has label {label!r}, no switch "
+                "number (the section's relabel edit gives each plan switch its number)"
+            )
         out.setdefault(m.group(0), []).append(label)
     return {k: sorted(v) for k, v in sorted(out.items(), key=lambda kv: int(kv[0]))}
 
@@ -245,8 +254,10 @@ def hand_problems(section: Mapping[str, Any]) -> list[str]:
         if e.get("op") == "end":
             long = [x for x in e.get("ends", ()) if len(x) != 4]
             if long:
-                bad.append(f"`end` entries {long} are not [switch, leg, kind, to] (a track end's name is its block "
-                           "row's in devices_field.csv)")
+                bad.append(
+                    f"`end` entries {long} are not [switch, leg, kind, to] (a track end's name is its block "
+                    "row's in devices_field.csv)"
+                )
     left = section.get("left_end")
     if left is not None and not str(left).startswith("block:"):
         bad.append(f"left_end {left!r} is not a block ID (block:...)")
@@ -278,8 +289,9 @@ def _pieces_of_runs(owner: Mapping[tuple[str, str], str], levels: set[str]) -> d
         for strand in bid.removeprefix("block:").split("+"):
             m = _STRAND.fullmatch(strand)
             if not m or m.group("k"):
-                bad.append(f"block {bid} ({name}): a name on part of a piece ({strand}) is not drawn; name the "
-                           "whole track")
+                bad.append(
+                    f"block {bid} ({name}): a name on part of a piece ({strand}) is not drawn; name the whole track"
+                )
                 continue
             got = pieces.setdefault(m.group("run"), {})
             p = int(m.group("piece") or 0)
@@ -298,8 +310,12 @@ def _pieces_of_runs(owner: Mapping[tuple[str, str], str], levels: set[str]) -> d
 HELIX_END = "-helix"
 
 
-def piece_names(section: Mapping[str, Any], pieces: Iterable[str], owner: Mapping[tuple[str, str], str] | None = None,
-                data: Path = SCHEMATIC) -> dict[str, str]:
+def piece_names(
+    section: Mapping[str, Any],
+    pieces: Iterable[str],
+    owner: Mapping[tuple[str, str], str] | None = None,
+    data: Path = SCHEMATIC,
+) -> dict[str, str]:
     """{piece: name without "Track "} of each drawn piece of `pieces` (staging_device_map.band_refs' piece
     references: "17C-29C", "37C-39C #2", the ID parts of a block ID) that the store names, for a hand plan_overrides
     section (its `helix` map holding block IDs): a run the owner names whole gives each of its pieces that name, a
@@ -311,7 +327,7 @@ def piece_names(section: Mapping[str, Any], pieces: Iterable[str], owner: Mappin
     own (a name is never spread to a piece the owner did not name)."""
     owner = owner_names(data) if owner is None else owner
     named = _pieces_of_runs(owner, section_levels(section))
-    any_level = {bid: name for (_level, bid), name in owner.items()}     # a helix track is staging's block
+    any_level = {bid: name for (_level, bid), name in owner.items()}  # a helix track is staging's block
     relabel = relabel_map(section)
     helix, bad = {}, []
     for ref, bid in section.get("helix", {}).items():
@@ -332,21 +348,28 @@ def piece_names(section: Mapping[str, Any], pieces: Iterable[str], owner: Mappin
                 continue
             out[piece] = got
         elif run.endswith(HELIX_END):
-            label = run.removesuffix(HELIX_END)[:-1]                   # the end key less its leg: the switch label
+            label = run.removesuffix(HELIX_END)[:-1]  # the end key less its leg: the switch label
             if label in helix:
                 up.setdefault(label, set()).add(run)
                 out[piece] = helix[label]
     for label, runs in sorted(up.items()):
         if len(runs) > 1:
-            bad.append(f"helix track from switch {label}: {len(runs)} drawn tracks run up the helix from it "
-                       f"({', '.join(sorted(runs))}); the `helix` map names one")
+            bad.append(
+                f"helix track from switch {label}: {len(runs)} drawn tracks run up the helix from it "
+                f"({', '.join(sorted(runs))}); the `helix` map names one"
+            )
     if bad:
         raise TrackNameError("; ".join(bad))
     return out
 
 
-def plugin_section(sheet: str, section: Mapping[str, Any], main_runs: Iterable[str] = (),
-                   owner: Mapping[tuple[str, str], str] | None = None, data: Path = SCHEMATIC) -> Mapping[str, Any]:
+def plugin_section(
+    sheet: str,
+    section: Mapping[str, Any],
+    main_runs: Iterable[str] = (),
+    owner: Mapping[tuple[str, str], str] | None = None,
+    data: Path = SCHEMATIC,
+) -> Mapping[str, Any]:
     """`section` (a merged plan_overrides section) as the plugin reads it: a `name` edit after `relabel` naming every
     run the owner names (owner_names on the section's levels) and every run of `main_runs` (flagged main), each by
     its plan junction ids and the leg it leaves the lower end by; each `end` entry's name (its block row's: a bumper's
@@ -358,8 +381,10 @@ def plugin_section(sheet: str, section: Mapping[str, Any], main_runs: Iterable[s
         raise TrackNameError(f"plan_overrides.json[{sheet}]: " + "; ".join(bad))
     main_runs = list(main_runs)
     if not all(isinstance(r, str) for r in main_runs):
-        raise TrackNameError(f"plan_generated.json[{sheet}] {NAME_MAIN} holds {main_runs[:3]}..., not runs "
-                             "(\"1A-23A\"): run python3 tools/schematic/build_main_route.py")
+        raise TrackNameError(
+            f"plan_generated.json[{sheet}] {NAME_MAIN} holds {main_runs[:3]}..., not runs "
+            '("1A-23A"): run python3 tools/schematic/build_main_route.py'
+        )
     levels = section_levels(section)
     has_end = any(e.get("op") == "end" for e in section.get("edits", ()))
     fills = main_runs or has_end or "left_end" in section or section.get("helix")
@@ -368,7 +393,7 @@ def plugin_section(sheet: str, section: Mapping[str, Any], main_runs: Iterable[s
     owner = owner_names(data) if owner is None else owner
     names = _names_of_runs(owner, levels)
     by_id = {bid: name for (level, bid), name in owner.items() if level in levels}
-    any_level = {bid: name for (_level, bid), name in owner.items()}     # a helix track is staging's block
+    any_level = {bid: name for (_level, bid), name in owner.items()}  # a helix track is staging's block
     if not names and not fills:
         return section
     runs = plan_runs(sheet, section, data)
@@ -378,7 +403,7 @@ def plugin_section(sheet: str, section: Mapping[str, Any], main_runs: Iterable[s
         if run.endswith(("-end", "-helix")):
             if run in main_runs and run.endswith("-end"):
                 bad.append(f"run {run}: a main line ends at a bumper, which no `name` entry can flag")
-            continue                    # its name goes on its `end` entry; the plugin marks a helix track main
+            continue  # its name goes on its `end` entry; the plugin marks a helix track main
         hits = runs.get(run, [])
         if len(hits) != 1:
             bad.append(f"run {run}: {len(hits) or 'no'} plan tracks run there")
@@ -428,7 +453,7 @@ def plugin_section(sheet: str, section: Mapping[str, Any], main_runs: Iterable[s
 # ---------------------------------------------------------------- tracks named by ID in the other hand files
 
 BLOCK_PREFIX = "block:"
-WHOLE, BARE = "whole", "bare"      # how a plugin key names a track: "Track S-1" (whole) or "S-1" (bare)
+WHOLE, BARE = "whole", "bare"  # how a plugin key names a track: "Track S-1" (whole) or "S-1" (bare)
 LABEL_KEYS = SCHEMATIC / "label_track_keys.csv"
 LABEL_KEY_COLUMNS = ["key", "depth", "form", "notes"]
 
@@ -438,7 +463,8 @@ def label_track_keys(path: Path = LABEL_KEYS) -> dict[str, tuple[int, str]]:
     le_band_labels) that list tracks, depth 1 a list of tracks and 2 a list of lists, form WHOLE or BARE.
     TrackNameError naming the file and line on a missing column or cell, a key given twice, or a depth or form not
     one of those."""
-    from .railroad_facts import read_rows     # railroad_facts imports this module, so not at the top
+    from .railroad_facts import read_rows  # railroad_facts imports this module, so not at the top
+
     try:
         rows = read_rows(path, LABEL_KEY_COLUMNS)
     except FactsError as exc:
@@ -449,16 +475,24 @@ def label_track_keys(path: Path = LABEL_KEYS) -> dict[str, tuple[int, str]]:
         if not key or key in out:
             raise TrackNameError(f"{path.name} line {n}: key {key!r} is empty or given twice")
         if depth not in ("1", "2") or form not in (WHOLE, BARE):
-            raise TrackNameError(f"{path.name} line {n}: {key}: depth must be 1 or 2 and form {WHOLE} or {BARE}, "
-                                 f"not {depth!r} and {form!r}")
+            raise TrackNameError(
+                f"{path.name} line {n}: {key}: depth must be 1 or 2 and form {WHOLE} or {BARE}, "
+                f"not {depth!r} and {form!r}"
+            )
         out[key] = (int(depth), form)
     return out
 
-STOP, KEEP = "stop", "keep"        # names_by_id: what an ID with no name does
+
+STOP, KEEP = "stop", "keep"  # names_by_id: what an ID with no name does
 
 
-def names_by_id(ids: Iterable[str], data: Path = SCHEMATIC, where: str = "", levels: Collection[str] | None = None,
-                missing: str = STOP) -> dict[str, str]:
+def names_by_id(
+    ids: Iterable[str],
+    data: Path = SCHEMATIC,
+    where: str = "",
+    levels: Collection[str] | None = None,
+    missing: str = STOP,
+) -> dict[str, str]:
     """{block id: its track name, "Track S-1"} of each of `ids` on `levels` (a set of level numbers as text; None:
     any level): the owner's (owner_names), else the generated name of its row in devices_generated.csv beside
     `data`, which is read only when an ID has no owner's name. A block ID is unique on its level only, so an ID that
@@ -470,12 +504,13 @@ def names_by_id(ids: Iterable[str], data: Path = SCHEMATIC, where: str = "", lev
     differ for a block whose generated name changed, and none of those steps reads the keys that hold such names
     (the Layout Editor's label options); hartlib.layer_files.unnamed_preferences, which the device-master check
     runs after device-map, stops on an ID still unnamed."""
-    from . import devices                  # devices imports railroad_facts, which imports layer_files and so this
+    from . import devices  # devices imports railroad_facts, which imports layer_files and so this
+
     want = set(ids)
     if not want:
         return {}
     levels = None if levels is None else {str(lv) for lv in levels}
-    got: dict[str, dict[str, str]] = {}            # id -> {level: name}
+    got: dict[str, dict[str, str]] = {}  # id -> {level: name}
     for (level, bid), name in owner_names(data).items():
         if bid in want and (levels is None or level in levels):
             got.setdefault(bid, {})[level] = TRACK_PREFIX + name
@@ -485,16 +520,28 @@ def names_by_id(ids: Iterable[str], data: Path = SCHEMATIC, where: str = "", lev
         with gen.open(newline="", encoding="utf-8") as fh:
             for r in csv.DictReader(fh):
                 lv = r.get("level") or ""
-                if (r.get("id") in rest and lv and (levels is None or lv in levels) and r.get("layer") == "block"
-                        and r.get("user_name")):
+                if (
+                    r.get("id") in rest
+                    and lv
+                    and (levels is None or lv in levels)
+                    and r.get("layer") == "block"
+                    and r.get("user_name")
+                ):
                     got.setdefault(r["id"], {}).setdefault(lv, r["user_name"])
     on = f" on level {'/'.join(sorted(levels))}" if levels else ""
     bad = []
     if missing == STOP:
-        bad += [f"{bid} is no block{on} of {FIELD_FILE} or {devices.GENERATED_FILE} (a new export dropped it, or it "
-                "is mistyped: give the block's id)" for bid in sorted(want - set(got))]
-    bad += [f"{bid} is a block of levels {' and '.join(sorted(by))} ({', '.join(by[lv] for lv in sorted(by))}): "
-            "name one level's" for bid, by in sorted(got.items()) if len(by) > 1]
+        bad += [
+            f"{bid} is no block{on} of {FIELD_FILE} or {devices.GENERATED_FILE} (a new export dropped it, or it "
+            "is mistyped: give the block's id)"
+            for bid in sorted(want - set(got))
+        ]
+    bad += [
+        f"{bid} is a block of levels {' and '.join(sorted(by))} ({', '.join(by[lv] for lv in sorted(by))}): "
+        "name one level's"
+        for bid, by in sorted(got.items())
+        if len(by) > 1
+    ]
     if bad:
         raise TrackNameError((f"{where}: " if where else "") + "; ".join(bad))
     return {bid: next(iter(by.values())) for bid, by in got.items()}
@@ -531,8 +578,9 @@ def _map_pref_tracks(section: Mapping[str, Any], fn: TrackFn, shapes: list[str] 
         for k, v in labels.items():
             key = fn(k, BARE, f"track_labels key {k!r}")
             if key in mapped:
-                raise TrackNameError(f"track_labels keys {mapped[key][0]!r} and {k!r} are both {key!r}: give each "
-                                     "track one label")
+                raise TrackNameError(
+                    f"track_labels keys {mapped[key][0]!r} and {k!r} are both {key!r}: give each track one label"
+                )
             mapped[key] = (k, v)
         out["track_labels"] = {key: v for key, (_k, v) in mapped.items()}
     elif labels is not None:
@@ -551,9 +599,12 @@ def _map_pref_tracks(section: Mapping[str, Any], fn: TrackFn, shapes: list[str] 
             elif not isinstance(d[key], list):
                 shapes.append(f"{where}.{key} is {d[key]!r}, not a list of lists of tracks")
             else:
-                d[key] = [each(g, form, f"{where}.{key}[{i}]") if isinstance(g, list)
-                          else bad_shape(f"{where}.{key}[{i}] is {g!r}, not a list of tracks", g)
-                          for i, g in enumerate(d[key])]
+                d[key] = [
+                    each(g, form, f"{where}.{key}[{i}]")
+                    if isinstance(g, list)
+                    else bad_shape(f"{where}.{key}[{i}] is {g!r}, not a list of tracks", g)
+                    for i, g in enumerate(d[key])
+                ]
     return out
 
 
@@ -603,6 +654,7 @@ def pref_ids(section: Mapping[str, Any]) -> set[str]:
         if isinstance(v, str) and v.startswith(BLOCK_PREFIX):
             got.add(v)
         return v
+
     _map_pref_tracks(section, note)
     return got
 
@@ -610,13 +662,19 @@ def pref_ids(section: Mapping[str, Any]) -> set[str]:
 def pref_levels(sheet: str, data: Path = SCHEMATIC) -> set[str]:
     """The levels whose blocks a preferences section `sheet` names: the levels its plan_overrides section draws
     (section_levels; plan_overrides.json in `data`)."""
-    from . import layer_files              # layer_files imports this module
+    from . import layer_files  # layer_files imports this module
+
     return section_levels(layer_files.read("plan_overrides", sheet, data))
 
 
-def pref_section(sheet: str, section: Mapping[str, Any], names: Mapping[str, str] | None = None,
-                 data: Path = SCHEMATIC, levels: Collection[str] | None = None,
-                 missing: str = STOP) -> Mapping[str, Any]:
+def pref_section(
+    sheet: str,
+    section: Mapping[str, Any],
+    names: Mapping[str, str] | None = None,
+    data: Path = SCHEMATIC,
+    levels: Collection[str] | None = None,
+    missing: str = STOP,
+) -> Mapping[str, Any]:
     """`section` (a merged preferences section) as the plugin reads it: each block ID of its track keys
     (_map_pref_tracks) put back as the track's name in the form the key takes ("Track S-1" or "S-1"), from `names`
     ({id: "Track <name>"}; else names_by_id of the folder `data` on `levels`, default the sheet's (pref_levels), but
@@ -630,8 +688,10 @@ def pref_section(sheet: str, section: Mapping[str, Any], names: Mapping[str, str
     if names is None:
         levels = pref_levels(sheet, data) if levels is None else levels
         labels = set(pref_ids({"track_labels": section.get("track_labels", {})}))
-        names = {**names_by_id(ids - labels, data, where, levels, missing),
-                 **names_by_id(labels, data, f"{where} track_labels", None, missing)}
+        names = {
+            **names_by_id(ids - labels, data, where, levels, missing),
+            **names_by_id(labels, data, f"{where} track_labels", None, missing),
+        }
     bad: list[str] = []
 
     def put(v: Any, form: str, at: str) -> Any:
@@ -645,9 +705,9 @@ def pref_section(sheet: str, section: Mapping[str, Any], names: Mapping[str, str
         if form == WHOLE:
             return name
         if not name.startswith(TRACK_PREFIX):
-            bad.append(f"{at}: {v} is named {name!r}, not \"Track <name>\"")
+            bad.append(f'{at}: {v} is named {name!r}, not "Track <name>"')
             return v
-        return name[len(TRACK_PREFIX):]
+        return name[len(TRACK_PREFIX) :]
 
     try:
         out = _map_pref_tracks(section, put)

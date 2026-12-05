@@ -16,8 +16,10 @@ def find_root(start: str | Path) -> Path:
 
 def _own_root() -> Path:
     here = Path(__file__).resolve()
-    message = (f"hartlib at {here} is not inside a repo checkout; put <repo>/{MARKER} "
-               "on sys.path instead of installing a copy (tools/hartlib/README.md)")
+    message = (
+        f"hartlib at {here} is not inside a repo checkout; put <repo>/{MARKER} "
+        "on sys.path instead of installing a copy (tools/hartlib/README.md)"
+    )
     try:
         root = find_root(here)
     except LookupError as err:

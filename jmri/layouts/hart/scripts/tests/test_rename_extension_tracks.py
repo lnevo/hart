@@ -1,4 +1,5 @@
 """rename_extension_tracks.py: old East/West Main Ext names in speed-match logs become East/West Ext."""
+
 from __future__ import annotations
 
 import sys
@@ -6,8 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -36,8 +38,7 @@ class RenameTest(unittest.TestCase):
         self.assertIn("row,Track East Ext,Main East Bypass", new)
 
     def test_case_style_is_kept(self):
-        self.assertEqual(ren.rename("west_main_ext,EAST MAIN EXT,East-Main-Ext"),
-                         ("west_ext,EAST EXT,East-Ext", 3))
+        self.assertEqual(ren.rename("west_main_ext,EAST MAIN EXT,East-Main-Ext"), ("west_ext,EAST EXT,East-Ext", 3))
 
     def test_legacy_composite_names_are_left_alone(self):
         text = "Plane East East Main Ext | West Yard West East Main Ext | Plane_East_East_Main_Ext"

@@ -1,6 +1,7 @@
 """build_signals.py on small hand-written inputs: the plan graph checks (check_runs), the main and upper rows' error
 paths (home_row, apb_row, virtual_row, signal_row) and main()'s exits. The run over the committed plan is tested in
 tools/audit/tests/test_publish_draft.py (SignalsCheck)."""
+
 from __future__ import annotations
 
 import contextlib
@@ -10,18 +11,26 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 
 import build_signals as bs  # noqa: E402
 
-GRAPH = {"nodes": {"S1": {"kind": "switch", "label": "1*"}, "S3": {"kind": "switch", "label": "3"},
-                   "E": {"kind": "end", "label": "end"}},
-         "edges": [{"id": "e1", "u": "S1", "up": "A", "v": "S3", "vp": "B", "names": ["Main"]},
-                   {"id": "e2", "u": "S3", "up": "C", "v": "E", "vp": "x", "names": []}]}
+GRAPH = {
+    "nodes": {
+        "S1": {"kind": "switch", "label": "1*"},
+        "S3": {"kind": "switch", "label": "3"},
+        "E": {"kind": "end", "label": "end"},
+    },
+    "edges": [
+        {"id": "e1", "u": "S1", "up": "A", "v": "S3", "vp": "B", "names": ["Main"]},
+        {"id": "e2", "u": "S3", "up": "C", "v": "E", "vp": "x", "names": []},
+    ],
+}
 
 
 def row(**more):
@@ -33,15 +42,18 @@ def row(**more):
 class CheckRuns(unittest.TestCase):
     def test_a_row_that_fits_has_no_problem(self):
         self.assertEqual(bs.check_runs(GRAPH, [row()]), [])
-        self.assertEqual(bs.check_runs(GRAPH, [row(toward="3", run=["3", ""], names=[], _edge="e2",
-                                                   _toward_node="S3")]), [])
+        self.assertEqual(
+            bs.check_runs(GRAPH, [row(toward="3", run=["3", ""], names=[], _edge="e2", _toward_node="S3")]), []
+        )
 
     def test_each_misfit_is_named(self):
-        for more, why in ((dict(_edge="e9"), "schematic edge e9 is not in the plan graph"),
-                          (dict(_toward_node="E"), "node E is not an end of edge e1"),
-                          (dict(toward="3"), "toward '3', but node S1 is switch '1'"),
-                          (dict(run=["1", "5"]), "runs 1 to 3, masts.csv says ['1', '5']"),
-                          (dict(names=["Other"]), "carries ['Main'], masts.csv says ['Other']")):
+        for more, why in (
+            (dict(_edge="e9"), "schematic edge e9 is not in the plan graph"),
+            (dict(_toward_node="E"), "node E is not an end of edge e1"),
+            (dict(toward="3"), "toward '3', but node S1 is switch '1'"),
+            (dict(run=["1", "5"]), "runs 1 to 3, masts.csv says ['1', '5']"),
+            (dict(names=["Other"]), "carries ['Main'], masts.csv says ['Other']"),
+        ):
             with self.subTest(more=more):
                 (got,) = bs.check_runs(GRAPH, [row(**more)])
                 self.assertIn(why, got)
@@ -54,10 +66,13 @@ class CheckRuns(unittest.TestCase):
 
 
 def plan(**more) -> bs.MainUpperPlan:
-    band = {"nodes": {"n1": {"kind": "switch", "ins": {"A": "s1"}, "outs": {"B": "s2"}},
-                      "t": {"kind": "turnback"}},
-            "strands": {"s1": {"edge": "e1.0", "src": ["n1", "A"], "dst": ["t", "x"]},
-                        "s2": {"edge": "e2x", "src": ["n1", "B"], "dst": ["t", "y"]}}}
+    band = {
+        "nodes": {"n1": {"kind": "switch", "ins": {"A": "s1"}, "outs": {"B": "s2"}}, "t": {"kind": "turnback"}},
+        "strands": {
+            "s1": {"edge": "e1.0", "src": ["n1", "A"], "dst": ["t", "x"]},
+            "s2": {"edge": "e2x", "src": ["n1", "B"], "dst": ["t", "y"]},
+        },
+    }
     fields = dict(bands=[("Main level", band, {})], by_name={}, placed={}, destinations={}, levels=(2,))
     fields.update(more)
     return bs.MainUpperPlan(**fields)
@@ -80,8 +95,9 @@ class MainUpperRows(unittest.TestCase):
             bs.apb_row(plan(), dict(self.R, switch=""), "67")
 
     def test_a_home_mast_is_measured_from_its_switch(self):
-        t = dict(name="Track 1-3", legs=[("n1", "A"), ("n3", "A")], ends=[("sw", "1"), ("sw", "3")], cm=120.0,
-                 loop=False)
+        t = dict(
+            name="Track 1-3", legs=[("n1", "A"), ("n3", "A")], ends=[("sw", "1"), ("sw", "3")], cm=120.0, loop=False
+        )
         placed = {"2L": dict(band=0, node="n1", leg="A", strand="s1", track="Track 1-3 1")}
         got = bs.home_row(plan(placed=placed, by_name={"Track 1-3": t}), self.R, "2L")
         self.assertEqual(got, bs.Placed("2L", "1", ["1", "3"], "e1", "n1", 120.0, 0.0, "west", 2, None))
@@ -90,8 +106,15 @@ class MainUpperRows(unittest.TestCase):
             bs.home_row(plan(placed={"2L": lost}, by_name={"Track 1-3": t}), self.R, "2L")
 
     def test_a_loop_apb_west_mast_needs_a_turnback(self):
-        t = dict(name="Track 1 Loop", legs=[("n1", "B"), ("n1", "C")], ends=[("sw", "1"), ("sw", "1")], cm=300.0,
-                 loop=True, band=0, strands=["s1"])
+        t = dict(
+            name="Track 1 Loop",
+            legs=[("n1", "B"), ("n1", "C")],
+            ends=[("sw", "1"), ("sw", "1")],
+            cm=300.0,
+            loop=True,
+            band=0,
+            strands=["s1"],
+        )
         r = dict(self.R, mast="Mast 83", switch="", facing="Track 1 Loop 2", protects="Track 1 Loop 1")
         got = bs.apb_row(plan(by_name={"Track 1 Loop": t}), r, "83")
         self.assertEqual((got.toward, got.node, got.cm_from_toward, got.leg), ("", "t", bs.TURNBACK_CM, "C"))
@@ -104,8 +127,23 @@ class MainUpperRows(unittest.TestCase):
         x = bs.Placed("2L", "1", ["1", "3"], "e1", "n1", 120.0, 0.0, "west", 2, None)
         self.assertNotIn("leg", bs.signal_row(x))
         self.assertEqual(bs.signal_row(x._replace(leg="B"))["leg"], "B")
-        self.assertEqual(list(bs.signal_row(x)), ["mast", "toward", "run", "names", "edge_cm", "cm_from_toward",
-                                                   "dir", "kind", "heads", "source", "_edge", "_toward_node"])
+        self.assertEqual(
+            list(bs.signal_row(x)),
+            [
+                "mast",
+                "toward",
+                "run",
+                "names",
+                "edge_cm",
+                "cm_from_toward",
+                "dir",
+                "kind",
+                "heads",
+                "source",
+                "_edge",
+                "_toward_node",
+            ],
+        )
 
 
 class Main(unittest.TestCase):
@@ -116,13 +154,17 @@ class Main(unittest.TestCase):
         return status, out.getvalue(), err.getvalue()
 
     def test_a_write_without_the_plugin_exits_1_naming_it(self):
-        with unittest.mock.patch.object(bs.pd, "plugin", side_effect=bs.pd.PluginMissing("no plugin here")), \
-                unittest.mock.patch.object(bs.pd.paths, "exit_if_overridden"):
+        with (
+            unittest.mock.patch.object(bs.pd, "plugin", side_effect=bs.pd.PluginMissing("no plugin here")),
+            unittest.mock.patch.object(bs.pd.paths, "exit_if_overridden"),
+        ):
             self.assertEqual(self.run_main([]), (1, "", "no plugin here\n"))
 
     def test_a_mast_that_does_not_fit_exits_1_naming_it(self):
-        with unittest.mock.patch.object(bs.pd, "plugin", return_value=Path("plugin")), \
-                unittest.mock.patch.object(bs, "generate", side_effect=bs.SignalsError("staging: 1 masts do not fit")):
+        with (
+            unittest.mock.patch.object(bs.pd, "plugin", return_value=Path("plugin")),
+            unittest.mock.patch.object(bs, "generate", side_effect=bs.SignalsError("staging: 1 masts do not fit")),
+        ):
             self.assertEqual(self.run_main(["--check"]), (1, "", "staging: 1 masts do not fit\n"))
 
 

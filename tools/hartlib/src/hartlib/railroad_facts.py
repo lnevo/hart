@@ -1,4 +1,5 @@
 """The railroad's fact files read strictly into typed objects (hartlib.railroad has the layers and the rules)."""
+
 from __future__ import annotations
 
 import csv
@@ -23,13 +24,31 @@ WRITERS = {
     "masts": "tools/schematic/build_masts.py",
     "tables": "tools/schematic/build_tables.py (or a PanelPro Store)",
 }
-LEVEL_NUMBERS = MAIN_UPPER              # main and upper: the levels of the schematic's main_upper files
-STAGING_LEVEL = "1"                     # staging: the level of the staging rows (read_staging_rows) and their device views
+LEVEL_NUMBERS = MAIN_UPPER  # main and upper: the levels of the schematic's main_upper files
+STAGING_LEVEL = "1"  # staging: the level of the staging rows (read_staging_rows) and their device views
 YES = {"yes": True, "no": False}
 HANDS = {"", "L", "R"}
 NAME_LAYERS = ("turnout", "fb", "block", "occupancy", "mast", "head")
-DEVICE_COLUMNS = ("level", "cp", "layer", "user_name", "system_name", "jmri_name", "node", "dcc", "comment",
-                  "trial_name", "notes", "blocks", "detector", "stop", "switch", "facing", "protects", "dir")
+DEVICE_COLUMNS = (
+    "level",
+    "cp",
+    "layer",
+    "user_name",
+    "system_name",
+    "jmri_name",
+    "node",
+    "dcc",
+    "comment",
+    "trial_name",
+    "notes",
+    "blocks",
+    "detector",
+    "stop",
+    "switch",
+    "facing",
+    "protects",
+    "dir",
+)
 # The device maps' facts in columns of their own, so no code reads them out of the comment or
 # notes, which stay as text for people (device_facts checks them):
 #   blocks     occupancy rows: the blocks its detector serves, LIST separated (a throat and its yard track share one)
@@ -43,7 +62,7 @@ DEVICE_COLUMNS = ("level", "cp", "layer", "user_name", "system_name", "jmri_name
 DEVICE_FACTS = DEVICE_COLUMNS[11:]
 MAST_DIRS = ("east", "west")
 DETECTORS = ("wired", "planned", "not_wired", "none")
-UNIQUE_HARDWARE = ("turnout", "fb", "occupancy", "head")   # layers whose hardware is one device's alone
+UNIQUE_HARDWARE = ("turnout", "fb", "occupancy", "head")  # layers whose hardware is one device's alone
 
 
 class LayerError(HartlibError, RuntimeError):
@@ -52,9 +71,11 @@ class LayerError(HartlibError, RuntimeError):
 
 # ---------------------------------------------------------------- where the files are
 
+
 @dataclass(frozen=True)
 class Sources:
     """The files the facts are read from. Railroad() uses this checkout's; tests point `under` a copy."""
+
     switches: Path
     devices: Path
     interlockings: Path
@@ -68,16 +89,20 @@ class Sources:
     @classmethod
     def under(cls, data: Path = paths.LAYOUT_DATA, tables_xml: Path | None = None) -> "Sources":
         """The files at their places under a data folder laid out as jmri/layouts/hart/data/ is."""
-        from . import devices       # devices imports this module, so the import waits for the call
+        from . import devices  # devices imports this module, so the import waits for the call
+
         s = data / "schematic"
-        return cls(switches=data / "switches.csv",
-                   devices=devices.master_path(data),
-                   interlockings=s / "interlockings.csv",
-                   lcos_nodes=s / "lcos_nodes.csv",
-                   plan_overrides=layer_files.path("plan_overrides", s), block_lengths=data / BLOCK_LENGTHS_NAME,
-                   masts=s / level_masts.PATH.name,
-                   tables=paths.TABLES_XML if tables_xml is None else tables_xml,
-                   stations=s / "stations.csv")
+        return cls(
+            switches=data / "switches.csv",
+            devices=devices.master_path(data),
+            interlockings=s / "interlockings.csv",
+            lcos_nodes=s / "lcos_nodes.csv",
+            plan_overrides=layer_files.path("plan_overrides", s),
+            block_lengths=data / BLOCK_LENGTHS_NAME,
+            masts=s / level_masts.PATH.name,
+            tables=paths.TABLES_XML if tables_xml is None else tables_xml,
+            stations=s / "stations.csv",
+        )
 
     def but(self, **changes: Path) -> "Sources":
         """These sources with some files swapped (a builder's patched path, a test's copy)."""
@@ -85,6 +110,7 @@ class Sources:
 
 
 # ---------------------------------------------------------------- reading a CSV strictly
+
 
 def _where(path: Path, line: int) -> str:
     return f"{path.name} line {line}"
@@ -96,6 +122,7 @@ def master_at(path: Path, user_name: str, level: int | str, layer: str) -> str:
     master is two merged files, so a row has no line). A row the master at `path` does not hold (a caller's own) is
     named with `path`'s file."""
     from . import devices
+
     row = {"level": str(level), "layer": layer, "user_name": user_name}
     where = devices.index(path).where(row)
     return where if ": " in where else f"{where}: {devices.row_text(row)}"
@@ -119,8 +146,9 @@ class _Lines:
         return text
 
 
-def read_rows(path: Path, required: Iterable[str], *, optional: Iterable[str] = (),
-              note: bool = False) -> list[tuple[int, dict[str, str]]]:
+def read_rows(
+    path: Path, required: Iterable[str], *, optional: Iterable[str] = (), note: bool = False
+) -> list[tuple[int, dict[str, str]]]:
     """(line, row) for each row of a CSV: the `required` and `optional` columns only, values stripped. The header
     must hold every required column; other columns are allowed and left out. An optional column missing from the
     header, or from the end of a short row, reads as "". `note`: the first line is a `# ` note saying where the file
@@ -146,8 +174,10 @@ def read_rows(path: Path, required: Iterable[str], *, optional: Iterable[str] = 
             line, lines.first = lines.first, 0
             short = [c for c in required if row.get(c) is None]
             if None in row or short:
-                raise FactsError(f"{_where(path, line)}: {len(header)} fields ({','.join(header)}), not "
-                                 f"{sum(v is not None for k, v in row.items() if k is not None) + len(row.get(None) or [])}")
+                raise FactsError(
+                    f"{_where(path, line)}: {len(header)} fields ({','.join(header)}), not "
+                    f"{sum(v is not None for k, v in row.items() if k is not None) + len(row.get(None) or [])}"
+                )
             out.append((line, {c: (row.get(c) or "").strip() for c in required + optional}))
         return out
 
@@ -171,9 +201,11 @@ def natural(name: str) -> list:
 
 # ---------------------------------------------------------------- inputs: staging's rows of the device master
 
+
 @dataclass(frozen=True)
 class StagingDevice:
     """A staging (level 1) row of the device master in one of NAME_LAYERS, in the master's own columns."""
+
     line: int
     layer: str
     user_name: str
@@ -208,9 +240,13 @@ def read_staging_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
     """(line, row) of staging's rows of the device master in NAME_LAYERS (STAGING_COLUMNS, values stripped), in master order,
     unchecked beyond the master's own checks (read_staging_devices checks them); a turnout's cp is places.of's."""
     from . import devices, places
-    lists = places.lists_beside(path)          # a copy's turnouts take the copy's switch lists
-    rows = [(n, r.cells() | {"cp": devices.place(r, lists)}) for n, r in enumerate(devices.load(path), 2)
-            if r.level_cell == STAGING_LEVEL and r.layer in NAME_LAYERS]
+
+    lists = places.lists_beside(path)  # a copy's turnouts take the copy's switch lists
+    rows = [
+        (n, r.cells() | {"cp": devices.place(r, lists)})
+        for n, r in enumerate(devices.load(path), 2)
+        if r.level_cell == STAGING_LEVEL and r.layer in NAME_LAYERS
+    ]
     return [(n, {c: cells[c].strip() for c in STAGING_COLUMNS}) for n, cells in rows]
 
 
@@ -231,14 +267,28 @@ def read_staging_devices(path: Path, rows: list[tuple[int, dict[str, str]]] | No
 
 # ---------------------------------------------------------------- inputs: switches.csv, every level's switches (ADR-021)
 
-SWITCH_COLUMNS = ("level", "switch", "half", "os_id", "closed_id", "thrown_id",
-                  "hand", "hand_source", "area", "le_ident", "cats_inverted", "ctc_is", "ctc_signals", "notes")
+SWITCH_COLUMNS = (
+    "level",
+    "switch",
+    "half",
+    "os_id",
+    "closed_id",
+    "thrown_id",
+    "hand",
+    "hand_source",
+    "area",
+    "le_ident",
+    "cats_inverted",
+    "ctc_is",
+    "ctc_signals",
+    "notes",
+)
 # A staging row's OS block and legs are given by their device IDs only (os_id, closed_id, thrown_id). SwitchRow's
 # os_block, closed_leg and thrown_leg are the name store's names of those IDs (devices.user_names), so a rename in
 # devices_field.csv reaches every reader; a LABEL_COLUMNS column (a copy of a name) in the header stops the read.
 LEG_IDS = {"os_block": "os_id", "closed_leg": "closed_id", "thrown_leg": "thrown_id"}
 LABEL_COLUMNS = tuple(LEG_IDS)
-HAND_SOURCES = ("plan", "owner")        # plan: build_hands.py writes it from the plan graph; owner: hand-kept
+HAND_SOURCES = ("plan", "owner")  # plan: build_hands.py writes it from the plan graph; owner: hand-kept
 # Columns that hold a fact of the whole switch: given on its first row only (a crossover's later rows leave them blank)
 # Read when the header has it (a short row or an older file reads it as blank): the owner's wired exception
 SWITCH_OPTIONAL = ("wired",)
@@ -246,7 +296,7 @@ SWITCH_WIDE = ("area", "le_ident", "cats_inverted", "ctc_is", "ctc_signals", "no
 # Staging's bindings to its live Layout Editor, CATS desks and USS CTC board; main and upper leave them blank
 STAGING_ONLY = ("le_ident", "cats_inverted", "ctc_is", "ctc_signals")
 OS_BLOCK = re.compile(r"OS Switch (\d+)([a-z]?)")
-HALF_OS_ID = re.compile(r"os:\d+:A-\w+")      # a staging crossover half's OS block ID (hartlib.device_ids)
+HALF_OS_ID = re.compile(r"os:\d+:A-\w+")  # a staging crossover half's OS block ID (hartlib.device_ids)
 
 
 @dataclass(frozen=True)
@@ -256,6 +306,7 @@ class SwitchRow:
     what each column holds. os_block, closed_leg and thrown_leg are no columns: on a row keyed by its OS block they
     are the name store's names of os_id, closed_id and thrown_id (read_switch_rows); a row keyed by its half has
     none."""
+
     line: int
     level: Level
     switch: int
@@ -271,10 +322,10 @@ class SwitchRow:
     ctc_is: str
     ctc_signals: str
     notes: str
-    os_id: str = ""             # the device IDs of the OS block and legs (LEG_IDS): staging's key
+    os_id: str = ""  # the device IDs of the OS block and legs (LEG_IDS): staging's key
     closed_id: str = ""
     thrown_id: str = ""
-    wired: str = ""             # yes: a local main or upper switch the owner wires with no leg on the main route
+    wired: str = ""  # yes: a local main or upper switch the owner wires with no leg on the main route
 
     @property
     def by_os(self) -> bool:
@@ -291,12 +342,13 @@ def switch_names(path: Path) -> Mapping[tuple[str, str], str]:
     """The name store's {(level, id): user name} for switches.csv at `path`: the device master beside it (a pair's
     devices_generated.csv, else a one-file copy's devices.csv: a test's copy), else the repo's
     (hartlib.devices.user_names). FactsError (a DevicesError) on a master that does not load."""
-    from . import devices          # devices imports this module, so the import waits for the call
+    from . import devices  # devices imports this module, so the import waits for the call
+
     data = Path(path).parent
     for source in (devices.master_path(data), data / devices.ONE_FILE):
         if source.is_file():
             return devices.user_names(source)
-    return devices.user_names()            # a copy of switches.csv alone (a test's) names by this repo's master
+    return devices.user_names()  # a copy of switches.csv alone (a test's) names by this repo's master
 
 
 def _no_label_columns(path: Path) -> None:
@@ -305,11 +357,13 @@ def _no_label_columns(path: Path) -> None:
         with path.open(newline="", encoding="utf-8") as fh:
             header = next(csv.reader(fh), [])
     except OSError:
-        return                                  # read_rows says why it cannot be read
+        return  # read_rows says why it cannot be read
     given = [c.strip() for c in header if c.strip() in LABEL_COLUMNS]
     if given:
-        raise FactsError(f"{path.name}: {', '.join(given)} are no columns: a row gives the device IDs (os_id, "
-                         "closed_id, thrown_id) and the name store gives their names")
+        raise FactsError(
+            f"{path.name}: {', '.join(given)} are no columns: a row gives the device IDs (os_id, "
+            "closed_id, thrown_id) and the name store gives their names"
+        )
 
 
 SwitchNames = Mapping[tuple[str, str], str]
@@ -330,7 +384,8 @@ def read_switch_rows(path: Path, names: SwitchNames | Callable[[], SwitchNames] 
     hand_source with no hand (a plan row's blank hand is build_hands.py's to fill), and a whole-switch column
     (SWITCH_WIDE; on an OS-keyed switch the hand too) on a switch's later row. A half-keyed row has no OS block or
     legs."""
-    from . import switch_rows                  # it reads this module
+    from . import switch_rows  # it reads this module
+
     return switch_rows.read(path, names)
 
 
@@ -349,7 +404,7 @@ class Leg:
     os_block: str
     closed: str
     thrown: str
-    os_id: str = ""             # its OS block's device ID (switches.csv os_id): a crossover half's letter is keyed by it
+    os_id: str = ""  # its OS block's device ID (switches.csv os_id): a crossover half's letter is keyed by it
 
 
 @dataclass(frozen=True)
@@ -357,6 +412,7 @@ class Switch:
     """A staging switch (its level 1 rows of switches.csv: the first row's whole-switch columns and hand, and every
     row's legs) with, from its turnout row in the device master (staging's "Switch <n>"), its hardware (system_name), DCC
     address and control point."""
+
     number: int
     level: Level
     le_ident: str
@@ -391,8 +447,9 @@ def _yes(value: str, where: str) -> bool:
     return YES[value]
 
 
-def switch_turnouts(devices_csv: Path, rows: list[tuple[int, dict[str, str]]] | None = None,
-                    numbers: Iterable[int] = ()) -> dict[int, dict[str, str]]:
+def switch_turnouts(
+    devices_csv: Path, rows: list[tuple[int, dict[str, str]]] | None = None, numbers: Iterable[int] = ()
+) -> dict[int, dict[str, str]]:
     """Switch number -> staging's turnout row "Switch <n>" of the device master (read_staging_rows), for the switches
     `numbers`. Only those rows are looked at; a fault of another row (an unknown layer, a bad DCC address:
     read_staging_devices) is the railroad-facts check's to report. A bad row ANYWHERE in the master stops the load
@@ -404,14 +461,17 @@ def switch_turnouts(devices_csv: Path, rows: list[tuple[int, dict[str, str]]] | 
         if n is None or r["layer"] != "turnout":
             continue
         if n in out:
-            raise FactsError(f"{master_at(devices_csv, r['user_name'], STAGING_LEVEL, 'turnout')}: two rows "
-                             f"are both the turnout Switch {n}")
+            raise FactsError(
+                f"{master_at(devices_csv, r['user_name'], STAGING_LEVEL, 'turnout')}: two rows "
+                f"are both the turnout Switch {n}"
+            )
         out[n] = r
     return out
 
 
-def staging_switches(rows: list[SwitchRow], path: Path, devices_csv: Path,
-                     staging_rows: list[tuple[int, dict[str, str]]] | None = None) -> dict[int, Switch]:
+def staging_switches(
+    rows: list[SwitchRow], path: Path, devices_csv: Path, staging_rows: list[tuple[int, dict[str, str]]] | None = None
+) -> dict[int, Switch]:
     """Switch number -> Switch of the rows keyed by their OS block (SwitchRow.by_os, read_switch_rows of `path`;
     staging's today: the switches bound to the live panels, desks and USS board), in file order; hardware
     (system_name), DCC address and control point from each switch's turnout row of `devices_csv` (switch_turnouts;
@@ -429,26 +489,37 @@ def staging_switches(rows: list[SwitchRow], path: Path, devices_csv: Path,
         ctc_is = _int(first.ctc_is, where, "ctc_is")
         if ctc_is in lever:
             line, other = lever[ctc_is]
-            raise FactsError(f"{path.name} lines {line} (Switch {other}) and {first.line} (Switch {n}) "
-                             f"both use USS lever IS{ctc_is}")
+            raise FactsError(
+                f"{path.name} lines {line} (Switch {other}) and {first.line} (Switch {n}) both use USS lever IS{ctc_is}"
+            )
         lever[ctc_is] = (first.line, n)
         nm = names.get(n, {})
-        out[n] = Switch(number=n, level=first.level, le_ident=first.le_ident,
-                        cats_inverted=_yes(first.cats_inverted, where), ctc_is=ctc_is,
-                        ctc_signals=_yes(first.ctc_signals, where),
-                        legs=tuple(Leg(r.os_block, r.closed_leg, r.thrown_leg, r.os_id) for r in rs), hand=first.hand,
-                        hardware=nm.get("system_name", ""), dcc=nm.get("dcc", ""), cp=nm.get("cp", ""))
+        out[n] = Switch(
+            number=n,
+            level=first.level,
+            le_ident=first.le_ident,
+            cats_inverted=_yes(first.cats_inverted, where),
+            ctc_is=ctc_is,
+            ctc_signals=_yes(first.ctc_signals, where),
+            legs=tuple(Leg(r.os_block, r.closed_leg, r.thrown_leg, r.os_id) for r in rs),
+            hand=first.hand,
+            hardware=nm.get("system_name", ""),
+            dcc=nm.get("dcc", ""),
+            cp=nm.get("cp", ""),
+        )
     return out
 
 
-def read_switches(path: Path, devices_csv: Path,
-                  staging_rows: list[tuple[int, dict[str, str]]] | None = None) -> dict[int, Switch]:
+def read_switches(
+    path: Path, devices_csv: Path, staging_rows: list[tuple[int, dict[str, str]]] | None = None
+) -> dict[int, Switch]:
     """The staging switches of switches.csv (staging_switches of read_switch_rows). Line numbers in errors count the
     header as 1."""
     return staging_switches(read_switch_rows(path), path, devices_csv, staging_rows)
 
 
 # ---------------------------------------------------------------- inputs: main and upper control points and nodes
+
 
 @dataclass(frozen=True)
 class Interlocking:
@@ -459,6 +530,7 @@ class Interlocking:
     groups are the desk areas of stations.csv (read_desk_areas). `no_train`: the tracks inside it, each by the pair
     of its switches, that the owner says hold no train however long, so the mast rule puts no home mast at their
     ends (no_train_pairs)."""
+
     line: int
     level: Level
     name: str
@@ -473,7 +545,7 @@ def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[I
     level that is not 1, 2 or 3, an interlocking with no switches, a name given twice on one level, a switch in two
     interlockings of one level, a main or upper interlocking with no area or a staging one with an area."""
     out: list[Interlocking] = []
-    seen: dict[tuple[int, str], str] = {}          # (level, switch) -> its interlocking
+    seen: dict[tuple[int, str], str] = {}  # (level, switch) -> its interlocking
     names: set[tuple[int, str]] = set()
     for line, r in read_rows(path, ("level", "interlocking", "switches", "area"), optional=("notes", "no_train")):
         where = _where(path, line)
@@ -490,13 +562,16 @@ def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[I
                 raise FactsError(f"{where}: switch {s} is in {seen[(level, s)]} and {name}")
             seen[(level, s)] = name
         if level == 1 and r["area"]:
-            raise FactsError(f"{where} ({name}): a staging interlocking has no area (stations.csv's "
-                             "desk codes give staging's)")
+            raise FactsError(
+                f"{where} ({name}): a staging interlocking has no area (stations.csv's desk codes give staging's)"
+            )
         if level != 1 and not r["area"]:
             raise FactsError(f"{where} ({name}): no area (the LCOS node area of a main or upper interlocking)")
         pairs = _no_train(r["no_train"], sw, f"{where} ({name})")
         if pairs and level != 1:
-            raise FactsError(f"{where} ({name}): no_train is for staging; the main and upper mast plan does not read it")
+            raise FactsError(
+                f"{where} ({name}): no_train is for staging; the main and upper mast plan does not read it"
+            )
         if level in levels:
             out.append(Interlocking(line, level, name, sw, r["area"], r["notes"], pairs))
     return out
@@ -509,8 +584,10 @@ def _no_train(cell: str, switches: tuple[str, ...], where: str) -> tuple[frozens
     for part in (x.strip() for x in cell.split(";") if x.strip()):
         ends = tuple(x.strip() for x in part.split("-"))
         if len(ends) != 2 or ends[0] == ends[1] or not set(ends) <= set(switches):
-            raise FactsError(f"{where}: no_train is pairs of two of its switches joined by - ({'-'.join(switches[:2])}),"
-                             f" separated by ;, not {part!r}")
+            raise FactsError(
+                f"{where}: no_train is pairs of two of its switches joined by - ({'-'.join(switches[:2])}),"
+                f" separated by ;, not {part!r}"
+            )
         out.append(frozenset(ends))
     return tuple(out)
 
@@ -523,7 +600,7 @@ def no_train_pairs(interlockings: Iterable[Interlocking]) -> frozenset[frozenset
 # ---------------------------------------------------------------- inputs: stations and desk areas (stations.csv)
 
 STATION_COLUMNS = ("level", "station", "switches", "tracks", "desk_code")
-STATION_OPTIONAL = ("desk_plate", "notes")      # an absent desk_plate column puts no plate on the desks
+STATION_OPTIONAL = ("desk_plate", "notes")  # an absent desk_plate column puts no plate on the desks
 DESK_CODE = re.compile(r"[A-Z]+")
 
 
@@ -534,6 +611,7 @@ class Station:
     block:3C-end), whose names station_tracks gives from the name store; `desk_code` names its
     desk area; `desk_plate` (yes) puts a control point plate with its name on the CATS desks
     (cats_panel_dress.station_plates)."""
+
     line: int
     level: Level
     name: str
@@ -551,10 +629,10 @@ class Station:
             return None
         if self.tracks == STATION_NO_TRACKS:
             return ()
-        return tuple(t.strip() for t in self.tracks.split(";"))    # read_stations refuses an empty entry
+        return tuple(t.strip() for t in self.tracks.split(";"))  # read_stations refuses an empty entry
 
 
-STATION_NO_TRACKS = "none"      # the `tracks` cell of a station that counts no track
+STATION_NO_TRACKS = "none"  # the `tracks` cell of a station that counts no track
 
 
 def station_tracks(stations: list[Station], path: Path) -> dict[str, tuple[str, ...]]:
@@ -569,8 +647,9 @@ def station_tracks(stations: list[Station], path: Path) -> dict[str, tuple[str, 
         if not ids:
             continue
         try:
-            names = track_names.names_by_id(ids, Path(path).parent, f"{_where(path, st.line)} ({st.name}) tracks",
-                                            levels={str(st.level)})
+            names = track_names.names_by_id(
+                ids, Path(path).parent, f"{_where(path, st.line)} ({st.name}) tracks", levels={str(st.level)}
+            )
         except track_names.TrackNameError as exc:
             raise FactsError(str(exc)) from exc
         out[st.name] = tuple(names[i] for i in ids)
@@ -583,13 +662,14 @@ class DeskArea:
     the file. Its switches are its stations' own: a station's switches less those of the stations nested in it (a
     station whose switches all lie in another's, as Engine House in Barn), in file order. These are the control
     points the drawings bracket and the CATS desks name (plan_generated.json's control_points, build_staging_sets)."""
-    line: int                       # the naming station's line
+
+    line: int  # the naming station's line
     level: int
     name: str
     code: str
     switches: tuple[str, ...]
     stations: tuple[str, ...]
-    notes: str = ""                 # the naming station's notes
+    notes: str = ""  # the naming station's notes
 
 
 def read_stations(path: Path) -> list[Station]:
@@ -597,7 +677,7 @@ def read_stations(path: Path) -> list[Station]:
     that is empty or given twice, no switches, a switch that is not a number or is listed twice, and a desk code that
     is missing, not capital letters, or more than one, and a desk_plate that is not yes or empty."""
     out: list[Station] = []
-    names: dict[str, int] = {}                     # station -> its line
+    names: dict[str, int] = {}  # station -> its line
     for line, r in read_rows(path, STATION_COLUMNS, optional=STATION_OPTIONAL):
         where = _where(path, line)
         name = r["station"]
@@ -631,8 +711,10 @@ def read_stations(path: Path) -> list[Station]:
                 raise FactsError(f"{at}: tracks {r['tracks']!r} has an empty entry (a ; with no block ID beside it)")
             bad = [t for t in ids if not t.startswith(track_names.BLOCK_PREFIX)]
             if bad:
-                raise FactsError(f"{at}: tracks is blank, none, or the block IDs of its tracks with ; between them "
-                                 f"(block:3B-end; the names are the name store's), not {', '.join(map(repr, bad))}")
+                raise FactsError(
+                    f"{at}: tracks is blank, none, or the block IDs of its tracks with ; between them "
+                    f"(block:3B-end; the names are the name store's), not {', '.join(map(repr, bad))}"
+                )
             if len(set(ids)) != len(ids):
                 raise FactsError(f"{at}: tracks lists a block twice ({r['tracks']!r})")
         out.append(Station(line, level, name, sw, r["tracks"], code, r["notes"], r["desk_plate"] == "yes"))
@@ -657,7 +739,7 @@ def _innermost(stations: list[Station], path: Path) -> dict[tuple[int, str], Sta
     (one's switches all inside the other's), so the stations holding a switch run from the largest in to the smallest;
     of them, one at most may be a desk area nested in another area's station (nested_own_areas)."""
     for i, a in enumerate(stations):
-        for b in stations[i + 1:]:
+        for b in stations[i + 1 :]:
             shared = set(a.switches) & set(b.switches)
             if a.level != b.level or not shared:
                 continue
@@ -666,8 +748,10 @@ def _innermost(stations: list[Station], path: Path) -> dict[tuple[int, str], Sta
                 raise FactsError(f"{pair} have the same switches; one station must hold switches the other does not")
             if not (shared == set(a.switches) or shared == set(b.switches)):
                 first = sorted(shared, key=int)[0]
-                raise FactsError(f"{pair} share switch {first} but neither is inside the other; stations overlap "
-                                 "only when one is nested in the other")
+                raise FactsError(
+                    f"{pair} share switch {first} but neither is inside the other; stations overlap "
+                    "only when one is nested in the other"
+                )
     own = nested_own_areas(stations)
     holders: dict[tuple[int, str], list[Station]] = {}
     for st in stations:
@@ -678,8 +762,10 @@ def _innermost(stations: list[Station], path: Path) -> dict[tuple[int, str], Sta
         areas = [st for st in held if st.name in own]
         if len(areas) > 1:
             x, y = areas[:2]
-            raise FactsError(f"{path.name} lines {x.line} and {y.line}: {x.name} and {y.name} are both desk areas "
-                             f"nested in another area's station, with switch {s}; a switch is in one such area only")
+            raise FactsError(
+                f"{path.name} lines {x.line} and {y.line}: {x.name} and {y.name} are both desk areas "
+                f"nested in another area's station, with switch {s}; a switch is in one such area only"
+            )
         out[(level, s)] = min(held, key=lambda st: len(st.switches))
     return out
 
@@ -699,30 +785,39 @@ def desk_areas(stations: list[Station], path: Path, switches: Iterable[str] | No
     for st in stations:
         lead = first.setdefault(st.desk_code, st)
         if lead.level != st.level:
-            raise FactsError(f"{_where(path, st.line)} ({st.name}): desk code {st.desk_code} is level {lead.level}'s "
-                             f"({lead.name}, line {lead.line}); a desk area is on one level")
+            raise FactsError(
+                f"{_where(path, st.line)} ({st.name}): desk code {st.desk_code} is level {lead.level}'s "
+                f"({lead.name}, line {lead.line}); a desk area is on one level"
+            )
         members.setdefault(st.desk_code, []).append(st)
     for code, lead in first.items():
         outer = next((st for st in members[code] if set(lead.switches) < set(st.switches)), None)
         if outer is not None:
-            raise FactsError(f"{_where(path, lead.line)} ({lead.name}): the first station of desk area {code} lies "
-                             f"inside {outer.name} (line {outer.line}) of the same area; list {outer.name} first, as "
-                             "the area takes its name from its first station")
+            raise FactsError(
+                f"{_where(path, lead.line)} ({lead.name}): the first station of desk area {code} lies "
+                f"inside {outer.name} (line {outer.line}) of the same area; list {outer.name} first, as "
+                "the area takes its name from its first station"
+            )
     out = []
     for code, lead in sorted(first.items(), key=lambda kv: kv[1].name in own):
         held = tuple(s for st in members[code] for s in st.switches if inner[(st.level, s)] is st)
         if not held:
-            raise FactsError(f"desk area {code} ({lead.name}, {_where(path, lead.line)}) has no switches of its own: "
-                             "the stations nested in its stations hold them all")
-        out.append(DeskArea(lead.line, lead.level, lead.name, code, held, tuple(st.name for st in members[code]),
-                            lead.notes))
+            raise FactsError(
+                f"desk area {code} ({lead.name}, {_where(path, lead.line)}) has no switches of its own: "
+                "the stations nested in its stations hold them all"
+            )
+        out.append(
+            DeskArea(lead.line, lead.level, lead.name, code, held, tuple(st.name for st in members[code]), lead.notes)
+        )
     if switches is not None:
         known = set(switches)
         for st in stations:
             for s in st.switches:
                 if st.level == 1 and s not in known:
-                    raise FactsError(f"{_where(path, st.line)} ({st.name}): switch {s} is no staging switch "
-                                     "(level 1 of switches.csv)")
+                    raise FactsError(
+                        f"{_where(path, st.line)} ({st.name}): switch {s} is no staging switch "
+                        "(level 1 of switches.csv)"
+                    )
         held_all = {s for a in out if a.level == 1 for s in a.switches}
         lost = sorted(known - held_all, key=lambda s: (len(s), s))
         if lost:
@@ -746,11 +841,10 @@ def half_text(number: int | str, name: str, letter: str) -> str:
     return str(number) if letter == "a" and name == f"OS Switch {number}" else f"{number}{letter}"
 
 
-HalfLetters = Mapping[tuple[str, str], str]     # {(level, OS block id): letter}: hand_lists.half_letters
+HalfLetters = Mapping[tuple[str, str], str]  # {(level, OS block id): letter}: hand_lists.half_letters
 
 
-def os_label(r: SwitchRow, where: Path,
-             letters: HalfLetters | Callable[[], HalfLetters] | None = None) -> str:
+def os_label(r: SwitchRow, where: Path, letters: HalfLetters | Callable[[], HalfLetters] | None = None) -> str:
     """The label a desk area gives a switch row's OS block: "19", or a crossover half's "7", "7b", "23a". A switch's
     one OS block (os_id os:<n>) is its name less "OS Switch " while the name keeps that form for its number, else the
     number; a crossover half (os_id os:<n>:A-<end>) is half_text of its letter by its ID from `letters` ({(level, id):
@@ -762,12 +856,16 @@ def os_label(r: SwitchRow, where: Path,
             return r.os_block.removeprefix("OS Switch ")
         if r.os_id == f"os:{r.switch}":
             return str(r.switch)
-        raise FactsError(f"{_where(where, r.line)} (Switch {r.switch}): {r.os_id or 'no os_id'} is named "
-                         f"{r.os_block!r}, which gives no label")
+        raise FactsError(
+            f"{_where(where, r.line)} (Switch {r.switch}): {r.os_id or 'no os_id'} is named "
+            f"{r.os_block!r}, which gives no label"
+        )
     letter = (letters() if callable(letters) else letters or {}).get((str(r.level), r.os_id))
     if letter is None:
-        raise FactsError(f"{_where(where, r.line)} (Switch {r.switch}): {r.os_id} ({r.os_block}) is a crossover half "
-                         "with no crossover_half row of block_overrides.csv to give its letter")
+        raise FactsError(
+            f"{_where(where, r.line)} (Switch {r.switch}): {r.os_id} ({r.os_block}) is a crossover half "
+            "with no crossover_half row of block_overrides.csv to give its letter"
+        )
     return half_text(r.switch, r.os_block, letter)
 
 
@@ -780,13 +878,14 @@ def station_group_rows(stations: Path, switches: Path) -> list[dict[str, str]]:
     its number and its letter in block_overrides.csv beside `stations`), "," between. Stops with
     FactsError, naming the file, line and station, on what read_desk_areas or read_switch_rows stops on or a switch
     with no OS block."""
-    from . import hand_lists          # it imports this module
+    from . import hand_lists  # it imports this module
+
     letters: dict[tuple[str, str], str] = {}
     loaded = False
 
     def half_letters() -> dict[tuple[str, str], str]:
         nonlocal loaded
-        if not loaded:           # the crossover halves' letters, by ID (os_label), from beside stations.csv
+        if not loaded:  # the crossover halves' letters, by ID (os_label), from beside stations.csv
             try:
                 letters.update(hand_lists.half_letters(Path(stations).parent / hand_lists.OVERRIDES_NAME))
             except hand_lists.HandListError as exc:
@@ -805,19 +904,29 @@ def station_group_rows(stations: Path, switches: Path) -> list[dict[str, str]]:
         sw = []
         for s in a.switches:
             if s not in halves:
-                st = inner[(a.level, s)]        # the station that holds it for its area, not the one it lies in
-                raise FactsError(f"{_where(stations, st.line)} ({st.name}): switch {s} has no OS block in "
-                                 f"{switches.name}")
+                st = inner[(a.level, s)]  # the station that holds it for its area, not the one it lies in
+                raise FactsError(
+                    f"{_where(stations, st.line)} ({st.name}): switch {s} has no OS block in {switches.name}"
+                )
             sw += sorted(halves[s])
-        out.append(dict(cp_key=re.sub(r"\W+", "_", a.name.lower()), cp_name=a.name, level=str(a.level),
-                        switches=",".join(sw), notes=a.notes, code=a.code))
+        out.append(
+            dict(
+                cp_key=re.sub(r"\W+", "_", a.name.lower()),
+                cp_name=a.name,
+                level=str(a.level),
+                switches=",".join(sw),
+                notes=a.notes,
+                code=a.code,
+            )
+        )
     return out
 
 
 @dataclass(frozen=True)
 class LocalSwitch:
     """A main or upper switch in no control point (a switches.csv switch whose first row gives its area): yards and
-spurs. `wired`: the owner wires it though no leg of it is on the main route (switches.csv wired yes)."""
+    spurs. `wired`: the owner wires it though no leg of it is on the main route (switches.csv wired yes)."""
+
     line: int
     switch: str
     level: int
@@ -828,8 +937,11 @@ spurs. `wired`: the owner wires it though no leg of it is on the main route (swi
 
 def local_switches(rows: list[SwitchRow]) -> list[LocalSwitch]:
     """The main and upper switches whose first row of switches.csv (read_switch_rows) gives an area, in file order."""
-    return [LocalSwitch(rs[0].line, str(n), rs[0].level, rs[0].area, rs[0].notes, rs[0].wired == "yes")
-            for n, rs in switch_groups(rows, LEVEL_NUMBERS).items() if rs[0].area]
+    return [
+        LocalSwitch(rs[0].line, str(n), rs[0].level, rs[0].area, rs[0].notes, rs[0].wired == "yes")
+        for n, rs in switch_groups(rows, LEVEL_NUMBERS).items()
+        if rs[0].area
+    ]
 
 
 def read_local_switches(path: Path) -> list[LocalSwitch]:
@@ -841,6 +953,7 @@ class HelixTrack:
     """A helix track: one JMRI block, `block` ("Track <plan name>", the ordinary rule), from its staging switch up the
     helix to its main or upper switch (`level_switch`, the label the drawing prints: 131A), under the plan's name
     `helix`, and `shown`, the name drawn for it (track_labels)."""
+
     helix: str
     block: str
     staging_switch: str
@@ -848,7 +961,7 @@ class HelixTrack:
     shown: str
 
 
-TRACK_LABELS = "track_labels"   # preferences.json[main_upper]: {plan name: label drawn}, the schematic-maps preference
+TRACK_LABELS = "track_labels"  # preferences.json[main_upper]: {plan name: label drawn}, the schematic-maps preference
 #                                 (the hand file keys it by the staging helix block's ID; layer_files.merged names it)
 
 
@@ -863,14 +976,14 @@ def read_helix_tracks(path: Path) -> dict[str, HelixTrack]:
     all, or track_labels not an object of non-empty strings."""
     folder = path.parent
     try:
-        whole = layer_files.merged(folder)     # the names of the staging helix ends are the name store's
+        whole = layer_files.merged(folder)  # the names of the staging helix ends are the name store's
         staging = layer_files.section_of(whole, "staging", path.name)
         upper = layer_files.section_of(whole, "main_upper", path.name)
         # track_labels keyed by block ID in the hand file, named by the name store as the merged view names them;
         # only that key, so the helix tracks' owner names are all that is read (no generated name is needed)
         hand = layer_files.read("preferences", "main_upper", folder)
         own = {TRACK_LABELS: hand.get(TRACK_LABELS, {})}
-        bad = track_names.pref_problems(own)            # a plan name put back is refused here too
+        bad = track_names.pref_problems(own)  # a plan name put back is refused here too
         if bad:
             raise FactsError("helix tracks: preferences.json[main_upper]: " + "; ".join(bad))
         prefs = track_names.pref_section("main_upper", own, data=folder)
@@ -884,13 +997,15 @@ def read_helix_tracks(path: Path) -> dict[str, HelixTrack]:
             continue
         for end in e.get("ends", []):
             if not (isinstance(end, list) and len(end) > 3 and end[3] == "helix"):
-                continue                    # not a helix end: the plugin checks the other kinds
+                continue  # not a helix end: the plugin checks the other kinds
             if len(end) != 5:
                 raise FactsError(f"{path.name}[staging]: helix end edit {end!r} is not [switch, leg, name, helix, to]")
             ref, _leg, name, _sub, _to = end
             if not name or name in feet:
-                raise FactsError(f"{path.name}[staging]: helix end at Switch {ref} is named {name!r}: give each "
-                                 "helix track one name, once")
+                raise FactsError(
+                    f"{path.name}[staging]: helix end at Switch {ref} is named {name!r}: give each "
+                    "helix track one name, once"
+                )
             feet[name] = str(ref)
     tops: dict[str, str] = {}
     helix = upper.get("helix")
@@ -898,12 +1013,15 @@ def read_helix_tracks(path: Path) -> dict[str, HelixTrack]:
         raise FactsError(f"{path.name}[main_upper]: `helix` is a map of switch to helix track name, not {helix!r}")
     for ref, name in helix.items():
         if not name or name in tops:
-            raise FactsError(f"{path.name}[main_upper]: helix entry {ref} is named {name!r}: give each helix track "
-                             "one name, once")
+            raise FactsError(
+                f"{path.name}[main_upper]: helix entry {ref} is named {name!r}: give each helix track one name, once"
+            )
         tops[name] = str(ref)
     if not tops or set(feet) != set(tops):
-        raise FactsError(f"{path.name}: the staging helix ends name {sorted(feet)}, main_upper's helix map "
-                         f"{sorted(tops)}; each helix track is one track with one name on both")
+        raise FactsError(
+            f"{path.name}: the staging helix ends name {sorted(feet)}, main_upper's helix map "
+            f"{sorted(tops)}; each helix track is one track with one name on both"
+        )
     labels = track_labels(prefs)
     return {name: HelixTrack(name, f"Track {name}", feet[name], tops[name], labels.get(name, name)) for name in tops}
 
@@ -912,10 +1030,13 @@ def track_labels(prefs: Mapping[str, Any]) -> dict[str, str]:
     """{plan name: label drawn} of a preferences section's track_labels ({} when unset). FactsError on a value that is
     not an object of non-empty strings; the plugin checks each key against the sheet's tracks."""
     labels = prefs.get(TRACK_LABELS, {})
-    if not isinstance(labels, dict) or not all(isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip()
-                                               for k, v in labels.items()):
-        raise FactsError(f"preferences.json[main_upper] {TRACK_LABELS}: {labels!r} is not an object of plan name to "
-                         "label, both non-empty")
+    if not isinstance(labels, dict) or not all(
+        isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip() for k, v in labels.items()
+    ):
+        raise FactsError(
+            f"preferences.json[main_upper] {TRACK_LABELS}: {labels!r} is not an object of plan name to "
+            "label, both non-empty"
+        )
     return dict(labels)
 
 
@@ -923,6 +1044,7 @@ def track_labels(prefs: Mapping[str, Any]) -> dict[str, str]:
 class LcosNode:
     """An LCOS radio address of a level and area (lcos_nodes.csv, every level): staging's are the nodes in service, as
     built (inventory v86); main and upper's the ones build_device_map.py may hand out, in the order it uses them."""
+
     line: int
     level: Level
     area: str
@@ -932,7 +1054,7 @@ class LcosNode:
 
 def read_lcos_nodes(path: Path) -> list[LcosNode]:
     out: list[LcosNode] = []
-    seen: dict[int, int] = {}                      # node -> its line
+    seen: dict[int, int] = {}  # node -> its line
     for line, r in read_rows(path, ("level", "area", "node"), optional=("source",)):
         where = _where(path, line)
         node = _int(r["node"], where, "node")
@@ -948,11 +1070,13 @@ def read_lcos_nodes(path: Path) -> list[LcosNode]:
 
 # ---------------------------------------------------------------- inputs: the main and upper plan's overrides
 
+
 @dataclass(frozen=True)
 class PlanOverrides:
     """A sheet's section of plan_overrides.json (main_upper unless read_plan_overrides is given another) (hartlib.layer_files). `data` is the whole section
     (build_device_map.py writes it back with its control_points and stations keys); `relabel` maps a plan switch label
     to the owner's switch number."""
+
     path: Path
     data: dict
     edits: tuple[dict, ...]
@@ -1000,28 +1124,39 @@ BLOCK_LENGTHS_NAME = "block_lengths.csv"
 @dataclass(frozen=True)
 class Mast:
     """A mast's level, name and blocks, from schematic/masts.csv (hartlib.level_masts; protects ";" separated)."""
+
     line: int
     level: Level
     mast: str
     facing: str
     protects: tuple[str, ...]
-    system_name: str = ""     # "IF$vsm:..." for a hidden virtual mast
+    system_name: str = ""  # "IF$vsm:..." for a hidden virtual mast
 
 
 def read_masts(path: Path, *, levels: tuple[int, ...] | None = None) -> list[Mast]:
     """masts.csv's rows of `levels` (every level when None) as Mast (hartlib.level_masts.read checks the file)."""
-    return [Mast(r["line"], r["level"], r["mast"], r["facing"], tuple(b for b in r["protects"].split(";") if b),
-                 r["system_name"]) for r in level_masts.read(path, levels=levels)]
+    return [
+        Mast(
+            r["line"],
+            r["level"],
+            r["mast"],
+            r["facing"],
+            tuple(b for b in r["protects"].split(";") if b),
+            r["system_name"],
+        )
+        for r in level_masts.read(path, levels=levels)
+    ]
 
 
 # ---------------------------------------------------------------- hands (build_hands.py)
 
+
 @dataclass(frozen=True)
 class Hand:
     line: int
-    switch: str          # the schematic label: "107", or a crossover half "101A"
-    hand: str            # L or R
-    source: str = ""     # the row's hand_source: plan (build_hands.py) or owner
+    switch: str  # the schematic label: "107", or a crossover half "101A"
+    hand: str  # L or R
+    source: str = ""  # the row's hand_source: plan (build_hands.py) or owner
 
 
 def switch_number(label: str) -> str:
@@ -1032,8 +1167,7 @@ def switch_number(label: str) -> str:
 def hands(rows: list[SwitchRow]) -> dict[str, Hand]:
     """{label: Hand} of the rows of switches.csv keyed by their half (main and upper's; read_switch_rows) that give a
     hand; `source` is the row's hand_source (plan or owner)."""
-    return {r.half: Hand(r.line, r.half, r.hand, r.hand_source) for r in rows
-            if not r.by_os and r.hand}
+    return {r.half: Hand(r.line, r.half, r.hand, r.hand_source) for r in rows if not r.by_os and r.hand}
 
 
 def read_hands(path: Path) -> dict[str, Hand]:
@@ -1042,13 +1176,14 @@ def read_hands(path: Path) -> dict[str, Hand]:
 
 # ---------------------------------------------------------------- the device map (build_device_map.py)
 
-DEVICE_LAYERS = NAME_LAYERS             # the device map's layers are staging's
+DEVICE_LAYERS = NAME_LAYERS  # the device map's layers are staging's
 
 
 @dataclass
 class DeviceMap:
     """The main and upper device map. `blocks`: block user name -> row; `occupancy`: block user name -> the
     occupancy row that serves it (its virtual sensor is the row's jmri_name, its planned detector the system_name)."""
+
     rows: list[DeviceRow] = field(default_factory=list)
     blocks: dict[str, DeviceRow] = field(default_factory=dict)
     path: Path | None = None
@@ -1069,8 +1204,10 @@ class DeviceMap:
         for r in self.of("occupancy"):
             for block in r.served:
                 if block in out:
-                    raise FactsError(f"{self.path.name if self.path else 'the device map'}: occupancy "
-                                     f"{out[block].user_name} and {r.user_name} both serve block {block}")
+                    raise FactsError(
+                        f"{self.path.name if self.path else 'the device map'}: occupancy "
+                        f"{out[block].user_name} and {r.user_name} both serve block {block}"
+                    )
                 out[block] = r
         return out
 
@@ -1078,8 +1215,11 @@ class DeviceMap:
     def turnouts(self) -> dict[str, DeviceRow]:
         """Switch number -> its turnout row (not the LCC alias), the number from its ID (turnout_switch), so an
         owner's name for the turnout does not move it."""
-        return {turnout_switch(r) or r.user_name.removeprefix("Switch "): r for r in self.of("turnout")
-                if r.role == "turnout"}
+        return {
+            turnout_switch(r) or r.user_name.removeprefix("Switch "): r
+            for r in self.of("turnout")
+            if r.role == "turnout"
+        }
 
     @property
     def heads_by_system(self) -> dict[str, DeviceRow]:
@@ -1103,8 +1243,10 @@ def device_facts(r: dict) -> list[str]:
         if r.get("detector") not in DETECTORS:
             bad.append(f"detector {r.get('detector')!r} is not one of {', '.join(DETECTORS)}")
         elif (r["detector"] in ("wired", "planned")) != bool(r["system_name"]):
-            bad.append(f"a {r['detector']} detector {'needs' if r['detector'] in ('wired', 'planned') else 'has no'} "
-                       f"system name (it has {r['system_name']!r})")
+            bad.append(
+                f"a {r['detector']} detector {'needs' if r['detector'] in ('wired', 'planned') else 'has no'} "
+                f"system name (it has {r['system_name']!r})"
+            )
     if layer == "block" and r.get("stop") not in ("", "yes"):
         bad.append(f"stop {r.get('stop')!r} is not yes or empty")
     if layer == "mast":
@@ -1127,9 +1269,12 @@ def read_device_map(path: Path) -> DeviceMap:
     out = DeviceMap(path=path)
     seen: dict[tuple[str, str], int] = {}
     from . import devices
-    master = devices.load(path)         # device_map_lines numbers its rows by their place here, from 2
+
+    master = devices.load(path)  # device_map_lines numbers its rows by their place here, from 2
     block_ids: dict[tuple[str, str], str] = {}
-    for line, r in ((n, {c: v.strip() for c, v in row.items()}) for n, row in devices.device_map_lines(("2", "3"), path)):
+    for line, r in (
+        (n, {c: v.strip() for c, v in row.items()}) for n, row in devices.device_map_lines(("2", "3"), path)
+    ):
         r["id"], r["assignment"] = master[line - 2].id, master[line - 2].assignment
         where = master_at(path, r["user_name"], r["level"], r["layer"])
         if r["layer"] not in DEVICE_LAYERS or not r["user_name"]:
@@ -1151,18 +1296,28 @@ def read_device_map(path: Path) -> DeviceMap:
             # by the row's assignment, not its level: a field detector (swapped in by its
             # row, ADR-028) is its wired M2S sensor; any other is a virtual stand-in with a planned M2S one or none
             if row.swapped:
-                if not (row.jmri_name.startswith("M2S") and row.jmri_name == row.system_name) or \
-                        row.detector != "wired":
-                    raise FactsError(f"{where}: occupancy {row.user_name} is a field detector: its jmri_name is its "
-                                     "system_name, an M2S sensor, and its detector is wired")
-            elif not level_devices.is_block_sensor(row.jmri_name) or \
-                    not (row.system_name == "" or row.system_name.startswith("M2S")) or row.detector == "wired":
-                raise FactsError(f"{where}: occupancy {row.user_name} has no virtual {level_devices.SENSOR_PREFIX} "
-                                 "jmri_name, or plans a detector that is not an M2S sensor, or calls it wired")
+                if (
+                    not (row.jmri_name.startswith("M2S") and row.jmri_name == row.system_name)
+                    or row.detector != "wired"
+                ):
+                    raise FactsError(
+                        f"{where}: occupancy {row.user_name} is a field detector: its jmri_name is its "
+                        "system_name, an M2S sensor, and its detector is wired"
+                    )
+            elif (
+                not level_devices.is_block_sensor(row.jmri_name)
+                or not (row.system_name == "" or row.system_name.startswith("M2S"))
+                or row.detector == "wired"
+            ):
+                raise FactsError(
+                    f"{where}: occupancy {row.user_name} has no virtual {level_devices.SENSOR_PREFIX} "
+                    "jmri_name, or plans a detector that is not an M2S sensor, or calls it wired"
+                )
             if len(row.served) != 1 or not _detects(row, block_ids.get((r["level"], row.served[0]))):
-                raise FactsError(f"{where}: occupancy {row.user_name} serves {row.served}, not the one block it is "
-                                 "the detector of")
-    out.occupancy                   # noqa: B018  built here, so a block two rows serve stops the read
+                raise FactsError(
+                    f"{where}: occupancy {row.user_name} serves {row.served}, not the one block it is the detector of"
+                )
+    out.occupancy  # noqa: B018  built here, so a block two rows serve stops the read
     return out
 
 
@@ -1186,8 +1341,9 @@ def turnout_switch(row: DeviceRow) -> str | None:
     return m.group(1) if m else None
 
 
-def check_virtual_names(rows: Iterable[DeviceRow], owner_named: Collection[tuple[int, str]] = (),
-                        swapped: Collection[tuple[int, str]] = ()) -> list[str]:
+def check_virtual_names(
+    rows: Iterable[DeviceRow], owner_named: Collection[tuple[int, str]] = (), swapped: Collection[tuple[int, str]] = ()
+) -> list[str]:
     """Problems with a device map's virtual names: every block has exactly one occupancy row, paired row by row (its
     detector by ID, det:<block id>; by the name rule between rows made without IDs, a test's; rows with and without
     IDs mixed are named), numbered by the block (hartlib.level_devices), every head's jmri_name comes from its user
@@ -1201,14 +1357,15 @@ def check_virtual_names(rows: Iterable[DeviceRow], owner_named: Collection[tuple
     owner_named, swapped = set(owner_named), set(swapped)
 
     def mine(r: DeviceRow, keys: set) -> bool:  # the row, or the mast of a head, is one of `keys`
-        return bool(r.id) and ((r.level, r.id) in keys or
-                               (r.layer == "head" and (r.level, r.id.rsplit(":", 1)[0]) in keys))
+        return bool(r.id) and (
+            (r.level, r.id) in keys or (r.layer == "head" and (r.level, r.id.rsplit(":", 1)[0]) in keys)
+        )
 
     def owned(r: DeviceRow) -> bool:
         return mine(r, owner_named)
 
     bad = []
-    for layer in ("block", "occupancy"):            # the dicts and sets below would fold a second row away
+    for layer in ("block", "occupancy"):  # the dicts and sets below would fold a second row away
         twice = sorted(n for n, k in Counter(r.user_name for r in rows if r.layer == layer).items() if k > 1)
         if twice:
             bad.append(f"{layer} rows given twice: {', '.join(twice)}")
@@ -1222,8 +1379,9 @@ def check_virtual_names(rows: Iterable[DeviceRow], owner_named: Collection[tuple
     want = {(f"det:{b.id}" if b.id else "name:" + level_devices.occupancy_user(b.user_name)): b for b in blocks}
     have = {(r.id if r.id else "name:" + r.user_name): r for r in occ}
     if set(want) != set(have):
-        bad.append("blocks and occupancy rows differ: "
-                   f"{sorted(k.removeprefix('name:') for k in set(want) ^ set(have))}")
+        bad.append(
+            f"blocks and occupancy rows differ: {sorted(k.removeprefix('name:') for k in set(want) ^ set(have))}"
+        )
     for key, b in sorted(want.items()):
         r = have.get(key)
         if r is None or r.swapped or mine(r, swapped):
@@ -1241,22 +1399,25 @@ def check_virtual_names(rows: Iterable[DeviceRow], owner_named: Collection[tuple
             bad.append(f"occupancy {r.user_name}: jmri_name {r.jmri_name!r}, not {sensor} (from block {b.user_name})")
     for r in rows:
         if r.swapped or mine(r, swapped):
-            continue                            # a field device the owner swapped in: no virtual name
+            continue  # a field device the owner swapped in: no virtual name
         if r.layer == "head" and owned(r):
             if not level_devices.HEAD.fullmatch(r.jmri_name):
                 bad.append(f"head {r.user_name}: jmri_name {r.jmri_name!r} is no virtual head name")
         elif r.layer == "head":
             try:
                 if r.jmri_name != level_devices.head_name(r.user_name):
-                    bad.append(f"head {r.user_name}: jmri_name {r.jmri_name!r}, not "
-                               f"{level_devices.head_name(r.user_name)}")
+                    bad.append(
+                        f"head {r.user_name}: jmri_name {r.jmri_name!r}, not {level_devices.head_name(r.user_name)}"
+                    )
             except ValueError as exc:
                 bad.append(str(exc))
         elif r.layer == "turnout":
             n = turnout_switch(r)
             if n is None or r.jmri_name != level_devices.TURNOUT_PREFIX + n:
-                bad.append(f"turnout {r.user_name}: jmri_name {r.jmri_name!r}, not "
-                           f"{level_devices.TURNOUT_PREFIX}<switch number>")
+                bad.append(
+                    f"turnout {r.user_name}: jmri_name {r.jmri_name!r}, not "
+                    f"{level_devices.TURNOUT_PREFIX}<switch number>"
+                )
     for layer in ("occupancy", "head", "mast", "turnout"):
         names = [r.jmri_name for r in rows if r.layer == layer and r.role != "lcc_alias"]
         if len(set(names)) != len(names) or not all(names):
@@ -1266,9 +1427,11 @@ def check_virtual_names(rows: Iterable[DeviceRow], owner_named: Collection[tuple
 
 # ---------------------------------------------------------------- tables.xml
 
+
 @dataclass
 class TablesNames:
     """The beans of a tables file by user name: turnouts, sensors and masts (user -> system), and block names."""
+
     root: ET.Element
     turnouts: dict[str, str]
     sensors: dict[str, str]
@@ -1298,19 +1461,26 @@ def read_tables(path: Path) -> TablesNames:
                 raise FactsError(f"{path}: two {kind}s have the user name {user!r}: {out[user]} and {system}")
             out[user] = system
         return out
+
     # Every <block> form: JMRI writes each block twice (names only, then in full), and a block may exist only bare.
     by_user("block", tables.section(root, "blocks", "block"))
-    return TablesNames(root, by_user("turnout", tables.turnouts(root)), by_user("sensor", tables.sensors(root)),
-                       by_user("mast", tables.masts(root)),
-                       {tables.user_name(b) or tables.system_name(b) for b in tables.blocks(root)})
+    return TablesNames(
+        root,
+        by_user("turnout", tables.turnouts(root)),
+        by_user("sensor", tables.sensors(root)),
+        by_user("mast", tables.masts(root)),
+        {tables.user_name(b) or tables.system_name(b) for b in tables.blocks(root)},
+    )
 
 
 # ---------------------------------------------------------------- the railroad
+
 
 @dataclass(frozen=True)
 class MainUpperSwitch:
     """A main or upper switch: in a control point (cp) or in none (a local switch of switches.csv, `wired` its
     owner's exception: LocalSwitch.wired)."""
+
     number: str
     level: int
     area: str
@@ -1319,8 +1489,9 @@ class MainUpperSwitch:
     wired: bool = False
 
 
-def join_main_upper(cps: Iterable[Interlocking], local: Iterable[LocalSwitch],
-                    local_name: str = "switches.csv") -> dict[str, MainUpperSwitch]:
+def join_main_upper(
+    cps: Iterable[Interlocking], local: Iterable[LocalSwitch], local_name: str = "switches.csv"
+) -> dict[str, MainUpperSwitch]:
     """Switch number -> MainUpperSwitch, from the main and upper interlockings (their control points) and the local
     switches. Stops on a staging interlocking among `cps` or a switch in both."""
     cps = list(cps)
@@ -1330,8 +1501,8 @@ def join_main_upper(cps: Iterable[Interlocking], local: Iterable[LocalSwitch],
     out = {s: MainUpperSwitch(s, cp.level, cp.area, cp.name) for cp in cps for s in cp.switches}
     for r in local:
         if r.switch in out:
-            raise FactsError(f"switch {r.switch} is in a control point and in {local_name} (line {r.line}, "
-                             f"{out[r.switch].cp})")
+            raise FactsError(
+                f"switch {r.switch} is in a control point and in {local_name} (line {r.line}, {out[r.switch].cp})"
+            )
         out[r.switch] = MainUpperSwitch(r.switch, r.level, r.area, notes=r.notes, wired=r.wired)
     return out
-

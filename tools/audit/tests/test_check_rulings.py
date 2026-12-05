@@ -8,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -69,15 +70,27 @@ class Repo(unittest.TestCase):
 class Enforcers(Repo):
     def test_each_kind_of_enforcer_is_found(self) -> None:
         steps = {"demo"}
-        for e in ("check:demo", "tool:docs/page.md", "hook:.claude/hooks/guard.py:push to main",
-                  "hook:.claude/hooks/guard.py:PUBLISH", "test:tests/test_demo.py::Demo::test_one", "judgment"):
+        for e in (
+            "check:demo",
+            "tool:docs/page.md",
+            "hook:.claude/hooks/guard.py:push to main",
+            "hook:.claude/hooks/guard.py:PUBLISH",
+            "test:tests/test_demo.py::Demo::test_one",
+            "judgment",
+        ):
             self.assertIsNone(CR.enforcer_problem(self.root, e, steps), e)
 
     def test_a_missing_enforcer_fails(self) -> None:
         steps = {"demo"}
-        for e in ("check:gone", "tool:docs/gone.md", "hook:.claude/hooks/guard.py:force-push",
-                  "hook:.claude/hooks/gone.py:x", "test:tests/test_demo.py::Demo::test_two", "test:tests/gone.py::x",
-                  "lint:x"):
+        for e in (
+            "check:gone",
+            "tool:docs/gone.md",
+            "hook:.claude/hooks/guard.py:force-push",
+            "hook:.claude/hooks/gone.py:x",
+            "test:tests/test_demo.py::Demo::test_two",
+            "test:tests/gone.py::x",
+            "lint:x",
+        ):
             self.assertIsNotNone(CR.enforcer_problem(self.root, e, steps), e)
 
     def test_a_row_naming_a_missing_step_or_adr_fails(self) -> None:
@@ -95,8 +108,11 @@ class History(Repo):
     def test_a_removed_row_fails_unless_withdrawn(self) -> None:
         self.write(CR.REGISTRY, row("R2"))
         self.assertTrue(any("R1: removed" in p for p in self.problems()))
-        self.write(CR.REGISTRY, row("R2") + '\n[[withdrawn]]\nid = "R1"\ndate = "2026-12-01"\n'
-                   'withdrawn = "2026-12-04"\ntext = "A rule."\nwhy = "gone"\n')
+        self.write(
+            CR.REGISTRY,
+            row("R2") + '\n[[withdrawn]]\nid = "R1"\ndate = "2026-12-01"\n'
+            'withdrawn = "2026-12-04"\ntext = "A rule."\nwhy = "gone"\n',
+        )
         self.assertEqual(self.problems(), [])
 
     def test_an_enforcer_turned_to_judgment_fails(self) -> None:
@@ -110,8 +126,13 @@ class History(Repo):
         self.assertEqual(self.problems(), [])
 
     def test_an_unchanged_row_with_a_number_is_not_failed_again(self) -> None:
-        self.assertEqual(CR.numbers([{"id": "R1", "text": "3", "enforcer": ["judgment"]}],
-                                    [{"id": "R1", "text": "3", "enforcer": ["judgment"]}]), [])
+        self.assertEqual(
+            CR.numbers(
+                [{"id": "R1", "text": "3", "enforcer": ["judgment"]}],
+                [{"id": "R1", "text": "3", "enforcer": ["judgment"]}],
+            ),
+            [],
+        )
 
 
 class OwnerMarks(Repo):
@@ -181,8 +202,9 @@ class OwnerMarks(Repo):
             self.write(name, f"A new rule {MARK}.\n")
         git(self.root, "add", ".")
         found = sorted(self.problems())
-        self.assertEqual(found, sorted(f"{n}:1: {CR.NO_RULING}" for n in
-                                       ("docs/two words.md", "docs/café.md", 'docs/a"quote.md')))
+        self.assertEqual(
+            found, sorted(f"{n}:1: {CR.NO_RULING}" for n in ("docs/two words.md", "docs/café.md", 'docs/a"quote.md'))
+        )
 
     def test_new_path_unquotes_and_strips(self) -> None:
         self.assertEqual(CR.new_path("b/docs/two words.md\t"), "docs/two words.md")
@@ -213,7 +235,6 @@ class Base(Repo):
         with mock.patch.dict(os.environ, {ratchet_base.ENV: "no-such-ref"}):
             with self.assertRaises(ratchet_base.BaseError):
                 ratchet_base.resolve(self.root)
-
 
     def test_texts_reads_a_file_after_a_directory(self) -> None:
         found = ratchet_base.texts(self.root, self.base, ["docs", "docs/page.md", "gone.md"])

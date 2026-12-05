@@ -32,6 +32,7 @@ With an empty log, or one whose runs are all of steps no manifest names, summari
 and otherwise writes SEED: the cold figures of the timed
 full rebuild in docs/pipeline-map/efficiency-plan.md ("Full rebuild timed"), source "efficiency-plan.md".
 """
+
 from __future__ import annotations
 
 import argparse
@@ -46,8 +47,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Optional, TypedDict, cast, get_args
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import files, paths  # noqa: E402
 
 Runner = Literal["panels", "check"]
@@ -74,6 +76,7 @@ TIME_RE = re.compile(r"(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}Z?")
 @dataclass(frozen=True)
 class Run:
     """One line of the log."""
+
     day: str
     runner: Runner
     step: str
@@ -106,7 +109,7 @@ def parse_line(line: str) -> Optional[Run]:
     """The run a log line records, or None when it does not read as one."""
     cols = line.rstrip("\r\n").split("\t")
     if len(cols) == 5:
-        cols.append("")      # an empty mode at the end of a line some editor trimmed
+        cols.append("")  # an empty mode at the end of a line some editor trimmed
     if len(cols) != 6:
         return None
     when, runner, step, secs, result, mode = cols
@@ -145,12 +148,20 @@ def _median(values: list[float]) -> Optional[float]:
 
 def step_summary(runs: list[Run]) -> StepSummary:
     """One step's figures from its runs (at least one)."""
+
     def timed(mode: Mode) -> list[float]:
         return [r.seconds for r in runs if r.result == "ok" and r.mode == mode and r.seconds is not None]
+
     skipped = sum(r.result == "skipped" for r in runs)
-    return StepSummary(runner=runs[0].runner, step=runs[0].step, runs=len(runs), warm_s=_median(timed("warm")),
-                       cold_s=_median(timed("cold")), skip_rate=round(skipped / len(runs), 2),
-                       last=max(r.day for r in runs))
+    return StepSummary(
+        runner=runs[0].runner,
+        step=runs[0].step,
+        runs=len(runs),
+        warm_s=_median(timed("warm")),
+        cold_s=_median(timed("cold")),
+        skip_rate=round(skipped / len(runs), 2),
+        last=max(r.day for r in runs),
+    )
 
 
 def summarize(runs: list[Run], known: Optional[set[str]] = None) -> Summary:
@@ -165,9 +176,12 @@ def summarize(runs: list[Run], known: Optional[set[str]] = None) -> Summary:
 
 def seed() -> Summary:
     """The summary from efficiency-plan.md's timed full rebuild, for a log with no runs yet."""
-    steps = {f"panels:{name}": StepSummary(runner="panels", step=name, runs=1, warm_s=None,
-                                           cold_s=round(float(secs), 1), skip_rate=0.0, last=SEED_DAY)
-             for name, secs in sorted(SEED_COLD_S.items())}
+    steps = {
+        f"panels:{name}": StepSummary(
+            runner="panels", step=name, runs=1, warm_s=None, cold_s=round(float(secs), 1), skip_rate=0.0, last=SEED_DAY
+        )
+        for name, secs in sorted(SEED_COLD_S.items())
+    }
     return Summary(updated=SEED_DAY, source=SEED_SOURCE, steps=steps)
 
 
@@ -254,8 +268,10 @@ def cmd_summarize(log: Optional[Path], out: Path) -> int:
     if old != text:
         out.parent.mkdir(parents=True, exist_ok=True)
         files.write_atomic(out, text)
-    print(f"timings: {paths.rel(out)} {'written' if old != text else 'current'}, "
-          f"{len(summary['steps'])} step(s) from {summary['source']}")
+    print(
+        f"timings: {paths.rel(out)} {'written' if old != text else 'current'}, "
+        f"{len(summary['steps'])} step(s) from {summary['source']}"
+    )
     return 0
 
 
@@ -276,8 +292,9 @@ def cmd_check(out: Path) -> int:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1],
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__.split("\n\n")[1], formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("command", nargs="?", choices=["summarize"])
     parser.add_argument("--check", action="store_true", help="exit 1 if the summary names a step no manifest has")
     parser.add_argument("--log", type=Path, help="the log to read (default: the shared cache's step-timings.tsv)")

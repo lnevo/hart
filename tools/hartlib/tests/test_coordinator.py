@@ -1,11 +1,13 @@
 """hartlib.coordinator: the signal_coordinator.py script and its sibling modules, read from SIBLING_MODULES."""
+
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import coordinator  # noqa: E402
 
 
@@ -22,7 +24,7 @@ class Coordinator(unittest.TestCase):
 
     def test_the_real_script(self) -> None:
         names = coordinator.sibling_modules()
-        self.assertEqual(names[:2], ("sml_lcos", "sml_beans"))   # sml_beans imports sml_lcos; the rest, both
+        self.assertEqual(names[:2], ("sml_lcos", "sml_beans"))  # sml_beans imports sml_lcos; the rest, both
         got = coordinator.files()
         self.assertEqual(got[0], coordinator.SCRIPT)
         self.assertEqual([p.stem for p in got[1:]], list(names))
@@ -45,7 +47,7 @@ class Coordinator(unittest.TestCase):
             coordinator.sibling_modules(path)
 
     def test_not_literal(self) -> None:
-        path = self.script('SIBLING_MODULES = (\n    NAME,\n)\n')
+        path = self.script("SIBLING_MODULES = (\n    NAME,\n)\n")
         with self.assertRaisesRegex(coordinator.CoordinatorError, "not a literal tuple"):
             coordinator.sibling_modules(path)
 
@@ -117,8 +119,10 @@ class LcosRule(unittest.TestCase):
         self.assertEqual(coordinator.LCOS_RULE.name, "sml_lcos.py")
         self.assertIn(coordinator.LCOS_RULE.stem, coordinator.sibling_modules())
         rule = coordinator.lcos_rule()
-        self.assertEqual([rule.is_head(n) for n in ("IH3332", "IH3347", "IH3331", "IH3348", "IH832", "IH", None)],
-                         [True, True, False, False, False, False, False])
+        self.assertEqual(
+            [rule.is_head(n) for n in ("IH3332", "IH3347", "IH3331", "IH3348", "IH832", "IH", None)],
+            [True, True, False, False, False, False, False],
+        )
         self.assertEqual(rule.in_mast.findall("IF$shsm:basic:one-low(IH3332)(IH:HART:1)"), ["(IH3332)"])
         self.assertIn(coordinator._LCOS_MODULE, sys.modules)
         self.assertNotIn(coordinator._LCOS_MODULE, coordinator.sibling_modules())
@@ -134,8 +138,10 @@ class LcosRule(unittest.TestCase):
         self.assertNotIn(coordinator._LCOS_MODULE, sys.modules)
 
     def test_a_module_without_the_rule(self) -> None:
-        for body in ("import re\n_HEAD_IN_MAST = re.compile('x')\n",
-                     "_HEAD_IN_MAST = 'x'\ndef _is_lcos_ih_sys(n):\n    return False\n"):
+        for body in (
+            "import re\n_HEAD_IN_MAST = re.compile('x')\n",
+            "_HEAD_IN_MAST = 'x'\ndef _is_lcos_ih_sys(n):\n    return False\n",
+        ):
             with self.subTest(body=body), self.assertRaisesRegex(coordinator.CoordinatorError, "no longer defines"):
                 coordinator.lcos_rule(self.module(body))
             self.assertNotIn(coordinator._LCOS_MODULE, sys.modules)

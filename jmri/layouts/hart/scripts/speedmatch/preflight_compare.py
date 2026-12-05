@@ -11,6 +11,7 @@ per CV. The preflight log has lines "<epoch> CV <n> <value>" or "<epoch> CV <n> 
 Exit status 0 when every CV read matches, 1 on any difference or failed read. Run it before
 each speed run and stop if it says DIFFERENT. It reads files only.
 """
+
 import argparse
 import json
 import re
@@ -94,8 +95,7 @@ def compare(read, fails, roster):
             rows.append({"cv": cv, "read": read[cv], "roster": None, "result": "not in roster"})
         else:
             ok = read[cv] == roster[cv]
-            rows.append({"cv": cv, "read": read[cv], "roster": roster[cv],
-                         "result": "ok" if ok else "DIFFERENT"})
+            rows.append({"cv": cv, "read": read[cv], "roster": roster[cv], "result": "ok" if ok else "DIFFERENT"})
     return rows
 
 
@@ -109,8 +109,10 @@ def main(argv=None):
     ap.add_argument("--log", required=True)
     ap.add_argument("--roster-xml", required=True)
     ap.add_argument("--loco-id", help="roster id when the file holds several locomotives")
-    ap.add_argument("--expect", help="CVs that must be present, comma separated (default: the "
-                    "standard list plus what the job requested)")
+    ap.add_argument(
+        "--expect",
+        help="CVs that must be present, comma separated (default: the standard list plus what the job requested)",
+    )
     ap.add_argument("--save", help="write the CVs read to this JSON file (a rollback record)")
     a = ap.parse_args(argv)
     lines = Path(a.log).read_text().splitlines()
@@ -126,8 +128,7 @@ def main(argv=None):
         if r["result"] != "ok":
             print("CV%-3d read %-5s roster %-5s %s" % (r["cv"], r["read"], r["roster"], r["result"]))
     bad = blocking(rows)
-    print("%d CVs compared, %d ok, %d blocking" % (
-        len(rows), sum(r["result"] == "ok" for r in rows), len(bad)))
+    print("%d CVs compared, %d ok, %d blocking" % (len(rows), sum(r["result"] == "ok" for r in rows), len(bad)))
     if a.save:
         Path(a.save).write_text(json.dumps({"read": read, "failed": fails}, indent=2) + "\n")
     return 1 if bad or not rows or problems else 0

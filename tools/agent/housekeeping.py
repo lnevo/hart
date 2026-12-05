@@ -35,6 +35,7 @@ installer's PATH (gh, git and python3 as the installer finds them), logging to L
 trims to its last half once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output
 then goes to the new file).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -73,13 +74,14 @@ def run_cmd(args: Sequence[str], cwd: str | Path, timeout: float) -> subprocess.
 
 @dataclass(frozen=True)
 class BranchPlan:
-    delete: list[str]     # merged into origin/main, checked out nowhere
+    delete: list[str]  # merged into origin/main, checked out nowhere
     in_worktree: list[str]  # merged, but some worktree has it checked out
 
 
 def locked_paths(repo: Path) -> list[str]:
     """Every worktree of `repo` and of its checked-out submodules whose lock still binds (lock_held), agent
     worktrees left out (the sweep judges their locks)."""
+
     def held(t: Worktree) -> bool:
         return lock_held(t) and not is_agent_lock(t.path, t.lock_reason)
 
@@ -124,11 +126,17 @@ def tidy(root: Path, dry_run: bool, run: Run = run_cmd, landed: str = "") -> tup
     extra = ["--dry-run"] if dry_run else []
     landing = ["--landed", landed] if landed else []
     ok1, swept = step("worktree sweep", sweep_command(root, keep) + extra + landing, root, SWEEP_TIMEOUT, run)
-    if not dry_run:     # the claim lines of worktrees the sweep removed, or that were gone before
-        swept += step("stale claims", [sys.executable, str(root / "tools/ops/orient.py"), "drop-stale"], root,
-                      GIT_TIMEOUT, run)[1]
-    ok2, pruned = step("progress prune", [sys.executable, str(root / "tools/agent/progress_prune.py"), *extra],
-                       root, PRUNE_TIMEOUT, run)
+    if not dry_run:  # the claim lines of worktrees the sweep removed, or that were gone before
+        swept += step(
+            "stale claims", [sys.executable, str(root / "tools/ops/orient.py"), "drop-stale"], root, GIT_TIMEOUT, run
+        )[1]
+    ok2, pruned = step(
+        "progress prune",
+        [sys.executable, str(root / "tools/agent/progress_prune.py"), *extra],
+        root,
+        PRUNE_TIMEOUT,
+        run,
+    )
     return ok1 and ok2, swept + pruned
 
 
@@ -147,8 +155,11 @@ def after_land(root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed:
 
 def plan_branches(repo: Path, run: Run = run_cmd) -> BranchPlan:
     """The local branches merged into origin/main (as last fetched), split by whether a worktree has one out."""
-    listed = run(["git", "for-each-ref", "--merged", f"origin/{BASE}", "--format=%(refname:short)", "refs/heads"],
-                 cwd=repo, timeout=GIT_TIMEOUT)
+    listed = run(
+        ["git", "for-each-ref", "--merged", f"origin/{BASE}", "--format=%(refname:short)", "refs/heads"],
+        cwd=repo,
+        timeout=GIT_TIMEOUT,
+    )
     if listed.returncode != 0:
         raise GitCommandError(f"git for-each-ref failed: {listed.stderr.strip()}")
     out = {t.branch for t in worktrees(repo) if t.branch}
@@ -176,7 +187,8 @@ def _prune_branches(repo: Path, dry_run: bool, run: Run, lines: list[str]) -> tu
         return False, lines + [f"branches: not pruned: {err}"]
     if dry_run:
         return True, lines + [f"would delete {b}" for b in plan.delete] + [
-            f"branches: would delete {len(plan.delete)}, keep {len(plan.in_worktree)} merged ones a worktree has out"]
+            f"branches: would delete {len(plan.delete)}, keep {len(plan.in_worktree)} merged ones a worktree has out"
+        ]
     deleted = refused = 0
     for branch in plan.delete:
         done = run(["git", "branch", "-d", branch], cwd=repo, timeout=GIT_TIMEOUT)
@@ -186,8 +198,9 @@ def _prune_branches(repo: Path, dry_run: bool, run: Run, lines: list[str]) -> tu
         else:
             refused += 1
             lines.append(f"kept {branch}: {done.stderr.strip()}")
-    return True, lines + [f"branches: deleted {deleted}, refused {refused}, kept {len(plan.in_worktree)} merged "
-                          f"ones a worktree has out"]
+    return True, lines + [
+        f"branches: deleted {deleted}, refused {refused}, kept {len(plan.in_worktree)} merged ones a worktree has out"
+    ]
 
 
 @dataclass(frozen=True)
@@ -257,8 +270,14 @@ def main_state(root: Path, run: Run = run_cmd) -> str:
     why = why or (f"has {ahead} commit(s) not on origin/{BASE}" if ahead else "")
     if why:
         return f"main checkout: make land and housekeeping will not fast-forward it: {why}"
-    return (f"main checkout is {behind} behind origin/{BASE}; hooks run from it (make land and housekeeping "
-            "fast-forward it)") if behind else ""
+    return (
+        (
+            f"main checkout is {behind} behind origin/{BASE}; hooks run from it (make land and housekeeping "
+            "fast-forward it)"
+        )
+        if behind
+        else ""
+    )
 
 
 @contextmanager
@@ -289,7 +308,7 @@ def trim(log: Path, limit: int = LOG_MAX) -> None:
             return
         text = log.read_text(encoding="utf-8", errors="replace")
         part = log.with_name(log.name + ".trim")
-        part.write_text(text[len(text) // 2:].split("\n", 1)[-1], encoding="utf-8")
+        part.write_text(text[len(text) // 2 :].split("\n", 1)[-1], encoding="utf-8")
         os.replace(part, log)
         for fd in (1, 2):
             if os.fstat(fd).st_ino == old.st_ino and os.fstat(fd).st_dev == old.st_dev:
@@ -300,8 +319,9 @@ def trim(log: Path, limit: int = LOG_MAX) -> None:
         return
 
 
-def run_all(root: Path, dry_run: bool, run: Run = run_cmd, lock: Path = LOCK,
-            log: Path = LOG_DIR / "housekeeping.log") -> int:
+def run_all(
+    root: Path, dry_run: bool, run: Run = run_cmd, lock: Path = LOCK, log: Path = LOG_DIR / "housekeeping.log"
+) -> int:
     with held(lock) as got:
         if not got:
             print("housekeeping: another run holds the lock; nothing done")
@@ -318,18 +338,20 @@ def run_all(root: Path, dry_run: bool, run: Run = run_cmd, lock: Path = LOCK,
 def plist(main: Path, path_env: str, log_dir: Path = LOG_DIR) -> bytes:
     """The launchd agent: `make -C <main> housekeeping` every INTERVAL seconds and at load."""
     log = str(log_dir / "housekeeping.log")
-    return plistlib.dumps({
-        "Label": LABEL,
-        "ProgramArguments": ["/usr/bin/make", "-C", str(main), "housekeeping"],
-        "WorkingDirectory": str(main),
-        "StartInterval": INTERVAL,
-        "RunAtLoad": True,
-        "ProcessType": "Background",
-        "LowPriorityIO": True,
-        "EnvironmentVariables": {"PATH": path_env},
-        "StandardOutPath": log,
-        "StandardErrorPath": log,
-    })
+    return plistlib.dumps(
+        {
+            "Label": LABEL,
+            "ProgramArguments": ["/usr/bin/make", "-C", str(main), "housekeeping"],
+            "WorkingDirectory": str(main),
+            "StartInterval": INTERVAL,
+            "RunAtLoad": True,
+            "ProcessType": "Background",
+            "LowPriorityIO": True,
+            "EnvironmentVariables": {"PATH": path_env},
+            "StandardOutPath": log,
+            "StandardErrorPath": log,
+        }
+    )
 
 
 def main_checkout(root: Path) -> Path:

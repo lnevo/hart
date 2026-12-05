@@ -9,6 +9,7 @@ A row is named by (level, layer, user_name). Every helper loads the file (so it 
 rows and writes it back as devices.master_text does, so the result is the master's own format. A name no row has
 fails the test at once (AssertionError), rather than changing nothing.
 """
+
 from __future__ import annotations
 
 import re
@@ -16,8 +17,9 @@ import sys
 from pathlib import Path
 from typing import Mapping
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib import device_ids, devices  # noqa: E402
 
@@ -47,9 +49,9 @@ def find(rows: list[dict], key: tuple[str, str, str]) -> dict:
 
 
 def _write(path: Path, rows: list[dict]) -> None:
-    rows.sort(key=devices.row_rank)      # the master's own order, which check_rows holds it to
+    rows.sort(key=devices.row_rank)  # the master's own order, which check_rows holds it to
     path.write_text(devices.master_text(rows), encoding="utf-8")
-    devices._read.cache_clear()       # (the cache is keyed on the bytes, so this is belt and braces)
+    devices._read.cache_clear()  # (the cache is keyed on the bytes, so this is belt and braces)
 
 
 def change(path: Path, key: tuple[str, str, str], **columns: str) -> None:
@@ -65,7 +67,7 @@ def change(path: Path, key: tuple[str, str, str], **columns: str) -> None:
             (f if f is not None and c in devices.FIELD_COLUMNS and f[c] else g)[c] = v
         files.field.write_text(devices.master_text(field), encoding="utf-8")
         files.master.write_text(devices.master_text(gen), encoding="utf-8")
-        devices.load(files)               # the edited pair must still merge
+        devices.load(files)  # the edited pair must still merge
         return
     rows = _rows(path)
     row = find(rows, key)
@@ -82,7 +84,7 @@ def add(path: Path, **columns: str) -> None:
     unknown = set(columns) - set(devices.COLUMNS)
     assert not unknown, f"not master columns: {sorted(unknown)}"
     row.update(columns)
-    if row["level"] and "id" not in columns:        # check_rows wants one on every row with a level
+    if row["level"] and "id" not in columns:  # check_rows wants one on every row with a level
         row["id"] = fixture_id(row)
     rows.append(row)
     _write(path, rows)
@@ -98,7 +100,18 @@ def name_store(path: Path, names: dict[str, str]) -> Path:
     """Write a one-file master at `path` (devices.ONE_FILE beside a fixture's switches.csv) holding a level 1 block
     for each {id: user name} of `names`: the name store a fixture's staging rows are read against."""
     blank = {c: "" for c in devices.COLUMNS}
-    rows = [blank | dict(level="1", layer="block", role="os" if i.startswith("os:") else "track", id=i, user_name=n,
-                         assignment="none", description=f"Block {n}.") for i, n in names.items()]
+    rows = [
+        blank
+        | dict(
+            level="1",
+            layer="block",
+            role="os" if i.startswith("os:") else "track",
+            id=i,
+            user_name=n,
+            assignment="none",
+            description=f"Block {n}.",
+        )
+        for i, n in names.items()
+    ]
     _write(Path(path), rows)
     return Path(path)

@@ -18,8 +18,9 @@ from collections import Counter
 from pathlib import Path
 from typing import Iterable, Protocol, TypedDict
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import devices, level_masts, levels, parked, paths, railroad_facts, tables, tables_build  # noqa: E402
 
@@ -27,19 +28,35 @@ from hartlib import devices, level_masts, levels, parked, paths, railroad_facts,
 hartlib.root.use("jmri/layouts/hart/scripts")
 from audit_panel_base import SHOWN, Audit, text  # noqa: E402
 from audit_panel_graph import (  # noqa: E402,F401 (expected_*, TRAININFO and the SML reads: tests and tools)
-    TRAININFO, PanelCountsError, audit_generated_dispatcher, audit_nx, audit_sml, band_panels_in,
-    carried_destinations, expected_bundle, expected_graph, expected_sml, expected_traininfo, panel_counts,
+    TRAININFO,
+    PanelCountsError,
+    audit_generated_dispatcher,
+    audit_nx,
+    audit_sml,
+    band_panels_in,
+    carried_destinations,
+    expected_bundle,
+    expected_graph,
+    expected_sml,
+    expected_traininfo,
+    panel_counts,
     sml_destinations,
 )
 from audit_panel_tables import (  # noqa: E402,F401 (continuing_closed_idents: tests)
-    audit_block_contents_visible, audit_forbidden_mqtt_sensors, audit_generated_settings, audit_lcc_mqtt_turnout_aliases,
-    audit_occupancy_bindings, audit_placeholders, audit_turnout_feedback_sensors, audit_turnout_systemname_lookups,
+    audit_block_contents_visible,
+    audit_forbidden_mqtt_sensors,
+    audit_generated_settings,
+    audit_lcc_mqtt_turnout_aliases,
+    audit_occupancy_bindings,
+    audit_placeholders,
+    audit_turnout_feedback_sensors,
+    audit_turnout_systemname_lookups,
     continuing_closed_idents,
 )
 
 REPO_ROOT = paths.REPO_ROOT
 DEFAULT_SOURCES = (("deployment", paths.TABLES_XML),)
-MASTS = level_masts.PATH      # masts.csv, every level's masts (build_masts.py)
+MASTS = level_masts.PATH  # masts.csv, every level's masts (build_masts.py)
 # the staging level (its field masts), and the main and upper levels (on virtual heads)
 STAGING_LEVELS = (int(railroad_facts.STAGING_LEVEL),)
 ADDED_LEVELS = tuple(lv for lv in level_masts.LEVELS if lv not in STAGING_LEVELS)
@@ -58,12 +75,15 @@ def station_comments(rows: Iterable[railroad_facts.MasterRow] | None = None) -> 
             continue
         name, comment = row.user_name, row.jmri_comment
         if not (comment == "stop" or comment.endswith("; stop")):
-            raise devices.DevicesError(f"station {name!r} is marked stop in the device master but its comment "
-                                       f"{comment!r} does not end in 'stop'")
-        comment = tables_build.occupancy_first(comment)       # as the tables build writes it: detector first
+            raise devices.DevicesError(
+                f"station {name!r} is marked stop in the device master but its comment "
+                f"{comment!r} does not end in 'stop'"
+            )
+        comment = tables_build.occupancy_first(comment)  # as the tables build writes it: detector first
         if out.setdefault(name, comment) != comment:
-            raise devices.DevicesError(f"station {name!r} has two comments in the device master: "
-                                       f"{out[name]!r} and {comment!r}")
+            raise devices.DevicesError(
+                f"station {name!r} has two comments in the device master: {out[name]!r} and {comment!r}"
+            )
     return out
 
 
@@ -83,6 +103,7 @@ def load_staging_masts(path: Path | None = None) -> list[railroad_facts.Mast]:
 
 class SlotMast(TypedDict):
     """One mast bound in a slot, as the plugin's slot index lists it (schematic.slots.Index.masts)."""
+
     mast: str
     kind: str
     ident: str
@@ -93,17 +114,21 @@ class SlotMast(TypedDict):
 
 class SlotIndex(Protocol):
     """The part of the plugin's slot index (schematic.slots.Index) the audit reads."""
+
     def masts(self) -> list[SlotMast]: ...
 
 
 def slots_index(panel: ET.Element) -> SlotIndex:
     """The plugin's slot index of a Layout Editor panel (the rule the LE build places masts by). SetupError when the
     plugin is missing: the deploy audit needs it, so it fails and does not skip."""
-    folder = Path(os.environ.get("SCHEMATIC_PLUGIN")
-                  or REPO_ROOT / "external/model-railroad-skills/plugins/schematic-maps")
+    folder = Path(
+        os.environ.get("SCHEMATIC_PLUGIN") or REPO_ROOT / "external/model-railroad-skills/plugins/schematic-maps"
+    )
     if not (folder / "schematic" / "slots.py").is_file():
-        raise SetupError(f"schematic-maps plugin not found at {folder}: run git submodule update --init "
-                         "external/model-railroad-skills")
+        raise SetupError(
+            f"schematic-maps plugin not found at {folder}: run git submodule update --init "
+            "external/model-railroad-skills"
+        )
     if str(folder) not in sys.path:
         hartlib.root.use(folder.name, root=folder.parent)
     index: SlotIndex = importlib.import_module("schematic.slots").Index(panel)
@@ -111,11 +136,7 @@ def slots_index(panel: ET.Element) -> SlotIndex:
 
 
 def select_panel(root: ET.Element, audit: Audit) -> ET.Element | None:
-    candidates = [
-        panel
-        for panel in root.iter("LayoutEditor")
-        if (panel.get("name") or "").strip() in PANEL_NAMES
-    ]
+    candidates = [panel for panel in root.iter("LayoutEditor") if (panel.get("name") or "").strip() in PANEL_NAMES]
     if len(candidates) != 1:
         names = [(panel.get("name") or "<unnamed>") for panel in root.iter("LayoutEditor")]
         audit.error(
@@ -131,7 +152,8 @@ def dispatcher_virtuals(expected: set[str], devices_csv: Path = devices.MASTER) 
     """The expected masts that are hidden virtual masts for Dispatcher Stage 1, not field
     masts: staging's hidden masts in the device master (role hidden, a virtual signal mast IF$vsm:...($10nn))."""
     virtual = {
-        row.user_name for row in devices.load(devices_csv)
+        row.user_name
+        for row in devices.load(devices_csv)
         if row.level == levels.STAGING and row.layer == "mast" and row.role == "hidden"
     }
     return expected & virtual
@@ -151,13 +173,24 @@ def draws_levels(panel: ET.Element | None) -> bool:
     protects (masts.csv's main and upper rows)."""
     if panel is None:
         return False
-    protects = {b for r in level_masts.read(levels=ADDED_LEVELS) for b in split_protects(r["protects"])}   # a hidden mast protects none
-    return any(t.get(a) in protects for t in panel.iter("layoutturnout")
-               for a in ("blockname", "blockbname", "blockcname", "blockdname"))
+    protects = {
+        b for r in level_masts.read(levels=ADDED_LEVELS) for b in split_protects(r["protects"])
+    }  # a hidden mast protects none
+    return any(
+        t.get(a) in protects
+        for t in panel.iter("layoutturnout")
+        for a in ("blockname", "blockbname", "blockcname", "blockdname")
+    )
 
 
-def audit_masts(root: ET.Element, staging: list[railroad_facts.Mast], audit: Audit, *,
-                levels: bool = False, devices_csv: Path = devices.MASTER) -> None:
+def audit_masts(
+    root: ET.Element,
+    staging: list[railroad_facts.Mast],
+    audit: Audit,
+    *,
+    levels: bool = False,
+    devices_csv: Path = devices.MASTER,
+) -> None:
     """The signal mast table: the staging field masts exactly (masts.csv's staging rows, those not virtual), the Dispatcher virtuals, no CATS runtime virtuals;
     and the main and upper masts on virtual heads, every main and upper row of masts.csv when the panel draws those
     levels (`levels`), else none but its own."""
@@ -174,32 +207,34 @@ def audit_masts(root: ET.Element, staging: list[railroad_facts.Mast], audit: Aud
             if "IF$VSM:CATS" in normalized or "CATS1" in normalized or "CATS2" in normalized:
                 cats_virtual.append(f"{name or '<unnamed>'} [{system_name or '<no system name>'}]")
             if level_masts.is_level_virtual(system_name):
-                level.add(name)             # a main or upper virtual destination mast
+                level.add(name)  # a main or upper virtual destination mast
                 continue
-            if mast.tag == "virtualsignalmast" or (system_name or "").startswith(
-                "IF$vsm:"
-            ):
+            if mast.tag == "virtualsignalmast" or (system_name or "").startswith("IF$vsm:"):
                 if name:
                     virtual_names.add(name)
                 continue
             if level_masts.is_level_mast(system_name):
-                level.add(name)             # a main or upper mast on virtual heads
+                level.add(name)  # a main or upper mast on virtual heads
                 continue
             if name:
                 names.add(name)
     if level or levels:
         want = level_masts.names(levels=ADDED_LEVELS)
         if level != want:
-            audit.error(f"main and upper masts on virtual heads differ from {level_masts.PATH.name}: missing="
-                        f"{sorted(want - level) or 'none'}, extra={sorted(level - want) or 'none'}")
+            audit.error(
+                f"main and upper masts on virtual heads differ from {level_masts.PATH.name}: missing="
+                f"{sorted(want - level) or 'none'}, extra={sorted(level - want) or 'none'}"
+            )
     audit.facts["level_masts"] = len(level)
     expected = {m.mast for m in staging}
-    virtuals = {m.mast for m in staging if m.system_name.startswith("IF$vsm:")}     # masts.csv's own word
+    virtuals = {m.mast for m in staging if m.system_name.startswith("IF$vsm:")}  # masts.csv's own word
     in_devices = dispatcher_virtuals(expected, devices_csv)
     if in_devices != virtuals:
-        audit.error(f"virtual staging masts differ between {MASTS.name} and the device master: only in "
-                    f"{MASTS.name}={sorted(virtuals - in_devices) or 'none'}, only in "
-                    f"the device master={sorted(in_devices - virtuals) or 'none'}")
+        audit.error(
+            f"virtual staging masts differ between {MASTS.name} and the device master: only in "
+            f"{MASTS.name}={sorted(virtuals - in_devices) or 'none'}, only in "
+            f"the device master={sorted(in_devices - virtuals) or 'none'}"
+        )
     field_expected = expected - virtuals
     missing = sorted(field_expected - names)
     extra = sorted(names - field_expected)
@@ -217,8 +252,9 @@ def audit_masts(root: ET.Element, staging: list[railroad_facts.Mast], audit: Aud
     audit.facts["cats_virtual"] = tuple(sorted(cats_virtual))
 
 
-def audit_bindings(panel: ET.Element | None, staging: list[railroad_facts.Mast], audit: Audit, *,
-                   levels: bool = False) -> None:
+def audit_bindings(
+    panel: ET.Element | None, staging: list[railroad_facts.Mast], audit: Audit, *, levels: bool = False
+) -> None:
     """Every staging mast (masts.csv), and every main and upper mast (the file's other rows) when the panel
     draws those levels, is bound in exactly one slot, and that slot resolves (the plugin's slot index, the rule the LE
     build places masts by) to the mast's facing block and protected blocks. A mast bound twice, or in a slot facing
@@ -230,12 +266,12 @@ def audit_bindings(panel: ET.Element | None, staging: list[railroad_facts.Mast],
     want = {m.mast: (m.facing, sorted(m.protects)) for m in staging}
     if levels:
         want |= {r["mast"]: (r["facing"], split_protects(r["protects"])) for r in level_masts.read(levels=ADDED_LEVELS)}
-    idents = Counter((el.tag, el.get("ident")) for tag in ("layoutturnout", "positionablepoint")
-                     for el in panel.iter(tag))
+    idents = Counter(
+        (el.tag, el.get("ident")) for tag in ("layoutturnout", "positionablepoint") for el in panel.iter(tag)
+    )
     for (tag, ident), n in sorted(idents.items(), key=str):
         if n > 1:
-            audit.error(f"{tag} ident {ident} is used {n} times in the selected panel: its masts cannot be "
-                        "told apart")
+            audit.error(f"{tag} ident {ident} is used {n} times in the selected panel: its masts cannot be told apart")
     placed: dict[str, list[SlotMast]] = {}
     for m in slots_index(panel).masts():
         placed.setdefault(m["mast"], []).append(m)
@@ -246,13 +282,16 @@ def audit_bindings(panel: ET.Element | None, staging: list[railroad_facts.Mast],
             continue
         m = found[0]
         if (m["facing"], sorted(m["protects"])) != (facing, protects):
-            audit.error(f"mast {name} in {m['kind']} {m['ident']} slot {m['slot']} faces {m['facing']} and protects "
-                        f"{sorted(m['protects'])}, not {facing} into {protects}")
+            audit.error(
+                f"mast {name} in {m['kind']} {m['ident']} slot {m['slot']} faces {m['facing']} and protects "
+                f"{sorted(m['protects'])}, not {facing} into {protects}"
+            )
     unnamed = sorted(set(placed) - set(want))
     if unnamed:
         audit.error(f"masts bound in the selected panel that no mast file names: {unnamed}")
-    audit.facts["bindings"] = tuple(sorted((m["kind"], m["ident"], m["slot"], m["mast"])
-                                           for ms in placed.values() for m in ms))
+    audit.facts["bindings"] = tuple(
+        sorted((m["kind"], m["ident"], m["slot"], m["mast"]) for ms in placed.values() for m in ms)
+    )
 
 
 def block_definitions(root: ET.Element) -> dict[str, list[str]]:
@@ -269,8 +308,10 @@ def _pair_problem(what: str, expected: set[str], found: list[str]) -> str | None
     have = set(found)
     if have == expected and len(found) == len(expected):
         return None
-    return (f"{what}; missing={sorted(expected - have) or 'none'}, extra={sorted(have - expected) or 'none'}, "
-            f"duplicates={sorted(name for name in have if found.count(name) > 1) or 'none'}")
+    return (
+        f"{what}; missing={sorted(expected - have) or 'none'}, extra={sorted(have - expected) or 'none'}, "
+        f"duplicates={sorted(name for name in have if found.count(name) > 1) or 'none'}"
+    )
 
 
 def is_station_name(name: str) -> bool:
@@ -278,8 +319,9 @@ def is_station_name(name: str) -> bool:
     return name.startswith("MoveTo") or name.startswith("MoveInProgress")
 
 
-def _station_comment_problems(root: ET.Element, expected_comments: dict[str, str]) -> tuple[list[str],
-                                                                                           list[tuple[str, str]]]:
+def _station_comment_problems(
+    root: ET.Element, expected_comments: dict[str, str]
+) -> tuple[list[str], list[tuple[str, str]]]:
     """(problems, (station, its comment or "") per expected station) for the block comments that mark a stop."""
     problems: list[str] = []
     definitions = block_definitions(root)
@@ -318,20 +360,30 @@ def audit_stations(root: ET.Element, panel: ET.Element | None, audit: Audit, *, 
         return
     problems, station_snapshot = _station_comment_problems(root, expected_comments)
 
-    sensors = [name for name in (text(sensor, "userName") for sensor in root.findall("./sensors/sensor"))
-               if is_station_name(name)]
+    sensors = [
+        name
+        for name in (text(sensor, "userName") for sensor in root.findall("./sensors/sensor"))
+        if is_station_name(name)
+    ]
     # the Dispatcher System parked (hartlib.parked): the station blocks keep their comments, but no MoveTo or
     # move-in-progress sensor or icon is left in the tables
     expected: set[str] = set()
-    for name in (() if "dispatcher" in parked.parked_in(root) else expected_comments):
+    for name in () if "dispatcher" in parked.parked_in(root) else expected_comments:
         key = sensor_key(name)
         expected.update({f"MoveTo{key}_stored", f"MoveInProgress{key}"})
-    icons = [] if panel is None else [
-        name for name in ((icon.get("sensor") or "").strip() for icon in panel.iter("sensoricon"))
-        if is_station_name(name)]
-    for message in (_pair_problem("Dispatcher station sensor pairs differ", expected, sensors),
-                    _pair_problem("Dispatcher station sensor icons are not exactly one paired icon per station",
-                                  expected, icons)):
+    icons = (
+        []
+        if panel is None
+        else [
+            name
+            for name in ((icon.get("sensor") or "").strip() for icon in panel.iter("sensoricon"))
+            if is_station_name(name)
+        ]
+    )
+    for message in (
+        _pair_problem("Dispatcher station sensor pairs differ", expected, sensors),
+        _pair_problem("Dispatcher station sensor icons are not exactly one paired icon per station", expected, icons),
+    ):
         if message:
             problems.append(message)
     for message in problems:
@@ -360,10 +412,7 @@ def audit_dispatcher_startup(root: ET.Element, audit: Audit) -> None:
     elif not actions:
         audit.error("missing Logix Run Dispatcher script action (IX:DSLX:1C1)")
     elif DISPATCHER_START_SCRIPT not in actions:
-        audit.error(
-            "Run Dispatcher Logix must run "
-            f"{DISPATCHER_START_SCRIPT}; found {actions}"
-        )
+        audit.error(f"Run Dispatcher Logix must run {DISPATCHER_START_SCRIPT}; found {actions}")
     audit.facts["dispatcher_startup_script"] = tuple(actions)
 
 
@@ -382,8 +431,8 @@ def audit_source(
     audit_forbidden_mqtt_sensors(root, audit)
     full_config = label != "standalone"
     try:
-        is_generated = tables.generated_panel(panel)        # False with no panel
-    except ValueError as exc:           # two markers: the audit's error, not a traceback
+        is_generated = tables.generated_panel(panel)  # False with no panel
+    except ValueError as exc:  # two markers: the audit's error, not a traceback
         audit.error(str(exc))
         is_generated = True
     levels = is_generated and draws_levels(panel)
@@ -414,8 +463,9 @@ def audit_source(
         audit_lcc_mqtt_turnout_aliases(root, audit, required=True)
     audit_placeholders(panel, audit)
     if generated and not is_generated:
-        audit.error("--generated, but the panel has no generated-panel marker (tools/schematic/build_tables.py "
-                    "writes it)")
+        audit.error(
+            "--generated, but the panel has no generated-panel marker (tools/schematic/build_tables.py writes it)"
+        )
     audit.facts["generated_panel"] = is_generated
     audit_block_contents_visible(panel, audit)
     return audit
@@ -467,8 +517,7 @@ def report_drift(audits: list[Audit]) -> list[str]:
             actual = audit.facts.get(section)
             if expected != actual:
                 drift.append(
-                    f"{audit.label} differs from {reference.label} in {section}: "
-                    f"{concise_delta(expected, actual)}"
+                    f"{audit.label} differs from {reference.label} in {section}: {concise_delta(expected, actual)}"
                 )
     return drift
 
@@ -505,8 +554,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.generated and not args.tables:
-        print("ERROR: --generated is for a generated candidate named by --tables; the live tables.xml is "
-              "recognised by its marker")
+        print(
+            "ERROR: --generated is for a generated candidate named by --tables; the live tables.xml is "
+            "recognised by its marker"
+        )
         return 2
     try:
         staging = load_staging_masts()
@@ -520,10 +571,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     sources = (("deployment", args.tables),) if args.tables else DEFAULT_SOURCES
     try:
-        audits = [
-            audit_source(label, path, staging, generated=args.generated)
-            for label, path in sources
-        ]
+        audits = [audit_source(label, path, staging, generated=args.generated) for label, path in sources]
     except SetupError as exc:
         print(f"ERROR: {exc}")
         return 1

@@ -1,4 +1,5 @@
 """tools/promo/tiktok_promo.py's frame formats and tools/promo/promo_shots.py's tables, without rendering."""
+
 from __future__ import annotations
 
 import dataclasses
@@ -7,8 +8,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -22,8 +24,9 @@ import promo_shots  # noqa: E402  (tiktok_promo put tools/promo on sys.path)
 
 class Formats(unittest.TestCase):
     def test_each_format_is_its_size_with_the_stage_inside_it(self) -> None:
-        self.assertEqual({k: (f.w, f.h) for k, f in TP.FORMATS.items()},
-                         {"vertical": (1080, 1920), "landscape": (1920, 1080)})
+        self.assertEqual(
+            {k: (f.w, f.h) for k, f in TP.FORMATS.items()}, {"vertical": (1080, 1920), "landscape": (1920, 1080)}
+        )
         for f in TP.FORMATS.values():
             x0, y0, x1, y1 = f.stage
             self.assertTrue(0 <= x0 < x1 <= f.w and 0 <= y0 < y1 <= f.h, f.name)

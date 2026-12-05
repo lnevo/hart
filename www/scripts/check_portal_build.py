@@ -27,17 +27,34 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parent
 hartlib.root.use("www/scripts")
 import share_cards  # noqa: E402
 from photo_tabs import tab_subs  # noqa: E402
+
 # Data fields that pages turn into links or image sources (provenance fields such as
 # layout-index "source" name workspace files and are only shown as text).
-LINK_KEYS = {"src", "thumb", "logo", "img", "rotated", "href", "html", "pdf", "page", "pages", "article", "more", "path", "previewSrc"}
+LINK_KEYS = {
+    "src",
+    "thumb",
+    "logo",
+    "img",
+    "rotated",
+    "href",
+    "html",
+    "pdf",
+    "page",
+    "pages",
+    "article",
+    "more",
+    "path",
+    "previewSrc",
+}
 SKIP_SCHEMES = ("http:", "https:", "mailto:", "tel:", "javascript:", "data:")
 MAX_DROP = 0.10
 
@@ -109,8 +126,11 @@ def _skipped(target: Path, root: Path, files: set[Path], dirs: set[Path]) -> boo
 
 def skipped_links(root: Path, files: set[Path], dirs: set[Path]) -> list[str]:
     """Built pages that link a file the build leaves out (SKIP_FILES, or under SKIP_DIRS): always a 404 live."""
-    return [f"{page.relative_to(root)}: {ref} (skipped by the build)"
-            for page, ref, target in _page_refs(root) if _skipped(target, root, files, dirs)]
+    return [
+        f"{page.relative_to(root)}: {ref} (skipped by the build)"
+        for page, ref, target in _page_refs(root)
+        if _skipped(target, root, files, dirs)
+    ]
 
 
 def broken_links(root: Path) -> list[str]:
@@ -208,7 +228,12 @@ def index_problems(root: Path) -> list[str]:
         index = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as err:
         return [f"search-index.json is not valid JSON: {err}"]
-    if not isinstance(index, dict) or index.get("version") != 1 or not isinstance(index.get("records"), list) or not index.get("generated"):
+    if (
+        not isinstance(index, dict)
+        or index.get("version") != 1
+        or not isinstance(index.get("records"), list)
+        or not index.get("generated")
+    ):
         return ["search-index.json: expected version 1, generated and a records list"]
     infos = {tab: tab_info(root, tab) for tab in PHOTO_TABS}
     bad = [p for tab in PHOTO_TABS for p in tab_id_problems(root, tab, infos[tab])]
@@ -218,13 +243,19 @@ def index_problems(root: Path) -> list[str]:
     for n, rec in enumerate(index["records"]):
         where = f"search-index.json record {n}"
         fields = ("title", "url", "kind", "snippet", "text")
-        if not isinstance(rec, dict) or not set(fields) <= set(rec) <= {*fields, "thumb"} or not all(isinstance(v, str) for v in rec.values()):
+        if (
+            not isinstance(rec, dict)
+            or not set(fields) <= set(rec) <= {*fields, "thumb"}
+            or not all(isinstance(v, str) for v in rec.values())
+        ):
             bad.append(f"{where}: needs exactly the string fields {', '.join(fields)}, and optionally thumb")
             continue
         if "thumb" in rec:
             thumb = _target(rec["thumb"], root, root)
             if rec["thumb"].startswith("/") or thumb is None or not thumb.is_file() or not _resolves(thumb, root):
-                bad.append(f"{where} ({rec['url']}): thumb {rec['thumb']!r} must be a built file, site-root-relative with no leading slash")
+                bad.append(
+                    f"{where} ({rec['url']}): thumb {rec['thumb']!r} must be a built file, site-root-relative with no leading slash"
+                )
         if len(rec["snippet"]) > 160 or len(rec["text"]) > 8000:
             bad.append(f"{where} ({rec['url']}): snippet over 160 or text over 8000 characters")
         if "<" in rec["title"] + rec["snippet"] + rec["text"]:
@@ -299,6 +330,7 @@ def main() -> int:
             subprocess.run([sys.executable, str(SCRIPTS / "prepare_github_pages.py"), str(root)], check=True)
         bad = broken_links(root)
         import prepare_github_pages as build  # only here: it loads the whole build
+
         skipped = skipped_links(root, build.SKIP_FILES, build.SKIP_DIRS)
         index_bad = index_problems(root)
         summary = manifest(root)
@@ -311,7 +343,10 @@ def main() -> int:
     else:
         print("Links OK: every internal href/src and data path resolves.")
     if skipped:
-        print(f"{len(skipped)} link(s) to files the build leaves out (SKIP_FILES / SKIP_DIRS); retarget or remove them:", file=sys.stderr)
+        print(
+            f"{len(skipped)} link(s) to files the build leaves out (SKIP_FILES / SKIP_DIRS); retarget or remove them:",
+            file=sys.stderr,
+        )
         print("\n".join("  " + b for b in skipped), file=sys.stderr)
         status = 1
     if index_bad:

@@ -3,6 +3,7 @@
 Fake pythons (bash scripts) stand in for mypy so the error paths run without it; one test runs the real pinned mypy
 on a scratch checkout where it is installed.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -15,8 +16,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -64,8 +66,19 @@ class Scratch(unittest.TestCase):
         self.write("requirements.txt", "ruff==1\nmypy==9.9.9  # the pin\n")
         self.write("mypy.ini", MYPY_INI)
         self.write("ruff.toml", RUFF)
-        for rel in ("a.py", "tools/x.py", "other/a.py", "vendor/v.py", "old/one.py", "old/two.py", "skip/s.py",
-                    "jy/dual.py", "jy/inside.py", "src/pkg/m.py", "src/pkg/tests/t.py"):
+        for rel in (
+            "a.py",
+            "tools/x.py",
+            "other/a.py",
+            "vendor/v.py",
+            "old/one.py",
+            "old/two.py",
+            "skip/s.py",
+            "jy/dual.py",
+            "jy/inside.py",
+            "src/pkg/m.py",
+            "src/pkg/tests/t.py",
+        ):
             self.write(rel, "x = 1\n")
         self.write("jy/imports.py", "import os\nfrom java.lang import Thread\n")
         self.write("untracked.py", "x = 1\n")
@@ -76,8 +89,11 @@ class Scratch(unittest.TestCase):
         self.python.chmod(0o755)
 
     def tracked(self) -> list[str]:
-        return [str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file()
-                and p.name != "untracked.py" and ".git" not in p.parts]
+        return [
+            str(p.relative_to(self.root))
+            for p in self.root.rglob("*")
+            if p.is_file() and p.name != "untracked.py" and ".git" not in p.parts
+        ]
 
     def write(self, rel: str, text: str) -> Path:
         path = self.root / rel
@@ -91,8 +107,10 @@ class Scratch(unittest.TestCase):
 
 class Files(Scratch):
     def test_excludes_ruff_lists_jython_and_mypy_exclude(self) -> None:
-        self.assertEqual(sorted(cm.checked_files(self.root)),
-                         ["a.py", "old/two.py", "other/a.py", "src/pkg/m.py", "src/pkg/tests/t.py", "tools/x.py"])
+        self.assertEqual(
+            sorted(cm.checked_files(self.root)),
+            ["a.py", "old/two.py", "other/a.py", "src/pkg/m.py", "src/pkg/tests/t.py", "tools/x.py"],
+        )
 
     def test_under_matches_whole_segments(self) -> None:
         self.assertTrue(cm.under("vendor/v.py", ["vendor"]))
@@ -168,8 +186,11 @@ class Strict(Scratch):
         scope = cm.strict_scope(ROOT)
         for path in ("tools/hartlib/src/hartlib/paths.py", "tools/audit/check_mypy.py"):
             self.assertTrue(scope.holds(path), path)
-        for path in ("tools/hartlib/tests/test_paths.py", "tools/audit/tests/test_check_mypy.py",
-                     "tools/schematic/build.py"):
+        for path in (
+            "tools/hartlib/tests/test_paths.py",
+            "tools/audit/tests/test_check_mypy.py",
+            "tools/schematic/build.py",
+        ):
             self.assertFalse(scope.holds(path), path)
 
 
@@ -195,8 +216,10 @@ class Pin(Scratch):
     def test_find_refuses_other_version_or_none(self) -> None:
         with self.env(version="mypy 1.0.0"), self.assertRaisesRegex(cm.MypySetupError, "has mypy 1.0.0"):
             cm.find_mypy("9.9.9", [self.python])
-        with self.env(version="No module named mypy", version_rc="1"), \
-                self.assertRaisesRegex(cm.MypySetupError, "has no mypy"):
+        with (
+            self.env(version="No module named mypy", version_rc="1"),
+            self.assertRaisesRegex(cm.MypySetupError, "has no mypy"),
+        ):
             cm.find_mypy("9.9.9", [self.python])
         with self.assertRaisesRegex(cm.MypySetupError, "no python at"):
             cm.find_mypy("9.9.9", [self.root / "nothing"])
@@ -204,8 +227,7 @@ class Pin(Scratch):
 
 class Runs(Scratch):
     def test_counts_errors_not_notes(self) -> None:
-        out = ("a.py:3: error: bad  [x]\na.py:4:2: error: bad  [y]\na.py:4: note: see\n"
-               "tools/x.py:1: error: bad  [z]\n")
+        out = "a.py:3: error: bad  [x]\na.py:4:2: error: bad  [y]\na.py:4: note: see\ntools/x.py:1: error: bad  [z]\n"
         with self.env(out=out, rc="1"):
             self.assertEqual(cm.run_batch(self.python, self.root, ["a.py"]), {"a.py": 2, "tools/x.py": 1})
 
@@ -269,8 +291,10 @@ class Base(Scratch):
     def test_a_python_change_runs_mypy_on_the_base_tree(self) -> None:
         base = self.commit()
         self.write("a.py", "changed = 1\n")
-        with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(self.root / ".cache")}), \
-                self.env(out="a.py:1: error: one\\nother/a.py:2: error: two\\n", rc="1"):
+        with (
+            mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(self.root / ".cache")}),
+            self.env(out="a.py:1: error: one\\nother/a.py:2: error: two\\n", rc="1"),
+        ):
             self.assertEqual(cm.base_counts(self.root, base, self.python, {}), {"a.py": 1, "other/a.py": 1})
 
     def test_a_bad_base_is_a_base_error(self) -> None:
@@ -283,12 +307,15 @@ class Base(Scratch):
 class Main(Scratch):
     def main(self, now: dict[str, int] | Exception, *argv: str, base: dict[str, int] | None = None) -> tuple[int, str]:
         out = io.StringIO()
-        with mock.patch.object(cm, "ROOT", self.root), \
-                mock.patch.object(cm.ratchet_base, "resolve", return_value="b" * 40), \
-                mock.patch.object(cm, "find_mypy", return_value=self.python), \
-                mock.patch.object(cm, "run", side_effect=[now]), \
-                mock.patch.object(cm, "base_counts", return_value=base or {}), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        with (
+            mock.patch.object(cm, "ROOT", self.root),
+            mock.patch.object(cm.ratchet_base, "resolve", return_value="b" * 40),
+            mock.patch.object(cm, "find_mypy", return_value=self.python),
+            mock.patch.object(cm, "run", side_effect=[now]),
+            mock.patch.object(cm, "base_counts", return_value=base or {}),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(out),
+        ):
             rc = cm.main(list(argv))
         return rc, out.getvalue()
 
@@ -328,8 +355,12 @@ class Main(Scratch):
 
     def test_no_base_is_exit_2(self) -> None:
         out = io.StringIO()
-        with mock.patch.object(cm, "ROOT", self.root), mock.patch.dict(os.environ, {"CHECK_BASE": ""}), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        with (
+            mock.patch.object(cm, "ROOT", self.root),
+            mock.patch.dict(os.environ, {"CHECK_BASE": ""}),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(out),
+        ):
             rc = cm.main([])
         self.assertEqual(rc, 2)
         self.assertIn("no base commit", out.getvalue())

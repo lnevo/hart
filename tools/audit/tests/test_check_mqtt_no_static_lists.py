@@ -1,5 +1,6 @@
 """tools/audit/check_mqtt_no_static_lists.py: a missing HART file fails, a missing bridge file fails when the
 bridge is checked out, and no bridge checkout is said and not failed."""
+
 from __future__ import annotations
 
 import contextlib
@@ -12,8 +13,9 @@ import unittest
 from pathlib import Path
 from types import ModuleType
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT

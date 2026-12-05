@@ -19,6 +19,7 @@ The owner keeps today's numbers until those levels are wired for good: build_dev
 them into the block rows' jmri_name and layout_block, hartlib.tables_build.master_beans names the beans from them, and
 the Layout Editor build (le_tables.check_level_blocks) holds the drawn blocks to the numbering.
 """
+
 from __future__ import annotations
 
 import csv
@@ -31,7 +32,7 @@ from .errors import HartlibError
 
 PATH = paths.LAYOUT_DATA / "schematic" / "block_numbering.csv"
 COLUMNS = ["id", "numbered_as", "append_order", "retired", "notes"]
-LEVELS = level_devices.LEVELS      # main and upper
+LEVELS = level_devices.LEVELS  # main and upper
 
 
 class NumberingError(HartlibError, ValueError):
@@ -42,6 +43,7 @@ class NumberingError(HartlibError, ValueError):
 class Numbering:
     """block_numbering.csv by block name: {block: the name whose sort place it takes}, the appended blocks in
     append order and the retired blocks' old names; `source`, the file they were read from, for messages."""
+
     numbered_as: Mapping[str, str]
     appended: tuple[str, ...]
     retired: tuple[str, ...]
@@ -63,7 +65,8 @@ def read(path: Path = PATH, names: Mapping[tuple[str, str], str] | None = None) 
     if not rows or list(rows[0]) != COLUMNS:
         raise NumberingError(f"{path.name}: expected the columns {', '.join(COLUMNS)}")
     if names is None and any((r["id"] or "").strip() for r in rows):
-        from . import devices           # the device master reads this module's callers' outputs: import on use
+        from . import devices  # the device master reads this module's callers' outputs: import on use
+
         names = devices.user_names()
     numbered, appended, retired, seen = {}, {}, [], set()
     for n, r in enumerate(rows, 2):
@@ -73,14 +76,17 @@ def read(path: Path = PATH, names: Mapping[tuple[str, str], str] | None = None) 
         lookup = names or {}
         name = gone or next((lookup[(lv, ident)] for lv in LEVELS if (lv, ident) in lookup), "")
         if not name:
-            raise NumberingError(f"{path.name} line {n}: {ident} is no main or upper device of the device master (a "
-                                 "new export dropped it: give the block's new id)")
+            raise NumberingError(
+                f"{path.name} line {n}: {ident} is no main or upper device of the device master (a "
+                "new export dropped it: give the block's new id)"
+            )
         if name in seen:
             raise NumberingError(f"{path.name} line {n}: block {name!r} is listed twice")
         seen.add(name)
         if gone and (as_ or order):
-            raise NumberingError(f"{path.name} line {n} ({name}): a retired block holds its number; no numbered_as "
-                                 "or append_order")
+            raise NumberingError(
+                f"{path.name} line {n} ({name}): a retired block holds its number; no numbered_as or append_order"
+            )
         if not gone and bool(as_) == bool(order):
             raise NumberingError(f"{path.name} line {n} ({name}): give exactly one of numbered_as, append_order")
         if gone:
@@ -92,8 +98,9 @@ def read(path: Path = PATH, names: Mapping[tuple[str, str], str] | None = None) 
         else:
             appended[int(order)] = name
     if sorted(appended) != list(range(1, len(appended) + 1)):
-        raise NumberingError(f"{path.name}: append_order must count 1, 2, 3 ... without a gap or repeat, got "
-                             f"{sorted(appended)}")
+        raise NumberingError(
+            f"{path.name}: append_order must count 1, 2, 3 ... without a gap or repeat, got {sorted(appended)}"
+        )
     clash = sorted(set(numbered.values()) & seen)
     if clash:
         raise NumberingError(f"{path.name}: {', '.join(clash)} is both a block and the name another is numbered as")
@@ -117,9 +124,11 @@ def order(blocks: Iterable[str], numbering: Numbering, require_listed: bool = Fa
     listed = set(numbering.numbered_as) | set(numbering.appended) | set(numbering.retired)
     missing = sorted(listed - blocks) if require_listed else []
     if missing:
-        raise NumberingError(f"{numbering.source.name} names {', '.join(missing)}, which the main and upper levels "
-                             "no longer "
-                             "have; take the row out or rename it")
+        raise NumberingError(
+            f"{numbering.source.name} names {', '.join(missing)}, which the main and upper levels "
+            "no longer "
+            "have; take the row out or rename it"
+        )
     tail = [b for b in numbering.appended if b in blocks]
     return sorted(blocks - set(tail), key=lambda b: block_sort(numbering.numbered_as.get(b, b))) + tail
 
@@ -141,9 +150,11 @@ def bean_names(blocks: Iterable[str], numbering: Numbering) -> dict[str, tuple[s
     blocks = set(blocks)
     again = sorted(blocks & set(numbering.retired))
     if again:
-        raise NumberingError(f"retired blocks drawn again: {', '.join(again)}; take them out of "
-                             f"{numbering.source.name}'s "
-                             "retired rows")
-    return {b: (block_name(i), layout_block_name(i))
-            for i, b in enumerate(order(blocks | set(numbering.retired), numbering, require_listed=True), 1)
-            if b in blocks}
+        raise NumberingError(
+            f"retired blocks drawn again: {', '.join(again)}; take them out of {numbering.source.name}'s retired rows"
+        )
+    return {
+        b: (block_name(i), layout_block_name(i))
+        for i, b in enumerate(order(blocks | set(numbering.retired), numbering, require_listed=True), 1)
+        if b in blocks
+    }

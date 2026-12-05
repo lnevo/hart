@@ -5,6 +5,7 @@ tools/audit/check_devices_one_path.py (check.sh job devices-one-path). Here: the
 them (tools/schematic/panel_stamps.py, which cannot import hartlib in its shell test) holds hartlib's names, and the
 path helpers place the files under a folder.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -12,21 +13,22 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import devices  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
 
-ALLOWED = "tools/schematic/panel_stamps.py"      # check_devices_one_path.ALLOWED
+ALLOWED = "tools/schematic/panel_stamps.py"  # check_devices_one_path.ALLOWED
 
 
 class OnePathTest(unittest.TestCase):
     def test_the_allowed_copy_is_hartlibs_name(self):
         spec = importlib.util.spec_from_file_location("panel_stamps", REPO / ALLOWED)
         mod = importlib.util.module_from_spec(spec)
-        sys.modules["panel_stamps"] = mod         # dataclasses look their module up here
+        sys.modules["panel_stamps"] = mod  # dataclasses look their module up here
         spec.loader.exec_module(mod)
         self.assertEqual(mod.DEVICES_FILE, devices.MASTER_FILE)
         self.assertEqual(mod.DEVICES_FIELD_FILE, devices.FIELD_FILE)

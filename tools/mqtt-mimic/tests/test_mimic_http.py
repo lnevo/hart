@@ -1,5 +1,6 @@
 """mimic_http.py: the mimic's page and API, served on this machine's loopback over a fake bus (no broker, nothing
 published)."""
+
 from __future__ import annotations
 
 import json
@@ -12,8 +13,9 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/mqtt-mimic")
@@ -51,8 +53,13 @@ class Api(unittest.TestCase):
         web = Path(tmp.name)
         (web / "mimic.css").write_text("body {}\n", encoding="utf-8")
         self.bus = FakeBus()
-        handler = MH.make_handler(LAYOUT, self.bus, b"<html></html>", web,  # type: ignore[arg-type]
-                                  {"/mimic.css": "text/css; charset=utf-8"})
+        handler = MH.make_handler(
+            LAYOUT,
+            self.bus,
+            b"<html></html>",
+            web,  # type: ignore[arg-type]
+            {"/mimic.css": "text/css; charset=utf-8"},
+        )
         handler.log_message = lambda *a: None  # type: ignore[method-assign]
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
@@ -90,11 +97,15 @@ class Api(unittest.TestCase):
         self.assertEqual(self.post("/api/occupancy", {"addr": "100", "state": "ACTIVE"}), (200, {"ok": True}))
         self.assertEqual(self.post("/api/occupancy/clear", {}), (200, {"ok": True}))
         self.assertEqual(self.bus.calls, [("occupancy", "100", "ACTIVE"), ("clear",)])
-        self.assertEqual(self.post("/api/turnout", {"addr": "7", "state": "open"}),
-                         (400, {"ok": False, "error": "turnout must be CLOSED or THROWN"}))
+        self.assertEqual(
+            self.post("/api/turnout", {"addr": "7", "state": "open"}),
+            (400, {"ok": False, "error": "turnout must be CLOSED or THROWN"}),
+        )
         self.assertEqual(self.post("/api/occupancy", {"addr": "100"}), (400, {"ok": False, "error": "'state'"}))
-        self.assertEqual(self.post("/api/occupancy", ["not", "an", "object"]),
-                         (400, {"ok": False, "error": "the request body is not a JSON object"}))
+        self.assertEqual(
+            self.post("/api/occupancy", ["not", "an", "object"]),
+            (400, {"ok": False, "error": "the request body is not a JSON object"}),
+        )
         self.assertEqual(self.post("/api/nothing", {}), (404, None))
 
     def test_an_unknown_path_is_a_404_before_its_body_is_read(self) -> None:

@@ -5,6 +5,7 @@ declared reads (declarations) and whether a declared path covers a file (covers)
 per step of panels.toml, panels-<step> (ADR-037 stage 6; manifest_panels.panel_check_lines).
 tools/pipeline/manifest.py is the entry point and re-exports every name here.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -37,8 +38,9 @@ def _jobs(data: dict, shown: str) -> dict[str, dict]:
     for i, entry in enumerate(_entries(data, shown), 1):
         name = entry.get("name")
         if not isinstance(name, str) or not name:
-            raise ManifestError(f"{shown}: step {i}: no name, or a name that is not text "
-                                f"(manifest.py check names every problem)")
+            raise ManifestError(
+                f"{shown}: step {i}: no name, or a name that is not text (manifest.py check names every problem)"
+            )
         if name in jobs:
             raise ManifestError(f"{shown}: step {i}: two steps named {name!r} (manifest.py check names every problem)")
         jobs[name] = entry
@@ -49,6 +51,7 @@ def _jobs(data: dict, shown: str) -> dict[str, dict]:
 class Declared:
     """One step's script and every path or glob it declares it reads: inputs, quiet_inputs, outputs (a --check reads
     what it would write) and the programs' paths."""
+
     name: str
     script: str
     patterns: tuple[str, ...]
@@ -103,4 +106,3 @@ def covers(pattern: str, path: str) -> bool:
     if is_glob(pattern):
         return bool(glob_regex(pattern).fullmatch(path))
     return path == pattern or path.startswith(pattern + "/")
-

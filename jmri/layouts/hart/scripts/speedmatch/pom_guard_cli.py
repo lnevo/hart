@@ -20,6 +20,7 @@ Ledger upkeep (on the Pi, where the ledger lives; each takes --ledger-dir DIR):
 A preflight log is JSON ({"roster_id": .., "cvs": {cv: value}} or a bare {cv: value}) or
 text with one "CV<n> = <value>" per line.
 """
+
 import json
 import os
 import re
@@ -68,8 +69,7 @@ def archive_ledger(ledger_dir, roster_id):
     if not os.path.exists(path):
         raise GuardRefusal("no ledger at %s" % path)
     load_ledger(path, roster_id)
-    dest = os.path.join(ledger_dir, "%s.%s.json" % (
-        safe_name(roster_id), time.strftime("%Y%m%dT%H%M%S")))
+    dest = os.path.join(ledger_dir, "%s.%s.json" % (safe_name(roster_id), time.strftime("%Y%m%dT%H%M%S")))
     if os.path.exists(dest):
         raise GuardRefusal("%s already exists" % dest)
     os.rename(path, dest)
@@ -78,8 +78,7 @@ def archive_ledger(ledger_dir, roster_id):
 
 # "CV 67 12" is what jython/preflight.py logs; "CV67 = 12" and "CV67: 12" are also accepted.
 # "CV 67 FAIL ..." lines do not match and are skipped.
-_PREFLIGHT_LINE = re.compile(r"^\s*CV\s*(\d+)\s*[=:]?\s+(\d+)\s*$|^\s*CV\s*(\d+)\s*[=:]\s*(\d+)\s*$",
-                             re.I | re.M)
+_PREFLIGHT_LINE = re.compile(r"^\s*CV\s*(\d+)\s*[=:]?\s+(\d+)\s*$|^\s*CV\s*(\d+)\s*[=:]\s*(\d+)\s*$", re.I | re.M)
 _PREFLIGHT_ID = re.compile(r"^PREFLIGHT (.+?) cvs=\d+\s*$", re.M)
 _LOG_STAMP = re.compile(r"^\d+\.\d+ ", re.M)  # preflight.py starts each line with time.time()
 
@@ -144,6 +143,7 @@ def seed_ledger(ledger_dir, roster_id, preflight_text):
 
 def _main(argv):
     import argparse
+
     try:
         if argv[:1] in (["clear-ledger"], ["archive-ledger"], ["seed-ledger"]):
             cmd = argv[0]
@@ -158,8 +158,10 @@ def _main(argv):
             with Locked(a.ledger_dir, a.roster_id, "pom_guard.py " + cmd):
                 if cmd == "clear-ledger":
                     keys = clear_ledger(a.ledger_dir, a.roster_id, a.cvs)
-                    sys.stdout.write("cleared CV %s for %r; their old values now come from the roster "
-                                     "(may be defaults) until read\n" % (", ".join(keys), a.roster_id))
+                    sys.stdout.write(
+                        "cleared CV %s for %r; their old values now come from the roster "
+                        "(may be defaults) until read\n" % (", ".join(keys), a.roster_id)
+                    )
                 elif cmd == "archive-ledger":
                     sys.stdout.write("archived to %s\n" % archive_ledger(a.ledger_dir, a.roster_id))
                 else:
@@ -172,19 +174,30 @@ def _main(argv):
         ap.add_argument("--consist-log", required=True, help="cs105_consist.py query log over every roster node")
         ap.add_argument("--absent-ok", action="append", default=[], help="roster id allowed not to answer")
         ap.add_argument("--reads", help="JSON {cv: value} read from the decoder")
-        ap.add_argument("--ledger-dir", default=DEFAULT_LEDGER_DIR,
-                        help="ledger folder (default %s, the same as on the Pi)" % DEFAULT_LEDGER_DIR)
+        ap.add_argument(
+            "--ledger-dir",
+            default=DEFAULT_LEDGER_DIR,
+            help="ledger folder (default %s, the same as on the Pi)" % DEFAULT_LEDGER_DIR,
+        )
         a = ap.parse_args(argv)
         state = parse_consist_log(_read_text(a.consist_log, "consist log"))
         proposal = load_proposal(a.proposal)
         rid, _ = validate_proposal(proposal)
         lpath = ledger_path(a.ledger_dir, rid)
         if not os.path.exists(lpath):
-            sys.stdout.write("WARNING no ledger at %s: old values come from the roster here; the Pi's "
-                             "ledger may differ, so the Pi's plan may differ\n" % lpath)
+            sys.stdout.write(
+                "WARNING no ledger at %s: old values come from the roster here; the Pi's "
+                "ledger may differ, so the Pi's plan may differ\n" % lpath
+            )
         reads = validate_reads(_read_json(a.reads, "reads")) if a.reads else {}
-        plan = build_plan(proposal, load_roster(a.roster_dir), state, absent_ok=a.absent_ok,
-                          reads=reads, ledger=load_ledger(lpath, rid))
+        plan = build_plan(
+            proposal,
+            load_roster(a.roster_dir),
+            state,
+            absent_ok=a.absent_ok,
+            reads=reads,
+            ledger=load_ledger(lpath, rid),
+        )
     except GuardRefusal as e:
         sys.stdout.write("REFUSED %s\n" % e)
         return 2

@@ -6,8 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 SCRIPT = root.REPO_ROOT / "cats/scripts/patch_jmri_startup.py"
@@ -72,22 +73,16 @@ class RetargetJython(unittest.TestCase):
             profile = Path(td) / "profile.xml"
             profile.write_text(PROFILE, encoding="utf-8")
             mod.retarget_to_preference_jython(profile, ["panel_status.py"])
-            notes = mod.retarget_to_preference_jython(
-                profile, ["panel_status.py"]
-            )
+            notes = mod.retarget_to_preference_jython(profile, ["panel_status.py"])
         self.assertEqual(notes, [])
 
     def test_renames_retired_yard_ladder_basename(self) -> None:
         mod = _load()
-        profile_txt = PROFILE.replace(
-            "panel_status.py", "sync_yard_ladder_buttons.py"
-        )
+        profile_txt = PROFILE.replace("panel_status.py", "sync_yard_ladder_buttons.py")
         with tempfile.TemporaryDirectory() as td:
             profile = Path(td) / "profile.xml"
             profile.write_text(profile_txt, encoding="utf-8")
-            notes = mod.retarget_to_preference_jython(
-                profile, ["panel_status.py"]
-            )
+            notes = mod.retarget_to_preference_jython(profile, ["panel_status.py"])
             txt = profile.read_text(encoding="utf-8")
         self.assertTrue(any("sync_yard_ladder_buttons.py -> panel_status.py" in n for n in notes))
         self.assertIn('name="preference:jython/panel_status.py"', txt)
@@ -95,20 +90,15 @@ class RetargetJython(unittest.TestCase):
 
     def test_renames_retired_turnout_buttons_basename(self) -> None:
         mod = _load()
-        profile_txt = PROFILE.replace(
-            "panel_status.py", "sync_turnout_buttons.py"
-        )
+        profile_txt = PROFILE.replace("panel_status.py", "sync_turnout_buttons.py")
         with tempfile.TemporaryDirectory() as td:
             profile = Path(td) / "profile.xml"
             profile.write_text(profile_txt, encoding="utf-8")
-            notes = mod.retarget_to_preference_jython(
-                profile, ["panel_status.py"]
-            )
+            notes = mod.retarget_to_preference_jython(profile, ["panel_status.py"])
             txt = profile.read_text(encoding="utf-8")
         self.assertTrue(any("sync_turnout_buttons.py -> panel_status.py" in n for n in notes))
         self.assertIn('name="preference:jython/panel_status.py"', txt)
         self.assertNotIn("sync_turnout_buttons.py", txt)
-
 
     def test_renames_old_coordinator_and_panel_script_names(self) -> None:
         mod = _load()
@@ -118,9 +108,7 @@ class RetargetJython(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             profile = Path(td) / "profile.xml"
             profile.write_text(profile_txt, encoding="utf-8")
-            mod.retarget_to_preference_jython(
-                profile, ["panel_status.py", "signal_coordinator.py"]
-            )
+            mod.retarget_to_preference_jython(profile, ["panel_status.py", "signal_coordinator.py"])
             txt = profile.read_text(encoding="utf-8")
         self.assertIn('name="preference:jython/panel_status.py"', txt)
         self.assertIn('name="preference:jython/signal_coordinator.py"', txt)
@@ -171,8 +159,17 @@ class Errors(unittest.TestCase):
         import io
         import sys
         from unittest import mock
-        argv = ["patch_jmri_startup.py", "insert", "--profile", str(self.profile),
-                "--script", "panel_status.py", "--after", "nope.py"]
+
+        argv = [
+            "patch_jmri_startup.py",
+            "insert",
+            "--profile",
+            str(self.profile),
+            "--script",
+            "panel_status.py",
+            "--after",
+            "nope.py",
+        ]
         err = io.StringIO()
         with mock.patch.object(sys, "argv", argv), contextlib.redirect_stderr(err):
             self.assertEqual(self.mod.main(), 1)

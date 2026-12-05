@@ -180,8 +180,9 @@ def _draw_main_west_and_sr(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -
     g.track_label(draw, g.ys[1], "Track S-R", fonts.track)
 
 
-def _draw_dual_industry(draw: ImageDraw.ImageDraw, mid_x: float, label_y: float, row: IndustryRow,
-                        font: ImageFont.FreeTypeFont) -> None:
+def _draw_dual_industry(
+    draw: ImageDraw.ImageDraw, mid_x: float, label_y: float, row: IndustryRow, font: ImageFont.FreeTypeFont
+) -> None:
     """Two industries on one track, each name after its own chip (S-2: red, then green)."""
     left_name, right_name = row.industry.split(" · ", 1)
     gap = 14
@@ -200,8 +201,9 @@ def _draw_dual_industry(draw: ImageDraw.ImageDraw, mid_x: float, label_y: float,
     _label(draw, (x, label_y), right_name, font, anchor="lm")
 
 
-def _draw_single_industry(draw: ImageDraw.ImageDraw, mid_x: float, label_y: float, row: IndustryRow,
-                          font: ImageFont.FreeTypeFont) -> None:
+def _draw_single_industry(
+    draw: ImageDraw.ImageDraw, mid_x: float, label_y: float, row: IndustryRow, font: ImageFont.FreeTypeFont
+) -> None:
     """The chips in a row, then the industry name, centred together on mid_x."""
     n_chips = len(row.colors)
     chip_span = n_chips * (CHIP_SIZE + 8) - 8 if n_chips else 0

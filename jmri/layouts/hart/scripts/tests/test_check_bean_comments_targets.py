@@ -1,6 +1,7 @@
 """check_bean_comments.py edits neither tables.xml (ADR-029) nor devices.csv: the command checks that the
 staging heads' wiring in devices.csv is wiring.csv's (build_device_map.py writes it); the tables' comments are
 generated (tools/schematic/build_tables.py)."""
+
 from __future__ import annotations
 
 import shutil
@@ -10,8 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
@@ -23,9 +25,11 @@ devices = check_bean_comments.devices
 
 class RefreshWritesNothingTest(unittest.TestCase):
     def test_main_writes_no_file(self) -> None:
-        with mock.patch.object(check_bean_comments, "stale_head_comments", return_value=[]) as stale, \
-                mock.patch.object(Path, "write_text") as write_text, \
-                mock.patch.object(Path, "write_bytes") as write_bytes:
+        with (
+            mock.patch.object(check_bean_comments, "stale_head_comments", return_value=[]) as stale,
+            mock.patch.object(Path, "write_text") as write_text,
+            mock.patch.object(Path, "write_bytes") as write_bytes,
+        ):
             self.assertEqual(0, check_bean_comments.main())
         stale.assert_called_once_with()
         write_text.assert_not_called()
@@ -46,7 +50,7 @@ class StaleHeadCommentsTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
-        self.files = devices.Files.under(self.tmp).but(master=self.tmp / devices.ONE_FILE, field=None)   # one file
+        self.files = devices.Files.under(self.tmp).but(master=self.tmp / devices.ONE_FILE, field=None)  # one file
         real = devices.Files.here()
         devices.one_file_copy(self.files.master)
         shutil.copyfile(real.dictionary, self.files.dictionary)
@@ -60,15 +64,16 @@ class StaleHeadCommentsTest(unittest.TestCase):
         want = head["wiring"]
         head["wiring"] = "Node: 4 Signal: 9"
         devices.write_one_file(rows, self.files)
-        self.assertEqual(check_bean_comments.stale_head_comments(self.files),
-                         [f"Head 6LB: wiring.csv gives {want!r}, the device master has 'Node: 4 Signal: 9'"])
+        self.assertEqual(
+            check_bean_comments.stale_head_comments(self.files),
+            [f"Head 6LB: wiring.csv gives {want!r}, the device master has 'Node: 4 Signal: 9'"],
+        )
 
     def test_a_missing_wiring_file_stops_instead_of_passing(self) -> None:
         missing = self.tmp / "wiring.csv"
         with self.assertRaisesRegex(check_bean_comments.FactsError, "wiring.csv is missing"):
             check_bean_comments.stale_head_comments(self.files, missing)
-        with mock.patch.object(check_bean_comments, "WIRING", missing), \
-                mock.patch("sys.stderr") as err:
+        with mock.patch.object(check_bean_comments, "WIRING", missing), mock.patch("sys.stderr") as err:
             self.assertEqual(2, check_bean_comments.main())
         self.assertIn("wiring.csv is missing", "".join(c.args[0] for c in err.write.call_args_list))
 

@@ -11,8 +11,9 @@ from pathlib import Path
 from types import ModuleType
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/diagnose_turnout_states.py"
@@ -33,9 +34,7 @@ def _turnout(name: str, user: str, state: int, fb: str | None) -> dict[str, obje
 
 class DiagnoseTurnoutStatesReadOnlyTest(unittest.TestCase):
     def test_write_mode_is_gone(self) -> None:
-        result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--write"], capture_output=True, text=True
-        )
+        result = subprocess.run([sys.executable, str(SCRIPT), "--write"], capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
 
     def test_never_publishes_mqtt(self) -> None:
@@ -46,22 +45,27 @@ class Unreachable(unittest.TestCase):
     def test_exits_1_with_a_message_when_jmri_does_not_answer(self) -> None:
         mod = _load()
         err = io.StringIO()
-        with mock.patch.object(mod.tf, "get_json", side_effect=urllib.error.URLError("refused")), \
-                mock.patch.object(sys, "argv", ["diagnose_turnout_states.py"]), \
-                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()) as out:
+        with (
+            mock.patch.object(mod.tf, "get_json", side_effect=urllib.error.URLError("refused")),
+            mock.patch.object(sys, "argv", ["diagnose_turnout_states.py"]),
+            contextlib.redirect_stderr(err),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
             code = mod.main()
         self.assertEqual(code, 1)
         self.assertIn("JMRI unreachable", err.getvalue())
         self.assertEqual(out.getvalue(), "")
 
-
     def test_exits_1_with_a_message_when_the_broker_cannot_be_read(self) -> None:
         mod = _load()
         err = io.StringIO()
-        with mock.patch.object(mod, "read_turnouts", return_value={"M2T5": _turnout("M2T5", "Switch 5", 2, "R")}), \
-                mock.patch.object(mod.tf, "mqtt_retain", side_effect=mod.mosquitto_cli.MosquittoError("refused")), \
-                mock.patch.object(sys, "argv", ["diagnose_turnout_states.py"]), \
-                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()) as out:
+        with (
+            mock.patch.object(mod, "read_turnouts", return_value={"M2T5": _turnout("M2T5", "Switch 5", 2, "R")}),
+            mock.patch.object(mod.tf, "mqtt_retain", side_effect=mod.mosquitto_cli.MosquittoError("refused")),
+            mock.patch.object(sys, "argv", ["diagnose_turnout_states.py"]),
+            contextlib.redirect_stderr(err),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
             code = mod.main()
         self.assertEqual(code, 1)
         self.assertIn("unreadable: refused", err.getvalue())

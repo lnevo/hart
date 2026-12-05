@@ -7,6 +7,7 @@ process on the command text, and turns its answer into Cursor's reply: exit 2
 becomes deny, an "ask" becomes ask, anything else allows. One rule set, two tools.
 Like the Claude guard, it only reads the command; it never runs it.
 """
+
 from __future__ import annotations
 
 import contextlib

@@ -25,6 +25,7 @@
 ``source_image`` until the car is photographed. ``data/car_queue.csv`` tracks
 which new cars still need a card, STS or Operations Pro.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,9 +36,28 @@ from pathlib import Path
 from typing import cast
 
 from car_repo import (  # noqa: I001  (car_repo first: it sets HART_CAR_CARDS_ROOT before car_paths loads)
-    DEPLOY_NOTE, MERGED, OPS_MERGED, PI_HOST, PI_OPS_DIR, PRINT_DIR, QUEUE, METADATA, SEED_COPIES, SEED_INPUTS,
-    STS_HELPERS, as_fields, find_car, out_of_service_ids, parse_sets, read_queue, read_rows, row_id, sync_seed_copies,
-    today, write_queue, write_rows,
+    DEPLOY_NOTE,
+    MERGED,
+    OPS_MERGED,
+    PI_HOST,
+    PI_OPS_DIR,
+    PRINT_DIR,
+    QUEUE,
+    METADATA,
+    SEED_COPIES,
+    SEED_INPUTS,
+    STS_HELPERS,
+    as_fields,
+    find_car,
+    out_of_service_ids,
+    parse_sets,
+    read_queue,
+    read_rows,
+    row_id,
+    sync_seed_copies,
+    today,
+    write_queue,
+    write_rows,
 )
 from car_compare import cmd_compare
 from car_fields import NOT_CARS
@@ -219,9 +239,7 @@ def publish_to_sts(queue: list[QueueItem], for_sts: list[QueueItem]) -> list[str
                 item["sts"] = today()
             write_queue(queue)
 
-    result = subprocess.run(
-        [sys.executable, str(STS_HELPERS / "tools/sync_hart_status.py")], check=False
-    )
+    result = subprocess.run([sys.executable, str(STS_HELPERS / "tools/sync_hart_status.py")], check=False)
     if result.returncode:
         failed.append(f"sync_hart_status.py (out-of-service sync) exited {result.returncode}")
     return failed
@@ -288,10 +306,7 @@ def cmd_fix_ops(args: argparse.Namespace) -> int:
     build_roster()
     rows, _ = read_rows()
     live = Path(args.ops_live)
-    wanted = sorted(
-        row_id(r) for r in rows
-        if row_id(r) and (r.get("car_type") or "") not in NOT_CARS
-    )
+    wanted = sorted(row_id(r) for r in rows if row_id(r) and (r.get("car_type") or "") not in NOT_CARS)
     unknown = sorted(ops_ids(live) - {row_id(r) for r in rows})
     added = merge_ops(live, wanted, MERGED, out_of_service_ids(rows))
     print(f"Added {len(added)}: {' '.join(added)}")
@@ -366,8 +381,9 @@ def add_queue_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     sub.add_parser("status").set_defaults(run=cmd_status)
     p = sub.add_parser("cards")
     p.add_argument("--mark-printed", action="store_true")
-    p.add_argument("--trains", action="store_true",
-                   help="append the train cards (D749, NVL, CK1, Route 23, OCS-1, EXTRA)")
+    p.add_argument(
+        "--trains", action="store_true", help="append the train cards (D749, NVL, CK1, Route 23, OCS-1, EXTRA)"
+    )
     p.set_defaults(run=cmd_cards)
     p = sub.add_parser("service")
     p.add_argument("state", choices=["out", "in"])
@@ -375,10 +391,16 @@ def add_queue_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     p.set_defaults(run=cmd_service)
     p = sub.add_parser("publish")
     p.add_argument("--ops-live", default=str(OPS_MERGED))
-    p.add_argument("--only", nargs="+", metavar="ROSTER_ID",
-                   help="Publish just these queued cars (testing one at a time)")
-    p.add_argument("--skip-check", action="append", default=[], metavar="NAME",
-                   help="Skip a gate check: batches, committed, pi or backup")
+    p.add_argument(
+        "--only", nargs="+", metavar="ROSTER_ID", help="Publish just these queued cars (testing one at a time)"
+    )
+    p.add_argument(
+        "--skip-check",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="Skip a gate check: batches, committed, pi or backup",
+    )
     p.set_defaults(run=cmd_publish)
     p = sub.add_parser("fix-ops")
     p.add_argument("--ops-live", default=str(OPS_MERGED))
@@ -391,15 +413,25 @@ def add_tool_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) 
     p = sub.add_parser("compare")
     p.add_argument("--ops-live", default=str(OPS_MERGED))
     p.add_argument("--all", action="store_true", help="List every field difference, not the first 20")
-    p.add_argument("--live-sts", action="store_true",
-                   help="Also read the live STS cars over its API (GET only; refused while the operating flag is set)")
-    p.add_argument("--sts-url", metavar="URL",
-                   help="STS API base URL for this run, e.g. http://RPi-JMRI.local:8980/sts/api/v1 "
-                        "(else STS_API_URL, else the Mac UAT)")
+    p.add_argument(
+        "--live-sts",
+        action="store_true",
+        help="Also read the live STS cars over its API (GET only; refused while the operating flag is set)",
+    )
+    p.add_argument(
+        "--sts-url",
+        metavar="URL",
+        help="STS API base URL for this run, e.g. http://RPi-JMRI.local:8980/sts/api/v1 "
+        "(else STS_API_URL, else the Mac UAT)",
+    )
     p.set_defaults(run=cmd_compare)
     p = sub.add_parser("sync", help="Send the repository's identity fields to the tools that differ")
     p.add_argument("--ops-live", default=str(OPS_MERGED))
-    p.add_argument("--apply", action="store_true", help="Write the changes (default: show them); the STS seed copies are replaced wholesale, as seed-copy does")
+    p.add_argument(
+        "--apply",
+        action="store_true",
+        help="Write the changes (default: show them); the STS seed copies are replaced wholesale, as seed-copy does",
+    )
     p.add_argument("--live-sts", action="store_true", help="Include the live STS (with --apply, also needs --sts-url)")
     p.add_argument("--sts-url", metavar="URL", help="STS API base URL for this run")
     p.set_defaults(run=cmd_sync)
@@ -421,7 +453,7 @@ def main() -> int:
     run: Command = args.run
     try:
         return run(args)
-    except (CardPipelineError, operations.OpsDataError) as exc:   # a master hartlib stops on: one line, no traceback
+    except (CardPipelineError, operations.OpsDataError) as exc:  # a master hartlib stops on: one line, no traceback
         raise SystemExit(str(exc)) from exc
 
 

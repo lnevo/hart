@@ -184,10 +184,10 @@ def _draw_coke_works(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
 
 def _draw_switches_and_octagon(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
     """Destinations at the octagon, 113 at Princess, the 115 and 114 legs and the octagon sides."""
-    plan.lab(((g.up115[0] + g.x_tr) / 2, g.y_top - 22), "McKee's Rocks / Scully Yard", fonts.note,
-             anchor="mm", fill=INK)
-    plan.lab(((g.dn114[0] + g.x_tr) / 2, g.y_bot + 22), "McKeesport / Demmler Yard", fonts.note,
-             anchor="mm", fill=INK)
+    plan.lab(
+        ((g.up115[0] + g.x_tr) / 2, g.y_top - 22), "McKee's Rocks / Scully Yard", fonts.note, anchor="mm", fill=INK
+    )
+    plan.lab(((g.dn114[0] + g.x_tr) / 2, g.y_bot + 22), "McKeesport / Demmler Yard", fonts.note, anchor="mm", fill=INK)
 
     plan.dot(g.princess)
     plan.line(g.princess, g.t113)

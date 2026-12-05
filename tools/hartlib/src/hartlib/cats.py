@@ -1,5 +1,6 @@
 """CATS desk conventions of the generated desks (tools/schematic/build_cats_panel.py): a block's station plate and
 each mast's signal template."""
+
 from __future__ import annotations
 
 import csv
@@ -19,8 +20,11 @@ def mast_templates(path: Path | None = None, systems: dict[str, str] | None = No
     the tables now hold with other heads or another type (staging's rule-built masts) gives no template."""
     with (path or paths.SIGNAL_HEAD_PLAN).open(newline="") as f:
         rows = list(csv.DictReader(f))
-    return {row["mast_user_name"].strip(): row["physignal"].strip() for row in rows
-            if systems is None or systems.get(row["mast_user_name"].strip()) == row["mast_system_name"].strip()}
+    return {
+        row["mast_user_name"].strip(): row["physignal"].strip()
+        for row in rows
+        if systems is None or systems.get(row["mast_user_name"].strip()) == row["mast_system_name"].strip()
+    }
 
 
 def appearance_templates(path: Path | None = None) -> dict[str, str]:

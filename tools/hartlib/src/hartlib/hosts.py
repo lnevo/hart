@@ -13,6 +13,7 @@ Any name set in the environment beats hart.env, old names included, so a one-off
 `MQTT_HOST=... python3 ...` still works; a stale exported MQTT_HOST also wins, so unset it.
 hart.env is found as load_env.sh finds it: HART_ENV_FILE, else HART_REPO_ROOT/tools/env/hart.env.
 """
+
 from __future__ import annotations
 
 import functools
@@ -47,7 +48,7 @@ def _value(raw: str, known: Mapping[str, str]) -> str:
     raw = raw.strip()
     if raw[:1] in ("'", '"') and raw[0] in raw[1:]:
         quote = raw[0]
-        value = raw[1:raw.index(quote, 1)]
+        value = raw[1 : raw.index(quote, 1)]
         if quote == "'":
             return value
     else:
@@ -65,7 +66,7 @@ def read_env_file(path: Path | None = None) -> dict[str, str]:
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("export "):
-            line = line[len("export "):].strip()
+            line = line[len("export ") :].strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, raw = line.partition("=")
@@ -95,8 +96,9 @@ def default(name: str) -> str:
     return value
 
 
-def _lookup(names: tuple[str, ...], default_name: str, env: Mapping[str, str] | None,
-            file_values: Mapping[str, str] | None) -> str:
+def _lookup(
+    names: tuple[str, ...], default_name: str, env: Mapping[str, str] | None, file_values: Mapping[str, str] | None
+) -> str:
     env = os.environ if env is None else env
     for name in names:
         value = (env.get(name) or "").strip()
@@ -110,13 +112,11 @@ def _lookup(names: tuple[str, ...], default_name: str, env: Mapping[str, str] | 
     return default(default_name)
 
 
-def mqtt_broker(env: Mapping[str, str] | None = None,
-                file_values: Mapping[str, str] | None = None) -> str:
+def mqtt_broker(env: Mapping[str, str] | None = None, file_values: Mapping[str, str] | None = None) -> str:
     return _lookup(BROKER_VARS, "HART_MQTT_BROKER", env, file_values)
 
 
-def mqtt_port(env: Mapping[str, str] | None = None,
-              file_values: Mapping[str, str] | None = None) -> int:
+def mqtt_port(env: Mapping[str, str] | None = None, file_values: Mapping[str, str] | None = None) -> int:
     raw = _lookup(PORT_VARS, "HART_MQTT_PORT", env, file_values)
     try:
         return int(raw)
@@ -124,7 +124,6 @@ def mqtt_port(env: Mapping[str, str] | None = None,
         raise SystemExit(f"HART_MQTT_PORT must be a number, not {raw!r}") from exc
 
 
-def jmri_json_url(env: Mapping[str, str] | None = None,
-                  file_values: Mapping[str, str] | None = None) -> str:
+def jmri_json_url(env: Mapping[str, str] | None = None, file_values: Mapping[str, str] | None = None) -> str:
     """JMRI JSON base URL without a trailing slash, e.g. http://<pi>:12080/json."""
     return _lookup(JMRI_JSON_VARS, "HART_JMRI_JSON", env, file_values).rstrip("/")

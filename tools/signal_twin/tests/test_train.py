@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/signal_twin")
@@ -70,8 +71,14 @@ TABLES = """<?xml version="1.0" encoding="UTF-8"?>
 </layout-config>
 """
 
-ROUTE = train.Route("1-3", "Mast 1", "Mast 3", (("Switch 1", "CLOSED"), ("Switch 2", "THROWN")),
-                    ("A", "OS1", "B", "C"), (("Mast 1", 1), ("Mast 2", 3)))
+ROUTE = train.Route(
+    "1-3",
+    "Mast 1",
+    "Mast 3",
+    (("Switch 1", "CLOSED"), ("Switch 2", "THROWN")),
+    ("A", "OS1", "B", "C"),
+    (("Mast 1", 1), ("Mast 2", 3)),
+)
 PROTECTS = {"IF$1": ("IS2", "IS3"), "IF$2": ("IS4",)}
 
 
@@ -89,7 +96,7 @@ class FakeJmri:
         pass
 
     def known(self, name: str) -> int:
-        if name == "IT2":                        # TWOSENSOR: the feedback sensors decide
+        if name == "IT2":  # TWOSENSOR: the feedback sensors decide
             thrown, closed = self.sensors.get("IS:FB:T", 0), self.sensors.get("IS:FB:C", 0)
             return {(2, 4): 4, (4, 2): 2}.get((thrown, closed), 0)
         return self.turnouts.get(name, 0)
@@ -121,8 +128,9 @@ def tables(extra_turnouts: str = "") -> ET.Element:
     return ET.fromstring(TABLES.split("\n", 1)[1].replace("  </turnouts>", extra_turnouts + "  </turnouts>"))
 
 
-def walk(fake: FakeJmri, length: int = 1, route: train.Route = ROUTE,
-         root: ET.Element | None = None) -> tuple[bool, train.Walk, list[dict[str, Any]]]:
+def walk(
+    fake: FakeJmri, length: int = 1, route: train.Route = ROUTE, root: ET.Element | None = None
+) -> tuple[bool, train.Walk, list[dict[str, Any]]]:
     root = tables() if root is None else root
     log = io.StringIO()
     w = train.Walk(fake, root, route, log, length, 0.0)  # type: ignore[arg-type]
@@ -147,8 +155,9 @@ class PanelTest(unittest.TestCase):
         cases = {
             "do not touch": ROUTE._replace(blocks=("A", "OS1", "C", "B")),
             "no layout block named 'Z'": ROUTE._replace(blocks=("A", "OS1", "B", "Z")),
-            "does not face from 'OS1' into 'A'": ROUTE._replace(blocks=("C", "B", "OS1", "A"),
-                                                              masts=(("Mast 1", 3),), dest="Mast 2"),
+            "does not face from 'OS1' into 'A'": ROUTE._replace(
+                blocks=("C", "B", "OS1", "A"), masts=(("Mast 1", 3),), dest="Mast 2"
+            ),
             "no Signal Mast Logic from 'Mast 2' to 'Mast 9'": ROUTE._replace(dest="Mast 9"),
             "must be the route's source": ROUTE._replace(source="Mast 2"),
             "is not CLOSED or THROWN": ROUTE._replace(turnouts=(("Switch 1", "REVERSE"),)),
@@ -159,8 +168,10 @@ class PanelTest(unittest.TestCase):
         }
         for want, route in cases.items():
             with self.subTest(want):
-                self.assertTrue(any(want in p for p in train.check_route(route, root, panels, pairs)),
-                                train.check_route(route, root, panels, pairs))
+                self.assertTrue(
+                    any(want in p for p in train.check_route(route, root, panels, pairs)),
+                    train.check_route(route, root, panels, pairs),
+                )
 
     def test_built_in_routes_match_the_tables(self) -> None:
         if not paths.TABLES_XML.is_file():
@@ -178,10 +189,12 @@ class WalkTest(unittest.TestCase):
         ok, w, events = walk(fake)
         self.assertTrue(ok)
         rules = sorted((c.mast, c.rule) for c in w.checks)
-        self.assertEqual(rules, sorted((m, r) for m in ("Mast 1", "Mast 2")
-                                       for r in ("clear-ahead", "recovers", "stop-when-occupied")))
+        self.assertEqual(
+            rules,
+            sorted((m, r) for m in ("Mast 1", "Mast 2") for r in ("clear-ahead", "recovers", "stop-when-occupied")),
+        )
         self.assertEqual(w.aspects["Mast 1"], {"before": "Clear", "after": "Stop", "recovered": "Clear"})
-        self.assertIn(("sensor", "IS:FB:T", 2), fake.posts)               # TWOSENSOR feedback follows the route
+        self.assertIn(("sensor", "IS:FB:T", 2), fake.posts)  # TWOSENSOR feedback follows the route
         self.assertEqual([e["kind"] for e in events][:3], ["start", "turnout", "turnout"])
         self.assertEqual(events[-1], {**events[-1], "kind": "end", "value": "pass"})
         self.assertTrue(all({"t", "route", "kind", "name", "value"} <= set(e) for e in events))
@@ -206,8 +219,9 @@ class WalkTest(unittest.TestCase):
     def test_a_mast_stuck_at_stop_fails_ahead_and_recovery(self) -> None:
         ok, w, _ = walk(FakeJmri(stuck={"IF$1": "Stop"}))
         self.assertFalse(ok)
-        self.assertEqual(sorted(c.rule for c in w.checks if not c.ok),
-                         ["clear-ahead", "recovers", "stop-when-occupied"])   # Stop all along is not a drop
+        self.assertEqual(
+            sorted(c.rule for c in w.checks if not c.ok), ["clear-ahead", "recovers", "stop-when-occupied"]
+        )  # Stop all along is not a drop
 
     def test_a_turnout_that_does_not_move_stops_the_walk(self) -> None:
         # the start's read-back (DeviceSetter.confirm) stops it before the route is lined
@@ -215,7 +229,7 @@ class WalkTest(unittest.TestCase):
             walk(FakeJmri(deaf_turnouts=True))
 
     def test_unhandled_feedback_and_bad_length_are_errors(self) -> None:
-        with self.assertRaisesRegex(TwinError, "IT3: feedback ONESENSOR"):    # refused before any post
+        with self.assertRaisesRegex(TwinError, "IT3: feedback ONESENSOR"):  # refused before any post
             walk(FakeJmri(), root=tables(ONESENSOR))
         with self.assertRaisesRegex(TwinError, "at least one block"):
             walk(FakeJmri(), length=0)
@@ -224,8 +238,8 @@ class WalkTest(unittest.TestCase):
         fake = FakeJmri()
         walk(fake)
         turnouts = [(n, v) for k, n, v in fake.posts if k == "turnout"]
-        self.assertEqual(sorted(turnouts[:3]), [("IT1", 2), ("IT2", 2), ("IT4", 2)])   # known state first
-        self.assertEqual(sorted(turnouts[3:]), [("IT2", 4), ("IT4", 4)])   # Switch 2 and DCC Switch 2: one set of points
+        self.assertEqual(sorted(turnouts[:3]), [("IT1", 2), ("IT2", 2), ("IT4", 2)])  # known state first
+        self.assertEqual(sorted(turnouts[3:]), [("IT2", 4), ("IT4", 4)])  # Switch 2 and DCC Switch 2: one set of points
         self.assertEqual(fake.sensors["IS:FB:T"], 2)
 
 
@@ -252,12 +266,14 @@ class CliTest(unittest.TestCase):
             for argv in (["--route", "nope"], ["--length", "0"], []):
                 scratch = busy if argv == [] else self.tmp / "fresh"
                 self.assertEqual(train.main(["--scratch", str(scratch), *argv]), 1)
-            self.assertEqual(train.main(["--scratch", str(busy / "x")]), 1)     # a file, not a folder
+            self.assertEqual(train.main(["--scratch", str(busy / "x")]), 1)  # a file, not a folder
             run.assert_not_called()
 
     def test_a_repeated_route_is_walked_once(self) -> None:
-        with mock.patch.object(train, "run", return_value={"routes": {}, "total_s": 0}) as run, \
-                mock.patch.object(train, "ROUTES", {"1-3": ROUTE}):
+        with (
+            mock.patch.object(train, "run", return_value={"routes": {}, "total_s": 0}) as run,
+            mock.patch.object(train, "ROUTES", {"1-3": ROUTE}),
+        ):
             train.main(["--scratch", str(self.tmp / "fresh"), "--route", "1-3", "--route", "1-3"])
         self.assertEqual(run.call_args.args[1], [ROUTE])
 
@@ -266,15 +282,18 @@ class CliTest(unittest.TestCase):
         tables_path.write_text(TABLES, encoding="utf-8")
         profile = mock.Mock(tables=tables_path)
         proc = mock.Mock(pid=42)
-        with mock.patch.object(train.run_twin, "prepare", return_value=(profile, "0 renamed")), \
-                mock.patch.object(train.run_twin, "start_jmri", return_value=proc), \
-                mock.patch.object(train.run_twin, "wait_ready", return_value=FakeJmri()) as ready, \
-                mock.patch.object(train.run_twin, "stop_jmri", return_value="stopped") as stop, \
-                mock.patch.object(train, "ROUTES", {"1-3": ROUTE}), mock.patch.object(train.time, "sleep"):
+        with (
+            mock.patch.object(train.run_twin, "prepare", return_value=(profile, "0 renamed")),
+            mock.patch.object(train.run_twin, "start_jmri", return_value=proc),
+            mock.patch.object(train.run_twin, "wait_ready", return_value=FakeJmri()) as ready,
+            mock.patch.object(train.run_twin, "stop_jmri", return_value="stopped") as stop,
+            mock.patch.object(train, "ROUTES", {"1-3": ROUTE}),
+            mock.patch.object(train.time, "sleep"),
+        ):
             code = train.main(["--scratch", str(self.tmp / "run"), "--settle", "0"])
         self.assertEqual(code, 0)
         stop.assert_called_once_with(proc)
-        self.assertIs(ready.call_args.args[4], profile)          # the launch check runs on the twin profile
+        self.assertIs(ready.call_args.args[4], profile)  # the launch check runs on the twin profile
         result = json.loads((self.tmp / "run/result.json").read_text(encoding="utf-8"))
         self.assertEqual(result["routes"]["1-3"]["ok"], True)
         self.assertEqual(result["routes"]["1-3"]["checks"], 6)
@@ -284,9 +303,11 @@ class CliTest(unittest.TestCase):
     def test_a_route_that_does_not_match_the_tables_stops_before_jmri(self) -> None:
         tables_path = self.tmp / "tables.xml"
         tables_path.write_text(TABLES, encoding="utf-8")
-        with mock.patch.object(train.run_twin, "prepare", return_value=(mock.Mock(tables=tables_path), "")), \
-                mock.patch.object(train.run_twin, "start_jmri") as start, \
-                mock.patch.object(train, "ROUTES", {"bad": ROUTE._replace(dest="Mast 9")}):
+        with (
+            mock.patch.object(train.run_twin, "prepare", return_value=(mock.Mock(tables=tables_path), "")),
+            mock.patch.object(train.run_twin, "start_jmri") as start,
+            mock.patch.object(train, "ROUTES", {"bad": ROUTE._replace(dest="Mast 9")}),
+        ):
             self.assertEqual(train.main(["--scratch", str(self.tmp / "run")]), 1)
         start.assert_not_called()
 

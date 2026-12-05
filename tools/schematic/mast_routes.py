@@ -4,6 +4,7 @@ route_ends() walks every route from a switch leg to the next mast or the end of 
 one of them reaches another signal (the rule that leaves dark masts out, mast_rule.signalled), and facing_on_route()
 lists the switches whose points a route meets facing inside one interlocking.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -16,15 +17,17 @@ from plan_tracks import Joined, Leg
 base = railroad.switch_number
 natural = railroad.natural
 
-LONG_CM = 150.0                       # a track inside a control point longer than this can hold a train
+LONG_CM = 150.0  # a track inside a control point longer than this can hold a train
 
-Posts = Mapping[int, set[Leg]]        # {band index: {(node, leg)}} of the masts
-LegOnBand = tuple[int, str, str]      # (band, node, port)
+Posts = Mapping[int, set[Leg]]  # {band index: {(node, leg)}} of the masts
+LegOnBand = tuple[int, str, str]  # (band, node, port)
 
 # where a train leaves a switch by, entering it at a leg: a plain switch's points (A) choose B or C and B or C trail to
 # A; a double crossover joins A to B and C, D to C and B (its through tracks A-B and D-C, both diagonals)
-EXITS: dict[str, dict[str, tuple[str, ...]]] = {"switch": {"A": ("B", "C"), "B": ("A",), "C": ("A",)},
-         "dx": {"A": ("B", "C"), "B": ("A", "D"), "C": ("D", "A"), "D": ("C", "B")}}
+EXITS: dict[str, dict[str, tuple[str, ...]]] = {
+    "switch": {"A": ("B", "C"), "B": ("A",), "C": ("A",)},
+    "dx": {"A": ("B", "C"), "B": ("A", "D"), "C": ("D", "A"), "D": ("C", "B")},
+}
 
 
 def reaches_signal(bands: Bands, bi: int, node: str, leg: str, posts: Posts, joined: Joined) -> bool:
@@ -65,8 +68,9 @@ def _far_end(bands: Bands, joined: Joined, b: int, n: str, x: str) -> LegOnBand:
             return b, m, q
 
 
-def route_ends(bands: Bands, bi: int, node: str, leg: str, posts: Posts, joined: Joined
-               ) -> tuple[bool, set[tuple[int, str]]]:
+def route_ends(
+    bands: Bands, bi: int, node: str, leg: str, posts: Posts, joined: Joined
+) -> tuple[bool, set[tuple[int, str]]]:
     """(reaches a signal, {(band, buffer stop node)} reached before any mast) over every route of a train entering
     switch `node` of band `bi` at `leg`, walked as reaches_signal says (the whole walk: a route that reaches a signal
     stops there, the others run on). The buffer stops are where a mast in `posts` needs a destination
@@ -85,12 +89,12 @@ def route_ends(bands: Bands, bi: int, node: str, leg: str, posts: Posts, joined:
             here = _far_end(bands, joined, b, n, x)
             fb, m, q = here
             end = bands[fb][1]["nodes"][m]
-            if end["kind"] not in EXITS:                    # a track end
+            if end["kind"] not in EXITS:  # a track end
                 if end.get("sub") in ("helix", "open"):
-                    signal = True                           # runs on: another level, or off the drawing
+                    signal = True  # runs on: another level, or off the drawing
                 elif end.get("sub") == "bumper":
-                    bumpers.add((fb, m))                    # this route ends dark at a buffer stop
-                continue                                    # an unjoined connector: this route ends dark
+                    bumpers.add((fb, m))  # this route ends dark at a buffer stop
+                continue  # an unjoined connector: this route ends dark
             if here != start and (m, q) in posts.get(fb, ()):
                 signal = True
                 continue
@@ -128,7 +132,7 @@ def facing_on_route(band: Band, node: str, leg: str, cp_of: Mapping[str, str], l
         d = nodes[n]
         if d["kind"] not in ("switch", "dx"):
             if not d["kind"].startswith("turn"):
-                continue                                    # a bumper, a helix end or a connector: off the route
+                continue  # a bumper, a helix end or a connector: off the route
             for sid, s in strands.items():
                 if n in (s["src"][0], s["dst"][0]) and sid not in seen:
                     seen.add(sid)
@@ -136,8 +140,8 @@ def facing_on_route(band: Band, node: str, leg: str, cp_of: Mapping[str, str], l
                         todo.append(at_other_end(sid, n))
             continue
         if cp_of.get(base(d.get("label") or "")) != cp:
-            continue                                        # left the interlocking
-        if d["kind"] == "dx":                               # a double crossover offers a choice from every leg
+            continue  # left the interlocking
+        if d["kind"] == "dx":  # a double crossover offers a choice from every leg
             out.append(base(d["label"]))
             continue
         exits = ["B", "C"] if p == "A" else ["A"]
@@ -149,6 +153,6 @@ def facing_on_route(band: Band, node: str, leg: str, cp_of: Mapping[str, str], l
                 continue
             seen.add(sid)
             if strands[sid]["cm"] > long_cm:
-                continue                                    # running track inside: its own signals govern it
+                continue  # running track inside: its own signals govern it
             todo.append(at_other_end(sid, n))
     return sorted(set(out), key=natural)

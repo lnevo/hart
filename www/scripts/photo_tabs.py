@@ -4,6 +4,7 @@ photos/#<tab>/<sub> opens a chip when <sub> is one of the tab's slugs and an ite
 search index builder and the portal check both read the slugs (and the albums they stand for) here,
 from the built page itself, rather than keeping their own lists.
 """
+
 from __future__ import annotations
 
 import re

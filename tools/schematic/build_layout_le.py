@@ -65,6 +65,7 @@ it, and the Stage 1 repairs of the parked Dispatcher System run only on a panel 
 
 The plugin is the pinned submodule, or SCHEMATIC_PLUGIN (as publish_draft.py).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -76,8 +77,9 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -85,31 +87,74 @@ import panel_items  # noqa: E402  the panel's fixed items and attributes (panel_
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging device map
 from hartlib import parked, paths, tables, tables_build  # noqa: E402
+
 # The build's parts: their names are re-exported below, so callers and tests read them here. Patch a name in the module that calls it (le_names.placeholder_names).
 from le_common import (  # noqa: E402,F401  re-exported: callers and tests read them here
-    staging_switches, DEVICE_MAP, BLOCK_SYS, LAYOUT_BLOCK_FIRST, BuildError, plugin,
-    schematic, slots_module, band_key, bare, read_csv, STAGING_LEVELS, band_levels, base_bands, base_band, base_keys,
-    find_band, le_band_align, le_station_labels,
+    staging_switches,
+    DEVICE_MAP,
+    BLOCK_SYS,
+    LAYOUT_BLOCK_FIRST,
+    BuildError,
+    plugin,
+    schematic,
+    slots_module,
+    band_key,
+    bare,
+    read_csv,
+    STAGING_LEVELS,
+    band_levels,
+    base_bands,
+    base_band,
+    base_keys,
+    find_band,
+    le_band_align,
+    le_station_labels,
 )
 from le_names import (  # noqa: E402,F401  re-exported: callers and tests read them here
-    crossover_strands, runs,
-    staging_lengths, MASTS, read_level_masts, lcos_rule, lcos_named, level_masts, placeholder_names,
-    device_names, level_names, shared_turnouts, named_bands,
+    crossover_strands,
+    runs,
+    staging_lengths,
+    MASTS,
+    read_level_masts,
+    lcos_rule,
+    lcos_named,
+    level_masts,
+    placeholder_names,
+    device_names,
+    level_names,
+    shared_turnouts,
+    named_bands,
 )
 from le_checks import (  # noqa: E402,F401  re-exported: callers and tests read them here
-    check_masts, mast_turnouts, check_unplaced, turnout_facts,
+    check_masts,
+    mast_turnouts,
+    check_unplaced,
+    turnout_facts,
 )
 from le_tables import (  # noqa: E402,F401  re-exported: callers and tests read them here
-    NUMBERING, load_numbering, numbering, block_sort,
-    RETIRED_TURNOUT_PREFIX, retire_yard_ladder, place, canon, level_bean_names, is_level_bean,
-    numbered_blocks, level_block_beans, band_blocks, check_level_blocks, check_bound, bean_names, drawn_blocks,
+    NUMBERING,
+    load_numbering,
+    numbering,
+    block_sort,
+    RETIRED_TURNOUT_PREFIX,
+    retire_yard_ladder,
+    place,
+    canon,
+    level_bean_names,
+    is_level_bean,
+    numbered_blocks,
+    level_block_beans,
+    band_blocks,
+    check_level_blocks,
+    check_bound,
+    bean_names,
+    drawn_blocks,
 )
 
 LEVELS = ("all", "staging")
-PANEL_ITEMS = panel_items.ITEMS     # the panel's own items (hartlib.hand_lists.PANEL_ITEMS)
-TEMPLATE_PANEL = "HART Railroad"     # the panel's name
-RETIRED_TRIAL = ("the viewing trials (tables_layout.xml, tables_layout_staging.xml) are retired: "
-                 "build with as_live=True")
+PANEL_ITEMS = panel_items.ITEMS  # the panel's own items (hartlib.hand_lists.PANEL_ITEMS)
+TEMPLATE_PANEL = "HART Railroad"  # the panel's name
+RETIRED_TRIAL = "the viewing trials (tables_layout.xml, tables_layout_staging.xml) are retired: build with as_live=True"
 
 # The window the panel opens in at 100% zoom (the page's le_window, derived from preferences.json[main_upper]'s
 # host_screen by host_screen.py, as the CATS desks' window is) and the rows staging is drawn at (le_row, set there)
@@ -144,14 +189,20 @@ def base_tables() -> bytes:
 
 class LeBuild(NamedTuple):
     """What build() returns. Callers unpack it as (data, P, names, bands) or read it by field."""
-    data: bytes                     # the base tables with the panel added
-    panel: Any                      # the plugin's Panel (schematic/le.py, loaded from the plugin's path: untyped here)
-    names: dict[str, dict[str, Any]]    # {band key: the names the plugin draws that band under}
-    bands: list[Any]                # the plugin's bands as drawn, each (title, band, options)
+
+    data: bytes  # the base tables with the panel added
+    panel: Any  # the plugin's Panel (schematic/le.py, loaded from the plugin's path: untyped here)
+    names: dict[str, dict[str, Any]]  # {band key: the names the plugin draws that band under}
+    bands: list[Any]  # the plugin's bands as drawn, each (title, band, options)
 
 
-def build(bands: list[Any] | None = None, levels: str = "all", as_live: bool = False,
-          page: dict[str, Any] | None = None, base_data: bytes | None = None) -> LeBuild:
+def build(
+    bands: list[Any] | None = None,
+    levels: str = "all",
+    as_live: bool = False,
+    page: dict[str, Any] | None = None,
+    base_data: bytes | None = None,
+) -> LeBuild:
     """The panel added to the base tables. `levels` "all" draws every band, main and upper under the device map's
     names (level_names) and their objects added to the tables; "staging" draws staging alone, its helix ends as end
     bumpers, and adds no table object. `as_live`: the base (base_tables; module text) with the panel added, under
@@ -185,7 +236,7 @@ def build(bands: list[Any] | None = None, levels: str = "all", as_live: bool = F
         raise BuildError(f"{BASE_NAME} holds a Layout Editor panel; the build adds the one panel")
     names, level_rows, skip = _names(bands, staging, adds, alone, page, le_mod)
     P = _draw(bands, names, staging, alone, page, fit, staging_row, le_mod, core)
-    base_ix = {i for i, lv in enumerate(levels_of) if lv in STAGING_LEVELS}    # a hidden join has band None: in none
+    base_ix = {i for i, lv in enumerate(levels_of) if lv in STAGING_LEVELS}  # a hidden join has band None: in none
     _check_drawn(root, P, names, level_rows, skip, base_ix, adds, le_mod)
     _add_panel(root, P, items, base_ix, fit, le_mod)
     if alone is not None:
@@ -214,9 +265,9 @@ def _sheet_inputs(bands: list[Any] | None, page: dict[str, Any] | None) -> tuple
 def _window(page: Mapping[str, Any], le_mod: Any, core: Any) -> tuple[Any, Any]:
     """(the le_window, staging's le_row) from the page's preferences, read through the plugin (le.window, le.row).
     BuildError when the page holds no le_row or le_labels, or the plugin rejects them."""
-    if "le_row" not in page:        # le.row falls back to the plugin's rows: HART's staging rows are a preference
+    if "le_row" not in page:  # le.row falls back to the plugin's rows: HART's staging rows are a preference
         raise BuildError("the page's preferences (preferences.json[main_upper]) hold no le_row")
-    if "le_labels" not in page:     # the plugin's defaults would draw every switch number unprefixed, staging's too
+    if "le_labels" not in page:  # the plugin's defaults would draw every switch number unprefixed, staging's too
         raise BuildError("the page's preferences (preferences.json[main_upper]) hold no le_labels")
     try:
         return le_mod.window(page), le_mod.row(page)
@@ -242,20 +293,23 @@ def _staging_band(bands: list[Any]) -> tuple[str, list[Any]]:
     and every other level is drawn under; its key is the plugin's key for the names and options given for it."""
     levels_of = band_levels(bands)
     if base_bands(bands) != [0]:
-        raise BuildError(f"the schematic must draw one band of level {', '.join(map(str, sorted(STAGING_LEVELS)))} "
-                         f"(staging), first; its bands are "
-                         + ", ".join(f"{t!r} (level {lv})" for (t, _b, _o), lv in zip(bands, levels_of)))
+        raise BuildError(
+            f"the schematic must draw one band of level {', '.join(map(str, sorted(STAGING_LEVELS)))} "
+            f"(staging), first; its bands are "
+            + ", ".join(f"{t!r} (level {lv})" for (t, _b, _o), lv in zip(bands, levels_of))
+        )
     return band_key(bands[base_band(bands)][0]), levels_of
 
 
-def _names(bands: list[Any], staging: str, adds: bool, alone: LeBuild | None, page: dict[str, Any],
-           le_mod: Any) -> tuple[dict[str, dict[str, Any]], list[Any], Any]:
+def _names(
+    bands: list[Any], staging: str, adds: bool, alone: LeBuild | None, page: dict[str, Any], le_mod: Any
+) -> tuple[dict[str, dict[str, Any]], list[Any], Any]:
     """(names by band key, masts.csv's main and upper rows, the staging band's keys). Main and upper from the device
     master and masts.csv; staging from the staging device map, reused from `alone` when staging was drawn alone from
     the same band."""
     names, _lengths = level_names(bands, le_mod, page=page) if adds else ({}, {})
     level_rows = read_level_masts() if adds else []
-    skip = base_keys(bands)             # the staging band's: its names are the staging device map's
+    skip = base_keys(bands)  # the staging band's: its names are the staging device map's
     shared_turnouts(names, skip)
     if alone is not None:
         names[staging] = copy.deepcopy(alone.names[staging])
@@ -264,15 +318,24 @@ def _names(bands: list[Any], staging: str, adds: bool, alone: LeBuild | None, pa
             names[staging] = sdm.load(bands[0][1])
         except sdm.StagingMapError as exc:
             raise BuildError(f"staging device map: {exc}") from exc
-    if adds:                            # after staging's names: a helix intermediate protects a staging track
+    if adds:  # after staging's names: a helix intermediate protects a staging track
         level_masts(names, level_rows, skip)
-        names[staging]["joins"] = "other"   # staging's helix ends join the next level: no block boundary there
+        names[staging]["joins"] = "other"  # staging's helix ends join the next level: no block boundary there
     names[staging]["lengths"] = staging_lengths(names[staging])
     return names, level_rows, skip
 
 
-def _draw(bands: list[Any], names: dict[str, dict[str, Any]], staging: str, alone: LeBuild | None,
-          page: dict[str, Any], fit: Any, staging_row: Any, le_mod: Any, core: Any) -> Any:
+def _draw(
+    bands: list[Any],
+    names: dict[str, dict[str, Any]],
+    staging: str,
+    alone: LeBuild | None,
+    page: dict[str, Any],
+    fit: Any,
+    staging_row: Any,
+    le_mod: Any,
+    core: Any,
+) -> Any:
     """The plugin's Panel: on three levels at the grid of staging drawn alone (`alone`), with no fitting; staging
     alone at its own fit to the le_window, widened by le_stretch."""
     try:
@@ -289,8 +352,15 @@ def _draw(bands: list[Any], names: dict[str, dict[str, Any]], staging: str, alon
         raise BuildError(f"schematic le: {exc}") from exc
 
 
-def _draw_three_levels(bands: list[Any], names: dict[str, dict[str, Any]], staging: str, S: Any,
-                       page: dict[str, Any], staging_row: Any, le_mod: Any) -> Any:
+def _draw_three_levels(
+    bands: list[Any],
+    names: dict[str, dict[str, Any]],
+    staging: str,
+    S: Any,
+    page: dict[str, Any],
+    staging_row: Any,
+    le_mod: Any,
+) -> Any:
     """Every band at staging's own grid (S, staging drawn alone), so staging is drawn as when drawn alone. Each band
     against the edge its sheet's le_band_align gives (preferences.json[staging]: staging against the left edge, where
     it stands drawn alone, however wide the other levels are); its labels placed as when it is drawn alone
@@ -301,20 +371,29 @@ def _draw_three_levels(bands: list[Any], names: dict[str, dict[str, Any]], stagi
     level's le_crossover_angle, however each level is stretched."""
     scale = S.scale
     if page.get("band_align"):
-        raise BuildError("the schematic's page options hold band_align, which the published sheet would "
-                         "read too; set the Layout Editor panel's in a sheet's preferences section as "
-                         "le_band_align ({level: side})")
+        raise BuildError(
+            "the schematic's page options hold band_align, which the published sheet would "
+            "read too; set the Layout Editor panel's in a sheet's preferences section as "
+            "le_band_align ({level: side})"
+        )
     drawn = named_bands(bands, names)
     bottoms = {staging: S.items["bottom"] - S.band_boxes[0][3]}
 
     def draw(below: dict[str, float]) -> Any:
-        return le_mod.panel(drawn, names, cell=le_mod.CELL * scale[0], row=staging_row * scale[1],
-                            page=dict(page, band_align=le_band_align(bands)), labels_by_band=True,
-                            band_bottoms=below)
+        return le_mod.panel(
+            drawn,
+            names,
+            cell=le_mod.CELL * scale[0],
+            row=staging_row * scale[1],
+            page=dict(page, band_align=le_band_align(bands)),
+            labels_by_band=True,
+            band_bottoms=below,
+        )
+
     P = draw(bottoms)
     room = title_room(drawn, page)
     if room:
-        for bi, px in room.items():         # the band above bi ends px lower: bi's title moves down by px
+        for bi, px in room.items():  # the band above bi ends px lower: bi's title moves down by px
             above = band_key(drawn[bi - 1][0])
             low = le_mod.extent(P, bi - 1)[3] - P.band_boxes[bi - 1][3]
             bottoms[above] = max(low, bottoms.get(above, low)) + px
@@ -341,8 +420,16 @@ def title_room(bands: Sequence[Any], page: Mapping[str, Any]) -> dict[int, float
     return out
 
 
-def _check_drawn(root: ET.Element, P: Any, names: dict[str, dict[str, Any]], level_rows: list[Any], skip: Any,
-                 base_ix: set[int], adds: bool, le_mod: Any) -> None:
+def _check_drawn(
+    root: ET.Element,
+    P: Any,
+    names: dict[str, dict[str, Any]],
+    level_rows: list[Any],
+    skip: Any,
+    base_ix: set[int],
+    adds: bool,
+    le_mod: Any,
+) -> None:
     """Every level's masts, each in the one slot its blocks fit, on its switch's turnout (one check for all levels);
     the main and upper blocks drawn checked against block_numbering.csv; then each name the panel binds is a bean of
     the base (hartlib.tables_build.base, from the device master). Sets P.mast_notes."""
@@ -364,13 +451,13 @@ def _add_panel(root: ET.Element, P: Any, items: Any, base_ix: set[int], fit: Any
     panel_el = le_mod.to_xml(P, TEMPLATE_PANEL, attrs, options)
     frame = {P.name(o["ident"]) for o in P.segments + P.turnouts if o["band"] in base_ix}
     try:
-        P.items = panel_items.place(panel_el, items, le_mod, slots_module(), fit, le_mod.CHROME,
-                                    frame_idents=frame)
+        P.items = panel_items.place(panel_el, items, le_mod, slots_module(), fit, le_mod.CHROME, frame_idents=frame)
     except panel_items.ItemsError as exc:
         raise BuildError(f"panel items: {exc}") from exc
     if P.items["bottom"] is None:
-        raise BuildError(f"{paths.rel(PANEL_ITEMS)} places no sized item, so the level below has no bottom to "
-                         "keep clear of")
+        raise BuildError(
+            f"{paths.rel(PANEL_ITEMS)} places no sized item, so the level below has no bottom to keep clear of"
+        )
     # a panel larger than its window (the cut-over grid: staging alone is wider, three levels wider and taller)
     # scrolls both ways, so nothing on it is out of reach at 100% zoom
     w, h = P.items["size"]
@@ -379,7 +466,7 @@ def _add_panel(root: ET.Element, P: Any, items: Any, base_ix: set[int], fit: Any
     # the marker that tells the build and the Stage 1 repairs the panel is a generated one
     opts = panel_el.find("layoutTrackDrawingOptions")
     panel_el.insert(list(panel_el).index(opts) + 1 if opts is not None else 0, tables.generated_marker_label())
-    place(root, [panel_el], 1)          # after the template's last section
+    place(root, [panel_el], 1)  # after the template's last section
 
 
 def _finish_three_levels(root: ET.Element, P: Any, fit: Any, page: dict[str, Any], le_mod: Any, core: Any) -> None:
@@ -406,9 +493,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 def run(argv: Sequence[str] | None, cached: contextlib.ExitStack) -> int:
     """Build in memory and print what the panel holds; write nothing (build_tables.py writes tables.xml)."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--levels", choices=LEVELS, default="all",
-                    help="all: every band, main and upper under the device map's names (default); staging: staging "
-                         "alone")
+    ap.add_argument(
+        "--levels",
+        choices=LEVELS,
+        default="all",
+        help="all: every band, main and upper under the device map's names (default); staging: staging alone",
+    )
     args = ap.parse_args(argv)
     cached.enter_context(pd.cache_on())
     try:
@@ -418,27 +508,37 @@ def run(argv: Sequence[str] | None, cached: contextlib.ExitStack) -> int:
         return 1
     _, le_mod, _ = plugin()
     print(f"panel {TEMPLATE_PANEL!r}: {le_mod.summary(P)}")
-    print(f"  built on {BASE_NAME}; nothing written (tools/schematic/build_tables.py writes "
-          f"{paths.rel(paths.REPO_TABLES_XML)})")
+    print(
+        f"  built on {BASE_NAME}; nothing written (tools/schematic/build_tables.py writes "
+        f"{paths.rel(paths.REPO_TABLES_XML)})"
+    )
     if isinstance(getattr(P, "parked_doc", None), ET.Element):
-        print(f"parked ({', '.join(sorted(PARKED))}), left out, kept in {paths.rel(parked.PARKED_XML)} (the live "
-              "snapshot): " + "; ".join(
-                  f"{f}: " + (", ".join(f"{v} {k}" for k, v in sorted(c.items())) or "none")
-                  for f, c in parked.counts(P.parked_doc).items()))
+        print(
+            f"parked ({', '.join(sorted(PARKED))}), left out, kept in {paths.rel(parked.PARKED_XML)} (the live "
+            "snapshot): "
+            + "; ".join(
+                f"{f}: " + (", ".join(f"{v} {k}" for k, v in sorted(c.items())) or "none")
+                for f, c in parked.counts(P.parked_doc).items()
+            )
+        )
     if getattr(P, "retired", None) is not None:
         print(f"yard ladder retired: {P.retired} internal turnouts and routes taken out ({RETIRED_TURNOUT_PREFIX}*)")
-    moved = {f"{t}: mast {m}: {why}" for t, m, why in P.moved}       # the plugin's own log line for each
+    moved = {f"{t}: mast {m}: {why}" for t, m, why in P.moved}  # the plugin's own log line for each
     for line in P.log:
         if line not in moved:
             print(f"  note: {line}")
     for line in P.mast_notes:
         print(f"  mast at a helix join: {line}")
     if isinstance(getattr(P, "items", None), dict):
-        print(f"  panel items: {P.items['count']} elements from {paths.rel(PANEL_ITEMS)}; panel "
-              f"{P.items['size'][0]}x{P.items['size'][1]} px")
+        print(
+            f"  panel items: {P.items['count']} elements from {paths.rel(PANEL_ITEMS)}; panel "
+            f"{P.items['size'][0]}x{P.items['size'][1]} px"
+        )
     if getattr(P, "gaps", None):
-        print(f"  gaps between the levels: {', '.join(f'{g:g}' for g in P.gaps)} px; grid {P.scale[0]:.4f} x "
-              f"{P.scale[1]:.4f} (le_stretch factor {P.stretch})")
+        print(
+            f"  gaps between the levels: {', '.join(f'{g:g}' for g in P.gaps)} px; grid {P.scale[0]:.4f} x "
+            f"{P.scale[1]:.4f} (le_stretch factor {P.stretch})"
+        )
     return 0
 
 
