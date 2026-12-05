@@ -103,7 +103,7 @@
       ${bridging() ? '<div class="off">Links as drawn: the hidden boxes bridged over, and those where chains stop (hosts lane, hand work, caches) left out with their links.</div>' : ""}
       <b>Fed by</b>${boxList(((bridging() ? ins1 : insAll)[id] || []).map(e => ({ id: e.from, e })), it => link(it.id) + (it.e.label ? " — " + esc(it.e.label) : ""), "nothing (a source)")}
       <b>Feeds</b>${boxList(((bridging() ? outs1 : outsAll)[id] || []).map(e => ({ id: e.to, e })), it => link(it.id) + (it.e.label ? " — " + esc(it.e.label) : ""), "nothing (an end product)")}
-      <div style="color:#666">${fullUp} upstream, ${fullDown} downstream in the whole map.</div>`;
+      <div style="color:var(--pm-gray-500)">${fullUp} upstream, ${fullDown} downstream in the whole map.</div>`;
     info.style.display = "block";
     nav.classList.add("focus");
     nav.querySelectorAll("rect.n").forEach(r => { if (upSet.has(r.dataset.id) || downSet.has(r.dataset.id)) r.classList.add("on"); });

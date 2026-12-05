@@ -41,13 +41,19 @@
   }
   let darkSaved = null;
   try { darkSaved = localStorage.getItem(DARK_KEY); } catch (e) { darkSaved = null; }
-  setDark(darkSaved === null ? matchMedia("(prefers-color-scheme: dark)").matches : darkSaved === "1", false);
-  darkBox.onchange = e => setDark(e.target.checked, true);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {  // follows the system until a choice is saved
-    let saved = null;
-    try { saved = localStorage.getItem(DARK_KEY); } catch (err) { saved = null; }
-    if (saved === null) setDark(e.matches, false);
-  });
+  if (window.HARTTheme) {  // the website copy: the site's light/dark choice (js/theme.js) is the one setting
+    setDark(HARTTheme.effective() === "dark", false);
+    darkBox.onchange = e => HARTTheme.set(e.target.checked ? "dark" : "light");
+    HARTTheme.onChange((choice, effective) => setDark(effective === "dark", false));
+  } else {
+    setDark(darkSaved === null ? matchMedia("(prefers-color-scheme: dark)").matches : darkSaved === "1", false);
+    darkBox.onchange = e => setDark(e.target.checked, true);
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {  // follows the system until a choice is saved
+      let saved = null;
+      try { saved = localStorage.getItem(DARK_KEY); } catch (err) { saved = null; }
+      if (saved === null) setDark(e.matches, false);
+    });
+  }
   const cleanBox = document.getElementById("clean");  // View, Clean view (H)
   function setClean(on) {
     clean = on;
