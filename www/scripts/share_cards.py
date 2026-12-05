@@ -26,7 +26,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-PORTAL = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+PORTAL = REPO_ROOT / "www"
 CARDS = PORTAL / "scripts" / "share-cards.json"
 SIZE = (1200, 630)
 DEFAULT = {"image": "assets/icons/share-card.jpg", "alt": "Neville Island from above"}

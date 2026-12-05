@@ -45,7 +45,11 @@ if TYPE_CHECKING:
     from tools.pipeline.manifest_checks import Step
     from tools.pipeline.manifest_panels import PanelStep
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 if "pipeline_manifest" not in sys.modules:      # once per process: changed_kind.py and the tests load it by this name
     _spec = importlib.util.spec_from_file_location("pipeline_manifest", ROOT / "tools/pipeline/manifest.py")
     if _spec is None or _spec.loader is None:

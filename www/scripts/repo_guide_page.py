@@ -29,7 +29,11 @@ import sys
 from pathlib import Path
 from typing import TypedDict
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+ROOT = REPO_ROOT
 PAGE_REL = "library/repository-guide.html"
 REGION = re.compile(r"<!--rg:([a-z0-9-]+)-->(.*?)<!--/rg-->", re.S)
 WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "

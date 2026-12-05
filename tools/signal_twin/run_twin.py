@@ -36,7 +36,11 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/signal_twin")
 from twin_profile import TwinProfile, check_profile, install_images, write_profile  # noqa: E402
 from twin_tables import TwinError, build_twin, check_twin_tables, paths, summary  # noqa: E402
 

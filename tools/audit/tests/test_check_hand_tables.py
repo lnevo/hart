@@ -134,6 +134,28 @@ class Checkout(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("tools/help.py:1: HELP has 8 entries, 0 at the base", out)
 
+    def test_a_list_of_repo_paths_may_grow(self):
+        for name in "abcdefghi":
+            self.write(f"tools/site/{name}.py", "")
+        listed = lambda n: "TOOLS = (" + ", ".join(f'"tools/site/{c}.py"' for c in "abcdefghi"[:n]) + ', "tools/site")\n'
+        self.write("tools/inputs.py", listed(8))
+        self.base()
+        self.write("tools/inputs.py", listed(9))
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("tools/inputs.py:1\tTOOLS\tpaths", self.run_check("--list")[1])
+
+    def test_a_list_with_one_string_that_is_no_path_is_not_paths(self):
+        for name in "abcdefgh":
+            self.write(f"tools/site/{name}.py", "")
+        listed = lambda n: "TOOLS = (" + ", ".join(f'"tools/site/{c}.py"' for c in "abcdefgh"[:n]) + ', "tools/site/gone.py")\n'
+        self.write("tools/inputs.py", listed(7))
+        self.base()
+        self.write("tools/inputs.py", listed(8))
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("tools/inputs.py:1: TOOLS has 9 entries, 8 at the base", out)
+
     def test_a_guard_rules_dict_of_sentences_may_grow(self):
         self.write("tools/guard.py", rules(4))
         self.base()

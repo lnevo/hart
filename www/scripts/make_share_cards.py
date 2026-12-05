@@ -35,8 +35,12 @@ import threading
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-PORTAL = Path(__file__).resolve().parents[1]
-REPO = PORTAL.parent
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+REPO = hartlib.root.REPO_ROOT
+PORTAL = REPO / "www"
 SOURCES = Path(__file__).resolve().parent / "share-card-sources"
 W, H = 1200, 630
 PUBLISHED = json.loads((PORTAL / "scripts/published-files.json").read_text(encoding="utf-8"))
@@ -46,7 +50,7 @@ PAPER = "linear-gradient(180deg,#edf2f5,var(--paper) 45%,var(--paper-2))"
 
 _site = ""  # http://127.0.0.1:<port>/ while serving()
 _tmp = Path()
-sys.path.insert(0, str(PORTAL / "scripts"))
+hartlib.root.use("www/scripts")
 import site_views  # noqa: E402  (the files the site build makes instead of committing, ADR-036)
 
 _views: dict[str, str] = {}  # site path -> the copy this run built; a view that did not build is in _view_errors

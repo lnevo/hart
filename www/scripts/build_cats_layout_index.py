@@ -30,14 +30,18 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("www/scripts")
 import build_layout_index  # noqa: E402
 import png_stamp  # noqa: E402
 from build_layout_index import Item  # noqa: E402
 from build_layout_index import paths  # noqa: E402  (hartlib.paths, put on sys.path by build_layout_index)
 
-PORTAL = Path(__file__).resolve().parents[1]
-ROOT = PORTAL.parent
+ROOT = hartlib.root.REPO_ROOT
+PORTAL = ROOT / "www"
 PANEL = ROOT / "cats/panels/HART_CTC.xml"
 RENDER = ROOT / "cats/scripts/render_cats_panel.py"
 OUT_IMG = PORTAL / "assets/layout/HART_cats_digicon.png"

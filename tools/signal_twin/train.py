@@ -57,7 +57,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Callable, Literal, NamedTuple, TextIO
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/signal_twin")
 import run_twin  # noqa: E402
 from run_twin import (ACTIVE, CLOSED, INACTIVE, THROWN, DeviceSetter, JsonClient, Names,  # noqa: E402
                       all_block_sensors, await_aspect, block_sensor, shared_feedback, system_name, turnout_feedback)

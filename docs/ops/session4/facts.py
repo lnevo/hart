@@ -10,7 +10,11 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 BRIEFING = ROOT / "www/data/briefing.json"
 CREW = ROOT / "ops/hart-ops/data/crew.json"
 LEVEL_NAMES = {"1": "Staging", "2": "Main", "3": "Upper"}
@@ -20,7 +24,6 @@ ALIAS = {"Yardmaster": "YM-01", "Dispatcher": "DS-01"}
 
 def control_points() -> list[dict]:
     """One dict per interlocking: name, level name, switch numbers (strings), in file order (read through hartlib)."""
-    sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
     from hartlib import railroad_facts
     return [{"name": i.name, "level": LEVEL_NAMES[str(i.level)], "switches": list(i.switches)}
             for i in railroad_facts.read_interlockings(railroad_facts.Sources.under().interlockings)]

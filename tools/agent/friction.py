@@ -38,9 +38,12 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(1, str(ROOT / ".claude" / "hooks"))     # block_log.py: the hooks folder is no package
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/agent", ".claude/hooks")     # block_log.py: the hooks folder is no package
 from block_log import log_path as block_log_path  # noqa: E402
 from land import LOG_DIR, MAIN_RED_EXIT, UNWATCHED_EXIT  # noqa: E402
 

@@ -2,11 +2,16 @@
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 JS = Path(__file__).with_name("achievements_status_test.js")
-PAGE = Path(__file__).resolve().parents[2] / "ap" / "index.html"
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+PAGE = hartlib.root.REPO_ROOT / "www" / "ap" / "index.html"
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

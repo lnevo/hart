@@ -36,12 +36,16 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-PORTAL = HERE.parent
-ROOT = PORTAL.parent
+ROOT = hartlib.root.REPO_ROOT
+PORTAL = ROOT / "www"
 OUT_INV = PORTAL / "data" / "wiring-inventory.json"
 OUT_REL = OUT_INV.relative_to(PORTAL).as_posix()  # its path in the site (site_views.VIEWS)
-sys.path[:0] = [str(HERE), str(ROOT / "tools" / "wiring")]
+hartlib.root.use("www/scripts", "tools/wiring")
 import write_inventory  # noqa: E402  (the wiring model's inventory sheets; it puts hartlib on the path)
 # the sheets' reader; the names the tests and site_views.py take from this module are re-exported
 from wiring_inventory import NEEDED_SHEETS, Built, BuildLog, Inventory, ViewerData  # noqa: E402

@@ -27,8 +27,12 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
 SCRIPTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(SCRIPTS))
+hartlib.root.use("www/scripts")
 import share_cards  # noqa: E402
 from photo_tabs import tab_subs  # noqa: E402
 # Data fields that pages turn into links or image sources (provenance fields such as

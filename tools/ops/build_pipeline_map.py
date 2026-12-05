@@ -67,7 +67,11 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Literal, cast
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 GRAPH = ROOT / "tools" / "pipeline" / "map"       # the declarations the graph is derived from
 # the graph file this map once committed: a copy git still tracks is a branch's leftover (check_untracked)
 OLD_GRAPH = ROOT / "docs" / "pipeline-map" / "pipeline_map.json"

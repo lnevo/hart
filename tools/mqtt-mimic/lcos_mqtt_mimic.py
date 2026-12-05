@@ -35,13 +35,14 @@ from typing import NamedTuple
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, level_devices, occupancy_bindings, paths, places, railroad, tables  # noqa: E402
 from hartlib.errors import FactsError  # noqa: E402
 from hartlib.levels import STAGING as STAGING_LEVEL  # noqa: E402
 from hartlib.hosts import default as host_default, mqtt_broker, mqtt_port  # noqa: E402
 
 # the mimic's parts beside it: the page's records, the MQTT clients, the web server
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("tools/mqtt-mimic")
 from mimic_bus import Bus, BusError, head_leaf, probe  # noqa: E402
 from mimic_http import make_handler  # noqa: E402
 from mimic_records import Block, Head, Layout, Turnout  # noqa: E402

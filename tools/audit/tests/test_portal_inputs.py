@@ -24,6 +24,54 @@ def _constant(path: Path, name: str):
     raise AssertionError(f"{name} not found in {path}")
 
 
+FOLDER = re.compile(r"[a-z][\w.-]*/[\w./-]+")
+
+
+def _is_sys_path(node: ast.AST) -> bool:
+    return isinstance(node, ast.Attribute) and node.attr == "path" and getattr(node.value, "id", None) == "sys"
+
+
+def _path_args(node: ast.AST) -> list[ast.AST]:
+    if isinstance(node, ast.Call):
+        func = node.func
+        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+        if name == "use" or (name in ("insert", "append", "extend") and isinstance(func, ast.Attribute)
+                             and _is_sys_path(func.value)):
+            return list(node.args)
+    if isinstance(node, ast.Assign) and any(_is_sys_path(t) or isinstance(t, ast.Subscript) and _is_sys_path(t.value)
+                                            for t in node.targets):
+        return [node.value]
+    return []
+
+
+def _imported(tree: ast.AST) -> set[str]:
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names.add(node.module.split(".")[0])
+    return names
+
+
+def path_folders_and_unlisted(root: Path, scripts: list[Path]) -> tuple[set[str], list[str]]:
+    trees = {s: ast.parse(s.read_text(encoding="utf-8")) for s in scripts}
+    folders = {c.value for tree in trees.values() for node in ast.walk(tree) for arg in _path_args(node)
+               for c in ast.walk(arg) if isinstance(c, ast.Constant) and isinstance(c.value, str)
+               and FOLDER.fullmatch(c.value)}
+    outside = sorted(f for f in folders if not f"{f}/".startswith(portal_inputs.SITE_PREFIXES))
+    missing = set()
+    for script, tree in trees.items():
+        for name in _imported(tree):
+            if (root / "www/scripts" / f"{name}.py").is_file() or (root / "www/scripts" / name).is_dir():
+                continue
+            for folder in outside:
+                for rel in (f"{folder}/{name}.py", f"{folder}/{name}/__init__.py"):
+                    if (root / rel).is_file() and rel not in portal_inputs.SITE_TOOLS:
+                        missing.add(f"{script.relative_to(root).as_posix()} imports {rel}")
+    return folders, sorted(missing)
+
+
 class SiteInputs(unittest.TestCase):
     def test_every_mirror_the_build_copies_from_is_a_site_input(self) -> None:
         # A new mirror folder in the site build must be added to SITE_PREFIXES, or check.sh would skip.
@@ -33,15 +81,24 @@ class SiteInputs(unittest.TestCase):
 
     def test_every_folder_the_site_scripts_import_from_is_a_site_input(self) -> None:
         # The build imports www/scripts modules, and they add repo folders to sys.path by literal path.
-        found = set()
-        for script in sorted((ROOT / "www/scripts").glob("*.py")):
-            for line in script.read_text(encoding="utf-8").splitlines():
-                if "sys.path" in line:
-                    found |= set(re.findall(r'"([a-z][\w.-]*/[\w./-]+)"', line))
-        self.assertIn("ops/hart-ops/card_pipeline", found)
-        self.assertIn("tools/hartlib/src", found)
-        for folder in sorted(found):
-            self.assertTrue(f"{folder}/".startswith(portal_inputs.SITE_PREFIXES), folder)
+        folders, missing = path_folders_and_unlisted(ROOT, sorted((ROOT / "www/scripts").glob("*.py")))
+        self.assertIn("ops/hart-ops/card_pipeline", folders)
+        self.assertIn("tools/hartlib/src", folders)
+        self.assertIn("tools/wiring", folders)
+        self.assertEqual([], missing)
+
+    def test_a_sibling_of_a_site_tool_is_not_covered(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "tools/wiring").mkdir(parents=True)
+            for name in ("write_inventory", "head_plan"):
+                (root / f"tools/wiring/{name}.py").write_text("")
+            script = root / "site.py"
+            script.write_text('import hartlib.root\nhartlib.root.use(\n    "www/scripts",\n    "tools/wiring",\n)\n'
+                              "import write_inventory\nfrom head_plan import x\n")
+            folders, missing = path_folders_and_unlisted(root, [script])
+        self.assertEqual({"www/scripts", "tools/wiring"}, folders)
+        self.assertEqual(["site.py imports tools/wiring/head_plan.py"], missing)
 
     def test_manifest_sources_count_wherever_they_live(self) -> None:
         sources = portal_inputs.manifest_sources(ROOT)
