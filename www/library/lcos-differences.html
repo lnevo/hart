@@ -6,22 +6,17 @@
   <title>LCOS lamps that differ from JMRI — HART</title>
   <meta name="description" content="Every case where a head's LCOS Signal Manager lamp differs from what JMRI's signal mast logic shows, head by head, with a link to each mast's sheet.">
   <link rel="stylesheet" href="../css/ops.css">
-  <script>try { document.documentElement.dataset.theme = localStorage.getItem("lcs-theme") || "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
+  <script src="../js/theme.js"></script>
   <style>
     /* LCOS lamps that differ: the cases from data/lcos-sheets.json where the LCOS lamp is not JMRI's, one card per
        head, JMRI's lamp beside LCOS's; less restrictive rows on an orange ground. Shares the mast sheets page's
-       theme choice (dark by default) and its lamp colours. */
+       lamp colours; the colours follow the site's light or dark setting (js/theme.js). */
     .lcd { --lamp-r: #e0322b; --lamp-y: #f2b705; --lamp-g: #1fa34a; --or: #e2591b; --orsoft: color-mix(in srgb, #ff6a1f 14%, transparent);
            max-width: 1320px; margin: 0 auto; padding: 1.5rem max(16px, 4vw) 3rem; }
-    html[data-theme="dark"] { color-scheme: dark; --ink: #e3eaef; --ink-soft: #c2cdd6; --muted: #98a8b5; --paper: #0e1418;
-      --paper-2: #151d23; --card: #18222a; --rule: #2e3d48; --brand: #9fd3e0; --brand-2: #63b6ca; --accent-text: #f0c055; }
-    html[data-theme="dark"] body { background: linear-gradient(180deg, #0b1014 0%, var(--paper) 35%, var(--paper-2) 100%); }
-    html[data-theme="dark"] .site-header { background: rgba(14, 20, 24, 0.92); }
     html[data-theme="dark"] .lcd { --or: #ff7a3d; }
+    @media (prefers-color-scheme: dark) { html:not([data-theme="light"]) .lcd { --or: #ff7a3d; } }
     .lcd h1 { margin: 0 0 0.4rem; }
     .lcd .lede { margin: 0; max-width: 80ch; color: var(--muted); }
-    .lcd-theme { float: right; border: 1px solid var(--rule); background: var(--card); color: var(--ink); border-radius: 99px;
-      padding: 0.25rem 0.85rem; font: inherit; font-weight: 600; min-height: 2.2rem; cursor: pointer; }
     .lcd-figs { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; margin: 1.2rem 0 0.4rem; }
     .lcd-figs b { display: block; font-size: 2.2rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
     .lcd-figs span { font-size: 0.85rem; color: var(--muted); }
@@ -58,7 +53,6 @@
 <body>
   <header class="site-header" data-ops-header></header>
   <main id="main" class="lcd">
-    <button type="button" class="lcd-theme" id="lcd-theme"></button>
     <h1>LCOS lamps that differ from JMRI</h1>
     <p class="lede">Every head's routes, each with the next signal clear and the next signal at Stop, compared lamp for lamp: what JMRI's signal mast logic shows against what the LCOS Signal Manager settings on the <a href="lcos-sheets.html">mast sheets</a> show. Only the cases that differ are listed; each head links to its sheet. <span id="lcd-src"></span></p>
     <noscript><p class="lcd-empty">This page needs JavaScript.</p></noscript>
@@ -72,18 +66,6 @@
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
-  <script>
-    (function () {
-      var b = document.getElementById("lcd-theme"), root = document.documentElement;
-      function label() { b.textContent = root.dataset.theme === "dark" ? "Light" : "Dark"; }
-      b.addEventListener("click", function () {
-        root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-        try { localStorage.setItem("lcs-theme", root.dataset.theme); } catch (e) {}
-        label();
-      });
-      label();
-    })();
-  </script>
   <script>
     (function () {
       "use strict";

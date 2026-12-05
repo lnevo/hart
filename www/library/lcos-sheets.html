@@ -6,7 +6,7 @@
   <title>LCOS mast sheets — HART</title>
   <meta name="description" content="One sheet per signal mast: the LCOS Signal Manager settings of each head beside what JMRI's signal mast logic does for the same lamp, with the places they differ.">
   <link rel="stylesheet" href="../css/ops.css">
-  <script>try { document.documentElement.dataset.theme = localStorage.getItem("lcs-theme") || "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
+  <script src="../js/theme.js"></script>
   <style>
     /* LCOS mast sheets: a picker for the node, a tab per mast, All / Top / Bottom under it. Each sheet draws the mast,
        lists the head's signal, blocks and turnouts, and sets the LCOS matrix beside the JMRI one.
@@ -103,11 +103,6 @@
     .lcs-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; font-size: 0.82rem; color: var(--muted); margin-top: 1rem; }
     .lcs-empty { padding: 2rem 0; text-align: center; color: var(--muted); }
     @media (max-width: 1000px) { .lcs-head { grid-template-columns: 130px minmax(0, 1fr); } .lcs-mx { grid-template-columns: 1fr; } }
-    /* Dark by default on this page (owner, 2026-12-02); the Light button keeps the ops.css palette. */
-    html[data-theme="dark"] { color-scheme: dark; --ink: #e3eaef; --ink-soft: #c2cdd6; --muted: #98a8b5; --paper: #0e1418;
-      --paper-2: #151d23; --card: #18222a; --rule: #2e3d48; --brand: #9fd3e0; --brand-2: #63b6ca; --accent-text: #f0c055; }
-    html[data-theme="dark"] body { background: linear-gradient(180deg, #0b1014 0%, var(--paper) 35%, var(--paper-2) 100%); }
-    html[data-theme="dark"] .site-header { background: rgba(14, 20, 24, 0.92); }
     .lcs-tree { margin-top: 1.5rem; }
     .lcs-tree h3 { font-size: 1.2rem; margin: 0 0 0.1rem; }
     .lcs-tree .note { font-size: 0.85rem; color: var(--muted); margin: 0 0 0.5rem; }
@@ -115,15 +110,12 @@
     .lcs-tree svg { display: block; min-width: 420px; width: 100%; height: auto; }
     .lcs-tree svg text { font: 600 13px var(--font-body); fill: var(--ink); }
     .lcs-tree svg .k { font-weight: 400; fill: var(--muted); font-size: 12px; }
-    .lcs-theme { float: right; border: 1px solid var(--rule); background: var(--card); color: var(--ink); border-radius: 99px;
-      padding: 0.25rem 0.85rem; font-weight: 600; min-height: 2.2rem; }
     @media (max-width: 640px) { .lcs-head { grid-template-columns: 1fr; } .lcs-mast svg { height: 170px; } .lcs-sheet { padding: 0.8rem; } }
   </style>
 </head>
 <body>
   <header class="site-header" data-ops-header></header>
   <main id="main" class="lcs">
-    <button type="button" class="lcs-theme" id="lcs-theme"></button>
     <h1>LCOS mast sheets</h1>
     <p class="lede">One sheet per signal mast. Each head shows its LCOS Signal Manager settings (signal, ports, blocks and turnouts checked) beside what JMRI's signal mast logic gives the same lamp, and where the two differ. <span id="lcs-wired"></span> The JMRI side is the signal twin's stored run <span id="lcs-snap"></span>. <a href="lcos-differences.html">Lamps that differ from JMRI</a> lists only the cases where the two disagree, on every mast.</p>
     <noscript><p class="lcs-empty">This page needs JavaScript.</p></noscript>
@@ -144,18 +136,6 @@
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
-  <script>
-    (function () {
-      var b = document.getElementById("lcs-theme"), root = document.documentElement;
-      function label() { b.textContent = root.dataset.theme === "dark" ? "Light" : "Dark"; }
-      b.addEventListener("click", function () {
-        root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-        try { localStorage.setItem("lcs-theme", root.dataset.theme); } catch (e) {}
-        label();
-      });
-      label();
-    })();
-  </script>
   <script>
     (function () {
       "use strict";
