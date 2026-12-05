@@ -38,7 +38,6 @@ UNMAPPED = {
                                            "those agents",
 }
 AGENT_HOOKS = "Cursor runs no hooks per subagent"
-LINK = re.compile(r"\]\(([^)\s]+)\)")
 FRONTMATTER = re.compile(r"\A---\n.*?\n---\n+", re.S)
 
 
@@ -99,21 +98,15 @@ def mapping(settings: dict) -> tuple[dict[str, list[dict]], list[tuple[str, str,
     return hooks, mapped, skipped
 
 
-def relink(text: str, src: str, dest: str) -> str:
-    def moved(match: re.Match[str]) -> str:
-        target = match.group(1)
-        if re.match(r"[a-z]+:|#|/", target):
-            return match.group(0)
-        path, _, anchor = target.partition("#")
-        new = posixpath.relpath(posixpath.normpath(posixpath.join(posixpath.dirname(src), path)),
-                                posixpath.dirname(dest))
-        return f"]({new}{'#' + anchor if anchor else ''})"
-    return LINK.sub(moved, text)
-
-
 def mirrored(root: Path, src: str, dest: str) -> str:
-    body = FRONTMATTER.sub("", (root / src).read_text(encoding="utf-8"))
-    return HEADER.format(src=src) + "\n" + relink(body, src, dest)
+    head = FRONTMATTER.match((root / src).read_text(encoding="utf-8"))
+    found = re.search(r"^description:\s*(.+)$", head.group(0), re.M) if head else None
+    if not found:
+        raise MirrorError(f"{src}: no description in its frontmatter")
+    description = found.group(1).strip().strip("\"'").rstrip(".")
+    link = posixpath.relpath(src, posixpath.dirname(dest))
+    return (HEADER.format(src=src) + f"\n{description}.\n\nRead [`{src}`]({link}) and follow it as written: it is "
+            "the file Claude Code runs for this command.\n")
 
 
 def agents_with_hooks(root: Path) -> list[str]:

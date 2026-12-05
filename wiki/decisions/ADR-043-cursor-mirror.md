@@ -1,6 +1,6 @@
 # ADR-043 — Cursor's files are generated from the Claude Code files
 
-- **Status:** Accepted (owner, 2026-12-05; confirms the 2026-11-10 ruling to keep `.cursor/` and adapt it)
+- **Status:** Accepted 2026-12-05; it confirms the 2026-11-10 decision to keep `.cursor/` and adapt it
 - **Date:** 2026-12-05
 - **Deciders:** lnevo
 - **Related:** lane P-L15 of [process-reset](../projects/process-reset.md); [ADR-037](ADR-037-one-step-manifest.md) (the check step)
@@ -11,7 +11,7 @@ Claude Code is the main tool. Cursor also works in the repo and reads `AGENTS.md
 
 ## Decision
 
-1. **`.cursor/` is generated.** `tools/agent/cursor_mirror.py` writes `.cursor/hooks.json`, `.cursor/rules/close-out.mdc` and `.cursor/commands/*.md` from `.claude/settings.json`, `.claude/commands/`, the skills in its `COMMAND_SKILLS` (`whats-left`) and `.claude/agents/`. Each generated Markdown file starts with a "generated, do not edit" line. `.cursor/environment.json` stays hand-kept: nothing on the Claude side matches it.
+1. **`.cursor/` is generated.** `tools/agent/cursor_mirror.py` writes `.cursor/hooks.json`, `.cursor/rules/close-out.mdc` and `.cursor/commands/*.md` from `.claude/settings.json`, `.claude/commands/`, the skills in its `COMMAND_SKILLS` (`whats-left`) and `.claude/agents/`. Each generated Markdown file starts with a "generated, do not edit" line. A command holds its source's description and a link to the source file, which the Cursor agent reads and follows; the steps are not copied. `.cursor/environment.json` stays hand-kept: nothing on the Claude side matches it.
 2. **Cursor runs the Claude hooks themselves.** Each hook in `hooks.json` is `python3 .claude/hooks/cursor_adapter.py <hook>.py`. The adapter turns Cursor's hook JSON into the payload Claude Code sends, runs the hook unchanged, and turns its exit code and output into Cursor's reply: exit 2 is `deny` with the hook's message, a `permissionDecision` of `ask` or `deny` carries over, and `additionalContext` becomes `additional_context`. The guard hooks set `failClosed`, so a crash or timeout blocks.
 3. **The mapping** (Cursor's hooks reference, cursor.com/docs/hooks, read 2026-12-05):
 
