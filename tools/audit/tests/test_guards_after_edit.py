@@ -92,11 +92,12 @@ class AfterEditMatchingTests(unittest.TestCase):
                                             ["-s", "jmri/scripts/tests", "-p", "test_many_b.py"]])
         self.assertIn("3 test file(s)", err)
 
-    def test_script_with_no_matching_test_file_falls_back_to_the_whole_job_and_says_so(self) -> None:
+    def test_script_with_no_matching_test_file_leaves_the_whole_job_to_check_sh_and_says_so(self) -> None:
         code, err = self.hook("jmri/scripts/lonely.py")  # only helper.py names it, and that is not a test file
         self.assertEqual(code, 0, err)
-        self.assertEqual(self.ran, self.every_check())
-        self.assertIn("no test file names lonely.py; ran the whole unit-jmri job", err)
+        self.assertEqual(self.ran, [argv for argv in self.every_check() if "unittest" not in argv])
+        self.assertEqual(self.unit_runs(), [])
+        self.assertIn("no test file names lonely.py; the whole unit-jmri job is left to check.sh", err)
 
     def test_tables_edit_runs_every_check_as_before(self) -> None:
         self.assertIn("unit-jmri", [name for name, argv in self.after.quick_checks(str(self.root))])

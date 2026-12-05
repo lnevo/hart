@@ -8,8 +8,8 @@ git or the map check; a manifest that does not load stops the hook with exit 2 a
 as it stops check.sh (a worktree from before the marks takes them from this hook's checkout). They take about a second together. The unit-jmri job
 (about 14 s) runs after an edit to a data file (tables.xml, the signal CSVs). After an edit
 to a script it is replaced by the test files that name that script (matching_tests), each
-well under a second; a script no test file names gets the whole unit-jmri job, and the hook
-says so. The checks share a 20 s budget: a check it leaves too little time for, or one that runs
+well under a second; for a script no test file names the hook says so and leaves unit-jmri to
+check.sh. The checks share a 20 s budget: a check it leaves too little time for, or one that runs
 past it (unit-jmri under load), is not a failure; the hook says "not run in the edit hook (over
 the 20 s budget; check.sh runs it)" on a line of its own, on stderr and in Claude's context. The slow parts of check.sh (portal build, the other unit suites) stay in
 ./tools/check.sh and CI. Edits made by Bash scripts (sed, a table generator) do not pass
@@ -43,6 +43,7 @@ SIBLING = re.compile(r"(?<=jmri/scripts/)sml_[a-z_]+\.py$")
 # Folders whose test files are searched for the edited script's name; each is a unit job in tools/check.sh.
 TEST_DIRS = ["jmri/layouts/hart/scripts/tests", "jmri/scripts/tests", "cats/scripts/tests"]
 RUFF_CHECK = "tools/audit/check_ruff.py"
+REMOTE = 'make remote CMD="./tools/check.sh"'
 BUDGET = 20.0
 MIN_LEFT = 5.0
 # A check the budget leaves no time for, or one that runs past it, is not run here: never a failure, never silent
@@ -161,7 +162,8 @@ def checks_for(root, path):
     tests = matching_tests(root, SIBLING.sub("signal_coordinator.py", path))
     name = os.path.basename(path)
     if not tests:
-        return checks, f"no test file names {name}; ran the whole {UNIT_JMRI} job instead"
+        return ([check for check in checks if check[0] != UNIT_JMRI],
+                f"no test file names {name}; the whole {UNIT_JMRI} job is left to check.sh ({REMOTE})")
     # The edited script's own tests go first so the time budget never skips them.
     narrowed = []
     for test in tests:
