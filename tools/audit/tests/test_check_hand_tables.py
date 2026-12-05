@@ -62,8 +62,9 @@ class Checkout(unittest.TestCase):
         self.git("commit", "-q", "--allow-empty", "-m", "base")
         os.environ["CHECK_BASE"] = self.git("rev-parse", "HEAD")
 
-    def run_check(self, *args: str) -> tuple[int, str]:
-        self.git("add", "-A")
+    def run_check(self, *args: str, stage: bool = True) -> tuple[int, str]:
+        if stage:
+            self.git("add", "-A")
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = CHT.main(list(args), root=self.root)
@@ -100,6 +101,19 @@ class Checkout(unittest.TestCase):
         self.git("mv", "tools/stops.py", "tools/moved.py")
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
+
+    def test_an_untracked_script_counts_as_new(self):
+        self.write(".gitignore", "ignored/\n")
+        self.base()
+        self.write("tools/new.py", text(6, "NEW"))
+        self.write("ignored/skip.py", NAMES_PY)
+        code, out = self.run_check(stage=False)
+        self.assertEqual(code, 1, out)
+        self.assertIn("tools/new.py:1: NEW has 6 entries, 0 at the base", out)
+        self.assertNotIn("ignored/", out)
+        self.write("tools/new.py", NAMES_PY)
+        code, out = self.run_check(stage=False)
+        self.assertIn("tools/new.py:1: STOPS is a new railroad table", out)
 
     def test_code_words_pass_and_new_table_entries_fail(self):
         self.base()

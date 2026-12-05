@@ -12,7 +12,7 @@ A PR does not merge `origin/main` in just because main moved: only when GitHub s
 
 ## Bringing main in
 
-The repo has no merge drivers and no committed ledgers, so GitHub's update-branch (`gh pr update-branch N`) and a local merge (`make sync-main` in the lane's worktree) give the same result; a conflict needs the local merge. The pipeline map is built from `tools/pipeline/map/` (ADR-037, 2026-11-29 amendment); a branch that still changes the old `pipeline_map.json` gets a modify/delete conflict: carry its edits into `tools/pipeline/map/`, then `git rm` it. A branch from before ADR-036 that still changes `docs/pipeline-map/index.html` or `www/library/pipeline-map.html` gets a modify/delete conflict on them when it merges main: `git rm` them.
+The repo has no merge drivers and no committed ledgers, so GitHub's update-branch (`gh pr update-branch N`) and a local merge (`make sync-main` in the lane's worktree) give the same result; a conflict needs the local merge. The pipeline map is built from `tools/pipeline/map/` (ADR-037, 2026-11-29 amendment); a branch that still changes the old `pipeline_map.json` gets a modify/delete conflict: carry its edits into `tools/pipeline/map/`, then `git rm` it. A branch that still edits `tools/audit/hand_tables.csv` drops those edits and deletes the file when it merges main. A branch from before ADR-036 that still changes `docs/pipeline-map/index.html` or `www/library/pipeline-map.html` gets a modify/delete conflict on them when it merges main: `git rm` them.
 
 Generated files that several PRs regenerate: each branch regenerates its own; on a conflict, take main's copy and run the generator again, never merge one by hand.
 

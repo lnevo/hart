@@ -6,7 +6,8 @@ Measured against the base commit (tools/audit/ratchet_base.py: CHECK_BASE, else 
   the base (the file's rename source when git pairs one) fails;
 - a table that is not a setting may not grow: when the entries of all such tables together are more than at the
   base, each table with more entries than at the base fails (a new table counts from 0). Entries that move from one
-  file or table to another, with no rise in the total, pass.
+  file or table to another, with no rise in the total, pass. So one table may grow while another shrinks by as much:
+  the count rule is on the total by design (advisor's decision, process-reset P-L2a).
 
     python3 tools/audit/check_hand_tables.py            # tools/check.sh runs it (job hand-tables)
     python3 tools/audit/check_hand_tables.py --list     # every table it finds, with its class and why
@@ -15,7 +16,7 @@ Exit 1 on a problem, 2 when it cannot run (no base commit, a master that cannot 
 
 What it reads. Every tracked .py outside archive/, external/ and reference/ (vendor and retired code) and the
 parked features' folder (jmri/layouts/hart/parked/), and every
-tracked .js under www/, less tests (a tests/ folder, test_*.py) and minified or vendor files. A table is a top-level
+tracked .js under www/ (untracked files git does not ignore too, as absent at the base), less tests (a tests/ folder, test_*.py) and minified or vendor files. A table is a top-level
 assignment of a dict, list, tuple or set literal (also one wrapped in a call, such as frozenset({...})) with at least
 MIN_ENTRIES entries and MIN_LITERALS string or number literals in it. Smaller lookups and tables inside functions
 are not seen. The base's tables are read from the base's text of each changed file.
@@ -32,7 +33,9 @@ from __future__ import annotations
 
 import argparse
 import ast
+import os
 import re
+import subprocess
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -72,9 +75,22 @@ def is_scanned(path: str) -> bool:
                 or name.endswith(".min.js") or "/vendor/" in f"/{path}")
 
 
+def untracked(root: Path = REPO) -> set[str]:
+    """The scanned files git does not track and does not ignore (git ls-files -o --exclude-standard)."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "-o", "--exclude-standard", "--",
+                               *(f":(glob){g}" for g in SCAN_GLOBS)], capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as err:
+        raise files.GitError(f"git ls-files -o could not run in {root}: {err}") from err
+    if done.returncode != 0:
+        raise files.GitError(f"git ls-files -o failed in {root}: {done.stderr.decode(errors='replace').strip()}")
+    return {p for p in os.fsdecode(done.stdout).split("\0") if p and is_scanned(p)}
+
+
 def scripts(root: Path = REPO) -> list[str]:
-    return sorted({p for g in SCAN_GLOBS for p in files.tracked_files(root, f":(glob){g}", submodules=False)
-                   if is_scanned(p) and (root / p).is_file()})
+    """The scanned files: tracked ones, and untracked ones git does not ignore (a new script before it is staged)."""
+    tracked = {p for g in SCAN_GLOBS for p in files.tracked_files(root, f":(glob){g}", submodules=False)}
+    return sorted(p for p in tracked | untracked(root) if is_scanned(p) and (root / p).is_file())
 
 
 # ---------------------------------------------------------------- Python
@@ -223,8 +239,9 @@ def found_tables(root: Path = REPO) -> list[Table]:
 
 
 def base_tables(root: Path, base: str, now: list[Table]) -> list[Table]:
-    """The tables at the base commit: those of files unchanged since it, and those read from its text of the rest."""
-    changed = {p for p in ratchet_base.changed(root, base, *SCAN_GLOBS) if is_scanned(p)}
+    """The tables at the base commit: those of files unchanged since it, and those read from its text of the rest.
+    An untracked file counts as changed, so its tables are absent at the base unless the base has the path."""
+    changed = {p for p in ratchet_base.changed(root, base, *SCAN_GLOBS) if is_scanned(p)} | untracked(root)
     out = [t for t in now if t.file not in changed]
     for path, src in ratchet_base.texts(root, base, sorted(changed)).items():
         if src is not None:
