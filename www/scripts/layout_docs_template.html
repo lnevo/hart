@@ -17,8 +17,16 @@
     .explainer figure.photo.single img { max-width: 34rem; }
     .explainer .table-wrap { overflow-x: auto; margin: 0.8rem 0 1.2rem; }
     .explainer table.data-table caption { caption-side: top; text-align: left; font-weight: 700; padding-bottom: 0.4rem; }
-    .explainer .swatch { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid #666; vertical-align: -0.1em; margin-right: 0.2em; }
-    .explainer pre.console { font-size: 0.8rem; overflow-x: auto; background: #10161c; color: #d8e2ea; padding: 0.8rem 1rem; }
+    .explainer .swatch { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid var(--border-ui); vertical-align: -0.1em; margin-right: 0.2em; }
+    .explainer .swatch.w-red { background: #e01b1b; } /* colour-ok: wire colour */
+    .explainer .swatch.w-green { background: #1d8a2e; } /* colour-ok: wire colour */
+    .explainer .swatch.w-black { background: #111111; } /* colour-ok: wire colour */
+    .explainer .swatch.w-brown { background: #7a5524; } /* colour-ok: wire colour */
+    .explainer .swatch.w-white { background: #ffffff; } /* colour-ok: wire colour */
+    .explainer .swatch.w-blue { background: #1f4fd6; } /* colour-ok: wire colour */
+    .explainer .swatch.w-yellow { background: #f5e400; } /* colour-ok: wire colour */
+    .explainer .swatch.w-orange { background: #f59a00; } /* colour-ok: wire colour */
+    .explainer pre.console { font-size: 0.8rem; overflow-x: auto; background: #10161c; color: #d8e2ea; padding: 0.8rem 1rem; } /* colour-ok: the console is dark in both themes */
     .explainer td.num { text-align: right; font-variant-numeric: tabular-nums; }
   </style>
 </head>
@@ -108,14 +116,14 @@
         <table class="data-table" id="tab-terminal">
           <thead><tr><th scope="col">Terminal</th><th scope="col">Carries</th><th scope="col">Wire color</th></tr></thead>
           <tbody>
-            <tr><td>1</td><td>DCC1 +</td><td><span class="swatch" style="background:#e01b1b"></span><span class="swatch" style="background:#1d8a2e"></span> Red, or green on a secondary bus</td></tr>
-            <tr><td>2</td><td>DCC1 –</td><td><span class="swatch" style="background:#111111"></span><span class="swatch" style="background:#7a5524"></span> Black, or brown on a secondary bus</td></tr>
-            <tr><td>3</td><td>DCC2 +</td><td><span class="swatch" style="background:#ffffff"></span> White</td></tr>
-            <tr><td>4</td><td>DCC2 –</td><td><span class="swatch" style="background:#1f4fd6"></span> Blue</td></tr>
-            <tr><td>5</td><td>+12 V (switch machines, accessories)</td><td><span class="swatch" style="background:#f5e400"></span> Yellow</td></tr>
-            <tr><td>6</td><td>+5 V</td><td><span class="swatch" style="background:#e01b1b"></span> Red</td></tr>
-            <tr><td>7</td><td>+3.3 V</td><td><span class="swatch" style="background:#f59a00"></span> Orange</td></tr>
-            <tr><td>8</td><td>Ground</td><td><span class="swatch" style="background:#111111"></span> Black</td></tr>
+            <tr><td>1</td><td>DCC1 +</td><td><span class="swatch w-red"></span><span class="swatch w-green"></span> Red, or green on a secondary bus</td></tr>
+            <tr><td>2</td><td>DCC1 –</td><td><span class="swatch w-black"></span><span class="swatch w-brown"></span> Black, or brown on a secondary bus</td></tr>
+            <tr><td>3</td><td>DCC2 +</td><td><span class="swatch w-white"></span> White</td></tr>
+            <tr><td>4</td><td>DCC2 –</td><td><span class="swatch w-blue"></span> Blue</td></tr>
+            <tr><td>5</td><td>+12 V (switch machines, accessories)</td><td><span class="swatch w-yellow"></span> Yellow</td></tr>
+            <tr><td>6</td><td>+5 V</td><td><span class="swatch w-red"></span> Red</td></tr>
+            <tr><td>7</td><td>+3.3 V</td><td><span class="swatch w-orange"></span> Orange</td></tr>
+            <tr><td>8</td><td>Ground</td><td><span class="swatch w-black"></span> Black</td></tr>
           </tbody>
         </table>
       </div>

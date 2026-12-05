@@ -83,12 +83,34 @@ class Crew:
 
     # —— shared pieces ——
     @staticmethod
+    def ink(c) -> str:
+        """The chip's ink, or black or white when its own is under 4.5:1 on the chip (white on pure red is 4.0:1); the
+        same rule as inkFor in js/crew.js."""
+        def lum(hex_: str) -> float:
+            h = hex_.lstrip("#")
+            h = "".join(ch * 2 for ch in h) if len(h) == 3 else h
+            if len(h) != 6:
+                return -1.0
+            ch = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+            ch = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in ch]
+            return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+
+        def ratio(a: str, b: str) -> float:
+            hi, lo = sorted((lum(a), lum(b)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        ink, hex_ = c.get("ink"), c.get("hex")
+        if lum(ink) < 0 or lum(hex_) < 0 or ratio(ink, hex_) >= 4.5:
+            return ink
+        return max(("#000", "#fff"), key=lambda k: ratio(k, hex_))
+
+    @staticmethod
     def chip(c, dim: bool = False, small: bool = False, swatch_only: bool = False) -> str:
         if not c:
             return ""
         cls = f"cchip{' is-dim' if dim else ''}{' is-small' if small else ''}"
         label = f' role="img" aria-label="{esc(c.get("label"))}"' if swatch_only else ""
-        return (f'<span class="{cls}" style="--chip:{esc(c.get("hex"))};--chip-ink:{esc(c.get("ink"))}"{label}>'
+        return (f'<span class="{cls}" style="--chip:{esc(c.get("hex"))};--chip-ink:{esc(Crew.ink(c))}"{label}>'
                 f'{"" if swatch_only else esc(c.get("label"))}</span>')
 
     def chips(self, ids, small: bool = False) -> str:

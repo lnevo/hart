@@ -17,8 +17,8 @@
     .sm-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); gap: 1.25rem; margin-top: 1rem; }
     .sm-gallery .sm-pair { margin: 0; }
     .sm-imgs { display: grid; grid-template-columns: 2fr 3fr; gap: 0.5rem; align-items: start; }
-    .sm-imgs img { display: block; width: 100%; height: auto; border: 1px solid var(--border, #ccc); background: #fff; }
-    .sm-none { padding: 1rem 0.5rem; border: 1px dashed var(--border, #ccc); font-size: 0.85rem; text-align: center; }
+    .sm-imgs img { display: block; width: 100%; height: auto; border: 1px solid var(--border); background: var(--matte); }
+    .sm-none { padding: 1rem 0.5rem; border: 1px dashed var(--border); font-size: 0.85rem; text-align: center; }
     .sm-pair figcaption { font-size: 0.88rem; margin-top: 0.4rem; }
     @media (max-width: 30rem) { .sm-imgs { grid-template-columns: 1fr; } }
   </style>

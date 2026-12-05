@@ -279,6 +279,19 @@ class CrewPages(unittest.TestCase):
         self.assertNotIn("None", out)
 
 
+class ChipInk(unittest.TestCase):
+    def test_pure_red_with_white_turns_black(self) -> None:
+        self.assertEqual(portal_nojs_crew.Crew.ink({"hex": "#FF0000", "ink": "#fff"}), "#000")
+
+    def test_readable_inks_are_kept(self) -> None:
+        for hex_, ink in (("#0000CD", "#fff"), ("#FFFF00", "#000"), ("#008000", "#fff"), ("#800080", "#fff")):
+            self.assertEqual(portal_nojs_crew.Crew.ink({"hex": hex_, "ink": ink}), ink)
+
+    def test_the_chip_carries_the_corrected_ink(self) -> None:
+        out = portal_nojs_crew.Crew.chip({"label": "RED", "hex": "#FF0000", "ink": "#fff"})
+        self.assertIn("--chip-ink:#000", out)
+
+
 class Pages(unittest.TestCase):
     """portal_nojs_pages.py: About, Articles, the lineage charts and the Layout Explorer."""
 

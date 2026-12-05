@@ -64,7 +64,7 @@ RS1, SIDING = "block:1A-23A", "block:5C-7B"
 PLANS = sorted(DRAWINGS.glob("P*.svg"))    # the plans, each labelled with every staging switch number
 # A switch label on the plans: "Sw <n>" on P0; on P1 to P5 a number in the labels' bold grey, which no other number has
 P0_LABEL = re.compile(r"Sw (\d+)")
-LABEL_STYLE = ('font-weight="bold"', 'fill="#5f6e7a"')
+LABEL_STYLE = ('font-weight="bold"', 'fill="#5f6e7a"')  # colour-ok: matches the drawings' label colour
 # A station's name in a drawing is a <text data-station="switch:<n>"> label (its text may sit in <tspan>s), which must
 # hold the station that {{station:switch:<n>}} gives (stations.csv, through hartlib.railroad); an untagged element
 # whose whole text is a station's name, in any case, stops the build. A name inside a longer label is not a station's.
