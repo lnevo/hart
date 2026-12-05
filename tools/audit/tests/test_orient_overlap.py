@@ -16,8 +16,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/ops"))  # orient.py imports its halves from its own folder, as when it runs
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/ops")  # orient.py imports its halves from its own folder, as when it runs
 import orient_overlap as OV  # noqa: E402
 
 

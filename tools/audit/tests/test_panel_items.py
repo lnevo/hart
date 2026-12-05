@@ -9,8 +9,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/schematic"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/schematic")
 import panel_items as pi  # noqa: E402
 
 LAMP = '<sensoricon sensor="Track Power" class="jmri.jmrit.display.configurexml.SensorIconXml" />'

@@ -572,8 +572,9 @@ class StandIns(unittest.TestCase):
 
 
 def _covers(pattern: str, path: str) -> bool:
-    hartlib.root.use("tools/pipeline")
-    import manifest
+    with mock.patch.object(sys, "path", list(sys.path)):
+        hartlib.root.use("tools/pipeline")
+        import manifest
     return manifest.covers(pattern, path)
 
 

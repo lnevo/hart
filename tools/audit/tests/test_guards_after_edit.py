@@ -251,8 +251,9 @@ class AfterEditRuffTests(unittest.TestCase):
     """
 
     def setUp(self) -> None:
-        hartlib.root.use("tools/audit")
-        import check_ruff
+        with mock.patch.object(sys, "path", list(sys.path)):
+            hartlib.root.use("tools/audit")
+            import check_ruff
         try:
             self.ruff = check_ruff.find_ruff(check_ruff.pinned_version(ROOT), check_ruff.candidates(ROOT))
         except check_ruff.RuffSetupError as err:

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
@@ -256,8 +257,9 @@ class TheRepo(unittest.TestCase):
 
     def test_every_master_is_an_input_of_the_step(self) -> None:
         """A new sidecar's master must be drawn into data-schemas' inputs, or the map and the stamp miss it."""
-        hartlib.root.use("tools/pipeline")
-        import manifest
+        with mock.patch.object(sys, "path", list(sys.path)):
+            hartlib.root.use("tools/pipeline")
+            import manifest
 
         step = next(s for s in manifest.load() if s.name == "data-schemas")
         inputs = {e.path for e in step.inputs}

@@ -232,6 +232,9 @@ class LayoutFactsTest(unittest.TestCase):
         # memory
         import dataclasses
         from unittest import mock
+        patcher = mock.patch.object(sys, "path", list(sys.path))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         hartlib.root.use("tools/hartlib/tests")
         from master_edit import change
         data = self.data_copy()

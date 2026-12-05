@@ -13,9 +13,13 @@ import unittest.mock
 from pathlib import Path
 from types import ModuleType
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 MQTT = ROOT / "tools/mqtt"
-sys.path.insert(0, str(MQTT))
+hartlib.root.use("tools/mqtt")
 import mosquitto_cli  # noqa: E402
 import turnout_feedback as tf  # noqa: E402
 
