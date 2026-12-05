@@ -42,8 +42,9 @@ BLOCKS_SHOWN = 30
 EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
-PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup"
+PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
 LANE_LINE = re.compile(r"\ALane ([A-Z][A-Za-z]*-[A-Za-z0-9]+)\b[^\n]*?\bof wiki/projects/([\w-]+)\.md")
+MERGED_NOTE = re.compile(r"merged #\d+", re.I)
 Run = Callable[..., Any]
 
 
@@ -320,6 +321,10 @@ def build_projects(
             ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
             if ev.get("blocker"):
                 ln.status = "blocked"
+            if MERGED_NOTE.match(ev.get("text", "")):
+                ln.status, ln.blocker = "merged", ""  # the lane's PR landed: the old wait is over
+            elif "blocker" not in ev and ln.status == "blocked":
+                ln.status, ln.blocker = "running", ""  # a later progress note: the lane moved on
 
     lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for branch, key in branch_lane.items():
@@ -360,6 +365,12 @@ def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
     return (m.group(2), m.group(1)) if m else None
 
 
+def old_head(text: str, head: str) -> bool:
+    """True when the stop names a commit (12 hex digits) that is no longer the PR's head."""
+    m = re.search(r"\b([0-9a-f]{12})\b", text)
+    return bool(m and head and not head.startswith(m.group(1)))
+
+
 def lands_stopped(evs: list[dict[str, Any]], prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     still_open = {pr["number"]: pr for pr in prs if pr["state"] == "OPEN"}
     last: dict[int, dict[str, Any]] = {}
@@ -369,7 +380,7 @@ def lands_stopped(evs: list[dict[str, Any]], prs: list[dict[str, Any]]) -> list[
     return [
         {"pr": n, "at": ev["at"], "text": ev.get("text", ""), "url": still_open[n]["url"]}
         for n, ev in sorted(last.items())
-        if ev["kind"] == "land"
+        if ev["kind"] == "land" and not old_head(ev.get("text", ""), still_open[n].get("headRefOid", ""))
     ]
 
 

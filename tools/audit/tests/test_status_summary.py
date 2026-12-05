@@ -42,7 +42,7 @@ def at(hhmm: str, day: str = "2026-12-05") -> str:
     return datetime.fromisoformat(f"{day}T{hhmm}:00").replace(tzinfo=TZ).isoformat()
 
 
-def pr(number, branch, state, body="", merged=None, checks=None, created="2026-12-05T14:00:00Z"):
+def pr(number, branch, state, body="", merged=None, checks=None, created="2026-12-05T14:00:00Z", head=""):
     return {
         "number": number,
         "title": f"PR {number}",
@@ -55,6 +55,7 @@ def pr(number, branch, state, body="", merged=None, checks=None, created="2026-1
         "isDraft": False,
         "body": body,
         "statusCheckRollup": checks or [],
+        "headRefOid": head,
     }
 
 
@@ -220,6 +221,52 @@ class LandsStoppedTest(unittest.TestCase):
             work.lands_stopped(evs, prs),
             [{"pr": 1, "at": at("09:00"), "text": "STOP: check failed", "url": "https://example.invalid/1"}],
         )
+
+
+    def test_a_stop_on_an_old_head_is_dropped(self):
+        evs = [
+            {"at": at("09:00"), "kind": "land", "text": "STOP: `check` on 0d37da4dd38c ended failure", "pr": 1},
+            {"at": at("09:00"), "kind": "land", "text": "STOP: `check` on aaaaaaaaaaaa ended failure", "pr": 2},
+        ]
+        prs = [pr(1, "b1", "OPEN", head="ffff" + "0" * 36), pr(2, "b2", "OPEN", head="aaaaaaaaaaaa" + "0" * 28)]
+        self.assertEqual([s["pr"] for s in work.lands_stopped(evs, prs)], [2])
+
+    def test_only_the_latest_land_event_counts_and_a_closed_pr_drops(self):
+        evs = [
+            {"at": at("09:00"), "kind": "land", "text": "STOP: a", "pr": 1},
+            {"at": at("09:10"), "kind": "land", "text": "STOP: b", "pr": 1},
+            {"at": at("09:00"), "kind": "land", "text": "STOP: c", "pr": 2},
+        ]
+        got = work.lands_stopped(evs, [pr(1, "b1", "OPEN"), pr(2, "b2", "CLOSED")])
+        self.assertEqual([(s["pr"], s["text"]) for s in got], [(1, "STOP: b")])
+
+
+class AttentionChecksTest(NewYorkClock):
+    def test_failed_checks_list_only_open_prs_with_a_failing_current_head(self):
+        prs = [
+            pr(1, "b1", "OPEN", checks=[run_check("FAILURE")]),
+            pr(2, "b2", "MERGED", checks=[run_check("FAILURE")], merged=utc("15:00")),
+            pr(3, "b3", "CLOSED", checks=[run_check("FAILURE")]),
+            pr(4, "b4", "OPEN", checks=[run_check("SUCCESS")]),
+        ]
+        w = work.build([], prs, {}, [], NOW, None, {})
+        self.assertEqual([a["text"][:2] for a in summary.build(w, None, NOW)["attention"]], ["#1"])
+
+
+class LaneNotesTest(NewYorkClock):
+    def lane_status(self, notes):
+        evs = [{"at": at(t), "kind": "note", "project": "process-reset", "lane": "L1", **n} for t, n in notes]
+        (p,) = work.build_projects(evs, [], {"process-reset": PAGE}, date(2026, 11, 21))
+        return next(ln for ln in p.lanes if ln.id == "L1")
+
+    def test_a_blocker_stays_until_a_later_note_or_a_merge(self):
+        self.assertEqual(self.lane_status([("08:00", {"text": "q", "blocker": "x"})]).status, "blocked")
+        later = self.lane_status([("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "going", "eta": "10:00"})])
+        self.assertEqual((later.status, later.blocker), ("running", ""))
+        done = self.lane_status([("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "merged #5"})])
+        self.assertEqual(done.status, "merged")
+        both = self.lane_status([("09:00", {"text": "merged #5; waiting", "blocker": "owner"})])
+        self.assertEqual((both.status, both.blocker), ("merged", ""))
 
 
 class SummaryTest(NewYorkClock):
