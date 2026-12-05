@@ -87,6 +87,34 @@ class ProgressFiles(unittest.TestCase):
     def test_the_worktree_copy_passes(self) -> None:
         self.assertEqual(self.edit(os.path.join(self.wt, "tools/x.py")), 0)
 
+    def test_a_notebook_path_is_read(self) -> None:
+        payload = json.dumps({"tool_name": "NotebookEdit", "cwd": self.wt,
+                              "tool_input": {"notebook_path": os.path.join(self.main, "n.ipynb")}})
+        done = subprocess.run([sys.executable, str(EDIT_GUARD)], input=payload, capture_output=True, text=True,
+                              env=dict(os.environ, PATH=GIT_ONLY_PATH))
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("edit-main-checkout", done.stderr)
+
+
+class EditGuardFailsClosed(unittest.TestCase):
+    def guard(self, payload: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([sys.executable, str(EDIT_GUARD)], input=payload, capture_output=True, text=True,
+                              env=dict(os.environ, PATH=GIT_ONLY_PATH))
+
+    def test_an_edit_with_no_path_is_refused(self) -> None:
+        for tool_input in ({}, {"file_path": ""}, {"file_path": ["a"]}):
+            with self.subTest(tool_input=tool_input):
+                done = self.guard(json.dumps({"tool_name": "Write", "tool_input": tool_input, "cwd": "/"}))
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("edit-no-path", done.stderr)
+
+    def test_a_crash_blocks(self) -> None:
+        for payload in ("not json", json.dumps({"tool_input": {"file_path": "a.py"}, "cwd": 7})):
+            with self.subTest(payload=payload):
+                done = self.guard(payload)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("guard-error", done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,7 +17,7 @@ hartlib.root.use("tools/audit/tests")
 from guards_case import ROOT, load, mock_env, run
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
-CURSOR_GUARD = ROOT / ".cursor/hooks/main_guard.py"
+CURSOR_ADAPTER = ROOT / ".claude/hooks/cursor_adapter.py"
 PUSH_GATE = ROOT / ".claude/hooks/push_gate.py"
 GATE = load(PUSH_GATE, "hart_push_gate_test")
 STAND_IN = "#!/usr/bin/env bash\n[[ ! -e fail-marker ]]\n"
@@ -158,9 +158,15 @@ class PushGateTest(unittest.TestCase):
 
     def test_the_cursor_mirror_denies_the_same_push(self) -> None:
         (self.repo / "fail-marker").write_text("x")
-        cursor = load(CURSOR_GUARD, "hart_cursor_guard_push_gate_test")
-        reply = cursor.decide(
-            {"command": "git push origin agent/x", "cwd": str(self.repo), "workspace_roots": [str(self.repo)]}
+        cursor = load(CURSOR_ADAPTER, "hart_cursor_adapter_push_gate_test")
+        reply = cursor.run(
+            "main_guard.py",
+            {
+                "command": "git push origin agent/x",
+                "cwd": str(self.repo),
+                "workspace_roots": [str(self.repo)],
+                "hook_event_name": "beforeShellExecution",
+            },
         )
         self.assertEqual(reply["permission"], "deny")
         self.assertIn("docs_checks.sh", reply["agent_message"])

@@ -125,5 +125,32 @@ class SkippedLinksTest(unittest.TestCase):
         self.assertIn(Path("scripts"), build.SKIP_DIRS)
 
 
+class ThemeHeadTest(unittest.TestCase):
+    def problems(self, pages: dict[str, str]) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel, text in pages.items():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(text, encoding="utf-8")
+            return check.theme_head_problems(root)
+
+    def test_pages_with_the_script_pass(self):
+        head = '<head><link rel="stylesheet" href="../css/ops.css"><script src="../js/theme.js"></script></head>'
+        headless = '<meta charset="utf-8"><script src="../../js/theme.js"></script><style></style><body></body>'
+        self.assertEqual(self.problems({"a/index.html": head, "404.html": head.replace("../", "/"), "b/c.html": headless,
+                                       "d.html": '<head><script src="js/theme.js?v=2"></script></head>'}), [])
+
+    def test_missing_deferred_or_body_script_is_named(self):
+        pages = {
+            "none.html": "<head><title>x</title></head><body></body>",
+            "defer.html": '<head><script defer src="js/theme.js"></script></head>',
+            "body.html": '<head></head><body><script src="js/theme.js"></script></body>',
+        }
+        self.assertEqual([p.split(":")[0] for p in self.problems(pages)], ["body.html", "defer.html", "none.html"])
+
+    def test_the_google_verification_file_is_left_out(self):
+        self.assertEqual(self.problems({"google542f49f1175c633f.html": "google-site-verification: x"}), [])
+
+
 if __name__ == "__main__":
     unittest.main()

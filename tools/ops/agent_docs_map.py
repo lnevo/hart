@@ -72,7 +72,8 @@ FOLDERS = {
     "wiki/projects": ("wiki/projects/", "Project pages and hand-offs."),
     ".cursor": (
         ".cursor/ (Cursor mirrors)",
-        "Cursor's copies of the Claude rules: commands, the close-out rule and the main-branch guard.",
+        "Generated from the Claude files by cursor_mirror.py: commands, the "
+        "close-out rule and hooks.json, which runs the Claude hooks.",
     ),
 }
 # pattern (git glob: * stays inside one folder) -> label prefix

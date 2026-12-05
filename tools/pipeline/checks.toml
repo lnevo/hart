@@ -901,6 +901,35 @@ desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, is 
 quiet_inputs = ["**/*.py", "**/*.js", "**/*.sh"]
 programs = { ruff = ["ruff.toml", "mypy.ini", "requirements.txt"] }
 
+# Colour literals (hex, rgb, hsl) in the site's CSS, <style> blocks, style attributes and page generators may not
+# rise against the base commit (tools/audit/ratchet_base.py); colours belong in the tokens of www/css/ops.css.
+[[step]]
+name = "colour-literals"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_colour_literals.py"]
+domain = "extras"
+label = "check_colour_literals"
+desc = "Fails when a site stylesheet, page or page generator has more colour literals than at the base commit (CHECK_BASE, else the merge base with origin/main); SVG fill, stroke and stop-color attributes count too; token definitions, print rules, share_card_recipes and lines marked colour-ok are left out. The test is per file, against the total: a literal swapped between files passes."
+# it counts the literals of the files in check_colour_literals.SCAN_GLOBS
+quiet_inputs = [
+  "www/**",
+  "tools/anyrail/levels_page.py",
+  "tools/ops/*pipeline_map*",
+]
+
+# The WCAG contrast of the text and UI colour pairs of www/css/ops.css's tokens in light and dark.
+[[step]]
+name = "token-contrast"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_token_contrast.py"]
+domain = "extras"
+label = "check_token_contrast"
+desc = "Fails when a listed text pair of the ops.css tokens is under 4.5:1, or a UI pair under 3:1, in light or dark."
+# it reads the tokens of check_token_contrast.CSS
+quiet_inputs = ["www/css/ops.css"]
+
 # A ratchet on seven code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded
 # parts, repo-root climbs, sys.path edits) and comments, against the base commit. It lists files with git ls-files and reads the base with git.
 [[step]]
@@ -986,6 +1015,27 @@ inputs = [
 # wiki/AGENTS_GIT.md, drawn above with the boxes of the other agent docs). The script drops external/ (submodules,
 # whose files git does not list here), which **/AGENTS.md would also match
 quiet_inputs = ["**/AGENTS.md", ".cursor/**", ".claude/**", "**/.claude/skills/**", "wiki/**/*.md"]
+
+# .cursor/ is generated from the Claude files (wiki/decisions/ADR-043-cursor-mirror.md).
+[[step]]
+name = "cursor-mirror"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/agent/cursor_mirror.py", "--check"]
+domain = "agents"
+label = "cursor_mirror.py"
+desc = "Writes .cursor/ (hooks.json, the close-out rule, the commands) from .claude/settings.json, .claude/commands, the whats-left skill and .claude/agents; --check fails when .cursor/ differs and names the command to regenerate (ADR-043)."
+docs_only = true
+inputs = [
+  { path = ".claude/settings.json", label = "hooks" },
+  { path = ".claude/skills/whats-left/SKILL.md", label = "command" },
+  { path = ".claude/hooks/cursor_map.py", label = "imports" },
+  { path = ".claude/hooks/cursor_adapter.py", label = "hooks.json runs" },
+]
+outputs = [".cursor"]
+# every command (one Cursor command each), the named agents' names and frontmatter hooks (the rule lists them), and
+# the .cursor/ files it compares
+quiet_inputs = [".claude/commands/*.md", ".claude/agents/*.md", ".cursor/**"]
 
 # Every Markdown document under docs/ needs a summary line (see summarize() in the script).
 [[step]]

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -315,6 +316,22 @@ def drops(new: dict[str, int], old: dict[str, int]) -> list[str]:
     ]
 
 
+THEME_SCRIPT = re.compile(r"<script\b(?![^>]*\b(?:defer|async)\b)[^>]*\bsrc=[\"'][^\"']*js/theme\.js(?:\?[^\"']*)?[\"']", re.I)
+THEME_EXEMPT = {"google542f49f1175c633f.html"}
+
+
+def theme_head_problems(root: Path) -> list[str]:
+    out = []
+    for page in sorted(root.rglob("*.html")):
+        rel = page.relative_to(root).as_posix()
+        if rel in THEME_EXEMPT:
+            continue
+        head = re.split(r"</head>|<body\b", page.read_text(encoding="utf-8", errors="replace"), maxsplit=1, flags=re.I)[0]
+        if not THEME_SCRIPT.search(head):
+            out.append(f"{rel}: no <script src=\"...js/theme.js\"> in <head> (load it first, no defer)")
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--dist", help="check this built tree instead of building one")
@@ -333,6 +350,7 @@ def main() -> int:
 
         skipped = skipped_links(root, build.SKIP_FILES, build.SKIP_DIRS)
         index_bad = index_problems(root)
+        theme_bad = theme_head_problems(root)
         summary = manifest(root)
 
     status = 0
@@ -355,6 +373,12 @@ def main() -> int:
         status = 1
     else:
         print("Search index OK: every record's url resolves.")
+    if theme_bad:
+        print(f"{len(theme_bad)} page(s) without the theme script in <head>:", file=sys.stderr)
+        print("\n".join("  " + b for b in theme_bad), file=sys.stderr)
+        status = 1
+    else:
+        print("Theme script OK: every page loads js/theme.js in <head>.")
     status = share_cards.report() or status  # gaps are a suggestion; a broken card fails
     print("Build: " + ", ".join(f"{k} {v}" for k, v in summary.items()))
     if args.manifest:
