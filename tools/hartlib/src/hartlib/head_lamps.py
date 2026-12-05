@@ -5,6 +5,7 @@ A head has only the pins it lights (the owner's rule in docs/wiring/README.md, "
 it is pinned red, 2 when JMRI shows it red and yellow only (Clear on the yellow pin), otherwise 3. The LCOS mast
 sheets (tools/wiring/lcos_head_rules.py) set each head up from the same lamps; the main and upper device map
 (tools/schematic/device_map_nodes.py) gives each head that many pins."""
+
 from __future__ import annotations
 
 import json
@@ -20,12 +21,17 @@ Lamp = Literal["red", "yellow", "green"]
 APPEARANCE: dict[str, dict[str, tuple[Lamp, ...]]] = {
     "one-searchlight": {"Clear": ("green",), "Approach": ("yellow",), "Stop": ("red",)},
     "one-low": {"Clear": ("green",), "Approach": ("yellow",), "Stop": ("red",)},
-    "two-searchlight": {"Clear": ("green", "red"), "Approach": ("yellow", "red"), "Stop": ("red", "red"),
-                        "Diverging Clear": ("red", "green"), "Diverging Approach": ("red", "yellow")},
+    "two-searchlight": {
+        "Clear": ("green", "red"),
+        "Approach": ("yellow", "red"),
+        "Stop": ("red", "red"),
+        "Diverging Clear": ("red", "green"),
+        "Diverging Approach": ("red", "yellow"),
+    },
 }
 APPEARANCE["two-low"] = APPEARANCE["two-searchlight"]
-TWO_HEAD = {"two-searchlight", "two-low"}   # top head Main, bottom head Diverged
-FULL = 3                                     # R, Y and G: a head the snapshot does not know yet keeps all three
+TWO_HEAD = {"two-searchlight", "two-low"}  # top head Main, bottom head Diverged
+FULL = 3  # R, Y and G: a head the snapshot does not know yet keeps all three
 
 
 class SnapshotReadError(HartlibError):
@@ -93,13 +99,19 @@ def routes(snap: Mapping[str, Any], digicon: Iterable[str] | None = None) -> dic
     return out
 
 
-def mast_pins(snap: Mapping[str, Any], mast: str, mtype: str, heads: int,
-              by_source: Mapping[str, Sequence[tuple[str, str | None]]]) -> tuple[int, ...]:
+def mast_pins(
+    snap: Mapping[str, Any],
+    mast: str,
+    mtype: str,
+    heads: int,
+    by_source: Mapping[str, Sequence[tuple[str, str | None]]],
+) -> tuple[int, ...]:
     """The pins of each head of `mast` (its user name), top first: from its routes in `by_source` (routes()); FULL
     for every head of a mast the snapshot does not list yet (no twin run since it was added)."""
     if mast not in set(snap["masts"]) or mtype not in APPEARANCE:
         return (FULL,) * heads
     two = mtype in TWO_HEAD
-    shown = [a for dest, clear in by_source.get(mast, ())
-             for a in aspects(diverging(two, clear), not by_source.get(dest))]
+    shown = [
+        a for dest, clear in by_source.get(mast, ()) for a in aspects(diverging(two, clear), not by_source.get(dest))
+    ]
     return tuple(pins(lamps(mtype, i, shown)) for i in range(heads))

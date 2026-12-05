@@ -1,6 +1,7 @@
 """tools/audit/check_hand_tables.py on a small checkout against a base commit: a new railroad table fails, code words
 and sentences pass, a grown railroad table fails when the railroad total rises, entries moved between files pass, a
 railroad table renamed with its file passes, no base stops the check with exit 2, and the real repo passes."""
+
 from __future__ import annotations
 
 import contextlib
@@ -14,8 +15,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -60,8 +62,12 @@ class Checkout(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def git(self, *args: str) -> str:
-        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.root), *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.root), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
     def write(self, rel: str, text: str) -> None:
         path = self.root / rel
@@ -141,7 +147,9 @@ class Checkout(unittest.TestCase):
     def test_a_list_of_repo_paths_may_grow(self):
         for name in "abcdefghi":
             self.write(f"tools/site/{name}.py", "")
-        listed = lambda n: "TOOLS = (" + ", ".join(f'"tools/site/{c}.py"' for c in "abcdefghi"[:n]) + ', "tools/site")\n'
+        listed = lambda n: (
+            "TOOLS = (" + ", ".join(f'"tools/site/{c}.py"' for c in "abcdefghi"[:n]) + ', "tools/site")\n'
+        )
         self.write("tools/inputs.py", listed(8))
         self.base()
         self.write("tools/inputs.py", listed(9))
@@ -152,7 +160,9 @@ class Checkout(unittest.TestCase):
     def test_a_list_with_one_string_that_is_no_path_is_not_paths(self):
         for name in "abcdefgh":
             self.write(f"tools/site/{name}.py", "")
-        listed = lambda n: "TOOLS = (" + ", ".join(f'"tools/site/{c}.py"' for c in "abcdefgh"[:n]) + ', "tools/site/gone.py")\n'
+        listed = lambda n: (
+            "TOOLS = (" + ", ".join(f'"tools/site/{c}.py"' for c in "abcdefgh"[:n]) + ', "tools/site/gone.py")\n'
+        )
         self.write("tools/inputs.py", listed(7))
         self.base()
         self.write("tools/inputs.py", listed(8))
@@ -172,8 +182,15 @@ class Checkout(unittest.TestCase):
 
     def test_a_rules_dict_of_records_of_sentences_may_grow(self):
         def records(n: int) -> str:
-            return "RULES = {" + ", ".join(f'"r{i}": Rule("Rule {i} blocks this kind of command.", '
-                                           f'f"run {{CMD}} {i} instead of it", {i})' for i in range(n)) + "}\n"
+            return (
+                "RULES = {"
+                + ", ".join(
+                    f'"r{i}": Rule("Rule {i} blocks this kind of command.", f"run {{CMD}} {i} instead of it", {i})'
+                    for i in range(n)
+                )
+                + "}\n"
+            )
+
         self.write("tools/guard.py", records(4))
         self.base()
         self.write("tools/guard.py", records(9))
@@ -183,8 +200,12 @@ class Checkout(unittest.TestCase):
     def test_descriptions_with_a_few_short_ones_may_grow(self):
         def described(n: int) -> str:
             short = {1: "the parked features", 3: "their control-point masts"}
-            return "OTHER = {" + ", ".join(f'"m{i}": "{short.get(i, f"the {i} things this module reads")}"'
-                                           for i in range(n)) + "}\n"
+            return (
+                "OTHER = {"
+                + ", ".join(f'"m{i}": "{short.get(i, f"the {i} things this module reads")}"' for i in range(n))
+                + "}\n"
+            )
+
         self.write("tools/guide.py", described(8))
         self.base()
         self.write("tools/guide.py", described(9))
@@ -194,19 +215,28 @@ class Checkout(unittest.TestCase):
         self.assertIn("tools/guide.py:1\tOTHER\tsentences", out)
 
     def test_one_word_or_mostly_short_values_are_not_sentences(self):
-        tables = {t.name: t.sentences for t in CHT.py_tables("x.py", (
-            'ONE = {"a": "one two three four", "b": "word", "c": "one two three four", "d": "five six seven eight"}\n'
-            'SHORT = {"a": "two words", "b": "two more", "c": "and two", "d": "one two three four"}\n'
-            'NUMS = {"a": 1, "b": 2, "c": 3, "d": 4}\n'
-            'WORDS = {"a": "x", "b": "y", "c": "z", "d": "w"}\n'))}
+        tables = {
+            t.name: t.sentences
+            for t in CHT.py_tables(
+                "x.py",
+                (
+                    'ONE = {"a": "one two three four", "b": "word", "c": "one two three four", "d": "five six seven eight"}\n'
+                    'SHORT = {"a": "two words", "b": "two more", "c": "and two", "d": "one two three four"}\n'
+                    'NUMS = {"a": 1, "b": 2, "c": 3, "d": 4}\n'
+                    'WORDS = {"a": "x", "b": "y", "c": "z", "d": "w"}\n'
+                ),
+            )
+        }
         self.assertEqual(tables, {"ONE": False, "SHORT": False, "NUMS": False, "WORDS": False})
 
     def test_more_than_one_title_case_name_is_not_sentences(self):
         long = '"the {} things this module reads"'
         body = ", ".join(f'"m{i}": {long.format(i)}' for i in range(6))
-        src = (f'ONE = {{{body}, "x": "South Yard"}}\n'
-               f'TWO = {{{body}, "x": "South Yard", "y": "East End Siding"}}\n'
-               f'LOWER = {{{body}, "x": "the parked features", "y": "their control-point masts"}}\n')
+        src = (
+            f'ONE = {{{body}, "x": "South Yard"}}\n'
+            f'TWO = {{{body}, "x": "South Yard", "y": "East End Siding"}}\n'
+            f'LOWER = {{{body}, "x": "the parked features", "y": "their control-point masts"}}\n'
+        )
         tables = {t.name: t.sentences for t in CHT.py_tables("x.py", src)}
         self.assertEqual(tables, {"ONE": True, "TWO": False, "LOWER": True})
         js = f'const J = {{a: {long.format(1)}, b: {long.format(2)}, c: "South Yard", d: "East End"}};\n'
@@ -215,6 +245,7 @@ class Checkout(unittest.TestCase):
     def test_a_long_tuple_of_numbers_may_not_grow(self):
         def numbers(n: int) -> str:
             return "OFFSETS = (" + ", ".join(f"({i}, {i * 2})" for i in range(n)) + ")\n"
+
         self.write("tools/offsets.py", numbers(200))
         self.base()
         self.write("tools/offsets.py", numbers(201))
@@ -225,6 +256,7 @@ class Checkout(unittest.TestCase):
     def test_a_railroad_table_that_drops_its_names_still_counts_as_railroad(self):
         def ids(names: list[str]) -> str:
             return "STOPS = (" + ", ".join(f'"{n}"' for n in names) + ")\n"
+
         self.write("tools/stops.py", ids(["south_yard", "east_end", "barn", "w1", "w2", "w3", "w4", "w5"]))
         self.base()
         self.write("tools/stops.py", ids([f"s{i}" for i in range(8)]))
@@ -284,8 +316,11 @@ class Checkout(unittest.TestCase):
 
     def test_javascript_tables_and_tests_and_archive(self):
         self.base()
-        self.write("www/play/game.js", 'const STN = [\n  "South Yard", // a comment, with commas\n  "East End",'
-                                       ' `Barn`, "x", "y", "z", 1, 2];\nfunction f() { return {a: 1}; }\n')
+        self.write(
+            "www/play/game.js",
+            'const STN = [\n  "South Yard", // a comment, with commas\n  "East End",'
+            ' `Barn`, "x", "y", "z", 1, 2];\nfunction f() { return {a: 1}; }\n',
+        )
         self.write("archive/old.py", NAMES_PY)
         self.write("jmri/layouts/hart/parked/nx.py", NAMES_PY)
         self.write("tools/tests/test_x.py", NAMES_PY)
@@ -323,9 +358,11 @@ class JavaScript(unittest.TestCase):
         self.assertEqual(got["D"], (2, ()))
 
     def test_an_object_or_list_of_sentences_is_sentences(self):
-        src = ('const S = {a: "one two three four", "b": \'five six seven eight\'};\n'
-               'const L = ["one two three four", `five six seven eight`];\n'
-               'const N = {a: "one two three four", b: 4};\nconst W = ["one two three four", "short one"];\n')
+        src = (
+            'const S = {a: "one two three four", "b": \'five six seven eight\'};\n'
+            'const L = ["one two three four", `five six seven eight`];\n'
+            'const N = {a: "one two three four", b: 4};\nconst W = ["one two three four", "short one"];\n'
+        )
         got = {t.name: t.sentences for t in CHT.js_tables("x.js", src)}
         self.assertEqual(got, {"S": True, "L": True, "N": False, "W": False})
 
@@ -333,16 +370,19 @@ class JavaScript(unittest.TestCase):
         self.assertEqual(self.tables('const A = ["a", "b", "c",];\n')["A"], (3, ("a", "b", "c")))
 
     def test_bare_keys_and_a_wrapper_call_are_seen(self):
-        got = self.tables('const B = Object.freeze({\n  SouthYard: "x", EastEnd: "y",\n});\n'
-                          'const M = new Map([["a", 1], ["b", 2]]);\n')
+        got = self.tables(
+            'const B = Object.freeze({\n  SouthYard: "x", EastEnd: "y",\n});\n'
+            'const M = new Map([["a", 1], ["b", 2]]);\n'
+        )
         self.assertEqual(got["B"], (2, ("SouthYard", "x", "EastEnd", "y")))
         self.assertEqual(got["M"], (2, ("a", "b")))
 
 
 class Repo(unittest.TestCase):
     def test_the_repo_passes(self):
-        done = subprocess.run([sys.executable, str(ROOT / "tools/audit/check_hand_tables.py")], cwd=ROOT,
-                              capture_output=True, text=True)
+        done = subprocess.run(
+            [sys.executable, str(ROOT / "tools/audit/check_hand_tables.py")], cwd=ROOT, capture_output=True, text=True
+        )
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 

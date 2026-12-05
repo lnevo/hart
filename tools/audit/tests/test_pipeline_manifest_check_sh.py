@@ -6,6 +6,7 @@ Split out of test_pipeline_manifest.py on 2026-11-26 with no change in the tests
 limit (tools/audit/check_py_sizes.py). The scratch repo and the stand-in lines come from that file, which other tests
 import them from too; docs_checks.sh and the guard on check.sh's own lines stay there, as they read the map.
 """
+
 from __future__ import annotations
 
 import subprocess
@@ -40,20 +41,23 @@ class CheckShTest(unittest.TestCase):
         self.assertNotIn("Traceback", done.stderr)
 
     def test_a_manifest_that_fails_stops_the_run_before_any_job(self) -> None:
-        self.assertStopped(self.run_check(STUB_MANIFEST_FAIL="1"), "manifest.py: stub manifest error",
-                           "STOP: tools/pipeline/manifest.py jobs check --group static failed")
+        self.assertStopped(
+            self.run_check(STUB_MANIFEST_FAIL="1"),
+            "manifest.py: stub manifest error",
+            "STOP: tools/pipeline/manifest.py jobs check --group static failed",
+        )
 
     def test_an_empty_list_stops_the_run(self) -> None:
         self.assertStopped(self.run_check(STUB_STATIC=""), "jobs check --group static listed no check")
         self.assertStopped(self.run_check(STUB_OWN="\n"), "jobs check --ungrouped listed no check")
 
     def test_a_line_that_is_not_a_step_stops_the_run(self) -> None:
-        self.assertStopped(self.run_check(STUB_STATIC="Not a line\n"),
-                           'printed "Not a line"')
+        self.assertStopped(self.run_check(STUB_STATIC="Not a line\n"), 'printed "Not a line"')
 
     def test_the_steps_check_sh_adds_to_must_be_listed(self) -> None:
-        self.assertStopped(self.run_check(STUB_STATIC=STATIC.replace("panels-tables python3", "pan python3")),
-                           "no panels-tables job")
+        self.assertStopped(
+            self.run_check(STUB_STATIC=STATIC.replace("panels-tables python3", "pan python3")), "no panels-tables job"
+        )
         self.assertStopped(self.run_check(STUB_OWN="solo python3 tools/a.py\n"), "no portal step")
 
     def test_each_static_line_is_a_job_of_its_own_panels_first_with_the_callers_pythonpath(self) -> None:
@@ -62,8 +66,15 @@ class CheckShTest(unittest.TestCase):
         jobs = [line for line in done.stdout.splitlines() if line.startswith("--- ")]
         self.assertEqual([j.split(" (")[0] for j in jobs], ["--- panels-tables", "--- one", "--- two", "--- shell"])
         ran = [line for line in done.stdout.splitlines() if line.startswith("ran ")]
-        self.assertEqual(ran, ["ran panels-tables PYTHONPATH=/caller", "ran --check PYTHONPATH=/caller",
-                               "ran mod PYTHONPATH=lib/src:/caller", "ran shell --check"])
+        self.assertEqual(
+            ran,
+            [
+                "ran panels-tables PYTHONPATH=/caller",
+                "ran --check PYTHONPATH=/caller",
+                "ran mod PYTHONPATH=lib/src:/caller",
+                "ran shell --check",
+            ],
+        )
         self.assertEqual("ALL PASSED", done.stdout.splitlines()[-1])
         done = self.run_check(PYTHONPATH="")
         self.assertIn("ran mod PYTHONPATH=lib/src\n", done.stdout)
@@ -80,7 +91,9 @@ class CheckShTest(unittest.TestCase):
     def test_a_line_the_shell_cannot_parse_stops_the_run(self) -> None:
         for env in ({"STUB_STATIC": STATIC + "bad python3 'unclosed\n"}, {"STUB_OWN": "bad python3 'unclosed\n" + OWN}):
             with self.subTest(env=env):
-                self.assertStopped(self.run_check(**env), "printed a line the shell cannot parse: bad python3 'unclosed")
+                self.assertStopped(
+                    self.run_check(**env), "printed a line the shell cannot parse: bad python3 'unclosed"
+                )
 
     def test_a_failing_check_fails_its_own_job_and_the_run(self) -> None:
         done = self.run_check(STUB_STATIC=STATIC + "gone python3 tools/none.py\n")
@@ -93,8 +106,9 @@ class CheckShTest(unittest.TestCase):
         done = self.run_check(STUB_STATIC=STATIC + "odd node tools/a.py\n")
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
         self.assertIn("--- odd FAILED", done.stdout)
-        self.assertIn("odd: check.sh's run_check takes python3, env VAR=... python3 or bash, not node; not run",
-                      done.stdout)
+        self.assertIn(
+            "odd: check.sh's run_check takes python3, env VAR=... python3 or bash, not node; not run", done.stdout
+        )
 
     def test_the_results_file_names_each_job_and_its_result(self) -> None:
         """CHECK_RESULTS_TO: what tools/ci/shards.py merge-results joins over the shards in CI."""
@@ -102,7 +116,9 @@ class CheckShTest(unittest.TestCase):
             out = Path(d) / "results.tsv"
             done = self.run_check(STUB_STATIC=STATIC + "gone python3 tools/none.py\n", CHECK_RESULTS_TO=str(out))
             self.assertEqual(1, done.returncode)
-            self.assertEqual(out.read_text(), "panels-tables\tpassed\none\tpassed\ntwo\tpassed\nshell\tpassed\ngone\tfailed\n")
+            self.assertEqual(
+                out.read_text(), "panels-tables\tpassed\none\tpassed\ntwo\tpassed\nshell\tpassed\ngone\tfailed\n"
+            )
             done = self.run_check(CHECK_ONLY="^nothing-by-this-name$", CHECK_RESULTS_TO=str(out))
             self.assertEqual(1, done.returncode)
             self.assertEqual(out.read_text(), "", "no job: an empty file, which the gate refuses, not a blank line")

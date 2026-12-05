@@ -6,8 +6,9 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -24,17 +25,32 @@ class Pair(NamedTuple):
 
 
 def build_pairs() -> list[Pair]:
-    pairs = [Pair(fg, bg, TEXT) for fg in ("text", "text-soft", "text-muted", "brand", "brand-2", "link", "accent-text")
-             for bg in SURFACES]
-    pairs += [Pair("text", "code-bg", TEXT), Pair("text", "stripe", TEXT), Pair("text-muted", "stripe", TEXT), Pair("text", "row-on", TEXT),
-              Pair("on-brand", "brand-bg", TEXT), Pair("on-brand", "brand-bg-2", TEXT),
-              Pair("accent-on-dark", "brand-bg", TEXT), Pair("on-accent", "accent", TEXT)]
+    pairs = [
+        Pair(fg, bg, TEXT)
+        for fg in ("text", "text-soft", "text-muted", "brand", "brand-2", "link", "accent-text")
+        for bg in SURFACES
+    ]
+    pairs += [
+        Pair("text", "code-bg", TEXT),
+        Pair("text", "stripe", TEXT),
+        Pair("text-muted", "stripe", TEXT),
+        Pair("text", "row-on", TEXT),
+        Pair("on-brand", "brand-bg", TEXT),
+        Pair("on-brand", "brand-bg-2", TEXT),
+        Pair("accent-on-dark", "brand-bg", TEXT),
+        Pair("on-accent", "accent", TEXT),
+    ]
     pairs += [Pair("focus-ring", bg, UI) for bg in SURFACES] + [Pair("border-ui", bg, UI) for bg in SURFACES]
     for s in STATUSES:
-        pairs += [Pair(f"on-status-{s}", f"status-{s}", TEXT), Pair(f"status-{s}-text", "surface", TEXT),
-                  Pair(f"status-{s}-text", "surface-raised", TEXT), Pair(f"status-{s}-text", f"status-{s}-bg", TEXT),
-                  Pair("text", f"status-{s}-bg", TEXT), Pair(f"status-{s}", "surface", UI),
-                  Pair(f"status-{s}", "surface-raised", UI)]
+        pairs += [
+            Pair(f"on-status-{s}", f"status-{s}", TEXT),
+            Pair(f"status-{s}-text", "surface", TEXT),
+            Pair(f"status-{s}-text", "surface-raised", TEXT),
+            Pair(f"status-{s}-text", f"status-{s}-bg", TEXT),
+            Pair("text", f"status-{s}-bg", TEXT),
+            Pair(f"status-{s}", "surface", UI),
+            Pair(f"status-{s}", "surface-raised", UI),
+        ]
     return pairs
 
 
@@ -58,7 +74,7 @@ def themes(css: str) -> dict[str, dict[str, str]]:
     light = block(css, ":root")
     dark = block(css, ':root[data-theme="dark"]')
     if dark != block(css, ':root[data-theme-live]:not([data-theme="light"])'):
-        raise ContrastError(f"{CSS}: the device-setting copy of the dark set differs from :root[data-theme=\"dark\"]")
+        raise ContrastError(f'{CSS}: the device-setting copy of the dark set differs from :root[data-theme="dark"]')
     return {"light": light, "dark": {**light, **dark}}
 
 
@@ -77,7 +93,7 @@ def resolve(tokens: dict[str, str], name: str, depth: int = 0) -> str:
 
 
 def luminance(hex_colour: str) -> float:
-    rgb = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    rgb = [int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
     lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
     return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
 
@@ -96,8 +112,11 @@ def measure(css: str) -> list[tuple[str, Pair, float]]:
 
 
 def failures(rows: list[tuple[str, Pair, float]]) -> list[str]:
-    return [f"{t}: {p.fg} on {p.bg} is {r:.2f}:1, needs {p.need}:1"
-            for t, p, r in rows if r < p.need and (t, p.fg, p.bg) not in KNOWN]
+    return [
+        f"{t}: {p.fg} on {p.bg} is {r:.2f}:1, needs {p.need}:1"
+        for t, p, r in rows
+        if r < p.need and (t, p.fg, p.bg) not in KNOWN
+    ]
 
 
 def main(argv: list[str]) -> int:
@@ -116,10 +135,16 @@ def main(argv: list[str]) -> int:
             print(f"  {line}")
         return 1
     waived = [(t, p, r) for t, p, r in rows if r < p.need]
-    note = ("; waived: " + "; ".join(f"{t} {p.fg} on {p.bg} {r:.2f}:1 (needs {p.need}:1, {KNOWN[(t, p.fg, p.bg)]})"
-                                     for t, p, r in waived)) if waived else ""
-    print(f"check_token_contrast: {len(rows) - len(waived)} of {len(rows)} pairs in 2 themes meet 4.5:1 (text) and "
-          f"3:1 (UI){note}")
+    note = (
+        "; waived: "
+        + "; ".join(f"{t} {p.fg} on {p.bg} {r:.2f}:1 (needs {p.need}:1, {KNOWN[(t, p.fg, p.bg)]})" for t, p, r in waived)
+        if waived
+        else ""
+    )
+    print(
+        f"check_token_contrast: {len(rows) - len(waived)} of {len(rows)} pairs in 2 themes meet 4.5:1 (text) and "
+        f"3:1 (UI){note}"
+    )
     return 0
 
 

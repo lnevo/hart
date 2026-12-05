@@ -11,6 +11,7 @@ created on the Pi by ``jmri/layouts/hart/scripts/loco_roster_import.py`` from
 ``jmri/layouts/hart/data/new_locos.json``; it then needs roster_rename_road_ids.py, the
 CS-105 sync. Dispatcher traininfo needs nothing per loco (wiki/pipelines/intake-stages.md, stage 4).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,8 +26,9 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, TypedDict
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT  # noqa: E402
 
 from card_errors import CardPipelineError  # noqa: E402
@@ -59,8 +61,7 @@ COLUMNS = [
     "source_image",
     "notes",
 ]
-QUEUE_COLUMNS = ["roster_id", "queued", "published", "card_built", "card_printed",
-                 "jmri_roster", "cs105", "traininfo"]
+QUEUE_COLUMNS = ["roster_id", "queued", "published", "card_built", "card_printed", "jmri_roster", "cs105", "traininfo"]
 REQUIRED = ["road_name", "road_number", "dcc_address", "model", "loco_type", "length_ft"]
 QUESTIONS = [
     ("road_name", "Road name (e.g. NW, BO, CSX)"),
@@ -101,7 +102,8 @@ def read_locos() -> list[LocoRow]:
     """The rows of locos.csv as text, through hartlib.operations.read_locos; [] when there is no file."""
     if not LOCOS.is_file():
         return []
-    from hartlib import operations   # here: every caller has hartlib on sys.path by now, and car_paths must come last
+    from hartlib import operations  # here: every caller has hartlib on sys.path by now, and car_paths must come last
+
     return [dataclasses.asdict(loco) for loco in operations.read_locos(LOCOS).values()]
 
 
@@ -117,6 +119,7 @@ def read_queue() -> list[LocoRow]:
     if not LOCO_QUEUE.is_file():
         return []
     from hartlib import operations
+
     return [operations.queue_row(q, QUEUE_COLUMNS) for q in operations.read_loco_queue(LOCO_QUEUE).values()]
 
 
@@ -153,7 +156,7 @@ def upsert(rows: list[LocoRow], queue: list[LocoRow], fields: Mapping[str, str])
             row.update({k: v for k, v in fields.items() if v})
             return "updated"
     rows.append({c: fields.get(c, "") for c in COLUMNS})
-    queue.append({c: "" for c in QUEUE_COLUMNS} | {"roster_id": rid, "queued": date.today().isoformat()})
+    queue.append(dict.fromkeys(QUEUE_COLUMNS, "") | {"roster_id": rid, "queued": date.today().isoformat()})
     return "added"
 
 
@@ -221,7 +224,7 @@ def merge_engines(path: Path, rows: list[LocoRow]) -> list[str]:
     """Add engines the roster lacks. Existing engines keep their session state."""
     text = path.read_text(encoding="utf-8")
     header = text[: text.index("<operations-config")]
-    root = ET.fromstring(text[len(header):])
+    root = ET.fromstring(text[len(header) :])
     engines = root.find("engines")
     if engines is None:
         raise CardPipelineError(f"{path} has no <engines> section")
@@ -258,8 +261,7 @@ def roster_entry(row: Mapping[str, str]) -> RosterEntry:
         "mfg": row.get("mfg", ""),
         "model": row["model"],
         "dcc_address": row["dcc_address"],
-        "long_address": row.get("long_address", "").lower() in ("yes", "true", "1")
-        or address > 127,
+        "long_address": row.get("long_address", "").lower() in ("yes", "true", "1") or address > 127,
         "image": f"preference:resources/roster/{row['road_number']}.jpg",
         "comment": row.get("notes", ""),
     }

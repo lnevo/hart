@@ -12,14 +12,16 @@ and the box falls back to the first sensor.
 Safe to re-run. Parked with the USS CTC machine. tables.xml is generated since R9c (ADR-029), so --apply refuses to
 write it (hartlib.tables_build.refuse_generated); on unpark these columns go into the sources instead.
 """
+
 from __future__ import annotations
 
 import re
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import paths  # noqa: E402
 
@@ -140,9 +142,7 @@ def _needed_sensors() -> list[str]:
 def ensure_columns(text: str) -> str:
     from check_bean_comments import ctc_comment, ctc_user_name, refresh_comments
 
-    missing_sensors = [
-        name for name in _needed_sensors() if "<systemName>%s</systemName>" % name not in text
-    ]
+    missing_sensors = [name for name in _needed_sensors() if "<systemName>%s</systemName>" % name not in text]
     if missing_sensors:
         blobs = []
         for name in missing_sensors:
@@ -154,7 +154,7 @@ def ensure_columns(text: str) -> str:
                 )
             )
         insert = "".join(blobs)
-        marker = '      <systemName>IS40:LOCKTOGGLE</systemName>'
+        marker = "      <systemName>IS40:LOCKTOGGLE</systemName>"
         idx = text.find(marker)
         if idx < 0:
             raise RuntimeError("IS40:LOCKTOGGLE sensor not found")
@@ -173,6 +173,7 @@ def ensure_columns(text: str) -> str:
             text,
         ):
             continue
+
         def display(number: int, suffix: str) -> str:
             system = "IS%d:%s" % (number, suffix)
             return ctc_user_name(system) or system
@@ -218,7 +219,8 @@ def main() -> int:
     if write:
         paths.exit_if_overridden(Path(__file__).name)
     from hartlib import parked
-    if "uss" in parked.PARKED:      # its sensors and panel are in the parked file (hartlib.parked)
+
+    if "uss" in parked.PARKED:  # its sensors and panel are in the parked file (hartlib.parked)
         print("SKIPPED: the USS CTC machine is parked (hartlib.parked.PARKED); tables.xml holds none of it")
         return 0
     for path in [paths.TABLES_XML]:
@@ -228,6 +230,7 @@ def main() -> int:
         print("%s: columns ready" % path.relative_to(ROOT))
         if write:
             from hartlib import tables_build
+
             try:
                 tables_build.refuse_generated(path, Path(__file__).name)
             except tables_build.GeneratedTablesError as exc:

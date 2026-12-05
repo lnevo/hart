@@ -4,6 +4,7 @@ block path. tools/hosts/run_panelpro_roundtrip.sh runs it:
 
     python3 -m hartlib.tables_roundtrip roundtrip --store S --paths P [--generated G]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,8 +30,14 @@ def roundtrip_differences(store: bytes, generated: bytes, context: int = 40) -> 
     want, got = sides
     if got == want:
         return []
-    diff = difflib.unified_diff(want.decode("utf-8").splitlines(), got.decode("utf-8").splitlines(),
-                                "generated", "store (normalised)", lineterm="", n=1)
+    diff = difflib.unified_diff(
+        want.decode("utf-8").splitlines(),
+        got.decode("utf-8").splitlines(),
+        "generated",
+        "store (normalised)",
+        lineterm="",
+        n=1,
+    )
     return [line for _i, line in zip(range(context), diff)]
 
 
@@ -64,13 +71,17 @@ def roundtrip_report(store: Path, counts: Path, generated: Path) -> tuple[bool, 
         paths_of = read_path_counts(counts)
     except OSError as exc:
         return False, [f"cannot read {exc.filename}: {exc.strerror}"]
-    staging = [r.jmri_name for r in devices.load()
-               if r.level_cell == railroad.STAGING_LEVEL and r.layer == "block" and r.assignment != "none"
-               and not r.part_of]
+    staging = [
+        r.jmri_name
+        for r in devices.load()
+        if r.level_cell == railroad.STAGING_LEVEL and r.layer == "block" and r.assignment != "none" and not r.part_of
+    ]
     none = [b for b in staging if paths_of.get(b, ("", 0))[1] == 0]
     total = sum(n for _u, n in paths_of.values())
-    lines.append(f"block paths JMRI derived: {total} on {len(paths_of)} blocks "
-                 f"({sum(paths_of.get(b, ('', 0))[1] for b in staging)} on the {len(staging)} staging blocks)")
+    lines.append(
+        f"block paths JMRI derived: {total} on {len(paths_of)} blocks "
+        f"({sum(paths_of.get(b, ('', 0))[1] for b in staging)} on the {len(staging)} staging blocks)"
+    )
     if none:
         ok = False
         lines.append(f"FAIL: staging blocks with no derived path: {', '.join(none)}")
@@ -81,16 +92,22 @@ def roundtrip_report(store: Path, counts: Path, generated: Path) -> tuple[bool, 
         lines.append("  without the Layout Editor panels: " + ("identical" if not rest else "they differ too"))
         lines += [f"  {line}" for line in diff]
     else:
-        lines.append("ok: the Store and the generated tables.xml are the same bytes once both are normalised "
-                     "(normalise_store)")
-    lines.append("PASS: the PanelPro round trip gives the generated tables.xml back" if ok
-                 else "FAIL: the PanelPro round trip does not give the generated tables.xml back")
+        lines.append(
+            "ok: the Store and the generated tables.xml are the same bytes once both are normalised (normalise_store)"
+        )
+    lines.append(
+        "PASS: the PanelPro round trip gives the generated tables.xml back"
+        if ok
+        else "FAIL: the PanelPro round trip does not give the generated tables.xml back"
+    )
     return ok, lines
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python3 -m hartlib.tables_roundtrip",
-                                 description="Compare a PanelPro round trip's Store with the generated tables.xml.")
+    ap = argparse.ArgumentParser(
+        prog="python3 -m hartlib.tables_roundtrip",
+        description="Compare a PanelPro round trip's Store with the generated tables.xml.",
+    )
     ap.add_argument("action", choices=("roundtrip",))
     ap.add_argument("--store", type=Path, required=True, help="the Store PanelPro wrote")
     ap.add_argument("--paths", type=Path, required=True, help="the block path counts the round trip wrote")

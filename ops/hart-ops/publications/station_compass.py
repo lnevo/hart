@@ -166,8 +166,14 @@ def _split_compass(
     draw.line([(cx - r + 12, cy), (cx + r - 12, cy)], fill=SPLIT_RING, width=2)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            draw.line([(cx + sx * (r - 12) * 0.707, cy + sy * (r - 12) * 0.707),
-                       (cx + sx * (r - 1) * 0.707, cy + sy * (r - 1) * 0.707)], fill=SPLIT_RING, width=2)
+            draw.line(
+                [
+                    (cx + sx * (r - 12) * 0.707, cy + sy * (r - 12) * 0.707),
+                    (cx + sx * (r - 1) * 0.707, cy + sy * (r - 1) * 0.707),
+                ],
+                fill=SPLIT_RING,
+                width=2,
+            )
     n = SPLIT_NEEDLE
     draw.polygon([(cx, cy - k * n), (cx + 11, cy), (cx, cy + k * 2), (cx - 11, cy)], fill=SHEET_GOLD)
     draw.polygon([(cx, cy - k * n), (cx - 11, cy), (cx, cy + k * 2)], fill=SPLIT_GOLD_D)

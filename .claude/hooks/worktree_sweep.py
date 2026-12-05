@@ -18,6 +18,7 @@ summary names. At session start it also checks the project's Claude Code auto-me
 reads only) and adds at most one warning line (memory_line). A timeout or failure is one line. Never blocks: any
 failure exits 0.
 """
+
 import importlib.util
 import json
 import os
@@ -105,10 +106,16 @@ def main() -> int:
     if event == "SessionStart":
         context = main_checkout_line(cwd) + context + memory_line(memory_folder(project))
     if context and event in ("PostToolUse", "SessionStart"):
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": event,
-            "additionalContext": "\n".join(context),
-        }}))
+        print(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": event,
+                        "additionalContext": "\n".join(context),
+                    }
+                }
+            )
+        )
     return 0
 
 
@@ -118,8 +125,12 @@ def old_drivers_line(project: str) -> list[str]:
     removed = []
     for name in OLD_DRIVERS:
         try:
-            done = subprocess.run(["git", "-C", project, "config", "--remove-section", f"merge.{name}"],
-                                  capture_output=True, text=True, timeout=CONFIG_TIMEOUT)
+            done = subprocess.run(
+                ["git", "-C", project, "config", "--remove-section", f"merge.{name}"],
+                capture_output=True,
+                text=True,
+                timeout=CONFIG_TIMEOUT,
+            )
         except (OSError, subprocess.SubprocessError):
             continue
         if done.returncode == 0:
@@ -129,7 +140,9 @@ def old_drivers_line(project: str) -> list[str]:
 
 def main_checkout_line(cwd: str) -> list[str]:
     try:
-        spec = importlib.util.spec_from_file_location("hart_main_guard_for_sweep", Path(__file__).with_name("main_guard.py"))
+        spec = importlib.util.spec_from_file_location(
+            "hart_main_guard_for_sweep", Path(__file__).with_name("main_guard.py")
+        )
         if spec is None or spec.loader is None:
             return []
         guard = importlib.util.module_from_spec(spec)
@@ -146,8 +159,13 @@ def start_orient(project: str, cwd: str) -> tuple[subprocess.Popen | str, float]
     if not script.exists():
         return None
     try:
-        proc = subprocess.Popen([sys.executable, str(script), "--short"], cwd=cwd if os.path.isdir(cwd) else project,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc = subprocess.Popen(
+            [sys.executable, str(script), "--short"],
+            cwd=cwd if os.path.isdir(cwd) else project,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
     except OSError as err:
         return f"Orient did not start ({err}); run make orient", time.monotonic()
     return proc, time.monotonic()
@@ -183,8 +201,12 @@ def sweep_lines(project: str, cwd: str) -> Lines:
     if not script.exists():
         return Lines([], [])
     try:
-        done = subprocess.run([sys.executable, str(script), "sweep", "--keep", cwd, "--keep", project, "--budget",
-                               str(BUDGET)], capture_output=True, text=True, timeout=TIMEOUT)
+        done = subprocess.run(
+            [sys.executable, str(script), "sweep", "--keep", cwd, "--keep", project, "--budget", str(BUDGET)],
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+        )
     except subprocess.TimeoutExpired:
         return Lines([], [f"Worktree sweep took over {TIMEOUT} s and was stopped; run make wt-sweep"])
     except (OSError, subprocess.SubprocessError) as err:
@@ -192,8 +214,9 @@ def sweep_lines(project: str, cwd: str) -> Lines:
     lines = [l for l in done.stdout.splitlines() if l.startswith(("removed", "kept", "waiting", "left"))]
     if done.returncode != 0:
         errors = [l.strip() for l in done.stderr.splitlines() if l.strip()]
-        return Lines(lines, [f"Worktree sweep failed: {errors[-1] if errors else f'exit {done.returncode}'}; "
-                            "run make wt-sweep"])
+        return Lines(
+            lines, [f"Worktree sweep failed: {errors[-1] if errors else f'exit {done.returncode}'}; run make wt-sweep"]
+        )
     return Lines(lines, [])
 
 
@@ -203,8 +226,9 @@ def start_prune(project: str) -> tuple[subprocess.Popen | str, float] | None:
     if not script.exists():
         return None
     try:
-        proc = subprocess.Popen([sys.executable, str(script)], cwd=project, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True)
+        proc = subprocess.Popen(
+            [sys.executable, str(script)], cwd=project, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
     except OSError as err:
         return f"Progress files not pruned ({err}); run python3 {PRUNE_SCRIPT}", time.monotonic()
     return proc, time.monotonic()
@@ -223,14 +247,20 @@ def prune_lines(proc: subprocess.Popen | str, started: float) -> Lines:
     lines = [l for l in out.splitlines() if l.startswith(("archived", "left"))]
     if proc.returncode != 0:
         errors = [l.strip() for l in err.splitlines() if l.strip()]
-        return Lines(lines, [f"Progress files not pruned: {errors[-1] if errors else f'exit {proc.returncode}'}; "
-                            f"run python3 {PRUNE_SCRIPT}"])
+        return Lines(
+            lines,
+            [
+                f"Progress files not pruned: {errors[-1] if errors else f'exit {proc.returncode}'}; "
+                f"run python3 {PRUNE_SCRIPT}"
+            ],
+        )
     return Lines(lines, [])
 
 
 def summary(swept: list[str], pruned: list[str]) -> str:
     """One line: how many worktrees were removed and kept, naming those kept for a look (not the ones a later sweep
     removes by itself), and how many progress files were archived."""
+
     def count(lines: list[str], word: str) -> int:
         return sum(1 for l in lines if l.startswith(word + " "))
 
@@ -276,8 +306,12 @@ def memory_folder(project: str) -> Path:
         return Path(os.environ[MEMORY_ENV])
     main = Path(project).resolve()
     try:
-        common = subprocess.run(["git", "-C", project, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                                capture_output=True, text=True, timeout=5)
+        common = subprocess.run(
+            ["git", "-C", project, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
         if common.returncode == 0 and common.stdout.strip():
             main = Path(common.stdout.strip()).parent  # the main checkout, also from inside a worktree
     except (OSError, subprocess.SubprocessError):
@@ -302,16 +336,23 @@ def memory_line(folder: Path) -> list[str]:
         return [f"Memory: {folder} not read ({err})"]
     index = files.pop("MEMORY.md", "")
     listed = {os.path.basename(m) for m in INDEX_LINK.findall(index)}
-    dangling = sorted({f"[[{n.strip()}]]" for text in [index, *files.values()] for n in WIKI_LINK.findall(text)
-                       if f"{n.strip()}.md" not in files})
+    dangling = sorted(
+        {
+            f"[[{n.strip()}]]"
+            for text in [index, *files.values()]
+            for n in WIKI_LINK.findall(text)
+            if f"{n.strip()}.md" not in files
+        }
+    )
     problems = []
     if len(files) > MEMORY_CAP:
         problems.append(f"{len(files)} files (cap {MEMORY_CAP})")
     if dangling:
         problems.append(f"{len(dangling)} dangling link(s) {shown(dangling)}")
     if missing := sorted(listed - set(files)):
-        problems.append(f"{len(missing)} MEMORY.md entr{'y' if len(missing) == 1 else 'ies'} with no file: "
-                        f"{shown(missing)}")
+        problems.append(
+            f"{len(missing)} MEMORY.md entr{'y' if len(missing) == 1 else 'ies'} with no file: {shown(missing)}"
+        )
     if unlisted := sorted(set(files) - listed):
         problems.append(f"{len(unlisted)} file(s) not in MEMORY.md: {shown(unlisted)}")
     if not problems:

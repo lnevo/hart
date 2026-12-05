@@ -4,6 +4,7 @@
 ``data/car_queue.csv``. ``IntakeContext`` is what the intake stage modules
 (intake_stages, crop_picker, site_gallery) read from cars.py.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping

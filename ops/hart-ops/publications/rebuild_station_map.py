@@ -29,8 +29,9 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Inches, Pt, RGBColor
 from PIL import Image, ImageDraw, ImageFont
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 ROOT = REPO_ROOT / "ops/hart-ops"
@@ -65,8 +66,19 @@ INK: RGB = (0x16, 0x16, 0x16)
 RULE: RGB = (0x16, 0x16, 0x16)
 
 SPINE_KEYS = ("east_upper", "brick", "plane", "barn", "east_lower", "princess", "interchange")
-LABEL_KEYS = ("to_princess", "brick", "west_yard", "plane", "barn", "scale", "south_yard",
-              "east_end", "princess", "shenango", "interchange")
+LABEL_KEYS = (
+    "to_princess",
+    "brick",
+    "west_yard",
+    "plane",
+    "barn",
+    "scale",
+    "south_yard",
+    "east_end",
+    "princess",
+    "shenango",
+    "interchange",
+)
 
 
 class Publication(TypedDict):
@@ -98,8 +110,12 @@ def load_map_text(path: Path = DATA) -> MapText:
     for key in ("publication", "masthead", "diagram_title", "footer_official", "spine_y", "labels", "industries"):
         if key not in data:
             raise StationMapDataError(f"{path}: missing {key!r}")
-    for group, keys in (("spine_y", SPINE_KEYS), ("labels", LABEL_KEYS), ("masthead", ("railroad", "division")),
-                        ("publication", ("title", "pub_id", "revision", "effective"))):
+    for group, keys in (
+        ("spine_y", SPINE_KEYS),
+        ("labels", LABEL_KEYS),
+        ("masthead", ("railroad", "division")),
+        ("publication", ("title", "pub_id", "revision", "effective")),
+    ):
         missing = [k for k in keys if k not in data[group]]
         if missing:
             raise StationMapDataError(f"{path}: {group} is missing {', '.join(missing)}")
@@ -316,8 +332,14 @@ def _draw_yard_and_industry_lead(pen: Pen, sp: Spine, pts: dict[str, Point]) -> 
     ind_top = (sp.ind_x, sp.y["east_upper"] + ind_dy)
     spur_tip = (sp.ind_x, sp.y["east_lower"] - ind_dy)
 
-    for a, b in ((plane, plane_e), (plane_e, barn_e), (barn, barn_e), (barn_e, south), (east_u, ind_top),
-                 (ind_top, spur_tip)):
+    for a, b in (
+        (plane, plane_e),
+        (plane_e, barn_e),
+        (barn, barn_e),
+        (barn_e, south),
+        (east_u, ind_top),
+        (ind_top, spur_tip),
+    ):
         pen.line(a, b)
     for p in (ind_top, spur_tip, plane, barn, plane_e, barn_e, scale_pt, south):
         pen.dot(p)
@@ -420,17 +442,18 @@ def draw_subdivision_map(
     return img
 
 
-def rebuild_png(out: Path = PNG_OUT, *, plain: Path = PNG_PLAIN, diagram: Path = PNG_DIAGRAM,
-                compass: Path = PNG_COMPASS) -> Path:
+def rebuild_png(
+    out: Path = PNG_OUT, *, plain: Path = PNG_PLAIN, diagram: Path = PNG_DIAGRAM, compass: Path = PNG_COMPASS
+) -> Path:
     """Write the SM-01 PNG, its white-ground and diagram-only variants and the compass asset; return ``out``."""
     for path in (out, plain, diagram, compass):
         path.parent.mkdir(parents=True, exist_ok=True)
     draw_subdivision_map().save(out, "PNG")
     draw_subdivision_map(bg=BG).save(plain, "PNG")
     # Diagram only, without the title and footer, for desk embeds.
-    draw_subdivision_map(
-        width=1000, height=2400, include_title=False, include_footer=False, fill=True, bg=BG
-    ).save(diagram, "PNG")
+    draw_subdivision_map(width=1000, height=2400, include_title=False, include_footer=False, fill=True, bg=BG).save(
+        diagram, "PNG"
+    )
     rose = compass_rose(220, "right")
     rose_rgb = Image.new("RGB", rose.size, BG)
     rose_rgb.paste(rose, (0, 0), rose)
@@ -438,8 +461,17 @@ def rebuild_png(out: Path = PNG_OUT, *, plain: Path = PNG_PLAIN, diagram: Path =
     return out
 
 
-def _centered(doc: Document, text: str, *, before: float, after: float, size_pt: float, color: RGBColor,
-              name: str, bold: bool = False) -> None:
+def _centered(
+    doc: Document,
+    text: str,
+    *,
+    before: float,
+    after: float,
+    size_pt: float,
+    color: RGBColor,
+    name: str,
+    bold: bool = False,
+) -> None:
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(before)

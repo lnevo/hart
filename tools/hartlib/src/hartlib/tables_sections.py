@@ -5,6 +5,7 @@ jmri_sort puts every section's beans in the order a Store writes them (AlphanumC
 sort_group), so a load and Store gives the same bytes. TablesBuildError is the error of every tables build module
 (tables_build, jmri_bean, startup_logixng, tables_sml, tables_roundtrip).
 """
+
 from __future__ import annotations
 
 import functools
@@ -21,7 +22,7 @@ class TablesBuildError(HartlibError, ValueError):
     """The template, the master rows, the discovered logic or the result cannot make a tables file."""
 
 
-SectionKey = tuple[str, "str | None"]       # a section's (tag, class): section_key
+SectionKey = tuple[str, "str | None"]  # a section's (tag, class): section_key
 # master_beans' key: a SectionKey, ("blocks-names",) + BLOCKS (a names-only pass) or START_ACTIONS
 BeanKey = tuple["str | None", ...]
 
@@ -40,10 +41,32 @@ LAYOUT_BLOCKS = ("layoutblocks", "jmri.jmrit.display.layoutEditor.configurexml.L
 LOGICS = ("signalmastlogics", "jmri.managers.configurexml.DefaultSignalMastLogicManagerXml")
 TIMEBASE = ("timebase", "jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml")
 LOGIXNGS = ("LogixNGs", "jmri.jmrit.logixng.implementation.configurexml.DefaultLogixNGManagerXml")
-CONDITIONALNGS = ("LogixNGConditionalNGs", "jmri.jmrit.logixng.implementation.configurexml.DefaultConditionalNGManagerXml")
-DIGITAL_ACTIONS = ("LogixNGDigitalActions", "jmri.jmrit.logixng.implementation.configurexml.DefaultDigitalActionManagerXml")
-SECTIONS = (("jmriversion", None), MQTT_SENSORS, INTERNAL_SENSORS, LCC_TURNOUTS, INTERNAL_TURNOUTS, MQTT_TURNOUTS,
-            MEMORIES, HEADS, MASTS, BLOCKS, LAYOUT_BLOCKS, LOGICS, TIMEBASE, LOGIXNGS, CONDITIONALNGS, DIGITAL_ACTIONS)
+CONDITIONALNGS = (
+    "LogixNGConditionalNGs",
+    "jmri.jmrit.logixng.implementation.configurexml.DefaultConditionalNGManagerXml",
+)
+DIGITAL_ACTIONS = (
+    "LogixNGDigitalActions",
+    "jmri.jmrit.logixng.implementation.configurexml.DefaultDigitalActionManagerXml",
+)
+SECTIONS = (
+    ("jmriversion", None),
+    MQTT_SENSORS,
+    INTERNAL_SENSORS,
+    LCC_TURNOUTS,
+    INTERNAL_TURNOUTS,
+    MQTT_TURNOUTS,
+    MEMORIES,
+    HEADS,
+    MASTS,
+    BLOCKS,
+    LAYOUT_BLOCKS,
+    LOGICS,
+    TIMEBASE,
+    LOGIXNGS,
+    CONDITIONALNGS,
+    DIGITAL_ACTIONS,
+)
 # The sections whose beans come from the master only: the template holds their settings and no bean (read_template),
 # so a block or mast never has two sources.
 MASTER_SECTIONS = (MQTT_SENSORS, LCC_TURNOUTS, INTERNAL_TURNOUTS, MQTT_TURNOUTS, HEADS, MASTS, BLOCKS, LAYOUT_BLOCKS)
@@ -68,7 +91,7 @@ def _alphanum(a: str, b: str) -> int:
     return len(a) - len(b)
 
 
-alphanum_key: Callable[[str], Any] = functools.cmp_to_key(_alphanum)     # a sort key: AlphanumComparator
+alphanum_key: Callable[[str], Any] = functools.cmp_to_key(_alphanum)  # a sort key: AlphanumComparator
 
 
 def jmri_order(names: Iterable[str]) -> list[str]:
@@ -114,8 +137,13 @@ def jmri_sort(root: ET.Element) -> None:
 
 def bean_names(root: ET.Element) -> set[str]:
     """Every system and user name of a bean in `root`."""
-    return {n for sec in tables.elements(root) for el in tables.elements(sec)
-            for n in (tables.system_name(el), tables.user_name(el)) if n}
+    return {
+        n
+        for sec in tables.elements(root)
+        for el in tables.elements(sec)
+        for n in (tables.system_name(el), tables.user_name(el))
+        if n
+    }
 
 
 def sub(el: ET.Element, tag: str, text: str | None = None, **attrs: str) -> ET.Element:

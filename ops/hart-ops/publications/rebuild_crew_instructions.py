@@ -33,8 +33,9 @@ from docx.shared import Inches, Pt
 from docx.table import _Cell
 from docx.text.paragraph import Paragraph
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 ROOT = REPO_ROOT / "ops/hart-ops"
@@ -99,7 +100,7 @@ MARGIN = 0.28
 TOP_MARGIN = 0.58
 BOTTOM_MARGIN = 0.36
 BOTTOM_CLEARANCE = 0.42  # the pinned colour key's distance from the page bottom
-TITLE_BLOCK = 0.36       # title + rule
+TITLE_BLOCK = 0.36  # title + rule
 CONTENT_W = 4.44
 
 PHOTO_W = 1.85
@@ -114,11 +115,19 @@ def load_crews(master: dict[str, Any]) -> list[CrewSheet]:
         photo = ROSTER_PHOTOS / c["photo"] if c["photo"] else None
         if photo is not None and not photo.is_file():
             raise CrewSheetError(f"crew {c['pub_id']}: photo {photo} is not a file")
-        crews.append({
-            "train": c["train"], "pub_id": c["pub_id"], "subtitle": c["subtitle"], "engine": c["engine"],
-            "photo": photo, "intro": c["intro"], "steps": c["steps"], "publication": c["publication"],
-            "out": DOCS / c["file"],
-        })
+        crews.append(
+            {
+                "train": c["train"],
+                "pub_id": c["pub_id"],
+                "subtitle": c["subtitle"],
+                "engine": c["engine"],
+                "photo": photo,
+                "intro": c["intro"],
+                "steps": c["steps"],
+                "publication": c["publication"],
+                "out": DOCS / c["file"],
+            }
+        )
     if not crews:
         raise CrewSheetError("the crew master has no crew jobs")
     return crews
@@ -221,9 +230,15 @@ def _wrapped_lines(text: str, cpl: int) -> int:
     return max(1, (len(text) + cpl - 1) // cpl)
 
 
-def _estimate_intro_height_in(text: str, *, size_pt: float = 9.5, line_spacing: float = 1.08,
-                              space_before: float = 10, space_after: float = 4,
-                              content_width_in: float = CONTENT_W) -> float:
+def _estimate_intro_height_in(
+    text: str,
+    *,
+    size_pt: float = 9.5,
+    line_spacing: float = 1.08,
+    space_before: float = 10,
+    space_after: float = 4,
+    content_width_in: float = CONTENT_W,
+) -> float:
     """Rough wrapped-paragraph height for gap layout."""
     lines = _wrapped_lines(text, _chars_per_line(size_pt, content_width_in))
     return (space_before + lines * size_pt * line_spacing + space_after) / 72.0
@@ -244,8 +259,7 @@ def _engine_block_height_in(crew: CrewSheet) -> float:
     return PHOTO_W * h / w + ENGINE_BLOCK_PAD_IN
 
 
-def _estimate_steps_height_in(steps: list[str], *, size_pt: float = 9.5,
-                              content_width_in: float = 4.3) -> float:
+def _estimate_steps_height_in(steps: list[str], *, size_pt: float = 9.5, content_width_in: float = 4.3) -> float:
     """Rough height of heading + numbered steps."""
     cpl = _chars_per_line(size_pt, content_width_in)
     total_pt = 11.0 + 4  # heading + its space after
@@ -303,17 +317,30 @@ def _steps_gap_in(crew: CrewSheet) -> tuple[float, float]:
 
 
 def _add_front_page(doc: DocxDocument, crew: CrewSheet, pub: Publication) -> None:
-    set_page_size(doc, width_in=PAGE_W, height_in=PAGE_H, margin_in=MARGIN,
-                  top_margin_in=TOP_MARGIN, bottom_margin_in=BOTTOM_MARGIN)
-    add_publication_footer(doc, pub_id=crew["pub_id"], revision=pub["revision"], effective=pub["effective"],
-                           compact=True)
+    set_page_size(
+        doc,
+        width_in=PAGE_W,
+        height_in=PAGE_H,
+        margin_in=MARGIN,
+        top_margin_in=TOP_MARGIN,
+        bottom_margin_in=BOTTOM_MARGIN,
+    )
+    add_publication_footer(
+        doc, pub_id=crew["pub_id"], revision=pub["revision"], effective=pub["effective"], compact=True
+    )
     add_compact_title(doc, pub["title"], revision=pub["revision"], size_pt=12, rule_after=3)
     _add_engine_block(doc, crew)
     add_body(doc, crew["intro"], space_before=20, space_after=4, size_pt=9.5, line_spacing=1.08)
     gap_top, gap_bottom = _steps_gap_in(crew)
     _add_steps_centered(doc, crew["steps"], gap_top_in=gap_top, gap_bottom_in=gap_bottom)
-    add_abridged_color_key(doc, heading="Destination Colors", compact=True, pin_to_bottom=True,
-                           page_height_in=PAGE_H, bottom_clearance_in=BOTTOM_CLEARANCE)
+    add_abridged_color_key(
+        doc,
+        heading="Destination Colors",
+        compact=True,
+        pin_to_bottom=True,
+        page_height_in=PAGE_H,
+        bottom_clearance_in=BOTTOM_CLEARANCE,
+    )
 
 
 def rebuild_crew(crew: CrewSheet, pub: Publication) -> Path:

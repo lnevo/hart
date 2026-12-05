@@ -11,6 +11,7 @@ Each stops with a MapError naming the file and line. read_pins resolves a pin ag
 The default paths (WIRING, PINS, NODES, CPS, STATIONS) are this module's: build_device_map re-exports the same
 objects, so a test that wants another default file patches them here, not on the builder.
 """
+
 from __future__ import annotations
 
 import re
@@ -20,8 +21,9 @@ from collections.abc import Iterable, Mapping, Sequence, Set
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -35,12 +37,12 @@ from hartlib import devices, hand_lists, layer_files, railroad, wiring  # noqa: 
 SOURCES = railroad.Sources.under()
 CPS = SOURCES.interlockings
 NODES = SOURCES.lcos_nodes
-WIRING = wiring.PATH                              # wiring.csv: the physical wiring source (hartlib.wiring)
+WIRING = wiring.PATH  # wiring.csv: the physical wiring source (hartlib.wiring)
 PINS = WIRING
 STATIONS = pd.DATA / "stations.csv"
-STAGING = int(railroad.STAGING_LEVEL)   # staging's level, as wiring.csv and lcos_nodes.csv number it
-UID = {"block": 0, "turnout": 8, "signal": 32, "sensor": 67}     # LCOS packed ID = node * 100 + UID + index
-Pin = tuple[int, int]               # a detector's (node, block input index from 0)
+STAGING = int(railroad.STAGING_LEVEL)  # staging's level, as wiring.csv and lcos_nodes.csv number it
+UID = {"block": 0, "turnout": 8, "signal": 32, "sensor": 67}  # LCOS packed ID = node * 100 + UID + index
+Pin = tuple[int, int]  # a detector's (node, block input index from 0)
 
 
 # The hand lists name a track by the switches at its ends (switch_a, switch_b: lower number first; switch_b blank for a
@@ -49,14 +51,15 @@ Pin = tuple[int, int]               # a detector's (node, block input index from
 # loop or split track, half 1 at the lower-numbered switch. A pin on a helix or OS block has its id (det:<block id>) and
 # no switches (wiring.csv's detector rows); its name is the name store's.
 
-OS_BLOCK = re.compile(r"OS Switch \d+[a-d]?")        # a main or upper OS block, named by its switch
+OS_BLOCK = re.compile(r"OS Switch \d+[a-d]?")  # a main or upper OS block, named by its switch
 
 
-STAGING_NAMES = (STAGING,)    # a staging reader names staging's rows only, from the field file (ADR-029)
+STAGING_NAMES = (STAGING,)  # a staging reader names staging's rows only, from the field file (ADR-029)
 
 
-def wiring_rows(path: Path | None = None, levels: Iterable[int | str] | None = None,
-                files: devices.Files | None = None) -> list[wiring.Wire]:
+def wiring_rows(
+    path: Path | None = None, levels: Iterable[int | str] | None = None, files: devices.Files | None = None
+) -> list[wiring.Wire]:
     """The rows of wiring.csv (hartlib.wiring.read, `path` default the committed file; `levels` the levels whose rows
     get their names; `files` the device master they are named from), its FactsError a MapError."""
     try:
@@ -79,8 +82,9 @@ def read_mast_nodes(path: Path = hand_lists.MAST_NODES) -> dict[str, hand_lists.
         raise MapError(str(exc)) from exc
 
 
-def read_pins(path: Path | None, found: Sequence[Track], split: Set[str],
-              ids: Mapping[str, str] | None = None) -> dict[str, Pin]:
+def read_pins(
+    path: Path | None, found: Sequence[Track], split: Set[str], ids: Mapping[str, str] | None = None
+) -> dict[str, Pin]:
     """The low-level reader: callers that want the solved schematic's tracks by default use build_device_map.read_pins
     (device_map_schematic.read_pins). {block name: (node, input index from 0)} of wiring.csv's main and upper
     detector rows: detectors the owner put on a given input ("Block <k>" of a node, 1 to 8), which the rule then hands
@@ -97,21 +101,24 @@ def read_pins(path: Path | None, found: Sequence[Track], split: Set[str],
     for t in found:
         if any(k == "helix" for k, _v in t["ends"]):
             if helix_level.setdefault(t["name"], t["level"]) != t["level"]:
-                raise MapError(f"{path.name}: helix block {t['name']} is found on levels {helix_level[t['name']]} "
-                               f"and {t['level']}")
+                raise MapError(
+                    f"{path.name}: helix block {t['name']} is found on levels {helix_level[t['name']]} and {t['level']}"
+                )
     out: dict[str, Pin] = {}
     bad: list[str] = []
     for w in wiring_rows(path):
         if w.kind != "detector" or w.level == STAGING:
             continue
         i, node, k = w.line, w.node, w.lcos_index - 1
-        device = (ids or {}).get(w.id[len("det:"):], w.device) if w.id else w.device
-        if device and OS_BLOCK.fullmatch(device):       # a switch's OS block (or a double crossover's corner)
-            name = device                                # by its own name: a switch number is stable
-        elif device:                                    # a helix block, by its id
+        device = (ids or {}).get(w.id[len("det:") :], w.device) if w.id else w.device
+        if device and OS_BLOCK.fullmatch(device):  # a switch's OS block (or a double crossover's corner)
+            name = device  # by its own name: a switch number is stable
+        elif device:  # a helix block, by its id
             if device not in helix_level:
-                bad.append(f"line {i}: block {device!r} ({w.id}) is no helix block "
-                           f"({', '.join(sorted(helix_level))}); name any other track by switch_a and switch_b")
+                bad.append(
+                    f"line {i}: block {device!r} ({w.id}) is no helix block "
+                    f"({', '.join(sorted(helix_level))}); name any other track by switch_a and switch_b"
+                )
                 continue
             if helix_level[device] != w.level:
                 bad.append(f"line {i}: {device} is a level {helix_level[device]} block, not level {w.level}")
@@ -126,8 +133,10 @@ def read_pins(path: Path | None, found: Sequence[Track], split: Set[str],
                 continue
             looped = t["loop"] or t["name"] in split
             if w.half not in ("", "1", "2") or looped != bool(w.half):
-                bad.append(f"line {i}: {t['name']} is " +
-                           ("in two halves: give half 1 or 2" if looped else "one block: no half"))
+                bad.append(
+                    f"line {i}: {t['name']} is "
+                    + ("in two halves: give half 1 or 2" if looped else "one block: no half")
+                )
                 continue
             name = loop_placeholder(t["name"], int(w.half) if w.half else None)
         if name in out:
@@ -142,11 +151,12 @@ def read_pins(path: Path | None, found: Sequence[Track], split: Set[str],
 class StagingPin(NamedTuple):
     """A staging detector as wired (a level 1 detector row of wiring.csv): its block's name (the name store's) and
     device ID (both empty for a spare input, one with a sensor in JMRI but no block), node and input index from 0."""
+
     line: int
     block: str
     node: int
     k: int
-    id: str = ""            # the block's device ID (wiring.csv's det:<block id>), which the builder finds it by
+    id: str = ""  # the block's device ID (wiring.csv's det:<block id>), which the builder finds it by
 
     @property
     def sensor(self) -> str:
@@ -169,8 +179,9 @@ def staging_nodes() -> set[int]:
         raise MapError(str(exc)) from exc
 
 
-def read_staging_pins(path: Path | None = None, nodes: Set[int] | None = None,
-                      files: devices.Files | None = None) -> list[StagingPin]:
+def read_staging_pins(
+    path: Path | None = None, nodes: Set[int] | None = None, files: devices.Files | None = None
+) -> list[StagingPin]:
     """Staging's detectors as wired: the level 1 detector rows of wiring.csv, each a block by its name (staging's
     names are the field's) or a spare input (no block), its node and input. `nodes`: staging's nodes (lcos_nodes.csv
     level 1; default the committed file's). Stops on a node that is not staging's (wiring.read stops on the rest)."""
@@ -182,8 +193,10 @@ def read_staging_pins(path: Path | None = None, nodes: Set[int] | None = None,
         if w.kind != "detector" or w.level != STAGING:
             continue
         if w.node not in nodes:
-            bad.append(f"line {w.line}: node {w.node} is no staging node of {NODES.name} "
-                       f"({', '.join(map(str, sorted(nodes)))})")
+            bad.append(
+                f"line {w.line}: node {w.node} is no staging node of {NODES.name} "
+                f"({', '.join(map(str, sorted(nodes)))})"
+            )
             continue
         out.append(StagingPin(w.line, w.device, w.node, w.lcos_index - 1, w.id.removeprefix("det:")))
     if bad:
@@ -191,7 +204,7 @@ def read_staging_pins(path: Path | None = None, nodes: Set[int] | None = None,
     return out
 
 
-HELIX_ID = re.compile(r"det:block:(?P<label>\d+[A-Z]?)[A-D]-helix")     # a main or upper helix track's detector
+HELIX_ID = re.compile(r"det:block:(?P<label>\d+[A-Z]?)[A-D]-helix")  # a main or upper helix track's detector
 
 
 def helix_pins(path: Path | None = None, helix_map: Mapping[str, str] | None = None) -> dict[str, Pin]:
@@ -202,7 +215,7 @@ def helix_pins(path: Path | None = None, helix_map: Mapping[str, str] | None = N
     ID, so a renamed helix track keeps its
     detector. Stops on a helix row whose switch the map does not have."""
     if helix_map is None:
-        beside = Path(path).parent / "schematic" if path else pd.DATA      # a copy's own plan overrides
+        beside = Path(path).parent / "schematic" if path else pd.DATA  # a copy's own plan overrides
         folder = beside if layer_files.path("plan_overrides", beside).is_file() else pd.DATA
         helix_map = layer_files.read("plan_overrides", "main_upper", folder).get("helix", {})
     out: dict[str, Pin] = {}
@@ -214,8 +227,10 @@ def helix_pins(path: Path | None = None, helix_map: Mapping[str, str] | None = N
         if not m:
             continue
         if m.group("label") not in helix_map:
-            bad.append(f"line {w.line}: {w.id} is on helix switch {m.group('label')}, which the helix map "
-                       f"({', '.join(sorted(helix_map))}) does not have")
+            bad.append(
+                f"line {w.line}: {w.id} is on helix switch {m.group('label')}, which the helix map "
+                f"({', '.join(sorted(helix_map))}) does not have"
+            )
             continue
         out[helix_map[m.group("label")]] = (w.node, w.lcos_index - 1)
     if bad:
@@ -242,6 +257,7 @@ class Places(NamedTuple):
     `order` {place: rank}, stations.csv's order then interlockings.csv's; `level` {place: its level}; `tracks`
     {block name: the stations whose `tracks` cell gives its block ID} (the owner's additions; the name the store's,
     railroad.station_tracks)."""
+
     of: dict[str, tuple[str, ...]]
     order: dict[str, int]
     level: dict[str, int]
@@ -261,13 +277,14 @@ def read_places(stations: Path | None = None, interlockings: Path | None = None)
     for name, lv in [(s.name, s.level) for s in st] + [(i.name, i.level) for i in ils]:
         order.setdefault(name, len(order))
         if level.setdefault(name, lv) != lv:
-            raise MapError(f"{name} is a station or control point of levels {level[name]} and {lv}; a place is on "
-                           "one level")
+            raise MapError(
+                f"{name} is a station or control point of levels {level[name]} and {lv}; a place is on one level"
+            )
     in_station: defaultdict[str, list[str]] = defaultdict(list)
     in_cp: defaultdict[str, list[str]] = defaultdict(list)
     tracks: defaultdict[str, list[str]] = defaultdict(list)
     try:
-        named = railroad.station_tracks(st, stations or STATIONS)   # the `tracks` IDs' names, from the name store
+        named = railroad.station_tracks(st, stations or STATIONS)  # the `tracks` IDs' names, from the name store
     except railroad.FactsError as exc:
         raise MapError(str(exc)) from exc
     for s in st:
@@ -278,5 +295,6 @@ def read_places(stations: Path | None = None, interlockings: Path | None = None)
     for i in ils:
         for sw in i.switches:
             in_cp[sw].append(i.name)
-    return Places({sw: tuple(in_station[sw] or in_cp[sw]) for sw in set(in_station) | set(in_cp)}, order, level,
-                  dict(tracks))
+    return Places(
+        {sw: tuple(in_station[sw] or in_cp[sw]) for sw in set(in_station) | set(in_cp)}, order, level, dict(tracks)
+    )

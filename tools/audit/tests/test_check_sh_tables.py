@@ -1,4 +1,5 @@
 """tools/check.sh with HART_TABLES: table checks read the named file, unit tests never see it."""
+
 from __future__ import annotations
 
 import ast
@@ -12,8 +13,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -29,7 +31,7 @@ def imported_modules(source: str) -> set[str]:
             found |= {alias.name.split(".")[0] for alias in node.names}
         elif isinstance(node, ast.ImportFrom) and node.module:
             found.add(node.module.split(".")[0])
-        elif isinstance(node, ast.ImportFrom):          # from . import a
+        elif isinstance(node, ast.ImportFrom):  # from . import a
             found |= {alias.name for alias in node.names}
     return found
 
@@ -50,8 +52,10 @@ class CheckShTables(unittest.TestCase):
         text = CHECK.read_text(encoding="utf-8")
         line = next(x for x in text.splitlines() if x.startswith("LE_TESTS="))
         names = line.split('"')[1].split()
-        imports = {p.stem: imported_modules(p.read_text(encoding="utf-8"))
-                   for p in (ROOT / "tools/audit/tests").glob("test*.py")}
+        imports = {
+            p.stem: imported_modules(p.read_text(encoding="utf-8"))
+            for p in (ROOT / "tools/audit/tests").glob("test*.py")
+        }
         users = {"test_build_layout_le"}
         while True:
             more = {stem for stem, mods in imports.items() if mods & users} - users
@@ -62,14 +66,22 @@ class CheckShTables(unittest.TestCase):
         # that check.sh runs them in one process and leaves them out of the per-file jobs: ScratchCheckSh below
 
     def test_every_import_form_is_seen(self) -> None:
-        for source in ("import test_build_layout_le", "import test_build_layout_le as T  # noqa",
-                       "import os, test_build_layout_le", "from . import test_build_layout_le",
-                       "from test_build_layout_le import built", "from test_build_layout_le import built as b, B",
-                       "def f():\n    from test_build_layout_le import built\n",
-                       "try:\n    import test_build_layout_le\nexcept ImportError:\n    pass\n"):
+        for source in (
+            "import test_build_layout_le",
+            "import test_build_layout_le as T  # noqa",
+            "import os, test_build_layout_le",
+            "from . import test_build_layout_le",
+            "from test_build_layout_le import built",
+            "from test_build_layout_le import built as b, B",
+            "def f():\n    from test_build_layout_le import built\n",
+            "try:\n    import test_build_layout_le\nexcept ImportError:\n    pass\n",
+        ):
             self.assertIn("test_build_layout_le", imported_modules(source), source)
-        for source in ("import test_build_layout_lex", "# import test_build_layout_le",
-                       "x = 'import test_build_layout_le'"):
+        for source in (
+            "import test_build_layout_lex",
+            "# import test_build_layout_le",
+            "x = 'import test_build_layout_le'",
+        ):
             self.assertNotIn("test_build_layout_le", imported_modules(source), source)
 
     def cache_block(self, home: Path, **env: str) -> subprocess.CompletedProcess:
@@ -77,11 +89,15 @@ class CheckShTables(unittest.TestCase):
         print the variable as the jobs see it."""
         text = CHECK.read_text(encoding="utf-8")
         start = text.index("# The schematic plugin's cache")
-        block = text[start:text.index("\nfi\n", text.index('if [[ -z "${SCHEMATIC_CACHE+set}" ]]', start)) + 4]
+        block = text[start : text.index("\nfi\n", text.index('if [[ -z "${SCHEMATIC_CACHE+set}" ]]', start)) + 4]
         base = {k: v for k, v in os.environ.items() if k != "SCHEMATIC_CACHE"}
-        return subprocess.run(["bash", "-c", f'ROOT="{ROOT}"\n' + block + 'echo "CACHE=${SCHEMATIC_CACHE-unset}"'],
-                              env={**base, "HOME": str(home), "HART_CACHE_DIR": str(home / ".cache/hart"), **env},
-                              capture_output=True, text=True, timeout=30)
+        return subprocess.run(
+            ["bash", "-c", f'ROOT="{ROOT}"\n' + block + 'echo "CACHE=${SCHEMATIC_CACHE-unset}"'],
+            env={**base, "HOME": str(home), "HART_CACHE_DIR": str(home / ".cache/hart"), **env},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
 
     def test_ci_keys_the_schematic_cache_on_the_plugin_pin_and_warms_it_first(self) -> None:
         """A run restores a cache solved with its own plugin pin before main's latest, and a run whose exact key missed
@@ -95,8 +111,11 @@ class CheckShTables(unittest.TestCase):
         # only on the full path and when the exact cache missed: no time added to a run whose key hit, nor to a
         # docs-only or light run
         # (the shards run only on the full path; shard 1 saves the cache, the others restore it)
-        self.assertIn("if: (matrix.shard == 1 && steps.schematic-cache.outputs.cache-hit != 'true') || "
-                      "(matrix.shard != 1 && steps.schematic-cache-ro.outputs.cache-hit != 'true')\n", text[warm:])
+        self.assertIn(
+            "if: (matrix.shard == 1 && steps.schematic-cache.outputs.cache-hit != 'true') || "
+            "(matrix.shard != 1 && steps.schematic-cache-ro.outputs.cache-hit != 'true')\n",
+            text[warm:],
+        )
         self.assertLess(warm, text.index("run: ./tools/check.sh"))
 
     def test_check_sh_turns_on_the_builds_schematic_cache(self) -> None:
@@ -104,11 +123,14 @@ class CheckShTables(unittest.TestCase):
         self.assertIn("path: .cache/hart/schematic", (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory() as d:
             home = Path(d)
-            spec = importlib.util.spec_from_file_location("check_sh_tables_publish_draft",
-                                                          ROOT / "tools/schematic/publish_draft.py")
+            spec = importlib.util.spec_from_file_location(
+                "check_sh_tables_publish_draft", ROOT / "tools/schematic/publish_draft.py"
+            )
             draft = importlib.util.module_from_spec(spec)
-            with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(home / ".cache/hart")}), \
-                    mock.patch.dict(sys.modules, {spec.name: draft}):
+            with (
+                mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(home / ".cache/hart")}),
+                mock.patch.dict(sys.modules, {spec.name: draft}),
+            ):
                 spec.loader.exec_module(draft)
             done = self.cache_block(home)
             self.assertEqual(home / ".cache/hart/schematic", draft.CACHE)
@@ -137,10 +159,16 @@ class CheckShTables(unittest.TestCase):
     def resolve(self, value: str, cwd: Path, home: Path) -> subprocess.CompletedProcess:
         """Run check.sh's HART_TABLES block (the lines before ROOT=) from `cwd`, then print the result."""
         text = CHECK.read_text(encoding="utf-8")
-        block = text[text.index("if [[ -n \"${HART_TABLES:-}\" ]]"):text.index('ROOT="$(cd')]
+        block = text[text.index('if [[ -n "${HART_TABLES:-}" ]]') : text.index('ROOT="$(cd')]
         env = {**os.environ, "HART_TABLES": value, "HOME": str(home)}
-        return subprocess.run(["bash", "-c", block + 'echo "RESOLVED=$HART_TABLES"'], cwd=cwd, env=env,
-                              capture_output=True, text=True, timeout=30)
+        return subprocess.run(
+            ["bash", "-c", block + 'echo "RESOLVED=$HART_TABLES"'],
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
 
     def test_a_relative_or_tilde_hart_tables_is_the_callers(self) -> None:
         with tempfile.TemporaryDirectory() as d:
@@ -164,7 +192,7 @@ class StaticPanelChecks(unittest.TestCase):
         job of its own)."""
         spec = importlib.util.spec_from_file_location("check_sh_tables_manifest", ROOT / "tools/pipeline/manifest.py")
         manifest = importlib.util.module_from_spec(spec)
-        with mock.patch.dict(sys.modules, {spec.name: manifest}):      # its dataclasses look their module up there
+        with mock.patch.dict(sys.modules, {spec.name: manifest}):  # its dataclasses look their module up there
             spec.loader.exec_module(manifest)
             return list(manifest.select(manifest.load(), "check", group="static"))
 
@@ -180,18 +208,24 @@ class StaticPanelChecks(unittest.TestCase):
     @staticmethod
     def static_body() -> str:
         text = CHECK.read_text(encoding="utf-8")
-        return text[text.index("\nrun_line() {\n"):text.index("\n# The longest jobs start first")]
+        return text[text.index("\nrun_line() {\n") : text.index("\n# The longest jobs start first")]
 
     def test_static_checks_the_panel_outputs_once_one_job_per_step(self) -> None:
         steps = self.static_steps()
-        self.assertIn(("panels", ("bash", "tools/schematic/build_panels.sh", "--check")),
-                      [(s.name, s.cmd) for s in steps])
+        self.assertIn(
+            ("panels", ("bash", "tools/schematic/build_panels.sh", "--check")), [(s.name, s.cmd) for s in steps]
+        )
         panel = self.panel_scripts()
         self.assertGreaterEqual(len(panel), 16, "tools/pipeline/panels.toml's steps were not found")
         scripts = {s.script for s in steps}
         self.assertEqual([], sorted(set(panel) & scripts), "a panel step checked twice: its panels job runs it")
-        done = subprocess.run([sys.executable, str(ROOT / "tools/pipeline/manifest.py"), "jobs", "check", "--group",
-                               "static"], capture_output=True, text=True, timeout=60, check=True)
+        done = subprocess.run(
+            [sys.executable, str(ROOT / "tools/pipeline/manifest.py"), "jobs", "check", "--group", "static"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        )
         jobs = [line for line in done.stdout.splitlines() if line.startswith("panels")]
         self.assertEqual(len(jobs), len(panel), "one panels-<step> job per step of tools/pipeline/panels.toml")
         self.assertTrue(all(line.startswith("panels-") for line in jobs), jobs)
@@ -202,7 +236,7 @@ class StaticPanelChecks(unittest.TestCase):
         when one fails); prints static_rc."""
         text = CHECK.read_text(encoding="utf-8")
         start = text.index("\nrun_check() {\n") + 1
-        body = text[start:text.index("\n}\n", start) + 3]
+        body = text[start : text.index("\n}\n", start) + 3]
         shim = 'run() { run_check "$@" || static_rc=1; }\n'
         script = f'ROOT="{ROOT}"\nstatic_rc=0\n{body}{shim}' + "\n".join(calls) + '\necho "static_rc=$static_rc"\n'
         return subprocess.run(["bash", "-c", script], cwd=ROOT, capture_output=True, text=True, timeout=60)
@@ -210,8 +244,10 @@ class StaticPanelChecks(unittest.TestCase):
     def test_a_bash_and_a_python_check_run(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             a, b = Path(d) / "a", Path(d) / "b"
-            done = self.run_function(f"run sh-check bash -c 'touch {a}'",
-                                     f"run py-check python3 -c 'import pathlib; pathlib.Path(\"{b}\").touch()'")
+            done = self.run_function(
+                f"run sh-check bash -c 'touch {a}'",
+                f"run py-check python3 -c 'import pathlib; pathlib.Path(\"{b}\").touch()'",
+            )
             self.assertIn("static_rc=0", done.stdout, done.stderr)
             self.assertTrue(a.exists() and b.exists())
 
@@ -224,16 +260,21 @@ class StaticPanelChecks(unittest.TestCase):
             marker = Path(d) / "ran"
             done = self.run_function(f"run other sh -c 'touch {marker}'")
             self.assertIn("static_rc=1", done.stdout)
-            self.assertIn("other: check.sh's run_check takes python3, env VAR=... python3 or bash, not sh; not run", done.stdout)
+            self.assertIn(
+                "other: check.sh's run_check takes python3, env VAR=... python3 or bash, not sh; not run", done.stdout
+            )
             self.assertFalse(marker.exists())
 
     def test_env_is_taken_only_for_a_python_check(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             marker = Path(d) / "ran"
-            done = self.run_function("run py env FOO=1 python3 -c 'import os; assert os.environ[\"FOO\"] == \"1\"'",
-                                     f"run sh env FOO=1 sh -c 'touch {marker}'")
-            self.assertIn("sh: check.sh's run_check takes python3, env VAR=... python3 or bash, not env sh; not run",
-                          done.stdout)
+            done = self.run_function(
+                'run py env FOO=1 python3 -c \'import os; assert os.environ["FOO"] == "1"\'',
+                f"run sh env FOO=1 sh -c 'touch {marker}'",
+            )
+            self.assertIn(
+                "sh: check.sh's run_check takes python3, env VAR=... python3 or bash, not env sh; not run", done.stdout
+            )
             self.assertNotIn("py: check.sh's run_check", done.stdout)
             self.assertIn("static_rc=1", done.stdout)
             self.assertFalse(marker.exists())
@@ -263,13 +304,19 @@ class ScratchCheckSh(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        from test_pipeline_manifest import scratch_check_sh   # noqa: PLC0415 - its folder is on sys.path under discover
+        from test_pipeline_manifest import scratch_check_sh  # noqa: PLC0415 - its folder is on sys.path under discover
+
         cls.tmp = tempfile.TemporaryDirectory()
         cls.s = scratch_check_sh(Path(cls.tmp.name))
         for name in ("test_build_layout_le", "test_le_cutover", "test_le_mast_parity", "test_other"):
-            cls.s.write(f"tools/audit/tests/{name}.py", STUB_TEST.format(
-                name=name, imp="import test_build_layout_le" if name.startswith("test_le_") else "",
-                built='log("built")' if name == "test_build_layout_le" else ""))
+            cls.s.write(
+                f"tools/audit/tests/{name}.py",
+                STUB_TEST.format(
+                    name=name,
+                    imp="import test_build_layout_le" if name.startswith("test_le_") else "",
+                    built='log("built")' if name == "test_build_layout_le" else "",
+                ),
+            )
         cls.s.commit("test stand-ins")
         subprocess.run(["git", "-C", str(cls.s.repo), "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
 
@@ -278,7 +325,8 @@ class ScratchCheckSh(unittest.TestCase):
         cls.tmp.cleanup()
 
     def run_check(self, **env: str) -> subprocess.CompletedProcess:
-        from test_pipeline_manifest import OWN, STATIC   # noqa: PLC0415
+        from test_pipeline_manifest import OWN, STATIC  # noqa: PLC0415
+
         return self.s.check_sh(**{"STUB_PIN": "", "STUB_STATIC": STATIC, "STUB_OWN": OWN, **env})
 
     def test_the_layout_editor_files_run_in_one_process_and_in_no_job_of_their_own(self) -> None:
@@ -286,16 +334,27 @@ class ScratchCheckSh(unittest.TestCase):
             log = Path(d) / "le.log"
             done = self.run_check(FULL="1", CHECK_ONLY="^unit-guards", STUB_LE_LOG=str(log))
             self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-            jobs = sorted(re.sub(r" \([0-9.]+s\)$", "", line) for line in done.stdout.splitlines()
-                          if line.startswith("--- "))
-            self.assertEqual(["--- unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)",
-                              "--- unit-guards test_other"], jobs)
+            jobs = sorted(
+                re.sub(r" \([0-9.]+s\)$", "", line) for line in done.stdout.splitlines() if line.startswith("--- ")
+            )
+            self.assertEqual(
+                [
+                    "--- unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)",
+                    "--- unit-guards test_other",
+                ],
+                jobs,
+            )
             lines = [line.split() for line in log.read_text().splitlines()]
-            self.assertEqual(["built", "test_build_layout_le", "test_le_cutover", "test_le_mast_parity", "test_other"],
-                             sorted(what for what, _ in lines))
+            self.assertEqual(
+                ["built", "test_build_layout_le", "test_le_cutover", "test_le_mast_parity", "test_other"],
+                sorted(what for what, _ in lines),
+            )
             pid = dict(lines)
-            self.assertEqual({pid["built"]}, {pid[n] for n in ("test_build_layout_le", "test_le_cutover",
-                                                                "test_le_mast_parity")}, "one process, one build")
+            self.assertEqual(
+                {pid["built"]},
+                {pid[n] for n in ("test_build_layout_le", "test_le_cutover", "test_le_mast_parity")},
+                "one process, one build",
+            )
             self.assertNotEqual(pid["built"], pid["test_other"])
 
     def test_the_panels_jobs_are_queued_first_and_take_their_line_as_it_is(self) -> None:
@@ -303,8 +362,11 @@ class ScratchCheckSh(unittest.TestCase):
         for env in ({"FULL": "1"}, {"CI": "true"}, {}):
             with self.subTest(env=env):
                 with tempfile.TemporaryDirectory() as d:
-                    done = self.run_check(CHECK_ONLY="^(panels-tables|one|unit-guards layout-editor.*)$",
-                                          STUB_LE_LOG=str(Path(d) / "le.log"), **env)
+                    done = self.run_check(
+                        CHECK_ONLY="^(panels-tables|one|unit-guards layout-editor.*)$",
+                        STUB_LE_LOG=str(Path(d) / "le.log"),
+                        **env,
+                    )
                 self.assertEqual(0, done.returncode, done.stdout + done.stderr)
                 heads = [line.split(" (")[0] for line in done.stdout.splitlines() if line.startswith("--- ")]
                 self.assertEqual(heads[0], "--- panels-tables", heads)
@@ -318,8 +380,13 @@ class LayoutIndexSource(unittest.TestCase):
             copy = Path(d) / "tables.xml"
             copy.write_bytes((ROOT / "jmri/layouts/hart/output/tables.xml").read_bytes())
             env = {**os.environ, "HART_TABLES": str(copy)}
-            done = subprocess.run([sys.executable, str(ROOT / "www/scripts/build_layout_index.py"), "--check"],
-                                  env=env, capture_output=True, text=True, timeout=300)
+            done = subprocess.run(
+                [sys.executable, str(ROOT / "www/scripts/build_layout_index.py"), "--check"],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertRegex(done.stdout, re.compile(r"layout-index\.json builds and passes its checks"))
 

@@ -8,8 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
@@ -32,16 +33,32 @@ class ProgressFiles(unittest.TestCase):
         Path(self.main, "tools/agent/worktrees.py").write_text("", encoding="utf-8")
         Path(self.main, ".gitignore").write_text(".claude/worktrees/\n/.claude/progress/\n", encoding="utf-8")
         sh("git", "init", "-q", "-b", "main", self.main, cwd=tmp.name)
-        sh("git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m",
-           "init", cwd=self.main)
+        sh(
+            "git",
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "init",
+            cwd=self.main,
+        )
         os.makedirs(os.path.join(self.main, ".claude/progress"))
         self.wt = os.path.join(self.main, ".claude/worktrees/topic")
         sh("git", "worktree", "add", "-q", "-b", "agent/claude/topic", self.wt, cwd=self.main)
 
     def edit(self, path: str) -> int:
         payload = json.dumps({"tool_input": {"file_path": path}, "cwd": self.wt})
-        return subprocess.run([sys.executable, str(EDIT_GUARD)], input=payload, capture_output=True, text=True,
-                              env=dict(os.environ, PATH=GIT_ONLY_PATH)).returncode
+        return subprocess.run(
+            [sys.executable, str(EDIT_GUARD)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, PATH=GIT_ONLY_PATH),
+        ).returncode
 
     def test_a_progress_file_in_the_main_checkout_passes_from_a_worktree(self) -> None:
         self.assertEqual(self.edit(os.path.join(self.main, ".claude/progress/tool-fixer-x.md")), 0)
@@ -71,18 +88,33 @@ class ProgressFiles(unittest.TestCase):
         self.assertEqual(self.edit(os.path.join(self.wt, "tools/x.py")), 0)
 
     def test_a_notebook_path_is_read(self) -> None:
-        payload = json.dumps({"tool_name": "NotebookEdit", "cwd": self.wt,
-                              "tool_input": {"notebook_path": os.path.join(self.main, "n.ipynb")}})
-        done = subprocess.run([sys.executable, str(EDIT_GUARD)], input=payload, capture_output=True, text=True,
-                              env=dict(os.environ, PATH=GIT_ONLY_PATH))
+        payload = json.dumps(
+            {
+                "tool_name": "NotebookEdit",
+                "cwd": self.wt,
+                "tool_input": {"notebook_path": os.path.join(self.main, "n.ipynb")},
+            }
+        )
+        done = subprocess.run(
+            [sys.executable, str(EDIT_GUARD)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, PATH=GIT_ONLY_PATH),
+        )
         self.assertEqual(done.returncode, 2)
         self.assertIn("edit-main-checkout", done.stderr)
 
 
 class EditGuardFailsClosed(unittest.TestCase):
     def guard(self, payload: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run([sys.executable, str(EDIT_GUARD)], input=payload, capture_output=True, text=True,
-                              env=dict(os.environ, PATH=GIT_ONLY_PATH))
+        return subprocess.run(
+            [sys.executable, str(EDIT_GUARD)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, PATH=GIT_ONLY_PATH),
+        )
 
     def test_an_edit_with_no_path_is_refused(self) -> None:
         for tool_input in ({}, {"file_path": ""}, {"file_path": ["a"]}):

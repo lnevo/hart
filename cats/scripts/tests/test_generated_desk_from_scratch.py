@@ -8,6 +8,7 @@ temporary copy with every Layout Editor panel taken out (HART_TABLES points at i
   - build_cats_panel.py --check finds both desks and the bindings current (byte-identical to the committed files);
   - gen_ctc_track_plan.py --xml-only, run on copies of GUIObjects.xml and tables.xml, leaves them byte-identical.
 """
+
 from __future__ import annotations
 
 import os
@@ -19,15 +20,17 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import parked, root  # noqa: E402
 
 ROOT = root.REPO_ROOT
 TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
 GUI = ROOT / "jmri/layouts/hart/ctc/GUIObjects.xml"
 DESKS = [ROOT / "cats/panels" / n for n in ("HART_CTC.xml", "HART_ABS.xml", "HART_CTC.bindings.json")] + [
-    ROOT / "archive/data/panels/HART_Digicon.xml"]
+    ROOT / "archive/data/panels/HART_Digicon.xml"
+]
 
 # The child: refuse to open the forbidden files, then run the script as __main__ with the given arguments.
 GUARD = """
@@ -64,8 +67,13 @@ def run(script: str, *args: str, tables: Path) -> subprocess.CompletedProcess:
     env = dict(os.environ, HART_TABLES=str(tables))
     env.pop("SCHEMATIC_REQUIRED", None)
     forbidden = os.pathsep.join(str(p) for p in DESKS + [TABLES])
-    return subprocess.run([sys.executable, "-c", GUARD, forbidden, str(ROOT / script), *args],
-                          capture_output=True, text=True, env=env, cwd=ROOT)
+    return subprocess.run(
+        [sys.executable, "-c", GUARD, forbidden, str(ROOT / script), *args],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=ROOT,
+    )
 
 
 class FromScratch(unittest.TestCase):
@@ -107,8 +115,15 @@ class FromScratch(unittest.TestCase):
         # the USS CTC machine parked (hartlib.parked): its panel is rebuilt in a copy of the tables with it put back
         shutil.copyfile(parked.with_parked_file({"uss"}, TABLES), tables)
         before = tables.read_bytes()
-        out = run("jmri/layouts/hart/scripts/gen_ctc_track_plan.py", "--xml-only", "--gui", str(gui),
-                  "--tables", str(tables), tables=self.tables)
+        out = run(
+            "jmri/layouts/hart/scripts/gen_ctc_track_plan.py",
+            "--xml-only",
+            "--gui",
+            str(gui),
+            "--tables",
+            str(tables),
+            tables=self.tables,
+        )
         self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
         self.assertEqual(gui.read_bytes(), GUI.read_bytes())
         if "uss" in parked.PARKED:

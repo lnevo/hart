@@ -26,6 +26,7 @@ origin, merge origin/main, add or remove the conflicted paths by name, commit an
 
 Exit codes: 0 done (merged, already up to date, continued or aborted), 1 conflicts left, 2 refused or failed.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -39,8 +40,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
@@ -48,11 +50,18 @@ from ready import WORKTREES, ReadyError, git, git_paths, lines  # noqa: E402
 
 UPSTREAM = "origin/main"
 START = re.compile(r"<{7}(?: |$)")
-BASE = re.compile(r"\|{7} \S")    # git's labelled base line of a diff3-style hunk (a bare ||||||| is a table row)
+BASE = re.compile(r"\|{7} \S")  # git's labelled base line of a diff3-style hunk (a bare ||||||| is a table row)
 END = re.compile(r">{7}(?: |$)")
 RECORD = "hart-sync-main-conflicts.json"  # in the worktree's git dir: each conflicted file as the merge left it
-UNMERGED = {"DD": "deleted on both sides", "AU": "added here", "UD": "deleted on main", "UA": "added on main",
-            "DU": "deleted here", "AA": "added on both sides", "UU": "changed on both sides"}
+UNMERGED = {
+    "DD": "deleted on both sides",
+    "AU": "added here",
+    "UD": "deleted on main",
+    "UA": "added on main",
+    "DU": "deleted here",
+    "AA": "added on both sides",
+    "UU": "changed on both sides",
+}
 
 
 class SyncError(ReadyError):
@@ -62,7 +71,7 @@ class SyncError(ReadyError):
 @dataclass(frozen=True)
 class Conflict:
     path: str
-    reason: str                         # git's two-letter status in words
+    reason: str  # git's two-letter status in words
     hunks: tuple[tuple[int, int], ...]  # 1-based first and last line of each conflict hunk
 
 
@@ -84,8 +93,10 @@ def check_place(repo: Path) -> tuple[Path, str]:
 
 
 def merging(top: Path) -> bool:
-    return subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=top,
-                          capture_output=True).returncode == 0
+    return (
+        subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=top, capture_output=True).returncode
+        == 0
+    )
 
 
 def hunks(text: str) -> tuple[tuple[int, int], ...]:
@@ -137,8 +148,11 @@ def unresolved(top: Path, found: list[Conflict], keep: set[str]) -> list[str]:
     """A line per conflicted file --continue must not stage: markers left, or none and unchanged or unrecorded."""
     kept, out = record(top), []
     for c in found:  # make splits KEEP on whitespace: such a path is named to the script itself
-        hint = f"python3 tools/agent/sync_main.py --continue --keep {shlex.quote(c.path)}" if re.search(
-            r"\s", c.path) else f"KEEP={c.path}"
+        hint = (
+            f"python3 tools/agent/sync_main.py --continue --keep {shlex.quote(c.path)}"
+            if re.search(r"\s", c.path)
+            else f"KEEP={c.path}"
+        )
         if has_markers(top / c.path):
             out.append(f"  {c.path}: conflict markers are still in it ({c.reason})")
         elif c.path in keep or (c.reason == UNMERGED["DD"] and not (top / c.path).exists()):
@@ -146,8 +160,10 @@ def unresolved(top: Path, found: list[Conflict], keep: set[str]) -> list[str]:
         elif kept is None or c.path not in kept:
             out.append(f"  {c.path}: {c.reason}, no record of how the merge left it; check it, then pass {hint}")
         elif kept[c.path] == digest(top / c.path):
-            out.append(f"  {c.path}: {c.reason}, unchanged since the merge stopped; edit or delete it, or pass "
-                       f"{hint} once it is right as it is")
+            out.append(
+                f"  {c.path}: {c.reason}, unchanged since the merge stopped; edit or delete it, or pass "
+                f"{hint} once it is right as it is"
+            )
     return out
 
 
@@ -209,7 +225,9 @@ def resume(top: Path, branch: str, say: Callable[[str], None], keep: tuple[str, 
         raise SyncError(f"--keep names a file that is not conflicted: {', '.join(stray)}")
     left = unresolved(top, found, set(keep))
     if left:
-        say(f"not resolved, so nothing was staged ({len(left)} of {len(found)} conflicted file(s)):\n" + "\n".join(left))
+        say(
+            f"not resolved, so nothing was staged ({len(left)} of {len(found)} conflicted file(s)):\n" + "\n".join(left)
+        )
         return 1
     for conflict in found:
         if (top / conflict.path).exists():
@@ -240,8 +258,13 @@ def main(argv: list[str] | None = None, repo: Path | None = None, say: Callable[
     step = parser.add_mutually_exclusive_group()
     step.add_argument("--continue", dest="resume", action="store_true", help="stage the resolved files and commit")
     step.add_argument("--abort", action="store_true", help="give up the merge in progress")
-    parser.add_argument("--keep", action="append", default=[], metavar="PATH",
-                        help="with --continue: a conflicted file without markers that is right as the merge left it")
+    parser.add_argument(
+        "--keep",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="with --continue: a conflicted file without markers that is right as the merge left it",
+    )
     args = parser.parse_args(argv)
     if args.keep and not args.resume:
         parser.error("--keep goes with --continue")

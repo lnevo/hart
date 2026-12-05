@@ -3,6 +3,7 @@
 jobkit.py is pasted in front of a runner and run inside JMRI, so here it runs as Python 3 with
 stand-in java and jmri modules and a fake throttle. No JMRI, no layout, no MQTT.
 """
+
 from __future__ import annotations
 
 import sys
@@ -13,8 +14,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 KIT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch/jython/jobkit.py"
@@ -84,8 +86,7 @@ class EndJob(unittest.TestCase):
         t = Throttle(set())
         self.ns["end_job"](t, "tl", [0, 1])
         self.assertEqual(t.calls, ["speed 0.0", "F1 False", "release"])
-        self.assertEqual(self.msgs(), ["STOP ", "speed 0", "F0 not switched off", "F1 off",
-                                       "throttle released", "END"])
+        self.assertEqual(self.msgs(), ["STOP ", "speed 0", "F0 not switched off", "F1 off", "throttle released", "END"])
         self.assertFalse((self.tmp / "speedrun.active").exists())
 
     def test_every_failure_is_logged_and_the_rest_still_runs(self) -> None:
@@ -93,9 +94,17 @@ class EndJob(unittest.TestCase):
         self.ns["reg"].append((Sensor(True), "l"))
         self.ns["end_job"](t, "tl", [1])
         self.assertEqual(t.calls, ["speed 0.0", "F1 False", "release"])
-        self.assertEqual(self.msgs(), ["STOP ", "speed 0 failed speed 0.0 broke", "F1 off failed F1 False broke",
-                                       "release failed release broke", "listener removal failed listener stuck",
-                                       "END"])
+        self.assertEqual(
+            self.msgs(),
+            [
+                "STOP ",
+                "speed 0 failed speed 0.0 broke",
+                "F1 off failed F1 False broke",
+                "release failed release broke",
+                "listener removal failed listener stuck",
+                "END",
+            ],
+        )
 
     def test_a_marker_that_cannot_be_removed_is_logged(self) -> None:
         self.ns["own"][0] = True  # claimed, but the marker is already gone

@@ -1,5 +1,6 @@
 """industry_facts: each island industry's spots, traffic, parties and history from the masters (rulings 7 and 8),
 and the crew master and operator sheet views built from them."""
+
 import copy
 import csv
 import shutil
@@ -9,8 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 PUB = REPO_ROOT / "ops/hart-ops/publications"
@@ -52,14 +54,15 @@ class RealMasters(unittest.TestCase):
         self.assertNotIn("KOSMOSCE-CEMT", [loc["code"] for loc in f.locations("kosmos")])
 
     def test_traffic_names_each_commodity_once_with_its_car_codes(self):
-        self.assertEqual(f.traffic("aristech"),
-                         "Plastic pellets (HP) and process chemicals (TA) in; plastic resins (XM) out.")
+        self.assertEqual(
+            f.traffic("aristech"), "Plastic pellets (HP) and process chemicals (TA) in; plastic resins (XM) out."
+        )
         self.assertEqual(f.traffic("ferrellgas"), "LPG (TA) in; empties out.")
 
     def test_parties_leave_out_interchange_traffic(self):
         suppliers, customers = f.parties("Mckeesport-PA")
         self.assertIn("Dow Chemical (Midland, MI)", suppliers)
-        self.assertNotIn("Calgon Corp (Columbus, OH)", suppliers)   # only IX-CARBON-CORP-HOUGHTON ships from it
+        self.assertNotIn("Calgon Corp (Columbus, OH)", suppliers)  # only IX-CARBON-CORP-HOUGHTON ships from it
         self.assertIn("U.S. Steel Edgar Thomson Works (Braddock, PA)", customers)
 
     def test_unknown_station_is_a_named_error(self):
@@ -72,7 +75,7 @@ class RealMasters(unittest.TestCase):
         for iid in ("aristech", "stucki", "ferrellgas"):
             want = [r["text"] for r in rows if r["industry_id"] == iid and r["verified"] == "yes"]
             self.assertEqual(f.history(iid), want)
-        self.assertEqual(f.history("ferrellgas"), [])   # its three rows come from STS only
+        self.assertEqual(f.history("ferrellgas"), [])  # its three rows come from STS only
 
     def test_format_spots(self):
         self.assertEqual(f.format_spots([3, 1, 2, 5]), "1-3, 5")
@@ -111,6 +114,7 @@ class Mismatch(unittest.TestCase):
         def edit(rows):
             rows.append({**rows[0], "industry_id": "aristech", "Spot #": "8", "Usage": "Coal Unload"})
             return rows
+
         self.rewrite(edit)
         with mock.patch.object(f, "SPOTS", self.spots), self.assertRaises(f.FactsError) as caught:
             f.spots("aristech")
@@ -120,11 +124,13 @@ class Mismatch(unittest.TestCase):
         def edit(rows):
             next(r for r in rows if r["industry_id"] == "aristech")["Spot #"] = ""
             return rows
+
         self.rewrite(edit)
         with mock.patch.object(f, "SPOTS", self.spots), self.assertRaises(f.FactsError) as caught:
             f.spots("aristech")
-        self.assertIn("spot_assignments.csv: aristech Pellet Unload has Spot # '', not a whole number",
-                      str(caught.exception))
+        self.assertIn(
+            "spot_assignments.csv: aristech Pellet Unload has Spot # '', not a whole number", str(caught.exception)
+        )
 
     def edited_locations(self, edit):
         """f._tables with edit(locations) applied to a copy of sts_locations.csv's rows."""
@@ -137,14 +143,17 @@ class Mismatch(unittest.TestCase):
         def edit(locs):
             loc = next(r for r in locs if r["code"] == "ARIS-CHEMICAL")
             loc["rpt_station"] = "Aristech Plastics, Pellet Unload"
+
         with self.edited_locations(edit), self.assertRaises(f.FactsError) as caught:
             f.spots("aristech")
-        self.assertIn("ARIS-CHEMICAL and ARIS-PELLETS both give aristech the usage Pellet Unload",
-                      str(caught.exception))
+        self.assertIn(
+            "ARIS-CHEMICAL and ARIS-PELLETS both give aristech the usage Pellet Unload", str(caught.exception)
+        )
 
     def test_a_blank_spot_in_sts_locations(self):
         def edit(locs):
             next(r for r in locs if r["code"] == "ARIS-PELLETS")["spot"] = " "
+
         with self.edited_locations(edit), self.assertRaises(f.FactsError) as caught:
             f.spots("aristech")
         self.assertIn("ARIS-PELLETS has spot ' ', which names no spot number", str(caught.exception))
@@ -165,7 +174,9 @@ class CrewMasterView(unittest.TestCase):
         site = next(i for i in self.view()["spotsheet"]["industries"] if i["id"] == "aristech")
         self.assertEqual(site["history"], f.history("aristech"))
         self.assertEqual(site["traffic"], f.traffic("aristech") + " NVL serves the plant.")
-        self.assertEqual(site["spots"][0], ["1-3", "Pellet Unloading", "Covered Hopper", "Plastic Pellets", "Empty cars"])
+        self.assertEqual(
+            site["spots"][0], ["1-3", "Pellet Unloading", "Covered Hopper", "Plastic Pellets", "Empty cars"]
+        )
         self.assertEqual(site["spots"][-1][3:], ["None: cars wait here off spot", "None"])
         self.assertNotIn("traffic_note", site)
 
@@ -183,10 +194,15 @@ class CrewMasterView(unittest.TestCase):
         out = problems(m, cm.read_industries())
         self.assertIn("spot sheet industry 'aristech': traffic comes from sts_shipments.csv, not the crew master", out)
         self.assertTrue(any(p.startswith("spot sheet industry 'stucki': spots come from") for p in out), out)
-        self.assertIn("spot sheet interchange 'scully': inbound come from the STS party station's shipments, "
-                      "not the crew master", out)
-        self.assertIn("spot sheet interchange 'demmler': no party_station (the STS station of its offline shippers "
-                      "and receivers)", out)
+        self.assertIn(
+            "spot sheet interchange 'scully': inbound come from the STS party station's shipments, not the crew master",
+            out,
+        )
+        self.assertIn(
+            "spot sheet interchange 'demmler': no party_station (the STS station of its offline shippers "
+            "and receivers)",
+            out,
+        )
 
     def test_brick_and_plane_sheet_names_both_interlockings(self):
         self.assertEqual(MASTER["sheets"]["brick-and-plane"][1], "Brick: Switches 1 and 3; Plane: Switch 5")

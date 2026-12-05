@@ -11,6 +11,7 @@ LCOS_Layout_Inventory_v86.xlsx. The workbook file is an output only: this script
 
     python3 tools/wiring/create_wiring_schematic_ppt.py [--out PATH]    # needs python-pptx
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,20 +28,21 @@ from pptx.util import Inches, Pt
 
 import write_inventory  # tools/wiring/, the script's own folder: the wiring model's inventory sheets
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 OUT = hartlib.root.REPO_ROOT / "docs" / "wiring" / "Wiring_Schematic.pptx"
-BLANK = 6                                   # the default template's blank slide layout
-UNNUMBERED = 999                            # sorts a node ID without a number after every numbered one
-HEADER_FILL = RGBColor(68, 114, 196)        # blue: table headers and output boards
-INPUT_FILL = RGBColor(112, 173, 71)         # green: input boards
-BLOCK_FILL = RGBColor(237, 125, 49)         # orange: the blocks table
-STRIPE_FILL = RGBColor(242, 242, 242)       # every second data row
+BLANK = 6  # the default template's blank slide layout
+UNNUMBERED = 999  # sorts a node ID without a number after every numbered one
+HEADER_FILL = RGBColor(68, 114, 196)  # blue: table headers and output boards
+INPUT_FILL = RGBColor(112, 173, 71)  # green: input boards
+BLOCK_FILL = RGBColor(237, 125, 49)  # orange: the blocks table
+STRIPE_FILL = RGBColor(242, 242, 242)  # every second data row
 WHITE = RGBColor(255, 255, 255)
 PORTS_PER_BOARD = 8
-MIDDLE = 1                                  # MSO_ANCHOR.MIDDLE
+MIDDLE = 1  # MSO_ANCHOR.MIDDLE
 SUMMARY_HEADERS = ("Node ID", "Location", "Radio Address", "12V Boards", "5V Boards", "Input Boards", "Num Blocks")
 TURNOUT_HEADERS = ("Turnout", "Node", "Button", "Feedback", "Signals")
 TURNOUT_WIDTHS = (0.7, 0.5, 0.9, 1.4, 1.0)  # inches; they add up to the table's 4.5
@@ -67,9 +69,10 @@ class NodeSummary:
 @dataclass
 class NodeBoards:
     """One client node's boards: board ID -> {port number: device text}, and its block ports."""
+
     outputs: dict[str, dict[int, str]] = field(default_factory=dict)
     inputs: dict[str, dict[int, str]] = field(default_factory=dict)
-    blocks: list[tuple[str, str]] = field(default_factory=list)       # (port ID, block section name)
+    blocks: list[tuple[str, str]] = field(default_factory=list)  # (port ID, block section name)
 
 
 @dataclass
@@ -117,13 +120,20 @@ def collect_nodes(wb: Any) -> tuple[list[NodeSummary], dict[str, NodeBoards]]:
     """The client nodes in node-number order, and each one's boards and blocks."""
     summaries: dict[str, NodeSummary] = {}
     boards: dict[str, NodeBoards] = {}
-    for row in records(wb["Nodes"], "Nodes", ("Node ID", "Location", "Address", "12V Boards", "5V Boards",
-                                               "Num Blocks")):
+    for row in records(
+        wb["Nodes"], "Nodes", ("Node ID", "Location", "Address", "12V Boards", "5V Boards", "Num Blocks")
+    ):
         node_id = row["Node ID"]
         if not node_id or not str(node_id).startswith("C"):
             continue
-        summaries[node_id] = NodeSummary(node_id, str(row["Location"] or "N/A"), str(row["Address"] or "N/A"),
-                                         _count(row["12V Boards"]), _count(row["5V Boards"]), _count(row["Num Blocks"]))
+        summaries[node_id] = NodeSummary(
+            node_id,
+            str(row["Location"] or "N/A"),
+            str(row["Address"] or "N/A"),
+            _count(row["12V Boards"]),
+            _count(row["5V Boards"]),
+            _count(row["Num Blocks"]),
+        )
         boards[node_id] = NodeBoards()
     for sheet, port_col, attr in (("DNOU8", "Output Port ID", "outputs"), ("DNIN8", "Input Port ID", "inputs")):
         for row in records(wb[sheet], sheet, ("Parent Node ID", port_col, "Connected Device")):
@@ -145,8 +155,11 @@ def collect_turnouts(wb: Any) -> list[TurnoutRow] | None:
     if "TurnoutSummary" not in wb.sheetnames:
         return None
     signal_cols = ("Entry Signal", "Normal Exit Signal", "Reverse Exit Signal")
-    rows = records(wb["TurnoutSummary"], "TurnoutSummary",
-                   ("JMRI Turnout", "Parent Node", "Button", "Feedback N", "Feedback R", *signal_cols))
+    rows = records(
+        wb["TurnoutSummary"],
+        "TurnoutSummary",
+        ("JMRI Turnout", "Parent Node", "Button", "Feedback N", "Feedback R", *signal_cols),
+    )
     by_turnout: dict[str, TurnoutRow] = {}
     for row in rows:
         turnout = row["JMRI Turnout"]
@@ -159,14 +172,20 @@ def collect_turnouts(wb: Any) -> list[TurnoutRow] | None:
             continue
         feedback = [f"{side}:{row[col]}" for side, col in (("N", "Feedback N"), ("R", "Feedback R")) if row[col]]
         node = row["Parent Node"]
-        by_turnout[str(turnout)] = TurnoutRow(str(turnout), str(node) if node else "",
-                                              str(row["Button"]) if row["Button"] else "", ", ".join(feedback), signals)
+        by_turnout[str(turnout)] = TurnoutRow(
+            str(turnout),
+            str(node) if node else "",
+            str(row["Button"]) if row["Button"] else "",
+            ", ".join(feedback),
+            signals,
+        )
     out = list(by_turnout.values())
     out.sort(key=lambda t: (node_number(t.node) if t.node.startswith("C") else UNNUMBERED, t.turnout))
     return out
 
 
 # ---------------------------------------------------------------- slides
+
 
 def title(slide: Any, text: str, top: float, height: float, size: int) -> None:
     frame = slide.shapes.add_textbox(Inches(0.5), Inches(top), Inches(9), Inches(height)).text_frame
@@ -175,8 +194,18 @@ def title(slide: Any, text: str, top: float, height: float, size: int) -> None:
     frame.paragraphs[0].font.bold = True
 
 
-def grid(slide: Any, headers: Sequence[str], rows: Sequence[Sequence[str]], x: float, y: float, w: float, h: float,
-         header_pt: int, body_pt: int, widths: Sequence[float] = ()) -> None:
+def grid(
+    slide: Any,
+    headers: Sequence[str],
+    rows: Sequence[Sequence[str]],
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    header_pt: int,
+    body_pt: int,
+    widths: Sequence[float] = (),
+) -> None:
     """A table with a blue header row and striped data rows."""
     table = slide.shapes.add_table(len(rows) + 1, len(headers), Inches(x), Inches(y), Inches(w), Inches(h)).table
     for col, text in enumerate(headers):
@@ -204,8 +233,18 @@ def grid(slide: Any, headers: Sequence[str], rows: Sequence[Sequence[str]], x: f
 def summary_slide(prs: Any, nodes: Sequence[NodeSummary], boards: dict[str, NodeBoards]) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[BLANK])
     title(slide, "Wiring Schematic - Node Summary", 0.3, 0.8, 32)
-    rows = [(n.node_id, n.location, n.address, str(n.boards_12v), str(n.boards_5v),
-             str(len(boards[n.node_id].inputs)), str(n.num_blocks)) for n in nodes]
+    rows = [
+        (
+            n.node_id,
+            n.location,
+            n.address,
+            str(n.boards_12v),
+            str(n.boards_5v),
+            str(len(boards[n.node_id].inputs)),
+            str(n.num_blocks),
+        )
+        for n in nodes
+    ]
     grid(slide, SUMMARY_HEADERS, rows, 0.5, 1.5, 9, 5.5, 12, 10)
 
 
@@ -218,11 +257,18 @@ def turnout_slide(prs: Any, turnouts: Sequence[TurnoutRow]) -> None:
         grid(slide, TURNOUT_HEADERS, part, x, 1.41, 4.5, 5.5, 9, 8, TURNOUT_WIDTHS)
 
 
-def port_table(slide: Any, place: tuple[float, float], heading: str, fill: RGBColor,
-               rows: Sequence[tuple[str, str]], body_rows: int) -> None:
+def port_table(
+    slide: Any,
+    place: tuple[float, float],
+    heading: str,
+    fill: RGBColor,
+    rows: Sequence[tuple[str, str]],
+    body_rows: int,
+) -> None:
     """A two-column table under a merged coloured heading row, with `body_rows` rows below it."""
-    table = slide.shapes.add_table(body_rows + 1, 2, Inches(place[0]), Inches(place[1]),
-                                   Inches(SECTION_W), Inches(SECTION_H)).table
+    table = slide.shapes.add_table(
+        body_rows + 1, 2, Inches(place[0]), Inches(place[1]), Inches(SECTION_W), Inches(SECTION_H)
+    ).table
     head = table.cell(0, 0)
     head.text = heading
     head.merge(table.cell(0, 1))
@@ -266,8 +312,9 @@ def node_slide(prs: Any, node: NodeSummary, boards: NodeBoards, continued: bool)
         port_table(slide, right[len(inputs)], f"{node.node_id} Blocks", BLOCK_FILL, blocks, len(blocks))
 
 
-def build_deck(nodes: Sequence[NodeSummary], boards: dict[str, NodeBoards],
-               turnouts: Sequence[TurnoutRow] | None) -> Any:
+def build_deck(
+    nodes: Sequence[NodeSummary], boards: dict[str, NodeBoards], turnouts: Sequence[TurnoutRow] | None
+) -> Any:
     prs = Presentation()
     prs.slide_width = Inches(10)
     prs.slide_height = Inches(7.5)
@@ -278,7 +325,7 @@ def build_deck(nodes: Sequence[NodeSummary], boards: dict[str, NodeBoards],
     for node in nodes:
         node_slide(prs, node, boards[node.node_id], continued=previous is not None and node.location == previous)
         previous = node.location
-    prs.core_properties.author = ""             # the repo is public: no personal names in the file's metadata
+    prs.core_properties.author = ""  # the repo is public: no personal names in the file's metadata
     prs.core_properties.last_modified_by = ""
     return prs
 
@@ -292,7 +339,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         wb = write_inventory.workbook()
         nodes, boards = collect_nodes(wb)
         turnouts = collect_turnouts(wb)
-    except (write_inventory.FactsError, WiringDeckError) as exc:     # bad wiring data: one line, as write_inventory.py
+    except (write_inventory.FactsError, WiringDeckError) as exc:  # bad wiring data: one line, as write_inventory.py
         print(f"{Path(__file__).name}: {exc}", file=sys.stderr)
         return 2
     prs = build_deck(nodes, boards, turnouts)

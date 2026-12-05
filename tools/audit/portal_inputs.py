@@ -23,6 +23,7 @@ layout-index-cats, wiring-json build the same files in memory), so a data-only c
 When no merge base can be found (no origin/main, a shallow clone), or git fails, this says why and exits 0:
 run the check. tools/ci/changed_kind.py --git reads the changed paths the same way (check.sh's docs-only path).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,13 +36,23 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = Path("www/scripts/published-files.json")
 SITE_PREFIXES = ("www/", "ops/", "docs/", "external/", "media/", "tools/hartlib/src/")
 # Tools outside SITE_PREFIXES that the build loads to write a page it publishes (prepare_github_pages.BUILT_PAGES)
-SITE_TOOLS = ("tools/ops/build_pipeline_map.py", "tools/ops/pipeline_map_page.html", "tools/ops/pipeline_map_layout.js",
-              "tools/ops/pipeline_map_helpers.js", "tools/ops/pipeline_map_view.js", "tools/ops/pipeline_map_view_frame.js",
-              "tools/ops/pipeline_map_facets.js", "tools/ops/pipeline_map_view_lanes.js",
-              "tools/ops/pipeline_map_view_rail.js", "tools/ops/pipeline_map_view_nav.js",
-              "tools/ops/pipeline_map_view_input.js",
-              "tools/ops/pipeline_map_eff.py", "tools/ops/agent_docs_map.py",
-              "tools/wiring/write_inventory.py", "tools/wiring/lcos_head_rules.py")
+SITE_TOOLS = (
+    "tools/ops/build_pipeline_map.py",
+    "tools/ops/pipeline_map_page.html",
+    "tools/ops/pipeline_map_layout.js",
+    "tools/ops/pipeline_map_helpers.js",
+    "tools/ops/pipeline_map_view.js",
+    "tools/ops/pipeline_map_view_frame.js",
+    "tools/ops/pipeline_map_facets.js",
+    "tools/ops/pipeline_map_view_lanes.js",
+    "tools/ops/pipeline_map_view_rail.js",
+    "tools/ops/pipeline_map_view_nav.js",
+    "tools/ops/pipeline_map_view_input.js",
+    "tools/ops/pipeline_map_eff.py",
+    "tools/ops/agent_docs_map.py",
+    "tools/wiring/write_inventory.py",
+    "tools/wiring/lcos_head_rules.py",
+)
 # The schematic PNG's renderer: render_le_layout.py and the parts it imports from beside it (render_le_layout.SOURCES)
 RENDERER = "jmri/layouts/hart/scripts/render_le_"
 NO_CHANGE = 3
@@ -107,8 +118,14 @@ def manifest_sources(root: Path) -> set[str]:
 
 
 def site_inputs(paths: list[str], sources: set[str]) -> list[str]:
-    return [p for p in paths if p.startswith(SITE_PREFIXES) or p in SITE_TOOLS or p in sources
-            or (p.startswith(RENDERER) and p.endswith(".py"))]
+    return [
+        p
+        for p in paths
+        if p.startswith(SITE_PREFIXES)
+        or p in SITE_TOOLS
+        or p in sources
+        or (p.startswith(RENDERER) and p.endswith(".py"))
+    ]
 
 
 def main() -> int:

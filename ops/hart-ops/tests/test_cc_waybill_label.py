@@ -1,10 +1,12 @@
 """card_pipeline/card_template_cc_label.py: the CC/WB shipment label's rows and text choices."""
+
 import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 HERE = REPO_ROOT / "ops/hart-ops"
@@ -78,8 +80,7 @@ class Rows(unittest.TestCase):
 
     def test_title_and_form_id(self) -> None:
         cell = label({"BillKind": "Empty"})
-        all_text = "\n".join(p.text for t in cell.tables for row in t.rows for c in row.cells
-                             for p in c.paragraphs)
+        all_text = "\n".join(p.text for t in cell.tables for row in t.rows for c in row.cells for p in c.paragraphs)
         self.assertIn(ctw.CC_FORM_ID, all_text)
         nested = cell.tables[0].rows[0].cells[0].tables[0].rows[0].cells[1].tables[0]
         self.assertEqual(nested.rows[0].cells[0].text, "EMPTY")

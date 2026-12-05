@@ -1,18 +1,18 @@
 """check_wiring_crosswalk: heads in tables.xml must follow wiring.csv's wired heads."""
+
 import importlib.util
 import sys
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths, wiring  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location(
-    "check_wiring_crosswalk", ROOT / "tools/audit/check_wiring_crosswalk.py"
-)
+SPEC = importlib.util.spec_from_file_location("check_wiring_crosswalk", ROOT / "tools/audit/check_wiring_crosswalk.py")
 check = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(check)
 
@@ -20,10 +20,15 @@ SPEC.loader.exec_module(check)
 def row(port, node, sig, name, mast, role):
     packed = name[2:]
     return {
-        "port_id": port, "mqtt_node": node, "signal_index": sig,
-        "uid": str(int(packed) - int(node) * 100), "packed": packed,
+        "port_id": port,
+        "mqtt_node": node,
+        "signal_index": sig,
+        "uid": str(int(packed) - int(node) * 100),
+        "packed": packed,
         "topic": f"track/signalhead/{packed}",
-        "system_name": name, "mast_user_name": mast, "head_role": role,
+        "system_name": name,
+        "mast_user_name": mast,
+        "head_role": role,
     }
 
 
@@ -44,7 +49,7 @@ COMMENTS = {
     "IH238": "Node: 2 Signal: 6 | OU: 1 Ports: 4,5,6",
     "IH1234": "Node: 12 Signal: 2 | OU: 2 Ports: 7 | OU: 3 Ports: 8,7",
     "IH432": "Node: 4 Signal: 0 | OU: 2 Ports: 1,2,3",
-    "IH433": "Node: 4 Signal: 1 | OU: 2 Ports: 4,5,6",   # defined but not wired
+    "IH433": "Node: 4 Signal: 1 | OU: 2 Ports: 4,5,6",  # defined but not wired
 }
 
 MASTS = {
@@ -57,16 +62,13 @@ MASTS = {
 
 def tables(comments=COMMENTS, masts=MASTS) -> ET.Element:
     heads = "".join(
-        f"<signalhead><systemName>{n}</systemName><comment>{c}</comment></signalhead>"
-        for n, c in comments.items()
+        f"<signalhead><systemName>{n}</systemName><comment>{c}</comment></signalhead>" for n, c in comments.items()
     )
     ms = "".join(
-        f"<signalmast><systemName>{s}</systemName><userName>{u}</userName></signalmast>"
-        for u, s in masts.items()
+        f"<signalmast><systemName>{s}</systemName><userName>{u}</userName></signalmast>" for u, s in masts.items()
     )
     return ET.fromstring(
-        f"<layout-config><signalheads>{heads}</signalheads>"
-        f"<signalmasts>{ms}</signalmasts></layout-config>"
+        f"<layout-config><signalheads>{heads}</signalheads><signalmasts>{ms}</signalmasts></layout-config>"
     )
 
 
@@ -89,7 +91,9 @@ class WiringCrosswalkTest(unittest.TestCase):
         wiring_text = COMMENTS["IH432"]
         good = with_place(tables(), "Mast 6LB", "Plane | Switch 5 | West", "IH432", f"Plane | Switch 5 | {wiring_text}")
         self.assertEqual(check.problems(WIRING, good), [])
-        wrong = with_place(tables(), "Mast 6LB", "Plane | Switch 5 | West", "IH432", f"Brick | Switch 3 | {wiring_text}")
+        wrong = with_place(
+            tables(), "Mast 6LB", "Plane | Switch 5 | West", "IH432", f"Brick | Switch 3 | {wiring_text}"
+        )
         self.assertEqual(1, len(check.problems(WIRING, wrong)))
 
     def test_wrong_ih_number_on_mast_fails(self):
@@ -176,9 +180,13 @@ class WiringCrosswalkTest(unittest.TestCase):
         root = ET.parse(paths.TABLES_XML).getroot()
         mast = next(m for m in root.iter("signalmast") if (m.findtext("userName") or "") == "Mast 108LA")
         mast.find("systemName").text = "IF$shsm:basic:two-searchlight(IH:HART:C3:108LA_Top)(IH:HART:C3:108LB_Top)"
-        self.assertEqual(check.problems(rows, root),
-                         ["Mast 108LA: internal heads IH:HART:C3:108LA_Top IH:HART:C3:108LB_Top, masts.csv "
-                          "IH:HART:C3:108LA_Top IH:HART:C3:108LA_Bottom"])
+        self.assertEqual(
+            check.problems(rows, root),
+            [
+                "Mast 108LA: internal heads IH:HART:C3:108LA_Top IH:HART:C3:108LB_Top, masts.csv "
+                "IH:HART:C3:108LA_Top IH:HART:C3:108LA_Bottom"
+            ],
+        )
 
     def test_staging_masts_are_checked_against_masts_csv(self):
         """A staging mast on internal heads (IH:HART:C1:...; ADR-024) must carry the heads masts.csv gives it, in
@@ -189,8 +197,10 @@ class WiringCrosswalkTest(unittest.TestCase):
         root = ET.parse(paths.TABLES_XML).getroot()
         el = next(m for m in root.iter("signalmast") if (m.findtext("userName") or "") == mast)
         el.find("systemName").text = f"IF$shsm:basic:two-searchlight({heads[1]})({heads[0]})"
-        self.assertEqual(check.problems(rows, root),
-                         [f"{mast}: internal heads {heads[1]} {heads[0]}, masts.csv {heads[0]} {heads[1]}"])
+        self.assertEqual(
+            check.problems(rows, root),
+            [f"{mast}: internal heads {heads[1]} {heads[0]}, masts.csv {heads[0]} {heads[1]}"],
+        )
 
 
 if __name__ == "__main__":

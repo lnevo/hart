@@ -9,14 +9,16 @@ stand-in 3x3 table and point every image path at a file that does not exist: car
 text placeholders and the snapshots do not depend on any photo or template.
 Golden data: tests/golden/w4c/card_*.txt.
 """
+
 import sys
 import tempfile
 import unittest
 import unittest.mock as mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 HERE = REPO_ROOT / "ops/hart-ops"
@@ -82,27 +84,45 @@ class GoldenCards(unittest.TestCase):
         self.assertNotIn(" NEXT ", docx_summary(cell._tc))
 
     def test_equipment_card_filled_record(self):
-        record = {"Type": "boxcar", "RoadName": "Test Road", "RoadNumber": "1234",
-                  "Description": "50' plug door boxcar, red"}
-        self.snapshot("card_equipment_record.txt", gct.build_card,
-                      advance_record=False, idx=1, record=record)
+        record = {
+            "Type": "boxcar",
+            "RoadName": "Test Road",
+            "RoadNumber": "1234",
+            "Description": "50' plug door boxcar, red",
+        }
+        self.snapshot("card_equipment_record.txt", gct.build_card, advance_record=False, idx=1, record=record)
 
     def test_equipment_card_blank_work_orders(self):
         record = {"Type": "work", "Blank": True, "Orders": ["Pick up 2 hoppers", "Set out 1 tank"]}
-        self.snapshot("card_equipment_blank.txt", gct.build_card,
-                      advance_record=False, idx=2, record=record)
+        self.snapshot("card_equipment_blank.txt", gct.build_card, advance_record=False, idx=2, record=record)
 
     def test_cc_waybill_freight(self):
-        record = {"BillKind": "freight", "Color": "Red", "ToLocation": "Test Dock",
-                  "Station": "Test Station, Chemical Unload", "Track": "Track 4", "Spot": "2",
-                  "Consignment": "Chemicals", "CarCode": "T", "FromLocation": "Test Works",
-                  "FromStation": "Test Origin (City, PA)", "ShipmentCode": "TST-001"}
+        record = {
+            "BillKind": "freight",
+            "Color": "Red",
+            "ToLocation": "Test Dock",
+            "Station": "Test Station, Chemical Unload",
+            "Track": "Track 4",
+            "Spot": "2",
+            "Consignment": "Chemicals",
+            "CarCode": "T",
+            "FromLocation": "Test Works",
+            "FromStation": "Test Origin (City, PA)",
+            "ShipmentCode": "TST-001",
+        }
         self.snapshot("card_cc_freight.txt", gct.build_cc_waybill_label, idx=0, record=record)
 
     def test_cc_waybill_empty_in_staging(self):
-        record = {"BillKind": "empty", "Color": "unknown-colour", "ToLocation": "Test Yard",
-                  "Track": "Staging", "Flow": "in", "CarCode": "XM", "Consignment": "Boxcar loads",
-                  "Description": "Load at Test Works"}
+        record = {
+            "BillKind": "empty",
+            "Color": "unknown-colour",
+            "ToLocation": "Test Yard",
+            "Track": "Staging",
+            "Flow": "in",
+            "CarCode": "XM",
+            "Consignment": "Boxcar loads",
+            "Description": "Load at Test Works",
+        }
         self.snapshot("card_cc_empty.txt", gct.build_cc_waybill_label, idx=1, record=record)
 
 
@@ -116,12 +136,8 @@ class TextHelpers(unittest.TestCase):
         self.assertEqual(ctd.keep_address_together("plain text"), "plain text")
 
     def test_split_on_commas_ignores_commas_in_parentheses(self):
-        self.assertEqual(
-            ctd.split_on_commas("Aristech, Chemical Unload"), ["Aristech", "Chemical Unload"]
-        )
-        self.assertEqual(
-            ctd.split_on_commas("Dow Chemical (Midland, MI)"), ["Dow Chemical (Midland, MI)"]
-        )
+        self.assertEqual(ctd.split_on_commas("Aristech, Chemical Unload"), ["Aristech", "Chemical Unload"])
+        self.assertEqual(ctd.split_on_commas("Dow Chemical (Midland, MI)"), ["Dow Chemical (Midland, MI)"])
 
     def test_split_on_commas_drops_empty_parts_and_handles_blank(self):
         self.assertEqual(ctd.split_on_commas(""), [])
@@ -217,8 +233,9 @@ class OoxmlHelpers(unittest.TestCase):
         self.assertEqual(t._tbl.tblPr.find(qn("w:tblW")).get(qn("w:w")), "4000")
         ctd.tbl_width_dxa(t, 3000, center=True)
         pr = t._tbl.tblPr
-        self.assertEqual((pr.find(qn("w:tblW")).get(qn("w:w")), pr.find(qn("w:tblW")).get(qn("w:type"))),
-                         ("3000", "dxa"))
+        self.assertEqual(
+            (pr.find(qn("w:tblW")).get(qn("w:w")), pr.find(qn("w:tblW")).get(qn("w:type"))), ("3000", "dxa")
+        )
         self.assertEqual(pr.find(qn("w:jc")).get(qn("w:val")), "center")
         t2 = doc.add_table(rows=1, cols=1)
         ctd.tbl_width_dxa(t2, 10, center=False)
@@ -372,10 +389,13 @@ class SheetAssembly(unittest.TestCase):
 class MainEntryPoint(unittest.TestCase):
     def run_main(self, tmp: Path, sheet: Path):
         out = tmp / "out" / "template.docx"
-        with mock.patch.object(gct, "require_sticker_sheet", lambda: sheet), \
-                mock.patch.object(gct, "OUTPUT_DIR", out.parent), \
-                mock.patch.object(gct, "OUTPUT", out), \
-                mock.patch("builtins.print"), no_images():
+        with (
+            mock.patch.object(gct, "require_sticker_sheet", lambda: sheet),
+            mock.patch.object(gct, "OUTPUT_DIR", out.parent),
+            mock.patch.object(gct, "OUTPUT", out),
+            mock.patch("builtins.print"),
+            no_images(),
+        ):
             gct.main()
         return out
 
@@ -394,9 +414,13 @@ class MainEntryPoint(unittest.TestCase):
             tmp = Path(tmp)
             out = self.run_main(tmp, fake_sheet(tmp / "sheet.docx"))
             summary = docx_summary(Document(out).element.body)
-        check_golden(self, "card_template_main.txt", summary,
-                     depends_on="main() in generate_card_template.py on a 3x3 stand-in sheet, no images",
-                     test_id=TEST_ID)
+        check_golden(
+            self,
+            "card_template_main.txt",
+            summary,
+            depends_on="main() in generate_card_template.py on a 3x3 stand-in sheet, no images",
+            test_id=TEST_ID,
+        )
 
     def test_main_stops_with_a_clear_message_when_the_sheet_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp:

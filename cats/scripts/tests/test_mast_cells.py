@@ -1,13 +1,15 @@
 """Each visible staging mast (schematic/masts.csv, placed by rule per ADR-024) is on the live CATS desks once,
 its lamp on the edge of the block it protects."""
+
 from __future__ import annotations
 
 import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT

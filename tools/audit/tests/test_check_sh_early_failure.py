@@ -1,6 +1,7 @@
 """tools/check.sh prints a failed job as soon as it ends, while a job queued ahead of it still runs, and its final
 pass (every job in queue order, the results file, the last line) is the same as without the early report. Run in a
 scratch repo (test_pipeline_manifest.scratch_check_sh) whose first job waits until the test releases it."""
+
 from __future__ import annotations
 
 import re
@@ -17,13 +18,16 @@ from test_pipeline_manifest import OWN, scratch_check_sh
 
 # panels-tables is queued first; it waits for the release file the test makes once it has seen the early report, and
 # fails after 30 s without it, so a pass shows the report came while it still ran
-SLOW = ("import os, sys, time\nend = time.time() + 30\n"
-        "while not os.path.exists(os.environ['STUB_RELEASE']):\n"
-        "    if time.time() > end:\n        sys.exit('never released')\n    time.sleep(0.05)\nprint('slow released')\n")
-STATIC = ("panels-tables python3 tools/slow.py\none python3 tools/a.py --check\n"
-          "gone python3 tools/none.py\n")
-EARLY = re.compile(r"(?ms)^EARLY FAILURE: (\S+) FAILED \(\d+s\), more jobs still running\n(.*?)"
-                   r"^EARLY FAILURE: end of \1; every job is reported in queue order once all have ended\n")
+SLOW = (
+    "import os, sys, time\nend = time.time() + 30\n"
+    "while not os.path.exists(os.environ['STUB_RELEASE']):\n"
+    "    if time.time() > end:\n        sys.exit('never released')\n    time.sleep(0.05)\nprint('slow released')\n"
+)
+STATIC = "panels-tables python3 tools/slow.py\none python3 tools/a.py --check\ngone python3 tools/none.py\n"
+EARLY = re.compile(
+    r"(?ms)^EARLY FAILURE: (\S+) FAILED \(\d+s\), more jobs still running\n(.*?)"
+    r"^EARLY FAILURE: end of \1; every job is reported in queue order once all have ended\n"
+)
 
 
 class EarlyFailure(unittest.TestCase):
@@ -44,12 +48,25 @@ class EarlyFailure(unittest.TestCase):
 
     def run_streamed(self, static: str, release: Path, results: Path) -> tuple[int, str, bool]:
         """check.sh's exit code and output, and whether the slow job was still waiting when the early report came."""
-        env = self.s.check_sh_env(STUB_PIN="", STUB_STATIC=static, STUB_OWN=OWN, FULL="1", CHECK_MAX_JOBS="4",
-                                  CHECK_ONLY="^(panels-tables|one|gone)$", STUB_RELEASE=str(release),
-                                  CHECK_RESULTS_TO=str(results))
+        env = self.s.check_sh_env(
+            STUB_PIN="",
+            STUB_STATIC=static,
+            STUB_OWN=OWN,
+            FULL="1",
+            CHECK_MAX_JOBS="4",
+            CHECK_ONLY="^(panels-tables|one|gone)$",
+            STUB_RELEASE=str(release),
+            CHECK_RESULTS_TO=str(results),
+        )
         out, early_while_waiting, start = [], False, time.time()
-        with subprocess.Popen(["bash", str(self.s.repo / "tools/check.sh")], cwd=self.s.repo, env=env, text=True,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+        with subprocess.Popen(
+            ["bash", str(self.s.repo / "tools/check.sh")],
+            cwd=self.s.repo,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        ) as proc:
             assert proc.stdout is not None
             for line in proc.stdout:
                 out.append(line)
@@ -74,7 +91,7 @@ class EarlyFailure(unittest.TestCase):
             self.assertEqual(["--- panels-tables", "--- one", "--- gone FAILED"], heads)
             self.assertIn("slow released\n", final)
             # the final pass prints the failed job's whole log again under its heading
-            self.assertIn(reports[0][1], final[final.index("--- gone FAILED"):])
+            self.assertIn(reports[0][1], final[final.index("--- gone FAILED") :])
             self.assertIn("none.py", reports[0][1])
             self.assertEqual("FAILED", final.splitlines()[-1])
             self.assertEqual("panels-tables\tpassed\none\tpassed\ngone\tfailed\n", results.read_text())
@@ -83,8 +100,9 @@ class EarlyFailure(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             release = Path(d) / "release"
             release.touch()
-            rc, out, _ = self.run_streamed(STATIC.replace("tools/none.py", "tools/a.py"), release,
-                                           Path(d) / "results.tsv")
+            rc, out, _ = self.run_streamed(
+                STATIC.replace("tools/none.py", "tools/a.py"), release, Path(d) / "results.tsv"
+            )
         self.assertEqual(0, rc, out)
         self.assertNotIn("EARLY FAILURE", out)
         self.assertEqual("ALL PASSED", out.splitlines()[-1])

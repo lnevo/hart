@@ -10,8 +10,9 @@ import time
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -37,10 +38,17 @@ class ProgressStop(unittest.TestCase):
         self.transcript.write_text(turns(12))
 
     def stop(self, **over: object) -> tuple[int, str]:
-        payload = {"hook_event_name": "SubagentStop", "agent_type": "tool-fixer", "stop_hook_active": False,
-                   "cwd": str(self.main), "agent_transcript_path": str(self.transcript), **over}
-        done = subprocess.run([sys.executable, str(GUARD)], input=json.dumps(payload), capture_output=True,
-                              text=True, timeout=60)
+        payload = {
+            "hook_event_name": "SubagentStop",
+            "agent_type": "tool-fixer",
+            "stop_hook_active": False,
+            "cwd": str(self.main),
+            "agent_transcript_path": str(self.transcript),
+            **over,
+        }
+        done = subprocess.run(
+            [sys.executable, str(GUARD)], input=json.dumps(payload), capture_output=True, text=True, timeout=60
+        )
         return done.returncode, done.stdout
 
     def test_a_long_run_with_no_progress_file_is_asked_to_write_it(self) -> None:
@@ -76,8 +84,13 @@ class ProgressStop(unittest.TestCase):
         self.transcript.write_text("not json\n")
         self.assertEqual((0, ""), self.stop())
         self.assertEqual((0, ""), self.stop(cwd=str(self.tmp / "nowhere")))
-        done = subprocess.run([sys.executable, str(GUARD)], input='{"hook_event_name": "SubagentStop", "cwd": 5}',
-                              capture_output=True, text=True, timeout=60)
+        done = subprocess.run(
+            [sys.executable, str(GUARD)],
+            input='{"hook_event_name": "SubagentStop", "cwd": 5}',
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         self.assertEqual((0, ""), (done.returncode, done.stdout))
 
 

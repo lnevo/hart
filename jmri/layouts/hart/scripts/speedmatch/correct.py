@@ -22,6 +22,7 @@ measure again, run this again with --round N+1), 3 out of rounds and still outsi
 blocked), or no entry able to change (status stuck); proposal.json gives the reason. Only
 status continue carries writes. A table or profile that cannot be used stops with its reason (CorrectError).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,8 +33,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple, NotRequired, TypedDict
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
@@ -51,8 +53,8 @@ LOWERED_NOTE = "lowered to follow a cut"
 BLOCKED_NOTE = "cut blocked by the rising table; kept at its old value"
 CAPPED_NOTE = "raise capped at the blocked entry's old value"
 
-Kind = Literal["keep", "raise", "cut"]               # what the measurement asks of an entry
-Pass = Literal["raised", "lowered", "capped"]        # what the rising pass did to it
+Kind = Literal["keep", "raise", "cut"]  # what the measurement asks of an entry
+Pass = Literal["raised", "lowered", "capped"]  # what the rising pass did to it
 Status = Literal["done", "blocked", "stuck", "continue", "max_rounds"]
 EXIT_CODES: dict[Status, int] = {"done": 0, "continue": 2, "max_rounds": 3, "blocked": 3, "stuck": 3}
 REASONS: dict[Status, str] = {
@@ -77,6 +79,7 @@ class ProfileError(CorrectError):
 class Anchor(TypedDict):
     """One table entry in a proposal: error is measured/target - 1 and within the tolerance check, both None where
     there is no usable measurement. new and the rising pass's marks are set once the whole table is known."""
+
     k: int
     cv: int
     step: float
@@ -103,6 +106,7 @@ class AnchorRow(Anchor, _PassMark):
 class Report(TypedDict):
     """propose()'s answer: the proposed values, one row per entry, whether the table is done, and the CVs whose cut
     the rising table blocked."""
+
     values: list[int]
     anchors: list[AnchorRow]
     all_within: bool
@@ -111,6 +115,7 @@ class Report(TypedDict):
 
 class Change(TypedDict):
     """One entry a proposal changes."""
+
     cv: int
     old: int
     new: int
@@ -121,12 +126,14 @@ class Change(TypedDict):
 
 class Write(TypedDict):
     """One CV write, as pom_guard.py reads it."""
+
     cv: int
     value: int
 
 
 class Proposal(TypedDict):
     """proposal.json. roster_id and writes are what pom_guard.py reads (POM_GUARD.md); the rest is ignored there."""
+
     schema: int
     kind: str
     loco: str
@@ -149,12 +156,14 @@ class Proposal(TypedDict):
 
 class SkippedStep(NamedTuple):
     """A profile step left out of the measurement, and why."""
+
     step: int
     reason: str
 
 
 class Profile(NamedTuple):
     """read_profile's answer: {step: median mm/s} of the steps used, and the steps left out."""
+
     speeds: dict[int, float]
     skipped: list[SkippedStep]
 
@@ -176,12 +185,23 @@ def _add_note(row: AnchorRow, text: str) -> None:
     row["note"] = (row["note"] + "; " if row["note"] else "") + text
 
 
-def _anchor(k: int, old: int, step: float, m: float | None, t: float | None, tol: float, gain: float,
-            max_ratio: float) -> tuple[AnchorRow, int]:
+def _anchor(
+    k: int, old: int, step: float, m: float | None, t: float | None, tol: float, gain: float, max_ratio: float
+) -> tuple[AnchorRow, int]:
     """The row of entry k and the value the measurement asks for, before the rising pass. A raise never lowers the
     entry and a cut never raises it, whatever the rounding or the 1..255 clamp do."""
-    row: AnchorRow = {"k": k, "cv": CV_START + k - 1, "step": round(step, 2), "old": old,
-                      "measured": m, "target": t, "error": None, "within": None, "note": "", "kind": "keep"}
+    row: AnchorRow = {
+        "k": k,
+        "cv": CV_START + k - 1,
+        "step": round(step, 2),
+        "old": old,
+        "measured": m,
+        "target": t,
+        "error": None,
+        "within": None,
+        "note": "",
+        "kind": "keep",
+    }
     val = old
     if not m or not t or m <= 0 or t <= 0:
         row["note"] = "no usable measurement (outside the measured steps or none)"
@@ -233,8 +253,14 @@ def _note_rising(anchors: Sequence[AnchorRow], new: Sequence[int], raw: Sequence
             _add_note(row, BLOCKED_NOTE)
 
 
-def propose(table: Sequence[int | str], measured: Mapping[int, float], target: Mapping[int, float],
-            tol: float = TOLERANCE, gain: float = 1.0, max_ratio: float = 1.5) -> Report:
+def propose(
+    table: Sequence[int | str],
+    measured: Mapping[int, float],
+    target: Mapping[int, float],
+    tol: float = TOLERANCE,
+    gain: float = 1.0,
+    max_ratio: float = 1.5,
+) -> Report:
     """Propose a corrected table.
 
     table     28 current values (CV67..CV94)
@@ -260,8 +286,9 @@ def propose(table: Sequence[int | str], measured: Mapping[int, float], target: M
     _note_rising(anchors, new, raw)
     measured_any = any(r["within"] is not None for r in anchors)
     # within the tolerance AND nothing to write: an entry the rising pass moves is a change
-    done = measured_any and all(r["within"] is not False for r in anchors) \
-        and all(r["new"] == r["old"] for r in anchors)
+    done = (
+        measured_any and all(r["within"] is not False for r in anchors) and all(r["new"] == r["old"] for r in anchors)
+    )
     return {"values": new, "anchors": anchors, "all_within": done, "blocked": blocked}
 
 
@@ -298,7 +325,7 @@ def _rising(raw: Sequence[int], anchors: Sequence[AnchorRow]) -> tuple[list[int]
                 if anchors[c]["kind"] == "raise" and new[c] > new[i]:
                     new[c] = max(new[i], anchors[c]["old"])
                     anchors[c]["pass"] = "capped"
-            if new[i] < new[i - 1]:   # only if the table was not rising to begin with
+            if new[i] < new[i - 1]:  # only if the table was not rising to begin with
                 new[i] = new[i - 1]
         else:
             new[i] = new[i - 1]
@@ -325,8 +352,13 @@ def _changes(anchors: Iterable[AnchorRow]) -> list[Change]:
     changes: list[Change] = []
     for r in anchors:
         if r["new"] != r["old"]:
-            c: Change = {"cv": r["cv"], "old": r["old"], "new": r["new"], "anchor_step": r["step"],
-                         "error_pct": None if r["error"] is None else round(100 * r["error"], 2)}
+            c: Change = {
+                "cv": r["cv"],
+                "old": r["old"],
+                "new": r["new"],
+                "anchor_step": r["step"],
+                "error_pct": None if r["error"] is None else round(100 * r["error"], 2),
+            }
             if r.get("raised"):
                 c["note"] = RAISED_NOTE
             elif r.get("pass") == "lowered":
@@ -345,14 +377,25 @@ def proposal(loco: str, report: Report, round_no: int, max_rounds: int, tol: flo
     # only a proposal that is meant to be applied carries writes; blocked, stuck, done and
     # out-of-rounds keep the details in changes and proposal.csv
     writes: list[Write] = [{"cv": c["cv"], "value": c["new"]} for c in changes] if st == "continue" else []
-    return {"schema": 1, "kind": "speed_table_proposal", "loco": loco, "reason": REASONS.get(st, ""),
-            "roster_id": loco, "writes": writes,
-            "round": round_no,
-            "max_rounds": max_rounds, "tolerance_pct": round(100 * tol, 2),
-            "status": st, "cv_start": CV_START,
-            "old": [r["old"] for r in report["anchors"]], "new": report["values"],
-            "changes": changes, "blocked_cvs": report.get("blocked", []), "applied": False,
-            "note": "A proposal only. Writing goes through the write guard, dry run first."}
+    return {
+        "schema": 1,
+        "kind": "speed_table_proposal",
+        "loco": loco,
+        "reason": REASONS.get(st, ""),
+        "roster_id": loco,
+        "writes": writes,
+        "round": round_no,
+        "max_rounds": max_rounds,
+        "tolerance_pct": round(100 * tol, 2),
+        "status": st,
+        "cv_start": CV_START,
+        "old": [r["old"] for r in report["anchors"]],
+        "new": report["values"],
+        "changes": changes,
+        "blocked_cvs": report.get("blocked", []),
+        "applied": False,
+        "note": "A proposal only. Writing goes through the write guard, dry run first.",
+    }
 
 
 def _run_no(row: Mapping[str, str | None]) -> int:
@@ -360,16 +403,20 @@ def _run_no(row: Mapping[str, str | None]) -> int:
     return int(row.get("run") or 1)
 
 
-def read_profile(path: str | Path, loco: str, direction: str, run: int | None = None,
-                 route: str = analyze.DEFAULT_ROUTE) -> Profile:
+def read_profile(
+    path: str | Path, loco: str, direction: str, run: int | None = None, route: str = analyze.DEFAULT_ROUTE
+) -> Profile:
     """({step: median mm/s}, [skipped]) for one loco and direction from analyze.py's
     profile.csv. One run only: `run` if given, else the latest complete run (the latest run
     if none completed). Only the first measurement of a step, and only if the stop rule
     settled (the `settled` column; a file without it, by reason); every other step is listed in skipped as (step, reason).
     Only runs of `route` count (a profile.csv without a route column is loop1)."""
     with open(path, newline="") as fh:
-        rows = [r for r in csv.DictReader(fh) if r["loco"] == loco and r["direction"] == direction
-                and (r.get("route") or analyze.DEFAULT_ROUTE) == route]
+        rows = [
+            r
+            for r in csv.DictReader(fh)
+            if r["loco"] == loco and r["direction"] == direction and (r.get("route") or analyze.DEFAULT_ROUTE) == route
+        ]
     runs: dict[int, bool] = {}
     for r in rows:
         runs.setdefault(_run_no(r), (r.get("run_complete") or "True") == "True")
@@ -400,6 +447,7 @@ def parse_table(text: str) -> list[int]:
 def roster_table(path: str | Path) -> list[int]:
     """CV67-CV94 from a roster file; SpeedTableError for a file preflight_compare cannot read or one without them."""
     import preflight_compare as pc  # noqa: PLC0415  only for --roster-xml
+
     try:
         cvs = pc.roster_cvs(path)
     except ValueError as exc:
@@ -418,17 +466,24 @@ def _write_outputs(out: Path, prop: Proposal, rep: Report, skipped: Sequence[str
         w = csv.writer(fh)
         w.writerow(["cv", "old", "new", "anchor_step", "error_pct", "within", "note"])
         for r in rep["anchors"]:
-            w.writerow([r["cv"], r["old"], r["new"], r["step"],
-                        "" if r["error"] is None else round(100 * r["error"], 2),
-                        r["within"], r["note"]])
+            w.writerow(
+                [
+                    r["cv"],
+                    r["old"],
+                    r["new"],
+                    r["step"],
+                    "" if r["error"] is None else round(100 * r["error"], 2),
+                    r["within"],
+                    r["note"],
+                ]
+            )
         for line in skipped:  # steps left out of the measurement, and why
             w.writerow(["", "", "", "", "", "", "skipped " + line])
 
 
 def _print_summary(round_no: int, tol: float, prop: Proposal, rep: Report) -> None:
     inside = sum(1 for r in rep["anchors"] if r["within"])
-    print("round %d: %d of %d anchors within %.1f%%; status %s" % (
-        round_no, inside, N, 100 * tol, prop["status"]))
+    print("round %d: %d of %d anchors within %.1f%%; status %s" % (round_no, inside, N, 100 * tol, prop["status"]))
     for r in rep["anchors"]:
         if r["new"] != r["old"] or r["within"] is False:
             err = "n/a" if r["error"] is None else "%+.1f%%" % (100 * r["error"])
@@ -447,8 +502,12 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--target-profile", help="profile.csv of the target (default: --profile)")
     ap.add_argument("--target-loco", required=True)
     ap.add_argument("--target-direction", required=True)
-    ap.add_argument("--route", choices=sorted(analyze.ROUTES), default=analyze.DEFAULT_ROUTE,
-                    help="use only runs of this route in the profiles")
+    ap.add_argument(
+        "--route",
+        choices=sorted(analyze.ROUTES),
+        default=analyze.DEFAULT_ROUTE,
+        help="use only runs of this route in the profiles",
+    )
     ap.add_argument("--round", type=int, default=1)
     ap.add_argument("--max-rounds", type=int, default=MAX_ROUNDS)
     ap.add_argument("--tol", type=float, default=TOLERANCE)
@@ -462,9 +521,12 @@ def run(a: argparse.Namespace) -> int:
     CorrectError for a table or profile that cannot be used."""
     table = parse_table(a.table) if a.table else roster_table(a.roster_xml)
     measured, skip_m = read_profile(a.profile, a.loco, a.direction, a.run, a.route)
-    target, skip_t = read_profile(a.target_profile or a.profile, a.target_loco, a.target_direction, a.target_run, a.route)
-    skipped = ["%s %s step %d: %s" % (a.loco, a.direction, st, why) for st, why in skip_m] + \
-              ["%s %s step %d: %s" % (a.target_loco, a.target_direction, st, why) for st, why in skip_t]
+    target, skip_t = read_profile(
+        a.target_profile or a.profile, a.target_loco, a.target_direction, a.target_run, a.route
+    )
+    skipped = ["%s %s step %d: %s" % (a.loco, a.direction, st, why) for st, why in skip_m] + [
+        "%s %s step %d: %s" % (a.target_loco, a.target_direction, st, why) for st, why in skip_t
+    ]
     if not measured or not target:
         raise ProfileError("no profile rows for %s %s or for the target" % (a.loco, a.direction))
     rep = propose(table, measured, target, a.tol, a.gain)

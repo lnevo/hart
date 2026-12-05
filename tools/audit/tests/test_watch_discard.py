@@ -1,6 +1,7 @@
 """tools/mqtt/watch_discard.py only subscribes to _discard/#, labels stored and new writes, and stops
 clearly when mosquitto_sub is missing. The hooks keep make mqtt-clean from subagents and from
 operating sessions."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -9,8 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -45,8 +47,10 @@ class WatchDiscard(unittest.TestCase):
         self.assertEqual(WD.describe("odd line\n"), "odd line")
 
     def test_it_stops_clearly_without_mosquitto_sub(self) -> None:
-        with mock.patch.object(WD.shutil, "which", return_value=None), \
-                mock.patch.object(WD.subprocess, "Popen") as popen:
+        with (
+            mock.patch.object(WD.shutil, "which", return_value=None),
+            mock.patch.object(WD.subprocess, "Popen") as popen,
+        ):
             self.assertEqual(WD.main(), 2)
         popen.assert_not_called()
 

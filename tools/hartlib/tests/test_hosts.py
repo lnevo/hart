@@ -1,12 +1,14 @@
 """hartlib.hosts: one broker setting for the Mac tools, and its lookup order."""
+
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib import hosts  # noqa: E402
 from hartlib.paths import REPO_ROOT as ROOT  # noqa: E402
@@ -30,18 +32,20 @@ class LookupTest(unittest.TestCase):
         self.assertIn("defaults.env", str(ctx.exception))
 
     def test_new_name_beats_old_names(self):
-        env = {"HART_MQTT_BROKER": "a.example.invalid", "MQTT_HOST": "b.example.invalid",
-               "HART_MQTT_HOST": "c.example.invalid"}
+        env = {
+            "HART_MQTT_BROKER": "a.example.invalid",
+            "MQTT_HOST": "b.example.invalid",
+            "HART_MQTT_HOST": "c.example.invalid",
+        }
         self.assertEqual(hosts.mqtt_broker(env, NO_FILE), "a.example.invalid")
 
     def test_old_names_still_honoured(self):
-        self.assertEqual(hosts.mqtt_broker({"MQTT_HOST": "b.example.invalid"}, NO_FILE),
-                         "b.example.invalid")
-        self.assertEqual(hosts.mqtt_broker({"HART_MQTT_HOST": "c.example.invalid"}, NO_FILE),
-                         "c.example.invalid")
+        self.assertEqual(hosts.mqtt_broker({"MQTT_HOST": "b.example.invalid"}, NO_FILE), "b.example.invalid")
+        self.assertEqual(hosts.mqtt_broker({"HART_MQTT_HOST": "c.example.invalid"}, NO_FILE), "c.example.invalid")
         self.assertEqual(
             hosts.jmri_json_url({"JMRI_JSON": "http://j.example.invalid:12080/json/"}, NO_FILE),
-            "http://j.example.invalid:12080/json")
+            "http://j.example.invalid:12080/json",
+        )
 
     def test_blank_value_is_unset(self):
         self.assertEqual(hosts.mqtt_broker({"HART_MQTT_BROKER": "  "}, NO_FILE), PI)
@@ -49,8 +53,7 @@ class LookupTest(unittest.TestCase):
     def test_environment_beats_env_file(self):
         file_values = {"HART_MQTT_BROKER": "file.example.invalid"}
         self.assertEqual(hosts.mqtt_broker({}, file_values), "file.example.invalid")
-        self.assertEqual(hosts.mqtt_broker({"MQTT_HOST": "env.example.invalid"}, file_values),
-                         "env.example.invalid")
+        self.assertEqual(hosts.mqtt_broker({"MQTT_HOST": "env.example.invalid"}, file_values), "env.example.invalid")
 
     def test_bad_port_stops(self):
         with self.assertRaises(SystemExit):
@@ -62,8 +65,9 @@ class EnvFileTest(unittest.TestCase):
         example = (ROOT / "tools/env/hart.env.example").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "hart.env"
-            path.write_text(example + "\nHART_MQTT_BROKER=file.example.invalid   # override\nexport X='q'\n",
-                            encoding="utf-8")
+            path.write_text(
+                example + "\nHART_MQTT_BROKER=file.example.invalid   # override\nexport X='q'\n", encoding="utf-8"
+            )
             values = hosts.read_env_file(path)
         self.assertEqual(values["HART_MQTT_BROKER"], "file.example.invalid")
         self.assertEqual(values["X"], "q")
@@ -72,9 +76,20 @@ class EnvFileTest(unittest.TestCase):
         self.assertNotIn("HART_MQTT_PORT", values)
 
     def test_reads_the_defaults_file(self):
-        self.assertEqual(set(DEFAULTS), {
-            "HART_MQTT_BROKER", "HART_MQTT_PORT", "HART_JMRI_JSON", "HART_PI_SSH", "HART_PI_USERFILES",
-            "HART_PI_WEB_HOST", "HART_WIN_SSH", "HART_WIN_SSH_PORT", "HART_WIN_USERFILES"})
+        self.assertEqual(
+            set(DEFAULTS),
+            {
+                "HART_MQTT_BROKER",
+                "HART_MQTT_PORT",
+                "HART_JMRI_JSON",
+                "HART_PI_SSH",
+                "HART_PI_USERFILES",
+                "HART_PI_WEB_HOST",
+                "HART_WIN_SSH",
+                "HART_WIN_SSH_PORT",
+                "HART_WIN_USERFILES",
+            },
+        )
 
     def test_reads_like_source(self):
         with tempfile.TemporaryDirectory() as d:
@@ -84,7 +99,8 @@ class EnvFileTest(unittest.TestCase):
                 "HART_JMRI_JSON=http://${HART_MQTT_BROKER}:12080/json  # comment\n"
                 'QUOTED="a # b"\n'
                 "LITERAL='$HART_MQTT_BROKER'\n",
-                encoding="utf-8")
+                encoding="utf-8",
+            )
             values = hosts.read_env_file(path)
         self.assertEqual(values["HART_JMRI_JSON"], "http://b.example.invalid:12080/json")
         self.assertEqual(values["QUOTED"], "a # b")
@@ -112,6 +128,7 @@ class StandaloneTest(unittest.TestCase):
     def test_imports_without_a_checkout(self):
         import shutil
         import subprocess
+
         src = Path(hosts.__file__).parent
         with tempfile.TemporaryDirectory() as d:
             pkg = Path(d) / "hartlib"
@@ -119,11 +136,14 @@ class StandaloneTest(unittest.TestCase):
             for name in ("__init__.py", "hosts.py"):
                 shutil.copy(src / name, pkg / name)
             env = {k: v for k, v in os.environ.items() if k not in ("HART_ENV_FILE", "HART_REPO_ROOT")}
-            code = ("from hartlib import hosts\n"
-                    "print(hosts.mqtt_broker({'HART_MQTT_BROKER': 'set.example.invalid'}, {}))\n"
-                    "hosts.mqtt_broker({}, {})\n")
-            done = subprocess.run([sys.executable, "-c", code],
-                                  cwd=d, capture_output=True, text=True, timeout=30, env=env)
+            code = (
+                "from hartlib import hosts\n"
+                "print(hosts.mqtt_broker({'HART_MQTT_BROKER': 'set.example.invalid'}, {}))\n"
+                "hosts.mqtt_broker({}, {})\n"
+            )
+            done = subprocess.run(
+                [sys.executable, "-c", code], cwd=d, capture_output=True, text=True, timeout=30, env=env
+            )
         # Imports and honours a set value; with nothing set it stops and names the defaults file.
         self.assertEqual(done.stdout.strip(), "set.example.invalid")
         self.assertNotEqual(done.returncode, 0)

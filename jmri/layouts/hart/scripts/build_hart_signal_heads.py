@@ -33,8 +33,9 @@ import sys
 from pathlib import Path
 from typing import Literal, NamedTuple, TypedDict, cast
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths, wiring  # noqa: E402
 from hartlib.railroad_facts import FactsError  # noqa: E402
 
@@ -125,10 +126,21 @@ def heads_3pin(path: Path | None = None) -> list[WiredHead]:
         r = lamp["R"]
         disc = r["disc_role"]
         if disc not in DISC_SORT:
-            raise HeadPlanError(f"head IH{packed_id} ({r['mast_user_name']}) has disc {disc!r}, not one of "
-                                f"{list(DISC_SORT)}")
-        out.append(WiredHead(r["mast_user_name"], int(r["mqtt_node"]), r["parent_node_id"], packed_id,
-                             lamp["G"]["port_id"], lamp["Y"]["port_id"], r["port_id"], cast(Disc, disc)))
+            raise HeadPlanError(
+                f"head IH{packed_id} ({r['mast_user_name']}) has disc {disc!r}, not one of {list(DISC_SORT)}"
+            )
+        out.append(
+            WiredHead(
+                r["mast_user_name"],
+                int(r["mqtt_node"]),
+                r["parent_node_id"],
+                packed_id,
+                lamp["G"]["port_id"],
+                lamp["Y"]["port_id"],
+                r["port_id"],
+                cast(Disc, disc),
+            )
+        )
     return out
 
 
@@ -155,8 +167,7 @@ def build_rows(path: Path | None = None) -> list[HeadPin]:
             port = ports[color]
             if port in cal_ports:
                 raise HeadPlanError(
-                    f"{port} is a calibration relay's port (wiring.csv); "
-                    f"cannot assign {head.mast} {head.disc} {color}"
+                    f"{port} is a calibration relay's port (wiring.csv); cannot assign {head.mast} {head.disc} {color}"
                 )
             if port in seen_ports:
                 raise HeadPlanError(f"duplicate port {port}: {seen_ports[port]} and {head.mast}")
@@ -249,7 +260,7 @@ def main() -> int:
     args = ap.parse_args()
     try:
         rows = build_rows()
-        plan_masts(rows)            # a head count with no appearance stops here, before anything is written
+        plan_masts(rows)  # a head count with no appearance stops here, before anything is written
     except (FactsError, HeadPlanError) as exc:
         print(f"build_hart_signal_heads.py: {exc}", file=sys.stderr)
         return 2
@@ -257,8 +268,11 @@ def main() -> int:
         if check_csvs(rows):
             print(f"{HEAD_PLAN.name}: current")
             return 0
-        print(f"{HEAD_PLAN} is stale: run python3 jmri/layouts/hart/scripts/build_hart_signal_heads.py "
-              "--wiring-only (make panels does)", file=sys.stderr)
+        print(
+            f"{HEAD_PLAN} is stale: run python3 jmri/layouts/hart/scripts/build_hart_signal_heads.py "
+            "--wiring-only (make panels does)",
+            file=sys.stderr,
+        )
         return 1
     write_csvs(rows)
     by: dict[int, list[HeadPin]] = {}

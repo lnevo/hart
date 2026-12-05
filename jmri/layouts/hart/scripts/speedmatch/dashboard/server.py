@@ -8,6 +8,7 @@
 Then open http://127.0.0.1:8765/. Read only toward the Pi: ls, stat and tail over ssh.
 Nothing is sent to JMRI, the layout or MQTT.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -20,8 +21,9 @@ from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
 
 import dashsources as sources  # noqa: E402
@@ -30,9 +32,14 @@ import dashstate as state  # noqa: E402
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 ROSTER_PHOTOS = sources.REPO / "jmri/resources/roster"
-ROSTER_XML = paths.JMRI_USER_FILES / "roster"   # the Mac's JMRI user files (ADR-014)
-TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
-         ".js": "text/javascript; charset=utf-8", ".jpg": "image/jpeg", ".svg": "image/svg+xml"}
+ROSTER_XML = paths.JMRI_USER_FILES / "roster"  # the Mac's JMRI user files (ADR-014)
+TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".jpg": "image/jpeg",
+    ".svg": "image/svg+xml",
+}
 
 
 def loco_info(loco):
@@ -45,8 +52,11 @@ def loco_info(loco):
     except OSError:
         pass
     photo = "/roster/%s.jpg" % loco if (ROSTER_PHOTOS / (loco + ".jpg")).exists() else None
-    return {"road": state.LOCO_ROAD.get(loco, "CSX " + loco if loco.isdigit() else loco),
-            "model": model or "Diesel locomotive", "photo": photo}
+    return {
+        "road": state.LOCO_ROAD.get(loco, "CSX " + loco if loco.isdigit() else loco),
+        "model": model or "Diesel locomotive",
+        "photo": photo,
+    }
 
 
 class Hub:

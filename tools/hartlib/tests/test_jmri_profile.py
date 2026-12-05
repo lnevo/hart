@@ -1,6 +1,7 @@
 """hartlib.jmri_profile: the saved panel windows of user-interface.xml take tables.xml's sizes and nothing else in the
 file changes; its errors are hartlib errors with their cause kept; and it imports with only the modules the host
 packages carry beside it."""
+
 from __future__ import annotations
 
 import shutil
@@ -11,8 +12,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import jmri_profile, paths  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
@@ -20,6 +22,7 @@ from hartlib.errors import HartlibError  # noqa: E402
 SRC = hartlib.root.REPO_ROOT / "tools/hartlib/src"
 hartlib.root.use("tools/hosts/tests")
 from pi_drop import HARTLIB_HOST_MODULES as HOST_MODULES, common_sh_array  # noqa: E402
+
 TABLES = """<?xml version="1.0" encoding="UTF-8"?>
 <layout-config>
   <LayoutEditor class="x" name="HART Railroad" windowwidth="1920" windowheight="1032"/>
@@ -52,11 +55,12 @@ class Resize(Files):
         sizes = jmri_profile.panel_sizes(self.write("tables.xml", TABLES))
         self.assertEqual(sizes, {"HART Railroad": ("1920", "1032"), "Main Level": ("1920", "385")})
         new, changes = jmri_profile.resize(UI, sizes)
-        self.assertEqual(changes, [("Main Level", "1920.0x408.0", "1920.0x385.0"),
-                                   ("HART Railroad", "?x?", "1920.0x1032.0")])    # a window with no size gets one
+        self.assertEqual(
+            changes, [("Main Level", "1920.0x408.0", "1920.0x385.0"), ("HART Railroad", "?x?", "1920.0x1032.0")]
+        )  # a window with no size gets one
         self.assertIn('Main Level" height="385.0" locX="-69.0" locY="406.0" width="1920.0">', new)
         self.assertIn('HART Railroad" locX="0.0" width="1920.0" height="1032.0"/>', new)
-        self.assertIn('UserInterface" height="250.0" width="400.0"/>', new)        # not a panel
+        self.assertIn('UserInterface" height="250.0" width="400.0"/>', new)  # not a panel
         self.assertEqual(jmri_profile.resize(new, sizes), (new, []))
 
     def test_saved_windows_unescape_the_panel_name(self) -> None:
@@ -90,17 +94,21 @@ class WriteSafety(Files):
         ui = self.write("user-interface.xml", UI)
         seen = []
         real = jmri_profile.write_atomic
+
         def spy(path, text):
             seen.append((Path(path), text))
             real(path, text)
+
         with mock.patch.object(jmri_profile, "write_atomic", spy):
             jmri_profile.write_user_interface(ui, "<windowDetails/>")
         self.assertEqual(seen, [(ui, "<windowDetails/>")])
 
     def test_a_failed_write_keeps_the_old_file_and_leaves_no_temporary_file(self) -> None:
         ui = self.write("user-interface.xml", UI)
-        with mock.patch("os.replace", side_effect=OSError("disk full")), \
-                self.assertRaisesRegex(jmri_profile.WindowSizesError, "cannot write"):
+        with (
+            mock.patch("os.replace", side_effect=OSError("disk full")),
+            self.assertRaisesRegex(jmri_profile.WindowSizesError, "cannot write"),
+        ):
             jmri_profile.write_user_interface(ui, "<windowDetails/>")
         self.assertEqual(ui.read_text(encoding="utf-8"), UI)
         self.assertEqual([p.name for p in self.dir.iterdir()], ["user-interface.xml"])
@@ -122,15 +130,19 @@ class WriteSafety(Files):
         ui = self.write("user-interface.xml", UI)
         for n in range(6):
             (self.dir / f"user-interface.xml.hart-20260101-00000{n}.bak").write_text("old", encoding="utf-8")
-        with mock.patch.object(Path, "unlink", side_effect=OSError("busy")), \
-                self.assertRaisesRegex(jmri_profile.WindowSizesError, "cannot remove old backups") as cm:
+        with (
+            mock.patch.object(Path, "unlink", side_effect=OSError("busy")),
+            self.assertRaisesRegex(jmri_profile.WindowSizesError, "cannot remove old backups") as cm,
+        ):
             jmri_profile.write_user_interface(ui, "<windowDetails/>", backup=True)
         self.assertNotIn("cannot back up", str(cm.exception))
 
     def test_a_backup_that_fails_midway_leaves_no_copy(self) -> None:
         ui = self.write("user-interface.xml", UI)
-        with mock.patch.object(jmri_profile.shutil, "copyfileobj", side_effect=OSError("disk full")), \
-                self.assertRaisesRegex(jmri_profile.WindowSizesError, "cannot back up"):
+        with (
+            mock.patch.object(jmri_profile.shutil, "copyfileobj", side_effect=OSError("disk full")),
+            self.assertRaisesRegex(jmri_profile.WindowSizesError, "cannot back up"),
+        ):
             jmri_profile.write_user_interface(ui, "<windowDetails/>", backup=True)
         self.assertEqual([p.name for p in self.dir.iterdir()], ["user-interface.xml"])
         self.assertEqual(ui.read_text(encoding="utf-8"), UI)
@@ -148,13 +160,16 @@ class WriteSafety(Files):
 
     def test_backups_sort_by_stamp_then_by_count(self) -> None:
         ui = self.write("user-interface.xml", UI)
-        names = ["user-interface.xml.hart-20260101-000001.bak", "user-interface.xml.hart-20260101-000000-10.bak",
-                 "user-interface.xml.hart-20260101-000000-2.bak", "user-interface.xml.hart-20260101-000000.bak",
-                 "user-interface.xml.hart-20260101-000000-0.bak"]          # -0 is not a name _back_up makes
+        names = [
+            "user-interface.xml.hart-20260101-000001.bak",
+            "user-interface.xml.hart-20260101-000000-10.bak",
+            "user-interface.xml.hart-20260101-000000-2.bak",
+            "user-interface.xml.hart-20260101-000000.bak",
+            "user-interface.xml.hart-20260101-000000-0.bak",
+        ]  # -0 is not a name _back_up makes
         for name in names:
             self.write(name, "old")
-        self.assertEqual([p.name for p in jmri_profile.backups(ui)],
-                         [names[3], names[2], names[1], names[0]])
+        self.assertEqual([p.name for p in jmri_profile.backups(ui)], [names[3], names[2], names[1], names[0]])
 
 
 START_UP = """<startup>
@@ -171,8 +186,9 @@ class StartUpEntries(Files):
 
     def test_a_mention_outside_an_entry_is_not_already_there(self) -> None:
         profile = self.write("profile.xml", START_UP)
-        self.assertEqual(jmri_profile.insert_after(profile, "preference:jython/sts_car_sync.py",
-                                                   "jmri_cmd_watcher.py"), "inserted")
+        self.assertEqual(
+            jmri_profile.insert_after(profile, "preference:jython/sts_car_sync.py", "jmri_cmd_watcher.py"), "inserted"
+        )
         lines = profile.read_text(encoding="utf-8").splitlines()
         self.assertIn('name="preference:jython/sts_car_sync.py"', lines[2])
         self.assertIn("jmri_cmd_watcher.py", lines[1])
@@ -200,26 +216,40 @@ class StartUpEntries(Files):
         self.assertIn('name="new.py"', profile.read_text(encoding="utf-8").splitlines()[4])
 
     def test_insert_after_an_entry_named_twice_is_refused(self) -> None:
-        doubled = START_UP.replace("</startup>", '    <perform name="C:\\jython\\mimic_relay.py" type="ScriptFile" '
-                                   'class="jmri.util.startup.configurexml.PerformScriptModelXml"/>\n</startup>')
+        doubled = START_UP.replace(
+            "</startup>",
+            '    <perform name="C:\\jython\\mimic_relay.py" type="ScriptFile" '
+            'class="jmri.util.startup.configurexml.PerformScriptModelXml"/>\n</startup>',
+        )
         profile = self.write("profile.xml", doubled)
         with self.assertRaisesRegex(jmri_profile.StartupPatchError, "2 Start Up entries named 'mimic_relay.py'"):
             jmri_profile.insert_after(profile, "new.py", "mimic_relay.py")
         self.assertEqual(profile.read_text(encoding="utf-8"), doubled)
 
     def test_every_profile_edit_replaces_the_file_through_a_temporary_file(self) -> None:
-        tables = START_UP.replace("</startup>", '    <perform class="jmri.util.startup.configurexml.PerformFileModelXml" '
-                                  'name="old/tables.xml" type="XmlFile" enabled="yes"/>\n</startup>')
-        edits = (lambda p: jmri_profile.insert_after(p, "new.py", "mimic_relay.py"),
-                 lambda p: jmri_profile.remove_script(p, "mimic_relay.py"),
-                 lambda p: jmri_profile.retarget_to_preference_jython(p, ["C:/x/run.py"]),
-                 lambda p: jmri_profile.load_tables_from(p, "preference:tables.xml"))
+        tables = START_UP.replace(
+            "</startup>",
+            '    <perform class="jmri.util.startup.configurexml.PerformFileModelXml" '
+            'name="old/tables.xml" type="XmlFile" enabled="yes"/>\n</startup>',
+        )
+        edits = (
+            lambda p: jmri_profile.insert_after(p, "new.py", "mimic_relay.py"),
+            lambda p: jmri_profile.remove_script(p, "mimic_relay.py"),
+            lambda p: jmri_profile.retarget_to_preference_jython(p, ["C:/x/run.py"]),
+            lambda p: jmri_profile.load_tables_from(p, "preference:tables.xml"),
+        )
         for n, edit in enumerate(edits):
-            text = tables.replace("</startup>", '    <perform name="C:/x/run.py" type="ScriptFile" '
-                                  'class="jmri.util.startup.configurexml.PerformScriptModelXml"/>\n</startup>')
+            text = tables.replace(
+                "</startup>",
+                '    <perform name="C:/x/run.py" type="ScriptFile" '
+                'class="jmri.util.startup.configurexml.PerformScriptModelXml"/>\n</startup>',
+            )
             profile = self.write(f"profile{n}.xml", text)
-            with self.subTest(edit=n), mock.patch("os.replace", side_effect=OSError("disk full")), \
-                    self.assertRaisesRegex(jmri_profile.StartupPatchError, "cannot write .*disk full") as cm:
+            with (
+                self.subTest(edit=n),
+                mock.patch("os.replace", side_effect=OSError("disk full")),
+                self.assertRaisesRegex(jmri_profile.StartupPatchError, "cannot write .*disk full") as cm,
+            ):
                 edit(profile)
             self.assertIsInstance(cm.exception.__cause__, OSError)
             self.assertEqual(profile.read_text(encoding="utf-8"), text)
@@ -231,8 +261,11 @@ class StartUpEntries(Files):
         self.assertEqual(profile.read_text(encoding="utf-8"), START_UP)
 
     def test_remove_takes_every_entry_running_the_script_and_its_line(self) -> None:
-        doubled = START_UP.replace("</startup>", '    <perform name="C:\\jython\\mimic_relay.py" type="ScriptFile" '
-                                   'class="jmri.util.startup.configurexml.PerformScriptModelXml"/>\n</startup>')
+        doubled = START_UP.replace(
+            "</startup>",
+            '    <perform name="C:\\jython\\mimic_relay.py" type="ScriptFile" '
+            'class="jmri.util.startup.configurexml.PerformScriptModelXml"/>\n</startup>',
+        )
         profile = self.write("profile.xml", doubled)
         self.assertEqual(jmri_profile.remove_script(profile, "mimic_relay.py"), "removed")
         text = profile.read_text(encoding="utf-8")
@@ -250,8 +283,10 @@ class Checks(Files):
 
     def test_a_size_that_is_not_a_positive_number_is_refused(self) -> None:
         for bad in ("abc", "0", "-5", "nan", "inf", "12px"):
-            tables = self.write("t.xml", f'<layout-config><LayoutEditor name="P" windowwidth="{bad}" '
-                                         'windowheight="400"/></layout-config>')
+            tables = self.write(
+                "t.xml",
+                f'<layout-config><LayoutEditor name="P" windowwidth="{bad}" windowheight="400"/></layout-config>',
+            )
             with self.subTest(bad=bad), self.assertRaisesRegex(jmri_profile.WindowSizesError, "not a size"):
                 jmri_profile.panel_sizes(tables)
 
@@ -263,9 +298,10 @@ class Checks(Files):
 class Errors(Files):
     def test_errors_are_hartlib_errors_not_exits_and_keep_their_cause(self) -> None:
         for call, message in (
-                (lambda: jmri_profile.panel_sizes(self.dir / "missing.xml"), "cannot read"),
-                (lambda: jmri_profile.panel_sizes(self.write("bad.xml", "<layout-config>")), "cannot read"),
-                (lambda: jmri_profile.read_user_interface(self.dir / "missing.xml"), "cannot read")):
+            (lambda: jmri_profile.panel_sizes(self.dir / "missing.xml"), "cannot read"),
+            (lambda: jmri_profile.panel_sizes(self.write("bad.xml", "<layout-config>")), "cannot read"),
+            (lambda: jmri_profile.read_user_interface(self.dir / "missing.xml"), "cannot read"),
+        ):
             with self.subTest(message=message), self.assertRaisesRegex(jmri_profile.WindowSizesError, message) as cm:
                 call()
             self.assertIsInstance(cm.exception, HartlibError)
@@ -275,9 +311,14 @@ class Errors(Files):
     def test_files_with_nothing_to_set_stop(self) -> None:
         cases = (
             (lambda: jmri_profile.panel_sizes(self.write("t.xml", "<layout-config/>")), "no Layout Editor panel"),
-            (lambda: jmri_profile.panel_sizes(self.write("t.xml", '<layout-config><LayoutEditor name="Bare"/>'
-                                                                  '</layout-config>')), "Bare has no window size"),
-            (lambda: jmri_profile.read_user_interface(self.write("u.xml", "<other/>")), "no <windowDetails>"))
+            (
+                lambda: jmri_profile.panel_sizes(
+                    self.write("t.xml", '<layout-config><LayoutEditor name="Bare"/></layout-config>')
+                ),
+                "Bare has no window size",
+            ),
+            (lambda: jmri_profile.read_user_interface(self.write("u.xml", "<other/>")), "no <windowDetails>"),
+        )
         for call, message in cases:
             with self.subTest(message=message), self.assertRaisesRegex(jmri_profile.WindowSizesError, message):
                 call()
@@ -298,10 +339,16 @@ class HostCopy(Files):
         for name in HOST_MODULES:
             shutil.copy2(SRC / "hartlib" / name, dest / name)
         tables = self.write("tables.xml", TABLES)
-        code = ("import sys; sys.path.insert(0, sys.argv[1]); from hartlib import jmri_profile; "
-                "print(sorted(jmri_profile.panel_sizes(sys.argv[2])))")
-        done = subprocess.run([sys.executable, "-I", "-c", code, str(self.dir / "src"), str(tables)],
-                              capture_output=True, text=True, timeout=60)
+        code = (
+            "import sys; sys.path.insert(0, sys.argv[1]); from hartlib import jmri_profile; "
+            "print(sorted(jmri_profile.panel_sizes(sys.argv[2])))"
+        )
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", code, str(self.dir / "src"), str(tables)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.strip(), "['HART Railroad', 'Main Level']")
 

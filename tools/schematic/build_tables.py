@@ -36,6 +36,7 @@ the device master (R9d). Exit codes: 0 written or current, 1 stale (--check), 2 
 plugin is missing or not at its pin (EXIT_NO_PLUGIN; --check prints SKIPPED and exits 0 instead unless
 SCHEMATIC_REQUIRED=1, which the deploy sets).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -46,8 +47,9 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -58,7 +60,7 @@ from hartlib import devices, paths, tables, tables_normal, tables_sections, tabl
 from hartlib import tables_build as tb  # noqa: E402
 
 OUT = paths.REPO_TABLES_XML
-EXIT_NO_PLUGIN = 3      # the plugin is missing or off its pin: the deploy names the fix (sync_hart_package.sh)
+EXIT_NO_PLUGIN = 3  # the plugin is missing or off its pin: the deploy names the fix (sync_hart_package.sh)
 
 
 def generate(discovered: tuple | None = None, with_logic: bool = True) -> tuple[bytes, dict]:
@@ -79,18 +81,24 @@ def generate(discovered: tuple | None = None, with_logic: bool = True) -> tuple[
     if with_logic:
         gaps = tables_sml.missing_logic(root)
         if gaps:
-            raise tb.TablesBuildError(f"{len(gaps)} mast(s) with no discovered logic they need ({', '.join(gaps)}): "
-                                      "run jmri/layouts/hart/scripts/run_sml_discover.sh")
+            raise tb.TablesBuildError(
+                f"{len(gaps)} mast(s) with no discovered logic they need ({', '.join(gaps)}): "
+                "run jmri/layouts/hart/scripts/run_sml_discover.sh"
+            )
     digicon = tables_sml.digicon_masts(root)
     flipped, already = tables_sml.disable_digicon(root, digicon)
-    tables_sections.jmri_sort(root)          # the order a Store writes (ADR-029 gate 2)
+    tables_sections.jmri_sort(root)  # the order a Store writes (ADR-029 gate 2)
     tb.finish(root)
     check(root)
     out = doc.tobytes()
     if tables.loads(out).tobytes() != out:
         raise tb.TablesBuildError("the generated tables do not read back to the same bytes")
-    return out, {"signal mast logics": len(logics), "mast properties": len(props), "digicon masts": len(digicon),
-                 "digicon destinations disabled": flipped + already}
+    return out, {
+        "signal mast logics": len(logics),
+        "mast properties": len(props),
+        "digicon masts": len(digicon),
+        "digicon destinations disabled": flipped + already,
+    }
 
 
 # What SML discovery cannot see in the discovery base, left out of its digest (conservative: anything not listed here
@@ -104,15 +112,63 @@ DISCOVERY_BLIND_PANEL_ELEMENTS = ("positionablelabel", "BlockContentsIcon")
 # Geometry and looks, which discovery never reads: a drop-list, not a keep-list, because a keep-list that misses one
 # topology attribute (a new connection, slot or block name) would hide a real change, while a drop-list that misses a
 # drawing attribute only costs one needless discovery. Anything not named here stays in the digest.
-DISCOVERY_BLIND_ATTRS = frozenset({
-    "x", "y", "xcen", "ycen", "xa", "ya", "xb", "yb", "xc", "yc", "xd", "yd", "xscale", "yscale",
-    "width", "height", "windowwidth", "windowheight", "panelwidth", "panelheight", "zoom", "scale",
-    "arc", "flip", "circle", "angle", "hideConLines", "degrees", "level", "size", "style", "justification",
-    "red", "green", "blue", "hasBackground", "fontFamily", "fontname", "linewidth",
-    "redBackground", "greenBackground", "blueBackground", "gridSize", "gridSize2nd",
-    "mainlinetrackwidth", "sidetrackwidth", "turnoutcirclesize", "turnoutbx", "turnoutcx", "turnoutwid",
-    "xoverlong", "xoverhwid", "xovershort",
-})
+DISCOVERY_BLIND_ATTRS = frozenset(
+    {
+        "x",
+        "y",
+        "xcen",
+        "ycen",
+        "xa",
+        "ya",
+        "xb",
+        "yb",
+        "xc",
+        "yc",
+        "xd",
+        "yd",
+        "xscale",
+        "yscale",
+        "width",
+        "height",
+        "windowwidth",
+        "windowheight",
+        "panelwidth",
+        "panelheight",
+        "zoom",
+        "scale",
+        "arc",
+        "flip",
+        "circle",
+        "angle",
+        "hideConLines",
+        "degrees",
+        "level",
+        "size",
+        "style",
+        "justification",
+        "red",
+        "green",
+        "blue",
+        "hasBackground",
+        "fontFamily",
+        "fontname",
+        "linewidth",
+        "redBackground",
+        "greenBackground",
+        "blueBackground",
+        "gridSize",
+        "gridSize2nd",
+        "mainlinetrackwidth",
+        "sidetrackwidth",
+        "turnoutcirclesize",
+        "turnoutbx",
+        "turnoutcx",
+        "turnoutwid",
+        "xoverlong",
+        "xoverhwid",
+        "xovershort",
+    }
+)
 # Whole panel elements that only draw: track drawing options (colours, widths) and decoration shapes.
 DISCOVERY_BLIND_DRAWING = ("layoutTrackDrawingOptions", "layoutShape")
 
@@ -164,16 +220,26 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--check", action="store_true", help="exit 1 if tables.xml is not what this writes")
-    g.add_argument("--discovery-base", action="store_true",
-                   help="write tables.xml with no Signal Mast Logic, for run_sml_discover.sh to discover on; "
-                        "tables.xml is then stale until --discovered-from")
-    g.add_argument("--base-hash", action="store_true",
-                   help="print the digest of the discovery base (what --discovery-base writes, less what discovery cannot "
-                        "see: discovery_digest) and write nothing: "
-                        "the stamp of data/schematic/discovered_sml.stamp")
-    g.add_argument("--discovered-from", type=Path, metavar="STORE",
-                   help="a PanelPro Store after SML discovery: its logic and mast properties replace "
-                        f"{paths.rel(tables_sml.DISCOVERED)}, then tables.xml is written")
+    g.add_argument(
+        "--discovery-base",
+        action="store_true",
+        help="write tables.xml with no Signal Mast Logic, for run_sml_discover.sh to discover on; "
+        "tables.xml is then stale until --discovered-from",
+    )
+    g.add_argument(
+        "--base-hash",
+        action="store_true",
+        help="print the digest of the discovery base (what --discovery-base writes, less what discovery cannot "
+        "see: discovery_digest) and write nothing: "
+        "the stamp of data/schematic/discovered_sml.stamp",
+    )
+    g.add_argument(
+        "--discovered-from",
+        type=Path,
+        metavar="STORE",
+        help="a PanelPro Store after SML discovery: its logic and mast properties replace "
+        f"{paths.rel(tables_sml.DISCOVERED)}, then tables.xml is written",
+    )
     args = ap.parse_args(argv)
     if not (args.check or args.base_hash):
         message = paths.check_only_message(Path(__file__).name)
@@ -208,8 +274,11 @@ def main(argv=None) -> int:
         return 0
     if args.check:
         if not OUT.exists() or OUT.read_bytes() != data:
-            print(f"STALE: {paths.rel(OUT)} is not what tools/schematic/build_tables.py writes; run it (never copy a "
-                  "PanelPro Store over it: make tables-pull keeps the Store for split_store.py)", file=sys.stderr)
+            print(
+                f"STALE: {paths.rel(OUT)} is not what tools/schematic/build_tables.py writes; run it (never copy a "
+                "PanelPro Store over it: make tables-pull keeps the Store for split_store.py)",
+                file=sys.stderr,
+            )
             return 1
         print(f"ok: {paths.rel(OUT)} current ({summary})")
         return 0
@@ -218,8 +287,10 @@ def main(argv=None) -> int:
     wrote = tables.loads(data, path=OUT).save(OUT)
     print(f"{'wrote' if wrote else 'unchanged'} {paths.rel(OUT)} ({summary})")
     if args.discovery_base:
-        print(f"NOTE: {paths.rel(OUT)} is the discovery base, with no Signal Mast Logic; it stays stale until "
-              "run_sml_discover.sh finishes (build_tables.py --discovered-from)")
+        print(
+            f"NOTE: {paths.rel(OUT)} is the discovery base, with no Signal Mast Logic; it stays stale until "
+            "run_sml_discover.sh finishes (build_tables.py --discovered-from)"
+        )
     return 0
 
 

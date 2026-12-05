@@ -1,5 +1,6 @@
 """Behaviour of the card pipeline's shared helpers: the sticker deck writer and the STS shipment export the
 CC/WB labels read."""
+
 from __future__ import annotations
 
 import sys
@@ -7,8 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
@@ -17,6 +19,7 @@ from docx import Document  # noqa: E402
 
 import card_template_sheet as cts  # noqa: E402
 from card_errors import CardPipelineError  # noqa: E402
+
 
 class TempDir(unittest.TestCase):
     def setUp(self) -> None:
@@ -64,8 +67,9 @@ class StickerDeck(TempDir):
     def test_ten_cards_take_two_pages_and_idx_runs_on(self):
         out = self.tmp / "deck.docx"
         seen: list[int] = []
-        cts.write_sticker_deck(list(range(10)), lambda cell, idx, rec: seen.append(idx),
-                               sticker_sheet=self.sheet(), output=out)
+        cts.write_sticker_deck(
+            list(range(10)), lambda cell, idx, rec: seen.append(idx), sticker_sheet=self.sheet(), output=out
+        )
         self.assertEqual(seen, list(range(10)))
         self.assertEqual(len(Document(str(out)).tables), 2)
         self.assertEqual(cts.page_count(10), 2)

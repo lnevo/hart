@@ -10,8 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -121,14 +122,15 @@ class Sweep(unittest.TestCase):
             sh("git", "worktree", "lock", "--reason", f"claude agent {name} (pid 4242)", path, cwd=self.main)
         stamp = time.time() - 2 * 3600
         for git_file in ("index", "HEAD"):
-            os.utime(sh("git", "rev-parse", "--path-format=absolute", "--git-path", git_file, cwd=path),
-                     (stamp, stamp))
+            os.utime(sh("git", "rev-parse", "--path-format=absolute", "--git-path", git_file, cwd=path), (stamp, stamp))
         return path
 
     def sweep(self) -> list[str]:
-        with mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}), \
-                mock.patch.object(WT, "open_branches", lambda main, limit=1000: frozenset()), \
-                mock.patch.object(WT, "pid_running", return_value=False):
+        with (
+            mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}),
+            mock.patch.object(WT, "open_branches", lambda main, limit=1000: frozenset()),
+            mock.patch.object(WT, "pid_running", return_value=False),
+        ):
             return WT.sweep_repo(self.main, WT.worktrees(self.main), False, [], None, WT.Clock(), "main", None, None)
 
     def locked(self, path: str) -> bool:
@@ -142,6 +144,7 @@ class Sweep(unittest.TestCase):
             if args[:2] == ("worktree", "unlock"):
                 return subprocess.CompletedProcess(args, 1, "", "refused")
             return real(*args, cwd=cwd)
+
         with mock.patch.object(WT, "git_run", refuse_unlock):
             lines = self.sweep()
         self.assertIn(f"kept {path}: git worktree unlock refused: refused", lines)
@@ -161,7 +164,9 @@ class Sweep(unittest.TestCase):
         Path(path, ".claude/progress/tool-fixer-agent-p1.md").rename(Path(path, ".claude/progress/tool-fixer-p1.md"))
         lines = self.sweep()
         self.assertFalse(os.path.isdir(path), lines)
-        self.assertTrue(any("progress file tool-fixer-p1.md kept in the main checkout" in line for line in lines), lines)
+        self.assertTrue(
+            any("progress file tool-fixer-p1.md kept in the main checkout" in line for line in lines), lines
+        )
         self.assertEqual(Path(self.main, ".claude/progress/tool-fixer-p1.md").read_text(), "10:00 report\n")
 
 

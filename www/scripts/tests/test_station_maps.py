@@ -1,6 +1,7 @@
 """Station maps: every generated sheet is published from docs/ops/stations, the crew data names only
 published sheets, the schematic is published, no page links the removed preview pages, and the current maps carry
 the schematic's revision and date."""
+
 from __future__ import annotations
 
 import contextlib
@@ -14,8 +15,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -25,7 +27,7 @@ import crew_master  # noqa: E402
 
 from hartlib import layer_files, map_revision  # noqa: E402
 
-PREFS = map_revision.page_prefs()           # the main_upper section of preferences.json
+PREFS = map_revision.page_prefs()  # the main_upper section of preferences.json
 PUBLISHED = json.loads((ROOT / "www/scripts/published-files.json").read_text())
 CREW = json.loads((ROOT / "www/data/crew.json").read_text())
 MAPS = ROOT / "www/crew/maps"
@@ -83,8 +85,11 @@ class MapRevisionTest(unittest.TestCase):
         for m in CREW["maps"]:
             page = f"crew/maps/{m['id']}/index.html"
             self.assertEqual(by_page[page]["revision"], rev, m["id"])
-            self.assertIn(f">Publication {m['pub']} · Revision {rev} · Effective {effective}</p>",
-                          (ROOT / "www" / page).read_text(), m["id"])
+            self.assertIn(
+                f">Publication {m['pub']} · Revision {rev} · Effective {effective}</p>",
+                (ROOT / "www" / page).read_text(),
+                m["id"],
+            )
         self.assertEqual(map_revision.drift(), [])
 
     def test_archive_pages_keep_their_own_revision(self):
@@ -123,7 +128,7 @@ class MapRevisionCopy(unittest.TestCase):
         for rel in rels:
             (self.www / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / "www" / rel, self.www / rel)
-        self.prefs = page_prefs(tmp, {"revision": 99, "date": "2026-12-01"})   # a revision no sheet has yet
+        self.prefs = page_prefs(tmp, {"revision": 99, "date": "2026-12-01"})  # a revision no sheet has yet
 
     def test_new_revision_is_drift_until_applied(self):
         archive = (self.www / "crew/maps/archive/west-yard/index.html").read_text()
@@ -131,16 +136,18 @@ class MapRevisionCopy(unittest.TestCase):
         self.assertEqual(len(stale), 2 + len(CREW["maps"]))
         self.assertEqual(sorted(map_revision.apply(self.www, self.prefs)), sorted(stale))
         self.assertEqual(map_revision.drift(self.www, self.prefs), [])
-        self.assertIn(">Publication SM-02 · Revision 99 · Effective 1 December 2026</p>",
-                      (self.www / "crew/maps/west-yard/index.html").read_text())
+        self.assertIn(
+            ">Publication SM-02 · Revision 99 · Effective 1 December 2026</p>",
+            (self.www / "crew/maps/west-yard/index.html").read_text(),
+        )
         crew = json.loads((self.www / "data/crew.json").read_text())
         self.assertEqual((crew["schematic"]["revision"], crew["schematic"]["effective"]), ("99", "1 December 2026"))
-        self.assertEqual(crew["maps"][0]["revision"], CREW["maps"][0]["revision"])   # archive field untouched
+        self.assertEqual(crew["maps"][0]["revision"], CREW["maps"][0]["revision"])  # archive field untouched
         self.assertEqual((self.www / "crew/maps/archive/west-yard/index.html").read_text(), archive)
 
     def test_apply_writes_crew_json_as_build_crew_json_does(self):
         """crew.json has one writer: after a revision bump, apply() leaves it as build_crew_json would write it."""
-        (self.www / "data/crew.json").write_text("{}\n")              # whatever was there is replaced, not patched
+        (self.www / "data/crew.json").write_text("{}\n")  # whatever was there is replaced, not patched
         map_revision.apply(self.www, self.prefs)
         built = self.built()
         self.assertEqual((self.www / "data/crew.json").read_text(encoding="utf-8"), built)
@@ -161,23 +168,23 @@ class MapRevisionCopy(unittest.TestCase):
         before = json.loads((self.www / "data/crew.json").read_text())
         err = io.StringIO()
         with mock.patch.multiple(crew_master, **patch), contextlib.redirect_stderr(err):
-            changed = map_revision.apply(self.www, self.prefs)     # the schematic step still publishes
+            changed = map_revision.apply(self.www, self.prefs)  # the schematic step still publishes
         self.assertEqual(len(changed), 2 + len(CREW["maps"]))
         crew = json.loads((self.www / "data/crew.json").read_text())
         before["schematic"].update(revision="99", effective="1 December 2026")
-        self.assertEqual(crew, before)                               # only the revision and date set
+        self.assertEqual(crew, before)  # only the revision and date set
         return err.getvalue()
 
     def test_a_broken_master_falls_back_to_the_revision_and_date(self):
         bad = json.loads(crew_master.MASTER.read_text())
-        bad["colors"].append(dict(bad["colors"][0]))                 # a duplicate color id: a schema problem
+        bad["colors"].append(dict(bad["colors"][0]))  # a duplicate color id: a schema problem
         master = self.www.parent / "crew-master.json"
         master.write_text(json.dumps(bad))
         warning = self.fallback(MASTER=master)
         self.assertIn("map_revision: warning: the crew master does not build: " + str(master.resolve()), warning)
         self.assertIn("the crew master has problems", warning)
         self.assertIn("crew-json", warning)
-        self.assertEqual(warning.count("\n"), 1)                    # one line
+        self.assertEqual(warning.count("\n"), 1)  # one line
 
     def test_a_master_that_is_not_json_falls_back(self):
         master = self.www.parent / "crew-master.json"

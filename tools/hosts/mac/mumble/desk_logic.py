@@ -1,4 +1,5 @@
 """Desk radio bridge decisions, free of audio and network code (wiki/projects/remote-dispatch.md)."""
+
 from __future__ import annotations
 
 import math

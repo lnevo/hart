@@ -51,6 +51,7 @@ that would apply twice, or a block that is not the OS block at its end; and on a
 (check): every switch node in one OS block, every strand outside a crossover in at least one block, every part's
 block an OS block of its level, no name for two things.
 """
+
 from __future__ import annotations
 
 import re
@@ -72,8 +73,10 @@ from plan_tracks import Joined, Runs, Track, edge_key
 from block_pieces import LINK_CM, Ends, OsGift, end_blocks, exception_pieces, is_link, masted_block
 from block_pieces import link_block as link_block  # tests/test_block_layer.py reads it here
 
-OVERRIDES_NAME = block_override_rows.OVERRIDES_NAME     # in pd.DATA, looked up when read (a test may point pd.DATA elsewhere)
-EXCEPTION_KINDS = ("track", "crossover_half")   # its rows this module resolves; its split rows are split_edges'
+OVERRIDES_NAME = (
+    block_override_rows.OVERRIDES_NAME
+)  # in pd.DATA, looked up when read (a test may point pd.DATA elsewhere)
+EXCEPTION_KINDS = ("track", "crossover_half")  # its rows this module resolves; its split rows are split_edges'
 natural, base = railroad.natural, railroad.switch_number
 
 
@@ -81,7 +84,7 @@ class BlockError(MapError):
     pass
 
 
-Drawings = Mapping[int, str]                    # {level: drawing} (drawings): the plan_overrides.json section
+Drawings = Mapping[int, str]  # {level: drawing} (drawings): the plan_overrides.json section
 
 
 def plan_name(t: Track, bi: int, sid: str) -> str:
@@ -91,6 +94,7 @@ def plan_name(t: Track, bi: int, sid: str) -> str:
 
 
 # ---------------------------------------------------------------- track names
+
 
 def sheet_of(bands: Bands, levels: Levels, data: Path | None = None) -> dict[int, str]:
     """{band index: its drawing} of the bands `levels` holds: the staging band is one drawing, the main and upper
@@ -117,8 +121,10 @@ def drawings(data: Path | None = None) -> dict[int, str]:
             raise BlockError(f"plan_overrides.json section {sheet}: {exc}") from exc
         for title, (level, _height) in places.items():
             if out.setdefault(level, sheet) != sheet:
-                raise BlockError(f"plan_overrides.json: level {level} is in sections {out[level]} and {sheet} "
-                                 f"(band {title!r}); a level's bands are one plan drawing")
+                raise BlockError(
+                    f"plan_overrides.json: level {level} is in sections {out[level]} and {sheet} "
+                    f"(band {title!r}); a level's bands are one plan drawing"
+                )
     return out
 
 
@@ -132,8 +138,9 @@ def drawing(level: int, of: Drawings | None = None, title: str | None = None) ->
     return of[level]
 
 
-def tracks(bands: Bands, runs: Runs, joined: Joined, levels: Levels, data: Path | None = None,
-           owner: dict | None = None) -> list[Track]:
+def tracks(
+    bands: Bands, runs: Runs, joined: Joined, levels: Levels, data: Path | None = None, owner: dict | None = None
+) -> list[Track]:
     """plan_tracks.tracks of every band `levels` holds, one drawing at a time (sheet_of: a track's edges are keyed
     within its drawing; drawings of `data`), each level's helix ends tagged "H" (name_tracks names a helix track by
     its plan name). Each entry's `names` ({(band index, strand): name}) are the name store's for its strands on every
@@ -148,19 +155,26 @@ def tracks(bands: Bands, runs: Runs, joined: Joined, levels: Levels, data: Path 
     for name in dict.fromkeys(drawing(lv, of, ", ".join(titles[lv])) for lv in sorted(titles)):
         mine = {t: lv for t, lv in levels.items() if drawing(lv, of) == name}
         if mine:
-            out += plan_tracks.tracks(bands, runs, joined, {lv: "H" for lv in mine.values()}, mine)
+            out += plan_tracks.tracks(bands, runs, joined, dict.fromkeys(mine.values(), "H"), mine)
     store_names(out, bands, joined, levels, data, owner)
     return out
 
 
-def store_names(found: Sequence[Track], bands: Bands, joined: Joined, levels: Levels, data: Path | None = None,
-                owner: dict | None = None) -> None:
+def store_names(
+    found: Sequence[Track],
+    bands: Bands,
+    joined: Joined,
+    levels: Levels,
+    data: Path | None = None,
+    owner: dict | None = None,
+) -> None:
     """Give each track entry of `found` (plan_tracks.tracks of the bands `levels` holds) its `names`, {(band index,
     strand): name}: the name store's for its strands on every band of its drawing (a track cut by a connector is one
     entry), looked up by their IDs (staging_device_map.strand_names over the drawing's hand plan_overrides section in
     `data`; `owner`: hartlib.track_names.owner_names in its shape, default the rows beside `data`). plan_name reads
     them. BlockError when a name cannot be looked up."""
-    import staging_device_map as sdm        # band_refs, the strands' IDs (it does not import this module)
+    import staging_device_map as sdm  # band_refs, the strands' IDs (it does not import this module)
+
     folder = Path(pd.DATA if data is None else data)
     try:
         whole = layer_files.read_file("plan_overrides", folder)
@@ -175,8 +189,13 @@ def store_names(found: Sequence[Track], bands: Bands, joined: Joined, levels: Le
             raise BlockError(f"the track names of {bands[bi][0]!r}: {exc}") from exc
     for t in found:
         edges = {edge_key(bands[t["band"]][1]["strands"][sid]["edge"]) for sid in t["strands"]}
-        t["names"] = {(bi, sid): nm for bi, got in named.items() if sheet[bi] == sheet[t["band"]]
-                      for sid, nm in got.items() if edge_key(bands[bi][1]["strands"][sid]["edge"]) in edges}
+        t["names"] = {
+            (bi, sid): nm
+            for bi, got in named.items()
+            if sheet[bi] == sheet[t["band"]]
+            for sid, nm in got.items()
+            if edge_key(bands[bi][1]["strands"][sid]["edge"]) in edges
+        }
 
 
 def name_tracks(found: Sequence[Track], helix: Mapping[str, Any]) -> None:
@@ -191,9 +210,11 @@ def name_tracks(found: Sequence[Track], helix: Mapping[str, Any]) -> None:
         names = sorted({plan_name(t, t["band"], sid) for sid in t["strands"]} - {""})
         if any(k == "helix" for k, _v in t["ends"]):
             if len(names) != 1 or names[0] not in helix:
-                bad.append(f"level {t['level']}: the track up the helix from Switch "
-                           f"{', '.join(v for k, v in t['ends'] if k == 'sw')} has plan name(s) {names or 'none'}, "
-                           f"which is not a helix track of {plan_bands.HELIX_SOURCE.name} ({', '.join(sorted(helix))})")
+                bad.append(
+                    f"level {t['level']}: the track up the helix from Switch "
+                    f"{', '.join(v for k, v in t['ends'] if k == 'sw')} has plan name(s) {names or 'none'}, "
+                    f"which is not a helix track of {plan_bands.HELIX_SOURCE.name} ({', '.join(sorted(helix))})"
+                )
                 continue
         if len(names) == 1:
             t["name"] = f"Track {names[0]}"
@@ -207,13 +228,13 @@ def name_tracks(found: Sequence[Track], helix: Mapping[str, Any]) -> None:
 # ---------------------------------------------------------------- the owner's exceptions
 
 
-
 @dataclass
 class Exceptions:
     """block_overrides.csv's track and crossover_half rows resolved against the drawing: track rows by track entry
     (plan_tracks.track_key), {end: (block, line, cm or None)} ("" the whole track), crossover halves by (band, node):
     (block, line), and the lines of the track rows marked `inside` (the piece stays inside its OS block, with no JMRI
     block of its own)."""
+
     tracks: dict[plan_tracks.TrackKey, dict[str, OsGift]] = field(default_factory=dict)
     halves: dict[tuple[int, str], tuple[str, int]] = field(default_factory=dict)
     inside: set[int] = field(default_factory=set)
@@ -226,8 +247,12 @@ def crossover_pairs(band: Band) -> dict[str, str]:
     nodes = band["nodes"]
     for s in band["strands"].values():
         (u, pu), (v, pv) = s["src"], s["dst"]
-        if u != v and pu == pv == "C" and nodes[u]["kind"] == nodes[v]["kind"] == "switch" and \
-                base(nodes[u].get("label") or "") == base(nodes[v].get("label") or "") != "":
+        if (
+            u != v
+            and pu == pv == "C"
+            and nodes[u]["kind"] == nodes[v]["kind"] == "switch"
+            and base(nodes[u].get("label") or "") == base(nodes[v].get("label") or "") != ""
+        ):
             out[u], out[v] = v, u
     return out
 
@@ -263,15 +288,16 @@ def read_exceptions(found: Sequence[Track], bands: Bands, levels: Levels, path: 
     return out
 
 
-def _crossover_half_row(r: block_override_rows.OverrideRow, found: Sequence[Track], bands: Bands, levels: Levels,
-                        out: Exceptions) -> str:
+def _crossover_half_row(
+    r: block_override_rows.OverrideRow, found: Sequence[Track], bands: Bands, levels: Levels, out: Exceptions
+) -> str:
     """Put a crossover_half row's block in out.halves under the half (band, node) whose leg A track runs from
     switch_a to switch_b, or, with no switch_b (main and upper), whose switch the plan labels <switch_a><letter>
     on a band of the row's level (`levels`); the problem ("" when none) when no one half matches or the half is
     given twice."""
     level = int(r["level"])
     hits = []
-    if not r["switch_b"]:           # main and upper: the half whose switch the plan labels <n><letter> (119A)
+    if not r["switch_b"]:  # main and upper: the half whose switch the plan labels <n><letter> (119A)
         label = f"{r['switch_a']}{r['parallel'] and 'AB'[int(r['parallel']) - 1]}"
         for bi, (title, band, _o) in enumerate(bands):
             if plan_bands.band_level(title, levels) != level:
@@ -288,12 +314,18 @@ def _crossover_half_row(r: block_override_rows.OverrideRow, found: Sequence[Trac
             continue
         pairs = crossover_pairs(bands[t["band"]][1])
         for j, (node, port) in enumerate(t["legs"]):
-            if port == "A" and node in pairs and t["ends"][j] == ("sw", r["switch_a"]) and \
-                    t["ends"][1 - j] == ("sw", r["switch_b"]):
+            if (
+                port == "A"
+                and node in pairs
+                and t["ends"][j] == ("sw", r["switch_a"])
+                and t["ends"][1 - j] == ("sw", r["switch_b"])
+            ):
                 hits.append((t["band"], node))
     if len(hits) != 1:
-        return (f"{len(hits) or 'no'} crossover half of Switch {r['switch_a']} has its leg A track running to "
-                f"Switch {r['switch_b']}")
+        return (
+            f"{len(hits) or 'no'} crossover half of Switch {r['switch_a']} has its leg A track running to "
+            f"Switch {r['switch_b']}"
+        )
     if hits[0] in out.halves:
         return f"that half is given its block on line {out.halves[hits[0]][1]} too"
     out.halves[hits[0]] = (r["block"], r["line"])
@@ -319,6 +351,7 @@ def _track_row(r: block_override_rows.OverrideRow, found: Sequence[Track], out: 
 
 # ---------------------------------------------------------------- the layer
 
+
 def loop_halves(band: Band, runs: Runs, split: Mapping[str, str], split_file: str = OVERRIDES_NAME) -> dict[str, int]:
     """{strand id: 1 or 2} for each balloon loop of `band` (a run that leaves a switch and comes back to it), by the
     leg its strand leaves the switch from (mast_rule.LOOP_HALF), and for each track `split` names ({plan edge: track
@@ -332,8 +365,10 @@ def loop_halves(band: Band, runs: Runs, split: Mapping[str, str], split_file: st
         if start[0] != end[0] and len(edges) == 1 and next(iter(edges)) in split:
             parted |= edges
             if len(chain) != 2:
-                raise MapError(f"{split[next(iter(edges))]} is drawn as {len(chain)} track(s); a split track needs "
-                                  "two joined by one turnback")
+                raise MapError(
+                    f"{split[next(iter(edges))]} is drawn as {len(chain)} track(s); a split track needs "
+                    "two joined by one turnback"
+                )
             labels = [natural(base(band["nodes"][x[0]].get("label") or "")) for x in (start, end)]
             first = 0 if labels[0] <= labels[1] else 1
             out[chain[0][0]], out[chain[-1][0]] = (1, 2) if first == 0 else (2, 1)
@@ -341,21 +376,26 @@ def loop_halves(band: Band, runs: Runs, split: Mapping[str, str], split_file: st
         if start[0] != end[0] or band["nodes"][start[0]]["kind"] not in ("switch", "dx"):
             continue
         if len(chain) != 2 or {start[1], end[1]} != set(mast_rule.LOOP_HALF):
-            raise MapError(f"the balloon loop at switch {band['nodes'][start[0]].get('label')} is drawn as "
-                              f"{len(chain)} track(s) on legs {start[1]} and {end[1]}; its halves need two tracks "
-                              "joined by one turnback, on legs B and C")
+            raise MapError(
+                f"the balloon loop at switch {band['nodes'][start[0]].get('label')} is drawn as "
+                f"{len(chain)} track(s) on legs {start[1]} and {end[1]}; its halves need two tracks "
+                "joined by one turnback, on legs B and C"
+            )
         for (sid, _), (_, port) in zip((chain[0], chain[-1]), (start, end)):
             out[sid] = mast_rule.LOOP_HALF[port]
     drawn = {re.sub(r"\.\d+$", "", st["edge"]) for st in band["strands"].values()}
     stale = sorted(e for e in set(split) & drawn - parted)
-    if stale:           # the edge is on this band but not a track between two switches: its id moved
-        raise MapError(f"{split_file}: {', '.join(f'{e} ({split[e]})' for e in stale)} is not a track folded at "
-                          "its turnback on this band; give the plan edge the track is drawn on")
+    if stale:  # the edge is on this band but not a track between two switches: its id moved
+        raise MapError(
+            f"{split_file}: {', '.join(f'{e} ({split[e]})' for e in stale)} is not a track folded at "
+            "its turnback on this band; give the plan edge the track is drawn on"
+        )
     return out
 
 
-def split_edges(found: Sequence[Track], levels: Levels, path: Path, data: Path | None = None
-                ) -> dict[str, dict[str, str]]:
+def split_edges(
+    found: Sequence[Track], levels: Levels, path: Path, data: Path | None = None
+) -> dict[str, dict[str, str]]:
     """{drawing (sheet_of): {plan edge: track name}} of the tracks block_overrides.csv splits into two blocks at their
     turnback (the owner's choice, not a rule: block_override_rows.read_block_splits), among the `levels` drawn: each row's end
     switches resolved to the named track in `found`, and that track to the one plan edge it is drawn on. Stops on a
@@ -383,12 +423,14 @@ def half_name(track: str, half: int | None) -> str:
 class BandBlocks(TypedDict):
     """One band's blocks, as mast_plan.plan reads them: `os` {switch node: OS block}, `blocks` {strand: [block, ...]
     from the strand's first end} (a part counts as the block it is part of)."""
+
     os: dict[str, str]
     blocks: dict[str, list[str]]
 
 
 class Part(TypedDict):
     """A piece of track inside another block: the block it is part of, its level, its track entry, length and why."""
+
     part_of: str
     level: int
     track: Track
@@ -403,6 +445,7 @@ class Layer:
     switch's leg); `parts`: {part name: Part}; `tracks`: {block: (track entry, half)} of the tracks' own blocks;
     `inside`: {piece name: its OS block} of the pieces block_overrides.csv keeps inside their OS block (`inside` yes:
     no part, no JMRI block of their own)."""
+
     bands: dict[int, BandBlocks] = field(default_factory=dict)
     rows: dict[int, dict[str, list[str]]] = field(default_factory=dict)
     cm: dict[str, float] = field(default_factory=dict)
@@ -411,23 +454,31 @@ class Layer:
     inside: dict[str, str] = field(default_factory=dict)
 
 
-
 @dataclass
 class _Build:
     """What layer() fills and checks as it walks the bands: the layer, the problems found and the hand rows used."""
+
     exceptions: Exceptions
     overrides_file: str
     corners: dict[str, dict[str, str]]
     posts: dict[tuple[int, str, str], str]
     out: Layer = field(default_factory=Layer)
     bad: list[str] = field(default_factory=list)
-    used: set[object] = field(default_factory=set)       # crossover halves' (band, node) and tracks' entry_key
+    used: set[object] = field(default_factory=set)  # crossover halves' (band, node) and tracks' entry_key
 
 
-def layer(bands: Bands, runs: Runs, found: Sequence[Track], levels: Levels, split: Mapping[str, Mapping[str, str]],
-          exceptions: Exceptions, overrides_file: str = OVERRIDES_NAME,
-          corners: dict[str, dict[str, str]] | None = None, posts: dict[tuple[int, str, str], str] | None = None,
-          data: Path | None = None) -> Layer:
+def layer(
+    bands: Bands,
+    runs: Runs,
+    found: Sequence[Track],
+    levels: Levels,
+    split: Mapping[str, Mapping[str, str]],
+    exceptions: Exceptions,
+    overrides_file: str = OVERRIDES_NAME,
+    corners: dict[str, dict[str, str]] | None = None,
+    posts: dict[tuple[int, str, str], str] | None = None,
+    data: Path | None = None,
+) -> Layer:
     """The block layer of every band whose level `levels` ({band title: level}) holds, from `found` (name_tracks),
     `split` ({drawing: {plan edge: track name}}, split_edges: the owner's block splits), `exceptions`
     (read_exceptions) and `corners` ({switch number: {schematic leg: corner block}} of each double crossover,
@@ -459,8 +510,9 @@ def layer(bands: Bands, runs: Runs, found: Sequence[Track], levels: Levels, spli
         b.out.bands[bi] = {"os": os_, "blocks": blocks}
         b.out.rows[bi] = rows
     unused = sorted(line for key, (block, line) in exceptions.halves.items() if key not in b.used)
-    unused += sorted(line for key, given in exceptions.tracks.items() if key not in b.used
-                     for _b, line, _cm in given.values())
+    unused += sorted(
+        line for key, given in exceptions.tracks.items() if key not in b.used for _b, line, _cm in given.values()
+    )
     if unused:
         b.bad.append(f"{overrides_file} line(s) {', '.join(map(str, sorted(unused)))} match nothing drawn")
     b.bad += check(bands, b.out, levels, found, corners)
@@ -481,35 +533,54 @@ def _os_blocks(b: _Build, bi: int, band: Band, level: int) -> dict[str, str]:
             if own:
                 b.used.add((bi, n))
             b.out.cm[os_[n]] = 0.0
-            if d["kind"] == "dx":           # its corner blocks, which a link may be part of: 0 cm as well
-                b.out.cm.update({c: 0.0 for c in b.corners.get(base(d["label"]), {}).values()})
+            if d["kind"] == "dx":  # its corner blocks, which a link may be part of: 0 cm as well
+                b.out.cm.update(dict.fromkeys(b.corners.get(base(d["label"]), {}).values(), 0.0))
     halves = b.exceptions.halves
     for n, m in sorted(crossover_pairs(band).items()):
         if ((bi, n) in halves) != ((bi, m) in halves) or ((bi, n) in halves and os_[n] == os_[m]):
-            b.bad.append(f"level {level}: crossover {base(nodes[n]['label'])}: give both halves an OS block of "
-                         f"their own in {b.overrides_file}, or neither")
+            b.bad.append(
+                f"level {level}: crossover {base(nodes[n]['label'])}: give both halves an OS block of "
+                f"their own in {b.overrides_file}, or neither"
+            )
     return os_
 
 
-def _crossover_inside(b: _Build, sid: str, st: Mapping[str, Any], nodes: Mapping[str, Any], os_: dict[str, str],
-                      level: int, title: str,
-                      blocks: dict[str, list[str]], rows: dict[str, list[str]]) -> None:
+def _crossover_inside(
+    b: _Build,
+    sid: str,
+    st: Mapping[str, Any],
+    nodes: Mapping[str, Any],
+    os_: dict[str, str],
+    level: int,
+    title: str,
+    blocks: dict[str, list[str]],
+    rows: dict[str, list[str]],
+) -> None:
     """A strand on no track: inside a crossover (its halves lettered A and B, or staging's 7, 23 and 35), in its
     OS block, or drawn between two halves with blocks of their own (then in none); anything else is a problem."""
     ends = [x for x in (st["src"][0], st["dst"][0]) if nodes[x]["kind"] in ("switch", "dx")]
     links = [x for x in (st["src"][0], st["dst"][0]) if nodes[x].get("sub") == "link"]
     if not ends or len(ends) + len(links) != 2 or len({base(nodes[x]["label"]) for x in ends}) != 1:
-        b.bad.append(f"level {level}: strand {sid} ({st['edge']}) on {title!r} is on no track and inside "
-                     "no crossover")
+        b.bad.append(f"level {level}: strand {sid} ({st['edge']}) on {title!r} is on no track and inside no crossover")
         return
     if len(ends) == 2 and os_[ends[0]] != os_[ends[1]]:
-        return              # between two halves with blocks of their own: drawn inside the crossover
+        return  # between two halves with blocks of their own: drawn inside the crossover
     blocks[sid] = rows[sid] = [os_[ends[0]]]
 
 
-def _track_strand(b: _Build, bi: int, sid: str, st: Mapping[str, Any], t: Track, h: int | None,
-                  halves: Mapping[str, int], nodes: Mapping[str, Any], os_: dict[str, str], level: int, title: str
-                  ) -> tuple[list[str], list[str]] | None:
+def _track_strand(
+    b: _Build,
+    bi: int,
+    sid: str,
+    st: Mapping[str, Any],
+    t: Track,
+    h: int | None,
+    halves: Mapping[str, int],
+    nodes: Mapping[str, Any],
+    os_: dict[str, str],
+    level: int,
+    title: str,
+) -> tuple[list[str], list[str]] | None:
     """(blocks, row names) of strand `sid` of track `t` (half `h` of a loop or split track, or None): the track's
     own block, the OS blocks block_overrides.csv gives its pieces, or the OS block a link is part of. None, with the
     problem in b.bad, when the strand cannot be placed."""
@@ -517,8 +588,9 @@ def _track_strand(b: _Build, bi: int, sid: str, st: Mapping[str, Any], t: Track,
     name = half_block(bi, t, sid, h, halves)
     held = out.tracks.get(name)
     if held is not None and held != (t, h) and held[0]["level"] == t["level"]:
-        b.bad.append(f"level {level}: {name} names two blocks ({', '.join(held[0]['trial'])} and "
-                     f"{', '.join(t['trial'])})")
+        b.bad.append(
+            f"level {level}: {name} names two blocks ({', '.join(held[0]['trial'])} and {', '.join(t['trial'])})"
+        )
         return None
     out.tracks[name] = (t, h)
     out.cm[name] = round(t["cm"] / 2, 1) if h else t["cm"]
@@ -531,62 +603,86 @@ def _track_strand(b: _Build, bi: int, sid: str, st: Mapping[str, Any], t: Track,
     return [name], [name]
 
 
-def _given_pieces(b: _Build, st: Mapping[str, Any], t: Track, h: int | None, ex: Mapping[str, OsGift], name: str,
-                  ends: Ends, level: int) -> tuple[list[str], list[str]] | None:
+def _given_pieces(
+    b: _Build,
+    st: Mapping[str, Any],
+    t: Track,
+    h: int | None,
+    ex: Mapping[str, OsGift],
+    name: str,
+    ends: Ends,
+    level: int,
+) -> tuple[list[str], list[str]] | None:
     """The blocks and row names of a track block_overrides.csv gives to OS blocks (exception_pieces), its parts and
     `inside` pieces recorded in the layer; None, with the problem in b.bad, for a split track given to OS blocks."""
     out = b.out
     if h:
         lines = ", ".join(str(x[1]) for x in ex.values())
-        b.bad.append(f"level {level}: {t['name']} is split in halves and given to OS blocks in "
-                     f"{b.overrides_file} (lines {lines}): one or the other")
+        b.bad.append(
+            f"level {level}: {t['name']} is split in halves and given to OS blocks in "
+            f"{b.overrides_file} (lines {lines}): one or the other"
+        )
         return None
-    pieces = exception_pieces(t, ex, name, ends, b.overrides_file, b.bad)   # from switch_a's end
+    pieces = exception_pieces(t, ex, name, ends, b.overrides_file, b.bad)  # from switch_a's end
     if pieces is None:
         return None
     at_end = {v: node for (node, _p), (k, v) in zip(t["legs"], t["ends"]) if k == "sw"}
-    if st["src"][0] != at_end[min(at_end, key=natural)]:                # from the strand's first end
+    if st["src"][0] != at_end[min(at_end, key=natural)]:  # from the strand's first end
         pieces = pieces[::-1]
     for row, block, line, cm in pieces:
-        if line in b.exceptions.inside:             # inside its OS block: no part, no JMRI block
+        if line in b.exceptions.inside:  # inside its OS block: no part, no JMRI block
             out.inside[row] = block
         elif line:
             out.parts[row] = Part(part_of=block, level=level, track=t, cm=cm, why=f"{b.overrides_file} line {line}")
-        else:                                       # the rest of the track, its own block
+        else:  # the rest of the track, its own block
             out.cm[name] = cm
-    if all(piece.line for piece in pieces):         # no piece left to the track's own block
+    if all(piece.line for piece in pieces):  # no piece left to the track's own block
         out.tracks.pop(name, None)
         out.cm.pop(name, None)
     b.used.add(plan_tracks.entry_key(t))
-    return ([piece.block for piece in pieces],
-            [piece.block if piece.line in b.exceptions.inside else piece.row for piece in pieces])
+    return (
+        [piece.block for piece in pieces],
+        [piece.block if piece.line in b.exceptions.inside else piece.row for piece in pieces],
+    )
 
 
-def _link_part(b: _Build, bi: int, t: Track, name: str, ends: Ends, level: int, title: str
-               ) -> tuple[list[str], list[str]] | None:
+def _link_part(
+    b: _Build, bi: int, t: Track, name: str, ends: Ends, level: int, title: str
+) -> tuple[list[str], list[str]] | None:
     """The OS block link `t` is part of (masted_block), recorded as a part; None, with the problem in b.bad, when
     neither end has an OS block on the band or the link is given two blocks across a connector."""
     out = b.out
-    masts = {v: b.posts[(bi, node, port)] for (node, port), (k, v) in zip(t["legs"], t["ends"])
-             if k == "sw" and (bi, node, port) in b.posts}
+    masts = {
+        v: b.posts[(bi, node, port)]
+        for (node, port), (k, v) in zip(t["legs"], t["ends"])
+        if k == "sw" and (bi, node, port) in b.posts
+    }
     block, why = masted_block(t, ends, masts, level, b.overrides_file, b.bad)
     if why is None:
         return None
     if block is None:
-        b.bad.append(f"level {level}: the link {t['name']} has neither end switch "
-                     f"({', '.join(sorted(ends, key=natural))}) with an OS block on {title!r}")
+        b.bad.append(
+            f"level {level}: the link {t['name']} has neither end switch "
+            f"({', '.join(sorted(ends, key=natural))}) with an OS block on {title!r}"
+        )
         return None
     held = out.parts.get(t["name"])
-    if held is not None and held["part_of"] != block:     # drawn on two bands, across a connector
-        b.bad.append(f"level {level}: the link {t['name']} is given {held['part_of']} on one band and "
-                     f"{block} on {title!r}; give it one in {b.overrides_file}")
+    if held is not None and held["part_of"] != block:  # drawn on two bands, across a connector
+        b.bad.append(
+            f"level {level}: the link {t['name']} is given {held['part_of']} on one band and "
+            f"{block} on {title!r}; give it one in {b.overrides_file}"
+        )
         return None
-    out.parts[t["name"]] = Part(part_of=block, level=level, track=t, cm=t["cm"],
-                                why=f"the rule: under {LINK_CM:g} cm between two switches, so in the " + why)
+    out.parts[t["name"]] = Part(
+        part_of=block,
+        level=level,
+        track=t,
+        cm=t["cm"],
+        why=f"the rule: under {LINK_CM:g} cm between two switches, so in the " + why,
+    )
     out.tracks.pop(name, None)
     out.cm.pop(name, None)
     return [block], [t["name"]]
-
 
 
 def half_block(bi: int, t: Track, sid: str, h: int | None, halves: Mapping[str, int]) -> str:
@@ -602,8 +698,13 @@ def half_block(bi: int, t: Track, sid: str, h: int | None, halves: Mapping[str, 
     return half_name(t["name"], h)
 
 
-def check(bands: Bands, lay: Layer, levels: Levels, found: Sequence[Track],
-          corners: Mapping[str, Mapping[str, str]] | None = None) -> list[str]:
+def check(
+    bands: Bands,
+    lay: Layer,
+    levels: Levels,
+    found: Sequence[Track],
+    corners: Mapping[str, Mapping[str, str]] | None = None,
+) -> list[str]:
     """The layer's invariants: every switch node in one OS block; every strand of a track in a block; a track whose
     strands carry two plan names split into halves; every part's block an OS block of its level (a double crossover's
     corner blocks, `corners`, among them); no name both a part
@@ -614,7 +715,7 @@ def check(bands: Bands, lay: Layer, levels: Levels, found: Sequence[Track],
     for bi, got in lay.bands.items():
         level = plan_bands.band_level(bands[bi][0], levels)
         os_of_level.setdefault(level, set()).update(got["os"].values())
-        for n, d in bands[bi][1]["nodes"].items():         # a double crossover's corner blocks are its OS blocks
+        for n, d in bands[bi][1]["nodes"].items():  # a double crossover's corner blocks are its OS blocks
             if d["kind"] == "dx" and n in got["os"]:
                 os_of_level[level].update((corners or {}).get(base(d["label"]), {}).values())
         for sid in bands[bi][1]["strands"]:
@@ -626,8 +727,10 @@ def check(bands: Bands, lay: Layer, levels: Levels, found: Sequence[Track],
             bad.append(f"level {t['level']}: {name} names two tracks")
         names = {plan_name(t, t["band"], sid) for sid in t["strands"]} - {""}
         if len(names) > 1 and h is None:
-            bad.append(f"level {t['level']}: {t['name']} carries plan names {sorted(names)} but is one block: name "
-                       f"one of them, or split it in {OVERRIDES_NAME} (kind split)")
+            bad.append(
+                f"level {t['level']}: {t['name']} carries plan names {sorted(names)} but is one block: name "
+                f"one of them, or split it in {OVERRIDES_NAME} (kind split)"
+            )
     for name, p in lay.parts.items():
         if p["part_of"] not in os_of_level.get(p["level"], ()):
             bad.append(f"level {p['level']}: part {name} names {p['part_of']}, no OS block of its level")

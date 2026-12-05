@@ -1,11 +1,13 @@
 """mast_rule's band levels (read from the plan overrides, not a title's first word), and tracks() reading a crossover's
 halves and a loop from the plan's structure, not from a label's suffix or a track's name."""
+
 import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic/tests", "tools/schematic")
@@ -19,11 +21,19 @@ from test_mast_plan import end, link, node  # noqa: E402
 
 class BandLevels(unittest.TestCase):
     def test_levels_come_from_the_entries_not_the_title(self):
-        got = plan_bands.band_levels({"levels": {"bands": [{"name": "Lower deck", "level": 2, "below": 5},
-                                                   {"name": "Top deck, 4 in", "level": 3, "below": 99}]}})
+        got = plan_bands.band_levels(
+            {
+                "levels": {
+                    "bands": [
+                        {"name": "Lower deck", "level": 2, "below": 5},
+                        {"name": "Top deck, 4 in", "level": 3, "below": 99},
+                    ]
+                }
+            }
+        )
         self.assertEqual(got, {"Lower deck": 2, "Top deck, 4 in": 3})
         self.assertEqual(plan_bands.band_level("Lower deck", got), 2)
-        self.assertIsNone(plan_bands.band_level("Main level", got))        # a title the file does not hold is no level
+        self.assertIsNone(plan_bands.band_level("Main level", got))  # a title the file does not hold is no level
         self.assertIsNone(plan_bands.band_level("", got))
 
     def test_a_one_band_input_has_its_own_level(self):
@@ -51,6 +61,7 @@ class BandLevels(unittest.TestCase):
     def test_the_repo_files_give_staging_main_and_upper(self):
         import build_device_map as bdm
         import device_map_masts as bsm
+
         self.assertEqual(bsm.levels(), {"Staging level": 1})
         self.assertEqual(sorted(bdm.LEVELS.values()), [2, 3])
         self.assertFalse(set(bdm.LEVELS) & set(bsm.levels()), "a band title is in both overrides files")
@@ -78,11 +89,21 @@ class CrossoverAndLoopByStructure(unittest.TestCase):
     LV = {"Main level": 2}
 
     def halves(self, la, lb):
-        n = {"P": node(la, {"A": "pa", "B": "pb", "C": "x"}), "Q": node(lb, {"A": "qa", "B": "qb", "C": "x"}),
-             "O1": end("pa", "open"), "O2": end("pb", "open"), "O3": end("qa", "open"), "O4": end("qb", "open")}
-        st = {"x": link(("P", "C"), ("Q", "C")), "pa": link(("P", "A"), ("O1", "E")),
-              "pb": link(("P", "B"), ("O2", "E")), "qa": link(("Q", "A"), ("O3", "E")),
-              "qb": link(("Q", "B"), ("O4", "E"))}
+        n = {
+            "P": node(la, {"A": "pa", "B": "pb", "C": "x"}),
+            "Q": node(lb, {"A": "qa", "B": "qb", "C": "x"}),
+            "O1": end("pa", "open"),
+            "O2": end("pb", "open"),
+            "O3": end("qa", "open"),
+            "O4": end("qb", "open"),
+        }
+        st = {
+            "x": link(("P", "C"), ("Q", "C")),
+            "pa": link(("P", "A"), ("O1", "E")),
+            "pb": link(("P", "B"), ("O2", "E")),
+            "qa": link(("Q", "A"), ("O3", "E")),
+            "qb": link(("Q", "B"), ("O4", "E")),
+        }
         return band(n, st)
 
     def between(self, bands):

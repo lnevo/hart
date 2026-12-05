@@ -22,6 +22,7 @@ The drawing's tracks come from device_map_schematic; the builder's paths (OVERRI
 from build_device_map when a function runs (device_map_schematic.builder), as they are then: that module imports this
 one, so this one does not import it at load.
 """
+
 from __future__ import annotations
 
 import re
@@ -31,8 +32,9 @@ from pathlib import Path
 from collections.abc import Iterable, Mapping, Sequence
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -44,13 +46,41 @@ from plan_bands import Band, Bands, HelixEntry, band_levels  # noqa: E402
 from plan_tracks import Joined, Runs, Track  # noqa: E402
 from staging_records import Ref  # noqa: E402  a strand's (piece reference, whether it runs against the piece)
 from device_map_inputs import (  # noqa: E402  the readers
-    CPS, PINS, STATIONS, Places, StagingPin, helix_pins, read_places, read_staging_pins)
+    CPS,
+    PINS,
+    STATIONS,
+    Places,
+    StagingPin,
+    helix_pins,
+    read_places,
+    read_staging_pins,
+)
 from device_map_rows import device_row, owner_over  # noqa: E402  every level's row makers
 from device_map_schematic import (  # noqa: E402
-    block_overrides, builder, helix_tracks, home_and_posts, line_role, named_tracks)
+    block_overrides,
+    builder,
+    helix_tracks,
+    home_and_posts,
+    line_role,
+    named_tracks,
+)
 from device_map_staging_switches import (  # noqa: E402,F401  staging's switch rows and shared names; re-exported
-    FIELD_LAYERS, STAGING, STAGING_LEVEL, STAGING_SHEET, WIRED_LAYERS, WRITER, FieldKey, MasterRow, alias_note,
-    check_unique, field_row, staging_cps, staging_field, staging_switches, staging_wired_rows)
+    FIELD_LAYERS,
+    STAGING,
+    STAGING_LEVEL,
+    STAGING_SHEET,
+    WIRED_LAYERS,
+    WRITER,
+    FieldKey,
+    MasterRow,
+    alias_note,
+    check_unique,
+    field_row,
+    staging_cps,
+    staging_field,
+    staging_switches,
+    staging_wired_rows,
+)
 from hartlib import device_ids, devices, layer_files, level_devices, railroad  # noqa: E402
 
 natural = railroad.natural
@@ -59,13 +89,15 @@ occupancy_user = level_devices.occupancy_user
 
 class Beans(NamedTuple):
     """The two bean names of a block this script numbers (a part, or a block the owner names no beans for)."""
-    jmri_name: str          # IB:AUTO:<nnnn>
-    layout_block: str       # ILB<n>
+
+    jmri_name: str  # IB:AUTO:<nnnn>
+    layout_block: str  # ILB<n>
 
 
 class NameMemory(NamedTuple):
     """What part_bean_names keeps its numbers by (staging_part_names): {device ID: the beans this script last gave
     it}, and every bean name taken elsewhere."""
+
     mine: dict[str, Beans]
     taken: set[str]
 
@@ -77,12 +109,20 @@ def part_row(level: str, name: str, part: block_layer.Part, trial: str, device_i
     none here); staging_rows gives staging's their bean names (part_bean_names, assignment virtual). `device_id`: its
     block ID from the plan ends its trial name has (staging_keys, level_keys)."""
     t = part["track"]
-    row = {c: "" for c in devices.COLUMNS}
-    row.update(level=level, layer="block", role="part", id=device_id, user_name=name, assignment="none",
-               trial_name=trial,
-               notes=f"a piece of the {t['cm']} cm track from Switch {' to Switch '.join(end_switches(t))}, part of "
-                     f"{part['part_of']} ({part['why']})",
-               part_of=part["part_of"], written_by=WRITER)
+    row = dict.fromkeys(devices.COLUMNS, "")
+    row.update(
+        level=level,
+        layer="block",
+        role="part",
+        id=device_id,
+        user_name=name,
+        assignment="none",
+        trial_name=trial,
+        notes=f"a piece of the {t['cm']} cm track from Switch {' to Switch '.join(end_switches(t))}, part of "
+        f"{part['part_of']} ({part['why']})",
+        part_of=part["part_of"],
+        written_by=WRITER,
+    )
     row["description"] = devices.describe(row)
     return row
 
@@ -96,11 +136,12 @@ def end_switches(track: Track) -> list[str]:
     return sorted((v for v in sws if v is not None), key=natural)
 
 
-PART_BLOCK_FIRST = 52        # a new staging part's number: the first above staging's last JMRI block (IB:AUTO:0051)
+PART_BLOCK_FIRST = 52  # a new staging part's number: the first above staging's last JMRI block (IB:AUTO:0051)
 
 
-def part_bean_names(parts: Iterable[str], prior: Mapping[str, tuple[str, str]], taken: Iterable[str]
-                    ) -> dict[str, Beans]:
+def part_bean_names(
+    parts: Iterable[str], prior: Mapping[str, tuple[str, str]], taken: Iterable[str]
+) -> dict[str, Beans]:
     """{part: (jmri_name, layout_block)} of staging's parts, each a JMRI block of its own on its block's occupancy sensor:
     the names its row has (`prior`: {part: (jmri_name, layout_block)}), else, in name order, the next number n from
     PART_BLOCK_FIRST up with neither IB:AUTO:<nnnn> nor ILB<n> in `taken` (every other bean's names), so a name never
@@ -118,8 +159,10 @@ def part_bean_names(parts: Iterable[str], prior: Mapping[str, tuple[str, str]], 
         elif jn:
             clash = [x for x in (jn, lb) if x in used]
             if clash:
-                bad.append(f"{p}: its row has {'jmri_name' if clash[0] == jn else 'layout_block'} {clash[0]}, which "
-                           "another bean has")
+                bad.append(
+                    f"{p}: its row has {'jmri_name' if clash[0] == jn else 'layout_block'} {clash[0]}, which "
+                    "another bean has"
+                )
             out[p] = Beans(jn, lb)
             used |= {jn, lb}
     if bad:
@@ -144,16 +187,22 @@ def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
     owner's), and the template's and the parked snapshot's block and layout block names
     (hartlib.tables_build.TEMPLATE, hartlib.parked.PARKED_XML), so a new number is free everywhere."""
     from hartlib import parked, tables_build
-    out = {r[c] for r in master
-           if not (r["level"] == STAGING_LEVEL and r["layer"] == "block" and r["written_by"] == WRITER)
-           for c in ("system_name", "jmri_name", "layout_block") if r[c]}
+
+    out = {
+        r[c]
+        for r in master
+        if not (r["level"] == STAGING_LEVEL and r["layer"] == "block" and r["written_by"] == WRITER)
+        for c in ("system_name", "jmri_name", "layout_block")
+        if r[c]
+    }
     for path in (tables_build.TEMPLATE, parked.PARKED_XML):
         out |= set(BEAN_NAME.findall(path.read_text(encoding="utf-8")))
     return out
 
 
-def staging_layer(bands: Bands, joined: Joined, runs: Runs, exceptions: Path | None = None
-                  ) -> tuple[block_layer.Layer, int, list[Track]]:
+def staging_layer(
+    bands: Bands, joined: Joined, runs: Runs, exceptions: Path | None = None
+) -> tuple[block_layer.Layer, int, list[Track]]:
     """(block_layer.layer of the staging band, its band index, its tracks): the one block process over staging's
     drawing and block_overrides.csv (`exceptions`, default block_overrides()), every kind of its rows from that one
     file."""
@@ -167,13 +216,27 @@ def staging_layer(bands: Bands, joined: Joined, runs: Runs, exceptions: Path | N
     except railroad.FactsError as exc:
         raise MapError(str(exc)) from exc
     cp_of = {s: r.name for r in cps for s in r.switches}
-    _home, posts = home_and_posts(bands, joined, found, levels, cp_of, None,
-                                  block_override_rows.read_block_splits(exceptions, found, levels),
-                                  railroad.no_train_pairs(cps))
+    _home, posts = home_and_posts(
+        bands,
+        joined,
+        found,
+        levels,
+        cp_of,
+        None,
+        block_override_rows.read_block_splits(exceptions, found, levels),
+        railroad.no_train_pairs(cps),
+    )
     split = block_layer.split_edges(found, levels, exceptions, bdm.OVERRIDES.parent)
-    lay = block_layer.layer(bands, runs, found, levels, split,
-                            block_layer.read_exceptions(found, bands, levels, exceptions), posts=posts,
-                            data=bdm.OVERRIDES.parent)
+    lay = block_layer.layer(
+        bands,
+        runs,
+        found,
+        levels,
+        split,
+        block_layer.read_exceptions(found, bands, levels, exceptions),
+        posts=posts,
+        data=bdm.OVERRIDES.parent,
+    )
     if len(lay.bands) != 1:
         raise MapError(f"staging is drawn on {len(lay.bands)} bands; its trial names need one")
     return lay, next(iter(lay.bands)), found
@@ -208,8 +271,8 @@ def staging_keys(band: Band, lay: block_layer.Layer, bi: int) -> tuple[dict[str,
     return {row: ", ".join(phs) for row, phs in got.items()}, ids
 
 
-BandRows = Mapping[int, Mapping[str, list[str]]]     # {band index: {strand: [row, ...] from its first end]}
-BandRefs = Mapping[int, Mapping[str, Ref]]           # {band index: {strand: (piece reference, against)}}
+BandRows = Mapping[int, Mapping[str, list[str]]]  # {band index: {strand: [row, ...] from its first end]}
+BandRefs = Mapping[int, Mapping[str, Ref]]  # {band index: {strand: (piece reference, against)}}
 
 
 def piece_trials(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -> dict[str, list[str]]:
@@ -232,11 +295,11 @@ def piece_keys(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -
             if set(names) <= inside[bi]:
                 continue
             if sid not in refs[bi]:
-                raise MapError(f"strand {sid} of band {bi} has blocks {names} but no piece key "
-                               "(staging_device_map.piece_refs)")
+                raise MapError(
+                    f"strand {sid} of band {bi} has blocks {names} but no piece key (staging_device_map.piece_refs)"
+                )
             ref = refs[bi][sid]
-            for row, key, part in zip(names, sdm.strand_placeholders(ref, len(names)),
-                                      sdm.strand_ids(ref, len(names))):
+            for row, key, part in zip(names, sdm.strand_placeholders(ref, len(names)), sdm.strand_ids(ref, len(names))):
                 got[row][key] = part
     return {row: sorted(phs.items(), key=lambda kv: natural(kv[0])) for row, phs in got.items()}
 
@@ -257,8 +320,10 @@ def level_keys(bands: Bands, joined: Joined, lay: block_layer.Layer) -> tuple[di
         raise MapError(str(exc)) from exc
     inside = {bi: set(b["os"].values()) for bi, b in lay.bands.items()}
     keys = piece_keys(lay.rows, refs, inside)
-    return ({row: ", ".join(ph for ph, _k in ks) for row, ks in keys.items()},
-            {row: device_ids.block_id(k for _ph, k in ks) for row, ks in keys.items()})
+    return (
+        {row: ", ".join(ph for ph, _k in ks) for row, ks in keys.items()},
+        {row: device_ids.block_id(k for _ph, k in ks) for row, ks in keys.items()},
+    )
 
 
 def helix_ends(helix: Mapping[str, HelixEntry]) -> dict[str, set[str]]:
@@ -274,8 +339,9 @@ def helix_ends(helix: Mapping[str, HelixEntry]) -> dict[str, set[str]]:
     return out
 
 
-def line_cp(block: str, level: str | int, track: Track, places: Places,
-            helix_ends: Mapping[str, set[str]] | None = None) -> str:
+def line_cp(
+    block: str, level: str | int, track: Track, places: Places, helix_ends: Mapping[str, set[str]] | None = None
+) -> str:
     """The cp of the level `level` row of a line block (devices.LINE_ROLES) on `track` (a mast_rule track: its
     `ends`; a helix block's ends from `helix_ends` too, which its drawing on one level does not reach): the places of
     the switches at its two ends and the stations whose `tracks` name it, each once, joined by railroad.DEVICE_LIST
@@ -295,9 +361,16 @@ def wire_occupancy(row: Mapping[str, str], pin: StagingPin) -> MasterRow:
 def new_spare(pin: StagingPin) -> MasterRow:
     """The row of a spare input (a wiring.csv detector with no block, or one whose block is now a part): named by its
     input, detector none. wiring.csv makes it; it has no field row."""
-    row = {c: "" for c in devices.COLUMNS}
-    row.update(level=STAGING_LEVEL, layer="occupancy", role="spare", user_name=f"unused {pin.input}",
-               assignment="spare", detector="none", written_by=WRITER)
+    row = dict.fromkeys(devices.COLUMNS, "")
+    row.update(
+        level=STAGING_LEVEL,
+        layer="occupancy",
+        role="spare",
+        user_name=f"unused {pin.input}",
+        assignment="spare",
+        detector="none",
+        written_by=WRITER,
+    )
     row = wire_occupancy(row, pin)
     row["id"] = device_ids.spare_id(row["system_name"])
     row["description"] = devices.describe(row)
@@ -310,11 +383,16 @@ def wire_block(row: Mapping[str, str], node: int, k: int) -> MasterRow:
     comment has no mark to fill."""
     pin = StagingPin(0, row["user_name"], node, k)
     if devices.OCCUPANCY_MARK not in row["jmri_comment"]:
-        raise MapError(f"{devices.FIELD_FILE}: staging block {row['user_name']}: its jmri_comment "
-                       f"{row['jmri_comment']!r} has no {devices.OCCUPANCY_MARK} for its detector's "
-                       f"\"occupancy {pin.input} / {pin.sensor}\" ({PINS.name})")
-    return dict(row, node=str(node), jmri_comment=devices.fill_occupancy(row["jmri_comment"],
-                                                                         f"occupancy {pin.input} / {pin.sensor}"))
+        raise MapError(
+            f"{devices.FIELD_FILE}: staging block {row['user_name']}: its jmri_comment "
+            f"{row['jmri_comment']!r} has no {devices.OCCUPANCY_MARK} for its detector's "
+            f'"occupancy {pin.input} / {pin.sensor}" ({PINS.name})'
+        )
+    return dict(
+        row,
+        node=str(node),
+        jmri_comment=devices.fill_occupancy(row["jmri_comment"], f"occupancy {pin.input} / {pin.sensor}"),
+    )
 
 
 def staging_part_names(files: devices.Files | None = None) -> NameMemory:
@@ -324,9 +402,11 @@ def staging_part_names(files: devices.Files | None = None) -> NameMemory:
     there), and every name taken (taken_bean_names) so a new number is free."""
     bdm = builder()
     f = files or bdm.device_files()
-    mine = {r["id"]: Beans(r["jmri_name"], r["layout_block"])
-            for r in devices.allocated_names((STAGING_LEVEL,), "block", None, f).values()
-            if r["jmri_name"] and r["layout_block"]}
+    mine = {
+        r["id"]: Beans(r["jmri_name"], r["layout_block"])
+        for r in devices.allocated_names((STAGING_LEVEL,), "block", None, f).values()
+        if r["jmri_name"] and r["layout_block"]
+    }
     # both files as written, not their merge: a field row the owner just removed leaves a generated row that no
     # longer merges, and this build is what writes it again
     return NameMemory(mine, taken_bean_names(list(devices.generated_rows(f)) + list(devices.field_rows(f))))
@@ -336,14 +416,15 @@ class StagingBlocks(NamedTuple):
     """Staging's drawn blocks and what staging_rows' steps read of them. `prior` (the owner's field rows not yet
     used) and `bad` (the problems found) are filled in place by the steps, in order, so the error text keeps one
     order."""
+
     lay: block_layer.Layer
-    bi: int                             # the staging band's index
-    trials: dict[str, str]              # {row name: trial_name} (staging_keys)
-    ids: dict[str, str]                 # {row name: device ID} (staging_keys)
-    blocks: set[str]                    # the OS blocks and track blocks (not the parts)
-    helix_rows: dict[str, HelixEntry]   # helix_tracks()
-    helix: set[str]                     # the helix blocks
-    prior: dict[FieldKey, MasterRow]    # staging_field: {(layer, device ID): field row}
+    bi: int  # the staging band's index
+    trials: dict[str, str]  # {row name: trial_name} (staging_keys)
+    ids: dict[str, str]  # {row name: device ID} (staging_keys)
+    blocks: set[str]  # the OS blocks and track blocks (not the parts)
+    helix_rows: dict[str, HelixEntry]  # helix_tracks()
+    helix: set[str]  # the helix blocks
+    prior: dict[FieldKey, MasterRow]  # staging_field: {(layer, device ID): field row}
     bad: list[str]
 
 
@@ -351,6 +432,7 @@ class StagingWiring(NamedTuple):
     """Staging's detectors as wiring.csv has them (read_staging_pins), each block's pin by its device ID (a pin finds
     its block so: the drawn name of an OS block is the rule's, its row's name may be the owner's), and the helix
     blocks' pins on their main or upper rows (helix_pins)."""
+
     pins: list[StagingPin]
     pin_of: dict[str, StagingPin]
     on_helix: dict[str, tuple[int, int]]
@@ -359,13 +441,21 @@ class StagingWiring(NamedTuple):
 class StagingRows(NamedTuple):
     """staging_rows' result: the block and occupancy rows, and `drawn`, {block id: the block's generated name} (a
     row may hold the owner's name in its place; parts are not in it)."""
+
     rows: list[MasterRow]
     drawn: dict[str, str]
 
 
-def staging_rows(bands: Bands, joined: Joined, runs: Runs, files: devices.Files | None = None,
-                 exceptions: Path | None = None, pins: Path | None = None,
-                 places: Places | None = None, part_names: NameMemory | None = None) -> StagingRows:
+def staging_rows(
+    bands: Bands,
+    joined: Joined,
+    runs: Runs,
+    files: devices.Files | None = None,
+    exceptions: Path | None = None,
+    pins: Path | None = None,
+    places: Places | None = None,
+    part_names: NameMemory | None = None,
+) -> StagingRows:
     """Staging's block and occupancy rows of the master: the one block process's blocks and parts of the staging
     band (staging_layer), each block row and its occupancy row generated (device_map_rows.device_row: its role from
     its id or its track's ends, an OS block's cp its interlocking's, a comment marking its detector, a detector's
@@ -397,9 +487,12 @@ def staging_rows(bands: Bands, joined: Joined, runs: Runs, files: devices.Files 
     occupancy = _occupancy_rows(s, named, beans, wired.pin_of)
     spares = _spare_rows(s, wired.pins)
     if s.prior:
-        s.bad.append(f"staging rows of {devices.FIELD_FILE} the drawing has no block for: "
-                     + ", ".join(f"{layer} {r['user_name'] or '(no name)'} (id {did})"
-                                 for (layer, did), r in sorted(s.prior.items())))
+        s.bad.append(
+            f"staging rows of {devices.FIELD_FILE} the drawing has no block for: "
+            + ", ".join(
+                f"{layer} {r['user_name'] or '(no name)'} (id {did})" for (layer, did), r in sorted(s.prior.items())
+            )
+        )
     if s.bad:
         raise MapError("; ".join(s.bad))
     out = list(named.values()) + sorted(occupancy + spares, key=lambda r: natural(r["user_name"]))
@@ -414,15 +507,25 @@ def _staging_wiring(pins: Path | None, files: devices.Files) -> StagingWiring:
     return StagingWiring(staging_pins, {p.id: p for p in staging_pins if p.id}, helix_pins(pins, helix))
 
 
-def _staging_blocks(bands: Bands, joined: Joined, runs: Runs, files: devices.Files,
-                    exceptions: Path | None) -> StagingBlocks:
+def _staging_blocks(
+    bands: Bands, joined: Joined, runs: Runs, files: devices.Files, exceptions: Path | None
+) -> StagingBlocks:
     """The staging band's block layer (staging_layer), its rows' trial names and device IDs, the helix blocks and the
     owner's staging field rows."""
     lay, bi, _found = staging_layer(bands, joined, runs, exceptions)
     trials, ids = staging_keys(bands[bi][1], lay, bi)
     helix_rows = helix_tracks()
-    return StagingBlocks(lay, bi, trials, ids, set(lay.bands[bi]["os"].values()) | set(lay.tracks), helix_rows,
-                         {h["block"] for h in helix_rows.values()}, staging_field(files), [])
+    return StagingBlocks(
+        lay,
+        bi,
+        trials,
+        ids,
+        set(lay.bands[bi]["os"].values()) | set(lay.tracks),
+        helix_rows,
+        {h["block"] for h in helix_rows.values()},
+        staging_field(files),
+        [],
+    )
 
 
 def _unnamed_blocks(s: StagingBlocks) -> list[str]:
@@ -435,10 +538,12 @@ def _unnamed_blocks(s: StagingBlocks) -> list[str]:
         if n not in s.ids or (fr is not None and fr["jmri_name"] and fr["layout_block"]):
             continue
         if fr is not None and (fr["jmri_name"] or fr["layout_block"]):
-            s.bad.append(f"{devices.FIELD_FILE}: staging block {fr['user_name'] or n} (id {s.ids[n]}): it gives "
-                         f"{'jmri_name' if fr['jmri_name'] else 'layout_block'} but not "
-                         f"{'layout_block' if fr['jmri_name'] else 'jmri_name'}; give both, or neither for the "
-                         "builder's numbers")
+            s.bad.append(
+                f"{devices.FIELD_FILE}: staging block {fr['user_name'] or n} (id {s.ids[n]}): it gives "
+                f"{'jmri_name' if fr['jmri_name'] else 'layout_block'} but not "
+                f"{'layout_block' if fr['jmri_name'] else 'jmri_name'}; give both, or neither for the "
+                "builder's numbers"
+            )
             continue
         unnamed.append(n)
     return unnamed
@@ -462,8 +567,9 @@ def _check_pins(s: StagingBlocks, staging_pins: Iterable[StagingPin]) -> None:
     drawn_ids = {s.ids[n] for n in s.blocks | set(s.lay.parts) if n in s.ids}
     for p in staging_pins:
         if p.id in helix_ids:
-            s.bad.append(f"{PINS.name} line {p.line}: {p.block} is a helix block; its detector is its main or upper "
-                         "row's")
+            s.bad.append(
+                f"{PINS.name} line {p.line}: {p.block} is a helix block; its detector is its main or upper row's"
+            )
         elif p.id and p.id not in drawn_ids:
             s.bad.append(f"{PINS.name} line {p.line}: staging has no block {p.block} ({p.id})")
 
@@ -475,8 +581,7 @@ def _owned(s: StagingBlocks, beans: Mapping[str, Beans], generated: Mapping[str,
     row = devices.master_row(generated, WRITER)
     field = s.prior.pop((row["layer"], row["id"]), None)
     if row["layer"] == "block" and row["user_name"] in beans:
-        row.update(assignment="virtual", jmri_name=beans[row["user_name"]][0],
-                   layout_block=beans[row["user_name"]][1])
+        row.update(assignment="virtual", jmri_name=beans[row["user_name"]][0], layout_block=beans[row["user_name"]][1])
     row = owner_over(row, field)
     row["description"] = devices.describe(row)
     return row
@@ -504,8 +609,9 @@ def _drop(prior: dict[FieldKey, MasterRow], layer: str, name: str, did: str = ""
     return [name for _k in keys]
 
 
-def _block_and_part_rows(s: StagingBlocks, beans: Mapping[str, Beans], cp_of: Mapping[str, str],
-                         wired: StagingWiring) -> tuple[dict[str, MasterRow], dict[str, str]]:
+def _block_and_part_rows(
+    s: StagingBlocks, beans: Mapping[str, Beans], cp_of: Mapping[str, str], wired: StagingWiring
+) -> tuple[dict[str, MasterRow], dict[str, str]]:
     """{drawn name: row} of staging's blocks and parts, in name order (a row may hold the owner's name), and
     {block id: generated name} of the blocks."""
     named: dict[str, MasterRow] = {}
@@ -516,12 +622,12 @@ def _block_and_part_rows(s: StagingBlocks, beans: Mapping[str, Beans], cp_of: Ma
             continue
         if name not in s.ids:
             s.bad.append(f"staging block {name}: the plan gives it no ends, so no device ID")
-            _drop(s.prior, "block", name)                       # one error for it, not a second "no block" one
+            _drop(s.prior, "block", name)  # one error for it, not a second "no block" one
             _drop(s.prior, "occupancy", occupancy_user(name))
             continue
         did = s.ids[name]
         named[name] = _block_row(s, beans, name, did, cp_of, wired)
-        drawn[did] = name               # its generated name: the caller follows the owner's rename on every level
+        drawn[did] = name  # its generated name: the caller follows the owner's rename on every level
     return named, drawn
 
 
@@ -531,13 +637,18 @@ def _part_block_row(s: StagingBlocks, beans: Mapping[str, Beans], name: str) -> 
     line_cp's of its own track and its comment names its block's detector, both set later (_line_cps,
     _part_comments)."""
     part = s.lay.parts[name]
-    was = [(layer, k, s.prior[layer, k]["user_name"]) for layer, k in
-           (("block", s.ids[name]), ("occupancy", device_ids.det_id(s.ids[name]))) if (layer, k) in s.prior]
+    was = [
+        (layer, k, s.prior[layer, k]["user_name"])
+        for layer, k in (("block", s.ids[name]), ("occupancy", device_ids.det_id(s.ids[name])))
+        if (layer, k) in s.prior
+    ]
     if was:
-        s.bad.append(f"staging block {name} is now part of {part['part_of']} ({block_override_rows.OVERRIDES_NAME}), but "
-                     f"{devices.FIELD_FILE} still has its "
-                     + " and ".join(f"{layer} row {n}" for layer, _k, n in was)
-                     + ": remove them (its detector's input becomes a spare)")
+        s.bad.append(
+            f"staging block {name} is now part of {part['part_of']} ({block_override_rows.OVERRIDES_NAME}), but "
+            f"{devices.FIELD_FILE} still has its "
+            + " and ".join(f"{layer} row {n}" for layer, _k, n in was)
+            + ": remove them (its detector's input becomes a spare)"
+        )
         for layer, k, _n in was:
             s.prior.pop((layer, k))
     row = part_row(STAGING_LEVEL, name, part, s.trials[name], s.ids[name])
@@ -546,25 +657,38 @@ def _part_block_row(s: StagingBlocks, beans: Mapping[str, Beans], name: str) -> 
     return row
 
 
-def _block_row(s: StagingBlocks, beans: Mapping[str, Beans], name: str, did: str, cp_of: Mapping[str, str],
-               wired: StagingWiring) -> MasterRow:
+def _block_row(
+    s: StagingBlocks, beans: Mapping[str, Beans], name: str, did: str, cp_of: Mapping[str, str], wired: StagingWiring
+) -> MasterRow:
     """The row of a block, generated as main and upper's are (device_map_rows.device_row); its comment marks where
     its detector goes (wire_block fills it from its pin, or its helix pin), and the owner's words go over it. A
     comment that marks a detector no pin wires is a problem, put in s.bad."""
     pin = wired.pin_of.get(did)
     at = (pin.node, pin.k) if pin else wired.on_helix.get(did)
-    row = _owned(s, beans, device_row(
-        STAGING_LEVEL, cp_of.get(did.split(":")[1], "") if did.startswith("os:") else "", "block", name,
-        comment=f"{name}; {devices.OCCUPANCY_MARK}" if at else name, trial=s.trials[name],
-        role=_block_role(s.lay, name, did), ident=did))
+    row = _owned(
+        s,
+        beans,
+        device_row(
+            STAGING_LEVEL,
+            cp_of.get(did.split(":")[1], "") if did.startswith("os:") else "",
+            "block",
+            name,
+            comment=f"{name}; {devices.OCCUPANCY_MARK}" if at else name,
+            trial=s.trials[name],
+            role=_block_role(s.lay, name, did),
+            ident=did,
+        ),
+    )
     if at is not None:
         try:
             row = wire_block(row, *at)
         except MapError as exc:
             s.bad.append(str(exc))
     elif devices.OCCUPANCY_MARK in row["jmri_comment"]:
-        s.bad.append(f"{devices.FIELD_FILE}: staging block {name}: its jmri_comment marks "
-                     f"{devices.OCCUPANCY_MARK}, but no {PINS.name} pin wires it")
+        s.bad.append(
+            f"{devices.FIELD_FILE}: staging block {name}: its jmri_comment marks "
+            f"{devices.OCCUPANCY_MARK}, but no {PINS.name} pin wires it"
+        )
     return row
 
 
@@ -578,8 +702,9 @@ def _part_comments(s: StagingBlocks, named: dict[str, MasterRow]) -> None:
             continue
         of = block_rows.get(r["part_of"])
         if of is None:
-            s.bad.append(f"staging part {r['user_name']}: its block {r['part_of']} has no row to take its detector "
-                         "from")
+            s.bad.append(
+                f"staging part {r['user_name']}: its block {r['part_of']} has no row to take its detector from"
+            )
             continue
         m = re.search(r"occupancy .*$", of["jmri_comment"])
         if not m:
@@ -597,16 +722,21 @@ def _line_cps(s: StagingBlocks, named: dict[str, MasterRow], places: Places) -> 
     """A line block's cp is the rule's and the owner's additions (line_cp), not the field's. A station that lists a
     track staging has no block for is a problem, put in s.bad."""
     staging_names = s.blocks | set(s.lay.parts)
-    s.bad.extend(f"{STATIONS.name}: {', '.join(places.tracks[t])} lists {t.removeprefix('Track ')} in its tracks, "
-                 "which is no staging block" for t in sorted(places.tracks) if t not in staging_names)
+    s.bad.extend(
+        f"{STATIONS.name}: {', '.join(places.tracks[t])} lists {t.removeprefix('Track ')} in its tracks, "
+        "which is no staging block"
+        for t in sorted(places.tracks)
+        if t not in staging_names
+    )
     for name, r in named.items():
         if r["role"] in devices.LINE_ROLES:
             track = s.lay.parts[name]["track"] if r["role"] == "part" else s.lay.tracks[name][0]
             r["cp"] = line_cp(name, STAGING_LEVEL, track, places, helix_ends(s.helix_rows))
 
 
-def _occupancy_rows(s: StagingBlocks, named: Mapping[str, MasterRow], beans: Mapping[str, Beans],
-                    pin_of: Mapping[str, StagingPin]) -> list[MasterRow]:
+def _occupancy_rows(
+    s: StagingBlocks, named: Mapping[str, MasterRow], beans: Mapping[str, Beans], pin_of: Mapping[str, StagingPin]
+) -> list[MasterRow]:
     """The occupancy row of each block but a helix block's (its row is its main or upper level's), wired from its
     pin. A block with no pin is a problem, put in s.bad (a block with no device ID is already there). `named`:
     _block_and_part_rows, which has a row for every block with a device ID."""
@@ -619,13 +749,31 @@ def _occupancy_rows(s: StagingBlocks, named: Mapping[str, MasterRow], beans: Map
         pin = pin_of.get(s.ids[b])
         if pin is None:
             f = s.prior.pop(("occupancy", did), None)
-            s.bad.append(f"staging block {b}: its detector {(f or {}).get('user_name') or occupancy_user(b)} has no "
-                         f"level 1 row in {PINS.name}")
+            s.bad.append(
+                f"staging block {b}: its detector {(f or {}).get('user_name') or occupancy_user(b)} has no "
+                f"level 1 row in {PINS.name}"
+            )
             continue
         name = block["user_name"]
-        row = _owned(s, beans, device_row(
-            STAGING_LEVEL, block["cp"], "occupancy", occupancy_user(name), pin.sensor, pin.node, pin.wiring,
-            notes=f"blocks {name}", jmri=pin.sensor, role=block["role"], ident=did, blocks=name, detector="wired"))
+        row = _owned(
+            s,
+            beans,
+            device_row(
+                STAGING_LEVEL,
+                block["cp"],
+                "occupancy",
+                occupancy_user(name),
+                pin.sensor,
+                pin.node,
+                pin.wiring,
+                notes=f"blocks {name}",
+                jmri=pin.sensor,
+                role=block["role"],
+                ident=did,
+                blocks=name,
+                detector="wired",
+            ),
+        )
         occupancy.append(wire_occupancy(dict(row, cp=block["cp"], blocks=name), pin))
     return occupancy
 
@@ -635,8 +783,12 @@ def _spare_rows(s: StagingBlocks, staging_pins: Sequence[StagingPin]) -> list[Ma
     input). wiring.csv makes their rows, so a field row for one is a problem, put in s.bad."""
     part_ids = {s.ids[n] for n in s.lay.parts if n in s.ids}
     spares = [new_spare(p) for p in staging_pins if not p.id or p.id in part_ids]
-    taken_spare = [n for p in staging_pins
-                   for n in _drop(s.prior, "occupancy", f"unused {p.input}", device_ids.spare_id(p.sensor))]
-    s.bad.extend(f"{devices.FIELD_FILE}: occupancy {n} is a spare input of {PINS.name}, which makes its row: "
-                 "remove the field row" for n in taken_spare)
+    taken_spare = [
+        n for p in staging_pins for n in _drop(s.prior, "occupancy", f"unused {p.input}", device_ids.spare_id(p.sensor))
+    ]
+    s.bad.extend(
+        f"{devices.FIELD_FILE}: occupancy {n} is a spare input of {PINS.name}, which makes its row: "
+        "remove the field row"
+        for n in taken_spare
+    )
     return spares

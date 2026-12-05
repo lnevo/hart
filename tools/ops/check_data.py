@@ -24,6 +24,7 @@ whose names start with a dot, so a new sidecar is checked with no list to edit.
     python3 tools/ops/check_data.py              check every sidecar (exit 1 on a problem)
     python3 tools/ops/check_data.py PATH ...     check only these sidecars
 """
+
 from __future__ import annotations
 
 import argparse
@@ -33,19 +34,21 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
+
 ROOT = paths.REPO_ROOT
 SUFFIX = ".columns.csv"
-SCAN_GLOBS = (f"**/*{SUFFIX}",)     # what find_sidecars lists, as git :(glob) pathspecs (checks.toml quiet_inputs)
-SKIP =("archive", "external", "reference", "node_modules", "tools/cats/src-repo")   # from the repo root
+SCAN_GLOBS = (f"**/*{SUFFIX}",)  # what find_sidecars lists, as git :(glob) pathspecs (checks.toml quiet_inputs)
+SKIP = ("archive", "external", "reference", "node_modules", "tools/cats/src-repo")  # from the repo root
 SIDECAR_COLUMNS = ("column", "file", "description", "type", "required", "key", "refs", "values")
 RULE_COLUMNS = ("type", "required", "key", "refs", "values")
 TYPES = ("str", "int", "float", "bool", "enum", "id-list")
 LIST = ";"
-PAIR = ("generated", "field")       # a pair master's files: <name>_generated.csv, then <name>_field.csv over it
-MAX_SHOWN = 20                      # problems shown per rule before a count
+PAIR = ("generated", "field")  # a pair master's files: <name>_generated.csv, then <name>_field.csv over it
+MAX_SHOWN = 20  # problems shown per rule before a count
 INT = re.compile(r"-?\d+")
 FLOAT = re.compile(r"-?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?")
 
@@ -58,15 +61,31 @@ def find_sidecars(root: Path = ROOT) -> list[Path]:
     """Every sidecar git lists under root (SCAN_GLOBS, tracked or untracked and not ignored), sorted, outside SKIP and
     dot folders. DataError when git cannot list them."""
     try:
-        done = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
-                               *(f":(glob){g}" for g in SCAN_GLOBS)], cwd=root, capture_output=True, text=True)
+        done = subprocess.run(
+            [
+                "git",
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+                "--",
+                *(f":(glob){g}" for g in SCAN_GLOBS),
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+        )
     except OSError as exc:
         raise DataError(f"git ls-files could not run: {exc}") from exc
     if done.returncode:
         raise DataError(f"git ls-files failed: {done.stderr.strip() or f'exit {done.returncode}'}")
-    rels = sorted({p for p in done.stdout.split("\0") if p and (root / p).is_file()})   # not one deleted, unstaged
-    return [root / p for p in rels
-            if not any(p == s or p.startswith(f"{s}/") for s in SKIP) and not any(d.startswith(".") for d in p.split("/"))]
+    rels = sorted({p for p in done.stdout.split("\0") if p and (root / p).is_file()})  # not one deleted, unstaged
+    return [
+        root / p
+        for p in rels
+        if not any(p == s or p.startswith(f"{s}/") for s in SKIP) and not any(d.startswith(".") for d in p.split("/"))
+    ]
 
 
 def _read_csv(path: Path) -> list[list[str]]:
@@ -105,15 +124,20 @@ def read_sidecar(path: Path) -> list[dict[str, str]]:
     if not rows:
         raise DataError(f"{where}: empty")
     head = rows[0]
-    if "column" not in head or "description" not in head or any(h not in SIDECAR_COLUMNS for h in head) \
-            or len(set(head)) != len(head):
-        raise DataError(f"{where}: the header {','.join(head)} needs column and description and only "
-                        f"{','.join(SIDECAR_COLUMNS)}")
+    if (
+        "column" not in head
+        or "description" not in head
+        or any(h not in SIDECAR_COLUMNS for h in head)
+        or len(set(head)) != len(head)
+    ):
+        raise DataError(
+            f"{where}: the header {','.join(head)} needs column and description and only {','.join(SIDECAR_COLUMNS)}"
+        )
     out = []
     for line, r in enumerate(rows[1:], 2):
         if len(r) != len(head):
             raise DataError(f"{where} line {line}: {len(r)} fields, expected {len(head)}")
-        out.append({c: "" for c in SIDECAR_COLUMNS} | dict(zip(head, r)))
+        out.append(dict.fromkeys(SIDECAR_COLUMNS, "") | dict(zip(head, r)))
     names = [r["column"] for r in out]
     dup = sorted({c for c in names if names.count(c) > 1})
     if dup:
@@ -135,7 +159,7 @@ def read_sidecar(path: Path) -> list[dict[str, str]]:
 
 def master_files(sidecar: Path) -> list[Path]:
     """The master's file(s) for a sidecar or a refs path: <name>.csv, else the pair (generated, then field)."""
-    base = sidecar.name[:-len(SUFFIX)] if sidecar.name.endswith(SUFFIX) else sidecar.name[:-len(".csv")]
+    base = sidecar.name[: -len(SUFFIX)] if sidecar.name.endswith(SUFFIX) else sidecar.name[: -len(".csv")]
     single = sidecar.parent / f"{base}.csv"
     if single.is_file():
         return [single]
@@ -235,7 +259,7 @@ class Checker:
         """(file names, header, merged rows, where each row is) of the master a sidecar or a refs path names."""
         p = sidecar_or_csv.resolve()
         if p not in self._masters:
-            base = p.name[:-len(SUFFIX)] if p.name.endswith(SUFFIX) else p.name[:-len(".csv")]
+            base = p.name[: -len(SUFFIX)] if p.name.endswith(SUFFIX) else p.name[: -len(".csv")]
             side = p.parent / f"{base}{SUFFIX}"
             files = master_files(p)
             if side.is_file():
@@ -279,17 +303,23 @@ class Checker:
             col = rule["column"]
             if rule["required"]:
                 cond = parse_condition(rule["required"], names, col)
-                report(f"{col} is required" + (f" where {cond[0]} is {'|'.join(sorted(cond[1]))}" if cond else ""),
-                       [at(r) for r in rows if _holds(cond, r) and not r[col]])
+                report(
+                    f"{col} is required" + (f" where {cond[0]} is {'|'.join(sorted(cond[1]))}" if cond else ""),
+                    [at(r) for r in rows if _holds(cond, r) and not r[col]],
+                )
             if rule["type"]:
-                report(f"{col} ({rule['type']})",
-                       [f"{at(r)} {r[col]!r} {msg}" for r in rows if r[col] and (msg := _type_problem(rule, r[col]))])
+                report(
+                    f"{col} ({rule['type']})",
+                    [f"{at(r)} {r[col]!r} {msg}" for r in rows if r[col] and (msg := _type_problem(rule, r[col]))],
+                )
             if rule["refs"]:
                 known: set[str] = set()
                 for ref in rule["refs"].split(LIST):
                     known |= self.ref_values(ref, f"{_rel(sidecar)} ({col})")
-                report(f"{col} names what is not in {rule['refs']}",
-                       [f"{at(r)} {i!r}" for r in rows if r[col] for i in _items(rule, r[col]) if i and i not in known])
+                report(
+                    f"{col} names what is not in {rule['refs']}",
+                    [f"{at(r)} {i!r}" for r in rows if r[col] for i in _items(rule, r[col]) if i and i not in known],
+                )
         for cell, cols in _key_groups(spec).items():
             cond = parse_condition(cell, names, ",".join(cols))
             seen: dict[tuple, int] = {}

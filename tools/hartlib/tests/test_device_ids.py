@@ -1,5 +1,6 @@
 """hartlib.device_ids: the ID grammar (ADR-033), and the committed device master's ids: every row with a level has
 one, unique on its level, and no block or mast id carries the device's user name."""
+
 from __future__ import annotations
 
 import re
@@ -8,8 +9,9 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import device_ids as I  # noqa: E402
 from hartlib import devices as D  # noqa: E402
 
@@ -29,8 +31,7 @@ class TheGrammar(unittest.TestCase):
             I.block_id([])
 
     def test_os_blocks_halves_and_corners(self):
-        self.assertEqual((I.os_id("1"), I.os_id("7", "A-13C"), I.os_id("225", "D")),
-                         ("os:1", "os:7:A-13C", "os:225:D"))
+        self.assertEqual((I.os_id("1"), I.os_id("7", "A-13C"), I.os_id("225", "D")), ("os:1", "os:7:A-13C", "os:225:D"))
 
     def test_detectors_masts_heads_and_lamps(self):
         self.assertEqual(I.det_id("os:7:A-13C"), "det:os:7:A-13C")
@@ -38,16 +39,20 @@ class TheGrammar(unittest.TestCase):
         home = I.home_mast_id("101A", "B", "east")
         self.assertEqual(home, "mast:101A:B:east")
         self.assertEqual(I.block_mast_id("block:3B-end", "west"), "mast:block:3B-end:west")
-        self.assertEqual([I.head_id(home, I.head_place(i, 2)) for i in (0, 1)],
-                         ["mast:101A:B:east:top", "mast:101A:B:east:bottom"])
+        self.assertEqual(
+            [I.head_id(home, I.head_place(i, 2)) for i in (0, 1)], ["mast:101A:B:east:top", "mast:101A:B:east:bottom"]
+        )
         self.assertEqual(I.head_place(0, 1), "single")
         self.assertEqual(I.panel_id("status", "IH9990"), "panel:status:IH9990")
-        for bad in (lambda: I.det_id("Track 5"), lambda: I.home_mast_id("7", "E", "west"),
-                    lambda: I.home_mast_id("7", "B", "east", "13C"),
-                    lambda: I.block_mast_id("Track W-1", "west"), lambda: I.head_place(2, 2)):
+        for bad in (
+            lambda: I.det_id("Track 5"),
+            lambda: I.home_mast_id("7", "E", "west"),
+            lambda: I.home_mast_id("7", "B", "east", "13C"),
+            lambda: I.block_mast_id("Track W-1", "west"),
+            lambda: I.head_place(2, 2),
+        ):
             with self.assertRaises(ValueError):
                 bad()
-
 
     def test_a_staging_crossover_halfs_mast_is_keyed_like_its_os_block(self):
         """Both halves of staging's single crossover 7 carry the label 7: a home mast at a half takes the half as
@@ -63,27 +68,63 @@ class TheGrammar(unittest.TestCase):
 class TheChecks(unittest.TestCase):
     def test_check_rows_wants_an_id_unique_on_its_level(self):
         from test_devices import blank, problems, turnout
+
         self.assertIn("id is empty", problems([turnout(id="")]))
         twice = [turnout(id="switch:1"), turnout("Switch 3", system_name="M2T409", jmri_name="M2T409", id="switch:1")]
         self.assertIn("id 'switch:1' is Switch 1 (level 1, turnout)'s as well", problems(twice))
         other = turnout(level="2", system_name="M2T3408", jmri_name="M2T3408", id="switch:1")
-        D.check_rows([turnout(id="switch:1"), other])                     # another level may share it
-        self.assertIn("id is empty", problems([blank(level="1", layer="block", role="os", user_name="OS Switch 1",
-                                                     assignment="none", description="Block.", id="")]))
+        D.check_rows([turnout(id="switch:1"), other])  # another level may share it
+        self.assertIn(
+            "id is empty",
+            problems(
+                [
+                    blank(
+                        level="1",
+                        layer="block",
+                        role="os",
+                        user_name="OS Switch 1",
+                        assignment="none",
+                        description="Block.",
+                        id="",
+                    )
+                ]
+            ),
+        )
 
     def test_a_mast_at_a_block_names_that_blocks_id(self):
         from test_devices import blank, problems
-        block = blank(level="1", layer="block", role="track", user_name="Track W-1", assignment="none",
-                      description="Block.", id="block:3B-end")
-        mast = blank(level="1", layer="mast", role="hidden", user_name="Mast 4LA", assignment="none",
-                     description="Mast.", facing="Track W-1", dir="west", id="mast:block:3B-end:west")
+
+        block = blank(
+            level="1",
+            layer="block",
+            role="track",
+            user_name="Track W-1",
+            assignment="none",
+            description="Block.",
+            id="block:3B-end",
+        )
+        mast = blank(
+            level="1",
+            layer="mast",
+            role="hidden",
+            user_name="Mast 4LA",
+            assignment="none",
+            description="Mast.",
+            facing="Track W-1",
+            dir="west",
+            id="mast:block:3B-end:west",
+        )
         D.check_rows([block, mast])
-        self.assertIn("Mast 4LA (level 1, mast): id 'mast:block:9B-end:west' does not name the block it faces, "
-                      "Track W-1 (id 'block:3B-end')", problems([block, dict(mast, id="mast:block:9B-end:west")]))
+        self.assertIn(
+            "Mast 4LA (level 1, mast): id 'mast:block:9B-end:west' does not name the block it faces, "
+            "Track W-1 (id 'block:3B-end')",
+            problems([block, dict(mast, id="mast:block:9B-end:west")]),
+        )
 
     def test_a_field_row_may_hold_its_id(self):
         """The key the owner's track name is kept by (hartlib.track_names); merge holds it to the generated id."""
         from test_devices import blank
+
         D.check_field([blank(level="1", layer="block", user_name="Track S-1", id="block:17C-29C")])
 
 
@@ -102,11 +143,18 @@ class Committed(unittest.TestCase):
         self.assertFalse([D.key_of(r) for r in self.rows if not r.level and r.id])
 
     def test_each_kind_follows_the_grammar(self):
-        want = {"turnout": r"switch:\d+", "lcc_alias": r"dcc:\d+", "fb": r"fb:\d+:[NR]",
-                "os": r"os:\d+(:A-\d+[A-D]|:[AB])?", "xover_corner": r"os:\d+:(A-\d+[A-D]|[A-D])",
-                "home": r"mast:\d+[A-Z]?:(A-(\d+[A-Z]?[A-D]|helix|end):)?[A-D]:(east|west)", "intermediate": r"mast:block:\S+:(east|west)",
-                "hidden": r"mast:block:\S+:(east|west)", "spare": r"spare:M2S\d+",
-                "panel_status": r"panel:\w+:\S+"}
+        want = {
+            "turnout": r"switch:\d+",
+            "lcc_alias": r"dcc:\d+",
+            "fb": r"fb:\d+:[NR]",
+            "os": r"os:\d+(:A-\d+[A-D]|:[AB])?",
+            "xover_corner": r"os:\d+:(A-\d+[A-D]|[A-D])",
+            "home": r"mast:\d+[A-Z]?:(A-(\d+[A-Z]?[A-D]|helix|end):)?[A-D]:(east|west)",
+            "intermediate": r"mast:block:\S+:(east|west)",
+            "hidden": r"mast:block:\S+:(east|west)",
+            "spare": r"spare:M2S\d+",
+            "panel_status": r"panel:\w+:\S+",
+        }
         for kind in ("track", "spur", "loop_half", "helix", "part"):
             want[kind] = r"block:[^+\s]+(\+[^+\s]+)*"
         bad = []

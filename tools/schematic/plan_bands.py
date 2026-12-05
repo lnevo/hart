@@ -5,6 +5,7 @@ band title's level, helix_tags() tags each level's helix track ("H1", "H2") and 
 the plan overrides' helix map (read_helix_tracks). A band is found by its place, never by its title; the titles
 stay the drawn text.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -17,12 +18,12 @@ from map_error import MapError
 # A solved band of the schematic-maps plugin (nodes, strands, rail, mp ...): the plugin's own JSON shape, read by key,
 # so its values are Any at this boundary.
 Band = dict[str, Any]
-Bands = Sequence[tuple[str, Band, dict]]       # (title, band, overrides) of every band, in the plugin's order
-Overrides = Mapping[str, Any]                  # one plan-overrides section (plan_overrides.json), the plugin's JSON
-Levels = Mapping[str, int]                     # {band title: level} (band_levels)
-HelixTags = Mapping[int, str]                  # {level: helix tag} (helix_tags): the helix track each level reaches
+Bands = Sequence[tuple[str, Band, dict]]  # (title, band, overrides) of every band, in the plugin's order
+Overrides = Mapping[str, Any]  # one plan-overrides section (plan_overrides.json), the plugin's JSON
+Levels = Mapping[str, int]  # {band title: level} (band_levels)
+HelixTags = Mapping[int, str]  # {level: helix tag} (helix_tags): the helix track each level reaches
 
-HELIX_SOURCE = railroad.Sources.under().plan_overrides     # plan_overrides.json: the helix ends and map
+HELIX_SOURCE = railroad.Sources.under().plan_overrides  # plan_overrides.json: the helix ends and map
 
 
 def band_places(overrides: Overrides) -> dict[str, tuple[int, float | None]]:
@@ -31,8 +32,10 @@ def band_places(overrides: Overrides) -> dict[str, tuple[int, float | None]]:
     input, `level_title` with the file's own `level` (staging: 1) and no height. MapError for a band with no level, a
     level that is not 1, 2 or 3, a height that is not a number above 0, a title two bands share, two bands at one
     level and height, or a file that names no band."""
-    entries = [(b.get("name"), b.get("level"), b.get("below"), f"levels.bands entry {b.get('name')!r}")
-               for b in overrides.get("levels", {}).get("bands", ())]
+    entries = [
+        (b.get("name"), b.get("level"), b.get("below"), f"levels.bands entry {b.get('name')!r}")
+        for b in overrides.get("levels", {}).get("bands", ())
+    ]
     if not entries and overrides.get("level_title"):
         entries = [(overrides["level_title"], overrides.get("level"), None, "level_title")]
     if not entries:
@@ -49,8 +52,10 @@ def band_places(overrides: Overrides) -> dict[str, tuple[int, float | None]]:
         if name in out:
             raise MapError(f"two bands are titled {name!r}")
         if (level, height) in at:
-            raise MapError(f"bands {at[(level, height)]!r} and {name!r} are both at level {level}, "
-                           f"{'height ' + format(height, 'g') if height is not None else 'no height'}")
+            raise MapError(
+                f"bands {at[(level, height)]!r} and {name!r} are both at level {level}, "
+                f"{'height ' + format(height, 'g') if height is not None else 'no height'}"
+            )
         at[(level, height)] = name
         out[name] = (level, height)
     return out
@@ -79,13 +84,14 @@ def helix_tags(bands: Bands, overrides: Overrides) -> dict[int, str]:
         for title, band, _ in bands:
             if any(d.get("label", "").rstrip("*") == label for d in band["nodes"].values()):
                 lv = band_level(title, levels)
-                if lv is not None:         # a band with no level (none today) draws no helix track
+                if lv is not None:  # a band with no level (none today) draws no helix track
                     out[lv] = f"H{i + 1}"
     return out
 
 
 class HelixEntry(TypedDict):
     """One helix track as read_helix_tracks gives it: its JMRI block, the switches at its two ends and its shown name."""
+
     block: str
     staging_switch: str
     level_switch: str
@@ -101,8 +107,10 @@ def read_helix_tracks(path: Path | None = None) -> dict[str, HelixEntry]:
         got = railroad.read_helix_tracks(path or HELIX_SOURCE)
     except railroad.FactsError as exc:
         raise MapError(str(exc)) from exc
-    return {h.helix: HelixEntry(block=h.block, staging_switch=h.staging_switch, level_switch=h.level_switch,
-                                shown=h.shown) for h in got.values()}
+    return {
+        h.helix: HelixEntry(block=h.block, staging_switch=h.staging_switch, level_switch=h.level_switch, shown=h.shown)
+        for h in got.values()
+    }
 
 
 def helix_blocks(overrides: Overrides, helix: Mapping[str, HelixEntry] | None = None) -> dict[str, str]:

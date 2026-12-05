@@ -4,25 +4,48 @@ make panels' manifest, tools/pipeline/panels.toml (ADR-037 stage 5): its fields,
 without the checks against git and the map, the order rule (writers before readers) and build_panels.sh's lines.
 tools/pipeline/manifest.py is the entry point and re-exports every name here.
 """
+
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from manifest_base import (NAME_RE, PROGRAM_RE, ROOT, Edge, ManifestError, Repo, _edges, _entries, _path_list_problems,
-                           glob_regex, path_problem, read, repo)
+from manifest_base import (
+    NAME_RE,
+    PROGRAM_RE,
+    ROOT,
+    Edge,
+    ManifestError,
+    Repo,
+    _edges,
+    _entries,
+    _path_list_problems,
+    glob_regex,
+    path_problem,
+    read,
+    repo,
+)
 
 
 # make panels' steps: tools/pipeline/panels.toml (ADR-037 stage 5). Its header lists the fields.
 PANELS = ROOT / "tools" / "pipeline" / "panels.toml"
-PANELS_RUNNER = "tools/schematic/build_panels.sh"     # runs the panels steps; the map box of checks.toml's panels step
+PANELS_RUNNER = "tools/schematic/build_panels.sh"  # runs the panels steps; the map box of checks.toml's panels step
 PANEL_MODES = ("step", "guard")
-PANEL_WORD_RE = re.compile(r"[A-Za-z0-9_./=-]+")     # build_panels.sh splits a jobs line on spaces, with no quoting
+PANEL_WORD_RE = re.compile(r"[A-Za-z0-9_./=-]+")  # build_panels.sh splits a jobs line on spaces, with no quoting
 PANEL_FIELDS: dict[str, tuple[type, bool]] = {
-    "name": (str, True), "mode": (str, True), "cmd": (list, True), "check_args": (list, True),
-    "box": (str, False), "domain": (str, False), "label": (str, False), "desc": (str, False),
-    "inputs": (list, False), "outputs": (list, False), "updates": (list, False), "programs": (dict, False),
+    "name": (str, True),
+    "mode": (str, True),
+    "cmd": (list, True),
+    "check_args": (list, True),
+    "box": (str, False),
+    "domain": (str, False),
+    "label": (str, False),
+    "desc": (str, False),
+    "inputs": (list, False),
+    "outputs": (list, False),
+    "updates": (list, False),
+    "programs": (dict, False),
     "publishes": (bool, False),
 }
 PANEL_BOX_TEXT = ("domain", "label", "desc")
@@ -32,12 +55,12 @@ PANEL_EDGE_KEYS = {"inputs": ("path", "label", "side", "written_later"), "output
 @dataclass(frozen=True)
 class PanelStep:
     name: str
-    mode: str                       # "step" (writes; stamped) or "guard" (checks only; always runs)
+    mode: str  # "step" (writes; stamped) or "guard" (checks only; always runs)
     cmd: tuple[str, ...]
-    check_args: tuple[str, ...]     # what --check adds to cmd
-    script: str                     # the file cmd runs
-    box: str                        # the map box it is drawn in: the script's, unless the step names another
-    domain: str = ""                # the box's text: set on the first step of each box only
+    check_args: tuple[str, ...]  # what --check adds to cmd
+    script: str  # the file cmd runs
+    box: str  # the map box it is drawn in: the script's, unless the step names another
+    domain: str = ""  # the box's text: set on the first step of each box only
     label: str = ""
     desc: str = ""
     inputs: tuple[Edge, ...] = ()
@@ -45,8 +68,8 @@ class PanelStep:
     updates: tuple[str, ...] = ()
     programs: tuple[tuple[str, tuple[str, ...]], ...] = ()
     publishes: bool = False
-    written_later: tuple[tuple[str, tuple[str, ...]], ...] = ()     # input path -> steps that write it later
-    undrawn: tuple[str, ...] = ()   # outputs the map leaves out (drawn = false): stamped, not drawn
+    written_later: tuple[tuple[str, tuple[str, ...]], ...] = ()  # input path -> steps that write it later
+    undrawn: tuple[str, ...] = ()  # outputs the map leaves out (drawn = false): stamped, not drawn
 
 
 def load_panels(path: Path = PANELS, where: Repo | None = None) -> tuple[PanelStep, ...]:
@@ -70,7 +93,7 @@ def parse_panels(data: dict, shown: str, where: Repo | None) -> tuple[PanelStep,
     problems: list[str] = []
     steps: list[PanelStep] = []
     seen: dict[str, int] = {}
-    boxes: dict[str, PanelStep] = {}            # box -> its first step, which carries the box's text
+    boxes: dict[str, PanelStep] = {}  # box -> its first step, which carries the box's text
     for i, entry in enumerate(raw, 1):
         name = entry.get("name")
         who = f"{shown}: step {name!r}" if isinstance(name, str) and name else f"{shown}: step {i}"
@@ -84,13 +107,17 @@ def parse_panels(data: dict, shown: str, where: Repo | None) -> tuple[PanelStep,
             first = boxes.setdefault(step.box, step)
             text = [k for k in PANEL_BOX_TEXT if k in entry]
             if first is step and len(text) != len(PANEL_BOX_TEXT):
-                bad.append(f"{who}: {', '.join(k for k in PANEL_BOX_TEXT if k not in entry)}: missing (the first "
-                           f"step drawn in box {step.box} gives its {', '.join(PANEL_BOX_TEXT)})")
+                bad.append(
+                    f"{who}: {', '.join(k for k in PANEL_BOX_TEXT if k not in entry)}: missing (the first "
+                    f"step drawn in box {step.box} gives its {', '.join(PANEL_BOX_TEXT)})"
+                )
             elif first is not step and text:
                 bad.append(f"{who}: {', '.join(text)}: step {first.name!r} gives box {step.box}'s text; drop it here")
             if first.script != step.script:
-                bad.append(f"{who}: box: {step.box} is the box of step {first.name!r}, which runs {first.script}, not "
-                           f"{step.script}")
+                bad.append(
+                    f"{who}: box: {step.box} is the box of step {first.name!r}, which runs {first.script}, not "
+                    f"{step.script}"
+                )
             if where is not None and first is step and step.domain not in where.domains:
                 bad.append(f"{who}: domain: {step.domain!r} is not a map domain ({', '.join(sorted(where.domains))})")
             steps.append(step)
@@ -113,9 +140,11 @@ def _panel_problems(entry: dict, where: Repo | None) -> list[str]:
         if key not in entry:
             if required:
                 out.append(f"{key}: missing")
-        elif not isinstance(entry[key], kind) or kind is str and not entry[key].strip():
-            out.append(f"{key}: must be {'true or false' if kind is bool else 'a ' + kind.__name__}"
-                       f"{'' if kind is not str else ' with text'}, not {entry[key]!r}")
+        elif not isinstance(entry[key], kind) or (kind is str and not entry[key].strip()):
+            out.append(
+                f"{key}: must be {'true or false' if kind is bool else 'a ' + kind.__name__}"
+                f"{'' if kind is not str else ' with text'}, not {entry[key]!r}"
+            )
     if out:
         return out
     if not NAME_RE.fullmatch(entry["name"]):
@@ -125,8 +154,10 @@ def _panel_problems(entry: dict, where: Repo | None) -> list[str]:
     cmd, check_args = entry["cmd"], entry["check_args"]
     words_bad = [w for w in (*cmd, *check_args) if not isinstance(w, str) or not PANEL_WORD_RE.fullmatch(w)]
     if words_bad:
-        out.append(f"cmd, check_args: {words_bad!r}: each word must be letters, digits and . _ / = - (build_panels.sh "
-                   f"splits the line on spaces)")
+        out.append(
+            f"cmd, check_args: {words_bad!r}: each word must be letters, digits and . _ / = - (build_panels.sh "
+            f"splits the line on spaces)"
+        )
     elif len(cmd) < 2 or cmd[0] != "python3":
         out.append(f"cmd: {cmd!r} must be python3 and a script, then its arguments")
     else:
@@ -149,11 +180,14 @@ def _panel_problems(entry: dict, where: Repo | None) -> list[str]:
                 out.append(f"box: {box} is not a tracked file")
     for key in PANEL_EDGE_KEYS:
         out += [f"{key}: {msg}" for msg in _panel_edge_problems(entry.get(key, []), key, where)]
-    outputs = {i if isinstance(i, str) else i.get("path") for i in entry.get("outputs", [])
-               if isinstance(i, (str, dict))}       # any other item is named by _panel_edge_problems above
+    outputs = {
+        i if isinstance(i, str) else i.get("path") for i in entry.get("outputs", []) if isinstance(i, (str, dict))
+    }  # any other item is named by _panel_edge_problems above
     updates = entry.get("updates", [])
     out += [f"updates: {msg}" for msg in _panel_paths_problems(updates, where)]
-    out += [f"updates: {p} is not one of the step's outputs" for p in updates if isinstance(p, str) and p not in outputs]
+    out += [
+        f"updates: {p} is not one of the step's outputs" for p in updates if isinstance(p, str) and p not in outputs
+    ]
     for prog, globs in entry.get("programs", {}).items():
         if not PROGRAM_RE.fullmatch(prog):
             out.append(f"programs: {prog!r} is not a program name")
@@ -189,8 +223,9 @@ def _panel_edge_problems(items: list, field: str, where: Repo | None) -> list[st
         if where is not None and isinstance(item.get("side"), str) and item["side"] not in where.sides:
             out.append(f"{item!r}: side {item['side']!r} is not a map edge side ({', '.join(sorted(where.sides))})")
         later = item.get("written_later")
-        if "written_later" in item and (not isinstance(later, list) or not later
-                                        or not all(isinstance(n, str) and n for n in later)):
+        if "written_later" in item and (
+            not isinstance(later, list) or not later or not all(isinstance(n, str) and n for n in later)
+        ):
             out.append(f"{item!r}: written_later must be a list of step names")
         if "drawn" in item and item["drawn"] is not False:
             out.append(f"{item!r}: drawn is only ever false (an output the map leaves out)")
@@ -205,14 +240,23 @@ def _panel_step(entry: dict) -> PanelStep:
     cmd = tuple(entry["cmd"])
     inputs = entry.get("inputs", [])
     return PanelStep(
-        name=entry["name"], mode=entry["mode"], cmd=cmd, check_args=tuple(entry["check_args"]), script=cmd[1],
-        box=entry.get("box", cmd[1]), domain=entry.get("domain", ""), label=entry.get("label", ""),
-        desc=entry.get("desc", ""), inputs=_edges(inputs), outputs=_edges(entry.get("outputs", [])),
+        name=entry["name"],
+        mode=entry["mode"],
+        cmd=cmd,
+        check_args=tuple(entry["check_args"]),
+        script=cmd[1],
+        box=entry.get("box", cmd[1]),
+        domain=entry.get("domain", ""),
+        label=entry.get("label", ""),
+        desc=entry.get("desc", ""),
+        inputs=_edges(inputs),
+        outputs=_edges(entry.get("outputs", [])),
         updates=tuple(entry.get("updates", [])),
         programs=tuple((p, tuple(g)) for p, g in entry.get("programs", {}).items()),
         publishes=entry.get("publishes", False),
-        written_later=tuple((i["path"], tuple(i["written_later"])) for i in inputs
-                            if isinstance(i, dict) and "written_later" in i),
+        written_later=tuple(
+            (i["path"], tuple(i["written_later"])) for i in inputs if isinstance(i, dict) and "written_later" in i
+        ),
         undrawn=tuple(o["path"] for o in entry.get("outputs", []) if isinstance(o, dict) and "drawn" in o),
     )
 
@@ -226,20 +270,28 @@ def _overlap(a: str, b: str) -> bool:
 # step, why). Any other file declared in both fails writer_problems: one file, one writer (#1187 found crew.json
 # written by two code paths).
 SHARED_OUTPUTS: dict[str, tuple[str, str, str]] = {
-    "www/data/crew.json": ("crew-json", "schematic", "both write it whole through crew_master.build() (#1187): the "
-                           "crew-json job from the crew master, the schematic step when the title block's revision "
-                           "changes"),
+    "www/data/crew.json": (
+        "crew-json",
+        "schematic",
+        "both write it whole through crew_master.build() (#1187): the "
+        "crew-json job from the crew master, the schematic step when the title block's revision "
+        "changes",
+    ),
 }
 
 
-def writer_problems(checks, panels, checks_shown: str, panels_shown: str,
-                    shared: dict[str, tuple[str, str, str]] = SHARED_OUTPUTS) -> list[str]:
+def writer_problems(
+    checks, panels, checks_shown: str, panels_shown: str, shared: dict[str, tuple[str, str, str]] = SHARED_OUTPUTS
+) -> list[str]:
     """Why a file is declared as an output of a step of checks.toml and of a step of panels.toml, or []. Two outputs
     that can name one file (a glob included) are a problem unless they are one path that `shared` lists with those
     two steps. A `shared` entry without a reason, or one the manifests no longer declare that way, is a problem too,
     so the list cannot go stale."""
-    out = [f"SHARED_OUTPUTS in tools/pipeline/manifest_panels.py: {path}: give the reason both manifests write it"
-           for path, (_c, _p, why) in shared.items() if not why.strip()]
+    out = [
+        f"SHARED_OUTPUTS in tools/pipeline/manifest_panels.py: {path}: give the reason both manifests write it"
+        for path, (_c, _p, why) in shared.items()
+        if not why.strip()
+    ]
     used: set[str] = set()
     for c in checks:
         for oc in c.outputs:
@@ -251,13 +303,18 @@ def writer_problems(checks, panels, checks_shown: str, panels_shown: str,
                         used.add(oc.path)
                         continue
                     same = oc.path if oc.path == op.path else f"{oc.path} and {op.path}"
-                    out.append(f"{same}: an output of step {c.name!r} in {checks_shown} and of step {p.name!r} in "
-                               f"{panels_shown}; a file has one writer: drop it from one step, or, when both must "
-                               f"write it whole the same way, list it in SHARED_OUTPUTS in "
-                               f"tools/pipeline/manifest_panels.py with the two steps and why")
-    out += [f"SHARED_OUTPUTS in tools/pipeline/manifest_panels.py: {path}: step {c!r} in {checks_shown} and step "
-            f"{p!r} in {panels_shown} no longer both declare it; remove the entry"
-            for path, (c, p, _why) in sorted(shared.items()) if path not in used]
+                    out.append(
+                        f"{same}: an output of step {c.name!r} in {checks_shown} and of step {p.name!r} in "
+                        f"{panels_shown}; a file has one writer: drop it from one step, or, when both must "
+                        f"write it whole the same way, list it in SHARED_OUTPUTS in "
+                        f"tools/pipeline/manifest_panels.py with the two steps and why"
+                    )
+    out += [
+        f"SHARED_OUTPUTS in tools/pipeline/manifest_panels.py: {path}: step {c!r} in {checks_shown} and step "
+        f"{p!r} in {panels_shown} no longer both declare it; remove the entry"
+        for path, (c, p, _why) in sorted(shared.items())
+        if path not in used
+    ]
     return out
 
 
@@ -268,12 +325,14 @@ def panel_order_problems(steps) -> list[str]:
     out = []
     index = {s.name: i for i, s in enumerate(steps)}
     for i, a in enumerate(steps):
-        for b in steps[i + 1:]:
+        for b in steps[i + 1 :]:
             for oa in a.outputs:
                 for ob in b.outputs:
                     if _overlap(oa.path, ob.path) and not (oa.path in a.updates and ob.path in b.updates):
-                        out.append(f"steps {a.name!r} and {b.name!r} both write {ob.path}; list it in both steps' "
-                                   f"updates when each rewrites only its part")
+                        out.append(
+                            f"steps {a.name!r} and {b.name!r} both write {ob.path}; list it in both steps' "
+                            f"updates when each rewrites only its part"
+                        )
     for r, reader in enumerate(steps):
         later = dict(reader.written_later)
         for item in reader.inputs:
@@ -283,16 +342,20 @@ def panel_order_problems(steps) -> list[str]:
                 if n not in index:
                     out.append(f"step {reader.name!r}: inputs: {item.path}: written_later names {n!r}, no step")
                 elif n not in {s.name for _, s in writers} or index[n] <= r:
-                    out.append(f"step {reader.name!r}: inputs: {item.path}: written_later names {n!r}, which does "
-                               f"not write it after this step; drop it")
+                    out.append(
+                        f"step {reader.name!r}: inputs: {item.path}: written_later names {n!r}, which does "
+                        f"not write it after this step; drop it"
+                    )
             if item.path in reader.updates:
-                continue                        # it rewrites its own part and carries the others' over
+                continue  # it rewrites its own part and carries the others' over
             for w, writer in writers:
                 if w >= r and writer.name not in named:
                     where = "itself" if w == r else f"later (step {w + 1})"
-                    out.append(f"step {reader.name!r} (step {r + 1}) reads {item.path}, which {writer.name!r} writes "
-                               f"{where}; run the writer first, or name it in the input's written_later (or list the "
-                               f"file in updates, for a step that reads what it writes)")
+                    out.append(
+                        f"step {reader.name!r} (step {r + 1}) reads {item.path}, which {writer.name!r} writes "
+                        f"{where}; run the writer first, or name it in the input's written_later (or list the "
+                        f"file in updates, for a step that reads what it writes)"
+                    )
     return out
 
 

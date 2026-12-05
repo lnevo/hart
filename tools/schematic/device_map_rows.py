@@ -14,6 +14,7 @@ from the plan, then the owner's values in devices_field.csv go over it (owner_ov
 What stays per level is where the wiring comes from and which JMRI name a device has: staging's devices are bound
 to their LCOS addresses, main and upper's to the virtual names (hartlib.level_devices) until their plant is wired.
 """
+
 from __future__ import annotations
 
 import sys
@@ -21,8 +22,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -32,15 +34,29 @@ from hartlib import device_ids, devices, level_devices, railroad  # noqa: E402
 from hartlib.level_masts import SHSM, mast_heads  # noqa: E402  a mast's name over its heads; its heads, in order
 from hartlib.tables_build import with_direction  # noqa: E402  a mast's comment names the way it faces
 
-if TYPE_CHECKING:       # the records module imports the plan modules; the row makers need only its type names
+if TYPE_CHECKING:  # the records module imports the plan modules; the row makers need only its type names
     from device_map_records import DeviceMapRow, Layer, MasterCells
 
-Key = tuple[str, str]       # (level, id) of a master row, as its text cells give them
+Key = tuple[str, str]  # (level, id) of a master row, as its text cells give them
 
 
-def device_row(level: int, cp: str, layer: Layer, user: str, system: str = "", node: int | str = "",
-               comment: str = "", trial: str = "", notes: str = "", dcc: int | str = "", jmri: str = "", *,
-               role: str, ident: str, **facts: str) -> DeviceMapRow:
+def device_row(
+    level: int,
+    cp: str,
+    layer: Layer,
+    user: str,
+    system: str = "",
+    node: int | str = "",
+    comment: str = "",
+    trial: str = "",
+    notes: str = "",
+    dcc: int | str = "",
+    jmri: str = "",
+    *,
+    role: str,
+    ident: str,
+    **facts: str,
+) -> DeviceMapRow:
     """A device-map row with the role (hartlib.devices.ROLES) its caller says it has and its device ID (`ident`,
     hartlib.device_ids), from the plan facts its caller holds; `facts` the fact columns (railroad.DEVICE_FACTS),
     each empty when not given. MapError on a fact column that is not one."""
@@ -48,16 +64,33 @@ def device_row(level: int, cp: str, layer: Layer, user: str, system: str = "", n
     if unknown:
         raise MapError(f"{layer} {user}: unknown fact columns {unknown}")
     row: DeviceMapRow = {
-        "level": level, "cp": cp, "layer": layer, "id": ident, "user_name": user, "system_name": system,
-        "jmri_name": jmri, "node": node, "dcc": dcc, "comment": comment, "trial_name": trial, "notes": notes,
-        "role": role, "blocks": facts.get("blocks", ""), "detector": facts.get("detector", ""),
-        "stop": facts.get("stop", ""), "switch": facts.get("switch", ""), "facing": facts.get("facing", ""),
-        "protects": facts.get("protects", ""), "dir": facts.get("dir", "")}
+        "level": level,
+        "cp": cp,
+        "layer": layer,
+        "id": ident,
+        "user_name": user,
+        "system_name": system,
+        "jmri_name": jmri,
+        "node": node,
+        "dcc": dcc,
+        "comment": comment,
+        "trial_name": trial,
+        "notes": notes,
+        "role": role,
+        "blocks": facts.get("blocks", ""),
+        "detector": facts.get("detector", ""),
+        "stop": facts.get("stop", ""),
+        "switch": facts.get("switch", ""),
+        "facing": facts.get("facing", ""),
+        "protects": facts.get("protects", ""),
+        "dir": facts.get("dir", ""),
+    }
     return row
 
 
 class Wired(NamedTuple):
     """Where a device is wired: its LCOS system name, node and wiring text ("Node: 4 Turnout: 0 ...")."""
+
     system: str
     node: int | str
     where: str
@@ -75,9 +108,21 @@ def switch_shape(jmri: str, dcc: int | str) -> tuple[str, bool]:
     return jmri, False
 
 
-def switch_device_rows(level: int, cp: str, s: str, labels: Iterable[str], turnout: Wired, fbs: Mapping[str, Wired],
-                       dcc: int | str, *, jmri: str, alias_notes: str, notes: str = "", alias: bool = True,
-                       feedback: bool = True) -> list[DeviceMapRow]:
+def switch_device_rows(
+    level: int,
+    cp: str,
+    s: str,
+    labels: Iterable[str],
+    turnout: Wired,
+    fbs: Mapping[str, Wired],
+    dcc: int | str,
+    *,
+    jmri: str,
+    alias_notes: str,
+    notes: str = "",
+    alias: bool = True,
+    feedback: bool = True,
+) -> list[DeviceMapRow]:
     """The rows of switch `s` (device_row form): its turnout "Switch <s>" (its trial name from its plan labels,
     `labels`; `notes`), its LCC alias "DCC Switch <s>" (MTT<dcc>, on the turnout's node and wiring, `alias_notes`; none
     when `alias` is false) and its feedback "FB Switch <s> N" and "R" (`fbs`: {"N": Wired, "R": Wired}; none when
@@ -86,16 +131,56 @@ def switch_device_rows(level: int, cp: str, s: str, labels: Iterable[str], turno
     alias rows get no cp (devices.place gives a turnout's place from the switch lists); the feedback rows get `cp`."""
     alias_jmri, fb_bound = switch_shape(jmri, dcc)
     trial = ", ".join(f"Switch {lb}" for lb in sorted(set(labels), key=railroad.natural))
-    rows = [device_row(level, "", "turnout", f"Switch {s}", turnout.system, turnout.node, turnout.where, trial, notes,
-                       dcc, jmri=jmri, role="turnout", ident=device_ids.switch_id(s))]
+    rows = [
+        device_row(
+            level,
+            "",
+            "turnout",
+            f"Switch {s}",
+            turnout.system,
+            turnout.node,
+            turnout.where,
+            trial,
+            notes,
+            dcc,
+            jmri=jmri,
+            role="turnout",
+            ident=device_ids.switch_id(s),
+        )
+    ]
     if alias:
-        rows.append(device_row(level, "", "turnout", f"DCC Switch {s}", f"MTT{dcc}", turnout.node, turnout.where,
-                               notes=alias_notes, dcc=dcc, jmri=alias_jmri, role="lcc_alias",
-                               ident=device_ids.dcc_id(s)))
+        rows.append(
+            device_row(
+                level,
+                "",
+                "turnout",
+                f"DCC Switch {s}",
+                f"MTT{dcc}",
+                turnout.node,
+                turnout.where,
+                notes=alias_notes,
+                dcc=dcc,
+                jmri=alias_jmri,
+                role="lcc_alias",
+                ident=device_ids.dcc_id(s),
+            )
+        )
     for nr in "NR" if feedback else "":
         w = fbs[nr]
-        rows.append(device_row(level, cp, "fb", f"FB Switch {s} {nr}", w.system, w.node, w.where,
-                               jmri=w.system if fb_bound else "", role="fb", ident=device_ids.fb_id(s, nr)))
+        rows.append(
+            device_row(
+                level,
+                cp,
+                "fb",
+                f"FB Switch {s} {nr}",
+                w.system,
+                w.node,
+                w.where,
+                jmri=w.system if fb_bound else "",
+                role="fb",
+                ident=device_ids.fb_id(s, nr),
+            )
+        )
     return rows
 
 
@@ -134,21 +219,32 @@ def follow_swaps(rows: Sequence[Mapping[str, str]], field: Mapping[Key, Mapping[
     field row (`field`, {(level, id): row}) gives a jmri_name or an assignment (a detector: its detector) keeps the
     owner's. A mast over a head swapped in the same way (a head row whose assignment is field) stands on its heads'
     JMRI names (mast_on_heads). So a swap is one row edit; every other row as it is."""
-    turnouts = {(r["level"], r["id"].removeprefix("switch:")): r for r in rows
-                if r["layer"] == "turnout" and r["role"] == "turnout" and r["assignment"] == "field"}
+    turnouts = {
+        (r["level"], r["id"].removeprefix("switch:")): r
+        for r in rows
+        if r["layer"] == "turnout" and r["role"] == "turnout" and r["assignment"] == "field"
+    }
     heads = {(r["level"], r["id"]): r for r in rows if r["layer"] == "head"}
     return [dict(swapped(r, field.get((r["level"], r["id"])) or {}, turnouts, heads)) for r in rows]
 
 
-def swapped(r: Mapping[str, str], own: Mapping[str, str], turnouts: Mapping[Key, Mapping[str, str]],
-            heads: Mapping[Key, Mapping[str, str]]) -> Mapping[str, str]:
+def swapped(
+    r: Mapping[str, str],
+    own: Mapping[str, str],
+    turnouts: Mapping[Key, Mapping[str, str]],
+    heads: Mapping[Key, Mapping[str, str]],
+) -> Mapping[str, str]:
     """Master row `r` as follow_swaps gives it, `own` its field row ({} with none), `turnouts` the field turnout rows
     by (level, switch number) and `heads` the head rows by (level, id)."""
     if r["layer"] == "mast":
         return r if own.get("jmri_name") or own.get("assignment") else mast_on_heads(r, heads)
-    if r["layer"] == "occupancy" and r["assignment"] == "field" and r["detector"] == "planned" and \
-            not own.get("detector"):
-        out = dict(r, detector="wired")       # a detector swapped in is the wired one (railroad.read_device_map)
+    if (
+        r["layer"] == "occupancy"
+        and r["assignment"] == "field"
+        and r["detector"] == "planned"
+        and not own.get("detector")
+    ):
+        out = dict(r, detector="wired")  # a detector swapped in is the wired one (railroad.read_device_map)
         out["description"] = devices.describe(out)
         return out
     kind, _, rest = r["id"].partition(":")
@@ -172,8 +268,9 @@ def mast_on_heads(mast: Mapping[str, str], heads: Mapping[Key, Mapping[str, str]
     names = mast_heads(mast["jmri_name"])
     if not m or not names or len(names) > 2 or not mast["id"].startswith("mast:"):
         return mast
-    keys = [(mast["level"], device_ids.head_id(mast["id"], device_ids.head_place(i, len(names))))
-            for i in range(len(names))]
+    keys = [
+        (mast["level"], device_ids.head_id(mast["id"], device_ids.head_place(i, len(names)))) for i in range(len(names))
+    ]
     if any(k not in heads for k in keys):
         return mast
     rows = [heads[k] for k in keys]
@@ -190,7 +287,7 @@ def mast_on_heads(mast: Mapping[str, str], heads: Mapping[Key, Mapping[str, str]
 
 # ---------------------------------------------------------------- what a main or upper bean takes from its row
 
-BEAN_LEVELS = level_devices.LEVELS      # the levels whose rows carry start and bean_comment (main and upper)
+BEAN_LEVELS = level_devices.LEVELS  # the levels whose rows carry start and bean_comment (main and upper)
 
 
 def makes_bean(r: Mapping[str, str]) -> bool:
@@ -238,10 +335,17 @@ def bean_cells(rows: Sequence[Mapping[str, str]], thrown: frozenset[str] = froze
     turnouts = {r["id"].removeprefix("switch:") for r in rows if makes_bean(r) and r["layer"] == "turnout"}
     stray = sorted(set(thrown) - turnouts)
     if stray:
-        raise MapError(f"switches {', '.join(stray)} start Thrown (the main route through leg C), but no main or "
-                       "upper turnout row is theirs")
-    detector = {(r["level"], b.strip()): r for r in rows if makes_bean(r) and r["layer"] == "occupancy"
-                for b in r["blocks"].split(";") if b.strip()}
+        raise MapError(
+            f"switches {', '.join(stray)} start Thrown (the main route through leg C), but no main or "
+            "upper turnout row is theirs"
+        )
+    detector = {
+        (r["level"], b.strip()): r
+        for r in rows
+        if makes_bean(r) and r["layer"] == "occupancy"
+        for b in r["blocks"].split(";")
+        if b.strip()
+    }
     out = []
     for r in rows:
         cells = dict(r, start="", bean_comment="")
@@ -252,33 +356,49 @@ def bean_cells(rows: Sequence[Mapping[str, str]], thrown: frozenset[str] = froze
     return out
 
 
-def bean_of(r: Mapping[str, str], thrown: frozenset[str], detector: Mapping[Key, Mapping[str, str]],
-            masts: Mapping[str, Mapping[str, str]]) -> tuple[str, str]:
+def bean_of(
+    r: Mapping[str, str],
+    thrown: frozenset[str],
+    detector: Mapping[Key, Mapping[str, str]],
+    masts: Mapping[str, Mapping[str, str]],
+) -> tuple[str, str]:
     """(start, bean_comment) of row `r`, one bean_cells names (makes_bean), by its layer: `detector` the detector rows
     by (level, block), `masts` the main and upper mast rows by ID. MapError as bean_cells says."""
     layer = r["layer"]
     if layer == "turnout":
         number = r["id"].removeprefix("switch:")
-        parts = (level_devices.VIRTUAL_NOTE, level_devices.HAND_THROWN_NOTE) if level_devices.hand_thrown(r) else \
-            drafted(r, r["system_name"])
-        return (virtual_start(r, "thrown" if number in thrown else "closed"),
-                joined(devices.place(r), f"Switch {number}", *parts))
+        parts = (
+            (level_devices.VIRTUAL_NOTE, level_devices.HAND_THROWN_NOTE)
+            if level_devices.hand_thrown(r)
+            else drafted(r, r["system_name"])
+        )
+        return (
+            virtual_start(r, "thrown" if number in thrown else "closed"),
+            joined(devices.place(r), f"Switch {number}", *parts),
+        )
     if layer == "block":
         d = detector.get((r["level"], r["part_of"] or r["user_name"]))
         if d is None:
-            raise MapError(f"block {r['user_name']} (level {r['level']}): no detector row names "
-                           + (f"its block {r['part_of']}" if r["part_of"] else "it"))
+            raise MapError(
+                f"block {r['user_name']} (level {r['level']}): no detector row names "
+                + (f"its block {r['part_of']}" if r["part_of"] else "it")
+            )
         what = r["jmri_comment"] or (f"part of {r['part_of']}" if r["part_of"] else "")
         return "", "; ".join(x for x in (f"{d['user_name']} / {d['jmri_name']}", what) if x)
     if layer == "occupancy":
         return virtual_start(r, "inactive"), (
-            joined(level_devices.VIRTUAL_NOTE, r["notes"]) if r["assignment"] == "virtual" and not r["system_name"]
-            else joined(*drafted(r, r["system_name"])))
+            joined(level_devices.VIRTUAL_NOTE, r["notes"])
+            if r["assignment"] == "virtual" and not r["system_name"]
+            else joined(*drafted(r, r["system_name"]))
+        )
     if layer == "mast":
         # a mast's planned device follows its place; a virtual mast says nothing of being unwired (its heads
         # do), and a hidden one at a buffer stop has no device to plan
-        planned = "" if r["role"] == "hidden" or r["assignment"] != "virtual" else \
-            drafted(r, r["system_name"], placed=True)[1]
+        planned = (
+            ""
+            if r["role"] == "hidden" or r["assignment"] != "virtual"
+            else drafted(r, r["system_name"], placed=True)[1]
+        )
         return "", joined(with_direction(mast_place(r), r["dir"]), planned)
     if layer == "head":
         m = masts.get(r["id"].rsplit(":", 1)[0])

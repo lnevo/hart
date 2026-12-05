@@ -4,6 +4,7 @@ Bus publishes LCOS-style status (track/sensor, track/turnout, retained) through 
 track/sensor, track/turnout and track/signalhead through one mosquitto_sub, passing each change to the page's event
 streams. It never publishes track/cmd/turnout (that commands motors).
 """
+
 from __future__ import annotations
 
 import json
@@ -29,10 +30,10 @@ _MOSQUITTO = (
     r"C:\Program Files (x86)\mosquitto",
 )
 SUBSCRIBED = ("track/sensor/#", "track/turnout/#", "track/signalhead/#")
-WAIT_GRACE = 2.0    # seconds a started subscriber must keep running before the page shows it waiting for traffic
+WAIT_GRACE = 2.0  # seconds a started subscriber must keep running before the page shows it waiting for traffic
 _TOPIC_PREFIXES = tuple(t.removesuffix("#") for t in SUBSCRIBED)
 
-Event = dict[str, object]     # one message to the page's event stream (JSON)
+Event = dict[str, object]  # one message to the page's event stream (JSON)
 
 
 class BusError(Exception):
@@ -42,12 +43,13 @@ class BusError(Exception):
 class Connection(TypedDict):
     host: str
     connected: bool
-    waiting: bool       # the subscriber runs but has passed on no message yet (a quiet broker): neither up nor down
-    error: str          # why it is down, "" when it is not
+    waiting: bool  # the subscriber runs but has passed on no message yet (a quiet broker): neither up nor down
+    error: str  # why it is down, "" when it is not
 
 
 class State(TypedDict):
     """What the broker has said so far (/api/state): each sensor's, turnout's and head's last payload by address."""
+
     mqtt: Connection
     sensors: dict[str, str]
     turnouts: dict[str, str]
@@ -105,9 +107,9 @@ class Bus:
         self.sensors: dict[str, str] = {}
         self.turnouts: dict[str, str] = {}
         self.heads: dict[str, str] = {}
-        self.connected = False      # True only once the running subscriber has passed on a message
-        self.waiting = False        # True while a running subscriber has passed on nothing yet (WAIT_GRACE)
-        self._error = ""            # why the subscriber is not connected, as last shown on the page
+        self.connected = False  # True only once the running subscriber has passed on a message
+        self.waiting = False  # True while a running subscriber has passed on nothing yet (WAIT_GRACE)
+        self._error = ""  # why the subscriber is not connected, as last shown on the page
         self.subs: list[queue.Queue[str]] = []
         self.lock = threading.Lock()
         self._stop = threading.Event()
@@ -115,8 +117,7 @@ class Bus:
     def snapshot(self) -> State:
         with self.lock:
             return {
-                "mqtt": {"host": self.host, "connected": self.connected, "waiting": self.waiting,
-                         "error": self._error},
+                "mqtt": {"host": self.host, "connected": self.connected, "waiting": self.waiting, "error": self._error},
                 "sensors": dict(self.sensors),
                 "turnouts": dict(self.turnouts),
                 "heads": dict(self.heads),
@@ -210,8 +211,7 @@ class Bus:
     def _set_connected(self, connected: bool, error: str = "") -> None:
         """Record the subscriber's state and send it to the page when it changes, or when the reason it is down does."""
         with self.lock:
-            changed = (connected != self.connected or self.waiting
-                       or (not connected and error != self._error))
+            changed = connected != self.connected or self.waiting or (not connected and error != self._error)
             self.connected, self.waiting, self._error = connected, False, error
         if not changed:
             return
@@ -239,7 +239,7 @@ class Bus:
                 if self._stop.is_set():
                     break
                 time.sleep(1)
-        finally:            # a thread that ends without stop() must not leave the page showing a live connection
+        finally:  # a thread that ends without stop() must not leave the page showing a live connection
             if not self._stop.is_set():
                 self._set_connected(False, "the subscriber stopped")
 
@@ -248,20 +248,22 @@ class Bus:
         told so with its exit code and the last thing it printed that was not a message (its error, if any)."""
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
-        except (OSError, subprocess.SubprocessError) as e:   # no mosquitto_sub
+        except (OSError, subprocess.SubprocessError) as e:  # no mosquitto_sub
             self._set_connected(False, str(e))
             return
         assert proc.stdout is not None
         said = ""
+
         # A subscriber the broker refuses exits at once and keeps its error shown; one that keeps running is waiting.
         def still_running() -> None:
             if proc.poll() is None:
                 self._set_waiting()
+
         quiet = threading.Timer(WAIT_GRACE, still_running)
         quiet.daemon = True
         quiet.start()
         code: int | None = None
-        at_end = False      # its output closed: it is exiting by itself, with its own exit code
+        at_end = False  # its output closed: it is exiting by itself, with its own exit code
         try:
             for line in proc.stdout:
                 if self._stop.is_set():
@@ -274,20 +276,21 @@ class Bus:
                 self._read_line(line)
             else:
                 at_end = True
-        finally:            # however the reading ends (stop, exit or an error), the client ends too, so only one runs
+        finally:  # however the reading ends (stop, exit or an error), the client ends too, so only one runs
             quiet.cancel()
             if not at_end and proc.poll() is None:
                 proc.terminate()
             try:
                 code = proc.wait(timeout=2)
-            except subprocess.TimeoutExpired as e:          # it did not stop in time: kill it
+            except subprocess.TimeoutExpired as e:  # it did not stop in time: kill it
                 proc.kill()
                 self._set_connected(False, str(e))
         if code is None:
             return
         if not self._stop.is_set():
-            self._set_connected(False, f"mosquitto_sub exited ({code}): {said}" if said
-                                else f"mosquitto_sub exited ({code})")
+            self._set_connected(
+                False, f"mosquitto_sub exited ({code}): {said}" if said else f"mosquitto_sub exited ({code})"
+            )
 
     def _read_line(self, line: str) -> None:
         """One subscriber line; a line that cannot be read is logged and shown as a warning, and reading goes on."""

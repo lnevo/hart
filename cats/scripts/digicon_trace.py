@@ -9,10 +9,11 @@ to its other end, through SHARED jumps, until it meets a BLOCK whose NAME is
 not the plant's own OS block. It returns None when the drawing is ambiguous
 (it enters another plant at its points) or ends without a name.
 """
+
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from typing import Collection
+from collections.abc import Collection
 
 from digicon_lib import TRACK_ENDS, cell_edges, points_edge
 
@@ -23,9 +24,7 @@ MAX_STEPS = 200
 
 def track_cells(trackplan: ET.Element) -> dict[tuple[int, int], ET.Element]:
     return {
-        (int(s.get("X")), int(s.get("Y"))): s
-        for s in trackplan.findall("SECTION")
-        if s.find("TRACKGROUP") is not None
+        (int(s.get("X")), int(s.get("Y"))): s for s in trackplan.findall("SECTION") if s.find("TRACKGROUP") is not None
     }
 
 
@@ -80,8 +79,10 @@ def plant_os(cells: dict[tuple[int, int], ET.Element], xy: tuple[int, int]) -> s
     behind = trace_leg(cells, xy, pts, own="")
     ahead = {trace_leg(cells, xy, leg, own="") for leg in legs}
     if behind is None or behind not in ahead:
-        raise PlantError(f"plant at {xy}: no block name on the frog cell, and the first name past "
-                         f"the points ({behind}) is not on either leg ({sorted(map(str, ahead))})")
+        raise PlantError(
+            f"plant at {xy}: no block name on the frog cell, and the first name past "
+            f"the points ({behind}) is not on either leg ({sorted(map(str, ahead))})"
+        )
     return behind
 
 
@@ -90,8 +91,9 @@ def plant_users(sec: ET.Element) -> set[str]:
     return {io.get("USER_NAME") or "" for io in sec.findall("SEC_EDGE/SWITCHPOINTS/ROUTEINFO/*/IOSPEC")} - {""}
 
 
-def desk_plants(cells: dict[tuple[int, int], ET.Element], bound: bool = False,
-                level_turnouts: Collection[str] = ()) -> dict[str, tuple[int, int]]:
+def desk_plants(
+    cells: dict[tuple[int, int], ET.Element], bound: bool = False, level_turnouts: Collection[str] = ()
+) -> dict[str, tuple[int, int]]:
     """OS block -> its plant cell, for every wired plant (SWITCHPOINTS with ROUTEINFO); with `bound`, only the plants
     whose routes command a staging turnout: not one of `level_turnouts` (the main and upper turnouts' user names, from
     the device master's rows: hartlib.tables_build.level_turnouts). On the generated desks the main and upper plants
@@ -111,8 +113,9 @@ def desk_plants(cells: dict[tuple[int, int], ET.Element], bound: bool = False,
     return out
 
 
-def level_plants(cells: dict[tuple[int, int], ET.Element],
-                 level_turnouts: Collection[str]) -> list[tuple[str, tuple[int, int], str]]:
+def level_plants(
+    cells: dict[tuple[int, int], ET.Element], level_turnouts: Collection[str]
+) -> list[tuple[str, tuple[int, int], str]]:
     """(OS block, plant cell, points edge) for every set of points commanding a main or upper turnout (one of
     `level_turnouts`, their user names from the device master's rows), in cell order: a crossover's halves there are
     two plants in one OS block, and a double crossover's cells hold two points each (its OS is then the first block

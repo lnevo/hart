@@ -8,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit")
@@ -17,7 +18,6 @@ import ratchet_base as RB  # noqa: E402
 
 
 class Rises(unittest.TestCase):
-
     def test_a_key_that_rose_with_the_total_fails(self) -> None:
         self.assertEqual(RB.rises({"a": 2, "b": 1}, {"a": 1, "b": 1}), {"a": (1, 2)})
 
@@ -33,7 +33,6 @@ class Rises(unittest.TestCase):
 
 
 class Scratch(unittest.TestCase):
-
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -45,8 +44,13 @@ class Scratch(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def git(self, *args: str) -> str:
-        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.root,
-                              check=True, capture_output=True, text=True).stdout.strip()
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
     def commit(self) -> str:
         self.git("add", "-A")

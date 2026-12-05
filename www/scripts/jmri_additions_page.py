@@ -25,6 +25,7 @@ regions is written by hand and checked by the repo audits (www/README.md, "Pages
 
 prepare_github_pages.py fills the built copy on every site build.
 """
+
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
@@ -33,20 +34,21 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import coordinator, devices, paths, tables as T  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 
 PAGE_REL = "behind/jmri-additions.html"
 REGION = re.compile(r"<!--ja:([a-z0-9-]+)-->(.*?)<!--/ja-->", re.S)
-DATA = "jmri/layouts/hart/data"          # the master is under it (devices.master_path)
-DEVICE_LEVELS = {"main and upper": ("2", "3"), "staging": ("1",)}      # the master's levels of each group of masts
+DATA = "jmri/layouts/hart/data"  # the master is under it (devices.master_path)
+DEVICE_LEVELS = {"main and upper": ("2", "3"), "staging": ("1",)}  # the master's levels of each group of masts
 COORDINATOR = "jmri/scripts/signal_coordinator.py"
 PANEL_STATUS = "jmri/layouts/hart/scripts/panel_status.py"
 TABLES = "jmri/layouts/hart/output/tables.xml"
-SPLIT_SCRIPTS = (COORDINATOR, PANEL_STATUS)   # the Jython scripts whose code is split into parts beside them
+SPLIT_SCRIPTS = (COORDINATOR, PANEL_STATUS)  # the Jython scripts whose code is split into parts beside them
 WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split()
 
 # Every host installs the jython of one list (tools/hosts/pi/jython_scripts.txt, read by jython_list.sh; Windows reads
@@ -57,9 +59,15 @@ JYTHON_READER = "tools/hosts/pi/jython_list.sh"
 LIST_ROLES = {"Pi": ("startup", "macpi", "pi"), "Windows": ("startup",), "Mac": ("startup", "macpi")}
 HOST_ORDER = ("Pi", "Windows", "Mac")
 HOST_NAMES = {"Pi": "the Pi", "Windows": "Windows", "Mac": "the Mac"}
-SCRIPTS = ("signal_coordinator.py", "panel_status.py", "hide_cats_desk_windows.py", "hide_band_panels.py",
-           "jmri_cmd_watcher.py",
-           "sts_car_sync.py", "mimic_relay.py")
+SCRIPTS = (
+    "signal_coordinator.py",
+    "panel_status.py",
+    "hide_cats_desk_windows.py",
+    "hide_band_panels.py",
+    "jmri_cmd_watcher.py",
+    "sts_car_sync.py",
+    "mimic_relay.py",
+)
 
 
 class PageError(Exception):
@@ -84,8 +92,9 @@ def _siblings(root: Path) -> set[str]:
     """The .py files of the modules signal_coordinator.py loads and of the parts panel_status.py runs
     (hartlib.coordinator), and the loader they share: shipped as parts of those scripts."""
     try:
-        return {f"{m}.py" for script in SPLIT_SCRIPTS
-                for m in coordinator.sibling_modules(root / script)} | {SIBLING_LOADER}
+        return {f"{m}.py" for script in SPLIT_SCRIPTS for m in coordinator.sibling_modules(root / script)} | {
+            SIBLING_LOADER
+        }
     except coordinator.CoordinatorError as e:
         raise PageError(str(e)) from e
 
@@ -108,9 +117,20 @@ def jython_rows(root: Path = ROOT) -> list[tuple[str, str]]:
     """The (role, path) rows of JYTHON_LIST as its reader, jython_list.sh, prints them; PageError with the reader's
     message when it refuses the list."""
     try:
-        done = subprocess.run(["bash", "-c", 'source "$1" && jython_list "$2"', "jython_list",
-                               str(root / JYTHON_READER), str(root / JYTHON_LIST)],
-                              capture_output=True, text=True, timeout=30, check=False)
+        done = subprocess.run(
+            [
+                "bash",
+                "-c",
+                'source "$1" && jython_list "$2"',
+                "jython_list",
+                str(root / JYTHON_READER),
+                str(root / JYTHON_LIST),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired) as e:
         raise PageError("cannot run %s: %s" % (JYTHON_READER, e)) from e
     if done.returncode != 0:
@@ -124,8 +144,9 @@ def host_lists(root: Path = ROOT) -> dict[str, set[str]]:
     so they are left out."""
     parts = _siblings(root)
     rows = jython_rows(root)
-    out = {host: {Path(path).name for role, path in rows if role in roles} - parts
-           for host, roles in LIST_ROLES.items()}
+    out = {
+        host: {Path(path).name for role, path in rows if role in roles} - parts for host, roles in LIST_ROLES.items()
+    }
     unknown = set().union(*out.values()) - set(SCRIPTS)
     if unknown:
         raise PageError("hosts install Jython scripts the page does not list: %s" % sorted(unknown))
@@ -145,7 +166,9 @@ def facts(root: Path = ROOT) -> dict:
 def _facts(root: Path) -> dict:
     planned = {}
     for label, levels in DEVICE_LEVELS.items():
-        planned[label] = [r for _line, r in devices.device_map_lines(levels, devices.master_path(root / DATA)) if r["layer"] == "mast"]
+        planned[label] = [
+            r for _line, r in devices.device_map_lines(levels, devices.master_path(root / DATA)) if r["layer"] == "mast"
+        ]
     masts = [m for rows in planned.values() for m in rows]
     hidden = [m for m in masts if m["role"] == "hidden"]
 
@@ -166,8 +189,11 @@ def _facts(root: Path) -> dict:
     wired_src = [s for s in sources if (s.findtext("sourceSignalMast") or "") in field]
     dests = lambda group: sum(len(s.findall("destinationMast")) for s in group)  # noqa: E731
 
-    plant = {T.system_name(t) for t in tab.findall("./turnouts/turnout")   # the turnout table, as JMRI's manager
-             if T.system_name(t).startswith(("M2T", "MTT")) and t.get("sensor1") and t.get("sensor2")}
+    plant = {
+        T.system_name(t)
+        for t in tab.findall("./turnouts/turnout")  # the turnout table, as JMRI's manager
+        if T.system_name(t).startswith(("M2T", "MTT")) and t.get("sensor1") and t.get("sensor2")
+    }
     return {
         "planned": len(masts),
         "planned-mu": len(planned["main and upper"]),

@@ -33,6 +33,7 @@ Store gives the same bytes after tables_normal.normalise_store. The discovered l
 
 Every failure is a TablesBuildError naming the file, section or row.
 """
+
 from __future__ import annotations
 
 import os
@@ -46,9 +47,24 @@ from . import block_lengths, devices, level_devices, paths, railroad, tables
 from .jmri_bean import kept_beans
 from .tables_normal import EPILOG, PROLOG, ROOT_ATTRS, envelope_items
 from .startup_logixng import START_ACTIONS, start_action, start_logixng
-from .tables_sections import (BLOCKS, HEADS, LAYOUT_BLOCKS, MASTER_SECTIONS, MASTS, SECTIONS, SENSOR_SECTIONS,
-                              TURNOUT_SECTIONS, BeanKey, SectionKey, TablesBuildError, alphanum_key, bean_names, finish,
-                              section_key, sub)
+from .tables_sections import (
+    BLOCKS,
+    HEADS,
+    LAYOUT_BLOCKS,
+    MASTER_SECTIONS,
+    MASTS,
+    SECTIONS,
+    SENSOR_SECTIONS,
+    TURNOUT_SECTIONS,
+    BeanKey,
+    SectionKey,
+    TablesBuildError,
+    alphanum_key,
+    bean_names,
+    finish,
+    section_key,
+    sub,
+)
 
 TEMPLATE = paths.LAYOUT_DATA / "tables_template.xml"
 BLOCK_LENGTHS = paths.LAYOUT_DATA / "block_lengths.csv"
@@ -58,13 +74,14 @@ HEAD_CLASS = "jmri.implementation.configurexml.VirtualSignalHeadXml"
 MAST_CLASS = "jmri.implementation.configurexml.SignalHeadSignalMastXml"
 VIRTUAL_MAST_CLASS = "jmri.implementation.configurexml.VirtualSignalMastXml"
 VIRTUAL_HEAD_NOTE = level_devices.VIRTUAL_NOTE  # a staging head on an internal name: no field head drives it
-LAYOUT_BLOCK_ATTRS = (("occupiedsense", "2"), ("trackcolor", "gray"), ("occupiedcolor", "red"),
-                      ("extracolor", "white"))
-HELIX_LEVEL = railroad.STAGING_LEVEL   # the helix blocks' beans are staging's; a main or upper helix detector binds them
+LAYOUT_BLOCK_ATTRS = (("occupiedsense", "2"), ("trackcolor", "gray"), ("occupiedcolor", "red"), ("extracolor", "white"))
+HELIX_LEVEL = railroad.STAGING_LEVEL  # the helix blocks' beans are staging's; a main or upper helix detector binds them
 
 
-GENERATED_NOTE = ("tables.xml is generated (ADR-029): change the device master, the template (data/tables_template.xml) "
-                  "or the other sources, then run python3 tools/schematic/build_tables.py")
+GENERATED_NOTE = (
+    "tables.xml is generated (ADR-029): change the device master, the template (data/tables_template.xml) "
+    "or the other sources, then run python3 tools/schematic/build_tables.py"
+)
 
 
 class GeneratedTablesError(TablesBuildError):
@@ -81,6 +98,7 @@ def refuse_generated(target: Path | str, script: str) -> None:
 
 # ---------------------------------------------------------------- the template
 
+
 def read_template(path: Path = TEMPLATE) -> tables.Tables:
     """The template, checked: the fixed envelope (PROLOG, EPILOG, ROOT_ATTRS), exactly the SECTIONS in their order,
     and none of what a Store writes each time (tables_normal.ENVELOPE_DROPS), no panel and no Signal Mast Logic."""
@@ -92,8 +110,10 @@ def read_template(path: Path = TEMPLATE) -> tables.Tables:
         raise TablesBuildError(f"{paths.rel(path)}: not XML ({exc})") from exc
     where = paths.rel(path)
     if doc.prolog != PROLOG or doc.epilog != EPILOG:
-        raise TablesBuildError(f"{where}: the declaration and stylesheet lines, or the final newline, are not the "
-                               "fixed envelope (hartlib.tables_normal.PROLOG, EPILOG)")
+        raise TablesBuildError(
+            f"{where}: the declaration and stylesheet lines, or the final newline, are not the "
+            "fixed envelope (hartlib.tables_normal.PROLOG, EPILOG)"
+        )
     if doc.root.tag != "layout-config" or dict(doc.root.attrib) != ROOT_ATTRS:
         raise TablesBuildError(f"{where}: the root is not <layout-config> with the schema attributes")
     got = [section_key(el) for el in tables.elements(doc.root)]
@@ -102,26 +122,38 @@ def read_template(path: Path = TEMPLATE) -> tables.Tables:
         raise TablesBuildError(f"{where}: no {', '.join(missing)} section")
     known = [k for k in got if k in SECTIONS]
     if known != list(SECTIONS):
-        raise TablesBuildError(f"{where}: the sections are not exactly {', '.join(t for t, _ in SECTIONS)} in that "
-                               f"order (got {', '.join(t for t, _ in got)})")
+        raise TablesBuildError(
+            f"{where}: the sections are not exactly {', '.join(t for t, _ in SECTIONS)} in that "
+            f"order (got {', '.join(t for t, _ in got)})"
+        )
     # A section outside SECTIONS is one the owner made in PanelPro (a Route table, say) that a Store split kept
     # (hartlib.store_split); it stays where the Store had it. Never a second copy of a known one, a panel or the
     # file history.
     extra = [k for k in got if k not in SECTIONS]
-    bad = sorted({t for t, _ in extra if t in {s for s, _ in SECTIONS} | {"filehistory"} or t.lower().endswith("editor")})
+    bad = sorted(
+        {t for t, _ in extra if t in {s for s, _ in SECTIONS} | {"filehistory"} or t.lower().endswith("editor")}
+    )
     if bad or len(set(extra)) != len(extra):
         raise TablesBuildError(f"{where}: holds {', '.join(bad) or 'a section'} twice or out of place")
     held = envelope_items(doc.root)
     if held:
-        raise TablesBuildError(f"{where}: holds what a Store writes each time ({', '.join(held)}); the envelope is "
-                               "fixed (strip_envelope)")
+        raise TablesBuildError(
+            f"{where}: holds what a Store writes each time ({', '.join(held)}); the envelope is fixed (strip_envelope)"
+        )
     if tables.mast_logics(doc.root) or doc.root.find("LayoutEditor") is not None:
         raise TablesBuildError(f"{where}: holds Signal Mast Logic or a panel; those are generated")
-    owned = [f"{el.tag} {tables.system_name(el)}" for sec in tables.elements(doc.root)
-             if section_key(sec) in MASTER_SECTIONS for el in tables.elements(sec) if tables.system_name(el)]
+    owned = [
+        f"{el.tag} {tables.system_name(el)}"
+        for sec in tables.elements(doc.root)
+        if section_key(sec) in MASTER_SECTIONS
+        for el in tables.elements(sec)
+        if tables.system_name(el)
+    ]
     if owned:
-        raise TablesBuildError(f"{where}: holds {', '.join(owned[:6])}, but turnouts, MQTT sensors, heads, masts, "
-                               "blocks and layout blocks come from the device master")
+        raise TablesBuildError(
+            f"{where}: holds {', '.join(owned[:6])}, but turnouts, MQTT sensors, heads, masts, "
+            "blocks and layout blocks come from the device master"
+        )
     return doc
 
 
@@ -139,7 +171,7 @@ def with_direction(comment: str, direction: str) -> str:
     if not word:
         return comment
     parts = comment.split(" | ") if comment else []
-    if word in parts:                       # a comment that names it already
+    if word in parts:  # a comment that names it already
         return comment
     return " | ".join(parts + [word])
 
@@ -151,7 +183,7 @@ def occupancy_first(comment: str) -> str:
     m = _OCCUPANCY.search(comment)
     if not m:
         return comment
-    rest = (comment[: m.start()] + comment[m.end():]).strip("; ")
+    rest = (comment[: m.start()] + comment[m.end() :]).strip("; ")
     return "; ".join(x for x in (m.group(1), rest) if x)
 
 
@@ -189,8 +221,10 @@ def bean_comment(r: Mapping[str, str], places: Mapping[str, str] | None = None) 
     first (occupancy_first). TablesBuildError when the row gives no comment."""
     comment = devices.device_map_row(r)["comment"]
     if not comment:
-        raise TablesBuildError(f"the device master: {r['layer']} {r['user_name']!r} has neither wiring nor jmri_comment, "
-                               "so it gives no JMRI comment")
+        raise TablesBuildError(
+            f"the device master: {r['layer']} {r['user_name']!r} has neither wiring nor jmri_comment, "
+            "so it gives no JMRI comment"
+        )
     layer = r["layer"]
     if layer == "head" and r["role"] == "head" and r["assignment"] == "virtual":
         comment = f"{comment} | {VIRTUAL_HEAD_NOTE}"
@@ -207,8 +241,9 @@ def _route(name: str, table: Iterable[tuple[str, SectionKey]], what: str) -> Sec
     for prefix, key in table:
         if name.startswith(prefix):
             return key
-    raise TablesBuildError(f"the device master: {what} {name!r} has no manager section for its prefix "
-                           f"({', '.join(p for p, _ in table)})")
+    raise TablesBuildError(
+        f"the device master: {what} {name!r} has no manager section for its prefix ({', '.join(p for p, _ in table)})"
+    )
 
 
 def _named(tag: str, attrs: dict, system: str, user: str, comment: str) -> ET.Element:
@@ -218,6 +253,7 @@ def _named(tag: str, attrs: dict, system: str, user: str, comment: str) -> ET.El
     sub(el, "comment", comment)
     return el
 
+
 # ---------------------------------------------------------------- a bean's shape, by its row's columns
 #
 # master_beans makes every level's beans from their rows' columns alone: the bean's name (bean_name), its comment
@@ -225,10 +261,15 @@ def _named(tag: str, attrs: dict, system: str, user: str, comment: str) -> ET.El
 # (alias_is_turnout), and the state a virtual bean is set to when the tables load (start_actions). Which beans a row
 # gives is its layer's (LAYER_BEANS). The startup LogixNG around the actions is start_logixng's.
 
-LAYER_BEANS = {"turnout": "one turnout (an LCC alias none when it names its turnout's bean)",
-               "fb": "one sensor", "occupancy": "one sensor", "sensor": "one sensor", "head": "one signal head",
-               "mast": "one head mast (IF$shsm:) or virtual mast (IF$vsm:)",
-               "block": "a names-only block, a full block and a layout block"}
+LAYER_BEANS = {
+    "turnout": "one turnout (an LCC alias none when it names its turnout's bean)",
+    "fb": "one sensor",
+    "occupancy": "one sensor",
+    "sensor": "one sensor",
+    "head": "one signal head",
+    "mast": "one head mast (IF$shsm:) or virtual mast (IF$vsm:)",
+    "block": "a names-only block, a full block and a layout block",
+}
 
 
 def bean_name(r: Mapping[str, str]) -> str:
@@ -242,8 +283,14 @@ def level_turnouts(rows: Iterable[Mapping[str, str]]) -> dict[str, str]:
     """{user name: bean name} of the main and upper turnouts (level_devices.LEVELS, layer turnout, role turnout, a
     bean): by the rows, so a turnout swapped to a physical name (ADR-028) is still one. The CATS desk checks and the
     desk build pick the main and upper plants by it."""
-    return {r["user_name"]: bean_name(r) for r in rows if r["level"] in level_devices.LEVELS
-            and r["layer"] == "turnout" and r["role"] == "turnout" and r["assignment"] != "none"}
+    return {
+        r["user_name"]: bean_name(r)
+        for r in rows
+        if r["level"] in level_devices.LEVELS
+        and r["layer"] == "turnout"
+        and r["role"] == "turnout"
+        and r["assignment"] != "none"
+    }
 
 
 def row_comment(r: Mapping[str, str], places: Mapping[str, str] | None = None) -> str:
@@ -274,11 +321,12 @@ def turnout_feedback(r: Mapping[str, str], by_id: Mapping[str, Mapping[str, str]
     if len(lost) == 2 and r["assignment"] != "field":
         return {"feedback": "DIRECT", "inverted": "false", "automate": "Off"}
     if lost:
-        raise TablesBuildError(f"the device master: {at}: no feedback bean {', '.join(lost)}; a field turnout has "
-                               "two, a virtual one two or none")
-    sensor1, sensor2 = (f["user_name"] for f in fb if f is not None)        # neither is lost
-    return {"feedback": "TWOSENSOR", "sensor1": sensor1, "sensor2": sensor2,
-            "inverted": "false", "automate": "Off"}
+        raise TablesBuildError(
+            f"the device master: {at}: no feedback bean {', '.join(lost)}; a field turnout has "
+            "two, a virtual one two or none"
+        )
+    sensor1, sensor2 = (f["user_name"] for f in fb if f is not None)  # neither is lost
+    return {"feedback": "TWOSENSOR", "sensor1": sensor1, "sensor2": sensor2, "inverted": "false", "automate": "Off"}
 
 
 def alias_is_turnout(r: Mapping[str, str], by_id: Mapping[str, Mapping[str, str]], at: str) -> bool:
@@ -309,8 +357,10 @@ def start_actions(rows: Iterable[Mapping[str, str]]) -> list[ET.Element]:
             continue
         at = f"{r['layer']} {r['user_name']!r}"
         if r["assignment"] != "virtual" or r["layer"] not in groups:
-            bad.append(f"{at}: start {r['start']!r} on a {r['assignment']} {r['layer']} row; only a virtual detector "
-                       "or turnout is set when the tables load")
+            bad.append(
+                f"{at}: start {r['start']!r} on a {r['assignment']} {r['layer']} row; only a virtual detector "
+                "or turnout is set when the tables load"
+            )
             continue
         name = bean_name(r)
         action = level_devices.clear_action if r["layer"] == "occupancy" else level_devices.turnout_action
@@ -320,20 +370,25 @@ def start_actions(rows: Iterable[Mapping[str, str]]) -> list[ET.Element]:
             bad.append(f"{at}: {exc}")
     if bad:
         raise TablesBuildError("the device master: " + "; ".join(bad))
-    return [start_action(layer, action, bean, state)
-            for layer, group in groups.items() for bean, action, state in sorted(group)]
+    return [
+        start_action(layer, action, bean, state)
+        for layer, group in groups.items()
+        for bean, action, state in sorted(group)
+    ]
 
 
-def block_beans(r: Mapping[str, str], name: str, length: float, sensor: str | None,
-                comment: str) -> tuple[ET.Element, ET.Element, ET.Element]:
+def block_beans(
+    r: Mapping[str, str], name: str, length: float, sensor: str | None, comment: str
+) -> tuple[ET.Element, ET.Element, ET.Element]:
     """A block row's names-only block, full block (`length`: its operating length in inches) and layout block, the last two on `sensor` (a
     detector's user name) when it has one."""
     user = r["user_name"]
     names_only = ET.Element("block", {"systemName": name})
     sub(names_only, "systemName", name)
     sub(names_only, "userName", user)
-    full = _named("block", {"systemName": name, "length": f"{length * MM_PER_INCH:.1f}", "curve": "0"},
-                  name, user, comment)
+    full = _named(
+        "block", {"systemName": name, "length": f"{length * MM_PER_INCH:.1f}", "curve": "0"}, name, user, comment
+    )
     sub(full, "permissive", "no")
     lb_attrs = {"systemName": r["layout_block"]}
     if sensor:
@@ -359,8 +414,9 @@ def mast_bean(name: str, user: str, comment: str) -> ET.Element | None:
     return el
 
 
-def master_beans(rows: Iterable[Mapping[str, str]], lengths: Mapping[str, float],
-                 levels: Iterable[str] | None = None) -> dict[BeanKey, list[ET.Element]]:
+def master_beans(
+    rows: Iterable[Mapping[str, str]], lengths: Mapping[str, float], levels: Iterable[str] | None = None
+) -> dict[BeanKey, list[ET.Element]]:
     """{section: [bean, ...]} of the master rows of `levels` (default every level a row has: what build_tables.py
     writes; a level-less row's beans are its jmri_bean's, kept_beans), a block's names-only pass first under
     ("blocks-names", ...) and the startup actions under START_ACTIONS (start_actions; staging has none, main and
@@ -401,10 +457,11 @@ def master_beans(rows: Iterable[Mapping[str, str]], lengths: Mapping[str, float]
 
 class _Where(NamedTuple):
     """What master_beans knows of every row of the levels it builds, which a row's beans read (_layer_beans)."""
-    by_id: Mapping[str, Mapping[str, Mapping[str, str]]]     # {level: {id: row}}, every row (assignment none too)
-    places: Mapping[str, str]                                # mast_places
-    detector: Mapping[tuple[str, str], list[str]]            # _detectors
-    lengths: Mapping[str, float]                             # {block user name: operating length in inches}
+
+    by_id: Mapping[str, Mapping[str, Mapping[str, str]]]  # {level: {id: row}}, every row (assignment none too)
+    places: Mapping[str, str]  # mast_places
+    detector: Mapping[tuple[str, str], list[str]]  # _detectors
+    lengths: Mapping[str, float]  # {block user name: operating length in inches}
 
 
 def _detectors(rows: Iterable[Mapping[str, str]]) -> dict[tuple[str, str], list[str]]:
@@ -433,15 +490,18 @@ def _layer_beans(r: Mapping[str, str], where: _Where) -> list[tuple[BeanKey, ET.
         attrs = turnout_feedback(r, ids, at)
         return [(_route(name, TURNOUT_SECTIONS, at), _named("turnout", attrs, name, user, row_comment(r)))]
     if layer in ("fb", "occupancy", "sensor"):
-        return [(_route(name, SENSOR_SECTIONS, at), _named("sensor", {"inverted": "false"}, name, user,
-                                                           row_comment(r)))]
+        return [
+            (_route(name, SENSOR_SECTIONS, at), _named("sensor", {"inverted": "false"}, name, user, row_comment(r)))
+        ]
     if layer == "head":
         return [(HEADS, _named("signalhead", {"class": HEAD_CLASS}, name, user, row_comment(r, where.places)))]
     if layer == "mast":
         el = mast_bean(name, user, row_comment(r))
         if el is None:
-            raise TablesBuildError(f"the device master: {at}: bean name {name!r} is neither a head mast (IF$shsm:) "
-                                   "nor a virtual one (IF$vsm:)")
+            raise TablesBuildError(
+                f"the device master: {at}: bean name {name!r} is neither a head mast (IF$shsm:) "
+                "nor a virtual one (IF$vsm:)"
+            )
         return [(MASTS, el)]
     if layer != "block":
         raise TablesBuildError(f"the device master: {at}: no bean for layer {layer!r}")
@@ -450,16 +510,20 @@ def _layer_beans(r: Mapping[str, str], where: _Where) -> list[tuple[BeanKey, ET.
         raise TablesBuildError(f"the device master: {at}: no row in block_lengths.csv")
     if not r["layout_block"]:
         raise TablesBuildError(f"the device master: {at}: no layout_block")
-    sensors = where.detector.get((r["level"], r["part_of"] or user), [])       # a part: its block's sensor
+    sensors = where.detector.get((r["level"], r["part_of"] or user), [])  # a part: its block's sensor
     if len(sensors) > 1:
-        raise TablesBuildError(f"the device master: {at}: detected by {len(sensors)} occupancy rows "
-                               f"({', '.join(sensors)})")
+        raise TablesBuildError(
+            f"the device master: {at}: detected by {len(sensors)} occupancy rows ({', '.join(sensors)})"
+        )
     names_only, full, lb = block_beans(r, name, length, sensors[0] if sensors else None, row_comment(r))
     return [(("blocks-names",) + BLOCKS, names_only), (BLOCKS, full), (LAYOUT_BLOCKS, lb)]
 
 
-def base(rows: Iterable[Mapping[str, str]] | None = None, template: Path = TEMPLATE,
-         lengths: Mapping[str, float] | None = None) -> tables.Tables:
+def base(
+    rows: Iterable[Mapping[str, str]] | None = None,
+    template: Path = TEMPLATE,
+    lengths: Mapping[str, float] | None = None,
+) -> tables.Tables:
     """The template with every level's master beans in it (master_beans) and the startup
     LogixNG around their startup actions (start_logixng), each section's beans in JMRI order: what the Layout Editor
     build draws its panels on, adding no bean, from `rows` of the master's text (default its cells). TablesBuildError
@@ -467,33 +531,44 @@ def base(rows: Iterable[Mapping[str, str]] | None = None, template: Path = TEMPL
     doc = read_template(template)
     rows = [r.cells() for r in devices.load()] if rows is None else list(rows)
     try:
-        lengths = block_lengths.operating_lengths(BLOCK_LENGTHS) if lengths is None else lengths     # ADR-039 L8
+        lengths = block_lengths.operating_lengths(BLOCK_LENGTHS) if lengths is None else lengths  # ADR-039 L8
     except railroad.FactsError as exc:
         raise TablesBuildError(str(exc)) from exc
     beans = master_beans(rows, lengths)
     actions = beans.pop(START_ACTIONS, [])
     made = {n for els in beans.values() for el in els for n in (tables.system_name(el), tables.user_name(el)) if n}
     kept = kept_beans(rows)
-    twice = sorted({tables.system_name(el) for key, els in kept.items() if key[0] != "blocks-names" for el in els
-                    if tables.system_name(el) in made})
+    twice = sorted(
+        {
+            tables.system_name(el)
+            for key, els in kept.items()
+            if key[0] != "blocks-names"
+            for el in els
+            if tables.system_name(el) in made
+        }
+    )
     if twice:
-        raise TablesBuildError(f"the device master: a level-less device's jmri_bean names a bean a level row makes too "
-                               f"({', '.join(twice[:8])}); a bean has one source")
+        raise TablesBuildError(
+            f"the device master: a level-less device's jmri_bean names a bean a level row makes too "
+            f"({', '.join(twice[:8])}); a bean has one source"
+        )
     for key, els in kept.items():
         beans.setdefault(key, []).extend(els)
     if ("blocks-names",) + BLOCKS in beans:
         beans.setdefault(BLOCKS, [])
     held = bean_names(doc.root)
-    clash = sorted({n for els in beans.values() for el in els for n in (tables.system_name(el), tables.user_name(el))
-                    if n in held})
+    clash = sorted(
+        {n for els in beans.values() for el in els for n in (tables.system_name(el), tables.user_name(el)) if n in held}
+    )
     if clash:
-        raise TablesBuildError(f"{paths.rel(template)}: holds beans the master gives too ({', '.join(clash[:8])}); "
-                               "a bean has one source")
+        raise TablesBuildError(
+            f"{paths.rel(template)}: holds beans the master gives too ({', '.join(clash[:8])}); a bean has one source"
+        )
     sections: dict[BeanKey, ET.Element] = {section_key(el): el for el in tables.elements(doc.root)}
     for key, els in beans.items():
         sec = sections[key[1:] if key[0] == "blocks-names" else key]
         if key == BLOCKS:
-            continue                # with the names-only pass below
+            continue  # with the names-only pass below
         _fill(sec, els, beans.get(BLOCKS, []) if key[0] == "blocks-names" else None)
     if actions:
         start_logixng(doc.root, actions)
@@ -518,9 +593,15 @@ def _fill(sec: ET.Element, beans: list[ET.Element], full_pass: list[ET.Element] 
 def check_names(root: ET.Element) -> None:
     """TablesBuildError when two beans of one kind (turnouts, sensors, heads, masts, blocks' full pass, layout
     blocks, memories) share a system or user name: JMRI would load only one of them."""
-    kinds = {"turnout": tables.turnouts(root), "sensor": tables.sensors(root), "head": tables.signal_heads(root),
-             "mast": tables.masts(root), "block": tables.blocks(root), "layout block": tables.layout_blocks(root),
-             "memory": tables.section(root, "memories", "memory")}
+    kinds = {
+        "turnout": tables.turnouts(root),
+        "sensor": tables.sensors(root),
+        "head": tables.signal_heads(root),
+        "mast": tables.masts(root),
+        "block": tables.blocks(root),
+        "layout block": tables.layout_blocks(root),
+        "memory": tables.section(root, "memories", "memory"),
+    }
     bad = []
     for kind, els in kinds.items():
         for getter in (tables.system_name, tables.user_name):

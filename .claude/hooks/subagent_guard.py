@@ -36,6 +36,7 @@ blocks anywhere, since its value may split into another target. Elsewhere it pas
 run or a file to read. A line that sets one of GIT_RUNNING_ENV (in front of a command, by export or as a `for`
 name) and runs git, gh, make or ready.py is blocked. Any error inside the guard blocks the command (exit 2).
 """
+
 import json
 import os
 import re
@@ -43,44 +44,134 @@ import shlex
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:        # loaded by path from the tests
+if HERE not in sys.path:  # loaded by path from the tests
     sys.path.insert(0, HERE)
 import shell_parse  # noqa: E402
 from block_log import Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand, base  # noqa: E402
 
 BLOCKED_PROGRAMS = {
-    "deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "flash_nano.py",
-    "ship_pi.sh", "ship_win.sh", "ship_mac.sh", "gate.sh",
-    "serial_to_mqtt.py", "mosquitto_pub", "scp", "rsync", "pull_ops.sh",
-    "pull_roster.sh", "land.py",   # tools/agent/land.py merges a PR: the coordinator's, never a subagent's
-    "triage.py",                   # tools/agent/triage.py starts Claude processes: the coordinator's too
+    "deploy_hartrailroad.sh",
+    "sync_hart_package.sh",
+    "redeploy_commit.sh",
+    "flash_nano.py",
+    "ship_pi.sh",
+    "ship_win.sh",
+    "ship_mac.sh",
+    "gate.sh",
+    "serial_to_mqtt.py",
+    "mosquitto_pub",
+    "scp",
+    "rsync",
+    "pull_ops.sh",
+    "pull_roster.sh",
+    "land.py",  # tools/agent/land.py merges a PR: the coordinator's, never a subagent's
+    "triage.py",  # tools/agent/triage.py starts Claude processes: the coordinator's too
 }
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
-BLOCKED_MAKE = ("deploy-layout", "deploy-all", "deploy-site", "redeploy", "ops-pull", "roster-pull", "sts-pull",
-                "mqtt-clean", "land", "triage")
-BLOCKED_GIT = {"commit", "push", "pull", "merge", "rebase", "reset", "stash", "switch", "checkout", "restore",
-               "clean", "cherry-pick", "revert", "am", "apply", "rm", "mv", "add"}
-GIT_WRITING = {"branch": {"-d", "-D", "-m", "-M", "-c", "-C", "--delete", "--move", "--copy", "-f", "--force"},
-               "worktree": {"add", "remove", "move", "prune"}, "tag": {"-d", "--delete", "-a", "-s", "-f"},
-               "submodule": {"update", "add", "deinit", "sync"}}
-GH_WRITING = {"merge", "create", "close", "edit", "comment", "delete", "review", "reopen", "ready", "lock",
-              "unlock", "rerun", "cancel", "upload", "transfer", "archive", "fork", "sync"}
+BLOCKED_MAKE = (
+    "deploy-layout",
+    "deploy-all",
+    "deploy-site",
+    "redeploy",
+    "ops-pull",
+    "roster-pull",
+    "sts-pull",
+    "mqtt-clean",
+    "land",
+    "triage",
+)
+BLOCKED_GIT = {
+    "commit",
+    "push",
+    "pull",
+    "merge",
+    "rebase",
+    "reset",
+    "stash",
+    "switch",
+    "checkout",
+    "restore",
+    "clean",
+    "cherry-pick",
+    "revert",
+    "am",
+    "apply",
+    "rm",
+    "mv",
+    "add",
+}
+GIT_WRITING = {
+    "branch": {"-d", "-D", "-m", "-M", "-c", "-C", "--delete", "--move", "--copy", "-f", "--force"},
+    "worktree": {"add", "remove", "move", "prune"},
+    "tag": {"-d", "--delete", "-a", "-s", "-f"},
+    "submodule": {"update", "add", "deinit", "sync"},
+}
+GH_WRITING = {
+    "merge",
+    "create",
+    "close",
+    "edit",
+    "comment",
+    "delete",
+    "review",
+    "reopen",
+    "ready",
+    "lock",
+    "unlock",
+    "rerun",
+    "cancel",
+    "upload",
+    "transfer",
+    "archive",
+    "fork",
+    "sync",
+}
 GH_WORKFLOW_WRITING = {"run", "enable", "disable"}
 READY_SCRIPT = "tools/agent/ready.py"
-READY_VARS = {"FILES", "MSG", "MSG_FILE", "TITLE", "BODY", "BODY_FILE", "BRANCH", "TOPIC", "REMOTE", "REPLACE_BODY",
-              "NEW_PR"}
+READY_VARS = {
+    "FILES",
+    "MSG",
+    "MSG_FILE",
+    "TITLE",
+    "BODY",
+    "BODY_FILE",
+    "BRANCH",
+    "TOPIC",
+    "REMOTE",
+    "REPLACE_BODY",
+    "NEW_PR",
+}
 MAKE_EXPANSION = re.compile(r"\$[({]")
-READY_OPTIONS = {"--files", "--msg", "--msg-file", "--title", "--body", "--body-file", "--branch", "--topic",
-                 "--remote", "--replace-body", "--new-pr", "-h", "--help"}
+READY_OPTIONS = {
+    "--files",
+    "--msg",
+    "--msg-file",
+    "--title",
+    "--body",
+    "--body-file",
+    "--branch",
+    "--topic",
+    "--remote",
+    "--replace-body",
+    "--new-pr",
+    "-h",
+    "--help",
+}
 SYNC_SCRIPT = "tools/agent/sync_main.py"
 SYNC_VARS = {"CONTINUE=1", "ABORT=1"}
 SYNC_OPTIONS = {"--continue", "--abort", "-h", "--help"}
-GIT_SAFE_KEY = re.compile(r"user\.[a-z]+|color\..+|advice\..+|core\.(quotepath|autocrlf)|init\.defaultbranch"
-                          r"|safe\.directory|commit\.gpgsign", re.S)
-GIT_RUNNING_ENV = re.compile(r"GIT_CONFIG.*|GIT_(PAGER|EDITOR|SEQUENCE_EDITOR|SSH|SSH_COMMAND|EXTERNAL_DIFF|ASKPASS"
-                             r"|EXEC_PATH|DIR|WORK_TREE|PROXY_COMMAND|TEMPLATE_DIR)|PAGER|EDITOR|VISUAL|HOME"
-                             r"|XDG_CONFIG_HOME|PATH|LD_PRELOAD|LD_LIBRARY_PATH|DYLD_.*|SSH_ASKPASS", re.S)
+GIT_SAFE_KEY = re.compile(
+    r"user\.[a-z]+|color\..+|advice\..+|core\.(quotepath|autocrlf)|init\.defaultbranch"
+    r"|safe\.directory|commit\.gpgsign",
+    re.S,
+)
+GIT_RUNNING_ENV = re.compile(
+    r"GIT_CONFIG.*|GIT_(PAGER|EDITOR|SEQUENCE_EDITOR|SSH|SSH_COMMAND|EXTERNAL_DIFF|ASKPASS"
+    r"|EXEC_PATH|DIR|WORK_TREE|PROXY_COMMAND|TEMPLATE_DIR)|PAGER|EDITOR|VISUAL|HOME"
+    r"|XDG_CONFIG_HOME|PATH|LD_PRELOAD|LD_LIBRARY_PATH|DYLD_.*|SSH_ASKPASS",
+    re.S,
+)
 RUNS_GIT = {"git", "gh", "make"}
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 GH_VALUE_OPTIONS = {"-R", "--repo"}
@@ -96,10 +187,42 @@ SOURCES = {"source", "."}
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")
 # Programs a subagent may run on a layout host. None of them can write a file or run another program.
 READ_ONLY = {
-    "cat", "head", "tail", "ls", "grep", "egrep", "fgrep", "stat", "wc", "cut",
-    "sha256sum", "shasum", "md5sum", "cmp", "ps", "pgrep", "uptime", "df", "du", "free",
-    "uname", "whoami", "id", "readlink", "realpath", "test", "true", "echo", "journalctl", "find",
-    "type", "dir", "Get-Content", "Get-ChildItem", "Get-FileHash", "Get-Process",
+    "cat",
+    "head",
+    "tail",
+    "ls",
+    "grep",
+    "egrep",
+    "fgrep",
+    "stat",
+    "wc",
+    "cut",
+    "sha256sum",
+    "shasum",
+    "md5sum",
+    "cmp",
+    "ps",
+    "pgrep",
+    "uptime",
+    "df",
+    "du",
+    "free",
+    "uname",
+    "whoami",
+    "id",
+    "readlink",
+    "realpath",
+    "test",
+    "true",
+    "echo",
+    "journalctl",
+    "find",
+    "type",
+    "dir",
+    "Get-Content",
+    "Get-ChildItem",
+    "Get-FileHash",
+    "Get-Process",
 }
 # Programs that stay read-only only when one of these subcommands is their first argument.
 READ_ONLY_SUB = {
@@ -116,50 +239,95 @@ GIT_RUNNING_LONG = ("output", "open-files-in-pager", "ext-diff", "textconv", "ex
 GIT_LONG_ALLOWED = {"text"}
 SSH_FLAGS = set("46qTnCv")
 SSH_VALUE_OPTIONS = {"-p", "-l"}
-SSH_O_KEYS = {"connecttimeout", "batchmode", "connectionattempts", "serveraliveinterval",
-              "serveralivecountmax", "port", "user", "loglevel", "stricthostkeychecking"}
-INLINE_ACTS = re.compile(r"\bssh\b|subprocess|os\.(system|popen|exec|spawn)|\bsystem\s*\(|\bexec\s*\(|"
-                         r"git\s+(" + "|".join(sorted(BLOCKED_GIT)) + r")\b|make\s+(deploy|redeploy)|"
-                         + r"(?<![\w.-])(" + "|".join(map(re.escape, sorted(BLOCKED_PROGRAMS))) + ")")
-INTERPRETER_VALUES = {"python": frozenset({"-W", "-X"}), "node": frozenset({"-r", "--require", "--import"}),
-                      "perl": frozenset({"-I"}), "ruby": frozenset({"-I", "-r", "-E", "-C"})}
+SSH_O_KEYS = {
+    "connecttimeout",
+    "batchmode",
+    "connectionattempts",
+    "serveraliveinterval",
+    "serveralivecountmax",
+    "port",
+    "user",
+    "loglevel",
+    "stricthostkeychecking",
+}
+INLINE_ACTS = re.compile(
+    r"\bssh\b|subprocess|os\.(system|popen|exec|spawn)|\bsystem\s*\(|\bexec\s*\(|"
+    r"git\s+("
+    + "|".join(sorted(BLOCKED_GIT))
+    + r")\b|make\s+(deploy|redeploy)|"
+    + r"(?<![\w.-])("
+    + "|".join(map(re.escape, sorted(BLOCKED_PROGRAMS)))
+    + ")"
+)
+INTERPRETER_VALUES = {
+    "python": frozenset({"-W", "-X"}),
+    "node": frozenset({"-r", "--require", "--import"}),
+    "perl": frozenset({"-I"}),
+    "ruby": frozenset({"-I", "-r", "-E", "-C"}),
+}
 INTERPRETER_ATTACHED = {"python": "WX", "node": "r", "perl": "IMmilx0CdD", "ruby": "IrECxi0TWKF"}
 INTERPRETER_CODE_LETTERS = {"python": "cmVh", "node": "ceph", "perl": "eEVh", "ruby": "eh"}
 INTERPRETER_CODE = {"--eval", "--print", "--version", "--help", "--test", "--check"}
 READY = 'make ready FILES="<files>" MSG="<message>"'
 TO_MAIN = "report it to the main session, which runs it"
 RULES = {
-    "make-ready-options": Rule(f"make ready takes only {', '.join(sorted(READY_VARS))}, output to /tmp or "
-                               "/dev/null, and nothing in front.", READY),
-    "make-sync-main-options": Rule("make sync-main takes CONTINUE=1 or ABORT=1 at most.",
-                                   "make sync-main, then make sync-main CONTINUE=1 (or ABORT=1)"),
-    "git-write": Rule("A subagent commits, pushes and merges only through make ready and make sync-main.",
-                      f"{READY}; make sync-main merges origin/main"),
-    "git-fetch-form": Rule("git fetch passes only with -q, --prune, --tags, --no-tags or --depth N, and refspecs "
-                           "with no ':' and no leading '+'.", "git fetch origin (or git fetch --prune origin main)"),
-    "git-runs-program": Rule("This git option or config key writes a file or runs a program.",
-                             "the same git command without that option"),
-    "git-environment": Rule("git reads a program, config or code from this variable.",
-                            "the same command without that variable"),
-    "gh-write": Rule("A subagent's gh only reads; merges, edits, comments and reruns are the main session's.",
-                     f"gh pr view N or gh run view ID to read; {TO_MAIN}"),
+    "make-ready-options": Rule(
+        f"make ready takes only {', '.join(sorted(READY_VARS))}, output to /tmp or /dev/null, and nothing in front.",
+        READY,
+    ),
+    "make-sync-main-options": Rule(
+        "make sync-main takes CONTINUE=1 or ABORT=1 at most.",
+        "make sync-main, then make sync-main CONTINUE=1 (or ABORT=1)",
+    ),
+    "git-write": Rule(
+        "A subagent commits, pushes and merges only through make ready and make sync-main.",
+        f"{READY}; make sync-main merges origin/main",
+    ),
+    "git-fetch-form": Rule(
+        "git fetch passes only with -q, --prune, --tags, --no-tags or --depth N, and refspecs "
+        "with no ':' and no leading '+'.",
+        "git fetch origin (or git fetch --prune origin main)",
+    ),
+    "git-runs-program": Rule(
+        "This git option or config key writes a file or runs a program.", "the same git command without that option"
+    ),
+    "git-environment": Rule(
+        "git reads a program, config or code from this variable.", "the same command without that variable"
+    ),
+    "gh-write": Rule(
+        "A subagent's gh only reads; merges, edits, comments and reruns are the main session's.",
+        f"gh pr view N or gh run view ID to read; {TO_MAIN}",
+    ),
     "make-target": Rule("This make target deploys, merges, pulls from a host or starts agents.", TO_MAIN),
     "host-program": Rule("This program deploys, publishes, reaches a host or merges.", TO_MAIN),
-    "ssh-not-read-only": Rule("ssh runs only plain read-only commands from the guard's READ_ONLY list.",
-                              "ssh <host> tail -n 50 <file> (one read-only command, no quotes or $)"),
-    "interpreter-code": Rule("The interpreter's code names a command that acts (ssh, subprocess, a git write, "
-                             "a deploy).", f"run the read-only part as its own shell command; {TO_MAIN}"),
-    "stdin-code": Rule("The shell or interpreter reads code from a pipe, file or stdin the guard cannot see.",
-                       "the code written in the line: a heredoc, -c text or a script path"),
+    "ssh-not-read-only": Rule(
+        "ssh runs only plain read-only commands from the guard's READ_ONLY list.",
+        "ssh <host> tail -n 50 <file> (one read-only command, no quotes or $)",
+    ),
+    "interpreter-code": Rule(
+        "The interpreter's code names a command that acts (ssh, subprocess, a git write, a deploy).",
+        f"run the read-only part as its own shell command; {TO_MAIN}",
+    ),
+    "stdin-code": Rule(
+        "The shell or interpreter reads code from a pipe, file or stdin the guard cannot see.",
+        "the code written in the line: a heredoc, -c text or a script path",
+    ),
     "hash-program": Rule("hash gives a program a name the guard cannot follow.", "call the program by its name"),
-    "expansion-program": Rule("An expansion decides which program runs.",
-                              "the program written out: git log -1, not $G log -1"),
-    "expansion-subcommand": Rule("An expansion decides the git, gh or make subcommand.",
-                                 "the subcommand written out: git log $REF passes, git $SUB does not"),
-    "make-split": Rule("An unquoted expansion in make may split into another target.",
-                       'the value in double quotes: make ready FILES="$f"'),
-    "nested-shells": Rule("The line nests shells or substitutions deeper than the guard reads.",
-                          "the same commands one level deep, one per line"),
+    "expansion-program": Rule(
+        "An expansion decides which program runs.", "the program written out: git log -1, not $G log -1"
+    ),
+    "expansion-subcommand": Rule(
+        "An expansion decides the git, gh or make subcommand.",
+        "the subcommand written out: git log $REF passes, git $SUB does not",
+    ),
+    "make-split": Rule(
+        "An unquoted expansion in make may split into another target.",
+        'the value in double quotes: make ready FILES="$f"',
+    ),
+    "nested-shells": Rule(
+        "The line nests shells or substitutions deeper than the guard reads.",
+        "the same commands one level deep, one per line",
+    ),
     "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
 }
 Found = tuple[str, str]
@@ -184,8 +352,10 @@ def git_runs(args: list[str]) -> str:
             break
         if word.startswith("--"):
             name = word[2:].split("=", 1)[0]
-            if any(name.startswith(opt) or (len(name) >= 4 and name not in GIT_LONG_ALLOWED and opt.startswith(name))
-                   for opt in GIT_RUNNING_LONG):
+            if any(
+                name.startswith(opt) or (len(name) >= 4 and name not in GIT_LONG_ALLOWED and opt.startswith(name))
+                for opt in GIT_RUNNING_LONG
+            ):
                 return word
         elif word.startswith("-O") or (sub == "grep" and word.startswith("-") and "O" in word):
             return word
@@ -201,8 +371,7 @@ def git_config_runs(args: list[str]) -> str:
             setting = args[i + 1] if i + 1 < len(args) else ""
             if not GIT_SAFE_KEY.fullmatch(setting.split("=", 1)[0].strip().lower()):
                 return f"{opt} {setting}".strip()
-        elif opt.startswith("--config-env=") and \
-                not GIT_SAFE_KEY.fullmatch(opt.split("=", 2)[1].strip().lower()):
+        elif opt.startswith("--config-env=") and not GIT_SAFE_KEY.fullmatch(opt.split("=", 2)[1].strip().lower()):
             return opt
         i += 2 if opt in GIT_VALUE_OPTIONS else 1
     return ""
@@ -235,13 +404,23 @@ def ready_call(program: str, args: list[str]) -> bool | None:
     words = shell_parse.operands(args)[0]
     if program == "make" and "ready" in words:
         rest = [a for a in words if a != "ready"]
-        return ready_redirects_safe(args) and words.count("ready") == 1 and all(
-            a.split("=", 1)[0] in READY_VARS and "=" in a and not MAKE_EXPANSION.search(a.split("=", 1)[1])
-            for a in rest)
-    if INTERPRETER.fullmatch(program) and program not in SHELLS and words[:1] and \
-            os.path.normpath(words[0]) == READY_SCRIPT:
-        return ready_redirects_safe(args) and all(a.split("=", 1)[0] in READY_OPTIONS
-                                                  for a in words[1:] if a.startswith("-"))
+        return (
+            ready_redirects_safe(args)
+            and words.count("ready") == 1
+            and all(
+                a.split("=", 1)[0] in READY_VARS and "=" in a and not MAKE_EXPANSION.search(a.split("=", 1)[1])
+                for a in rest
+            )
+        )
+    if (
+        INTERPRETER.fullmatch(program)
+        and program not in SHELLS
+        and words[:1]
+        and os.path.normpath(words[0]) == READY_SCRIPT
+    ):
+        return ready_redirects_safe(args) and all(
+            a.split("=", 1)[0] in READY_OPTIONS for a in words[1:] if a.startswith("-")
+        )
     return None
 
 
@@ -251,31 +430,42 @@ def sync_call(program: str, args: list[str]) -> bool | None:
     if program == "make" and "sync-main" in args:
         rest = [a for a in args if a != "sync-main"]
         return args.count("sync-main") == 1 and len(rest) <= 1 and all(a in SYNC_VARS for a in rest)
-    if INTERPRETER.fullmatch(program) and program not in SHELLS and args[:1] and \
-            os.path.normpath(args[0]) == SYNC_SCRIPT:
+    if (
+        INTERPRETER.fullmatch(program)
+        and program not in SHELLS
+        and args[:1]
+        and os.path.normpath(args[0]) == SYNC_SCRIPT
+    ):
         return len(args) <= 2 and all(a in SYNC_OPTIONS for a in args[1:])
     return None
 
 
 def blocked_local(program: str, args: list[str]) -> str:
-    if blocked_name(program) or INTERPRETER.fullmatch(program) and runs_blocked_script(program, args):
+    if blocked_name(program) or (INTERPRETER.fullmatch(program) and runs_blocked_script(program, args)):
         return "host-program"
     if program == "make" and any(a.startswith(BLOCKED_MAKE) for a in args):
         return "make-target"
     if program == "gh":
         if args[:1] == ["api"]:
-            writes = any(a in ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
-                         or a.startswith(("-X", "--method=")) for a in args)
+            writes = any(
+                a in ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
+                or a.startswith(("-X", "--method="))
+                for a in args
+            )
             return "gh-write" if writes else ""
         verbs = gh_words(args, 3)
-        return "gh-write" if any(a in GH_WRITING for a in verbs) or \
-            verbs[:1] == ["workflow"] and verbs[1:2] and verbs[1] in GH_WORKFLOW_WRITING else ""
+        return (
+            "gh-write"
+            if any(a in GH_WRITING for a in verbs)
+            or (verbs[:1] == ["workflow"] and verbs[1:2] and verbs[1] in GH_WORKFLOW_WRITING)
+            else ""
+        )
     if program != "git":
         return ""
     if git_config_runs(args) or git_runs(args):
         return "git-runs-program"
     sub = git_subcommand(args)
-    rest = args[args.index(sub) + 1:] if sub in args else []
+    rest = args[args.index(sub) + 1 :] if sub in args else []
     if sub == "fetch" and not plain_fetch(rest):
         return "git-fetch-form"
     return "git-write" if sub in BLOCKED_GIT or set(rest) & GIT_WRITING.get(sub, set()) else ""
@@ -389,7 +579,7 @@ def script_index(program: str, args: list[str]) -> int | None:
             return None
         if not word.startswith("-"):
             return i
-        if word in INTERPRETER_CODE or not word.startswith("--") and gives_code(word, letters, attached):
+        if word in INTERPRETER_CODE or (not word.startswith("--") and gives_code(word, letters, attached)):
             return -1
         i += 2 if word in values else 1
     return None
@@ -405,14 +595,14 @@ def inline_code(args: list[str], stdin: str) -> str:
     code = [stdin, *shell_parse.operands(args)[1]]
     for i, word in enumerate(args):
         if word in INTERPRETER_CODE or re.fullmatch(r"-[A-Za-z]*[ceE]", word):
-            code += args[i + 1:i + 2]
+            code += args[i + 1 : i + 2]
         elif re.fullmatch(r"-[ceE].+", word):
             code.append(word[2:])
     return " ".join(code)
 
 
 def expands(word: str) -> bool:
-    return bool(EXPANDS.search(word)) or shell_parse.ANSI_C in word and "\\" in word
+    return bool(EXPANDS.search(word)) or (shell_parse.ANSI_C in word and "\\" in word)
 
 
 def plain(word: str) -> str:
@@ -426,22 +616,23 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
     if program == "git":
         sub = git_subcommand(plain_args)
         at = plain_args.index(sub) if sub in plain_args else len(args)
-        if args[at:at + 1] and expands(args[at]) or sub in GIT_WRITING and any(map(expands, args[at:])):
+        if (args[at : at + 1] and expands(args[at])) or (sub in GIT_WRITING and any(map(expands, args[at:]))):
             return "expansion-subcommand", ""
-    if program == "gh" and (any(expands(w) for w in gh_words(args))
-                            or gh_words(plain_args, 1) == ["api"] and any(map(expands, args))):
+    if program == "gh" and (
+        any(expands(w) for w in gh_words(args)) or (gh_words(plain_args, 1) == ["api"] and any(map(expands, args)))
+    ):
         return "expansion-subcommand", ""
-    if program == "ssh" and any(expands(w) for w in args[:ssh_target_index(plain_args) + 1]):
+    if program == "ssh" and any(expands(w) for w in args[: ssh_target_index(plain_args) + 1]):
         return "expansion-program", "An expansion stands in ssh's options or host."
     if program == "make":
         if any(SPLITS.search(w) for w in args):
             return "make-split", ""
         if any(expands(w) for w in shell_parse.operands(args)[0] if "=" not in w and not w.startswith("-")):
             return "expansion-subcommand", ""
-    if program in SOURCES or INTERPRETER.fullmatch(program) and program not in SHELLS:
+    if program in SOURCES or (INTERPRETER.fullmatch(program) and program not in SHELLS):
         ops = shell_parse.operands(args)[0]
         script = 0 if program in SOURCES else script_index(program, [plain(w) for w in ops])
-        if script is not None and script >= 0 and ops[script:script + 1] and expands(ops[script]):
+        if script is not None and script >= 0 and ops[script : script + 1] and expands(ops[script]):
             return "expansion-program", f"An expansion names the script {program} runs: {plain(ops[script])}."
     return None
 
@@ -471,10 +662,15 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
     script, here, redirected = shell_parse.operands(args)
     if program in SOURCES and (redirected or not script or script[0] in shell_parse.STDIN_PATHS):
         return "stdin-code", ""
-    if INTERPRETER.fullmatch(program) and not stdin.strip() and not here and \
-            (marked_cmd.input_unseen or redirected) and (program in SHELLS or reads_stdin(program, args)):
+    if (
+        INTERPRETER.fullmatch(program)
+        and not stdin.strip()
+        and not here
+        and (marked_cmd.input_unseen or redirected)
+        and (program in SHELLS or reads_stdin(program, args))
+    ):
         return "stdin-code", ""
-    if program == "hash" and any(a.startswith("-") and "p" in a or "=" in a for a in args):
+    if program == "hash" and any((a.startswith("-") and "p" in a) or "=" in a for a in args):
         return "hash-program", ""
     rule = blocked_local(program, args)
     return (rule, f"{shlex.join(words)} is blocked for subagents.") if rule else None
@@ -492,8 +688,8 @@ def strip_harmless_redirects(command: str) -> str:
             quoted.append(bool(quote))
     kept, last = [], 0
     for match in HARMLESS_REDIRECT.finditer(command):
-        if not any(quoted[match.start():match.end()]):
-            kept.append(command[last:match.start()])
+        if not any(quoted[match.start() : match.end()]):
+            kept.append(command[last : match.start()])
             last = match.end()
     kept.append(command[last:])
     return " ".join(kept)
@@ -524,8 +720,9 @@ def find(command: str) -> Found | None:
             return found
         program = base(plain(cmd.words[0])) if cmd.words else ""
         args = [plain(w) for w in cmd.words[1:]]
-        if program in RUNS_GIT or cmd.words and (ready_call(program, args) is not None
-                                                 or sync_call(program, args) is not None):
+        if program in RUNS_GIT or (
+            cmd.words and (ready_call(program, args) is not None or sync_call(program, args) is not None)
+        ):
             runs_git = runs_git or program
         git_env = git_env or next((n for n in git_env_names(cmd) if GIT_RUNNING_ENV.fullmatch(n)), "")
     if runs_git and git_env:
@@ -542,6 +739,7 @@ def problem(command: str) -> str:
 def stop_answer(payload: dict[str, object]) -> int:
     try:
         import progress_stop
+
         why = progress_stop.reason(payload)
         if why:
             print(json.dumps({"decision": "block", "reason": why}))

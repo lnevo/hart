@@ -1,6 +1,7 @@
 """hartlib.device_changes: a write of the device master held to the last generated file by device ID (naming-layers
 step 4): new and gone IDs listed, a gone ID with owner's cells stops (decision 3), a rename lists the Operations Pro
 copies of the old name (decision 5) and a mast rename warns (decision 6)."""
+
 from __future__ import annotations
 
 import shutil
@@ -9,8 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import device_changes as C, devices as D  # noqa: E402
 from test_devices import OTHER, mast, setUpModule, tearDownModule  # noqa: E402,F401
 from test_devices_pair import field, generated  # noqa: E402
@@ -61,7 +63,7 @@ class TheOperationsCopies(Temp):
         self.assertNotIn("OperationsLocationRoster.xml:7", C.ops_copies("Track S-1", self.ops))
 
     def test_the_tail_of_a_longer_name_is_no_copy(self):
-        """"Switch 3" inside "DCC Switch 3" is the alias's name, not a copy of the turnout's; the bare "Switch 3"
+        """ "Switch 3" inside "DCC Switch 3" is the alias's name, not a copy of the turnout's; the bare "Switch 3"
         on the same line, an attribute of its own, is one."""
         self.assertEqual(C._quoted("Switch 3").findall("DCC Switch 3 is the alias"), [])
         self.assertEqual(C.ops_copies("Switch 3", self.ops), ["OperationsLocationRoster.xml:8"])
@@ -73,25 +75,36 @@ class TheOperationsCopies(Temp):
 
 class TheLines(Temp):
     def test_a_new_id_is_listed(self):
-        got = C.lines(OTHER, C.compare([mast(id="mast:1")], [mast(id="mast:1"), mast("Mast 4R", id="m:2")]),
-                      self.ops)
+        got = C.lines(OTHER, C.compare([mast(id="mast:1")], [mast(id="mast:1"), mast("Mast 4R", id="m:2")]), self.ops)
         self.assertEqual(got, [f"{OTHER}: 1 new ID(s) on level 1, mast: m:2"])
 
     def test_a_gone_id_with_no_owner_cells_is_listed(self):
-        got = C.lines(OTHER, C.compare([mast(id="mast:1"), mast("Mast 4R", id="m:2")], [mast(id="mast:1")]),
-                      self.ops)
+        got = C.lines(OTHER, C.compare([mast(id="mast:1"), mast("Mast 4R", id="m:2")], [mast(id="mast:1")]), self.ops)
         self.assertEqual(got, [f"{OTHER}: 1 gone ID(s) on level 1, mast: m:2"])
 
     def test_a_rename_lists_the_operations_pro_copies(self):
-        got = C.lines("build_device_map.py", C.compare([generated(user_name="Track S-1", id="block:1")],
-                                                       [generated(user_name="Track S-9", id="block:1")]), self.ops)
-        self.assertEqual(got, ["build_device_map.py: id 'block:1' (level 1, turnout) is renamed 'Track S-1' -> "
-                               "'Track S-9'; the Operations Pro files hold the old name at "
-                               "OperationsLocationRoster.xml:4 (nothing rewrites them)"])
+        got = C.lines(
+            "build_device_map.py",
+            C.compare(
+                [generated(user_name="Track S-1", id="block:1")], [generated(user_name="Track S-9", id="block:1")]
+            ),
+            self.ops,
+        )
+        self.assertEqual(
+            got,
+            [
+                "build_device_map.py: id 'block:1' (level 1, turnout) is renamed 'Track S-1' -> "
+                "'Track S-9'; the Operations Pro files hold the old name at "
+                "OperationsLocationRoster.xml:4 (nothing rewrites them)"
+            ],
+        )
 
     def test_a_rename_with_no_copy_says_so(self):
-        got = C.lines("build_device_map.py", C.compare([generated(id="switch:1")],
-                                                       [generated(user_name="Switch One", id="switch:1")]), self.ops)
+        got = C.lines(
+            "build_device_map.py",
+            C.compare([generated(id="switch:1")], [generated(user_name="Switch One", id="switch:1")]),
+            self.ops,
+        )
         self.assertEqual(len(got), 1)
         self.assertTrue(got[0].endswith("no Operations Pro file holds the old name"), got[0])
 
@@ -99,20 +112,26 @@ class TheLines(Temp):
         got = C.lines(OTHER, C.compare([mast(id="mast:1")], [mast("Mast 2LA", id="mast:1")]), self.ops)
         self.assertEqual(len(got), 2)
         self.assertIn("OperationsLocationRoster.xml:3", got[0])
-        self.assertEqual(got[1], f"warning: {OTHER}: mast 'Mast 2L' is now 'Mast 2LA': JMRI keys Signal Mast "
-                                 f"Logic by mast user name, so this needs a new SML discovery ({C.SML_DISCOVERY}) and "
-                                 "the owner's panel approval")
+        self.assertEqual(
+            got[1],
+            f"warning: {OTHER}: mast 'Mast 2L' is now 'Mast 2LA': JMRI keys Signal Mast "
+            f"Logic by mast user name, so this needs a new SML discovery ({C.SML_DISCOVERY}) and "
+            "the owner's panel approval",
+        )
 
 
 class TheReport(Temp):
     def test_a_gone_id_with_owner_cells_stops_and_names_the_new_ids(self):
         old = [generated(id="switch:1")]
         new = [generated(id="switch:2", user_name="Switch 2")]
-        with self.assertRaisesRegex(D.DevicesError, r"id 'switch:1' \(Switch 1 \(level 1, turnout\)\) is gone from "
-                                                    r"the plan, and its field row holds user_name 'Switch 1', role "
-                                                    r"'turnout', assignment 'field', dcc '100': move them "
-                                                    r"to the device's new id \(new on level 1, turnout: switch:2\), "
-                                                    r"or remove the row"):
+        with self.assertRaisesRegex(
+            D.DevicesError,
+            r"id 'switch:1' \(Switch 1 \(level 1, turnout\)\) is gone from "
+            r"the plan, and its field row holds user_name 'Switch 1', role "
+            r"'turnout', assignment 'field', dcc '100': move them "
+            r"to the device's new id \(new on level 1, turnout: switch:2\), "
+            r"or remove the row",
+        ):
             C.report("build_device_map.py", old, new, [field(id="switch:1")], lambda line: None, self.ops)
 
     def test_the_lines_go_to_warn(self):
@@ -140,16 +159,24 @@ class ThroughTheWriter(unittest.TestCase):
 
     def test_a_new_id_and_a_mast_rename_are_said(self):
         said = []
-        mine = [dict(mast(), user_name="Mast 2LB"),
-                mast("Mast 4R", id="mast:new", system_name="IF$vsm:basic:one-low($2)",
-                     jmri_name="IF$vsm:basic:one-low($2)")]
+        mine = [
+            dict(mast(), user_name="Mast 2LB"),
+            mast(
+                "Mast 4R", id="mast:new", system_name="IF$vsm:basic:one-low($2)", jmri_name="IF$vsm:basic:one-low($2)"
+            ),
+        ]
         D.outputs_after_rows(OTHER, mine, self.files, said.append)
         self.assertEqual(said[0], f"{OTHER}: 1 new ID(s) on level 1, mast: mast:new")
         self.assertIn("is renamed 'Mast 2L' -> 'Mast 2LB'", said[1])
         self.assertTrue(said[2].startswith(f"warning: {OTHER}: mast 'Mast 2L' is now 'Mast 2LB'"), said[2])
 
-    NEW = staticmethod(lambda **c: mast("Mast 4R", id="mast:new", **{"system_name": "IF$vsm:basic:one-low($2)",
-                                                                    "jmri_name": "IF$vsm:basic:one-low($2)", **c}))
+    NEW = staticmethod(
+        lambda **c: mast(
+            "Mast 4R",
+            id="mast:new",
+            **{"system_name": "IF$vsm:basic:one-low($2)", "jmri_name": "IF$vsm:basic:one-low($2)", **c},
+        )
+    )
 
     def test_a_check_run_marks_its_lines_check_only(self):
         said = []
@@ -159,7 +186,7 @@ class ThroughTheWriter(unittest.TestCase):
     def test_a_write_that_does_not_merge_says_nothing(self):
         """Code review (2026-11-25): the changes are said once the write has merged back, never before a stop."""
         said = []
-        clash = self.NEW(system_name=mast()["system_name"], jmri_name=mast()["jmri_name"])     # Mast 2L's name
+        clash = self.NEW(system_name=mast()["system_name"], jmri_name=mast()["jmri_name"])  # Mast 2L's name
         with self.assertRaisesRegex(D.DevicesError, "jmri_name .* as well"):
             D.outputs_after_rows(OTHER, [mast(), clash], self.files, said.append)
         self.assertEqual(said, [])
@@ -178,7 +205,7 @@ class ThroughTheWriter(unittest.TestCase):
         said = []
         mine = [D.load(self.files)[0].cells()]
         out = D.outputs_after_rows("build_device_map.py", mine, self.files, said.append)
-        self.assertIn(",Switch One,", out[self.files.master])           # the generated file names the row too
+        self.assertIn(",Switch One,", out[self.files.master])  # the generated file names the row too
         self.assertEqual(len(said), 1)
         self.assertIn("is renamed 'Switch 1' -> 'Switch One'", said[0])
 

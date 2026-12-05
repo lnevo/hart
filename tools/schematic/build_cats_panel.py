@@ -52,6 +52,7 @@ other plugin code).
 is not set and the plugin submodule is not checked out or not at its pinned commit, --check prints SKIPPED and
 exits 0 (a failure with SCHEMATIC_REQUIRED=1).
 """
+
 import difflib
 import importlib
 import json
@@ -64,49 +65,102 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple, TypedDict
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 import staging_device_map as sdm  # noqa: E402  the staging tracks and their blocks (the level 1 rows of the device master)
-from hartlib import level_devices, level_masts, paths, railroad  # noqa: E402,F401  the tests read B.level_masts, B.railroad
+from hartlib import (  # noqa: E402,F401  the tests read B.level_masts, B.railroad
+    level_devices,
+    level_masts,
+    paths,
+    railroad,
+)
 
 hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
 
-from cats_panel_facts import (DEVICE_MAP, CatsPanelError, DeviceMap, Facts, StagingTracks, load_device_map, load_facts,  # noqa: E402,F401
-                              mast_type, staging_tracks, template_by_type)
-from cats_panel import (split_system_name, MAIN_UPPER_DISCIPLINE, block_bindings,  # noqa: E402,F401
-                        dark_bindings, dest, device_name, half_label, helix_block, inside_os, intermediate_signal,
-                        legs_of, level_bands, level_mast_bindings, level_signals, level_switch_bindings,
-                        loop_half_edge, mast_bindings, name_loop_halves, os_blocks, os_plates, plan_edge, placeholder,
-                        planned_sensor, spec, staging_names, switch_bindings, switch_of, track_block, virtual_sensor,
-                        xover_corners)
+from cats_panel_facts import (  # noqa: E402,F401
+    DEVICE_MAP,
+    CatsPanelError,
+    DeviceMap,
+    Facts,
+    StagingTracks,
+    load_device_map,
+    load_facts,
+    mast_type,
+    staging_tracks,
+    template_by_type,
+)
+from cats_panel import (  # noqa: E402,F401
+    split_system_name,
+    MAIN_UPPER_DISCIPLINE,
+    block_bindings,
+    dark_bindings,
+    dest,
+    device_name,
+    half_label,
+    helix_block,
+    inside_os,
+    intermediate_signal,
+    legs_of,
+    level_bands,
+    level_mast_bindings,
+    level_signals,
+    level_switch_bindings,
+    loop_half_edge,
+    mast_bindings,
+    name_loop_halves,
+    os_blocks,
+    os_plates,
+    plan_edge,
+    placeholder,
+    planned_sensor,
+    spec,
+    staging_names,
+    switch_bindings,
+    switch_of,
+    track_block,
+    virtual_sensor,
+    xover_corners,
+)
 from cats_panel import Bands, BlockBinding, MastBinding, SwitchBinding, Unbound  # noqa: E402
-from cats_panel_dress import (ABS_PLATE, HEADER, ORDER, PLATE_PX, dress, frozen_header, label_clashes,  # noqa: E402,F401
-                              plate_box, right_edge, station_plates)
+from cats_panel_dress import (  # noqa: E402,F401
+    ABS_PLATE,
+    HEADER,
+    ORDER,
+    PLATE_PX,
+    dress,
+    frozen_header,
+    label_clashes,
+    plate_box,
+    right_edge,
+    station_plates,
+)
 
 # The live desks (CATS cut-over, ADR-023): the names the hosts, launchers and shortcuts use. Nothing else writes them.
 OUT = pd.REPO / "cats/panels/HART_CTC.xml"
 OUT_ABS = OUT.with_name("HART_ABS.xml")
 BINDINGS = OUT.with_name("HART_CTC.bindings.json")
-BOUND_LEVEL = 1        # the level bound to JMRI: staging's band (its `level` in plan_overrides.json's staging section)
+BOUND_LEVEL = 1  # the level bound to JMRI: staging's band (its `level` in plan_overrides.json's staging section)
 # The desks' window, cells per grid unit, helix blocks and row gaps are page preferences (preferences.json[main_upper]:
 # cats_window, cats_cells_per_unit, cats_helix_blocks, cats_band_gap, cats_title_gap) the plugin reads (schematic/cats_prefs.py, cats.options),
 # which also gives the cells the desk must fit in that window. cats_window is not set there: publish_draft.solved_sheet
 # derives it from the page's host_screen (host_screen.py), the layout hosts' screen, as the Layout Editor's le_window.
 
-Cells = tuple[int, int]         # (columns, rows), or a window's (width, height) in pixels
+Cells = tuple[int, int]  # (columns, rows), or a window's (width, height) in pixels
 
 
 class DeskOptions(TypedDict):
     """The page's CATS preferences as the plugin's cats.options gives them, checked by desk_options: the desks'
     window in pixels and the cells they must fit in it are set, and each helix track is one block."""
-    scale: Any                  # cats_cells_per_unit as the plugin's check_scale returns it (the plugin is untyped)
+
+    scale: Any  # cats_cells_per_unit as the plugin's check_scale returns it (the plugin is untyped)
     helix_blocks: str
-    band_gap: int | None        # None: cats.panel's default
+    band_gap: int | None  # None: cats.panel's default
     title_gap: int | None
     window: Cells
     fit: Cells
@@ -114,6 +168,7 @@ class DeskOptions(TypedDict):
 
 class DeskBindings(TypedDict):
     """The bindings file (HART_CTC.bindings.json) as bindings() writes it."""
+
     _note: str
     _main_upper_not_on_desk: dict[str, Unbound]
     switches: dict[str, SwitchBinding]
@@ -121,10 +176,12 @@ class DeskBindings(TypedDict):
     masts: dict[str, MastBinding]
 
 
-NOTE = ("Written by tools/schematic/build_cats_panel.py from the railroad's facts; do not edit. Main and upper switches "
-        "command their internal turnouts, their masts are bound and their blocks report their virtual occupancy "
-        "sensors (IS:HART:C3:B:); a block's planned detector, a draft, is kept as _planned_occupied / "
-        "_planned_unoccupied.")
+NOTE = (
+    "Written by tools/schematic/build_cats_panel.py from the railroad's facts; do not edit. Main and upper switches "
+    "command their internal turnouts, their masts are bound and their blocks report their virtual occupancy "
+    "sensors (IS:HART:C3:B:); a block's planned detector, a draft, is kept as _planned_occupied / "
+    "_planned_unoccupied."
+)
 
 
 def plugin_modules(plugin: Path) -> tuple[ModuleType, ModuleType]:
@@ -132,8 +189,9 @@ def plugin_modules(plugin: Path) -> tuple[ModuleType, ModuleType]:
     hartlib.root.use(".", root=plugin)
     for name in [m for m in sys.modules if m == "schematic" or m.startswith("schematic.")]:
         if not str(getattr(sys.modules[name], "__file__", "")).startswith(str(plugin)):
-            del sys.modules[name]                  # another copy of the plugin was imported first
+            del sys.modules[name]  # another copy of the plugin was imported first
     from schematic import cats, sheet
+
     return cats, sheet
 
 
@@ -180,7 +238,7 @@ def bindings(bands: Bands, cats: ModuleType, F: Facts, o: DeskOptions, page: Map
     (desk_options), `page` the schematic's page preferences (the solved sheet's opts: the plugin's JSON)."""
     bi = bound_index(bands)
     _, band, opts = bands[bi]
-    stored = staging_names(band, pd.DATA)       # the staging names, from the store of the folder solved from
+    stored = staging_names(band, pd.DATA)  # the staging names, from the store of the folder solved from
     os_of = os_blocks(band, F, stored)
     out_sw = switch_bindings(band, F, os_of, stored)
     le_mod = cats_le(cats)
@@ -188,10 +246,15 @@ def bindings(bands: Bands, cats: ModuleType, F: Facts, o: DeskOptions, page: Map
     # the panel's block names once the switches name their OS blocks (and a double crossover its corners)
     named: dict[str, dict[str, Any]] = {k: {"block": v["block"]} for k, v in out_sw.items()}
     named.update({k: {"corners": v["corners"]} for k, v in level_sw.items() if "corners" in v})
-    named.update({k: {"block": v["block"]} for k, v in level_sw.items() if "block" in v})   # main and upper halves
-    P = cats.panel(bands, scale=o["scale"], helix_blocks=o["helix_blocks"],   # names only: no column trimming
-                   band_gap=o["band_gap"], title_gap=o["title_gap"],
-                   bindings={"switches": named})
+    named.update({k: {"block": v["block"]} for k, v in level_sw.items() if "block" in v})  # main and upper halves
+    P = cats.panel(
+        bands,
+        scale=o["scale"],
+        helix_blocks=o["helix_blocks"],  # names only: no column trimming
+        band_gap=o["band_gap"],
+        title_gap=o["title_gap"],
+        bindings={"switches": named},
+    )
     dark, log, missing, joined = dark_bindings(bands, cats, P, F, bi, stored)
     names = {k: v for k, v in P.names.items() if k[1].startswith(f"b{bi}:") and k not in joined}
     blocks = block_bindings(band, F, names, stored)
@@ -200,8 +263,13 @@ def bindings(bands: Bands, cats: ModuleType, F: Facts, o: DeskOptions, page: Map
     masts, level = mast_bindings(opts, F), level_mast_bindings(bands, F, bi)
     check_keys_apart("switch", out_sw, level_sw)
     check_keys_apart("mast", masts, level)
-    return DeskBindings(_note=NOTE, _main_upper_not_on_desk=missing, switches={**out_sw, **level_sw},
-                        blocks={**blocks, **dark}, masts={**masts, **level})
+    return DeskBindings(
+        _note=NOTE,
+        _main_upper_not_on_desk=missing,
+        switches={**out_sw, **level_sw},
+        blocks={**blocks, **dark},
+        masts={**masts, **level},
+    )
 
 
 def desk_options(cats: ModuleType, page: Mapping[str, Any], bands: Bands) -> DeskOptions:
@@ -213,13 +281,22 @@ def desk_options(cats: ModuleType, page: Mapping[str, Any], bands: Bands) -> Des
     except cats.SchematicError as e:
         raise CatsPanelError(f"error: {e}") from e
     if o["fit"] is None or o["window"] is None:
-        raise CatsPanelError("error: the page's preferences hold no cats_window; the desks must fit the dispatcher's "
-                             "window")
+        raise CatsPanelError(
+            "error: the page's preferences hold no cats_window; the desks must fit the dispatcher's window"
+        )
     if o["helix_blocks"] != "one":
-        raise CatsPanelError(f"error: cats_helix_blocks is {o['helix_blocks']!r}; the desks need \"one\" (a helix "
-                             "track one block over both bands, as JMRI holds it)")
-    return DeskOptions(scale=o["scale"], helix_blocks=o["helix_blocks"], band_gap=o["band_gap"],
-                       title_gap=o["title_gap"], window=o["window"], fit=o["fit"])
+        raise CatsPanelError(
+            f'error: cats_helix_blocks is {o["helix_blocks"]!r}; the desks need "one" (a helix '
+            "track one block over both bands, as JMRI holds it)"
+        )
+    return DeskOptions(
+        scale=o["scale"],
+        helix_blocks=o["helix_blocks"],
+        band_gap=o["band_gap"],
+        title_gap=o["title_gap"],
+        window=o["window"],
+        fit=o["fit"],
+    )
 
 
 def check_desk_faults(cats: ModuleType, P: object, fit: Cells) -> None:
@@ -236,6 +313,7 @@ def desk_plates() -> list[tuple[str, tuple[str, ...]]]:
     """[(station, its switches)] of stations.csv's desk_plate rows (hartlib.railroad_facts.read_stations): the control
     point plates both desks carry (Brick, Plane, Barn, East End, Princess, as the hand-built desk)."""
     from hartlib import errors, railroad_facts
+
     try:
         rows = railroad_facts.read_stations(pd.DATA / "stations.csv")
     except errors.FactsError as exc:
@@ -246,6 +324,7 @@ def desk_plates() -> list[tuple[str, tuple[str, ...]]]:
 class Solved(NamedTuple):
     """The solved sheet the desks are drawn from: its bands, each loop half named, and its page preferences (the
     plugin's JSON)."""
+
     bands: Bands
     page: Mapping[str, Any]
 
@@ -265,15 +344,27 @@ def desk_panel(cats: ModuleType, bands: Bands, o: DeskOptions, bound: Mapping[st
     check_desk_faults stops on a fault, and cats.check_fit is the backstop behind it. Returns the plugin's panel
     object (untyped). cats.SchematicError as the plugin stops; CatsPanelError on a fault."""
     fit = o["fit"]
-    P = cats.panel(bands, scale=o["scale"], bindings=bound, max_cols=fit[0], helix_blocks=o["helix_blocks"],
-                   band_gap=o["band_gap"], title_gap=o["title_gap"])
+    P = cats.panel(
+        bands,
+        scale=o["scale"],
+        bindings=bound,
+        max_cols=fit[0],
+        helix_blocks=o["helix_blocks"],
+        band_gap=o["band_gap"],
+        title_gap=o["title_gap"],
+    )
     check_desk_faults(cats, P, fit)
     cats.check_fit(P, *fit)
     return P
 
 
-def write_desks(cats: ModuleType, P: Any, o: DeskOptions, frozen: tuple[list[ET.Element], list[ET.Element]],
-                desks: Mapping[str, Path | None]) -> None:
+def write_desks(
+    cats: ModuleType,
+    P: Any,
+    o: DeskOptions,
+    frozen: tuple[list[ET.Element], list[ET.Element]],
+    desks: Mapping[str, Path | None],
+) -> None:
     """Write panel P (the plugin's) as each desk of `desks` ({"CTC" or "ABS": its path, None to leave it out}),
     dressed with the frozen header and plate (`frozen`: frozen_header) and the station plates."""
     header, plate = frozen
@@ -289,14 +380,20 @@ def report(cats: ModuleType, P: Any, bands: Bands, o: DeskOptions) -> None:
     cols, rows = cats.shown(P)
     g = cats.GRID_PX
     fit, window = o["fit"], o["window"]
-    print(", ".join(t for t, _, _ in bands) + ": " + cats.summary(P) +
-          f"; shows {cols} x {rows} cells ({cols * g} x {rows * g} pixels at the {g} pixel grid), "
-          f"fit {fit[0]} x {fit[1]} in a {window[0]} x {window[1]} window")
+    print(
+        ", ".join(t for t, _, _ in bands)
+        + ": "
+        + cats.summary(P)
+        + f"; shows {cols} x {rows} cells ({cols * g} x {rows * g} pixels at the {g} pixel grid), "
+        f"fit {fit[0]} x {fit[1]} in a {window[0]} x {window[1]} window"
+    )
     print("\n".join(P.log))
     clashes = label_clashes(P.log)
     if clashes:
-        raise CatsPanelError("error: the desk's labels clash; give them room (cats_band_gap, cats_title_gap) or move "
-                             "them:\n  " + "\n  ".join(clashes))
+        raise CatsPanelError(
+            "error: the desk's labels clash; give them room (cats_band_gap, cats_title_gap) or move "
+            "them:\n  " + "\n  ".join(clashes)
+        )
 
 
 def generate(plugin: Path, out: Path, bindings_out: Path, out_abs: Path | None = None) -> None:
@@ -333,8 +430,9 @@ def compare(fresh: Mapping[Path, Path], check: bool) -> int:
         elif check:
             stale += 1
             print(f"{rel} is stale; run python3 tools/schematic/build_cats_panel.py")
-            sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), new.splitlines(True),
-                                                       target.name, "fresh", n=1))
+            sys.stdout.writelines(
+                difflib.unified_diff(old.splitlines(True), new.splitlines(True), target.name, "fresh", n=1)
+            )
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(new, encoding="utf-8")
@@ -345,13 +443,15 @@ def compare(fresh: Mapping[Path, Path], check: bool) -> int:
 def main(argv: Sequence[str]) -> int:
     """Exit status: 0 current or written, 1 a stale file under --check or a named error (its message on stderr),
     2 a bad argument. --help prints the docstring."""
-    if {"-h", "--help"} & set(argv):     # help wins over --check and over a typo beside it: it only prints
-        print(__doc__ or "build_cats_panel.py [--check]")       # python -OO strips the docstring
+    if {"-h", "--help"} & set(argv):  # help wins over --check and over a typo beside it: it only prints
+        print(__doc__ or "build_cats_panel.py [--check]")  # python -OO strips the docstring
         return 0
     unknown = [a for a in argv if a != "--check"]
-    if unknown:         # a typo must not fall through to a rebuild
-        print(f"build_cats_panel.py: unknown argument {unknown[0]!r}; usage: build_cats_panel.py [--check] (--help for more)",
-              file=sys.stderr)
+    if unknown:  # a typo must not fall through to a rebuild
+        print(
+            f"build_cats_panel.py: unknown argument {unknown[0]!r}; usage: build_cats_panel.py [--check] (--help for more)",
+            file=sys.stderr,
+        )
         return 2
     check = "--check" in argv
     if not check:
@@ -368,7 +468,7 @@ def main(argv: Sequence[str]) -> int:
         fresh = {OUT: Path(tmp) / OUT.name, OUT_ABS: Path(tmp) / OUT_ABS.name, BINDINGS: Path(tmp) / BINDINGS.name}
         try:
             generate(plugin, fresh[OUT], fresh[BINDINGS], fresh[OUT_ABS])
-        except CatsPanelError as exc:       # a fact the desks need is wrong: the message names it
+        except CatsPanelError as exc:  # a fact the desks need is wrong: the message names it
             print(exc, file=sys.stderr)
             return 1
         return 1 if compare(fresh, check) else 0

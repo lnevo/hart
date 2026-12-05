@@ -2,6 +2,7 @@
 tables load (start_logixng), and its actions as PanelPro 5.16 stores them (start_action). The rows that give the
 actions are chosen by tables_build.start_actions.
 """
+
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
@@ -9,9 +10,11 @@ import xml.etree.ElementTree as ET
 from . import level_devices, tables
 from .tables_sections import CONDITIONALNGS, DIGITAL_ACTIONS, LOGIXNGS, TablesBuildError, section_key, sub
 
-START_ACTIONS = ("start-actions",) + DIGITAL_ACTIONS     # master_beans' key for the startup actions (start_actions)
-ACTION_CLASS = {"occupancy": ("ActionSensor", "jmri.jmrit.logixng.actions.configurexml.ActionSensorXml"),
-                "turnout": ("ActionTurnout", "jmri.jmrit.logixng.actions.configurexml.ActionTurnoutXml")}
+START_ACTIONS = ("start-actions",) + DIGITAL_ACTIONS  # master_beans' key for the startup actions (start_actions)
+ACTION_CLASS = {
+    "occupancy": ("ActionSensor", "jmri.jmrit.logixng.actions.configurexml.ActionSensorXml"),
+    "turnout": ("ActionTurnout", "jmri.jmrit.logixng.actions.configurexml.ActionTurnoutXml"),
+}
 MALE_DEBUGGER = "jmri.jmrit.logixng.tools.debugger.configurexml.DebuggerMaleDigitalActionSocketXml"
 MALE_ACTION = "jmri.jmrit.logixng.implementation.configurexml.DefaultMaleDigitalActionSocketXml"
 
@@ -20,8 +23,15 @@ def male_socket(el: ET.Element) -> None:
     """The <MaleSocket> PanelPro 5.16 stores under a digital action (as on IQDA:AUTO:0001 in tables.xml)."""
     m = sub(el, "MaleSocket")
     sub(m, "AbstractDebuggerMaleSocket", **{"class": MALE_DEBUGGER})
-    a = sub(m, "AbstractMaleSocket", enabled="yes", locked="no", system="no", catchAbortExecution="no",
-            **{"class": MALE_ACTION})
+    a = sub(
+        m,
+        "AbstractMaleSocket",
+        enabled="yes",
+        locked="no",
+        system="no",
+        catchAbortExecution="no",
+        **{"class": MALE_ACTION},
+    )
     sub(a, "errorHandling", "Default")
 
 
@@ -56,16 +66,23 @@ def start_logixng(root: ET.Element, actions: list[ET.Element]) -> None:
     DigitalMany and the actions after the template's digital actions). A ConditionalNG executes at startup unless told
     not to (DefaultLogixNG.execute), so the masts are not held at Stop by UNKNOWN blocks.
     TablesBuildError when the template lacks a LogixNG section or holds these names."""
-    secs = {key: next((s for s in tables.elements(root) if section_key(s) == key), None)
-            for key in (LOGIXNGS, CONDITIONALNGS, DIGITAL_ACTIONS)}
+    secs = {
+        key: next((s for s in tables.elements(root) if section_key(s) == key), None)
+        for key in (LOGIXNGS, CONDITIONALNGS, DIGITAL_ACTIONS)
+    }
     found = {k: v for k, v in secs.items() if v is not None}
     gone = [k[0] for k in secs if k not in found]
     if gone:
         raise TablesBuildError(f"the template has no {', '.join(gone)} section for the startup LogixNG")
-    if any(level_devices.CLEAR_PREFIX.match(tables.system_name(e) or "") for v in found.values()
-           for e in tables.elements(v)):
-        raise TablesBuildError("the template holds the startup LogixNG's names (hartlib.level_devices CLEAR_*); "
-                               "the device master's start column makes it")
+    if any(
+        level_devices.CLEAR_PREFIX.match(tables.system_name(e) or "")
+        for v in found.values()
+        for e in tables.elements(v)
+    ):
+        raise TablesBuildError(
+            "the template holds the startup LogixNG's names (hartlib.level_devices CLEAR_*); "
+            "the device master's start column makes it"
+        )
     logixngs, conditionals, digital = found[LOGIXNGS], found[CONDITIONALNGS], found[DIGITAL_ACTIONS]
     lx = ET.Element("LogixNG", {"enabled": "yes", "inline": "no"})
     sub(lx, "systemName", level_devices.CLEAR_LOGIXNG)

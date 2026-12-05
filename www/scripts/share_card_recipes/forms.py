@@ -24,6 +24,7 @@ _PAGE = re.compile(r"<style>\n(.*\n)</style>\n(.*)\n", re.S)
 
 class Form(NamedTuple):
     """A paperwork page as make_share_cards.draw takes it."""
+
     body: str
     style: str
 
@@ -49,6 +50,7 @@ def _drawn(name: str) -> Image.Image:
 
 # ---- Achievement Program, exam and play: drawn paperwork ---------------------------------------
 
+
 def ap_exam() -> Image.Image:
     """ap-exam: a Form 19 train order on its green flimsy, running Engs C and E extra from the Study Guide to the Exam.
 
@@ -71,6 +73,7 @@ def play_neville() -> Image.Image:
 
 
 # ---- Library: LCOS mast sheets ------------------------------------------------------------------
+
 
 def lcos_sheets() -> Image.Image:
     """library-lcos-sheets: a row of five masts as they stand on the layout, each showing one aspect."""

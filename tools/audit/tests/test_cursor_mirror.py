@@ -1,4 +1,5 @@
 """Cursor adapter and generator: wiki/decisions/ADR-043-cursor-mirror.md."""
+
 from __future__ import annotations
 
 import io
@@ -11,8 +12,9 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
@@ -24,35 +26,77 @@ ADAPTER = load(ADAPTER_PATH, "hart_cursor_adapter_mirror_test")
 MIRROR = load(ROOT / "tools/agent/cursor_mirror.py", "hart_cursor_mirror_test")
 TABLE = MIRROR.MAP
 
-SETTINGS = {"hooks": {
-    "PreToolUse": [
-        {"matcher": "Bash", "hooks": [{"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/main_guard.py"',
-                                       "timeout": 300}]},
-        {"matcher": "Edit|Write|MultiEdit|NotebookEdit",
-         "hooks": [{"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/edit_guard.py"'}]}],
-    "PostToolUse": [
-        {"matcher": "Bash", "hooks": [{"type": "command",
-                                       "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree_sweep.py"'}]}],
-    "SubagentStop": [{"hooks": [{"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"'}]}],
-    "SessionStart": [{"hooks": [{"type": "command",
-                                 "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree_sweep.py"', "timeout": 60}]}],
-}}
+SETTINGS = {
+    "hooks": {
+        "PreToolUse": [
+            {
+                "matcher": "Bash",
+                "hooks": [
+                    {"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/main_guard.py"', "timeout": 300}
+                ],
+            },
+            {
+                "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                "hooks": [{"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/edit_guard.py"'}],
+            },
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "Bash",
+                "hooks": [{"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree_sweep.py"'}],
+            }
+        ],
+        "SubagentStop": [
+            {"hooks": [{"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"'}]}
+        ],
+        "SessionStart": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree_sweep.py"',
+                        "timeout": 60,
+                    }
+                ]
+            }
+        ],
+    }
+}
 
 
 def run_adapter(hook: str, payload: str, project: str) -> dict:
-    done = subprocess.run([sys.executable, str(ADAPTER_PATH), hook], input=payload, capture_output=True, text=True,
-                          env=dict(os.environ, CURSOR_PROJECT_DIR=project, PATH=GIT_ONLY_PATH), timeout=120)
+    done = subprocess.run(
+        [sys.executable, str(ADAPTER_PATH), hook],
+        input=payload,
+        capture_output=True,
+        text=True,
+        env=dict(os.environ, CURSOR_PROJECT_DIR=project, PATH=GIT_ONLY_PATH),
+        timeout=120,
+    )
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
 
 
 class AdapterPayload(unittest.TestCase):
     def test_shell_command_becomes_a_bash_pre_tool_use(self) -> None:
-        data = {"hook_event_name": "beforeShellExecution", "command": "git status", "cwd": "/w",
-                "conversation_id": "c1", "workspace_roots": ["/w"]}
-        self.assertEqual(ADAPTER.to_claude(data), {"hook_event_name": "PreToolUse", "session_id": "c1",
-                                                   "transcript_path": "", "cwd": "/w", "tool_name": "Bash",
-                                                   "tool_input": {"command": "git status"}})
+        data = {
+            "hook_event_name": "beforeShellExecution",
+            "command": "git status",
+            "cwd": "/w",
+            "conversation_id": "c1",
+            "workspace_roots": ["/w"],
+        }
+        self.assertEqual(
+            ADAPTER.to_claude(data),
+            {
+                "hook_event_name": "PreToolUse",
+                "session_id": "c1",
+                "transcript_path": "",
+                "cwd": "/w",
+                "tool_name": "Bash",
+                "tool_input": {"command": "git status"},
+            },
+        )
 
     def test_write_tool_path_becomes_file_path(self) -> None:
         self.assertEqual(TABLE.PATH_KEYS[0], "file_path")
@@ -62,8 +106,11 @@ class AdapterPayload(unittest.TestCase):
             self.assertEqual((claude["tool_name"], claude["tool_input"]["file_path"]), ("Write", "/w/a.py"), key)
 
     def test_an_empty_file_path_takes_the_next_key(self) -> None:
-        data = {"hook_event_name": "preToolUse", "tool_name": "Write",
-                "tool_input": {"file_path": "", "path": 3, "target_file": "/w/b.py"}}
+        data = {
+            "hook_event_name": "preToolUse",
+            "tool_name": "Write",
+            "tool_input": {"file_path": "", "path": 3, "target_file": "/w/b.py"},
+        }
         self.assertEqual(ADAPTER.to_claude(data)["tool_input"]["file_path"], "/w/b.py")
 
     def test_a_write_with_no_string_path_is_refused(self) -> None:
@@ -73,17 +120,28 @@ class AdapterPayload(unittest.TestCase):
 
     def test_the_no_path_refusal_names_the_keys_seen_and_the_table(self) -> None:
         with self.assertRaises(ValueError) as caught:
-            ADAPTER.to_claude({"hook_event_name": "preToolUse", "tool_name": "Write",
-                               "tool_input": {"uri": "/w/a.py", "contents": "x"}})
+            ADAPTER.to_claude(
+                {
+                    "hook_event_name": "preToolUse",
+                    "tool_name": "Write",
+                    "tool_input": {"uri": "/w/a.py", "contents": "x"},
+                }
+            )
         self.assertIn("keys seen: contents, uri;", str(caught.exception))
         self.assertIn("PATH_KEYS in .claude/hooks/cursor_map.py", str(caught.exception))
 
     def test_shell_post_tool_use_keeps_the_command_and_working_directory(self) -> None:
-        data = {"hook_event_name": "postToolUse", "tool_name": "Shell",
-                "tool_input": {"command": "gh pr merge 3", "working_directory": "/w/t"}, "tool_output": "ok"}
+        data = {
+            "hook_event_name": "postToolUse",
+            "tool_name": "Shell",
+            "tool_input": {"command": "gh pr merge 3", "working_directory": "/w/t"},
+            "tool_output": "ok",
+        }
         claude = ADAPTER.to_claude(data)
-        self.assertEqual((claude["tool_name"], claude["tool_input"]["command"], claude["cwd"], claude["tool_response"]),
-                         ("Bash", "gh pr merge 3", "/w/t", "ok"))
+        self.assertEqual(
+            (claude["tool_name"], claude["tool_input"]["command"], claude["cwd"], claude["tool_response"]),
+            ("Bash", "gh pr merge 3", "/w/t", "ok"),
+        )
 
     def test_session_start_and_unknown_events(self) -> None:
         self.assertEqual(ADAPTER.to_claude({"hook_event_name": "sessionStart", "workspace_roots": ["/w"]})["cwd"], "/w")
@@ -103,15 +161,20 @@ class AdapterPayload(unittest.TestCase):
 
 class AdapterReply(unittest.TestCase):
     def test_exit_2_is_deny_with_the_hook_message(self) -> None:
-        self.assertEqual(ADAPTER.to_cursor("beforeShellExecution", 2, "", "BLOCKED [x] y\n"),
-                         {"permission": "deny", "user_message": "BLOCKED [x] y", "agent_message": "BLOCKED [x] y"})
+        self.assertEqual(
+            ADAPTER.to_cursor("beforeShellExecution", 2, "", "BLOCKED [x] y\n"),
+            {"permission": "deny", "user_message": "BLOCKED [x] y", "agent_message": "BLOCKED [x] y"},
+        )
 
     def test_ask_and_deny_decisions_carry_over(self) -> None:
         for decision in ("ask", "deny"):
-            out = json.dumps({"hookSpecificOutput": {"permissionDecision": decision,
-                                                     "permissionDecisionReason": "why"}})
-            self.assertEqual(ADAPTER.to_cursor("preToolUse", 0, out, ""),
-                             {"permission": decision, "user_message": "why", "agent_message": "why"})
+            out = json.dumps(
+                {"hookSpecificOutput": {"permissionDecision": decision, "permissionDecisionReason": "why"}}
+            )
+            self.assertEqual(
+                ADAPTER.to_cursor("preToolUse", 0, out, ""),
+                {"permission": decision, "user_message": "why", "agent_message": "why"},
+            )
 
     def test_a_quiet_exit_allows(self) -> None:
         self.assertEqual(ADAPTER.to_cursor("beforeShellExecution", 0, "", ""), {"permission": "allow"})
@@ -127,8 +190,10 @@ class AdapterReply(unittest.TestCase):
     def test_context_reaches_the_agent(self) -> None:
         out = json.dumps({"hookSpecificOutput": {"additionalContext": "swept 2"}})
         self.assertEqual(ADAPTER.to_cursor("sessionStart", 0, out, ""), {"additional_context": "swept 2"})
-        self.assertEqual(ADAPTER.to_cursor("postToolUse", 2, "", "Quick checks failed\n"),
-                         {"additional_context": "Quick checks failed"})
+        self.assertEqual(
+            ADAPTER.to_cursor("postToolUse", 2, "", "Quick checks failed\n"),
+            {"additional_context": "Quick checks failed"},
+        )
         self.assertEqual(ADAPTER.to_cursor("postToolUse", 0, "", ""), {})
 
 
@@ -142,8 +207,14 @@ class AdapterRuns(unittest.TestCase):
         return run_adapter(hook, data if isinstance(data, str) else json.dumps(data), self.project)
 
     def test_edit_guard_denies_a_vendor_edit_through_pre_tool_use(self) -> None:
-        reply = self.cursor("edit_guard.py", {"hook_event_name": "preToolUse", "tool_name": "Write",
-                                              "tool_input": {"path": "/nowhere/external/lcos-bridge/lcos/a.py"}})
+        reply = self.cursor(
+            "edit_guard.py",
+            {
+                "hook_event_name": "preToolUse",
+                "tool_name": "Write",
+                "tool_input": {"path": "/nowhere/external/lcos-bridge/lcos/a.py"},
+            },
+        )
         self.assertEqual(reply["permission"], "deny")
         self.assertIn("edit-vendor", reply["agent_message"])
 
@@ -152,9 +223,13 @@ class AdapterRuns(unittest.TestCase):
         self.assertEqual(reply["permission"], "deny")
 
     def test_a_guard_hook_denies_on_any_adapter_error(self) -> None:
-        for payload in ("not json", "[1, 2]", json.dumps({"command": "ls"}),
-                        json.dumps({"hook_event_name": "stop", "command": "ls"}),
-                        json.dumps({"hook_event_name": "postToolUse", "tool_name": "Shell"})):
+        for payload in (
+            "not json",
+            "[1, 2]",
+            json.dumps({"command": "ls"}),
+            json.dumps({"hook_event_name": "stop", "command": "ls"}),
+            json.dumps({"hook_event_name": "postToolUse", "tool_name": "Shell"}),
+        ):
             for hook in TABLE.GUARDS:
                 with self.subTest(hook=hook, payload=payload):
                     self.assertEqual(self.cursor(hook, payload).get("permission"), "deny")
@@ -175,8 +250,11 @@ class AdapterRuns(unittest.TestCase):
         ADAPTER.MAP.load = lambda *a: table
         self.addCleanup(setattr, ADAPTER.MAP, "load", saved)
         with self.assertRaises(TimeoutError):
-            ADAPTER.run("main_guard.py", {"hook_event_name": "beforeShellExecution", "command": "ls",
-                                          "workspace_roots": [self.project]}, argv=["sleep", "30"])
+            ADAPTER.run(
+                "main_guard.py",
+                {"hook_event_name": "beforeShellExecution", "command": "ls", "workspace_roots": [self.project]},
+                argv=["sleep", "30"],
+            )
 
     def test_a_hook_that_will_not_end_has_its_pipes_closed(self) -> None:
         class Pipe:
@@ -210,7 +288,7 @@ class Generator(unittest.TestCase):
             ".claude/settings.json": json.dumps(SETTINGS),
             ".claude/commands/done.md": "---\ndescription: Run the close-out\n---\n\nSteps.\n",
             ".claude/skills/whats-left/SKILL.md": "---\nname: whats-left\ndescription: Use when asked what is left.\n"
-                                                  "---\n\n# What's left\n",
+            "---\n\n# What's left\n",
             ".claude/agents/tool-fixer.md": "---\nname: tool-fixer\nhooks:\n  PreToolUse: []\n---\n\nBody\n",
             ".claude/agents/advisor.md": "---\nname: advisor\n---\n\nBody\n",
             ".cursor/environment.json": "{}\n",
@@ -226,8 +304,16 @@ class Generator(unittest.TestCase):
         for rel, text in files.items():
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.root / rel).write_text(text)
-        self.others = ("environment.json", "mcp.json", ".DS_Store", "plans/p.md", "rules/mine.mdc",
-                       "commands/review.md", "hooks/x.py", "hooks/__pycache__/main_guard.cpython-313.pyc")
+        self.others = (
+            "environment.json",
+            "mcp.json",
+            ".DS_Store",
+            "plans/p.md",
+            "rules/mine.mdc",
+            "commands/review.md",
+            "hooks/x.py",
+            "hooks/__pycache__/main_guard.cpython-313.pyc",
+        )
 
     def run_main(self, *args: str) -> tuple[int, str]:
         out = io.StringIO()
@@ -238,24 +324,36 @@ class Generator(unittest.TestCase):
     def test_hooks_map_to_cursor_events_through_the_adapter(self) -> None:
         table = TABLE.mapping(SETTINGS)
         hooks = table.hooks()
-        self.assertEqual(hooks["beforeShellExecution"], [{"command": "python3 .claude/hooks/cursor_adapter.py main_guard.py",
-                                                          "timeout": 300, "failClosed": True}])
-        self.assertEqual(hooks["preToolUse"][0], {"command": "python3 .claude/hooks/cursor_adapter.py edit_guard.py",
-                                                  "matcher": "Write", "timeout": TABLE.DEFAULT_TIMEOUT,
-                                                  "failClosed": True})
+        self.assertEqual(
+            hooks["beforeShellExecution"],
+            [{"command": "python3 .claude/hooks/cursor_adapter.py main_guard.py", "timeout": 300, "failClosed": True}],
+        )
+        self.assertEqual(
+            hooks["preToolUse"][0],
+            {
+                "command": "python3 .claude/hooks/cursor_adapter.py edit_guard.py",
+                "matcher": "Write",
+                "timeout": TABLE.DEFAULT_TIMEOUT,
+                "failClosed": True,
+            },
+        )
         self.assertEqual(hooks["postToolUse"][0]["matcher"], "Shell")
         self.assertNotIn("failClosed", hooks["postToolUse"][0])
         self.assertEqual(hooks["sessionStart"][0]["timeout"], 60)
-        self.assertEqual([m.script for m in table.mapped], ["main_guard.py", "edit_guard.py", "worktree_sweep.py",
-                                                            "worktree_sweep.py"])
+        self.assertEqual(
+            [m.script for m in table.mapped],
+            ["main_guard.py", "edit_guard.py", "worktree_sweep.py", "worktree_sweep.py"],
+        )
         self.assertEqual([what for what, _ in table.skipped], ["`subagent_guard.py` (SubagentStop)"])
 
     def test_an_unmapped_claude_hook_stops_the_generator(self) -> None:
-        for settings in ({"hooks": {"Notification": [{"hooks": [{"command": ".claude/hooks/x.py"}]}]}},
-                         {"hooks": {"PreToolUse": [{"matcher": "Glob", "hooks": [{"command": ".claude/hooks/x.py"}]}]}},
-                         {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"command": "tools/x.py"}]}]}},
-                         {"hooks": {"SessionStart": [{"hooks": [{"command": ".claude/hooks/main_guard.py"}]}]}},
-                         {"hooks": {"SessionStart": [{"hooks": [{"command": ".claude/hooks/x.py", "timeout": 5}]}]}}):
+        for settings in (
+            {"hooks": {"Notification": [{"hooks": [{"command": ".claude/hooks/x.py"}]}]}},
+            {"hooks": {"PreToolUse": [{"matcher": "Glob", "hooks": [{"command": ".claude/hooks/x.py"}]}]}},
+            {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"command": "tools/x.py"}]}]}},
+            {"hooks": {"SessionStart": [{"hooks": [{"command": ".claude/hooks/main_guard.py"}]}]}},
+            {"hooks": {"SessionStart": [{"hooks": [{"command": ".claude/hooks/x.py", "timeout": 5}]}]}},
+        ):
             with self.assertRaises(TABLE.MappingError):
                 TABLE.mapping(settings)
 

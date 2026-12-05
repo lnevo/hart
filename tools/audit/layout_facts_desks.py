@@ -1,6 +1,7 @@
 """The CATS desk part of tools/audit/check_layout_facts.py: each desk's staging plants against switches.csv
 (check_desk), its main and upper plants and masts against the internal turnouts, masts.csv and tables.xml
 (check_level_desk), and its main and upper blocks' sensors (check_level_sensors)."""
+
 from __future__ import annotations
 
 import functools
@@ -18,12 +19,14 @@ from layout_facts_xml import LayoutFactsError, desk_root, need, trackplan
 
 class DeskPlants(NamedTuple):
     """A desk's cells and its staging plants: {OS block: plant cell}."""
+
     cells: Cells
     plants: dict[str, tuple[int, int]]
 
 
 class BlockRow(NamedTuple):
     """A block row of the device master and its line number."""
+
     line: int
     row: dict[str, str]
 
@@ -32,7 +35,7 @@ def desk_plants(path: Path, r: Report) -> DeskPlants:
     """The desk's cells and staging plants; a desk whose plants cannot be read is reported and has none."""
     cells = trace.track_cells(trackplan(path))
     try:
-        plants = trace.desk_plants(cells, bound=True, level_turnouts=level_turnouts())     # staging's plants
+        plants = trace.desk_plants(cells, bound=True, level_turnouts=level_turnouts())  # staging's plants
     except trace.PlantError as err:
         r.add(f"cats:{path.name}", f"{path.name}: {err}")
         plants = {}
@@ -50,8 +53,11 @@ def level_turnouts() -> dict[str, str]:
 def block_rows() -> dict[str, BlockRow]:
     """{block name: its row} of the block rows of levels 2 and 3 of the device master; LayoutFactsError when it has
     none."""
-    rows = {row["user_name"]: BlockRow(n, row) for n, row in devices.device_map_lines(("2", "3"), DEVICE_MAP)
-            if row["layer"] == "block"}
+    rows = {
+        row["user_name"]: BlockRow(n, row)
+        for n, row in devices.device_map_lines(("2", "3"), DEVICE_MAP)
+        if row["layer"] == "block"
+    }
     if not rows:
         raise LayoutFactsError(f"{paths.rel(DEVICE_MAP)} has no block rows")
     return rows
@@ -68,8 +74,11 @@ def device_map_blocks() -> frozenset[str]:
     """The device map's main and upper block names, a double crossover's corners (role xover_corner) also without
     the corner letter (the middle of its X, a desk-only block)."""
     rows = block_rows()
-    corners = {n for n, br in rows.items()
-               if devices.row_role(br.row, f"{paths.rel(DEVICE_MAP)}: {devices.row_text(br.row)}") == "xover_corner"}
+    corners = {
+        n
+        for n, br in rows.items()
+        if devices.row_role(br.row, f"{paths.rel(DEVICE_MAP)}: {devices.row_text(br.row)}") == "xover_corner"
+    }
     return frozenset(set(rows) | {re.sub(r"(?<=\d)[a-d]$", "", n) for n in corners})
 
 
@@ -77,8 +86,11 @@ def device_map_blocks() -> frozenset[str]:
 def field_sensors() -> frozenset[str]:
     """The JMRI names of the main and upper detectors swapped to a field sensor by their row (assignment field,
     ADR-028): a column of the row, not its level, says a block's sensor is virtual."""
-    return frozenset(r.jmri_name for r in devices.load(DEVICE_MAP) if r.level_cell in level_devices.LEVELS
-                     and r.layer == "occupancy" and r.swapped)
+    return frozenset(
+        r.jmri_name
+        for r in devices.load(DEVICE_MAP)
+        if r.level_cell in level_devices.LEVELS and r.layer == "occupancy" and r.swapped
+    )
 
 
 def desk_block_names(path: Path) -> set[str]:
@@ -105,13 +117,18 @@ def check_level_sensors(desk: str, root: ET.Element, t: Tables, r: Report) -> No
     or the field sensor of a detector swapped in by its row (field_sensors), of that name and system name. A desk-only
     block (the middle of a double crossover's X) reports none."""
     seen = set()
-    for b in root.iter("BLOCK"):               # a desk block is listed once per edge it has: checked once
+    for b in root.iter("BLOCK"):  # a desk block is listed once per edge it has: checked once
         name = b.get("NAME")
         if not name or name not in device_map_blocks() or name in seen:
             continue
         seen.add(name)
-        specs = {tag: [((i.get("JMRIPREFIX") or "") + (i.get("DECADDR") or ""), (i.text or "").strip())
-                       for i in b.findall(f"{tag}/IOSPEC")] for tag in ("OCCUPIEDSPEC", "UNOCCUPIEDSPEC")}
+        specs = {
+            tag: [
+                ((i.get("JMRIPREFIX") or "") + (i.get("DECADDR") or ""), (i.text or "").strip())
+                for i in b.findall(f"{tag}/IOSPEC")
+            ]
+            for tag in ("OCCUPIEDSPEC", "UNOCCUPIEDSPEC")
+        }
         if name not in device_map_rows():
             if any(specs.values()):
                 r.add(f"cats-track:{name}", f"{desk}: desk-only block {name} reports a sensor; it has none")
@@ -121,12 +138,19 @@ def check_level_sensors(desk: str, root: ET.Element, t: Tables, r: Report) -> No
         occ = b.find("OCCUPIEDSPEC/IOSPEC")
         occ_user = occ.get("USER_NAME") if occ is not None else None
         want = {"OCCUPIEDSPEC": [(system, "close")], "UNOCCUPIEDSPEC": [(system, "throw")]}
-        if not (level_devices.is_block_sensor(system or "") or system in field_sensors()) or specs != want \
-                or occ_user != user:
-            got = "; ".join(f"{tag} " + (" ".join(f"{sn} {cmd}" for sn, cmd in v) or "none")
-                            for tag, v in specs.items())
-            r.add(f"cats-track:{name}", f"{desk}: block {name} reports {got} (user name {occ_user}); tables.xml "
-                                        f"binds it to {user or 'no sensor'} ({system or 'none'})")
+        if (
+            not (level_devices.is_block_sensor(system or "") or system in field_sensors())
+            or specs != want
+            or occ_user != user
+        ):
+            got = "; ".join(
+                f"{tag} " + (" ".join(f"{sn} {cmd}" for sn, cmd in v) or "none") for tag, v in specs.items()
+            )
+            r.add(
+                f"cats-track:{name}",
+                f"{desk}: block {name} reports {got} (user name {occ_user}); tables.xml "
+                f"binds it to {user or 'no sensor'} ({system or 'none'})",
+            )
 
 
 def _check_plant_routes(desk: str, sw: facts.Switch, leg: facts.Leg, dp: DeskPlants, t: Tables, r: Report) -> None:
@@ -146,22 +170,34 @@ def _check_plant_routes(desk: str, sw: facts.Switch, leg: facts.Leg, dp: DeskPla
             continue
         cmd = (ios.text or "").strip()
         if ios.get("USER_NAME") != sw.turnout:
-            r.add(f"cats:{n}", f"{n}: {desk} {leg.os_block} leg {edge} commands "
-                               f"{ios.get('USER_NAME')}, switches.csv says {sw.turnout}")
+            r.add(
+                f"cats:{n}",
+                f"{n}: {desk} {leg.os_block} leg {edge} commands "
+                f"{ios.get('USER_NAME')}, switches.csv says {sw.turnout}",
+            )
         if rep is None or (rep.text or "").strip() != cmd:
-            r.add(f"cats:{n}", f"{n}: {desk} {leg.os_block} leg {edge} reports "
-                               f"{(rep.text or '').strip() if rep is not None else '-'} but commands {cmd}")
+            r.add(
+                f"cats:{n}",
+                f"{n}: {desk} {leg.os_block} leg {edge} reports "
+                f"{(rep.text or '').strip() if rep is not None else '-'} but commands {cmd}",
+            )
         dest = desk_leg(t, dp.cells, xy, need(ri, "ROUTEID"), leg.os_block)
         want = {"close": leg.closed, "throw": leg.thrown}.get(cmd)
         if dest != want:
-            r.add(f"cats:{n}", f"{n}: {desk} {leg.os_block} leg {edge} ({cmd}) leads to {dest}; "
-                               f"switches.csv says {cmd} leads to {want}")
+            r.add(
+                f"cats:{n}",
+                f"{n}: {desk} {leg.os_block} leg {edge} ({cmd}) leads to {dest}; "
+                f"switches.csv says {cmd} leads to {want}",
+            )
         normal = ri.get("NORMAL") == "true"
         want_normal = (cmd == "throw") if sw.cats_inverted else (cmd == "close")
         if normal != want_normal:
-            r.add(f"cats:{n}", f"{n}: {desk} {leg.os_block} NORMAL is the {cmd} leg {edge} = {normal}; "
-                               f"switches.csv cats_inverted={'yes' if sw.cats_inverted else 'no'} "
-                               f"puts NORMAL on the {'thrown' if sw.cats_inverted else 'closed'} leg")
+            r.add(
+                f"cats:{n}",
+                f"{n}: {desk} {leg.os_block} NORMAL is the {cmd} leg {edge} = {normal}; "
+                f"switches.csv cats_inverted={'yes' if sw.cats_inverted else 'no'} "
+                f"puts NORMAL on the {'thrown' if sw.cats_inverted else 'closed'} leg",
+            )
 
 
 def check_desk(path: Path, switches: dict[int, facts.Switch], t: Tables, r: Report) -> None:
@@ -213,8 +249,9 @@ def same_place(desk: str | None, le: str | None) -> bool:
     return bool(m and t and m.group(1) in t.groups())
 
 
-def _check_level_plant(desk: str, cells: Cells, os_name: str, xy: tuple[int, int], points: str,
-                       level: dict[str, str], t: Tables, r: Report) -> str | None:
+def _check_level_plant(
+    desk: str, cells: Cells, os_name: str, xy: tuple[int, int], points: str, level: dict[str, str], t: Tables, r: Report
+) -> str | None:
     """One main or upper plant: one internal turnout of tables.xml commanded and reported, close and throw, NORMAL on
     close, and the legs not the Layout Editor's swapped. The turnout's user name, or None (reported) when the plant
     does not command one turnout both ways."""
@@ -230,28 +267,39 @@ def _check_level_plant(desk: str, cells: Cells, os_name: str, xy: tuple[int, int
         user, system = ios.get("USER_NAME"), (ios.get("JMRIPREFIX") or "") + (ios.get("DECADDR") or "")
         users.add(user)
         if level.get(user or "") != system:
-            r.add(f"cats:{user}", f"{desk}: plant at {xy} in {os_name} commands {user} ({system}); tables.xml "
-                                  f"has {level.get(user or '') or 'no such main or upper turnout'}")
+            r.add(
+                f"cats:{user}",
+                f"{desk}: plant at {xy} in {os_name} commands {user} ({system}); tables.xml "
+                f"has {level.get(user or '') or 'no such main or upper turnout'}",
+            )
         if report is None or (report.text or "").strip() != cmd or report.get("USER_NAME") != user:
-            r.add(f"cats:{user}", f"{desk}: plant at {xy} in {os_name} leg {edge} does not report the {cmd} "
-                                  f"of {user} it commands")
+            r.add(
+                f"cats:{user}",
+                f"{desk}: plant at {xy} in {os_name} leg {edge} does not report the {cmd} of {user} it commands",
+            )
         if (ri.get("NORMAL") == "true") != (cmd == "close"):
             r.add(f"cats:{user}", f"{desk}: plant at {xy} in {os_name}: NORMAL is not its close leg")
-        cmds[cmd] = desk_leg(t, cells, xy, need(ri, "ROUTEID"), os_name)          # as leg_block reads the Layout Editor
+        cmds[cmd] = desk_leg(t, cells, xy, need(ri, "ROUTEID"), os_name)  # as leg_block reads the Layout Editor
     if len(users) != 1 or set(cmds) != {"close", "throw"}:
-        r.add(f"cats:{os_name}", f"{desk}: plant at {xy} in {os_name} commands {sorted(map(str, users))} with "
-                                 f"{sorted(cmds)}; one turnout, close and throw")
+        r.add(
+            f"cats:{os_name}",
+            f"{desk}: plant at {xy} in {os_name} commands {sorted(map(str, users))} with "
+            f"{sorted(cmds)}; one turnout, close and throw",
+        )
         return None
     user = users.pop()
     lts = [lt for lt in t.layout_turnouts.values() if lt.get("turnoutname") in (user, level.get(user or ""))]
     if len(lts) == 1 and lts[0].get("type") in PLAIN_TURNOUTS:
         lt = lts[0]
-        b = t.leg_block(lt.get("ident"), "B", lt.get("blockname"))     # a turnout with no block still reports
+        b = t.leg_block(lt.get("ident"), "B", lt.get("blockname"))  # a turnout with no block still reports
         c = t.leg_block(lt.get("ident"), "C", lt.get("blockname"))
         closed, thrown = (b, c) if lt.get("continuing", CLOSED) == CLOSED else (c, b)
         if closed != thrown and (same_place(cmds["close"], thrown) or same_place(cmds["throw"], closed)):
-            r.add(f"cats:{user}", f"{desk}: {user} closes to {cmds['close']} and throws to {cmds['throw']}; the "
-                                  f"Layout Editor ({lt.get('ident')}) closes to {closed} and throws to {thrown}")
+            r.add(
+                f"cats:{user}",
+                f"{desk}: {user} closes to {cmds['close']} and throws to {cmds['throw']}; the "
+                f"Layout Editor ({lt.get('ident')}) closes to {closed} and throws to {thrown}",
+            )
     return user
 
 
@@ -265,16 +313,22 @@ def _check_level_masts(path: Path, t: Tables, r: Report) -> None:
     for row in level_masts.read(MASTS, levels=ADDED_LEVELS):
         mast, lamps = row["mast"], have.get(row["mast"], [])
         if level_masts.is_level_virtual(row["system_name"]):
-            if lamps:                   # a hidden destination mast at a buffer stop: no lamp on the desk
+            if lamps:  # a hidden destination mast at a buffer stop: no lamp on the desk
                 r.add(f"mast:{mast}", f"{mast}: {desk} has a lamp for it, but it is a virtual mast")
         elif len(lamps) != 1:
             r.add(f"mast:{mast}", f"{mast}: {desk} has {len(lamps)} lamps for it, not one")
         elif lamps[0] != desk_block_of(row["protects"], blocks):
-            r.add(f"mast:{mast}", f"{mast}: {desk} has its lamp on the edge of {lamps[0]}, but it protects "
-                                  f"{row['protects']} ({level_masts.PATH.name})")
+            r.add(
+                f"mast:{mast}",
+                f"{mast}: {desk} has its lamp on the edge of {lamps[0]}, but it protects "
+                f"{row['protects']} ({level_masts.PATH.name})",
+            )
         if masts.get(mast) != row["system_name"]:
-            r.add(f"mast:{mast}", f"{mast}: tables.xml has {masts.get(mast) or 'no such mast'}, "
-                                  f"{level_masts.PATH.name} says {row['system_name']}")
+            r.add(
+                f"mast:{mast}",
+                f"{mast}: tables.xml has {masts.get(mast) or 'no such mast'}, "
+                f"{level_masts.PATH.name} says {row['system_name']}",
+            )
 
 
 def check_level_desk(path: Path, t: Tables, r: Report) -> None:
@@ -290,11 +344,17 @@ def check_level_desk(path: Path, t: Tables, r: Report) -> None:
     level = {user: t.turnouts[user].system for user in level_turnouts() if user in t.turnouts}
     if not level:
         if t.block_names() & device_map_blocks():
-            r.add(f"cats:{desk}", f"{desk}: tables.xml holds main/upper blocks but none of the device master's main "
-                                  "and upper turnouts for the desk's main and upper plants to command")
-        return              # a staging-only candidate (test_le_cutover): tables with no main or upper level to check
-    commanded = {user for os_name, xy, points in plants
-                 if (user := _check_level_plant(desk, cells, os_name, xy, points, level, t, r)) is not None}
+            r.add(
+                f"cats:{desk}",
+                f"{desk}: tables.xml holds main/upper blocks but none of the device master's main "
+                "and upper turnouts for the desk's main and upper plants to command",
+            )
+        return  # a staging-only candidate (test_le_cutover): tables with no main or upper level to check
+    commanded = {
+        user
+        for os_name, xy, points in plants
+        if (user := _check_level_plant(desk, cells, os_name, xy, points, level, t, r)) is not None
+    }
     for user in sorted(set(level) - commanded):
         r.add(f"cats:{user}", f"{desk}: no plant commands main or upper turnout {user}")
     _check_level_masts(path, t, r)

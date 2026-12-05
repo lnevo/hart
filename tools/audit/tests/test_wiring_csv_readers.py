@@ -1,5 +1,6 @@
 """The wiring scripts' CSV readers on hartlib.railroad.read_rows: each reads the committed file as the plain reader
 it replaced did, stops on a header without a column it needs, and its caller prints that instead of a traceback."""
+
 from __future__ import annotations
 
 import contextlib
@@ -12,8 +13,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -49,7 +51,7 @@ class Case(unittest.TestCase):
         rows = plain(source)
         keep = [c for c in rows[0] if c != column]
         self.assertLess(len(keep), len(rows[0]), f"{source.name} has no column {column}")
-        out = self.tmp / (devices.ONE_FILE if source.name == devices.GENERATED_FILE else source.name)   # one file
+        out = self.tmp / (devices.ONE_FILE if source.name == devices.GENERATED_FILE else source.name)  # one file
         with out.open("w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, keep, extrasaction="ignore", lineterminator="\n")
             w.writeheader()
@@ -70,8 +72,10 @@ class CommittedFiles(Case):
         master = plain(devices.Files.here().master)
         want = [r for r in master if r["level"] in ("1", "2", "3") and r["role"] not in devices.OUT_OF_MAPS]
         self.assertTrue(rows)
-        self.assertEqual({lv: sum(1 for r in rows if r["level"] == lv) for lv in ("1", "2", "3")},
-                         {lv: sum(1 for r in want if r["level"] == lv) for lv in ("1", "2", "3")})
+        self.assertEqual(
+            {lv: sum(1 for r in rows if r["level"] == lv) for lv in ("1", "2", "3")},
+            {lv: sum(1 for r in want if r["level"] == lv) for lv in ("1", "2", "3")},
+        )
         self.assertEqual(sorted(r["user_name"] for r in rows), sorted(r["user_name"] for r in want))
         want = [r for r in want if r["level"] in ("2", "3")]
         turnout = next(r for r in want if r["layer"] == "turnout" and r["role"] == "turnout")
@@ -80,7 +84,7 @@ class CommittedFiles(Case):
         self.assertTrue(got["jmri_name"].startswith("IT:HART:C3:"))
 
     def test_the_nodes(self) -> None:
-        rows = AM.read_node_rows()                  # every level's nodes
+        rows = AM.read_node_rows()  # every level's nodes
         self.assertTrue(rows)
         self.assertEqual(rows, plain(AM.NODES))
 
@@ -105,7 +109,9 @@ class BadHeader(Case):
     def test_a_node_level_that_is_no_level_stops(self) -> None:
         bad = self.tmp / "nodes.csv"
         bad.write_text(AM.NODES.read_text(encoding="utf-8") + "4,North,62,\n", encoding="utf-8")
-        with self.assertRaisesRegex(FactsError, r"nodes.csv line \d+: level is 1, 2 or 3 \(staging, main, upper\), not 4"):
+        with self.assertRaisesRegex(
+            FactsError, r"nodes.csv line \d+: level is 1, 2 or 3 \(staging, main, upper\), not 4"
+        ):
             AM.read_node_rows(bad)
 
     def test_a_row_longer_than_the_header(self) -> None:
@@ -117,17 +123,21 @@ class BadHeader(Case):
 
 class Callers(Case):
     """A file that cannot be read ends each script with one line naming the script and the fault."""
+
     FAULT = FactsError("some.csv: no column current (the header is layer,proposed)")
 
     def test_write_inventory(self) -> None:
         for argv in (["--check"], []):
             err = io.StringIO()
-            with self.subTest(argv=argv), mock.patch.object(AM, "read_device_rows", side_effect=self.FAULT), \
-                    mock.patch.object(AM, "OUT", self.tmp / "out.xlsx"), contextlib.redirect_stderr(err):
+            with (
+                self.subTest(argv=argv),
+                mock.patch.object(AM, "read_device_rows", side_effect=self.FAULT),
+                mock.patch.object(AM, "OUT", self.tmp / "out.xlsx"),
+                contextlib.redirect_stderr(err),
+            ):
                 self.assertEqual(AM.main(argv), 2)
             self.assertEqual(err.getvalue(), f"write_inventory.py: {self.FAULT}\n")
             self.assertFalse((self.tmp / "out.xlsx").exists())
-
 
 
 if __name__ == "__main__":

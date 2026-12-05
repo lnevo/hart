@@ -19,6 +19,7 @@ own process group (the launcher and its java child), never by name.
 
 Prints the timings and aspects and writes them to ``<scratch>/result.json``.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,8 +37,9 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/signal_twin")
@@ -45,15 +47,17 @@ from twin_profile import TwinProfile, check_profile, install_images, write_profi
 from twin_tables import TwinError, build_twin, check_twin_tables, paths, summary  # noqa: E402
 
 OPERATING = paths.REPO_ROOT / "tools/hosts/operating.sh"
-ACTIVE, INACTIVE = 2, 4          # JMRI JSON sensor states
-CLOSED, THROWN = 2, 4            # JMRI JSON turnout states
+ACTIVE, INACTIVE = 2, 4  # JMRI JSON sensor states
+CLOSED, THROWN = 2, 4  # JMRI JSON turnout states
 HOST = "127.0.0.1"
 LAUNCHERS = {"gui": Path("PanelPro.app/Contents/MacOS/StartJMRI"), "faceless": Path("JmriFaceless.command")}
 # the launcher variables StartJMRI reads (JMRI_OPTIONS adds JVM options, DEBUG writes the launcher log)
 LAUNCHER_ENV = ("JMRI_OPTIONS", "JMRI_SERIAL_PORTS", "DEBUG", "JEMMY", "CLASSNAME", "CONFIGNAME")
 # any JMRI app or CATS: its launcher or its java (hartlib.tables' pattern, plus JmriFaceless and the launchers)
-OTHER_JMRI = (r"StartJMRI|JmriFaceless|apps\.JmriFaceless|cats\.apps\.Crandic|apps\.PanelPro\.PanelPro|"
-              r"apps\.gui3\.dp3\.DecoderPro3|apps\.DecoderPro|apps\.DispatcherPro|apps\.SoundPro|apps\.LccPro")
+OTHER_JMRI = (
+    r"StartJMRI|JmriFaceless|apps\.JmriFaceless|cats\.apps\.Crandic|apps\.PanelPro\.PanelPro|"
+    r"apps\.gui3\.dp3\.DecoderPro3|apps\.DecoderPro|apps\.DispatcherPro|apps\.SoundPro|apps\.LccPro"
+)
 OWNER_SETTINGS = Path.home() / "Library/Preferences/JMRI"
 
 
@@ -100,12 +104,12 @@ class JsonClient:
 
     def __init__(self, port: int, timeout: float) -> None:
         self.port, self.timeout = port, timeout
-        self._connect().close()           # an OSError here: the server is not up yet
+        self._connect().close()  # an OSError here: the server is not up yet
         self.sock: Any = None
         self.buf = ""
         self.decoder = json.JSONDecoder()
         self.utf8 = codecs.getincrementaldecoder("utf-8")()  # a character split across two recv chunks
-        self.skipped: list[str] = []      # replies that did not answer the request waited on, for the error text
+        self.skipped: list[str] = []  # replies that did not answer the request waited on, for the error text
         self.last_id = 0
 
     def _connect(self) -> Any:
@@ -125,8 +129,10 @@ class JsonClient:
                 except json.JSONDecodeError:
                     pass
             if time.monotonic() > deadline:
-                raise TwinError(f"no reply from the JMRI JSON server in time to {what} (last other replies: "
-                                f"{', '.join(self.skipped[-5:]) or 'none'}; unparsed: {text[:160]!r})")
+                raise TwinError(
+                    f"no reply from the JMRI JSON server in time to {what} (last other replies: "
+                    f"{', '.join(self.skipped[-5:]) or 'none'}; unparsed: {text[:160]!r})"
+                )
             try:
                 chunk = self.sock.recv(65536)
             except TimeoutError:  # the socket's own timeout is one quiet spell; the caller's deadline decides
@@ -162,8 +168,13 @@ class JsonClient:
 def other_jmri() -> list[str]:
     """The ``pid command`` lines of every JMRI app or CATS this user runs (none: an empty list)."""
     try:
-        proc = subprocess.run(["pgrep", "-u", str(os.getuid()), "-fl", OTHER_JMRI], capture_output=True, text=True,
-                              timeout=10, check=False)
+        proc = subprocess.run(
+            ["pgrep", "-u", str(os.getuid()), "-fl", OTHER_JMRI],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise TwinError(f"cannot tell whether another JMRI runs (pgrep: {exc})") from exc
     if proc.returncode not in (0, 1):
@@ -181,7 +192,11 @@ def launch_command(jmri_home: Path, twin: TwinProfile, mode: str) -> tuple[list[
         raise TwinError(f"no {mode} JMRI launcher at {launcher}")
     for path in (twin.settings, twin.profile, twin.userfiles):
         real = Path(os.path.realpath(path))
-        if real == OWNER_SETTINGS or OWNER_SETTINGS in real.parents or real == Path(os.path.realpath(paths.JMRI_USER_FILES)):
+        if (
+            real == OWNER_SETTINGS
+            or OWNER_SETTINGS in real.parents
+            or real == Path(os.path.realpath(paths.JMRI_USER_FILES))
+        ):
             raise TwinError(f"the twin's {path} is the owner's JMRI folder")
     home = twin.userfiles.parent / "home"
     args = [str(launcher), f"--settingsdir={twin.settings}", f"--profile={twin.profile}", f"-Duser.home={home}"]
@@ -195,25 +210,32 @@ def start_jmri(jmri_home: Path, twin: TwinProfile, log: Path, mode: str = "gui")
     args, env = launch_command(jmri_home, twin, mode)
     running = other_jmri()
     if running:
-        raise TwinError("another JMRI or CATS runs, so the twin does not start (it never shares the screen or "
-                        "the machine with the owner's PanelPro, and runs one at a time); quit it first:\n  "
-                        + "\n  ".join(running))
+        raise TwinError(
+            "another JMRI or CATS runs, so the twin does not start (it never shares the screen or "
+            "the machine with the owner's PanelPro, and runs one at a time); quit it first:\n  " + "\n  ".join(running)
+        )
     Path(env["HOME"]).mkdir(exist_ok=True)
     with log.open("wb") as out:
-        return subprocess.Popen(args, cwd=twin.settings, env=env, stdout=out, stderr=subprocess.STDOUT,
-                                start_new_session=True)
+        return subprocess.Popen(
+            args, cwd=twin.settings, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True
+        )
 
 
 def check_launch(command: str, twin: TwinProfile) -> None:
     """Refuse a twin java command line that does not name the twin's settings folder, profile and home."""
-    want = (f"-Djmri.prefsdir={twin.settings}", f"-Dorg.jmri.profile={twin.profile}",
-            f"-Duser.home={twin.userfiles.parent / 'home'}")
+    want = (
+        f"-Djmri.prefsdir={twin.settings}",
+        f"-Dorg.jmri.profile={twin.profile}",
+        f"-Duser.home={twin.userfiles.parent / 'home'}",
+    )
     words = command.split()
     missing = [w for w in want if w not in words]
     owner = [w for w in words if str(OWNER_SETTINGS) in w or "My_JMRI_Railroad" in w]
     if missing or owner:
-        raise TwinError(f"the twin java does not run on the twin profile alone (missing {missing}, owner's {owner}):"
-                        f" {command[:400]}")
+        raise TwinError(
+            f"the twin java does not run on the twin profile alone (missing {missing}, owner's {owner}):"
+            f" {command[:400]}"
+        )
 
 
 def java_command(proc: subprocess.Popen[bytes]) -> str | None:
@@ -221,11 +243,15 @@ def java_command(proc: subprocess.Popen[bytes]) -> str | None:
     and not its Java version check (whose class, not jar, names JavaVersionCheckWindow; every classpath holds the jar)."""
     found = subprocess.run(["pgrep", "-g", str(proc.pid)], capture_output=True, text=True, timeout=10, check=False)
     for pid in found.stdout.split():
-        cmd = subprocess.run(["ps", "-ww", "-o", "command=", "-p", pid], capture_output=True, text=True, timeout=10,
-                             check=False).stdout.strip()
+        cmd = subprocess.run(
+            ["ps", "-ww", "-o", "command=", "-p", pid], capture_output=True, text=True, timeout=10, check=False
+        ).stdout.strip()
         words = cmd.split()
-        if "-cp" in words and any(w.startswith("-Djmri.prefsdir=") for w in words) \
-                and "apps.JavaVersionCheckWindow" not in words:
+        if (
+            "-cp" in words
+            and any(w.startswith("-Djmri.prefsdir=") for w in words)
+            and "apps.JavaVersionCheckWindow" not in words
+        ):
             return cmd
     return None
 
@@ -246,7 +272,7 @@ def stop_jmri(proc: subprocess.Popen[bytes], grace: float = 30.0) -> str:
         os.killpg(proc.pid, signal.SIGKILL)
         proc.wait(10)
         return "killed (SIGKILL)"
-    except KeyboardInterrupt:      # a second Ctrl-C during the grace wait: stop the group now, then pass it on
+    except KeyboardInterrupt:  # a second Ctrl-C during the grace wait: stop the group now, then pass it on
         os.killpg(proc.pid, signal.SIGKILL)
         proc.wait(10)
         raise
@@ -256,11 +282,12 @@ def _interrupt(signum: int, _frame: object) -> None:
     raise KeyboardInterrupt(f"signal {signum}")
 
 
-STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP)   # raised as KeyboardInterrupt while a TwinSession runs
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP)  # raised as KeyboardInterrupt while a TwinSession runs
 
 
-def wait_ready(proc: subprocess.Popen[bytes], port: int, mast: str, timeout: float,
-               twin: TwinProfile | None = None) -> JsonClient:
+def wait_ready(
+    proc: subprocess.Popen[bytes], port: int, mast: str, timeout: float, twin: TwinProfile | None = None
+) -> JsonClient:
     """Wait until the JSON server answers for ``mast``: the tables load before the server starts (profile order).
     With ``twin``, the java command line must pass ``check_launch`` before the server is used."""
     deadline = time.monotonic() + timeout
@@ -315,6 +342,7 @@ def prepare(scratch: Path, tables: Path, port: int, scripts: tuple[Path, ...] = 
 
 class Feedback(NamedTuple):
     """A TWOSENSOR turnout's feedback sensors, by system name: ``thrown`` (sensor1) and ``closed`` (sensor2)."""
+
     thrown: str
     closed: str
 
@@ -359,11 +387,13 @@ def turnout_feedback(tables: ET.Element, names: Names) -> dict[str, Feedback | N
         if mode == "DIRECT":
             out[system] = None
         elif mode == "TWOSENSOR" and bean.get("inverted", "false") == "false":
-            out[system] = Feedback(names.system("sensor", bean.get("sensor1", "")),
-                                   names.system("sensor", bean.get("sensor2", "")))
+            out[system] = Feedback(
+                names.system("sensor", bean.get("sensor1", "")), names.system("sensor", bean.get("sensor2", ""))
+            )
         else:
-            raise TwinError(f"turnout {system}: feedback {mode} inverted={bean.get('inverted')} "
-                            "is not one the twin sets")
+            raise TwinError(
+                f"turnout {system}: feedback {mode} inverted={bean.get('inverted')} is not one the twin sets"
+            )
     return out
 
 
@@ -375,8 +405,9 @@ def shared_feedback(feedback: Mapping[str, Feedback | None]) -> dict[str, tuple[
     for name, fb in feedback.items():
         if fb is not None:
             by_pair.setdefault(fb, []).append(name)
-    return {name: tuple(n for n in names if n != name) for names in by_pair.values() if len(names) > 1
-            for name in names}
+    return {
+        name: tuple(n for n in names if n != name) for names in by_pair.values() if len(names) > 1 for name in names
+    }
 
 
 class DeviceSetter:
@@ -387,8 +418,8 @@ class DeviceSetter:
     turnout's start position, and it can run after ``set_all_known``), so ``apply`` reads every turnout it was
     given back and posts again where JMRI's known state differs."""
 
-    attempts = 3          # posts of one turnout before its known state still differing is a TwinError
-    settle = 0.25         # seconds between a re-post and the next read-back
+    attempts = 3  # posts of one turnout before its known state still differing is a TwinError
+    settle = 0.25  # seconds between a re-post and the next read-back
 
     def __init__(self, client: JsonClient, feedback: Mapping[str, Feedback | None]) -> None:
         self.client = client
@@ -439,7 +470,7 @@ class DeviceSetter:
             if attempt == self.attempts:
                 break
             for name, want in wrong.items():
-                self.turnouts.pop(name, None)            # what JMRI shows, not what the twin last posted
+                self.turnouts.pop(name, None)  # what JMRI shows, not what the twin last posted
                 fb = self.feedback.get(name)
                 if fb is not None:
                     self.sensors.pop(fb.thrown, None)
@@ -447,8 +478,10 @@ class DeviceSetter:
                 self.turnout(name, want)
             time.sleep(self.settle)
         names = {CLOSED: "CLOSED", THROWN: "THROWN"}
-        raise TwinError(f"JMRI does not keep the twin's turnout states after {self.attempts} posts: " + ", ".join(
-            f"{n} wanted {names[want]}, JMRI shows {seen[n]}" for n, want in sorted(wrong.items())))
+        raise TwinError(
+            f"JMRI does not keep the twin's turnout states after {self.attempts} posts: "
+            + ", ".join(f"{n} wanted {names[want]}, JMRI shows {seen[n]}" for n, want in sorted(wrong.items()))
+        )
 
     def set_all_known(self, sensors: list[str], state: int = INACTIVE, turnout_state: int = CLOSED) -> None:
         """Post a known state to every turnout in the tables and to ``sensors``, whatever was posted before."""
@@ -457,8 +490,9 @@ class DeviceSetter:
         self.apply(dict.fromkeys(sensors, state), dict.fromkeys(self.feedback, turnout_state))
 
 
-def await_aspect(client: JsonClient, mast: str, want: Callable[[str | None], bool], wait: float,
-                 hold: float = 0.0) -> tuple[str | None, bool]:
+def await_aspect(
+    client: JsonClient, mast: str, want: Callable[[str | None], bool], wait: float, hold: float = 0.0
+) -> tuple[str | None, bool]:
     """Poll ``mast`` until ``want(aspect)`` holds and at least ``hold`` seconds have passed, or ``wait`` runs out;
     return the last aspect and whether it matched. ``hold`` covers an aspect that already matched before the change
     (the SML logic delay): without it the old aspect would pass."""
@@ -477,8 +511,17 @@ class TwinSession:
     """One twin JMRI for many cases: ``with TwinSession(...) as s:`` builds and checks the copy and profile, checks
     the operating flag, starts JMRI and waits for the JSON server; on exit it stops JMRI by its process group."""
 
-    def __init__(self, scratch: Path, tables: Path, port: int, jmri_home: Path, ready_mast: str,
-                 timeout: float = 240.0, scripts: tuple[Path, ...] = (), mode: str = "gui") -> None:
+    def __init__(
+        self,
+        scratch: Path,
+        tables: Path,
+        port: int,
+        jmri_home: Path,
+        ready_mast: str,
+        timeout: float = 240.0,
+        scripts: tuple[Path, ...] = (),
+        mode: str = "gui",
+    ) -> None:
         self.scratch, self.tables, self.port, self.jmri_home = scratch, tables, port, jmri_home
         self.ready_mast, self.timeout, self.scripts, self.mode = ready_mast, timeout, scripts, mode
         self.proc: subprocess.Popen[bytes] | None = None
@@ -516,8 +559,7 @@ class TwinSession:
     def _hold(self, signum: int, _frame: object) -> None:
         self.held = signum
 
-    def __exit__(self, kind: type[BaseException] | None, exc: BaseException | None,
-                 tb: TracebackType | None) -> None:
+    def __exit__(self, kind: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None) -> None:
         try:
             if self.client is not None:
                 self.client.close()
@@ -535,8 +577,13 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     root = ET.parse(twin.tables).getroot()
     sensor = system_name(root, "sensor", block_sensor(root, args.block))
     mast = system_name(root, "signalmast", args.mast)
-    result: dict[str, Any] = {"renamed": renamed, "mast": args.mast, "mast_system": mast, "block": args.block,
-                              "sensor": sensor}
+    result: dict[str, Any] = {
+        "renamed": renamed,
+        "mast": args.mast,
+        "mast_system": mast,
+        "block": args.block,
+        "sensor": sensor,
+    }
     t_start = time.monotonic()
     proc = start_jmri(args.jmri_home, twin, args.scratch / "jmri.log", args.jmri)
     result["pid"] = proc.pid
@@ -563,8 +610,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tables", type=Path, default=paths.TABLES_XML)
     parser.add_argument("--jmri-home", type=Path, default=Path("/Applications/JMRI"))
     parser.add_argument("--port", type=int, default=22056, help="JSON server port (not PanelPro's 2056)")
-    parser.add_argument("--jmri", choices=sorted(LAUNCHERS), default="gui",
-                        help="gui: the PanelPro app (loads the Layout Editor panels); faceless: JmriFaceless")
+    parser.add_argument(
+        "--jmri",
+        choices=sorted(LAUNCHERS),
+        default="gui",
+        help="gui: the PanelPro app (loads the Layout Editor panels); faceless: JmriFaceless",
+    )
     parser.add_argument("--mast", default="Mast 4RA")
     parser.add_argument("--block", default="OS Switch 3", help="layout block whose sensor is occupied")
     parser.add_argument("--timeout", type=float, default=240.0, help="seconds to wait for JMRI to be ready")

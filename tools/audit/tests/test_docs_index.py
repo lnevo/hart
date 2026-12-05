@@ -1,4 +1,5 @@
 """docs/INDEX.md: link encoding, the summary rule, grouping, asset filtering and --check / --strict."""
+
 from __future__ import annotations
 
 import contextlib
@@ -10,8 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -40,7 +42,18 @@ class Summary(unittest.TestCase):
         self.assertEqual(INDEX.summarize("# T\n\nHello there.\nMore"), "Hello there")
 
     def test_each_skipped_prefix(self) -> None:
-        for skipped in ("| a | b |", "- item", "* item", "> quote", "`code`", "<div>", "## sub", "![img](x.png)", "1. step", "12. step"):
+        for skipped in (
+            "| a | b |",
+            "- item",
+            "* item",
+            "> quote",
+            "`code`",
+            "<div>",
+            "## sub",
+            "![img](x.png)",
+            "1. step",
+            "12. step",
+        ):
             self.assertEqual(INDEX.summarize(f"# T\n{skipped}\n\nReal text."), "Real text", skipped)
 
     def test_digit_without_dot_is_prose(self) -> None:
@@ -58,7 +71,9 @@ class Summary(unittest.TestCase):
         self.assertTrue(out.endswith("..."))
 
     def test_summary_line_wins(self) -> None:
-        self.assertEqual(INDEX.summarize("# T\nProse line.\nsummary: Chosen. Both sentences."), "Chosen. Both sentences.")
+        self.assertEqual(
+            INDEX.summarize("# T\nProse line.\nsummary: Chosen. Both sentences."), "Chosen. Both sentences."
+        )
 
     def test_summary_line_works_without_heading(self) -> None:
         self.assertEqual(INDEX.summarize("summary: Only this"), "Only this")
@@ -77,13 +92,20 @@ class Summary(unittest.TestCase):
 
     def test_wrapped_paragraph_is_joined(self) -> None:
         text = "# T\nThe scripts are rebuilt to read today's sources and\nto write their pages. Second sentence."
-        self.assertEqual(INDEX.summarize(text), "The scripts are rebuilt to read today's sources and to write their pages")
+        self.assertEqual(
+            INDEX.summarize(text), "The scripts are rebuilt to read today's sources and to write their pages"
+        )
 
     def test_paragraph_stops_at_blank_line(self) -> None:
         self.assertEqual(INDEX.summarize("# T\nFirst line\n\nSecond paragraph."), "First line")
 
     def test_continuation_of_a_skipped_block_is_skipped(self) -> None:
-        for block in ("- item\n  of the sticker", "| a |\ncontinued row", "> quote\nstill quote", "1. step\n   more step"):
+        for block in (
+            "- item\n  of the sticker",
+            "| a |\ncontinued row",
+            "> quote\nstill quote",
+            "1. step\n   more step",
+        ):
             self.assertEqual(INDEX.summarize(f"# T\n{block}\n\nReal text."), "Real text", block)
 
     def test_block_skipped_through_blank_lines_between_items(self) -> None:
@@ -97,7 +119,9 @@ class Summary(unittest.TestCase):
         self.assertEqual(INDEX.summarize("# T\n<!-- one line -->\nShown."), "Shown")
 
     def test_links_keep_only_their_text(self) -> None:
-        self.assertEqual(INDEX.summarize("# T\nSee [the guide](../../archive/x.md) and ![p](a.png) now."), "See the guide and p now")
+        self.assertEqual(
+            INDEX.summarize("# T\nSee [the guide](../../archive/x.md) and ![p](a.png) now."), "See the guide and p now"
+        )
         self.assertEqual(INDEX.summarize("summary: Read [it](../a.md)"), "Read it")
 
     def test_bold_start_is_prose_but_star_bullet_is_not(self) -> None:
@@ -106,7 +130,9 @@ class Summary(unittest.TestCase):
         self.assertEqual(INDEX.summarize("# T\n-dash start of prose."), "-dash start of prose")
 
     def test_sentence_end_needs_capital_and_not_abbreviation(self) -> None:
-        self.assertEqual(INDEX.summarize("# T\nUse e.g. the tool, i.e. this one. Then more."), "Use e.g. the tool, i.e. this one")
+        self.assertEqual(
+            INDEX.summarize("# T\nUse e.g. the tool, i.e. this one. Then more."), "Use e.g. the tool, i.e. this one"
+        )
         self.assertEqual(INDEX.summarize("# T\nVersion v1.0 shipped. Next."), "Version v1.0 shipped")
         self.assertEqual(INDEX.summarize("# T\nIs it done? Yes."), "Is it done?")
         self.assertEqual(INDEX.summarize("# T\nA lower. case follows."), "A lower. case follows")
@@ -134,8 +160,10 @@ class Tree(unittest.TestCase):
         for name, body in self.FILES.items():
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(body)
-        for patch in (mock.patch.object(INDEX, "ROOT", self.root),
-                      mock.patch.object(INDEX, "doc_files", return_value=sorted(self.FILES))):
+        for patch in (
+            mock.patch.object(INDEX, "ROOT", self.root),
+            mock.patch.object(INDEX, "doc_files", return_value=sorted(self.FILES)),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -153,7 +181,7 @@ class Tree(unittest.TestCase):
         self.assertLess(text.index("## general"), text.index("## ops"))
         self.assertLess(text.index("## ops"), text.index("## wiring"))
         ops = text.split("## ops")[1].split("## wiring")[0]
-        self.assertIn("The ops folder\n", ops)          # folder README summary opens the group
+        self.assertIn("The ops folder\n", ops)  # folder README summary opens the group
         self.assertIn("- [A B.md](ops/A%20B.md): Spaced name", ops)
         self.assertIn("- [AI.md](AI.md): Top level doc", text.split("## general")[1].split("## ops")[0])
 
@@ -223,15 +251,24 @@ class Arguments(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "docs").mkdir()
             out, err = io.StringIO(), io.StringIO()
-            with mock.patch.object(INDEX, "ROOT", Path(tmp)), mock.patch.object(INDEX, "doc_files") as tracked, \
-                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with (
+                mock.patch.object(INDEX, "ROOT", Path(tmp)),
+                mock.patch.object(INDEX, "doc_files") as tracked,
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
                 status = INDEX.main(argv)
             tracked.assert_not_called()
             self.assertEqual(list((Path(tmp) / "docs").iterdir()), [])
         return status, out.getvalue(), err.getvalue()
 
     def test_unknown_argument_is_refused(self) -> None:
-        cases = ((["--chek"], "--chek"), (["--check", "docs"], "docs"), (["docs"], "docs"), (["--check", "--strict", "x"], "x"))
+        cases = (
+            (["--chek"], "--chek"),
+            (["--check", "docs"], "docs"),
+            (["docs"], "docs"),
+            (["--check", "--strict", "x"], "x"),
+        )
         for argv, bad in cases:
             status, out, err = self.run_main(argv)
             self.assertEqual(status, 2, argv)
@@ -267,8 +304,17 @@ class DocFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}  # a hook's GIT_DIR must not leak in
-            git = ["git", "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false",
-                   "-c", "core.hooksPath=/dev/null"]
+            git = [
+                "git",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "user.name=t",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ]
 
             def run(*args: str) -> None:
                 subprocess.run([*git, *args], cwd=root, check=True, env=env)

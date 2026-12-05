@@ -14,13 +14,15 @@ A builder's write (hartlib.devices.outputs_after_rows) is held to the last gener
 
 The lines go to a `warn` callable (default: stderr), so a build prints them and a test collects them.
 """
+
 from __future__ import annotations
 
 import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, Mapping
+from typing import Callable
+from collections.abc import Iterable, Mapping
 
 from . import devices, paths
 
@@ -33,6 +35,7 @@ SML_DISCOVERY = "jmri/layouts/hart/scripts/run_sml_discover.sh"
 class Changes:
     """The difference of two generated files' rows by KEY: rows whose key only the new one has, only the old one
     has, and (old row, new row) pairs of one key with different user names."""
+
     new: tuple[Mapping[str, str], ...]
     gone: tuple[Mapping[str, str], ...]
     renamed: tuple[tuple[Mapping[str, str], Mapping[str, str]], ...]
@@ -46,9 +49,11 @@ def compare(old: Iterable[Mapping[str, str]], new: Iterable[Mapping[str, str]]) 
     with no level (a Store's, which no builder writes) are left out."""
     was = {devices.key_of(r): r for r in old if r["level"]}
     now = {devices.key_of(r): r for r in new if r["level"]}
-    return Changes(tuple(r for k, r in now.items() if k not in was),
-                   tuple(r for k, r in was.items() if k not in now),
-                   tuple((was[k], r) for k, r in now.items() if k in was and was[k]["user_name"] != r["user_name"]))
+    return Changes(
+        tuple(r for k, r in now.items() if k not in was),
+        tuple(r for k, r in was.items() if k not in now),
+        tuple((was[k], r) for k, r in now.items() if k in was and was[k]["user_name"] != r["user_name"]),
+    )
 
 
 def held_gone(changes: Changes, field: Iterable[Mapping[str, str]]) -> list[str]:
@@ -62,10 +67,12 @@ def held_gone(changes: Changes, field: Iterable[Mapping[str, str]]) -> list[str]
             continue
         cells = [f"{c} {f[c]!r}" for c in devices.FIELD_COLUMNS if f[c]]
         near = [r["id"] for r in changes.new if r["level"] == g["level"] and r["layer"] == g["layer"]]
-        out.append(f"{devices.FIELD_FILE}: id {g['id']!r} ({devices.row_text(g)}) is gone from the plan, and its "
-                   f"field row holds {', '.join(cells) or 'no cells'}: move them to the device's new id"
-                   + (f" (new on level {g['level']}, {g['layer']}: {', '.join(near)})" if near else "")
-                   + ", or remove the row")
+        out.append(
+            f"{devices.FIELD_FILE}: id {g['id']!r} ({devices.row_text(g)}) is gone from the plan, and its "
+            f"field row holds {', '.join(cells) or 'no cells'}: move them to the device's new id"
+            + (f" (new on level {g['level']}, {g['layer']}: {', '.join(near)})" if near else "")
+            + ", or remove the row"
+        )
     return out
 
 
@@ -76,7 +83,7 @@ def _quoted(name: str) -> re.Pattern[str]:
 
 
 def ops_copies(name: str, folder: Path = OPERATIONS) -> list[str]:
-    """"<file>:<line>" of each line of the Operations Pro files in `folder` that holds `name` as a whole name
+    """ "<file>:<line>" of each line of the Operations Pro files in `folder` that holds `name` as a whole name
     (_quoted), or, for a track ("Track X"), its bare name X as the name attribute of a track or location element
     (<track ... name="X">), as Operations Pro names a track on a location. [] when the folder is not there."""
     if not folder.is_dir():
@@ -93,7 +100,7 @@ def ops_copies(name: str, folder: Path = OPERATIONS) -> list[str]:
     return out
 
 
-CHECK_ONLY = "check only, nothing written: "     # the mark of a line said by a --check run
+CHECK_ONLY = "check only, nothing written: "  # the mark of a line said by a --check run
 
 
 def lines(writer: str, changes: Changes, ops: Path = OPERATIONS) -> list[str]:
@@ -104,18 +111,27 @@ def lines(writer: str, changes: Changes, ops: Path = OPERATIONS) -> list[str]:
         groups: dict[tuple[str, str], list[str]] = {}
         for r in rows:
             groups.setdefault((r["level"], r["layer"]), []).append(r["id"])
-        out += [f"{writer}: {len(ids)} {what} ID(s) on level {level}, {layer}: {', '.join(ids)}"
-                for (level, layer), ids in sorted(groups.items())]
+        out += [
+            f"{writer}: {len(ids)} {what} ID(s) on level {level}, {layer}: {', '.join(ids)}"
+            for (level, layer), ids in sorted(groups.items())
+        ]
     for old, new in changes.renamed:
         copies = ops_copies(old["user_name"], ops)
-        out.append(f"{writer}: id {new['id']!r} (level {new['level']}, {new['layer']}) is renamed "
-                   f"{old['user_name']!r} -> {new['user_name']!r}; "
-                   + (f"the Operations Pro files hold the old name at {', '.join(copies)} (nothing rewrites them)"
-                      if copies else "no Operations Pro file holds the old name"))
+        out.append(
+            f"{writer}: id {new['id']!r} (level {new['level']}, {new['layer']}) is renamed "
+            f"{old['user_name']!r} -> {new['user_name']!r}; "
+            + (
+                f"the Operations Pro files hold the old name at {', '.join(copies)} (nothing rewrites them)"
+                if copies
+                else "no Operations Pro file holds the old name"
+            )
+        )
         if new["layer"] == "mast":
-            out.append(f"warning: {writer}: mast {old['user_name']!r} is now {new['user_name']!r}: JMRI keys Signal "
-                       f"Mast Logic by mast user name, so this needs a new SML discovery ({SML_DISCOVERY}) and the "
-                       "owner's panel approval")
+            out.append(
+                f"warning: {writer}: mast {old['user_name']!r} is now {new['user_name']!r}: JMRI keys Signal "
+                f"Mast Logic by mast user name, so this needs a new SML discovery ({SML_DISCOVERY}) and the "
+                "owner's panel approval"
+            )
     return out
 
 
@@ -123,8 +139,9 @@ def _stderr(line: str) -> None:
     print(line, file=sys.stderr)
 
 
-def stop(old: Iterable[Mapping[str, str]], new: Iterable[Mapping[str, str]],
-         field: Iterable[Mapping[str, str]]) -> Changes:
+def stop(
+    old: Iterable[Mapping[str, str]], new: Iterable[Mapping[str, str]], field: Iterable[Mapping[str, str]]
+) -> Changes:
     """The Changes from the last generated file (`old`) to a write's generated rows (`new`); DevicesError listing
     each gone ID the field file holds owner's cells for (held_gone, decision 3). Says nothing (say does, once the
     write has merged back)."""
@@ -135,16 +152,27 @@ def stop(old: Iterable[Mapping[str, str]], new: Iterable[Mapping[str, str]],
     return changes
 
 
-def say(writer: str, changes: Changes, warn: Callable[[str], None] | None = None, check: bool = False,
-        ops: Path = OPERATIONS) -> None:
+def say(
+    writer: str,
+    changes: Changes,
+    warn: Callable[[str], None] | None = None,
+    check: bool = False,
+    ops: Path = OPERATIONS,
+) -> None:
     """Each line of `lines` to `warn` (default: stderr), marked CHECK_ONLY when `check` (a --check run)."""
     for line in lines(writer, changes, ops):
         (warn or _stderr)((CHECK_ONLY if check else "") + line)
 
 
-def report(writer: str, old: Iterable[Mapping[str, str]], new: Iterable[Mapping[str, str]],
-           field: Iterable[Mapping[str, str]], warn: Callable[[str], None] | None = None,
-           ops: Path = OPERATIONS, check: bool = False) -> Changes:
+def report(
+    writer: str,
+    old: Iterable[Mapping[str, str]],
+    new: Iterable[Mapping[str, str]],
+    field: Iterable[Mapping[str, str]],
+    warn: Callable[[str], None] | None = None,
+    ops: Path = OPERATIONS,
+    check: bool = False,
+) -> Changes:
     """stop, then say: a write held to the last generated file and what it changes said. The Changes."""
     changes = stop(old, new, field)
     say(writer, changes, warn, check, ops)

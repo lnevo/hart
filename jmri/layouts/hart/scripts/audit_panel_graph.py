@@ -26,13 +26,17 @@ def audit_parked_nx(root: ET.Element, problem: Problem) -> None:
     holds them; parked.check)."""
     sensors = sorted(text(s, "systemName") for s in root.iter("sensor") if text(s, "systemName").startswith("ISNX:"))
     pairs = root.findall("./entryexitpairs")
-    slots = [f"{el.get('ident')} {tag}" for el in root.iter() for tag in parked.SLOT_TAGS
-             if text(el, tag).startswith("NX ")]
-    slots += [f"{el.get('ident')} {a}" for el in root.iter() for a in parked.SLOT_ATTRS
-              if (el.get(a) or "").startswith("NX ")]
+    slots = [
+        f"{el.get('ident')} {tag}" for el in root.iter() for tag in parked.SLOT_TAGS if text(el, tag).startswith("NX ")
+    ]
+    slots += [
+        f"{el.get('ident')} {a}" for el in root.iter() for a in parked.SLOT_ATTRS if (el.get(a) or "").startswith("NX ")
+    ]
     if sensors or pairs or slots:
-        problem(f"Entry/Exit is parked, but the tables hold ISNX sensors {sensors[:4]}, {len(pairs)} entryexitpairs "
-                f"and NX slot bindings {slots[:4]}")
+        problem(
+            f"Entry/Exit is parked, but the tables hold ISNX sensors {sensors[:4]}, {len(pairs)} entryexitpairs "
+            f"and NX slot bindings {slots[:4]}"
+        )
 
 
 def audit_nx(root: ET.Element, audit: Audit, *, required: bool) -> None:
@@ -67,19 +71,14 @@ def audit_nx(root: ET.Element, audit: Audit, *, required: bool) -> None:
             for source in panel.findall("source"):
                 src = source.get("item") or ""
                 for dest in source.findall("destination"):
-                    pairs.append(
-                        (src, dest.get("item") or "", dest.get("nxType") or "")
-                    )
+                    pairs.append((src, dest.get("item") or "", dest.get("nxType") or ""))
     if LAYOUT_PANEL not in panel_names:
         problem(f"Entry/Exit layoutPanel expected {LAYOUT_PANEL!r}, found {panel_names}")
     if len(pairs) != EXPECTED_NX_PAIRS:
         problem(f"NX pairs expected {EXPECTED_NX_PAIRS}, found {len(pairs)}")
     bad_type = [p for p in pairs if p[2] != NXTYPE_SML]
     if bad_type:
-        problem(
-            f"NX pairs expected nxType={NXTYPE_SML}; "
-            f"found {sorted({p[2] for p in bad_type})}"
-        )
+        problem(f"NX pairs expected nxType={NXTYPE_SML}; found {sorted({p[2] for p in bad_type})}")
     audit_nx_slots(root, problem)
     audit.facts["nx_pairs"] = tuple(sorted(pairs))
     audit.facts["isnx"] = tuple(sorted(sensors.items()))
@@ -88,26 +87,35 @@ def audit_nx(root: ET.Element, audit: Audit, *, required: bool) -> None:
 def audit_nx_slots(root: ET.Element, problem: Problem) -> None:
     """Each NX sensor sits in the slot of its own mast. A sensor left behind when its mast moves is not at a
     block boundary, and Discover walks past the mast into false pairs (NX Mast 8RA on TO117 A did)."""
+
     def check(where: str, sensor: str | None, mast: str | None) -> None:
         if sensor and sensor.startswith("NX ") and sensor != f"NX {mast}":
             problem(f"{sensor} is on {where}, whose mast is {mast or 'none'}; bind it in the slot of {sensor[3:]}")
+
     for panel in root.iter("LayoutEditor"):
         if panel.get("name") != LAYOUT_PANEL:
             continue
         for turnout in panel.iter("layoutturnout"):
             for leg in "ABCD":
-                check(f"{turnout.get('ident')} {leg}", text(turnout, f"sensor{leg}") or None,
-                      text(turnout, f"signal{leg}Mast") or None)
+                check(
+                    f"{turnout.get('ident')} {leg}",
+                    text(turnout, f"sensor{leg}") or None,
+                    text(turnout, f"signal{leg}Mast") or None,
+                )
         for point in panel.iter("positionablepoint"):
             for bound in ("east", "west"):
-                check(f"{point.get('ident')} {bound}bound", point.get(f"{bound}boundsensor"),
-                      point.get(f"{bound}boundsignalmast"))
+                check(
+                    f"{point.get('ident')} {bound}bound",
+                    point.get(f"{bound}boundsensor"),
+                    point.get(f"{bound}boundsignalmast"),
+                )
 
 
 class StoredCounts(NamedTuple):
     """What stock Discover and Dispatcher System Stage 1 store on one kind of panel; the audit holds the stored
     tables to these counts."""
-    sml: int            # SML destinations, every one from Discover (useLayoutEditor yes)
+
+    sml: int  # SML destinations, every one from Discover (useLayoutEditor yes)
     sections: int
     transits: int
 
@@ -115,10 +123,11 @@ class StoredCounts(NamedTuple):
 class PanelCounts(NamedTuple):
     """The counts in PANEL_COUNTS, the one file the audit and panelpro_smoke_test.py read them from (the smoke test
     is Jython: run_panelpro_smoke_test.sh passes it the path)."""
-    masts: int                  # the signal masts the tables hold; only the smoke test checks this one
-    hand_drawn: StoredCounts    # the hand-drawn staging panel
-    generated: StoredCounts     # the generated three-level panel (build_layout_le.build written by build_tables.py)
-    traininfo: int              # the traininfo files in TRAININFO
+
+    masts: int  # the signal masts the tables hold; only the smoke test checks this one
+    hand_drawn: StoredCounts  # the hand-drawn staging panel
+    generated: StoredCounts  # the generated three-level panel (build_layout_le.build written by build_tables.py)
+    traininfo: int  # the traininfo files in TRAININFO
 
 
 PANEL_COUNTS = paths.LAYOUT_SCRIPTS / "panel_counts.json"
@@ -157,9 +166,12 @@ def load_panel_counts(path: Path = PANEL_COUNTS) -> PanelCounts:
     except (OSError, ValueError) as exc:
         raise PanelCountsError(f"{where}: cannot read the panel counts: {exc}") from exc
     top = _keys(data, PanelCounts._fields, where)
-    return PanelCounts(_count(top["masts"], f"{where} masts"), _stored(top["hand_drawn"], f"{where} hand_drawn"),
-                       _stored(top["generated"], f"{where} generated"),
-                       _count(top["traininfo"], f"{where} traininfo"))
+    return PanelCounts(
+        _count(top["masts"], f"{where} masts"),
+        _stored(top["hand_drawn"], f"{where} hand_drawn"),
+        _stored(top["generated"], f"{where} generated"),
+        _count(top["traininfo"], f"{where} traininfo"),
+    )
 
 
 @functools.cache
@@ -195,6 +207,7 @@ def expected_traininfo() -> int:
 
 class SmlPair(NamedTuple):
     """One stored SML destination: its source and destination masts and its useLayoutEditor value (lower case)."""
+
     source: str
     target: str
     use_le: str
@@ -202,6 +215,7 @@ class SmlPair(NamedTuple):
 
 class SmlDestination(NamedTuple):
     """An SmlPair with its <destinationMast> element, whose bean references carried_destinations reads."""
+
     pair: SmlPair
     element: ET.Element
 
@@ -213,21 +227,26 @@ def sml_destinations(root: ET.Element) -> list[SmlDestination]:
         source = attr_or_child(logic, "sourceSignalMast") or logic.get("source", "")
         for destination in logic.findall("destinationMast"):
             target = attr_or_child(destination, "destinationSignalMast") or destination.get("destination", "")
-            out.append(SmlDestination(SmlPair(source, target, text(destination, "useLayoutEditor").lower()),
-                                      destination))
+            out.append(
+                SmlDestination(SmlPair(source, target, text(destination, "useLayoutEditor").lower()), destination)
+            )
     return out
 
 
 def carried_destinations(destinations: list[SmlDestination]) -> list[SmlPair]:
     """The destinations (sml_destinations) a cut-over build keeps: from a staging mast, naming no main or upper
     object (hartlib.level_devices.is_level_name, by the fields JMRI keeps bean references in)."""
-    return [d.pair for d in destinations
-            if not level_devices.is_level_name(d.pair.source)
-            and not tables.names_any(d.element, (), level_devices.is_level_name)]
+    return [
+        d.pair
+        for d in destinations
+        if not level_devices.is_level_name(d.pair.source)
+        and not tables.names_any(d.element, (), level_devices.is_level_name)
+    ]
 
 
-def audit_sml(root: ET.Element, audit: Audit, *, required: bool, generated: bool = False,
-              live: ET.Element | None = None) -> None:
+def audit_sml(
+    root: ET.Element, audit: Audit, *, required: bool, generated: bool = False, live: ET.Element | None = None
+) -> None:
     """The stored SML destinations against expected_sml, or, on a generated panel that holds no main or upper one
     yet, against the live tables' carried_destinations (`live`: their root; default this checkout's tables.xml)."""
     found = sml_destinations(root)
@@ -237,18 +256,25 @@ def audit_sml(root: ET.Element, audit: Audit, *, required: bool, generated: bool
     unknown = len(destinations) - auto - manual
     # Every destination comes from Discover: no manual pair is kept.
     want = expected_sml(generated)
-    before = generated and len(carried_destinations(found)) == len(found)       # nothing on main or upper yet
-    carried = carried_destinations(sml_destinations(live if live is not None else tables.read(paths.TABLES_XML))) \
-        if before else []
+    before = generated and len(carried_destinations(found)) == len(found)  # nothing on main or upper yet
+    carried = (
+        carried_destinations(sml_destinations(live if live is not None else tables.read(paths.TABLES_XML)))
+        if before
+        else []
+    )
     if generated and not found:
         # a cut-over candidate (ADR-029): the generator's base and the panel, no logic; the released tables.xml
         # takes the discovered logic (tools/schematic/build_tables.py, data/schematic/discovered_sml.xml)
-        audit.warn(f"the generated panel's tables hold no Signal Mast Logic: tools/schematic/build_tables.py adds "
-                   f"the discovered logic (expect {want})")
+        audit.warn(
+            f"the generated panel's tables hold no Signal Mast Logic: tools/schematic/build_tables.py adds "
+            f"the discovered logic (expect {want})"
+        )
     elif before and sorted(destinations) == sorted(carried) and (auto, manual, unknown) == (len(carried), 0, 0):
-        audit.warn(f"stored SML destinations are the {len(carried)} between staging masts the build carried from "
-                   f"{paths.rel(paths.TABLES_XML)}: run Stage 1 or stock discovery on this generated panel "
-                   f"(expect {want})")
+        audit.warn(
+            f"stored SML destinations are the {len(carried)} between staging masts the build carried from "
+            f"{paths.rel(paths.TABLES_XML)}: run Stage 1 or stock discovery on this generated panel "
+            f"(expect {want})"
+        )
     elif (len(destinations), auto, manual, unknown) != (want, want, 0, 0):
         message = (
             f"stored SML destinations expected total={want}, useLayoutEditor=yes={want}, "
@@ -282,8 +308,9 @@ def band_panels_in(root: ET.Element) -> bool:
     return True
 
 
-def audit_generated_dispatcher(root: ET.Element, audit: Audit, *, generated: bool = False,
-                               band_panels: bool = True) -> None:
+def audit_generated_dispatcher(
+    root: ET.Element, audit: Audit, *, generated: bool = False, band_panels: bool = True
+) -> None:
     """`band_panels`: the tables must hold the band panels (build_tables.py's output, the deployment); False for the
     Layout Editor build alone, which must hold none."""
     ctc_bundle = (
@@ -291,21 +318,25 @@ def audit_generated_dispatcher(root: ET.Element, audit: Audit, *, generated: boo
         len(root.findall("paneleditor")),
         len(root.findall("LayoutEditor")),
     )
-    left_out = parked.parked_in(root)      # the parked features these tables leave out (hartlib.parked)
+    left_out = parked.parked_in(root)  # the parked features these tables leave out (hartlib.parked)
     try:
         bands = band_panels_in(root)
     except ValueError as exc:
         audit.error(str(exc))
         bands = band_panels
     if bands != band_panels:
-        audit.error("the band panels (" + ", ".join(tables.BAND_PANEL_NAMES.values()) + ") are "
-                    + ("missing: build_tables.py adds them" if band_panels else "in tables the Layout Editor build "
-                       "made alone"))
+        audit.error(
+            "the band panels ("
+            + ", ".join(tables.BAND_PANEL_NAMES.values())
+            + ") are "
+            + ("missing: build_tables.py adds them" if band_panels else "in tables the Layout Editor build made alone")
+        )
     want_bundle = expected_bundle(left_out, band_panels)
     if ctc_bundle != want_bundle:
         audit.error(
             "deployment bundle expected ctcdata={}, paneleditor={}, LayoutEditor={}; found {}".format(
-                *want_bundle, ctc_bundle)
+                *want_bundle, ctc_bundle
+            )
         )
     sections = len(root.findall("./sections/section"))
     transits = len(root.findall("./transits/transit"))
@@ -313,8 +344,10 @@ def audit_generated_dispatcher(root: ET.Element, audit: Audit, *, generated: boo
     if "dispatcher" in left_out:
         want_sections, want_transits = 0, 0
     if generated and (sections, transits) == expected_graph(False) and "dispatcher" not in left_out:
-        audit.warn(f"Dispatcher graph is the hand-drawn panel's {sections} sections / {transits} transits: run "
-                   f"Stage 1 on this generated panel (expect {want_sections} / {want_transits})")
+        audit.warn(
+            f"Dispatcher graph is the hand-drawn panel's {sections} sections / {transits} transits: run "
+            f"Stage 1 on this generated panel (expect {want_sections} / {want_transits})"
+        )
     elif (sections, transits) != (want_sections, want_transits):
         audit.error(
             f"generated Dispatcher graph expected {want_sections} sections / {want_transits} transits, "
@@ -328,11 +361,7 @@ def audit_generated_dispatcher(root: ET.Element, audit: Audit, *, generated: boo
         except ET.ParseError as exc:
             audit.error(f"invalid traininfo {path.name}: {exc}")
             continue
-        values = [
-            element.get("traindetection")
-            for element in train_root.iter()
-            if element.get("traindetection")
-        ]
+        values = [element.get("traindetection") for element in train_root.iter() if element.get("traindetection")]
         if values != ["TRAINDETECTION_HEADANDTAIL"]:
             bad_detection.append(path.name)
     if len(files) != expected_traininfo():

@@ -17,6 +17,7 @@ A turnout state (CLOSED, THROWN) drives a turnout row (role turnout) and an occu
 occupancy row. A turnout drives its feedback sensors too when the master has both of its fb rows (fb:<n>:N and
 fb:<n>:R), and none when it has neither. QAError names the file and line, or the device, on any other shape.
 """
+
 from __future__ import annotations
 
 import re
@@ -34,8 +35,12 @@ PATH = paths.LAYOUT_DATA / "native_sml_qa.csv"
 COLUMNS = ("tag", "n", "part", "device", "state", "mast", "want", "text")
 PARTS = ("about", "before", "expect", "after")
 # the cells each part must fill; every other cell but text (a note for people) stays empty
-PART_CELLS = {"about": ("text",), "before": ("device", "state"), "after": ("device", "state"),
-              "expect": ("mast", "want")}
+PART_CELLS = {
+    "about": ("text",),
+    "before": ("device", "state"),
+    "after": ("device", "state"),
+    "expect": ("mast", "want"),
+}
 STATE_LAYER = {"CLOSED": "turnout", "THROWN": "turnout", "ACTIVE": "occupancy", "INACTIVE": "occupancy"}
 # the LCOS MQTT system name prefix of each layer the QA drives: the address is what follows it
 PREFIX = {"turnout": "M2T", "occupancy": "M2S", "fb": "M2S"}
@@ -49,6 +54,7 @@ class QAError(HartlibError, ValueError):
 
 class Change(NamedTuple):
     """One retained state a step drives: a device ID of staging and its state."""
+
     device: str
     state: str
     line: int
@@ -57,6 +63,7 @@ class Change(NamedTuple):
 class Step(NamedTuple):
     """Drive `before`, wait, read the masts and check `expect` ((mast user name, want) in order), then drive
     `after`."""
+
     tag: str
     desc: str
     expect: tuple[tuple[str, str], ...]
@@ -67,6 +74,7 @@ class Step(NamedTuple):
 class Drive(NamedTuple):
     """A device the steps drive: a turnout with its feedback sensors' addresses (normal, reverse) or None, or an
     occupancy sensor (feedback None)."""
+
     id: str
     user_name: str
     layer: str
@@ -101,8 +109,11 @@ def read(path: Path = PATH, masters: Iterable[MasterRow] | None = None) -> tuple
         raise QAError(str(exc)) from exc
     masts: dict[str, str] = {}
     if any(row["mast"] for _, row in rows):
-        masts = {r.id: r.user_name for r in (devices.load() if masters is None else masters)
-                 if r.level == STAGING and r.layer == "mast" and r.id}
+        masts = {
+            r.id: r.user_name
+            for r in (devices.load() if masters is None else masters)
+            if r.level == STAGING and r.layer == "mast" and r.id
+        }
     by_tag: dict[str, list[tuple[int, int, dict[str, str]]]] = {}
     numbers: dict[int, str] = {}
     for line, row in rows:
@@ -141,16 +152,19 @@ def _step(path: Path, tag: str, rows: list[tuple[int, int, dict[str, str]]], mas
 
     def changes(part: str) -> tuple[Change, ...]:
         return tuple(Change(r["device"], r["state"], line) for _, line, r in rows if r["part"] == part)
-    return Step(tag, about[0], tuple((masts[m], want) for m, want in expect.items()), changes("before"),
-                changes("after"))
+
+    return Step(
+        tag, about[0], tuple((masts[m], want) for m, want in expect.items()), changes("before"), changes("after")
+    )
 
 
 def _address(row: MasterRow, ident: str) -> str:
     prefix = PREFIX[row.layer]
-    if not row.system_name.startswith(prefix) or not row.system_name[len(prefix):].isdigit():
-        raise QAError(f"{row.user_name} ({ident}): system name {row.system_name!r} is not {prefix}<number>, an LCOS "
-                      "MQTT device")
-    return row.system_name[len(prefix):]
+    if not row.system_name.startswith(prefix) or not row.system_name[len(prefix) :].isdigit():
+        raise QAError(
+            f"{row.user_name} ({ident}): system name {row.system_name!r} is not {prefix}<number>, an LCOS MQTT device"
+        )
+    return row.system_name[len(prefix) :]
 
 
 def drives(steps: Iterable[Step], rows: Iterable[MasterRow] | None = None, path: Path = PATH) -> dict[str, Drive]:
@@ -168,11 +182,18 @@ def drives(steps: Iterable[Step], rows: Iterable[MasterRow] | None = None, path:
                 raise QAError(f"{where}: {change.device} is no staging device ID of the device master")
             layer = STATE_LAYER[change.state]
             if row.layer != layer or (layer == "turnout" and row.role != "turnout"):
-                raise QAError(f"{where}: {change.state} drives a {layer} row; {row.user_name} ({change.device}) is a "
-                              f"{row.layer} row (role {row.role or 'none'})")
+                raise QAError(
+                    f"{where}: {change.state} drives a {layer} row; {row.user_name} ({change.device}) is a "
+                    f"{row.layer} row (role {row.role or 'none'})"
+                )
             if change.device not in out:
-                out[change.device] = Drive(change.device, row.user_name, layer, _address(row, change.device),
-                                           _feedback(row, change.device, by_id) if layer == "turnout" else None)
+                out[change.device] = Drive(
+                    change.device,
+                    row.user_name,
+                    layer,
+                    _address(row, change.device),
+                    _feedback(row, change.device, by_id) if layer == "turnout" else None,
+                )
     return out
 
 
@@ -185,6 +206,8 @@ def _feedback(row: MasterRow, ident: str, by_id: Mapping[str, MasterRow]) -> tup
         return None
     if normal is None or reverse is None:
         have = "N" if normal is not None else "R"
-        raise QAError(f"{row.user_name} ({ident}): the device master has fb:{m.group(1)}:{have} but not the other "
-                      "feedback sensor; a turnout has both or neither")
+        raise QAError(
+            f"{row.user_name} ({ident}): the device master has fb:{m.group(1)}:{have} but not the other "
+            "feedback sensor; a turnout has both or neither"
+        )
     return _address(normal, normal.id), _address(reverse, reverse.id)

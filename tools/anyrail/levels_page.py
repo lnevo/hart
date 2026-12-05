@@ -14,6 +14,7 @@ message.
 Staging is drawn and signalled on the plan's lengths. block_lengths_measured.csv holds a timed length only for the blocks a loco
 was timed over (the test loop and the Switch 5 to Switch 15 run); the page sets those next to the plan's.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,8 +28,9 @@ from pathlib import Path
 from typing import NamedTuple, TypedDict, cast
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import block_lengths, paths, railroad  # noqa: E402
 
@@ -38,24 +40,25 @@ import analyze  # noqa: E402  the test loop's blocks in running order (routes.js
 hartlib.root.use("tools/anyrail")
 from levels_svg import switch_key  # noqa: E402
 
-HELIX_SOURCE = railroad.Sources.under().plan_overrides     # the helix tracks: hartlib.railroad.read_helix_tracks
+HELIX_SOURCE = railroad.Sources.under().plan_overrides  # the helix tracks: hartlib.railroad.read_helix_tracks
 SITE_HTML = paths.REPO_ROOT / "www/build/track-plan.html"
 CM_PER_IN = 2.54
 FITTED = re.compile(r"AnyRail (\d+(?:\.\d+)*[a-z]?) loop")
 PASSES = re.compile(r"\(([^,()]+?), Switch 5 to Switch 15, steps (\d+) and (\d+)\)")
-PASSES_ANY = re.compile(r"\([^()]*\bsteps\b[^()]*\)")   # a note that names passes in any wording
+PASSES_ANY = re.compile(r"\([^()]*\bsteps\b[^()]*\)")  # a note that names passes in any wording
 SPREAD = re.compile(r"\+-(\d+(?:\.\d+)?) in over (\d+) laps")
 PLAN_VERSION = re.compile(r"\d+(\.\d+)*[a-z]?")
-LOOP_START = "OS Switch 5"          # the page runs the test loop from here
+LOOP_START = "OS Switch 5"  # the page runs the test loop from here
 LEVEL_NAMES = {"staging": "Staging", "main": "Main", "upper": "Upper"}
-TERMINAL_SWITCHES = {"7", "9", "11", "13"}   # the staging text names these
-HELIX_PLAN_TOLERANCE_IN = 0.06     # block_lengths.csv holds one decimal
+TERMINAL_SWITCHES = {"7", "9", "11", "13"}  # the staging text names these
+HELIX_PLAN_TOLERANCE_IN = 0.06  # block_lengths.csv holds one decimal
 META_KEYS = ("plan", "levels", "helix", "ramps", "max_grade_pct", "cut_cm")
 LEVEL_KEYS = ("bbox", "crossovers", "threeways", "flex_m", "ramp_m", "height_cm", "switches", "labels")
 
 
 class LevelMeta(TypedDict):
     """One level of levels_meta.json (levels_svg.py)."""
+
     bbox: list[float]
     crossovers: int
     threeways: int
@@ -68,6 +71,7 @@ class LevelMeta(TypedDict):
 
 class HelixRun(TypedDict):
     """A helix track's run in levels_meta.json: its end switches, length and the length below the cut."""
+
     foot: str
     top: str
     cm: float
@@ -82,6 +86,7 @@ class Ramp(TypedDict):
 
 class Meta(TypedDict):
     """levels_meta.json: what levels_svg.py measured on the plan."""
+
     plan: str
     levels: dict[str, LevelMeta]
     helix: list[HelixRun]
@@ -92,6 +97,7 @@ class Meta(TypedDict):
 
 class TimedRow(NamedTuple):
     """A timed block: its plan and timed lengths, and for a loop block the spread and laps its note gives."""
+
     name: str
     plan_in: float
     timed_in: float
@@ -101,6 +107,7 @@ class TimedRow(NamedTuple):
 
 class HelixRow(NamedTuple):
     """A helix track by the name shown for it, its end switches, its run and the run's share either side of the cut."""
+
     shown: str
     foot: str
     top: str
@@ -111,6 +118,7 @@ class HelixRow(NamedTuple):
 
 class Sections(NamedTuple):
     """The article's parts, in page order."""
+
     intro: str
     staging: str
     lengths: str
@@ -128,14 +136,20 @@ def inches(cm: float) -> float:
 
 
 def height_text(cm: float) -> str:
-    """"15 in (38.1 cm)" for a height read from the plan."""
+    """ "15 in (38.1 cm)" for a height read from the plan."""
     return "%g in (%.1f cm)" % (round(inches(abs(cm)), 2), abs(cm))
 
 
 NUMBER = (int, float)
 LEVEL_TYPES: dict[str, type | tuple[type, ...]] = {
-    "bbox": list, "crossovers": int, "threeways": int, "flex_m": NUMBER, "ramp_m": NUMBER, "height_cm": NUMBER,
-    "switches": int, "labels": list,
+    "bbox": list,
+    "crossovers": int,
+    "threeways": int,
+    "flex_m": NUMBER,
+    "ramp_m": NUMBER,
+    "height_cm": NUMBER,
+    "switches": int,
+    "labels": list,
 }
 HELIX_TYPES: dict[str, type | tuple[type, ...]] = {"foot": str, "top": str, "cm": NUMBER, "below_cut_cm": NUMBER}
 RAMP_TYPES: dict[str, type | tuple[type, ...]] = {"foot": str, "top": str, "flex_m": NUMBER}
@@ -146,7 +160,9 @@ def _expect(path: Path, what: str, value: object, want: type | tuple[type, ...])
     ok = isinstance(value, want) and not isinstance(value, bool)
     if not ok:
         names = want if isinstance(want, tuple) else (want,)
-        raise LevelsPageError(f"{path}: {what} is {type(value).__name__}, expected {' or '.join(t.__name__ for t in names)}; rerun levels_svg.py")
+        raise LevelsPageError(
+            f"{path}: {what} is {type(value).__name__}, expected {' or '.join(t.__name__ for t in names)}; rerun levels_svg.py"
+        )
 
 
 def _expect_all(path: Path, what: str, values: list[object], want: type | tuple[type, ...]) -> None:
@@ -184,8 +200,10 @@ def read_meta(levels: Path) -> Meta:
             _expect(path, f"{level} level {key!r}", lv[key], want)
         _expect_all(path, f"{level} level 'bbox'", lv["bbox"], NUMBER)
         if len(lv["bbox"]) != 4:
-            raise LevelsPageError(f"{path}: {level} level 'bbox' has {len(lv['bbox'])} values, expected 4 "
-                                  "(x0, y0, x1, y1); rerun levels_svg.py")
+            raise LevelsPageError(
+                f"{path}: {level} level 'bbox' has {len(lv['bbox'])} values, expected 4 "
+                "(x0, y0, x1, y1); rerun levels_svg.py"
+            )
         _expect_all(path, f"{level} level 'labels'", lv["labels"], str)
     for key, rows in (("helix", HELIX_TYPES), ("ramps", RAMP_TYPES)):
         _expect(path, key, meta[key], list)
@@ -195,20 +213,21 @@ def read_meta(levels: Path) -> Meta:
                 if k not in row:
                     raise LevelsPageError(f"{path}: {key}[{i}] has no {k!r}; rerun levels_svg.py")
                 _expect(path, f"{key}[{i}] {k!r}", row[k], want)
-    return cast(Meta, meta)     # its keys are checked above
+    return cast(Meta, meta)  # its keys are checked above
 
 
 def block_rows() -> tuple[dict[str, block_lengths.Block], dict[str, block_lengths.Measured]]:
     """{user_name: Block} of block_lengths.csv (the plan lengths), and {user_name: Measured} of the timed blocks
     (block_lengths_measured.csv), which the page prints beside them."""
     try:
-        return block_lengths.plan_blocks(), block_lengths.measured_lengths()     # this checkout's files
+        return block_lengths.plan_blocks(), block_lengths.measured_lengths()  # this checkout's files
     except railroad.FactsError as exc:
         raise LevelsPageError(str(exc)) from exc
 
 
-def timed_rows(blocks: Mapping[str, block_lengths.Block], measured: Mapping[str, block_lengths.Measured],
-               names: Iterable[str]) -> list[TimedRow]:
+def timed_rows(
+    blocks: Mapping[str, block_lengths.Block], measured: Mapping[str, block_lengths.Measured], names: Iterable[str]
+) -> list[TimedRow]:
     """The TimedRow of each block in `names`, each of which must be a timed block with a plan length. A loop
     block's note gives its spread and laps ("+-0.4 in over 33 laps"); a run block's has none."""
     out = []
@@ -218,8 +237,15 @@ def timed_rows(blocks: Mapping[str, block_lengths.Block], measured: Mapping[str,
         if name not in blocks:
             raise LevelsPageError(f"block_lengths.csv has no plan length for the timed block {name}")
         m = SPREAD.search(measured[name].note)
-        out.append(TimedRow(name, blocks[name].plan_in, measured[name].measured_in,
-                            float(m.group(1)) if m else None, int(m.group(2)) if m else None))
+        out.append(
+            TimedRow(
+                name,
+                blocks[name].plan_in,
+                measured[name].measured_in,
+                float(m.group(1)) if m else None,
+                int(m.group(2)) if m else None,
+            )
+        )
     return out
 
 
@@ -249,39 +275,60 @@ def run_passes(names: Iterable[str], notes: Mapping[str, str]) -> tuple[str, str
         for text in PASSES_ANY.findall(notes[name]):
             m = PASSES.fullmatch(text)
             if not m:
-                raise LevelsPageError(f"{name}'s note names passes as {text!r}; write it as "
-                                      "'(LOCO, Switch 5 to Switch 15, steps N and M)'")
+                raise LevelsPageError(
+                    f"{name}'s note names passes as {text!r}; write it as "
+                    "'(LOCO, Switch 5 to Switch 15, steps N and M)'"
+                )
             loco, a, b = m.groups()
             found.add((loco, a, b))
     if len(found) != 1:
-        raise LevelsPageError(f"the run blocks' notes name {sorted(found) or 'no'} timed passes (loco and two steps); "
-                              "expected one")
+        raise LevelsPageError(
+            f"the run blocks' notes name {sorted(found) or 'no'} timed passes (loco and two steps); expected one"
+        )
     loco, first, second = found.pop()
     if first == second:
-        raise LevelsPageError(f"the run's two timed passes are both at step {first}; the page says they ran at different speeds")
+        raise LevelsPageError(
+            f"the run's two timed passes are both at step {first}; the page says they ran at different speeds"
+        )
     return loco, first, second
 
 
 def laps_note(rows: list[TimedRow]) -> str:
-    """"33 laps (16 for East Ext)": the laps most blocks were timed over, and the exceptions."""
+    """ "33 laps (16 for East Ext)": the laps most blocks were timed over, and the exceptions."""
     laps = collections.Counter(r.laps for r in rows if r.laps)
     if not laps:
-        raise LevelsPageError("no loop block's note in block_lengths_measured.csv gives its laps ('+-N in over M laps')")
+        raise LevelsPageError(
+            "no loop block's note in block_lengths_measured.csv gives its laps ('+-N in over M laps')"
+        )
     common = laps.most_common(1)[0][0]
-    odd = ["%d for %s" % (r.laps, r.name.removeprefix("Track ").rstrip(" *")) for r in rows if r.laps and r.laps != common]
+    odd = [
+        "%d for %s" % (r.laps, r.name.removeprefix("Track ").rstrip(" *")) for r in rows if r.laps and r.laps != common
+    ]
     return "%d laps%s" % (common, " (%s)" % ", ".join(odd) if odd else "")
 
 
 def length_table(rows: list[TimedRow], total_label: str | None = None) -> str:
-    h = ('<div class="tw"><table><thead><tr><th>Block</th><th class="n">Plan, in</th><th class="n">Timed, in</th>'
-         '<th class="n">Difference</th><th class="n">&plusmn;</th></tr></thead><tbody>')
+    h = (
+        '<div class="tw"><table><thead><tr><th>Block</th><th class="n">Plan, in</th><th class="n">Timed, in</th>'
+        '<th class="n">Difference</th><th class="n">&plusmn;</th></tr></thead><tbody>'
+    )
     for r in rows:
-        h += '<tr><td>%s</td><td class="n">%.1f</td><td class="n">%.1f</td><td class="n">%+.1f</td><td class="n">%s</td></tr>' % (
-            r.name, r.plan_in, r.timed_in, r.timed_in - r.plan_in, "%.1f" % r.spread_in if r.spread_in is not None else "&ndash;")
+        h += (
+            '<tr><td>%s</td><td class="n">%.1f</td><td class="n">%.1f</td><td class="n">%+.1f</td><td class="n">%s</td></tr>'
+            % (
+                r.name,
+                r.plan_in,
+                r.timed_in,
+                r.timed_in - r.plan_in,
+                "%.1f" % r.spread_in if r.spread_in is not None else "&ndash;",
+            )
+        )
     if total_label:
         plan, timed = sum(r.plan_in for r in rows), sum(r.timed_in for r in rows)
-        h += ('<tr><td><b>%s</b></td><td class="n"><b>%.1f</b></td><td class="n"><b>%.1f</b></td>'
-              '<td class="n"><b>%+.1f</b></td><td></td></tr>') % (total_label, plan, timed, timed - plan)
+        h += (
+            '<tr><td><b>%s</b></td><td class="n"><b>%.1f</b></td><td class="n"><b>%.1f</b></td>'
+            '<td class="n"><b>%+.1f</b></td><td></td></tr>'
+        ) % (total_label, plan, timed, timed - plan)
     return h + "</tbody></table></div>"
 
 
@@ -289,20 +336,35 @@ def figure(svg: str, bbox: list[float], label: str) -> str:
     """The level's drawing, cropped to its bbox with a margin, and a 100 cm scale bar."""
     pad = 12
     x, y, w, hgt = bbox[0] - pad, bbox[1] - pad, bbox[2] - bbox[0] + 2 * pad, bbox[3] - bbox[1] + 2 * pad
-    bar = '<line class="scale" x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f"/><text class="rl" x="%.0f" y="%.0f">100 cm</text>' % (
-        x + 6, y + hgt - 8, x + 106, y + hgt - 8, x + 6, y + hgt - 11)
-    return ('<div class="plan"><svg viewBox="%.0f %.0f %.0f %.0f" role="img" aria-label="%s">%s%s</svg></div>'
-            % (x, y, w, hgt, label, svg, bar))
+    bar = (
+        '<line class="scale" x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f"/><text class="rl" x="%.0f" y="%.0f">100 cm</text>'
+        % (x + 6, y + hgt - 8, x + 106, y + hgt - 8, x + 6, y + hgt - 11)
+    )
+    return '<div class="plan"><svg viewBox="%.0f %.0f %.0f %.0f" role="img" aria-label="%s">%s%s</svg></div>' % (
+        x,
+        y,
+        w,
+        hgt,
+        label,
+        svg,
+        bar,
+    )
 
 
 def summary_table(meta: Meta) -> str:
-    h = ('<div class="tw"><table><thead><tr><th>Level</th><th class="n">Height above main</th>'
-         '<th class="n">Switch parts</th><th class="n">Flex track</th></tr></thead><tbody>')
+    h = (
+        '<div class="tw"><table><thead><tr><th>Level</th><th class="n">Height above main</th>'
+        '<th class="n">Switch parts</th><th class="n">Flex track</th></tr></thead><tbody>'
+    )
     for level in LEVEL_NAMES:
         lv = meta["levels"][level]
         flex = lv["flex_m"] + lv["ramp_m"]
         h += '<tr><td>%s</td><td class="n">%s</td><td class="n">%d</td><td class="n">%.1f m</td></tr>' % (
-            LEVEL_NAMES[level], ("%+.1f cm" % lv["height_cm"]) if lv["height_cm"] else "0 cm", lv["switches"], flex)
+            LEVEL_NAMES[level],
+            ("%+.1f cm" % lv["height_cm"]) if lv["height_cm"] else "0 cm",
+            lv["switches"],
+            flex,
+        )
     return h + "</tbody></table></div>"
 
 
@@ -314,8 +376,11 @@ def switch_note(lv: LevelMeta) -> str:
     twice = sorted((s for s, n in collections.Counter(lv["labels"]).items() if n > 1), key=switch_key)
     note = ""
     if bits:
-        note += " %s counts as one part." % " and ".join(bits).capitalize() if len(bits) == 1 else \
-            " %s each count as one part." % " and ".join(bits).capitalize()
+        note += (
+            " %s counts as one part." % " and ".join(bits).capitalize()
+            if len(bits) == 1
+            else " %s each count as one part." % " and ".join(bits).capitalize()
+        )
     if twice:
         note += " Switches %s each have two turnouts that carry the one number." % _and(twice)
     return note
@@ -337,13 +402,17 @@ def helix_rows(meta: Meta, blocks: Mapping[str, block_lengths.Block]) -> list[He
     for t in meta["helix"]:
         h = named.get((t["foot"], t["top"]))
         if h is None:
-            raise LevelsPageError(f"{HELIX_SOURCE.name} has no helix track from Switch {t['foot']} to Switch {t['top']}")
+            raise LevelsPageError(
+                f"{HELIX_SOURCE.name} has no helix track from Switch {t['foot']} to Switch {t['top']}"
+            )
         if h.block not in blocks:
             raise LevelsPageError(f"block_lengths.csv has no plan length for the helix block {h.block}")
         run = inches(t["cm"])
         if abs(run - blocks[h.block].plan_in) > HELIX_PLAN_TOLERANCE_IN:
-            raise LevelsPageError(f"the plan's run from Switch {t['foot']} to {t['top']} is {run:.1f} in; "
-                                  f"block_lengths.csv has {blocks[h.block].plan_in} in for {h.block}")
+            raise LevelsPageError(
+                f"the plan's run from Switch {t['foot']} to {t['top']} is {run:.1f} in; "
+                f"block_lengths.csv has {blocks[h.block].plan_in} in for {h.block}"
+            )
         below = inches(t["below_cut_cm"])
         rows.append(HelixRow(h.shown, t["foot"], t["top"], run, below, run - below))
     return rows
@@ -353,7 +422,9 @@ def climb(meta: Meta) -> Ramp:
     """The one ramp from main to upper, once the plan's ramps are checked to be the two helix tracks and it."""
     climbs = [r for r in meta["ramps"] if r["foot"] == "main" and r["top"] == "upper"]
     if len(meta["helix"]) != 2 or len(climbs) != 1 or len(meta["ramps"]) != 3:
-        raise LevelsPageError("the plan's ramps are not two helix tracks and one climb from main to upper; the helix text needs a rewrite")
+        raise LevelsPageError(
+            "the plan's ramps are not two helix tracks and one climb from main to upper; the helix text needs a rewrite"
+        )
     return climbs[0]
 
 
@@ -374,37 +445,48 @@ def figures(levels: Path, meta: Meta) -> dict[str, str]:
 def intro_text(meta: Meta) -> str:
     lv = meta["levels"]
     return (
-        '<p>Track plans of the staging, main and upper levels, drawn to scale in centimetres from layout plan version %s. '
-        'Staging lies %s below the main level and the upper level %s above it. Two helix tracks join staging to the main level, '
-        'and a ramp of %.1f m of flex climbs from the main level to the upper level. The drawings show track only and are generated from the plan file by script; '
-        'each turnout carries its switch number on the railroad.</p>' % (
-            meta["plan"], height_text(lv["staging"]["height_cm"]), height_text(lv["upper"]["height_cm"]), climb(meta)["flex_m"])
+        "<p>Track plans of the staging, main and upper levels, drawn to scale in centimetres from layout plan version %s. "
+        "Staging lies %s below the main level and the upper level %s above it. Two helix tracks join staging to the main level, "
+        "and a ramp of %.1f m of flex climbs from the main level to the upper level. The drawings show track only and are generated from the plan file by script; "
+        "each turnout carries its switch number on the railroad.</p>"
+        % (
+            meta["plan"],
+            height_text(lv["staging"]["height_cm"]),
+            height_text(lv["upper"]["height_cm"]),
+            climb(meta)["flex_m"],
+        )
         + summary_table(meta)
-        + '<p class="muted">Switch parts are the plan&rsquo;s turnouts. Flex track is the total length of the flex pieces on the level, ramps included.</p>')
+        + '<p class="muted">Switch parts are the plan&rsquo;s turnouts. Flex track is the total length of the flex pieces on the level, ramps included.</p>'
+    )
 
 
 def staging_text(low: LevelMeta, fig: str) -> str:
-    if not TERMINAL_SWITCHES <= set(low["labels"]):
+    if not set(low["labels"]) >= TERMINAL_SWITCHES:
         raise LevelsPageError("the staging drawing has no Switch 7, 9, 11 and 13; the engine terminal text needs them")
     return (
         '<div class="key"><span class="k-trk">track</span><span class="k-ramp">helix, below its top layer</span></div>'
-        + fig +
-        '<p>%d switch parts and %.1f m of flex, with %.1f m of helix below its top layer drawn dotted. '
-        'The plan includes the Switch 7 crossover, Switches 9, 11 and 13, and the engine terminal tracks EH-1 to EH-3.%s</p>'
-        % (low["switches"], low["flex_m"], low["ramp_m"], switch_note(low)))
+        + fig
+        + "<p>%d switch parts and %.1f m of flex, with %.1f m of helix below its top layer drawn dotted. "
+        "The plan includes the Switch 7 crossover, Switches 9, 11 and 13, and the engine terminal tracks EH-1 to EH-3.%s</p>"
+        % (low["switches"], low["flex_m"], low["ramp_m"], switch_note(low))
+    )
 
 
-def timed_groups(blocks: Mapping[str, block_lengths.Block],
-                 measured: Mapping[str, block_lengths.Measured]) -> tuple[list[TimedRow], list[TimedRow]]:
+def timed_groups(
+    blocks: Mapping[str, block_lengths.Block], measured: Mapping[str, block_lengths.Measured]
+) -> tuple[list[TimedRow], list[TimedRow]]:
     """(the test loop's rows, the Switch 5 to 15 run's rows), each in running order. Every timed block is on one."""
     loop = timed_rows(blocks, measured, loop_names())
     on_loop = {r.name for r in loop}
-    run_names = [n for _sensor, n in analyze.route_loop("loop2")
-                 if n not in on_loop and n in measured]  # in running order
+    run_names = [
+        n for _sensor, n in analyze.route_loop("loop2") if n not in on_loop and n in measured
+    ]  # in running order
     stray = sorted(n for n in measured if n not in on_loop and n not in run_names)
     if stray:
-        raise LevelsPageError(f"timed blocks on neither the test loop nor the Switch 5 to 15 run: {', '.join(stray)}; "
-                              "the lengths section needs a row group for them")
+        raise LevelsPageError(
+            f"timed blocks on neither the test loop nor the Switch 5 to 15 run: {', '.join(stray)}; "
+            "the lengths section needs a row group for them"
+        )
     return loop, timed_rows(blocks, measured, run_names)
 
 
@@ -413,49 +495,74 @@ def lengths_text(plan: str, loop: list[TimedRow], run: list[TimedRow], notes: Ma
     loop_plan = loop_fit_plan((r.name for r in loop), notes)
     loco, slow, fast = run_passes((r.name for r in run), notes)
     return (
-        '<h3>Plan lengths and timed lengths</h3>'
-        '<p>Staging is drawn and signalled on the plan&rsquo;s lengths. JMRI holds a timed length for the blocks a loco was timed over and the plan length for the rest. '
-        'The test loop was timed over %s with each block taken as its share of the loop, fitted to the turnout positions of plan %s. '
-        '%s timed the Switch 5 to Switch 15 run on two passes at different speeds (steps %s and %s). '
-        'The loop blocks add up to %s in timed against %s in on plan %s.</p>'
+        "<h3>Plan lengths and timed lengths</h3>"
+        "<p>Staging is drawn and signalled on the plan&rsquo;s lengths. JMRI holds a timed length for the blocks a loco was timed over and the plan length for the rest. "
+        "The test loop was timed over %s with each block taken as its share of the loop, fitted to the turnout positions of plan %s. "
+        "%s timed the Switch 5 to Switch 15 run on two passes at different speeds (steps %s and %s). "
+        "The loop blocks add up to %s in timed against %s in on plan %s.</p>"
         '<h3>Test loop</h3><p class="muted">Inches, in the order a loco runs the loop from Switch 5. &plusmn; is the spread over the laps.</p>'
-        % (laps, loop_plan, loco, slow, fast, format(sum(r.timed_in for r in loop), ",.1f"),
-           format(sum(r.plan_in for r in loop), ",.1f"), plan)
+        % (
+            laps,
+            loop_plan,
+            loco,
+            slow,
+            fast,
+            format(sum(r.timed_in for r in loop), ",.1f"),
+            format(sum(r.plan_in for r in loop), ",.1f"),
+            plan,
+        )
         + length_table(loop, "Loop total")
-        + '<h3>Switch 5 to Switch 15 run</h3>' + length_table(run))
+        + "<h3>Switch 5 to Switch 15 run</h3>"
+        + length_table(run)
+    )
 
 
 def main_text(mid: LevelMeta, fig: str) -> str:
     return (
         '<div class="key"><span class="k-trk">track</span><span class="k-ramp">the helix&rsquo;s top layer, and the climb to the upper level</span></div>'
-        + fig +
-        '<p>%d switch parts and %.1f m of flex, with %.1f m of ramp drawn dotted.%s</p>'
-        % (mid["switches"], mid["flex_m"], mid["ramp_m"], switch_note(mid)))
+        + fig
+        + "<p>%d switch parts and %.1f m of flex, with %.1f m of ramp drawn dotted.%s</p>"
+        % (mid["switches"], mid["flex_m"], mid["ramp_m"], switch_note(mid))
+    )
 
 
 def upper_text(high: LevelMeta, fig: str) -> str:
     return (
-        '<div class="key"><span class="k-trk">track</span></div>' + fig +
-        '<p>%d switch parts and %.1f m of flex at %s above the main level.%s</p>'
-        % (high["switches"], high["flex_m"], height_text(high["height_cm"]), switch_note(high)))
+        '<div class="key"><span class="k-trk">track</span></div>'
+        + fig
+        + "<p>%d switch parts and %.1f m of flex at %s above the main level.%s</p>"
+        % (high["switches"], high["flex_m"], height_text(high["height_cm"]), switch_note(high))
+    )
 
 
 def helix_text(meta: Meta, helix: list[HelixRow]) -> str:
     cut = meta["cut_cm"]
     low, mid = meta["levels"]["staging"], meta["levels"]["main"]
-    h = ('<div class="tw"><table><thead><tr><th>Helix track</th><th class="n">From staging</th><th class="n">To main</th>'
-         '<th class="n">Run, in</th><th class="n">Below %g cm, in</th><th class="n">Above, in</th></tr></thead><tbody>' % cut)
+    h = (
+        '<div class="tw"><table><thead><tr><th>Helix track</th><th class="n">From staging</th><th class="n">To main</th>'
+        '<th class="n">Run, in</th><th class="n">Below %g cm, in</th><th class="n">Above, in</th></tr></thead><tbody>'
+        % cut
+    )
     for r in helix:
-        h += ('<tr><td>%s</td><td class="n">Switch %s</td><td class="n">Switch %s</td><td class="n">%.1f</td>'
-              '<td class="n">%.1f</td><td class="n">%.1f</td></tr>') % (r.shown, r.foot, r.top, r.run_in, r.below_in, r.above_in)
+        h += (
+            '<tr><td>%s</td><td class="n">Switch %s</td><td class="n">Switch %s</td><td class="n">%.1f</td>'
+            '<td class="n">%.1f</td><td class="n">%.1f</td></tr>'
+        ) % (r.shown, r.foot, r.top, r.run_in, r.below_in, r.above_in)
     return (
-        '<p>The two helix tracks run from Switches %s on staging up to Switches %s on the main level, a rise of %s. '
-        'The steepest piece of flex in any ramp is %.2f%%. The run is the plan&rsquo;s length from switch to switch, flex and straight track together; '
-        'the schematic draws staging&rsquo;s share, up to the %g cm cut, and the main level&rsquo;s share above it. '
+        "<p>The two helix tracks run from Switches %s on staging up to Switches %s on the main level, a rise of %s. "
+        "The steepest piece of flex in any ramp is %.2f%%. The run is the plan&rsquo;s length from switch to switch, flex and straight track together; "
+        "the schematic draws staging&rsquo;s share, up to the %g cm cut, and the main level&rsquo;s share above it. "
         'More on the <a href="../helix/index.html">helix page</a>.</p>'
-        % (_and(sorted({r.foot for r in helix}, key=switch_key)), _and(sorted({r.top for r in helix}, key=switch_key)),
-           height_text(mid["height_cm"] - low["height_cm"]), meta["max_grade_pct"], cut)
-        + h + "</tbody></table></div>")
+        % (
+            _and(sorted({r.foot for r in helix}, key=switch_key)),
+            _and(sorted({r.top for r in helix}, key=switch_key)),
+            height_text(mid["height_cm"] - low["height_cm"]),
+            meta["max_grade_pct"],
+            cut,
+        )
+        + h
+        + "</tbody></table></div>"
+    )
 
 
 def sections(levels: Path, meta: Meta) -> Sections:
@@ -468,9 +575,14 @@ def sections(levels: Path, meta: Meta) -> Sections:
     intro = intro_text(meta)
     loop, run = timed_groups(blocks, measured)
     notes = {name: m.note for name, m in measured.items()}
-    return Sections(intro=intro, staging=staging, lengths=lengths_text(meta["plan"], loop, run, notes),
-                    main=main_text(lv["main"], fig["main"]), upper=upper_text(lv["upper"], fig["upper"]),
-                    helix=helix_text(meta, helix))
+    return Sections(
+        intro=intro,
+        staging=staging,
+        lengths=lengths_text(meta["plan"], loop, run, notes),
+        main=main_text(lv["main"], fig["main"]),
+        upper=upper_text(lv["upper"], fig["upper"]),
+        helix=helix_text(meta, helix),
+    )
 
 
 CSS = """
@@ -503,11 +615,16 @@ polyline,line,circle{fill:none;stroke-linecap:round}
 
 
 def body(t: Sections) -> str:
-    return (t.intro +
-            '<section id="staging"><h2><span class="num">01</span>Staging level</h2>' + t.staging + t.lengths + '</section>'
-            '<section id="main"><h2><span class="num">02</span>Main level</h2>' + t.main + '</section>'
-            '<section id="upper"><h2><span class="num">03</span>Upper level</h2>' + t.upper + '</section>'
-            '<section id="helix"><h2><span class="num">04</span>Helix</h2>' + t.helix + '</section>')
+    return (
+        t.intro
+        + '<section id="staging"><h2><span class="num">01</span>Staging level</h2>'
+        + t.staging
+        + t.lengths
+        + "</section>"
+        '<section id="main"><h2><span class="num">02</span>Main level</h2>' + t.main + "</section>"
+        '<section id="upper"><h2><span class="num">03</span>Upper level</h2>' + t.upper + "</section>"
+        '<section id="helix"><h2><span class="num">04</span>Helix</h2>' + t.helix + "</section>"
+    )
 
 
 SITE = """<!DOCTYPE html>
@@ -599,8 +716,10 @@ def panel_section(png: Path) -> str:
         data = base64.b64encode(png.read_bytes()).decode()
     except OSError as exc:
         raise LevelsPageError(f"cannot read the panel picture {png} ({exc.strerror})") from exc
-    return ('<section class="panel"><h3>The panel, for comparison</h3><p class="muted">Layout Editor view of the built staging level, not to scale.</p>'
-            '<img alt="Layout Editor panel" src="data:image/png;base64,%s"></section>' % data)
+    return (
+        '<section class="panel"><h3>The panel, for comparison</h3><p class="muted">Layout Editor view of the built staging level, not to scale.</p>'
+        '<img alt="Layout Editor panel" src="data:image/png;base64,%s"></section>' % data
+    )
 
 
 def main(argv: list[str] | None = None) -> None:

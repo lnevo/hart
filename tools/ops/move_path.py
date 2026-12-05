@@ -21,6 +21,7 @@ What it only reports, for a person or an agent to check: other lines that name a
 `import <module>` lines for a moved Python module, and a moved file's other `__file__` lookups when its depth
 changed. Paths built in pieces in code are not seen; ./tools/check.sh catches what is left.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,8 +33,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import files  # noqa: E402
 
 HISTORY_PREFIXES = ("archive/",)
@@ -52,9 +54,9 @@ class MoveError(Exception):
 class Plan:
     old: str
     new: str
-    moves: dict[str, str]                                   # tracked file: its new path
-    edits: dict[str, tuple[str, str]] = field(default_factory=dict)   # file (current path): (old text, new text)
-    notes: list[str] = field(default_factory=list)          # lines to check by hand
+    moves: dict[str, str]  # tracked file: its new path
+    edits: dict[str, tuple[str, str]] = field(default_factory=dict)  # file (current path): (old text, new text)
+    notes: list[str] = field(default_factory=list)  # lines to check by hand
 
 
 def git(root: Path, *args: str) -> str:
@@ -86,19 +88,20 @@ def clean(path: str) -> str:
 
 
 def plan_moves(root: Path, old: str, new: str, files: list[str]) -> dict[str, str]:
-    same_name = new.lower() == old.lower()          # a case-only rename on a case-insensitive disk (the Mac)
+    same_name = new.lower() == old.lower()  # a case-only rename on a case-insensitive disk (the Mac)
     if (root / new).exists() and not same_name:
         raise MoveError(f"{new} already exists")
     if new == old or new.startswith(old + "/"):
         raise MoveError(f"cannot move {old} into itself")
-    gitlinks = [line.split("\t", 1)[1] for line in git(root, "ls-files", "-s").splitlines()
-                if line.startswith("160000")]
+    gitlinks = [
+        line.split("\t", 1)[1] for line in git(root, "ls-files", "-s").splitlines() if line.startswith("160000")
+    ]
     for sub in gitlinks:
         if new == sub or new.startswith(sub + "/") or old.startswith(sub + "/") or old == sub:
             raise MoveError(f"{sub} is a submodule: move files there in its own repository")
     if old in files:
         return {old: new}
-    under = {f: new + f[len(old):] for f in files if f.startswith(old + "/")}
+    under = {f: new + f[len(old) :] for f in files if f.startswith(old + "/")}
     if not under:
         raise MoveError(f"{old} is not a tracked file or a folder of tracked files")
     return under
@@ -123,7 +126,7 @@ def read_text(path: Path) -> str | None:
         return None
 
 
-REPO_VARS = re.compile(r"(ROOT|REPO|\w*_ROOT|\w*REPO\w*)$")   # shell variables that hold the repo root
+REPO_VARS = re.compile(r"(ROOT|REPO|\w*_ROOT|\w*REPO\w*)$")  # shell variables that hold the repo root
 
 
 def root_path_re(old: str) -> re.Pattern:
@@ -148,7 +151,7 @@ def map_path(target: str, old: str, moves: dict[str, str], new: str) -> str | No
     if target == old:
         return new
     if target.startswith(old + "/"):
-        return new + target[len(old):]
+        return new + target[len(old) :]
     return None
 
 
@@ -190,8 +193,11 @@ def build_plan(root: Path, old: str, new: str, include_history: bool = False) ->
     for f in files:
         counts[posixpath.basename(f)] = counts.get(posixpath.basename(f), 0) + 1
     names = {posixpath.basename(f): f for f in plan.moves if counts[posixpath.basename(f)] == 1}
-    modules = {posixpath.splitext(posixpath.basename(f))[0]: f for f in plan.moves
-               if f.endswith(".py") and posixpath.dirname(f) != posixpath.dirname(plan.moves[f])}
+    modules = {
+        posixpath.splitext(posixpath.basename(f))[0]: f
+        for f in plan.moves
+        if f.endswith(".py") and posixpath.dirname(f) != posixpath.dirname(plan.moves[f])
+    }
     for f in files:
         moved = f in plan.moves
         if is_history(f) and not include_history and not moved:
@@ -232,8 +238,10 @@ def fix_depth(text: str, old_file: str, new_file: str, plan: Plan) -> str:
     for n, line in enumerate(lines, 1):
         fixed = PARENTS_RE.sub(fix, line)
         if "__file__" in line and fixed == line:
-            plan.notes.append(f"{new_file}:{n}: a __file__ lookup; the file is now {d_new} folder(s) deep, "
-                              f"was {d_old}: {line.strip()[:120]}")
+            plan.notes.append(
+                f"{new_file}:{n}: a __file__ lookup; the file is now {d_new} folder(s) deep, "
+                f"was {d_old}: {line.strip()[:120]}"
+            )
         out.append(fixed)
     return "".join(out)
 
@@ -249,8 +257,10 @@ def note_names(f: str, text: str, names: dict[str, str], modules: dict[str, str]
         if f.endswith(".py"):
             for mod, src in modules.items():
                 if src != f and re.match(rf"\s*(from\s+{re.escape(mod)}\s+import|import\s+{re.escape(mod)}\b)", line):
-                    plan.notes.append(f"{where}:{n}: imports {mod}, which moved to "
-                                      f"{posixpath.dirname(plan.moves[src])}/: check its sys.path")
+                    plan.notes.append(
+                        f"{where}:{n}: imports {mod}, which moved to "
+                        f"{posixpath.dirname(plan.moves[src])}/: check its sys.path"
+                    )
 
 
 def show(plan: Plan, apply: bool) -> None:
@@ -276,7 +286,7 @@ def apply_plan(root: Path, plan: Plan) -> None:
     (root / plan.new).parent.mkdir(parents=True, exist_ok=True)
     git(root, "mv", plan.old, plan.new)
     for f, (_, text) in plan.edits.items():
-        (root / plan.moves.get(f, f)).write_bytes(text.encode("utf-8"))    # line endings as read
+        (root / plan.moves.get(f, f)).write_bytes(text.encode("utf-8"))  # line endings as read
 
 
 def rebuild(root: Path, plan: Plan) -> None:
@@ -285,13 +295,18 @@ def rebuild(root: Path, plan: Plan) -> None:
     steps = []
     if (root / "tools/ops/build_docs_index.py").is_file():
         steps.append([sys.executable, "tools/ops/build_docs_index.py"])
-    if any(e.startswith("tools/pipeline/map/") for e in plan.edits) \
-            and (root / "tools/ops/build_pipeline_map.py").is_file():
+    if (
+        any(e.startswith("tools/pipeline/map/") for e in plan.edits)
+        and (root / "tools/ops/build_pipeline_map.py").is_file()
+    ):
         steps.append([sys.executable, "tools/ops/build_pipeline_map.py"])
     for cmd in steps:
         done = subprocess.run(cmd, cwd=root, capture_output=True, text=True)
-        print(f"rebuilt: {' '.join(cmd[1:2])}" if done.returncode == 0 else
-              f"REBUILD FAILED: {' '.join(cmd)}\n{done.stdout}{done.stderr}")
+        print(
+            f"rebuilt: {' '.join(cmd[1:2])}"
+            if done.returncode == 0
+            else f"REBUILD FAILED: {' '.join(cmd)}\n{done.stdout}{done.stderr}"
+        )
 
 
 def main(argv: list[str] | None = None) -> int:

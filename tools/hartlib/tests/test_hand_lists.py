@@ -1,6 +1,7 @@
 """hartlib.hand_lists, the one reader of block_overrides.csv, main_lines.csv, mast_cells.csv and the USS board's grid
 (naming-layers step 6): each reads the committed file as its old reader did, stops on a bad row naming the file and
 line, and the old readers (block_override_rows, build_main_route, layout_facts) are its wrappers."""
+
 from __future__ import annotations
 
 import shutil
@@ -9,8 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import hand_lists, paths, railroad  # noqa: E402
 
@@ -38,19 +40,24 @@ class BlockOverrides(Temp):
         self.assertEqual({r["kind"] for r in rows}, set(hand_lists.OVERRIDE_KINDS))
         track = next(r for r in rows if r["kind"] == "track" and r["id"] == "os:15")
         self.assertEqual((track["block"], track["switch_a"], track["switch_b"]), ("OS Switch 15", "13", "15"))
-        self.assertEqual(hand_lists.read_block_overrides(OVERRIDES, ("split",)),
-                         [r for r in rows if r["kind"] == "split"])
+        self.assertEqual(
+            hand_lists.read_block_overrides(OVERRIDES, ("split",)), [r for r in rows if r["kind"] == "split"]
+        )
 
     def test_a_bad_row_stops_naming_the_file_and_line(self):
         path = self.copy(OVERRIDES, lambda t: t + "1,track,13,15,,,OS Switch 15,,,\n")
-        with self.assertRaisesRegex(hand_lists.HandListError, r"block_overrides.csv: line \d+ \(level 1, kind track\): "
-                                    "block 'OS Switch 15' is no OS block ID"):
+        with self.assertRaisesRegex(
+            hand_lists.HandListError,
+            r"block_overrides.csv: line \d+ \(level 1, kind track\): "
+            "block 'OS Switch 15' is no OS block ID",
+        ):
             hand_lists.read_block_overrides(path)
         with self.assertRaisesRegex(ValueError, "no kind nope"):
             hand_lists.read_block_overrides(OVERRIDES, ("nope",))
 
     def test_block_override_rows_wraps_it_with_its_own_error(self):
         import block_override_rows as bor
+
         self.assertEqual(bor.read_block_overrides(OVERRIDES), hand_lists.read_block_overrides(OVERRIDES))
         path = self.copy(OVERRIDES, lambda t: t.replace("level,kind", "lvl,kind", 1))
         with self.assertRaisesRegex(bor.MapError, "block_overrides.csv: columns"):
@@ -64,8 +71,9 @@ class MainLines(Temp):
 
     def lines(self, *rows: str) -> Path:
         path = self.tmp / hand_lists.MAIN_LINES_NAME
-        path.write_text(",".join(hand_lists.MAIN_LINE_COLUMNS) + "\n" + "".join(r + "\n" for r in rows),
-                        encoding="utf-8")
+        path.write_text(
+            ",".join(hand_lists.MAIN_LINE_COLUMNS) + "\n" + "".join(r + "\n" for r in rows), encoding="utf-8"
+        )
         return path
 
     def test_the_committed_file(self):
@@ -77,7 +85,7 @@ class MainLines(Temp):
 
     def test_stops_come_back_by_the_name_stores_names(self):
         path = self.lines("staging,A,1,35@block:33A-35A,block:39B-helix,,,yes,")
-        row, = hand_lists.read_main_lines("staging", path, self.NAMES)
+        (row,) = hand_lists.read_main_lines("staging", path, self.NAMES)
         self.assertEqual((row["via"], row["to"]), ("35@Princess Lead", "Helix Outer"))
 
     def test_a_track_by_name_or_an_unknown_id_stops(self):
@@ -87,6 +95,7 @@ class MainLines(Temp):
 
     def test_build_main_route_wraps_it_with_its_own_error(self):
         import build_main_route
+
         self.assertEqual(build_main_route.read_lines("main_upper"), hand_lists.read_main_lines("main_upper"))
         with self.assertRaisesRegex(build_main_route.RouteError, "unknown sheet 'upper'"):
             build_main_route.read_lines("upper")
@@ -115,16 +124,21 @@ class UssBoard(Temp):
             hand_lists.read_mast_cells(data)
 
     def test_a_bad_header_short_row_or_number_stops_naming_the_line(self):
-        for edit, msg in ((lambda t: t.replace("mast,x,y", "mast,col,y", 1), r"mast_cells.csv: columns mast,x,y"),
-                          (lambda t: t + "Mast 99L,1,1,LEFT,W,h2\n", r"mast_cells.csv line \d+: 10 fields, not 6"),
-                          (lambda t: t + "Mast 99L,1,1,LEFT,W,h2,,,,,x\n", r"mast_cells.csv line \d+: 10 fields, not 11"),
-                          (lambda t: t + "Mast 99L,one,1,LEFT,W,h2,,,,\n",
-                           r"mast_cells.csv line \d+ \(Mast 99L\): x and y are whole numbers, not 'one'")):
+        for edit, msg in (
+            (lambda t: t.replace("mast,x,y", "mast,col,y", 1), r"mast_cells.csv: columns mast,x,y"),
+            (lambda t: t + "Mast 99L,1,1,LEFT,W,h2\n", r"mast_cells.csv line \d+: 10 fields, not 6"),
+            (lambda t: t + "Mast 99L,1,1,LEFT,W,h2,,,,,x\n", r"mast_cells.csv line \d+: 10 fields, not 11"),
+            (
+                lambda t: t + "Mast 99L,one,1,LEFT,W,h2,,,,\n",
+                r"mast_cells.csv line \d+ \(Mast 99L\): x and y are whole numbers, not 'one'",
+            ),
+        ):
             with self.subTest(msg), self.assertRaisesRegex(hand_lists.HandListError, msg):
                 hand_lists.read_mast_cells(self.folder(edit))
 
     def test_layout_facts_reads_through_it(self):
         import layout_facts
+
         self.assertIs(layout_facts.MastCell, hand_lists.MastCell)
         self.assertEqual(layout_facts.load_mast_cells(), hand_lists.read_mast_cells())
         self.assertEqual(layout_facts.load_uss_plants(), hand_lists.read_uss_plants())
@@ -139,6 +153,7 @@ class RetiredMasts(Temp):
         self.assertTrue(all(m.startswith("Mast ") for m in retired))
         import mast_plan
         from map_error import MapError
+
         self.assertEqual(mast_plan.read_retired(), retired)
         self.assertEqual(mast_plan.RETIRED, hand_lists.RETIRED_MASTS)
         path = self.copy(hand_lists.RETIRED_MASTS, lambda t: t.replace("system_name", "sysname", 1))
@@ -160,6 +175,7 @@ class SheetRows(Temp):
         self.assertTrue(rows)
         self.assertTrue(all(set(hand_lists.SHEET_COLUMNS) <= set(r) for _line, r in rows))
         import build_staging_sets
+
         _areas, stations = build_staging_sets.read_masters()
         self.assertEqual([s.name for s in build_staging_sets.read_sheets(stations)], [r["sheet"] for _l, r in rows])
         path = self.copy(hand_lists.SHEETS_FILE, lambda t: t.replace("stations", "stops", 1))
@@ -174,6 +190,7 @@ class PanelItems(Temp):
         data = hand_lists.read_panel_items()
         self.assertTrue(data["items"])
         import panel_items
+
         self.assertEqual(panel_items.ITEMS, hand_lists.PANEL_ITEMS)
         self.assertEqual(panel_items.load(), panel_items.load(hand_lists.PANEL_ITEMS))
         self.assertEqual(panel_items.load()["items"], data["items"])
@@ -183,6 +200,7 @@ class PanelItems(Temp):
         with self.assertRaisesRegex(hand_lists.HandListError, f"cannot read {hand_lists.PANEL_ITEMS.name}"):
             hand_lists.read_panel_items(path)
         import panel_items
+
         with self.assertRaisesRegex(panel_items.ItemsError, f"cannot read {hand_lists.PANEL_ITEMS.name}"):
             panel_items.load(path)
         with self.assertRaisesRegex(panel_items.ItemsError, "cannot read"):
@@ -214,18 +232,24 @@ class PanelLamps(Temp):
         self.stops(lambda t: t.replace(",Bridge HBLOOP,", ",,", 1), r"line 2: user_name empty")
 
     def test_a_system_name_listed_twice_stops(self):
-        self.stops(lambda t: t.replace("IS:TRACK_POWER", "IS:SML_MODE", 1),
-                   r"line 4: system_name 'IS:SML_MODE' is listed twice")
+        self.stops(
+            lambda t: t.replace("IS:TRACK_POWER", "IS:SML_MODE", 1),
+            r"line 4: system_name 'IS:SML_MODE' is listed twice",
+        )
 
     def test_a_user_name_listed_twice_stops(self):
-        self.stops(lambda t: t.replace(",Track Power,", ",SML Mode,", 1), r"line 4: user_name 'SML Mode' is listed twice")
+        self.stops(
+            lambda t: t.replace(",Track Power,", ",SML Mode,", 1), r"line 4: user_name 'SML Mode' is listed twice"
+        )
 
     def test_an_unknown_layer_stops(self):
         self.stops(lambda t: t.replace("IH9990,head,", "IH9990,mast,", 1), r"line 5: layer 'mast' is not one of")
 
     def test_an_icon_not_its_layers_stops(self):
-        self.stops(lambda t: t.replace(",field,signalhead,", ",field,sensor,", 1),
-                   r"line 5: icon 'sensor'; a head lamp's is signalhead")
+        self.stops(
+            lambda t: t.replace(",field,signalhead,", ",field,sensor,", 1),
+            r"line 5: icon 'sensor'; a head lamp's is signalhead",
+        )
 
     def test_an_unknown_assignment_stops(self):
         self.stops(lambda t: t.replace(",virtual,", ",spare,", 1), r"line 3: assignment 'spare' is not one of")

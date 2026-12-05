@@ -1,5 +1,6 @@
 """check_py_sizes.py: a file over its line limit may not be longer than at the base commit. Run against scratch git
 repos with a base commit, plus the real repo."""
+
 from __future__ import annotations
 
 import contextlib
@@ -12,8 +13,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -26,7 +28,6 @@ def lines(n: int) -> str:
 
 
 class ScratchRepo(unittest.TestCase):
-
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -38,8 +39,13 @@ class ScratchRepo(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def git(self, *args: str) -> str:
-        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.root,
-                              check=True, capture_output=True, text=True).stdout.strip()
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
     def put(self, rel: str, n: int, track: bool = True) -> None:
         p = self.root / rel
@@ -63,7 +69,6 @@ class ScratchRepo(unittest.TestCase):
 
 
 class Scratch(ScratchRepo):
-
     def test_unchanged_sizes_pass(self) -> None:
         self.put("a/big.py", 900)
         self.put("a/small.py", 100)
@@ -163,9 +168,19 @@ class Scratch(ScratchRepo):
 
     def test_excluded_folders_and_other_suffixes_are_not_measured(self) -> None:
         self.base()
-        for rel in ("archive/old.js", "external/x/y.sh", "reference/r.js", "tools/cats/src-repo/c.sh",
-                    "jmri/layouts/hart/parked/p.js", "www/a.mjs", "www/a.json", "tools/a.bash",
-                    "www/node_modules/pkg/index.js", "node_modules/x/y.sh", "a/notes.txt"):
+        for rel in (
+            "archive/old.js",
+            "external/x/y.sh",
+            "reference/r.js",
+            "tools/cats/src-repo/c.sh",
+            "jmri/layouts/hart/parked/p.js",
+            "www/a.mjs",
+            "www/a.json",
+            "tools/a.bash",
+            "www/node_modules/pkg/index.js",
+            "node_modules/x/y.sh",
+            "a/notes.txt",
+        ):
             self.put(rel, 2000)
         rc, out, _ = self.run_main()
         self.assertEqual(rc, 0, out)
@@ -191,27 +206,77 @@ class Scratch(ScratchRepo):
         self.assertIn("could not run", err)
 
 
-class Warnings(ScratchRepo):
+class FormattedBase(ScratchRepo):
+    def setUp(self) -> None:
+        super().setUp()
+        try:
+            ruff = CPS.check_ruff.find_ruff(CPS.check_ruff.pinned_version(ROOT), CPS.check_ruff.candidates(ROOT))
+        except CPS.check_ruff.RuffSetupError as err:
+            self.skipTest(str(err))
+        patch = mock.patch.object(CPS.check_ruff, "candidates", lambda root: [ruff])
+        patch.start()
+        self.addCleanup(patch.stop)
+        for rel in ("ruff.toml", "mypy.ini", "requirements.txt"):
+            (self.root / rel).write_text((ROOT / rel).read_text(encoding="utf-8"), encoding="utf-8")
+            self.git("add", rel)
+        self.base_text = lines(850) + "y = [1, 2,]\n"
 
+    def write(self, rel: str, text: str) -> None:
+        (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / rel).write_text(text, encoding="utf-8")
+        self.git("add", rel)
+
+    def test_a_cpython_file_may_grow_to_its_formatted_base(self) -> None:
+        self.write("a/big.py", self.base_text)
+        self.base()
+        formatted = lines(850) + "y = [\n    1,\n    2,\n]\n"
+        self.write("a/big.py", formatted)
+        rc, out, err = self.run_main()
+        self.assertEqual(rc, 0, out + err)
+        self.write("a/big.py", formatted + "z = 1\n")
+        rc, out, _ = self.run_main()
+        self.assertEqual(rc, 1)
+        self.assertIn("a/big.py: grew from 854 to 855 lines", out)
+
+    def test_a_jython_file_is_measured_as_it_is(self) -> None:
+        self.write("a/jy.py", "import jmri\n" + self.base_text)
+        self.base()
+        self.write("a/jy.py", "import jmri\n" + lines(850) + "y = [\n    1,\n    2,\n]\n")
+        rc, out, _ = self.run_main()
+        self.assertEqual(rc, 1)
+        self.assertIn("a/jy.py: grew from 852 to 855 lines", out)
+
+
+class Warnings(ScratchRepo):
     def test_the_warning_lines_are_at_90_percent(self) -> None:
-        self.assertEqual({s: CPS.warn_at(limit) for s, limit in CPS.LIMITS.items()},
-                         {".py": 720, ".js": 720, ".sh": 450})
+        self.assertEqual(
+            {s: CPS.warn_at(limit) for s, limit in CPS.LIMITS.items()}, {".py": 720, ".js": 720, ".sh": 450}
+        )
 
     def test_a_file_near_its_limit_warns_and_passes(self) -> None:
-        for rel, n in (("a/near.py", 720), ("a/under.py", 719), ("www/near.js", 800), ("tools/near.sh", 450),
-                       ("tools/under.sh", 449)):
+        for rel, n in (
+            ("a/near.py", 720),
+            ("a/under.py", 719),
+            ("www/near.js", 800),
+            ("tools/near.sh", 450),
+            ("tools/under.sh", 449),
+        ):
             self.put(rel, n)
         self.base()
         rc, out, _ = self.run_main()
         self.assertEqual(rc, 0, out)
         warned = [line for line in out.splitlines() if "WARNING" in line]
-        self.assertEqual(warned, [
-            "check_py_sizes: WARNING: a/near.py: 720 lines, at 90 percent of its 800-line limit; over 800 it fails: "
-            "split it first",
-            "check_py_sizes: WARNING: tools/near.sh: 450 lines, at 90 percent of its 500-line limit; over 500 it "
-            "fails: split it first",
-            "check_py_sizes: WARNING: www/near.js: 800 lines, at 100 percent of its 800-line limit; over 800 it "
-            "fails: split it first"])
+        self.assertEqual(
+            warned,
+            [
+                "check_py_sizes: WARNING: a/near.py: 720 lines, at 90 percent of its 800-line limit; over 800 it fails: "
+                "split it first",
+                "check_py_sizes: WARNING: tools/near.sh: 450 lines, at 90 percent of its 500-line limit; over 500 it "
+                "fails: split it first",
+                "check_py_sizes: WARNING: www/near.js: 800 lines, at 100 percent of its 800-line limit; over 800 it "
+                "fails: split it first",
+            ],
+        )
 
     def test_a_file_over_its_limit_is_a_problem_not_a_warning(self) -> None:
         self.put("a/near.py", 750)

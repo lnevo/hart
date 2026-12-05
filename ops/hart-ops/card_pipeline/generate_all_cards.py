@@ -46,6 +46,7 @@ CARD_FILL_PRINT_DIR = BASE / "CarImagesCardFillPrint"
 # Omit from print sheet — unidentified / decorative cars kept in manifest for review only.
 EXCLUDE_FROM_DOC: frozenset[str] = frozenset({"IMG_9152.png"})
 
+
 class RosterCar(TypedDict):
     """One car of OperationsCarRoster.xml, as the card reads it."""
 
@@ -78,8 +79,9 @@ def load_roster() -> dict[str, RosterCar]:
     return cars
 
 
-def format_description(row: Mapping[str, str], car: RosterCar | None,
-                       engine_by_key: Mapping[EngineKey, EngineRecord]) -> str:
+def format_description(
+    row: Mapping[str, str], car: RosterCar | None, engine_by_key: Mapping[EngineKey, EngineRecord]
+) -> str:
     """A locomotive's maker · model · length when the row is one and it can be read, else the freight description."""
     if is_locomotive_row(row):
         desc = build_locomotive_description(match_engine(row, engine_by_key), row)
@@ -107,8 +109,9 @@ def display_road(row: Mapping[str, str], engine_by_key: Mapping[EngineKey, Engin
     return "?"
 
 
-def display_road_number(row: Mapping[str, str], car: RosterCar | None,
-                        engine_by_key: Mapping[EngineKey, EngineRecord]) -> str:
+def display_road_number(
+    row: Mapping[str, str], car: RosterCar | None, engine_by_key: Mapping[EngineKey, EngineRecord]
+) -> str:
     """The number the card prints: the roster car's, else the matched engine's, else the row's, else ?."""
     if car and car.get("road_number"):
         return car["road_number"]
@@ -136,8 +139,9 @@ def resolve_image(row: Mapping[str, str]) -> Path | None:
     return None
 
 
-def row_to_card(row: Mapping[str, str], roster: Mapping[str, RosterCar],
-                engine_by_key: Mapping[EngineKey, EngineRecord]) -> tuple[CardRecord, Path | None]:
+def row_to_card(
+    row: Mapping[str, str], roster: Mapping[str, RosterCar], engine_by_key: Mapping[EngineKey, EngineRecord]
+) -> tuple[CardRecord, Path | None]:
     """The card fields and picture for one repository row (or a loco row in its shape)."""
     car = roster.get(row.get("roster_id", ""))
     ctype = normalize_car_type(row.get("car_type") or (car["car_type"] if car else ""))
@@ -157,7 +161,7 @@ def load_cards() -> list[CardEntry]:
     roster = load_roster()
     _, engine_by_key = load_engine_roster()
     cards: list[CardEntry] = []
-    for row in operations.read_car_rows(METADATA_CSV, check=False):   # rows mid-intake too (read_car_rows)
+    for row in operations.read_car_rows(METADATA_CSV, check=False):  # rows mid-intake too (read_car_rows)
         if row.get("source_image", "") in EXCLUDE_FROM_DOC:
             continue
         if not row.get("source_image", "").strip():

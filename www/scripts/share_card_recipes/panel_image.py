@@ -20,20 +20,21 @@ if TYPE_CHECKING:
 # ---- Cards that use the captured panel image ------------------------------------------------
 
 # Places in panel-frame.png (1500 x 750), in its pixels: boxes are (left, top, right, bottom).
-LAMP_ROWS_Y = (569, 597, 625, 653)    # the centre lines of the LCOS, Turnouts, Signals and Track Power lamp rows
+LAMP_ROWS_Y = (569, 597, 625, 653)  # the centre lines of the LCOS, Turnouts, Signals and Track Power lamp rows
 LAMP_ROW_X, LAMP_ROW_HALF = (18, 146), 14  # each lamp row's left and right edge, and half its height
-LAMP_ZOOM = 1.9                       # how much the lamps are enlarged in front of the panel
+LAMP_ZOOM = 1.9  # how much the lamps are enlarged in front of the panel
 BRICK_TO_EAST_END = (250, 70, 1450, 700)  # the panel from Brick to East End, the jmri-additions card's ground
-PANEL_BLUE_AT = (300, 600)            # a pixel of plain panel background, for the lamps' box
-TITLE_EDGE = (560, 0, 900, 14)        # on the card: the bottom edge of the panel's title, painted over
-BRICK_CORNER = (228, 165, 528, 345)   # the Brick corner, for the roster card
-ROSTER_PAGE = "roster/index.html"     # the roster card's entry in share-cards.json; its "rows" are the rows it shows
+PANEL_BLUE_AT = (300, 600)  # a pixel of plain panel background, for the lamps' box
+TITLE_EDGE = (560, 0, 900, 14)  # on the card: the bottom edge of the panel's title, painted over
+BRICK_CORNER = (228, 165, 528, 345)  # the Brick corner, for the roster card
+ROSTER_PAGE = "roster/index.html"  # the roster card's entry in share-cards.json; its "rows" are the rows it shows
 
 
 class RosterRow(NamedTuple):
     """A device viewer row the roster card shows, as share-cards.json names it."""
+
     kind: str
-    name: str             # the public name, the layout index's publicName
+    name: str  # the public name, the layout index's publicName
 
 
 def _panel() -> PILImage:
@@ -80,8 +81,11 @@ def roster_picks(cards: dict[str, dict] | None = None) -> list[RosterRow]:
         raise CardError(f'{where}: no "rows" list of the device viewer rows to show')
     out: list[RosterRow] = []
     for n, row in enumerate(rows, 1):
-        if not (isinstance(row, dict) and set(row) == {"kind", "name"}
-                and all(isinstance(v, str) and v.strip() for v in row.values())):
+        if not (
+            isinstance(row, dict)
+            and set(row) == {"kind", "name"}
+            and all(isinstance(v, str) and v.strip() for v in row.values())
+        ):
             raise CardError(f"{where}: row {n} is {row!r}, not a kind and a name")
         pick = RosterRow(row["kind"], row["name"])
         if pick in out:
@@ -125,6 +129,8 @@ def roster() -> PILImage:
         "table{border-collapse:collapse;width:100%;font-size:25px}th{text-align:left;background:var(--paper-2);"
         "padding:14px 18px;font-size:21px}td{padding:17px 18px;border-top:1px solid var(--rule)}"
     )
-    body = ('<div class=pn><img src="brick.png"></div><div class=tb><table>'
-            f"<tr><th>Kind</th><th>Public name</th><th>CP</th><th>Hardware</th></tr>{tr}</table></div>")
+    body = (
+        '<div class=pn><img src="brick.png"></div><div class=tb><table>'
+        f"<tr><th>Kind</th><th>Public name</th><th>CP</th><th>Hardware</th></tr>{tr}</table></div>"
+    )
     return kit.card(kit.draw("roster", body, style))

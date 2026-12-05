@@ -15,6 +15,7 @@ the status portal's build (tools/status/build.py) puts them into its cards.json.
 `dashboards` in the master keeps the claude.ai wave dashboards from before 2026-11-30 (the status portal
 rebuilds them from their saved copies, tools/status/history.py); `check` still validates those entries.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -132,8 +133,10 @@ def slippage(data: dict[str, Any]) -> list[str]:
         before = scores[-2]
         delta = round(now["value"] - before["value"], 3)
         mark = "SLIP " if delta < 0 else ""
-        lines.append(f"{mark}{cat['title']}: {shown(now, cat)} on {now['date']}, "
-                     f"{shown(before, cat)} on {before['date']} ({delta:+g})")
+        lines.append(
+            f"{mark}{cat['title']}: {shown(now, cat)} on {now['date']}, "
+            f"{shown(before, cat)} on {before['date']} ({delta:+g})"
+        )
     return lines
 
 

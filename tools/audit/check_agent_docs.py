@@ -18,6 +18,7 @@ over MAX_DESCRIPTION_WORDS words; an unchanged description passes whatever its l
 `references()` is the one parser for what an agent doc points at; the pipeline
 map (tools/ops/agent_docs_map.py) draws its "points to" links from it too.
 """
+
 from __future__ import annotations
 
 import os
@@ -28,8 +29,9 @@ import sys
 from typing import NamedTuple
 from pathlib import Path, PurePosixPath
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.files import GitError, tracked_files  # noqa: E402
 
@@ -55,17 +57,20 @@ MAX_DESCRIPTION_WORDS = 60
 LAND_HOME = ".claude/skills/coordinate/merging.md"
 RULINGS = "R28 in wiki/rulings.toml"
 LAND_DOC_SUFFIXES = (".md", ".mdc")
-LAND_NAME = re.compile(r"make land(?![-\w])|\bland\.py\b")     # `make land`, not `make land-wait`
+LAND_NAME = re.compile(r"make land(?![-\w])|\bland\.py\b")  # `make land`, not `make land-wait`
 # the step keywords, one named group each: land-wait, auto-merge (or --auto), match-head-commit
-LAND_STEP_WORDS = re.compile(r"(?P<land_wait>\bland-wait\b)|(?P<auto_merge>\bauto-merge\b|--auto\b)"
-                             r"|(?P<match_head>\bmatch-head-commit\b)", re.I)
-LAND_WINDOW = 3                   # consecutive prose lines read together for the step keywords; a fence breaks them
+LAND_STEP_WORDS = re.compile(
+    r"(?P<land_wait>\bland-wait\b)|(?P<auto_merge>\bauto-merge\b|--auto\b)"
+    r"|(?P<match_head>\bmatch-head-commit\b)",
+    re.I,
+)
+LAND_WINDOW = 3  # consecutive prose lines read together for the step keywords; a fence breaks them
 # `make land` run in a code block: at the line's start, after a shell separator or after whitespace
 LAND_FENCE_LINE = re.compile(r"(?:^|[\s;&|])make land(?![-\w])")
 CELL_GLOBS = ("wiki/**/*.md", "AGENTS.md")
-SCAN_GLOBS = (*PATTERNS, CELL_GLOBS[0])         # CELL_GLOBS' AGENTS.md is one of PATTERNS' **/AGENTS.md
+SCAN_GLOBS = (*PATTERNS, CELL_GLOBS[0])  # CELL_GLOBS' AGENTS.md is one of PATTERNS' **/AGENTS.md
 CELL_EXEMPT_DIRS = ("wiki/archive/",)
-FENCE = re.compile(r"^\s*(?P<run>`{3,}(?=[^`]*$)|~{3,})(?P<info>.*)$")   # a backtick fence has no backtick after it
+FENCE = re.compile(r"^\s*(?P<run>`{3,}(?=[^`]*$)|~{3,})(?P<info>.*)$")  # a backtick fence has no backtick after it
 BR = re.compile(r"<br\s*/?>", re.I)
 DELIMITER_ROW = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
 
@@ -77,7 +82,8 @@ class AgentDocsError(Exception):
 class Ref(NamedTuple):
     """One thing a doc points at. `target` is the repo-relative path it names, `..` and `./` resolved but symlinks
     not followed (a mirror stays under its own name); None for a link that leaves the repo."""
-    kind: str      # "link" (a Markdown link, read from the linking file's folder) or "code" (a backticked token)
+
+    kind: str  # "link" (a Markdown link, read from the linking file's folder) or "code" (a backticked token)
     raw: str
     target: str | None
 
@@ -120,7 +126,7 @@ def is_repo_path(token: str) -> bool:
 
 def _normal(path: str) -> str | None:
     """The repo-relative form of a path written from the repo root ("." for the root itself), or None when it climbs
-    out: an absolute path or one that starts with "..". """
+    out: an absolute path or one that starts with ".."."""
     norm = os.path.normpath(path)
     if PurePosixPath(norm).is_absolute() or norm.split("/")[0] == "..":
         return None
@@ -156,8 +162,9 @@ def problems_in(rel: str, text: str | None = None) -> list[str]:
                 found.append(f"{rel}: broken link {ref.raw}")
         elif ref.target is None and is_repo_path(ref.raw.removeprefix("./")):
             found.append(f"{rel}: path {ref.raw} leaves the repo")
-        elif ref.target and is_repo_path(ref.target) and not (ROOT / ref.target).exists() \
-                and not is_ignored(ref.target):
+        elif (
+            ref.target and is_repo_path(ref.target) and not (ROOT / ref.target).exists() and not is_ignored(ref.target)
+        ):
             found.append(f"{rel}: missing path {ref.target}")
     return found
 
@@ -211,7 +218,7 @@ def split_cells(row: str) -> list[str]:
     cells, cur, i = [], [], 0
     while i < len(row):
         ch = row[i]
-        if ch == "\\" and row[i + 1:i + 2] == "|":
+        if ch == "\\" and row[i + 1 : i + 2] == "|":
             cur.append("\\|")
             i += 2
         elif ch == "`":
@@ -240,8 +247,8 @@ def cell_word_counts(rel: str, text: str) -> list[tuple[int, int, int]]:
     line with no pipe. An unclosed code fence or comment is an error, not a silent skip of the rest of the file."""
     lines = text.split("\n")
     clean: list[str] = []
-    fence: tuple[str, int, int] | None = None   # (character, length, line it opened on)
-    comment_from = 0                            # line a still-open comment began on, 0 when none
+    fence: tuple[str, int, int] | None = None  # (character, length, line it opened on)
+    comment_from = 0  # line a still-open comment began on, 0 when none
     for no, raw in enumerate(lines, 1):
         if fence:
             m = FENCE.match(raw)
@@ -265,7 +272,12 @@ def cell_word_counts(rel: str, text: str) -> list[tuple[int, int, int]]:
     no = 0
     while no < len(clean) - 1:
         head, delim = clean[no], clean[no + 1]
-        if "|" in head and "|" in delim and DELIMITER_ROW.match(delim) and len(split_cells(head)) == len(split_cells(delim)):
+        if (
+            "|" in head
+            and "|" in delim
+            and DELIMITER_ROW.match(delim)
+            and len(split_cells(head)) == len(split_cells(delim))
+        ):
             row = no
             while row < len(clean) and clean[row].strip() and "|" in clean[row]:
                 if row != no + 1:
@@ -281,12 +293,11 @@ def cell_word_counts(rel: str, text: str) -> list[tuple[int, int, int]]:
 def cell_files() -> list[str]:
     """The tracked Markdown files the cell-length rule covers: all of wiki/ and AGENTS.md, minus the history."""
     # a file git still lists but the working tree no longer has (deleted, not yet staged) has nothing to read
-    return [p for p in _tracked(*globs(CELL_GLOBS))
-            if not is_cell_exempt(p) and (ROOT / p).exists()]
+    return [p for p in _tracked(*globs(CELL_GLOBS)) if not is_cell_exempt(p) and (ROOT / p).exists()]
 
 
 def is_cell_exempt(rel: str) -> bool:
-    norm = posixpath.normpath(rel)      # repo paths use /; os.path would turn them into \ on Windows
+    norm = posixpath.normpath(rel)  # repo paths use /; os.path would turn them into \ on Windows
     return norm.startswith(CELL_EXEMPT_DIRS)
 
 
@@ -302,10 +313,14 @@ def long_cells(rel: str, text: str | None = None) -> list[str]:
             raise AgentDocsError(f"{rel}: cannot read: {err}") from err
     try:
         counted = cell_word_counts(rel, text)
-    except AgentDocsError as err:     # one malformed page is a problem to list, the other files are still read
+    except AgentDocsError as err:  # one malformed page is a problem to list, the other files are still read
         return [str(err)]
-    return [f"{rel}:{line}: table cell {col} has {words} words (limit {MAX_CELL_WORDS}); move the detail to a "
-            f"section below the table and link it" for line, col, words in counted if words > MAX_CELL_WORDS]
+    return [
+        f"{rel}:{line}: table cell {col} has {words} words (limit {MAX_CELL_WORDS}); move the detail to a "
+        f"section below the table and link it"
+        for line, col, words in counted
+        if words > MAX_CELL_WORDS
+    ]
 
 
 def description(text: str | None) -> str | None:
@@ -322,8 +337,10 @@ def long_description(rel: str, now: str | None, before: str | None) -> list[str]
     words = len((now or "").split())
     if now is None or now == before or words <= MAX_DESCRIPTION_WORDS:
         return []
-    return [f"{rel}: description has {words} words, over {MAX_DESCRIPTION_WORDS} (R41 in wiki/rulings.toml); say "
-            f"when to use it and move the rest into the body"]
+    return [
+        f"{rel}: description has {words} words, over {MAX_DESCRIPTION_WORDS} (R41 in wiki/rulings.toml); say "
+        f"when to use it and move the rest into the body"
+    ]
 
 
 def long_descriptions(rels: list[str]) -> list[str]:
@@ -361,11 +378,10 @@ def land_copies(rel: str, text: str | None = None) -> list[str]:
             text = (ROOT / rel).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as err:
             raise AgentDocsError(f"{rel}: cannot read: {err}") from err
-    fix = (f"the make land steps live only in {LAND_HOME} ({RULINGS}): mention it in one line and "
-           f"link there")
+    fix = f"the make land steps live only in {LAND_HOME} ({RULINGS}): mention it in one line and link there"
     found = []
     fence: tuple[str, int] | None = None
-    prose: list[tuple[int, int, str]] = []          # (line, prose run it belongs to, text); a fence ends a run
+    prose: list[tuple[int, int, str]] = []  # (line, prose run it belongs to, text); a fence ends a run
     run = 0
     for no, line in enumerate(text.split("\n"), 1):
         m = FENCE.match(line)
@@ -382,7 +398,7 @@ def land_copies(rel: str, text: str | None = None) -> list[str]:
         prose.append((no, run, line))
     i = 0
     while i < len(prose):
-        window = [(no, line) for no, r, line in prose[i:i + LAND_WINDOW] if r == prose[i][1]]
+        window = [(no, line) for no, r, line in prose[i : i + LAND_WINDOW] if r == prose[i][1]]
         joined = "\n".join(line for _, line in window)
         named = sorted({_step_label(m) for m in LAND_STEP_WORDS.finditer(joined)})
         if LAND_NAME.search(joined) and len(named) >= 2:
@@ -406,9 +422,11 @@ def main() -> int:
     for line in problems:
         print(f"FAIL {line}")
     if not problems:
-        print("OK: agent instructions point at real paths; no wiki table cell over "
-              f"{MAX_CELL_WORDS} words; the make land steps only in {LAND_HOME}; no changed skill or agent "
-              f"description over {MAX_DESCRIPTION_WORDS} words")
+        print(
+            "OK: agent instructions point at real paths; no wiki table cell over "
+            f"{MAX_CELL_WORDS} words; the make land steps only in {LAND_HOME}; no changed skill or agent "
+            f"description over {MAX_DESCRIPTION_WORDS} words"
+        )
     return 1 if problems else 0
 
 

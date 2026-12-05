@@ -217,6 +217,29 @@ links = [
 ]
 
 [[node]]
+id = "tools/audit/noqa_hold.py"
+label = "noqa_hold.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/noqa_hold.py"
+desc = "Before ruff format and the fixes run (check_ruff.fix, check_py_sizes' formatted base), puts the noqa codes of an import the formatter will lay out over several lines on its first line, where ruff reads them for the whole statement; otherwise the formatter leaves a noqa on one name and the F401 fix would delete re-exported imports."
+links = [
+  { to = "tools/audit/check_ruff.py", label = "imported" },
+]
+
+[[node]]
+id = "tools/audit/python_scope.py"
+label = "python_scope.py"
+kind = "generator"
+status = "live"
+path = "tools/audit/python_scope.py"
+desc = "Which tracked .py files are CPython code: all but ruff.toml's excludes, the Jython scripts it gives an F821 ignore, files importing jmri, java or javax, and mypy.ini's exclude (Jython). check_mypy types that set; check_ruff formats and fixes it, since Jython 2.7 rejects some of what ruff format and the UP fixes write."
+links = [
+  { to = "tools/audit/check_mypy.py", label = "imported" },
+  { to = "tools/audit/check_ruff.py", label = "imported" },
+]
+
+[[node]]
 id = "tools/audit/ratchet_base.py"
 label = "ratchet_base.py"
 kind = "generator"

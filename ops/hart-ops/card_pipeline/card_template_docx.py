@@ -17,7 +17,12 @@ from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
 import car_paths  # noqa: F401  (puts publications/ on sys.path for hart_ooxml)
-from hart_ooxml import set_cell_margins as pad, set_cell_width as width, shade_cell as shade, tc_pr as _tc_pr  # noqa: F401  (card builders import shade, width from here)
+from hart_ooxml import (  # noqa: F401  (card builders import shade, width from here)
+    set_cell_margins as pad,
+    set_cell_width as width,
+    shade_cell as shade,
+    tc_pr as _tc_pr,
+)
 from card_template_layout import (
     FONT,
     FRAME_ARCSIZE,
@@ -30,6 +35,7 @@ Color = RGBColor | tuple[int, int, int]
 
 
 # ── low-level OOXML helpers ─────────────────────────────────────────────────
+
 
 def row_h(row: _Row, twips: int) -> None:
     tr_pr = row._tr.get_or_add_trPr()
@@ -94,7 +100,7 @@ def add_round_frame(
     paragraph: Paragraph, idx: int, *, width_pt: float, height_pt: float, left_pt: float, top_pt: float
 ) -> None:
     """Anchor a rounded-rectangle outline behind the card content (VML)."""
-    z = -251650000 - idx          # behind text, unique-ish per card
+    z = -251650000 - idx  # behind text, unique-ish per card
     style = (
         "position:absolute;"
         f"margin-left:{left_pt:.2f}pt;margin-top:{top_pt:.2f}pt;"
@@ -107,8 +113,8 @@ def add_round_frame(
         '<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
         'xmlns:v="urn:schemas-microsoft-com:vml" '
         'xmlns:w10="urn:schemas-microsoft-com:office:word">'
-        '<w:rPr><w:noProof/></w:rPr>'
-        '<w:pict>'
+        "<w:rPr><w:noProof/></w:rPr>"
+        "<w:pict>"
         f'<v:roundrect id="cardframe{idx}" o:spid="_x0000_s10{idx:02d}" '
         f'style="{style}" arcsize="{FRAME_ARCSIZE}" '
         'filled="f" stroked="t" strokecolor="#1F1F1F" '
@@ -116,9 +122,9 @@ def add_round_frame(
         'xmlns:o="urn:schemas-microsoft-com:office:office">'
         '<v:stroke joinstyle="round"/>'
         '<w10:wrap type="none"/>'
-        '</v:roundrect>'
-        '</w:pict>'
-        '</w:r>'
+        "</v:roundrect>"
+        "</w:pict>"
+        "</w:r>"
     )
     paragraph._p.append(parse_xml(xml))
 
@@ -131,8 +137,12 @@ def borders(table: Table, *, outer: int = 18, inner_h: int = 0, inner_v: int = 0
         pr.remove(old)
     b = OxmlElement("w:tblBorders")
     specs = {
-        "top": outer, "left": outer, "bottom": outer, "right": outer,
-        "insideH": inner_h, "insideV": inner_v,
+        "top": outer,
+        "left": outer,
+        "bottom": outer,
+        "right": outer,
+        "insideH": inner_h,
+        "insideV": inner_v,
     }
     for edge, sz in specs.items():
         el = OxmlElement(f"w:{edge}")
@@ -188,9 +198,7 @@ def hrule(cell: _Cell, size: int = 6, color: str = "808080") -> None:
     tc_pr.append(b)
 
 
-def para(
-    p: Paragraph, *, align: WD_ALIGN_PARAGRAPH | None = None, before: float = 0, after: float = 0
-) -> None:
+def para(p: Paragraph, *, align: WD_ALIGN_PARAGRAPH | None = None, before: float = 0, after: float = 0) -> None:
     p.paragraph_format.space_before = Pt(before)
     p.paragraph_format.space_after = Pt(after)
     p.paragraph_format.line_spacing = 1.0

@@ -4,6 +4,7 @@ The script imports each part as a module from preference:jython, reloading it on
 each part afresh and starts from fresh state. A missing or broken part stops the script, naming it and the
 folder, before it starts anything. The Turnouts lamp icon that lost its head is found by its tooltip.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -17,8 +18,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
@@ -67,8 +69,8 @@ class Parts(unittest.TestCase):
         return before
 
     def assert_nothing_started(self, run_before) -> None:
-        self.assertEqual(jf.Timer.pending, [])           # no arm timer
-        self.assertEqual(self.run_id(), run_before)      # an earlier run's timers are not superseded
+        self.assertEqual(jf.Timer.pending, [])  # no arm timer
+        self.assertEqual(self.run_id(), run_before)  # an earlier run's timers are not superseded
 
     def test_parts_are_modules_from_the_jython_folder(self) -> None:
         env = self.load()
@@ -97,7 +99,7 @@ class Parts(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             sys.modules["panel_status_turnouts"]._log_once("panel_status: x")
             sys.modules["panel_status_turnouts"]._log_once("panel_status: x")
-            self.load()                                 # a re-run reloads the part: a new record
+            self.load()  # a re-run reloads the part: a new record
             sys.modules["panel_status_turnouts"]._log_once("panel_status: x")
         self.assertEqual(out.getvalue().count("panel_status: x\n"), 2)
 
@@ -121,8 +123,9 @@ class Parts(unittest.TestCase):
 
     def test_a_part_that_fails_to_import_names_it(self) -> None:
         first = self.folder / f"{PARTS[0]}.py"
-        first.write_text(first.read_text(encoding="utf-8") + "\nraise RuntimeError('boom at import')\n",
-                         encoding="utf-8")
+        first.write_text(
+            first.read_text(encoding="utf-8") + "\nraise RuntimeError('boom at import')\n", encoding="utf-8"
+        )
         before = self.assert_load_fails(f"cannot import {PARTS[0]} from {self.folder}", "boom at import")
         self.assert_nothing_started(before)
 
@@ -152,12 +155,16 @@ class TurnoutsIconRebind(unittest.TestCase):
         set_to = []
 
         class Icon(display.SignalHeadIcon):
-            def getSignalHead(self): return head
+            def getSignalHead(self):
+                return head
+
             def getToolTip(self):
                 if fail:
                     raise RuntimeError(fail)
                 return None if tip is None else types.SimpleNamespace(getText=lambda: tip)
-            def setSignalHead(self, value): set_to.append(value)
+
+            def setSignalHead(self, value):
+                set_to.append(value)
 
         icon = Icon()
         icon.set_to = set_to
@@ -235,11 +242,11 @@ class TurnoutsLamp(unittest.TestCase):
         return self.layout.heads.beans[self.turnouts.TURNOUT_FB_HEAD].appearance
 
     def test_the_colour_follows_the_plants_modes(self) -> None:
-        self.assertEqual(self.lamp(), jf.SignalHead.YELLOW)          # no plants
+        self.assertEqual(self.lamp(), jf.SignalHead.YELLOW)  # no plants
         self.plant("M2T1", jf.Turnout.TWOSENSOR)
         self.plant("MTT2", jf.Turnout.TWOSENSOR)
-        self.layout.turnouts.add(jf.FakeTurnout("IT9", mode=jf.Turnout.DIRECT))   # not a plant
-        self.plant("IT10", jf.Turnout.DIRECT)                                     # not a plant either
+        self.layout.turnouts.add(jf.FakeTurnout("IT9", mode=jf.Turnout.DIRECT))  # not a plant
+        self.plant("IT10", jf.Turnout.DIRECT)  # not a plant either
         self.assertEqual(self.lamp(), jf.SignalHead.GREEN)
         self.plant("M2T3", jf.Turnout.DIRECT)
         self.assertEqual(self.lamp(), jf.SignalHead.YELLOW)
@@ -263,23 +270,25 @@ class TurnoutsLamp(unittest.TestCase):
 
         def fail():
             raise RuntimeError("mode gone")
+
         bad.getFeedbackMode = fail
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(self.lamp(), jf.SignalHead.YELLOW)      # an unknown mode reads as mixed
+            self.assertEqual(self.lamp(), jf.SignalHead.YELLOW)  # an unknown mode reads as mixed
             self.lamp()
             self.turnouts.toggle_turnout_fb_mode()
             jf.fire_timers()
         self.assertEqual(out.getvalue().count("cannot read the feedback mode of M2T2: mode gone"), 1)
-        self.assertEqual(good.mode, jf.Turnout.DIRECT)                # the readable plants were all TWOSENSOR
+        self.assertEqual(good.mode, jf.Turnout.DIRECT)  # the readable plants were all TWOSENSOR
 
     def test_unreadable_sensors_leave_the_turnout_out_with_a_message(self) -> None:
         bad = self.plant("M2T1", jf.Turnout.TWOSENSOR)
 
         def fail():
             raise RuntimeError("no sensors")
+
         bad.getFirstSensor = fail
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(self.lamp(), jf.SignalHead.YELLOW)      # no plant counted
+            self.assertEqual(self.lamp(), jf.SignalHead.YELLOW)  # no plant counted
         self.assertIn("cannot read the feedback sensors of M2T1: no sensors", out.getvalue())
 
 
@@ -300,21 +309,32 @@ class ClickFailures(unittest.TestCase):
             if fail:
                 raise RuntimeError(fail)
             return list(contents or ())
+
         ed = types.SimpleNamespace(getContents=get_contents, getTitle=lambda: title, getTargetFrame=lambda: None)
         self.layout.editors.append(ed)
         return ed
 
     def test_a_lamp_icon_with_unreadable_bounds_is_printed_and_the_others_still_hit(self) -> None:
         class Icon:
-            def __init__(self, fail=False): self.fail = fail
+            def __init__(self, fail=False):
+                self.fail = fail
+
             def getX(self):
                 if self.fail:
                     raise RuntimeError("no bounds")
                 return 0
-            def getY(self): return 0
-            def getWidth(self): return 20
-            def getHeight(self): return 20
-            def getDisplayLevel(self): return 10
+
+            def getY(self):
+                return 0
+
+            def getWidth(self):
+                return 20
+
+            def getHeight(self):
+                return 20
+
+            def getDisplayLevel(self):
+                return 10
 
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(self.clicks._lamp_at([(Icon(fail=True), "bad"), (Icon(), "good")], 1.0, 5, 5), "good")
@@ -323,8 +343,11 @@ class ClickFailures(unittest.TestCase):
 
     def test_an_icon_that_refuses_its_click_settings_is_printed(self) -> None:
         class Icon:
-            def setControlling(self, value): raise RuntimeError("locked")
-            def setClickMode(self, value): raise RuntimeError("no mode")
+            def setControlling(self, value):
+                raise RuntimeError("locked")
+
+            def setClickMode(self, value):
+                raise RuntimeError("no mode")
 
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.clicks._disable_icon_control(Icon())
@@ -333,8 +356,11 @@ class ClickFailures(unittest.TestCase):
 
     def test_an_unreadable_editor_is_printed_when_arming_and_raising_labels(self) -> None:
         self.editor(fail="contents gone")
-        label = type("Label", (self.display.BlockContentsIcon,), {
-            "getDisplayLevel": lambda self: 0, "setDisplayLevel": lambda self, n: setattr(self, "level", n)})()
+        label = type(
+            "Label",
+            (self.display.BlockContentsIcon,),
+            {"getDisplayLevel": lambda self: 0, "setDisplayLevel": lambda self, n: setattr(self, "level", n)},
+        )()
         self.editor([label])
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertFalse(self.clicks.arm_status_lamp_clicks({"IS1": ("LCOS", lambda: None)}, {}, lambda *a: None))
@@ -345,11 +371,13 @@ class ClickFailures(unittest.TestCase):
         self.assertEqual(label.level, self.clicks._BCI_LEVEL)
 
     def test_no_editor_manager_is_printed(self) -> None:
-        im = self.clicks.jmri.InstanceManager      # the one panel_status_turnouts imported too
-        with mock.patch.object(self.clicks, "_clicks_armed", False), \
-                mock.patch.object(self.clicks, "_bci_raised", False), \
-                mock.patch.object(im, "getNullableDefault", lambda cls: None), \
-                contextlib.redirect_stdout(io.StringIO()) as out:
+        im = self.clicks.jmri.InstanceManager  # the one panel_status_turnouts imported too
+        with (
+            mock.patch.object(self.clicks, "_clicks_armed", False),
+            mock.patch.object(self.clicks, "_bci_raised", False),
+            mock.patch.object(im, "getNullableDefault", lambda cls: None),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
             self.assertFalse(self.clicks.arm_status_lamp_clicks({}, {}, lambda *a: None))
             self.assertEqual(self.clicks._raise_block_labels(), 0)
             sys.modules["panel_status_turnouts"]._rebind_turnout_fb_icons(object())
@@ -373,9 +401,14 @@ class TurnoutsHeadCalls(unittest.TestCase):
         set_to = []
 
         class Head:
-            def setHeld(self, value): raise RuntimeError("held stuck")
-            def setLit(self, value): raise RuntimeError("lit stuck")
-            def setAppearance(self, value): set_to.append(value)
+            def setHeld(self, value):
+                raise RuntimeError("held stuck")
+
+            def setLit(self, value):
+                raise RuntimeError("lit stuck")
+
+            def setAppearance(self, value):
+                set_to.append(value)
 
         with contextlib.redirect_stdout(io.StringIO()) as out:
             for _ in range(2):
@@ -387,28 +420,37 @@ class TurnoutsHeadCalls(unittest.TestCase):
 
     def test_a_failing_appearance_is_printed(self) -> None:
         class Head:
-            def setHeld(self, value): pass
-            def setLit(self, value): pass
-            def setAppearance(self, value): raise RuntimeError("no such appearance")
+            def setHeld(self, value):
+                pass
+
+            def setLit(self, value):
+                pass
+
+            def setAppearance(self, value):
+                raise RuntimeError("no such appearance")
 
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.turnouts._set_head_appearance(Head(), jf.SignalHead.RED)
             jf.fire_timers()
-        self.assertIn("Turnouts lamp setAppearance(%s) failed: no such appearance" % jf.SignalHead.RED,
-                      out.getvalue())
+        self.assertIn("Turnouts lamp setAppearance(%s) failed: no such appearance" % jf.SignalHead.RED, out.getvalue())
 
     def test_an_icon_whose_head_cannot_be_read_is_printed_and_skipped(self) -> None:
         icon_class: Any = sys.modules["jmri.jmrit.display"].SignalHeadIcon
         set_to = []
 
         class Broken(icon_class):
-            def getSignalHead(self): raise RuntimeError("head gone")
+            def getSignalHead(self):
+                raise RuntimeError("head gone")
 
         class Lamp(icon_class):
-            def getSignalHead(self): return None
-            def getToolTip(self): return types.SimpleNamespace(getText=lambda: sys.modules[
-                "panel_status_turnouts"].TURNOUT_FB_TOOLTIP)
-            def setSignalHead(self, value): set_to.append(value)
+            def getSignalHead(self):
+                return None
+
+            def getToolTip(self):
+                return types.SimpleNamespace(getText=lambda: sys.modules["panel_status_turnouts"].TURNOUT_FB_TOOLTIP)
+
+            def setSignalHead(self, value):
+                set_to.append(value)
 
         self.layout.editors.append(types.SimpleNamespace(getContents=lambda: [Broken(), Lamp()]))
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -432,6 +474,7 @@ class TurnoutsRepeatedFailures(unittest.TestCase):
     def test_a_turnout_scan_that_fails_is_printed_once(self) -> None:
         def fail():
             raise RuntimeError("manager gone")
+
         self.layout.turnouts.getNamedBeanSet = fail
         with contextlib.redirect_stdout(io.StringIO()) as out:
             for _ in range(3):
@@ -441,7 +484,8 @@ class TurnoutsRepeatedFailures(unittest.TestCase):
 
     def test_a_turnout_event_that_fails_is_printed_once(self) -> None:
         class Broken:
-            def getSystemName(self): raise RuntimeError("name gone")
+            def getSystemName(self):
+                raise RuntimeError("name gone")
 
         with contextlib.redirect_stdout(io.StringIO()) as out:
             for _ in range(3):
@@ -453,9 +497,12 @@ class TurnoutsRepeatedFailures(unittest.TestCase):
         tries = []
 
         class Lamp(icon_class):
-            def getSignalHead(self): return None
-            def getToolTip(self): return types.SimpleNamespace(getText=lambda: sys.modules[
-                "panel_status_turnouts"].TURNOUT_FB_TOOLTIP)
+            def getSignalHead(self):
+                return None
+
+            def getToolTip(self):
+                return types.SimpleNamespace(getText=lambda: sys.modules["panel_status_turnouts"].TURNOUT_FB_TOOLTIP)
+
             def setSignalHead(self, value):
                 tries.append(value)
                 raise RuntimeError("icon locked")
@@ -464,7 +511,7 @@ class TurnoutsRepeatedFailures(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             for _ in range(3):
                 self.turnouts._rebind_turnout_fb_icons(object())
-        self.assertEqual(len(tries), 6)                      # by name, then the head itself, on each scan
+        self.assertEqual(len(tries), 6)  # by name, then the head itself, on each scan
         self.assertEqual(out.getvalue().count("rebind by name failed (icon locked)"), 1)
         self.assertEqual(out.getvalue().count("Turnouts icon rebind failed on"), 1)
         self.assertFalse(self.turnouts._icon_rebound)

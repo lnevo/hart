@@ -6,6 +6,7 @@ cross-checks it against the parts read before it; what does not agree is a warni
 stop. A row the viewer cannot place at all (a turnout with no JMRI name, a DigiconSignals sheet with no header) is a
 WiringDataError.
 """
+
 from __future__ import annotations
 
 import re
@@ -15,8 +16,20 @@ from dataclasses import dataclass, field as dc_field
 from pathlib import Path
 from typing import NamedTuple, NotRequired, TypedDict
 
-from wiring_sheet import (HEAD_RE, Row, board_sort, in_kind, node_sort, out_kind, parse_port, pick_location,
-                          split_list, strip_history, table, version_of)
+from wiring_sheet import (
+    HEAD_RE,
+    Row,
+    board_sort,
+    in_kind,
+    node_sort,
+    out_kind,
+    parse_port,
+    pick_location,
+    split_list,
+    strip_history,
+    table,
+    version_of,
+)
 
 
 class WiringDataError(Exception):
@@ -26,6 +39,7 @@ class WiringDataError(Exception):
 @dataclass
 class BuildLog:
     """What one build found along the way: data warnings, and the cells build_wiring_json.clean() dropped."""
+
     warnings: list[str] = dc_field(default_factory=list)
     scrubbed: list[str] = dc_field(default_factory=list)
 
@@ -36,6 +50,7 @@ class BuildLog:
 class Pin(TypedDict):
     """A DNOU8 or DNIN8 pin. color and head are set on a lamp; _note is a lamp's note while the build reads it (its
     route goes onto the head), dropped before the data is published."""
+
     pin: int
     port: str
     device: str
@@ -44,12 +59,13 @@ class Pin(TypedDict):
     head: NotRequired[str]
     place: NotRequired[str]
     note: NotRequired[str]
-    planned: NotRequired[bool]      # a lamp of a planned head (docs/wiring/README.md), not connected yet
+    planned: NotRequired[bool]  # a lamp of a planned head (docs/wiring/README.md), not connected yet
     _note: NotRequired[str]
 
 
 class OutputBoard(TypedDict):
     """A node's DNOU8 board: its voltage rail, its place and its pins."""
+
     board: str
     rail: str
     place: str
@@ -76,6 +92,7 @@ class Detector(TypedDict):
 class Node(TypedDict):
     """A node of the Nodes sheet with the boards and detectors the other sheets put on it. declared (the boards the
     Nodes sheet lists) is dropped once check_declared_boards has compared it."""
+
     id: str
     address: str
     location: str
@@ -93,13 +110,14 @@ class Node(TypedDict):
 class Head(TypedDict):
     """A signal head with its lamp pins by colour. cp and route are an RGB LED head's, from its DNOU8 note;
     appearance comes from its mast's row."""
+
     head: str
     mast: str
     disc: str
     node: str
     place: str
     packed: str
-    status: NotRequired[str]        # a Digicon head's: wired, planned (README pins) or not placed (no pins yet)
+    status: NotRequired[str]  # a Digicon head's: wired, planned (README pins) or not placed (no pins yet)
     type: str
     lamps: dict[str, str]
     cp: NotRequired[str]
@@ -117,6 +135,7 @@ class Mast(TypedDict):
 
 class BlockSensor(TypedDict):
     """A BlockSensors row: the detector channel and the block it reports."""
+
     port: str
     node: str
     detector: str
@@ -130,6 +149,7 @@ class BlockSensor(TypedDict):
 
 class Source(TypedDict):
     """The workbook the sheets are saved as (a label only), and the build date build_wiring_json.build adds."""
+
     file: str
     version: str
     built: NotRequired[str]
@@ -139,6 +159,7 @@ class Turnout(TypedDict):
     """One TurnoutSummary row as the viewer shows it. turnout is the row's label, name the JMRI turnout; a crossover
     half's label is "<name> (<OS block>)" and half is that OS block. motorN and motorR are DNOU8 port ids, button,
     fbN and fbR DNIN8 port ids, signals the entry, normal and reverse signal names the row gives."""
+
     turnout: str
     name: str
     half: str
@@ -155,6 +176,7 @@ class Turnout(TypedDict):
 
 class ViewerData(TypedDict):
     """wiring-inventory.json before its empty fields are pruned."""
+
     source: Source
     nodes: list[Node]
     signals: list[Head]
@@ -165,13 +187,14 @@ class ViewerData(TypedDict):
 
 class Built(NamedTuple):
     """The viewer data of one build, with what that build reported."""
+
     data: ViewerData
     log: BuildLog
 
 
 TURNOUT_SIGNALS = (("entry", "Entry Signal"), ("normal", "Normal Exit Signal"), ("reverse", "Reverse Exit Signal"))
 TURNOUT_INPUTS = (("button", "BTN"), ("fbN", "N FB"), ("fbR", "R FB"))  # field, the DNIN8 device name's suffix
-BoardKey = tuple[str, str]             # (node id, board), such as ("C13", "OU2")
+BoardKey = tuple[str, str]  # (node id, board), such as ("C13", "OU2")
 NEEDED_SHEETS = ("Nodes", "DNOU8", "DNIN8", "TurnoutSummary", "BlockSensors", "DigiconSignals")
 NOT_WIRED = ("spare", "reserved", "cal")  # output kinds that are not a device
 
@@ -179,6 +202,7 @@ NOT_WIRED = ("spare", "reserved", "cal")  # output kinds that are not a device
 class WorkBoard(TypedDict):
     """A board while its sheet is read: its pins, the places of its wired pins (_locs) and, on a DNOU8 board, the
     count of each voltage rail its pins give."""
+
     board: str
     rail: NotRequired[Counter[str]]
     pins: list[Pin]
@@ -200,7 +224,7 @@ def crossover_half(label: str, jmri: str) -> str:
         return ""
     if not (label.startswith(jmri + " (") and label.endswith(")")):
         raise WiringDataError(f"TurnoutSummary: row {label!r} is not {jmri!r} or {jmri!r} (<OS block>)")
-    return label[len(jmri) + 2:-1]
+    return label[len(jmri) + 2 : -1]
 
 
 def board_order(item: tuple[BoardKey, WorkBoard]) -> tuple[tuple[int, int], tuple[str, int]]:
@@ -217,8 +241,8 @@ class Inventory:
         self.sheets, self.source, self.log = sheets, source, log
         self.nodes: OrderedDict[str, Node] = OrderedDict()
         self.out_boards: dict[BoardKey, WorkBoard] = {}
-        self.out_pins: dict[str, Pin] = {}             # port id -> its DNOU8 pin record
-        self.device_ports: dict[str, list[str]] = {}   # DNOU8 device -> its port ids
+        self.out_pins: dict[str, Pin] = {}  # port id -> its DNOU8 pin record
+        self.device_ports: dict[str, list[str]] = {}  # DNOU8 device -> its port ids
         self.heads: OrderedDict[str, Head] = OrderedDict()
         self.masts: list[Mast] = []
         self.blocks: list[BlockSensor] = []
@@ -228,9 +252,20 @@ class Inventory:
         """The node nid, added bare (with a warning) when the Nodes sheet does not list it."""
         if nid not in self.nodes:
             self.log.warn(f"{sheet}: {pid} names node {nid}, which is not on the Nodes sheet")
-            self.nodes[nid] = {"id": nid, "address": "", "location": "", "type": "",
-                               "turnouts": [], "signals": [], "blockNames": [], "summary": {},
-                               "outputs": [], "inputs": [], "detectors": [], "declared": {}}
+            self.nodes[nid] = {
+                "id": nid,
+                "address": "",
+                "location": "",
+                "type": "",
+                "turnouts": [],
+                "signals": [],
+                "blockNames": [],
+                "summary": {},
+                "outputs": [],
+                "inputs": [],
+                "detectors": [],
+                "declared": {},
+            }
         return self.nodes[nid]
 
     def read_nodes(self) -> None:
@@ -282,8 +317,9 @@ class Inventory:
             seen.add(pid)
             yield nid, board, pin, pid, r
 
-    def sorted_boards(self, sheet: str, boards: dict[BoardKey, WorkBoard], ports: dict[str, list[str]],
-                      where: str) -> Iterator[tuple[str, str, WorkBoard, list[Pin]]]:
+    def sorted_boards(
+        self, sheet: str, boards: dict[BoardKey, WorkBoard], ports: dict[str, list[str]], where: str
+    ) -> Iterator[tuple[str, str, WorkBoard, list[Pin]]]:
         """Warns of a device on more than one port, then gives (node, board, the board's record, its pins by number) in
         node and board order."""
         for dev, on in ports.items():
@@ -332,12 +368,14 @@ class Inventory:
             if len(rails) > 1:
                 self.log.warn(f"DNOU8: {nid}-{board} mixes rails {rails}")
             self.missing_pins("DNOU8", nid, board, pins)
-            self.node_for(nid, "DNOU8", f"{nid}-{board}")["outputs"].append({
-                "board": board,
-                "rail": b["rail"].most_common(1)[0][0] if b["rail"] else "",
-                "place": pick_location(b["_locs"]),
-                "pins": pins,
-            })
+            self.node_for(nid, "DNOU8", f"{nid}-{board}")["outputs"].append(
+                {
+                    "board": board,
+                    "rail": b["rail"].most_common(1)[0][0] if b["rail"] else "",
+                    "place": pick_location(b["_locs"]),
+                    "pins": pins,
+                }
+            )
 
     def read_inputs(self) -> None:
         """The DNIN8 sheet: each node's input boards and their pins."""
@@ -359,7 +397,8 @@ class Inventory:
         for nid, board, b, pins in self.sorted_boards("DNIN8", boards, ports, "input"):
             self.missing_pins("DNIN8", nid, board, pins)
             self.node_for(nid, "DNIN8", f"{nid}-{board}")["inputs"].append(
-                {"board": board, "place": pick_location(b["_locs"]), "pins": pins})
+                {"board": board, "place": pick_location(b["_locs"]), "pins": pins}
+            )
 
     def read_blocks(self) -> None:
         """The BlockSensors sheet: the block sensors, and each node's detectors with their channels."""
@@ -388,11 +427,15 @@ class Inventory:
             self.blocks.append(rec)
             det[(nid, rec["detector"])].append(rec)
         for (nid, d), chans in sorted(det.items(), key=lambda kv: (node_sort(kv[0][0]), kv[0][1])):
-            self.node_for(nid, "BlockSensors", d)["detectors"].append({
-                "detector": d,
-                "channels": [{"channel": c["channel"], "port": c["port"], "block": c["block"]} for c in
-                             sorted(chans, key=lambda c: str(c["channel"]))],
-            })
+            self.node_for(nid, "BlockSensors", d)["detectors"].append(
+                {
+                    "detector": d,
+                    "channels": [
+                        {"channel": c["channel"], "port": c["port"], "block": c["block"]}
+                        for c in sorted(chans, key=lambda c: str(c["channel"]))
+                    ],
+                }
+            )
 
     # —— Signal heads: Digicon searchlights (DigiconSignals, lower deck) + RGB LED heads (DNOU8, upper deck) ——
 
@@ -416,14 +459,28 @@ class Inventory:
             color = r.get("lamp_color") or m.group("color")
             mast = r.get("mast_user_name", "").replace("Mast ", "")
             notes = r.get("notes", "")
-            status = "not placed" if notes.startswith("not placed") else "planned" if notes.startswith("planned") \
+            status = (
+                "not placed"
+                if notes.startswith("not placed")
+                else "planned"
+                if notes.startswith("planned")
                 else "wired"
-            h = self.heads.setdefault(head, {
-                "head": head, "mast": mast, "disc": r.get("disc_role", ""),
-                "node": r.get("parent_node_id", ""), "place": r.get("board_location", ""),
-                "packed": r.get("system_name", ""), "type": "Digicon searchlight", "lamps": {}, "status": status,
-            })
-            if status == "not placed":    # a head the README lists on its node with no pins yet
+            )
+            h = self.heads.setdefault(
+                head,
+                {
+                    "head": head,
+                    "mast": mast,
+                    "disc": r.get("disc_role", ""),
+                    "node": r.get("parent_node_id", ""),
+                    "place": r.get("board_location", ""),
+                    "packed": r.get("system_name", ""),
+                    "type": "Digicon searchlight",
+                    "lamps": {},
+                    "status": status,
+                },
+            )
+            if status == "not placed":  # a head the README lists on its node with no pins yet
                 continue
             if color in h["lamps"]:
                 self.log.warn(f"DigiconSignals: {head} lamp {color} on both {h['lamps'][color]} and {r['port_id']}")
@@ -432,8 +489,10 @@ class Inventory:
             if not dn:
                 self.log.warn(f"DigiconSignals: {head} {color} on {r.get('port_id')} which is not on the DNOU8 sheet")
             elif dn.get("head") != head or dn.get("color") != color:
-                self.log.warn(f"DigiconSignals: {head} {color} on {r['port_id']}, "
-                              f"but DNOU8 has {dn.get('device') or 'nothing'} there")
+                self.log.warn(
+                    f"DigiconSignals: {head} {color} on {r['port_id']}, "
+                    f"but DNOU8 has {dn.get('device') or 'nothing'} there"
+                )
             elif status == "planned":
                 dn["planned"] = True
 
@@ -451,12 +510,21 @@ class Inventory:
             note = rec.get("_note", "")
             parts = [p.strip() for p in note.split("|")]
             mm = re.search(r"mast (Switch \d+[^|]*)", note)
-            h = self.heads.setdefault(head, {
-                "head": head, "mast": mm.group(1).strip() if mm else "", "disc": "", "node": pid.split("-")[0],
-                "place": rec.get("place", ""), "packed": "", "type": "RGB LED", "lamps": {},
-                "cp": parts[0] if parts and re.match(r"CP\d", parts[0]) else "",
-                "route": parts[1] if len(parts) > 1 and "→" in parts[1] else "",
-            })
+            h = self.heads.setdefault(
+                head,
+                {
+                    "head": head,
+                    "mast": mm.group(1).strip() if mm else "",
+                    "disc": "",
+                    "node": pid.split("-")[0],
+                    "place": rec.get("place", ""),
+                    "packed": "",
+                    "type": "RGB LED",
+                    "lamps": {},
+                    "cp": parts[0] if parts and re.match(r"CP\d", parts[0]) else "",
+                    "route": parts[1] if len(parts) > 1 and "→" in parts[1] else "",
+                },
+            )
             if rec["color"] in h["lamps"]:
                 self.log.warn(f"DNOU8: {head} lamp {rec['color']} on both {h['lamps'][rec['color']]} and {pid}")
             h["lamps"][rec["color"]] = pid
@@ -473,13 +541,15 @@ class Inventory:
     def read_masts(self, mast_rows: list[Row]) -> None:
         """The DigiconSignals mast rows, each mast's appearance copied onto its heads."""
         for r in mast_rows:
-            self.masts.append({
-                "mast": r.get("mast_user_name", "").replace("Mast ", ""),
-                "node": r.get("parent_node_id", ""),
-                "heads": r.get("heads", ""),
-                "appearance": r.get("appearance", ""),
-                "ports": r.get("port_ids", "").split(),
-            })
+            self.masts.append(
+                {
+                    "mast": r.get("mast_user_name", "").replace("Mast ", ""),
+                    "node": r.get("parent_node_id", ""),
+                    "heads": r.get("heads", ""),
+                    "appearance": r.get("appearance", ""),
+                    "ports": r.get("port_ids", "").split(),
+                }
+            )
         mast_by = {m["mast"]: m for m in self.masts}
         for h in self.heads.values():
             m = mast_by.get(h["mast"])
@@ -506,7 +576,9 @@ class Inventory:
     def device_input(self, pid: str) -> str | None:
         """The device on DNIN8 port pid, or None when no input pin read so far has that port."""
         node = self.nodes.get(pid.split("-")[0])
-        return next((x["device"] for b in (node["inputs"] if node else []) for x in b["pins"] if x["port"] == pid), None)
+        return next(
+            (x["device"] for b in (node["inputs"] if node else []) for x in b["pins"] if x["port"] == pid), None
+        )
 
     def turnout(self, r: Row, name: str) -> Turnout:
         """The viewer's record of the TurnoutSummary row labelled name, after its pins are checked against the board
@@ -539,7 +611,9 @@ class Inventory:
             self.log.warn(f"TurnoutSummary: {t['turnout']} has no motor pins on the DNOU8 sheet")
         motor_nodes = {p.split("-")[0] for p in ports}
         if motor_nodes and t["node"] and t["node"] not in motor_nodes:
-            self.log.warn(f"TurnoutSummary: {t['turnout']} parent node {t['node']}, but its motor is on {sorted(motor_nodes)}")
+            self.log.warn(
+                f"TurnoutSummary: {t['turnout']} parent node {t['node']}, but its motor is on {sorted(motor_nodes)}"
+            )
 
     def check_turnout_inputs(self, t: Turnout) -> None:
         """A turnout's button and feedback ports against the devices the DNIN8 sheet puts there."""
@@ -565,8 +639,10 @@ class Inventory:
             elif not dn:
                 self.log.warn(f"TurnoutSummary: {name} {base.lower()} {sig} {c} → {pid}, not on the DNOU8 sheet")
             elif dn.get("head", "").split(" ")[0] != sig.split(" ")[0] or dn.get("color") != c:
-                self.log.warn(f"TurnoutSummary: {name} {base.lower()} {sig} {c} → {pid}, "
-                              f"but DNOU8 has {who or 'nothing (spare)'} there")
+                self.log.warn(
+                    f"TurnoutSummary: {name} {base.lower()} {sig} {c} → {pid}, "
+                    f"but DNOU8 has {who or 'nothing (spare)'} there"
+                )
 
     def check_declared_boards(self) -> None:
         """The boards each node declares vs the boards found on the DNOU8 and DNIN8 sheets."""
@@ -575,7 +651,9 @@ class Inventory:
             boards = {"DNOU8": [b["board"] for b in n["outputs"]], "DNIN8": [b["board"] for b in n["inputs"]]}
             for sheet, found in boards.items():
                 if dec.get(sheet) is not None and sorted(dec.get(sheet, [])) != sorted(found):
-                    self.log.warn(f"Nodes: {n['id']} declares {sheet} {dec.get(sheet)} but the {sheet} sheet has {found}")
+                    self.log.warn(
+                        f"Nodes: {n['id']} declares {sheet} {dec.get(sheet)} but the {sheet} sheet has {found}"
+                    )
 
     def data(self) -> ViewerData:
         """The viewer data, with the working fields (_locs, _note) dropped."""

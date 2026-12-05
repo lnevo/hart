@@ -79,9 +79,7 @@ def build_freight_description(row: dict, car: dict | None = None) -> str:
             parts.append(f"{length}'")
         return " · ".join(parts) if parts else "—"
 
-    ctype = normalize_car_type(
-        (car or {}).get("car_type") or row.get("car_type", "")
-    )
+    ctype = normalize_car_type((car or {}).get("car_type") or row.get("car_type", ""))
     parts = []
     if color:
         parts.append(color)

@@ -1,7 +1,7 @@
-# Pyflakes rules only (ruff's F codes): undefined and unused names, unused imports, f-strings without
-# placeholders. No style or formatting rules (owner, 2026-11-25). tools/audit/check_ruff.py runs it in
-# tools/check.sh and .claude/hooks/check_after_edit.py runs it on each edited .py file; ruff is pinned in
-# requirements.txt.
+# CPython code is formatted with ruff format and linted for bugs: pyflakes (F) now, and the B, SIM, UP, PERF, RUF,
+# PLW, C4, RET and PIE families as each folder is cleared of them. Jython that runs inside JMRI is linted but never
+# formatted or fixed (tools/audit/python_scope.py). tools/audit/check_ruff.py runs both in tools/check.sh, and
+# .claude/hooks/check_after_edit.py on each edited .py file; ruff is pinned in requirements.txt.
 
 # Not checked at all:
 # - external/, reference/, tools/cats/src-repo/: vendored or submodule code.
@@ -21,6 +21,37 @@ extend-exclude = [
 ]
 # An excluded file named on the command line (the edit hook names one file) stays excluded.
 force-exclude = true
+
+# Python versions the fixes and the formatter may write for: 3.13 (the Mac, CI, the Windows box's WSL and the Pi's
+# Debian trixie). Older where a file runs elsewhere: hartlib declares Python 3.9 (tools/hartlib/pyproject.toml), the
+# hooks run under whichever python3 Claude Code finds first (macOS's own is 3.9), and the scripts
+# tools/hosts/windows/apply_hart_package_local.ps1 runs use the Windows box's Python 3.12.
+line-length = 120
+target-version = "py313"
+[per-file-target-version]
+"tools/hartlib/**" = "py39"
+".claude/hooks/**" = "py39"
+# what the hooks run or load (test_check_ruff.py finds them from the hooks' imports and fails on one missing here)
+"tools/agent/events.py" = "py39"
+"tools/agent/housekeeping.py" = "py39"
+"tools/agent/progress_keep.py" = "py39"
+"tools/agent/progress_prune.py" = "py39"
+"tools/agent/worktree_busy.py" = "py39"
+"tools/agent/worktree_rules.py" = "py39"
+"tools/agent/worktrees.py" = "py39"
+"tools/audit/check_habits.py" = "py39"
+"tools/audit/check_ruff.py" = "py39"
+"tools/audit/noqa_hold.py" = "py39"
+"tools/audit/python_scope.py" = "py39"
+"tools/audit/ratchet_base.py" = "py39"
+"tools/ops/orient.py" = "py39"
+"tools/ops/orient_overlap.py" = "py39"
+"tools/ops/orient_pages.py" = "py39"
+"tools/pipeline/manifest*.py" = "py39"
+"ops/hart-ops/card_pipeline/private_name.py" = "py39"
+"cats/scripts/patch_jmri_startup.py" = "py312"
+"tools/hosts/panel_window_sizes.py" = "py312"
+"tools/jmri/mqtt_overlay/install_overlay.py" = "py312"
 
 [lint]
 select = ["F"]

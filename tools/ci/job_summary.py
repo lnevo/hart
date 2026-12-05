@@ -12,6 +12,7 @@ that name a failure (or its last lines when none does). Without GITHUB_STEP_SUMM
 it cannot write is said on stderr and the annotations still print; it exits 0. Unusable input (a RESULTS line that is
 not a name and a status, no JOBS folder) exits 2 with the reason; check.sh says so on stderr and goes on.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,10 +36,10 @@ class SummaryInputError(Exception):
 
 
 class Job(NamedTuple):
-    n: int                   # its place in the queue: <n>.log, <n>.time
+    n: int  # its place in the queue: <n>.log, <n>.time
     name: str
     status: str
-    seconds: int | None      # None: no <n>.time (a job killed before it finished)
+    seconds: int | None  # None: no <n>.time (a job killed before it finished)
 
 
 def read_jobs(jobs: Path, results: Path) -> list[Job]:
@@ -77,7 +78,7 @@ def failure_lines(log: str) -> list[str]:
     """The lines of a failed job's log that say why: the first ones that name a failure, else its last lines."""
     own = [line.strip() for line in log.splitlines() if line.strip()]
     picked = [line for line in own if names_failure(line)] or own[-MAX_LINES:]
-    return [line if len(line) <= MAX_CHARS else line[:MAX_CHARS - 3] + "..." for line in picked[:MAX_LINES]]
+    return [line if len(line) <= MAX_CHARS else line[: MAX_CHARS - 3] + "..." for line in picked[:MAX_LINES]]
 
 
 def escape_data(text: str) -> str:
@@ -112,8 +113,10 @@ def summary(jobs: list[Job], wall: int) -> str:
             out.append(f"| {cell(j.name)} | {result} | {'?' if j.seconds is None else j.seconds} |")
         out.append("")
     summed = sum(j.seconds or 0 for j in jobs)
-    out.append(f"{len(jobs)} jobs: {head}; {summed} s of job time summed; check.sh wall time {wall} s "
-               f"({wall // 60}:{wall % 60:02d}).")
+    out.append(
+        f"{len(jobs)} jobs: {head}; {summed} s of job time summed; check.sh wall time {wall} s "
+        f"({wall // 60}:{wall % 60:02d})."
+    )
     return "\n".join(out) + "\n"
 
 
@@ -136,8 +139,10 @@ def main(argv: list[str] | None = None) -> int:
         with open(target, "a", encoding="utf-8") as f:
             f.write(summary(jobs, args.wall))
     except OSError as e:
-        print(f"job_summary.py: cannot write the step summary {target} ({e}); the annotations still follow",
-              file=sys.stderr)
+        print(
+            f"job_summary.py: cannot write the step summary {target} ({e}); the annotations still follow",
+            file=sys.stderr,
+        )
     for j in jobs:
         if j.status == "failed":
             print(annotation(j, logs[j.n]))
@@ -148,7 +153,7 @@ def read_log(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8", errors="replace")
     except FileNotFoundError:
-        return ""      # a job killed before it wrote any output; annotation() says "(no output)"
+        return ""  # a job killed before it wrote any output; annotation() says "(no output)"
     except OSError as e:
         raise SummaryInputError(f"{path}: cannot read the job's log ({e})") from e
 

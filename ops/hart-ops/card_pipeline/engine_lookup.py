@@ -8,13 +8,15 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TypedDict
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import operations  # noqa: E402
 from hartlib.root import REPO_ROOT  # noqa: E402
 
 BASE = REPO_ROOT / "ops/hart-ops"  # Car Cards project root (scripts live in card_pipeline/)
 ENGINE_ROSTER_XML = BASE / "data" / "OperationsEngineRoster.xml"
+
 
 class EngineRecord(TypedDict, total=False):
     """One locomotive as the card description reads it: from OperationsEngineRoster.xml, MANUAL_ENGINES or locos.csv."""
@@ -33,7 +35,7 @@ EngineKey = tuple[str, str]
 
 # The roads and models the cards name: ops/hart-ops/data/roads.csv and loco_models.csv (hartlib.operations).
 _ROADS = operations.read_roads()
-ROAD_DISPLAY: dict[str, str] = _ROADS.display               # JMRI roster road code -> the marks a card shows
+ROAD_DISPLAY: dict[str, str] = _ROADS.display  # JMRI roster road code -> the marks a card shows
 ENGINE_ROAD_ALIASES: dict[str, str] = _ROADS.engine_aliases  # a loco row's road spelling -> the roster road code
 MODEL_MANUFACTURER: dict[str, str] = operations.read_loco_models()  # model -> builder (EMD, GE, ALCO), in file order
 

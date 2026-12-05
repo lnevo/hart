@@ -1,6 +1,7 @@
 """build_lcos_node_pages.py: the LCOS Signal Manager reference, one page per node, from the live data. The route rule
 (points side Main and Diverged, a leg one polarity), the two-head split, the checkbox numbers, the README plan reader,
 and that a rebuild gives the committed pages."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -10,8 +11,9 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.errors import FactsError  # noqa: E402
 
@@ -19,7 +21,7 @@ ROOT = hartlib.root.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location("build_lcos_node_pages", ROOT / "tools/wiring/build_lcos_node_pages.py")
 assert SPEC is not None and SPEC.loader is not None
 NS = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = NS       # its dataclasses look their module up while the module loads
+sys.modules[SPEC.name] = NS  # its dataclasses look their module up while the module loads
 SPEC.loader.exec_module(NS)
 
 LEGS = ("Track East Ext", "Track Scale")
@@ -38,8 +40,12 @@ PLAN = """### C4 — Brick + Plane (radio 4, packed `4xx`)
 
 
 def mast(facing: str, heads: str = "IH1=Head X") -> dict[str, str]:
-    return {"mast": "Mast X", "facing": facing, "head_system_names": heads,
-            "system_name": "IF$shsm:basic:one-searchlight(IH1)"}
+    return {
+        "mast": "Mast X",
+        "facing": facing,
+        "head_system_names": heads,
+        "system_name": "IF$shsm:basic:one-searchlight(IH1)",
+    }
 
 
 class RouteRule(unittest.TestCase):
@@ -51,8 +57,9 @@ class RouteRule(unittest.TestCase):
     def fallback_data(self, ends: dict[str, set[str]]):
         data = NS.Data.__new__(NS.Data)
         data.masts = []
-        data.switch_rows = [type("Row", (), {"switch": 5, "os_block": "OS Switch 5", "closed_leg": LEGS[0],
-                                             "thrown_leg": LEGS[1]})()]
+        data.switch_rows = [
+            type("Row", (), {"switch": 5, "os_block": "OS Switch 5", "closed_leg": LEGS[0], "thrown_leg": LEGS[1]})()
+        ]
         data.block_ends = ends
         return data
 
@@ -67,14 +74,17 @@ class RouteRule(unittest.TestCase):
 
     def test_from_the_points_both_legs(self):
         got = NS.routes(mast("Track Brick-Plane"), LEGS, "Track Brick-Plane")
-        self.assertEqual([(r.polarity, r.exit_block) for r in got],
-                         [("Main", "Track East Ext"), ("Diverged", "Track Scale")])
+        self.assertEqual(
+            [(r.polarity, r.exit_block) for r in got], [("Main", "Track East Ext"), ("Diverged", "Track Scale")]
+        )
 
     def test_from_a_leg_one_polarity_to_the_points(self):
-        self.assertEqual(NS.routes(mast("Track Scale"), LEGS, "Track Brick-Plane"),
-                         [NS.Route("Diverged", "Track Brick-Plane")])
-        self.assertEqual(NS.routes(mast("Track East Ext"), LEGS, "Track Brick-Plane"),
-                         [NS.Route("Main", "Track Brick-Plane")])
+        self.assertEqual(
+            NS.routes(mast("Track Scale"), LEGS, "Track Brick-Plane"), [NS.Route("Diverged", "Track Brick-Plane")]
+        )
+        self.assertEqual(
+            NS.routes(mast("Track East Ext"), LEGS, "Track Brick-Plane"), [NS.Route("Main", "Track Brick-Plane")]
+        )
 
     def test_two_head_top_main_bottom_diverged(self):
         heads = NS.heads_of(mast("Track Brick-Plane", "IH1=Head 6R Top;IH2=Head 6R Bottom"))
@@ -98,7 +108,7 @@ class HeadCheck(unittest.TestCase):
         m = {**mast("Track Scale"), "system_name": "IF$shsm:basic:three-searchlight(IH1)"}
         with self.assertRaisesRegex(NS.PageError, r"^Mast X: mast type 'three-searchlight' in .* is not one of "):
             NS.check_head(m, NS.heads_of(m)[0], None)
-        m = {**mast("Track Scale"), "system_name": "IF$vsm:basic:one-low(IH1)"}      # no type: (none), unquoted
+        m = {**mast("Track Scale"), "system_name": "IF$vsm:basic:one-low(IH1)"}  # no type: (none), unquoted
         with self.assertRaisesRegex(NS.PageError, r"^Mast X: mast type \(none\) in 'IF\$vsm:basic:one-low\(IH1\)' is "):
             NS.check_head(m, NS.heads_of(m)[0], None)
 
@@ -119,8 +129,13 @@ class HeadCheck(unittest.TestCase):
 class PlanReader(unittest.TestCase):
     def test_rows_under_their_node_heading(self):
         plan = NS.read_plan(PLAN)
-        self.assertEqual(plan, {("Mast 2L", "T"): NS.PlanHead(4, 438, ("OU3-1", "OU3-2", "OU3-3")),
-                                ("Mast 6LA", "S"): NS.PlanHead(4, 434, ("OU2-7", "OU3-8", "OU3-7"))})
+        self.assertEqual(
+            plan,
+            {
+                ("Mast 2L", "T"): NS.PlanHead(4, 438, ("OU3-1", "OU3-2", "OU3-3")),
+                ("Mast 6LA", "S"): NS.PlanHead(4, 434, ("OU2-7", "OU3-8", "OU3-7")),
+            },
+        )
 
     def test_a_head_has_only_the_pins_it_lights(self):
         text = PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | - | - |")
@@ -131,8 +146,10 @@ class PlanReader(unittest.TestCase):
             NS.read_plan(PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | - | OU3-3 |"))
 
     def test_main_reports_a_bad_plan_row_in_one_line(self):
-        with mock.patch.object(NS, "Data", side_effect=FactsError("README.md: a lamp after an unused one")), \
-                mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+        with (
+            mock.patch.object(NS, "Data", side_effect=FactsError("README.md: a lamp after an unused one")),
+            mock.patch("sys.stderr", new_callable=io.StringIO) as err,
+        ):
             self.assertEqual(NS.main([]), 1)
         self.assertIn("after an unused one", err.getvalue())
 
@@ -152,7 +169,8 @@ class PlanReader(unittest.TestCase):
 class SignalNumbers(unittest.TestCase):
     """Each node's LCOS signals run 0, 1, 2 ... with no gaps or repeats, in board-pin order (owner ruling,
     docs/wiring/README.md): the README's planned heads, with each wired head of wiring.csv in its place."""
-    nodes: dict[int, list[tuple[tuple[int, int], int, tuple[str, str]]]]   # node: [(R pin, signal, (mast, role))]
+
+    nodes: dict[int, list[tuple[tuple[int, int], int, tuple[str, str]]]]  # node: [(R pin, signal, (mast, role))]
 
     PLACE = {"single": "S", "top": "T", "bottom": "B"}
 
@@ -177,8 +195,11 @@ class SignalNumbers(unittest.TestCase):
 
     def test_signals_follow_board_pin_order(self):
         for node, rows in self.nodes.items():
-            self.assertEqual([key for _pin, _signal, key in sorted(rows)],
-                             [key for _pin, _signal, key in sorted(rows, key=lambda r: r[1])], f"C{node}")
+            self.assertEqual(
+                [key for _pin, _signal, key in sorted(rows)],
+                [key for _pin, _signal, key in sorted(rows, key=lambda r: r[1])],
+                f"C{node}",
+            )
 
     def test_6lb_stays_signal_0(self):
         self.assertIn(((2, 1), 0, ("Mast 6LB", "S")), self.nodes[4])
@@ -202,10 +223,12 @@ class Pages(unittest.TestCase):
 
     def test_wired_head_ports_and_logic(self):
         section = self.section("node_C4.md", "Mast 6LB, single head")
-        for line in ("| LCOS signal | 0 (UID 32, packed IH432) | wiring.csv |",
-                     "| Port A (Stop) | 8 (C4-OU2-1) | wiring.csv |",
-                     "| Port C (Clear) | 10 (C4-OU2-3) | wiring.csv |",
-                     "| Aligned | Main | lcos_signal_logic.csv |"):
+        for line in (
+            "| LCOS signal | 0 (UID 32, packed IH432) | wiring.csv |",
+            "| Port A (Stop) | 8 (C4-OU2-1) | wiring.csv |",
+            "| Port C (Clear) | 10 (C4-OU2-3) | wiring.csv |",
+            "| Aligned | Main | lcos_signal_logic.csv |",
+        ):
             self.assertIn(line, section)
 
     def test_2l_t_and_40la_t_light_all_three_lamps(self):
@@ -243,7 +266,9 @@ class Pages(unittest.TestCase):
         at its points; Switch 5's route names Track Brick-Plane and Mast 6R's points."""
         for page, text in self.pages.items():
             self.assertNotIn(", into -;", text, page)
-        self.assertIn("Switch 5 Main, into Track Brick-Plane, to Mast 2R;", self.section("node_C4.md", "Mast 6LB, single head"))
+        self.assertIn(
+            "Switch 5 Main, into Track Brick-Plane, to Mast 2R;", self.section("node_C4.md", "Mast 6LB, single head")
+        )
         self.assertIn("BS Brick-Plane", self.section("node_C4.md", "Mast 6LA, single head"))
 
     def test_every_node_and_the_index(self):

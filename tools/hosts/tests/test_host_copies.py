@@ -8,6 +8,7 @@ The card pipeline is imported and load_env.sh sourced with the host variables un
 those tests check the default each one uses. The PowerShell scripts do not run here and
 launch_cats.sh starts CATS, so for those the test reads the one assignment. No network.
 """
+
 from __future__ import annotations
 
 import json
@@ -19,8 +20,9 @@ import unittest
 from pathlib import Path
 from urllib.parse import urlsplit
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 from hartlib.hosts import read_env_file  # noqa: E402
 
@@ -78,8 +80,7 @@ class HostCopiesTest(unittest.TestCase):
         self.assertEqual(urlsplit(settings["connection"]["url"]).netloc, want.netloc)
 
     def test_card_pipeline_defaults(self) -> None:
-        got = run([sys.executable, "-c", "import cars; print(cars.PI_HOST); print(cars.PI_OPS_DIR)"],
-                  cwd=CARD_PIPELINE)
+        got = run([sys.executable, "-c", "import cars; print(cars.PI_HOST); print(cars.PI_OPS_DIR)"], cwd=CARD_PIPELINE)
         self.assertEqual(got, [self.d["HART_PI_SSH"], f"{self.d['HART_PI_USERFILES']}/operations"])
 
     def test_pi_launch_cats_profile(self) -> None:

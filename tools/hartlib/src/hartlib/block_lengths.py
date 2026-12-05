@@ -26,6 +26,7 @@ The files hold no names. A block's user name and occupancy sensor come from the 
 the name store's name for its (level, id), and the sensor of the occupancy row whose blocks cell names it
 (occupancy_sensor).
 """
+
 from __future__ import annotations
 
 import re
@@ -62,27 +63,30 @@ def measured_path(plan: Path = PLAN) -> Path:
 @dataclass(frozen=True)
 class PlanRow:
     """A row of the plan file."""
+
     line: int
     level: str
     id: str
-    plan_in: float      # the AnyRail plan 5.3c length; 0 for a block between two turnouts that touch in the plan
+    plan_in: float  # the AnyRail plan 5.3c length; 0 for a block between two turnouts that touch in the plan
     note: str
 
 
 @dataclass(frozen=True)
 class Measured:
     """A row of the measured file."""
+
     line: int
     id: str
     measured_in: float
-    run: str            # the run it came from: loop1 laps, loop2 passes
-    date: str           # the run's date, YYYY-MM-DD
+    run: str  # the run it came from: loop1 laps, loop2 passes
+    date: str  # the run's date, YYYY-MM-DD
     note: str
 
 
 @dataclass(frozen=True)
 class Block:
     """A plan row with its block's names from the device master."""
+
     line: int
     level: str
     id: str
@@ -114,8 +118,9 @@ def read_plan(path: Path = PLAN) -> dict[str, PlanRow]:
     for line, r in read_rows(Path(path), PLAN_COLUMNS):
         where = _where(path, line)
         if r["level"] not in LEVELS or not r["id"] or r["id"] in out:
-            raise FactsError(f"{where}: level {r['level']!r} and id {r['id']!r}: a level 1 to 3 and a device ID, "
-                             "each id once")
+            raise FactsError(
+                f"{where}: level {r['level']!r} and id {r['id']!r}: a level 1 to 3 and a device ID, each id once"
+            )
         if not r["plan_in"]:
             raise FactsError(f"{where}: no plan_in (run tools/schematic/plan_lengths.py)")
         out[r["id"]] = PlanRow(line, r["level"], r["id"], _inches(r["plan_in"], where, "plan_in", True), r["note"])
@@ -135,22 +140,26 @@ def read_measured(path: Path | None = None, plan: Path = PLAN) -> dict[str, Meas
     return out
 
 
-def _measured_row(r: Mapping[str, str], where: str, line: int, ids: Container[str], seen: Container[str],
-                  plan_name: str) -> Measured:
+def _measured_row(
+    r: Mapping[str, str], where: str, line: int, ids: Container[str], seen: Container[str], plan_name: str
+) -> Measured:
     """A measured row (text cells) checked: its id a row of the plan file and not in `seen`, its length above
     zero, a run and a YYYY-MM-DD date. read_measured and write_measured hold rows to the same rules."""
     if r["id"] not in ids or r["id"] in seen:
         raise FactsError(f"{where}: id {r['id']!r} is no row of {plan_name}, or is given twice")
     if not r["run"] or not DATE.match(r["date"]):
-        raise FactsError(f"{where}: run {r['run']!r} and date {r['date']!r}: the run it came from and its date "
-                         "(YYYY-MM-DD)")
-    return Measured(line, r["id"], _inches(r["measured_in"], where, "measured_in", False), r["run"], r["date"],
-                    r["note"])
+        raise FactsError(
+            f"{where}: run {r['run']!r} and date {r['date']!r}: the run it came from and its date (YYYY-MM-DD)"
+        )
+    return Measured(
+        line, r["id"], _inches(r["measured_in"], where, "measured_in", False), r["run"], r["date"], r["note"]
+    )
 
 
 def _files_beside(path: Path) -> devices_mod.Files | None:
     """The device master beside a plan file (a test's copy), else the repo's."""
     from . import devices
+
     data = Path(path).parent
     return devices.Files.under(data) if (data / devices.GENERATED_FILE).is_file() else None
 
@@ -175,6 +184,7 @@ def plan_blocks(path: Path = PLAN, files: devices_mod.Files | Path | str | None 
     id) is no block of the device master (the owner moves its length to the new id, or plan_lengths.py drops it), or
     two rows whose blocks have the same user name."""
     from . import devices
+
     rows = read_plan(path)
     master = devices.load(_files_beside(path) if files is None else files)
     blocks = {(r.level_cell, r.id): r for r in master if r.level is not None and r.layer == "block"}
@@ -192,10 +202,13 @@ def plan_blocks(path: Path = PLAN, files: devices_mod.Files | Path | str | None 
             continue
         name = row.user_name
         if name in out:
-            bad.append(f"{_where(path, p.line)}: {p.id} is named {name!r}, as {out[name].id} is (line {out[name].line})")
+            bad.append(
+                f"{_where(path, p.line)}: {p.id} is named {name!r}, as {out[name].id} is (line {out[name].line})"
+            )
             continue
-        out[name] = Block(p.line, p.level, p.id, name, occupancy_sensor(p.level, name, row.part_of, detectors),
-                          p.plan_in, p.note)
+        out[name] = Block(
+            p.line, p.level, p.id, name, occupancy_sensor(p.level, name, row.part_of, detectors), p.plan_in, p.note
+        )
     if bad:
         raise FactsError("; ".join(bad))
     return out
@@ -250,14 +263,18 @@ def operating_lengths(path: Path = PLAN, files: devices_mod.Files | Path | str |
         if not timed:
             continue
         if len(timed) > 1:
-            bad.append(f"detector {blocks[timed[0]].occupancy_sensor}: {', '.join(timed)} are all measured; one "
-                       "measured length covers the whole detector")
+            bad.append(
+                f"detector {blocks[timed[0]].occupancy_sensor}: {', '.join(timed)} are all measured; one "
+                "measured length covers the whole detector"
+            )
             continue
         whole = measured[blocks[timed[0]].id].measured_in
         share = round(whole - sum(blocks[n].plan_in for n in names if n != timed[0]), 1)
         if share <= 0:
-            bad.append(f"{timed[0]}: measured {whole} in for its detector {blocks[timed[0]].occupancy_sensor}, but "
-                       f"its parts' plan lengths add up to {whole - share:.1f} in")
+            bad.append(
+                f"{timed[0]}: measured {whole} in for its detector {blocks[timed[0]].occupancy_sensor}, but "
+                f"its parts' plan lengths add up to {whole - share:.1f} in"
+            )
             continue
         out[timed[0]] = share
     if bad:
@@ -277,6 +294,7 @@ def measured_text(rows: Iterable[Measured]) -> str:
     """The measured file's text of `rows` (Measured, in the order given), measured_in to 0.1 in."""
     import csv
     import io
+
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(MEASURED_COLUMNS)
@@ -292,7 +310,7 @@ def write_measured(rows: Iterable[Measured], plan: Path = PLAN) -> Path:
     ids = read_plan(plan)
     out = measured_path(plan)
     seen: dict[str, Measured] = {}
-    for n, m in enumerate(rows, 2):         # the line each row will have
+    for n, m in enumerate(rows, 2):  # the line each row will have
         cells = {"id": m.id, "measured_in": f"{m.measured_in:.1f}", "run": m.run, "date": m.date, "note": m.note}
         seen[m.id] = _measured_row(cells, _where(out, n), n, ids, seen, Path(plan).name)
     out.write_text(measured_text(rows), encoding="utf-8")

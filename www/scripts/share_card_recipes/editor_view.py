@@ -24,9 +24,18 @@ def _highlight(line: str) -> str:
     out, i = [], 0
     for m in _TOKEN.finditer(line):
         token = m.group(0)
-        cls = ("s" if token[0] in "\"'" else "k" if re.fullmatch(_KEYWORDS, token)
-               else "n" if token.isdigit() else "K" if token.isupper() else "f")
-        out += [html.escape(line[i:m.start()]), f"<span class={cls}>{html.escape(token)}</span>"]
+        cls = (
+            "s"
+            if token[0] in "\"'"
+            else "k"
+            if re.fullmatch(_KEYWORDS, token)
+            else "n"
+            if token.isdigit()
+            else "K"
+            if token.isupper()
+            else "f"
+        )
+        out += [html.escape(line[i : m.start()]), f"<span class={cls}>{html.escape(token)}</span>"]
         i = m.end()
     return "".join(out) + html.escape(line[i:])
 
@@ -39,11 +48,16 @@ CODE_ROWS = 25  # rows the code area holds: (630 - 46 - 24) px at 22 px a row
 def function_lines(src: list[str], name: str) -> tuple[int, int]:
     """The 1-based first and last line of C function `name` in `src`: from the doc comment just above its definition
     to the brace that closes it at the start of a line. Raises CardError when the function is not there once."""
-    heads = [i for i, line in enumerate(src) if re.match(rf"\s*(?:static\s+)?[\w\s\*]+\b{name}\s*\(", line)
-             and not line.rstrip().endswith(";")]
+    heads = [
+        i
+        for i, line in enumerate(src)
+        if re.match(rf"\s*(?:static\s+)?[\w\s\*]+\b{name}\s*\(", line) and not line.rstrip().endswith(";")
+    ]
     if len(heads) != 1:
-        raise CardError(f"ai-electronics: {BRIDGE_SOURCE} defines {name}() {len(heads)} times, not once; "
-                        "name another function in SHOWN_FUNCTION")
+        raise CardError(
+            f"ai-electronics: {BRIDGE_SOURCE} defines {name}() {len(heads)} times, not once; "
+            "name another function in SHOWN_FUNCTION"
+        )
     first = heads[0]
     if first > 0 and src[first - 1].strip() == "*/":
         while first > 0 and not src[first].lstrip().startswith("/**"):
@@ -66,13 +80,25 @@ def ai_electronics():
     aspect function) drawn as an editor view. Needs the lcos-bridge submodule."""
     path = REPO / BRIDGE_SOURCE
     if not path.is_file():
-        raise CardError(f"ai-electronics: {BRIDGE_SOURCE} is missing; run git submodule update --init external/lcos-bridge")
+        raise CardError(
+            f"ai-electronics: {BRIDGE_SOURCE} is missing; run git submodule update --init external/lcos-bridge"
+        )
     src = path.read_text(encoding="utf-8").splitlines()
     first, last = shown_lines(src, SHOWN_FUNCTION)
     at = next(n for n in range(first, last + 1) if SHOWN_FUNCTION in src[n - 1])  # the cursor, on the definition
-    rows = "".join(f"<div class=l><span class=g>{n}</span>{_highlight(src[n - 1]) or ' '}</div>" for n in range(first, last + 1))
-    files = ["lcos-bridge.ino", "lcos_mqtt_bridge.cpp", "lcos_mqtt_bridge.h", "mqtt_serial.cpp", "mqtt_serial.h",
-             "gateways.h", "serial_to_mqtt.py", "README.md"]
+    rows = "".join(
+        f"<div class=l><span class=g>{n}</span>{_highlight(src[n - 1]) or ' '}</div>" for n in range(first, last + 1)
+    )
+    files = [
+        "lcos-bridge.ino",
+        "lcos_mqtt_bridge.cpp",
+        "lcos_mqtt_bridge.h",
+        "mqtt_serial.cpp",
+        "mqtt_serial.h",
+        "gateways.h",
+        "serial_to_mqtt.py",
+        "README.md",
+    ]
     side = "".join(f'<div class="fi{" on" if f == "lcos_mqtt_bridge.cpp" else ""}">{f}</div>' for f in files)
     style = (
         'body{background:#1e1e1e;color:#d4d4d4;font:13px -apple-system,"Segoe UI",sans-serif}'
@@ -88,7 +114,9 @@ def ai_electronics():
         ".c{color:#6a9955}.s{color:#ce9178}.k{color:#569cd6}.K{color:#4fc1ff}.f{color:#dcdcaa}.n{color:#b5cea8}"
         ".st{position:absolute;left:0;right:0;bottom:0;height:24px;background:#0a6aa1;color:#fff;font-size:12px;line-height:24px;padding:0 14px}"
     )
-    body = (f"<div class=side><h4>EXPLORER</h4><div class=rp>LCOS-BRIDGE</div>{side}</div>"
-            f"<div class=tabs><span class=tab>lcos_mqtt_bridge.cpp</span></div><div class=code>{rows}</div>"
-            f"<div class=st>C++ &nbsp;·&nbsp; UTF-8 &nbsp;·&nbsp; Ln {at}, Col 1</div>")
+    body = (
+        f"<div class=side><h4>EXPLORER</h4><div class=rp>LCOS-BRIDGE</div>{side}</div>"
+        f"<div class=tabs><span class=tab>lcos_mqtt_bridge.cpp</span></div><div class=code>{rows}</div>"
+        f"<div class=st>C++ &nbsp;·&nbsp; UTF-8 &nbsp;·&nbsp; Ln {at}, Col 1</div>"
+    )
     return kit.card(kit.draw("ide", body, style, ()))

@@ -23,6 +23,7 @@ waits, a runner is active (/tmp/speedrun.active) or a kill flag is left (/tmp/sp
 The Pi's home folder (ledger, rollback files) is the parent of HART_PI_USERFILES, read as tools/env/load_env.sh
 reads it (environment, then hart.env, then defaults.env).
 """
+
 import argparse
 import base64
 import os
@@ -32,8 +33,9 @@ import sys
 import time
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -58,7 +60,7 @@ COMPARE = {
 # What the Pi needs next to the writer: the guard and its part pom_guard_roster.py (the guard imports it), the
 # guard's command line (for the ledger steps a STOPPED line names) and the consist query.
 POM_FILES = (GUARD, HERE / "pom_guard_roster.py", HERE / "pom_guard_cli.py", SCRIPTS / "cs105_consist.py")
-PI_DIR = "/tmp/speedmatch"   # the Pi's /tmp, as drop_job.sh and the runners use it
+PI_DIR = "/tmp/speedmatch"  # the Pi's /tmp, as drop_job.sh and the runners use it
 POM_LOG = "/tmp/pom_write.log"
 # The line drop_job.sh looks for (grep speedrun.active) before it runs its runner checks on a job.
 RUNNER_MARK = "# drop_job.sh refuses this while /tmp/speedrun.active or /tmp/speedrun.kill exists on the Pi"
@@ -71,8 +73,11 @@ def run_script(interpreter, script, args):
 
 def pi_userfiles():
     """HART_PI_USERFILES as load_env.sh resolves it (the one place the order is defined)."""
-    done = subprocess.run(["bash", "-c", 'source "$1" >/dev/null && printf %s "$HART_PI_USERFILES"', "_",
-                           str(LOAD_ENV)], capture_output=True, text=True)
+    done = subprocess.run(
+        ["bash", "-c", 'source "$1" >/dev/null && printf %s "$HART_PI_USERFILES"', "_", str(LOAD_ENV)],
+        capture_output=True,
+        text=True,
+    )
     value = done.stdout.strip()
     if done.returncode != 0 or not value.startswith("/"):
         sys.exit("speedmatch pom: HART_PI_USERFILES not found through %s: %s" % (LOAD_ENV, done.stderr.strip()))
@@ -92,6 +97,7 @@ def ledger_dir(home=None):
 def load_guard():
     hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
     import pom_guard
+
     return pom_guard
 
 
@@ -112,50 +118,79 @@ def pom_text(proposal_path, a, home):
         ("READ_FIRST", not a.no_read_first),
     ]
     files = [(p.name, p.read_bytes()) for p in POM_FILES] + [("proposal.json", raw)]
-    out = ["# pom_write drop, made by speedmatch.py pom from %s at %s. %s" % (
-               Path(proposal_path).name, time.strftime("%Y-%m-%dT%H:%M:%S"),
-               "APPLY: it writes CVs" if a.apply else "dry run: it reads and plans, never writes"),
-           RUNNER_MARK]
+    out = [
+        "# pom_write drop, made by speedmatch.py pom from %s at %s. %s"
+        % (
+            Path(proposal_path).name,
+            time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "APPLY: it writes CVs" if a.apply else "dry run: it reads and plans, never writes",
+        ),
+        RUNNER_MARK,
+    ]
     out += ["%s = %r" % (k, v) for k, v in settings]
-    out += ["", "# The files pom_write.py needs, unpacked into %s before it starts." % a.pi_dir,
-            "import base64 as _pom_b64",
-            "import os as _pom_os",
-            "_POM_DIR = %r" % a.pi_dir,
-            "_POM_FILES = ["]
+    out += [
+        "",
+        "# The files pom_write.py needs, unpacked into %s before it starts." % a.pi_dir,
+        "import base64 as _pom_b64",
+        "import os as _pom_os",
+        "_POM_DIR = %r" % a.pi_dir,
+        "_POM_FILES = [",
+    ]
     out += ["    (%r, %r)," % (name, base64.b64encode(data).decode("ascii")) for name, data in files]
-    out += ["]",
-            "for _pom_d in (_POM_DIR, LEDGER_DIR):",
-            "    if not _pom_os.path.isdir(_pom_d):",
-            "        _pom_os.makedirs(_pom_d)",
-            "for _pom_name, _pom_data in _POM_FILES:",
-            "    _pom_f = open(_pom_os.path.join(_POM_DIR, _pom_name), 'wb')",
-            "    try:",
-            "        _pom_f.write(_pom_b64.b64decode(_pom_data))",
-            "    finally:",
-            "        _pom_f.close()",
-            "", "# ---- pom_write.py", ""]
+    out += [
+        "]",
+        "for _pom_d in (_POM_DIR, LEDGER_DIR):",
+        "    if not _pom_os.path.isdir(_pom_d):",
+        "        _pom_os.makedirs(_pom_d)",
+        "for _pom_name, _pom_data in _POM_FILES:",
+        "    _pom_f = open(_pom_os.path.join(_POM_DIR, _pom_name), 'wb')",
+        "    try:",
+        "        _pom_f.write(_pom_b64.b64decode(_pom_data))",
+        "    finally:",
+        "        _pom_f.close()",
+        "",
+        "# ---- pom_write.py",
+        "",
+    ]
     return "\n".join(out) + "\n" + WRITER.read_text()
 
 
 def pom(argv):
     # allow_abbrev=False: --send is spelt out, so .claude/hooks/main_guard.py sees every send
-    ap = argparse.ArgumentParser(prog="speedmatch.py pom", allow_abbrev=False, description="Build a POM write drop for the Pi's "
-                                 "pom_write.py; --send hands it to drop_job.sh.")
+    ap = argparse.ArgumentParser(
+        prog="speedmatch.py pom",
+        allow_abbrev=False,
+        description="Build a POM write drop for the Pi's pom_write.py; --send hands it to drop_job.sh.",
+    )
     ap.add_argument("proposal", help="proposal JSON (schema in pom_guard.py); a rollback file works the same")
     ap.add_argument("--apply", action="store_true", help="write the CVs (default: a dry run)")
-    ap.add_argument("--consists-broken", action="store_true",
-                    help="every consist with this loco is broken, leads outside the roster included (apply needs it)")
-    ap.add_argument("--roster-old-ok", action="store_true",
-                    help="an apply may take old values from the roster (they may be defaults)")
-    ap.add_argument("--absent-ok", action="append", default=[], metavar="ROSTER_ID",
-                    help="a roster loco whose train node may not answer: only one that is not on the layout")
-    ap.add_argument("--rollback", help="rollback file name in the Pi's ~/speedmatch (default "
-                    "rollback_<loco>_<time>.json); it must not exist there yet")
+    ap.add_argument(
+        "--consists-broken",
+        action="store_true",
+        help="every consist with this loco is broken, leads outside the roster included (apply needs it)",
+    )
+    ap.add_argument(
+        "--roster-old-ok",
+        action="store_true",
+        help="an apply may take old values from the roster (they may be defaults)",
+    )
+    ap.add_argument(
+        "--absent-ok",
+        action="append",
+        default=[],
+        metavar="ROSTER_ID",
+        help="a roster loco whose train node may not answer: only one that is not on the layout",
+    )
+    ap.add_argument(
+        "--rollback",
+        help="rollback file name in the Pi's ~/speedmatch (default "
+        "rollback_<loco>_<time>.json); it must not exist there yet",
+    )
     ap.add_argument("--no-read-first", action="store_true", help="skip the POM read of the old values")
     ap.add_argument("--out", default="/tmp/pom_drop.py", help="the drop file (default %(default)s)")
     ap.add_argument("--send", action="store_true", help="send it with drop_job.sh (its gates apply)")
-    ap.add_argument("--pi-dir", default=PI_DIR, help=argparse.SUPPRESS)   # tests
-    ap.add_argument("--log", default=POM_LOG, help=argparse.SUPPRESS)     # tests
+    ap.add_argument("--pi-dir", default=PI_DIR, help=argparse.SUPPRESS)  # tests
+    ap.add_argument("--log", default=POM_LOG, help=argparse.SUPPRESS)  # tests
     a = ap.parse_args(argv)
     if a.apply and not a.consists_broken:
         ap.error("--apply needs --consists-broken: break every consist with this loco first")
@@ -172,17 +207,23 @@ def pom(argv):
         ap.error("--rollback is a file name ending in .json, not a path: %r" % a.rollback)
     home = pi_home()
     Path(a.out).write_text(pom_text(a.proposal, a, home))
-    print("wrote %s: %s for %r, rollback %s/speedmatch/%s, ledger %s" % (
-        a.out, "APPLY" if a.apply else "dry run", rid, home, a.rollback, ledger_dir(home)))
-    print("ledger commands on the Pi: python3 %s/pom_guard.py clear-ledger|seed-ledger|archive-ledger ... "
-          "--ledger-dir %s" % (a.pi_dir, ledger_dir(home)))
+    print(
+        "wrote %s: %s for %r, rollback %s/speedmatch/%s, ledger %s"
+        % (a.out, "APPLY" if a.apply else "dry run", rid, home, a.rollback, ledger_dir(home))
+    )
+    print(
+        "ledger commands on the Pi: python3 %s/pom_guard.py clear-ledger|seed-ledger|archive-ledger ... "
+        "--ledger-dir %s" % (a.pi_dir, ledger_dir(home))
+    )
     if not a.send:
         print("send it with: speedmatch.py pom ... --send, or speedmatch.py drop %s" % a.out)
         return 0
     rc = run_script("bash", DROP_JOB, [a.out])
     if rc == 0:
-        print("then: speedmatch.py drop --fetch %s until its last line is END, and clear the operating flag "
-              "(tools/hosts/operating.sh off)" % a.log)
+        print(
+            "then: speedmatch.py drop --fetch %s until its last line is END, and clear the operating flag "
+            "(tools/hosts/operating.sh off)" % a.log
+        )
     return rc
 
 

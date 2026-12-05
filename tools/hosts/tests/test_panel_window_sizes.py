@@ -1,5 +1,6 @@
 """panel_window_sizes.py: a profile's saved panel windows take tables.xml's size; position, zoom, other windows and
 the rest of the file stay as JMRI wrote them. hartlib.jmri_profile's own tests cover the edit."""
+
 import contextlib
 import io
 import sys
@@ -8,8 +9,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
@@ -59,11 +61,11 @@ class PanelWindowSizes(unittest.TestCase):
         new = u.read_text()
         self.assertIn('LayoutEditor:Main Level" height="385.0" locX="-69.0" locY="406.0" width="1920.0">', new)
         self.assertIn('LayoutEditor:HART Railroad" height="1032.0" locX="0.0" locY="26.0" width="1920.0"/>', new)
-        self.assertIn('UserInterface" height="250.0" locX="25.0" locY="26.0" width="400.0"/>', new)   # not a panel
-        self.assertIn("<value class=\"java.lang.Double\">0.79</value>", new)                           # zoom kept
+        self.assertIn('UserInterface" height="250.0" locX="25.0" locY="26.0" width="400.0"/>', new)  # not a panel
+        self.assertIn('<value class="java.lang.Double">0.79</value>', new)  # zoom kept
         self.assertEqual(len(new.splitlines()), len(UI.splitlines()))
         self.assertIn("Main Level: 1920.0x408.0 -> 1920.0x385.0", lines)
-        self.assertIn("New Level: no saved window (JMRI opens it at the tables' size)", lines)   # a new panel
+        self.assertIn("New Level: no saved window (JMRI opens it at the tables' size)", lines)  # a new panel
 
     def test_check_changes_nothing_and_says_whether_sizes_differ(self):
         t, u = self.files()
@@ -88,7 +90,7 @@ class PanelWindowSizes(unittest.TestCase):
         [copy] = sorted(u.parent.glob("user-interface.xml.hart-*.bak"))
         self.assertEqual(copy.read_text(), UI)
         self.assertIn(f"wrote {u}; its previous copy is {copy}", lines)
-        self.run_main(str(u), "--tables", str(t), "--backup")          # nothing left to change: no second copy
+        self.run_main(str(u), "--tables", str(t), "--backup")  # nothing left to change: no second copy
         self.assertEqual(len(list(u.parent.glob("*.bak"))), 1)
 
     def test_a_file_that_is_not_a_user_interface_file_exits_2(self):
@@ -108,8 +110,11 @@ class PanelWindowSizes(unittest.TestCase):
         t, u = self.files()
         code, lines = self.run_main(str(u), "--check")
         self.assertIn(code, (0, 1))
-        self.assertTrue(any(line.startswith("HART Railroad: ") for line in lines) or
-                        "every saved panel window already has the tables' size" in lines, lines)
+        self.assertTrue(
+            any(line.startswith("HART Railroad: ") for line in lines)
+            or "every saved panel window already has the tables' size" in lines,
+            lines,
+        )
 
     def test_a_non_numeric_size_exits_2(self):
         t, u = self.files()

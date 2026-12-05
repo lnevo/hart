@@ -1,5 +1,6 @@
 """build_cats_panel.py's dress step: the frozen header and plate put on the generated document, the ABS twin's
 words, and the desk's label clashes."""
+
 import copy
 import re
 import xml.etree.ElementTree as ET
@@ -11,22 +12,37 @@ from typing import NamedTuple
 from cats_panel_facts import CatsPanelError
 from hartlib import paths
 
-HEADER = paths.CATS_DIR / "data/generated_desk_header.xml"   # frozen from the live desk
+HEADER = paths.CATS_DIR / "data/generated_desk_header.xml"  # frozen from the live desk
 # The ABS twin: every CTC block ABS, and the plate's words (the hand-wired ABS desk's)
 ABS_PLATE = {"CTC DIGICON": "ABS DIGICON", "DS-CTC": "DS-ABS"}
 # The live desk's top-level order (HART_CTC.xml); the plugin's ROWWRAPTAG follows COMPRESSIONTAG
-ORDER = ("FONTDEFINITION", "LINE", "COUNTER", "SIGNALTEMPLATE", "TRAINSTORE", "JOBSTORE", "CREWSTORE",
-         "COLORDEFINITION", "TRAINSTATLABEL", "COMPRESSIONTAG", "ROWWRAPTAG", "OPERATIONS", "JMRINAME", "TRACKPLAN")
-PLATE_PX = {"FONT_SUBTITLE": (9, 15)}   # pixels per character, line height, for plate fonts the plugin does not size
-LABEL_GAP_PX = 6                         # the clear space a plate keeps from every other label
-OS_SWITCH = re.compile(r"OS Switch (\d+)[a-d]?")   # a staging plant's OS block, its switch number in group 1
+ORDER = (
+    "FONTDEFINITION",
+    "LINE",
+    "COUNTER",
+    "SIGNALTEMPLATE",
+    "TRAINSTORE",
+    "JOBSTORE",
+    "CREWSTORE",
+    "COLORDEFINITION",
+    "TRAINSTATLABEL",
+    "COMPRESSIONTAG",
+    "ROWWRAPTAG",
+    "OPERATIONS",
+    "JMRINAME",
+    "TRACKPLAN",
+)
+PLATE_PX = {"FONT_SUBTITLE": (9, 15)}  # pixels per character, line height, for plate fonts the plugin does not size
+LABEL_GAP_PX = 6  # the clear space a plate keeps from every other label
+OS_SWITCH = re.compile(r"OS Switch (\d+)[a-d]?")  # a staging plant's OS block, its switch number in group 1
 
-Cell = tuple[int, int]          # a desk cell: (column, row)
-Fit = tuple[int, int]           # the desk window in cells: (columns, rows)
+Cell = tuple[int, int]  # a desk cell: (column, row)
+Fit = tuple[int, int]  # the desk window in cells: (columns, rows)
 
 
 class Box(NamedTuple):
     """A label's extent in pixels, as the plugin's cats_px.frill_box gives it."""
+
     left: int
     top: int
     right: int
@@ -34,12 +50,17 @@ class Box(NamedTuple):
 
     def near(self, other: "Box", gap: int = LABEL_GAP_PX) -> bool:
         """True when the two boxes overlap or come within `gap` pixels side to side."""
-        return (other.top < self.bottom and self.top < other.bottom
-                and other.left < self.right + gap and self.left < other.right + gap)
+        return (
+            other.top < self.bottom
+            and self.top < other.bottom
+            and other.left < self.right + gap
+            and self.left < other.right + gap
+        )
 
 
 class Label(NamedTuple):
     """A desk label: the cell it is written in and its box."""
+
     cell: Cell
     box: Box
 
@@ -55,8 +76,9 @@ def frozen_header(path: Path = HEADER) -> tuple[list[ET.Element], list[ET.Elemen
         raise CatsPanelError(f"{path}: elements {', '.join(bad)} are not header elements ({', '.join(ORDER)})")
     lacking = [t for t in ("SIGNALTEMPLATE", "JMRINAME") if not any(el.tag == t for el in els)]
     if lacking:
-        raise CatsPanelError(f"{path}: no {' or '.join(lacking)} elements; the staging bindings' masts and IOSPECs "
-                         "need them")
+        raise CatsPanelError(
+            f"{path}: no {' or '.join(lacking)} elements; the staging bindings' masts and IOSPECs need them"
+        )
     plan = root.find("TRACKPLAN")
     return [el for el in els if el.tag != "TRACKPLAN"], list(plan) if plan is not None else []
 
@@ -86,12 +108,17 @@ def right_edge(cats: ModuleType, fit: Fit) -> int:
     return (fit[0] + 1) * cats.GRID_PX
 
 
-PLATE_FONT, PLATE_LOC = "FONT_CP", "LOWCENT"     # a control point plate, as the hand-built desk wrote them
+PLATE_FONT, PLATE_LOC = "FONT_CP", "LOWCENT"  # a control point plate, as the hand-built desk wrote them
 
 
-def station_plates(cats: ModuleType, root: ET.Element, stations: Iterable[tuple[str, Sequence[str]]],
-                   used: MutableMapping[Cell, ET.Element | None], boxes: list[Label],
-                   fit: Fit) -> list[tuple[str, Cell]]:
+def station_plates(
+    cats: ModuleType,
+    root: ET.Element,
+    stations: Iterable[tuple[str, Sequence[str]]],
+    used: MutableMapping[Cell, ET.Element | None],
+    boxes: list[Label],
+    fit: Fit,
+) -> list[tuple[str, Cell]]:
     """[(text, cell)] of the control point plates (`stations`: [(name, switch numbers)] of stations.csv's desk_plate
     rows, read_stations), each the station's name in capitals in the free cell nearest the plant cells of its
     switches (digicon_trace.desk_plants: the bound staging plants), ties to the cell above, then to the left. A cell
@@ -99,38 +126,52 @@ def station_plates(cats: ModuleType, root: ET.Element, stations: Iterable[tuple[
     (`boxes`) by 6 px and inside the window (`fit` rows, right_edge): the desk never grows. CatsPanelError naming the station when one has
     no plant on the desk or no free cell. `used`: {cell: section} of the desk, `boxes`: [(cell, box)] of its labels,
     both added to."""
-    import digicon_trace as trace          # cats/scripts, on build_cats_panel's path
+    import digicon_trace as trace  # cats/scripts, on build_cats_panel's path
+
     cells = trace.track_cells(root.find("TRACKPLAN"))
     from hartlib import devices, tables_build
-    plants = trace.desk_plants(cells, bound=True, level_turnouts=tables_build.level_turnouts(r.cells() for r in devices.load()))
+
+    plants = trace.desk_plants(
+        cells, bound=True, level_turnouts=tables_build.level_turnouts(r.cells() for r in devices.load())
+    )
     out = []
     for name, switches in stations:
-        mine = [xy for os_name, xy in plants.items()
-                if (m := OS_SWITCH.fullmatch(os_name)) and m.group(1) in switches]
+        mine = [xy for os_name, xy in plants.items() if (m := OS_SWITCH.fullmatch(os_name)) and m.group(1) in switches]
         if not mine:
-            raise CatsPanelError(f"stations.csv: {name}'s plate: none of its switches ({', '.join(switches)}) has a "
-                             "plant on the desk")
+            raise CatsPanelError(
+                f"stations.csv: {name}'s plate: none of its switches ({', '.join(switches)}) has a plant on the desk"
+            )
         centre = sum(x for x, _ in mine) / len(mine), sum(y for _, y in mine) / len(mine)
         text = name.upper()
         found = _free_cell(cats, text, centre, used, boxes, fit)
         if found is None:
-            raise CatsPanelError(f"stations.csv: no free cell on the desk for {name}'s plate {text!r} (the desk keeps "
-                             f"its {fit[0]} x {fit[1]} cells)")
+            raise CatsPanelError(
+                f"stations.csv: no free cell on the desk for {name}'s plate {text!r} (the desk keeps "
+                f"its {fit[0]} x {fit[1]} cells)"
+            )
         used[found.cell] = None
         boxes.append(found)
         out.append((text, found.cell))
     return out
 
 
-def _free_cell(cats: ModuleType, text: str, centre: tuple[float, float], used: Mapping[Cell, ET.Element | None],
-               boxes: Sequence[Label], fit: Fit) -> Label | None:
+def _free_cell(
+    cats: ModuleType,
+    text: str,
+    centre: tuple[float, float],
+    used: Mapping[Cell, ET.Element | None],
+    boxes: Sequence[Label],
+    fit: Fit,
+) -> Label | None:
     """The plate label `text` in the free cell of the `fit` window nearest `centre` (ties to the cell above, then to
     the left; free as station_plates says), or None when no cell is free."""
     cx, cy = centre
     cols, rows = fit
     taken = set(used)
-    for cell in sorted(((x, y) for x in range(cols) for y in range(rows)),
-                       key=lambda c: ((c[0] - cx) ** 2 + (c[1] - cy) ** 2, c[1], c[0])):
+    for cell in sorted(
+        ((x, y) for x in range(cols) for y in range(rows)),
+        key=lambda c: ((c[0] - cx) ** 2 + (c[1] - cy) ** 2, c[1], c[0]),
+    ):
         box = plate_box(cats, cell, PLATE_LOC, text, PLATE_FONT)
         spans = {(x, cell[1]) for x in range(box.left // cats.GRID_PX, (box.right - 1) // cats.GRID_PX + 1)}
         if box.left < 0 or box.right > right_edge(cats, fit) or spans & taken:
@@ -141,8 +182,15 @@ def _free_cell(cats: ModuleType, text: str, centre: tuple[float, float], used: M
     return None
 
 
-def dress(cats: ModuleType, root: ET.Element, header: Sequence[ET.Element], plate: Iterable[ET.Element],
-          desk: str, fit: Fit, stations: Iterable[tuple[str, Sequence[str]]] | None = None) -> str:
+def dress(
+    cats: ModuleType,
+    root: ET.Element,
+    header: Sequence[ET.Element],
+    plate: Iterable[ET.Element],
+    desk: str,
+    fit: Fit,
+    stations: Iterable[tuple[str, Sequence[str]]] | None = None,
+) -> str:
     """The generated document `root` with the frozen header and the plate: the template's fonts the plugin does
     not write (its own keep their values), the template's other elements in place of the plugin's copies, every
     element in the live desk's order, and the plate's labels on free cells of their row, clear of each other and of
@@ -179,27 +227,35 @@ def _merge_header(root: ET.Element, header: Sequence[ET.Element]) -> None:
     the plugin also writes keeps the plugin's element, every other header element is a copy. CatsPanelError on an
     element ORDER does not place."""
     fonts = {el.get("FONTKEY"): el for el in root.findall("FONTDEFINITION")}
-    taken = {el.tag for el in header}           # a tag the header supplies replaces the plugin's copies
+    taken = {el.tag for el in header}  # a tag the header supplies replaces the plugin's copies
     kids = [el for el in root if el.tag != "FONTDEFINITION"]
     for el in list(root):
         root.remove(el)
     picked = []
     for el in header:
         if el.tag == "FONTDEFINITION":
-            own = fonts.pop(el.get("FONTKEY"), None)       # an Element with no children is falsy: test for None
+            own = fonts.pop(el.get("FONTKEY"), None)  # an Element with no children is falsy: test for None
             picked.append(own if own is not None else copy.deepcopy(el))
         else:
             picked.append(copy.deepcopy(el))
     picked += list(fonts.values()) + [el for el in kids if el.tag not in taken]
     unknown = sorted({el.tag for el in picked} - set(ORDER))
     if unknown:
-        raise CatsPanelError(f"the generated desk has elements {', '.join(unknown)}, which ORDER does not place; add them")
+        raise CatsPanelError(
+            f"the generated desk has elements {', '.join(unknown)}, which ORDER does not place; add them"
+        )
     for el in sorted(picked, key=lambda el: ORDER.index(el.tag)):
         root.append(el)
 
 
-def _place_plate(cats: ModuleType, sec: ET.Element, desk: str, fit: Fit,
-                 where: MutableMapping[Cell, ET.Element | None], boxes: list[Label]) -> None:
+def _place_plate(
+    cats: ModuleType,
+    sec: ET.Element,
+    desk: str,
+    fit: Fit,
+    where: MutableMapping[Cell, ET.Element | None],
+    boxes: list[Label],
+) -> None:
     """Put plate SECTION `sec` (one SEC_NAME, its ABS words on the ABS desk) in `where` and its label in `boxes`.
     CatsPanelError when it holds more than its name, sits on a cell the desk uses, runs into another label or runs
     past the `fit` columns."""
@@ -238,5 +294,8 @@ def _restack(tp: ET.Element, where: Mapping[Cell, ET.Element | None]) -> None:
 
 def label_clashes(log: Iterable[str]) -> list[str]:
     """The plugin's log lines (cats_labels.place_labels' words) for a label with no room or crossing something."""
-    return [line for line in log if line.startswith("no room for label")
-            or (line.startswith("label ") and " crosses " in line)]
+    return [
+        line
+        for line in log
+        if line.startswith("no room for label") or (line.startswith("label ") and " crosses " in line)
+    ]

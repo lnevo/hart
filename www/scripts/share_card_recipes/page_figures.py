@@ -19,6 +19,7 @@ if TYPE_CHECKING:  # Pillow is imported inside each recipe, so --list runs witho
 
 # ---- Page figures, rendered at card size ----------------------------------------------------
 
+
 def _page_style(page: str) -> str:
     """The text of every <style> block in PAGE (a path under www/), joined, so a card draws a figure as the page does."""
     styles = re.findall(r"<style>(.*?)</style>", (PORTAL / page).read_text(encoding="utf-8"), re.S)
@@ -30,9 +31,13 @@ def _page_style(page: str) -> str:
 def ai_locomotives() -> Image.Image:
     """ai-locomotives: the speed-match chart, which lives in the speed-matching article."""
     page = "ai/speed-runs.html"
-    style = (_page_style(page) + f"body{{background:var(--card)}}.w{{display:flex;align-items:center;justify-content:center;"
-             f"width:{W}px;height:{H}px}}.speed-svg{{max-width:none!important;width:auto!important;height:600px!important}}")
-    return kit.card(kit.draw("speed", f"<div class=w>{kit._svg(page, 'speed-svg')}</div>", style, ("css/ops.css", "css/ai.css")))
+    style = (
+        _page_style(page) + f"body{{background:var(--card)}}.w{{display:flex;align-items:center;justify-content:center;"
+        f"width:{W}px;height:{H}px}}.speed-svg{{max-width:none!important;width:auto!important;height:600px!important}}"
+    )
+    return kit.card(
+        kit.draw("speed", f"<div class=w>{kit._svg(page, 'speed-svg')}</div>", style, ("css/ops.css", "css/ai.css"))
+    )
 
 
 def speed_runs() -> Image.Image:
@@ -40,7 +45,9 @@ def speed_runs() -> Image.Image:
     rid = "steprun_CSX_2738_forward_20261113_165713"  # the alt text in share-cards.json quotes this run
     runs = json.loads((PORTAL / "data/speedmatch/index.json").read_text(encoding="utf-8"))["runs"]
     if not any(r["id"] == rid for r in runs):  # the viewer would quietly show the newest run instead
-        raise CardError(f"ai-speed-runs: {rid} is no longer in data/speedmatch/index.json; pick a run and fix the alt text")
+        raise CardError(
+            f"ai-speed-runs: {rid} is no longer in data/speedmatch/index.json; pick a run and fix the alt text"
+        )
     if not (REPO / "ops/car-cards/car-images/CarImagesFinal/loco_CSX_2738_right.png").is_file():
         raise CardError("ai-speed-runs: the ops/car-cards mirror is missing, so the loco photo would be blank")
     im = kit.shot(f"{kit._site}ai/speed-runs.html#run={rid}", (1400, 1200))
@@ -50,9 +57,13 @@ def speed_runs() -> Image.Image:
 def repo_guide() -> Image.Image:
     """library-repository-guide: the overview figure from the page, the repository between its submodules and the places it deploys to."""
     page = "library/repository-guide.html"
-    style = (_page_style(page) + f"body{{background:{PAPER}}}.w{{display:flex;align-items:center;justify-content:center;"
-             f"width:{W}px;height:{H}px}}.repo-svg{{max-width:none!important;width:auto!important;height:600px!important}}")
-    return kit.card(kit.draw("repo", f"<div class=w>{kit._svg(page, 'repo-svg')}</div>", style, ("css/ops.css", "css/article.css")))
+    style = (
+        _page_style(page) + f"body{{background:{PAPER}}}.w{{display:flex;align-items:center;justify-content:center;"
+        f"width:{W}px;height:{H}px}}.repo-svg{{max-width:none!important;width:auto!important;height:600px!important}}"
+    )
+    return kit.card(
+        kit.draw("repo", f"<div class=w>{kit._svg(page, 'repo-svg')}</div>", style, ("css/ops.css", "css/article.css"))
+    )
 
 
 def pipeline_map() -> Image.Image:
@@ -73,7 +84,9 @@ def pipeline_map() -> Image.Image:
     out = kit._tmp / "pipeline-map-view.html"
     base = f'<base href="{(PORTAL / "library").as_uri()}/">'  # the copy sits in a temp folder: load ../css/ops.css from www/
     out.write_text(page.replace("<head>", "<head>" + base, 1).replace("</head>", hide + "</head>", 1), encoding="utf-8")
-    im = kit.shot(out.as_uri() + "#focus=jmri/layouts/hart/scripts/run_sml_discover.sh&up=1&down=1&compact=0")  # 2400 x 1260
+    im = kit.shot(
+        out.as_uri() + "#focus=jmri/layouts/hart/scripts/run_sml_discover.sh&up=1&down=1&compact=0"
+    )  # 2400 x 1260
     return kit.card(_fill_band(im))
 
 
@@ -85,7 +98,9 @@ def _fill_band(im: Image.Image) -> Image.Image:
     bg = (250, 250, 250)  # the page background, #fafafa (forced by the hide style above)
     rows = [y for y in range(im.height) if im.getpixel((8, y)) != bg]
     if not rows:
-        raise CardError("library-pipeline-map: no lane band at the left edge of the map view; the page drew nothing there")
+        raise CardError(
+            "library-pipeline-map: no lane band at the left edge of the map view; the page drew nothing there"
+        )
     if rows[0] == 0 and rows[-1] == im.height - 1:
         return im  # the band already fills the height
     rule = im.height // 630 + 2  # the band's 1 CSS px top rule, at the shot's scale, and a pixel of anti-aliasing

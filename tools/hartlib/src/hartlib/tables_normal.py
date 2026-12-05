@@ -3,6 +3,7 @@ generated file compare as bytes (ADR-029): the fixed envelope (PROLOG, EPILOG, R
 strip_envelope takes out), the block paths JMRI derives, and the rewrites of a Layout Editor panel (normalise_panel).
 normalise_store applies all of them; the round trip (tables_roundtrip) and the Store pull use it on both sides.
 """
+
 from __future__ import annotations
 
 import re
@@ -12,12 +13,14 @@ import xml.etree.ElementTree as ET
 from . import tables
 from .tables_sections import finish
 
-PROLOG = (b'<?xml version="1.0" encoding="UTF-8"?>\n'
-          b'<?xml-stylesheet href="/xml/XSLT/panelfile-5-5-5.xsl" type="text/xsl"?>\n')
+PROLOG = (
+    b'<?xml version="1.0" encoding="UTF-8"?>\n<?xml-stylesheet href="/xml/XSLT/panelfile-5-5-5.xsl" type="text/xsl"?>\n'
+)
 EPILOG = b"\n"
 # the root's schema attribute as ElementTree reads it (it writes the xmlns:xsi declaration back from the name)
-ROOT_ATTRS = {"{http://www.w3.org/2001/XMLSchema-instance}noNamespaceSchemaLocation":
-              "http://jmri.org/xml/schema/layout-5-5-5.xsd"}
+ROOT_ATTRS = {
+    "{http://www.w3.org/2001/XMLSchema-instance}noNamespaceSchemaLocation": "http://jmri.org/xml/schema/layout-5-5-5.xsd"
+}
 # What a PanelPro Store writes on every run, which the generated file never holds (strip_envelope).
 ENVELOPE_DROPS = ("filehistory", "the 'Written by' comment", "timebase@time", "memory@value")
 
@@ -61,7 +64,7 @@ def _derived_points(turnout: ET.Element) -> None:
     if turnout.get("ver", "1") != "1":
         return
     try:
-        cx, cy = _f32(turnout.get("xcen", "")), _f32(turnout.get("ycen", ""))     # "": ValueError, left as it is
+        cx, cy = _f32(turnout.get("xcen", "")), _f32(turnout.get("ycen", ""))  # "": ValueError, left as it is
         bx, by = _f32(turnout.get("xb", "")), _f32(turnout.get("yb", ""))
         dx, dy = _f32(turnout.get("xc", "")), _f32(turnout.get("yc", ""))
     except (TypeError, ValueError):

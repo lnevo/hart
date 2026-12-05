@@ -17,6 +17,7 @@ git runs with GIT_OPTIONAL_LOCKS=0, so `git status` in another session's worktre
 worktree that cannot be read is a note, never a stop. It imports nothing of the repo at load time; overlaps_for
 loads tools/agent/worktrees.py through orient.py to list the worktrees.
 """
+
 from __future__ import annotations
 
 import os
@@ -41,6 +42,7 @@ class OverlapError(Exception):
 
 class TreeLike(Protocol):
     """What overlap reads of a worktree: orient's Tree and tools/agent/worktrees.py's Worktree both fit."""
+
     path: str
     branch: str | None
     head: str
@@ -70,12 +72,14 @@ class OverlapReport:
 
 # ---------------------------------------------------------------- git
 
+
 def git(cwd: str | Path, *args: str, stdin: str | None = None) -> str:
     """git's raw output in cwd; OverlapError naming the command when it fails."""
     env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
     try:
-        done = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, input=stdin,
-                              timeout=GIT_TIMEOUT, env=env)
+        done = subprocess.run(
+            ["git", "-C", str(cwd), *args], capture_output=True, text=True, input=stdin, timeout=GIT_TIMEOUT, env=env
+        )
     except subprocess.TimeoutExpired as err:
         raise OverlapError(f"git {args[0]} took over {GIT_TIMEOUT} s in {cwd}") from err
     except OSError as err:
@@ -113,8 +117,17 @@ def tree_changes(tree: TreeLike, line: set[str] | None) -> set[str] | None:
             return None
         if base != head:
             paths |= set(git(tree.path, "diff", "--name-only", "--no-renames", f"{base}..{head}").split("\n"))
-    paths |= status_paths(git(tree.path, "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames",
-                              "--ignore-submodules=dirty"))
+    paths |= status_paths(
+        git(
+            tree.path,
+            "status",
+            "--porcelain",
+            "-z",
+            "--untracked-files=all",
+            "--no-renames",
+            "--ignore-submodules=dirty",
+        )
+    )
     paths.discard("")
     return paths
 
@@ -129,6 +142,7 @@ def drivers(root: str | Path, paths: Iterable[str]) -> set[str]:
 
 
 # ---------------------------------------------------------------- places
+
 
 def parse_prs(raw: object) -> list[PullRequest]:
     """PRs from gh's `--json number,headRefName,files` list; an entry of another shape is left out."""
@@ -156,8 +170,9 @@ def same_path(a: str | Path, b: str | Path) -> bool:
     return os.path.realpath(a) == os.path.realpath(b)
 
 
-def collect(root: str | Path, trees: Sequence[TreeLike], prs: Sequence[PullRequest] = (),
-            exclude: str | Path | None = None) -> tuple[dict[str, list[str]], list[str]]:
+def collect(
+    root: str | Path, trees: Sequence[TreeLike], prs: Sequence[PullRequest] = (), exclude: str | Path | None = None
+) -> tuple[dict[str, list[str]], list[str]]:
     """Every changed path with the labels of the places that change it, and the notes. trees[0] is the main
     checkout (git lists it first) and is skipped, as is the worktree at `exclude`."""
     notes = []
@@ -172,7 +187,7 @@ def collect(root: str | Path, trees: Sequence[TreeLike], prs: Sequence[PullReque
     pr_of = {p.branch: p.number for p in prs}
     work = [t for t in trees[1:] if os.path.isdir(t.path) and not (exclude and same_path(t.path, exclude))]
 
-    def read(tree: TreeLike) -> set[str] | None | str:
+    def read(tree: TreeLike) -> set[str] | str | None:
         try:
             return tree_changes(tree, line)
         except OverlapError as err:
@@ -235,12 +250,18 @@ def overlap_report(root: str | Path, trees: Sequence[TreeLike], prs: Sequence[Pu
     return classify(root, *collect(root, trees, prs))
 
 
-def overlaps_for(paths: Iterable[str], exclude_worktree: str | Path, *, root: str | Path | None = None,
-                 prs: Sequence[PullRequest] = ()) -> list[Overlap]:
+def overlaps_for(
+    paths: Iterable[str],
+    exclude_worktree: str | Path,
+    *,
+    root: str | Path | None = None,
+    prs: Sequence[PullRequest] = (),
+) -> list[Overlap]:
     """The given paths that another live worktree (or one of `prs`) also changes, each with the places that do; the
     worktree at exclude_worktree (the caller's own) is not counted. `root` is any checkout of the repo (default
     exclude_worktree). For a check before a push: no network unless the caller passes PRs."""
     import orient  # orient.py imports this module; loaded here, when its worktree reader is needed
+
     root = root or exclude_worktree
     trees = orient.load_worktrees_module().worktrees(root)
     places, _ = collect(trees[0].path, trees, prs, exclude=exclude_worktree)
@@ -254,10 +275,13 @@ def overlaps_for(paths: Iterable[str], exclude_worktree: str | Path, *, root: st
 
 # ---------------------------------------------------------------- output
 
+
 def full_lines(rep: OverlapReport, with_prs: str) -> list[str]:
     """The Overlap section of make orient; with_prs says where the PR data came from."""
-    out = [f"Overlap (files changed in two or more places; local worktrees, {with_prs})"
-           + (":" if rep.clashes else ": none")]
+    out = [
+        f"Overlap (files changed in two or more places; local worktrees, {with_prs})"
+        + (":" if rep.clashes else ": none")
+    ]
     out += [f"  {o.path}: {', '.join(o.places)}" for o in rep.clashes]
     if rep.lanes:
         out.append(f"Lane overlaps ({sum(map(len, rep.lanes.values()))}; only branches of one lane prefix share them):")
@@ -271,8 +295,9 @@ def full_lines(rep: OverlapReport, with_prs: str) -> list[str]:
 
 def lane_text(prefix: str, items: list[Overlap]) -> str:
     """One prefix's lane overlaps: "<prefix>*: N file(s) (a, b, c and N more) in <branches>"."""
-    names = ", ".join(o.path for o in items[:SHORT_PATHS]) + (f" and {len(items) - SHORT_PATHS} more"
-                                                              if len(items) > SHORT_PATHS else "")
+    names = ", ".join(o.path for o in items[:SHORT_PATHS]) + (
+        f" and {len(items) - SHORT_PATHS} more" if len(items) > SHORT_PATHS else ""
+    )
     places = sorted({p for o in items for p in o.places})
     return f"{prefix}*: {len(items)} file(s) ({names}) in {', '.join(places)}"
 
@@ -289,5 +314,7 @@ def short_line(rep: OverlapReport) -> list[str]:
     more = f"; and {len(rep.clashes) - SHORT_PATHS} more" if len(rep.clashes) > SHORT_PATHS else ""
     count = len(rep.clashes)
     within = f"; within one lane prefix: {lanes}" if lanes else ""
-    return [f"Overlap: {count} file{'s' if count > 1 else ''} changed in two or more places ({named}{more}){within}; "
-            f"make orient"]
+    return [
+        f"Overlap: {count} file{'s' if count > 1 else ''} changed in two or more places ({named}{more}){within}; "
+        f"make orient"
+    ]

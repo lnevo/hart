@@ -7,6 +7,7 @@
 The card fills the first sticker slot; the other slots stay blank. The sheet has no body tail paragraph after the
 grid, as the golden file was made.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -64,8 +65,7 @@ def write_card(card: SingleCard, output: Path, sticker_sheet: Path) -> None:
     doc = Document(str(sticker_sheet))
     card_template_sheet.keep_sticker_grid(doc)
     r, c = card_template_layout.CARD_SLOTS[0]
-    g.build_card(doc.tables[0].rows[r].cells[c], advance_record=False, idx=0, record=card.record,
-                 image_path=card.image)
+    g.build_card(doc.tables[0].rows[r].cells[c], advance_record=False, idx=0, record=card.record, image_path=card.image)
     output.parent.mkdir(parents=True, exist_ok=True)
     temp_path = output.with_suffix(".tmp.docx")
     doc.save(str(temp_path))
@@ -74,8 +74,9 @@ def write_card(card: SingleCard, output: Path, sticker_sheet: Path) -> None:
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("roster_id", nargs="?", help=f"a car of the repository (default: the golden card, "
-                                                     f"{GOLDEN_CARD.roster_id})")
+    parser.add_argument(
+        "roster_id", nargs="?", help=f"a car of the repository (default: the golden card, {GOLDEN_CARD.roster_id})"
+    )
     args = parser.parse_args(argv)
     card = repository_card(args.roster_id) if args.roster_id else GOLDEN_CARD
     output = output_for(card.roster_id)

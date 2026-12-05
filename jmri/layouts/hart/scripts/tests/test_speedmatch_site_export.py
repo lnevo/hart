@@ -1,4 +1,5 @@
 """Static export of recorded speed-match runs for the website."""
+
 from __future__ import annotations
 
 import json
@@ -10,8 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 DASH = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch/dashboard"
@@ -50,19 +52,27 @@ def labels(d, runs=None, skip=None):
     return f
 
 
-STEPRUN = "\n".join([
-    "%.3f RUN loco=CSX 2121 direction=forward" % T,
-    "%.3f CFG route=loop1 mode=distance steps=8 target_mm=6000 min_blocks=2 max_s=60 rel=0.03 warm_s=0 warm_step=48 cv3=26 cv4=24 mid=x" % T,
-    "%.3f STEP 8" % (T + 1),
-    "%.3f STOP all steps complete" % (T + 2),
-    "%.3f END" % (T + 2),
-]) + "\n"
+STEPRUN = (
+    "\n".join(
+        [
+            "%.3f RUN loco=CSX 2121 direction=forward" % T,
+            "%.3f CFG route=loop1 mode=distance steps=8 target_mm=6000 min_blocks=2 max_s=60 rel=0.03 warm_s=0 warm_step=48 cv3=26 cv4=24 mid=x"
+            % T,
+            "%.3f STEP 8" % (T + 1),
+            "%.3f STOP all steps complete" % (T + 2),
+            "%.3f END" % (T + 2),
+        ]
+    )
+    + "\n"
+)
 
 
 class Export(unittest.TestCase):
     def test_unlabelled_log_stops_the_export(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "steprun_CSX_1_forward_20260101_000000.log").write_text("%.3f RUN loco=1 direction=forward\n" % T)
+            (Path(d) / "steprun_CSX_1_forward_20260101_000000.log").write_text(
+                "%.3f RUN loco=1 direction=forward\n" % T
+            )
             (Path(d) / "moveto_CSX_1_20260101_000000.log").write_text("%.3f x\n" % T)
             with self.assertRaises(SystemExit):
                 ex.export(d, Path(d) / "out", labels(d))
@@ -91,8 +101,11 @@ class Export(unittest.TestCase):
             out = Path(d) / "out"
             (out / "runs").mkdir(parents=True)
             (out / "runs" / "older.json").write_text("{}")
-            (out / "index.json").write_text(json.dumps({"runs": [{"id": "older", "file": "runs/older.json", "start": 1.0}]}))
-            logs = Path(d) / "logs"; logs.mkdir()
+            (out / "index.json").write_text(
+                json.dumps({"runs": [{"id": "older", "file": "runs/older.json", "start": 1.0}]})
+            )
+            logs = Path(d) / "logs"
+            logs.mkdir()
             name = "steprun_CSX_2121_forward_20260101_000000.log"
             (logs / name).write_text(STEPRUN)
             skipped = "stoptest_CSX_2121_reverse_20260101_000100.log"
@@ -105,15 +118,15 @@ class Export(unittest.TestCase):
             self.assertFalse((out / "runs" / (skipped[:-4] + ".json")).exists())
 
     def test_an_unknown_level_is_refused(self):
-        with tempfile.TemporaryDirectory() as d:
-            with self.assertRaises(SystemExit):
-                ex.load_labels(labels(d, {"a.log": {"level": "maybe", "headline": "", "text": ""}}))
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(SystemExit):
+            ex.load_labels(labels(d, {"a.log": {"level": "maybe", "headline": "", "text": ""}}))
 
 
 class Replay(unittest.TestCase):
     def test_frames_rebuild_every_view_and_end_on_the_record(self):
         with tempfile.TemporaryDirectory() as d:
-            logs = Path(d) / "logs"; logs.mkdir()
+            logs = Path(d) / "logs"
+            logs.mkdir()
             name = "steprun_CSX_2121_forward_20260101_000000.log"
             (logs / name).write_text(STEPRUN)
             out = Path(d) / "out"
@@ -140,7 +153,17 @@ class Replay(unittest.TestCase):
             p = state.parse_line(ln)
             if p is None or rid not in store.runs:
                 continue
-            v = json.loads(json.dumps(next(r for r in store.snapshot(now=p[0], reachable=True, message=None, mode="recorded", focus=rid)["runs"] if r["id"] == rid)))
+            v = json.loads(
+                json.dumps(
+                    next(
+                        r
+                        for r in store.snapshot(now=p[0], reachable=True, message=None, mode="recorded", focus=rid)[
+                            "runs"
+                        ]
+                        if r["id"] == rid
+                    )
+                )
+            )
             ex.fix_focus(v, store.runs[rid].kind, lines[: i + 1], rid, replay_now=p[0])
             if not want or want[-1][1] != v:  # a line that changes nothing makes no frame
                 want.append((p[0], v))
@@ -163,20 +186,35 @@ class Replay(unittest.TestCase):
             py.append(cur)
         app = (DASH / "static" / "app.js").read_text()
         fn = re.search(r"^function applyFrame\(.*?^}$", app, re.S | re.M).group(0)
-        js = fn + """
+        js = (
+            fn
+            + """
 const data = JSON.parse(require("fs").readFileSync(0, "utf8"));
 let cur = null; const out = [];
 for (const [, d] of data.frames) { cur = cur ? applyFrame(cur, d, data.events_shown) : d; out.push(cur); }
 process.stdout.write(JSON.stringify(out));"""
-        r = subprocess.run(["node", "-e", js], input=json.dumps({"events_shown": state.EVENTS_SHOWN, "frames": frames}),
-                           capture_output=True, text=True, check=True)
+        )
+        r = subprocess.run(
+            ["node", "-e", js],
+            input=json.dumps({"events_shown": state.EVENTS_SHOWN, "frames": frames}),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         self.assertEqual(json.loads(r.stdout), py)
 
     def test_diff_carries_block_and_event_changes(self):
-        a = {"blocks": [{"name": "A", "current": True}, {"name": "B", "current": False}],
-             "events": [{"t": i, "text": str(i)} for i in range(15)], "speed": 1, "eta": 5}
-        b = {"blocks": [{"name": "A", "current": False}, {"name": "B", "current": True}],
-             "events": [{"t": i, "text": str(i)} for i in range(2, 17)], "speed": 2}
+        a = {
+            "blocks": [{"name": "A", "current": True}, {"name": "B", "current": False}],
+            "events": [{"t": i, "text": str(i)} for i in range(15)],
+            "speed": 1,
+            "eta": 5,
+        }
+        b = {
+            "blocks": [{"name": "A", "current": False}, {"name": "B", "current": True}],
+            "events": [{"t": i, "text": str(i)} for i in range(2, 17)],
+            "speed": 2,
+        }
         d = ex.diff_frame(a, b)
         self.assertEqual(d["blocks~"], {"0": {"current": False}, "1": {"current": True}})
         self.assertEqual(d["events+"], [{"t": 15, "text": "15"}, {"t": 16, "text": "16"}])
@@ -187,6 +225,7 @@ process.stdout.write(JSON.stringify(out));"""
 
 class SharedMarkup(unittest.TestCase):
     """The website page repeats the live page's panels; every id app.js looks up must be in both."""
+
     def test_every_id_app_js_uses_is_on_both_pages(self):
         app = (DASH / "static" / "app.js").read_text()
         ids = set(re.findall(r'\$\("([\w-]+)"\)', app))

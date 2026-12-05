@@ -17,8 +17,9 @@ from typing import TypeAlias
 
 from PIL import Image, ImageFont
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import film_pace  # noqa: E402
 
@@ -97,8 +98,15 @@ def concat_input(list_path: Path) -> list[str]:
 
 def mp4_command(list_path: Path, n_frames: int, codec: Sequence[str], out: Path) -> list[str]:
     """ffmpeg command for an MP4 of the concat list at 30 fps, cut to the film length."""
-    return [*concat_input(list_path), "-vf", "fps=30,format=yuv420p",
-            "-t", str(film_pace.film_length(n_frames)), *codec, str(out)]
+    return [
+        *concat_input(list_path),
+        "-vf",
+        "fps=30,format=yuv420p",
+        "-t",
+        str(film_pace.film_length(n_frames)),
+        *codec,
+        str(out),
+    ]
 
 
 def run_ffmpeg(cmd: Sequence[str], runner: Runner | None = None) -> None:
@@ -115,8 +123,9 @@ def run_ffmpeg(cmd: Sequence[str], runner: Runner | None = None) -> None:
         raise FfmpegError(cmd, done.returncode, done.stderr or "")
 
 
-def build_film(frames: Sequence[Callable[[], Image.Image]], out_mp4: Path, poster: Path, prefix: str,
-               runner: Runner | None = None) -> None:
+def build_film(
+    frames: Sequence[Callable[[], Image.Image]], out_mp4: Path, poster: Path, prefix: str, runner: Runner | None = None
+) -> None:
     """Compose each of ``frames`` in order and save it as a PNG in a temporary folder whose name starts with
     ``prefix``, the last one also as the JPEG ``poster``; then encode the PNGs into ``out_mp4`` at film_pace's timing
     (run_ffmpeg). Fewer than two frames is a FilmError, raised before any frame is composed."""

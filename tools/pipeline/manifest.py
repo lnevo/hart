@@ -39,6 +39,7 @@ error, Edge, Repo, the path and glob rules, reading a manifest), manifest_checks
 `jobs` lines), manifest_jobs.py (each job's declarations) and manifest_panels.py
 (panels.toml). FILES lists all five, for what must rerun or be copied when one of them changes.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -60,28 +61,73 @@ try:
 finally:
     if _added:
         sys.path.remove(str(HERE))
-from manifest_base import (MANIFEST, NAME_RE, PROGRAM_RE, ROOT, Edge, ManifestError,  # noqa: E402,F401
-                           Repo, _shown, glob_regex, is_glob, path_problem, pipeline_map, read, repo, repo_from,
-                           tracked_files)
-from manifest_checks import (EDGE_KEYS, FIELDS, GROUPS, MODULE_RE, PLAIN_DIR_RE,  # noqa: E402,F401
-                             PYTHON, RUNNERS, SHELL_PYTHON, WHOLE_REPO, Step, load, parse, select,
-                             shell_line)
+from manifest_base import (  # noqa: E402,F401
+    MANIFEST,
+    NAME_RE,
+    PROGRAM_RE,
+    ROOT,
+    Edge,
+    ManifestError,
+    Repo,
+    _shown,
+    glob_regex,
+    is_glob,
+    path_problem,
+    pipeline_map,
+    read,
+    repo,
+    repo_from,
+    tracked_files,
+)
+from manifest_checks import (  # noqa: E402,F401
+    EDGE_KEYS,
+    FIELDS,
+    GROUPS,
+    MODULE_RE,
+    PLAIN_DIR_RE,
+    PYTHON,
+    RUNNERS,
+    SHELL_PYTHON,
+    WHOLE_REPO,
+    Step,
+    load,
+    parse,
+    select,
+    shell_line,
+)
 from manifest_jobs import Declared, covers, declarations, panel_jobs  # noqa: E402,F401
-from manifest_panels import (PANEL_BOX_TEXT, PANEL_EDGE_KEYS, PANEL_FIELDS, PANEL_JOB_PREFIX,  # noqa: E402,F401
-                             PANEL_MODES, PANEL_WORD_RE, PANELS, PANELS_RUNNER, SHARED_OUTPUTS,
-                             PanelStep, load_panels, panel_check_lines, panel_lines, panel_order_problems,
-                             panel_steps, parse_panels, runs_panels, writer_problems)
+from manifest_panels import (  # noqa: E402,F401
+    PANEL_BOX_TEXT,
+    PANEL_EDGE_KEYS,
+    PANEL_FIELDS,
+    PANEL_JOB_PREFIX,
+    PANEL_MODES,
+    PANEL_WORD_RE,
+    PANELS,
+    PANELS_RUNNER,
+    SHARED_OUTPUTS,
+    PanelStep,
+    load_panels,
+    panel_check_lines,
+    panel_lines,
+    panel_order_problems,
+    panel_steps,
+    parse_panels,
+    runs_panels,
+    writer_problems,
+)
 
 PARTS = (manifest_base, manifest_checks, manifest_jobs, manifest_panels)
 _stray = [f"{m.__name__} from {m.__file__}" for m in PARTS if Path(m.__file__).resolve().parent != HERE]
-if _stray:      # a part already imported from another folder (a second checkout in one process): never mix the two
+if _stray:  # a part already imported from another folder (a second checkout in one process): never mix the two
     raise ImportError(f"manifest.py: its parts must be the files beside it in {HERE}, not {', '.join(_stray)}")
 # This file and its parts, from the repo root
 FILES = tuple(Path(f).resolve().relative_to(ROOT).as_posix() for f in (__file__, *(m.__file__ for m in PARTS)))
 
 
-def load_both(manifest: Path = MANIFEST, panels: Path = PANELS,
-              where: Repo | None = None) -> tuple[tuple[Step, ...], tuple[PanelStep, ...]]:
+def load_both(
+    manifest: Path = MANIFEST, panels: Path = PANELS, where: Repo | None = None
+) -> tuple[tuple[Step, ...], tuple[PanelStep, ...]]:
     """checks.toml's and panels.toml's steps, each checked against git and the map (load, load_panels), and then
     against each other: no file is an output of a step in each (writer_problems). ManifestError listing every
     problem."""
@@ -115,12 +161,18 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "check":
             steps, panels = load_both(args.manifest, args.panels)
-            print("\n".join((f"{_shown(args.manifest)}: {len(steps)} steps, all checked",
-                             f"{_shown(args.panels)}: {len(panels)} steps, all checked",
-                             "no file is an output of a step in both")))
+            print(
+                "\n".join(
+                    (
+                        f"{_shown(args.manifest)}: {len(steps)} steps, all checked",
+                        f"{_shown(args.panels)}: {len(panels)} steps, all checked",
+                        "no file is an output of a step in both",
+                    )
+                )
+            )
             return 0
         steps = load(args.manifest)
-        if args.command == "jobs":       # the panels step is one job per panels step (stage 6), panels-<step>
+        if args.command == "jobs":  # the panels step is one job per panels step (stage 6), panels-<step>
             lines = []
             for s in select(steps, args.runner, args.group, args.ungrouped, args.docs_only):
                 if not runs_panels(s.cmd):
@@ -129,8 +181,21 @@ def main(argv: list[str] | None = None) -> int:
                 jobs = panel_jobs({}, args.panels, {t.name for t in steps})
                 lines += panel_check_lines([step for _raw, step in jobs.values()])
         else:
-            lines = ["\t".join((s.name, s.runner, s.group or "-", "docs" if s.docs_only else "-", s.domain, s.script,
-                                f"{len(s.inputs)} in", f"{len(s.outputs)} out")) for s in steps]
+            lines = [
+                "\t".join(
+                    (
+                        s.name,
+                        s.runner,
+                        s.group or "-",
+                        "docs" if s.docs_only else "-",
+                        s.domain,
+                        s.script,
+                        f"{len(s.inputs)} in",
+                        f"{len(s.outputs)} out",
+                    )
+                )
+                for s in steps
+            ]
     except ManifestError as err:
         print(f"manifest.py: {err}", file=sys.stderr)
         return 1

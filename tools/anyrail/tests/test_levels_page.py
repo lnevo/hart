@@ -1,6 +1,7 @@
 """tools/anyrail/levels_page.py on the committed drawings (tools/anyrail/levels/) and data (block_lengths.csv,
 the helix tracks of the plan overrides): the article www/build/track-plan.html is what the generator builds, its numbers come from those
 files, and a figure that disagrees with its source stops the build. None of this needs the owner's plan."""
+
 import json
 import re
 import shutil
@@ -11,8 +12,9 @@ from pathlib import Path
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/anyrail")
@@ -23,7 +25,7 @@ PAGE = LP.SITE_HTML
 
 
 def text_of(html):
-    body = html[html.index('<div class="feature-body lv">'):]
+    body = html[html.index('<div class="feature-body lv">') :]
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<svg.*?</svg>", "", body, flags=re.S)))
 
 
@@ -79,12 +81,16 @@ class TheTablesComeFromTheData(unittest.TestCase):
         self.assertEqual(at, sorted(at))
 
     def test_the_run_passes_come_from_the_block_notes(self) -> None:
-        notes = {"Track Scale": "timed passes of 2026-11-13 (CSX 2121, Switch 5 to Switch 15, steps 24 and 48): ...",
-                 "Track Barn": "timed passes of 2026-11-13: ..."}
+        notes = {
+            "Track Scale": "timed passes of 2026-11-13 (CSX 2121, Switch 5 to Switch 15, steps 24 and 48): ...",
+            "Track Barn": "timed passes of 2026-11-13: ...",
+        }
         rows = ["Track Scale", "Track Barn"]
         self.assertEqual(LP.run_passes(rows, notes), ("CSX 2121", "24", "48"))
-        self.assertIn("CSX 2121 timed the Switch 5 to Switch 15 run on two passes at different speeds (steps 24 and 48)",
-                      text_of(PAGE.read_text()))
+        self.assertIn(
+            "CSX 2121 timed the Switch 5 to Switch 15 run on two passes at different speeds (steps 24 and 48)",
+            text_of(PAGE.read_text()),
+        )
         with self.assertRaisesRegex(LP.LevelsPageError, "name no timed passes"):
             LP.run_passes(rows[1:], notes)
         notes["Track Barn"] = "timed passes (CSX 2738, Switch 5 to Switch 15, steps 32 and 64)"
@@ -93,21 +99,29 @@ class TheTablesComeFromTheData(unittest.TestCase):
         notes["Track Barn"] = "timed passes (P&CV 2121, Switch 5 to 15, steps 32 and 64)"
         with self.assertRaisesRegex(LP.LevelsPageError, "Track Barn's note names passes as"):
             LP.run_passes(rows, notes)
-        self.assertEqual(LP.run_passes(["x"], {"x": "(P&CV 2121, Switch 5 to Switch 15, steps 48 and 24)"}),
-                         ("P&CV 2121", "48", "24"))
+        self.assertEqual(
+            LP.run_passes(["x"], {"x": "(P&CV 2121, Switch 5 to Switch 15, steps 48 and 24)"}),
+            ("P&CV 2121", "48", "24"),
+        )
         with self.assertRaisesRegex(LP.LevelsPageError, "both at step 24"):
             LP.run_passes(["x"], {"x": "(CSX 2121, Switch 5 to Switch 15, steps 24 and 24)"})
 
     def test_a_timed_block_on_neither_route_stops(self) -> None:
         blocks, measured = LP.block_rows()
         stray = mock.Mock(note="")
-        with mock.patch.object(LP, "block_rows", return_value=(blocks, {**measured, "Track Helix Inner X": stray})), \
-                self.assertRaisesRegex(LP.LevelsPageError, "neither the test loop nor the Switch 5 to 15 run: Track Helix Inner X"):
+        with (
+            mock.patch.object(LP, "block_rows", return_value=(blocks, {**measured, "Track Helix Inner X": stray})),
+            self.assertRaisesRegex(
+                LP.LevelsPageError, "neither the test loop nor the Switch 5 to 15 run: Track Helix Inner X"
+            ),
+        ):
             LP.render(LEVELS)
 
     def test_main_exits_with_the_render_error(self) -> None:
-        with mock.patch.object(LP, "render", side_effect=LP.LevelsPageError("levels_meta.json has no 'x'")), \
-                self.assertRaises(SystemExit) as cm:
+        with (
+            mock.patch.object(LP, "render", side_effect=LP.LevelsPageError("levels_meta.json has no 'x'")),
+            self.assertRaises(SystemExit) as cm,
+        ):
             LP.main(["--check"])
         self.assertEqual(cm.exception.code, "levels_meta.json has no 'x'")
 
@@ -117,7 +131,9 @@ class TheTablesComeFromTheData(unittest.TestCase):
 
     def test_the_staging_helix_figure_is_what_staging_draws(self) -> None:
         meta = json.loads((LEVELS / "levels_meta.json").read_text())
-        self.assertIn("%.1f m of helix below its top layer" % meta["levels"]["staging"]["ramp_m"], text_of(PAGE.read_text()))
+        self.assertIn(
+            "%.1f m of helix below its top layer" % meta["levels"]["staging"]["ramp_m"], text_of(PAGE.read_text())
+        )
 
     def test_the_loop_fit_plan_comes_from_the_notes(self) -> None:
         blocks, measured = LP.block_rows()
@@ -129,8 +145,11 @@ class TheTablesComeFromTheData(unittest.TestCase):
             LP.loop_fit_plan(names, mixed)
 
     def test_laps_are_the_common_count_and_the_exceptions(self) -> None:
-        rows = [LP.TimedRow("Track A", 1, 1, 0.5, 33), LP.TimedRow("Track East Ext", 1, 1, 0.5, 16),
-                LP.TimedRow("OS B", 1, 1, 0.5, 33)]
+        rows = [
+            LP.TimedRow("Track A", 1, 1, 0.5, 33),
+            LP.TimedRow("Track East Ext", 1, 1, 0.5, 16),
+            LP.TimedRow("OS B", 1, 1, 0.5, 33),
+        ]
         self.assertEqual(LP.laps_note(rows), "33 laps (16 for East Ext)")
         with self.assertRaisesRegex(LP.LevelsPageError, "gives its laps"):
             LP.laps_note([LP.TimedRow("Track A", 1, 1, None, None)])
@@ -248,7 +267,7 @@ class TheInputsAreChecked(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm:
                 LP.main(["--site", str(site), "--artifact", str(art), "--panel", str(Path(tmp) / "none.png")])
             self.assertIn("cannot read the panel picture", str(cm.exception))
-            self.assertEqual(site.read_text(), PAGE.read_text())   # the site article is written all the same
+            self.assertEqual(site.read_text(), PAGE.read_text())  # the site article is written all the same
             self.assertFalse(art.exists())
 
     def test_a_plan_version_that_is_not_one_stops(self) -> None:
@@ -263,10 +282,12 @@ class TheInputsAreChecked(unittest.TestCase):
     def test_a_staging_drawing_without_the_terminal_switches_stops(self) -> None:
         meta = LP.read_meta(LEVELS)
         real = LP.read_meta
+
         def without(levels):
             m = real(levels)
             m["levels"]["staging"]["labels"] = [s for s in m["levels"]["staging"]["labels"] if s != "13"]
             return m
+
         with mock.patch.object(LP, "read_meta", without):
             with self.assertRaisesRegex(LP.LevelsPageError, "no Switch 7, 9, 11 and 13"):
                 LP.render(LEVELS)
@@ -274,10 +295,12 @@ class TheInputsAreChecked(unittest.TestCase):
 
     def test_a_plan_with_other_ramps_stops(self) -> None:
         real = LP.read_meta
+
         def one_ramp(levels):
             m = real(levels)
             m["ramps"] = m["ramps"][1:]
             return m
+
         with mock.patch.object(LP, "read_meta", one_ramp):
             with self.assertRaisesRegex(LP.LevelsPageError, "two helix tracks and one climb"):
                 LP.render(LEVELS)

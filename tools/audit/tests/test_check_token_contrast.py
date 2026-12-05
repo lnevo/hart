@@ -4,8 +4,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit")
@@ -19,7 +20,6 @@ TINY = """
 
 
 class Maths(unittest.TestCase):
-
     def test_black_on_white_is_21(self) -> None:
         self.assertAlmostEqual(CTC.ratio("#000000", "#ffffff"), 21.0, places=3)
 
@@ -28,7 +28,6 @@ class Maths(unittest.TestCase):
 
 
 class Reading(unittest.TestCase):
-
     def test_dark_set_lays_over_light(self) -> None:
         t = CTC.themes(TINY)
         self.assertEqual(t["light"]["text"], "#000000")
@@ -40,8 +39,10 @@ class Reading(unittest.TestCase):
         self.assertEqual(CTC.resolve(t["dark"], "alias"), "#ffffff")
 
     def test_copy_that_differs_is_an_error(self) -> None:
-        bad = TINY.replace(':root[data-theme-live]:not([data-theme="light"]) { --surface: #000000; --text: #ffffff; }',
-                           ':root[data-theme-live]:not([data-theme="light"]) { --surface: #000000; --text: #eeeeee; }')
+        bad = TINY.replace(
+            ':root[data-theme-live]:not([data-theme="light"]) { --surface: #000000; --text: #ffffff; }',
+            ':root[data-theme-live]:not([data-theme="light"]) { --surface: #000000; --text: #eeeeee; }',
+        )
         with self.assertRaises(CTC.ContrastError):
             CTC.themes(bad)
 
@@ -50,14 +51,17 @@ class Reading(unittest.TestCase):
             CTC.resolve({}, "text")
 
     def test_failing_pair_is_reported(self) -> None:
-        css = TINY.replace("--text: #ffffff; } }", "--text: #111111; } }").replace("--surface: #000000;", "--surface: #101010;")
-        rows = [(t, CTC.Pair("text", "surface", CTC.TEXT), CTC.ratio(CTC.resolve(v, "text"), CTC.resolve(v, "surface")))
-                for t, v in CTC.themes(css).items()]
+        css = TINY.replace("--text: #ffffff; } }", "--text: #111111; } }").replace(
+            "--surface: #000000;", "--surface: #101010;"
+        )
+        rows = [
+            (t, CTC.Pair("text", "surface", CTC.TEXT), CTC.ratio(CTC.resolve(v, "text"), CTC.resolve(v, "surface")))
+            for t, v in CTC.themes(css).items()
+        ]
         self.assertEqual([line.split(":")[0] for line in CTC.failures(rows)], ["dark"])
 
 
 class RealFile(unittest.TestCase):
-
     def test_ops_css_meets_its_contrast(self) -> None:
         rows = CTC.measure((hartlib.root.REPO_ROOT / CTC.CSS).read_text(encoding="utf-8"))
         self.assertEqual(CTC.failures(rows), [])

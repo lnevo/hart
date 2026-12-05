@@ -10,14 +10,16 @@ anchors from ops/hart-ops/data/industries.csv, and the schematic's revision and 
 (hartlib.map_revision.fields). It first runs crew_schema.problems() and
 stops on any. Edit the master, never www/data/crew.json.
 """
+
 from __future__ import annotations
 
 import argparse
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/publications")
@@ -43,8 +45,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
         if current != text:
-            print(f"build_crew_json: {rel} differs from a build of the crew master; "
-                  "run python3 ops/hart-ops/publications/build_crew_json.py")
+            print(
+                f"build_crew_json: {rel} differs from a build of the crew master; "
+                "run python3 ops/hart-ops/publications/build_crew_json.py"
+            )
             return 1
         print(f"build_crew_json: {rel} is current")
         return 0

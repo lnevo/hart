@@ -10,6 +10,7 @@ the kick on the picture cuts and a crash on each title slam.
 
 Progression: D - A - Bm - G (I - V - vi - IV) in D major, one chord per bar.
 """
+
 from __future__ import annotations
 
 import sys
@@ -31,6 +32,7 @@ ARP = [0, 1, 2, 1, 0, 2, 1, 2]  # chord-tone order for 16th plucks
 @dataclass
 class Cue:
     """When things happen, in beats. Sections are (start, end, kind)."""
+
     bpm: float
     beats: int
     sections: list[tuple[int, int, str]]
@@ -41,16 +43,17 @@ class Cue:
 CUES = {
     # build: 100 BPM, 0.6 s beat. Hook 3 beats, seven 0.6 s cuts, drop on the
     # reveal at 6.0 s (beat 10), end card at 24.8 s (beat 41.33), video ends 27.8 s.
-    "build": Cue(bpm=100, beats=47, sections=[(0, 3, "intro"), (3, 10, "rise"),
-                                              (10, 42, "full")], hits=[10], outro=24.8 / 0.6),
+    "build": Cue(
+        bpm=100, beats=47, sections=[(0, 3, "intro"), (3, 10, "rise"), (10, 42, "full")], hits=[10], outro=24.8 / 0.6
+    ),
     # site: 85.71 BPM, 0.7 s beat, so every shot is one beat. Slams at beats
     # 3, 10, 17, 25; end card at 32; video ends 25.9 s (beat 37).
-    "site": Cue(bpm=600 / 7, beats=37, sections=[(0, 3, "rise"), (3, 32, "full")],
-                hits=[3, 10, 17, 25], outro=32),
+    "site": Cue(bpm=600 / 7, beats=37, sections=[(0, 3, "rise"), (3, 32, "full")], hits=[3, 10, 17, 25], outro=32),
 }
 
 
 # ---------------------------------------------------------------- primitives
+
 
 def hz(midi: float) -> float:
     return 440.0 * 2 ** ((midi - 69) / 12)
@@ -74,7 +77,7 @@ def sweep_lp(x: np.ndarray, f0: float, f1: float, block: int = 512) -> np.ndarra
     zi = None
     nblocks = max(1, len(x) // block + 1)
     for b in range(nblocks):
-        seg = x[b * block:(b + 1) * block]
+        seg = x[b * block : (b + 1) * block]
         if not len(seg):
             break
         fc = f0 * (f1 / f0) ** (b / nblocks)
@@ -82,7 +85,7 @@ def sweep_lp(x: np.ndarray, f0: float, f1: float, block: int = 512) -> np.ndarra
         if zi is None:
             zi = sosfilt_zi(sos) * 0
         seg_out, zi = sosfilt(sos, seg, zi=zi)
-        out[b * block:b * block + len(seg)] = seg_out
+        out[b * block : b * block + len(seg)] = seg_out
     return out
 
 
@@ -113,10 +116,11 @@ def place(buf: np.ndarray, sig: np.ndarray, t: float, gain: float = 1.0) -> None
     if i >= len(buf) or not len(sig):
         return
     m = min(len(sig), len(buf) - i)
-    buf[i:i + m] += sig[:m] * gain
+    buf[i : i + m] += sig[:m] * gain
 
 
 # ---------------------------------------------------------------- instruments
+
 
 def kick() -> np.ndarray:
     n = int(0.45 * SR)
@@ -133,9 +137,9 @@ def clap() -> np.ndarray:
     e = decay(n, 22)
     for k in (0.0, 0.011, 0.022):  # three quick bursts, like hands
         i = int(k * SR)
-        e[i:i + int(0.008 * SR)] = np.maximum(e[i:i + int(0.008 * SR)], 1.0)
+        e[i : i + int(0.008 * SR)] = np.maximum(e[i : i + int(0.008 * SR)], 1.0)
     tone = np.sin(2 * np.pi * 190 * np.arange(n) / SR) * decay(n, 30) * 0.3
-    return (noise * e * 0.6 + tone)
+    return noise * e * 0.6 + tone
 
 
 def hat(open_: bool = False) -> np.ndarray:
@@ -179,11 +183,12 @@ def reverb(x: np.ndarray, seconds: float = 1.8, seed: int = 0) -> np.ndarray:
     n = int(seconds * SR)
     ir = np.random.default_rng(seed).standard_normal(n) * decay(n, 3.8)
     ir = lp(ir, 5000)
-    ir /= np.sqrt(np.sum(ir ** 2))
-    return fftconvolve(x, ir)[:len(x)]
+    ir /= np.sqrt(np.sum(ir**2))
+    return fftconvolve(x, ir)[: len(x)]
 
 
 # ---------------------------------------------------------------- arranger
+
 
 def section_at(cue: Cue, beat: int) -> str:
     for a, b, kind in cue.sections:
@@ -251,8 +256,7 @@ def render(cut: str) -> np.ndarray:
             for s in range(4):
                 step = (b * 4 + s) % len(ARP)
                 m = notes[ARP[step]] + 12
-                place(arp_l if s % 2 == 0 else arp_r, pluck(m, beat / 4 * 1.6, cutoff),
-                      t + s * beat / 4, 0.16)
+                place(arp_l if s % 2 == 0 else arp_r, pluck(m, beat / 4 * 1.6, cutoff), t + s * beat / 4, 0.16)
         # transitions
         if hit:
             place(fx, crash(), t, 0.32)
@@ -281,8 +285,8 @@ def render(cut: str) -> np.ndarray:
     tt = np.arange(n) / SR
     for k in kicks:
         i = int(k * SR)
-        seg = tt[i:i + int(0.4 * SR)] - k
-        duck[i:i + len(seg)] = np.minimum(duck[i:i + len(seg)], 1 - 0.6 * np.exp(-seg * 9))
+        seg = tt[i : i + int(0.4 * SR)] - k
+        duck[i : i + len(seg)] = np.minimum(duck[i : i + len(seg)], 1 - 0.6 * np.exp(-seg * 9))
     for buf in (bass, pad_l, pad_r, arp_l, arp_r):
         buf *= duck
 
@@ -290,10 +294,10 @@ def render(cut: str) -> np.ndarray:
     d = int(beat * 0.75 * SR)
     echo_l, echo_r = arp_l.copy(), arp_r.copy()
     for k in range(1, 4):
-        g = 0.38 ** k
+        g = 0.38**k
         src_l, src_r = (arp_r, arp_l) if k % 2 else (arp_l, arp_r)
-        echo_l[d * k:] += src_l[:-d * k] * g
-        echo_r[d * k:] += src_r[:-d * k] * g
+        echo_l[d * k :] += src_l[: -d * k] * g
+        echo_r[d * k :] += src_r[: -d * k] * g
 
     left = drums + bass + pad_l + echo_l + fx
     right = drums + bass + pad_r + echo_r + fx

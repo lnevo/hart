@@ -1,6 +1,7 @@
 """The archive, gallery and wiring viewers (js/archive.js, js/gallery.js, js/wiring.js) and the parts the photo
 viewers share (js/photo-viewer.js) in a stub page: runs each *_view_test.js and photo_viewer_test.js with node;
 skipped when node is missing."""
+
 import shutil
 import subprocess
 import unittest

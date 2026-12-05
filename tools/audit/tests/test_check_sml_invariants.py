@@ -1,6 +1,7 @@
 """tools/audit/check_sml_invariants.py: the repo tables pass, an unreadable tables file gives a one-line message and
 exit 2, an ISNX sensor in the tables while NX is parked fails, NX unparked fails until its own check exists, and a
 copy of the script with no hartlib above it raises SmlInvariantsError when imported and prints one line when run. Every changed tables file is a temporary copy."""
+
 from __future__ import annotations
 
 import contextlib
@@ -15,8 +16,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT

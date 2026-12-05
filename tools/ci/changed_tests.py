@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Changed-only unit tests for make static TESTS=changed: docs/pipeline-map/checks-and-remote.md."""
+
 from __future__ import annotations
 
 import argparse
@@ -11,8 +12,9 @@ from collections.abc import Callable, Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -53,9 +55,13 @@ def shared_names(root: Path) -> set[str]:
     return {name for name, count in seen.items() if count > 1}
 
 
-def tests_for_code(code: list[str], test_files: list[str], root: Path,
-                   read: Callable[[Path], str] = lambda p: p.read_text("utf-8"),
-                   shared: Collection[str] = ()) -> list[str]:
+def tests_for_code(
+    code: list[str],
+    test_files: list[str],
+    root: Path,
+    read: Callable[[Path], str] = lambda p: p.read_text("utf-8"),
+    shared: Collection[str] = (),
+) -> list[str]:
     patterns = [names(p, shared) for p in code]
     wanted = set(code)
     found = []
@@ -78,8 +84,9 @@ def test_files(root: Path, changed: Iterable[str] = ()) -> list[str]:
     return [t for t in tracked + new if not t.startswith(data_tests.LEFT_OUT) and (root / t).is_file()]
 
 
-def select(paths: Iterable[str], root: Path = ROOT,
-           graph: Callable[[Path], dict] = data_tests.load_graph) -> tuple[list[str], list[str]]:
+def select(
+    paths: Iterable[str], root: Path = ROOT, graph: Callable[[Path], dict] = data_tests.load_graph
+) -> tuple[list[str], list[str]]:
     paths = [p for p in paths if not p.startswith(data_tests.LEFT_OUT) and not (root / p).is_dir()]
     code = [p for p in paths if p.endswith(CODE)]
     all_tests = test_files(root, paths)
@@ -111,8 +118,10 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=data_tests.run_te
         print("\n".join(tests))
         return 0
     if len(tests) > args.limit:
-        print(f"changed tests: {len(tests)} test files over the local limit of {args.limit}; not run on the Mac. "
-              f"Run the suites on Windows: {REMOTE} (or --limit N)")
+        print(
+            f"changed tests: {len(tests)} test files over the local limit of {args.limit}; not run on the Mac. "
+            f"Run the suites on Windows: {REMOTE} (or --limit N)"
+        )
         return EXIT_TOO_MANY
     main_root = data_tests.main_checkout(root) if any(t.startswith(data_tests.OPS) for t in tests) else None
     with ThreadPoolExecutor(workers()) as pool:
@@ -120,7 +129,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=data_tests.run_te
     for rel, (ok, output) in zip(tests, results):
         print(f"{'ok' if ok else 'FAILED'} {rel}")
         if not ok:
-            print("\n".join(f"    {line}" for line in output.strip().splitlines()[-data_tests.TAIL:]))
+            print("\n".join(f"    {line}" for line in output.strip().splitlines()[-data_tests.TAIL :]))
     failed = [t for t, (ok, _) in zip(tests, results) if not ok]
     if failed:
         print(f"changed tests: {len(failed)} of {len(tests)} failed: {' '.join(failed)}")

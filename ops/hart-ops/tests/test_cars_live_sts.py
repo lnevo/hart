@@ -1,4 +1,5 @@
 """compare --live-sts: GET only, same rules as the seed sections, no network."""
+
 import contextlib
 import io
 import json
@@ -8,8 +9,9 @@ import unittest.mock
 import urllib.error
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
@@ -18,8 +20,15 @@ import car_fields  # noqa: E402
 import car_live_sts  # noqa: E402
 import car_repo  # noqa: E402
 
-ROW = {"roster_id": "NW2", "roster_road": "NW", "road_number": "2", "car_type": "Flatcar",
-       "roster_length_ft": "52", "color": "Black", "notes": ""}
+ROW = {
+    "roster_id": "NW2",
+    "roster_road": "NW",
+    "road_number": "2",
+    "car_type": "Flatcar",
+    "roster_length_ft": "52",
+    "color": "Black",
+    "notes": "",
+}
 
 
 class LiveStsTests(unittest.TestCase):
@@ -54,8 +63,11 @@ class LiveStsTests(unittest.TestCase):
     def run_section(self, body=None, error=None, operating=lambda: None):
         out = io.StringIO()
         env = {"STS_API_URL": "http://sts.example.invalid/sts/api/v1", "STS_API_TOKEN": "x"}
-        with unittest.mock.patch.dict("os.environ", env), self.fake_urlopen(body, error), \
-                contextlib.redirect_stdout(out):
+        with (
+            unittest.mock.patch.dict("os.environ", env),
+            self.fake_urlopen(body, error),
+            contextlib.redirect_stdout(out),
+        ):
             rc = car_live_sts.print_live_sts([ROW], False, operating=operating)
         return rc, out.getvalue()
 
@@ -68,8 +80,10 @@ class LiveStsTests(unittest.TestCase):
         self.assertTrue(all(t == car_live_sts.LIVE_STS_TIMEOUT for _, _, t in self.requests))
 
     def test_difference_is_reported_and_position_is_ignored(self):
-        live = [{"reporting_marks": "NW2", "remarks": "Flatcar 50ft", "position": 9, "status": "Loaded"},
-                {"reporting_marks": "XX9", "remarks": "Boxcar 40ft"}]
+        live = [
+            {"reporting_marks": "NW2", "remarks": "Flatcar 50ft", "position": 9, "status": "Loaded"},
+            {"reporting_marks": "XX9", "remarks": "Boxcar 40ft"},
+        ]
         rc, out = self.run_section(live)
         self.assertEqual(rc, 0)
         self.assertIn("NW2 remarks: repo='Flatcar 52ft' tool='Flatcar 50ft'", out)
@@ -89,8 +103,12 @@ class LiveStsTests(unittest.TestCase):
         self.assertEqual(self.requests, [])
 
     def test_missing_or_null_mark_does_not_crash_and_duplicates_are_reported(self):
-        live = [{"reporting_marks": "NW2", "remarks": "Flatcar 52ft"}, {"remarks": "x"},
-                {"reporting_marks": None}, {"reporting_marks": "NW2", "remarks": "Flatcar 52ft"}]
+        live = [
+            {"reporting_marks": "NW2", "remarks": "Flatcar 52ft"},
+            {"remarks": "x"},
+            {"reporting_marks": None},
+            {"reporting_marks": "NW2", "remarks": "Flatcar 52ft"},
+        ]
         rc, out = self.run_section(live)
         self.assertEqual(rc, 0)
         self.assertIn("Duplicate reporting marks in the STS: NW2", out)
@@ -117,18 +135,21 @@ class LiveStsTests(unittest.TestCase):
 
                 def read(self):
                     return _json.dumps({"data": health, "meta": {}}).encode()
+
             return Resp()
 
-        with unittest.mock.patch.dict("os.environ", env), unittest.mock.patch("urllib.request.urlopen", opener), \
-                contextlib.redirect_stdout(out):
+        with (
+            unittest.mock.patch.dict("os.environ", env),
+            unittest.mock.patch("urllib.request.urlopen", opener),
+            contextlib.redirect_stdout(out),
+        ):
             rc = car_live_sts.print_live_sts([ROW], False, operating=lambda: None)
         return rc, out.getvalue()
 
     def test_local_target_is_read_while_operating(self):
         out = io.StringIO()
         env = {"STS_API_URL": "http://localhost:8980/sts/api/v1", "STS_API_TOKEN": "x"}
-        with unittest.mock.patch.dict("os.environ", env), self.fake_urlopen([]), \
-                contextlib.redirect_stdout(out):
+        with unittest.mock.patch.dict("os.environ", env), self.fake_urlopen([]), contextlib.redirect_stdout(out):
             rc = car_live_sts.print_live_sts([ROW], False, operating=lambda: "busy")
         self.assertEqual(rc, 0)
         self.assertTrue(self.requests)
@@ -150,8 +171,11 @@ class OperatingReasonTests(unittest.TestCase):
         out = io.StringIO()
         done = unittest.mock.Mock(returncode=2, stdout="")
         env = {"STS_API_URL": "http://sts.example.invalid/sts/api/v1"}
-        with unittest.mock.patch.dict("os.environ", env), unittest.mock.patch("subprocess.run", return_value=done), \
-                contextlib.redirect_stdout(out):
+        with (
+            unittest.mock.patch.dict("os.environ", env),
+            unittest.mock.patch("subprocess.run", return_value=done),
+            contextlib.redirect_stdout(out),
+        ):
             rc = car_live_sts.print_live_sts([ROW], False)
         self.assertEqual(rc, 2)
         self.assertIn("cannot read the operating flag", out.getvalue())

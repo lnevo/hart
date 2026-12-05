@@ -30,8 +30,9 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
@@ -110,8 +111,12 @@ def le_by_keys(items: Sequence[Item]) -> dict[str, Item]:
     names a Digicon mast or OS block joins by. The first item to use a name keeps it."""
     out: dict[str, Item] = {}
     for it in items:
-        for key in (it.get("publicName"), it.get("systemName"), it.get("hardware"),
-                    (it.get("block") or "").replace("OS ", "").strip()):
+        for key in (
+            it.get("publicName"),
+            it.get("systemName"),
+            it.get("hardware"),
+            (it.get("block") or "").replace("OS ", "").strip(),
+        ):
             if key:
                 out.setdefault(str(key).strip().lower(), it)
     return out
@@ -185,7 +190,7 @@ def read_sections() -> list[ET.Element]:
     return tp.findall("SECTION")
 
 
-WHOLE_NUMBER = re.compile(r"-?[0-9]+")     # ASCII digits only: str.isdigit also takes digits int() refuses
+WHOLE_NUMBER = re.compile(r"-?[0-9]+")  # ASCII digits only: str.isdigit also takes digits int() refuses
 
 
 def cell_of(s: ET.Element) -> Cell:
@@ -220,11 +225,14 @@ def surrounding_block(cell: Cell, near_blocks: Mapping[Cell, list[str]]) -> str:
         near.update(near_blocks.get((x + dx, y + dy), []))
     ranked = near.most_common(2)
     if not ranked:
-        raise CatsIndexError(f"{paths.rel(PANEL)}: the points cell at {x},{y} has no OS block, nor do the cells "
-                             "around it")
+        raise CatsIndexError(
+            f"{paths.rel(PANEL)}: the points cell at {x},{y} has no OS block, nor do the cells around it"
+        )
     if len(ranked) == 2 and ranked[0][1] == ranked[1][1]:
-        raise CatsIndexError(f"{paths.rel(PANEL)}: the points cell at {x},{y} has no OS block, and the cells "
-                             f"around it carry {ranked[0][0]} and {ranked[1][0]} as often")
+        raise CatsIndexError(
+            f"{paths.rel(PANEL)}: the points cell at {x},{y} has no OS block, and the cells "
+            f"around it carry {ranked[0][0]} and {ranked[1][0]} as often"
+        )
     return ranked[0][0]
 
 
@@ -246,31 +254,56 @@ def signal_item(sig: ET.Element, name: str, cell: Cell, origin: tuple[float, flo
     key = name.lower()
     m = by.get(key)
     if m is None:
-        raise CatsIndexError(f"{paths.rel(PANEL)}: {name} at cell {cell[0]},{cell[1]} is not a device of the layout "
-                             "index")
+        raise CatsIndexError(
+            f"{paths.rel(PANEL)}: {name} at cell {cell[0]},{cell[1]} is not a device of the layout index"
+        )
     loc, (fx, fy) = signal_location(sig, name)
     px, py = HOTSPOT_OVERRIDE.get(key) or (origin[0] + fx * CELL, origin[1] + fy * CELL)
     return build_layout_index.item(
-        f"cats-sig-{re.sub(r'[^a-zA-Z0-9]+', '-', name).strip('-')}", "signal", (px, py),
-        m["systemName"], m["publicName"], m["cp"], m["hardware"], m["mqtt"],
+        f"cats-sig-{re.sub(r'[^a-zA-Z0-9]+', '-', name).strip('-')}",
+        "signal",
+        (px, py),
+        m["systemName"],
+        m["publicName"],
+        m["cp"],
+        m["hardware"],
+        m["mqtt"],
         # the layout index has no comment for most masts: say where on the desk it is
-        m["comment"] or f"Digicon SECSIGNAL @ cell ({cell[0]},{cell[1]}) {loc}", m["block"])
+        m["comment"] or f"Digicon SECSIGNAL @ cell ({cell[0]},{cell[1]}) {loc}",
+        m["block"],
+    )
 
 
-def plant_item(cell: Cell, origin: tuple[float, float], blocks: set[str],
-               near_blocks: Mapping[Cell, list[str]], by: Mapping[str, Item]) -> Item:
+def plant_item(
+    cell: Cell,
+    origin: tuple[float, float],
+    blocks: set[str],
+    near_blocks: Mapping[Cell, list[str]],
+    by: Mapping[str, Item],
+) -> Item:
     """The hotspot of a cell with switch points, joined to the layout index's turnout by its OS block (for a cell
     with none, the OS around it). CatsIndexError when no block names a turnout."""
     x, y = cell
     blocks = set(blocks) or {surrounding_block(cell, near_blocks)}
     m = match_turnout(by, blocks)
     if m is None:
-        raise CatsIndexError(f"{paths.rel(PANEL)}: the points cell at {x},{y} (OS {', '.join(sorted(blocks))}) "
-                             "names no turnout of the layout index")
+        raise CatsIndexError(
+            f"{paths.rel(PANEL)}: the points cell at {x},{y} (OS {', '.join(sorted(blocks))}) "
+            "names no turnout of the layout index"
+        )
     where = f"Digicon plant @ {x},{y}; OS {', '.join(sorted(blocks))}"
     return build_layout_index.item(
-        f"cats-to-{x}-{y}", "turnout", (origin[0] + CELL / 2, origin[1] + CELL / 2), m["systemName"],
-        m["publicName"], m["cp"], m["hardware"], m["mqtt"], m["comment"] or where, m["block"])
+        f"cats-to-{x}-{y}",
+        "turnout",
+        (origin[0] + CELL / 2, origin[1] + CELL / 2),
+        m["systemName"],
+        m["publicName"],
+        m["cp"],
+        m["hardware"],
+        m["mqtt"],
+        m["comment"] or where,
+        m["block"],
+    )
 
 
 def section_items(sections: Sequence[ET.Element], by: Mapping[str, Item]) -> list[Item]:
@@ -356,8 +389,10 @@ def problems(payload: dict) -> list[str]:
         out.append(str(err))
     else:
         if have != want:
-            out.append(f"{paths.rel(OUT_IMG)} was drawn from other inputs (its stamp is {have}, they hash to "
-                       f"{want}): run {BUILD} and commit the PNG")
+            out.append(
+                f"{paths.rel(OUT_IMG)} was drawn from other inputs (its stamp is {have}, they hash to "
+                f"{want}): run {BUILD} and commit the PNG"
+            )
     return out
 
 
@@ -373,15 +408,20 @@ def index_text(payload: dict | None = None, le_index: dict | None = None) -> str
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--check", action="store_true",
-                    help="build in memory and write nothing; exit 1 if the index fails a check or the PNG "
-                         "(by its render stamp) is stale")
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="build in memory and write nothing; exit 1 if the index fails a check or the PNG "
+        "(by its render stamp) is stale",
+    )
     args = ap.parse_args(argv)
     try:
         if args.check:
             text = index_text()
-            print(f"{paths.rel(OUT_JSON)} builds and passes its checks "
-                  f"({len(json.loads(text)['items'])} items, the PNG's render stamp is current)")
+            print(
+                f"{paths.rel(OUT_JSON)} builds and passes its checks "
+                f"({len(json.loads(text)['items'])} items, the PNG's render stamp is current)"
+            )
             return 0
         render()
         payload = build()
@@ -393,8 +433,10 @@ def main(argv: list[str] | None = None) -> int:
         print(err, file=sys.stderr)
         return 1
     c = json.loads(text)["counts"]
-    print(f"wrote {paths.rel(OUT_IMG)} (to commit) and {paths.rel(OUT_JSON)} (not committed) "
-          f"to={c['turnout']} sig={c['signal']} mapped={c['mapped']}")
+    print(
+        f"wrote {paths.rel(OUT_IMG)} (to commit) and {paths.rel(OUT_JSON)} (not committed) "
+        f"to={c['turnout']} sig={c['signal']} mapped={c['mapped']}"
+    )
     return 0
 
 

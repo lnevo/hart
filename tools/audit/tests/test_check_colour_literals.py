@@ -10,8 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit")
@@ -19,9 +20,10 @@ import check_colour_literals as CCL  # noqa: E402
 
 
 class Counting(unittest.TestCase):
-
     def test_css_values_count(self) -> None:
-        self.assertEqual(CCL.count_css("a { color: #fff; background: rgba(0, 0, 0, .5); border: 1px solid hsl(1 2% 3%); }"), 3)
+        self.assertEqual(
+            CCL.count_css("a { color: #fff; background: rgba(0, 0, 0, .5); border: 1px solid hsl(1 2% 3%); }"), 3
+        )
 
     def test_token_definitions_do_not_count(self) -> None:
         self.assertEqual(CCL.count_css(":root { --ink: #121a22; --shadow: 0 1px rgba(0,0,0,.1); }"), 0)
@@ -51,14 +53,15 @@ class Counting(unittest.TestCase):
         self.assertEqual(CCL.count_text("a.html", '<circle fill="#e0322b"/> <!-- colour-ok: lamp -->'), 0)
 
     def test_svg_attributes_in_a_generator_count(self) -> None:
-        self.assertEqual(CCL.count_text("www/scripts/build_x.py", "S = '<rect stop-color=\"#123456\" fill=\'#abc\'/>'"), 2)
+        self.assertEqual(
+            CCL.count_text("www/scripts/build_x.py", "S = '<rect stop-color=\"#123456\" fill='#abc'/>'"), 2
+        )
 
     def test_generator_text_counts_css_in_strings(self) -> None:
         self.assertEqual(CCL.count_text("www/scripts/build_x.py", 'S = "a { color: #fff; }"\n'), 1)
 
 
 class ScratchRepo(unittest.TestCase):
-
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -70,8 +73,13 @@ class ScratchRepo(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def git(self, *args: str) -> str:
-        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.root,
-                              check=True, capture_output=True, text=True).stdout.strip()
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
     def put(self, rel: str, text: str) -> None:
         p = self.root / rel
@@ -91,7 +99,6 @@ class ScratchRepo(unittest.TestCase):
 
 
 class Ratchet(ScratchRepo):
-
     def test_unchanged_passes(self) -> None:
         self.put("www/css/a.css", "a { color: #fff; }\n")
         self.base()
@@ -123,8 +130,11 @@ class Ratchet(ScratchRepo):
     def test_allow_listed_literals_pass(self) -> None:
         self.put("www/css/a.css", "a { color: var(--ink); }\n")
         self.base()
-        self.put("www/css/a.css", "a { color: var(--ink); }\n:root { --lamp: #e0322b; }\n"
-                                  "@media print { a { color: #000; } }\nb { fill: #e0322b; /* colour-ok: lamp */ }\n")
+        self.put(
+            "www/css/a.css",
+            "a { color: var(--ink); }\n:root { --lamp: #e0322b; }\n"
+            "@media print { a { color: #000; } }\nb { fill: #e0322b; /* colour-ok: lamp */ }\n",
+        )
         self.put("www/scripts/share_card_recipes/x.py", 'S = "a { color: #fff; }"\n')
         self.assertEqual(self.run_main()[0], 0)
 
@@ -143,7 +153,6 @@ class Ratchet(ScratchRepo):
 
 
 class RealRepo(unittest.TestCase):
-
     def test_ops_css_has_no_literals_outside_tokens_and_print(self) -> None:
         text = (hartlib.root.REPO_ROOT / "www/css/ops.css").read_text(encoding="utf-8")
         self.assertEqual(CCL.count_text("www/css/ops.css", text), 0)

@@ -3,6 +3,7 @@
 Every log line is "<epoch seconds> <message>". Unknown lines are kept for the event feed and
 otherwise ignored, so a runner that adds lines does not break the page.
 """
+
 from __future__ import annotations
 
 import functools
@@ -31,18 +32,20 @@ EVENTS_SHOWN = 15  # the newest events the focused run carries (the replay frame
 WRONG_WAY = "Pass went the wrong way, loco stopped"
 STALE_S = 300.0  # an unfinished run with no new line for this long is stale
 DEFAULT_ROUTE = analyze.DEFAULT_ROUTE
-LENGTH_FLAGS = ("timed", "plan")    # the loop distance counts both: block_lengths_measured.csv, block_lengths.csv
+LENGTH_FLAGS = ("timed", "plan")  # the loop distance counts both: block_lengths_measured.csv, block_lengths.csv
 clock = time.monotonic  # Mac wall clock for "time since a line arrived" (tests swap it)
 
 
 Num = int | float
-Status = Literal["waiting", "starting", "warming", "settling", "measuring", "computing", "done",
-                 "stopped", "error", "aborted"]
+Status = Literal[
+    "waiting", "starting", "warming", "settling", "measuring", "computing", "done", "stopped", "error", "aborted"
+]
 Level = Literal["debug", "info", "warn", "error"]
 
 
 class Block(TypedDict):
     """One block of a route, in route order; mm is None when no length is known."""
+
     sensor: str
     name: str
     mm: Num | None
@@ -50,6 +53,7 @@ class Block(TypedDict):
 
 class BlockView(Block):
     """A route block with the current step's crossing speed, for the focused run's panel."""
+
     mm_s: Num | None
     current: bool
 
@@ -62,6 +66,7 @@ class Event(TypedDict):
 
 class BlockRow(TypedDict):
     """A BLOCK line: one block crossed during a distance-mode step."""
+
     step: Num | None
     block: str
     mm: Num | None
@@ -72,6 +77,7 @@ class BlockRow(TypedDict):
 
 class ReadRow(TypedDict):
     """A READ line of the older time-window mode."""
+
     i: Num | None
     mm_s: Num | None
     dt: Num | None
@@ -82,6 +88,7 @@ class ReadRow(TypedDict):
 
 class StepResult(TypedDict):
     """A STEPDONE line: the step's reading and whether it is used."""
+
     mm_s: Num | None
     n: Num | None
     mm: Num | None
@@ -135,7 +142,7 @@ def parse_line(line):
         return None
     msg = msg.strip()
     if msg.startswith("NO GUARD"):
-        return t, "NO_GUARD", msg[len("NO GUARD"):].strip()
+        return t, "NO_GUARD", msg[len("NO GUARD") :].strip()
     kind, _, rest = msg.partition(" ")
     return t, kind, rest.strip()
 
@@ -152,7 +159,7 @@ def norm(name):
     return re.sub(r"\s+", " ", name.replace("_", " ")).strip().lower()
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def csv_lengths(route: str) -> dict[str, float]:
     """sensor -> mm from block_lengths.csv for a route (read once per route, then cached).
     Without the CSV the blocks show no length (a log's LENGTHS line still fills them); the
@@ -160,8 +167,9 @@ def csv_lengths(route: str) -> dict[str, float]:
     try:
         return analyze.load_lengths(loop=analyze.ROUTES[route], trusted=LENGTH_FLAGS)
     except (OSError, KeyError, ValueError) as e:
-        print("dashboard: no CSV block lengths for route %s (%s: %s)" % (route, e.__class__.__name__, e),
-              file=sys.stderr)
+        print(
+            "dashboard: no CSV block lengths for route %s (%s: %s)" % (route, e.__class__.__name__, e), file=sys.stderr
+        )
         return {}
 
 
@@ -373,8 +381,9 @@ class Run:
 
     def _on_extra(self, t: float, toks: list[str], rest: str) -> None:
         self.extra = num(kv(toks[1:]).get("relsd"), 0)
-        self.event(t, "Step %s spread %.1f%%, taking one more reading" % (
-            toks[0] if toks else "?", (self.extra or 0) * 100))
+        self.event(
+            t, "Step %s spread %.1f%%, taking one more reading" % (toks[0] if toks else "?", (self.extra or 0) * 100)
+        )
 
     def _on_sens(self, t: float, toks: list[str], rest: str) -> None:
         if len(toks) < 2:
@@ -391,8 +400,14 @@ class Run:
         if self.frozen:  # a block after FREEZE belongs to no step
             return
         d = kv(toks[1:])
-        row: BlockRow = {"step": num(toks[0]) if toks else self.step, "block": d.get("block", ""),
-                         "mm": num(d.get("mm")), "dt": num(d.get("dt")), "mm_s": num(d.get("mm_s")), "t": t}
+        row: BlockRow = {
+            "step": num(toks[0]) if toks else self.step,
+            "block": d.get("block", ""),
+            "mm": num(d.get("mm")),
+            "dt": num(d.get("dt")),
+            "mm_s": num(d.get("mm_s")),
+            "t": t,
+        }
         self.blocks.append(row)
         if row["mm_s"] is not None:
             self.speed = row["mm_s"]
@@ -401,8 +416,14 @@ class Run:
 
     def _on_read(self, t: float, toks: list[str], rest: str) -> None:
         d = kv(toks[2:]) if len(toks) > 2 else {}
-        row: ReadRow = {"i": num(toks[0]) if toks else None, "mm_s": num(toks[1]) if len(toks) > 1 else None,
-                        "dt": num(d.get("dt")), "mm": num(d.get("mm")), "blocks": num(d.get("blocks")), "t": t}
+        row: ReadRow = {
+            "i": num(toks[0]) if toks else None,
+            "mm_s": num(toks[1]) if len(toks) > 1 else None,
+            "dt": num(d.get("dt")),
+            "mm": num(d.get("mm")),
+            "blocks": num(d.get("blocks")),
+            "t": t,
+        }
         self.reads.append(row)
         if row["mm_s"] is not None:
             self.speed = row["mm_s"]
@@ -425,9 +446,16 @@ class Run:
         # no reading (n=0 or a zero speed) is a gap, never 0 mm/s; max and stalled steps are not valid
         has = mm_s is not None and mm_s > 0 and nb != 0
         valid = has and (reason is None or lr.is_valid_reason(reason))
-        self.done[n] = {"mm_s": mm_s if has else None, "n": nb, "mm": num(d.get("mm")),
-                        "s": num(d.get("s")), "relsd": num(d.get("relsd")), "valid": valid,
-                        "reason": reason, "blocks": list(self.blocks) or list(self.reads)}
+        self.done[n] = {
+            "mm_s": mm_s if has else None,
+            "n": nb,
+            "mm": num(d.get("mm")),
+            "s": num(d.get("s")),
+            "relsd": num(d.get("relsd")),
+            "valid": valid,
+            "reason": reason,
+            "blocks": list(self.blocks) or list(self.reads),
+        }
         if has:
             self.speed = mm_s
         if self.step_t0 is not None:
@@ -435,13 +463,20 @@ class Run:
         if valid:
             self.event(t, "Step %s done: %.1f mm/s (%s)" % (n, mm_s, reason or "measured"))
         else:
-            self.event(t, "Step %s not valid: %s%s" % (n, reason or "no reading", "" if has else ", no reading"), "warn")
+            self.event(
+                t, "Step %s not valid: %s%s" % (n, reason or "no reading", "" if has else ", no reading"), "warn"
+            )
 
     def _on_pass(self, t: float, toks: list[str], rest: str) -> None:
         m = re.match(r"step=(\d+)\s+from=(.*?)\s+to=(.*)$", rest)
         if m:
-            self.pass_info = {"step": int(m.group(1)), "from": m.group(2).strip(), "to": m.group(3).strip(),
-                              "t": t, "reason": None}
+            self.pass_info = {
+                "step": int(m.group(1)),
+                "from": m.group(2).strip(),
+                "to": m.group(3).strip(),
+                "t": t,
+                "reason": None,
+            }
             self.pass_events = []
             self.step = int(m.group(1))
             self.kind = "pass"
@@ -554,8 +589,9 @@ class Run:
 
     def blocks_view(self) -> list[BlockView]:
         """Route blocks in running order with crossing data from the current step."""
-        rb: list[BlockView] = [{**b, "mm_s": None, "current": b["sensor"] == self.active}
-                               for b in self.ordered_blocks()]
+        rb: list[BlockView] = [
+            {**b, "mm_s": None, "current": b["sensor"] == self.active} for b in self.ordered_blocks()
+        ]
         look: dict[str, BlockView] = {}
         for b in rb:
             look[norm(b["sensor"])] = b
@@ -600,9 +636,16 @@ class Run:
             t_in = first.get(sensor)
             nxt = first.get(seq[pos + 1][0]) if pos + 1 < len(seq) else None
             dt = (nxt - t_in) if (t_in is not None and nxt is not None) else None
-            rows.append({"sensor": sensor, "name": name, "mm": mm,
-                         "t_rel": (t_in - pi["t"]) if t_in is not None else None, "dt": dt,
-                         "mm_s": (mm / dt) if (dt and mm) else None})
+            rows.append(
+                {
+                    "sensor": sensor,
+                    "name": name,
+                    "mm": mm,
+                    "t_rel": (t_in - pi["t"]) if t_in is not None else None,
+                    "dt": dt,
+                    "mm_s": (mm / dt) if (dt and mm) else None,
+                }
+            )
         return {"step": pi["step"], "from": pi["from"], "to": pi["to"], "reason": pi["reason"], "rows": rows}
 
     def est_now(self):
@@ -624,8 +667,11 @@ class Run:
         """full=False leaves out what only the focused run's panels need."""
         d = self.done
         curve = [{"step": s, "mm_s": d[s]["mm_s"]} for s in sorted(d) if d[s]["valid"]]
-        flagged = [{"step": s, "reason": d[s]["reason"] or "no reading", "mm_s": d[s]["mm_s"]}
-                   for s in sorted(d) if not d[s]["valid"]]
+        flagged = [
+            {"step": s, "reason": d[s]["reason"] or "no reading", "mm_s": d[s]["mm_s"]}
+            for s in sorted(d)
+            if not d[s]["valid"]
+        ]
         last = d.get(self.step)
         pv = self.pass_view() if full or self.pass_info else None
         speed = self.speed
@@ -644,19 +690,40 @@ class Run:
         end = self.t_end or now
         stale = self.stale(now, pi_now)
         out = {
-            "id": self.id, "kind": self.kind, "loco": self.loco, "road": self.road(),
-            "direction": self.direction, "route": self.route, "status": self.status,
-            "reason": self.reason, "banner": self.banner, "cfg": self.cfg, "steps": self.steps,
-            "step": self.step, "max_step": MAX_STEP, "done_steps": len(d), "flagged": flagged,
+            "id": self.id,
+            "kind": self.kind,
+            "loco": self.loco,
+            "road": self.road(),
+            "direction": self.direction,
+            "route": self.route,
+            "status": self.status,
+            "reason": self.reason,
+            "banner": self.banner,
+            "cfg": self.cfg,
+            "steps": self.steps,
+            "step": self.step,
+            "max_step": MAX_STEP,
+            "done_steps": len(d),
+            "flagged": flagged,
             "last_done": ({k: last[k] for k in ("mm_s", "n", "mm", "s", "relsd", "reason", "valid")} if last else None),
-            "extra": self.extra, "pass": pv, "stale": stale,
+            "extra": self.extra,
+            "pass": pv,
+            "stale": stale,
             "settle_left": max(self.settle_until - now, 0) if self.settle_until else None,
-            "settle_secs": self.settle_secs, "warm": self.warm,
-            "speed": speed, "speed_mph": mph_ho(speed),
-            "t0": self.t0, "t_last": self.t_last, "t_end": self.t_end,
-            "elapsed": (end - self.t0) if self.t0 else None, "eta": self.eta(now),
+            "settle_secs": self.settle_secs,
+            "warm": self.warm,
+            "speed": speed,
+            "speed_mph": mph_ho(speed),
+            "t0": self.t0,
+            "t_last": self.t_last,
+            "t_end": self.t_end,
+            "elapsed": (end - self.t0) if self.t0 else None,
+            "eta": self.eta(now),
             "step_sum_mm": total_mm,
-            "step_sum_s": total_s, "step_spread": spread, "curve": curve, "lines": self.lines,
+            "step_sum_s": total_s,
+            "step_spread": spread,
+            "curve": curve,
+            "lines": self.lines,
         }
         if full:
             out.update({"blocks": self.blocks_view(), "step_rows": step_rows, "events": self.events[-EVENTS_SHOWN:]})
@@ -669,12 +736,29 @@ class Run:
 
 LineHandler = Callable[[Run, float, list[str], str], None]
 LINE_HANDLERS: dict[str, LineHandler] = {
-    "RUN": Run._on_run, "CFG": Run._on_cfg, "LENGTHS": Run._on_lengths, "WARMUP": Run._on_warmup,
-    "WARMUP_LAP": Run._on_warmup_lap, "WARMUP_DONE": Run._on_warmup_done, "STEP": Run._on_step,
-    "SETTLE": Run._on_settle, "MEASURE": Run._on_measure, "FREEZE": Run._on_freeze, "PATH": Run._on_path,
-    "EXTRA": Run._on_extra, "SENS": Run._on_sens, "BLOCK": Run._on_block, "READ": Run._on_read,
-    "STEPDONE": Run._on_stepdone, "PASS": Run._on_pass, "PASSDONE": Run._on_passdone, "STOP": Run._on_stop,
-    "END": Run._on_end, "ERROR": Run._on_error, "ABORTED": Run._on_aborted, "NO_GUARD": Run._on_no_guard,
+    "RUN": Run._on_run,
+    "CFG": Run._on_cfg,
+    "LENGTHS": Run._on_lengths,
+    "WARMUP": Run._on_warmup,
+    "WARMUP_LAP": Run._on_warmup_lap,
+    "WARMUP_DONE": Run._on_warmup_done,
+    "STEP": Run._on_step,
+    "SETTLE": Run._on_settle,
+    "MEASURE": Run._on_measure,
+    "FREEZE": Run._on_freeze,
+    "PATH": Run._on_path,
+    "EXTRA": Run._on_extra,
+    "SENS": Run._on_sens,
+    "BLOCK": Run._on_block,
+    "READ": Run._on_read,
+    "STEPDONE": Run._on_stepdone,
+    "PASS": Run._on_pass,
+    "PASSDONE": Run._on_passdone,
+    "STOP": Run._on_stop,
+    "END": Run._on_end,
+    "ERROR": Run._on_error,
+    "ABORTED": Run._on_aborted,
+    "NO_GUARD": Run._on_no_guard,
 }
 
 
@@ -709,8 +793,10 @@ class Store:
                 return self.ensure(rid).feed_line(line)
             except Exception as e:  # noqa: BLE001
                 self.bad_lines += 1
-                print("dashboard: could not read a line of %s (%s: %s): %r" % (
-                    rid, e.__class__.__name__, e, line[:120]), file=sys.stderr)
+                print(
+                    "dashboard: could not read a line of %s (%s: %s): %r" % (rid, e.__class__.__name__, e, line[:120]),
+                    file=sys.stderr,
+                )
                 return False
 
     def pi_now(self):
@@ -729,8 +815,14 @@ class Store:
             stale = {r: self.runs[r].stale(nows[r], pi_now) for r in ids}
             fid = focus if focus in self.runs else self.default_focus(ids, stale)
             runs = [self.runs[r].to_dict(nows[r], full=(r == fid), pi_now=pi_now) for r in ids]
-        return {"now": now if now is not None else max(nows.values(), default=0.0), "reachable": reachable,
-                "message": message, "mode": mode, "runs": runs, "focus": fid}
+        return {
+            "now": now if now is not None else max(nows.values(), default=0.0),
+            "reachable": reachable,
+            "message": message,
+            "mode": mode,
+            "runs": runs,
+            "focus": fid,
+        }
 
     def default_focus(self, ids, stale):
         """The newest RUN (by start time) that is not stale; if all are, the newest of them."""

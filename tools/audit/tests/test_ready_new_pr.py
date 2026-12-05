@@ -39,9 +39,15 @@ class BranchGitHub:
         self.calls.append(args)
         if args[:2] == ["pr", "create"]:
             head, number = args[args.index("--head") + 1], 7 + len(self.prs)
-            self.prs[head] = {"number": number, "url": f"https://example.invalid/pull/{number}", "state": "OPEN",
-                              "headRefName": head, "isDraft": False, "body": "",
-                              "base": args[args.index("--base") + 1]}
+            self.prs[head] = {
+                "number": number,
+                "url": f"https://example.invalid/pull/{number}",
+                "state": "OPEN",
+                "headRefName": head,
+                "isDraft": False,
+                "body": "",
+                "base": args[args.index("--base") + 1],
+            }
             return subprocess.CompletedProcess(args, 0, "", "")
         if args[:2] == ["pr", "edit"]:
             return subprocess.CompletedProcess(args, 0, "", "")
@@ -59,10 +65,14 @@ class NewPrCase(ReadyCase):
         self.first = self.ship()
         self.change("b.txt", "second\n")
 
-    def second(self, files: tuple[str, ...] = ("b.txt",), new_pr: bool = True, topic: str = "second",
-               **over: Any) -> Any:
-        return R.ready(self.wt, R.Request(files, "fix: b", "", "Second.", topic=topic, new_pr=new_pr),
-                       self.tools(say=self.said.append, **over))
+    def second(
+        self, files: tuple[str, ...] = ("b.txt",), new_pr: bool = True, topic: str = "second", **over: Any
+    ) -> Any:
+        return R.ready(
+            self.wt,
+            R.Request(files, "fix: b", "", "Second.", topic=topic, new_pr=new_pr),
+            self.tools(say=self.said.append, **over),
+        )
 
     def branch(self) -> str:
         return str(sh("git", "branch", "--show-current", cwd=self.wt))
@@ -126,8 +136,11 @@ class Stacks(NewPrCase):
         self.assertEqual(first_head, sh("git", "rev-parse", "origin/agent/claude/topic", cwd=self.wt))
         self.assertEqual(first_head, sh("git", "rev-parse", "agent/claude/topic", cwd=self.wt))
         self.assertEqual(["b.txt"], self.files_on("HEAD"))
-        self.assertIn("NEW_PR=1: branch agent/claude/second from agent/claude/topic's HEAD; its PR's base is "
-                      "agent/claude/topic, stacked on #7", "\n".join(self.said))
+        self.assertIn(
+            "NEW_PR=1: branch agent/claude/second from agent/claude/topic's HEAD; its PR's base is "
+            "agent/claude/topic, stacked on #7",
+            "\n".join(self.said),
+        )
 
     def test_a_rerun_after_a_failed_check_opens_the_pr_on_the_kept_base(self) -> None:
         with self.assertRaisesRegex(R.ReadyError, "no failed"):
@@ -149,8 +162,9 @@ class Stacks(NewPrCase):
                 self.second()
                 self.assertEqual("main", self.gh.prs["agent/claude/second"]["base"])
                 self.assertEqual("main", R.kept_base(self.wt, "agent/claude/second"))
-                self.assertIn("the kept base agent/claude/topic is gone from origin or already in main",
-                              "\n".join(self.said))
+                self.assertIn(
+                    "the kept base agent/claude/topic is gone from origin or already in main", "\n".join(self.said)
+                )
 
     def merge_first_into_main(self) -> None:
         sh("git", "fetch", "-q", "origin", cwd=self.main)
@@ -175,8 +189,12 @@ class MakefileNewPr(unittest.TestCase):
             self.skipTest("no make")
         for value, flag in (("1", True), ("", False)):
             with self.subTest(value=value):
-                dry = subprocess.run(["make", "-s", "-n", "-C", str(T.ROOT), "ready", f"NEW_PR={value}"],
-                                     capture_output=True, text=True, check=True).stdout
+                dry = subprocess.run(
+                    ["make", "-s", "-n", "-C", str(T.ROOT), "ready", f"NEW_PR={value}"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout
                 self.assertEqual(flag, "--new-pr" in dry)
         seen: list[Any] = []
 

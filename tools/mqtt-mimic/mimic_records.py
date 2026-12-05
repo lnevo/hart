@@ -2,6 +2,7 @@
 
 lcos_mqtt_mimic.load_layout builds them; mimic_bus.Bus and mimic_http.make_handler read them.
 """
+
 from __future__ import annotations
 
 from typing import NotRequired, TypedDict
@@ -9,6 +10,7 @@ from typing import NotRequired, TypedDict
 
 class Block(TypedDict):
     """An occupancy detector on the page (JSON). A virtual one (main, upper) is set in JMRI directly."""
+
     addr: str
     label: str
     userName: str
@@ -21,9 +23,10 @@ class Block(TypedDict):
 
 class Turnout(TypedDict):
     """A switch on the page (JSON): its feedback sensors' addresses when it has two (TWOSENSOR)."""
+
     addr: str
     label: str
-    num: NotRequired[int]       # staging only: the number in its user name
+    num: NotRequired[int]  # staging only: the number in its user name
     plant: str
     feedback: str
     n_addr: str | None
@@ -36,6 +39,7 @@ class Turnout(TypedDict):
 
 class Head(TypedDict):
     """A signal head on the page (JSON), by its MQTT topic leaf."""
+
     id: str
     systemName: str
     mast: str

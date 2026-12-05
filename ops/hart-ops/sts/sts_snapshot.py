@@ -31,13 +31,14 @@ import sys
 import urllib.request
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 HART_ROOT = REPO_ROOT
@@ -194,7 +195,7 @@ def pull(
     out: Path,
     helpers: Callable[[], tuple[Any, Any]] = load_helpers,
     operating: Callable[[], str | None] = operating_reason,
-    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> dict[str, int]:
     """Read every kind and write the snapshot; returns the row count per kind."""
     api, sync = helpers()
@@ -302,7 +303,9 @@ def compare_kind(kind: str, master: Path, sts_rows: list[dict[str, Any]], key: s
             continue
         for col in compared:
             if not same(row.get(col) or "", live.get(col)):
-                report.diffs.append((code, col, row.get(col) or "", "" if live.get(col) is None else str(live.get(col))))
+                report.diffs.append(
+                    (code, col, row.get(col) or "", "" if live.get(col) is None else str(live.get(col)))
+                )
     report.only_sts = sorted(c for c in sts if c not in seen)
     return report
 
@@ -333,8 +336,12 @@ def master_kinds(
     jobs: Path | None = JOBS_MASTER,
 ) -> list[tuple[str, Path, str]]:
     """(snapshot kind, master, key column) for each master compared; a None master is left out."""
-    kinds = [("locations", locations, "code"), ("shipments", shipments, "code"),
-             ("stations", stations, "name"), ("jobs", jobs, "name")]
+    kinds = [
+        ("locations", locations, "code"),
+        ("shipments", shipments, "code"),
+        ("stations", stations, "name"),
+        ("jobs", jobs, "name"),
+    ]
     return [(kind, master, key) for kind, master, key in kinds if master is not None]
 
 
@@ -353,7 +360,9 @@ def compare(
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as err:
         raise SnapshotError(f"cannot read {meta_path}: {err} (run make sts-snapshot first)") from err
-    print(f"snapshot of {meta.get('source', '?')} ({meta.get('stack', '?')}), taken {meta.get('taken_at', '?')}", file=out)
+    print(
+        f"snapshot of {meta.get('source', '?')} ({meta.get('stack', '?')}), taken {meta.get('taken_at', '?')}", file=out
+    )
     reports = [
         compare_kind(kind, master, read_snapshot_kind(snapshot, kind), key)
         for kind, master, key in master_kinds(locations, shipments, stations, jobs)

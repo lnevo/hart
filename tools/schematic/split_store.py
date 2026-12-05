@@ -24,6 +24,7 @@ base every template change is reviewed.
 Exit codes: 0 report printed, or applied; 1 the apply failed and was undone (the reason is printed); 2 it cannot run
 (a file that cannot be read, a stale tables.xml, the main checkout, uncommitted files, a plan that changed).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,8 +37,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, paths  # noqa: E402
 from hartlib import store_split as ss  # noqa: E402
 from hartlib import tables_build as tb  # noqa: E402
@@ -46,8 +48,8 @@ ROOT = paths.REPO_ROOT
 TABLES_REL = "jmri/layouts/hart/output/tables.xml"
 TABLES = ROOT / TABLES_REL
 TEMPLATE = ROOT / "jmri/layouts/hart/data/tables_template.xml"
-DEVICE_FILES = devices.Files.here()    # the master: the split reads the merged view, writes the field file alone
-DEVICES = devices.FIELD                 # devices_field.csv: the owner's file, the one device file a split writes
+DEVICE_FILES = devices.Files.here()  # the master: the split reads the merged view, writes the field file alone
+DEVICES = devices.FIELD  # devices_field.csv: the owner's file, the one device file a split writes
 SPLITS = ROOT / "jmri/layouts/hart/data/store_splits.csv"
 SPLIT_COLUMNS = ("store_sha256", "host", "store_file", "base", "plan", "split_date")
 WRITES = (TEMPLATE, DEVICES, TABLES, SPLITS)
@@ -121,11 +123,14 @@ def _read(path: Path) -> bytes:
 
 
 def make_plan(store_path: Path, args) -> tuple[ss.Plan, dict]:
-    check = subprocess.run([sys.executable, str(BUILD), "--check"], cwd=ROOT, env=build_env(),
-                           capture_output=True, text=True)
+    check = subprocess.run(
+        [sys.executable, str(BUILD), "--check"], cwd=ROOT, env=build_env(), capture_output=True, text=True
+    )
     if check.returncode != 0:
-        raise Stop("this checkout's tables.xml is not what its sources give (build_tables.py --check): "
-                   + (check.stdout + check.stderr).strip()[-400:])
+        raise Stop(
+            "this checkout's tables.xml is not what its sources give (build_tables.py --check): "
+            + (check.stdout + check.stderr).strip()[-400:]
+        )
     store_bytes = _read(store_path)
     base_bytes, base_what = read_base(store_path, args.base, args.no_base)
     repo_bytes = _read(TABLES)
@@ -141,8 +146,9 @@ def make_plan(store_path: Path, args) -> tuple[ss.Plan, dict]:
         p = ss.plan(roots["base"], roots["repo"], roots["store"], roots["template"], rows)
     except (ss.SplitError, tb.TablesBuildError, devices.DevicesError) as exc:
         raise Stop(str(exc)) from exc
-    return p, dict(roots=roots, rows=rows, template_doc=template_doc, base_what=base_what,
-                   store_sha=sha256(store_bytes))
+    return p, dict(
+        roots=roots, rows=rows, template_doc=template_doc, base_what=base_what, store_sha=sha256(store_bytes)
+    )
 
 
 def ids(text: str) -> frozenset[str]:
@@ -161,8 +167,10 @@ def refuse_place() -> None:
         own = ROOT / own
     branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.decode().strip()
     if common.resolve() == own.resolve() or branch == "main":
-        raise Stop("the split writes only in a task worktree, never the main checkout or branch main: "
-                   "make wt TOPIC=store-split, then run it there")
+        raise Stop(
+            "the split writes only in a task worktree, never the main checkout or branch main: "
+            "make wt TOPIC=store-split, then run it there"
+        )
     dirty = git("status", "--porcelain", "--", *(str(p.relative_to(ROOT)) for p in WRITES)).stdout.decode().strip()
     if dirty:
         raise Stop(f"uncommitted changes to the files the split writes; commit or undo them first:\n{dirty}")
@@ -186,7 +194,7 @@ def apply(store_path: Path, p: ss.Plan, ctx: dict, choices: ss.Choices) -> int:
         changes = ss.template_changes(p, choices)
         doc = ss.new_template(ctx["template_doc"], ctx["roots"]["store"], changes, p.by_content)
         edits = ss.device_edits(p, choices)
-        rows = ss.edited_rows(devices.field_rows(DEVICE_FILES), edits)      # by key, never by place
+        rows = ss.edited_rows(devices.field_rows(DEVICE_FILES), edits)  # by key, never by place
         devices.merge(devices.generated_rows(DEVICE_FILES), rows, (devices.GENERATED_FILE, devices.FIELD_FILE))
     except (ss.SplitError, devices.DevicesError) as exc:
         return undo([str(exc)])
@@ -201,11 +209,21 @@ def apply(store_path: Path, p: ss.Plan, ctx: dict, choices: ss.Choices) -> int:
         return undo([f"the new template: {exc}"])
     built = subprocess.run([sys.executable, str(BUILD)], cwd=ROOT, env=build_env(), capture_output=True, text=True)
     if built.returncode != 0:
-        hint = (["A merged rename often needs the names that follow it changed too (a turnout's FB rows, a block's "
-                 "length row, the discovered logic): drop that merge, or rename by hand across the sources."]
-                if any(i.part == "userName" for i in p.of(ss.DEVICE) if i.id in choices.merge) else [])
-        return undo(["build_tables.py refused the new sources:",
-                     *(built.stdout + built.stderr).strip().splitlines()[-12:], *hint])
+        hint = (
+            [
+                "A merged rename often needs the names that follow it changed too (a turnout's FB rows, a block's "
+                "length row, the discovered logic): drop that merge, or rename by hand across the sources."
+            ]
+            if any(i.part == "userName" for i in p.of(ss.DEVICE) if i.id in choices.merge)
+            else []
+        )
+        return undo(
+            [
+                "build_tables.py refused the new sources:",
+                *(built.stdout + built.stderr).strip().splitlines()[-12:],
+                *hint,
+            ]
+        )
     try:
         rebuilt = ss.normalised(TABLES.read_bytes(), "the rebuilt tables.xml")
         template_now = ss.normalised(tb.read_template(TEMPLATE).tobytes(), "the new template")
@@ -219,15 +237,20 @@ def apply(store_path: Path, p: ss.Plan, ctx: dict, choices: ss.Choices) -> int:
     except (OSError, ValueError, KeyError, csv.Error) as exc:
         return undo([f"{SPLITS.name} could not be written: {exc!r}"])
     merged = sorted(choices.merge)
-    print(f"Applied plan {p.fingerprint}: {len(changes)} template change(s), {len(edits)} {DEVICES.name} change(s)"
-          + (f" (merged {', '.join(merged)})" if merged else "") + "; tables.xml rebuilt and checked.")
+    print(
+        f"Applied plan {p.fingerprint}: {len(changes)} template change(s), {len(edits)} {DEVICES.name} change(s)"
+        + (f" (merged {', '.join(merged)})" if merged else "")
+        + "; tables.xml rebuilt and checked."
+    )
     written = [f for f in WRITES if (f.read_bytes() if f.exists() else None) != saved[f]]
     print("Commit these (nothing is committed yet):")
     for f in written:
         print(f"  {f.relative_to(ROOT)}")
     if edits:
-        print(f"{DEVICES.name} changed: run make panels CHECK=1 (make panels when it reports stale outputs), and "
-              "make panelpro-test before the deploy.")
+        print(
+            f"{DEVICES.name} changed: run make panels CHECK=1 (make panels when it reports stale outputs), and "
+            "make panelpro-test before the deploy."
+        )
     print("Once merged, the next deploy replaces the host's tables.xml with the generated one (store_splits.csv).")
     return 0
 
@@ -238,8 +261,16 @@ def record(store_path: Path, ctx: dict, p: ss.Plan) -> None:
     if SPLITS.exists():
         rows = list(csv.DictReader(io.StringIO(SPLITS.read_text(encoding="utf-8"))))
     rows = [r for r in rows if r["store_sha256"] != ctx["store_sha"]]
-    rows.append(dict(store_sha256=ctx["store_sha"], host=host, store_file=store_path.name, base=ctx["base_what"],
-                     plan=p.fingerprint, split_date=dt.date.today().isoformat()))
+    rows.append(
+        dict(
+            store_sha256=ctx["store_sha"],
+            host=host,
+            store_file=store_path.name,
+            base=ctx["base_what"],
+            plan=p.fingerprint,
+            split_date=dt.date.today().isoformat(),
+        )
+    )
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=list(SPLIT_COLUMNS), lineterminator="\n")
     w.writeheader()
@@ -276,12 +307,16 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if not args.apply:
             print("\n".join(ss.report(p, verbose=args.verbose)))
-            print(f"\nApply: python3 tools/schematic/split_store.py {args.store} --apply --plan {p.fingerprint}"
-                  " --merge <C and D ids> [--drop <K ids>]")
+            print(
+                f"\nApply: python3 tools/schematic/split_store.py {args.store} --apply --plan {p.fingerprint}"
+                " --merge <C and D ids> [--drop <K ids>]"
+            )
             return 0
         if args.plan != p.fingerprint:
-            raise Stop(f"the plan is {p.fingerprint}, not {args.plan}: the Store, base or repo changed since the "
-                       "report; review the new report")
+            raise Stop(
+                f"the plan is {p.fingerprint}, not {args.plan}: the Store, base or repo changed since the "
+                "report; review the new report"
+            )
         choices = ss.Choices(merge=ids(args.merge), drop=ids(args.drop))
         try:
             ss.check_choices(p, choices)

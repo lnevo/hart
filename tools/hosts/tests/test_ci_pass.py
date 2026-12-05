@@ -5,6 +5,7 @@ reaches GitHub. The API replies follow the shapes of a real main push run (2026-
 log (fixtures/ci_pass/shard_pass.txt) is a real one, shard 1/3 of run 47469331483, the first run of check.sh with
 every job run each time (ADR-037, amendment of 2026-12-04); the tests edit copies of it, one failure each.
 """
+
 from __future__ import annotations
 
 import io
@@ -22,8 +23,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
@@ -38,14 +40,25 @@ JOB_ID = 222
 
 def git_env() -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull, GIT_AUTHOR_NAME="t",
-               GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+    env.update(
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_SYSTEM=os.devnull,
+        GIT_AUTHOR_NAME="t",
+        GIT_AUTHOR_EMAIL="t@example.invalid",
+        GIT_COMMITTER_NAME="t",
+        GIT_COMMITTER_EMAIL="t@example.invalid",
+    )
     return env
 
 
 def git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-c", "commit.gpgsign=false", "-C", str(repo), *args], env=git_env(),
-                          capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(
+        ["git", "-c", "commit.gpgsign=false", "-C", str(repo), *args],
+        env=git_env(),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
 
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures/ci_pass"
@@ -78,7 +91,7 @@ def unfolded(log: str) -> str:
     out, in_step, env_closed = [], False, False
     for raw in log.splitlines(keepends=True):
         at = ci_pass.LOG_TIME.match(raw)
-        line = raw[len(at.group(0)) if at else 0:].rstrip("\r\n")
+        line = raw[len(at.group(0)) if at else 0 :].rstrip("\r\n")
         if line == f"##[group]{ci_pass.CHECK_STEP}":
             in_step = True
         elif in_step and line.startswith("##[group]") and not ci_pass.JOB_FOLD.fullmatch(line):
@@ -110,9 +123,9 @@ def sharded(log: str, shard: str) -> str:
     at = log.find(f"##[group]{ci_pass.CHECK_STEP}")
     env = log.find("env:\n", max(at, 0))
     if at < 0 or env < 0:
-        return log          # no check.sh step: the log of another shape a test serves
+        return log  # no check.sh step: the log of another shape a test serves
     env += len("env:\n")
-    stamp = ci_pass.LOG_TIME.match(log[log.rindex("\n", 0, env - 1) + 1:])
+    stamp = ci_pass.LOG_TIME.match(log[log.rindex("\n", 0, env - 1) + 1 :])
     return log[:env] + (stamp.group(0) if stamp else "") + f"  CHECK_SHARD: {shard}\n" + log[env:]
 
 
@@ -136,21 +149,49 @@ class FakeGitHub:
         self.sha = sha
         self.calls: list[list[str]] = []
         self.runs: dict[str, Any] = {"total_count": 1, "workflow_runs": [self.run()]}
-        self.jobs: dict[str, Any] = {"total_count": 4, "jobs": [*({
-            "id": job_id, "name": f"check shard {shard}", "head_sha": sha, "status": "completed",
-            "conclusion": "success", "steps": [{"name": "Run ./tools/check.sh", "conclusion": "success"}]}
-            for shard, job_id in SHARD_IDS.items()), {
-            "id": CHECK_ID, "name": "check", "head_sha": sha, "status": "completed", "conclusion": "success",
-            "steps": [{"name": "The shards' job results", "conclusion": "success"},
-                      {"name": "The guards and every shard passed", "conclusion": "success"}]}]}
-        self.log = fixture("shard_pass.txt")     # shard 1's, served with its CHECK_SHARD line (sharded)
+        self.jobs: dict[str, Any] = {
+            "total_count": 4,
+            "jobs": [
+                *(
+                    {
+                        "id": job_id,
+                        "name": f"check shard {shard}",
+                        "head_sha": sha,
+                        "status": "completed",
+                        "conclusion": "success",
+                        "steps": [{"name": "Run ./tools/check.sh", "conclusion": "success"}],
+                    }
+                    for shard, job_id in SHARD_IDS.items()
+                ),
+                {
+                    "id": CHECK_ID,
+                    "name": "check",
+                    "head_sha": sha,
+                    "status": "completed",
+                    "conclusion": "success",
+                    "steps": [
+                        {"name": "The shards' job results", "conclusion": "success"},
+                        {"name": "The guards and every shard passed", "conclusion": "success"},
+                    ],
+                },
+            ],
+        }
+        self.log = fixture("shard_pass.txt")  # shard 1's, served with its CHECK_SHARD line (sharded)
         self.shard_line = True
         self.others = {JOB_ID + 1: other_shard("2/3"), JOB_ID + 2: other_shard("3/3")}
         self.fail: dict[str, Exception] = {}
 
     def run(self, **over) -> dict:
-        r = {"id": RUN_ID, "run_number": 7, "head_sha": self.sha, "head_branch": "main", "event": "push",
-             "path": ".github/workflows/check.yml", "status": "completed", "conclusion": "success"}
+        r = {
+            "id": RUN_ID,
+            "run_number": 7,
+            "head_sha": self.sha,
+            "head_branch": "main",
+            "event": "push",
+            "path": ".github/workflows/check.yml",
+            "status": "completed",
+            "conclusion": "success",
+        }
         r.update(over)
         return r
 
@@ -158,9 +199,12 @@ class FakeGitHub:
         self.calls.append(args)
         path = next(a for a in args if a.startswith("repos/"))
         log = sharded(self.log, "1/3") if self.shard_line else re.sub(r"(?m)^.*  CHECK_SHARD: .*\n", "", self.log)
-        for name, reply in (("/workflows/check.yml/runs", self.runs), (f"/runs/{RUN_ID}/jobs", self.jobs),
-                            (f"/jobs/{JOB_ID}/logs", log),
-                            *((f"/jobs/{k}/logs", v) for k, v in self.others.items())):
+        for name, reply in (
+            ("/workflows/check.yml/runs", self.runs),
+            (f"/runs/{RUN_ID}/jobs", self.jobs),
+            (f"/jobs/{JOB_ID}/logs", log),
+            *((f"/jobs/{k}/logs", v) for k, v in self.others.items()),
+        ):
             if path.endswith(name):
                 if name in self.fail:
                     raise self.fail[name]
@@ -177,7 +221,7 @@ class GhRepoCase(unittest.TestCase):
         git(self.repo, "init", "-q", "-b", "main")
         git(self.repo, "update-index", "--add", "--cacheinfo", f"160000,{PIN},{ci_pass.PLUGIN}")
         git(self.repo, "commit", "-q", "-m", "first, pinning the plugin")
-        (self.repo / ci_pass.PLUGIN).mkdir(parents=True)     # an unpopulated submodule: git status lists nothing
+        (self.repo / ci_pass.PLUGIN).mkdir(parents=True)  # an unpopulated submodule: git status lists nothing
         git(self.repo, "remote", "add", "origin", f"https://github.com/{SLUG}.git")
         self.sha = git(self.repo, "rev-parse", "HEAD")
         self.gh = FakeGitHub(self.sha)
@@ -234,8 +278,10 @@ class CiPassTest(GhRepoCase):
 
     def test_a_failed_or_unfinished_newest_run_does_not_count(self) -> None:
         older = self.gh.run(id=100, run_number=6)
-        for over, text in (({"conclusion": "failure"}, f"CI's run {RUN_ID} ended failure"),
-                           ({"status": "in_progress", "conclusion": None}, f"CI's run {RUN_ID} is in_progress")):
+        for over, text in (
+            ({"conclusion": "failure"}, f"CI's run {RUN_ID} ended failure"),
+            ({"status": "in_progress", "conclusion": None}, f"CI's run {RUN_ID} is in_progress"),
+        ):
             with self.subTest(over=over):
                 self.gh.runs = {"total_count": 2, "workflow_runs": [older, self.gh.run(**over)]}
                 self.assert_runs_g4(text)
@@ -260,9 +306,14 @@ class CiPassTest(GhRepoCase):
 
     def test_a_partial_run_does_not_count(self) -> None:
         cases = (
-            (edited("  CHECK_GUARDS: elsewhere\n", "  CHECK_GUARDS: elsewhere\n  CHECK_ONLY: unit-\n"),
-             "CHECK_ONLY: a partial run"),
-            (edited("  SCHEMATIC_REQUIRED: 1\n", "  SCHEMATIC_REQUIRED: 0\n"), "SCHEMATIC_REQUIRED '0', not 1 as G4 runs"),
+            (
+                edited("  CHECK_GUARDS: elsewhere\n", "  CHECK_GUARDS: elsewhere\n  CHECK_ONLY: unit-\n"),
+                "CHECK_ONLY: a partial run",
+            ),
+            (
+                edited("  SCHEMATIC_REQUIRED: 1\n", "  SCHEMATIC_REQUIRED: 0\n"),
+                "SCHEMATIC_REQUIRED '0', not 1 as G4 runs",
+            ),
         )
         for log, text in cases:
             with self.subTest(text=text):
@@ -275,23 +326,27 @@ class CiPassTest(GhRepoCase):
         log = fixture("shard_pass.txt")
         tables = job_block(log, "panels-tables")
         first, after = log.index("##[group]panels-schematic ("), log.index("##[group]unit-guards ")
-        panels = log[log.rindex("\n", 0, first) + 1:log.rindex("\n", 0, after) + 1]
+        panels = log[log.rindex("\n", 0, first) + 1 : log.rindex("\n", 0, after) + 1]
         skipped = "\n".join(line for line in tables.splitlines() if "tables.xml current" not in line) + "\n"
         skipped = skipped.replace(PLUGIN_LINE, "SKIPPED tables check: schematic-maps plugin not found")
         plugin_at = log.index(PLUGIN_LINE, log.index(TABLES))
         cases = (
             (log.replace(panels, ""), "0 '--- panels-tables (Ns)' job headings, not one"),
             (log.replace(tables, skipped), "panels-tables job was skipped or failed: SKIPPED tables check"),
-            (log.replace(tables, tables.replace(PLUGIN_LINE, "plugin: /tmp/other-plugin (SCHEMATIC_PLUGIN)")),
-             "did not draw with the commit's plugin pin 2437afd5 (it printed 'plugin: /tmp/other-plugin "
-             "(SCHEMATIC_PLUGIN)')"),
-            (log[:plugin_at + len(PLUGIN_LINE) + 1], f"does not end ALL PASSED (last line '{PLUGIN_LINE}')"),
+            (
+                log.replace(tables, tables.replace(PLUGIN_LINE, "plugin: /tmp/other-plugin (SCHEMATIC_PLUGIN)")),
+                "did not draw with the commit's plugin pin 2437afd5 (it printed 'plugin: /tmp/other-plugin "
+                "(SCHEMATIC_PLUGIN)')",
+            ),
+            (log[: plugin_at + len(PLUGIN_LINE) + 1], f"does not end ALL PASSED (last line '{PLUGIN_LINE}')"),
             (edited("ALL PASSED", "FAILED"), "does not end ALL PASSED (last line 'FAILED')"),
             (edited(TABLES, "--- panels-tables FAILED (3s)"), "its panels-tables job FAILED"),
             (edited(TABLES, f"{TABLES}\n--- panels-tables (1s)"), "2 '--- panels-tables (Ns)' job headings"),
             (edited(TABLES, "--- tables-renamed (3s)"), "0 '--- panels-tables (Ns)' job headings"),
-            (edited("ok: jmri/layouts/hart/output/tables.xml current (", "STALE ("),
-             "did not print that tables.xml is current"),
+            (
+                edited("ok: jmri/layouts/hart/output/tables.xml current (", "STALE ("),
+                "did not print that tables.xml is current",
+            ),
         )
         for log, text in cases:
             with self.subTest(text=text):
@@ -325,8 +380,11 @@ class CiPassTest(GhRepoCase):
         self.assertGreater(last.index(TABLES), last.index("##[group]mypy"))
         check_one(last)
         check_one(unfolded(last))
-        after = last[:done + len(tables)] + "1 job(s) printed SKIPPED and checked only part of their inputs: x\n" + \
-            last[done + len(tables):]
+        after = (
+            last[: done + len(tables)]
+            + "1 job(s) printed SKIPPED and checked only part of their inputs: x\n"
+            + last[done + len(tables) :]
+        )
         check_one(after)
         self.gh.log = after
         self.assertEqual(0, self.verdict()[0])
@@ -349,16 +407,25 @@ class CiPassTest(GhRepoCase):
         stopped = log[:at] + "##[group]printed by the job\n##[endgroup]\n" + log[at:]
         check_one(stopped)
         tok = "0f" * 16
-        self.assertEqual(["a", "b", "", "::other::"], ci_pass.without_command_stops(
-            ["a", f"::stop-commands::{tok}", "b", "##[endgroup]", f"::{tok}::", "::other::"]))
+        self.assertEqual(
+            ["a", "b", "", "::other::"],
+            ci_pass.without_command_stops(
+                ["a", f"::stop-commands::{tok}", "b", "##[endgroup]", f"::{tok}::", "::other::"]
+            ),
+        )
         # every title tools/check.sh's ci_group prints is a fold: a killed job's "?s", a name with parentheses
-        for title in ("one (?s, failed)", "portal skipped: x (PORTAL_CHECK=1 runs it) (0s, passed)",
-                      "unit-x test_y (12s, passed)"):
+        for title in (
+            "one (?s, failed)",
+            "portal skipped: x (PORTAL_CHECK=1 runs it) (0s, passed)",
+            "unit-x test_y (12s, passed)",
+        ):
             self.assertTrue(ci_pass.JOB_FOLD.fullmatch(f"##[group]{title}"), title)
         self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]Run python3 tools/ci/shards.py merge-results x"))
         self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]x (skipped)"), "check.sh skips no job")
-        cases = ((log.replace("ALL PASSED", "FAILED"), "does not end ALL PASSED (last line 'FAILED')"),
-                 (log.replace(TABLES, "--- panels-tables FAILED (3s)"), "its panels-tables job FAILED"))
+        cases = (
+            (log.replace("ALL PASSED", "FAILED"), "does not end ALL PASSED (last line 'FAILED')"),
+            (log.replace(TABLES, "--- panels-tables FAILED (3s)"), "its panels-tables job FAILED"),
+        )
         for text, reason in cases:
             with self.subTest(reason=reason):
                 self.gh.log = text
@@ -397,12 +464,16 @@ class CiPassTest(GhRepoCase):
 
     def test_a_shard_log_that_is_not_its_own_full_pass_does_not_count(self) -> None:
         cases = (
-            ({JOB_ID + 1: other_shard("2/3").replace("ALL PASSED", "FAILED")},
-             "log of shard 2/3 does not end ALL PASSED (last line 'FAILED')"),
+            (
+                {JOB_ID + 1: other_shard("2/3").replace("ALL PASSED", "FAILED")},
+                "log of shard 2/3 does not end ALL PASSED (last line 'FAILED')",
+            ),
             ({JOB_ID + 2: other_shard("2/3")}, "shard 3/3 ran with CHECK_SHARD '2/3', not '3/3'"),
             ({JOB_ID + 2: other_shard("3/3").replace("  CHECK_SHARD: 3/3\n", "")}, "with CHECK_SHARD None"),
-            ({JOB_ID + 1: other_shard("2/3").replace("--- unit-other (1s)", "--- panels-tables (1s)")},
-             "logs hold 2 '--- panels-tables (Ns)' job headings in all, not one"),
+            (
+                {JOB_ID + 1: other_shard("2/3").replace("--- unit-other (1s)", "--- panels-tables (1s)")},
+                "logs hold 2 '--- panels-tables (Ns)' job headings in all, not one",
+            ),
         )
         for others, text in cases:
             with self.subTest(text=text):
@@ -457,8 +528,10 @@ class CiPassTest(GhRepoCase):
     def test_records_of_another_shape_are_unreadable(self) -> None:
         """Every GitHub record the check reads is typed: an entry that is not an object, or a field of another type,
         is unreadable, never skipped or taken as it is."""
+
         def run_with(**over: object) -> None:
             self.gh.runs = {"total_count": 1, "workflow_runs": [self.gh.run(**over)]}
+
         cases: tuple[tuple[Callable[[], object], str], ...] = (
             (lambda: run_with(id="111"), "a check.yml run has no int 'id'"),
             (lambda: run_with(run_number=True), "a check.yml run has no int 'run_number'"),
@@ -483,7 +556,9 @@ class CiPassTest(GhRepoCase):
 
     def test_a_git_failure_is_named_not_a_traceback(self) -> None:
         shutil.rmtree(self.repo / ".git")
-        out = self.assert_runs_g4("git rev-parse --verify HEAD^{commit} failed (exit", lead="the checkout cannot be read")
+        out = self.assert_runs_g4(
+            "git rev-parse --verify HEAD^{commit} failed (exit", lead="the checkout cannot be read"
+        )
         self.assertNotIn("Traceback", out)
 
     def test_a_submodule_at_another_commit_counts_and_edits_inside_one_do_not(self) -> None:
@@ -505,6 +580,7 @@ class CiPassTest(GhRepoCase):
     def test_an_unexpected_failure_is_exit_3_with_its_reason(self) -> None:
         def boom(args, timeout):
             raise KeyError("a bug")
+
         rc, out = self.verdict_with(boom)
         self.assertEqual(3, rc, out)
         self.assertIn(f"ran G4: the CI pass check failed for {self.sha[:12]}: KeyError", out)
@@ -547,9 +623,12 @@ class MainRedTest(GhRepoCase):
                 self.newest(conclusion=conclusion, html_url=self.URL)
                 rc, out = self.red()
                 self.assertEqual(4, rc, out)
-                self.assertEqual(f"STOP: main is red: the push run of .github/workflows/check.yml on main for "
-                                 f"{self.sha[:12]} ended {conclusion} ({self.URL}). Fix forward or revert first, then "
-                                 "deploy the fixed main. Nothing was sent to any host.\n", out)
+                self.assertEqual(
+                    f"STOP: main is red: the push run of .github/workflows/check.yml on main for "
+                    f"{self.sha[:12]} ended {conclusion} ({self.URL}). Fix forward or revert first, then "
+                    "deploy the fixed main. Nothing was sent to any host.\n",
+                    out,
+                )
 
     def test_the_url_falls_back_to_the_run_id(self) -> None:
         self.newest(conclusion="failure")
@@ -560,9 +639,13 @@ class MainRedTest(GhRepoCase):
     def test_odd_fields_on_an_older_run_or_a_link_still_stop_a_red_main(self) -> None:
         """Only the newest run is read as a record, and a link that is not a string is no link: neither turns a red
         main into an unreadable reply that lets the deploy go on."""
-        self.gh.runs = {"total_count": 2, "workflow_runs": [
-            self.gh.run(id="x", run_number=6, status=7, conclusion=[], html_url=5),
-            self.gh.run(conclusion="failure", html_url={"href": self.URL})]}
+        self.gh.runs = {
+            "total_count": 2,
+            "workflow_runs": [
+                self.gh.run(id="x", run_number=6, status=7, conclusion=[], html_url=5),
+                self.gh.run(conclusion="failure", html_url={"href": self.URL}),
+            ],
+        }
         rc, out = self.red()
         self.assertEqual(4, rc, out)
         self.assertIn(f"ended failure ({self.URL})", out)
@@ -589,12 +672,17 @@ class MainRedTest(GhRepoCase):
                 self.newest(status=status, conclusion=None)
                 rc, out = self.red()
                 self.assertEqual(0, rc, out)
-                self.assertEqual(f"main red check: main's push run for {self.sha[:12]} is {status} ({self.URL}); "
-                                 f"not waiting for it, {self.NOT_BLOCKING}\n", out)
+                self.assertEqual(
+                    f"main red check: main's push run for {self.sha[:12]} is {status} ({self.URL}); "
+                    f"not waiting for it, {self.NOT_BLOCKING}\n",
+                    out,
+                )
 
     def test_an_older_red_run_does_not_count_when_the_newest_passed(self) -> None:
-        self.gh.runs = {"total_count": 2, "workflow_runs": [self.gh.run(), self.gh.run(id=100, run_number=6,
-                                                                                         conclusion="failure")]}
+        self.gh.runs = {
+            "total_count": 2,
+            "workflow_runs": [self.gh.run(), self.gh.run(id=100, run_number=6, conclusion="failure")],
+        }
         self.assertEqual(0, self.red()[0])
 
     def test_another_ending_goes_on(self) -> None:
@@ -603,31 +691,55 @@ class MainRedTest(GhRepoCase):
                 self.newest(conclusion=conclusion)
                 rc, out = self.red()
                 self.assertEqual(0, rc, out)
-                self.assertIn(f"ended {conclusion} ({self.URL}), not failure, cancelled, timed_out; "
-                              f"{self.NOT_BLOCKING}", out)
+                self.assertIn(
+                    f"ended {conclusion} ({self.URL}), not failure, cancelled, timed_out; {self.NOT_BLOCKING}", out
+                )
 
     def test_no_run_yet_for_the_commit_does_not_block(self) -> None:
         """Not queued yet, a branch or a pull request's run only: none of them blocks."""
-        for runs in ([], [self.gh.run(event="pull_request", conclusion="failure")],
-                     [self.gh.run(head_branch="feature", conclusion="failure")]):
+        for runs in (
+            [],
+            [self.gh.run(event="pull_request", conclusion="failure")],
+            [self.gh.run(head_branch="feature", conclusion="failure")],
+        ):
             with self.subTest(runs=runs):
                 self.gh.runs = {"total_count": len(runs), "workflow_runs": runs}
                 rc, out = self.red()
                 self.assertEqual(0, rc, out)
-                self.assertEqual(f"main red check: no push run of check.yml on main for {self.sha[:12]} yet; "
-                                 f"{self.NOT_BLOCKING}\n", out)
+                self.assertEqual(
+                    f"main red check: no push run of check.yml on main for {self.sha[:12]} yet; {self.NOT_BLOCKING}\n",
+                    out,
+                )
 
     def test_a_github_error_does_not_block_and_is_named(self) -> None:
-        for err in ("gh (the GitHub CLI) is not installed", "gh api -X failed (exit 1): HTTP 401: Bad credentials",
-                    "gh api -X took over 30 s"):
+        for err in (
+            "gh (the GitHub CLI) is not installed",
+            "gh api -X failed (exit 1): HTTP 401: Bad credentials",
+            "gh api -X took over 30 s",
+        ):
             with self.subTest(err=err):
                 self.gh.fail = {"/workflows/check.yml/runs": ci_pass.Unreadable(err)}
                 rc, out = self.red()
                 self.assertEqual(0, rc, out)
                 self.assertEqual(f"main red check: could not ask GitHub ({err}); {self.NOT_BLOCKING}\n", out)
-        for reply, text in (("<html>", "is not JSON"), ({"total_count": 1, "workflow_runs": [{"head_sha": self.sha,
-                            "event": "push", "head_branch": "main", "path": ".github/workflows/check.yml",
-                            "run_number": 1}]}, "has no str 'status'")):
+        for reply, text in (
+            ("<html>", "is not JSON"),
+            (
+                {
+                    "total_count": 1,
+                    "workflow_runs": [
+                        {
+                            "head_sha": self.sha,
+                            "event": "push",
+                            "head_branch": "main",
+                            "path": ".github/workflows/check.yml",
+                            "run_number": 1,
+                        }
+                    ],
+                },
+                "has no str 'status'",
+            ),
+        ):
             with self.subTest(text=text):
                 self.gh = FakeGitHub(self.sha)
                 self.gh.runs = reply  # type: ignore[assignment]
@@ -667,6 +779,7 @@ class MainRedTest(GhRepoCase):
     def test_a_bug_does_not_block_and_names_itself(self) -> None:
         def boom(args, timeout):
             raise KeyError("a bug")
+
         self.gh = boom  # type: ignore[assignment]
         rc, out = self.red()
         self.assertEqual(0, rc, out)
@@ -675,9 +788,11 @@ class MainRedTest(GhRepoCase):
     def test_a_bad_call_does_not_block(self) -> None:
         """A --main-red call argparse refuses still prints the gate's line and exits 0; without --main-red a bad call
         is exit 2, and an abbreviation does not stand for --main-red."""
-        for argv, text in ((["--main-red"], "the following arguments are required: --commit"),
-                           (["--main-red", "--commit"], "argument --commit: expected one argument"),
-                           (["--main-red", "--commit", self.sha, "--extra"], "unrecognized arguments: --extra")):
+        for argv, text in (
+            (["--main-red"], "the following arguments are required: --commit"),
+            (["--main-red", "--commit"], "argument --commit: expected one argument"),
+            (["--main-red", "--commit", self.sha, "--extra"], "unrecognized arguments: --extra"),
+        ):
             with self.subTest(argv=argv):
                 out = io.StringIO()
                 with redirect_stdout(out), redirect_stderr(out):
@@ -694,26 +809,37 @@ class MainRedTest(GhRepoCase):
     def test_a_crash_before_the_checks_handler_does_not_block(self) -> None:
         """A failure while the call is read, before main_red_verdict's own handler, still ends in the line."""
         out = io.StringIO()
-        with unittest.mock.patch.object(ci_pass, "parser", side_effect=RuntimeError("no parser")), \
-                redirect_stdout(out), redirect_stderr(out):
+        with (
+            unittest.mock.patch.object(ci_pass, "parser", side_effect=RuntimeError("no parser")),
+            redirect_stdout(out),
+            redirect_stderr(out),
+        ):
             rc = ci_pass.main(["--main-red", "--commit", self.sha], root=self.repo, gh=self.gh)
         self.assertEqual(0, rc, out.getvalue())
-        self.assertEqual(f"main red check: failed before the check: RuntimeError: no parser; {self.NOT_BLOCKING}\n",
-                         out.getvalue())
+        self.assertEqual(
+            f"main red check: failed before the check: RuntimeError: no parser; {self.NOT_BLOCKING}\n", out.getvalue()
+        )
 
     def test_the_script_run_alone_prints_the_line_for_a_bad_call(self) -> None:
-        done = subprocess.run([sys.executable, str(ROOT / "tools/hosts/deploy/ci_pass.py"), "--main-red"],
-                              capture_output=True, text=True, timeout=60)
+        done = subprocess.run(
+            [sys.executable, str(ROOT / "tools/hosts/deploy/ci_pass.py"), "--main-red"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual(f"main red check: a bad call (the following arguments are required: --commit); "
-                         f"{self.NOT_BLOCKING}\n", done.stdout)
+        self.assertEqual(
+            f"main red check: a bad call (the following arguments are required: --commit); {self.NOT_BLOCKING}\n",
+            done.stdout,
+        )
         self.assertEqual("", done.stderr)
 
     def test_a_bad_commit_does_not_block(self) -> None:
         rc, out = self.red("HEAD")
         self.assertEqual(0, rc)
-        self.assertEqual("main red check: --commit must be a full 40-character commit sha, not 'HEAD'; "
-                         f"{self.NOT_BLOCKING}\n", out)
+        self.assertEqual(
+            f"main red check: --commit must be a full 40-character commit sha, not 'HEAD'; {self.NOT_BLOCKING}\n", out
+        )
         self.assertEqual([], self.gh.calls)
 
 

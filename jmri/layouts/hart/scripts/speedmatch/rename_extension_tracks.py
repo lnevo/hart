@@ -13,6 +13,7 @@ lines), "East Main Ext" alone. Each keeps its case style and separator.
 Only the exact names change; a file with none is left untouched. Run it on a log only
 when no job is writing to it.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,8 +25,7 @@ from pathlib import Path
 # (west_main_ext -> west_ext, EAST MAIN EXT -> EAST EXT). The legacy composite names
 # "Plane East East Main Ext" and "West Yard West East Main Ext" are a different thing
 # and stay as they are: a name preceded by East or West is not touched.
-OLD = re.compile(r"(?<![A-Za-z])(?<!East[ _-])(?<!West[ _-])(East|West)([ _-])Main\2(Ext)(?![A-Za-z])",
-                 re.IGNORECASE)
+OLD = re.compile(r"(?<![A-Za-z])(?<!East[ _-])(?<!West[ _-])(East|West)([ _-])Main\2(Ext)(?![A-Za-z])", re.IGNORECASE)
 
 
 def rename(text: str) -> tuple[str, int]:

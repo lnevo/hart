@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Desk helpers shared by build_cats_panel.py, cats_turnout_io.py and digicon_trace.py."""
+
 from __future__ import annotations
 
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import occupancy_bindings, paths, tables  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -64,7 +66,7 @@ def load_occupancy(root: ET.Element | None = None, devices_path: Path | None = N
         occ = (lb.get("occupancysensor") or "").strip()
         if un and occ and occ in sensor_addr:
             out[un] = (sensor_addr[occ], occ)
-    for row in occupancy_bindings.rows(devices_path):    # the same master load_disciplines reads
+    for row in occupancy_bindings.rows(devices_path):  # the same master load_disciplines reads
         name, sens = row["block_user_name"], row["occupancy_sensor_user_name"]
         if name not in out and sens in sensor_addr:
             out[name] = (sensor_addr[sens], sens)
@@ -101,11 +103,8 @@ def wire_occupancy(root: ET.Element, occ: dict[str, tuple[str, str]]) -> None:
         #   IOSPEC "throw" → trigger KnownState INACTIVE (4)
         # MQTT occupancy ACTIVE must therefore use "close" for OCCUPIEDSPEC.
         oc = ET.SubElement(b, "OCCUPIEDSPEC")
-        ios = ET.SubElement(
-            oc, "IOSPEC", {"DECADDR": addr, "JMRIPREFIX": "M2S", "USER_NAME": uname}
-        )
+        ios = ET.SubElement(oc, "IOSPEC", {"DECADDR": addr, "JMRIPREFIX": "M2S", "USER_NAME": uname})
         ios.text = "close"
         uoc = ET.SubElement(b, "UNOCCUPIEDSPEC")
         ios2 = ET.SubElement(uoc, "IOSPEC", {"DECADDR": addr, "JMRIPREFIX": "M2S"})
         ios2.text = "throw"
-

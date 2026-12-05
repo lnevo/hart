@@ -13,20 +13,23 @@ cats/scripts/ in the package with the part of hartlib it needs (tools/hosts/depl
 Nothing is written, and no copy kept, when every size already matches.
 Exit 2, with the reason on stderr, when a file cannot be read or written.
 """
+
 from __future__ import annotations
 
 import argparse
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import jmri_profile  # noqa: E402
 
 
 def _repo_tables() -> Path:
     # hartlib.paths needs a checkout; a host package has none and always passes --tables.
     from hartlib import paths
+
     return paths.REPO_TABLES_XML
 
 
