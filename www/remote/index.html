@@ -99,10 +99,9 @@
       <li><b>Add the MQTT fix</b> (JMRI 5.16.0 only). Stock JMRI 5.16 can drop the layout's connection for a moment while the panels load; this fix, sent to JMRI as <a href="https://github.com/JMRI/JMRI/pull/16004" target="_blank" rel="noopener">pull request #16004</a>, stops it. The layout's own computers run it too.
         <ol type="a">
           <li>Copy <code>mqtt-fix/hart-mqtt-race-fix.jar</code> into JMRI's settings folder, making the folder if it is not there: Mac <code>~/Library/Preferences/JMRI</code>, Windows <code>%USERPROFILE%\JMRI</code>, Linux <code>~/.jmri</code>.</li>
-          <li>In that folder, make a plain text file named <code>jmri.conf</code> with this one line, using the full path to the jar on your computer:<br>
-            Mac: <code>default_options="--cp:p=/Users/<i>you</i>/Library/Preferences/JMRI/hart-mqtt-race-fix.jar"</code><br>
-            Windows: <code>default_options="--cp:p=C:\Users\<i>you</i>\JMRI\hart-mqtt-race-fix.jar"</code><br>
-            If <code>jmri.conf</code> is already there with a <code>default_options</code> line, add <code>--cp:p=&hellip;</code> inside its quotes instead. The path cannot contain a space.</li>
+          <li>In that folder, make a plain text file named <code>jmri.conf</code> holding this one line, with the jar's full path in place of the words in italics:<br>
+            <code>default_options="--cp:p=<i>full path to the jar</i>"</code><br>
+            To copy the path: Mac, hold <i>Option</i>, right-click the jar and choose <i>Copy &hellip; as Pathname</i>; Windows, hold <i>Shift</i>, right-click it and choose <i>Copy as path</i>, then leave out the quotes it adds. If <code>jmri.conf</code> is already there with a <code>default_options</code> line, add <code>--cp:p=&hellip;</code> inside its quotes instead. The path cannot contain a space.</li>
           <li>When you move to a newer JMRI, delete that line and the jar. The source is beside the jar, in <code>MqttAdapter.java</code>.</li>
         </ol>
       </li>
