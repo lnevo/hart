@@ -246,6 +246,20 @@
     });
   }
 
+  function nearestDot(x, y) {
+    var best = null;
+    var bestD = Infinity;
+    document.querySelectorAll("#map-stage .hotspot").forEach(function (n) {
+      var r = n.getBoundingClientRect();
+      var d = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+      if (d < bestD) {
+        bestD = d;
+        best = n._item;
+      }
+    });
+    return best;
+  }
+
   function paint() {
     var stage = $("#map-stage");
     if (!stage || !state.data) return;
@@ -262,10 +276,13 @@
       btn.style.top = item.y + "px";
       btn.title = item.publicName || item.systemName;
       btn.setAttribute("aria-label", item.publicName || item.systemName || item.kind);
-      btn.addEventListener("click", function () {
-        state.activeId = item.id;
+      btn._item = item;
+      btn.addEventListener("click", function (ev) {
+        // A dot's 44px tap area can overlap a neighbour's: a pointer tap opens the dot whose centre is nearest.
+        var pick = ev.detail > 0 ? nearestDot(ev.clientX, ev.clientY) : item;
+        state.activeId = pick.id;
         paint();
-        showDetail(item);
+        showDetail(pick);
       });
       stage.appendChild(btn);
     });
