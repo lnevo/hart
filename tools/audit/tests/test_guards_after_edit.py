@@ -15,7 +15,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/audit/tests")
 
 from guards_case import ROOT, load  # noqa: E402
 
@@ -247,7 +251,7 @@ class AfterEditRuffTests(unittest.TestCase):
     """
 
     def setUp(self) -> None:
-        sys.path.insert(0, str(ROOT / "tools/audit"))
+        hartlib.root.use("tools/audit")
         import check_ruff
         try:
             self.ruff = check_ruff.find_ruff(check_ruff.pinned_version(ROOT), check_ruff.candidates(ROOT))

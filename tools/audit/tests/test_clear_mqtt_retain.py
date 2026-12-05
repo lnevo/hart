@@ -12,9 +12,13 @@ import unittest
 from pathlib import Path
 from types import ModuleType
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SCRIPT = ROOT / "tools/mqtt/clear_mqtt_cmd_sensor_retain.py"
-sys.path.insert(0, str(SCRIPT.parent))      # its sibling mosquitto_cli, as when the script runs
+hartlib.root.use("tools/mqtt")      # its sibling mosquitto_cli, as when the script runs
 
 
 def _load() -> ModuleType:

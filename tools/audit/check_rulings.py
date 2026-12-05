@@ -9,11 +9,15 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/audit")
 from ratchet_base import BaseError, resolve, texts  # noqa: E402
 from portal_inputs import ChangedFilesError, git_lines  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = hartlib.root.REPO_ROOT
 REGISTRY = "wiki/rulings.toml"
 CHECKS = "tools/pipeline/checks.toml"
 KINDS = ("safety", "owner")

@@ -14,8 +14,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/audit"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/audit")
 import check_layout_facts as check  # noqa: E402
 import layout_facts_desks as desks  # noqa: E402
 from hartlib import devices, hand_lists  # noqa: E402
@@ -229,7 +232,7 @@ class LayoutFactsTest(unittest.TestCase):
         # memory
         import dataclasses
         from unittest import mock
-        sys.path.insert(0, str(ROOT / "tools/hartlib/tests"))
+        hartlib.root.use("tools/hartlib/tests")
         from master_edit import change
         data = self.data_copy()
         change(data / devices.MASTER_FILE, ("1", "block", "Track Main West"), cp="")

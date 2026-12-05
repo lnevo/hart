@@ -30,12 +30,13 @@ from pathlib import Path, PurePosixPath
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib.files import GitError, tracked_files  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("tools/audit")
 import ratchet_base  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = hartlib.root.REPO_ROOT
 # The tracked files it reads, as git globs (** crosses folders, * does not): the agent docs (PATTERNS, less EXCLUDED)
 # and the Markdown files the cell rule covers (CELL_GLOBS, less the exempt history). The step's quiet_inputs in
 # tools/pipeline/checks.toml are these (tools/audit/tests/test_manifest_scans.py).

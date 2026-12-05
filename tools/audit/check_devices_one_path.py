@@ -27,9 +27,10 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib.files import GitError, tracked_files  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = hartlib.root.REPO_ROOT
 # What it reads, as git globs: every tracked .py (less SKIP, ALLOWED and CHECKS). The step's quiet_inputs in
 # tools/pipeline/checks.toml are these (tools/audit/tests/test_manifest_scans.py).
 SCAN_GLOBS = ("**/*.py",)

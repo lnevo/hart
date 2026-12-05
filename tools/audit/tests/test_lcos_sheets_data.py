@@ -6,8 +6,12 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/wiring"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/wiring")
 import lcos_head_rules as RULES  # noqa: E402
 
 PLAN = json.loads((ROOT / "docs/wiring/lcos-staging-plan.json").read_text(encoding="utf-8"))["heads"]

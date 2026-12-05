@@ -22,7 +22,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/audit/tests")
 import test_build_layout_le as T  # noqa: E402  loads the builder and the audit once
 
 B, AUDIT = T.B, T.AUDIT
