@@ -1,4 +1,3 @@
-"""check_token_contrast.py: the WCAG maths, the token reading, and that www/css/ops.css passes."""
 from __future__ import annotations
 
 import sys

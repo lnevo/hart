@@ -1,5 +1,3 @@
-"""check_colour_literals.py: what counts as a colour literal, and that only a rise against the base fails. Run against
-scratch git repos with a base commit."""
 from __future__ import annotations
 
 import contextlib

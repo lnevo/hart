@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-"""Fail when a change adds colour literals (hex, rgb, rgba, hsl, hsla) where a token from www/css/ops.css belongs.
-
-Counted per file, against the base commit (tools/audit/ratchet_base.py: CHECK_BASE, else the merge base with
-origin/main; exit 2 when neither resolves). A file fails when its count rose and the total rose too. No ledger.
-
-Where it looks: the values of CSS declarations in www/**/*.css, in the <style> blocks and style="" attributes of
-www/**/*.html, and in the page generators (SCAN below). What it leaves out:
-
-* token definitions (custom properties: `--name: #fff;`), which is where a colour belongs;
-* rules inside `@media print`;
-* a line with the word `colour-ok` in it (a signal lamp or other fixed colour; say which in the comment);
-* www/scripts/share_card_recipes/ (fixed-look images), tests, and the Google verification file.
-
-    python3 tools/audit/check_colour_literals.py      check (exit 1 on a rise, 2 when it cannot run)
-"""
 from __future__ import annotations
 
 import re
@@ -30,10 +15,9 @@ import hartlib.root  # noqa: E402
 import ratchet_base  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-# What it reads, as git globs; the step's quiet_inputs in tools/pipeline/checks.toml are these.
 SCAN_GLOBS = (
     "www/**/*.css", "www/**/*.html",
-    "www/scripts/*.py", "www/scripts/*.js",  # page generators
+    "www/scripts/*.py", "www/scripts/*.js",
     "tools/anyrail/levels_page.py", "tools/ops/build_pipeline_map.py", "tools/ops/pipeline_map_page.html",
     "tools/ops/pipeline_map_view*.js",
 )
@@ -50,10 +34,10 @@ STYLE_ATTR = re.compile(r"""\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
 
 class CheckError(Exception):
-    """The check cannot run: git failed."""
+    pass
 
 
-class Problem(NamedTuple):  # a NamedTuple, not a dataclass: tests load this file by path
+class Problem(NamedTuple):
     path: str
     was: int
     now: int
@@ -77,7 +61,6 @@ def tracked(root: Path | None = None) -> list[str]:
 
 
 def drop_print(css: str) -> str:
-    """css without its `@media print { ... }` blocks (braces matched)."""
     out, at = [], 0
     for m in re.finditer(r"@media[^{]*\bprint\b[^{]*\{", css):
         if m.start() < at:
@@ -93,7 +76,6 @@ def drop_print(css: str) -> str:
 
 
 def count_css(css: str) -> int:
-    """Literals in the values of css declarations, outside token definitions, print rules and marked lines."""
     css = "\n".join(line for line in css.split("\n") if MARKER not in line)
     css = TOKEN_DEF.sub("", drop_print(COMMENT.sub("", css)))
     return sum(len(LITERAL.findall(v)) for v in DECL_VALUE.findall(css))
@@ -106,7 +88,6 @@ def count_text(path: str, text: str) -> int:
         blocks = sum(count_css(b) for b in STYLE_BLOCK.findall(text))
         attrs = sum(count_css(a or b) for a, b in STYLE_ATTR.findall(STYLE_BLOCK.sub("", text)))
         return blocks + attrs
-    # a generator: its CSS sits in strings, so count the whole text
     return count_css(text) if "{" in text else 0
 
 
@@ -132,7 +113,7 @@ def problems(now: Mapping[str, int], base: Mapping[str, int]) -> list[Problem]:
 
 def main(argv: list[str]) -> int:
     if argv:
-        print(__doc__)
+        print("usage: " + Path(__file__).name + " (no arguments)", file=sys.stderr)
         return 2
     try:
         base = ratchet_base.resolve(ROOT)

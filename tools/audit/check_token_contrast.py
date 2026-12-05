@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""Fail when a text or UI colour pair of www/css/ops.css falls under its WCAG contrast in light or dark.
-
-The tokens are read from the file: `:root` (light) and `:root[data-theme="dark"]` (dark, laid over light). The device-setting copy of the dark set
-(`@media (prefers-color-scheme: dark)`) must hold the same declarations as the one above. PAIRS lists what is
-measured: text pairs need 4.5:1, UI pairs (focus ring, borders that mark a control, status fills) 3:1.
-KNOWN names light-theme pairs that fail today and are left as they are (the original look); they print as
-"existing" and do not fail.
-
-    python3 tools/audit/check_token_contrast.py      check (exit 1 on a failing pair, 2 when it cannot run)
-"""
 from __future__ import annotations
 
 import re
@@ -54,7 +44,7 @@ KNOWN = {("light", "text-muted", "surface-2"), ("light", "status-warn", "surface
 
 
 class ContrastError(Exception):
-    """The file is not shaped as the check expects."""
+    pass
 
 
 def block(css: str, selector: str, nth: int = 0) -> dict[str, str]:
@@ -113,7 +103,7 @@ def failures(rows: list[tuple[str, Pair, float]]) -> list[str]:
 
 def main(argv: list[str]) -> int:
     if argv:
-        print(__doc__)
+        print("usage: " + Path(__file__).name + " (no arguments)", file=sys.stderr)
         return 2
     try:
         rows = measure((ROOT / CSS).read_text(encoding="utf-8"))
