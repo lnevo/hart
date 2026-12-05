@@ -34,4 +34,4 @@ Report at most 20 findings, worst first, each as `file:line`, the quote, the rul
 
 The close-out (`/done`) belongs to the main session. Do not commit, push or deploy, or act on a host. `.claude/hooks/subagent_guard.py` blocks those commands; a refusal names the reason.
 
-Keep `.claude/progress/voice-reviewer-<topic>.md` in the main checkout updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). If the job is bigger than the brief, stop at a clean point and say what is left.
+Keep `.claude/progress/voice-reviewer-<topic>.md` in your worktree updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make land keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.
