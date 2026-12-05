@@ -227,6 +227,10 @@ def ruff_problem(root, path):
         return f"--- ruff FAILED\n{RUFF_CHECK} did not load: {err!r}"
     try:
         count, out = ruff.run(root, [full])
+        if hasattr(ruff, "format_files") and ruff.format_files(root, [full]):
+            NOTES.append(
+                f"check_after_edit: ruff format rewrote {os.path.basename(path)}; read it again before the next edit"
+            )
     except ruff.RuffSetupError as err:
         print(f"check_after_edit: ruff not run on {os.path.basename(path)}: {err}", file=sys.stderr)
         return ""

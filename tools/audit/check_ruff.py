@@ -297,14 +297,22 @@ def main(argv: list[str] | None = None) -> int:
             print(f"check_ruff: fixed and formatted {len(fix(ROOT, args.files))} CPython file(s)")
             return 0
         count, out = run(ROOT, args.files or None)
+        unformatted, listed = format_check(ROOT, args.files or None)
     except (RuffSetupError, RuffError) as err:
         print(f"check_ruff: {err}", file=sys.stderr)
         return 2
     if count:
         print(out)
         print(f"check_ruff: {count} finding(s). Fix them; ruff.toml says what is ignored and why.")
+    if unformatted:
+        print(listed)
+        print(
+            f"check_ruff: {unformatted} file(s) not as ruff format writes them. "
+            "Run: python3 tools/audit/check_ruff.py --fix FILE..."
+        )
+    if count or unformatted:
         return 1
-    print("check_ruff: no findings")
+    print("check_ruff: no findings, and every CPython file is formatted")
     return 0
 
 

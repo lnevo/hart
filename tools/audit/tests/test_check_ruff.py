@@ -297,6 +297,12 @@ class FormatTests(unittest.TestCase):
         self.assertEqual(cr.fixed_text(self.root, "tools/a.py", "x = [1, 2,]\n"), "x = [\n    1,\n    2,\n]\n")
         self.assertEqual(cr.fixed_text(self.root, "tools/a.py", "print 'py2'\n"), "print 'py2'\n")
 
+    def test_main_reports_unformatted_files(self) -> None:
+        self.write("tools/a.py", "x = [1, 2,]\n")
+        with mock.patch.object(cr, "ROOT", self.root), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cr.main([str(self.root / "tools/a.py")]), 1)
+        self.assertIn("tools/a.py\ncheck_ruff: 1 file(s) not as ruff format writes them", out.getvalue())
+
 
 class TargetVersionTests(unittest.TestCase):
     def test_cpython_the_windows_apply_runs_targets_its_python_312_or_older(self) -> None:

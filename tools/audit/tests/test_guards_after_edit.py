@@ -369,6 +369,21 @@ class AfterEditRuffTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("tools/audit/check_ruff.py did not load", err)
 
+    def test_a_cpython_file_is_formatted_and_claude_told_a_jython_one_is_not(self) -> None:
+        path = self.write("tools/x.py", "import os\nprint( os.sep )\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code, err = self.hook(path)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(path.read_text(encoding="utf-8"), "import os\n\nprint(os.sep)\n")
+        self.assertIn(
+            "ruff format rewrote x.py; read it again",
+            json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"],
+        )
+        jython = self.write("tools/j.py", "import jmri\nprint( jmri )\n")
+        self.assertEqual(self.hook(jython), (0, ""))
+        self.assertEqual(jython.read_text(encoding="utf-8"), "import jmri\nprint( jmri )\n")
+
     def test_a_file_outside_the_checkout_is_not_checked(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             outside = Path(d) / "bad.py"
