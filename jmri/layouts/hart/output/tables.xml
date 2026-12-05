@@ -474,12 +474,12 @@
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:107-109</systemName>
       <userName>BS 107-109</userName>
-      <comment>internal, not wired | planned M2S3305 (draft)</comment>
+      <comment>internal, not wired | planned M2S3303 (draft)</comment>
     </sensor>
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:107_Loop_1</systemName>
       <userName>BS 107 Loop 1</userName>
-      <comment>internal, not wired | planned M2S3304 (draft)</comment>
+      <comment>internal, not wired | planned M2S3302 (draft)</comment>
     </sensor>
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:107_Loop_2</systemName>
@@ -744,7 +744,7 @@
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:OS111</systemName>
       <userName>BS Switch 111</userName>
-      <comment>internal, not wired | planned M2S3302 (draft)</comment>
+      <comment>internal, not wired | planned M2S13300 (draft)</comment>
     </sensor>
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:OS113</systemName>
@@ -759,7 +759,7 @@
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:OS117</systemName>
       <userName>BS Switch 117</userName>
-      <comment>internal, not wired | planned M2S3303 (draft)</comment>
+      <comment>internal, not wired | planned M2S13301 (draft)</comment>
     </sensor>
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:OS119a</systemName>
@@ -1117,7 +1117,7 @@
     <turnout feedback="DIRECT" inverted="false" automate="Off">
       <systemName>IT:HART:C3:111</systemName>
       <userName>Switch 111</userName>
-      <comment>CP 107 | Switch 111 | internal, not wired | planned M2T3310 (draft)</comment>
+      <comment>CP 107 | Switch 111 | internal, not wired | planned M2T13308 (draft)</comment>
     </turnout>
     <turnout feedback="DIRECT" inverted="false" automate="Off">
       <systemName>IT:HART:C3:113</systemName>
@@ -1132,7 +1132,7 @@
     <turnout feedback="DIRECT" inverted="false" automate="Off">
       <systemName>IT:HART:C3:117</systemName>
       <userName>Switch 117</userName>
-      <comment>CP 107 | Switch 117 | internal, not wired | planned M2T3311 (draft)</comment>
+      <comment>CP 107 | Switch 117 | internal, not wired | planned M2T13309 (draft)</comment>
     </turnout>
     <turnout feedback="DIRECT" inverted="false" automate="Off">
       <systemName>IT:HART:C3:119</systemName>
@@ -1640,22 +1640,22 @@
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:112L_Bottom</systemName>
       <userName>Head 112L Bottom</userName>
-      <comment>CP 107 | Switch 111 | internal, not wired | planned IH3339 (draft)</comment>
+      <comment>CP 107 | Switch 111 | internal, not wired | planned IH13333 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:112L_Top</systemName>
       <userName>Head 112L Top</userName>
-      <comment>CP 107 | Switch 111 | internal, not wired | planned IH3338 (draft)</comment>
+      <comment>CP 107 | Switch 111 | internal, not wired | planned IH13332 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:118L_Bottom</systemName>
       <userName>Head 118L Bottom</userName>
-      <comment>CP 107 | Switch 117 | internal, not wired | planned IH3341 (draft)</comment>
+      <comment>CP 107 | Switch 117 | internal, not wired | planned IH13335 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:118L_Top</systemName>
       <userName>Head 118L Top</userName>
-      <comment>CP 107 | Switch 117 | internal, not wired | planned IH3340 (draft)</comment>
+      <comment>CP 107 | Switch 117 | internal, not wired | planned IH13334 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:120RA_Bottom</systemName>
@@ -2196,13 +2196,13 @@
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:two-low(IH:HART:C3:112L_Top)(IH:HART:C3:112L_Bottom)</systemName>
       <userName>Mast 112L</userName>
-      <comment>CP 107 | Switch 111 | West | planned IF$shsm:basic:two-low(IH3338)(IH3339) (draft)</comment>
+      <comment>CP 107 | Switch 111 | West | planned IF$shsm:basic:two-low(IH13332)(IH13333) (draft)</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:two-low(IH:HART:C3:118L_Top)(IH:HART:C3:118L_Bottom)</systemName>
       <userName>Mast 118L</userName>
-      <comment>CP 107 | Switch 117 | West | planned IF$shsm:basic:two-low(IH3340)(IH3341) (draft)</comment>
+      <comment>CP 107 | Switch 117 | West | planned IF$shsm:basic:two-low(IH13334)(IH13335) (draft)</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">

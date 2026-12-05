@@ -379,14 +379,13 @@ STAGING_LAYER = {
 # detector none
 DIGESTS = {
     "1": (90, "7e113ce0832400d0b1385178c889d63fa6b5f34a61d7e6b2f15b32c54c012be7"),
-    "2": (78, "8ae09548fb8e73704b7eef3d4a22aed52e057e40694c1e799348c3e5615f1836"),
+    "2": (78, "8a5bd546b29e0569f7a0b1deed91a6ff8efc143c8e5f6c20794b507fc92631de"),
     "3": (128, "b4b90b3f911161458f2603588fcd528978386fa0565728c412be4c2da2385530"),
 }
 # cats_discipline: the owner's CATS cell on 45 staging blocks; the pins hold what the builders make
-SKIP = {
-    level: ("written_by", "trial_name", "part_of", "jmri_bean", "id", "start", "bean_comment", "cats_discipline")
-    for level in "123"
-}
+SKIP = dict.fromkeys(
+    "123", ("written_by", "trial_name", "part_of", "jmri_bean", "id", "start", "bean_comment", "cats_discipline")
+)
 
 
 def committed() -> list[dict]:

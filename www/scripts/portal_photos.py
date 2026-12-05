@@ -133,7 +133,7 @@ def _jpeg_cache() -> Path | None:
     return _jpeg_cache_at(os.environ.get(JPEG_CACHE_ENV))
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _jpeg_cache_at(value: str | None) -> Path | None:
     if value is not None and not value.strip():
         return None
@@ -155,7 +155,7 @@ def _jpeg_cache_at(value: str | None) -> Path | None:
     return path
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _render_key() -> bytes:
     """What decides how a photo is drawn: _render_jpeg's own source and Pillow's version."""
     import PIL
@@ -429,15 +429,15 @@ def _card_thumbs(dest_root: Path) -> None:
             page.write_text(new, encoding="utf-8")
 
 
-_WEBP_MIN_BYTES = 200_000  # JPEGs over this get a WebP companion
+_WEBP_MIN_BYTES = 20_000  # JPEGs and PNGs over this get a WebP companion (a PNG's is lossless)
 _IMG_TAG = re.compile(r"<img\b[^>]*>")
-_IMG_SRC = re.compile(r"""(?<![\w-])src=(["'])([^"']+?\.jpe?g)\1""", re.I)
+_IMG_SRC = re.compile(r"""(?<![\w-])src=(["'])([^"']+?\.(?:jpe?g|png))\1""", re.I)
 _IMG_SKIP = re.compile(r"""(?<![\w-])(?:srcset|sizes|data-src)=""", re.I)
 
 
 def _webp_companions(dest_root: Path) -> int:
-    """Serve large JPEGs as WebP where the page names them in a static <img>: write <name>.webp beside the JPEG
-    and wrap the tag in <picture> with the JPEG as the fallback. Images a script builds, tags already inside a
+    """Serve large JPEGs (and PNGs, losslessly) as WebP where the page names them in a static <img>: write <name>.webp beside the original
+    and wrap the tag in <picture> with the original as the fallback. Images a script builds, animated or 16-bit PNGs, tags already inside a
     <picture> and photos where WebP is not at least 15% smaller are left alone. Returns the bytes saved.
     Raises PillowMissing without Pillow."""
     _require_pillow("WebP companions")
@@ -472,8 +472,20 @@ def _webp_companions(dest_root: Path) -> int:
                     return tag
                 with Image.open(jpg) as im:
                     icc = im.info.get("icc_profile")
-                    out = ImageOps.exif_transpose(im).convert("RGB")
-                    out.save(webp, "WEBP", quality=78, method=6, **({"icc_profile": icc} if icc else {}))
+                    is_png = jpg.suffix.lower() == ".png"
+                    if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
+                        made[jpg] = 0
+                        return tag
+                    out = ImageOps.exif_transpose(im).convert(
+                        "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
+                    )
+                    out.save(
+                        webp,
+                        "WEBP",
+                        method=6,
+                        **({"lossless": True} if is_png else {"quality": 78}),
+                        **({"icc_profile": icc} if icc else {}),
+                    )
                 gain = jpg.stat().st_size - webp.stat().st_size
                 if gain < jpg.stat().st_size * 0.15:
                     webp.unlink()
@@ -523,7 +535,7 @@ NO_PILLOW_LATE = f"WARNING: {PILLOW_HINT}, so no card thumbnails or WebP compani
 # of its inputs; a later build whose stamp matches copies them back and reads no original. The text group (copy,
 # page fills, scrubs, head tags, provenance, leak check, search) always runs. Any doubt runs the photo group in full.
 # PHOTO_CODE_VERSION: bump it when the group's output changes in a way its source text does not show.
-PHOTO_CODE_VERSION = "1"
+PHOTO_CODE_VERSION = "2"
 PHOTO_STORE = "photo-group"
 _PHOTO_JSON = ("data/industries.json", "data/gallery.json", "data/fleet-gallery.json", "data/archive.json")
 # The code the photo group runs, whole files: this one (every stage and helper of the group), portal_common.py (the
@@ -532,7 +544,7 @@ _PHOTO_JSON = ("data/industries.json", "data/gallery.json", "data/fleet-gallery.
 PHOTO_CODE_FILES = (Path(__file__), Path(portal_common.__file__), Path(share_cards.__file__))
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _photo_code_key() -> str:
     """The version constant, the bytes of PHOTO_CODE_FILES and the drawing key, so editing any of that code misses the
     stamp."""
@@ -552,9 +564,9 @@ def _named_sources(node: object):
     if isinstance(node, dict):
         for key, value in node.items():
             if isinstance(value, str) and value:
-                if key == "logo" and value.startswith("../"):
-                    yield value
-                elif key in ("src", "thumb", "pdf") and not value.startswith(("http://", "https://")):
+                if (key == "logo" and value.startswith("../")) or (
+                    key in ("src", "thumb", "pdf") and not value.startswith(("http://", "https://"))
+                ):
                     yield value
             else:
                 yield from _named_sources(value)

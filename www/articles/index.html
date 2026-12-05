@@ -14,6 +14,7 @@
       <h1 id="art-title">Articles &amp; stories</h1>
       <p class="muted" id="art-lede"></p>
       <noscript><style>#art-grid > p.muted { display: none; }</style><p class="small">This list needs JavaScript. The <a href="../history/index.html#reading">Prototype page</a> lists the main articles without it.</p></noscript>
+      <nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>
     </div>
     <div class="catalog-grid" id="art-grid"><p class="muted">Loading…</p></div>
   </main>
@@ -27,10 +28,20 @@
         var data = await HARTOps.loadJson("data/articles.json");
         document.getElementById("art-title").textContent = data.title || "Articles";
         document.getElementById("art-lede").textContent = data.lede || "";
+        // Each kind's first card takes an id (kind-<slug>) and the jump list links to it.
+        var seen = {};
+        var jump = [];
         document.getElementById("art-grid").innerHTML = (data.items || [])
           .map(function (a) {
+            var id = "";
+            var slug = String(a.kind || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+            if (slug && !seen[slug]) {
+              seen[slug] = true;
+              id = "kind-" + slug;
+              jump.push('<li><a href="#' + esc(id) + '">' + esc(a.kind) + "</a></li>");
+            }
             return (
-              '<article class="catalog-card"><p class="kind">' +
+              '<article class="catalog-card"' + (id ? ' id="' + id + '"' : "") + '><p class="kind">' +
               esc(a.kind) +
               "</p><h2>" +
               esc(a.title) +
@@ -42,6 +53,9 @@
             );
           })
           .join("");
+        var nav = document.getElementById("page-jump");
+        nav.innerHTML = '<p class="jump-label">On this page</p><ul>' + jump.join("") + "</ul>";
+        nav.hidden = !jump.length;
       } catch (err) {
         console.error(err);
         // The built page carries the cards as plain HTML (data-static, scripts/portal_nojs_pages.py): keep them.

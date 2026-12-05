@@ -15,6 +15,14 @@
       <h1>Photos</h1>
       <p class="muted">The island's past, the layout today, and the cars that run on it.</p>
       <noscript><style>#archive-grid > p.muted, #layout-grid > p.muted, #fleet-view > p.muted { display: none; }</style><p class="small">The photo tabs need JavaScript. The <a href="../history/index.html#reading">Prototype articles</a> open without it.</p></noscript>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#historical">Historical</a></li>
+          <li><a href="#layout">Layout</a></li>
+          <li><a href="#rolling-stock">Rolling stock</a></li>
+        </ul>
+      </nav>
     </div>
 
     <div class="photo-tabs" role="tablist" aria-label="Photo categories">
@@ -132,7 +140,9 @@
         else mounted[cat] = HARTFleet.mount({ heading: false });
         mounted[cat].catch(function (err) {
           console.error(err);
+          // The built page carries each tab's items as plain HTML (data-static): keep them.
           var el = { historical: "archive-grid", layout: "layout-grid", "rolling-stock": "fleet-view" }[cat];
+          if (document.getElementById(el).hasAttribute("data-static")) return;
           HARTOps.renderError(document.getElementById(el), { what: "the photos", err: err });
         });
       }
