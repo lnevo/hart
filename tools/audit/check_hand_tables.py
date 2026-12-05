@@ -4,7 +4,7 @@ Measured against the base commit (tools/audit/ratchet_base.py: CHECK_BASE, else 
 
 - a railroad table (below) may not be added: one that is not a railroad table of the same name in the same file at
   the base (the file's rename source when git pairs one) fails;
-- a counted table (not setting or sentences; railroad at the base stays railroad) may not grow: when the entries of
+- a counted table (not setting, sentences or paths; railroad at the base stays railroad) may not grow: when the entries of
   all counted tables rise in total, each one that grew fails. Entries moved between files or tables pass, so one
   table may grow while another shrinks by as much: the rule is on the total by design (advisor, process-reset P-L2a).
 
@@ -26,7 +26,8 @@ How it classes a table (classify):
 - sentences: values of MIN_VALUE_WORDS+ words (records: each string), MIN_WORDS+ at the median, <= MAX_NAME_LIKE Title Case names.
 - setting: no railroad name, no number and no repo path (a string starting with a top folder of the repo and a
   slash), and every string in it is one word (no whitespace): column names, keywords, patterns, attribute names.
-- unclear: anything else (sentences, numbers by item, lists of repo files, rows of values).
+- paths: every string names a tracked file or folder, and no number. unclear: anything else (sentences, numbers by
+  item, rows of values).
 """
 from __future__ import annotations
 
@@ -61,7 +62,7 @@ MIN_WORDS = 4
 MIN_VALUE_WORDS = 2
 MAX_NAME_LIKE = 1
 ONE_WORD = re.compile(r"\S*")
-EXEMPT = ("setting", "sentences")
+EXEMPT = ("setting", "sentences", "paths")
 
 
 @dataclass(frozen=True)
@@ -260,15 +261,25 @@ def top_dirs(root: Path = REPO) -> frozenset[str]:
     return frozenset(p.split("/", 1)[0] for p in files.tracked_files(root, submodules=False) if "/" in p)
 
 
+def tracked_paths(root: Path = REPO) -> frozenset[str]:
+    """Every file git tracks at `root` and every folder above one."""
+    out: set[str] = set()
+    for path in files.tracked_files(root, submodules=False):
+        parts = path.split("/")
+        out.update("/".join(parts[:i]) for i in range(1, len(parts) + 1))
+    return frozenset(out)
+
+
 def is_repo_path(s: str, tops: frozenset[str]) -> bool:
     """A string that starts with one of the top folders `tops` and a slash, such as tools/audit/."""
     head, sep, _ = s.lstrip("./").partition("/")
     return bool(sep) and head in tops
 
 
-def classify(table: Table, names: dict[str, str], tops: frozenset[str] = frozenset()) -> tuple[str, str]:
-    """(railroad | sentences | setting | unclear, why) of a table, against `names` (railroad_names) and the
-    checkout's top folders `tops` (top_dirs)."""
+def classify(table: Table, names: dict[str, str], tops: frozenset[str] = frozenset(),
+             known: frozenset[str] = frozenset()) -> tuple[str, str]:
+    """(railroad | sentences | paths | setting | unclear, why) of a table, against `names` (railroad_names), the
+    checkout's top folders `tops` (top_dirs) and its tracked paths `known` (tracked_paths)."""
     hits = sorted({s for s in table.strings if s in names})
     if len(hits) >= MIN_HITS:
         # kinds, not the names: a reason that copied them would be one more hand copy (check_name_copies)
@@ -276,6 +287,8 @@ def classify(table: Table, names: dict[str, str], tops: frozenset[str] = frozens
         return "railroad", f"{len(hits)} railroad names ({', '.join(kinds)})"
     if table.sentences:
         return "sentences", f"every value is a sentence of {MIN_VALUE_WORDS}+ words, {MIN_WORDS}+ at the median, or a record of them"
+    if table.strings and not table.numbers and all(s.removeprefix("./").rstrip("/") in known for s in table.strings):
+        return "paths", "every string names a tracked file or folder"
     if any(is_repo_path(s, tops) for s in table.strings):
         return "unclear", "names repo files: an exception list?"
     if table.strings and not table.numbers and all(ONE_WORD.fullmatch(s) for s in table.strings):
@@ -307,11 +320,11 @@ def base_tables(root: Path, base: str, now: list[Table]) -> list[Table]:
 
 
 def entries(tables: list[Table], names: dict[str, str], tops: frozenset[str],
-            railroad: frozenset[tuple[str, str]] = frozenset()) -> dict[str, int]:
-    """{"file table": entries} of the counted tables: not setting or sentences, or in `railroad` (file, name)."""
+            railroad: frozenset[tuple[str, str]] = frozenset(), known: frozenset[str] = frozenset()) -> dict[str, int]:
+    """{"file table": entries} of the counted tables: not exempt (EXEMPT), or in `railroad` (file, name)."""
     out: dict[str, int] = {}
     for t in tables:
-        if (t.file, t.name) in railroad or classify(t, names, tops)[0] not in EXEMPT:
+        if (t.file, t.name) in railroad or classify(t, names, tops, known)[0] not in EXEMPT:
             key = f"{t.file} {t.name}"
             out[key] = max(out.get(key, 0), t.entries)
     return out
@@ -324,17 +337,18 @@ def railroad_at_base(now: list[Table], was: list[Table], names: dict[str, str], 
 
 
 def problems(now: list[Table], was: list[Table], names: dict[str, str], tops: frozenset[str] = frozenset(),
-             renamed: dict[str, str] | None = None) -> list[str]:
+             renamed: dict[str, str] | None = None, known: frozenset[str] = frozenset()) -> list[str]:
     """What fails, `now` against `was` (the base's tables); `renamed` maps a file to its rename source."""
     kept = railroad_at_base(now, was, names, tops, renamed or {})
     out = []
     for t in now:
-        cls, why = classify(t, names, tops)
+        cls, why = classify(t, names, tops, known)
         if cls == "railroad" and (t.file, t.name) not in kept:
             out.append(f"{t.file}:{t.line}: {t.name} is a new railroad table ({why}): railroad data goes in a CSV "
                        "read through hartlib")
     lines = {f"{t.file} {t.name}": t.line for t in now}
-    for key, (a, b) in ratchet_base.rises(entries(now, names, tops, kept), entries(was, names, tops)).items():
+    for key, (a, b) in ratchet_base.rises(entries(now, names, tops, kept, known),
+                                         entries(was, names, tops, known=known)).items():
         path, name = key.split(" ", 1)
         out.append(f"{path}:{lines[key]}: {name} has {b} entries, {a} at the base: a table in code may not grow; "
                    "put the new entries in a CSV")
@@ -349,9 +363,10 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
         names = hand_tables.railroad_names(root / ENTITIES, root)
         tables = found_tables(root)
         tops = top_dirs(root)
+        known = tracked_paths(root)
         if args.list:
             for t in tables:
-                cls, why = classify(t, names, tops)
+                cls, why = classify(t, names, tops, known)
                 print(f"{t.file}:{t.line}\t{t.name}\t{cls}\t{why}")
             return 0
         base = ratchet_base.resolve(root)
@@ -360,10 +375,10 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     except (HandTablesError, files.GitError, ratchet_base.BaseError) as exc:
         print(f"check_hand_tables: {exc}", file=sys.stderr)
         return 2
-    found = problems(tables, was, names, tops, renamed)
+    found = problems(tables, was, names, tops, renamed, known)
     for line in found:
         print(line)
-    counted = sum(entries(tables, names, tops, railroad_at_base(tables, was, names, tops, renamed)).values())
+    counted = sum(entries(tables, names, tops, railroad_at_base(tables, was, names, tops, renamed), known).values())
     print(f"check_hand_tables: {len(tables)} tables, {counted} counted entries; {len(found)} problems "
           f"against {base[:12]}")
     return 1 if found else 0
