@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Five code habits in the tracked Python files, and comments, may not grow against the base commit.
+"""Seven code habits in the tracked Python files, and comments, may not grow against the base commit.
 
     python3 tools/audit/check_habits.py      exit 1 when a count rose, 2 when there is no base commit
 
-The habits, counted per file over tracked CPython and Jython .py files (not archive/, external/, reference/, the
-parked features or tools/cats/src-repo/):
-- lost-cause: `raise X(str(err)) from None` or `raise X(f"...{err}...") from None` inside `except ... as err`: the
-  message keeps the error's text but the traceback loses it. A bare `from None` that drops no cause is allowed.
+Counted per tracked CPython and Jython .py file (not archive/, external/, reference/, parked, tools/cats/src-repo/):
+- lost-cause: `raise X(<err's text>) from None` inside `except ... as err`; a bare `from None` that drops no cause is fine.
 - dated-note: a dated owner note such as "(owner, <date>)" with a real date in a comment or docstring; git and the wiki hold it.
 - source-asserts: in a test file whose asserts mostly test the text of a .py file it read, each such assert.
-- import-exit: `raise SystemExit` or `sys.exit(...)` outside `main()` and outside `if __name__ == "__main__":`, in a
-  file other files import.
+- import-exit: `raise SystemExit` or `sys.exit(...)` outside `main()` and the `__main__` block, in a file others import.
 - exec-parts: `exec(...)` or `globals().update(...)`, the ways a script loads its parts into its own namespace.
+- root-climb: `.parents[N]` (N > 0) or `.parent.parent` on a path from `__file__`; hartlib.root finds the checkout.
+- path-edit: a sys.path insert, append, extend or assignment other than the standard hartlib line and hartlib.root.use;
+  Jython files (they import jmri, java or javax) count neither of the two (tools/hartlib/README.md, "How a script finds it").
 
 The base is tools/audit/ratchet_base.py's. A file's count fails when it is above the base and the habit's total is
 above the base too, so code may move between files. Comments and docstring lines follow the same rule.
@@ -40,7 +40,10 @@ ROOT = Path(__file__).resolve().parents[2]
 # what it reads: every tracked .py file (the step's quiet_inputs in tools/pipeline/checks.toml are these)
 SCAN_GLOBS = ("**/*.py",)
 EXCLUDED = ("archive/", "external/", "reference/", "jmri/layouts/hart/parked/", "tools/cats/src-repo/")
-Habit = Literal["lost-cause", "dated-note", "source-asserts", "import-exit", "exec-parts"]
+Habit = Literal["lost-cause", "dated-note", "source-asserts", "import-exit", "exec-parts", "root-climb", "path-edit"]
+FIXES = {"root-climb": "take the root from hartlib.root", "path-edit": "use the standard hartlib line and hartlib.root.use"}
+PATH_HELPER = "tools/hartlib/src/hartlib/root.py"
+JYTHON = {"jmri", "java", "javax"}
 HABITS: tuple[str, ...] = get_args(Habit)
 Counts = dict[str, dict[str, int]]
 
@@ -208,6 +211,50 @@ def exec_parts(tree: ast.AST) -> int:
     return count
 
 
+def _is_sys_path(node: ast.AST) -> bool:
+    return (isinstance(node, ast.Attribute) and node.attr == "path" and isinstance(node.value, ast.Name)
+            and node.value.id == "sys")
+
+
+def _is_standard_line(node: ast.Assign) -> bool:
+    text = ast.unparse(node.value)
+    return _is_hartlib_bootstrap(node) and "tools/hartlib/src" in text and "__file__" in text
+
+
+def climbs_and_edits(tree: ast.Module) -> tuple[int, int]:
+    file_names = {"__file__"}
+    for node in tree.body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None and _names(node.value) & file_names:
+            file_names |= {t.id for t in (node.targets if isinstance(node, ast.Assign) else [node.target])
+                           if isinstance(t, ast.Name)}
+    climbs = edits = 0
+    inner: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            mods = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+            if any(m.split(".")[0] in JYTHON for m in mods):
+                return 0, 0
+        elif isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and node.value.attr == "parents":
+            index = node.slice
+            climbs += (isinstance(index, ast.Constant) and type(index.value) is int and index.value > 0
+                       and bool(_names(node.value.value) & file_names))
+        elif (isinstance(node, ast.Attribute) and node.attr == "parent" and id(node) not in inner
+              and isinstance(node.value, ast.Attribute) and node.value.attr == "parent"):
+            below: ast.AST = node.value
+            while isinstance(below, ast.Attribute) and below.attr == "parent":
+                inner.add(id(below))
+                below = below.value
+            climbs += bool(_names(below) & file_names)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            edits += node.func.attr in ("insert", "append", "extend") and _is_sys_path(node.func.value)
+        elif isinstance(node, ast.Assign):
+            edits += (any(_is_sys_path(t) or isinstance(t, ast.Subscript) and _is_sys_path(t.value) for t in node.targets)
+                      and not _is_standard_line(node))
+        elif isinstance(node, ast.AugAssign):
+            edits += _is_sys_path(node.target)
+    return climbs, edits
+
+
 def imported_stems(texts: Mapping[str, str]) -> set[str]:
     """Module names some file imports, by an import statement or by naming the file (importlib, execfile)."""
     stems: set[str] = set()
@@ -231,6 +278,9 @@ def count_file(rel: str, text: str, imported: bool) -> dict[str, int]:
                   "source-asserts": source_asserts(tree) if is_test(rel) else 0,
                   "import-exit": import_exits(tree) if imported else 0,
                   "exec-parts": exec_parts(tree)}
+        counts["root-climb"], counts["path-edit"] = climbs_and_edits(tree)
+        if rel == PATH_HELPER:
+            counts["path-edit"] = 0
     return {h: n for h, n in counts.items() if n}
 
 
@@ -366,7 +416,8 @@ def habit_rises(now: Counts, was: Counts) -> list[str]:
     for habit in HABITS:
         per_now = {rel: c[habit] for rel, c in now.items() if habit in c}
         per_was = {rel: c[habit] for rel, c in was.items() if habit in c}
-        out += [f"{rel}: {habit} {a} -> {b}" for rel, (a, b) in ratchet_base.rises(per_now, per_was).items()]
+        fix = f" ({FIXES[habit]}, tools/hartlib/README.md)" if habit in FIXES else ""
+        out += [f"{rel}: {habit} {a} -> {b}{fix}" for rel, (a, b) in ratchet_base.rises(per_now, per_was).items()]
     return out
 
 
