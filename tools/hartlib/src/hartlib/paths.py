@@ -22,19 +22,13 @@ import os
 import subprocess
 from pathlib import Path
 
+from hartlib.root import REPO_ROOT
 
-def _find_repo_root() -> Path:
-    # src/hartlib/paths.py -> src -> tools/hartlib -> tools -> repo
-    root = Path(__file__).resolve().parents[4]
-    if not (root / "jmri" / "layouts").is_dir() or not (root / "tools" / "hartlib").is_dir():
-        raise ImportError(
-            f"hartlib at {Path(__file__).resolve()} is not inside a repo checkout; put "
-            "<repo>/tools/hartlib/src on sys.path instead of installing a copy (README.md)"
-        )
-    return root
-
-
-REPO_ROOT = _find_repo_root()
+if not (REPO_ROOT / "jmri" / "layouts").is_dir():
+    raise ImportError(
+        f"hartlib at {Path(__file__).resolve()} is not inside a repo checkout; put "
+        "<repo>/tools/hartlib/src on sys.path instead of installing a copy (README.md)"
+    )
 JMRI_DIR = REPO_ROOT / "jmri"
 
 LAYOUT = "hart"  # pinned; see the module docstring

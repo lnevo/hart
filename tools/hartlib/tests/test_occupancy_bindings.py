@@ -11,9 +11,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
-sys.path.insert(0, str(ROOT / "cats/scripts"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("cats/scripts")
 
 from hartlib import devices, occupancy_bindings, track_names  # noqa: E402
 import digicon_lib  # noqa: E402

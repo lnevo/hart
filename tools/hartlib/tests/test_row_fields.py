@@ -8,7 +8,8 @@ import unittest
 from collections.abc import Mapping
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import (block_lengths, device_rows, devices, drawing_keys, occupancy_bindings, railroad,  # noqa: E402
                      railroad_facts, railroad_invariants, tables_build, wiring)
 

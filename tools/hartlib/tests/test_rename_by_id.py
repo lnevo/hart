@@ -26,10 +26,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
-sys.path[:0] = [str(HERE.parent / "src"), str(ROOT / "tools/schematic")]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, paths, railroad, wiring  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 
 RENAMES = {("1", "block:33A-35A"): "Track Princess Lead", ("1", "os:19"): "OS South 19"}
 OLD = {"Track East Lead", "OS Switch 19"}

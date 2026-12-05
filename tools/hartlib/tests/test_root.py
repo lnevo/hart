@@ -61,6 +61,26 @@ class FindRootTest(unittest.TestCase):
         with self.assertRaisesRegex(ImportError, "not inside a repo checkout"):
             spec.loader.exec_module(module)
 
+    def _import_copy_at(self, package: Path) -> subprocess.CompletedProcess:
+        package.mkdir(parents=True)
+        for name in ("__init__.py", "root.py"):
+            shutil.copy(Path(root.__file__).parent / name, package / name)
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import hartlib.root as r; print(r.REPO_ROOT)"
+        return subprocess.run([sys.executable, "-I", "-c", code, str(package.parent)],
+                              capture_output=True, text=True, timeout=60)
+
+    def test_a_copy_installed_in_a_venv_inside_a_checkout_will_not_import(self):
+        (self.tmp / root.MARKER).mkdir(parents=True)
+        done = self._import_copy_at(self.tmp / ".venv/lib/site-packages/hartlib")
+        self.assertNotEqual(done.returncode, 0, done.stdout)
+        self.assertIn("ImportError", done.stderr)
+        self.assertIn("not inside a repo checkout", done.stderr)
+
+    def test_the_copy_in_a_checkouts_src_imports(self):
+        done = self._import_copy_at(self.tmp / root.MARKER / "hartlib")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), str(self.tmp))
+
 
 class UseTest(unittest.TestCase):
     def setUp(self):

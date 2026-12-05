@@ -11,12 +11,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-SRC = Path(__file__).resolve().parents[1] / "src"
-sys.path.insert(0, str(SRC))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import jmri_profile, paths  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hosts/tests"))
+SRC = hartlib.root.REPO_ROOT / "tools/hartlib/src"
+hartlib.root.use("tools/hosts/tests")
 from pi_drop import HARTLIB_HOST_MODULES as HOST_MODULES, common_sh_array  # noqa: E402
 TABLES = """<?xml version="1.0" encoding="UTF-8"?>
 <layout-config>
