@@ -18,7 +18,6 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/mqtt-mimic")
-# lcos_mqtt_mimic puts tools/hartlib/src on sys.path, so hartlib imports after it
 from lcos_mqtt_mimic import MimicError, load_layout  # noqa: E402
 from mimic_records import Layout  # noqa: E402
 

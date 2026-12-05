@@ -40,7 +40,6 @@ import hartlib.root  # noqa: E402
 from hartlib import devices, level_masts, paths, railroad, sml_qa, tables as tables_mod  # noqa: E402
 from hartlib.hosts import jmri_json_url, mqtt_broker  # noqa: E402
 
-ROOT = paths.REPO_ROOT
 hartlib.root.use("tools/audit")
 from check_wiring_crosswalk import read_tables  # noqa: E402
 

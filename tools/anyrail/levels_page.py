@@ -32,7 +32,7 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 import hartlib.root  # noqa: E402
 from hartlib import block_lengths, paths, railroad  # noqa: E402
 
-hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
+hartlib.root.use("speedmatch", root=paths.LAYOUT_SCRIPTS)
 import analyze  # noqa: E402  the test loop's blocks in running order (routes.json)
 
 hartlib.root.use("tools/anyrail")

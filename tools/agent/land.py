@@ -92,7 +92,7 @@ def load_tool(path: Path, name: str) -> ModuleType | None:
     if not path.is_file():
         return None
     if str(path.parent) not in sys.path:
-        hartlib.root.use(".", root=path.parent)
+        sys.path.insert(0, str(path.parent))
     return importlib.import_module(name)
 
 

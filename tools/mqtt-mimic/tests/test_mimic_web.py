@@ -35,11 +35,12 @@ RELAY_SCRIPT = ROOT / "jmri/layouts/hart/scripts/mimic_relay.py"
 
 def relay_memory_name() -> str:
     """The memory the relay watches, from the relay loaded in the JMRI fake."""
-    hartlib.root.use("jmri/layouts/hart/scripts/tests")
+    saved = sys.path[:]
     try:
+        hartlib.root.use("jmri/layouts/hart/scripts/tests")
         import jmri_fake
     finally:
-        sys.path.pop(0)
+        sys.path[:] = saved
     env = jmri_fake.load_script(RELAY_SCRIPT, jmri_fake.Layout())
     return env["MEMORY"]
 
