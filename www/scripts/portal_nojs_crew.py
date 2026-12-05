@@ -89,11 +89,12 @@ class Crew:
     # —— shared pieces ——
     @staticmethod
     def ink(c) -> str:
-        def lum(hex_: str) -> float:
-            h = hex_.lstrip("#")
-            h = "".join(ch * 2 for ch in h) if len(h) == 3 else h
-            if len(h) != 6:
+        def lum(hex_: object) -> float:
+            m = re.fullmatch(r"#([0-9a-f]{3}|[0-9a-f]{6})", hex_ if isinstance(hex_, str) else "", re.I)
+            if not m:
                 return -1.0
+            h = m[1]
+            h = "".join(ch * 2 for ch in h) if len(h) == 3 else h
             ch = [int(h[i : i + 2], 16) / 255 for i in (0, 2, 4)]
             ch = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in ch]
             return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
