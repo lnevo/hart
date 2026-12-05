@@ -11,7 +11,11 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[1] / "jython" / "sml_probe.py"
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPT = hartlib.root.REPO_ROOT / "tools/signal_twin/jython/sml_probe.py"
 
 
 def bean(name: str, **getters: Any) -> mock.Mock:

@@ -9,12 +9,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("www/scripts")
 import portal_nojs  # noqa: E402
 import portal_nojs_crew  # noqa: E402
 import portal_nojs_pages  # noqa: E402
 
-WWW = Path(__file__).resolve().parents[2]
+WWW = hartlib.root.REPO_ROOT / "www"
 
 SITE = {
     "nav": [
