@@ -119,12 +119,14 @@ def scripts_and_their_folders_modules(*rels: str) -> set[str]:
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                 [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
             for name in names:
-                if (path.parent / f"{name}.py").is_file():
-                    todo.append(f"{Path(rel).parent.as_posix()}/{name}.py")
-                elif (ROOT / f"{name.replace('.', '/')}.py").is_file():
-                    todo.append(f"{name.replace('.', '/')}.py")
+                folders = [Path(rel).parent.as_posix(), *(Path(r).parent.as_posix() for r in rels), "."]
+                hit = [f"{d}/{name.replace('.', '/')}.py".removeprefix("./") for d in folders
+                       if (ROOT / d / f"{name.replace('.', '/')}.py").is_file()]
+                if hit:
+                    todo.append(hit[0])
                 elif name.split(".")[0] not in sys.stdlib_module_names | {"__future__"}:
-                    raise ImportError(f"{rel} imports {name}: no module of its folder, nor the standard library")
+                    raise ImportError(f"{rel} imports {name}: no module of the scripts' folders, the repo root "
+                                      "or the standard library")
     return found
 
 
