@@ -985,6 +985,27 @@ inputs = [
 # whose files git does not list here), which **/AGENTS.md would also match
 quiet_inputs = ["**/AGENTS.md", ".cursor/**", ".claude/**", "**/.claude/skills/**", "wiki/**/*.md"]
 
+# .cursor/ is generated from the Claude files (wiki/decisions/ADR-043-cursor-mirror.md).
+[[step]]
+name = "cursor-mirror"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/agent/cursor_mirror.py", "--check"]
+domain = "agents"
+label = "cursor_mirror.py"
+desc = "Writes .cursor/ (hooks.json, the close-out rule, the commands) from .claude/settings.json, .claude/commands, the whats-left skill and .claude/agents; --check fails when .cursor/ differs and names the command to regenerate (ADR-043)."
+docs_only = true
+inputs = [
+  { path = ".claude/settings.json", label = "hooks" },
+  { path = ".claude/skills/whats-left/SKILL.md", label = "command" },
+  { path = ".claude/hooks/cursor_map.py", label = "imports" },
+  { path = ".claude/hooks/cursor_adapter.py", label = "hooks.json runs" },
+]
+outputs = [".cursor"]
+# every command (one Cursor command each), the named agents' names and frontmatter hooks (the rule lists them), and
+# the .cursor/ files it compares
+quiet_inputs = [".claude/commands/*.md", ".claude/agents/*.md", ".cursor/**"]
+
 # Every Markdown document under docs/ needs a summary line (see summarize() in the script).
 [[step]]
 name = "docs-index"

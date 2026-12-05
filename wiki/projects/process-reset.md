@@ -37,7 +37,7 @@ The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, 
   - `subagent_guard` drops its variable resolution: an expansion blocks only in the program or subcommand word.
   - SessionStart says "the main checkout is read-only; `make wt TOPIC=`".
 - **Skills:** `whats-left`, `session-lifecycle` and `owner-preview` stay. They are short runbooks for rare events, and with no budget an unused skill costs only its description; folding them would load their text into larger skills every time (agent's call, P-L3b). `coordinate` keeps lanes; `dashboard` keeps the portal and report cards. Agent boilerplate moves into `ready.py`'s usage text and the brief template.
-- **Cursor:** keep `.cursor/hooks.json`. Delete the copied rules and commands, since Cursor reads `AGENTS.md` itself (memory: Claude is the main tool and Cursor mirrors it).
+- **Cursor:** `.cursor/` is generated from the Claude hooks, commands and skills, and Cursor runs the Claude hooks through an adapter (ruling R53, 2026-12-05, confirming 2026-11-10; [ADR-043](../decisions/ADR-043-cursor-mirror.md), lane P-L15).
 
 ## Evidence (2026-12-04)
 
@@ -70,7 +70,7 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L5a | `ruff format` and the safe autofixes repo-wide; Jython excluded by its imports; size limits measured against the formatted base; `.git-blame-ignore-revs`; `make ready` merges older branches across the format commit | tool-fixer (opus) |
 | P-L5b | Bug-candidate rules (B, SIM, PLW, RUF, PERF, C4, UP): each hit fixed or marked deliberate, one folder per PR; a family is turned on once the repo is clean | tool-fixer (opus) |
 | P-L14 | Merges up to date with main: `make land` updates a behind PR and waits for its check; then GitHub's strict rule goes on | tool-fixer (opus) |
-| P-L15 | `.cursor/` generated from the Claude hooks and commands, with a check that it is current | tool-fixer (opus) |
+| P-L15 | `.cursor/` generated from the Claude files (`tools/agent/cursor_mirror.py`, check `cursor-mirror`); `.cursor/hooks.json` runs the Claude hooks through `.claude/hooks/cursor_adapter.py`. Cursor cannot run the SubagentStop progress check or the named agents' frontmatter hooks ([ADR-043](../decisions/ADR-043-cursor-mirror.md)) | tool-fixer (opus) |
 | P-L16 | Review where risk is: `make land` refuses a PR touching hooks, guards, `tools/agent`, `tools/ci`, `tools/hosts`, deploy, hartlib or `tools/schematic` without a `Reviewed:` line naming the review and its verified findings | tool-fixer (opus) |
 | P-L17 | Skill trigger tests: an eval suite of sample prompts per skill, run on any PR that touches a skill or agent description | tool-fixer (opus) |
 | P-L18 | Agent outcomes on the report card: land success, guard blocks (real and false), review findings and the share confirmed, turn-limit hits; weekly | tool-fixer (opus) |
