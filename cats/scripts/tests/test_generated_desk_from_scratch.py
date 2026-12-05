@@ -19,9 +19,11 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
-from hartlib import parked  # noqa: E402
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import parked, root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
 GUI = ROOT / "jmri/layouts/hart/ctc/GUIObjects.xml"
 DESKS = [ROOT / "cats/panels" / n for n in ("HART_CTC.xml", "HART_ABS.xml", "HART_CTC.bindings.json")] + [

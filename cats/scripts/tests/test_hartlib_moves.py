@@ -9,13 +9,17 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
-sys.path.insert(0, str(ROOT / "cats/scripts"))
+root.use("cats/scripts")
 
 import cats_turnout_io as tio  # noqa: E402
 import digicon_lib as le  # noqa: E402
-from hartlib import occupancy_bindings, track_names  # noqa: E402  (digicon_lib put tools/hartlib/src on the path)
+from hartlib import occupancy_bindings, track_names  # noqa: E402
 
 
 class LookupsMatchOldLoops(unittest.TestCase):
