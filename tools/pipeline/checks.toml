@@ -898,8 +898,8 @@ label = "check_py_sizes"
 desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, is longer than at the base commit (CHECK_BASE, else the merge base with origin/main; a rename is measured against its source; a CPython file's base as check_ruff --fix writes it); warns at 90 percent of the limit."
 # it counts the lines of every .py, .js and .sh (check_py_sizes.SCAN_GLOBS); a grown CPython file's base is measured
 # as check_ruff --fix writes it (check_ruff.fixed_text), with the file list from mypy.ini and ruff.toml
-quiet_inputs = ["**/*.py", "**/*.js", "**/*.sh", "mypy.ini", "ruff.toml", "requirements.txt"]
-programs = { ruff = ["ruff.toml"] }
+quiet_inputs = ["**/*.py", "**/*.js", "**/*.sh"]
+programs = { ruff = ["ruff.toml", "mypy.ini", "requirements.txt"] }
 
 # A ratchet on seven code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded
 # parts, repo-root climbs, sys.path edits) and comments, against the base commit. It lists files with git ls-files and reads the base with git.
