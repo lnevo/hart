@@ -6,7 +6,7 @@ Rules for the C&E study deck (`www/exam/index.html`), the Extra East game (`www/
 
 Seven OPSIG study guide PDFs sit in OPSIG's public Google Drive folder, linked from <https://opsig-ap.org/ce/>. They are not kept in the repo. The Standard Code guide is the first; the others are GCOR, the TT&TO primer, Yard Limits, TWC, Signals and Semaphores.
 
-## Exam focus (owner, 2026-11-16)
+## Exam focus
 
 - Only the 1.0 Standard Code guide (the 1949 Code, 65 pages) marks rules in red, and its introduction says the red sections "may in fact be on the test". Red set: the definitions, Rule 5, 12(a-d), whistles 14(a)(b)(c)(h)(l), 20, S/D-71 to 73, 82-94, 99, 104, 203, 206, 207, 211, 220-222, train order forms, 251, Fixed Signals 281-292.
 - The other six guides count whole. The deck and game stay on the red rules plus those six guides; check any new Standard Code card against the red set first. Non-red items 14(g) and 14(j) were removed.
@@ -20,7 +20,7 @@ Seven OPSIG study guide PDFs sit in OPSIG's public Google Drive folder, linked f
 - Quote the page cited: the Signals guide says "next two blocks are unoccupied" on its p.5 chart but "this block and the next block" on p.3. "SG · Signal chart" items use the chart words.
 - Reason: a reader flagged the highball line (2026-11-17), and a check of all seven PDFs then found 15 more drifts.
 
-## Game rules (owner, 2026-11-22)
+## Game rules
 
 The full list for the Chartiers runs is in the archived page `archive/history/wiki/projects/play-up-the-chartiers.md` ("Rules already decided").
 
