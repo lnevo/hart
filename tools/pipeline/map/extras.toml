@@ -532,6 +532,7 @@ links = [
   { to = "tools/pipeline/manifest_jobs.py", label = "reads" },
   { to = "tools/ci/changed_kind.py", label = "what each check reads" },
   { to = "tools/ci/docs_checks.sh", label = "docs_only steps" },
+  { to = "tools/ci/guards.sh", label = "the guards' lines" },
   { to = "tools/pipeline/timings.py", label = "step names" },
 ]
 
@@ -750,6 +751,17 @@ desc = "The quick docs checks: the docs_only steps of checks.toml, run in CI and
 links = [
   { to = "tools/check.sh", label = "docs-only path" },
   { to = "tools/ci/light_checks.sh", label = "quick docs checks" },
+]
+
+[[node]]
+id = "tools/ci/guards.sh"
+label = "guards.sh"
+kind = "generator"
+status = "live"
+path = "tools/ci/guards.sh"
+desc = "The guards: the cheap static steps of checks.toml (ruff, the ratchets, name-copies, data-readers, agent-docs, rulings, tracked-policy, docs-index, hand-tables), run side by side by CI's guards job, which cancels a failing pull request's run, and first by check.sh, which stops on a failure."
+links = [
+  { to = "tools/check.sh", label = "run first" },
 ]
 
 [[node]]

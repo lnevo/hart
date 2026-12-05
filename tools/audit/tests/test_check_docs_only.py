@@ -46,11 +46,13 @@ def checkout_line(root: Path, base: str) -> str:
 
 # check.sh's variables that pick a path; the tests start each run without them.
 PATH_VARS = ("CI", "FULL", "CHECK_ONLY", "CHECK_AUDIT", "CHECK_AUDIT_FAILS", "HART_TABLES", "PORTAL_CHECK",
-             "CHECK_RECORD_TO", "CHECK_SKIP_FROM", "CHECK_SKIP_NOTE", "CHECK_STAMPS_DIR", "PYTHONPATH")
+             "CHECK_RECORD_TO", "CHECK_SKIP_FROM", "CHECK_SKIP_NOTE", "CHECK_STAMPS_DIR", "PYTHONPATH",
+             "CHECK_GUARDS")
 # Stand-ins for what check.sh calls before and on the docs path: the plugin pin guard (STUB_PIN stops the run there,
 # before any job, so a full-path run ends at once) and the docs checks (they print what they were given).
 GUARD_STUB = 'hart_plugin_pin_problem() { echo "${STUB_PIN:-}"; }\n'
 DOCS_STUB = '#!/usr/bin/env bash\necho "STUB DOCS CHECKS HOPS_PY=$HOPS_PY"\nexit "${STUB_DOCS_RC:-0}"\n'
+NO_GUARDS_STUB = '#!/usr/bin/env bash\nexit 0\n'
 
 
 def git(repo: Path, *args: str) -> str:
@@ -75,6 +77,7 @@ class Scratch:
                 self.write(rel, (ROOT / rel).read_text(encoding="utf-8"))
             self.write("tools/hosts/profile_tables_guard.sh", GUARD_STUB)
             self.write("tools/ci/docs_checks.sh", DOCS_STUB)
+            self.write("tools/ci/guards.sh", NO_GUARDS_STUB)
         self.commit("base")
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
         git(self.repo, "checkout", "-q", "-b", "work")
