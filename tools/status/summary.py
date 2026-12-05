@@ -62,7 +62,7 @@ def first_prose(text: str) -> str:
 def page_goal(text: str) -> str:
     field_goal = page_field(text, "Goal")
     if field_goal:
-        return field_goal  # a Goal: line is the owner's own words: read whole, however many sentences
+        return field_goal  # why: a Goal: line is the owner's own words, read whole
     goal = first_prose(text)
     out = ""
     for sentence in re.findall(r".+?(?:[.!?](?=\s|$)|$)", goal):
@@ -163,7 +163,6 @@ def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> di
 
 
 def next_eta(projects: list[dict[str, Any]]) -> str:
-    """The earliest eta_at (a local ISO time) among lanes not yet finished; '' when none has one."""
     return min((ln["eta_at"] for p in projects for ln in p["lanes"] if ln["status"] in UNFINISHED and ln.get("eta_at")), default="")
 
 
