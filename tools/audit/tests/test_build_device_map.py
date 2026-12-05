@@ -243,7 +243,7 @@ class Output(unittest.TestCase):
             uid = int(x["system_name"][3:] if x["layer"] != "head" else x["system_name"][2:]) % 100
             if x["system_name"].startswith("MTT"):
                 continue  # LCC alias: its number is the DCC address
-            band = {"turnout": range(8, 16), "occupancy": range(0, 8), "head": range(32, 48), "fb": range(67, 100)}
+            band = {"turnout": range(8, 16), "occupancy": range(8), "head": range(32, 48), "fb": range(67, 100)}
             self.assertIn(uid, band[x["layer"]], x["user_name"])
 
     def test_no_staging_node_reused(self):
