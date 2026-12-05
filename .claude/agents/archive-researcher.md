@@ -9,7 +9,7 @@ hooks:
     - matcher: Bash
       hooks:
         - type: command
-          command: "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"
+          command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" subagent_guard.py'
 ---
 
 Read-only: change no tracked file and leave no scratch output in the repo; shell commands may only read. The one exception is your gitignored progress file below.

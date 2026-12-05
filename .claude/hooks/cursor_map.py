@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 import os
-import posixpath
+import shlex
 from dataclasses import dataclass, field
 
 HOOKS = ".claude/hooks"
 ADAPTER = f"{HOOKS}/cursor_adapter.py"
+LAUNCHER = f"{HOOKS}/run_hook.sh"
 SETTINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "settings.json")
 SHELL_EVENT = "beforeShellExecution"
 EVENTS = {"PreToolUse": "preToolUse", "PostToolUse": "postToolUse", "SessionStart": "sessionStart"}
@@ -70,10 +71,14 @@ class HookMap:
 
 
 def hook_script(command: str) -> str:
-    path = command.strip().strip('"').replace("$CLAUDE_PROJECT_DIR/", "")
-    if posixpath.dirname(path) != HOOKS:
-        raise MappingError(f"hook command {command!r} is not a script in {HOOKS}/")
-    return posixpath.basename(path)
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = []
+    script = words[1] if len(words) == 2 else ""
+    if words[:1] != [f"$CLAUDE_PROJECT_DIR/{LAUNCHER}"] or not script.endswith(".py") or "/" in script:
+        raise MappingError(f"hook command {command!r} does not run a script in {HOOKS}/ through {LAUNCHER}")
+    return script
 
 
 def cursor_matcher(matcher: str) -> str:

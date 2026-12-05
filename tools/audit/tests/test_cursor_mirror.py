@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
 
-from guards_case import GIT_ONLY_PATH, ROOT, load  # noqa: E402
+from guards_case import HOOK_PATH, ROOT, load  # noqa: E402
 
 ADAPTER_PATH = ROOT / ".claude/hooks/cursor_adapter.py"
 ADAPTER = load(ADAPTER_PATH, "hart_cursor_adapter_mirror_test")
@@ -32,29 +32,41 @@ SETTINGS = {
             {
                 "matcher": "Bash",
                 "hooks": [
-                    {"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/main_guard.py"', "timeout": 300}
+                    {
+                        "type": "command",
+                        "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" main_guard.py',
+                        "timeout": 300,
+                    }
                 ],
             },
             {
                 "matcher": "Edit|Write|MultiEdit|NotebookEdit",
-                "hooks": [{"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/edit_guard.py"'}],
+                "hooks": [
+                    {"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" edit_guard.py'}
+                ],
             },
         ],
         "PostToolUse": [
             {
                 "matcher": "Bash",
-                "hooks": [{"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree_sweep.py"'}],
+                "hooks": [
+                    {"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" worktree_sweep.py'}
+                ],
             }
         ],
         "SubagentStop": [
-            {"hooks": [{"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"'}]}
+            {
+                "hooks": [
+                    {"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" subagent_guard.py'}
+                ]
+            }
         ],
         "SessionStart": [
             {
                 "hooks": [
                     {
                         "type": "command",
-                        "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree_sweep.py"',
+                        "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" worktree_sweep.py',
                         "timeout": 60,
                     }
                 ]
@@ -64,13 +76,17 @@ SETTINGS = {
 }
 
 
+def launched(script: str) -> str:
+    return f'"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" {script}'
+
+
 def run_adapter(hook: str, payload: str, project: str) -> dict:
     done = subprocess.run(
         [sys.executable, str(ADAPTER_PATH), hook],
         input=payload,
         capture_output=True,
         text=True,
-        env=dict(os.environ, CURSOR_PROJECT_DIR=project, PATH=GIT_ONLY_PATH),
+        env=dict(os.environ, CURSOR_PROJECT_DIR=project, PATH=HOOK_PATH),
         timeout=120,
     )
     assert done.returncode == 0, done.stderr
@@ -347,15 +363,27 @@ class Generator(unittest.TestCase):
         self.assertEqual([what for what, _ in table.skipped], ["`subagent_guard.py` (SubagentStop)"])
 
     def test_an_unmapped_claude_hook_stops_the_generator(self) -> None:
+        x, guard = launched("x.py"), launched("main_guard.py")
         for settings in (
-            {"hooks": {"Notification": [{"hooks": [{"command": ".claude/hooks/x.py"}]}]}},
-            {"hooks": {"PreToolUse": [{"matcher": "Glob", "hooks": [{"command": ".claude/hooks/x.py"}]}]}},
+            {"hooks": {"Notification": [{"hooks": [{"command": x}]}]}},
+            {"hooks": {"PreToolUse": [{"matcher": "Glob", "hooks": [{"command": x}]}]}},
             {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"command": "tools/x.py"}]}]}},
-            {"hooks": {"SessionStart": [{"hooks": [{"command": ".claude/hooks/main_guard.py"}]}]}},
-            {"hooks": {"SessionStart": [{"hooks": [{"command": ".claude/hooks/x.py", "timeout": 5}]}]}},
+            {"hooks": {"SessionStart": [{"hooks": [{"command": guard}]}]}},
+            {"hooks": {"SessionStart": [{"hooks": [{"command": x, "timeout": 5}]}]}},
         ):
             with self.assertRaises(TABLE.MappingError):
                 TABLE.mapping(settings)
+
+    def test_a_hook_not_started_through_the_launcher_stops_the_generator(self) -> None:
+        for command in (
+            '"$CLAUDE_PROJECT_DIR/.claude/hooks/main_guard.py"',
+            "python3 .claude/hooks/main_guard.py",
+            launched("../main_guard.py"),
+            launched("main_guard.py") + " extra",
+        ):
+            with self.subTest(command), self.assertRaises(TABLE.MappingError):
+                TABLE.hook_script(command)
+        self.assertEqual(TABLE.hook_script(launched("main_guard.py")), "main_guard.py")
 
     def test_write_then_check_passes_and_is_stable(self) -> None:
         self.assertEqual(self.run_main("--check")[0], 1)
