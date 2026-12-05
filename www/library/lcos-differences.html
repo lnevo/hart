@@ -14,7 +14,7 @@
     .lcd { --lamp-r: #e0322b; --lamp-y: #f2b705; --lamp-g: #1fa34a; --or: #e2591b; --orsoft: color-mix(in srgb, #ff6a1f 14%, transparent);
            max-width: 1320px; margin: 0 auto; padding: 1.5rem max(16px, 4vw) 3rem; }
     html[data-theme="dark"] .lcd { --or: #ff7a3d; }
-    @media (prefers-color-scheme: dark) { html[data-theme-live]:not([data-theme="light"]) .lcd { --or: #ff7a3d; } }
+    @media (prefers-color-scheme: dark) { html[data-theme="device"] .lcd { --or: #ff7a3d; } }
     .lcd h1 { margin: 0 0 0.4rem; }
     .lcd .lede { margin: 0; max-width: 80ch; color: var(--muted); }
     .lcd-figs { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; margin: 1.2rem 0 0.4rem; }
