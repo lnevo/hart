@@ -33,6 +33,7 @@ REPO = Path(
 )  # the checkout git runs in; build.py sets it when it runs origin/main's code
 sys.path.insert(0, str(CODE / "tools" / "agent"))
 import events  # noqa: E402
+import summary  # noqa: E402
 
 SCHEMA = 1
 DAYS = 14  # how far back the page looks
@@ -41,7 +42,9 @@ BLOCKS_SHOWN = 30
 EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
-PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft"
+PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
+LANE_LINE = re.compile(r"\ALane ([A-Z][A-Za-z]*-[A-Za-z0-9]+)\b[^\n]*?\bof wiki/projects/([\w-]+)\.md")
+MERGED_NOTE = re.compile(r"merged #\d+", re.I)
 Run = Callable[..., Any]
 
 
@@ -67,6 +70,8 @@ class Project:
     page: str  # the wiki page's path in the repo
     coordinator: str = ""
     claims: list[str] = field(default_factory=list)  # the page's Claimed: lines, as written
+    goal: str = ""
+    questions: list[str] = field(default_factory=list)
     started: str = ""
     ended: str = ""
     lanes: list[Lane] = field(default_factory=list)
@@ -149,6 +154,10 @@ def local(ts: str | None) -> str:
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().isoformat(timespec="seconds")
 
 
+# why: a cancelled, skipped or neutral run says nothing about main; the last pass or fail does.
+NO_VERDICT = frozenset({"cancelled", "skipped", "neutral"})
+
+
 def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str, Any] | None:
     """Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot answer."""
     try:
@@ -181,7 +190,7 @@ def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str,
         return None
     if not isinstance(runs, list) or not runs:
         return None
-    done = [r for r in runs if r.get("status") == "completed"]
+    done = [r for r in runs if r.get("status") == "completed" and r.get("conclusion") not in NO_VERDICT]
     mins = sorted(
         (
             datetime.fromisoformat(r["updatedAt"].replace("Z", "+00:00"))
@@ -191,6 +200,7 @@ def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str,
         for r in done
     )
     last = runs[0]
+    last_done = done[0] if done else {}
     midnight = (now or datetime.now().astimezone()).replace(hour=0, minute=0, second=0, microsecond=0)
     try:
         today = int(
@@ -211,6 +221,9 @@ def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str,
         "at": local(last.get("createdAt")),
         "sha": last.get("headSha", "")[:12],
         "url": last.get("url", ""),
+        "done_conclusion": last_done.get("conclusion"),
+        "done_at": local(last_done.get("createdAt")),
+        "done_url": last_done.get("url", ""),
         "median_min": round(mins[len(mins) // 2], 1) if mins else None,
         "commits_today": today,
     }
@@ -232,6 +245,10 @@ def build_projects(
     for ev in evs:
         if ev["kind"] in ("worktree", "lane") and ev.get("project") and ev.get("branch"):
             branch_lane[ev["branch"]] = (ev["project"], ev.get("lane") or ev.get("topic") or ev["branch"])
+    for pr in prs:
+        named = pr_lane(pr)
+        if named and named[0] in pages:
+            branch_lane.setdefault(pr.get("headRefName", ""), named)
     by_branch: dict[str, list[dict[str, Any]]] = {}
     for pr in prs:
         by_branch.setdefault(pr.get("headRefName", ""), []).append(pr)
@@ -248,7 +265,16 @@ def build_projects(
             text = pages.get(pid, "")
             title, status, coord = wiki_status(text)
             claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
-            projects[pid] = Project(pid, title or pid, status or "running", f"{PROJECTS}{pid}.md", coord, claims)
+            projects[pid] = Project(
+                pid,
+                title or pid,
+                status or "running",
+                f"{PROJECTS}{pid}.md",
+                coord,
+                claims,
+                summary.page_goal(text),
+                summary.owner_questions(text),
+            )
         return projects[pid]
 
     def lane(p: Project, lid: str) -> Lane:
@@ -297,10 +323,20 @@ def build_projects(
             ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
             if ev.get("blocker"):
                 ln.status = "blocked"
+            if MERGED_NOTE.match(ev.get("text", "")):
+                ln.status, ln.blocker = "merged", ""
+            elif "blocker" not in ev and ln.status == "blocked":
+                ln.status, ln.blocker = "running", ""
 
-    for branch, (pid, lid) in branch_lane.items():
+    lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for branch, key in branch_lane.items():
+        lane_prs.setdefault(key, []).extend(by_branch.get(branch, []))
+    for (pid, lid), found in lane_prs.items():
         ln = lane(project(pid), lid)
-        branch_prs = sorted(by_branch.get(branch, []), key=lambda x: x["number"])
+        branch_prs = sorted(found, key=lambda x: x["number"])
+        if branch_prs and not ln.started:
+            ln.started = min(local(pr.get("createdAt")) for pr in branch_prs)
+            ln.text = ln.text or branch_prs[-1].get("title", "")
         for pr in branch_prs:
             if pr["number"] not in ln.prs:
                 ln.prs.append(pr["number"])
@@ -322,6 +358,31 @@ def build_projects(
     return sorted(
         projects.values(), key=lambda p: (p.status != "running", -(ms(p.timeline[-1]["at"]) if p.timeline else 0))
     )
+
+
+def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
+    if pr.get("state") not in ("OPEN", "MERGED"):
+        return None
+    m = LANE_LINE.match((pr.get("body") or "").lstrip())
+    return (m.group(2), m.group(1)) if m else None
+
+
+def old_head(text: str, head: str) -> bool:
+    m = re.search(r"\b([0-9a-f]{12})\b", text)
+    return bool(m and head and not head.startswith(m.group(1)))
+
+
+def lands_stopped(evs: list[dict[str, Any]], prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    still_open = {pr["number"]: pr for pr in prs if pr["state"] == "OPEN"}
+    last: dict[int, dict[str, Any]] = {}
+    for ev in evs:
+        if ev["kind"] in ("land", "merge") and ev.get("pr") in still_open:
+            last[ev["pr"]] = ev
+    return [
+        {"pr": n, "at": ev["at"], "text": ev.get("text", ""), "url": still_open[n]["url"]}
+        for n, ev in sorted(last.items())
+        if ev["kind"] == "land" and not old_head(ev.get("text", ""), still_open[n].get("headRefOid", ""))
+    ]
 
 
 def pid_status_from_events(pages: dict[str, str], archived: dict[str, str], pid: str) -> bool:
@@ -511,6 +572,7 @@ def build(
                 "title": p["title"],
                 "branch": p["headRefName"],
                 "draft": p.get("isDraft", False),
+                "checks": summary.checks_state(p.get("statusCheckRollup")),
                 "at": local(p["createdAt"]),
                 "url": p["url"],
             }
@@ -527,6 +589,7 @@ def build(
         "samples": [e for e in samples if ms(e["at"]) >= sample_from],
         "blocks": blocks,
         "main": main,
+        "lands_stopped": lands_stopped(evs, prs),
         "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
     }
 

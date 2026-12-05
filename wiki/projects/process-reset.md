@@ -2,6 +2,8 @@
 
 Status: active
 
+Goal: Cuts the agent rules to a few that checks and hooks enforce, with code quality measured and only allowed to improve. Lanes ship through workflows, and the dashboard shows the owner the work and the decisions waiting.
+
 The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, many are old or irrelevant, and the code base keeps growing. Goals: add a skill without a word budget, excellent code quality, the best agent experience, and a fast, efficient software factory. This page replaces the hand-off `.claude/progress/process-turns-rules-handoff.md` (from hart-1e) and takes a fresh look at it. The LCOS node re-plan waits on lanes P-L1 to P-L3.
 
 ## Owner's choices (2026-12-04)
@@ -88,6 +90,8 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L30 | `make report-cards`: each card's measurements from the tools already run, cached per file by git hash so a rescore measures only what changed; a committed rubric maps numbers to grades; calibrated on the commits of the last hand scores so the trend lines continue, and a better measured state scores higher | tool-fixer (opus) |
 | P-L31 | Saved workflows in `.claude/workflows/`: `lane` (brief, build, ship, review, verify each finding, fix, land) and `rescore` (run P-L30, sample the changes for the judgment parts, write the cards); lanes and rescoring run as workflows, a ruling with these files as its enforcer | tool-fixer (opus) |
 | P-L32 | Status portal (`/status/work/`, `tools/status/site/`): an executive summary on top (main green, card grades with trend, active projects with lanes running, in review and merged today, decisions waiting, items needing the owner) and one line per project in progress; numbers generated, the narrative written by the `rescore` workflow. Lanes started in Agent-tool worktrees carry no lane tag today and are missing from the portal; P-L28 takes lane status from the PRs' "Lane P-Lx" line instead | tool-fixer (opus) |
+| P-L33 | Every project page carries a `Goal:` line in the length the owner approved on 2026-12-05: two short sentences, about 30 to 45 words, saying what the project does and where it stands (the portal shows it as the project's summary). `make wt PROJECT=` on a page without one prints the form; a check in `tools/audit/` warns on a missing or over-long Goal line instead of failing the build. | tool-fixer (sonnet) |
+| P-L34 | Dependabot without a pile-up: group updates weekly per ecosystem; minor and patch updates merge themselves once `check` passes; major updates wait for one reviewed PR each; close the duplicates and stale ones already open (16 on 2026-12-05). | tool-fixer (sonnet) |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
