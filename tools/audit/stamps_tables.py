@@ -131,7 +131,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # and its DocsUnitTests list every tracked file under .claude/ (CLAUDE_CODE or AGENT_DOCS, never neither)
     "unit-guards test_check_docs_only": ("tools/pipeline/map/**/*", ".claude/**/*"),
     # check_sh_problems takes the steps' scripts from manifest.repo(), which reads the map
-    "unit-guards test_stamp_gate": ("tools/pipeline/map/**/*",),
     # it loads changed_kind's declarations, the map's boxes among them
     "unit-guards test_unit_declarations": ("tools/pipeline/map/**/*",),
     # SkipConditionTest reads every tracked tests/test*.py (git ls-files), ops/ and www/ included: .py files only

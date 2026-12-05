@@ -54,7 +54,7 @@ def fixture(name: str) -> str:
     """A job log as GitHub serves it. main_pass.txt is check.yml run 45741317490 (attempt 2, job 139655918018, push of
     05e73a40 to main, 2026-11-26 UTC), trimmed as before: the log's first three lines, the check.sh step's env block,
     the panels-<step> jobs and the static jobs after them up to levels-page, the step's last lines (from ruff) and the
-    stamp manifest step; no token lines. The others are edited copies of it (one failure each)."""
+    step after it; no token lines. The others are edited copies of it (one failure each)."""
     return (FIXTURES / name).read_text(encoding="utf-8")
 
 
@@ -130,9 +130,8 @@ class FakeGitHub:
             "conclusion": "success", "steps": [{"name": "Run ./tools/check.sh", "conclusion": "success"}]}
             for shard, job_id in SHARD_IDS.items()), {
             "id": CHECK_ID, "name": "check", "head_sha": sha, "status": "completed", "conclusion": "success",
-            "steps": [{"name": "Save the check stamps for pull requests on this commit", "conclusion": "success"},
-                      {"name": "Every shard passed", "conclusion": "success"}]}]}
-        self.caches: dict[str, Any] = {"total_count": 1, "actions_caches": [{"key": f"check-stamps-{sha}", "ref": "refs/heads/main"}]}
+            "steps": [{"name": "The shards' job results", "conclusion": "success"},
+                      {"name": "The guards and every shard passed", "conclusion": "success"}]}]}
         self.log = fixture("main_pass.txt")      # shard 1's, served with its CHECK_SHARD line (sharded)
         self.shard_line = True
         self.others = {JOB_ID + 1: other_shard("2/3"), JOB_ID + 2: other_shard("3/3")}
@@ -149,7 +148,7 @@ class FakeGitHub:
         path = next(a for a in args if a.startswith("repos/"))
         log = sharded(self.log, "1/3") if self.shard_line else self.log
         for name, reply in (("/workflows/check.yml/runs", self.runs), (f"/runs/{RUN_ID}/jobs", self.jobs),
-                            ("/actions/caches", self.caches), (f"/jobs/{JOB_ID}/logs", log),
+                            (f"/jobs/{JOB_ID}/logs", log),
                             *((f"/jobs/{k}/logs", v) for k, v in self.others.items())):
             if path.endswith(name):
                 if name in self.fail:
@@ -192,8 +191,7 @@ class CiPassTest(GhRepoCase):
     def test_a_full_pass_for_this_commit_skips(self) -> None:
         rc, out = self.verdict()
         self.assertEqual(0, rc, out)
-        self.assertEqual(f"skipped G4: CI full pass for {self.sha[:12]} (check.yml run {RUN_ID}, "
-                         f"stamps check-stamps-{self.sha[:12]}...)\n", out)
+        self.assertEqual(f"skipped G4: CI full pass for {self.sha[:12]} (check.yml run {RUN_ID})\n", out)
         self.assertIn(f"head_sha={self.sha}", self.gh.calls[0])
 
     def test_the_ssh_origin_url_is_read_too(self) -> None:
@@ -238,19 +236,6 @@ class CiPassTest(GhRepoCase):
         job["conclusion"] = "failure"
         self.assert_runs_g4("CI's job 222 ended failure")
 
-    # ---- the stamps ----
-
-    def test_missing_stamps_do_not_count(self) -> None:
-        self.gh.caches = {"total_count": 0, "actions_caches": []}
-        self.assert_runs_g4("no check stamps check-stamps-")
-
-    def test_stamps_on_another_ref_or_key_do_not_count(self) -> None:
-        for entry in ({"key": f"check-stamps-{self.sha}", "ref": "refs/pull/5/merge"},
-                      {"key": f"check-stamps-{self.sha}-x", "ref": "refs/heads/main"}):
-            with self.subTest(entry=entry):
-                self.gh.caches = {"total_count": 1, "actions_caches": [entry]}
-                self.assert_runs_g4("no check stamps")
-
     # ---- a partial run ----
 
     def test_the_real_main_log_passes(self) -> None:
@@ -258,13 +243,21 @@ class CiPassTest(GhRepoCase):
         prints today, not a shape of its own."""
         check_one(fixture("main_pass.txt"))
 
-    def test_a_partial_or_skipping_run_does_not_count(self) -> None:
-        record = "  CHECK_RECORD_TO: /home/runner/work/hart/hart/.cache/ci/main-stamps"
+    def test_a_run_whose_stamp_variables_are_gone_still_passes(self) -> None:
+        """check.sh keeps no state between runs: a log without the old stamp variables (CHECK_RECORD_TO,
+        CHECK_SKIP_FROM, CHECK_SKIP_NOTE) and without "--- stamps" blocks is a pass as long as it ran in full."""
+        log = fixture("main_pass.txt")
+        log = re.sub(r"(?m)^.*  CHECK_(RECORD_TO|SKIP_FROM|SKIP_NOTE):.*\n", "", log)
+        log = re.sub(r"(?m)^.*--- stamps \(.*\):\n.*stamp audit: .*\n", "", log)
+        self.assertNotIn("CHECK_RECORD_TO", log)
+        self.assertNotIn("--- stamps (panels-tables)", log)
+        check_one(log)
+        self.gh.log = log
+        self.assertEqual(0, self.verdict()[0])
+
+    def test_a_partial_run_does_not_count(self) -> None:
         cases = (
             (edited("  CHECK_SKIP_NOTE: \n", "  CHECK_SKIP_NOTE: \n  CHECK_ONLY: unit-\n"), "CHECK_ONLY: a partial run"),
-            (edited(record, "  CHECK_RECORD_TO: "), "recorded no stamps"),
-            (edited(record, "  NOT_RECORDING: 1"), "recorded no stamps"),
-            (fixture("pr_skip_from.txt"), "skipped jobs on older stamps (CHECK_SKIP_FROM set)"),
             (fixture("schematic_not_required.txt"), "SCHEMATIC_REQUIRED '0', not 1 as G4 runs"),
         )
         for log, text in cases:
@@ -277,8 +270,6 @@ class CiPassTest(GhRepoCase):
         passed. Each fixture is the main log with one thing wrong."""
         cases = (
             (fixture("panels_missing.txt"), "0 '--- panels-tables (Ns)' job headings, not one"),
-            (fixture("panels_current_on_main.txt"), "skipped the panels-tables job (current on older stamps)"),
-            (fixture("tables_step_skipped.txt"), "skipped the panels-tables job (current on older stamps)"),
             (fixture("tables_plugin_skipped.txt"), "panels-tables job was skipped or failed: SKIPPED tables check"),
             (fixture("tables_other_plugin.txt"), "did not draw with the commit's plugin pin 09bcf066 (it printed "
                                                  "'plugin: /tmp/other-plugin (SCHEMATIC_PLUGIN)')"),
@@ -297,10 +288,10 @@ class CiPassTest(GhRepoCase):
                 self.assert_runs_g4(text)
 
     def test_the_tables_proof_is_the_tables_jobs_own_lines(self) -> None:
-        """Another job's lines (the stamps block after it, the next job) prove nothing for G4, and a log of the shape
-        before stage 6 (one panels job, "== tables" in it) is no pass."""
+        """Another job's lines (the next job) prove nothing for G4, and a log of the shape before stage 6 (one panels
+        job, "== tables" in it) is no pass."""
         log = fixture("main_pass.txt")
-        mine = log[log.index("--- panels-tables (3s)"):log.index("--- stamps (panels-tables):")]
+        mine = log[log.index("--- panels-tables (3s)"):log.index("--- panels-signals-sync")]
         ok = next(line for line in mine.splitlines() if "ok: jmri/layouts/hart/output/tables.xml current (" in line)
         self.gh.log = log.replace(ok + "\n", "")
         self.assert_runs_g4("did not print that tables.xml is current")
@@ -324,7 +315,7 @@ class CiPassTest(GhRepoCase):
         tok = "0f" * 16
         stopped = log.replace("--- panels-tables (3s)\n", f"--- panels-tables (3s)\n::stop-commands::{tok}\n"
                               "##[group]printed by the job\n##[endgroup]\n", 1)
-        at = stopped.index("--- stamps (panels-tables):")
+        at = stopped.index("##[endgroup]\n", stopped.index("--- panels-tables (3s)"))
         stopped = stopped[:at] + f"::{tok}::\n" + stopped[at:]
         check_one(stopped)
         self.assertEqual(["a", "b", "::other::"], ci_pass.without_command_stops(
@@ -333,7 +324,7 @@ class CiPassTest(GhRepoCase):
         for title in ("one (?s, failed)", "portal skipped: x (PORTAL_CHECK=1 runs it) (0s, passed)",
                       "portal skipped: x (PORTAL_CHECK=1 runs it) (skipped)", "unit-x test_y (12s, passed)"):
             self.assertTrue(ci_pass.JOB_FOLD.fullmatch(f"##[group]{title}"), title)
-        self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]Run python3 tools/ci/stamp_gate.py manifest x"))
+        self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]Run python3 tools/ci/shards.py merge-results x"))
         cases = ((log.replace("ALL PASSED", "FAILED"), "does not end ALL PASSED (last line 'FAILED')"),
                  (log.replace("--- panels-tables (3s)", "--- panels-tables FAILED (3s)"), "its panels-tables job FAILED"))
         for text, reason in cases:
@@ -380,8 +371,6 @@ class CiPassTest(GhRepoCase):
             ({JOB_ID + 2: other_shard("3/3").replace("  CHECK_SHARD: 3/3\n", "")}, "with CHECK_SHARD None"),
             ({JOB_ID + 1: other_shard("2/3").replace("--- unit-other (1s)", "--- panels-tables (1s)")},
              "logs hold 2 '--- panels-tables (Ns)' job headings in all, not one"),
-            ({JOB_ID + 1: other_shard("2/3").replace("--- unit-other (1s)", "panels-tables: current on main, skipped")},
-             "skipped the panels-tables job"),
         )
         for others, text in cases:
             with self.subTest(text=text):
@@ -412,10 +401,10 @@ class CiPassTest(GhRepoCase):
     # ---- unreadable ----
 
     def test_gh_failing_is_unreadable(self) -> None:
-        for name in ("/workflows/check.yml/runs", f"/runs/{RUN_ID}/jobs", "/actions/caches", f"/jobs/{JOB_ID}/logs"):
+        for name in ("/workflows/check.yml/runs", f"/runs/{RUN_ID}/jobs", f"/jobs/{JOB_ID}/logs"):
             with self.subTest(call=name):
                 self.gh.fail = {name: ci_pass.Unreadable("gh api repos/x failed (exit 1): HTTP 401")}
-                self.assert_runs_g4("HTTP 401", lead="CI stamps unreadable")
+                self.assert_runs_g4("HTTP 401", lead="CI record unreadable")
 
     def test_malformed_replies_are_unreadable(self) -> None:
         cases = (
@@ -425,14 +414,13 @@ class CiPassTest(GhRepoCase):
             ("runs", {"total_count": 150, "workflow_runs": [None]}, "more than one page"),
             ("runs", {"total_count": 1, "workflow_runs": ["x"]}, "not an object"),
             ("jobs", {"jobs": []}, "0 jobs named 'check'"),
-            ("caches", {"total_count": 0}, "has no list 'actions_caches'"),
             ("log", "no groups here", "0 check.sh steps"),
         )
         for attr, reply, text in cases:
             with self.subTest(text=text):
                 self.gh = FakeGitHub(self.sha)
                 setattr(self.gh, attr, reply)
-                self.assert_runs_g4(text, lead="CI stamps unreadable")
+                self.assert_runs_g4(text, lead="CI record unreadable")
 
     def test_records_of_another_shape_are_unreadable(self) -> None:
         """Every GitHub record the check reads is typed: an entry that is not an object, or a field of another type,
@@ -446,22 +434,20 @@ class CiPassTest(GhRepoCase):
             (lambda: self.gh.jobs["jobs"].append("x"), "run 111's jobs hold an entry that is not an object"),
             (lambda: self.gh.jobs["jobs"][0]["steps"].append(None), "job 222 hold an entry that is not an object"),
             (lambda: self.gh.jobs["jobs"][0]["steps"][0].pop("name"), "a step of job 222 has no str 'name'"),
-            (lambda: self.gh.caches["actions_caches"].append(7), "CI's cache list hold an entry that is not an object"),
-            (lambda: self.gh.caches["actions_caches"][0].pop("ref"), "a CI cache entry has no str 'ref'"),
         )
         for change, text in cases:
             with self.subTest(text=text):
                 self.gh = FakeGitHub(self.sha)
                 change()
-                self.assert_runs_g4(text, lead="CI stamps unreadable")
+                self.assert_runs_g4(text, lead="CI record unreadable")
 
     def test_a_job_for_another_commit_is_unreadable(self) -> None:
         self.gh.jobs["jobs"][0]["head_sha"] = "f" * 40
-        self.assert_runs_g4("job 222 names commit ffffffffffff", lead="CI stamps unreadable")
+        self.assert_runs_g4("job 222 names commit ffffffffffff", lead="CI record unreadable")
 
     def test_an_origin_off_github_is_unreadable(self) -> None:
         git(self.repo, "remote", "set-url", "origin", "https://example.invalid/owner/repo.git")
-        self.assert_runs_g4("origin is not a GitHub repository", lead="CI stamps unreadable")
+        self.assert_runs_g4("origin is not a GitHub repository", lead="CI record unreadable")
 
     def test_a_git_failure_is_named_not_a_traceback(self) -> None:
         shutil.rmtree(self.repo / ".git")

@@ -602,12 +602,11 @@ id = "ext:github-ci"
 label = "GitHub Actions CI"
 kind = "external"
 status = "live"
-desc = "The check workflow (.github/workflows/check.yml) running tools/check.sh on pushes and PRs; its run log and stamp cache are read by the deploy gate and stamp_gate.py."
+desc = "The check workflow (.github/workflows/check.yml) running tools/check.sh on pushes and PRs, every queued job each run; its run log is read by the deploy gate."
 links = [
   { to = "tools/hosts/deploy/ci_pass.py", label = "run log of the commit's full pass" },
   { to = "tools/check.sh", label = "runs in CI" },
   { to = "tools/ci/light_checks.sh", label = "Light checks job" },
-  { to = "tools/ci/stamp_gate.py", label = "decide, record-skips" },
   { to = "tools/ci/docs_checks.sh", label = "Quick docs checks job" },
   { to = "tools/ci/watch_jmri_pr.sh", label = "watch-jmri-pr workflow" },
   { to = "tools/agent/land.py", label = "the PR's check and main's push run" },
@@ -776,17 +775,6 @@ links = [
 ]
 
 [[node]]
-id = "tools/ci/stamp_gate.py"
-label = "stamp_gate.py"
-kind = "generator"
-status = "live"
-path = "tools/ci/stamp_gate.py"
-desc = "Decides whether a PR's CI run may skip the check.sh jobs main's last full pass covered; writes and reads the stamps manifest."
-links = [
-  { to = "tools/check.sh", label = "jobs CI may skip" },
-]
-
-[[node]]
 id = "tools/ci/job_summary.py"
 label = "job_summary.py"
 kind = "generator"
@@ -800,7 +788,7 @@ label = "shards.py"
 kind = "generator"
 status = "live"
 path = "tools/ci/shards.py"
-desc = "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results and check stamps for the check job."
+desc = "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results for the check job."
 links = [
   { to = "tools/check.sh", label = "shard's jobs (CHECK_SHARD)" },
 ]

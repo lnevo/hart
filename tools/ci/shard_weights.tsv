@@ -238,7 +238,6 @@ unit-guards test_site_device_names	0
 unit-guards test_staging_device_map	2
 unit-guards test_staging_wired_heads	0
 unit-guards test_stamp_audit_hook	0
-unit-guards test_stamp_gate	35
 unit-guards test_stamps_audit	0
 unit-guards test_stamps_batch	3
 unit-guards test_stamps_keys	1

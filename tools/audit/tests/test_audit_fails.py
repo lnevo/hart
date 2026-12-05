@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import contextlib
 import io
-import re
 import sys
 import tempfile
 import unittest
@@ -21,7 +20,6 @@ import check_stamps as cs  # noqa: E402
 from stamps_case import RepoCase  # noqa: E402
 from test_pipeline_manifest import OWN, STATIC, scratch_check_sh  # noqa: E402
 
-WORKFLOW = (cs.ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
 READS = "open('jmri/layouts/hart/data/switches.csv').read()\n"     # a read step a declares nowhere
 
 
@@ -203,32 +201,6 @@ class CheckShTest(unittest.TestCase):
                 self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
                 self.assertIn("declaration audit: no step-manifest job was audited", done.stdout)
 
-    def test_a_shard_leaves_its_counts_and_check_decides_over_all(self) -> None:
-        """A shard (CHECK_SHARD with CHECK_RESULTS_TO) that audited none of its jobs does not fail on that: it writes
-        "<passed>\\t<audited>" beside its results, and tools/ci/shards.py audit fails only when no shard audited."""
-        self.s.write("tools/ci/shards.py", (cs.ROOT / "tools/ci/shards.py").read_text(encoding="utf-8"))
-        self.s.write("tools/ci/shard_weights.tsv", "")
-        results = self.out / "shard-results.tsv"
-        for only, counts in (("^shell$", "1\t0\n"), ("^(two|shell)$", "2\t1\n")):
-            with self.subTest(only=only):
-                done = self.run_check(CHECK_AUDIT=str(self.out / "audit"), CHECK_ONLY=only, CHECK_SHARD="1/1",
-                                      CHECK_RESULTS_TO=str(results))
-                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-                self.assertNotIn("no step-manifest job was audited", done.stdout)
-                self.assertIn("the check job decides over every shard", done.stdout)
-                self.assertEqual(counts, Path(f"{results}.audit").read_text())
-        sys.path.insert(0, str(cs.ROOT / "tools/ci"))
-        import shards  # noqa: PLC0415
-        none, some = self.out / "none.audit", self.out / "some.audit"
-        none.write_text("1\t0\n")
-        some.write_text("2\t1\n")
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(1, shards.main(["audit", str(none), str(none)]))
-            self.assertEqual(0, shards.main(["audit", str(none), str(some)]))
-        self.assertIn("declaration audit: no step-manifest job was audited", out.getvalue())
-        with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(2, shards.main(["audit", str(none), str(self.out / "gone.audit")]))
-
     def test_a_failing_audit_that_cannot_audit_is_refused_before_any_job(self) -> None:
         for env, said in (({"CI": "true", "FULL": "", "CHECK_AUDIT_FAILS": "1"}, "records no stamp"),
                           ({"CHECK_AUDIT_FAILS": "yes"}, "CHECK_AUDIT_FAILS=yes: it is 1 or unset"),
@@ -238,18 +210,6 @@ class CheckShTest(unittest.TestCase):
                 self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
                 self.assertIn(said, done.stderr)
                 self.assertNotIn("ran ", done.stdout)
-
-
-class WorkflowTest(unittest.TestCase):
-    def test_only_the_weekly_run_fails_on_the_audit_and_it_records_somewhere_unsaved(self) -> None:
-        keys = re.findall(r"(?m)^ +(CHECK_AUDIT\w*|CHECK_RECORD_TO): (.*)$", WORKFLOW)
-        self.assertEqual([k for k, _ in keys], ["CHECK_RECORD_TO", "CHECK_AUDIT_FAILS"],
-                         "the workflow sets the audit variables in another place, or CHECK_AUDIT itself")
-        env = dict(keys)
-        self.assertEqual(env["CHECK_AUDIT_FAILS"], "${{ github.event_name == 'schedule' && '1' || '' }}")
-        self.assertIn("github.event_name == 'schedule' && format('{0}/weekly-stamps', runner.temp)",
-                      env["CHECK_RECORD_TO"])
-        self.assertEqual(WORKFLOW.count("weekly-stamps"), 1, "the weekly run's stamps are saved or read somewhere")
 
 
 if __name__ == "__main__":
