@@ -899,6 +899,35 @@ desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, is 
 # it counts the lines of every .py, .js and .sh (check_py_sizes.SCAN_GLOBS)
 quiet_inputs = ["**/*.py", "**/*.js", "**/*.sh"]
 
+# Colour literals (hex, rgb, hsl) in the site's CSS, <style> blocks, style attributes and page generators may not
+# rise against the base commit (tools/audit/ratchet_base.py); colours belong in the tokens of www/css/ops.css.
+[[step]]
+name = "colour-literals"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_colour_literals.py"]
+domain = "extras"
+label = "check_colour_literals"
+desc = "Fails when a site stylesheet, page or page generator has more colour literals than at the base commit (CHECK_BASE, else the merge base with origin/main); SVG fill, stroke and stop-color attributes count too; token definitions, print rules, share_card_recipes and lines marked colour-ok are left out. The test is per file, against the total: a literal swapped between files passes."
+# it counts the literals of the files in check_colour_literals.SCAN_GLOBS
+quiet_inputs = [
+  "www/**",
+  "tools/anyrail/levels_page.py",
+  "tools/ops/*pipeline_map*",
+]
+
+# The WCAG contrast of the text and UI colour pairs of www/css/ops.css's tokens in light and dark.
+[[step]]
+name = "token-contrast"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_token_contrast.py"]
+domain = "extras"
+label = "check_token_contrast"
+desc = "Fails when a listed text pair of the ops.css tokens is under 4.5:1, or a UI pair under 3:1, in light or dark."
+# it reads the tokens of check_token_contrast.CSS
+quiet_inputs = ["www/css/ops.css"]
+
 # A ratchet on seven code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded
 # parts, repo-root climbs, sys.path edits) and comments, against the base commit. It lists files with git ls-files and reads the base with git.
 [[step]]

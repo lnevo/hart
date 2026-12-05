@@ -396,7 +396,7 @@ def esc(s: str) -> str:
 
 
 # Website copy only: the site stylesheet and header, the map filling the space under the header, panels in site tokens.
-SITE_HEAD = '\n<link rel="stylesheet" href="../css/ops.css">'
+SITE_HEAD = '\n<link rel="stylesheet" href="../css/ops.css">\n<script src="../js/theme.js"></script>'
 SITE_HEADER = '\n<header class="site-header" data-ops-header></header>'
 # The map sits in the page's <main> (the skip link's target), with the site footer under it.
 SITE_MAIN = ('\n<main id="main" class="full-bleed">', '\n</main>\n<footer class="site-footer" data-ops-footer></footer>')
