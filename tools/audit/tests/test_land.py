@@ -73,6 +73,8 @@ class FakeGitHub:
     before: list[dict[str, Any]] = field(default_factory=list)      # changes for the reads before arming
     polls: list[dict[str, Any]] = field(default_factory=list)
     updates: list[dict[str, Any]] = field(default_factory=list)
+    arm_errors: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    disable_error: str = ""
     push_runs: list[list[dict[str, object]]] = field(default_factory=lambda: [[push_run("completed", "success")]])
     calls: list[list[str]] = field(default_factory=list)
     main_conclusion: str = "success"
@@ -99,7 +101,13 @@ class FakeGitHub:
             return ""
         if args[:2] == ["pr", "merge"] and "--disable-auto" in args:
             self.pr["autoMergeRequest"], self.armed = None, False
+            if self.disable_error:
+                raise LAND.LandError(self.disable_error)
             return ""
+        if args[:2] == ["pr", "merge"] and self.arm_errors:
+            error, change = self.arm_errors.pop(0)
+            self.pr.update(change)
+            raise LAND.LandError(error)
         if args[:2] == ["pr", "update-branch"]:
             assert args == ["pr", "update-branch", "12"], "a merge, never --rebase"
             change = self.updates.pop(0)
@@ -405,6 +413,109 @@ class UpToDate(unittest.TestCase):
         self.assertEqual(verbs, ["--auto", "--disable-auto", "update-branch", "--auto"])
         self.assertEqual(self.arms(gh), [HEAD, NEW_HEAD])
         self.assertIn(f"Merged #12: {MERGE}", out)
+
+    def test_a_network_error_on_update_reads_again_and_retries(self) -> None:
+        gh = behind()
+        gh.updates = [{"error": "gh pr update-branch failed (exit 1): dial tcp: i/o timeout"}, new_head(NEW_HEAD)]
+        gh.before = [{}, {}, {}, PASSED]
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(self.updates(gh)), 2)
+        self.assertIn("i/o timeout; reading PR #12 again", out)
+        self.assertIn("update-branch 1 of at most 5", out)
+        self.assertEqual(self.arms(gh), [NEW_HEAD])
+
+    def test_head_modified_on_update_reads_the_new_head(self) -> None:
+        gh = behind()
+        gh.updates = [{"error": "gh pr update-branch failed (exit 1): Head branch was modified. Review and try again."}]
+        gh.before = [{}, {"headRefOid": NEW_HEAD, "mergeStateStatus": "CLEAN"}]
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.arms(gh), [NEW_HEAD])
+
+    def test_retries_on_update_are_bounded(self) -> None:
+        gh = behind()
+        gh.updates = [{"error": "gh pr update-branch failed (exit 1): dial tcp: i/o timeout"}] * (LAND.GH_RETRIES + 1)
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertEqual(len(self.updates(gh)), LAND.GH_RETRIES + 1)
+        self.assertNotIn("make sync-main", out, "a network error is not a conflict")
+
+    def test_another_update_error_is_said_alone(self) -> None:
+        gh = behind()
+        gh.updates = [{"error": "gh pr update-branch failed (exit 1): HTTP 403: Resource not accessible"}]
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertIn("HTTP 403: Resource not accessible. Nothing was merged", out)
+        self.assertNotIn("make sync-main", out)
+
+    def test_any_other_conclusion_on_the_updated_head_stops(self) -> None:
+        for conclusion in ("CANCELLED", "SKIPPED", "NEUTRAL", "ACTION_REQUIRED", "STALE"):
+            with self.subTest(conclusion=conclusion):
+                gh = behind()
+                gh.updates = [new_head(NEW_HEAD)]
+                gh.before = [{}, {"statusCheckRollup": check("COMPLETED", conclusion)}]
+                code, out = land(gh)
+                self.assertEqual(code, LAND.REFUSED_EXIT, out)
+                self.assertIn(f"`check` on {NEW_HEAD[:12]} ended {conclusion.lower()}", out)
+
+    def test_check_never_starting_on_the_updated_head_stops(self) -> None:
+        gh = behind()
+        gh.updates = [{**new_head(NEW_HEAD), "statusCheckRollup": []}]
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertIn(f"`check` has not started on {NEW_HEAD[:12]} after {LAND.REGISTER_WAIT} s", out)
+
+    def test_check_never_starting_while_armed_stops(self) -> None:
+        gh = FakeGitHub(polls=[{"statusCheckRollup": []}])
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertIn(f"`check` has not started on {HEAD[:12]}", out)
+        self.assertIn(["pr", "merge", "12", "--disable-auto"], gh.calls)
+
+    def test_a_push_in_the_gap_before_arming_arms_the_new_head(self) -> None:
+        gh = FakeGitHub(arm_errors=[("gh pr merge failed (exit 1): Head branch was modified. Review and try the "
+                                     "merge again.", {"headRefOid": NEW_HEAD})])
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.arms(gh), [HEAD, NEW_HEAD])
+        self.assertIn(f"auto-merge armed on #12 at {NEW_HEAD[:12]}", out)
+
+    def test_arming_retries_are_bounded(self) -> None:
+        moved: tuple[str, dict[str, Any]] = ("gh pr merge failed (exit 1): Head branch was modified.", {})
+        gh = FakeGitHub(arm_errors=[moved] * (LAND.GH_RETRIES + 1))
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertEqual(len(self.arms(gh)), LAND.GH_RETRIES + 1)
+
+    def test_auto_merge_already_off_counts_as_turned_off(self) -> None:
+        gh = FakeGitHub(polls=[{"statusCheckRollup": check("COMPLETED", "FAILURE")}],
+                        disable_error="gh pr merge failed (exit 1): auto-merge is not enabled for this pull request")
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertIn("ended failure: not merged; auto-merge turned off", out)
+
+    def test_a_failed_check_stops_before_a_behind_pr_is_updated(self) -> None:
+        gh = FakeGitHub(polls=[{"mergeStateStatus": "BEHIND", "statusCheckRollup": check("COMPLETED", "FAILURE")}])
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertEqual(self.updates(gh), [])
+
+    def test_unknown_merge_state_is_read_again(self) -> None:
+        gh = FakeGitHub(before=[{}, {"mergeStateStatus": "BEHIND"}, PASSED])
+        gh.pr["mergeStateStatus"] = "UNKNOWN"
+        gh.updates = [new_head(NEW_HEAD)]
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.arms(gh), [NEW_HEAD])
+
+    def test_unknown_merge_state_for_long_arms_the_head(self) -> None:
+        gh = FakeGitHub()
+        gh.pr["mergeStateStatus"] = "UNKNOWN"
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(sum(c[:2] == ["pr", "view"] for c in gh.calls), 1 + LAND.STATE_READS + 1)
+        self.assertEqual(self.arms(gh), [HEAD])
 
     def test_up_to_date_is_never_updated(self) -> None:
         gh = FakeGitHub()

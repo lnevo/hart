@@ -17,28 +17,23 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 4. After the merge (or none): `manifest.py check` and `build_pipeline_map.py --check`.
 5. The ratchets against the base commit (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, and the
    unit tests that read a changed data file (tools/ci/data_tests.py: by the pipeline map), which name each failure.
-6. Commit the regenerated outputs that changed, by name; push the branch to its own name on origin (`-u`, no force).
-7. The gate, said in one line. Process code (PROCESS_DIRS) runs the remote; else docs or light skips it. Full runs
-   `make remote CMD="./tools/check.sh"` only when a changed path feeds a check step that reads a private file
-   (`changed_kind.py --git --private`: the AnyRail plan, which only the Mac and the remote box have), or with
-   REMOTE=1; the run waits for a free remote slot (tools/hosts/win_run.sh, the mac lock block), saves its whole
-   output in a log file named after the branch and head (LOG_DIR) and must end ALL PASSED; a failure's message names
-   the failed jobs, that log and the remote log win_run.sh printed, and no PR opens. Any other full change
-   skips it: GitHub's check is the gate, and the PR opens as a draft that `make land` marks ready once that check
-   passed.
+6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
+7. The gate, in one line. Process code (PROCESS_DIRS) runs the remote; docs or light skip it. Full runs `make remote
+   CMD="./tools/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
+   --private`: the AnyRail plan) or with REMOTE=1; it waits for a slot (win_run.sh), logs to LOG_DIR by branch and head
+   and must end ALL PASSED, else it names the failed jobs and both logs and no PR opens. Else the PR opens as a draft.
 8. Open the PR with TITLE (default: MSG's first line) and BODY or BODY_FILE plus the attribution footer. When the
    branch's PR is open, BODY or BODY_FILE goes under `## Update <date time>` at the end of its description (or
    replaces it, REPLACE_BODY=1), attribution once at the end; the title stays. Print number, head, gate, log.
 
 It never merges a PR, deploys or touches a layout host: gh is called only for `pr view`, `pr create` and `pr edit
 <number of this branch's PR> --body-file` (GH_ALLOWED), and git pushes only HEAD to the branch's own name. The
-attribution lines come from the JSON file named by HART_READY_ATTRIBUTION, else .claude/ready-attribution.json in
-the main checkout (gitignored; the coordinator writes it): {"commit": [lines], "pr": [lines]}. Claude Code sets
-CLAUDE_CODE_BRIDGE_SESSION_ID in the coordinator's environment, and a subagent inherits it; when it is set, it
-replaces every session_<id> in those lines, so a file left from another session gives the right trailer. The run
-prints the session it uses and where it came from. The subagent guard sees only the `make ready` command line, not the git and
-gh calls this script makes as child processes, so the script holds the rules those calls need: the place and branch
-rule, the file rule, the push rule, the gh allowlist and the private-name check on MSG, TITLE and the body.
+attribution lines come from the JSON file named by HART_READY_ATTRIBUTION, else .claude/ready-attribution.json in the
+main checkout (gitignored; the coordinator writes it): {"commit": [lines], "pr": [lines]}. When Claude Code's
+CLAUDE_CODE_BRIDGE_SESSION_ID is set (a subagent inherits it), it replaces every session_<id> in those lines; the run
+prints the session it uses and where it came from. The subagent guard sees only the `make ready` command line, so
+this script holds the rules its git and gh calls need: place and branch, files, push, the gh allowlist and the
+private-name check on MSG, TITLE and the body.
 """
 from __future__ import annotations
 
@@ -453,10 +448,11 @@ def merge_or_stop(repo: Path, ref: str, name: str) -> None:
 
 
 def catch_up_own_branch(repo: Path, branch: str, say: Callable[[str], None]) -> None:
-    tip = next(iter(git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{branch}").split()), "")
-    if not tip or is_ancestor(repo, tip, "HEAD"):
+    if not (tip := origin_tip(repo, branch)):
         return
     git(repo, "fetch", "-q", "origin", f"refs/heads/{branch}")
+    if is_ancestor(repo, tip, "HEAD"):
+        return
     say(f"origin/{branch} has commits this worktree lacks (gh pr update-branch): merging them first")
     merge_or_stop(repo, tip, f"origin/{branch}")
 
@@ -479,7 +475,13 @@ def run_steps(repo: Path, steps: Sequence[Step], touched: set[str], say: Callabl
 def push(repo: Path, branch: str) -> None:
     """HEAD to the branch's own name on origin; never main, never forced."""
     check_branch(branch)
+    if (tip := origin_tip(repo, branch)) and not is_ancestor(repo, tip, "HEAD"):
+        raise ReadyError(f"origin/{branch} moved while make ready ran (update-branch or a push); run make ready again")
     git(repo, "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}")
+
+
+def origin_tip(repo: Path, branch: str) -> str:
+    return next(iter(git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{branch}").split()), "")
 
 
 def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:

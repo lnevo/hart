@@ -52,11 +52,18 @@ GH_TIMEOUT = 60
 POLL = 15                   # seconds between polls
 HEARTBEAT = 180             # seconds between "still waiting" lines
 MERGEABLE_WAIT = 300        # seconds for GitHub to compute `mergeable`
-REGISTER_WAIT = 600         # seconds for main's push run to appear
+REGISTER_WAIT = 600         # seconds for main's push run, or `check` on an updated head, to appear
 RUN_WAIT = 3600             # seconds for main's push run to finish once it exists
 UPDATE_ROUNDS = 5
+GH_RETRIES = 3
+STATE_READS = 4
 GH_NETWORK_ERROR = re.compile(r"i/o timeout|connection refused|connection reset|error connecting to|TLS handshake "
                               r"timeout|no such host|network is unreachable|temporary failure in name resolution", re.I)
+HEAD_MOVED = re.compile(r"head branch was modified|expected head|head (?:sha|oid|commit)? ?(?:does not|did not) match",
+                        re.I)
+RETRY = re.compile(f"{HEAD_MOVED.pattern}|{GH_NETWORK_ERROR.pattern}", re.I)
+CONFLICT_WORDS = re.compile(r"conflict|not mergeable|cannot be merged|could not (?:be )?merge", re.I)
+AUTO_OFF = re.compile(r"not enabled|not in (?:the )?auto.?merge|already (?:disabled|off)", re.I)
 REFUSED_EXIT, MAIN_RED_EXIT, UNWATCHED_EXIT = 1, 4, 5
 FAILED = ("FAILURE", "TIMED_OUT")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -144,8 +151,7 @@ class Lander:
 
     def refuse(self, number: int, why: str) -> Refused:
         if self.armed:
-            self.gh(["pr", "merge", str(number), "--disable-auto"])
-            self.armed = False
+            self.disable_auto(number)
             why += "; auto-merge turned off"
         return Refused(why)
 
@@ -188,56 +194,95 @@ class Lander:
             raise Refused(f"main is red ({str(main)[:12]}): no merges. {MAIN_RED_RULE}")
         self.say(line)
 
+    def disable_auto(self, number: int) -> None:
+        try:
+            self.gh(["pr", "merge", str(number), "--disable-auto"])
+        except LandError as e:
+            if not AUTO_OFF.search(str(e)):
+                raise
+        self.armed = False
+
+    def reread(self, number: int, pr: dict[str, Any]) -> dict[str, Any]:
+        self.sleep(self.poll)
+        return self.view(number, waiting=True) or pr
+
     def catch_up(self, number: int, pr: dict[str, Any]) -> dict[str, Any]:
-        while pr.get("mergeStateStatus") == "BEHIND":
+        reads = retries = 0
+        while True:
+            if pr.get("mergeStateStatus") == "UNKNOWN" and reads < STATE_READS:
+                reads += 1
+                pr = self.reread(number, pr)
+                continue
+            if pr.get("mergeStateStatus") != "BEHIND":
+                return pr
             if self.updates >= UPDATE_ROUNDS:
                 raise self.refuse(number, f"main moved again after {UPDATE_ROUNDS} updates of PR #{number}: not "
                                   f"merged; make land PR={number} again once main is quiet")
             if self.armed:
-                self.gh(["pr", "merge", str(number), "--disable-auto"])
-                self.armed = False
+                self.disable_auto(number)
                 self.say(f"auto-merge on #{number} turned off while it is brought up to date")
-            self.updates += 1
             old = str(pr.get("headRefOid"))
             try:
                 self.gh(["pr", "update-branch", str(number)])
             except LandError as e:
-                raise self.refuse(number, f"{e}. {self.conflict(number)}") from e
+                if RETRY.search(str(e)) and retries < GH_RETRIES:
+                    retries += 1
+                    self.say(f"{e}; reading PR #{number} again")
+                    pr = self.reread(number, pr)
+                    continue
+                advice = f". {self.conflict(number)}" if CONFLICT_WORDS.search(str(e)) else ""
+                raise self.refuse(number, f"{e}{advice}") from e
+            self.updates += 1
             self.say(f"PR #{number} was behind main: update-branch {self.updates} of at most {UPDATE_ROUNDS}")
-            pr = self.updated(number, old)
-        return pr
+            pr, reads = self.updated(number, old), 0
 
     def updated(self, number: int, old: str) -> dict[str, Any]:
         start = said = self.clock()
+        seen, since = old, start
         while True:
             pr = self.view(number, waiting=True)
             if pr is not None:
                 head = str(pr.get("headRefOid"))
                 status, conclusion = check_state(pr)
+                seen, since = (seen, since) if head == seen else (head, self.clock())
                 if pr.get("state") != "OPEN":
                     raise self.refuse(number, f"PR #{number} is {pr.get('state')}, not merged")
                 if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
                     raise self.refuse(number, self.conflict(number))
                 if head == old and self.clock() - start > MERGEABLE_WAIT:
                     raise self.refuse(number, f"PR #{number} has no new head {MERGEABLE_WAIT} s after update-branch")
+                if head != old and not status and self.clock() - since > REGISTER_WAIT:
+                    raise self.refuse(number, f"`{CHECK}` has not started on {head[:12]} after {REGISTER_WAIT} s: "
+                                      "not merged; see the PR's checks on GitHub")
                 if head != old and status == "COMPLETED" and conclusion == "SUCCESS":
                     self.say(f"`{CHECK}` passed on the updated head {head[:12]}")
                     return pr
-                if head != old and status == "COMPLETED" and conclusion in FAILED:
-                    raise self.refuse(number, f"`{CHECK}` on {head[:12]} ended {conclusion.lower()}: not merged")
+                if head != old and status == "COMPLETED":
+                    raise self.refuse(number, f"`{CHECK}` on {head[:12]} ended {conclusion.lower() or 'with no '
+                                      'conclusion'}: not merged")
                 if self.clock() - said >= HEARTBEAT:
                     said = self.clock()
                     self.say(f"{time.strftime('%H:%M')} #{number} waiting for `{CHECK}` on the updated head: "
                              f"{(status or 'not registered').lower()} on {head[:12]}")
             self.sleep(self.poll)
 
-    def arm(self, number: int, head: str) -> None:
-        self.gh(["pr", "merge", str(number), "--auto", self.method, "--match-head-commit", head])
+    def arm(self, number: int, head: str) -> str:
+        for attempt in range(GH_RETRIES + 1):
+            try:
+                self.gh(["pr", "merge", str(number), "--auto", self.method, "--match-head-commit", head])
+            except LandError as e:
+                if not HEAD_MOVED.search(str(e)) or attempt == GH_RETRIES:
+                    raise
+                head = str((self.view(number, waiting=True) or {}).get("headRefOid") or head)
+                self.say(f"{e}; arming the head GitHub has now, {head[:12]}")
+                continue
+            break
         self.armed = True
         self.say(f"auto-merge armed on #{number} at {head[:12]}; GitHub merges once `{CHECK}` passes")
+        return head
 
     def wait_merged(self, number: int, head: str) -> str:
-        said, unarmed = self.clock(), 0
+        said, unarmed, since = self.clock(), 0, self.clock()
         while True:
             pr = self.view(number, waiting=True)
             if pr is not None:
@@ -248,23 +293,21 @@ class Lander:
                 if pr.get("state") != "OPEN":
                     raise self.refuse(number, f"PR #{number} is {pr.get('state')}, not merged")
                 status, conclusion = check_state(pr)
+                now = str(pr.get("headRefOid"))
                 if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
                     raise self.refuse(number, self.conflict(number))
-                if pr.get("mergeStateStatus") == "BEHIND":
-                    head = str(self.catch_up(number, pr).get("headRefOid"))
-                    self.arm(number, head)
-                    unarmed = 0
-                    self.sleep(self.poll)
-                    continue
-                if pr.get("headRefOid") != head:
-                    head = str(pr.get("headRefOid"))
-                    self.say(f"head moved to {head[:12]}")
-                    self.arm(number, head)
-                    unarmed = 0
-                    self.sleep(self.poll)
-                    continue
                 if status == "COMPLETED" and conclusion in FAILED:
-                    raise self.refuse(number, f"`{CHECK}` on {head[:12]} ended {conclusion.lower()}: not merged")
+                    raise self.refuse(number, f"`{CHECK}` on {now[:12]} ended {conclusion.lower()}: not merged")
+                if pr.get("mergeStateStatus") == "BEHIND" or now != head:
+                    if now != head and pr.get("mergeStateStatus") != "BEHIND":
+                        self.say(f"head moved to {now[:12]}")
+                    head = self.arm(number, str(self.catch_up(number, pr).get("headRefOid")))
+                    unarmed, since = 0, self.clock()
+                    self.sleep(self.poll)
+                    continue
+                if not status and self.clock() - since > REGISTER_WAIT:
+                    raise self.refuse(number, f"`{CHECK}` has not started on {head[:12]} after {REGISTER_WAIT} s: "
+                                      "not merged; see the PR's checks on GitHub")
                 unarmed = 0 if pr.get("autoMergeRequest") or oid else unarmed + 1
                 if unarmed > 1:         # one read may race a direct merge
                     self.armed = False
@@ -317,8 +360,7 @@ class Lander:
             if pr.get("isDraft") is True:
                 self.gh(["pr", "ready", str(number)])
                 self.say(f"PR #{number} marked ready")
-            head = str(self.catch_up(number, pr)["headRefOid"])
-            self.arm(number, head)
+            head = self.arm(number, str(self.catch_up(number, pr)["headRefOid"]))
             self.merged_sha = self.wait_merged(number, head)
         except LandError as e:
             tail = f" Auto-merge is armed: check PR #{number} on GitHub." if self.armed else " Nothing was merged."

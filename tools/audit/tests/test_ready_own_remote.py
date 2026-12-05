@@ -56,6 +56,24 @@ class OwnRemote(ReadyCase):
         self.assertEqual(updated, sh("git", "rev-parse", "HEAD", cwd=self.wt))
         self.assertIn("merging them first", said[0])
 
+    def test_a_tip_object_not_yet_fetched_is_fetched_then_merged(self) -> None:
+        self.change()
+        self.ship()
+        updated = self.update_branch("b.txt", "b2\n")
+        absent = R.subprocess.run(["git", "cat-file", "-e", updated], cwd=self.wt, capture_output=True)
+        self.assertNotEqual(0, absent.returncode, "the updated tip is only on origin")
+        R.catch_up_own_branch(self.wt, BRANCH, lambda text: None)
+        self.assertEqual(updated, sh("git", "rev-parse", "HEAD", cwd=self.wt))
+
+    def test_origin_moving_before_the_push_says_run_make_ready_again(self) -> None:
+        self.change()
+        self.ship()
+        self.update_branch("b.txt", "b2\n")
+        before = self.origin_tip()
+        with self.assertRaisesRegex(R.ReadyError, f"origin/{BRANCH} moved while make ready ran.*run make ready again"):
+            R.push(self.wt, BRANCH)
+        self.assertEqual(before, self.origin_tip(), "nothing pushed")
+
     def test_a_branch_not_on_origin_or_already_in_head_is_left_alone(self) -> None:
         said: list[str] = []
         R.catch_up_own_branch(self.wt, BRANCH, said.append)

@@ -530,6 +530,20 @@ enforcer = [
 motive = "owner"
 adr = "ADR-033"
 
+[[ruling]]
+id = "R52"
+date = "2026-11-25"
+kind = "owner"
+text = "A PR merges into main only when its branch is up to date with main and its check passed on that head (re-confirmed 2026-12-05)."
+scope = "tools/agent/**"
+enforcer = [
+  "test:tools/audit/tests/test_land.py::UpToDate::test_behind_is_updated_checked_and_armed_on_the_new_head",
+  "test:tools/audit/tests/test_land.py::UpToDate::test_main_moving_every_round_stops_after_the_bound",
+]
+motive = "owner"
+adr = "ADR-042"
+gap = "the second enforcer is GitHub's strict setting on main's branch protection, which lives outside the repo; a merge made outside make land is held only by it"
+
 [[withdrawn]]
 id = "R44"
 date = "2026-11-28"
