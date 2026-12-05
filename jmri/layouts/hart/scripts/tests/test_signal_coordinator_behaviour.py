@@ -12,12 +12,10 @@ import io
 import sys
 import types
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jmri_fake as jf  # noqa: E402
 
-SCRIPT = Path(__file__).resolve().parents[5] / "jmri/scripts/signal_coordinator.py"
+SCRIPT = jf.REPO / "jmri/scripts/signal_coordinator.py"
 H = jf.SignalHead
 
 

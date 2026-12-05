@@ -102,6 +102,7 @@ class RootClimbsAndPathEdits(unittest.TestCase):
         nested = "import sys\ntry:\n    import jmri\nexcept ImportError:\n    pass\nsys.path.append('a')\n"
         self.assertEqual(counts(nested, rel="jmri/layouts/hart/scripts/x.py"), {})
         self.assertEqual(counts(nested, rel="tools/x.py"), {"path-edit": 1})
+        self.assertEqual(counts(nested, rel="jmri/layouts/hart/scripts/tests/test_x.py"), {"path-edit": 1})
         late = "import sys\nsys.path.append('a')\ndef f():\n    from java.lang import X\n"
         self.assertEqual(counts(late, rel="tools/x.py"), {"path-edit": 1})
 

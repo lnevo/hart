@@ -5,8 +5,11 @@ test_plan_routes.py holds those to what plan_routes.py reads from the plan where
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "speedmatch"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts", "jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402
 import plan_routes  # noqa: E402
 

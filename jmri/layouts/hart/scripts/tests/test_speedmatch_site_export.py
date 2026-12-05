@@ -10,8 +10,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-DASH = Path(__file__).resolve().parents[1] / "speedmatch" / "dashboard"
-sys.path.insert(0, str(DASH))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+DASH = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch/dashboard"
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch/dashboard")
 import export_site_runs as ex  # noqa: E402
 import dashsources as sources  # noqa: E402
 import dashstate as state  # noqa: E402
@@ -189,7 +193,7 @@ class SharedMarkup(unittest.TestCase):
         ids -= set(re.findall(r'if \(\$\("([\w-]+)"\)\)', app))  # guarded: only one page has it
         ids -= {i for i in ids if i == "replaybar" or i.startswith("rp-")}  # the replay bar app.js builds itself
         self.assertTrue(ids)
-        repo = DASH.parents[5]
+        repo = hartlib.root.REPO_ROOT
         for page in (DASH / "static" / "index.html", repo / "www" / "ai" / "speed-runs.html"):
             html = page.read_text()
             have = set(re.findall(r'id="([\w-]+)"', html))

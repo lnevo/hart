@@ -11,7 +11,11 @@ import unittest
 from collections import namedtuple
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 from test_panelpro_smoke_blocks import plain_parts  # noqa: E402
 
 STEPS = ("COUNT_KEYS", "PANEL_KEYS", "Expected", "CountsError", "_whole", "_object", "expected_counts", "BAND_PANELS",

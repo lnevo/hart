@@ -43,10 +43,11 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import block_lengths  # noqa: E402  the measured file's one writer; speed matching's operating lengths
 from hartlib import paths  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("jmri/layouts/hart/scripts")
 import plan_routes  # noqa: E402  the routes' plan lengths and turnout centres, read from the AnyRail plan
 
 REPO = paths.REPO_ROOT
@@ -60,7 +61,7 @@ DEFAULT_ROUTE = "loop1"
 # The loop's sensors and their blocks come from the speed-match analysis
 # (speedmatch/analyze.py LOOP), so there is one list to keep. block_events.csv names the
 # sensors without the "BS " prefix.
-sys.path.insert(0, str(Path(__file__).resolve().parent / "speedmatch"))
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402
 
 SENSOR_ROWS = {sensor[3:]: row for sensor, row in analyze.LOOP}  # loop1

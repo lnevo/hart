@@ -18,12 +18,12 @@ import re
 import sys
 from collections import defaultdict
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import levels, paths, root as hl_root, tables as hl_tables  # noqa: E402
+hl_root.use("jmri/layouts/hart/scripts")
 import layout_facts as facts  # noqa: E402
 from uss_switch_only_columns import ensure_columns  # noqa: E402
-
-from hartlib import levels, paths, tables as hl_tables  # noqa: E402  (layout_facts put hartlib on sys.path)
 ROOT = paths.REPO_ROOT
 
 # The board's grid: the cells of the hand-wired CATS desk, frozen on 2026-11-15 into

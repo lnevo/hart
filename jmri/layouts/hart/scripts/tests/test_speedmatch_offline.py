@@ -13,15 +13,18 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 from lengths_fixture import write_lengths  # noqa: E402
 from speedmatch_jython_fake import FakeProfile, FakeRosterEntry, World, run_job  # noqa: E402
-from test_speedmatch import FORBIDDEN_EVERYWHERE, SM, ROOT, analyze, make_job, mover  # noqa: E402
+from test_speedmatch import FORBIDDEN_EVERYWHERE, SM, analyze, make_job, mover  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
 from hartlib.paths import REPO_TABLES_XML  # noqa: E402
 
-sys.path.insert(0, str(SM))
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import profile_to_roster as p2r  # noqa: E402
 import stoptest_compare as stc  # noqa: E402
 

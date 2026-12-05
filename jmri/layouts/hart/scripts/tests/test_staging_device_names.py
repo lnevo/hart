@@ -10,8 +10,11 @@ from collections import defaultdict
 from pathlib import Path
 
 
-HART_ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(HART_ROOT.parents[2] / "tools" / "hartlib" / "src")]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+HART_ROOT = hartlib.root.REPO_ROOT / "jmri/layouts/hart"
 from hartlib import devices, railroad  # noqa: E402
 
 CSV_PATH = HART_ROOT / "data" / devices.MASTER_FILE
@@ -101,8 +104,6 @@ class StagingDeviceNamesTest(unittest.TestCase):
         """Every live public userName of a staging bean is a staging row's user name. The main and upper levels'
         objects stand on internal system names (blocks IB:C3:, masts and heads on IH:HART:C3: heads;
         build_layout_le.py, hartlib.level_masts): their rows are their level's."""
-        import sys
-        sys.path.insert(0, str(HART_ROOT.parents[2] / "tools/hartlib/src"))
         from hartlib import level_masts
         by_name = {(row["layer"], row["user_name"]) for row in self.rows}
         missing: list[str] = []

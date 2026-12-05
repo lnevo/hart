@@ -13,9 +13,12 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[5]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SCRIPT = ROOT / "jmri/layouts/hart/scripts/panelpro_smoke_test.py"
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
 from hartlib import level_devices  # noqa: E402
 
 PLAIN = ("LEVEL_BLOCK_PREFIX", "LEVEL_SENSOR_PREFIX", "field_detected", "block_sensor_errors", "level_sensors",

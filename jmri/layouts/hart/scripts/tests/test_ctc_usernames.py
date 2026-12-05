@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-TABLES = SCRIPTS.parent / "output" / "tables.xml"
-import sys  # noqa: E402
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 
-sys.path.insert(0, str(SCRIPTS.parents[3] / "tools/hartlib/src"))
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
+TABLES = SCRIPTS.parent / "output" / "tables.xml"
+
 from hartlib import parked  # noqa: E402
 
 

@@ -25,11 +25,11 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-_HARTLIB = [p / "tools/hartlib/src" for p in HERE.parents if (p / "tools/hartlib/src").is_dir()]
-if not _HARTLIB:
-    raise ImportError(f"no tools/hartlib/src above {__file__}")
-sys.path.insert(0, str(_HARTLIB[0]))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 from hartlib import paths, tables as tables_lib  # noqa: E402
 import analyze  # noqa: E402
 import liverule as lr  # noqa: E402

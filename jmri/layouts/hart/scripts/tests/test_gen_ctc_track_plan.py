@@ -40,8 +40,12 @@ import warnings
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
+hartlib.root.use("jmri/layouts/hart/scripts")
 import gen_ctc_track_plan as gen  # noqa: E402
 
 GOLDEN = Path(__file__).resolve().parent / "golden/gen_ctc_track_plan.json"

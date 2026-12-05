@@ -11,7 +11,7 @@ Counted per tracked CPython and Jython .py file (not archive/, external/, refere
 - exec-parts: `exec(...)` or `globals().update(...)`, the ways a script loads its parts into its own namespace.
 - root-climb: `.parents[N]` (N > 0) or `.parent.parent` on a path from `__file__` (any scope); hartlib.root finds the root.
 - path-edit: a sys.path insert, append, extend or assignment other than exactly the standard hartlib line, or hartlib.root.use.
-  Not counted: a file importing jmri, java or javax at top level, or anywhere under jmri/ (tools/hartlib/README.md).
+  Not counted: a file importing jmri, java or javax at top level, or anywhere in a non-test jmri/ file (tools/hartlib/README.md).
 
 The base is tools/audit/ratchet_base.py's. A file's count fails when it is above the base and the habit's total is
 above the base too, so code may move between files. Comments and docstring lines follow the same rule.
@@ -244,7 +244,7 @@ def climbs_and_edits(tree: ast.Module, rel: str = "") -> tuple[int, int]:
     climbed: list[ast.AST] = []
     inner: set[int] = set()
     for node in ast.walk(tree):
-        if _imports_jython(node) and rel.startswith("jmri/"):
+        if _imports_jython(node) and rel.startswith("jmri/") and not is_test(rel):
             return 0, 0
         if isinstance(node, ast.AnnAssign):
             assigns.append(node)

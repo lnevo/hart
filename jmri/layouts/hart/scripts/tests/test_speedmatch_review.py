@@ -12,7 +12,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 from lengths_fixture import write_lengths  # noqa: E402
 from test_speedmatch import FORBIDDEN_EVERYWHERE, SM, analyze, correct, lr, make_job, mover  # noqa: E402
 from test_speedmatch import pc  # noqa: E402

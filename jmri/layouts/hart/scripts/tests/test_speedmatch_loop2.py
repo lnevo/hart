@@ -11,16 +11,19 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 from test_speedmatch import SM, analyze, make_job  # noqa: E402
 
-sys.path.insert(0, str(SM))
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import correct  # noqa: E402
 
-sys.path.insert(0, str(SM.parents[4] / "tools/hartlib/src"))  # this file run alone (check.sh runs it so)
 from hartlib import railroad_facts  # noqa: E402  switches.csv's rows with their names
 
-sys.path.insert(0, str(SM.parent))
+hartlib.root.use("jmri/layouts/hart/scripts")
 import infer_block_lengths as ibl  # noqa: E402
 from lengths_fixture import LOOP2  # noqa: E402  loop 2 on the plan 5.3c (test_plan_routes holds it to the plan)
 
