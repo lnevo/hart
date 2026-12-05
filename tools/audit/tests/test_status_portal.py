@@ -301,6 +301,19 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(got, want)
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_the_portal_bar_links_the_current_section_to_its_page(self):
+        js = (ROOT / "tools/status/site/shared/portal.js").read_text()
+        script = (
+            "global.window={};global.document={currentScript:{src:'https://h.invalid/status/shared/portal.js'}};"
+            + js
+            + ";const el={};window.Portal.bar(el,'work');console.log(JSON.stringify(el.innerHTML))"
+        )
+        html = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertIn('<a href="https://h.invalid/status/work/" aria-current="page">Projects</a>', html)
+        self.assertIn('<a href="https://h.invalid/status/">Home</a>', html)
+        self.assertNotIn('href="#"', html)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_a_pr_link_renders_only_a_positive_integer_and_escapes(self):
         js = (ROOT / "tools/status/site/work/projects.js").read_text()
         esc = (ROOT / "tools/status/site/shared/portal.js").read_text().split("const esc = ", 1)[1].split(";\n", 1)[0]
