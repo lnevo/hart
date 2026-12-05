@@ -481,8 +481,8 @@ def read_cars(path: Path = CARS_CSV) -> list[Car]:
         out.append(
             Car(
                 line=line,
-                **text,
-                **whole,
+                **text,  # type: ignore[arg-type]
+                **whole,  # type: ignore[arg-type]
                 **real,  # type: ignore[arg-type]
                 out_of_service=_yes_no(path, line, "out_of_service", row["out_of_service"]),
             )

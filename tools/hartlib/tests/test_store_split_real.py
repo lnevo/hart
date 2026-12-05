@@ -183,9 +183,9 @@ def scenarios(real: Real) -> list[Scenario]:
             "older-jmri",
             base,
             real.repo,
-            edited(real.repo, lambda r: set_child(r.find("jmriversion"), "major", "1")),
+            edited(real.repo, lambda r: set_child(r.find("jmriversion"), "major", "1")),  # type: ignore[arg-type]
             real.rows,
-        ),  # type: ignore[arg-type]
+        ),
         # every row as if the owner wrote it, so renames and comments reach the DEVICE rules
         Scenario(
             "owner-rows", base, real.repo, edited(real.repo, bean_edits), [{**r, "written_by": ""} for r in real.rows]

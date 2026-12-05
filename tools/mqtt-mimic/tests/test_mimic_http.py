@@ -54,10 +54,10 @@ class Api(unittest.TestCase):
         (web / "mimic.css").write_text("body {}\n", encoding="utf-8")
         self.bus = FakeBus()
         handler = MH.make_handler(
-            LAYOUT,
-            self.bus,
+            LAYOUT,  # type: ignore[arg-type]
+            self.bus,  # type: ignore[arg-type]
             b"<html></html>",
-            web,  # type: ignore[arg-type]
+            web,
             {"/mimic.css": "text/css; charset=utf-8"},
         )
         handler.log_message = lambda *a: None  # type: ignore[method-assign]
