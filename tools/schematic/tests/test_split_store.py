@@ -14,8 +14,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hartlib/src"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import split_store as S  # noqa: E402
 from hartlib import devices  # noqa: E402
 
@@ -106,7 +109,8 @@ class ApplyWritesTheFieldFile(unittest.TestCase):
     def test_a_merged_device_lands_in_devices_field_csv_and_the_generated_file_is_untouched(self) -> None:
         """A DEVICE merge (here a Store's new device) is written to the field file, by key; the builders' file is
         never written by a split."""
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hartlib/tests"))
+        self.enterContext(mock.patch.object(sys, "path", list(sys.path)))
+        hartlib.root.use("tools/hartlib/tests")
         from test_devices import unplaced
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)

@@ -15,7 +15,11 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import block_layer  # noqa: E402  the one block process for every level
 import device_map_inputs as inputs  # noqa: E402  read_pins, which this gives its tracks
 import le_common  # noqa: E402  band_key: the plugin's key for a band, which rotate_bands lists

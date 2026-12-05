@@ -15,13 +15,16 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))     # repo_read_only.py
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic/tests", "tools/schematic")     # repo_read_only.py
 
 import band_panels as bp  # noqa: E402
 import build_layout_le as ble  # noqa: E402
 import publish_draft as pd  # noqa: E402
-from hartlib import tables  # noqa: E402
+from hartlib import paths, tables  # noqa: E402
 from repo_read_only import repo_read_only  # noqa: E402
 
 
@@ -278,7 +281,7 @@ class SmokeTestNames(unittest.TestCase):
     def test_the_panelpro_smoke_test_checks_the_same_band_panels(self):
         """The Jython smoke test cannot import hartlib, so it keeps its own list; this holds the two equal."""
         import ast
-        src = (Path(__file__).resolve().parents[3] / "jmri/layouts/hart/scripts/panelpro_smoke_test.py").read_text()
+        src = (paths.LAYOUT_SCRIPTS / "panelpro_smoke_test.py").read_text()
         node = next(n for n in ast.parse(src).body if isinstance(n, ast.Assign)
                     and getattr(n.targets[0], "id", "") == "BAND_PANELS")
         self.assertEqual(tuple(ast.literal_eval(node.value)), tuple(bp.tables.BAND_PANEL_NAMES.values()))

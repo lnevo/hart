@@ -20,11 +20,15 @@ from pathlib import Path
 from typing import NamedTuple
 from unittest import mock
 
-HERE = Path(__file__).resolve().parents[1]
-REPO = HERE.parents[1]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+REPO = hartlib.root.REPO_ROOT
+HERE = REPO / "tools/schematic"
 SCRIPT = HERE / "build_panels.sh"
 WIKI = REPO / "wiki/pipelines/schematic-panels.md"
-sys.path.insert(0, str(HERE))
+hartlib.root.use("tools/schematic")
 if "pipeline_manifest" not in sys.modules:      # the name panel_stamps.py and changed_kind.py load it by
     _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "tools/pipeline/manifest.py")
     sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)    # its dataclasses look it up there
@@ -103,7 +107,6 @@ class Manifest(unittest.TestCase):
 
     def test_the_masts_step_only_reads_the_device_master(self):
         # build_masts.py writes masts.csv alone (hartlib.devices.WRITERS)
-        sys.path.insert(0, str(REPO / "tools/hartlib/src"))
         from hartlib import devices
         masts = next(s for s in M.panel_steps() if s.name == "masts")
         self.assertEqual([o.path for o in masts.outputs], ["jmri/layouts/hart/data/schematic/masts.csv"])

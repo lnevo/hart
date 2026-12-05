@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import paths  # noqa: E402
 ROOT = paths.REPO_ROOT
 READ: set[str] = set()
@@ -76,7 +77,7 @@ def hook(event: str, args: tuple) -> None:
 def main() -> int:
     script, argv = Path(sys.argv[1]).resolve(), sys.argv[2:]
     sys.argv = [str(script), *argv]
-    sys.path.insert(0, str(script.parent))
+    hartlib.root.use(".", root=script.parent)
     sys.stdout = sys.stderr
     sys.addaudithook(hook)
     try:

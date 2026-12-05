@@ -26,13 +26,17 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple, NotRequired, Protocol, TypedDict
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 import plan_bands  # noqa: E402
 from hartlib import devices, drawing_keys, level_devices, level_masts, paths  # noqa: E402
 from hartlib.railroad_facts import FactsError  # noqa: E402
 
-sys.path[:0] = [str(paths.CATS_DIR / "scripts"), str(paths.LAYOUT_SCRIPTS)]
+hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
 from le_common import BuildError, plugin as schematic_plugin  # noqa: E402  the plugin's core: crossover halves
 
 from cats_panel_facts import DEVICE_MAP, CatsPanelError, DeviceMap, mast_type, template_by_type  # noqa: E402,F401

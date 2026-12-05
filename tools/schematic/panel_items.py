@@ -37,9 +37,11 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir() and str(p / "tools/hartlib/src") not in sys.path][:1]
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 
 import pi_dialog  # noqa: E402  the Pi's Dialog widths, for a member placed by its right edge
 from hartlib import hand_lists  # noqa: E402  the items file's reader (read_panel_items)
@@ -274,13 +276,7 @@ LAMPS = hand_lists.PANEL_LAMPS
 
 
 def _devices():
-    """hartlib.devices, found the way the repo's scripts find hartlib (tools/hartlib/src above this file)."""
-    import sys
-    src = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()]
-    if not src:
-        raise ItemsError(f"no tools/hartlib/src above {__file__}")
-    if src[0] not in sys.path:
-        sys.path.insert(0, src[0])
+    """hartlib.devices, imported on first use."""
     from hartlib import devices
     return devices
 

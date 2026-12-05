@@ -21,13 +21,16 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))     # repo_read_only.py
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic/tests", "tools/schematic")     # repo_read_only.py
 
 import build_device_map as bdm  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
-from hartlib import devices, railroad, tables, tables_build  # noqa: E402
+from hartlib import devices, paths, railroad, tables, tables_build  # noqa: E402
 
 TURNOUT = ("2", "switch:107")
 DETECTOR = ("2", "det:block:107B-107C#1")
@@ -135,7 +138,8 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
         """The smoke test's block check (Jython; its plain functions run here) on the copy's tables, as
         run_panelpro_smoke_test.sh passes them: the swapped block on M2S3304 passes, every other main and upper block
         on its virtual sensor; the committed tables have no field-detected block."""
-        sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "jmri/layouts/hart/scripts/tests"))
+        self.enterContext(unittest.mock.patch.object(sys, "path", list(sys.path)))
+        hartlib.root.use("tests", root=paths.LAYOUT_SCRIPTS)
         from test_panelpro_smoke_blocks import plain_parts
         from hartlib import level_devices
         smoke = plain_parts()

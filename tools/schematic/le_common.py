@@ -12,7 +12,11 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple, TypeAlias
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
@@ -62,7 +66,7 @@ def plugin() -> tuple[ModuleType, ModuleType, ModuleType]:
     except pd.PluginMissing as exc:
         raise BuildError(str(exc)) from exc
     if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
+        hartlib.root.use(".", root=folder)
     return (importlib.import_module("schematic.sheet"), importlib.import_module("schematic.le"),
             importlib.import_module("schematic.core"))
 

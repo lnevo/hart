@@ -34,7 +34,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, NotRequired, TypedDict
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging masts' plan facts, tracks and signal rows
 import mast_rule  # noqa: E402  LOOP_HALF: a balloon loop's half by its leg
@@ -120,7 +124,7 @@ def check_lengths(masts: list[dict], chains: list[dict], cm: dict) -> list[str]:
 def plan_graph(plugin: Path, graph_name: str, name: str) -> Graph:
     """The plan graph of a level after the overrides' edits."""
     if str(plugin) not in sys.path:
-        sys.path.insert(0, str(plugin))
+        hartlib.root.use(".", root=plugin)
     layers = importlib.import_module("schematic.layers")
     edits = importlib.import_module("schematic.edits")
     overrides = layers.load(name, str(layer_files.view(pd.DATA)), preferences=False)
