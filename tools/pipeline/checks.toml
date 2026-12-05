@@ -899,8 +899,8 @@ desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, is 
 # it counts the lines of every .py, .js and .sh (check_py_sizes.SCAN_GLOBS)
 quiet_inputs = ["**/*.py", "**/*.js", "**/*.sh"]
 
-# A ratchet on five code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded
-# parts) and comments, against the base commit. It lists files with git ls-files and reads the base with git.
+# A ratchet on seven code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded
+# parts, repo-root climbs, sys.path edits) and comments, against the base commit. It lists files with git ls-files and reads the base with git.
 [[step]]
 name = "habits"
 runner = "check"
@@ -908,7 +908,7 @@ group = "static"
 cmd = ["python3", "tools/audit/check_habits.py"]
 domain = "extras"
 label = "check_habits"
-desc = "Fails when a tracked .py file's count of a code habit (lost traceback, dated owner note, source-text test, exit on import, exec-loaded part), or its comments, rose against the base commit while that count's total rose too."
+desc = "Fails when a tracked .py file's count of a code habit (lost traceback, dated owner note, source-text test, exit on import, exec-loaded part, repo-root climb from __file__, sys.path edit), or its comments, rose against the base commit while that count's total rose too."
 # it reads every tracked .py file (check_habits.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
