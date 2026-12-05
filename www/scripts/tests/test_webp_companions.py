@@ -62,6 +62,16 @@ class WebpCompanions(unittest.TestCase):
         with Image.open(self.root / "d.webp") as w:
             self.assertEqual(w.convert("RGBA").tobytes(), im.tobytes())
 
+    def test_animated_and_16_bit_pngs_get_no_webp(self):
+        frames = [Image.frombytes("RGB", (200, 200), os.urandom(120000)) for _ in range(2)]
+        frames[0].save(self.root / "f.png", save_all=True, append_images=frames[1:])
+        Image.frombytes("I;16", (200, 200), os.urandom(80000)).save(self.root / "g.png")
+        page = self.page('<img src="f.png" alt=""><img src="g.png" alt="">')
+        with mock.patch.dict(pgp._webp_companions.__globals__, {"_WEBP_MIN_BYTES": 100}):
+            self.assertEqual(pgp._webp_companions(self.root), 0)
+        self.assertNotIn("<picture>", page.read_text())
+        self.assertFalse((self.root / "f.webp").exists() or (self.root / "g.webp").exists())
+
     def test_existing_webp_is_left_alone(self):
         _noisy_jpeg(self.root / "b.jpg")
         (self.root / "b.webp").write_bytes(b"author's file")

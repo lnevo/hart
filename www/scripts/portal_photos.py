@@ -434,8 +434,8 @@ _IMG_SKIP = re.compile(r"""(?<![\w-])(?:srcset|sizes|data-src)=""", re.I)
 
 
 def _webp_companions(dest_root: Path) -> int:
-    """Serve large JPEGs (and PNGs, losslessly) as WebP where the page names them in a static <img>: write <name>.webp beside the JPEG
-    and wrap the tag in <picture> with the JPEG as the fallback. Images a script builds, tags already inside a
+    """Serve large JPEGs (and PNGs, losslessly) as WebP where the page names them in a static <img>: write <name>.webp beside the original
+    and wrap the tag in <picture> with the original as the fallback. Images a script builds, animated or 16-bit PNGs, tags already inside a
     <picture> and photos where WebP is not at least 15% smaller are left alone. Returns the bytes saved.
     Raises PillowMissing without Pillow."""
     _require_pillow("WebP companions")
@@ -466,6 +466,9 @@ def _webp_companions(dest_root: Path) -> int:
                 with Image.open(jpg) as im:
                     icc = im.info.get("icc_profile")
                     is_png = jpg.suffix.lower() == ".png"
+                    if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
+                        made[jpg] = 0
+                        return tag
                     out = ImageOps.exif_transpose(im).convert("RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB")
                     out.save(webp, "WEBP", method=6, **({"lossless": True} if is_png else {"quality": 78}),
                              **({"icc_profile": icc} if icc else {}))
