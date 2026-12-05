@@ -1,6 +1,6 @@
 /* C&E study deck: a train-order "flimsy" on the desk; site palette, own classes (ce-*) to stay clear of ops.css. */
 .ce{
-  --paper:var(--card); --ink:#121a22;
+  --paper:var(--card); --ink:var(--text);
   --signal-red:var(--signal); --signal-yellow:var(--accent-text); --signal-green:var(--ok);
   --red-wash:#f6e3e1; --green-wash:#e2f1e7; --yellow-wash:#f5ecd6;
   --f-head:var(--font-display); --f-body:var(--font-body);
@@ -136,3 +136,8 @@
   .ce-feature-go{max-width:none}
   .ce-feature-go small{text-align:center}
 }
+/* The Extra East feature card is the train-sheet tan in both themes, so it keeps the light ink. */
+.ce-feature{--ink:#121a22;--muted:#52616d;--rule:#b7c4cf;--paper:#f3f6f8;color:var(--ink)} /* colour-ok: fixed paper card */
+/* Dark: the answer washes follow the status tokens. */
+:root[data-theme="dark"] .ce{--red-wash:var(--status-danger-bg);--green-wash:var(--status-ok-bg);--yellow-wash:var(--status-warn-bg)}
+@media screen and (prefers-color-scheme:dark){:root[data-theme-live]:not([data-theme="light"]) .ce{--red-wash:var(--status-danger-bg);--green-wash:var(--status-ok-bg);--yellow-wash:var(--status-warn-bg)}}
