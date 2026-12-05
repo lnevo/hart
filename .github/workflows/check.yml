@@ -140,6 +140,8 @@ jobs:
           set -euo pipefail
           pin="$(python3 tools/audit/check_ruff.py --pin)"
           pip install "$pin"
+      - name: TEMPORARY cancel-path probe, reverted in the next commit (an unused import for the ruff guard)
+        run: printf 'import os\n' > tools/ci/zz_cancel_probe.py
       - id: guards
         run: bash tools/ci/guards.sh
       - name: Cancel the run (a guard failed)
