@@ -4,6 +4,7 @@ Temporary repos stand in for hart; the sweep and prune scripts are stubs that wr
 launchctl is never run."""
 from __future__ import annotations
 
+import ast
 import contextlib
 import importlib.util
 import io
@@ -106,6 +107,21 @@ sys.exit({code})
 """
 
 
+def scripts_and_their_folders_modules(*rels: str) -> set[str]:
+    todo, found = list(rels), set()
+    while todo:
+        rel = todo.pop()
+        if rel in found:
+            continue
+        found.add(rel)
+        path = ROOT / rel
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
+            todo += [f"{Path(rel).parent.as_posix()}/{n}.py" for n in names if (path.parent / f"{n}.py").is_file()]
+    return found
+
+
 def dead_pid() -> int:
     proc = subprocess.Popen([sys.executable, "-c", "pass"])
     proc.wait()
@@ -151,9 +167,7 @@ class Locks(unittest.TestCase):
         self.assertEqual(HK.locked_paths(self.repo), [])
 
     def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
-        for rel in ("tools/agent/worktrees.py", "tools/agent/worktree_rules.py", "tools/agent/worktree_busy.py",
-                    "tools/agent/worktree_setup.py", "tools/ops/orient.py",
-                    "tools/ops/orient_overlap.py", "tools/ops/orient_pages.py"):
+        for rel in scripts_and_their_folders_modules("tools/agent/worktrees.py", "tools/ops/orient.py"):
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.repo / rel)
         (self.repo / "tools/agent/progress_prune.py").write_text("", encoding="utf-8")  # nothing to prune here
@@ -171,6 +185,15 @@ class Locks(unittest.TestCase):
         self.assertFalse(dead.exists(), lines)
         self.assertTrue(live.exists(), lines)
         self.assertIn("no stale claim line", lines)       # the drop-stale step ran from the copied orient.py
+
+
+class Siblings(unittest.TestCase):
+    def test_the_sweep_test_copies_each_module_the_scripts_import_from_their_folders(self) -> None:
+        got = scripts_and_their_folders_modules("tools/agent/worktrees.py", "tools/ops/orient.py")
+        self.assertLessEqual({"tools/agent/worktree_rules.py", "tools/agent/worktree_busy.py",
+                              "tools/agent/worktree_setup.py", "tools/ops/orient_overlap.py",
+                              "tools/ops/orient_pages.py"}, got)
+        self.assertNotIn("tools/ops/os.py", got)
 
 
 class AfterLand(unittest.TestCase):

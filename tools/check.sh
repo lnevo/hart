@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Run before any commit that changes tables or signals. Deploy gates run separately.
-# HART_TABLES=<tables file> runs the table checks against that file instead of the checkout's
-# own (the Layout Editor cut-over candidate, a sandbox copy; hartlib.paths). The unit tests
-# always run against the checkout's own file.
+# Run before any commit that changes tables or signals. Deploy gates run separately. HART_TABLES=<tables file> runs the
+# table checks against that file instead of the checkout's own (the Layout Editor cut-over candidate, a sandbox copy;
+# hartlib.paths). The unit tests always run against the checkout's own file.
 set -uo pipefail
 # A relative HART_TABLES is the caller's (read before the cd below), and ~ is expanded as hartlib does.
 if [[ -n "${HART_TABLES:-}" ]]; then
@@ -88,9 +87,9 @@ fail=0
 # Local traced stamps (tools/audit/check_stamps.py, traced.py): a job whose recorded reads (files its Python opened,
 # probed, listed) match its last pass is skipped ("<job>: current, skipped"); a job running a program the trace cannot
 # see falls back to its declared folders. CI (unless CHECK_SKIP_FROM), FULL=1 and an audit run never skip. CHECK_ONLY=
-# <regex> runs the jobs whose name matches. CHECK_AUDIT=<folder> logs the repo files each job's Python opens.
-# STAMPS: a job may be skipped; RECORD: a passing job records its stamp, read from the trace hook's log of its Python's
-# reads (FULL=1 and an audit run record, CI only with CHECK_RECORD_TO).
+# <regex> runs the jobs whose name matches. CHECK_AUDIT=<folder> logs the repo files each job's Python opens. STAMPS: a
+# job may be skipped; RECORD: a passing job records its stamp, read from the trace hook's log of its Python's reads
+# (FULL=1 and an audit run record, CI only with CHECK_RECORD_TO).
 STAMPS=1
 RECORD=1
 if [[ -n "${CI:-}" || "${FULL:-}" == 1 || -n "${CHECK_AUDIT:-}" ]]; then STAMPS=0; fi
@@ -98,16 +97,14 @@ if [[ -n "${CI:-}" ]]; then RECORD=0; fi
 # The checkout's .cache (gitignored) before any job starts: a job may make it (make panels made .cache/panel-stamps
 # there), and a job that lists the root and passed before that recorded a listing without it, so the next run reran it.
 # Without the folder the run goes on; a job that saw it appear then records nothing and reruns next time.
-if ! mkdir -p "$ROOT/.cache" 2>/dev/null; then
-  echo "cannot make $ROOT/.cache: a job that lists the root and finishes before a step makes it reruns next time"
-fi
+mkdir -p "$ROOT/.cache" 2>/dev/null || echo "cannot make $ROOT/.cache: a job that lists the root and finishes before a step makes it reruns next time"
 # CI only (.github/workflows/check.yml, tools/ci/stamp_gate.py): CHECK_RECORD_TO=<folder> is main's push run, which runs
 # every job and records the stamps of the ones that passed there; CHECK_SKIP_FROM=<folder> is a pull request run with
-# main's stamps for its merge base, which skips a job whose inputs are byte-identical to that pass and records
-# nothing. CHECK_SKIP_NOTE says where the stamps came from in each skipped job's line. FULL=1 and CHECK_AUDIT still
-# run everything. Off CI both are refused: the Mac and WSL keep their own stamps (paths differ).
-# The folder goes to the stamp helper only (STAMP_ENV), and the three variables are unset here, so a job (a test that
-# runs check.sh itself) never inherits them or writes into main's stamps.
+# main's stamps for its merge base, which skips a job whose inputs are byte-identical to that pass and records nothing.
+# CHECK_SKIP_NOTE says where the stamps came from in each skipped job's line. FULL=1 and CHECK_AUDIT still run
+# everything. Off CI both are refused: the Mac and WSL keep their own stamps (paths differ). The folder goes to the
+# stamp helper only (STAMP_ENV), and the three variables are unset here, so a job (a test that runs check.sh itself)
+# never inherits them or writes into main's stamps.
 SKIP_NOTE="current"
 STAMP_ENV=()
 STAMP_WHY=()     # a pull request run says why each job that runs did not match main's stamp
@@ -131,17 +128,14 @@ if [[ -n "${CHECK_RECORD_TO:-}" || -n "${CHECK_SKIP_FROM:-}" ]]; then
     echo "A job whose inputs match the stamps in $dir is skipped ($SKIP_NOTE)"
   fi
 fi
-SHARD="${CHECK_SHARD:-}"   # CHECK_SHARD=I/N, below; never in a job's environment (a job's test runs check.sh)
-unset CHECK_RECORD_TO CHECK_SKIP_FROM CHECK_SKIP_NOTE CHECK_SHARD
+SHARD="${CHECK_SHARD:-}" GUARDS_HOW="${CHECK_GUARDS:-first}"   # both below; never in a job's environment (a job's test runs check.sh)
+unset CHECK_RECORD_TO CHECK_SKIP_FROM CHECK_SKIP_NOTE CHECK_SHARD CHECK_GUARDS
 # CHECK_RESULTS_TO=<file>: once every job is done, "<name><TAB>passed|failed|skipped" per queued job, for
 # tools/ci/stamp_gate.py (.github/workflows/check.yml). Emptied here, so a run that stops early leaves it empty (which
 # the gate refuses); unset, so a job never inherits it.
 RESULTS_TO="${CHECK_RESULTS_TO:-}"
 unset CHECK_RESULTS_TO
-if [[ -n "$RESULTS_TO" ]] && ! : >"$RESULTS_TO"; then
-  echo "CHECK_RESULTS_TO=$RESULTS_TO: cannot write it" >&2
-  exit 2
-fi
+if [[ -n "$RESULTS_TO" ]] && ! : >"$RESULTS_TO"; then echo "CHECK_RESULTS_TO=$RESULTS_TO: cannot write it" >&2; exit 2; fi
 if [[ -n "${CHECK_AUDIT:-}" ]]; then
   mkdir -p "$CHECK_AUDIT"
   CHECK_AUDIT="$(cd "$CHECK_AUDIT" && pwd)"
@@ -169,13 +163,12 @@ if (( ${#AUDIT_FAILS[@]} && ! RECORD )); then
   exit 2
 fi
 MANIFEST_JOBS=" "      # the step-manifest jobs' names, each between spaces: an audit run says which it did not audit
-# The read-only checks come from the step manifest, tools/pipeline/checks.toml (ADR-037): each step is a job of its
-# own, named after it (stage 4b), the "static" group's queued ahead of the unit tests and the steps in no group after
-# them. A manifest that does not load, or a list with no check in it, stops the run here, before any job: check.sh
-# never passes having run nothing. The panels step is one job per step of tools/pipeline/panels.toml, panels-<step>,
-# each running that step's check (stage 6; manifest.py prints their lines). Two conditions stay here, keyed on a
-# step's name, so each must be in its list: the panels jobs are queued first, and the portal job runs only where its
-# inputs are (below).
+# The read-only checks come from the step manifest, tools/pipeline/checks.toml (ADR-037): each step is a job of its own,
+# named after it (stage 4b), the "static" group's queued ahead of the unit tests and the steps in no group after them. A
+# manifest that does not load, or a list with no check in it, stops the run here, before any job: check.sh never passes
+# having run nothing. The panels step is one job per step of tools/pipeline/panels.toml, panels-<step>, each running
+# that step's check (stage 6; manifest.py prints their lines). Two conditions stay here, keyed on a step's name, so each
+# must be in its list: the panels jobs are queued first, and the portal job runs only where its inputs are (below).
 manifest_lines() {   # the lines of `manifest.py jobs check <args>` into MANIFEST_LINES; stops the run when there are none
   local out line
   MANIFEST_LINES=()
@@ -215,6 +208,13 @@ OWN_LINES=("${MANIFEST_LINES[@]}")
 for line in "${STATIC_LINES[@]}" "${OWN_LINES[@]}"; do MANIFEST_JOBS+="${line%% *} "; done
 has_step panels-tables "${STATIC_LINES[@]}" || { echo "STOP: no panels-tables job in tools/pipeline/manifest.py jobs check --group static: the panels step of tools/pipeline/checks.toml lists the steps of tools/pipeline/panels.toml, and the deploy gate reads panels-tables" >&2; exit 2; }
 has_step portal "${OWN_LINES[@]}" || { echo "STOP: no portal step in tools/pipeline/checks.toml; check.sh decides when it runs" >&2; exit 2; }
+# The guards (tools/ci/guards.sh, CI's list; those CHECK_ONLY matches) run first, unstamped, and a failure stops the run
+# before any job. CHECK_GUARDS (guards.sh --names): first, go-on (the jobs run anyway), elsewhere (CI's shards: the
+# guards job ran them), pool (queued as jobs, as in an audit run). A guard that runs first or elsewhere is no job here.
+[[ -z "${CHECK_AUDIT:-}" && ${#AUDIT_FAILS[@]} -eq 0 ]] || GUARDS_HOW=pool
+GUARD_NAMES=" $(bash tools/ci/guards.sh --names "$GUARDS_HOW" | paste -sd' ' -) " || exit 2
+[[ "$GUARDS_HOW" != first && "$GUARDS_HOW" != go-on ]] || HOPS_PY="$HOPS_PY" bash tools/ci/guards.sh || fail=1
+(( ! fail )) || [[ "$GUARDS_HOW" == go-on ]] || { echo "FAILED (a guard above; no job ran: CHECK_GUARDS=go-on runs them)"; exit 1; }
 # The jobs run side by side, at most one per core, each in its own temp folders. `later` queues a job; `start_jobs`
 # checks every stamp in one process (check_stamps.py current-batch) and starts the jobs that must run, output to files;
 # `collect` prints each in queue order under its heading, and a failure sooner (early_failures). set -m gives each job
@@ -237,7 +237,7 @@ trap 'stop_jobs; exit 143' TERM
 later() {
   local name="$1"
   shift
-  if [[ -n "${CHECK_ONLY:-}" && ! "$name" =~ $CHECK_ONLY ]]; then return 0; fi
+  if [[ -n "${CHECK_ONLY:-}" && ! "$name" =~ $CHECK_ONLY || "$GUARD_NAMES" == *" $name "* ]]; then return 0; fi
   names+=("$name")
   cmds+=("$(printf '%q ' "$@")")
 }
@@ -510,8 +510,8 @@ run_check() {
     *) echo "$name: check.sh's run_check takes python3, env VAR=... python3 or bash, not $prog; not run"; return 1 ;;
   esac
 }
-# The read-only checks: the panels jobs first, panels-schematic and panels-cats (the slowest) ahead of the rest,
-# then the others after the Layout Editor job below.
+# The read-only checks: the panels jobs first, panels-schematic and panels-cats (the slowest) ahead of the rest, then
+# the others after the Layout Editor job below.
 for pass in slow rest; do
   for line in "${STATIC_LINES[@]}"; do
     case "${line%% *}" in

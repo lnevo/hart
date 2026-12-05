@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# The guards: the cheap static checks of tools/pipeline/checks.toml that fail most pull requests (the ratchets, the
+# name and data-file rules, the agent docs, the rulings), each a few seconds on a bare Python. One list for both
+# places they run first: CI's `guards` job (.github/workflows/check.yml), which cancels the run when one fails, and
+# tools/check.sh, which runs them before its job pool and stops on a failure (CHECK_GUARDS, there). They never use
+# stamps. Seconds on one 4-CPU GitHub runner (tools/ci/shard_weights.tsv): habits 13, the rest 0-2 each. mypy (13 s
+# there, 17 s cold on the Mac) and public-text (16 s) stay check.sh pool jobs.
+#   bash tools/ci/guards.sh           run every guard side by side; print each one's log in list order
+#   bash tools/ci/guards.sh --names [HOW]
+#                                     the guards' names, one per line, for check.sh's CHECK_GUARDS=HOW: first (the
+#                                     default), go-on and elsewhere print them; pool prints none (they are its jobs);
+#                                     any other HOW exits 2
+# Each name must be a step of the manifest (tools/pipeline/manifest.py jobs check --group static or --ungrouped);
+# one that is not stops the run with exit 2 before any guard runs. The exit is 1 when any guard failed.
+# A guard's heading is check.sh's: "--- <name> (Ns)" or "--- <name> FAILED (Ns)".
+set -uo pipefail
+GUARDS=(ruff py-sizes habits name-copies data-readers agent-docs rulings tracked-policy docs-index hand-tables)
+# CHECK_ONLY=<regex> (check.sh's, the light path's) keeps the guards whose name it matches, for both modes.
+if [[ -n "${CHECK_ONLY:-}" ]]; then
+  only=()
+  for name in "${GUARDS[@]}"; do [[ ! "$name" =~ $CHECK_ONLY ]] || only+=("$name"); done
+  GUARDS=(${only[@]+"${only[@]}"})
+fi
+if [[ "${1:-}" == --names ]]; then
+  case "${2:-first}" in
+    first|go-on|elsewhere) (( ${#GUARDS[@]} == 0 )) || printf '%s\n' "${GUARDS[@]}" ;;
+    pool) ;;
+    *) echo "CHECK_GUARDS=$2: it is first, go-on, elsewhere or pool" >&2; exit 2 ;;
+  esac
+  exit 0
+fi
+(( ${#GUARDS[@]} > 0 )) || exit 0     # CHECK_ONLY matches none: nothing to run
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$ROOT" || exit 2
+HOPS_PY="${HOPS_PY:-python3}"
+lines=""
+for which in "--group static" --ungrouped; do
+  # shellcheck disable=SC2086  # two words on purpose
+  if ! out="$(python3 tools/pipeline/manifest.py jobs check $which)"; then
+    echo "STOP: tools/pipeline/manifest.py jobs check $which failed (its error is above); no guard ran"
+    exit 2
+  fi
+  lines+="$out"$'\n'
+done
+picked=()
+for name in "${GUARDS[@]}"; do
+  line="$(grep -m 1 "^$name " <<<"$lines")"
+  if [[ -z "$line" ]]; then
+    echo "STOP: guard $name is no step of tools/pipeline/checks.toml (manifest.py jobs check); no guard ran"
+    exit 2
+  fi
+  # parsed in a subshell first: a line that will not parse, eval'd here, leaves bash 3.2 unable to read the rest
+  if ! ( eval "set -- $line" ); then
+    echo "STOP: the manifest line of guard $name will not parse: $line; no guard ran"
+    exit 2
+  fi
+  picked+=("$line")
+done
+OUT="$(mktemp -d)"
+trap 'rm -rf "$OUT"' EXIT
+run_guard() {   # run_guard I NAME WORD...: guard I's command, its log, exit code and seconds into $OUT
+  local i=$1 start=$SECONDS rc=0
+  shift 2
+  "$@" >"$OUT/$i.log" 2>&1 </dev/null || rc=$?
+  echo "$((SECONDS - start))" >"$OUT/$i.time"
+  echo "$rc" >"$OUT/$i.rc"
+}
+for i in "${!picked[@]}"; do
+  eval "run_guard $i ${picked[$i]}" &
+done
+wait
+# In GitHub Actions a log is printed between ::stop-commands:: and its resume line, so no line of it is a command.
+stop=""
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  stop="$(python3 -c 'import secrets; print(secrets.token_hex(16))' 2>/dev/null)" || stop="hart$RANDOM$RANDOM$$"
+fi
+failed=()
+for i in "${!picked[@]}"; do
+  name="${GUARDS[$i]}"
+  t="$(cat "$OUT/$i.time" 2>/dev/null)" || t="?"
+  rc="$(cat "$OUT/$i.rc" 2>/dev/null)" || rc=1
+  if [[ "$rc" == 0 ]]; then
+    echo "--- $name (${t}s)"
+  else
+    echo "--- $name FAILED (${t}s)"
+    failed+=("$name")
+  fi
+  [[ -z "$stop" ]] || echo "::stop-commands::$stop"
+  cat "$OUT/$i.log" 2>/dev/null
+  [[ -z "$(tail -c 1 "$OUT/$i.log" 2>/dev/null)" ]] || echo
+  [[ -z "$stop" ]] || echo "::$stop::"
+  [[ -z "$stop" || "$rc" == 0 ]] || echo "::error title=guard $name failed::its log is under \"--- $name FAILED\""
+done
+if (( ${#failed[@]} > 0 )); then
+  echo "guards FAILED: ${failed[*]}"
+  exit 1
+fi
+echo "guards passed: ${GUARDS[*]}"
