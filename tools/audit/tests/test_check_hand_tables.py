@@ -154,6 +154,27 @@ class Checkout(unittest.TestCase):
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
 
+    def test_descriptions_with_a_few_short_ones_may_grow(self):
+        def described(n: int) -> str:
+            short = {1: "the parked features", 3: "their control-point masts"}
+            return "OTHER = {" + ", ".join(f'"m{i}": "{short.get(i, f"the {i} things this module reads")}"'
+                                           for i in range(n)) + "}\n"
+        self.write("tools/guide.py", described(8))
+        self.base()
+        self.write("tools/guide.py", described(9))
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        code, out = self.run_check("--list")
+        self.assertIn("tools/guide.py:1\tOTHER\tsentences", out)
+
+    def test_one_word_or_mostly_short_values_are_not_sentences(self):
+        tables = {t.name: t.sentences for t in CHT.py_tables("x.py", (
+            'ONE = {"a": "one two three four", "b": "word", "c": "one two three four", "d": "five six seven eight"}\n'
+            'SHORT = {"a": "two words", "b": "two more", "c": "and two", "d": "one two three four"}\n'
+            'NUMS = {"a": 1, "b": 2, "c": 3, "d": 4}\n'
+            'WORDS = {"a": "x", "b": "y", "c": "z", "d": "w"}\n'))}
+        self.assertEqual(tables, {"ONE": False, "SHORT": False, "NUMS": False, "WORDS": False})
+
     def test_a_long_tuple_of_numbers_may_not_grow(self):
         def numbers(n: int) -> str:
             return "OFFSETS = (" + ", ".join(f"({i}, {i * 2})" for i in range(n)) + ")\n"

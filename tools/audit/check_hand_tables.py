@@ -23,7 +23,7 @@ the base's text of each changed file.
 How it classes a table (classify):
 - railroad: at least MIN_HITS different strings in it are railroad names or ids, as the data masters hold them
   (hartlib.hand_tables.railroad_names: the key and name columns of every CSV master in docs/data/entities.csv).
-- sentences: every value is a string of MIN_WORDS+ words, or a record call whose strings all are (guard rules).
+- sentences: every value is a string of MIN_VALUE_WORDS+ words (a record call: each of its strings), MIN_WORDS+ at the median.
 - setting: no railroad name, no number and no repo path (a string starting with a top folder of the repo and a
   slash), and every string in it is one word (no whitespace): column names, keywords, patterns, attribute names.
 - unclear: anything else (sentences, numbers by item, lists of repo files, rows of values).
@@ -34,6 +34,7 @@ import argparse
 import ast
 import os
 import re
+import statistics
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -56,6 +57,7 @@ MIN_ENTRIES = 4
 MIN_LITERALS = 8
 MIN_HITS = 2
 MIN_WORDS = 4
+MIN_VALUE_WORDS = 2
 ONE_WORD = re.compile(r"\S*")
 EXEMPT = ("setting", "sentences")
 
@@ -71,8 +73,10 @@ class Table:
     sentences: bool = False
 
 
-def is_sentence(text: str) -> bool:
-    return len(text.split()) >= MIN_WORDS
+def all_sentences(counts: list[int | None]) -> bool:
+    known = [n for n in counts if n is not None]
+    return (bool(counts) and len(known) == len(counts) and min(known) >= MIN_VALUE_WORDS
+            and statistics.median(known) >= MIN_WORDS)
 
 
 def py_text(node: ast.AST) -> str | None:
@@ -83,15 +87,15 @@ def py_text(node: ast.AST) -> str | None:
     return None
 
 
-def py_sentence(node: ast.AST) -> bool:
+def py_words(node: ast.AST) -> int | None:
     text = py_text(node)
     if text is not None:
-        return is_sentence(text)
+        return len(text.split())
     if isinstance(node, ast.Call):
         fields = [py_text(a) for a in [*node.args, *(k.value for k in node.keywords)]]
         texts = [t for t in fields if t is not None]
-        return bool(texts) and all(map(is_sentence, texts))
-    return False
+        return min(len(t.split()) for t in texts) if texts else None
+    return None
 
 
 def is_scanned(path: str) -> bool:
@@ -143,7 +147,7 @@ def py_tables(path: str, src: str) -> list[Table]:
         strings = tuple(c for c in consts if isinstance(c, str))
         numbers = sum(1 for c in consts if isinstance(c, (int, float)) and not isinstance(c, bool))
         values = value.values if isinstance(value, ast.Dict) else value.elts
-        sentences = bool(values) and all(map(py_sentence, values))
+        sentences = all_sentences([py_words(v) for v in values])
         out.append(Table(path, name, node.lineno, entries, strings, numbers, sentences))
     return out
 
@@ -189,10 +193,10 @@ def js_tokens(src: str, pos: int) -> Iterator[tuple[str, str]]:
         yield kind, m.group()
 
 
-def js_sentence(item: list[tuple[str, str]]) -> bool:
+def js_words(item: list[tuple[str, str]]) -> int | None:
     if len(item) == 3 and item[0][0] in ("str", "key") and item[1] == ("op", ":"):
         item = item[2:]
-    return len(item) == 1 and item[0][0] == "str" and is_sentence(_unquote(item[0][1]))
+    return len(_unquote(item[0][1]).split()) if len(item) == 1 and item[0][0] == "str" else None
 
 
 def js_tables(path: str, src: str) -> list[Table]:
@@ -203,7 +207,7 @@ def js_tables(path: str, src: str) -> list[Table]:
     for m in JS_START.finditer(src):
         depth, entries, item, strings, numbers = 0, 0, False, [], 0
         cur: list[tuple[str, str]] = []
-        verdicts: list[bool] = []
+        verdicts: list[int | None] = []
         for kind, t in js_tokens(src, m.end()):
             if depth >= 1 and not (depth == 1 and kind == "op" and t in ",]})"):
                 cur.append((kind, t))
@@ -216,7 +220,7 @@ def js_tables(path: str, src: str) -> list[Table]:
                     break
             elif kind == "op" and t == "," and depth == 1:
                 entries, item = entries + item, False
-                verdicts += [js_sentence(cur)] if cur else []
+                verdicts += [js_words(cur)] if cur else []
                 cur = []
             elif kind in ("str", "key"):
                 strings.append(_unquote(t) if kind == "str" else t)
@@ -227,9 +231,9 @@ def js_tables(path: str, src: str) -> list[Table]:
             elif depth == 1 and kind in ("word", "regex"):
                 item = True
         entries += item
-        verdicts += [js_sentence(cur)] if cur else []
+        verdicts += [js_words(cur)] if cur else []
         line = src.count("\n", 0, m.start()) + 1
-        out.append(Table(path, m.group(1), line, entries, tuple(strings), numbers, bool(verdicts) and all(verdicts)))
+        out.append(Table(path, m.group(1), line, entries, tuple(strings), numbers, all_sentences(verdicts)))
     return out
 
 
@@ -260,7 +264,7 @@ def classify(table: Table, names: dict[str, str], tops: frozenset[str] = frozens
         kinds = sorted({names[h].split(" (")[0] for h in hits})
         return "railroad", f"{len(hits)} railroad names ({', '.join(kinds)})"
     if table.sentences:
-        return "sentences", f"every value is a sentence of {MIN_WORDS}+ words, or a record of such sentences"
+        return "sentences", f"every value is a sentence of {MIN_VALUE_WORDS}+ words, {MIN_WORDS}+ at the median, or a record of them"
     if any(is_repo_path(s, tops) for s in table.strings):
         return "unclear", "names repo files: an exception list?"
     if table.strings and not table.numbers and all(ONE_WORD.fullmatch(s) for s in table.strings):
