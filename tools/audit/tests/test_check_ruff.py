@@ -3,6 +3,7 @@
 Fake ruff binaries (bash scripts) stand in for the error paths; the real pinned ruff, where installed, checks that
 ruff.toml's exclusions and Jython ignores hold on the real files.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -16,8 +17,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -80,8 +82,10 @@ class FindTests(Scratch):
         self.assertEqual(cr.find_ruff("9.9.9", [self.root / "missing", other, self.ruff]), self.ruff)
 
     def test_another_version_is_refused_and_named(self) -> None:
-        with self.env(version="ruff 1.0.0"), self.assertRaisesRegex(cr.RuffSetupError,
-                                                                    r"ruff 9\.9\.9 .*not found: .*ruff is 1\.0\.0"):
+        with (
+            self.env(version="ruff 1.0.0"),
+            self.assertRaisesRegex(cr.RuffSetupError, r"ruff 9\.9\.9 .*not found: .*ruff is 1\.0\.0"),
+        ):
             cr.find_ruff("9.9.9", [self.ruff])
 
     def test_no_ruff_anywhere_says_where_it_looked_and_how_to_install(self) -> None:
@@ -136,7 +140,7 @@ class RunTests(Scratch):
 
     def test_relative_and_dotted_paths_are_made_absolute(self) -> None:
         log = self.root / "argv.log"
-        self.ruff.write_text(FAKE.replace('printf', f'printf "%s\\n" "$@" > {log}; printf'), encoding="utf-8")
+        self.ruff.write_text(FAKE.replace("printf", f'printf "%s\\n" "$@" > {log}; printf'), encoding="utf-8")
         cwd = os.getcwd()
         os.chdir(self.root / "bin")
         try:
@@ -149,7 +153,7 @@ class RunTests(Scratch):
 
     def test_a_symlinked_path_is_the_file_it_names(self) -> None:
         log = self.root / "argv.log"
-        self.ruff.write_text(FAKE.replace('printf', f'printf "%s\\n" "$@" > {log}; printf'), encoding="utf-8")
+        self.ruff.write_text(FAKE.replace("printf", f'printf "%s\\n" "$@" > {log}; printf'), encoding="utf-8")
         with tempfile.TemporaryDirectory() as d:
             link = Path(d) / "link"
             link.symlink_to(self.root)
@@ -164,22 +168,31 @@ class RunTests(Scratch):
         (self.root / "scratch").mkdir()
         (self.root / "scratch/x.py").write_text("import os\n", encoding="utf-8")
         log = self.root / "argv.log"
-        self.ruff.write_text(FAKE.replace('printf', f'printf "%s\\n" "$@" > {log}; printf'), encoding="utf-8")
-        self.assertEqual(cr.run(self.root, [str(self.root / "scratch/x.py")]), (0, "every file named is ignored by git"))
-        self.assertFalse(log.exists())          # ruff was not started
+        self.ruff.write_text(FAKE.replace("printf", f'printf "%s\\n" "$@" > {log}; printf'), encoding="utf-8")
+        self.assertEqual(
+            cr.run(self.root, [str(self.root / "scratch/x.py")]), (0, "every file named is ignored by git")
+        )
+        self.assertFalse(log.exists())  # ruff was not started
         cr.run(self.root, [str(self.root / "scratch/x.py"), str(self.root / "a.py")])
         self.assertEqual(log.read_text(encoding="utf-8").splitlines()[-1], str(self.root / "a.py"))
 
     def test_a_git_failure_is_reported_not_taken_as_not_ignored(self) -> None:
-        (self.root / ".git").write_text("gitdir: /nonexistent\n", encoding="utf-8")     # a broken worktree link
+        (self.root / ".git").write_text("gitdir: /nonexistent\n", encoding="utf-8")  # a broken worktree link
         with self.assertRaisesRegex(cr.RuffSetupError, "git check-ignore in .* answered 128"):
             cr.run(self.root, [str(self.root / "a.py")])
 
     def test_main_exit_codes(self) -> None:
-        with mock.patch.object(cr, "ROOT", self.root):
+        with (
+            mock.patch.object(cr, "ROOT", self.root),
+            mock.patch.object(cr, "format_check", lambda root, files: (0, "")),
+        ):
             for rc, out, want in (("0", "", 0), ("1", "a.py:1:1: F821 Undefined name `y`\n", 1), ("2", "boom", 2)):
-                with self.subTest(rc=rc), self.env(rc=rc, out=out), contextlib.redirect_stdout(io.StringIO()), \
-                        contextlib.redirect_stderr(io.StringIO()) as err:
+                with (
+                    self.subTest(rc=rc),
+                    self.env(rc=rc, out=out),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    contextlib.redirect_stderr(io.StringIO()) as err,
+                ):
                     self.assertEqual(cr.main([]), want)
                     if want == 2:
                         self.assertIn("check_ruff: ruff stopped with exit 2", err.getvalue())
@@ -222,6 +235,84 @@ class RealRuffTests(unittest.TestCase):
                 count, out = cr.run(root, [str(jy)])
         self.assertEqual(count, 1, out)
         self.assertIn("F401", out)
+
+
+class FormatTests(unittest.TestCase):
+    def setUp(self) -> None:
+        try:
+            ruff = cr.find_ruff(cr.pinned_version(ROOT), cr.candidates(ROOT))
+        except cr.RuffSetupError as err:
+            self.skipTest(str(err))
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(os.path.realpath(tmp.name))
+        for rel in ("ruff.toml", "mypy.ini", "requirements.txt"):
+            shutil.copy(ROOT / rel, self.root / rel)
+        patch = mock.patch.object(cr, "candidates", lambda r: [ruff])
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def write(self, rel: str, text: str) -> str:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return str(path)
+
+    def test_the_format_check_counts_cpython_files_and_leaves_jython_out(self) -> None:
+        files = [
+            self.write("tools/a.py", "x = [1, 2,]\n"),
+            self.write("tools/b.py", "x = 1\n"),
+            self.write("tools/jy.py", "import jmri\nx = [1, 2,]\n"),
+            self.write("jmri/scripts/sml_x.py", "x = [1, 2,]\n"),
+        ]
+        self.assertEqual(cr.format_check(self.root, files), (1, "tools/a.py"))
+        self.assertEqual(cr.format_files(self.root, files), ["tools/a.py"])
+        self.assertEqual((self.root / "tools/a.py").read_text(encoding="utf-8"), "x = [\n    1,\n    2,\n]\n")
+        self.assertEqual(cr.format_check(self.root, files), (0, "2 files already formatted"))
+
+    def test_fix_applies_safe_fixes_and_drops_unused_noqa_then_formats(self) -> None:
+        path = self.write(
+            "tools/a.py", "from typing import List\n\n\nclass A(object):\n    y: List[int] = []  # noqa: E731\n"
+        )
+        jython = self.write("tools/jy.py", "import jmri\n\n\nclass A(object):\n    pass\n")
+        self.assertEqual(cr.fix(self.root, [path, jython]), ["tools/a.py"])
+        self.assertEqual(Path(path).read_text(encoding="utf-8"), "class A:\n    y: list[int] = []\n")
+        self.assertIn("class A(object):", Path(jython).read_text(encoding="utf-8"))
+
+    def test_fix_keeps_a_reexported_import_whose_noqa_sits_on_a_name_line(self) -> None:
+        text = "from os.path import (join, split,  # noqa: F401  re-exported\n                     exists)\n"
+        path = self.write("tools/a.py", text)
+        cr.fix(self.root, [path])
+        self.assertEqual(
+            Path(path).read_text(encoding="utf-8"),
+            "from os.path import (  # noqa: F401  re-exported\n    join,\n    split,\n    exists,\n)\n",
+        )
+        self.assertEqual(cr.run(self.root, [path])[0], 0)
+
+    def test_fixed_text_keeps_text_that_does_not_parse(self) -> None:
+        self.assertEqual(cr.fixed_text(self.root, "tools/a.py", "x = [1, 2,]\n"), "x = [\n    1,\n    2,\n]\n")
+        self.assertEqual(cr.fixed_text(self.root, "tools/a.py", "print 'py2'\n"), "print 'py2'\n")
+
+
+class TargetVersionTests(unittest.TestCase):
+    def test_cpython_the_windows_apply_runs_targets_its_python_312_or_older(self) -> None:
+        import re
+        import tomllib
+
+        targets = tomllib.loads((ROOT / "ruff.toml").read_text(encoding="utf-8"))["per-file-target-version"]
+        script = (ROOT / "tools/hosts/windows/apply_hart_package_local.ps1").read_text(encoding="utf-8")
+        names = set(re.findall(r"([A-Za-z_]\w*\.py)\b", script))
+        live = [
+            line.strip()
+            for line in (ROOT / "tools/hosts/live_paths.txt").read_text(encoding="utf-8").splitlines()
+            if line.strip().endswith(".py")
+        ]
+        shipped = [p for p in cr.python_scope.cpython_files(ROOT, live) if Path(p).name in names]
+        self.assertTrue(shipped)
+        for path in shipped:
+            with self.subTest(path=path):
+                self.assertIn(targets.get(path), ("py39", "py310", "py311", "py312"))
+        self.assertEqual(targets["tools/hartlib/**"], "py39")
 
 
 if __name__ == "__main__":

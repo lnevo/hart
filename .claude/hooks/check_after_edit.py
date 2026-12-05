@@ -15,10 +15,11 @@ the 20 s budget; check.sh runs it)" on a line of its own, on stderr and in Claud
 ./tools/check.sh and CI. Edits made by Bash scripts (sed, a table generator) do not pass
 through this hook and are not caught.
 
-Every edited .py file of the checkout also gets pyflakes (ruff's F rules, ruff.toml) through
-tools/audit/check_ruff.py, check.sh's ruff job, on that one file. Findings block like a failed
-check; when ruff cannot run (not installed, another version than requirements.txt pins) the
+Every edited .py file of the checkout also gets tools/audit/check_ruff.py, check.sh's ruff job: its lint findings
+block like a failed check, and a CPython file is rewritten with ruff format (Claude is told to read it again); when
+ruff cannot run (not installed, another version than requirements.txt pins) the
 hook says so on one line and does not block."""
+
 import importlib.util
 import json
 import os
@@ -48,6 +49,7 @@ BUDGET = 20.0
 MIN_LEFT = 5.0
 # A check the budget leaves no time for, or one that runs past it, is not run here: never a failure, never silent
 OVER_BUDGET = "check_after_edit: {name}: not run in the edit hook (over the {budget:.0f} s budget; check.sh runs it)"
+NOTES = []
 
 
 class MatchError(Exception):
@@ -75,9 +77,13 @@ def manifest_checks(root, manifest_file=None):
     if not os.path.isfile(script):
         raise NotMarked(f"{root} has no {MANIFEST_PY}")
     here = os.path.realpath(os.path.dirname(script))
-    for part in [k for k, m in sys.modules.items() if k.startswith("manifest_")   # parts of another checkout's
-                 and os.path.dirname(os.path.realpath(getattr(m, "__file__", None) or here)) != here]:
-        del sys.modules[part]   # manifest.py imports its parts by name: a fallback load must not get the first's
+    for part in [
+        k
+        for k, m in sys.modules.items()
+        if k.startswith("manifest_")  # parts of another checkout's
+        and os.path.dirname(os.path.realpath(getattr(m, "__file__", None) or here)) != here
+    ]:
+        del sys.modules[part]  # manifest.py imports its parts by name: a fallback load must not get the first's
     try:
         spec = importlib.util.spec_from_file_location(name, script)
         if spec is None:
@@ -97,10 +103,17 @@ def manifest_checks(root, manifest_file=None):
         if entry.get("after_edit") is not True:
             continue
         step, cmd = entry.get("name"), entry.get("cmd")
-        if not (isinstance(step, str) and step and isinstance(cmd, list) and cmd
-                and all(isinstance(w, str) and w and w != "{python}" for w in cmd)):
-            raise ManifestLoadError(f"{shown}: step {step!r} is marked after_edit but its name or cmd will not run "
-                                    f"here (manifest.py check names the problem)")
+        if not (
+            isinstance(step, str)
+            and step
+            and isinstance(cmd, list)
+            and cmd
+            and all(isinstance(w, str) and w and w != "{python}" for w in cmd)
+        ):
+            raise ManifestLoadError(
+                f"{shown}: step {step!r} is marked after_edit but its name or cmd will not run "
+                f"here (manifest.py check names the problem)"
+            )
         out.append((step, list(cmd)))
     if not out:
         raise NotMarked(f"{shown}: no step is marked after_edit")
@@ -162,15 +175,21 @@ def checks_for(root, path):
     tests = matching_tests(root, SIBLING.sub("signal_coordinator.py", path))
     name = os.path.basename(path)
     if not tests:
-        return ([check for check in checks if check[0] != UNIT_JMRI],
-                f"no test file names {name}; the whole {UNIT_JMRI} job is left to check.sh ({REMOTE})")
+        return (
+            [check for check in checks if check[0] != UNIT_JMRI],
+            f"no test file names {name}; the whole {UNIT_JMRI} job is left to check.sh ({REMOTE})",
+        )
     # The edited script's own tests go first so the time budget never skips them.
     narrowed = []
     for test in tests:
         folder, file = os.path.split(test)
-        narrowed.append((f"unit {test}", ["python3", "-m", "unittest", "discover", "-b", "-q", "-s", folder, "-p", file]))
+        narrowed.append(
+            (f"unit {test}", ["python3", "-m", "unittest", "discover", "-b", "-q", "-s", folder, "-p", file])
+        )
     narrowed += [check for check in checks if check[0] != UNIT_JMRI]
-    return narrowed, f"ran the {len(tests)} test file(s) that name {name}, not the whole {UNIT_JMRI} job: " + ", ".join(tests)
+    return narrowed, f"ran the {len(tests)} test file(s) that name {name}, not the whole {UNIT_JMRI} job: " + ", ".join(
+        tests
+    )
 
 
 def comment_problem(root, path):
@@ -178,6 +197,7 @@ def comment_problem(root, path):
     rel = os.path.relpath(full, os.path.realpath(root))
     sys.path.insert(0, os.path.join(HOME, "tools/audit"))
     import check_habits
+
     if rel.startswith("..") or not check_habits.in_scope(rel.replace(os.sep, "/")) or not os.path.isfile(full):
         return ""
     with open(full, encoding="utf-8", errors="replace") as handle:
@@ -195,7 +215,9 @@ def ruff_problem(root, path):
         return ""
     script = os.path.join(root, RUFF_CHECK)
     if not os.path.isfile(script):
-        print(f"check_after_edit: ruff not run on {os.path.basename(path)}: {root} has no {RUFF_CHECK}", file=sys.stderr)
+        print(
+            f"check_after_edit: ruff not run on {os.path.basename(path)}: {root} has no {RUFF_CHECK}", file=sys.stderr
+        )
         return ""
     try:
         spec = importlib.util.spec_from_file_location("hart_check_ruff", script)
@@ -215,14 +237,16 @@ def ruff_problem(root, path):
 
 def toplevel(directory):
     try:
-        done = subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"],
-                              capture_output=True, text=True, timeout=5)
+        done = subprocess.run(
+            ["git", "-C", directory, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5
+        )
     except (OSError, subprocess.SubprocessError):
         return ""
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
 def main():
+    NOTES.clear()
     data = json.load(sys.stdin)
     path = data.get("tool_input", {}).get("file_path", "")
     watched = WATCHED.search(path.replace(os.sep, "/"))
@@ -236,22 +260,27 @@ def main():
         failed += [p for p in (ruff_problem(root, path), comment_problem(root, path)) if p]
     if not watched:
         if failed:
-            print(f"Quick checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed), file=sys.stderr)
+            print(
+                f"Quick checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed + NOTES),
+                file=sys.stderr,
+            )
             return 2
-        return 0
+        return tell(NOTES)
     env = dict(os.environ, JMRI_LAYOUT="hart")
     try:
         checks, note = checks_for(root, path)
     except (MatchError, ManifestLoadError) as err:
-        print(f"Quick checks not run after editing {os.path.basename(path)}: {err}. Run ./tools/check.sh.",
-              file=sys.stderr)
+        print(
+            f"Quick checks not run after editing {os.path.basename(path)}: {err}. Run ./tools/check.sh.",
+            file=sys.stderr,
+        )
         if failed:
             print("\n".join(failed), file=sys.stderr)
         return 2
     if note:
         print(f"check_after_edit: {note}.", file=sys.stderr)
     started = time.monotonic()
-    not_run = []    # over the budget: neither a pass nor a failure, and said so on a line of its own
+    not_run = []  # over the budget: neither a pass nor a failure, and said so on a line of its own
     for name, argv in checks:
         left = BUDGET - (time.monotonic() - started)
         if left < MIN_LEFT:  # too little time to finish
@@ -261,22 +290,29 @@ def main():
         try:
             done = subprocess.run(argv, cwd=root, env=env, capture_output=True, text=True, timeout=left)
             ok, out = done.returncode == 0, done.stdout + done.stderr
-        except subprocess.TimeoutExpired:   # a slow run under load, not a failing check
+        except subprocess.TimeoutExpired:  # a slow run under load, not a failing check
             not_run.append(name)
             continue
         except OSError as err:
             ok, out = False, str(err)
         if not ok:
             failed.append(f"--- {name} FAILED ({time.monotonic() - t0:.1f}s)\n{out.strip()[-2000:]}")
-    over = [OVER_BUDGET.format(name=name, budget=BUDGET) for name in not_run]
+    over = [OVER_BUDGET.format(name=name, budget=BUDGET) for name in not_run] + NOTES
     if failed:
-        print(f"Quick checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed + over),
-              file=sys.stderr)
+        print(
+            f"Quick checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed + over), file=sys.stderr
+        )
         return 2
-    if over:
-        print("\n".join(over), file=sys.stderr)
+    return tell(over)
+
+
+def tell(lines):
+    if lines:
+        print("\n".join(lines), file=sys.stderr)
         # exit 0 shows Claude no stderr: the lines go to its context as well, so the pass is never silent
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "\n".join(over)}}))
+        print(
+            json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "\n".join(lines)}})
+        )
     return 0
 
 

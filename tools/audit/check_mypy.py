@@ -21,6 +21,7 @@ packages, so mypy would call two `main_guard.py` files the same module.
 
 Exit 0 when clean, 1 with findings, 2 when mypy cannot run (missing, another version, no pin, a mypy crash).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,27 +31,27 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import files, paths  # noqa: E402
 
+import python_scope  # noqa: E402
 import ratchet_base  # noqa: E402
+from python_scope import is_jython, under  # noqa: E402,F401 (is_jython: the tests call it here)
 
 ROOT = paths.REPO_ROOT
 CONFIG = "mypy.ini"
-RUFF_CONFIG = "ruff.toml"
 REQUIREMENTS = "requirements.txt"
 STRICT_OPTION = "disallow_untyped_defs"
 PACKAGE_SECTION = re.compile(r"mypy-(?P<package>\w+(?:\.\w+)*)\.\*")
 PIN = re.compile(r"mypy==(\S+)")
 VERSION = re.compile(r"mypy (\S+)")
 ERROR = re.compile(r"(?P<path>[^:\n]+\.py):\d+(?::\d+)?: error: ")
-JYTHON_IMPORT = re.compile(r"^\s*(?:import|from)\s+(?:jmri|java|javax)\b", re.M)
 TIMEOUT = 600
 
 
@@ -65,8 +66,9 @@ class MypyError(Exception):
 @dataclass(frozen=True)
 class StrictScope:
     """The folders mypy.ini holds to strict options, and the folders inside them it keeps in basic mode."""
-    folders: tuple[str, ...]     # repo-relative, such as tools/hartlib/src/hartlib
-    basic: tuple[str, ...]       # inside a strict folder, such as tools/audit/tests
+
+    folders: tuple[str, ...]  # repo-relative, such as tools/hartlib/src/hartlib
+    basic: tuple[str, ...]  # inside a strict folder, such as tools/audit/tests
 
     def holds(self, path: str) -> bool:
         """True when path must have no errors: inside a strict folder and not inside a basic one."""
@@ -76,8 +78,9 @@ class StrictScope:
 @dataclass(frozen=True)
 class Verdict:
     """The comparison of one run with the base commit's."""
-    strict: dict[str, int]       # files in a strict folder with errors (must be empty)
-    rose: dict[str, tuple[int, int]]   # path -> (base, now), now above base; a new file has base 0
+
+    strict: dict[str, int]  # files in a strict folder with errors (must be empty)
+    rose: dict[str, tuple[int, int]]  # path -> (base, now), now above base; a new file has base 0
 
     @property
     def ok(self) -> bool:
@@ -109,8 +112,7 @@ def find_mypy(pin: str, places: Sequence[Path]) -> Path:
         if not python.is_file():
             continue
         try:
-            done = subprocess.run([str(python), "-m", "mypy", "--version"], capture_output=True, text=True,
-                                  timeout=60)
+            done = subprocess.run([str(python), "-m", "mypy", "--version"], capture_output=True, text=True, timeout=60)
         except (OSError, subprocess.SubprocessError) as err:
             seen.append(f"{python} -m mypy could not run: {err}")
             continue
@@ -122,21 +124,9 @@ def find_mypy(pin: str, places: Sequence[Path]) -> Path:
         else:
             seen.append(f"{python} has mypy {m.group(1)}")
     where = "; ".join(seen) or "no python at " + " or ".join(str(p) for p in places)
-    raise MypySetupError(f"mypy {pin} (requirements.txt) not found: {where}. "
-                         f"Install it with: {places[0]} -m pip install mypy=={pin}")
-
-
-def ruff_skips(root: Path) -> tuple[list[str], list[str]]:
-    """ruff.toml's extend-exclude entries and the files its per-file-ignores give F821 (the Jython scripts)."""
-    try:
-        data = tomllib.loads((root / RUFF_CONFIG).read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as err:
-        raise MypySetupError(f"cannot read {root / RUFF_CONFIG}: {err}") from err
-    excludes = data.get("extend-exclude", [])
-    ignores = data.get("lint", {}).get("per-file-ignores", {})
-    if not isinstance(excludes, list) or not isinstance(ignores, dict):
-        raise MypySetupError(f"{root / RUFF_CONFIG}: extend-exclude must be a list, per-file-ignores a table")
-    return [str(e).rstrip("/") for e in excludes], [str(k) for k, v in ignores.items() if "F821" in v]
+    raise MypySetupError(
+        f"mypy {pin} (requirements.txt) not found: {where}. Install it with: {places[0]} -m pip install mypy=={pin}"
+    )
 
 
 def read_config(root: Path) -> configparser.ConfigParser:
@@ -150,16 +140,6 @@ def read_config(root: Path) -> configparser.ConfigParser:
     if not cfg.has_section("mypy"):
         raise MypySetupError(f"{root / CONFIG} has no [mypy] section")
     return cfg
-
-
-def mypy_exclude(root: Path) -> re.Pattern[str] | None:
-    """mypy.ini's [mypy] exclude pattern, compiled; None when it sets none."""
-    cfg = read_config(root)
-    text = cfg.get("mypy", "exclude", fallback="").strip()
-    try:
-        return re.compile(text) if text else None
-    except re.error as err:
-        raise MypySetupError(f"{root / CONFIG}: exclude is not a regular expression: {err}") from err
 
 
 def package_folder(root: Path, package: str, bases: Sequence[str]) -> str:
@@ -185,8 +165,10 @@ def strict_scope(root: Path) -> StrictScope:
             continue
         m = PACKAGE_SECTION.fullmatch(section)
         if not m:
-            raise MypySetupError(f"{root / CONFIG}: [{section}] sets {STRICT_OPTION}; set it on a whole package "
-                                 f"([mypy-<package>.*]) so this check knows the folder")
+            raise MypySetupError(
+                f"{root / CONFIG}: [{section}] sets {STRICT_OPTION}; set it on a whole package "
+                f"([mypy-<package>.*]) so this check knows the folder"
+            )
         try:
             on = cfg.getboolean(section, STRICT_OPTION)
         except ValueError as err:
@@ -195,32 +177,12 @@ def strict_scope(root: Path) -> StrictScope:
     return StrictScope(tuple(strict), tuple(basic))
 
 
-def under(path: str, prefixes: Iterable[str]) -> bool:
-    """True when path is one of prefixes or inside one of them."""
-    parts = PurePosixPath(path).parts
-    return any(parts[:len(PurePosixPath(p).parts)] == PurePosixPath(p).parts for p in prefixes)
-
-
-def is_jython(text: str) -> bool:
-    """True for source that imports jmri, java or javax: it runs inside JMRI."""
-    return bool(JYTHON_IMPORT.search(text))
-
-
 def checked_files(root: Path, names: Iterable[str] | None = None) -> list[str]:
-    """The tracked .py files mypy checks, relative to root, in git's order."""
-    excludes, jython = ruff_skips(root)
-    pattern = mypy_exclude(root)
-    out = []
-    for rel in files.tracked_files(root, "*.py", submodules=False) if names is None else names:
-        if under(rel, excludes) or rel in jython or (pattern and pattern.search(rel)):
-            continue
-        try:
-            text = (root / rel).read_text(encoding="utf-8", errors="replace")
-        except OSError as err:
-            raise MypySetupError(f"cannot read {root / rel}: {err}") from err
-        if not is_jython(text):
-            out.append(rel)
-    return out
+    """The tracked .py files mypy checks, relative to root, in git's order (python_scope.cpython_files)."""
+    try:
+        return python_scope.cpython_files(root, names)
+    except python_scope.ScopeError as err:
+        raise MypySetupError(str(err)) from err
 
 
 def batches(names: Sequence[str]) -> list[list[str]]:
@@ -252,8 +214,17 @@ def count_errors(output: str) -> dict[str, int]:
 
 def run_batch(python: Path, root: Path, batch: Sequence[str], cache: Path | None = None) -> dict[str, int]:
     """Error counts for one batch; MypyError when mypy stops on its own error or reports what it cannot parse."""
-    argv = [str(python), "-m", "mypy", "--config-file", str(root / CONFIG), "--no-error-summary",
-            "--cache-dir", str(cache or paths.cache_dir("mypy", root)), *batch]
+    argv = [
+        str(python),
+        "-m",
+        "mypy",
+        "--config-file",
+        str(root / CONFIG),
+        "--no-error-summary",
+        "--cache-dir",
+        str(cache or paths.cache_dir("mypy", root)),
+        *batch,
+    ]
     try:
         done = subprocess.run(argv, cwd=root, capture_output=True, text=True, timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError) as err:
@@ -267,8 +238,9 @@ def run_batch(python: Path, root: Path, batch: Sequence[str], cache: Path | None
     return counts
 
 
-def run(root: Path, names: Iterable[str] | None = None, python: Path | None = None,
-        cache: Path | None = None) -> dict[str, int]:
+def run(
+    root: Path, names: Iterable[str] | None = None, python: Path | None = None, cache: Path | None = None
+) -> dict[str, int]:
     """Error counts per file over every checked file."""
     python = python or find_mypy(pinned_version(root), interpreters(root))
     counts: dict[str, int] = {}
@@ -279,17 +251,21 @@ def run(root: Path, names: Iterable[str] | None = None, python: Path | None = No
 
 def extract(root: Path, base: str, into: Path) -> list[str]:
     try:
-        archive = subprocess.Popen(["git", "-C", str(root), "archive", base, "--", ":(glob)**/*.py"],
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        untar = subprocess.run(["tar", "-x", "-C", str(into)], stdin=archive.stdout, capture_output=True,
-                               timeout=TIMEOUT)
+        archive = subprocess.Popen(
+            ["git", "-C", str(root), "archive", base, "--", ":(glob)**/*.py"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        untar = subprocess.run(
+            ["tar", "-x", "-C", str(into)], stdin=archive.stdout, capture_output=True, timeout=TIMEOUT
+        )
         _, err = archive.communicate(timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError) as error:
         raise ratchet_base.BaseError(f"git archive {base[:12]} could not run: {error}") from error
     if archive.returncode != 0 or untar.returncode != 0:
         why = (err or untar.stderr).decode("utf-8", "replace").strip()
         raise ratchet_base.BaseError(f"git archive {base[:12]} | tar -x failed: {why}")
-    for name in (CONFIG, RUFF_CONFIG):
+    for name in (CONFIG, python_scope.RUFF_CONFIG):
         shutil.copyfile(root / name, into / name)
     return sorted(p.relative_to(into).as_posix() for p in into.rglob("*.py") if p.is_file())
 
@@ -312,8 +288,10 @@ def compare(now: Mapping[str, int], base: Mapping[str, int], scope: StrictScope)
 
 def report(verdict: Verdict) -> list[str]:
     """The lines that explain a verdict."""
-    lines = [f"  strict: {p}: {n} error(s); mypy.ini holds its folder to strict options, so it must have none"
-             for p, n in sorted(verdict.strict.items())]
+    lines = [
+        f"  strict: {p}: {n} error(s); mypy.ini holds its folder to strict options, so it must have none"
+        for p, n in sorted(verdict.strict.items())
+    ]
     lines += [f"  rose: {p}: {b} -> {n}" for p, (b, n) in sorted(verdict.rose.items())]
     return lines
 
@@ -336,8 +314,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if not verdict.ok:
         print("\n".join(report(verdict)))
-        print(f"check_mypy: {len(verdict.strict)} strict file(s) with errors, {len(verdict.rose)} file(s) above "
-              f"the base {base[:12]} while the total rose; fix them (mypy.ini has the settings)")
+        print(
+            f"check_mypy: {len(verdict.strict)} strict file(s) with errors, {len(verdict.rose)} file(s) above "
+            f"the base {base[:12]} while the total rose; fix them (mypy.ini has the settings)"
+        )
         return 1
     print(f"check_mypy: strict folders clean, no file's count rose with the total since {base[:12]}")
     return 0

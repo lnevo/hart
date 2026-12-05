@@ -40,6 +40,7 @@ prints the session it uses and where it came from. The subagent guard sees only 
 gh calls this script makes as child processes, so the script holds the rules those calls need: the place and branch
 rule, the file rule, the push rule, the gh allowlist and the private-name check on MSG, TITLE and the body.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -58,7 +59,7 @@ from typing import NamedTuple
 from pathlib import Path
 
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
-ISOLATION_BRANCH = re.compile(r"worktree-agent-[A-Za-z0-9]+")    # the branch Claude Code gives an isolation worktree
+ISOLATION_BRANCH = re.compile(r"worktree-agent-[A-Za-z0-9]+")  # the branch Claude Code gives an isolation worktree
 BODY_SUFFIXES = (".md", ".txt")
 LOG_DIR = Path("/tmp/hart-ready")
 ATTRIBUTION_ENV = "HART_READY_ATTRIBUTION"
@@ -69,18 +70,23 @@ NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
 PASS_LINE = "ALL PASSED"
 FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
 FORBIDDEN_PREFIX = "tools/cats/src-repo"
-CREDENTIAL_LIKE = re.compile(r"(^|/)(\.env[^/]*|[^/]*credential[^/]*|[^/]*secret[^/]*|id_(rsa|dsa|ecdsa|ed25519)[^/]*"
-                             r"|[^/]*\.(pem|key|p12|pfx|keystore)|\.netrc|\.npmrc|\.pypirc|[^/]*token[^/]*"
-                             r"|settings\.local\.json)$", re.I)
+CREDENTIAL_LIKE = re.compile(
+    r"(^|/)(\.env[^/]*|[^/]*credential[^/]*|[^/]*secret[^/]*|id_(rsa|dsa|ecdsa|ed25519)[^/]*"
+    r"|[^/]*\.(pem|key|p12|pfx|keystore)|\.netrc|\.npmrc|\.pypirc|[^/]*token[^/]*"
+    r"|settings\.local\.json)$",
+    re.I,
+)
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
 GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit")}
-SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"      # Claude Code's claude.ai session, inherited by subagents
+SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"  # Claude Code's claude.ai session, inherited by subagents
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 PRIVATE_GATE = ("tools/ci/changed_kind.py", "--git", "--private")
-TWIN_NOTE = ("python3", "tools/signal_twin/twin_warning.py", "--stdin")   # a note on the gate line, never a gate
-DRAFT_NOTE = ("GitHub's check is the gate: no changed path feeds a check step that reads private files, so `make "
-              "ready` ran no `make remote` and opened this PR as a draft; `make land` marks it ready once `check` "
-              "passed.")
+TWIN_NOTE = ("python3", "tools/signal_twin/twin_warning.py", "--stdin")  # a note on the gate line, never a gate
+DRAFT_NOTE = (
+    "GitHub's check is the gate: no changed path feeds a check step that reads private files, so `make "
+    "ready` ran no `make remote` and opened this PR as a draft; `make land` marks it ready once `check` "
+    "passed."
+)
 
 
 class ReadyError(Exception):
@@ -90,10 +96,11 @@ class ReadyError(Exception):
 @dataclass(frozen=True)
 class Step:
     """One command the run makes; `outputs` are the files it may rewrite, staged by name when they change."""
+
     name: str
     argv: tuple[str, ...]
     outputs: tuple[str, ...] = ()
-    only_if_changed: str = ""       # run only when the branch changes a path under this prefix
+    only_if_changed: str = ""  # run only when the branch changes a path under this prefix
 
 
 REGENERATE: tuple[Step, ...] = ()
@@ -106,18 +113,19 @@ CHECKS = (
     Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
     Step("make static", ("make", "static")),
 )
-DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))   # unit tests, after the checks
+DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))  # unit tests, after the checks
 
 
 @dataclass(frozen=True)
 class Request:
     """What the lane asks for: the files to stage, the commit message, the PR title and body."""
+
     files: tuple[str, ...]
     msg: str
     title: str = ""
     body: str = ""
-    branch: str = ""        # BRANCH=agent/claude/<topic>: renames an isolation worktree's worktree-agent-* branch
-    remote: bool = False    # REMOTE=1: run make remote whatever the gate says
+    branch: str = ""  # BRANCH=agent/claude/<topic>: renames an isolation worktree's worktree-agent-* branch
+    remote: bool = False  # REMOTE=1: run make remote whatever the gate says
     topic: str = ""
     notes: tuple[str, ...] = ()
     replace_body: bool = False
@@ -128,7 +136,7 @@ class Request:
 class Attribution:
     commit: tuple[str, ...]
     pr: tuple[str, ...]
-    source: str = ""        # one line: the session the lines name and where it came from
+    source: str = ""  # one line: the session the lines name and where it came from
 
 
 @dataclass(frozen=True)
@@ -137,17 +145,18 @@ class Shipped:
     url: str
     head: str
     log: Path | None
-    gate: str = ""          # the gate's one line: why make remote ran or did not
+    gate: str = ""  # the gate's one line: why make remote ran or did not
     draft: bool = False
     body_updated: bool = False
 
 
 class PrView(NamedTuple):
     """The open-or-not PR for the branch, from gh pr view."""
+
     number: int
     url: str
     state: str
-    head: str = ""          # headRefName: the PR's branch
+    head: str = ""  # headRefName: the PR's branch
     draft: bool = False
     body: str = ""
 
@@ -159,9 +168,16 @@ PROCESS_DIRS = ("tools/ops/", "tools/agent/", "tools/audit/", ".claude/hooks/")
 
 def default_remote(repo: Path, log: Path) -> int:
     """`make remote CMD="./tools/check.sh"`, its output streamed to the terminal and saved whole in `log`."""
-    with log.open("w", encoding="utf-8") as out, subprocess.Popen(
-            ["make", "remote", "CMD=./tools/check.sh"], cwd=repo, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True) as proc:
+    with (
+        log.open("w", encoding="utf-8") as out,
+        subprocess.Popen(
+            ["make", "remote", "CMD=./tools/check.sh"],
+            cwd=repo,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        ) as proc,
+    ):
         assert proc.stdout is not None
         for line in proc.stdout:
             sys.stdout.write(line)
@@ -194,6 +210,7 @@ def say_line(text: str) -> None:
 @dataclass
 class Tools:
     """The parts the tests replace: GitHub, the remote run, the check commands and where logs go."""
+
     remote: Callable[[Path, Path], int] = default_remote
     gh_run: GhRun = default_gh
     pr_kind: Callable[[Path], str] = default_pr_kind
@@ -210,10 +227,12 @@ class Tools:
         closes, retitles or comments on a PR. update_body passes only the number of the branch's own PR."""
         if tuple(args[:2]) not in GH_ALLOWED:
             raise ReadyError(f"make ready does not run gh {shlex.join(args[:2])}")
-        if tuple(args[:2]) == ("pr", "edit") and not (len(args) == 5 and args[2].isdigit()
-                                                     and args[3] == "--body-file"):
-            raise ReadyError(f"make ready runs gh pr edit only as `pr edit <number> --body-file <file>`: "
-                             f"{shlex.join(args)}")
+        if tuple(args[:2]) == ("pr", "edit") and not (
+            len(args) == 5 and args[2].isdigit() and args[3] == "--body-file"
+        ):
+            raise ReadyError(
+                f"make ready runs gh pr edit only as `pr edit <number> --body-file <file>`: {shlex.join(args)}"
+            )
         return self.gh_run(repo, args)
 
 
@@ -262,8 +281,9 @@ def check_place(repo: Path, rename_to: str = "", topic: str = "") -> str:
         if not ISOLATION_BRANCH.fullmatch(current):
             raise ReadyError(f"BRANCH= renames only an isolation worktree's worktree-agent-* branch, not {current}")
         check_branch(rename_to)
-        if lines(git(repo, "branch", "--list", rename_to)) or lines(git(repo, "ls-remote", "--heads", "origin",
-                                                                          rename_to)):
+        if lines(git(repo, "branch", "--list", rename_to)) or lines(
+            git(repo, "ls-remote", "--heads", "origin", rename_to)
+        ):
             raise ReadyError(f"branch {rename_to} already exists here or on origin; pick another BRANCH=")
         git(repo, "branch", "-m", rename_to)
         current = rename_to
@@ -274,7 +294,7 @@ def check_branch(branch: str) -> str:
     if branch == "main":
         raise ReadyError("the branch is main; make ready ships agent/claude/* branches only")
     if not BRANCH.fullmatch(branch):
-        hint = ("; pass BRANCH=agent/claude/<topic> to rename it" if ISOLATION_BRANCH.fullmatch(branch) else "")
+        hint = "; pass BRANCH=agent/claude/<topic> to rename it" if ISOLATION_BRANCH.fullmatch(branch) else ""
         raise ReadyError(f"branch {branch or '(detached)'} is not agent/claude/*{hint}")
     return branch
 
@@ -293,16 +313,21 @@ def branch_files(repo: Path) -> set[str]:
 
 def worktree_changes(repo: Path, leave_out: Sequence[str] = ()) -> list[str]:
     skip = {os.path.realpath(p) for p in leave_out if p}
-    return sorted(name for entry in git_paths(repo, "status", "--no-renames", "--untracked-files=all", "--porcelain")
-                  if not ((repo / (name := entry[3:])).is_dir() or os.path.realpath(repo / name) in skip))
+    return sorted(
+        name
+        for entry in git_paths(repo, "status", "--no-renames", "--untracked-files=all", "--porcelain")
+        if not ((repo / (name := entry[3:])).is_dir() or os.path.realpath(repo / name) in skip)
+    )
 
 
 def changed_files(repo: Path, leave_out: Sequence[str] = ()) -> list[str]:
     found = worktree_changes(repo, leave_out)
     risky = [p for p in found if CREDENTIAL_LIKE.search(p)]
     if risky:
-        raise ReadyError(f"with no FILES, make ready stages every changed file, and these look like credentials: "
-                         f"{' '.join(risky)}; remove them, or name the files to commit in FILES")
+        raise ReadyError(
+            f"with no FILES, make ready stages every changed file, and these look like credentials: "
+            f"{' '.join(risky)}; remove them, or name the files to commit in FILES"
+        )
     return found
 
 
@@ -317,8 +342,7 @@ def file_problem(repo: Path, path: str) -> str:
     norm = os.path.normpath(path)
     if os.path.isabs(path) or norm == ".." or norm.startswith("../"):
         return "outside the worktree"
-    if os.path.basename(norm) in FORBIDDEN_NAMES or norm == FORBIDDEN_PREFIX or norm.startswith(
-            FORBIDDEN_PREFIX + "/"):
+    if os.path.basename(norm) in FORBIDDEN_NAMES or norm == FORBIDDEN_PREFIX or norm.startswith(FORBIDDEN_PREFIX + "/"):
         return "a private file (.env.local, credentials, tools/cats/src-repo/) is never committed"
     if (repo / norm).is_dir():
         return "a directory; name its files"
@@ -362,8 +386,10 @@ def read_attribution(repo: Path) -> Attribution:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise ReadyError(f"no attribution lines: {path} is missing or not JSON; the coordinator writes it "
-                         f'({{"commit": [...], "pr": [...]}}) or sets {ATTRIBUTION_ENV}') from exc
+        raise ReadyError(
+            f"no attribution lines: {path} is missing or not JSON; the coordinator writes it "
+            f'({{"commit": [...], "pr": [...]}}) or sets {ATTRIBUTION_ENV}'
+        ) from exc
     found: dict[str, tuple[str, ...]] = {}
     for key in ("commit", "pr"):
         value = data.get(key) if isinstance(data, dict) else None
@@ -380,17 +406,24 @@ def with_session(attribution: Attribution, path: Path, env_session: str) -> Attr
     in_file = ", ".join(named) or "no session id"
     if not SESSION_ID.fullmatch(env_session):
         note = f"{SESSION_ENV} holds no session id" if env_session else f"{SESSION_ENV} is not set"
-        return Attribution(attribution.commit, attribution.pr,
-                           f"attribution: {in_file} from {path} ({note}; check it is this session's)")
+        return Attribution(
+            attribution.commit,
+            attribution.pr,
+            f"attribution: {in_file} from {path} ({note}; check it is this session's)",
+        )
     if named in ([env_session], []):
-        return Attribution(attribution.commit, attribution.pr,
-                           f"attribution: {in_file} from {path}, the session {SESSION_ENV} names")
+        return Attribution(
+            attribution.commit, attribution.pr, f"attribution: {in_file} from {path}, the session {SESSION_ENV} names"
+        )
 
     def fix(lines: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(SESSION_ID.sub(env_session, line) for line in lines)
 
-    return Attribution(fix(attribution.commit), fix(attribution.pr),
-                       f"attribution: {env_session} from {SESSION_ENV}; {path} names {in_file}, which is stale")
+    return Attribution(
+        fix(attribution.commit),
+        fix(attribution.pr),
+        f"attribution: {env_session} from {SESSION_ENV}; {path} names {in_file}, which is stale",
+    )
 
 
 def commit(repo: Path, paths: Sequence[str], message: str, attribution: Attribution) -> None:
@@ -416,7 +449,7 @@ def stage_and_commit(repo: Path, req: Request, attribution: Attribution) -> None
     if extra:
         raise ReadyError(f"already staged but not in FILES: {' '.join(extra)}; name them or unstage them")
     problems = {p: why for p in req.files if (why := file_problem(repo, p))}
-    committed = branch_files(repo)      # a rerun after a later step failed: the files went in on the first run
+    committed = branch_files(repo)  # a rerun after a later step failed: the files went in on the first run
     problems = {p: why for p, why in problems.items() if not (why == NO_CHANGE and os.path.normpath(p) in committed)}
     if problems:
         raise ReadyError("FILES:\n  " + "\n  ".join(f"{p}: {why}" for p, why in problems.items()))
@@ -439,12 +472,12 @@ def merge_main_if_needed(repo: Path, say: Callable[[str], None]) -> bool:
         say("main has no change to a file this branch touches; no merge")
         return False
     say(f"merging origin/main: main changed {', '.join(both[:5])}{' ...' if len(both) > 5 else ''}")
-    done = subprocess.run(["git", "merge", "--no-edit", "origin/main"], cwd=repo, capture_output=True, text=True)
-    if done.returncode != 0:
-        conflicts = git_paths(repo, "diff", "--name-only", "--diff-filter=U")
-        subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
-        detail = f"; conflicts in: {' '.join(conflicts)}" if conflicts else f":\n{done.stdout}{done.stderr}"
-        raise ReadyError("merging origin/main failed and was aborted" + detail)
+    spec = importlib.util.spec_from_file_location("hart_style_merge", Path(__file__).with_name("style_merge.py"))
+    style = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(style)  # type: ignore[union-attr]
+    style.merge(
+        repo, "origin/main", say, lambda paths, msg: commit(repo, paths, msg, read_attribution(repo)), ReadyError
+    )
     return True
 
 
@@ -478,8 +511,10 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
     if code != 0 or PASS_LINE not in (line.strip() for line in text.splitlines()):
         failed = dict.fromkeys(m[1] for m in re.finditer(r"^--- (.+?) FAILED", text, re.M))
         far = next((line[5:] for line in reversed(text.splitlines()) if line.startswith("log: ")), "(none printed)")
-        raise ReadyError(f"the remote run did not end {PASS_LINE} (exit {code}); failed jobs: "
-                         f"{', '.join(failed) or 'none named'}; log: {log}; remote log: {far}")
+        raise ReadyError(
+            f"the remote run did not end {PASS_LINE} (exit {code}); failed jobs: "
+            f"{', '.join(failed) or 'none named'}; log: {log}; remote log: {far}"
+        )
     return log
 
 
@@ -489,8 +524,14 @@ def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
         return None
     try:
         data = json.loads(view.stdout)
-        return PrView(int(data["number"]), str(data["url"]), str(data["state"]), str(data.get("headRefName", "")),
-                      bool(data.get("isDraft", False)), str(data.get("body") or ""))
+        return PrView(
+            int(data["number"]),
+            str(data["url"]),
+            str(data["state"]),
+            str(data.get("headRefName", "")),
+            bool(data.get("isDraft", False)),
+            str(data.get("body") or ""),
+        )
     except (ValueError, KeyError, TypeError) as exc:
         raise ReadyError(f"gh pr view gave no number, url and state: {view.stdout.strip()}") from exc
 
@@ -506,13 +547,16 @@ def open_pr_of(repo: Path, tools: Tools, branch: str) -> PrView | None:
 
 
 def is_ancestor(repo: Path, older: str, newer: str) -> bool:
-    return subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=repo,
-                          capture_output=True).returncode == 0
+    return (
+        subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=repo, capture_output=True).returncode
+        == 0
+    )
 
 
 def kept_base(repo: Path, branch: str) -> str:
-    return subprocess.run(["git", "config", "--get", f"branch.{branch}.{BASE_KEY}"], cwd=repo, capture_output=True,
-                          text=True).stdout.strip()
+    return subprocess.run(
+        ["git", "config", "--get", f"branch.{branch}.{BASE_KEY}"], cwd=repo, capture_output=True, text=True
+    ).stdout.strip()
 
 
 def pr_base(repo: Path, branch: str, say: Callable[[str], None]) -> str:
@@ -532,14 +576,17 @@ def shipping_branch(repo: Path, tools: Tools, req: Request, branch: str) -> str:
     if not target or target == branch:
         found = req.new_pr and target and not kept_base(repo, branch) and open_pr_of(repo, tools, branch)
         if found:
-            raise ReadyError(f"NEW_PR=1 needs a different TOPIC: {branch} is this worktree's branch, with PR "
-                             f"#{found.number}")
+            raise ReadyError(
+                f"NEW_PR=1 needs a different TOPIC: {branch} is this worktree's branch, with PR #{found.number}"
+            )
         return branch
     found = open_pr_of(repo, tools, branch)
     if not req.new_pr:
         if found:
-            raise ReadyError(f"this worktree's branch already has PR #{found.number}; to open another PR add "
-                             f"NEW_PR=1 (stacked on #{found.number})")
+            raise ReadyError(
+                f"this worktree's branch already has PR #{found.number}; to open another PR add "
+                f"NEW_PR=1 (stacked on #{found.number})"
+            )
         return branch
     check_branch(target)
     if lines(git(repo, "branch", "--list", target)) or lines(git(repo, "ls-remote", "--heads", "origin", target)):
@@ -547,27 +594,39 @@ def shipping_branch(repo: Path, tools: Tools, req: Request, branch: str) -> str:
     named = {os.path.normpath(p) for p in req.files}
     other = [p for p in worktree_changes(repo, req.notes) if req.files and p not in named]
     if other:
-        raise ReadyError(f"NEW_PR=1 needs a clean tree but for FILES; also changed: {' '.join(other)}; name them "
-                         "in FILES or remove them")
+        raise ReadyError(
+            f"NEW_PR=1 needs a clean tree but for FILES; also changed: {' '.join(other)}; name them "
+            "in FILES or remove them"
+        )
     git(repo, "fetch", "-q", "origin")
     base, tip = "main", f"origin/{branch}"
     if found and not is_ancestor(repo, tip, "HEAD"):
-        raise ReadyError(f"PR #{found.number}'s head {tip} holds commits HEAD lacks; NEW_PR=1 stacks only on a PR "
-                         "whose head this worktree holds")
+        raise ReadyError(
+            f"PR #{found.number}'s head {tip} holds commits HEAD lacks; NEW_PR=1 stacks only on a PR "
+            "whose head this worktree holds"
+        )
     if found and not is_ancestor(repo, tip, "origin/main"):
         base = branch
     git(repo, "switch", "-q", "-c", target)
     git(repo, "config", f"branch.{target}.{BASE_KEY}", base)
-    stacked = (f", stacked on #{found.number} (GitHub retargets it to main when #{found.number} merges)"
-               if found and base != "main" else "")
+    stacked = (
+        f", stacked on #{found.number} (GitHub retargets it to main when #{found.number} merges)"
+        if found and base != "main"
+        else ""
+    )
     tools.say(f"NEW_PR=1: branch {target} from {branch}'s HEAD; its PR's base is {base}{stacked}")
     return target
 
 
 LIGHT_NOTE = "`make pr-kind` printed `light`."
 FOOTER_MARKER = "<!-- ready-footer -->"
-FOOTER_LINE = re.compile(r"Generated with|^Co-Authored-By:|claude\.ai/code/session_|^" + re.escape(LIGHT_NOTE) + "$|^"
-                         + re.escape(DRAFT_NOTE) + "$")
+FOOTER_LINE = re.compile(
+    r"Generated with|^Co-Authored-By:|claude\.ai/code/session_|^"
+    + re.escape(LIGHT_NOTE)
+    + "$|^"
+    + re.escape(DRAFT_NOTE)
+    + "$"
+)
 
 
 def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = False, before: str = "") -> str:
@@ -585,7 +644,7 @@ def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = Fal
 def kept_description(description: str, attribution: Attribution) -> str:
     text = description.replace("\r\n", "\n")
     if FOOTER_MARKER in text:
-        return text[:text.rindex(FOOTER_MARKER)].strip()
+        return text[: text.rindex(FOOTER_MARKER)].strip()
     own = {line.strip() for line in attribution.pr}
     lines = text.rstrip().splitlines()
     while lines and (not lines[-1].strip() or lines[-1].strip() in own or FOOTER_LINE.search(lines[-1].strip())):
@@ -598,8 +657,10 @@ def check_update(req: Request, found: PrView, attribution: Attribution, name_che
         raise ReadyError("the PR body holds the private name")
     kept = "" if req.replace_body else kept_description(found.body, attribution)
     if name_check(kept):
-        raise ReadyError(f"the description of open PR #{found.number} holds the private name; REPLACE_BODY=1 "
-                         "replaces it with BODY or BODY_FILE")
+        raise ReadyError(
+            f"the description of open PR #{found.number} holds the private name; REPLACE_BODY=1 "
+            "replaces it with BODY or BODY_FILE"
+        )
     return kept
 
 
@@ -611,8 +672,9 @@ def pr_text(req: Request, kind: str, attribution: Attribution, draft: bool = Fal
     return title, pr_body(req, kind, attribution, draft)
 
 
-def gh_with_body(repo: Path, tools: Tools, body: str, args: Sequence[str],
-                 after: Sequence[str] = ()) -> subprocess.CompletedProcess[str]:
+def gh_with_body(
+    repo: Path, tools: Tools, body: str, args: Sequence[str], after: Sequence[str] = ()
+) -> subprocess.CompletedProcess[str]:
     """gh `args` --body-file <a temp file holding body> `after`."""
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
         f.write(body)
@@ -622,8 +684,15 @@ def gh_with_body(repo: Path, tools: Tools, body: str, args: Sequence[str],
         os.unlink(f.name)
 
 
-def update_body(repo: Path, tools: Tools, req: Request, found: PrView, kind: str, attribution: Attribution,
-                name_check: Callable[[str], bool]) -> None:
+def update_body(
+    repo: Path,
+    tools: Tools,
+    req: Request,
+    found: PrView,
+    kind: str,
+    attribution: Attribution,
+    name_check: Callable[[str], bool],
+) -> None:
     """Add BODY or BODY_FILE to the description of `found` (the branch's open PR, from open_pr_of) under an Update
     heading, or replace the description with it (REPLACE_BODY=1). The draft note stays while the PR is a draft."""
     kept = check_update(req, found, attribution, name_check)
@@ -634,8 +703,16 @@ def update_body(repo: Path, tools: Tools, req: Request, found: PrView, kind: str
     tools.say(f"PR #{found.number}: description {'added to' if kept else 'replaced'} with BODY/BODY_FILE")
 
 
-def open_pr(repo: Path, tools: Tools, req: Request, branch: str, kind: str, attribution: Attribution,
-            name_check: Callable[[str], bool], draft: bool = False) -> tuple[int, str, bool]:
+def open_pr(
+    repo: Path,
+    tools: Tools,
+    req: Request,
+    branch: str,
+    kind: str,
+    attribution: Attribution,
+    name_check: Callable[[str], bool],
+    draft: bool = False,
+) -> tuple[int, str, bool]:
     """(number, url, whether BODY or BODY_FILE went into an open PR's description)."""
     found = open_pr_of(repo, tools, branch)
     if found:
@@ -646,9 +723,13 @@ def open_pr(repo: Path, tools: Tools, req: Request, branch: str, kind: str, attr
     title, body = pr_text(req, kind, attribution, draft)
     if name_check(title) or name_check(body):
         raise ReadyError("the PR title or body holds the private name")
-    made = gh_with_body(repo, tools, body, ["pr", "create", "--base", pr_base(repo, branch, tools.say), "--head", branch,
-                                            "--title", title],
-                        ["--draft"] if draft else [])
+    made = gh_with_body(
+        repo,
+        tools,
+        body,
+        ["pr", "create", "--base", pr_base(repo, branch, tools.say), "--head", branch, "--title", title],
+        ["--draft"] if draft else [],
+    )
     if made.returncode != 0:
         raise ReadyError(f"gh pr create failed:\n{made.stdout}{made.stderr}")
     created = pr_view(repo, tools, branch)
@@ -724,8 +805,10 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[
         return f"no remote run: a {kind.split(':', 1)[0]} change (make pr-kind); GitHub's check runs on the PR", False
     line = tools.private_gate(repo)
     if line.startswith("github:"):
-        return (f"GitHub gate: {line.removeprefix('github:').strip()}; no make remote, the PR opens as a draft and "
-                "make land marks it ready once `check` passed"), True
+        return (
+            f"GitHub gate: {line.removeprefix('github:').strip()}; no make remote, the PR opens as a draft and "
+            "make land marks it ready once `check` passed"
+        ), True
     if not line.startswith("remote:"):
         line = f"remote: the private-reads check printed no verdict ({line!r})"
     return line, False
@@ -741,22 +824,41 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--files", default="", help="the files to stage, separated by spaces")
     parser.add_argument("--msg", default="", help="the commit message")
-    parser.add_argument("--msg-file", default="", help="a .md or .txt file holding the commit message (in place of "
-                        "--msg, for a message of more than one line)")
+    parser.add_argument(
+        "--msg-file",
+        default="",
+        help="a .md or .txt file holding the commit message (in place of --msg, for a message of more than one line)",
+    )
     parser.add_argument("--title", default="", help="the PR title (default: the first line of --msg)")
     parser.add_argument("--body", default="", help="the PR body")
-    parser.add_argument("--body-file", default="", help="a .md or .txt file holding the PR body (with an open PR: "
-                        "added to its description under an Update heading)")
-    parser.add_argument("--replace-body", action="store_true", help="with an open PR, the body replaces its "
-                        "description (REPLACE_BODY=1)")
+    parser.add_argument(
+        "--body-file",
+        default="",
+        help="a .md or .txt file holding the PR body (with an open PR: "
+        "added to its description under an Update heading)",
+    )
+    parser.add_argument(
+        "--replace-body",
+        action="store_true",
+        help="with an open PR, the body replaces its description (REPLACE_BODY=1)",
+    )
     parser.add_argument("--branch", default="", help="agent/claude/<topic>: rename an isolation worktree's branch")
-    parser.add_argument("--topic", default="", help="<topic>: rename an isolation worktree's branch to "
-                        "agent/claude/<topic> (when --branch is not given)")
+    parser.add_argument(
+        "--topic",
+        default="",
+        help="<topic>: rename an isolation worktree's branch to agent/claude/<topic> (when --branch is not given)",
+    )
     parser.add_argument("--remote", action="store_true", help="run make remote whatever the gate says (REMOTE=1)")
-    parser.add_argument("--new-pr", action="store_true", help="a new branch agent/claude/<topic> and PR, stacked on "
-                        "this branch's open PR (NEW_PR=1)")
-    parser.add_argument("--escaped", action="store_true", help="the text values carry backslash escapes (the "
-                        "Makefile's form, so that MSG and BODY may hold newlines)")
+    parser.add_argument(
+        "--new-pr",
+        action="store_true",
+        help="a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)",
+    )
+    parser.add_argument(
+        "--escaped",
+        action="store_true",
+        help="the text values carry backslash escapes (the Makefile's form, so that MSG and BODY may hold newlines)",
+    )
     args = parser.parse_args(argv)
     if args.escaped:
         for name in ("files", "msg", "msg_file", "title", "body", "body_file", "branch", "topic"):
@@ -766,14 +868,28 @@ def main(argv: list[str] | None = None) -> int:
             raise ReadyError("give MSG or MSG_FILE, not both")
         msg = read_body_file(Path.cwd(), args.msg_file, "MSG_FILE") if args.msg_file else args.msg
         body = read_body_file(Path.cwd(), args.body_file) if args.body_file else args.body
-        shipped = ready(Path.cwd(), Request(tuple(args.files.split()), msg, args.title, body, args.branch,
-                                            args.remote, args.topic, (args.body_file, args.msg_file),
-                                            args.replace_body, args.new_pr))
+        shipped = ready(
+            Path.cwd(),
+            Request(
+                tuple(args.files.split()),
+                msg,
+                args.title,
+                body,
+                args.branch,
+                args.remote,
+                args.topic,
+                (args.body_file, args.msg_file),
+                args.replace_body,
+                args.new_pr,
+            ),
+        )
     except (OSError, ReadyError) as exc:
         print(f"make ready: {exc}", file=sys.stderr)
         return 1
-    print(f"PR #{shipped.pr} {shipped.url}{' (draft)' if shipped.draft else ''}"
-          f"{' (description updated)' if shipped.body_updated else ''}")
+    print(
+        f"PR #{shipped.pr} {shipped.url}{' (draft)' if shipped.draft else ''}"
+        f"{' (description updated)' if shipped.body_updated else ''}"
+    )
     print(f"head {shipped.head}")
     print(f"gate {shipped.gate}")
     print(f"remote log {shipped.log if shipped.log else '(none: no make remote run)'}")

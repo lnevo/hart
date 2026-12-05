@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Pyflakes over the repo's Python: ruff's F rules (undefined and unused names, unused imports), as ruff.toml sets.
+"""Ruff over the repo's Python: the lint rules ruff.toml selects, and `ruff format --check` on the CPython files.
 
-    python3 tools/audit/check_ruff.py            every .py file ruff.toml does not exclude
-    python3 tools/audit/check_ruff.py FILE...    those files (.claude/hooks/check_after_edit.py names the edited one)
+    python3 tools/audit/check_ruff.py               every .py file ruff.toml does not exclude
+    python3 tools/audit/check_ruff.py FILE...       those files (.claude/hooks/check_after_edit.py names the edited one)
+    python3 tools/audit/check_ruff.py --fix FILE... ruff format, the safe fixes of FIX_RULES, ruff format, on them
 
-ruff.toml holds the rules, the excluded folders and the per-file ignores (the Jython scripts, files other branches
-are changing). Ruff is pinned in requirements.txt. The check runs the pinned version from the main checkout's .venv
-(where `pip install -r requirements.txt` puts it), else from PATH (CI installs the pin there), and fails when neither
-holds that version: another version may report other findings.
+ruff.toml holds the rules, excludes and Jython ignores; the format check and --fix cover python_scope.cpython_files.
+Ruff is pinned in requirements.txt: the check runs that version from the main checkout's .venv, else from PATH (CI
+installs the pin there), and fails when neither holds it, since another version may report other findings.
 
 Exit 0 when clean, 1 with findings, 2 when ruff cannot run (missing, another version, no pin, a ruff error).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,18 +20,27 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import paths  # noqa: E402
+
+hartlib.root.use("tools/audit")
+import noqa_hold  # noqa: E402
+import python_scope  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 CONFIG = "ruff.toml"
 REQUIREMENTS = "requirements.txt"
 PIN = re.compile(r"ruff==(\S+)")
 VERSION = re.compile(r"ruff (\S+)")
-TIMEOUT = 120       # a whole-repo run takes about a second
+TIMEOUT = 120  # a whole-repo run takes about a second
+FIX_RULES = ("B", "SIM", "UP", "PERF", "RUF", "PLW", "C4", "RET", "PIE", "F401")
+UNFORMATTED = ": unformatted: File would be reformatted"
 
 
 class RuffSetupError(Exception):
@@ -90,8 +100,10 @@ def find_ruff(pin: str, places: list[Path]) -> Path:
             return binary
         seen.append(f"{binary} is {got}")
     where = "; ".join(seen) if seen else "not installed at " + " or ".join(str(p) for p in places) + " or on PATH"
-    raise RuffSetupError(f"ruff {pin} (requirements.txt) not found: {where}. "
-                         f"Install it with: {places[0].parent / 'pip'} install ruff=={pin}")
+    raise RuffSetupError(
+        f"ruff {pin} (requirements.txt) not found: {where}. "
+        f"Install it with: {places[0].parent / 'pip'} install ruff=={pin}"
+    )
 
 
 def git_ignored(root: Path, files: list[str]) -> set[str]:
@@ -101,8 +113,13 @@ def git_ignored(root: Path, files: list[str]) -> set[str]:
     if not inside or not (root / ".git").exists():
         return set()
     try:
-        done = subprocess.run(["git", "-C", str(root), "check-ignore", "-z", "--stdin"], input="\0".join(inside),
-                              capture_output=True, text=True, timeout=30)
+        done = subprocess.run(
+            ["git", "-C", str(root), "check-ignore", "-z", "--stdin"],
+            input="\0".join(inside),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
     except (OSError, subprocess.SubprocessError) as err:
         raise RuffSetupError(f"git check-ignore could not run in {root}: {err}") from err
     if done.returncode not in (0, 1):
@@ -140,16 +157,126 @@ def run(root: Path, files: list[str] | None = None) -> tuple[int, str]:
     if done.returncode != 1:
         raise RuffError(f"ruff stopped with exit {done.returncode}:\n{out}")
     count = sum(1 for line in done.stdout.splitlines() if re.match(r".+:\d+:\d+: ", line))
-    if count == 0:      # exit 1 says it found something: output we cannot read is not a pass
+    if count == 0:  # exit 1 says it found something: output we cannot read is not a pass
         raise RuffError(f"ruff exited 1 but printed no finding this check can read:\n{out}")
     return count, out
+
+
+def ruff_argv(root: Path, *args: str, config: Path | None = None) -> tuple[Path, list[str]]:
+    root = Path(os.path.realpath(root))
+    config = config or root / CONFIG
+    if not config.is_file():
+        raise RuffSetupError(f"no {config.name} in {config.parent}")
+    ruff = find_ruff(pinned_version(root), candidates(root))
+    return root, [str(ruff), *args[:1], "--config", str(config), "--no-cache", *args[1:]]
+
+
+def call(root: Path, argv: list[str], text: str | None = None) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(argv, cwd=root, input=text, capture_output=True, text=True, timeout=TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as err:
+        raise RuffSetupError(f"{argv[0]} could not run: {err}") from err
+
+
+def format_scope(root: Path, files: list[str] | None = None) -> list[str]:
+    root = Path(os.path.realpath(root))
+    names = None
+    if files is not None:
+        names = [os.path.relpath(os.path.realpath(f), root) for f in files]
+        names = [n for n in names if not n.startswith("..") and (root / n).is_file()]
+    try:
+        return python_scope.cpython_files(root, names)
+    except python_scope.ScopeError as err:
+        raise RuffSetupError(str(err)) from err
+
+
+def format_check(root: Path, files: list[str] | None = None) -> tuple[int, str]:
+    names = format_scope(root, files)
+    if not names:
+        return 0, ""
+    root, argv = ruff_argv(root, "format", "--check", "--output-format", "concise", *names)
+    done = call(root, argv)
+    out = (done.stdout + done.stderr).strip()
+    if done.returncode == 0:
+        return 0, out
+    listed = [line.split(":", 1)[0] for line in done.stdout.splitlines() if line.endswith(UNFORMATTED)]
+    if done.returncode != 1 or not listed:
+        raise RuffError(f"ruff format --check stopped with exit {done.returncode}:\n{out}")
+    return len(listed), "\n".join(listed)
+
+
+def format_files(root: Path, files: list[str]) -> list[str]:
+    count, listed = format_check(root, files)
+    if count:
+        root, argv = ruff_argv(root, "format", "-q", *listed.splitlines())
+        done = call(root, argv)
+        if done.returncode != 0:
+            raise RuffError(f"ruff format stopped with exit {done.returncode}:\n{(done.stdout + done.stderr).strip()}")
+    return listed.splitlines() if count else []
+
+
+def line_length(config: Path) -> int:
+    try:
+        return int(tomllib.loads(config.read_text(encoding="utf-8")).get("line-length", 88))
+    except (OSError, ValueError, tomllib.TOMLDecodeError) as err:
+        raise RuffSetupError(f"cannot read the line-length of {config}: {err}") from err
+
+
+def hold_noqa(root: Path, names: list[str], config: Path | None = None) -> None:
+    width = line_length(config or Path(os.path.realpath(root)) / CONFIG)
+    for name in names:
+        path = Path(os.path.realpath(root)) / name
+        text = path.read_text(encoding="utf-8")
+        held = noqa_hold.hold(text, width)
+        if held != text:
+            path.write_text(held, encoding="utf-8")
+
+
+def fix_passes() -> tuple[tuple[str, ...], ...]:
+    rules = ",".join(FIX_RULES)
+    return (
+        ("format", "-q"),
+        ("check", "--select", "ALL", "--fixable", "RUF100", "--fix", "--exit-zero", "-q"),
+        ("check", "--extend-select", rules, "--ignore", "RUF100", "--fixable", rules, "--fix", "--exit-zero", "-q"),
+        ("format", "-q"),
+    )
+
+
+def fixed_text(root: Path, rel: str, text: str) -> str:
+    out = noqa_hold.hold(text, line_length(Path(os.path.realpath(root)) / CONFIG))
+    for args in fix_passes():
+        root, argv = ruff_argv(root, *args, "--stdin-filename", rel, "-")
+        done = call(root, argv, out)
+        if done.returncode != 0:
+            return text
+        out = done.stdout
+    return out
+
+
+def fix(root: Path, files: list[str], config: Path | None = None) -> list[str]:
+    names = format_scope(root, files)
+    if not names:
+        return []
+    hold_noqa(root, names, config)
+    for args in fix_passes():
+        root, argv = ruff_argv(root, *args, config=config)
+        done = call(root, [*argv, *names])
+        if done.returncode != 0:
+            raise RuffError(
+                f"ruff {args[0]} stopped with exit {done.returncode}:\n{(done.stdout + done.stderr).strip()}"
+            )
+    return names
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("files", nargs="*", help="files to check (default: the whole repo)")
-    ap.add_argument("--pin", action="store_true",
-                    help="print requirements.txt's pin as ruff==X and stop (CI and win_run.sh install it)")
+    ap.add_argument("--fix", action="store_true", help="apply the safe fixes and ruff format to FILE... and stop")
+    ap.add_argument(
+        "--pin",
+        action="store_true",
+        help="print requirements.txt's pin as ruff==X and stop (CI and win_run.sh install it)",
+    )
     args = ap.parse_args(argv)
     if args.pin:
         if args.files:
@@ -160,16 +287,21 @@ def main(argv: list[str] | None = None) -> int:
             print(f"check_ruff: {err}", file=sys.stderr)
             return 2
         return 0
+    if args.fix and not args.files:
+        ap.error("--fix needs the files to fix")
     try:
+        if args.fix:
+            print(f"check_ruff: fixed and formatted {len(fix(ROOT, args.files))} CPython file(s)")
+            return 0
         count, out = run(ROOT, args.files or None)
     except (RuffSetupError, RuffError) as err:
         print(f"check_ruff: {err}", file=sys.stderr)
         return 2
     if count:
         print(out)
-        print(f"check_ruff: {count} pyflakes finding(s). Fix them; ruff.toml says what is ignored and why.")
+        print(f"check_ruff: {count} finding(s). Fix them; ruff.toml says what is ignored and why.")
         return 1
-    print("check_ruff: no pyflakes findings")
+    print("check_ruff: no findings")
     return 0
 
 

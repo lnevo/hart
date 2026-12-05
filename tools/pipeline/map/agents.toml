@@ -260,6 +260,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/style_merge.py"
+label = "style_merge.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/style_merge.py"
+desc = "Merges origin/main into a branch across style(ruff) commits. A branch older than one merges the commit before it, gets the same check_ruff fixes on its own files in a commit, then merges the style commit with -X ours; a branch holding one takes main's text in a file only its style commits changed and fixes it again. Any other conflict aborts. make ready's merge runs it; an older branch runs the main checkout's copy in its worktree."
+links = [
+  { to = "tools/agent/ready.py", label = "merges main for" },
+]
+
+[[node]]
 id = "tools/agent/sync_main.py"
 label = "sync_main.py"
 kind = "generator"
