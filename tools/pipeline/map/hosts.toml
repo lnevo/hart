@@ -374,6 +374,7 @@ desc = "JMRI 5.16's MqttAdapter with the JMRI/JMRI#16004 race fix, one class, bu
 links = [
   { to = "tools/jmri/mqtt_overlay/install_overlay.py", label = "copied" },
   { to = "tools/hosts/deploy/stage.sh", label = "jmri/mqtt_overlay" },
+  { to = "tools/hosts/remote/build_remote_profile.py", label = "zipped into mqtt-fix/" },
 ]
 
 [[node]]

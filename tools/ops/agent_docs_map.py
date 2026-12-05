@@ -20,8 +20,7 @@ map does not walk on through them, since neither carries content:
   points at the folder. Only links between boxes of the set are drawn: a doc names dozens of scripts and data files,
   and those chains are the rest of the map.
 - "check": each box with a file that check_agent_docs.py reads links to that script, so the map shows what checks
-  each doc. The other guards keep their hand-kept links (build_docs_index.py writes docs/INDEX.md;
-  pipeline_map_coverage.py checks that every file matching GLOBS is a box).
+  each doc. The other guards keep their hand-kept links (build_docs_index.py writes docs/INDEX.md).
 """
 from __future__ import annotations
 

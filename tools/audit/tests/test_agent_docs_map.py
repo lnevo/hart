@@ -1,5 +1,5 @@
-"""The agent-doc lane of the pipeline map (tools/ops/agent_docs_map.py), the shared parser it reads links with
-(tools/audit/check_agent_docs.py) and the coverage check for new agent docs (tools/ops/pipeline_map_coverage.py)."""
+"""The agent-doc lane of the pipeline map (tools/ops/agent_docs_map.py) and the shared parser it reads links with
+(tools/audit/check_agent_docs.py)."""
 from __future__ import annotations
 
 import contextlib
@@ -27,7 +27,6 @@ DOCS = _load("check_agent_docs", "tools/audit/check_agent_docs.py")
 GitError = sys.modules["hartlib.files"].GitError
 GEN = _load("agent_docs_map", "tools/ops/agent_docs_map.py")
 MAP = _load("build_pipeline_map", "tools/ops/build_pipeline_map.py")
-COV = _load("pipeline_map_coverage", "tools/ops/pipeline_map_coverage.py")
 
 
 def targets(rel: str, text: str) -> list[tuple[str, str | None]]:
@@ -250,16 +249,10 @@ class BuildCheckTest(unittest.TestCase):
 
 
 class CoverageTest(unittest.TestCase):
-    def test_new_agent_doc_not_in_the_map_fails(self) -> None:
-        problems = COV.agent_doc_gaps([".claude/skills/new/SKILL.md", ".claude/agents/a.md"],
-                                      {".claude/agents/a.md": "a"}, "g.json")
-        self.assertEqual(len(problems), 1)
-        self.assertIn("agent doc .claude/skills/new/SKILL.md is not in the map: git add it", problems[0])
-
     def test_every_agent_doc_in_the_repo_is_a_box(self) -> None:
         data = MAP.load(MAP.GRAPH)
-        paths = {n["path"]: n["id"] for n in data["nodes"] if n.get("path")}
-        self.assertEqual(COV.agent_doc_gaps(GEN.glob_files(), paths, "g"), [])
+        paths = {n["path"] for n in data["nodes"] if n.get("path")}
+        self.assertEqual([p for p in GEN.glob_files() if p not in paths], [])
 
 
 

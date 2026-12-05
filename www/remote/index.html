@@ -95,7 +95,16 @@
     <p>The full JMRI panels, the same as at the layout, running on your computer over the VPN.</p>
     <ol>
       <li>Install <b>JMRI 5.16</b> from <a href="https://www.jmri.org/download/" target="_blank" rel="noopener">jmri.org</a>.</li>
-      <li>Download <a href="/remote/HART_Remote_JMRI.zip" download>the railroad's JMRI profile</a> and unzip it somewhere you keep files, such as Documents. It holds one folder, <code>HART_Remote.jmri</code>.</li>
+      <li>Download <a href="/remote/HART_Remote_JMRI.zip" download>the railroad's JMRI profile</a> and unzip it somewhere you keep files, such as Documents. It holds two folders, <code>HART_Remote.jmri</code> and <code>mqtt-fix</code>.</li>
+      <li><b>Add the MQTT fix</b> (JMRI 5.16.0 only). Stock JMRI 5.16 can drop the layout's connection for a moment while the panels load; this fix, sent to JMRI as <a href="https://github.com/JMRI/JMRI/pull/16004" target="_blank" rel="noopener">pull request #16004</a>, stops it. The layout's own computers run it too.
+        <ol type="a">
+          <li>Copy <code>mqtt-fix/hart-mqtt-race-fix.jar</code> into JMRI's settings folder, making the folder if it is not there: Mac <code>~/Library/Preferences/JMRI</code>, Windows <code>%USERPROFILE%\JMRI</code>, Linux <code>~/.jmri</code>.</li>
+          <li>In that folder, make a plain text file named <code>jmri.conf</code> holding this one line, with the jar's full path in place of the words in italics:<br>
+            <code>default_options="--cp:p=<i>full path to the jar</i>"</code><br>
+            To copy the path: Mac, hold <i>Option</i>, right-click the jar and choose <i>Copy &hellip; as Pathname</i>; Windows, hold <i>Shift</i>, right-click it and choose <i>Copy as path</i>, then leave out the quotes it adds. If <code>jmri.conf</code> is already there with a <code>default_options</code> line, add <code>--cp:p=&hellip;</code> inside its quotes instead. The path cannot contain a space.</li>
+          <li>When you move to a newer JMRI, delete that line and the jar. The source is beside the jar, in <code>MqttAdapter.java</code>.</li>
+        </ol>
+      </li>
       <li>Connect the VPN first, then start <b>PanelPro</b>.</li>
       <li>In <i>Edit &rarr; Preferences &rarr; Config Profiles</i>, press <i>Add Existing&hellip;</i>, choose the <code>HART_Remote.jmri</code> folder, press <i>Set Active</i>, save and restart PanelPro.</li>
       <li>The layout's panels open in the <i>Panels</i> menu, live. Switches you throw move on the layout, and the signals follow the layout's own logic.</li>

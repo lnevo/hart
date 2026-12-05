@@ -126,9 +126,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_pipeline_map": ("docs/pipeline-map/**/*", "www/scripts/**/*", "wiki/**/*",
                                       "docs/INDEX.md", "ops/hart-ops/AGENTS.md", ".gitmodules",
                                       "ops/hart-ops/card_pipeline/**/*", *AGENT_DOCS),
-    # the map and the entry files outside CODE (www/scripts/deploy_hartrailroad.sh); its output roots are in CODE
-    "unit-guards test_pipeline_map_coverage": ("docs/pipeline-map/**/*", "www/scripts/**/*", "wiki/**/*",
-                                               "docs/INDEX.md", "ops/hart-ops/AGENTS.md", *AGENT_DOCS),
     # the step manifest's loader checks domains, edge sides and local nodes against the map (manifest.repo())
     "unit-guards test_pipeline_manifest": ("tools/pipeline/map/**/*",),
     # and its DocsUnitTests list every tracked file under .claude/ (CLAUDE_CODE or AGENT_DOCS, never neither)

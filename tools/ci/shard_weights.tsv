@@ -25,7 +25,6 @@ phase02	0
 tables-browser	0
 repo-guide	0
 pipeline-map	1
-pipeline-map-coverage	0
 jmri-additions	0
 layout-index	0
 layout-docs	0
@@ -219,7 +218,6 @@ unit-guards test_pipeline_manifest	2
 unit-guards test_pipeline_manifest_check_sh	7
 unit-guards test_pipeline_manifest_refusals	0
 unit-guards test_pipeline_map	49
-unit-guards test_pipeline_map_coverage	0
 unit-guards test_pipeline_map_eff	2
 unit-guards test_pipeline_map_facets	2
 unit-guards test_pipeline_map_line	1
