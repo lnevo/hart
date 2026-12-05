@@ -57,6 +57,7 @@ RUN_WAIT = 3600             # seconds for main's push run to finish once it exis
 UPDATE_ROUNDS = 5
 GH_RETRIES = 3
 STATE_READS = 4
+STUCK_GRACE, REARMS = 180, 3
 GH_NETWORK_ERROR = re.compile(r"i/o timeout|connection refused|connection reset|error connecting to|TLS handshake "
                               r"timeout|no such host|network is unreachable|temporary failure in name resolution", re.I)
 HEAD_MOVED = re.compile(r"head branch was modified|expected head|head (?:sha|oid|commit)? ?(?:does not|did not) match",
@@ -128,6 +129,8 @@ class Lander:
     branch: str = ""
     method: str = "--merge"
     updates: int = 0
+    rearms: int = 0
+    clean_since: float | None = None
 
     def conflict(self, number: int) -> str:
         return (f"PR #{number} conflicts with main: merge origin/main into {self.branch} and push (make sync-main; "
@@ -281,6 +284,21 @@ class Lander:
         self.say(f"auto-merge armed on #{number} at {head[:12]}; GitHub merges once `{CHECK}` passes")
         return head
 
+    def nudge(self, number: int, head: str, ready: bool) -> str:
+        self.clean_since = (self.clock() if self.clean_since is None else self.clean_since) if ready else None
+        if self.clean_since is None or self.clock() - self.clean_since <= STUCK_GRACE:
+            return head
+        if self.rearms >= REARMS:
+            raise self.refuse(number, f"GitHub has not merged PR #{number}, clean with `{CHECK}` passed on "
+                              f"{head[:12]}, after {REARMS} re-arms: not merged; see the PR on GitHub")
+        self.rearms += 1
+        self.say(f"#{number} clean with `{CHECK}` passed on {head[:12]} but not merged for {STUCK_GRACE} s: "
+                 f"auto-merge off and on again ({self.rearms} of at most {REARMS})")
+        self.disable_auto(number)
+        head = self.arm(number, head)
+        self.clean_since = self.clock()
+        return head
+
     def wait_merged(self, number: int, head: str) -> str:
         said, unarmed, since = self.clock(), 0, self.clock()
         while True:
@@ -312,6 +330,7 @@ class Lander:
                 if unarmed > 1:         # one read may race a direct merge
                     self.armed = False
                     raise Refused(f"auto-merge on PR #{number} was turned off on GitHub: not merged")
+                head = self.nudge(number, head, pr.get("mergeStateStatus") == "CLEAN" and conclusion == "SUCCESS")
                 if self.clock() - said >= HEARTBEAT:
                     said = self.clock()
                     self.say(f"{time.strftime('%H:%M')} #{number} waiting for the merge: `{CHECK}` "

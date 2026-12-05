@@ -517,6 +517,33 @@ class UpToDate(unittest.TestCase):
         self.assertEqual(sum(c[:2] == ["pr", "view"] for c in gh.calls), 1 + LAND.STATE_READS + 1)
         self.assertEqual(self.arms(gh), [HEAD])
 
+    def test_clean_and_passed_but_not_merged_is_armed_again(self) -> None:
+        clean = {"mergeStateStatus": "CLEAN", "statusCheckRollup": check("COMPLETED", "SUCCESS")}
+        gh = FakeGitHub(polls=[clean] * 8 + [{"state": "MERGED", "mergeCommit": {"oid": MERGE}}])
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        verbs = [c[3] for c in gh.calls if c[:2] == ["pr", "merge"]]
+        self.assertEqual(verbs, ["--auto", "--disable-auto", "--auto"])
+        self.assertEqual(self.arms(gh), [HEAD, HEAD])
+        self.assertIn(f"auto-merge off and on again (1 of at most {LAND.REARMS})", out)
+
+    def test_never_merged_while_clean_stops_after_the_re_arms(self) -> None:
+        clean = {"mergeStateStatus": "CLEAN", "statusCheckRollup": check("COMPLETED", "SUCCESS")}
+        gh = FakeGitHub(polls=[clean])
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertEqual(len(self.arms(gh)), 1 + LAND.REARMS)
+        self.assertIn(f"GitHub has not merged PR #12, clean with `check` passed on {HEAD[:12]}, after "
+                      f"{LAND.REARMS} re-arms", out)
+        self.assertEqual(gh.calls[-1], ["pr", "merge", "12", "--disable-auto"])
+
+    def test_clean_while_check_runs_is_left_alone(self) -> None:
+        merged = {"state": "MERGED", "mergeCommit": {"oid": MERGE}}
+        gh = FakeGitHub(polls=[{"mergeStateStatus": "CLEAN"}] * 20 + [merged])
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(self.arms(gh)), 1)
+
     def test_up_to_date_is_never_updated(self) -> None:
         gh = FakeGitHub()
         gh.pr["mergeStateStatus"] = "CLEAN"
