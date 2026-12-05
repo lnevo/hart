@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from portal_nojs_crew import esc
-from portal_nojs_pages import _LAYOUT_JUMP, _base, _read
+from portal_nojs_pages import _base, _read
 
 PHOTOS_REL = Path("photos/index.html")
 ROSTER_REL = Path("roster/index.html")
@@ -20,7 +20,7 @@ _ROSTER_BODY = '<tbody id="roster-body"></tbody>'
 PHOTOS_NOSCRIPT = (
     "<noscript><style>.photo-tabs, .archive-filters, .layout-controls, .fleet-controls, .archive-editbar"
     " { display: none; } .photo-cat[hidden] { display: block !important; }</style></noscript>")
-ROSTER_NOSCRIPT = "<noscript><style>#roster-tools { display: none; }</style></noscript>"
+ROSTER_NOSCRIPT = "<noscript><style>#roster-tools, #page-jump { display: none; }</style></noscript>"
 SECTIONS = {"historical": "Historical", "layout": "Layout", "rolling-stock": "Rolling stock"}
 
 
@@ -73,9 +73,7 @@ def render_photos(text: str, datas: dict, base: str = "../") -> str | None:
     new = new.replace(_FLEET_ROOT, f'<div class="fleet-view" id="fleet-view" data-static>{albums_html(datas["fleet"], base)}</div>', 1)
     for cat, label in SECTIONS.items():
         new = re.sub(rf'(<section class="photo-cat" id="cat-{cat}"[^>]*>)',
-                     lambda m: m.group(1) + f'<noscript><h2 class="section-title">{label}</h2></noscript>', new, count=1)
-    for cat in SECTIONS:
-        new = new.replace(f'<li><a href="#{cat}">', f'<li><a href="#cat-{cat}">', 1)
+                     lambda m: m.group(1) + f'<noscript><h2 class="section-title" id="{cat}">{label}</h2></noscript>', new, count=1)
     return _PHOTOS_NOTE.sub(lambda _m: PHOTOS_NOSCRIPT, new, count=1)
 
 
@@ -93,7 +91,6 @@ def render_roster(text: str, data: dict, base: str = "../") -> str | None:
     items = data.get("items") or []
     new = text.replace(_ROSTER_BODY, f'<tbody id="roster-body" data-static>{"".join(roster_row(i) for i in items)}</tbody>', 1)
     new = new.replace('id="roster-count"></span>', f'id="roster-count">{len(items)} shown</span>', 1)
-    new = _LAYOUT_JUMP.sub("", new, count=1)
     return _ROSTER_NOTE.sub(lambda _m: ROSTER_NOSCRIPT, new, count=1)
 
 

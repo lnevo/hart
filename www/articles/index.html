@@ -34,9 +34,10 @@
         document.getElementById("art-grid").innerHTML = (data.items || [])
           .map(function (a) {
             var id = "";
-            if (!seen[a.kind]) {
-              seen[a.kind] = true;
-              id = "kind-" + String(a.kind).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+            var slug = String(a.kind || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+            if (slug && !seen[slug]) {
+              seen[slug] = true;
+              id = "kind-" + slug;
               jump.push('<li><a href="#' + esc(id) + '">' + esc(a.kind) + "</a></li>");
             }
             return (

@@ -440,7 +440,7 @@ class PhotosAndRoster(unittest.TestCase):
     def test_photos_without_script_unhide_the_sections_and_head_each_one(self) -> None:
         out = self.photos()
         self.assertIn(".photo-cat[hidden] { display: block !important; }", out)
-        self.assertIn('id="cat-layout" role="tabpanel" aria-labelledby="tab-layout" hidden><noscript><h2 class="section-title">'
+        self.assertIn('id="cat-layout" role="tabpanel" aria-labelledby="tab-layout" hidden><noscript><h2 class="section-title" id="layout">'
                       "Layout</h2></noscript>", out)
         self.assertNotIn("needs JavaScript", out)
 
@@ -451,8 +451,9 @@ class PhotosAndRoster(unittest.TestCase):
     def test_photos_jump_list_targets_the_sections(self) -> None:
         out = self.photos()
         for cat in portal_nojs_photos.SECTIONS:
-            self.assertIn(f'<a href="#cat-{cat}">', out)
-            self.assertIn(f'id="cat-{cat}"', out)
+            self.assertIn(f'<a href="#{cat}">', out)
+            self.assertIn(f'<noscript><h2 class="section-title" id="{cat}">', out)
+            self.assertEqual(out.count(f'id="{cat}"'), 1)
 
     def test_roster_rows_and_count(self) -> None:
         data = {"items": [{"id": "to-1", "kind": "turnout", "publicName": "Switch <1>", "systemName": "S1", "cp": "A;B",
@@ -462,16 +463,27 @@ class PhotosAndRoster(unittest.TestCase):
                       '<td class="mono">S1</td><td>A, B</td><td class="mono">M1</td><td class="mono">108</td><td>n</td></tr>', out)
         self.assertIn('<td>—</td><td class="mono">—</td><td class="mono">—</td><td></td></tr>', out)
         self.assertIn('id="roster-count">2 shown</span>', out)
-        self.assertNotIn('id="page-jump"', out)
+        self.assertIn('<nav class="jump" id="page-jump"', out)
+        self.assertIn("#roster-tools, #page-jump { display: none; }", out)
         self.assertNotIn("needs JavaScript", out)
 
     def test_pages_without_the_markup_are_left_alone(self) -> None:
         self.assertIsNone(portal_nojs_photos.render_photos("<main></main>", {}))
         self.assertIsNone(portal_nojs_photos.render_roster("<main></main>", {}))
 
-    def test_layout_without_script_drops_the_jump_list_to_the_hidden_details(self) -> None:
+    def test_layout_keeps_the_jump_list_and_hides_it_without_script(self) -> None:
         out = portal_nojs_pages.render_layout(self.real(portal_nojs_pages.LAYOUT_REL), {"counts": {}}) or ""
-        self.assertNotIn('id="page-jump"', out)
+        self.assertIn('<nav class="jump" id="page-jump"', out)
+        self.assertIn("#detail, #page-jump { display: none; }", out)
+
+    def test_articles_jump_list_skips_empty_kinds_and_repeated_slugs(self) -> None:
+        items = [{"title": "t", "href": "a.html"}, {"kind": "Film", "title": "t", "href": "a.html"},
+                 {"kind": "film!", "title": "t", "href": "a.html"}, {"kind": "!!", "title": "t", "href": "a.html"}]
+        out = portal_nojs_pages.render_articles(self.real(portal_nojs_pages.ARTICLES_REL), {"items": items}) or ""
+        self.assertEqual(out.count('id="kind-film"'), 1)
+        self.assertEqual(out.count('href="#kind-'), 1)
+        self.assertNotIn("None", out)
+        self.assertNotIn('id="kind-"', out)
 
 
 class RealTree(unittest.TestCase):
