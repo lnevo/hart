@@ -1,5 +1,16 @@
 {
   "git.autoRepositoryDetection": false,
   "git.detectSubmodules": false,
-  "git.repositoryScanMaxDepth": 0
+  "git.repositoryScanMaxDepth": 0,
+  "files.watcherExclude": {
+    "**/.claude/worktrees/**": true,
+    "**/.git/objects/**": true,
+    "**/.git/worktrees/**": true,
+    "**/__pycache__/**": true,
+    "**/.pytest_cache/**": true,
+    "**/external/**": true
+  },
+  "search.exclude": {
+    "**/.claude/worktrees": true
+  }
 }
