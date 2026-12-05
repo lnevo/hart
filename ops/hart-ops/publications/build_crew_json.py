@@ -16,9 +16,11 @@ import argparse
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parents[2] / "tools/hartlib/src"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/publications")
 import crew_master  # noqa: E402
 from hartlib.map_revision import fields  # noqa: E402
 

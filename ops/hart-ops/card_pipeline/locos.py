@@ -17,6 +17,7 @@ import argparse
 import csv
 import dataclasses
 import json
+import sys
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping
@@ -24,13 +25,17 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, TypedDict
 
-from card_errors import CardPipelineError
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+from card_errors import CardPipelineError  # noqa: E402
 
 if TYPE_CHECKING:
     from engine_lookup import EngineRecord
 
-HART_OPS = Path(__file__).resolve().parents[1]
-HART_ROOT = HART_OPS.parents[1]
+HART_ROOT = REPO_ROOT
+HART_OPS = HART_ROOT / "ops/hart-ops"
 LOCOS = HART_OPS / "data/locos.csv"
 LOCO_QUEUE = HART_OPS / "data/loco_queue.csv"
 ENGINE_ROSTER = HART_ROOT / "jmri/layouts/hart/operations/OperationsEngineRoster.xml"

@@ -7,12 +7,17 @@ Edit inventory in ``data/image_metadata.csv`` and rebuild via ``build_car_roster
 
 from __future__ import annotations
 
+import sys
 from datetime import datetime
 from pathlib import Path
 
-from card_errors import CardPipelineError
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
 
-DATA = Path(__file__).resolve().parent.parent / "data"
+from card_errors import CardPipelineError  # noqa: E402
+
+DATA = REPO_ROOT / "ops/hart-ops/data"
 MERGED = DATA / "HART_MergedCarRoster.xml"
 OPERATIONS = DATA / "OperationsCarRoster.xml"
 

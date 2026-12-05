@@ -12,7 +12,6 @@ repository derives it.
 from __future__ import annotations
 
 import csv
-import sys
 from collections.abc import Callable, Mapping
 from collections.abc import Set as AbstractSet
 from pathlib import Path
@@ -21,6 +20,7 @@ from typing import Protocol
 from car_ops_roster import ops_car_attrs
 from car_records import CarRow, FieldDiff, FieldTarget
 from car_repo import MERGED, METADATA, NO_SEED_DIR, STS_HELPERS, as_fields, row_id
+from hartlib.root import use
 
 # Repository column -> the attribute the tool's writer sets.
 ROSTER_FIELDS = {
@@ -60,9 +60,7 @@ def seed_helpers() -> tuple[SeedHelpers, None] | tuple[None, str]:
     seed_dir = STS_HELPERS / "seed"
     if not (seed_dir / "generate_hart_seed.py").is_file():
         return None, NO_SEED_DIR.format(path=seed_dir)
-    for path in (str(seed_dir), str(STS_HELPERS / "lib")):
-        if path not in sys.path:
-            sys.path.insert(0, path)
+    use(*[name for name in ("lib", "seed") if (STS_HELPERS / name).is_dir()], root=STS_HELPERS)
     try:
         import generate_hart_seed
     except (ImportError, AttributeError) as err:

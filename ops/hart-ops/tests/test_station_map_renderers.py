@@ -14,9 +14,13 @@ from unittest import mock
 
 from PIL import Image, ImageDraw, ImageFont
 
-HART = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(HART / "ops/station_maps/scripts"))
-sys.path.insert(0, str(HART / "ops/hart-ops/publications"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+HART = REPO_ROOT
+use("ops/station_maps/scripts")
+use("ops/hart-ops/publications")
 
 import pub_fonts  # noqa: E402
 import render_barn_station_map as barn  # noqa: E402

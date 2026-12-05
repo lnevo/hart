@@ -7,7 +7,11 @@ from unittest import mock
 
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "card_pipeline"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/card_pipeline")
 
 import process_car_images as proc  # noqa: E402
 

@@ -9,9 +9,13 @@ from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 
-PUB = Path(__file__).resolve().parents[1] / "publications"
-REPO = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(PUB))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+PUB = REPO_ROOT / "ops/hart-ops/publications"
+REPO = REPO_ROOT
+use("ops/hart-ops/publications")
 
 import hart_pub_styles as styles  # noqa: E402
 import rebuild_dispatcher_train_list as ds  # noqa: E402

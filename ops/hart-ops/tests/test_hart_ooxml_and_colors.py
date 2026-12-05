@@ -9,9 +9,13 @@ import unittest
 import unittest.mock as mock
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(HERE / "card_pipeline"))
-sys.path.insert(0, str(HERE / "publications"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+HERE = REPO_ROOT / "ops/hart-ops"
+use("ops/hart-ops/card_pipeline")
+use("ops/hart-ops/publications")
 
 from docx import Document  # noqa: E402
 from docx.oxml.ns import qn  # noqa: E402

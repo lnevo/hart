@@ -9,8 +9,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-PUB = Path(__file__).resolve().parents[1] / "publications"
-sys.path.insert(0, str(PUB))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+PUB = REPO_ROOT / "ops/hart-ops/publications"
+use("ops/hart-ops/publications")
 
 import crew_master as cm  # noqa: E402
 import industry_facts as f  # noqa: E402

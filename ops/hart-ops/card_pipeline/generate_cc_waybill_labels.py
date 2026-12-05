@@ -30,8 +30,9 @@ import card_template_sheet
 import generate_card_template as g
 from card_errors import CardPipelineError
 from card_template_records import CcLabelRecord
+from hartlib.root import REPO_ROOT
 
-BASE = Path(__file__).resolve().parent.parent
+BASE = REPO_ROOT / "ops/hart-ops"
 OUTPUT = BASE / "archive" / "docs" / "HART_CC_Waybill_Labels.docx"
 LOGO_MAP = BASE / "operator_logos" / "party_logo_map.json"
 HART_LOGO = BASE / "operator_logos" / "hart.png"

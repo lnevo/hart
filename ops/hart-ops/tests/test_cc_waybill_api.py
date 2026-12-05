@@ -11,8 +11,12 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(HERE / "card_pipeline"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+HERE = REPO_ROOT / "ops/hart-ops"
+use("ops/hart-ops/card_pipeline")
 
 import cc_waybill_api as api  # noqa: E402
 from card_errors import CardPipelineError  # noqa: E402

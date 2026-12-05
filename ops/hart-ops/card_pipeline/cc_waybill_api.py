@@ -21,10 +21,14 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple
 
-from card_errors import CardPipelineError
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
 
-BASE = Path(__file__).resolve().parent.parent  # ops/hart-ops
-HART_ROOT = BASE.parent.parent
+from card_errors import CardPipelineError  # noqa: E402
+
+BASE = REPO_ROOT / "ops/hart-ops"
+HART_ROOT = REPO_ROOT
 INVENTORY = BASE / "docs" / "print" / "waybills" / "HART_CC_Waybill_Inventory.csv"
 
 # The STS stacks by name: live is the Pi (the default), uat the Mac's container, sandbox the Mac's scratch stack.
@@ -60,9 +64,7 @@ def load_client(root: Path | None = None) -> ModuleType:
             f"{client} does not exist: set HART_STS_HELPERS to an sts-helpers checkout "
             "(the main checkout's external/sts-helpers), or run make submodules"
         )
-    lib = str(root / "lib")
-    if lib not in sys.path:
-        sys.path.insert(0, lib)
+    use("lib", root=root)
     import sts_api
 
     return sts_api

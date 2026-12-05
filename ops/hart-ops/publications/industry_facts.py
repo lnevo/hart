@@ -19,13 +19,12 @@ STS's own (description), from the snapshot's commodities.json, since STS's commo
 
 The masters come through hartlib.operations, but spot_assignments.csv, which has no hartlib reader yet. Standard
 library and hartlib only: crew_master imports this module, and hartlib.map_revision imports crew_master; importing it
-puts tools/hartlib/src on sys.path when no hartlib is importable.
+puts this checkout's tools/hartlib/src on sys.path.
 """
 from __future__ import annotations
 
 import csv
 import dataclasses
-import importlib.util
 import json
 import re
 import sys
@@ -33,10 +32,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-REPO = Path(__file__).resolve().parents[3]
-if importlib.util.find_spec("hartlib") is None:
-    sys.path.insert(0, str(REPO / "tools/hartlib/src"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import operations  # noqa: E402
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+REPO = REPO_ROOT
 DATA = REPO / "ops/hart-ops/data"
 INDUSTRIES, HISTORY, USAGES = operations.INDUSTRIES, operations.INDUSTRY_HISTORY, operations.SPOT_USAGES
 LOCATIONS, SHIPMENTS = operations.STS_LOCATIONS, operations.STS_SHIPMENTS

@@ -22,10 +22,13 @@ from docx.shared import Inches, Pt
 from docx.table import Table, _Cell, _Row
 from docx.text.paragraph import Paragraph
 
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
 PUB = Path(__file__).resolve().parent
 ASSETS = PUB / "assets"
-if str(PUB) not in sys.path:
-    sys.path.insert(0, str(PUB))
+use("ops/hart-ops/publications")
 
 import crew_master  # noqa: E402
 from hart_ooxml import clear_table_borders, set_cell_margins, set_cell_width, set_row_height  # noqa: E402

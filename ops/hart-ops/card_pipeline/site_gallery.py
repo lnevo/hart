@@ -14,17 +14,18 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
-import hartlib_path
 from card_template_records import CardRecord
 from car_records import IntakeContext
 from car_repo import as_fields
 from private_name import contains_private_name
 
-hartlib_path.ensure_on_path()
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
 
 HART_ROOT = paths.REPO_ROOT

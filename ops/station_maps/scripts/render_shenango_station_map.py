@@ -19,16 +19,17 @@ from typing import Literal, NamedTuple, TypeAlias
 
 from PIL import Image, ImageDraw, ImageFont
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sheet_kit  # noqa: E402
-from sheet_kit import Point  # noqa: E402
-
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
+from hartlib.root import use  # noqa: E402
+
+use("ops/station_maps/scripts")
+import sheet_kit  # noqa: E402
+from sheet_kit import Point  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(ROOT / sheet_kit.PUBLICATIONS_REL))
+use(sheet_kit.PUBLICATIONS_REL)
 import station_compass  # noqa: E402
 
 MAPS = ROOT / "ops/station_maps/maps"
