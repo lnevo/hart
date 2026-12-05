@@ -43,7 +43,11 @@ from types import ModuleType
 
 from worktrees import GitCommandError, worktrees  # this folder is on sys.path when the script runs; the tests add it
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 PAGES = ROOT / "tools/ops/orient_pages.py"  # reads a project page's Status and Claimed lines
 PROGRESS = Path(".claude/progress")
 ARCHIVE = "archive"

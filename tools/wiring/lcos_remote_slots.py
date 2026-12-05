@@ -24,7 +24,10 @@ from pathlib import Path
 from typing import Iterable, Literal, Mapping, Sequence
 
 _HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(_HERE), str(_HERE.parents[1] / "tools/hartlib/src")]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+hartlib.root.use("tools/wiring")
 from hartlib import railroad_facts  # noqa: E402
 
 import lcos_head_rules  # noqa: E402
@@ -37,7 +40,7 @@ SLOTS = 8
 UNKNOWN = "?"
 MAX_MOVES = 2
 MAX_OU = 5
-PLAN = _HERE.parents[1] / "docs/wiring/lcos-staging-plan.json"
+PLAN = hartlib.root.REPO_ROOT / "docs/wiring/lcos-staging-plan.json"
 NOT_SIGNAL_NODE = re.compile(r"^inventory v\d+: [DM]\d+\b")
 BOARD = re.compile(r"^(C\d+-OU\d+)-\d+$")
 Kind = Literal["block", "turnout"]

@@ -38,8 +38,11 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, Literal, TypedDict, Union
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 from hartlib import hand_lists, layer_files  # noqa: E402  the layout files' paths are theirs (check_data_readers)
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # A cross-field rule: the value (already shape-checked against its node, so of the node's type) -> a problem or None.

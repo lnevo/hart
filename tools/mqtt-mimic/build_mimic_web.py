@@ -13,7 +13,11 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/mqtt-mimic")
 # lcos_mqtt_mimic puts tools/hartlib/src on sys.path, so hartlib imports after it
 from lcos_mqtt_mimic import MimicError, load_layout  # noqa: E402
 from mimic_records import Layout  # noqa: E402

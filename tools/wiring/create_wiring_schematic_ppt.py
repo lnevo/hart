@@ -27,7 +27,11 @@ from pptx.util import Inches, Pt
 
 import write_inventory  # tools/wiring/, the script's own folder: the wiring model's inventory sheets
 
-OUT = Path(__file__).resolve().parents[2] / "docs" / "wiring" / "Wiring_Schematic.pptx"
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+OUT = hartlib.root.REPO_ROOT / "docs" / "wiring" / "Wiring_Schematic.pptx"
 BLANK = 6                                   # the default template's blank slide layout
 UNNUMBERED = 999                            # sorts a node ID without a number after every numbered one
 HEADER_FILL = RGBColor(68, 114, 196)        # blue: table headers and output boards

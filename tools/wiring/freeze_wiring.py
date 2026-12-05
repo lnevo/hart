@@ -36,14 +36,13 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
-_HARTLIB = [p / "tools/hartlib/src" for p in HERE.parents if (p / "tools/hartlib/src").is_dir()]
-if not _HARTLIB:
-    raise ImportError(f"no tools/hartlib/src above {__file__}")
-sys.path.insert(0, str(_HARTLIB[0]))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, paths, wiring  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-sys.path.insert(1, str(ROOT / "tools/schematic"))
+hartlib.root.use("tools/schematic")
 from hartlib.railroad_facts import FactsError  # noqa: E402
 from hartlib.levels import MAIN_UPPER  # noqa: E402
 import build_device_map as bdm  # noqa: E402

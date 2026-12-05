@@ -27,16 +27,15 @@ from pathlib import Path
 from typing import NamedTuple, TypedDict, cast
 
 HERE = Path(__file__).resolve().parent
-_HARTLIB = [p / "tools/hartlib/src" for p in HERE.parents if (p / "tools/hartlib/src").is_dir()]
-if not _HARTLIB:
-    raise ImportError(f"no tools/hartlib/src above {__file__}")
-sys.path.insert(0, str(_HARTLIB[0]))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import block_lengths, paths, railroad  # noqa: E402
 
-sys.path.insert(0, str(paths.LAYOUT_SCRIPTS / "speedmatch"))
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402  the test loop's blocks in running order (routes.json)
 
-sys.path.insert(0, str(HERE))
+hartlib.root.use("tools/anyrail")
 from levels_svg import switch_key  # noqa: E402
 
 HELIX_SOURCE = railroad.Sources.under().plan_overrides     # the helix tracks: hartlib.railroad.read_helix_tracks

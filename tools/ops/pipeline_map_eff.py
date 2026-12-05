@@ -24,12 +24,17 @@ efficiency overlay draw from these, so the page needs no layout of the whole map
 from __future__ import annotations
 
 import json
+import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypedDict
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 TIMINGS = ROOT / "docs" / "pipeline-map" / "timings.json"
 SIDE_WRITES = ("check", "pointer", "pull")     # link sides that write nothing into the box they point at
 TIME_KEYS = ("runs", "warm_s", "cold_s", "skip_rate", "last")
