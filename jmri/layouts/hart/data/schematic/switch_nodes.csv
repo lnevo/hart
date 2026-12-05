@@ -1,8 +1,8 @@
 level,switch,node,notes
 2,107,33,"whole-switch rebalance (ruling 19 as amended, 2026-12-04)"
 2,109,33,"whole-switch rebalance (ruling 19 as amended, 2026-12-04)"
-2,111,33,"whole-switch rebalance (ruling 19 as amended, 2026-12-04)"
-2,117,33,"whole-switch rebalance (ruling 19 as amended, 2026-12-04)"
+2,111,133,"new node 133 (owner 2026-12-05: add a node if needed; R46)"
+2,117,133,"new node 133 (owner 2026-12-05: add a node if needed; R46)"
 2,119,43,"whole-switch rebalance (ruling 19 as amended, 2026-12-04)"
 2,121,42,"whole-switch rebalance (ruling 19 as amended, 2026-12-04)"
 2,123,22,"whole-switch rebalance (ruling 19 as amended, 2026-12-04)"
