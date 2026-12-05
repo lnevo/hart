@@ -12,6 +12,7 @@ import report_cards_page
 SCHEMA = 1
 GOAL_CHARS = 220
 GOAL_ENOUGH = 60
+UNFINISHED = ("running", "blocked", "review", "queued")
 LANE_STATES = ("running", "blocked", "review", "queued", "failed", "merged", "done")
 QUESTION_HEADINGS = re.compile(r"^##+\s+(?:waiting on the owner|questions for the owner|open for the owner)\s*$", re.I)
 NOT_PROSE = re.compile(r"(#|-|\||\*|>|Status:|Coordinator:|Claimed:|ETA:|Goal:)")
@@ -59,7 +60,10 @@ def first_prose(text: str) -> str:
 
 
 def page_goal(text: str) -> str:
-    goal = page_field(text, "Goal") or first_prose(text)
+    field_goal = page_field(text, "Goal")
+    if field_goal:
+        return field_goal  # a Goal: line is the owner's own words: read whole, however many sentences
+    goal = first_prose(text)
     out = ""
     for sentence in re.findall(r".+?(?:[.!?](?=\s|$)|$)", goal):
         out += sentence
@@ -67,10 +71,6 @@ def page_goal(text: str) -> str:
             break
     out = out.strip()
     return out if len(out) <= GOAL_CHARS else out[:GOAL_CHARS].rsplit(" ", 1)[0] + "…"
-
-
-def page_eta(text: str) -> str:
-    return page_field(text, "ETA")
 
 
 def owner_questions(text: str) -> list[str]:
@@ -154,13 +154,17 @@ def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> di
         "title": p["title"],
         "page": p["page"],
         "goal": p.get("goal", ""),
-        "eta": p.get("page_eta", ""),
         "lanes": {k: by_state[k] for k in sorted(by_state, key=state_order)},
         "running": len(by_state.get("running", [])),
         "review": len(by_state.get("review", [])),
         "blocked": len(by_state.get("blocked", [])),
         "merged_today": merged_today,
     }
+
+
+def next_eta(projects: list[dict[str, Any]]) -> str:
+    """The earliest eta_at (a local ISO time) among lanes not yet finished; '' when none has one."""
+    return min((ln["eta_at"] for p in projects for ln in p["lanes"] if ln["status"] in UNFINISHED and ln.get("eta_at")), default="")
 
 
 def waiting_on_owner(projects: list[dict[str, Any]]) -> list[Question]:
@@ -202,6 +206,7 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
             "blocked": sum(ln["blocked"] for ln in lines),
             "merged_today": sum(len(ln["merged_today"]) for ln in lines),
         },
+        "next_eta": next_eta([p for p in work.get("projects", []) if p["status"] == "running"]),
         "waiting": waiting_on_owner(work.get("projects", [])),
         "attention": attention(work, main),
     }

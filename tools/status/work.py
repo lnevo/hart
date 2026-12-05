@@ -71,7 +71,6 @@ class Project:
     coordinator: str = ""
     claims: list[str] = field(default_factory=list)  # the page's Claimed: lines, as written
     goal: str = ""
-    page_eta: str = ""
     questions: list[str] = field(default_factory=list)
     started: str = ""
     ended: str = ""
@@ -270,7 +269,6 @@ def build_projects(
                 coord,
                 claims,
                 summary.page_goal(text),
-                summary.page_eta(text),
                 summary.owner_questions(text),
             )
         return projects[pid]

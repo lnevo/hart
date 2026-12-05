@@ -101,9 +101,18 @@ class PageFieldsTest(unittest.TestCase):
     def test_no_prose_before_the_first_section_is_no_goal(self):
         self.assertEqual(summary.page_goal("# P\n\nStatus: active\n\n- **Owner:** x\n\n## A\n\nProse.\n"), "")
 
-    def test_eta_field_as_written_else_empty(self):
-        self.assertEqual(summary.page_eta("# P\n\n- **ETA:** Sat 18:00\n"), "Sat 18:00")
-        self.assertEqual(summary.page_eta(PAGE), "")
+    def test_a_multi_sentence_goal_line_is_read_whole(self):
+        goal = "Give every project its own page. Show the goal and the lanes on it. Keep the summary to one line."
+        self.assertEqual(summary.page_goal(f"# P\n\nStatus: active\nGoal: {goal}\n\n## A\n"), goal)
+
+    def test_next_eta_is_the_earliest_of_the_unfinished_lanes(self):
+        def lane(status, eta_at):
+            return {"status": status, "eta_at": eta_at}
+
+        lanes = [lane("merged", "2026-12-05T08:00:00-05:00"), lane("running", "2026-12-05T15:00:00-05:00")]
+        lanes += [lane("blocked", "2026-12-05T13:00:00-05:00"), lane("queued", "")]
+        self.assertEqual(summary.next_eta([{"lanes": lanes}]), "2026-12-05T13:00:00-05:00")
+        self.assertEqual(summary.next_eta([{"lanes": [lane("merged", "2026-12-05T08:00:00-05:00")]}]), "")
 
     def test_owner_questions_are_the_bullets_of_the_section(self):
         self.assertEqual(

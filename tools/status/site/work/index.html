@@ -30,13 +30,6 @@ dl.exec ul{list-style:none;margin:0;padding:0;display:grid;gap:3px;width:100%}
 .grade b{font-family:var(--f-head);font-size:1.05rem;margin-left:4px}
 .trend{margin-left:3px} .trend.up{color:var(--good)} .trend.down{color:var(--bad)} .trend.flat,.trend.first{color:var(--mute)}
 .ok{color:var(--good)} .bad{color:var(--bad)}
-.ipro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:9px 0;border-top:1px solid var(--line)}
-.ipro:first-child{border-top:0}
-.ipro a.t{font-weight:600;color:var(--fg);text-decoration:none} .ipro a.t:hover{text-decoration:underline}
-.ipro .goal{grid-column:1/-1;font-size:.88rem;color:var(--mute)}
-.ipro .lanes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.84rem}
-.ipro .lanes .ids{font-family:var(--f-mono);font-size:.8rem}
-.ipro .eta{font-family:var(--f-mono);font-size:.82rem;color:var(--mute);white-space:nowrap}
 @media (max-width:620px){dl.exec{grid-template-columns:1fr}dl.exec dt{border-top:1px solid var(--line);padding-bottom:0}dl.exec dd{border-top:0}}
 </style>
 
@@ -59,10 +52,6 @@ dl.exec ul{list-style:none;margin:0;padding:0;display:grid;gap:3px;width:100%}
       <section class="panel" id="exec" aria-labelledby="exec-h">
         <div class="head"><h2 id="exec-h">Executive summary</h2><span class="note" id="exec-note"></span></div>
         <dl class="exec" id="execrows"><dd class="note">Loading…</dd></dl>
-      </section>
-      <section class="panel" aria-labelledby="inprog-h">
-        <div class="head"><h2 id="inprog-h">In progress</h2><span class="note">One line per active project: its goal, lanes by state (from the PRs that name the lane), ETA.</span></div>
-        <div id="inprog"></div>
       </section>
       <section aria-label="Now"><div class="tiles" id="tiles"></div></section>
       <section class="panel">
@@ -136,25 +125,24 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 
-// ---- Executive summary and In progress (tools/status/summary.py writes data/summary.json) ----
-const SUMMARY_SCHEMA=1, ARROW={up:'↑',down:'↓',flat:'→',first:'new'}, DONE_STATES=['merged','done'];
+// ---- Executive summary (tools/status/summary.py writes data/summary.json) ----
+const SUMMARY_SCHEMA=1, ARROW={up:'↑',down:'↓',flat:'→',first:'new'};
 function execSummary(X){
   const m=X.main, rows=[];
   const mainTxt=m.state==='unknown'?'<span class="pill">unknown</span> <span class="note">GitHub was not read</span>'
     :`<span class="pill ${m.state==='green'?'good':'bad'}">${esc(m.state)}</span><span class="mono">last check run ${m.url?`<a href="${esc(m.url)}"${Portal.out(m.url)}>${esc(when(m.at.slice(0,16)))}</a>`:esc(when(m.at.slice(0,16)))}</span>${m.running?'<span class="note">a newer run is going</span>':''}`;
   rows.push(['Main',mainTxt]);
   rows.push(['Report cards',X.cards.map(c=>`<a class="grade" href="#card-${esc(c.id)}">${esc(c.title)}<b>${esc(c.letter)}</b><span class="trend ${esc(c.trend)}" title="${c.before?`was ${esc(c.before)}`:'first score'}">${ARROW[c.trend]??''}</span></a>`).join('')||'<span class="note">No scores.</span>']);
+  const T=X.totals, parts=[`${X.projects.length} project${X.projects.length===1?'':'s'}`,`${T.running} lane${T.running===1?'':'s'} running`];
+  if(T.review) parts.push(`${T.review} in review`);
+  if(T.blocked) parts.push(`<span class="bad">${T.blocked} blocked</span>`);
+  if(X.next_eta) parts.push(`next ETA ${esc(when(X.next_eta.slice(0,16)))}`);
+  rows.push(['In progress',`<span class="mono">${parts.join(' · ')}</span>`]);
   rows.push(['Active projects',X.projects.length?'<ul>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a><span class="mute">:</span>&nbsp; <span class="mono">${p.running} running · ${p.review} in review${p.blocked?` · <span class="bad">${p.blocked} blocked</span>`:''} · ${p.merged_today.length} merged today</span></li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
   if(X.waiting.length) rows.push(['Waiting on the owner','<ul>'+X.waiting.map(q=>`<li><span class="mute">${esc(q.title)}:</span> ${esc(q.text)}</li>`).join('')+'</ul>']);
   rows.push(['Needs attention',X.attention.length?'<ul>'+X.attention.map(a=>`<li class="bad">${a.url?`<a href="${esc(a.url)}"${Portal.out(a.url)}>${esc(a.text)}</a>`:esc(a.text)}</li>`).join('')+'</ul>':'<span class="ok">nothing</span>']);
   $('#execrows').innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
   $('#exec-note').textContent=X.github?'Generated from the event log, GitHub, wiki/projects and the report card scores.':'GitHub was not read this time: PR and check states may be behind.';
-}
-function inProgress(X){
-  $('#inprog').innerHTML=X.projects.map(p=>{
-    const S=Object.entries(p.lanes).map(([s,ids])=>DONE_STATES.includes(s)?`<span>${pill(s)} ${ids.length}</span>`:`<span>${pill(s)} <span class="ids">${ids.map(esc).join(', ')}</span></span>`).join('');
-    return `<div class="ipro"><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a><span class="eta">${p.eta?'ETA '+esc(p.eta):''}</span>
-      ${p.goal?`<span class="goal">${esc(p.goal)}</span>`:''}<span class="lanes">${S||'<span class="note">No lanes yet.</span>'}</span></div>`}).join('')||'<p class="note">Nothing in progress.</p>';
 }
 
 // ---- Runs tab ----
@@ -291,7 +279,7 @@ function drawRuns(){run('runs',gantt); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');
 route();
 Portal.every(async()=>{const D=await Portal.data('work'); if(D.schema!==SCHEMA) throw new Error(`work.json is schema ${D.schema}, this page reads schema ${SCHEMA}`); S.work=D; drawWork(); drawRuns();},e=>Portal.fail($('#tiles'),'The work data',e));
-Portal.every(async()=>{const X=await Portal.data('summary'); if(X.schema!==SUMMARY_SCHEMA) throw new Error(`summary.json is schema ${X.schema}, this page reads schema ${SUMMARY_SCHEMA}`); run('exec',()=>execSummary(X)); run('inprog',()=>inProgress(X));},e=>Portal.fail($('#execrows'),'The executive summary',e));
+Portal.every(async()=>{const X=await Portal.data('summary'); if(X.schema!==SUMMARY_SCHEMA) throw new Error(`summary.json is schema ${X.schema}, this page reads schema ${SUMMARY_SCHEMA}`); run('exec',()=>execSummary(X));},e=>Portal.fail($('#execrows'),'The executive summary',e));
 Portal.every(async()=>{S.hist=await Portal.data('history'); drawRuns();},e=>Portal.fail($('#gantt'),'The earlier runs',e),10);
 Portal.every(async()=>{const C=await Portal.data('cards'); S.cards=C; cards(C); drawRuns(); route();},e=>Portal.fail($('#cardlist'),'The report cards',e),10);
 </script>
