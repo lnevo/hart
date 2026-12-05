@@ -41,7 +41,7 @@
 }
 
 .remote-problem {
-  color: #b3261e;
+  color: var(--status-danger-text);
   font-weight: 600;
 }
 
@@ -54,7 +54,7 @@
 .remote-table td {
   text-align: left;
   padding: 0.35rem 0.6rem;
-  border-bottom: 1px solid rgba(127, 127, 127, 0.3);
+  border-bottom: 1px solid rgba(127, 127, 127, 0.3); /* colour-ok: neutral grey line, right on both grounds */
   vertical-align: top;
 }
 
@@ -75,7 +75,7 @@
 }
 
 .remote-qr {
-  background: #fff;
+  background: var(--matte);
   padding: 0.5rem;
   max-width: 16rem;
 }
