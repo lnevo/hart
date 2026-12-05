@@ -34,7 +34,7 @@ from hartlib import paths  # noqa: E402
 from hartlib.files import GitError, tracked_files  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-hartlib.root.use("ops/hart-ops/card_pipeline")
+hartlib.root.use("ops/hart-ops/card_pipeline", root=ROOT)
 
 from private_name import contains_private_name  # noqa: E402
 

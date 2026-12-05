@@ -108,6 +108,9 @@ class Steps(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        patcher = mock.patch.object(sys, "path", list(sys.path))
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
         hartlib.root.use("tools/wiring")
         spec = importlib.util.spec_from_file_location("wiring_deck", SCRIPT)
         assert spec is not None and spec.loader is not None

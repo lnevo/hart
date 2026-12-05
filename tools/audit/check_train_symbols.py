@@ -31,7 +31,7 @@ import hartlib.root  # noqa: E402
 from hartlib import operations, paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-hartlib.root.use("ops/hart-ops/card_pipeline")
+hartlib.root.use("ops/hart-ops/card_pipeline", root=ROOT)
 import locos  # noqa: E402  (cats_engine: the CATS form of a roster_id)
 
 MASTER = operations.TRAINS_CSV
