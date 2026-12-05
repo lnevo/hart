@@ -57,7 +57,7 @@ An admin page on the website makes an invite signed by an Ed25519 key that never
 
 ## Remote profile
 
-Kept: the LCC simulator (`M`), the MQTT connection (`M2`) with the Mac's topics on the Pi's VPN address, `tables.xml`, `panel_status.py` and `signal_coordinator.py` with the modules they load, the two window scripts `tables.xml` runs, and the panel icons it names. Stripped: the last will (an empty `LastWillTopic`, so a remote JMRI never publishes `track/state`), `sts_car_sync.py`, the web and simple servers, `nodeIdentity.xml` and the per-node folders, roster and Operations Pro files. Not yet: CATS and the ADR-034 MQTT fix jar; without the jar, JMRI 5.16 may drop and remake the MQTT connection once while the tables load.
+Kept: the LCC simulator (`M`), the MQTT connection (`M2`) with the Mac's topics on the Pi's VPN address, `tables.xml`, `panel_status.py` and `signal_coordinator.py` with the modules they load, the two window scripts `tables.xml` runs, and the panel icons it names. Stripped: the last will (an empty `LastWillTopic`, so a remote JMRI never publishes `track/state`), `sts_car_sync.py`, the web and simple servers, `nodeIdentity.xml` and the per-node folders, roster and Operations Pro files. Also in the zip, in `mqtt-fix/`: the ADR-034 MQTT fix jar with its source and a licence note; the guest page says how to load it through `jmri.conf` (owner asked, 2026-12-04). Not yet: CATS.
 
 ## Open
 
