@@ -975,7 +975,7 @@ class ParkedFeaturesAreNotInstalled(GateHarness):
 
 class OperatingFlagRefusal(unittest.TestCase):
     """Two guards: the main guard hook refuses an agent's command, and sync_hart_package.sh and redeploy_commit.sh
-    refuse a real deploy to the Pi or Windows themselves, so one run from a terminal stops too (owner, 2026-11-23).
+    refuse a real deploy to the Pi or Windows themselves, so one run from a terminal stops too.
     A ship step split out under another name stays open to a host while the flag is set until the hook names it."""
 
     def setUp(self) -> None:

@@ -20,7 +20,7 @@
 #   Later, the bridge's release (disabling then disabled) while this instance is
 #   idle runs the take again, so a stale retained enabled cannot leave every host
 #   Disabled. A bare disabled (operator Disable elsewhere) is left alone.
-# Claims (owner decision 2026-11-19): sml_mode payloads stay the bare words the
+# Claims: sml_mode payloads stay the bare words the
 #   LCOS bridge reads. Each enabling / enabled is followed by a retained claim on
 #   track/bridge/sml_claim, which only the coordinators read: "enabling <host>
 #   <epoch-ms>" (" force" added for Force override and stored dests), and

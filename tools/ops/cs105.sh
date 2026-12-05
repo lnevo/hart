@@ -16,7 +16,7 @@
 #
 # consist sends LCC Train Control messages (jmri/layouts/hart/scripts/cs105_consist.py), so it is refused while
 # the operating flag is set (tools/hosts/operating.sh), with no override. reboot is refused too; --force reboots a
-# hung CS-105 during a session (owner, 2026-11-25). A train node is six hex bytes,
+# hung CS-105 during a session. A train node is six hex bytes,
 # 06.01.00.00.C8.49 for long address 2121. CS105_TIMEOUT sets the wait in seconds.
 set -euo pipefail
 

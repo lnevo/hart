@@ -224,7 +224,7 @@ class LayoutFactsTest(unittest.TestCase):
             self.failures(data=data)
 
     def test_a_block_in_no_place_takes_the_level_of_the_blocks_it_joins(self) -> None:
-        # every staging line block lists the places it joins (cp, owner 2026-11-21), so Track Main West's is emptied
+        # every staging line block lists the places it joins (cp), so Track Main West's is emptied
         # in a copy; switches.csv keeps staging switches (the ones with legs) on level 1, so the switch is moved in
         # memory
         import dataclasses

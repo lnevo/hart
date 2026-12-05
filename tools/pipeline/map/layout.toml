@@ -432,7 +432,7 @@ label = "masts.csv"
 kind = "output"
 status = "live"
 path = "jmri/layouts/hart/data/schematic/masts.csv"
-desc = "Every level's masts, a level column (owner 2026-11-21), with staging's plan facts; written by build_masts.py in make panels."
+desc = "Every level's masts, a level column, with staging's plan facts; written by build_masts.py in make panels."
 links = [
   { to = "tools/wiring/build_lcos_node_pages.py" },
   { to = "tools/schematic/build_layout_le.py", label = "reads" },

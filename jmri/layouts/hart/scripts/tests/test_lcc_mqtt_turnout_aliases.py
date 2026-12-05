@@ -145,7 +145,7 @@ class LccMqttTurnoutAliasContractTest(unittest.TestCase):
         self.assertRegex(got[0], r"^missing\.csv: cannot check the LCC aliases: .*cannot read it")
 
     def test_a_dcc_turnout_needs_no_lcos_plant(self) -> None:
-        """Every LCOS turnout is a DCC turnout, but not every DCC turnout is LCOS (owner, 2026-11-20)."""
+        """Every LCOS turnout is a DCC turnout, but not every DCC turnout is LCOS."""
         self.assertEqual([], self.violations('<turnout feedback="MONITORING"><systemName>MTT999</systemName></turnout>',
                                              []))
 

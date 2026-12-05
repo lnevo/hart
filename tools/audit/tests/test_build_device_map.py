@@ -205,7 +205,7 @@ class Output(unittest.TestCase):
         from hartlib import level_masts
         for x in rows():
             if x["layer"] == "mast" and level_masts.is_level_virtual(x["jmri_name"]):
-                # a destination at a buffer stop: Bumper <track> (owner ruling 47, ADR-005)
+                # a destination at a buffer stop: Bumper <track> (ADR-005)
                 self.assertIsNotNone(level_masts.BUMPER_USER.fullmatch(x["user_name"]), x["user_name"])
                 self.assertTrue(x["comment"].endswith(" | buffer stop"), x["user_name"])
             elif x["layer"] == "mast" and not x["comment"].endswith(" | intermediate"):
@@ -320,7 +320,7 @@ class Output(unittest.TestCase):
                 elif x["layer"] == "fb" or (x["layer"] == "block" and x["role"] == "helix"):
                     self.assertEqual(x["jmri_name"], "")        # DIRECT feedback; a helix block's beans are staging's
                 elif x["layer"] == "block":
-                    # a block's: today's number, block_numbering.csv's (owner, 2026-11-23; naming-layers step 8,
+                    # a block's: today's number, block_numbering.csv's (naming-layers step 8,
                     # hartlib.block_numbering, whose tests pin the order and the layout block beside it)
                     self.assertRegex(x["jmri_name"], r"^IB:C3:\d{4}$")
                 if x["layer"] != "fb" and x["layer"] != "block":
@@ -548,7 +548,7 @@ class NoBoardRoomOnly(unittest.TestCase):
             nodes.place_mast(2, "Nowhere", (3,))
 
     def test_a_mast_takes_free_pins_on_any_board_in_use_before_a_new_one(self):
-        # first fit over every 5V board, not only the last (owner, 2026-11-19: no head left out while room exists);
+        # first fit over every 5V board, not only the last (no head left out while room exists);
         # each head takes only the pins it lights
         nodes = BD.Nodes([R.LcosNode(0, 2, "North", 52)])
         place = lambda pins: [p.ports for p in nodes.place_mast(2, "North", pins)[1]]  # noqa: E731

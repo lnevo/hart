@@ -55,9 +55,9 @@ Rulings 1 to 14 are on the [archived page](../../archive/history/wiki/projects/l
 - **Stage 1, renames only (this change):** C41 is C31, C52 is C32, C54 is C14 (Peninsula), and the West node that was C14 is C53; C34, C44 and the unused upper C32 are dropped. Layout, slots and caps are as before: 11 main and upper nodes, 40 boards. C41 does not go into C11: C11 has one free remote block slot, and C41's masts 230LA and 230LB need four more Stop blocks there (the advisor's check).
 - **Stage 2, whole switches:** `jmri/layouts/hart/data/schematic/switch_nodes.csv` puts a switch's turnout on a node of its zone, and its feedback, OS detectors and masts follow. Helix: C21 227, 229; C31 225, 241. North: C22 123, 223; C32 127, 131; C42 121, 125. Peninsula: C14 211; C24 217. West: C33 107, 109, 111, 117; C43 119 with A83 and A84; C23 203, 221; C53 201, 219. Every mast is on its switch's node. Result from the real build: 0 errors, 0 caps (5 before), 43 boards on 11 nodes (40 before), no head across two boards; C23, C32 and C33 are at 5 boards. Tried and dropped: CP 107 on two nodes (caps on BS Switch 123), 131 or 125 off C32 (caps on BS Switch 119a), 201 with 119 on C43 (5 slot errors), 201 on C33 (202R left unplaced), and the 0-cap 42-board split 203, 219, 221 on C23 (head 222LA across two boards).
 
-Main and upper calls are the advisor's picks, adopted as rulings; the owner judges main and upper from the finished sheets (owner, 2026-12-03). The advisor's dark-track rule (proposed ruling 18) was dropped by the owner on 2026-12-03; the 14 detectors it planned on spare inputs stay planned as a follow-up generator change (below).
+Main and upper calls are the advisor's picks, adopted as rulings; the owner judges main and upper from the finished sheets. The advisor's dark-track rule (proposed ruling 18) was dropped by the owner on 2026-12-03; the 14 detectors it planned on spare inputs stay planned as a follow-up generator change (below).
 
-**Sheets route schematic (owner, 2026-12-04).** Each route ends in two columns beside it, LCOS first, then JMRI, both on every route whether they agree or not.
+**Sheets route schematic.** Each route ends in two columns beside it, LCOS first, then JMRI, both on every route whether they agree or not.
 
 ## Review table
 
@@ -74,7 +74,7 @@ Built in `lcos_remote_slots.py` under ruling 17; nothing in the field changed. M
 
 ## Steps
 
-Process agreed with the owner, 2026-12-03 18:50:
+Process:
 
 1. **Advisor agent to main** in its own small PR (agents load from the main checkout): done, #1597 (named agents raised to 11).
 2. **Fixtures.** The reviewed staging plan (`docs/wiring/lcos-staging-plan.json`, heads 2L, 8RA, 8RB, 34L, 36RB, 40LA) is the test fixture: the code must reproduce it. Approved main and upper sheets become fixtures the same way.
@@ -94,8 +94,8 @@ Small PRs in that order: code and tests, sheets, then the swap branch. One heavy
 
 Carried over from LCOS mast sheets:
 
-- **Switch 1, 33, 227 and 229 swap (owner, 2026-12-03: yes, if the twin bears it out).** Making the main leg Normal on Switches 1 and 33 changes only 2L and 34L in JMRI. One branch: the LCOS command and feedback, the drawing legs in the schematic data, `make panels`, a new discovery and twin run, the switch facts and CATS labels. The owner changes the field wiring only after the twin run matches what the sheets expect. Switches 17 and 29 do not swap: they are the top of a yard ladder, though their signalled routes run Reverse. Switches 227 and 229 swap as a pair (the advisor's proposal, the owner's working guess; confirmed from the 226RA and 226RB sheets after the twin run): the peninsula loop is the counted upper main (`schematic/main_lines.csv`), its Reverse legs carry high Masts 228RB and 230LB toward B92 and B93, its Normal legs dwarf Masts 228RA and 230LA into the yard, whose ladder starts at Switch 231. After the swap, 226RA and 226RB show green on the top head toward B92 or B93, yellow into the yard.
-- **Pins: optimize in a later pin pass (owner, 2026-12-03).** 2L T's green on C4-OU2-7 and the other plan pins are placeholders.
+- **Switch 1, 33, 227 and 229 swap, if the twin bears it out.** Making the main leg Normal on Switches 1 and 33 changes only 2L and 34L in JMRI. One branch: the LCOS command and feedback, the drawing legs in the schematic data, `make panels`, a new discovery and twin run, the switch facts and CATS labels. The owner changes the field wiring only after the twin run matches what the sheets expect. Switches 17 and 29 do not swap: they are the top of a yard ladder, though their signalled routes run Reverse. Switches 227 and 229 swap as a pair (the advisor's proposal, the owner's working guess; confirmed from the 226RA and 226RB sheets after the twin run): the peninsula loop is the counted upper main (`schematic/main_lines.csv`), its Reverse legs carry high Masts 228RB and 230LB toward B92 and B93, its Normal legs dwarf Masts 228RA and 230LA into the yard, whose ladder starts at Switch 231. After the swap, 226RA and 226RB show green on the top head toward B92 or B93, yellow into the yard.
+- **Pins: optimize in a later pin pass.** 2L T's green on C4-OU2-7 and the other plan pins are placeholders.
 - **No-route heads on main and upper** are pinned red under ruling 12 when their control points are wired (108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T); the advisor proposes lighting them by the picking switch (above).
 - **Layout deploy (Pi and Windows), on the owner's go only:** ships 2R, 6R, the new device addresses in `tables.xml` and both CATS desks. Before it, `make ops-pull` and `tables-pull`; after it, the owner sets 6LB's LCOS setup in the field from its sheet (its next signal becomes 2R).
 - **Three PLAUSIBLE findings from #1583's review,** none reachable on today's data: a mast with no control point under the relaxed zone invariant, span mode over 3 or more boards, and the device map's and the sheets' digicon sets drifting apart.

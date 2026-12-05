@@ -2,7 +2,7 @@
 """Print one line when a change touches what the signal twin validates; never fails, never runs the twin.
 
 The signal twin (``make twin``) is a manual validation tool: a full run takes about an hour in a GUI PanelPro on
-the Mac, so CI and ``make ready`` never run it (owner ruling, wiki/pipelines/signal-twin.md). When a changed path
+the Mac, so CI and ``make ready`` never run it (wiki/pipelines/signal-twin.md). When a changed path
 is one of TRIGGERS, this prints
 
     signal twin: this change touches <reason>; run `make twin` (about an hour, on the Mac) before relying on the signals

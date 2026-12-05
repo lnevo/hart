@@ -28,7 +28,7 @@ Tests: `www/scripts/tests/test_deploy_script.py` runs the script in a throwaway 
 ### Under ADR-036, assigned to its session
 
 - `www/data/wiring-inventory.json` (`build_wiring_json.py`) is built by the site build and the local preview, not committed.
-- `www/exam/answers.html` and `www/play/answers.html` stay committed static files until the cards change, with no build step and no check job (owner, 2026-11-25, in the ADR-036 session; that session's follow-up adds it to ADR-036). Rerun `build_exam_answers.js` or `build_play_answers.js` by hand after changing `run.js` or `runs.js`.
+- `www/exam/answers.html` and `www/play/answers.html` stay committed static files until the cards change, with no build step and no check job. Rerun `build_exam_answers.js` or `build_play_answers.js` by hand after changing `run.js` or `runs.js`.
 
 ### Later, after that follow-up merges
 

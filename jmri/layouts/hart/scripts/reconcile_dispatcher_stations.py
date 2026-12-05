@@ -97,7 +97,7 @@ STATION_OCCUPANCY = {
     "Track Barn": "BS Barn",
     "Track W-1": "BS W-1",
     "Track W-2": "BS W-2",
-    # Each helix track is one block from its staging switch up the helix, on its own detector (owner, 2026-11-20)
+    # Each helix track is one block from its staging switch up the helix, on its own detector
     "Track Helix Outer": "BS Helix Outer",
     "Track Helix Inner": "BS Helix Inner",
 }
@@ -319,7 +319,7 @@ def main_panel(root: ET.Element) -> ET.Element:
 
 
 def station_display(station: str) -> str:
-    """The MoveTo button's text: STATION_DISPLAY_NAMES without a leading "Track " (owner, 2026-11-16: "EH-1" fits
+    """The MoveTo button's text: STATION_DISPLAY_NAMES without a leading "Track " ("EH-1" fits
     the loco marker; the sensor and block names keep it)."""
     return tables.without_track_word(STATION_DISPLAY_NAMES.get(station, station))
 
@@ -337,7 +337,7 @@ def icon_element(
         "y": str(y),
         "level": CLUSTER_LEVEL,
         # Only the MoveTo button takes a click. The occupancy and move-in-progress lamps show state: a click would
-        # set the block occupied or a move in progress (owner, 2026-11-15).
+        # set the block occupied or a move in progress.
         "forcecontroloff": "false" if kind == "move_to" else "true",
         "hidden": "no",
         "positionable": "true",
@@ -550,7 +550,7 @@ def reconcile_icons(root: ET.Element, changes: Changes, reference: ET.Element | 
             if len(rows) == 1:
                 # The cluster icon the panel has (as JMRI stored it: its own attribute order, fonts, editable
                 # flag): kept as it is, only moved to its spot when it stands elsewhere, so a run after Stage 1
-                # changes nothing (idempotent, owner 2026-11-16)
+                # changes nothing (idempotent)
                 kept = copy.deepcopy(rows[0])
                 kept.tail = None
                 moved = xy(rows[0]) != expected_positions[name]

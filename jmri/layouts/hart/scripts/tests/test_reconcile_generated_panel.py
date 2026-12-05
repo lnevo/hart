@@ -71,7 +71,7 @@ class GeneratedStationsTest(unittest.TestCase):
         reconciler.reconcile(tree)              # the parked file's station lamps are not in it: created once
         shift_clusters(tree.getroot())
         before = clusters(tree.getroot())
-        # a button that reads "Track K-1" is rewritten in place to "K-1" (owner, 2026-11-16)
+        # a button that reads "Track K-1" is rewritten in place to "K-1"
         le = tables.layout_editor(tree.getroot())
         button = next(i for i in le.findall("sensoricon") if i.get("sensor") == "MoveToTrack_K-1_stored")
         button.set("text", "Track K-1")

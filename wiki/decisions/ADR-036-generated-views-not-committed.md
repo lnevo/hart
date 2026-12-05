@@ -31,7 +31,7 @@ Nothing reads the map pages from git. People open `docs/pipeline-map/index.html`
 - Their checks keep their names (`tables-browser`, `layout-index`, `layout-index-cats`) and build the JSON in memory and run its own checks, comparing no committed bytes. The schematic and desk PNGs the layout indexes sit on stay committed; each carries a stamp of what it is drawn from (`www/scripts/png_stamp.py`), which the JSON used to hold, so a PNG drawn from older inputs still fails its check.
 - Every reader builds the file itself or is given it: the CATS index joins to the layout index built in memory (it read the file and joined to nothing when it was missing), and the share card recipe and `test_site_device_names` build the index as the site does.
 - `www/data/wiring-inventory.json` follows (owner, 2026-11-25), now that `build_wiring_json.py` builds from the wiring model (ADR-039): it is untracked and gitignored, a `site_views.py` view, and the `wiring-json` check builds it in memory and checks it (every list filled, node ids one each, no network detail left). The wiring viewer reads only the copy the site build or the preview wrote.
-- `www/exam/answers.html` and `www/play/answers.html` stay committed by the owner's choice (2026-11-25): they change only with the cards.
+- `www/exam/answers.html` and `www/play/answers.html` stay committed (ADR-040): they change only with the cards.
 
 ## Amendment 2026-11-29
 

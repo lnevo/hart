@@ -302,7 +302,7 @@ updates = ["jmri/layouts/hart/data/schematic/preferences.json"]
 # The discovered Signal Mast Logic was discovered from the beans the sources give now:
 # data/schematic/discovered_sml.stamp holds the sha256 of the discovery base it came from (run_sml_discover.sh writes
 # it). On a mismatch, a write on the Mac runs run_sml_discover.sh itself (PanelPro, about 3 min) and checks again
-# (owner, 2026-11-24; build_panels.sh, "SML discovery"); CHECK=1 only names it stale.
+# (build_panels.sh, "SML discovery"); CHECK=1 only names it stale.
 [[step]]
 name = "sml-current"
 mode = "guard"

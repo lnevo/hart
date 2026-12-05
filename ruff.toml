@@ -1,5 +1,5 @@
 # Pyflakes rules only (ruff's F codes): undefined and unused names, unused imports, f-strings without
-# placeholders. No style or formatting rules (owner, 2026-11-25). tools/audit/check_ruff.py runs it in
+# placeholders. No style or formatting rules. tools/audit/check_ruff.py runs it in
 # tools/check.sh and .claude/hooks/check_after_edit.py runs it on each edited .py file; ruff is pinned in
 # requirements.txt.
 

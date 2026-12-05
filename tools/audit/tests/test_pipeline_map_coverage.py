@@ -368,7 +368,7 @@ class ScriptRuleTest(unittest.TestCase):
         self.assertEqual([line.split()[-1] for line in listing], ["a", "lib/src/pkg", "MISSING"])
 
     def test_the_repo_families_are_the_owners_list(self) -> None:
-        """Owner, 2026-11-25: only libraries and families of generators; deploy, Jython, speed matching and pipeline
+        """Only libraries and families of generators; deploy, Jython, speed matching and pipeline
         steps are a node per file."""
         self.assertEqual(set(COV.FAMILIES), {
             "tools/hartlib/src/hartlib", "ops/hart-ops/card_pipeline", "ops/hart-ops/publications",

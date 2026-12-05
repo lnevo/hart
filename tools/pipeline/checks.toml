@@ -558,7 +558,7 @@ desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/
 # it reads every tracked .py as text (check_data_readers.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
-# No new railroad data typed into code (owner, 2026-11-26: anything kept by hand goes in a CSV read through hartlib):
+# No new railroad data typed into code (anything kept by hand goes in a CSV read through hartlib):
 # measured against the base commit (tools/audit/ratchet_base.py), a table of railroad names may not be added and a table
 # that is not a code setting may not grow. The names come from the CSV masters entities.csv names (hartlib.hand_tables).
 [[step]]
