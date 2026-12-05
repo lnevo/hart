@@ -7,20 +7,18 @@ from pathlib import Path
 PROGRESS = ".claude/progress"
 
 
-def older_or_same(src: Path, dest: Path) -> bool:
-    return filecmp.cmp(src, dest, shallow=False) or dest.stat().st_mtime >= src.stat().st_mtime
+def same(src: Path, dest: Path) -> bool:
+    return dest.exists() and filecmp.cmp(src, dest, shallow=False)
 
 
 def target(src: Path, dest_dir: Path, worktree: str) -> Path | None:
     dest = dest_dir / src.name
     if not dest.exists():
         return dest
-    if older_or_same(src, dest):
+    if same(src, dest):
         return None
     suffixed = dest_dir / f"{src.stem}-{worktree}{src.suffix}"
-    if suffixed.exists() and older_or_same(src, suffixed):
-        return None
-    return suffixed
+    return None if same(src, suffixed) else suffixed
 
 
 def save(worktree: str | Path, main: str | Path) -> list[Path]:

@@ -4,26 +4,26 @@ Measured against the base commit (tools/audit/ratchet_base.py: CHECK_BASE, else 
 
 - a railroad table (below) may not be added: one that is not a railroad table of the same name in the same file at
   the base (the file's rename source when git pairs one) fails;
-- a railroad table may not grow: when the entries of all railroad tables together are more than at the base, each
-  one with more entries than at the base fails; setting and unclear tables may grow. Entries that move from one file
-  or table to another, with no rise in the total, pass. So one table may grow while another shrinks by as much: the
-  count rule is on the total by design (advisor's decision, process-reset P-L2a).
+- a counted table (not setting or sentences; railroad at the base stays railroad) may not grow: when the entries of
+  all counted tables rise in total, each one that grew fails. Entries moved between files or tables pass, so one
+  table may grow while another shrinks by as much: the rule is on the total by design (advisor, process-reset P-L2a).
 
     python3 tools/audit/check_hand_tables.py            # tools/check.sh runs it (job hand-tables)
     python3 tools/audit/check_hand_tables.py --list     # every table it finds, with its class and why
 
 Exit 1 on a problem, 2 when it cannot run (no base commit, a master that cannot be read).
 
-What it reads. Every tracked .py outside archive/, external/ and reference/ (vendor and retired code) and the
-parked features' folder (jmri/layouts/hart/parked/), and every
-tracked .js under www/ (untracked files git does not ignore too, as absent at the base), less tests (a tests/ folder, test_*.py) and minified or vendor files. A table is a top-level
-assignment of a dict, list, tuple or set literal (also one wrapped in a call, such as frozenset({...})) with at least
-MIN_ENTRIES entries and MIN_LITERALS string or number literals in it. Smaller lookups and tables inside functions
-are not seen. The base's tables are read from the base's text of each changed file.
+What it reads. Every tracked .py outside archive/, external/, reference/ and jmri/layouts/hart/parked/, and every
+tracked .js under www/ (untracked files git does not ignore too, as absent at the base), less tests (a tests/ folder,
+test_*.py) and minified or vendor files. A table is a top-level assignment of a dict, list, tuple or set literal
+(also one wrapped in a call, such as frozenset({...})) with at least MIN_ENTRIES entries and MIN_LITERALS string or
+number literals in it. Smaller lookups and tables inside functions are not seen. The base's tables are read from
+the base's text of each changed file.
 
 How it classes a table (classify):
 - railroad: at least MIN_HITS different strings in it are railroad names or ids, as the data masters hold them
   (hartlib.hand_tables.railroad_names: the key and name columns of every CSV master in docs/data/entities.csv).
+- sentences: every value is a string of MIN_WORDS+ words, or a record call whose strings all are (guard rules).
 - setting: no railroad name, no number and no repo path (a string starting with a top folder of the repo and a
   slash), and every string in it is one word (no whitespace): column names, keywords, patterns, attribute names.
 - unclear: anything else (sentences, numbers by item, lists of repo files, rows of values).
@@ -55,7 +55,9 @@ ENTITIES = "docs/data/entities.csv"
 MIN_ENTRIES = 4
 MIN_LITERALS = 8
 MIN_HITS = 2
+MIN_WORDS = 4
 ONE_WORD = re.compile(r"\S*")
+EXEMPT = ("setting", "sentences")
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,30 @@ class Table:
     entries: int
     strings: tuple[str, ...]      # every string literal in it, keys and values
     numbers: int                  # how many number literals
+    sentences: bool = False
+
+
+def is_sentence(text: str) -> bool:
+    return len(text.split()) >= MIN_WORDS
+
+
+def py_text(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return "".join(v.value if isinstance(v, ast.Constant) else " {} " for v in node.values)
+    return None
+
+
+def py_sentence(node: ast.AST) -> bool:
+    text = py_text(node)
+    if text is not None:
+        return is_sentence(text)
+    if isinstance(node, ast.Call):
+        fields = [py_text(a) for a in [*node.args, *(k.value for k in node.keywords)]]
+        texts = [t for t in fields if t is not None]
+        return bool(texts) and all(map(is_sentence, texts))
+    return False
 
 
 def is_scanned(path: str) -> bool:
@@ -116,7 +142,9 @@ def py_tables(path: str, src: str) -> list[Table]:
         consts = [c.value for c in ast.walk(value) if isinstance(c, ast.Constant)]
         strings = tuple(c for c in consts if isinstance(c, str))
         numbers = sum(1 for c in consts if isinstance(c, (int, float)) and not isinstance(c, bool))
-        out.append(Table(path, name, node.lineno, entries, strings, numbers))
+        values = value.values if isinstance(value, ast.Dict) else value.elts
+        sentences = bool(values) and all(map(py_sentence, values))
+        out.append(Table(path, name, node.lineno, entries, strings, numbers, sentences))
     return out
 
 
@@ -161,6 +189,12 @@ def js_tokens(src: str, pos: int) -> Iterator[tuple[str, str]]:
         yield kind, m.group()
 
 
+def js_sentence(item: list[tuple[str, str]]) -> bool:
+    if len(item) == 3 and item[0][0] in ("str", "key") and item[1] == ("op", ":"):
+        item = item[2:]
+    return len(item) == 1 and item[0][0] == "str" and is_sentence(_unquote(item[0][1]))
+
+
 def js_tables(path: str, src: str) -> list[Table]:
     """The tables of a script's text that start a line as JS_START. A lexical scan: strings, template strings,
     comments and regex literals are whole tokens, a bare object key counts as a string, and an entry is an item
@@ -168,7 +202,11 @@ def js_tables(path: str, src: str) -> list[Table]:
     out = []
     for m in JS_START.finditer(src):
         depth, entries, item, strings, numbers = 0, 0, False, [], 0
+        cur: list[tuple[str, str]] = []
+        verdicts: list[bool] = []
         for kind, t in js_tokens(src, m.end()):
+            if depth >= 1 and not (depth == 1 and kind == "op" and t in ",]})"):
+                cur.append((kind, t))
             if kind == "op" and t in "[{(":
                 depth += 1
                 item = item or depth == 2
@@ -178,6 +216,8 @@ def js_tables(path: str, src: str) -> list[Table]:
                     break
             elif kind == "op" and t == "," and depth == 1:
                 entries, item = entries + item, False
+                verdicts += [js_sentence(cur)] if cur else []
+                cur = []
             elif kind in ("str", "key"):
                 strings.append(_unquote(t) if kind == "str" else t)
                 item = item or depth == 1
@@ -187,8 +227,9 @@ def js_tables(path: str, src: str) -> list[Table]:
             elif depth == 1 and kind in ("word", "regex"):
                 item = True
         entries += item
+        verdicts += [js_sentence(cur)] if cur else []
         line = src.count("\n", 0, m.start()) + 1
-        out.append(Table(path, m.group(1), line, entries, tuple(strings), numbers))
+        out.append(Table(path, m.group(1), line, entries, tuple(strings), numbers, bool(verdicts) and all(verdicts)))
     return out
 
 
@@ -211,13 +252,15 @@ def is_repo_path(s: str, tops: frozenset[str]) -> bool:
 
 
 def classify(table: Table, names: dict[str, str], tops: frozenset[str] = frozenset()) -> tuple[str, str]:
-    """(railroad | setting | unclear, why) of a table, against `names` (railroad_names) and the checkout's top
-    folders `tops` (top_dirs)."""
+    """(railroad | sentences | setting | unclear, why) of a table, against `names` (railroad_names) and the
+    checkout's top folders `tops` (top_dirs)."""
     hits = sorted({s for s in table.strings if s in names})
     if len(hits) >= MIN_HITS:
         # kinds, not the names: a reason that copied them would be one more hand copy (check_name_copies)
         kinds = sorted({names[h].split(" (")[0] for h in hits})
         return "railroad", f"{len(hits)} railroad names ({', '.join(kinds)})"
+    if table.sentences:
+        return "sentences", f"every value is a sentence of {MIN_WORDS}+ words, or a record of such sentences"
     if any(is_repo_path(s, tops) for s in table.strings):
         return "unclear", "names repo files: an exception list?"
     if table.strings and not table.numbers and all(ONE_WORD.fullmatch(s) for s in table.strings):
@@ -248,29 +291,35 @@ def base_tables(root: Path, base: str, now: list[Table]) -> list[Table]:
     return out
 
 
-def entries(tables: list[Table], names: dict[str, str], tops: frozenset[str]) -> dict[str, int]:
-    """{"file table": entries} of the railroad tables (a name assigned twice in a file: its largest)."""
+def entries(tables: list[Table], names: dict[str, str], tops: frozenset[str],
+            railroad: frozenset[tuple[str, str]] = frozenset()) -> dict[str, int]:
+    """{"file table": entries} of the counted tables: not setting or sentences, or in `railroad` (file, name)."""
     out: dict[str, int] = {}
     for t in tables:
-        if classify(t, names, tops)[0] == "railroad":
+        if (t.file, t.name) in railroad or classify(t, names, tops)[0] not in EXEMPT:
             key = f"{t.file} {t.name}"
             out[key] = max(out.get(key, 0), t.entries)
     return out
 
 
+def railroad_at_base(now: list[Table], was: list[Table], names: dict[str, str], tops: frozenset[str],
+                     source: dict[str, str]) -> frozenset[tuple[str, str]]:
+    then = {(t.file, t.name) for t in was if classify(t, names, tops)[0] == "railroad"}
+    return frozenset((t.file, t.name) for t in now if (source.get(t.file, t.file), t.name) in then)
+
+
 def problems(now: list[Table], was: list[Table], names: dict[str, str], tops: frozenset[str] = frozenset(),
              renamed: dict[str, str] | None = None) -> list[str]:
     """What fails, `now` against `was` (the base's tables); `renamed` maps a file to its rename source."""
-    source = renamed or {}
-    railroad_then = {(t.file, t.name) for t in was if classify(t, names, tops)[0] == "railroad"}
+    kept = railroad_at_base(now, was, names, tops, renamed or {})
     out = []
     for t in now:
         cls, why = classify(t, names, tops)
-        if cls == "railroad" and (source.get(t.file, t.file), t.name) not in railroad_then:
+        if cls == "railroad" and (t.file, t.name) not in kept:
             out.append(f"{t.file}:{t.line}: {t.name} is a new railroad table ({why}): railroad data goes in a CSV "
                        "read through hartlib")
     lines = {f"{t.file} {t.name}": t.line for t in now}
-    for key, (a, b) in ratchet_base.rises(entries(now, names, tops), entries(was, names, tops)).items():
+    for key, (a, b) in ratchet_base.rises(entries(now, names, tops, kept), entries(was, names, tops)).items():
         path, name = key.split(" ", 1)
         out.append(f"{path}:{lines[key]}: {name} has {b} entries, {a} at the base: a table in code may not grow; "
                    "put the new entries in a CSV")
@@ -299,8 +348,8 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     found = problems(tables, was, names, tops, renamed)
     for line in found:
         print(line)
-    counted = sum(entries(tables, names, tops).values())
-    print(f"check_hand_tables: {len(tables)} tables, {counted} entries in railroad tables; {len(found)} problems "
+    counted = sum(entries(tables, names, tops, railroad_at_base(tables, was, names, tops, renamed)).values())
+    print(f"check_hand_tables: {len(tables)} tables, {counted} counted entries; {len(found)} problems "
           f"against {base[:12]}")
     return 1 if found else 0
 

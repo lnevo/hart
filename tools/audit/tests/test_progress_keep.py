@@ -58,12 +58,22 @@ class Save(unittest.TestCase):
         write(self.src / "archive/old.md", "x\n")
         self.assertEqual(KEEP.save(self.tree, self.main), [])
 
-    def test_a_newer_file_in_the_main_checkout_is_kept(self) -> None:
+    def test_a_newer_different_main_file_is_kept_and_the_older_worktree_copy_is_kept_beside_it(self) -> None:
         write(self.src / "lane.md", "worktree\n", age=600)
         write(self.dest / "lane.md", "main, newer\n")
-        self.assertEqual(KEEP.save(self.tree, self.main), [])
+        self.assertEqual(KEEP.save(self.tree, self.main), [self.dest / "lane-agent-x1.md"])
         self.assertEqual((self.dest / "lane.md").read_text(), "main, newer\n")
-        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["lane.md"])
+        self.assertEqual((self.dest / "lane-agent-x1.md").read_text(), "worktree\n")
+
+    def test_the_suffixed_copy_is_refreshed_only_when_it_differs(self) -> None:
+        write(self.dest / "lane.md", "another session\n")
+        write(self.src / "lane.md", "first\n")
+        KEEP.save(self.tree, self.main)
+        write(self.dest / "lane-agent-x1.md", "first\n", age=900)
+        self.assertEqual(KEEP.save(self.tree, self.main), [])
+        write(self.src / "lane.md", "first\nsecond\n", age=1200)
+        self.assertEqual(KEEP.save(self.tree, self.main), [self.dest / "lane-agent-x1.md"])
+        self.assertEqual((self.dest / "lane-agent-x1.md").read_text(), "first\nsecond\n")
 
     def test_the_same_file_is_not_copied_again(self) -> None:
         write(self.dest / "lane.md", "same\n", age=600)
@@ -99,16 +109,53 @@ class Sweep(unittest.TestCase):
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)
         sh("git", "update-ref", "refs/remotes/origin/main", "main", cwd=self.main)
 
-    def test_the_sweep_copies_the_progress_files_before_it_removes_the_worktree(self) -> None:
-        path = f"{self.main}/.claude/worktrees/agent-p1"
-        sh("git", "worktree", "add", "-q", "-b", "agent/claude/p1", path, "origin/main", cwd=self.main)
-        write(Path(path, ".claude/progress/tool-fixer-p1.md"), "10:00 report\n")
+    def tree(self, name: str, locked: bool = False) -> str:
+        path = f"{self.main}/.claude/worktrees/{name}"
+        sh("git", "worktree", "add", "-q", "-b", f"agent/claude/{name}", path, "origin/main", cwd=self.main)
+        write(Path(path, f".claude/progress/tool-fixer-{name}.md"), "10:00 report\n")
+        if locked:
+            sh("git", "worktree", "lock", "--reason", f"claude agent {name} (pid 4242)", path, cwd=self.main)
         stamp = time.time() - 2 * 3600
-        for name in ("index", "HEAD"):
-            os.utime(sh("git", "rev-parse", "--path-format=absolute", "--git-path", name, cwd=path), (stamp, stamp))
+        for git_file in ("index", "HEAD"):
+            os.utime(sh("git", "rev-parse", "--path-format=absolute", "--git-path", git_file, cwd=path),
+                     (stamp, stamp))
+        return path
+
+    def sweep(self) -> list[str]:
         with mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}), \
-                mock.patch.object(WT, "open_branches", lambda main, limit=1000: frozenset()):
-            lines = WT.sweep_repo(self.main, WT.worktrees(self.main), False, [], None, WT.Clock(), "main", None, None)
+                mock.patch.object(WT, "open_branches", lambda main, limit=1000: frozenset()), \
+                mock.patch.object(WT, "pid_running", return_value=False):
+            return WT.sweep_repo(self.main, WT.worktrees(self.main), False, [], None, WT.Clock(), "main", None, None)
+
+    def locked(self, path: str) -> bool:
+        return any(t.locked for t in WT.worktrees(self.main) if t.path == path)
+
+    def test_a_refused_unlock_copies_nothing(self) -> None:
+        path = self.tree("agent-p2", locked=True)
+        real = WT.git_run
+
+        def refuse_unlock(*args: str, cwd=None):
+            if args[:2] == ("worktree", "unlock"):
+                return subprocess.CompletedProcess(args, 1, "", "refused")
+            return real(*args, cwd=cwd)
+        with mock.patch.object(WT, "git_run", refuse_unlock):
+            lines = self.sweep()
+        self.assertIn(f"kept {path}: git worktree unlock refused: refused", lines)
+        self.assertTrue(os.path.isdir(path), lines)
+        self.assertFalse(Path(self.main, ".claude/progress").exists(), lines)
+
+    def test_a_failed_copy_keeps_the_worktree_and_its_lock(self) -> None:
+        path = self.tree("agent-p3", locked=True)
+        with mock.patch.object(WT.progress_keep, "save", side_effect=OSError("disk full")):
+            lines = self.sweep()
+        self.assertTrue(os.path.isdir(path), lines)
+        self.assertIn(f"kept {path}: copying its progress files failed: disk full", lines)
+        self.assertTrue(self.locked(path))
+
+    def test_the_sweep_copies_the_progress_files_before_it_removes_the_worktree(self) -> None:
+        path = self.tree("agent-p1")
+        Path(path, ".claude/progress/tool-fixer-agent-p1.md").rename(Path(path, ".claude/progress/tool-fixer-p1.md"))
+        lines = self.sweep()
         self.assertFalse(os.path.isdir(path), lines)
         self.assertTrue(any("progress file tool-fixer-p1.md kept in the main checkout" in line for line in lines), lines)
         self.assertEqual(Path(self.main, ".claude/progress/tool-fixer-p1.md").read_text(), "10:00 report\n")

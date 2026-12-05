@@ -508,23 +508,22 @@ def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str],
             continue
         began = time.monotonic()
         try:
-            try:
-                kept_progress = progress_keep.save(tree.path, main)
-            except OSError as err:
-                lines.append(f"kept {tree.path}: copying its progress files failed: {err}")
-                continue
             if tree.locked:  # planned only when its session has exited and it sat idle
                 unlocked = git_run("worktree", "unlock", tree.path, cwd=main)
                 if unlocked.returncode != 0:
                     lines.append(f"kept {tree.path}: git worktree unlock refused: {unlocked.stderr.strip()}")
                     continue
-            if os.path.isdir(tree.path):
-                why = remove_worktree(tree.path, main)
-                if why:
-                    if tree.locked:  # put the lock back as it was, so the refusal changes nothing
-                        git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
-                    lines.append(f"kept {tree.path}: {why}")
-                    continue
+            try:
+                kept_progress = progress_keep.save(tree.path, main)
+            except OSError as err:
+                why = f"copying its progress files failed: {err}"
+            else:
+                why = remove_worktree(tree.path, main) if os.path.isdir(tree.path) else None
+            if why:
+                if tree.locked:  # put the lock back as it was, so the refusal changes nothing
+                    git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
+                lines.append(f"kept {tree.path}: {why}")
+                continue
             cleanup = after_removal(tree, main)
         finally:
             clock.removing += time.monotonic() - began

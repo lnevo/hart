@@ -194,7 +194,7 @@ label = "progress_keep.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/progress_keep.py"
-desc = "Before the sweep removes a worktree (git deletes its ignored files), copies each .md directly in its .claude/progress/ to the main checkout's, keeping the file's time: a missing file is copied, the same bytes or a newer main-checkout file leave it, an older different file keeps both with the worktree folder name as a suffix (<stem>-<worktree>.md). A copy that fails keeps the worktree."
+desc = "Before the sweep removes a worktree (git deletes its ignored files), copies each .md directly in its .claude/progress/ to the main checkout's, keeping the file's time: a missing file is copied, the same bytes leave it, and a different file keeps both, the worktree's as <stem>-<worktree>.md (rewritten only when it differs); a file's time never decides. It runs after a lock is lifted, just before git removes the worktree; a copy that fails keeps the worktree and puts its lock back. make land and housekeeping remove worktrees only through this sweep."
 
 [[node]]
 id = "tools/agent/worktree_rules.py"

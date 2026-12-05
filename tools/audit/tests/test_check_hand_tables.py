@@ -89,7 +89,9 @@ class Checkout(unittest.TestCase):
         self.write("tools/stops.py", NAMES_PY)
         self.base()
         self.assertEqual(self.run_check()[0], 0)
-        self.write("tools/stops.py", NAMES_PY.replace('"west": 4', '"west": 4, "north": 5'))
+        grown = NAMES_PY.replace('"west": 4', '"west": 4, "north": 5')
+        self.assertNotEqual(grown, NAMES_PY)
+        self.write("tools/stops.py", grown)
         code, out = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn("tools/stops.py:1: STOPS has 5 entries, 4 at the base", out)
@@ -113,21 +115,24 @@ class Checkout(unittest.TestCase):
     def test_an_untracked_script_counts_as_new(self):
         self.write(".gitignore", "ignored/\n")
         self.base()
+        self.write("tools/new.py", text(6, "NEW"))
         self.write("ignored/skip.py", NAMES_PY)
-        self.write("tools/new.py", NAMES_PY)
         code, out = self.run_check(stage=False)
         self.assertEqual(code, 1, out)
-        self.assertIn("tools/new.py:1: STOPS is a new railroad table", out)
+        self.assertIn("tools/new.py:1: NEW has 6 entries, 0 at the base", out)
         self.assertNotIn("ignored/", out)
+        self.write("tools/new.py", NAMES_PY)
+        code, out = self.run_check(stage=False)
+        self.assertIn("tools/new.py:1: STOPS is a new railroad table", out)
 
-    def test_code_words_and_sentences_pass_new_or_grown(self):
+    def test_code_words_pass_and_new_table_entries_fail(self):
         self.base()
         self.write("tools/cols.py", WORDS_PY)
+        self.assertEqual(self.run_check()[0], 0)
         self.write("tools/help.py", TEXT_PY)
         code, out = self.run_check()
-        self.assertEqual(code, 0, out)
-        self.write("tools/help.py", TEXT_PY.replace('"8"]', '"8", "nine of them now", "ten"]'))
-        self.assertEqual(self.run_check()[0], 0)
+        self.assertEqual(code, 1)
+        self.assertIn("tools/help.py:1: HELP has 8 entries, 0 at the base", out)
 
     def test_a_guard_rules_dict_of_sentences_may_grow(self):
         self.write("tools/guard.py", rules(4))
@@ -136,6 +141,50 @@ class Checkout(unittest.TestCase):
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
         self.assertIn("0 problems", out)
+        code, out = self.run_check("--list")
+        self.assertIn("tools/guard.py:1\tRULES\tsentences", out)
+
+    def test_a_rules_dict_of_records_of_sentences_may_grow(self):
+        def records(n: int) -> str:
+            return "RULES = {" + ", ".join(f'"r{i}": Rule("Rule {i} blocks this kind of command.", '
+                                           f'f"run {{CMD}} {i} instead of it", {i})' for i in range(n)) + "}\n"
+        self.write("tools/guard.py", records(4))
+        self.base()
+        self.write("tools/guard.py", records(9))
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
+    def test_a_long_tuple_of_numbers_may_not_grow(self):
+        def numbers(n: int) -> str:
+            return "OFFSETS = (" + ", ".join(f"({i}, {i * 2})" for i in range(n)) + ")\n"
+        self.write("tools/offsets.py", numbers(200))
+        self.base()
+        self.write("tools/offsets.py", numbers(201))
+        code, out = self.run_check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("tools/offsets.py:1: OFFSETS has 201 entries, 200 at the base", out)
+
+    def test_a_railroad_table_that_drops_its_names_still_counts_as_railroad(self):
+        def ids(names: list[str]) -> str:
+            return "STOPS = (" + ", ".join(f'"{n}"' for n in names) + ")\n"
+        self.write("tools/stops.py", ids(["south_yard", "east_end", "barn", "w1", "w2", "w3", "w4", "w5"]))
+        self.base()
+        self.write("tools/stops.py", ids([f"s{i}" for i in range(8)]))
+        self.assertEqual(self.run_check()[0], 0)
+        self.write("tools/stops.py", ids([f"s{i}" for i in range(9)]))
+        code, out = self.run_check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("tools/stops.py:1: STOPS has 9 entries, 8 at the base", out)
+        code, out = self.run_check("--list")
+        self.assertIn("tools/stops.py:1\tSTOPS\tsetting", out)
+
+    def test_a_table_that_gains_names_is_classed_by_the_head(self):
+        self.write("tools/stops.py", 'STOPS = ("a", "b", "c", "d", "e", "f", "g", "h")\n')
+        self.base()
+        self.write("tools/stops.py", 'STOPS = ("south_yard", "east_end", "c", "d", "e", "f", "g", "h")\n')
+        code, out = self.run_check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("tools/stops.py:1: STOPS is a new railroad table", out)
 
     def test_entries_moved_between_railroad_tables_in_two_files_pass(self):
         self.write("tools/a.py", rail(6, "A"))
@@ -214,6 +263,13 @@ class JavaScript(unittest.TestCase):
         self.assertEqual(got["R"], (2, ("a",)))
         self.assertEqual(got["S"], (2, ("q", "r")))
         self.assertEqual(got["D"], (2, ()))
+
+    def test_an_object_or_list_of_sentences_is_sentences(self):
+        src = ('const S = {a: "one two three four", "b": \'five six seven eight\'};\n'
+               'const L = ["one two three four", `five six seven eight`];\n'
+               'const N = {a: "one two three four", b: 4};\nconst W = ["one two three four", "short one"];\n')
+        got = {t.name: t.sentences for t in CHT.js_tables("x.js", src)}
+        self.assertEqual(got, {"S": True, "L": True, "N": False, "W": False})
 
     def test_a_trailing_comma_adds_no_entry(self):
         self.assertEqual(self.tables('const A = ["a", "b", "c",];\n')["A"], (3, ("a", "b", "c")))
