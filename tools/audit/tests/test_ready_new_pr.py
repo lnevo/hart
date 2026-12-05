@@ -94,6 +94,21 @@ class Refuses(NewPrCase):
             self.second()
         self.assertEqual("agent/claude/topic", self.branch())
 
+    def test_new_pr_with_the_open_prs_own_topic_stops(self) -> None:
+        with self.assertRaisesRegex(R.ReadyError, "NEW_PR=1 needs a different TOPIC: agent/claude/topic .* #7"):
+            self.second(topic="topic")
+        self.assertEqual("agent/claude/topic", self.branch())
+
+    def test_a_folder_in_files_does_not_cover_the_paths_beneath_it_as_staging_does_not(self) -> None:
+        (self.wt / "d").mkdir()
+        self.change("d/x.txt", "x\n")
+        self.second(files=("d/x.txt",), new_pr=False, topic="topic")
+        shutil.rmtree(self.wt / "d")
+        with self.assertRaisesRegex(R.ReadyError, "clean tree but for FILES; also changed: d/x.txt"):
+            self.second(files=("b.txt", "d"))
+        self.second(files=("b.txt", "d/x.txt"))
+        self.assertEqual(["b.txt", "d/x.txt"], self.files_on("HEAD"))
+
     def test_a_branch_that_exists_on_origin_is_not_reused(self) -> None:
         sh("git", "push", "-q", "origin", "HEAD:refs/heads/agent/claude/second", cwd=self.wt)
         with self.assertRaisesRegex(R.ReadyError, "agent/claude/second already exists"):
@@ -121,10 +136,29 @@ class Stacks(NewPrCase):
         self.assertEqual(8, self.second().pr)
         self.assertEqual("agent/claude/topic", self.gh.prs["agent/claude/second"]["base"])
 
-    def test_a_first_pr_already_in_main_gives_a_pr_on_main(self) -> None:
+    def test_a_rerun_after_the_kept_base_left_origin_opens_the_pr_on_main(self) -> None:
+        for gone in ("deleted", "merged"):
+            with self.subTest(gone=gone):
+                self.setUp()
+                with self.assertRaisesRegex(R.ReadyError, "no failed"):
+                    self.second(checks=(R.Step("no", ("false",)),))
+                if gone == "deleted":
+                    sh("git", "push", "-q", "origin", "--delete", "agent/claude/topic", cwd=self.main)
+                else:
+                    self.merge_first_into_main()
+                self.second()
+                self.assertEqual("main", self.gh.prs["agent/claude/second"]["base"])
+                self.assertEqual("main", R.kept_base(self.wt, "agent/claude/second"))
+                self.assertIn("the kept base agent/claude/topic is gone from origin or already in main",
+                              "\n".join(self.said))
+
+    def merge_first_into_main(self) -> None:
         sh("git", "fetch", "-q", "origin", cwd=self.main)
         sh("git", "merge", "-q", "--no-edit", "origin/agent/claude/topic", cwd=self.main)
         sh("git", "push", "-q", "origin", "main", cwd=self.main)
+
+    def test_a_first_pr_already_in_main_gives_a_pr_on_main(self) -> None:
+        self.merge_first_into_main()
         self.second()
         self.assertEqual("main", self.gh.prs["agent/claude/second"]["base"])
 

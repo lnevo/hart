@@ -510,15 +510,30 @@ def is_ancestor(repo: Path, older: str, newer: str) -> bool:
                           capture_output=True).returncode == 0
 
 
-def pr_base(repo: Path, branch: str) -> str:
-    kept = subprocess.run(["git", "config", "--get", f"branch.{branch}.{BASE_KEY}"], cwd=repo, capture_output=True,
+def kept_base(repo: Path, branch: str) -> str:
+    return subprocess.run(["git", "config", "--get", f"branch.{branch}.{BASE_KEY}"], cwd=repo, capture_output=True,
                           text=True).stdout.strip()
-    return kept if BRANCH.fullmatch(kept) else "main"
+
+
+def pr_base(repo: Path, branch: str, say: Callable[[str], None]) -> str:
+    kept = kept_base(repo, branch)
+    if not BRANCH.fullmatch(kept):
+        return "main"
+    tip = next(iter(git(repo, "ls-remote", "--heads", "origin", kept).split()), "")
+    if tip and not is_ancestor(repo, tip, "origin/main"):
+        return kept
+    say(f"the kept base {kept} is gone from origin or already in main; the PR's base is main")
+    git(repo, "config", f"branch.{branch}.{BASE_KEY}", "main")
+    return "main"
 
 
 def shipping_branch(repo: Path, tools: Tools, req: Request, branch: str) -> str:
     target = req.branch or (f"agent/claude/{req.topic}" if req.topic else "")
     if not target or target == branch:
+        found = req.new_pr and target and not kept_base(repo, branch) and open_pr_of(repo, tools, branch)
+        if found:
+            raise ReadyError(f"NEW_PR=1 needs a different TOPIC: {branch} is this worktree's branch, with PR "
+                             f"#{found.number}")
         return branch
     found = open_pr_of(repo, tools, branch)
     if not req.new_pr:
@@ -631,7 +646,7 @@ def open_pr(repo: Path, tools: Tools, req: Request, branch: str, kind: str, attr
     title, body = pr_text(req, kind, attribution, draft)
     if name_check(title) or name_check(body):
         raise ReadyError("the PR title or body holds the private name")
-    made = gh_with_body(repo, tools, body, ["pr", "create", "--base", pr_base(repo, branch), "--head", branch,
+    made = gh_with_body(repo, tools, body, ["pr", "create", "--base", pr_base(repo, branch, tools.say), "--head", branch,
                                             "--title", title],
                         ["--draft"] if draft else [])
     if made.returncode != 0:
