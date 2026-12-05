@@ -360,10 +360,17 @@
       "alt": "Diagram: six submodules feed into the hart repository, which deploys to the layout Pi, the Windows PC and the website; a dashed arrow brings Stores, sessions and STS backups back from the Pi.",
       "from": "drawn from the overview figure in www/library/repository-guide.html (make_share_cards.py repo_guide)"
     },
+    "library/lcos-differences.html": {
+      "image": "assets/share/library-lcos-sheets.jpg",
+      "alt": "A row of five signal masts on a dark ground, each showing one aspect: Clear, Approach, Diverging Clear, Stop and Diverging Approach.",
+      "from": "same picture as library/lcos-sheets.html (make_share_cards.py lcos_sheets)",
+      "shared": true
+    },
     "library/lcos-sheets.html": {
       "image": "assets/share/library-lcos-sheets.jpg",
       "alt": "A row of five signal masts on a dark ground, each showing one aspect: Clear, Approach, Diverging Clear, Stop and Diverging Approach.",
-      "from": "drawn for the page (make_share_cards.py lcos_sheets)"
+      "from": "drawn for the page (make_share_cards.py lcos_sheets)",
+      "shared": true
     },
     "library/pipeline-map.html": {
       "image": "assets/share/library-pipeline-map.jpg",
