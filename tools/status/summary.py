@@ -163,7 +163,10 @@ def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> di
 
 
 def next_eta(projects: list[dict[str, Any]]) -> str:
-    return min((ln["eta_at"] for p in projects for ln in p["lanes"] if ln["status"] in UNFINISHED and ln.get("eta_at")), default="")
+    return min(
+        (ln["eta_at"] for p in projects for ln in p["lanes"] if ln["status"] in UNFINISHED and ln.get("eta_at")),
+        default="",
+    )
 
 
 def waiting_on_owner(projects: list[dict[str, Any]]) -> list[Question]:
