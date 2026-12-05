@@ -54,8 +54,7 @@ class HabitCounts(unittest.TestCase):
         self.assertEqual(counts(text, imported=False), {})
 
     def test_hartlib_bootstrap_line_is_not_an_exit(self) -> None:
-        text = ("import sys\nsys.path[:0] = [p for p in ps][:1] or sys.exit('no tools/hartlib/src')\n"
-                "x = [] or sys.exit('real')\n")
+        text = f"import sys\n{H.STANDARD_LINE}\nx = [] or sys.exit('real')\n"
         self.assertEqual(counts(text), {"import-exit": 1})
 
     def test_exec_and_globals_update(self) -> None:
@@ -69,6 +68,47 @@ class HabitCounts(unittest.TestCase):
     def test_imported_stems_from_imports_and_file_names(self) -> None:
         stems = H.imported_stems({"a.py": "import os, json as j\nfrom pkg.mod import x\nload('tools/b.py')\n"})
         self.assertTrue({"os", "json", "mod", "b"} <= stems)
+
+
+class RootClimbsAndPathEdits(unittest.TestCase):
+    def test_climbs_from_file_count_and_other_paths_do_not(self) -> None:
+        text = ("from pathlib import Path\nHERE = Path(__file__).resolve()\nROOT = HERE.parents[2]\n"
+                "A = Path(__file__).resolve().parents[3]\nB = HERE.parents[0]\nC = Path('x/y/z').parents[1]\n"
+                "D = Path(__file__).parent.parent.parent\nE = HERE.parent\n"
+                "def f(p):\n    return p.parent.parent\n")
+        self.assertEqual(counts(text), {"root-climb": 3})
+
+    def test_each_sys_path_edit_counts_but_the_standard_line(self) -> None:
+        text = ("import sys\nsys.path.insert(0, 'a')\nsys.path.append('b')\nsys.path.extend(['c'])\n"
+                "sys.path[:0] = ['d']\nsys.path += ['e']\nsys.path = ['f']\n"
+                f"{H.STANDARD_LINE}\n")
+        self.assertEqual(counts(text, imported=False), {"path-edit": 6})
+
+    def test_only_the_exact_standard_line_is_free(self) -> None:
+        near = ("sys.path[:0] = [str(ROOT / 'tools/hartlib/src')]\n"
+                "sys.path[:0] = [str(p / 'tools/hartlib/src') for p in Path(__file__).parents][:1] or sys.exit('no')\n"
+                + H.STANDARD_LINE.replace("[:1]", "") + "\n")
+        self.assertEqual(counts(near, imported=False), {"path-edit": 3})
+
+    def test_a_climb_inside_a_function_counts(self) -> None:
+        text = ("def main():\n    here = Path(__file__).resolve()\n    root = here.parents[2]\n"
+                "    up = here.parent.parent\n    return root, up\n")
+        self.assertEqual(counts(text), {"root-climb": 2})
+
+    def test_jython_files_count_neither(self) -> None:
+        text = "import jmri\nimport sys\nsys.path.append('a')\nR = Path(__file__).parents[2]\n"
+        self.assertEqual(counts(text), {})
+        self.assertEqual(counts("from java.lang import X\nsys.path.append('a')\n"), {})
+        nested = "import sys\ntry:\n    import jmri\nexcept ImportError:\n    pass\nsys.path.append('a')\n"
+        self.assertEqual(counts(nested, rel="jmri/layouts/hart/scripts/x.py"), {})
+        self.assertEqual(counts(nested, rel="tools/x.py"), {"path-edit": 1})
+        late = "import sys\nsys.path.append('a')\ndef f():\n    from java.lang import X\n"
+        self.assertEqual(counts(late, rel="tools/x.py"), {"path-edit": 1})
+
+    def test_the_root_helper_may_edit_the_path(self) -> None:
+        text = "import sys\nsys.path[:] = ['a']\nR = Path(__file__).parents[2]\n"
+        self.assertEqual(counts(text, rel=H.PATH_HELPER), {"root-climb": 1})
+        self.assertEqual(counts(text), {"root-climb": 1, "path-edit": 1})
 
 
 class SourceAsserts(unittest.TestCase):
@@ -178,6 +218,15 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("tools/a.py: exec-parts 1 -> 2", out)
         self.assertIn("tools/b.py: exec-parts 0 -> 1", out)
+
+    def test_a_new_root_climb_fails_and_names_the_helper(self) -> None:
+        self.put("tools/a.py", "x = 1\n")
+        self.base()
+        self.put("tools/b.py", "import sys\nR = Path(__file__).parents[1]\nsys.path.insert(0, str(R))\n")
+        code, out, _ = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("tools/b.py: root-climb 0 -> 1 (take the root from hartlib.root", out)
+        self.assertIn("tools/b.py: path-edit 0 -> 1 (use the standard hartlib line and hartlib.root.use", out)
 
     def test_a_count_moved_between_files_passes(self) -> None:
         self.put("tools/a.py", "exec('x')\nexec('y')\n")
