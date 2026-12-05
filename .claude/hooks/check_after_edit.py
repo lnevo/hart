@@ -49,7 +49,7 @@ BUDGET = 20.0
 MIN_LEFT = 5.0
 # A check the budget leaves no time for, or one that runs past it, is not run here: never a failure, never silent
 OVER_BUDGET = "check_after_edit: {name}: not run in the edit hook (over the {budget:.0f} s budget; check.sh runs it)"
-NOTES = []
+NOTES: list[str] = []
 
 
 class MatchError(Exception):

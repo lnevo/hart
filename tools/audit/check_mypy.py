@@ -180,9 +180,10 @@ def strict_scope(root: Path) -> StrictScope:
 def checked_files(root: Path, names: Iterable[str] | None = None) -> list[str]:
     """The tracked .py files mypy checks, relative to root, in git's order (python_scope.cpython_files)."""
     try:
-        return python_scope.cpython_files(root, names)
+        found: list[str] = python_scope.cpython_files(root, names)
     except python_scope.ScopeError as err:
         raise MypySetupError(str(err)) from err
+    return found
 
 
 def batches(names: Sequence[str]) -> list[list[str]]:

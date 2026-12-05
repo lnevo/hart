@@ -185,9 +185,10 @@ def format_scope(root: Path, files: list[str] | None = None) -> list[str]:
         names = [os.path.relpath(os.path.realpath(f), root) for f in files]
         names = [n for n in names if not n.startswith("..") and (root / n).is_file()]
     try:
-        return python_scope.cpython_files(root, names)
+        found: list[str] = python_scope.cpython_files(root, names)
     except python_scope.ScopeError as err:
         raise RuffSetupError(str(err)) from err
+    return found
 
 
 def format_check(root: Path, files: list[str] | None = None) -> tuple[int, str]:
@@ -243,7 +244,7 @@ def fix_passes() -> tuple[tuple[str, ...], ...]:
 
 
 def fixed_text(root: Path, rel: str, text: str) -> str:
-    out = noqa_hold.hold(text, line_length(Path(os.path.realpath(root)) / CONFIG))
+    out: str = noqa_hold.hold(text, line_length(Path(os.path.realpath(root)) / CONFIG))
     for args in fix_passes():
         root, argv = ruff_argv(root, *args, "--stdin-filename", rel, "-")
         done = call(root, argv, out)
