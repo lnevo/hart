@@ -22,6 +22,13 @@
     return out;
   }
 
+  // Keyboard stops for scrolling boxes and tab sets: every page that has the nav loads a11y.js once.
+  if (!window.HARTA11y && !document.querySelector('script[src*="js/a11y.js"]')) {
+    var a11y = document.createElement("script");
+    a11y.src = base() + "js/a11y.js";
+    document.head.appendChild(a11y);
+  }
+
   async function loadSite() {
     var res = await fetch(base() + "data/site.json", { cache: "no-cache" });
     if (!res.ok) throw new Error("site.json " + res.status);

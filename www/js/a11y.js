@@ -20,6 +20,7 @@
  * is added; a region that already has a tabindex or a label keeps it. */
 (function () {
   "use strict";
+  if (window.HARTA11y) return; // nav.js loads this on every page; a page tag may load it too
 
   var KEYS = { ArrowRight: 1, ArrowLeft: -1, Home: "first", End: "last" };
 
@@ -107,26 +108,59 @@
     return textOf(found) || "Scrollable content";
   }
 
-  function scrollRegions() {
-    var all = document.body ? document.body.querySelectorAll("*") : [];
-    Array.prototype.forEach.call(all, function (el) {
-      if (el.hasAttribute("tabindex") || el.closest("svg")) return;
-      if (el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) return;
-      var cs = getComputedStyle(el);
-      var sideways = el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(cs.overflowX);
-      var down = el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(cs.overflowY);
-      if (!sideways && !down) return;
-      if (el.querySelector(FOCUSABLE)) return;
-      el.tabIndex = 0;
-      if (!el.getAttribute("role")) el.setAttribute("role", "region");
-      if (!el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")) el.setAttribute("aria-label", regionName(el));
-    });
+  // Controls and links are interactive already; a box that scrolls but is one of these gets nothing.
+  var INTERACTIVE = "input, textarea, select, button, a[href], summary, [contenteditable]";
+
+  function overflows(el) {
+    if (el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) return false;
+    var cs = getComputedStyle(el);
+    return (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(cs.overflowX)) ||
+      (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(cs.overflowY));
   }
 
+  // What this script added is named in data-a11y-scroll ("role", "label"), so it can take it back.
+  function untag(el) {
+    var added = el.getAttribute("data-a11y-scroll").split(" ");
+    el.removeAttribute("tabindex");
+    if (added.indexOf("role") >= 0) el.removeAttribute("role");
+    if (added.indexOf("label") >= 0) el.removeAttribute("aria-label");
+    el.removeAttribute("data-a11y-scroll");
+  }
+
+  // Children first, so a scroller inside a scroller takes the tab stop and the parent does not.
+  function scrollRegions() {
+    var all = document.body ? document.body.querySelectorAll("*") : [];
+    for (var i = all.length - 1; i >= 0; i--) {
+      var el = all[i];
+      var mine = el.hasAttribute("data-a11y-scroll");
+      if (el.closest("svg") || (!mine && el.hasAttribute("tabindex")) || el.matches(INTERACTIVE)) continue;
+      var needs = overflows(el) && !el.querySelector(FOCUSABLE);
+      if (mine && !needs) {
+        untag(el);
+      } else if (needs && !mine) {
+        var added = ["tabindex"];
+        el.tabIndex = 0;
+        if (!el.getAttribute("role")) { el.setAttribute("role", "region"); added.push("role"); }
+        if (!el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")) {
+          el.setAttribute("aria-label", regionName(el));
+          added.push("label");
+        }
+        el.setAttribute("data-a11y-scroll", added.join(" "));
+      }
+    }
+  }
+
+  // Wait for a quiet moment, but never longer than a second and a half, so a page that keeps changing still gets its regions.
   var scrollTimer = 0;
+  var scrollFirst = 0;
   function scrollSoon() {
+    var now = Date.now();
+    if (!scrollFirst) scrollFirst = now;
     clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(scrollRegions, 250);
+    scrollTimer = setTimeout(function () {
+      scrollFirst = 0;
+      scrollRegions();
+    }, now - scrollFirst >= 1500 ? 0 : 250);
   }
 
   window.HARTA11y = { tabs: tabs, scroller: scroller, scrollRegions: scrollRegions };
