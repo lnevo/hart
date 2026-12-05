@@ -90,6 +90,7 @@ class Nodes:
         self.snapshot: Mapping[str, object] | None = None     # sml_resolved.json (use_snapshot); None: 3 pins a head
         self.routes: dict[str, list[tuple[str, str | None]]] = {}   # head_lamps.routes of the snapshot
         self.masts: dict[str, MastNode] = {}
+        self.switches: dict[str, int] = {}
         self.turnout_pins: defaultdict[int, set[Port]] = defaultdict(set)
         self.twelve_pins: defaultdict[int, set[Port]] = defaultdict(set)
 
@@ -265,6 +266,18 @@ class Nodes:
         self.staging(level)
         others = [n for (lv, a), ns in sorted(self.pool.items()) if a == area and lv != level for n in ns]
         return list(self.pool[(level, area)]) + others
+
+    def use_switches(self, switches: Mapping[str, int]) -> None:
+        bad = sorted(f"Switch {s} on {n}" for s, n in switches.items() if n not in self.area)
+        if bad:
+            raise MapError(f"switch_nodes.csv: {', '.join(bad)}, a node {NODES.name} does not list for main or upper")
+        self.switches = dict(switches)
+
+    def switch_node(self, s: str, area: str) -> int | None:
+        node = self.switches.get(s)
+        if node is not None and self.area[node] != area:
+            raise MapError(f"switch_nodes.csv (ruling 19): Switch {s} on node {node} is off its zone, {area}")
+        return node
 
     def use_masts(self, masts: Mapping[str, MastNode]) -> None:
         known = {n for nodes in self.pool.values() for n in nodes}

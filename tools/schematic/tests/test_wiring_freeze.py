@@ -210,6 +210,35 @@ class TheNodes(unittest.TestCase):
             with self.assertRaisesRegex(hand_lists.HandListError, why):
                 hand_lists.read_mast_nodes(p)
 
+    def test_switch_nodes_csv_is_read_and_checked(self):
+        p = Path(tempfile.mkdtemp()) / "switch_nodes.csv"
+        p.write_text("level,switch,node,notes\n2,123,22,x\n3,201,53,\n")
+        self.assertEqual(hand_lists.read_switch_nodes(p), {"123": hand_lists.SwitchNode(2, 22, "x"),
+                                                         "201": hand_lists.SwitchNode(3, 53)})
+        for bad, why in (("1,123,22,", "level"), ("2,,22,", "empty"), ("2,123,x,", "not a number")):
+            p.write_text("level,switch,node,notes\n" + bad + "\n")
+            with self.assertRaisesRegex(hand_lists.HandListError, why):
+                hand_lists.read_switch_nodes(p)
+        p.write_text("level,switch,node,notes\n2,123,22,\n3,123,22,\n")
+        with self.assertRaisesRegex(hand_lists.HandListError, "listed twice"):
+            hand_lists.read_switch_nodes(p)
+
+    def test_a_listed_switch_stays_in_its_zone_on_a_listed_node(self):
+        nodes = bdm.Nodes([railroad.LcosNode(2, 2, "North", 42), railroad.LcosNode(3, 3, "North", 22),
+                           railroad.LcosNode(4, 3, "West", 23)])
+        nodes.use_switches({"123": 22, "201": 42})
+        self.assertEqual((nodes.switch_node("123", "North"), nodes.switch_node("125", "North")), (22, None))
+        with self.assertRaisesRegex(bdm.MapError, "Switch 201 on node 42 is off its zone, West"):
+            nodes.switch_node("201", "West")
+        with self.assertRaisesRegex(bdm.MapError, "Switch 9 on 99, a node"):
+            nodes.use_switches({"9": 99})
+
+    def test_the_committed_switches_are_on_their_listed_nodes(self):
+        listed = hand_lists.read_switch_nodes()
+        placed = {r.user_name.split()[-1]: r.node for r in devices.load(bdm.OUT)
+                  if r.level_cell in ("2", "3") and r.layer == "turnout" and r.role == "turnout" and r.node}
+        self.assertEqual({k: str(v.node) for k, v in listed.items()}, {k: placed[k] for k in listed})
+
     def test_the_committed_masts_are_on_their_listed_nodes(self):
         listed = hand_lists.read_mast_nodes()
         placed = {r.id: r.node for r in devices.load(bdm.OUT)
@@ -260,23 +289,23 @@ class TheBuild(unittest.TestCase):
         return p, bdm.frozen_wires(p), pins
 
     def test_frozen_where_the_rule_would_not_put_it(self):
-        """Switch 123 frozen on node 42's Turnout 7 (OU2-7, 8) and Mast 124LA on OU4: the build keeps both, and no
+        """Switch 123 frozen on node 22's Turnout 7 (OU2-7, 8) and Mast 124LA on OU4: the build keeps both, and no
         other device takes those numbers or pins."""
-        got = self.build(wires('2,turnout,switch:123,,,,,,42,7,OU2,"7,8",wired,\n'
-                               '2,head,mast:123:B:west:top,,,,,,42,8,OU4,"1,2,3",wired,\n'
-                               '2,head,mast:123:B:west:bottom,,,,,,42,9,OU4,"4,5,6",wired,\n'))
+        got = self.build(wires('2,turnout,switch:123,,,,,,22,7,OU2,"7,8",wired,\n'
+                               '2,head,mast:123:B:west:top,,,,,,22,8,OU4,"1,2,3",wired,\n'
+                               '2,head,mast:123:B:west:bottom,,,,,,22,9,OU4,"4,5,6",wired,\n'))
         t = got[("turnout", "Switch 123")]
         self.assertEqual((t["system_name"], str(t["node"]), t["comment"]),
-                         ("M2T4215", "42", "Node: 42 Turnout: 7 | OU: 2 Ports: 7,8"))
+                         ("M2T2215", "22", "Node: 22 Turnout: 7 | OU: 2 Ports: 7,8"))
         self.assertEqual(got[("turnout", "DCC Switch 123")]["comment"], t["comment"])
         top = got[("head", "Head 124LA Top")]
-        self.assertEqual((top["system_name"], top["comment"]), ("IH4240", "Node: 42 Signal: 8 | OU: 4 Ports: 1,2,3"))
-        self.assertIn("(IH4240)(IH4241)", got[("mast", "Mast 124LA")]["system_name"])
-        on42 = [r for r in got.values() if str(r["node"]) == "42" and r["user_name"] not in
+        self.assertEqual((top["system_name"], top["comment"]), ("IH2240", "Node: 22 Signal: 8 | OU: 4 Ports: 1,2,3"))
+        self.assertIn("(IH2240)(IH2241)", got[("mast", "Mast 124LA")]["system_name"])
+        on22 = [r for r in got.values() if str(r["node"]) == "22" and r["user_name"] not in
                 ("Switch 123", "DCC Switch 123", "Head 124LA Top", "Head 124LA Bottom")]
-        self.assertNotIn("Node: 42 Turnout: 7", " ".join(r["comment"] for r in on42))
-        self.assertFalse([r for r in on42 if "OU: 4 Ports: 1," in r["comment"]], "another head on OU4-1")
-        self.assertFalse([r for r in on42 if r["layer"] == "head" and "OU: 2 " in r["comment"]
+        self.assertNotIn("Node: 22 Turnout: 7", " ".join(r["comment"] for r in on22))
+        self.assertFalse([r for r in on22 if "OU: 4 Ports: 1," in r["comment"]], "another head on OU4-1")
+        self.assertFalse([r for r in on22 if r["layer"] == "head" and "OU: 2 " in r["comment"]
                           and r["notes"] != bdm.TWELVE_NOTE],
                          "a head on OU2, the frozen turnout's 12V board")
 

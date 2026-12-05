@@ -392,6 +392,30 @@ def read_mast_nodes(path: Path = MAST_NODES) -> dict[str, MastNode]:
     return out
 
 
+SWITCH_NODES = SCHEMATIC / "switch_nodes.csv"
+SWITCH_NODE_COLUMNS = ("level", "switch", "node")
+
+
+class SwitchNode(NamedTuple):
+    level: int
+    node: int
+    notes: str = ""
+
+
+def read_switch_nodes(path: Path = SWITCH_NODES) -> dict[str, SwitchNode]:
+    out: dict[str, SwitchNode] = {}
+    for line, r in read_rows(Path(path), SWITCH_NODE_COLUMNS, optional=("notes",)):
+        where = f"{Path(path).name} line {line}"
+        if r["level"] not in MAST_LEVELS:
+            raise HandListError(f"{where}: level {r['level']!r} is not main or upper ({', '.join(MAST_LEVELS)})")
+        if not r["switch"] or r["switch"] in out:
+            raise HandListError(f"{where}: switch {r['switch']!r} is empty, or is listed twice")
+        if not r["node"].isdigit():
+            raise HandListError(f"{where}: node {r['node']!r} is not a number")
+        out[r["switch"]] = SwitchNode(int(r["level"]), int(r["node"]), r.get("notes") or "")
+    return out
+
+
 # ---------------------------------------------------------------- sheets.csv
 
 SHEETS_FILE = SCHEMATIC / "sheets.csv"

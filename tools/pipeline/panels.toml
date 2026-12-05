@@ -125,6 +125,7 @@ inputs = [
   { path = "jmri/layouts/hart/data/schematic/interlockings.csv", label = "reads" },
   { path = "jmri/layouts/hart/data/schematic/lcos_nodes.csv", label = "reads" },
   { path = "jmri/layouts/hart/data/schematic/mast_nodes.csv", label = "each main and upper mast's node and 12V mark, via hartlib.hand_lists" },
+  { path = "jmri/layouts/hart/data/schematic/switch_nodes.csv", label = "each main and upper switch's node where ruling 19 moves it, via hartlib.hand_lists" },
   { path = "jmri/layouts/hart/data/switches.csv", label = "reads" },
   { path = "jmri/layouts/hart/data/schematic/preferences.json", label = "reads", written_later = ["schematic"] },
   { path = "jmri/layouts/hart/data/schematic/signals.json", label = "reads", written_later = ["signals"] },
