@@ -22,11 +22,13 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
+_GIT = shutil.which("git")
+assert _GIT is not None, "the guard tests need git on PATH"
 _BIN = tempfile.TemporaryDirectory()
-os.symlink(shutil.which("git"), os.path.join(_BIN.name, "git"))
+os.symlink(_GIT, os.path.join(_BIN.name, "git"))
 GIT_ONLY_PATH = _BIN.name
 _HOOK_BIN = tempfile.TemporaryDirectory()
-os.symlink(shutil.which("git"), os.path.join(_HOOK_BIN.name, "git"))
+os.symlink(_GIT, os.path.join(_HOOK_BIN.name, "git"))
 with open(os.path.join(_HOOK_BIN.name, "python3"), "w", encoding="utf-8") as _py:
     _py.write(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
 os.chmod(os.path.join(_HOOK_BIN.name, "python3"), 0o755)
