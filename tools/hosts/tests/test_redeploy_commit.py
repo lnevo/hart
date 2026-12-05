@@ -16,10 +16,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+root.use("tools/hosts/tests")
 from test_deploy_stage import read_stamp, stage_env, tree  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = root.REPO_ROOT
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
 SYNC_REL = "tools/hosts/sync_hart_package.sh"
 # Taken per run, or naming how the package was built rather than what is in it.

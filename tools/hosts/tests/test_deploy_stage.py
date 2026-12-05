@@ -19,8 +19,12 @@ import unittest.mock
 from pathlib import Path
 from typing import ClassVar
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
+root.use("tools/hosts/tests")
 from pi_drop import LOGGER, applied, jython_rows  # noqa: E402
 from win_jython import windows_jython  # noqa: E402
 SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
@@ -250,8 +254,6 @@ class StageOnly(unittest.TestCase):
 
     def test_signal_coordinator_ships_with_its_modules(self) -> None:
         """The script and every sibling module it loads (hartlib.coordinator) land, unchanged, in both packages."""
-        import sys
-        sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
         from hartlib import coordinator
         files = coordinator.files()
         self.assertGreater(len(files), 1)
@@ -264,8 +266,6 @@ class StageOnly(unittest.TestCase):
     def test_panel_status_ships_with_its_parts(self) -> None:
         """panel_status.py and every part it runs (its PARTS, hartlib.coordinator) land, unchanged, in both
         packages, in the folder the host apply scripts copy them from."""
-        import sys
-        sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
         from hartlib import coordinator
         files = coordinator.files(coordinator.PANEL_STATUS)
         self.assertGreater(len(files), 1)
@@ -292,8 +292,6 @@ class StageOnly(unittest.TestCase):
     def test_the_profile_scripts_run_from_the_package_on_the_hartlib_it_carries(self) -> None:
         """patch_jmri_startup.py and panel_window_sizes.py find hartlib in the package (no checkout there), which
         holds only the modules they import, unchanged."""
-        import sys
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from pi_drop import HARTLIB_HOST_MODULES
         for host in ("pi", "win"):
             pkg = self.out / host
@@ -318,8 +316,6 @@ class StageOnly(unittest.TestCase):
     def test_parked_features_stay_out_of_the_package(self) -> None:
         """A parked feature's files outside tables.xml are not shipped (hartlib.parked), so the host apply scripts
         install none of them and leave the copies already on a host alone; an unparked one ships."""
-        import sys
-        sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
         from hartlib import parked
         dispatcher = "dispatcher" in parked.PARKED
         uss = "uss" in parked.PARKED

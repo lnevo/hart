@@ -17,11 +17,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
-from hartlib import coordinator  # noqa: E402
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import coordinator, root  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+ROOT = root.REPO_ROOT
+root.use("tools/hosts/tests")
 from pi_drop import applied  # noqa: E402
 from win_jython import windows_jython  # noqa: E402
 

@@ -13,11 +13,16 @@ import hashlib
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 GENERATED = "<layout-config>\n  <sensors />\n</layout-config>\n"
 STORE = "<layout-config>\n  <sensors />\n  <filehistory />\n</layout-config>\n"
 COMMIT = "7f2d3e262e921d6a203878c19822859af0a1c8c0"

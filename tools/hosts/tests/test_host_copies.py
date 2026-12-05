@@ -19,14 +19,15 @@ import unittest
 from pathlib import Path
 from urllib.parse import urlsplit
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+from hartlib.hosts import read_env_file  # noqa: E402
+
+ROOT = root.REPO_ROOT
 DEFAULTS_ENV = ROOT / "tools/env/defaults.env"
 LOAD_ENV = ROOT / "tools/env/load_env.sh"
 CARD_PIPELINE = ROOT / "ops/hart-ops/card_pipeline"
-
-
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
-from hartlib.hosts import read_env_file  # noqa: E402
 
 
 def defaults() -> dict[str, str]:

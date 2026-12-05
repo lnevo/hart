@@ -11,7 +11,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+root.use("tools/hosts/tests")
 from pi_drop import JYTHON, ROOT, applied, files_under, jython_rows  # noqa: E402
 from win_jython import PWSH, PwshError, declared_roles, run_reader, windows_jython  # noqa: E402
 
