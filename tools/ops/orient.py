@@ -60,6 +60,8 @@ from typing import TYPE_CHECKING
 from orient_overlap import OverlapError, full_lines, overlap_report, parse_prs, short_line
 from orient_overlap import git as quiet_git  # GIT_OPTIONAL_LOCKS=0: never rewrites another worktree's index
 from orient_pages import BRANCH, Claim, Coordinator, parse_page  # this folder is on sys.path when the script runs; the tests add it
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+from housekeeping import main_state  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = Path("wiki/projects")
@@ -614,6 +616,7 @@ def report(short: bool, here: str) -> list[str]:
     out = [] if short else [f"Orient {datetime.now():%Y-%m-%d %H:%M} ({fetched})", f"Operating flag: {flag}"]
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
+    out += [note] if (note := main_state(ROOT)) else []
     out += queue_lines(queue_trees(trees))
     unlisted = unlisted_dashboards(ROOT)
     if unlisted:
