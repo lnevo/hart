@@ -72,6 +72,7 @@ class FakeGitHub:
         "files": [{"path": "www/index.html"}, {"path": "jmri/layouts/hart/output/tables.xml"}]})
     before: list[dict[str, Any]] = field(default_factory=list)      # changes for the reads before arming
     polls: list[dict[str, Any]] = field(default_factory=list)
+    updates: list[dict[str, Any]] = field(default_factory=list)
     push_runs: list[list[dict[str, object]]] = field(default_factory=lambda: [[push_run("completed", "success")]])
     calls: list[list[str]] = field(default_factory=list)
     main_conclusion: str = "success"
@@ -97,7 +98,14 @@ class FakeGitHub:
             self.pr["isDraft"] = False
             return ""
         if args[:2] == ["pr", "merge"] and "--disable-auto" in args:
-            self.pr["autoMergeRequest"] = None
+            self.pr["autoMergeRequest"], self.armed = None, False
+            return ""
+        if args[:2] == ["pr", "update-branch"]:
+            assert args == ["pr", "update-branch", "12"], "a merge, never --rebase"
+            change = self.updates.pop(0)
+            if "error" in change:
+                raise LAND.LandError(change["error"])
+            self.pr.update(change)
             return ""
         if args[:2] == ["pr", "merge"]:
             assert "--admin" not in args
@@ -297,6 +305,113 @@ class Stops(unittest.TestCase):
         code, out = land(gh)
         self.assertEqual(code, 1, out)
         self.assertIn("was turned off on GitHub", out)
+
+
+THIRD_HEAD = "e" * 40
+PASSED = {"statusCheckRollup": check("COMPLETED", "SUCCESS"), "mergeStateStatus": "CLEAN"}
+
+
+def new_head(sha: str) -> dict[str, Any]:
+    return {"headRefOid": sha, "mergeStateStatus": "BLOCKED", "statusCheckRollup": check("IN_PROGRESS")}
+
+
+def behind() -> FakeGitHub:
+    gh = FakeGitHub()
+    gh.pr["mergeStateStatus"] = "BEHIND"
+    return gh
+
+
+class UpToDate(unittest.TestCase):
+    def updates(self, gh: FakeGitHub) -> list[list[str]]:
+        return [c for c in gh.calls if c[:2] == ["pr", "update-branch"]]
+
+    def arms(self, gh: FakeGitHub) -> list[str]:
+        return [c[-1] for c in gh.calls if c[:2] == ["pr", "merge"] and "--match-head-commit" in c]
+
+    def test_behind_is_updated_checked_and_armed_on_the_new_head(self) -> None:
+        gh = behind()
+        gh.updates = [new_head(NEW_HEAD)]
+        gh.before = [{}, {}, PASSED]
+        code, out = land(gh)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.updates(gh), [["pr", "update-branch", "12"]])
+        self.assertEqual(self.arms(gh), [NEW_HEAD], "armed only after `check` passed on the updated head")
+        self.assertIn(f"`check` passed on the updated head {NEW_HEAD[:12]}", out)
+        self.assertIn(f"Merged #12: {MERGE}", out)
+        self.assertIn("main's push run 90 passed", out)
+
+    def test_main_moving_again_while_check_runs_updates_again(self) -> None:
+        gh = behind()
+        gh.updates = [new_head(NEW_HEAD), new_head(THIRD_HEAD)]
+        gh.before = [{}, {**PASSED, "mergeStateStatus": "BEHIND"}, PASSED]
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(self.updates(gh)), 2)
+        self.assertEqual(self.arms(gh), [THIRD_HEAD])
+        self.assertIn("update-branch 2 of at most 5", out)
+
+    def test_main_moving_every_round_stops_after_the_bound(self) -> None:
+        gh = behind()
+        heads = [f"{i:x}" * 40 for i in range(1, LAND.UPDATE_ROUNDS + 1)]
+        gh.updates = [new_head(h) for h in heads]
+        gh.before = [{}] + [{**PASSED, "mergeStateStatus": "BEHIND"}] * LAND.UPDATE_ROUNDS
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertEqual(len(self.updates(gh)), LAND.UPDATE_ROUNDS)
+        self.assertIn(f"main moved again after {LAND.UPDATE_ROUNDS} updates of PR #12", out)
+        self.assertIn("Nothing was merged", out)
+        self.assertEqual(self.arms(gh), [])
+
+    def test_an_update_conflict_stops_with_the_local_merge(self) -> None:
+        gh = behind()
+        gh.updates = [{"error": "gh pr update-branch failed (exit 1): merge conflict between base and head"}]
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertIn("merge conflict", out)
+        self.assertIn("merge origin/main into agent/x and push (make sync-main", out)
+        self.assertEqual(self.arms(gh), [])
+
+    def test_dirty_is_a_conflict_before_any_update(self) -> None:
+        gh = FakeGitHub()
+        gh.pr["mergeStateStatus"] = "DIRTY"
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertIn("conflicts with main: merge origin/main into agent/x", out)
+        self.assertEqual(self.updates(gh), [])
+
+    def test_check_failing_on_the_updated_head_stops(self) -> None:
+        gh = behind()
+        gh.updates = [new_head(NEW_HEAD)]
+        gh.before = [{}, {"statusCheckRollup": check("COMPLETED", "FAILURE")}]
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertIn(f"`check` on {NEW_HEAD[:12]} ended failure", out)
+        self.assertEqual(self.arms(gh), [])
+
+    def test_main_red_refuses_before_any_update(self) -> None:
+        gh = behind()
+        gh.main_conclusion = "failure"
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertIn("main is red", out)
+        self.assertEqual(self.updates(gh), [])
+
+    def test_falling_behind_while_armed_turns_auto_merge_off_updates_and_arms_again(self) -> None:
+        gh = FakeGitHub(polls=[{"mergeStateStatus": "BEHIND"}, {"state": "MERGED", "mergeCommit": {"oid": MERGE}}])
+        gh.updates = [{**new_head(NEW_HEAD), **PASSED}]
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        verbs = [c[3] if c[:2] == ["pr", "merge"] else c[1] for c in gh.calls if c[0] == "pr" and c[1] != "view"]
+        self.assertEqual(verbs, ["--auto", "--disable-auto", "update-branch", "--auto"])
+        self.assertEqual(self.arms(gh), [HEAD, NEW_HEAD])
+        self.assertIn(f"Merged #12: {MERGE}", out)
+
+    def test_up_to_date_is_never_updated(self) -> None:
+        gh = FakeGitHub()
+        gh.pr["mergeStateStatus"] = "CLEAN"
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.updates(gh), [])
 
 
 class MainRun(unittest.TestCase):

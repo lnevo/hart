@@ -1,7 +1,8 @@
 # ADR-042 — Main no longer requires branches to be up to date
 
-- **Status:** Accepted (owner, 2026-11-27); in force once the owner turns `strict` off on main's branch protection
+- **Status:** Accepted (owner, 2026-11-27); `strict` back on by the 2026-12-05 amendment, once the owner turns it on in main's branch protection
 - **Amended 2026-12-04** (lane P-L2b of [process-reset](../projects/process-reset.md)): GitHub does the merges and `make land` watches main's push run ([`merging.md`](../../.claude/skills/coordinate/merging.md)); the land queue (`land_queue.py`) and its hook rule are gone. Several sessions may land at once.
+- **Amended 2026-12-05** (lane P-L14 of [process-reset](../projects/process-reset.md)): **`strict` is on again.** Why: the owner ruled that merges are up to date with main (the merge rule in [ADR-039](ADR-039-data-masters-in-git.md), 2026-11-25, re-confirmed 2026-12-05). It is safe now because the merge drivers are gone (#1639), so GitHub's update-branch gives the same result as a local merge and decision 4 no longer applies. Main requires `check` and an up-to-date branch. `make land` sends a PR that is behind main through `gh pr update-branch`, waits for `check` on the new head and arms auto-merge there, and repeats if main moves again, at most five times. A conflict still needs a local merge (`make sync-main`, or `make ready`), and `make ready` merges the branch's own updated tip from origin before it pushes. Decisions 1 to 3 below are replaced; decision 5 (the merger watches main's push run), the Main red rule and the deploy gate stay.
 - **Date:** 2026-11-27
 - **Deciders:** lnevo
 - **Related:** [ADR-041](ADR-041-baselines-lowered-at-wave-end.md) (baselines lowered at wave end)

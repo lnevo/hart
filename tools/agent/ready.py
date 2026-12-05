@@ -12,8 +12,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    -A`, a directory, .env.local, credentials or tools/cats/src-repo/. Commit with MSG (default TITLE) and the
    attribution lines, MSG trailers with their keys dropped. A named file the branch already commits is skipped,
    so the same command runs again after a fix.
-3. `git fetch origin`, then merge `origin/main` only when main changed a file the branch touches since the merge
-   base (the merge rule in .claude/skills/coordinate/merging.md). A conflict aborts the merge and stops.
+3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when main changed a
+   file the branch touches since the merge base (.claude/skills/coordinate/merging.md). A conflict aborts and stops.
 4. After the merge (or none): `manifest.py check` and `build_pipeline_map.py --check`.
 5. The ratchets against the base commit (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, and the
    unit tests that read a changed data file (tools/ci/data_tests.py: by the pipeline map), which name each failure.
@@ -439,13 +439,26 @@ def merge_main_if_needed(repo: Path, say: Callable[[str], None]) -> bool:
         say("main has no change to a file this branch touches; no merge")
         return False
     say(f"merging origin/main: main changed {', '.join(both[:5])}{' ...' if len(both) > 5 else ''}")
-    done = subprocess.run(["git", "merge", "--no-edit", "origin/main"], cwd=repo, capture_output=True, text=True)
+    merge_or_stop(repo, "origin/main", "origin/main")
+    return True
+
+
+def merge_or_stop(repo: Path, ref: str, name: str) -> None:
+    done = subprocess.run(["git", "merge", "--no-edit", ref], cwd=repo, capture_output=True, text=True)
     if done.returncode != 0:
         conflicts = git_paths(repo, "diff", "--name-only", "--diff-filter=U")
         subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
         detail = f"; conflicts in: {' '.join(conflicts)}" if conflicts else f":\n{done.stdout}{done.stderr}"
-        raise ReadyError("merging origin/main failed and was aborted" + detail)
-    return True
+        raise ReadyError(f"merging {name} failed and was aborted" + detail)
+
+
+def catch_up_own_branch(repo: Path, branch: str, say: Callable[[str], None]) -> None:
+    tip = next(iter(git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{branch}").split()), "")
+    if not tip or is_ancestor(repo, tip, "HEAD"):
+        return
+    git(repo, "fetch", "-q", "origin", f"refs/heads/{branch}")
+    say(f"origin/{branch} has commits this worktree lacks (gh pr update-branch): merging them first")
+    merge_or_stop(repo, tip, f"origin/{branch}")
 
 
 def run_steps(repo: Path, steps: Sequence[Step], touched: set[str], say: Callable[[str], None]) -> list[str]:
@@ -684,6 +697,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         req = replace(req, files=tuple(changed_files(repo, req.notes)))
         say("FILES (every changed file): " + (" ".join(req.files) or "none"))
     stage_and_commit(repo, req, attribution)
+    catch_up_own_branch(repo, branch, say)
     merge_main_if_needed(repo, say)
     base = git(repo, "merge-base", "HEAD", "origin/main")
     touched = set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
