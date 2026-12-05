@@ -3,27 +3,27 @@
 Status: active
 
 - **Owner:** lnevo
-- **Status:** Active. DM1 (the base) is in review; DM2/DM3 follow it.
+- **Status:** Active. DM1 to DM4 and UX-A are merged and deployed; dark is off for visitors (`LIVE` false) until the owner approves it.
 - **Code:** [`www/css/ops.css`](../../www/css/ops.css) (tokens) · [`www/js/theme.js`](../../www/js/theme.js) (stored choice, before paint) · [`www/js/nav.js`](../../www/js/nav.js) (the header button and menu row)
 
 ## Owner's choices (2026-12-05)
 
-- The site follows the device's light/dark setting, with a toggle that is remembered.
+- ~~The site follows the device's light/dark setting~~. Changed the same day: light is the default for everyone; dark is never the default. A visitor turns dark on with the header button or picks Device in the Colours row; the choice is remembered.
 - Dark palette: the owner chose A, the LCOS mast sheets' one (2026-12-05 compared against a warmer charcoal B, which was removed).
 - No new look goes live without the owner's approval; nothing is deployed from DM1.
 
 ## How it works (DM1)
 
 - `ops.css` `:root` holds semantic tokens (`--surface`, `--surface-raised`, `--text`, `--text-muted`, `--border`, `--link`, `--focus-ring`, `--status-ok|warn|danger|info` with `--on-status-*`, `-text` and `-bg` forms, `--code-bg`, `--stripe`, `--overlay`, `--shadow`) at the original light values. The old names (`--ink`, `--paper`, `--card`, `--rule`, `--ok`, `--signal` and the rest) alias them. `--brand` is the text colour; solid brand surfaces use `--brand-bg` and `--brand-bg-2` with `--on-brand`.
-- Dark is `:root[data-theme="dark"]`, and `:root:not([data-theme="light"])` under `prefers-color-scheme: dark`, screen only (print stays light). The dark set is the LCOS mast sheets' dark, extended to the new tokens.
-- `js/theme.js` runs in `<head>` of every page and generator output, applies `localStorage["hart-theme"]` (`light` or `dark`; none follows the device) before paint, and exposes `HARTTheme`.
-- Header: a sun/moon button (`aria-pressed` when dark) and a Colours row in the menu (Device, Light, Dark) as the way back to the device setting.
+- Dark is `:root[data-theme="dark"]`, and `:root[data-theme="device"]` under `prefers-color-scheme: dark`, screen only (print stays light). The dark set is the LCOS mast sheets' dark, extended to the new tokens.
+- `js/theme.js` runs in `<head>` of every page and generator output, applies `localStorage["hart-theme"]` (`light`, `dark` or `device`; none means the page default, light) as `data-theme` before paint, and exposes `HARTTheme`.
+- Header: a sun/moon button (`aria-pressed` when dark) and a Colours row in the menu (Light, Dark, Device).
 - `library/lcos-sheets.html` and `library/lcos-differences.html` use the site theme; their own switch and the `lcs-theme` key are gone. Lamp colours stay fixed.
 - Contrast ratios for every pairing are in the DM1 PR body.
 
 ## Rollout switch
 
-Dark mode is off for visitors until DM2 and DM3 have migrated the pages. `LIVE` at the top of `www/js/theme.js` is the one switch (`var LIVE = false;`). While it is false the pages stay light: `<html>` has no `data-theme-live`, so the device-setting block of `ops.css` does not apply; a stored `hart-theme` is ignored; the header button and the Colours row are not drawn. `?theme=dark` or `?theme=light` (kept for the browser tab only) turns dark on for testing. The last migration PR sets `LIVE` to `true`, which turns on the device setting, the stored choice, the button and the row. `library/lcos-sheets.html` and `lcos-differences.html` keep their approved dark default while it is off: `<html data-theme-default="dark">` makes `theme.js` apply dark unless the visitor chose light, keep that choice in localStorage and draw the header button. When `LIVE` is true the attribute is ignored (those pages then follow the device setting and the stored choice like the others); remove it from both pages in that PR.
+Dark mode is off for visitors until the owner approves it. `LIVE` at the top of `www/js/theme.js` is the one switch (`var LIVE = false;`). While it is false a stored `hart-theme` is ignored and the header button and the Colours row are not drawn, so every page is light. `?theme=dark`, `?theme=light` or `?theme=device` (kept for the browser tab only) turns it on for testing. Setting `LIVE` to `true` turns on the stored choice, the button and the row; with no choice a page stays light. `library/lcos-sheets.html` and `lcos-differences.html` keep their approved dark default with `<html data-theme-default="dark">`, before and after the switch: dark unless the visitor chose otherwise, with the header button drawn.
 
 ## Lanes
 

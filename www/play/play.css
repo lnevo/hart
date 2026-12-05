@@ -212,5 +212,5 @@ details.xw-how summary{cursor:pointer;font-weight:600}
 /* Dark: the start page sits on the site's dark page, so its ink, rust and card colours follow the site tokens (the game screens keep the fixed paper palette). */
 :root[data-theme="dark"] .xw.on-start{--ink:var(--text);--muted:var(--text-muted);--rust:var(--accent-text);--red:var(--status-danger-text);--blue:var(--link);--line:var(--border);--sheet:var(--surface-raised);--sheet-2:var(--surface-hover);--flimsy:var(--surface-2);--btn-hover:var(--text-soft)}
 @media screen and (prefers-color-scheme: dark){
-  :root[data-theme-live]:not([data-theme="light"]) .xw.on-start{--ink:var(--text);--muted:var(--text-muted);--rust:var(--accent-text);--red:var(--status-danger-text);--blue:var(--link);--line:var(--border);--sheet:var(--surface-raised);--sheet-2:var(--surface-hover);--flimsy:var(--surface-2);--btn-hover:var(--text-soft)}
+  :root[data-theme="device"] .xw.on-start{--ink:var(--text);--muted:var(--text-muted);--rust:var(--accent-text);--red:var(--status-danger-text);--blue:var(--link);--line:var(--border);--sheet:var(--surface-raised);--sheet-2:var(--surface-hover);--flimsy:var(--surface-2);--btn-hover:var(--text-soft)}
 }
