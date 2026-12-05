@@ -120,7 +120,7 @@ function map(S,o){
   // Tylerdale Connecting; never in a siding, so the map does not answer which train takes it
   (G.others||[]).forEach(t=>{
     const cx=t.conn?xs[TYL]+12:xs[t.at]+t.side*28,cy=t.conn?y+10:y-1;
-    s+=`<g transform="translate(${cx} ${cy})"><rect x="-13" y="-5" width="26" height="10" rx="2" fill="var(--muted)" stroke="#fff" stroke-width=".8"/><text x="0" y="2.4" font-size="6" text-anchor="middle" fill="#fff" font-weight="700">${esc(t.label)}</text></g>`;
+    s+=`<g transform="translate(${cx} ${cy})"><rect x="-13" y="-5" width="26" height="10" rx="2" fill="var(--muted)" stroke="var(--white)" stroke-width=".8"/><text x="0" y="2.4" font-size="6" text-anchor="middle" fill="var(--white)" font-weight="700">${esc(t.label)}</text></g>`;
   });
   // the engine, the job's own lit; between two stations it stands midway
   const ex=G.moving&&G.to!==undefined?(xs[at]+xs[G.to])/2:me;

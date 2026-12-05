@@ -266,8 +266,8 @@ function map(S){
     tag("path",{d:"M490 55 L495 60 L490 65 L485 60 Z",fill:"var(--rust)",opacity:".85",stroke:"var(--ink)","stroke-width":".8"}),
     ...SIGS.map(sg=>RE.sigDots(G,sg)),
     ...(G.others||[]).map(t=>`<g transform="translate(${t.x} ${t.y})">`+
-      tag("rect",{x:-13,y:-5,width:26,height:10,rx:2,fill:"var(--muted)",stroke:"#fff","stroke-width":".8"})+
-      tag("text",{x:0,y:"2.4","font-size":"6","text-anchor":"middle",fill:"#fff","font-weight":700},esc(t.label))+`</g>`),
+      tag("rect",{x:-13,y:-5,width:26,height:10,rx:2,fill:"var(--muted)",stroke:"var(--white)","stroke-width":".8"})+
+      tag("text",{x:0,y:"2.4","font-size":"6","text-anchor":"middle",fill:"var(--white)","font-weight":700},esc(t.label))+`</g>`),
     G.train?tag("rect",{x:470,y:55,width:40,height:10,rx:2,fill:"var(--muted)",stroke:"#fff","stroke-width":".8",
       transform:"rotate(-45 490 60)"}):"",
     // labels, clear of track

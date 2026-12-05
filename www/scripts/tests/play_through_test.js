@@ -122,7 +122,7 @@ function play(env, id, seed, right, stats) {
     // more is due at the station and then runs; the others choose at random.
     const wait = btns.find((b) => b.id === "dw"), runs = btns.filter((b) => b !== wait);
     // at a station decision no other train is on the Chartiers map: the markers go when their questions are done
-    if (wait && /var\(--muted\)" stroke="#fff"/.test(doc.getElementById("xwMap")._inner)) throw new Error(`${id}: another train left on the map at a station decision`);
+    if (wait && /var\(--muted\)" stroke="var\(--white\)"/.test(doc.getElementById("xwMap")._inner)) throw new Error(`${id}: another train left on the map at a station decision`);
     if (expert) { // Carnegie, Bridgeville (let No 305 by), Hills, Canonsburg, Houston; then wait for No 92 at Houston and run to Arden
       const at = /<h2>At ([^<,]*)/.exec(scene._inner)[1];
       const clk = (/<span>(\d+):(\d\d)<\/span>/.exec(scene._inner) || []).slice(1).reduce((h, m) => +h * 60 + +m);

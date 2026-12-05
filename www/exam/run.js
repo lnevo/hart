@@ -117,7 +117,7 @@ function renderMap(){
   (state.others||[]).forEach(t=>{
     const ox=MX(STATIONS[t.at].mp)+t.side*(W>400?30:27);
     s+=`<g transform="translate(${ox} 0)"><rect x="-13" y="${y-6}" width="26" height="10" rx="2" fill="var(--muted)" `+
-      `stroke="#fff" stroke-width=".8"/><text x="0" y="${y+2}" font-size="7.5" text-anchor="middle" fill="#fff" `+
+      `stroke="var(--white)" stroke-width=".8"/><text x="0" y="${y+2}" font-size="7.5" text-anchor="middle" fill="var(--white)" `+
       `font-weight="700">${esc(t.label)}</text></g>`;
   });
   s+=`<g id="xwTrain" transform="translate(${trainX} 0)"><rect x="-13" `+
