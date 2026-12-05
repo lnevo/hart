@@ -79,7 +79,7 @@
   // Light or dark (js/theme.js, loaded in <head>; without it the controls are left out). The header button switches
   // between the two; the menu's Colours row adds Device, which goes back to following the device's setting.
   function themeButtonHtml() {
-    if (!window.HARTTheme || !window.HARTTheme.live) return "";
+    if (!window.HARTTheme || !window.HARTTheme.shown) return "";
     return (
       '<button type="button" class="theme-toggle" aria-pressed="false" aria-label="Dark mode">' +
       '<svg class="nav-icon theme-icon-sun" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">' +
