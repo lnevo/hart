@@ -44,7 +44,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 if str(Path(__file__).resolve().parent) not in sys.path:  # promo_shots and soundtrack sit beside this file
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from promo_shots import BUILD_QUICK, CUT_PAGES, SITE_SECTIONS, PromoError, capture_pages  # noqa: E402
+from promo_shots import BUILD_QUICK, CUT_PAGES, SITE_SECTIONS, PromoError, capture_pages
 
 ROOT = Path(__file__).resolve().parents[2]
 PHOTOS = ROOT / "media" / "photos-layout"

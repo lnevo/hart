@@ -561,11 +561,15 @@ class ReportTest(Repo):
             self.assertEqual(OR.main(["--short"]), 0)
 
     def test_a_broken_origin_main_lookup_is_an_error(self):
-        with mock.patch.object(
-            OR.subprocess, "run", return_value=subprocess.CompletedProcess([], 128, "", "fatal: not a git repository")
+        with (
+            mock.patch.object(
+                OR.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess([], 128, "", "fatal: not a git repository"),
+            ),
+            self.assertRaisesRegex(OR.OrientError, "not a git repository"),
         ):
-            with self.assertRaisesRegex(OR.OrientError, "not a git repository"):
-                OR.base_exists()
+            OR.base_exists()
 
     def test_a_worktree_failure_stops_before_any_network_call(self):
         calls = []

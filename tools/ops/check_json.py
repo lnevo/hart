@@ -217,7 +217,7 @@ def _int(value: object, node: IntNode, path: str, at: str, root: Path) -> list[s
     if isinstance(value, bool) or not isinstance(value, int):
         return [f"{at}: must be a whole number, not {_kind(value)}"]
     lo, hi = node["min"], node["max"]
-    if lo is not None and value < lo or hi is not None and value > hi:
+    if (lo is not None and value < lo) or (hi is not None and value > hi):
         return [
             f"{at}: {value} is not from {lo} to {hi}"
             if lo is not None and hi is not None
@@ -258,7 +258,7 @@ def _array(value: object, node: ArrayNode, path: str, at: str, root: Path) -> li
     if not isinstance(value, list):
         return [f"{at}: must be an array, not {_kind(value)}"]
     out = []
-    if len(value) < node["min"] or node["max"] is not None and len(value) > node["max"]:
+    if len(value) < node["min"] or (node["max"] is not None and len(value) > node["max"]):
         want = (
             f"{node['min']}"
             if node["max"] == node["min"]

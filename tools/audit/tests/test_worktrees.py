@@ -18,7 +18,7 @@ import time
 import unittest
 from unittest import mock
 from contextlib import redirect_stderr
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
 sys.path[:0] = [
@@ -67,7 +67,7 @@ class Repo(unittest.TestCase):
         self.head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
 
 
-LONG_AGO = datetime(2026, 1, 1, tzinfo=timezone.utc)
+LONG_AGO = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 class GitErrors(unittest.TestCase):
@@ -192,14 +192,14 @@ class Plan(Repo):
             self.assertEqual((remove, len(kept)), ([], 1), keep)
 
     def test_recent_merge_waits_for_the_grace_period(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         remove, kept = WT.plan(self.trees(), self.merged(now - timedelta(minutes=5)), [], WT.is_dirty, now)
         self.assertEqual((remove, len(kept)), ([], 1))
         remove, _ = WT.plan(self.trees(), self.merged(now - WT.GRACE - timedelta(minutes=1)), [], WT.is_dirty, now)
         self.assertEqual(len(remove), 1)
 
     def test_the_landed_worktree_skips_only_the_grace_period(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         just = self.merged(now - timedelta(minutes=1))
         remove, _ = WT.plan(self.trees(), just, [], WT.is_dirty, now, landed=lambda t: True)
         self.assertEqual([t.path for t in remove], [self.wt])
@@ -253,7 +253,7 @@ class Detached(Repo):
         return next(t for t in WT.worktrees(self.main) if t.path == self.det)
 
     def test_idle_detached_on_main_counts_as_merged(self) -> None:
-        later = datetime.now(timezone.utc) + WT.DETACHED_IDLE + timedelta(minutes=1)
+        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(minutes=1)
         self.assertIsNotNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
 
     def test_recent_detached_waits(self) -> None:
@@ -261,7 +261,7 @@ class Detached(Repo):
 
     def test_detached_with_its_own_commit_is_never_merged(self) -> None:
         sh("git", "commit", "-q", "--allow-empty", "-m", "local", cwd=self.det)
-        later = datetime.now(timezone.utc) + WT.DETACHED_IDLE + timedelta(days=30)
+        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(days=30)
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base=None, now=later))
 
@@ -283,13 +283,13 @@ class Detached(Repo):
 
     def test_missing_folder_is_skipped_not_fatal(self) -> None:
         shutil.rmtree(self.det)
-        later = datetime.now(timezone.utc) + WT.DETACHED_IDLE + timedelta(minutes=1)
+        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(minutes=1)
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
 
     def test_stopped_operation_keeps_it(self) -> None:
         gitdir = sh("git", "rev-parse", "--path-format=absolute", "--git-dir", cwd=self.det)
         Path(gitdir, "BISECT_LOG").write_text("bisect\n")
-        later = datetime.now(timezone.utc) + WT.DETACHED_IDLE + timedelta(minutes=1)
+        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(minutes=1)
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
 
 
@@ -634,7 +634,7 @@ class MainCheckoutRules(Repo):
             self.assertEqual(self.edit(other + "/x.md", other), 0)
 
 
-SWEEP_NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
+SWEEP_NOW = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
 
 
 def fake_tree(name, branch="b", locked=False):
@@ -712,7 +712,7 @@ class SubmodulePlanTest(unittest.TestCase):
         """Claude Code records the session start in UTC; ps prints local time. The same moment is the same
         session, so a live session's lock must not count as gone (it did, hours off, before 2026-11-25)."""
         local = datetime(2026, 11, 24, 23, 8, 5)
-        utc = local.astimezone(timezone.utc).replace(tzinfo=None)
+        utc = local.astimezone(UTC).replace(tzinfo=None)
         reason = f"claude agent agent-x (pid 333 start {utc:%a %b %d %H:%M:%S %Y})"
         with (
             mock.patch.object(WT, "pid_running", return_value=True),

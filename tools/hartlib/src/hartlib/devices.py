@@ -197,17 +197,17 @@ class Files:
     field: Path | None = None
 
     @staticmethod
-    def under(data: Path) -> "Files":
+    def under(data: Path) -> Files:
         """The files as they sit under a data folder (jmri/layouts/hart/data): one root, so a test or a script that
         points it elsewhere moves every file together and cannot write the repo's."""
         return Files(master_path(data), Path(data) / "devices.columns.csv", field_path(data))
 
     @staticmethod
-    def here() -> "Files":
+    def here() -> Files:
         return Files.under(paths.LAYOUT_DATA)
 
     @staticmethod
-    def of(source: "Files | Path | str | None") -> "Files":
+    def of(source: Files | Path | str | None) -> Files:
         """The Files a reader's `source` names: None the repo's, a Files itself, or a master's path. A path named
         devices_generated.csv is one of a pair: DevicesError when devices_field.csv is not beside it. A path of any
         other name is a one-file copy (a test's or a check's, one_file_copy), which holds every cell."""
@@ -226,14 +226,14 @@ class Files:
             return Files(path, path.parent / "devices.columns.csv", beside)
         return Files(path, path.parent / "devices.columns.csv", None)
 
-    def but(self, **changes: Any) -> "Files":  # dataclasses.replace's keyword arguments: field names
+    def but(self, **changes: Any) -> Files:  # dataclasses.replace's keyword arguments: field names
         return replace(self, **changes)
 
 
 # ---------------------------------------------------------------- reading
 
 
-def places_of(source: "Files | Path | str | None" = None) -> places.Table:
+def places_of(source: Files | Path | str | None = None) -> places.Table:
     """The places a master's cp cells are read and written by: those of the stations.csv and interlockings.csv beside
     `source` (places.lists_beside: a copy's own lists), else the repo's."""
     return places.table(places.lists_beside(source))
@@ -533,7 +533,7 @@ def _read_file(path: Path) -> tuple[Mapping[str, str], ...]:
     return _read(path.name, data, places_of(path))
 
 
-def generated_rows(files: "Files | Path | str | None" = None) -> tuple[Mapping[str, str], ...]:
+def generated_rows(files: Files | Path | str | None = None) -> tuple[Mapping[str, str], ...]:
     """The generated file's rows as written (field cells empty), unmerged. Two uses only: a writer keeps the other
     writers' rows (outputs_after), and a builder's name memory (allocated_names): the numbers it gave before, so a
     generated name never shifts. A builder never takes an owner's cell from here."""
@@ -545,7 +545,7 @@ def generated_rows(files: "Files | Path | str | None" = None) -> tuple[Mapping[s
 
 
 def allocated_names(
-    levels: Iterable[str], layer: str, roles: Iterable[str] | None = None, files: "Files | Path | str | None" = None
+    levels: Iterable[str], layer: str, roles: Iterable[str] | None = None, files: Files | Path | str | None = None
 ) -> dict[str, Mapping[str, str]]:
     """{user name: generated row} of the `layer` rows of `levels` (and `roles`) as the builders last wrote them: the
     one read-back a builder makes of its own output (ADR-029 amendment), for the names it numbered itself (a virtual
@@ -559,7 +559,7 @@ def allocated_names(
     }
 
 
-def field_rows(files: "Files | Path | str | None" = None) -> tuple[Mapping[str, str], ...]:
+def field_rows(files: Files | Path | str | None = None) -> tuple[Mapping[str, str], ...]:
     """The field file's rows, checked (check_field); () for a copy with no field file."""
     f = Files.of(files)
     if f.field is None:
@@ -569,7 +569,7 @@ def field_rows(files: "Files | Path | str | None" = None) -> tuple[Mapping[str, 
     return rows
 
 
-def field_index(files: "Files | Path | str | None" = None) -> Mapping[tuple[str, ...], Mapping[str, str]]:
+def field_index(files: Files | Path | str | None = None) -> Mapping[tuple[str, ...], Mapping[str, str]]:
     """{(level, id): field row} of the field file's keyed rows (those with a level, KEY): the owner's cells, the one
     place a builder reads them from (it never reads them back from its own last output)."""
     return MappingProxyType({key_of(r): r for r in field_rows(files) if r["level"]})
@@ -591,7 +591,7 @@ def as_device_rows(rows: Iterable[Mapping[str, str]], name: str = MASTER_FILE) -
     return tuple(MasterRow.from_master(r, n, f"{name} row {n} ({row_text(r)})") for n, r in enumerate(rows, 2))
 
 
-def _field_bytes(f: "Files") -> bytes:
+def _field_bytes(f: Files) -> bytes:
     if f.field is None:
         raise DevicesError(f"{f.master}: a one-file copy has no field file")
     try:
@@ -600,7 +600,7 @@ def _field_bytes(f: "Files") -> bytes:
         raise DevicesError(f"{f.field}: cannot read it ({exc.strerror})") from exc
 
 
-def parse(text: str, name: str = MASTER_FILE, files: "Files | None" = None) -> tuple[MasterRow, ...]:
+def parse(text: str, name: str = MASTER_FILE, files: Files | None = None) -> tuple[MasterRow, ...]:
     """The merged rows of a generated file's text (one outputs_after gives, before it is written) with `files`'
     field file (none, or a Files with no field file: the text holds every cell), checked as load checks the files.
     DevicesError naming the file on any problem."""
@@ -610,7 +610,7 @@ def parse(text: str, name: str = MASTER_FILE, files: "Files | None" = None) -> t
     return _merged(name, text.encode("utf-8"), files.field.name, _field_bytes(files), table)
 
 
-def load(files: "Files | Path | str | None" = None) -> tuple[MasterRow, ...]:
+def load(files: Files | Path | str | None = None) -> tuple[MasterRow, ...]:
     """The master's rows (DeviceRow; MasterRow for a Store's level-less one): the generated file merged with the field
     file (merge), checked (check_rows). Read once per state of the two files: the merge is cached on both files' bytes, so every reader of
     one run shares it and a changed file is always read again. `files` is the Files of a copy, or a master's path
@@ -628,7 +628,7 @@ def load(files: "Files | Path | str | None" = None) -> tuple[MasterRow, ...]:
 
 
 def device_map_lines(
-    levels: tuple[str, ...], source: "Files | Path | str | None" = None
+    levels: tuple[str, ...], source: Files | Path | str | None = None
 ) -> list[tuple[int, dict[str, str]]]:
     """(place in the merged view, device-map row; a message names it by at(), never the number) of each row of `levels` outside OUT_OF_MAPS, in master order: the rows the
     old device map of those levels held, in its form plus `role`, a turnout's cp its place. The one way a reader gets them."""
@@ -640,7 +640,7 @@ def device_map_lines(
     ]
 
 
-def user_names(source: "Files | Path | str | None" = None) -> Mapping[tuple[str, str], str]:
+def user_names(source: Files | Path | str | None = None) -> Mapping[tuple[str, str], str]:
     """{(level, id): user name} of every row with a level, from the merged view (the owner's name wins): the name
     store's answer for a device ID. The data files keyed by ID (wiring.csv, block_lengths.csv, block_numbering.csv,
     block_overrides.csv, mast_cells.csv) read their names here, so a rename in the field file
@@ -661,7 +661,7 @@ def name_of(names: Mapping[tuple[str, str], str], level: str, ident: str, where:
         ) from exc
 
 
-def part_lines(levels: tuple[str, ...], source: "Files | Path | str | None" = None) -> list[tuple[int, dict[str, str]]]:
+def part_lines(levels: tuple[str, ...], source: Files | Path | str | None = None) -> list[tuple[int, dict[str, str]]]:
     """(line of the master, row) of each part of `levels` (role part: a piece of track inside another block, part_of
     naming it), which the device maps leave out (OUT_OF_MAPS), in master order."""
     return [(r.line, r.cells()) for r in load(source) if r.level_cell in levels and r.role == "part"]
@@ -760,7 +760,7 @@ class Index:
 _INDEXES: dict[int, tuple[tuple[MasterRow, ...], Index]] = {}
 
 
-def index(files: "Files | Path | str | None" = None) -> Index:
+def index(files: Files | Path | str | None = None) -> Index:
     """The Index of the master (or of `files`, a copy), built once per file state: load() returns the same rows for
     the same bytes, and the index is kept with them."""
     path = Files.of(files).master
@@ -791,7 +791,7 @@ def column_file(column: str) -> str:
     return "field" if column in KEY + FIELD_HELD + FIELD_COLUMNS else "generated"
 
 
-def at(row: MasterRow | Mapping[str, str], files: "Files | Path | str | None" = None) -> str:
+def at(row: MasterRow | Mapping[str, str], files: Files | Path | str | None = None) -> str:
     """Where a master row is, for a message: "devices_field.csv: Track 12 (level 1, block)" (Index.where)."""
     return index(files).where(row)
 
@@ -1000,7 +1000,7 @@ def master_row(
             f"{old['level']} {old['layer']} {old['user_name']!r}: {writer or 'a hand-kept row'} gives "
             f"it role {role!r}, not one of {', '.join(ROLES)}"
         )
-    r = {c: "" for c in COLUMNS}
+    r = dict.fromkeys(COLUMNS, "")
     r.update({c: str(old[c]) for c in _SHARED})
     r["role"] = role
     r["id"] = str(old.get("id") or "")  # the writer's (hartlib.device_ids); a device map has no id column
@@ -1071,13 +1071,13 @@ def _text(columns: Iterable[str], rows: Iterable[Mapping[str, str]], table: plac
     return buf.getvalue()
 
 
-def master_text(rows: Iterable[Mapping[str, str]], files: "Files | Path | str | None" = None) -> str:
+def master_text(rows: Iterable[Mapping[str, str]], files: Files | Path | str | None = None) -> str:
     """A master file's text of `rows`, cp cells as the ids of the lists beside `files` (places_of; the repo's when
     None), the lists it is read back by."""
     return _text(COLUMNS, rows, places_of(files))
 
 
-def write_one_file(rows: Iterable[Mapping[str, str]], files: "Files | Path | str | None" = None) -> Path:
+def write_one_file(rows: Iterable[Mapping[str, str]], files: Files | Path | str | None = None) -> Path:
     """Write `rows` as a one-file master: a test's or a check's copy with no field file beside it, which holds every
     cell; the path written. The repo's pair is written by write_generated and write_field alone."""
     f = Files.of(files)
@@ -1088,7 +1088,7 @@ def write_one_file(rows: Iterable[Mapping[str, str]], files: "Files | Path | str
     return path
 
 
-def write_generated(rows: Iterable[Mapping[str, str]], files: "Files | Path | str | None" = None) -> Path:
+def write_generated(rows: Iterable[Mapping[str, str]], files: Files | Path | str | None = None) -> Path:
     """Write `rows` (generated rows: field cells empty) as the generated file, once it checks on its own and merged
     with the field file; the path written. With write_field, the one writer of the pair's text."""
     f = Files.of(files)
@@ -1099,7 +1099,7 @@ def write_generated(rows: Iterable[Mapping[str, str]], files: "Files | Path | st
     return f.master
 
 
-def write_field(rows: Iterable[Mapping[str, str]], files: "Files | Path | str | None" = None) -> Path:
+def write_field(rows: Iterable[Mapping[str, str]], files: Files | Path | str | None = None) -> Path:
     """Write `rows` as the field file, once it checks on its own and merged with the generated file; the path
     written. DevicesError (nothing written) otherwise."""
     f = Files.of(files)
@@ -1127,7 +1127,7 @@ def outputs_after_rows(
     writer: str,
     new: Iterable[Mapping[str, str]],
     files: Files | None = None,
-    warn: "Callable[[str], None] | None" = None,
+    warn: Callable[[str], None] | None = None,
     check: bool = False,
 ) -> dict[Path, str]:
     """{path: text} of the generated file once `writer` has written `new`, its rows as readers will see them (merged
@@ -1178,7 +1178,7 @@ def outputs_after(
     old_rows: Iterable[Mapping[str, str]],
     files: Files | None = None,
     master_rows: Iterable[Mapping[str, str]] = (),
-    warn: "Callable[[str], None] | None" = None,
+    warn: Callable[[str], None] | None = None,
     check: bool = False,
 ) -> dict[Path, str]:
     """outputs_after_rows for `old_rows`, old-form device-map rows each with the role its writer gives it (master_row
@@ -1205,7 +1205,7 @@ def outputs_after(
     return out
 
 
-def one_file_copy(path: Path, files: "Files | Path | str | None" = None) -> Path:
+def one_file_copy(path: Path, files: Files | Path | str | None = None) -> Path:
     """Write the merged view of the master (or of `files`) to `path` as a one-file master (no field file beside it:
     it holds every cell), for a test or a check that edits a copy row by row; the path written."""
     path = Path(path)
@@ -1215,7 +1215,7 @@ def one_file_copy(path: Path, files: "Files | Path | str | None" = None) -> Path
     return path
 
 
-def pair_copy(data: Path, files: "Files | Path | str | None" = None) -> Files:
+def pair_copy(data: Path, files: Files | Path | str | None = None) -> Files:
     """Copy the master's two files and its dictionary (or `files`') into the folder `data` as they are; their
     Files there."""
     src, data = Files.of(files), Path(data)

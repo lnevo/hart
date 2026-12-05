@@ -137,7 +137,7 @@ def read_sidecar(path: Path) -> list[dict[str, str]]:
     for line, r in enumerate(rows[1:], 2):
         if len(r) != len(head):
             raise DataError(f"{where} line {line}: {len(r)} fields, expected {len(head)}")
-        out.append({c: "" for c in SIDECAR_COLUMNS} | dict(zip(head, r)))
+        out.append(dict.fromkeys(SIDECAR_COLUMNS, "") | dict(zip(head, r)))
     names = [r["column"] for r in out]
     dup = sorted({c for c in names if names.count(c) > 1})
     if dup:

@@ -8,7 +8,7 @@ to the PIL default with a warning, and hand that loader to the compass too.
 
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 
 from PIL import ImageFont
 
@@ -22,7 +22,7 @@ class FontMissing(RuntimeError):
     """A font a publication draws with cannot be loaded."""
 
 
-@lru_cache(maxsize=None)
+@cache
 def font(path: str, size: int) -> ImageFont.FreeTypeFont:
     """The TrueType font at ``path`` in ``size`` px, loaded once per path and size."""
     try:

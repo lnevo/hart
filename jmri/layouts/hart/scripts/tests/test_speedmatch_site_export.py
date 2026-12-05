@@ -118,9 +118,8 @@ class Export(unittest.TestCase):
             self.assertFalse((out / "runs" / (skipped[:-4] + ".json")).exists())
 
     def test_an_unknown_level_is_refused(self):
-        with tempfile.TemporaryDirectory() as d:
-            with self.assertRaises(SystemExit):
-                ex.load_labels(labels(d, {"a.log": {"level": "maybe", "headline": "", "text": ""}}))
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(SystemExit):
+            ex.load_labels(labels(d, {"a.log": {"level": "maybe", "headline": "", "text": ""}}))
 
 
 class Replay(unittest.TestCase):

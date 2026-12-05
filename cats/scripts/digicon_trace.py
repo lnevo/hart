@@ -13,7 +13,7 @@ not the plant's own OS block. It returns None when the drawing is ambiguous
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from typing import Collection
+from collections.abc import Collection
 
 from digicon_lib import TRACK_ENDS, cell_edges, points_edge
 

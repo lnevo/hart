@@ -51,13 +51,13 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
-from typing import Callable
+from collections.abc import Callable
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, hand_lists, levels, paths, railroad, railroad_facts  # noqa: E402
-from hartlib.railroad import Leg, Switch  # noqa: E402,F401  one definition, in hartlib.railroad
+from hartlib.railroad import Leg, Switch  # noqa: E402  one definition, in hartlib.railroad
 
 DATA = paths.LAYOUT_DATA
 _SWITCH_NAME = re.compile(r"(?:DCC |FB )?Switch (\d+)(?: [NR])?")

@@ -41,7 +41,7 @@ from hartlib.railroad_facts import FactsError  # noqa: E402
 hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
 from le_common import BuildError, plugin as schematic_plugin  # noqa: E402  the plugin's core: crossover halves
 
-from cats_panel_facts import DEVICE_MAP, CatsPanelError, DeviceMap, mast_type, template_by_type  # noqa: E402,F401
+from cats_panel_facts import DEVICE_MAP, CatsPanelError, DeviceMap, mast_type, template_by_type  # noqa: E402
 
 # The shapes every level shares and the bound level (staging), re-exported: build_cats_panel.py and the tests
 # take them from here.

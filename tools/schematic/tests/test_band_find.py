@@ -206,14 +206,16 @@ class FindBand(unittest.TestCase):
             self.assertEqual(le_common.base_band(BANDS), 2)
 
     def test_no_base_band_stops(self):
-        with Folder(
-            overrides(
-                staging={"level_title": "Cellar deck", "level": 3},
-                levels=[{"name": "Lower deck", "level": 2, "below": 5}],
-            )
+        with (
+            Folder(
+                overrides(
+                    staging={"level_title": "Cellar deck", "level": 3},
+                    levels=[{"name": "Lower deck", "level": 2, "below": 5}],
+                )
+            ),
+            self.assertRaisesRegex(BuildError, r"no band is at level 1"),
         ):
-            with self.assertRaisesRegex(BuildError, r"no band is at level 1"):
-                le_common.base_band(BANDS[:2])
+            le_common.base_band(BANDS[:2])
 
     def test_a_module_the_plugin_lacks_is_a_build_error(self):
         with self.assertRaisesRegex(BuildError, r"has no schematic\.no_such_module: update it"):

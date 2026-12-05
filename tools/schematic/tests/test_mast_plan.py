@@ -619,7 +619,7 @@ class Virtual(unittest.TestCase):
             "b1": link(("N1", "B"), ("E1", "E")),
             "b2": link(("N1", "C"), ("E2", "E")),
         }
-        band = {"nodes": n, "strands": st, "rail": {k: 1 for k in n}, "R": {"srow": {"b1": 1, "b2": 2, "sp": 3}}}
+        band = {"nodes": n, "strands": st, "rail": dict.fromkeys(n, 1), "R": {"srow": {"b1": 1, "b2": 2, "sp": 3}}}
         return [("Main level", band, {})]
 
     RUNS = {

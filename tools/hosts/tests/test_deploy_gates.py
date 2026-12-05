@@ -53,8 +53,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_deploy_preflight import FAKE_RSYNC, PI, ROOT, SYNC, WIN, DeployHarness  # noqa: E402
-from test_deploy_stage import stage_env  # noqa: E402
+from test_deploy_preflight import FAKE_RSYNC, PI, ROOT, SYNC, WIN, DeployHarness
+from test_deploy_stage import stage_env
 
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
 

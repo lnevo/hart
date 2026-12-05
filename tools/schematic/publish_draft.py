@@ -105,7 +105,7 @@ def _git(*args):
     return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True)
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def main_base() -> str:
     """The commit where this branch left main, asked of git once per run. Publishing stops if git cannot tell (no
     origin/main, a shallow clone): compared with HEAD instead, a committed drawing change would equal itself and

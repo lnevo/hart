@@ -10,7 +10,8 @@ head checks that switch, clear toward the masts and Approach toward the bumper.
 from __future__ import annotations
 
 import re
-from typing import Literal, NamedTuple, Protocol, Sequence
+from typing import Literal, NamedTuple, Protocol
+from collections.abc import Sequence
 
 
 class _Turnout(Protocol):

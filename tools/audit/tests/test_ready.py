@@ -782,9 +782,8 @@ class Refuses(ReadyCase):
             ("b.txt", "no change"),
             ("../x", "outside"),
         ):
-            with self.subTest(path=path):
-                with self.assertRaisesRegex(R.ReadyError, why):
-                    self.ship((path,))
+            with self.subTest(path=path), self.assertRaisesRegex(R.ReadyError, why):
+                self.ship((path,))
         self.assertEqual("", sh("git", "diff", "--cached", "--name-only", cwd=self.wt))
 
     def test_a_staged_file_not_named(self) -> None:
@@ -812,9 +811,8 @@ class Refuses(ReadyCase):
     def test_gh_beyond_view_and_create(self) -> None:
         tools = self.tools()
         for args in (["pr", "merge", "7"], ["pr", "close", "7"], ["api", "-X", "PUT", "x"], ["pr", "comment", "7"]):
-            with self.subTest(args=args):
-                with self.assertRaisesRegex(R.ReadyError, "does not run gh"):
-                    tools.gh(self.wt, args)
+            with self.subTest(args=args), self.assertRaisesRegex(R.ReadyError, "does not run gh"):
+                tools.gh(self.wt, args)
         self.assertEqual([], self.gh.calls)
 
     def test_a_push_to_main(self) -> None:

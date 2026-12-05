@@ -413,7 +413,7 @@ class WorkTest(unittest.TestCase):
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertGreater(got["k"], 0)  # 40 runs still fit the 944 px axis
         self.assertEqual(got["x"], sorted(got["x"]))
-        self.assertTrue(28 <= min(got["x"]) and max(got["x"]) <= 972)
+        self.assertTrue(min(got["x"]) >= 28 and max(got["x"]) <= 972)
         self.assertAlmostEqual(got["gap"], 100)  # the break names the gap between the dots, not the padding
 
     def test_project_events_set_status_only_without_a_wiki_status(self):

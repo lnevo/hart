@@ -229,9 +229,8 @@ class Base(Repo):
 
     def test_no_base_is_an_error(self) -> None:
         env = {k: v for k, v in os.environ.items() if k != ratchet_base.ENV}
-        with mock.patch.dict(os.environ, env, clear=True):
-            with self.assertRaises(ratchet_base.BaseError):
-                ratchet_base.resolve(self.root)
+        with mock.patch.dict(os.environ, env, clear=True), self.assertRaises(ratchet_base.BaseError):
+            ratchet_base.resolve(self.root)
         with mock.patch.dict(os.environ, {ratchet_base.ENV: "no-such-ref"}):
             with self.assertRaises(ratchet_base.BaseError):
                 ratchet_base.resolve(self.root)

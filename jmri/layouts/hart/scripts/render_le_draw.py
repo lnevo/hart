@@ -38,7 +38,7 @@ TITLE = (255, 255, 255)
 SUBTITLE = (170, 176, 186)
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     """The font at `size`, made once: Inter (bold or regular), else JetBrains Mono, else PIL's own font where neither
     is installed."""

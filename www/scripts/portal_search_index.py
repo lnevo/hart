@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -539,7 +539,7 @@ def build_search_index(dest_root: Path) -> dict:
     _search_thumbs(records, dest_root)
     index = {
         "version": INDEX_VERSION,
-        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "records": records,
     }
     if bad := _check_index(index):

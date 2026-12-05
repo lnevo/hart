@@ -46,7 +46,7 @@ def _path_args(node: ast.AST) -> list[ast.AST]:
         ):
             return list(node.args)
     if isinstance(node, ast.Assign) and any(
-        _is_sys_path(t) or isinstance(t, ast.Subscript) and _is_sys_path(t.value) for t in node.targets
+        _is_sys_path(t) or (isinstance(t, ast.Subscript) and _is_sys_path(t.value)) for t in node.targets
     ):
         return [node.value]
     return []

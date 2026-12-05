@@ -378,8 +378,8 @@ class JsonClientTest(unittest.TestCase):
         return client
 
     def test_a_quiet_spell_and_a_split_character_do_not_end_the_wait(self) -> None:
-        reply = '{"type":"signalMast","data":{"name":"Mäst","aspect":"Stop"}}'.encode("utf-8")
-        cut = reply.index("ä".encode("utf-8")) + 1  # inside the two-byte character
+        reply = '{"type":"signalMast","data":{"name":"Mäst","aspect":"Stop"}}'.encode()
+        cut = reply.index("ä".encode()) + 1  # inside the two-byte character
         client = self.client([None, reply[:cut], None, reply[cut:]])
         self.assertEqual(client._next(run_twin.time.monotonic() + 5)["data"]["aspect"], "Stop")
 
@@ -471,10 +471,9 @@ class InterruptTest(unittest.TestCase):
 
         before = signal.getsignal(signal.SIGTERM)
         for signum in (signal.SIGINT, signal.SIGTERM):
-            with self.patched(), self.assertRaises(KeyboardInterrupt):
-                with self.session() as s:
-                    os.kill(os.getpid(), signum)
-                    time.sleep(5)
+            with self.patched(), self.assertRaises(KeyboardInterrupt), self.session() as s:
+                os.kill(os.getpid(), signum)
+                time.sleep(5)
             self.assertIsNotNone(self.procs[-1].poll(), signum)
             self.assertTrue(s.stop.startswith("stopped"), s.stop)
         self.assertIs(signal.getsignal(signal.SIGTERM), before)
@@ -500,9 +499,9 @@ class InterruptTest(unittest.TestCase):
                 self.patched(),
                 mock.patch.object(run_twin, "start_jmri", side_effect=spawn_then_signal),
                 self.assertRaises(KeyboardInterrupt),
+                self.session(),
             ):
-                with self.session():
-                    self.fail("the session must not start")
+                self.fail("the session must not start")
             self.assertIsNotNone(self.procs[-1].poll(), signum)
         self.assertIs(signal.getsignal(signal.SIGINT), before)
 

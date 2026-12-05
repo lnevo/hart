@@ -56,7 +56,8 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Callable, Literal, NamedTuple, TextIO
+from typing import Any, Literal, NamedTuple, TextIO
+from collections.abc import Callable
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()

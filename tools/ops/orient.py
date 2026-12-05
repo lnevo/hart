@@ -68,7 +68,7 @@ from orient_pages import (
 )  # this folder is on sys.path when the script runs; the tests add it
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
-from housekeeping import main_state  # noqa: E402
+from housekeeping import main_state
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = Path("wiki/projects")

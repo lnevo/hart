@@ -350,9 +350,8 @@ class Reconnect(unittest.TestCase):
             yield ""
 
         proc = mock.Mock(stdout=broken())
-        with mock.patch.object(MB.subprocess, "Popen", return_value=proc):
-            with self.assertRaises(RuntimeError):
-                bus.loop_sub()
+        with mock.patch.object(MB.subprocess, "Popen", return_value=proc), self.assertRaises(RuntimeError):
+            bus.loop_sub()
         self.assertFalse(bus.connected)
         self.assertEqual(events[-1], {"type": "mqtt", "connected": False, "error": "the subscriber stopped"})
 

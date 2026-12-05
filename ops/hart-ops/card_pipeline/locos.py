@@ -156,7 +156,7 @@ def upsert(rows: list[LocoRow], queue: list[LocoRow], fields: Mapping[str, str])
             row.update({k: v for k, v in fields.items() if v})
             return "updated"
     rows.append({c: fields.get(c, "") for c in COLUMNS})
-    queue.append({c: "" for c in QUEUE_COLUMNS} | {"roster_id": rid, "queued": date.today().isoformat()})
+    queue.append(dict.fromkeys(QUEUE_COLUMNS, "") | {"roster_id": rid, "queued": date.today().isoformat()})
     return "added"
 
 

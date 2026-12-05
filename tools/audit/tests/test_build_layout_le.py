@@ -74,7 +74,7 @@ LEVEL_BLOCKS, LEVEL_SENSORS, LEVEL_MASTS, LEVEL_HEADS = _level_counts()
 HELIX_BLOCKS = {"Track Helix Outer", "Track Helix Inner"}  # the helix tracks: staging's beans, bound by the build
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _stripped_bytes() -> bytes:
     return B.base_tables()
 
@@ -126,7 +126,7 @@ def crossover_legs(facts: dict) -> dict:
     return out
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def built():
     """(tables bytes, Panel, names, bands) of the three-level build (levels all, as build_tables.py builds it; the
     approval fingerprint is its own test, test_le_cutover.py): built once for every test module that needs it."""
@@ -139,7 +139,7 @@ def built():
 STAGING_MAP_LOADS: list = []  # sdm.load calls in the one cached build above
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def staging_alone():
     """(tables bytes, Panel, names, bands) of staging drawn alone (levels staging), whose grid the three-level build
     is drawn at: built once for every test module that needs it."""
@@ -147,7 +147,7 @@ def staging_alone():
         return B.build(levels="staging", as_live=True)
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def le_window() -> tuple:
     """(width, height): the window the panels open in, the page's le_window (derived from preferences.json[main_upper]
     host_screen by publish_draft.solved_sheet), read by the plugin as the build reads it."""
@@ -545,11 +545,11 @@ class FactsReaders(unittest.TestCase):
             def patched(sources=None, upto=rr.LAYERS[-1]):
                 return real((sources or rr.Sources.under()).but(switches=bad), upto=upto)
 
-            with mock.patch.object(rr, "Railroad", patched):
-                with self.assertRaisesRegex(
-                    B.BuildError, r"^staging switches: switches.csv lines \d+ and \d+: both are"
-                ):
-                    self.lc.switch_idents()
+            with (
+                mock.patch.object(rr, "Railroad", patched),
+                self.assertRaisesRegex(B.BuildError, r"^staging switches: switches.csv lines \d+ and \d+: both are"),
+            ):
+                self.lc.switch_idents()
 
     def test_a_bad_device_map_stops_with_a_build_error(self) -> None:
         from hartlib import devices
@@ -691,13 +691,15 @@ class DeviceNames(unittest.TestCase):
         with self.assertRaisesRegex(B.BuildError, "does not have: \\['Track 998A-999B'\\]"):
             B.level_names(bands, le_mod, dict(device, **{"Track 998A-999B": "Track 9-9"}))
         names, lengths = B.placeholder_names(bands, le_mod)  # a length with no device-map row: named, no KeyError
-        with mock.patch.object(
-            sys.modules["le_names"],
-            "placeholder_names",
-            return_value=(names, dict(lengths, **{"Track 777A-778B": 1.0})),
+        with (
+            mock.patch.object(
+                sys.modules["le_names"],
+                "placeholder_names",
+                return_value=(names, dict(lengths, **{"Track 777A-778B": 1.0})),
+            ),
+            self.assertRaisesRegex(B.BuildError, "names nowhere: \\['Track 777A-778B'\\]"),
         ):
-            with self.assertRaisesRegex(B.BuildError, "names nowhere: \\['Track 777A-778B'\\]"):
-                B.level_names(bands, le_mod, device)
+            B.level_names(bands, le_mod, device)
 
     def test_hidden_names_keeps_the_label_off_track_101_103_on_main_only(self) -> None:
         # Main's le_band_labels hidden_names ["101-103"] (the real preferences) marks that track so the plugin draws

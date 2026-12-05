@@ -117,7 +117,7 @@ class SpeedByStep(unittest.TestCase):
 
     def test_a_route_without_trusted_lengths_is_refused(self) -> None:
         order = analyze.route_order("loop1")
-        lengths: dict[str, float | None] = {s: 100.0 for s in order}
+        lengths: dict[str, float | None] = dict.fromkeys(order, 100.0)
         self.assertAlmostEqual(st.route_mm("loop1", lengths), 100.0 * len(order))
         lengths[order[2]] = None
         with self.assertRaisesRegex(st.SpeedTableError, order[2]):

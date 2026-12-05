@@ -156,7 +156,7 @@ def read_level_masts(path: Path = MASTS) -> list[dict[str, Any]]:
     return rows
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def lcos_rule() -> coordinator.LcosRule:
     """signal_coordinator.py's own test for an LCOS head's system name (_is_lcos_ih_sys) and the pattern it finds
     heads in a mast's system name by (_HEAD_IN_MAST): its module sml_lcos.py, imported here in CPython

@@ -550,9 +550,8 @@ class FakeModules(unittest.TestCase):
         self.assertIs(sys.modules[late.__name__], late)  # and a module imported meanwhile stays
 
     def test_the_fakes_are_taken_out_when_the_body_fails(self):
-        with self.assertRaises(ValueError):
-            with jf.fake_modules({"java": types.ModuleType("java")}):
-                raise ValueError("test body failed")
+        with self.assertRaises(ValueError), jf.fake_modules({"java": types.ModuleType("java")}):
+            raise ValueError("test body failed")
         self.assertNotIn("java", sys.modules)
 
 

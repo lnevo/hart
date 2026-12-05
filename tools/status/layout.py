@@ -24,7 +24,8 @@ import json
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
+from collections.abc import Callable
 
 REPO = Path(
     os.environ.get("HART_REPO") or Path(__file__).resolve().parents[2]
@@ -52,9 +53,9 @@ def fetch_json(url: str) -> Any:
         return json.load(r)
 
 
-def lamps(host: Optional[str], names: dict[str, str], fetch: Fetch = fetch_json) -> dict[str, str]:
+def lamps(host: str | None, names: dict[str, str], fetch: Fetch = fetch_json) -> dict[str, str]:
     """{lamp key: "on" | "off" | "unknown"}; every lamp unknown when there is no host or JMRI does not answer."""
-    out = {key: "unknown" for key in LAMPS}
+    out = dict.fromkeys(LAMPS, "unknown")
     if not host:
         return out
     for key, name in names.items():
@@ -103,7 +104,7 @@ def parse(out: str, token: str) -> dict[str, str]:
     return {"bridge": bridge, "mqtt": mqtt, "cs": cs}
 
 
-def pi_checks(run: Callable[..., Any] = subprocess.run, token: Optional[str] = None) -> dict[str, str]:
+def pi_checks(run: Callable[..., Any] = subprocess.run, token: str | None = None) -> dict[str, str]:
     """One ssh call: the bridge, the broker, and the CS-105 ping. All unknown when ssh fails."""
     unknown = {"bridge": "unknown", "mqtt": "unknown", "cs": "unknown"}
     token = token or f"hartstatus{int(time.time())}{os.getpid()}"
@@ -133,7 +134,7 @@ def pi_checks(run: Callable[..., Any] = subprocess.run, token: Optional[str] = N
 
 
 def build(
-    netdata: Optional[dict[str, Any]], built: str, fetch: Fetch = fetch_json, run: Callable[..., Any] = subprocess.run
+    netdata: dict[str, Any] | None, built: str, fetch: Fetch = fetch_json, run: Callable[..., Any] = subprocess.run
 ) -> dict[str, Any]:
     host = ((netdata or {}).get("hosts") or {}).get("pi")
     got = {**lamps(host, sensor_names(), fetch), **pi_checks(run)}

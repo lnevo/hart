@@ -50,8 +50,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
-from worktree_busy import is_agent_lock  # noqa: E402
+from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees
+from worktree_busy import is_agent_lock
 
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "com.hartrailroad.housekeeping"

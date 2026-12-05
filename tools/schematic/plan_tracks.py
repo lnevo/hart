@@ -124,7 +124,7 @@ def plan_order(t: Track) -> tuple[Any, ...]:
     """The order of tracks that share their end switches (parallel tracks): by their ends' plan labels and legs, lower
     end first (the order of their device IDs, block:103AB-105B before block:103BA-105C), so the numbers in "Track
     103-105 1" and "2", and block_overrides.csv's `parallel`, come from the plan and not from the drawn rows."""
-    return tuple(sorted((end_order(k) for k in t["plan_ends"]))) + (t["trial"],)
+    return tuple(sorted(end_order(k) for k in t["plan_ends"])) + (t["trial"],)
 
 
 def letter_order(t: Track, half: int, leg: str) -> tuple[Any, ...]:

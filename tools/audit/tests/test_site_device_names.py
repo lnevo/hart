@@ -45,7 +45,7 @@ class BlockKindFromTheMaster(unittest.TestCase):
             '<block systemName="IB999" length="0.0" curve="0"><systemName>IB999</systemName>'
             "<userName>OS Store Added</userName><permissive>no</permissive></block>"
         )
-        row = {c: "" for c in devices.COLUMNS}
+        row = dict.fromkeys(devices.COLUMNS, "")
         row.update(
             layer="block",
             user_name="OS Store Added",

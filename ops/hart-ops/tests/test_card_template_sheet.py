@@ -46,9 +46,8 @@ class BlankStickerGrid(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["sheet.docx"])
 
     def test_missing_template_raises(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(PackageNotFoundError):
-                cts.blank_sticker_grid(Path(tmp) / "absent.docx")
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(PackageNotFoundError):
+            cts.blank_sticker_grid(Path(tmp) / "absent.docx")
 
 
 class AppendGrid(unittest.TestCase):

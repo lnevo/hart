@@ -4,7 +4,8 @@ can show on it, and the sheets' `signal` block; used by lcos_head_rules.py."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Iterable, Literal, Mapping
+from typing import Any, Literal
+from collections.abc import Iterable, Mapping
 
 LCOS_ASPECT = {"green": "Clear", "yellow": "Approach", "red": "Stop"}  # a lamp as the LCOS aspect that lights it
 Aspect = Literal["Clear", "Approach", "Stop"]

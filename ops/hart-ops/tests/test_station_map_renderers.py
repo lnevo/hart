@@ -104,13 +104,13 @@ class SheetCompass(unittest.TestCase):
 
 class SheetKitLoadFont(unittest.TestCase):
     def test_looks_up_the_file_name_in_the_sheet_folders(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            with (
-                mock.patch.object(sheet_kit, "SANS_DIRS", (Path(tmp),)),
-                mock.patch.object(sheet_kit, "find_font", return_value=None) as find,
-                quiet(),
-            ):
-                sheet_kit.load_font("/elsewhere/Arial Bold.ttf", 14)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(sheet_kit, "SANS_DIRS", (Path(tmp),)),
+            mock.patch.object(sheet_kit, "find_font", return_value=None) as find,
+            quiet(),
+        ):
+            sheet_kit.load_font("/elsewhere/Arial Bold.ttf", 14)
         find.assert_called_once_with(["Arial Bold.ttf", "Arial.ttf"], 14, (Path(tmp),))
 
     def test_bold_missing_falls_back_to_arial_regular(self) -> None:
@@ -174,9 +174,9 @@ class Barn(unittest.TestCase):
                 mock.patch.object(barn, "HOPS", root),
                 mock.patch.object(barn, "ROOT", root),
                 mock.patch.object(barn, "DOCX_TEMPLATE", root / "none.docx"),
+                self.assertRaises(SystemExit) as cm,
             ):
-                with self.assertRaises(SystemExit) as cm:
-                    barn.main()
+                barn.main()
             self.assertIn(str(root / "none.docx"), str(cm.exception))
             self.assertIsInstance(cm.exception.__cause__, sheet_kit.SheetTemplateMissing)
 

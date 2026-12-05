@@ -24,7 +24,7 @@ def _cached(load: Callable[[str], T], path: Path) -> T:
     return cast(T, _load_cached(load, str(Path(path).resolve()), (st.st_mtime_ns, st.st_size)))
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _load_cached(load: Callable[[str], object], path: str, _stamp: tuple[int, int]) -> object:
     return load(path)
 

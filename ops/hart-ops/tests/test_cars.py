@@ -239,7 +239,7 @@ class FieldDifferenceTests(unittest.TestCase):
     def test_missing_tool_file_is_not_reported_as_zero(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            car_compare.print_if_present(Path("/nonexistent/ops.xml"), False, lambda: [])
+            car_compare.print_if_present(Path("/nonexistent/ops.xml"), False, list)
         self.assertIn("Cannot check: /nonexistent/ops.xml is missing", out.getvalue())
         self.assertNotIn("Field differences", out.getvalue())
 

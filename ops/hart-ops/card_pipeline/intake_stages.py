@@ -294,7 +294,7 @@ def cmd_review(args: argparse.Namespace, ctx: IntakeContext) -> int:
     for photo, kind in photos:
         print(f"{photo.name} ({kind})")
         final = ctx.FINAL_DIR / f"{photo.stem}.png"
-        row: ReviewRow = {c: "" for c in REVIEW_COLUMNS}
+        row: ReviewRow = dict.fromkeys(REVIEW_COLUMNS, "")
         row.update(photo=photo.name, kind=kind, image=str(final), status=PENDING)
         try:
             fields = ctx.process_photo(ctx.to_png(photo))

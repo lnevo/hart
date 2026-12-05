@@ -19,7 +19,7 @@ from pymumble_py3.callbacks import PYMUMBLE_CLBK_SOUNDRECEIVED
 from pymumble_py3.constants import PYMUMBLE_CONN_STATE_CONNECTED
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from desk_logic import FRAME_SAMPLES, RATE, Transmitter, VoiceGate, dbfs, lead_in, should_send  # noqa: E402
+from desk_logic import FRAME_SAMPLES, RATE, Transmitter, VoiceGate, dbfs, lead_in, should_send
 
 ENV_FILE = Path.home() / ".config/hart/mumble.env"
 MUTE_FILE = Path.home() / ".config/hart/mumble-mute"

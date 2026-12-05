@@ -68,9 +68,9 @@ class _Meta(HTMLParser):
         if tag != "meta":
             return
         a = {k.lower(): (v or "") for k, v in attrs}
-        if a.get("http-equiv", "").lower() == "refresh":
-            self.skip = True
-        elif a.get("name", "").lower() == "robots" and "noindex" in a.get("content", "").lower():
+        if a.get("http-equiv", "").lower() == "refresh" or (
+            a.get("name", "").lower() == "robots" and "noindex" in a.get("content", "").lower()
+        ):
             self.skip = True
 
 

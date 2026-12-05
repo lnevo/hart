@@ -194,9 +194,8 @@ class Connect(unittest.TestCase):
         client = types.SimpleNamespace(
             ApiError=RuntimeError, guard=mock.Mock(side_effect=SystemExit("REFUSING: uat")), get_all=mock.Mock()
         )
-        with mock.patch.dict(api.os.environ, {}, clear=False):
-            with self.assertRaisesRegex(SystemExit, "REFUSING"):
-                api.connect("live", client)
+        with mock.patch.dict(api.os.environ, {}, clear=False), self.assertRaisesRegex(SystemExit, "REFUSING"):
+            api.connect("live", client)
         client.get_all.assert_not_called()
 
     def test_a_health_answer_that_is_not_json_is_a_named_error(self) -> None:

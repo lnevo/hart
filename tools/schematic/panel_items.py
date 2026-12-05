@@ -203,7 +203,7 @@ def drawn_boxes(panel: ET.Element, le_mod, slots_mod, frame_idents=None) -> tupl
     panels)."""
     ix = slots_mod.Index(panel)
     allp, by_block = [], {}
-    framed = (lambda el: True) if frame_idents is None else (lambda el: el.get("ident") in frame_idents)  # noqa: E731
+    framed = (lambda el: True) if frame_idents is None else (lambda el: el.get("ident") in frame_idents)
     for s in panel.findall("tracksegment"):
         if s.get("hidden") == "yes":
             continue
@@ -330,7 +330,7 @@ def status_rows(data: dict, lamps_path: Path = LAMPS) -> list[dict]:
             raise ItemsError(
                 f"status bean {lamp.user_name!r} ({system}) has no {tag} naming {name!r} in the items file"
             )
-        row = {c: "" for c in devices.COLUMNS}
+        row = dict.fromkeys(devices.COLUMNS, "")
         # its device ID: the item its icon is in and the bean's system name (hartlib.device_ids.panel_id)
         row.update(
             level="1",

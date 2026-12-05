@@ -14,7 +14,7 @@ import sys
 import types
 import unittest
 
-import jmri_fake as jf  # noqa: E402
+import jmri_fake as jf
 
 SCRIPT = jf.REPO / "jmri/scripts/signal_coordinator.py"
 H = jf.SignalHead
@@ -58,7 +58,7 @@ class FakeLogic:
     def __init__(self, mast, *dests):
         self.mast = mast
         self.dests = [_Dest(d) for d in dests]
-        self.enabled = {d: True for d in dests}
+        self.enabled = dict.fromkeys(dests, True)
 
     def getSourceMast(self):
         return self.mast

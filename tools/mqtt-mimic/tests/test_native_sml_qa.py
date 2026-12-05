@@ -184,7 +184,7 @@ class NativeSmlQaTest(unittest.TestCase):
         with (
             mock.patch.object(self.qa, "pub", lambda t, p: published.append((t, p))),
             mock.patch.object(self.qa, "jmri_snapshot", snapshot),
-            mock.patch.object(self.qa, "mqtt_heads", lambda: {}),
+            mock.patch.object(self.qa, "mqtt_heads", dict),
             mock.patch.object(self.qa, "SETTLE", 0),
             mock.patch("sys.stdout"),
         ):
@@ -222,7 +222,7 @@ class NativeSmlQaTest(unittest.TestCase):
 
         with (
             mock.patch.object(self.qa.urllib.request, "urlopen", side_effect=http.client.BadStatusLine("x")),
-            mock.patch.object(self.qa, "mqtt_heads", lambda: {}),
+            mock.patch.object(self.qa, "mqtt_heads", dict),
             mock.patch("sys.stderr", io.StringIO()),
         ):
             self.assertEqual(set(self.qa.jmri_snapshot()), set(self.qa.MAST_HEADS))
@@ -235,7 +235,7 @@ class NativeSmlQaTest(unittest.TestCase):
         err = io.StringIO()
         with (
             mock.patch.object(self.qa.urllib.request, "urlopen", side_effect=urllib.error.URLError("refused")),
-            mock.patch.object(self.qa, "mqtt_heads", lambda: {}),
+            mock.patch.object(self.qa, "mqtt_heads", dict),
             mock.patch("sys.stderr", err),
         ):
             snap = self.qa.jmri_snapshot()

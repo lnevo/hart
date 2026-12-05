@@ -45,8 +45,8 @@ from typing import Any, NamedTuple
 
 from . import paths, places
 from .errors import HartlibError
-from .level_devices import HEAD, HEAD_PREFIX  # noqa: F401  the main and upper head names, re-exported here
-from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER  # noqa: F401  the bumper mast names, re-exported
+from .level_devices import HEAD, HEAD_PREFIX
+from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER
 
 PATH = paths.LAYOUT_DATA / "schematic" / "masts.csv"
 # the signal twin's resolved SML pairs between these masts, stored by tools/wiring/sml_snapshot.py (its one reader

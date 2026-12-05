@@ -14,7 +14,8 @@ import builtins
 import io
 import threading
 import types
-from typing import Any, Callable, NamedTuple
+from typing import Any, NamedTuple
+from collections.abc import Callable
 
 ALLOWED_THROTTLE_CALLS = {"setSpeedSetting", "setIsForward", "getIsForward", "setF0", "setF8", "release"}
 

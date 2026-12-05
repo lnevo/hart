@@ -24,7 +24,8 @@ import sys
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
+from collections.abc import Callable
 
 CODE = Path(__file__).resolve().parents[2]
 REPO = Path(
@@ -116,7 +117,7 @@ def wiki_pages(run: Run = subprocess.run) -> dict[str, str]:
 # ---- GitHub ----
 
 
-def pull_requests(run: Run = subprocess.run) -> Optional[list[dict[str, Any]]]:
+def pull_requests(run: Run = subprocess.run) -> list[dict[str, Any]] | None:
     """Open and recent PRs, newest first; None when gh fails (the page then says GitHub was not read, and the
     reason goes to stderr, which cron keeps in its log)."""
     try:
@@ -137,14 +138,14 @@ def pull_requests(run: Run = subprocess.run) -> Optional[list[dict[str, Any]]]:
     return None
 
 
-def local(ts: Optional[str]) -> str:
+def local(ts: str | None) -> str:
     """A GitHub UTC time as local ISO with offset; '' for none."""
     if not ts:
         return ""
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().isoformat(timespec="seconds")
 
 
-def main_ci(run: Run = subprocess.run, now: Optional[datetime] = None) -> Optional[dict[str, Any]]:
+def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str, Any] | None:
     """Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot answer."""
     try:
         out = run(
@@ -245,7 +246,7 @@ def build_projects(
         p.lanes.append(ln)
         return ln
 
-    def owner(ev: dict[str, Any]) -> Optional[tuple[str, str]]:
+    def owner(ev: dict[str, Any]) -> tuple[str, str] | None:
         """(project, lane) an event belongs to: named in it, or through its branch or PR."""
         branch = ev.get("branch") or pr_branch.get(ev.get("pr", -1), "")
         by_branch = branch_lane.get(branch)
@@ -363,7 +364,7 @@ def ms(ts: str) -> float:
 # ---- host load ----
 
 
-def sample(run: Run = subprocess.run, minute: Optional[int] = None) -> dict[str, Any]:
+def sample(run: Run = subprocess.run, minute: int | None = None) -> dict[str, Any]:
     """This Mac's load and Claude counts, and every 5 minutes the Windows box's (an ssh round trip)."""
     load = os.getloadavg()[0]
     ps = run(["ps", "-axo", "comm"], capture_output=True, text=True, timeout=10).stdout.split("\n")
@@ -425,7 +426,7 @@ def win_load(run: Run) -> dict[str, Any]:
 # ---- hook blocks ----
 
 
-def hook_blocks(path: Path = HOOK_BLOCKS, since: Optional[datetime] = None) -> list[dict[str, Any]]:
+def hook_blocks(path: Path = HOOK_BLOCKS, since: datetime | None = None) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
     out = []
@@ -456,11 +457,11 @@ def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) ->
 
 def build(
     evs: list[dict[str, Any]],
-    prs: Optional[list[dict[str, Any]]],
+    prs: list[dict[str, Any]] | None,
     pages: dict[str, str],
     blocks: list[dict[str, Any]],
     now: datetime,
-    main: Optional[dict[str, Any]] = None,
+    main: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
     sample_from = (
@@ -516,7 +517,7 @@ def build(
     }
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Write the status portal's work data (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("out")
     ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")

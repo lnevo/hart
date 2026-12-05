@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from unittest import mock
 
@@ -175,7 +175,7 @@ class NothingUnique(unittest.TestCase):
 class Rule(unittest.TestCase):
     """nothing_unique_since on its own: each read is made only when the earlier ones pass."""
 
-    NOW = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
+    NOW = datetime(2026, 11, 28, 12, 0, tzinfo=UTC)
 
     def probe(self, on_base=True, stopped=False, idle=timedelta(hours=2), dirty=False) -> RULES.Probe:
         return RULES.Probe(lambda: on_base, lambda: stopped, lambda: self.NOW - idle, lambda: dirty)

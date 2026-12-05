@@ -133,7 +133,7 @@ class EndJob(unittest.TestCase):
     def test_scan_with_route_sensor_hears_a_spur_only_as_a_guard(self) -> None:
         beans = [Bean("BS Switch 33", "IS1"), Bean("BS W-1", "IS2"), Bean("BS W-2", "IS3"), Bean("", "IS4")]
         manager = types.SimpleNamespace(getNamedBeanSet=lambda: beans)
-        setattr(sys.modules["jmri"], "InstanceManager", types.SimpleNamespace(sensorManagerInstance=lambda: manager))
+        sys.modules["jmri"].InstanceManager = types.SimpleNamespace(sensorManagerInstance=lambda: manager)
         heard: list[tuple[str, bool]] = []
 
         def listener(name: str, isg: bool, bean: Bean) -> str:

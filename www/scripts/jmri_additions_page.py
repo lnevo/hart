@@ -49,7 +49,7 @@ COORDINATOR = "jmri/scripts/signal_coordinator.py"
 PANEL_STATUS = "jmri/layouts/hart/scripts/panel_status.py"
 TABLES = "jmri/layouts/hart/output/tables.xml"
 SPLIT_SCRIPTS = (COORDINATOR, PANEL_STATUS)  # the Jython scripts whose code is split into parts beside them
-WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split()
+WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
 
 # Every host installs the jython of one list (tools/hosts/pi/jython_scripts.txt, read by jython_list.sh; Windows reads
 # it with tools/hosts/windows/jython_list.ps1): the rows of these roles are each host's scripts; the sibling and part

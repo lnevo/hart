@@ -79,37 +79,55 @@ ALLOWED: dict[str, dict[str, str]] = {
     },
     "ops/hart-ops/card_pipeline/locos.py": {
         "new_locos.json": WRITES + "; the card pipeline adds to the import list",
-        **{n: THROUGH + "; writes it back" for n in ("locos.csv", "loco_queue.csv")},
+        **dict.fromkeys(("locos.csv", "loco_queue.csv"), THROUGH + "; writes it back"),
     },
     "ops/hart-ops/card_pipeline/process_car_images.py": {"image_metadata.csv": WRITES},
     "ops/hart-ops/publications/crew_schema.py": {"sts_shipments.csv": MESSAGE},
     "ops/hart-ops/publications/industry_facts.py": {"spot_assignments.csv": OWN},
-    "ops/hart-ops/sts/sts_snapshot.py": {
-        n: "compares its rows, cell by cell, with the live STS snapshot's"
-        for n in ("sts_jobs.csv", "sts_locations.csv", "sts_shipments.csv", "sts_stations.csv")
-    },
+    "ops/hart-ops/sts/sts_snapshot.py": dict.fromkeys(
+        ("sts_jobs.csv", "sts_locations.csv", "sts_shipments.csv", "sts_stations.csv"),
+        "compares its rows, cell by cell, with the live STS snapshot's",
+    ),
     "tools/ci/unit_decls.py": {
         f"{n}.csv": LISTS
-        for n in """HART_Spot_Waybills archive_catalogue car_queue
-        image_metadata industries industry_history layout_docs_labels lcos_signal_logic loco_models
-        lcos_signal_plan_notes loco_queue locos roads spot_assignments spot_usages sts_jobs sts_locations sts_shipments
-        sts_stations trains""".split()
+        for n in [
+            "HART_Spot_Waybills",
+            "archive_catalogue",
+            "car_queue",
+            "image_metadata",
+            "industries",
+            "industry_history",
+            "layout_docs_labels",
+            "lcos_signal_logic",
+            "loco_models",
+            "lcos_signal_plan_notes",
+            "loco_queue",
+            "locos",
+            "roads",
+            "spot_assignments",
+            "spot_usages",
+            "sts_jobs",
+            "sts_locations",
+            "sts_shipments",
+            "sts_stations",
+            "trains",
+        ]
     },
-    "tools/audit/check_name_copies.py": {
-        n: TEXT
-        for n in (
+    "tools/audit/check_name_copies.py": dict.fromkeys(
+        (
             "block_numbering.csv",
             "discovered_sml.xml",
             "mast_cells.csv",
             "masts.csv",
             "retired_virtual_masts.csv",
             "signals.json",
-        )
-    },
-    "tools/schematic/approval.py": {
-        n: WRITES + "; --check compares the drawing against it"
-        for n in ("approved_cats_abs.sha256", "approved_cats_ctc.sha256", "approved_le_panel.sha256")
-    },
+        ),
+        TEXT,
+    ),
+    "tools/schematic/approval.py": dict.fromkeys(
+        ("approved_cats_abs.sha256", "approved_cats_ctc.sha256", "approved_le_panel.sha256"),
+        WRITES + "; --check compares the drawing against it",
+    ),
     "tools/schematic/build_cats_panel.py": {"stations.csv": THROUGH},
     "tools/schematic/build_hands.py": {"main.json": PLAN},
     "tools/schematic/build_main_route.py": {"main.json": PLAN, "staging.json": PLAN},
@@ -120,7 +138,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "tools/schematic/le_common.py": {"stations.csv": THROUGH},
     "tools/schematic/panel_items.py": {"panel_items.json": TAG},
     # the steps' data files are named in tools/pipeline/panels.toml since ADR-037 stage 5; only these stay here
-    "tools/schematic/panel_stamps.py": {n: STAMP for n in ("devices_field.csv", "devices_generated.csv")},
+    "tools/schematic/panel_stamps.py": dict.fromkeys(("devices_field.csv", "devices_generated.csv"), STAMP),
     "tools/schematic/plan_lengths.py": {"main.json": PLAN, "parts.json": PLAN, "staging.json": PLAN},
     "tools/schematic/publish_draft.py": {"main.json": PLAN, "staging.json": PLAN},
     "tools/schematic/split_store.py": {"tables_template.xml": WRITES + " from a PanelPro Store"},

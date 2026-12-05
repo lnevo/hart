@@ -23,7 +23,7 @@ import intake_stages as stages  # noqa: E402
 
 
 def row(photo, **fields):
-    r = {c: "" for c in stages.REVIEW_COLUMNS}
+    r = dict.fromkeys(stages.REVIEW_COLUMNS, "")
     r.update({"photo": photo, "kind": "car", "status": "pending", "blur": "100", **fields})
     return r
 

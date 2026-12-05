@@ -114,7 +114,7 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
         if key not in entry:
             if required:
                 out.append(f"{key}: missing")
-        elif not isinstance(entry[key], kind) or kind is str and not entry[key].strip():
+        elif not isinstance(entry[key], kind) or (kind is str and not entry[key].strip()):
             out.append(
                 f"{key}: must be {'true or false' if kind is bool else 'a ' + kind.__name__}"
                 f"{'' if kind is not str else ' with text'}, not {entry[key]!r}"
@@ -175,9 +175,7 @@ def _scan_problems(quiet: list[str], reads_all: str | None, where: Repo) -> list
         p
         for p in quiet
         if p in WHOLE_REPO
-        or is_glob(p)
-        and path_problem(p) is None
-        and all(glob_regex(p).fullmatch(f) for f in where.files)
+        or (is_glob(p) and path_problem(p) is None and all(glob_regex(p).fullmatch(f) for f in where.files))
     ]  # **/** names every file too
     if whole and reads_all is None:
         out.append(

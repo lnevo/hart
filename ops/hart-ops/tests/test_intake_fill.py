@@ -17,7 +17,7 @@ import process_car_images as proc  # noqa: E402
 
 
 def row(photo, blur="100", **fields):
-    r = {c: "" for c in stages.REVIEW_COLUMNS}
+    r = dict.fromkeys(stages.REVIEW_COLUMNS, "")
     r.update(photo=photo, kind="car", status="pending", blur=blur, **fields)
     return r
 

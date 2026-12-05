@@ -66,7 +66,7 @@ ANY = _AnyHeight.ANY  # find_band's height when none is asked for: any height (N
 HeightAsked: TypeAlias = "float | None | _AnyHeight"
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def plugin() -> tuple[ModuleType, ModuleType, ModuleType]:
     """The plugin's modules: sheet, le, core (found and checked once)."""
     try:
@@ -82,7 +82,7 @@ def plugin() -> tuple[ModuleType, ModuleType, ModuleType]:
     )
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def schematic() -> tuple[list[Band], dict[str, Any]]:
     """(bands, page options) of the solved schematic (the inputs of publish_draft.py), solved once per run."""
     sheet = plugin()[0]
@@ -367,7 +367,7 @@ def bare(label: str) -> str:
     return (label or "").rstrip("*")
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def staging_switches() -> dict[int, railroad.Switch]:
     """The staging switches, read once per run (hartlib.railroad: the level 1 rows of switches.csv and each switch's
     turnout row of the device master). BuildError names the file and row that cannot be read."""

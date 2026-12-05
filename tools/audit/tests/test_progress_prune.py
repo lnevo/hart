@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from types import ModuleType
 from unittest import mock
@@ -215,13 +215,13 @@ class Prune(unittest.TestCase):
         self.assertIsNone(PP.lane_of("data-masters", "data-masters"))
 
     def test_one_day_is_the_line(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         young = PP.ProgressFile(Path("a.md"), "a", now - timedelta(hours=23, minutes=59))
         old = PP.ProgressFile(Path("b.md"), "b", now - timedelta(days=1))
         self.assertEqual(PP.done([young, old], set(), now), [old])
 
     def test_dashboards_and_handoff_files_wait_two_days(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         day_old = [
             PP.ProgressFile(Path(n), n.split(".")[0], now - timedelta(days=1, hours=1))
             for n in ("w.dash.jsonl", "wave-handoff.md", "hart-coordinator.log", "steward.md")

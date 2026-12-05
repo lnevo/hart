@@ -66,7 +66,7 @@ from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  the plugin cache
 import staging_device_map as sdm  # noqa: E402  staging's rows, band and mast files
-from hartlib import (  # noqa: E402,E501
+from hartlib import (  # noqa: E402
     devices,
     layer_files,
     lcos_routes,
@@ -426,7 +426,7 @@ def check_bean_cells(rows: list[dict], root) -> list[str]:
                 f"{r['bean_comment']!r}"
             )
     try:
-        states = {**level_devices.turnout_states(root), **{s: "Inactive" for s in level_devices.clear_sensors(root)}}
+        states = {**level_devices.turnout_states(root), **dict.fromkeys(level_devices.clear_sensors(root), "Inactive")}
     except ValueError as exc:
         return bad + [f"tables.xml's startup LogixNG: {exc}"]
     want = {r["jmri_name"]: level_devices.START_ENUM[r["start"]] for r in rows if r["start"]}

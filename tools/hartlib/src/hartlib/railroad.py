@@ -44,7 +44,7 @@ from . import level_devices, level_masts, paths, tables  # noqa: F401  re-export
 
 # The fact readers and the invariants moved to railroad_facts and railroad_invariants; every name stays importable
 # from hartlib.railroad (`from hartlib.railroad import X`, `railroad.X`).
-from .railroad_facts import *  # noqa: F401,F403
+from .railroad_facts import *  # noqa: F403
 
 if TYPE_CHECKING:
     from . import block_lengths as block_lengths_mod
@@ -212,7 +212,7 @@ class Railroad:
         self._need("tables", self.sources.tables.name)
         return read_tables(self.sources.tables)
 
-    def check(self) -> list["Problem"]:
+    def check(self) -> list[Problem]:
         """Every invariant whose layers this Railroad reads, in INVARIANTS order."""
         out = []
         for inv in INVARIANTS:

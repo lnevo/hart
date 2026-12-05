@@ -441,7 +441,7 @@ def sync_call(program: str, args: list[str]) -> bool | None:
 
 
 def blocked_local(program: str, args: list[str]) -> str:
-    if blocked_name(program) or INTERPRETER.fullmatch(program) and runs_blocked_script(program, args):
+    if blocked_name(program) or (INTERPRETER.fullmatch(program) and runs_blocked_script(program, args)):
         return "host-program"
     if program == "make" and any(a.startswith(BLOCKED_MAKE) for a in args):
         return "make-target"
@@ -457,9 +457,7 @@ def blocked_local(program: str, args: list[str]) -> str:
         return (
             "gh-write"
             if any(a in GH_WRITING for a in verbs)
-            or verbs[:1] == ["workflow"]
-            and verbs[1:2]
-            and verbs[1] in GH_WORKFLOW_WRITING
+            or (verbs[:1] == ["workflow"] and verbs[1:2] and verbs[1] in GH_WORKFLOW_WRITING)
             else ""
         )
     if program != "git":
@@ -581,7 +579,7 @@ def script_index(program: str, args: list[str]) -> int | None:
             return None
         if not word.startswith("-"):
             return i
-        if word in INTERPRETER_CODE or not word.startswith("--") and gives_code(word, letters, attached):
+        if word in INTERPRETER_CODE or (not word.startswith("--") and gives_code(word, letters, attached)):
             return -1
         i += 2 if word in values else 1
     return None
@@ -604,7 +602,7 @@ def inline_code(args: list[str], stdin: str) -> str:
 
 
 def expands(word: str) -> bool:
-    return bool(EXPANDS.search(word)) or shell_parse.ANSI_C in word and "\\" in word
+    return bool(EXPANDS.search(word)) or (shell_parse.ANSI_C in word and "\\" in word)
 
 
 def plain(word: str) -> str:
@@ -618,10 +616,10 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
     if program == "git":
         sub = git_subcommand(plain_args)
         at = plain_args.index(sub) if sub in plain_args else len(args)
-        if args[at : at + 1] and expands(args[at]) or sub in GIT_WRITING and any(map(expands, args[at:])):
+        if (args[at : at + 1] and expands(args[at])) or (sub in GIT_WRITING and any(map(expands, args[at:]))):
             return "expansion-subcommand", ""
     if program == "gh" and (
-        any(expands(w) for w in gh_words(args)) or gh_words(plain_args, 1) == ["api"] and any(map(expands, args))
+        any(expands(w) for w in gh_words(args)) or (gh_words(plain_args, 1) == ["api"] and any(map(expands, args)))
     ):
         return "expansion-subcommand", ""
     if program == "ssh" and any(expands(w) for w in args[: ssh_target_index(plain_args) + 1]):
@@ -631,7 +629,7 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
             return "make-split", ""
         if any(expands(w) for w in shell_parse.operands(args)[0] if "=" not in w and not w.startswith("-")):
             return "expansion-subcommand", ""
-    if program in SOURCES or INTERPRETER.fullmatch(program) and program not in SHELLS:
+    if program in SOURCES or (INTERPRETER.fullmatch(program) and program not in SHELLS):
         ops = shell_parse.operands(args)[0]
         script = 0 if program in SOURCES else script_index(program, [plain(w) for w in ops])
         if script is not None and script >= 0 and ops[script : script + 1] and expands(ops[script]):
@@ -672,7 +670,7 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
         and (program in SHELLS or reads_stdin(program, args))
     ):
         return "stdin-code", ""
-    if program == "hash" and any(a.startswith("-") and "p" in a or "=" in a for a in args):
+    if program == "hash" and any((a.startswith("-") and "p" in a) or "=" in a for a in args):
         return "hash-program", ""
     rule = blocked_local(program, args)
     return (rule, f"{shlex.join(words)} is blocked for subagents.") if rule else None
@@ -722,10 +720,8 @@ def find(command: str) -> Found | None:
             return found
         program = base(plain(cmd.words[0])) if cmd.words else ""
         args = [plain(w) for w in cmd.words[1:]]
-        if (
-            program in RUNS_GIT
-            or cmd.words
-            and (ready_call(program, args) is not None or sync_call(program, args) is not None)
+        if program in RUNS_GIT or (
+            cmd.words and (ready_call(program, args) is not None or sync_call(program, args) is not None)
         ):
             runs_git = runs_git or program
         git_env = git_env or next((n for n in git_env_names(cmd) if GIT_RUNNING_ENV.fullmatch(n)), "")

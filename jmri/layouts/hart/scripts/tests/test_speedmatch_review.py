@@ -259,8 +259,8 @@ class Correction(unittest.TestCase):
     def test_rising_pass_is_part_of_the_result_and_noted(self):
         table = [10, 20, 30, 40, 50, 60] + [100] * 22
         steps = list(range(0, 127, 6))
-        measured = {s: 100.0 for s in steps}
-        target = {s: 100.0 for s in steps}
+        measured = dict.fromkeys(steps, 100.0)
+        target = dict.fromkeys(steps, 100.0)
         target[24] = 300.0  # only the anchors around step 24 want more
         rep = correct.propose(table, measured, target, tol=0.03, max_ratio=100)
         self.assertEqual(rep["values"], sorted(rep["values"]))
@@ -274,7 +274,7 @@ class Correction(unittest.TestCase):
 
     def test_a_table_that_only_needs_the_rising_pass_is_not_done(self):
         table = [50, 40] + [100] * 26
-        flat = {s: 100.0 for s in range(0, 127, 6)}
+        flat = dict.fromkeys(range(0, 127, 6), 100.0)
         rep = correct.propose(table, flat, flat)
         self.assertEqual(rep["values"][:2], [50, 50])
         self.assertFalse(rep["all_within"])
@@ -323,11 +323,11 @@ class MoveAndDrop(unittest.TestCase):
 
 
 class SecondReview(unittest.TestCase):
-    flat = {s: 100.0 for s in range(0, 127, 6)}
+    flat = dict.fromkeys(range(0, 127, 6), 100.0)
 
     def test_entries_left_alone_keep_their_value_and_writes_are_empty(self):
         table = [0] + [50] * 27
-        rep = correct.propose(table, self.flat, {s: 101.0 for s in self.flat})
+        rep = correct.propose(table, self.flat, dict.fromkeys(self.flat, 101.0))
         self.assertEqual(rep["values"], table)
         self.assertTrue(rep["all_within"])
         self.assertEqual(correct.proposal("X", rep, 1, 5, 0.03)["writes"], [])
@@ -337,7 +337,7 @@ class SecondReview(unittest.TestCase):
         self.assertEqual(rep["values"], [0] * 28)
 
     def test_a_changed_entry_is_clamped(self):
-        rep = correct.propose([0] * 28, self.flat, {s: 200.0 for s in self.flat})
+        rep = correct.propose([0] * 28, self.flat, dict.fromkeys(self.flat, 200.0))
         self.assertEqual(rep["values"][0], 1)  # 0 x anything stays 0 -> the changed entry is raised to 1
         self.assertTrue(all(1 <= v <= 255 for v in rep["values"]))
 
@@ -345,8 +345,8 @@ class SecondReview(unittest.TestCase):
         self.assertIsNone(correct.interp(130.0, [(8, 1.0), (126, 5.0)]))
         self.assertIsNone(correct.interp(4.0, [(8, 1.0), (126, 5.0)]))
         self.assertEqual(correct.interp(126.0, [(8, 1.0), (126, 5.0)]), 5.0)
-        part = {s: 100.0 for s in range(30, 101, 10)}
-        rep = correct.propose([100] * 28, part, {s: 200.0 for s in part})
+        part = dict.fromkeys(range(30, 101, 10), 100.0)
+        rep = correct.propose([100] * 28, part, dict.fromkeys(part, 200.0))
         inside = [a for a in rep["anchors"] if 30 <= a["step"] <= 100]
         outside = [a for a in rep["anchors"] if not 30 <= a["step"] <= 100]
         self.assertTrue(all(a["new"] > a["old"] for a in inside))
@@ -392,7 +392,7 @@ def steady_log(run_header, cfg="", n=8, dt=10.0, t0=3.0, complete=True, sensors=
     return lines
 
 
-LENGTHS_1000 = {s: 1000.0 for s in analyze.ORDER}
+LENGTHS_1000 = dict.fromkeys(analyze.ORDER, 1000.0)
 
 
 class Round3(unittest.TestCase):
@@ -402,7 +402,7 @@ class Round3(unittest.TestCase):
         )
         run = analyze.parse_log(lines)[0]
         run["lengths"] = dict(LENGTHS_1000)
-        csv_len = {s: 2000.0 for s in LENGTHS_1000}
+        csv_len = dict.fromkeys(LENGTHS_1000, 2000.0)
         row = analyze.summarize_runs([run], csv_len, k=5, rel=0.0001, csv_lengths=True)[0]["rows"][0]
         self.assertEqual(row["reason"], "settled")  # k=3, 20% from the log's CFG
         self.assertAlmostEqual(row["median"], 200.0)  # 2000 mm / 10 s from the CSV lengths
@@ -418,7 +418,7 @@ class Round3(unittest.TestCase):
         self.assertIsNotNone(analyze.load_lengths(p, trusted=("plan",))["BS Main West"])
 
     # ---- correction ----
-    flat = {s: 100.0 for s in range(0, 127, 6)}
+    flat = dict.fromkeys(range(0, 127, 6), 100.0)
 
     def test_a_cut_never_raises_an_entry(self):
         table = [0, 1] + [100] * 26
@@ -551,10 +551,10 @@ class Round3(unittest.TestCase):
 
 
 class Round4(unittest.TestCase):
-    flat = {s: 100.0 for s in range(0, 127, 6)}
+    flat = dict.fromkeys(range(0, 127, 6), 100.0)
 
     def test_writes_only_come_with_status_continue(self):
-        slow = {s: 80.0 for s in self.flat}
+        slow = dict.fromkeys(self.flat, 80.0)
         rep = correct.propose([100] * 28, slow, self.flat)
         cont = correct.proposal("X", rep, 1, 5, 0.03)
         self.assertEqual(cont["status"], "continue")
@@ -565,13 +565,13 @@ class Round4(unittest.TestCase):
         self.assertTrue(last["changes"])  # the details stay in changes
 
     def test_stuck_when_nothing_can_change(self):
-        slow = {s: 50.0 for s in self.flat}
+        slow = dict.fromkeys(self.flat, 50.0)
         rep = correct.propose([255] * 28, slow, self.flat)
         self.assertEqual(correct.status(rep, 1, 5), "stuck")
         prop = correct.proposal("X", rep, 1, 5, 0.03)
         self.assertEqual((prop["status"], prop["writes"]), ("stuck", []))
         self.assertIn("no entry can change", prop["reason"])
-        fast = {s: 200.0 for s in self.flat}
+        fast = dict.fromkeys(self.flat, 200.0)
         rep = correct.propose([1] * 28, fast, self.flat)  # all at the floor
         self.assertEqual(correct.status(rep, 1, 5), "stuck")
 

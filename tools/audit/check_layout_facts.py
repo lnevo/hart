@@ -96,7 +96,7 @@ from layout_facts_desks import (  # noqa: E402,F401
     level_turnouts,
     same_place,
 )
-from layout_facts_levels import (  # noqa: E402,F401,E501
+from layout_facts_levels import (  # noqa: E402, F401
     check_data,
     check_levels,
     check_mast_cells,

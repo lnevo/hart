@@ -122,7 +122,7 @@ def _tables_xml() -> Path:
 
 
 TABLES_XML = _tables_xml()
-TABLES_OVERRIDDEN = TABLES_XML != REPO_TABLES_XML.resolve()
+TABLES_OVERRIDDEN = REPO_TABLES_XML.resolve() != TABLES_XML
 
 
 def check_only_message(what: str) -> str | None:

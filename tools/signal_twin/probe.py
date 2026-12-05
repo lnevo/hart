@@ -126,9 +126,11 @@ def unsatisfied(reply: dict[str, Any]) -> list[dict[str, Any]]:
     """The required states the pair does not have now (or could not be read), as the SML checks them."""
     out = []
     for c in reply.get("checks", []):
-        if "error" in c or "want" not in c:
-            out.append(c)
-        elif c["want"] != c.get("have") and not (c["kind"] == "block" and c["want"] == ANY_BLOCK_STATE):
+        if (
+            "error" in c
+            or "want" not in c
+            or (c["want"] != c.get("have") and not (c["kind"] == "block" and c["want"] == ANY_BLOCK_STATE))
+        ):
             out.append(c)
     return out
 

@@ -28,7 +28,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pom_guard import (  # noqa: E402
+from pom_guard import (
     GuardRefusal,
     DEFAULT_LEDGER_DIR,
     Locked,

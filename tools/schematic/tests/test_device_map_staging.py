@@ -29,7 +29,7 @@ def wire(address: str, node: int = 4, text: str = "Node: 4 Turnout: 0") -> Simpl
 
 
 def field(**cells: str) -> dict[str, str]:
-    return dict({c: "" for c in devices.COLUMNS}, **cells)
+    return dict(dict.fromkeys(devices.COLUMNS, ""), **cells)
 
 
 class BeanNumbers(unittest.TestCase):

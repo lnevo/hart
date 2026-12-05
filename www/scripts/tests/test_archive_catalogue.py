@@ -23,7 +23,7 @@ import serve_portal  # noqa: E402
 def row(item_id: str, collection: str = "archive", path: str = "../media/a.jpg", **cells) -> dict:
     text = {"title": "T", "caption": "C"} if collection == "archive" else {}
     return {
-        **{c: "" for c in A.COLUMNS},
+        **dict.fromkeys(A.COLUMNS, ""),
         "id": item_id,
         "collection": collection,
         "path": path,

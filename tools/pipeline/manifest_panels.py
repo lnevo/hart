@@ -140,7 +140,7 @@ def _panel_problems(entry: dict, where: Repo | None) -> list[str]:
         if key not in entry:
             if required:
                 out.append(f"{key}: missing")
-        elif not isinstance(entry[key], kind) or kind is str and not entry[key].strip():
+        elif not isinstance(entry[key], kind) or (kind is str and not entry[key].strip()):
             out.append(
                 f"{key}: must be {'true or false' if kind is bool else 'a ' + kind.__name__}"
                 f"{'' if kind is not str else ' with text'}, not {entry[key]!r}"

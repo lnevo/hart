@@ -29,7 +29,7 @@ import dataclasses
 import json
 import re
 import sys
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
@@ -70,7 +70,7 @@ def _read(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(fh))
 
 
-@lru_cache(maxsize=None)
+@cache
 def _tables() -> tuple:
     return (
         operations.read_industry_sheet(INDUSTRIES),

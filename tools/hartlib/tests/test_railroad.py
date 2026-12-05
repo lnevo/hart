@@ -69,7 +69,7 @@ class Copy(unittest.TestCase):
 
     def staging_row(self, **columns: str) -> dict[str, str]:
         """A row in read_staging_rows' form (railroad_facts.STAGING_COLUMNS), blank but for `columns`."""
-        return {**{c: "" for c in R.STAGING_COLUMNS}, **columns}
+        return {**dict.fromkeys(R.STAGING_COLUMNS, ""), **columns}
 
     def problems(self, invariant: str, upto: str = "masts") -> list[str]:
         """The problems one invariant finds in the copy (the tables layer reads the checkout's tables.xml)."""
@@ -898,7 +898,7 @@ class Known(unittest.TestCase):
             (
                 999,
                 {
-                    **{c: "" for c in R.STAGING_COLUMNS},
+                    **dict.fromkeys(R.STAGING_COLUMNS, ""),
                     "layer": "turnout",
                     "role": "turnout",
                     "user_name": "Switch 999",
@@ -1044,7 +1044,7 @@ class SmallHelpers(Copy):
         self.assertEqual(R.device_list(""), [])
 
     def test_device_facts_flags_a_stray_and_a_missing_fact(self) -> None:
-        base = {c: "" for c in R.DEVICE_COLUMNS}
+        base = dict.fromkeys(R.DEVICE_COLUMNS, "")
         self.assertEqual(R.device_facts({**base, "layer": "turnout"}), [])
         self.assertIn("a turnout row has stop", R.device_facts({**base, "layer": "turnout", "stop": "yes"}))
         self.assertIn("a mast row names no facing block", R.device_facts({**base, "layer": "mast"}))

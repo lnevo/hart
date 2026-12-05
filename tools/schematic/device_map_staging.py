@@ -109,7 +109,7 @@ def part_row(level: str, name: str, part: block_layer.Part, trial: str, device_i
     none here); staging_rows gives staging's their bean names (part_bean_names, assignment virtual). `device_id`: its
     block ID from the plan ends its trial name has (staging_keys, level_keys)."""
     t = part["track"]
-    row = {c: "" for c in devices.COLUMNS}
+    row = dict.fromkeys(devices.COLUMNS, "")
     row.update(
         level=level,
         layer="block",
@@ -361,7 +361,7 @@ def wire_occupancy(row: Mapping[str, str], pin: StagingPin) -> MasterRow:
 def new_spare(pin: StagingPin) -> MasterRow:
     """The row of a spare input (a wiring.csv detector with no block, or one whose block is now a part): named by its
     input, detector none. wiring.csv makes it; it has no field row."""
-    row = {c: "" for c in devices.COLUMNS}
+    row = dict.fromkeys(devices.COLUMNS, "")
     row.update(
         level=STAGING_LEVEL,
         layer="occupancy",

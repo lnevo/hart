@@ -15,10 +15,10 @@ from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from test_speedmatch import SM, analyze, lr, make_job, mover  # noqa: E402
+from test_speedmatch import SM, analyze, lr, make_job, mover
 from lengths_fixture import LOOP2, write_lengths  # noqa: E402  LOOP2: loop 2 on the plan 5.3c
 
-import hartlib.root  # noqa: E402
+import hartlib.root
 
 hartlib.root.use("jmri/layouts/hart/scripts")
 import infer_block_lengths as ibl  # noqa: E402
@@ -33,7 +33,7 @@ def read_rows(path, **kw):
 
 RUNBOOK = hartlib.root.REPO_ROOT / "docs/jmri/speedmatching/RUNBOOK.md"
 ORDER1 = analyze.route_order("loop1")
-LEN1 = {s: 1500.0 for s in ORDER1}
+LEN1 = dict.fromkeys(ORDER1, 1500.0)
 
 
 def steady(order, start, v, lengths, n, t0=100.0, step=1):
@@ -661,7 +661,7 @@ def pass_log(
     step, v, order, start_t=1000.0, direction="forward", reverse=False, frm="BS Switch 5", to="BS Switch 15", lens=None
 ):
     """A pass log with constant speed v over the route: sensor entry times from true lengths."""
-    lens = lens or {s: 1000.0 for s in order}
+    lens = lens or dict.fromkeys(order, 1000.0)
     seq = order if not reverse else list(reversed(order))
     i0 = seq.index(frm) - 1 if not reverse else seq.index(frm) - 1
     lines = [
@@ -815,14 +815,14 @@ class Locate(unittest.TestCase):
         self.assertEqual(p["events"][-1][1], "BS S-R")
 
 
-class FakeLayout(object):
+class FakeLayout:
     """A virtual clock and a loco on a ring of sensors, standing in for JMRI so the Jython runners
     can be run for real as Python 3 (they are written so both parse them). The loco runs at
     SPEED_PER_STEP mm/s per throttle step; nothing leaves the process."""
 
     SPEED_PER_STEP = 10.0
 
-    class Sensor(object):
+    class Sensor:
         def __init__(self, name):
             self.name = name
             self.state = 4
@@ -860,7 +860,7 @@ class FakeLayout(object):
 
         self.ignore_dir = 0  # direction sets the "train node" overwrites (the 2026-11-13 race)
 
-        class Throttle(object):
+        class Throttle:
             def setIsForward(t, f):
                 if outer.ignore_dir > 0:
                     outer.ignore_dir -= 1
@@ -882,24 +882,24 @@ class FakeLayout(object):
                     return lambda on: None
                 raise AttributeError(name)
 
-        class Roster(object):
+        class Roster:
             @staticmethod
             def getDefault():
-                class R(object):
+                class R:
                     def getEntryForId(r, rid):
                         return rid
 
                 return R()
 
-        class SensorMgr(object):
+        class SensorMgr:
             def getNamedBeanSet(m):
                 return list(outer.sensors.values())
 
-        class ThrottleMgr(object):
+        class ThrottleMgr:
             def requestThrottle(m, entry, tl, steal):
                 tl.notifyThrottleFound(Throttle())
 
-        class IM(object):
+        class IM:
             sensorManagerInstance = staticmethod(lambda: SensorMgr())
             throttleManagerInstance = staticmethod(lambda: ThrottleMgr())
 
@@ -955,7 +955,7 @@ class FakeLayout(object):
         saved = (_time.time, _time.sleep, threading.Thread, {k: sys.modules.get(k) for k in ("java", "jmri")})
         clock = self
 
-        class Thread(object):
+        class Thread:
             def __init__(t, target):
                 t.target = target
 
@@ -989,7 +989,7 @@ class SimulatedRuns(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.csv = self.tmp / "bl.csv"
         loop_csv(self.csv, analyze.LOOP)
-        self.len = {s: 1500.0 for s in ORDER1}
+        self.len = dict.fromkeys(ORDER1, 1500.0)
 
     def job(self, *args):
         out = self.tmp / "job.py"
@@ -1195,7 +1195,7 @@ class SimulatedRuns(unittest.TestCase):
     def test_pass_job_stops_one_block_after_the_target(self):
         order = analyze.route_order("loop2")
         text, log = self.pass_job()
-        sim = FakeLayout(order, {s: 1500.0 for s in order}, order.index("BS Switch 5") - 1)
+        sim = FakeLayout(order, dict.fromkeys(order, 1500.0), order.index("BS Switch 5") - 1)
         sim.run(text, self.tmp)
         msgs = self.msgs(log)
         self.assertIn("PASS step=24 from=BS Switch 5 to=BS Switch 15", msgs)
@@ -1216,7 +1216,7 @@ class SimulatedRuns(unittest.TestCase):
         text, log = self.pass_job()
         text = text.replace("P_FWD = True", "P_FWD = False")  # runs against the route order
         i = order.index("BS Switch 5")
-        sim = FakeLayout(order, {s: 1500.0 for s in order}, i)
+        sim = FakeLayout(order, dict.fromkeys(order, 1500.0), i)
         sim.sensors["BS Switch 5"].state = 2  # starts inside FROM
         sim.run(text, self.tmp)
         msgs = self.msgs(log)
@@ -1230,7 +1230,7 @@ class SimulatedRuns(unittest.TestCase):
     def test_pass_job_is_cut_off_by_the_time_limit(self):
         order = analyze.route_order("loop2")
         text, log = self.pass_job("--max-s", "10")
-        sim = FakeLayout(order, {s: 1500.0 for s in order}, 0)
+        sim = FakeLayout(order, dict.fromkeys(order, 1500.0), 0)
         sim.run(text, self.tmp)
         self.assertIn("PASSDONE reason=max", self.msgs(log))
         self.assertEqual(sim.speeds[-1], 0.0)

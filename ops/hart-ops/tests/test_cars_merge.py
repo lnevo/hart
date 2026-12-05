@@ -33,13 +33,13 @@ COLUMNS = [
 
 
 def new_row(**values: str) -> dict[str, str]:
-    row = {c: "" for c in COLUMNS}
+    row = dict.fromkeys(COLUMNS, "")
     row.update({"reporting_marks": "N&W", "road_number": "32800", "car_type": "Flatcar"}, **values)
     return row
 
 
 def known_car(**values: str) -> dict[str, str]:
-    row = {c: "" for c in COLUMNS}
+    row = dict.fromkeys(COLUMNS, "")
     row.update({"roster_id": "NW32800", "road_number": "32800", "reporting_marks": "N&W", "road_name": "N&W"}, **values)
     return row
 

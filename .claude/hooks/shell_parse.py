@@ -414,7 +414,7 @@ class _Scanner:
                 self.pending.append(_Heredoc(delimiter, strip, expands, self.parts[-1]))
             elif c == "\n":
                 i = self.newline(i)
-            elif c == "&" and (self.word and self.word[-1].endswith((">", "<")) or text[i + 1 : i + 2] == ">"):
+            elif c == "&" and ((self.word and self.word[-1].endswith((">", "<"))) or text[i + 1 : i + 2] == ">"):
                 self.add(c)  # 2>&1, >&2 and &> redirect; they do not end a command
                 i += 1
             elif c in SEPARATORS:
@@ -509,7 +509,7 @@ def _unwrap(
                 if not inline:  # xargs bash -c: the text comes from its input
                     return [SimpleCommand((words[0],), assigned, "", from_input, input_unseen=True)]
                 return _again(inline, depth, rough, from_input, assigned)
-            reads_stdin = reads_stdin or opt.startswith("-") and not opt.startswith("--") and "s" in opt[1:]
+            reads_stdin = reads_stdin or (opt.startswith("-") and not opt.startswith("--") and "s" in opt[1:])
             exits = exits or opt in ("--version", "--help")
         rest = rest[1:] if rest[:1] == ["--"] else rest
         script, here, redirected = operands(rest)

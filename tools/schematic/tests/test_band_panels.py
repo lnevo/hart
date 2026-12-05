@@ -38,7 +38,7 @@ def plugin_here() -> bool:
     return True
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def built():
     """(tables root before, tables root with the band panels, add()'s report) of the real build."""
     with repo_read_only(), pd.cache_on(), contextlib.redirect_stdout(io.StringIO()):

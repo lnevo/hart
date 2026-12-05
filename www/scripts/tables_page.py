@@ -110,7 +110,7 @@ PARKED_NOTE = (
 )
 BAR_X, BAR_W = 8, 344  # the drawn-to-scale bar in the page's 360-wide figure
 SETTINGS = {"2": "Closed", "4": "Thrown"}  # JMRI turnout states in a block path
-WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split()
+WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
 
 
 class PageError(Exception):

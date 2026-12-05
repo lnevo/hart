@@ -20,7 +20,7 @@ import functools
 import os
 import re
 from pathlib import Path
-from typing import Mapping
+from collections.abc import Mapping
 
 DEFAULTS_FILE = Path(__file__).resolve().parent.parent.parent.parent / "env" / "defaults.env"
 

@@ -19,7 +19,7 @@ import os
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 DUMPS = Path(os.environ.get("HART_RC_DUMPS") or Path.home() / ".cache" / "hart" / "rc" / "dumps" / "data")
 MERGED = re.compile(r"\bMerged #(\d+)")
@@ -108,7 +108,7 @@ def project(dash: dict[str, Any], dumps: Path, start: datetime) -> dict[str, Any
     }
 
 
-def build(scores: dict[str, Any], dumps: Optional[Path] = None) -> dict[str, Any]:
+def build(scores: dict[str, Any], dumps: Path | None = None) -> dict[str, Any]:
     """{schema, projects}: every wave dashboard in scores.json (not the build sheets), newest first."""
     dumps = dumps or DUMPS
     out = []

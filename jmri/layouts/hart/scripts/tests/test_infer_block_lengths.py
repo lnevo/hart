@@ -72,7 +72,7 @@ class Apply(unittest.TestCase):
         shutil.copyfile(m.block_lengths.PLAN, plan)
         shutil.copyfile(m.block_lengths.MEASURED, d / "block_lengths_measured.csv")
         before = (d / "block_lengths_measured.csv").read_text()
-        result = {s: (1000.0, 10.0, 5) for s in m.SENSOR_ROWS}
+        result = dict.fromkeys(m.SENSOR_ROWS, (1000.0, 10.0, 5))
         rows, mm = m.measured_rows(result, plan=plan)
         self.assertAlmostEqual(mm["Track East Lead"], 1000.0, delta=3)
         self.assertAlmostEqual(mm["Track K-2"], 1000.0, delta=3)

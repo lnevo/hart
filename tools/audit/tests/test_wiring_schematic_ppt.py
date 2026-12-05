@@ -82,9 +82,9 @@ class ReadsTheModel(unittest.TestCase):
             redirect_stdout(io.StringIO()),
             mock.patch.object(sys, "stderr", err),
             mock.patch.object(sys, "argv", [str(SCRIPT), "--out", "x"]),
+            self.assertRaises(SystemExit) as stop,
         ):
-            with self.assertRaises(SystemExit) as stop:
-                runpy.run_path(str(SCRIPT), run_name="__main__")
+            runpy.run_path(str(SCRIPT), run_name="__main__")
         self.assertEqual(stop.exception.code, 2)  # bad wiring data: one line, no traceback
         self.assertIn("node 99 is not in lcos_nodes.csv", err.getvalue())
         mismatch = mock.Mock(side_effect=write_inventory.InventoryError("occupancy X names no block"))
@@ -94,9 +94,9 @@ class ReadsTheModel(unittest.TestCase):
             redirect_stdout(io.StringIO()),
             mock.patch.object(sys, "stderr", err),
             mock.patch.object(sys, "argv", [str(SCRIPT), "--out", "x"]),
+            self.assertRaises(SystemExit) as stop,
         ):
-            with self.assertRaises(SystemExit) as stop:
-                runpy.run_path(str(SCRIPT), run_name="__main__")
+            runpy.run_path(str(SCRIPT), run_name="__main__")
         self.assertEqual(stop.exception.code, 2)  # a master/node-file mismatch is bad wiring data too
         self.assertIn("occupancy X names no block", err.getvalue())
         self.assertEqual(len(text), 2 + len(ids))  # the node and turnout summaries, then one per client node

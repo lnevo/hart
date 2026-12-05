@@ -751,7 +751,7 @@ def load_device_map_comments() -> tuple[dict[str, str], dict[tuple[str, str], st
 DEVICE_MAP_COMMENTS_BY_SYS, DEVICE_MAP_COMMENTS_BY_USER = load_device_map_comments()
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def wiring_head_comments() -> dict[str, str]:
     """load_wiring_head_comments of the committed files, read the first time a head comment is asked for (not at
     import: the parked USS CTC scripts import this module, and a fault in wiring.csv is main()'s to report)."""

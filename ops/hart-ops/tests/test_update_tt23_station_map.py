@@ -82,18 +82,18 @@ class UpdateDeck(unittest.TestCase):
             mock.patch.object(tt23, "BACKUP_PPTX", backup),
             mock.patch.object(tt23, "ORIG_MAP", self.tmp / "orig.png"),
             mock.patch.object(tt23, "ASSETS", self.tmp),
+            self.assertRaisesRegex(tt23.TT23Missing, "orig.png missing"),
         ):
-            with self.assertRaisesRegex(tt23.TT23Missing, "orig.png missing"):
-                tt23.update_pptx(deck)
+            tt23.update_pptx(deck)
         self.assertTrue(backup.exists())
 
     def test_main_exits_1_with_the_message(self) -> None:
         with (
             mock.patch.object(tt23, "update_pptx", side_effect=tt23.TT23Missing("x.pptx: gone")),
             mock.patch("sys.stderr") as err,
+            self.assertRaises(SystemExit) as caught,
         ):
-            with self.assertRaises(SystemExit) as caught:
-                tt23.main()
+            tt23.main()
         self.assertEqual(caught.exception.code, 1)
         self.assertIn("x.pptx: gone", "".join(c.args[0] for c in err.write.call_args_list))
 

@@ -155,7 +155,7 @@ def tracks(
     for name in dict.fromkeys(drawing(lv, of, ", ".join(titles[lv])) for lv in sorted(titles)):
         mine = {t: lv for t, lv in levels.items() if drawing(lv, of) == name}
         if mine:
-            out += plan_tracks.tracks(bands, runs, joined, {lv: "H" for lv in mine.values()}, mine)
+            out += plan_tracks.tracks(bands, runs, joined, dict.fromkeys(mine.values(), "H"), mine)
     store_names(out, bands, joined, levels, data, owner)
     return out
 
@@ -534,7 +534,7 @@ def _os_blocks(b: _Build, bi: int, band: Band, level: int) -> dict[str, str]:
                 b.used.add((bi, n))
             b.out.cm[os_[n]] = 0.0
             if d["kind"] == "dx":  # its corner blocks, which a link may be part of: 0 cm as well
-                b.out.cm.update({c: 0.0 for c in b.corners.get(base(d["label"]), {}).values()})
+                b.out.cm.update(dict.fromkeys(b.corners.get(base(d["label"]), {}).values(), 0.0))
     halves = b.exceptions.halves
     for n, m in sorted(crossover_pairs(band).items()):
         if ((bi, n) in halves) != ((bi, m) in halves) or ((bi, n) in halves and os_[n] == os_[m]):

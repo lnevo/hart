@@ -9,7 +9,7 @@ import tempfile
 import unittest
 import unittest.mock
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 sys.path[:0] = [
@@ -105,7 +105,7 @@ class PullTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.out = self.tmp / "snap"
         self.api = FakeApi()
-        self.now = lambda: datetime(2026, 11, 29, 3, 0, tzinfo=timezone.utc)
+        self.now = lambda: datetime(2026, 11, 29, 3, 0, tzinfo=UTC)
 
     def pull(self, operating=lambda: None, out=None):
         return sts_snapshot.pull(

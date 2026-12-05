@@ -16,55 +16,55 @@ from hartlib import paths, tables  # noqa: E402
 # The shape of a raw PanelPro Store: double-quoted declaration, stylesheet line, a comment
 # inside the root, a final newline, escapes, an empty element and attribute order.
 STORE = (
-    '<?xml version="1.0" encoding="UTF-8"?>\n'
-    '<?xml-stylesheet href="/xml/XSLT/panelfile-5-5-5.xsl" type="text/xsl"?>\n'
-    '<layout-config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
-    'xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/layout-5-5-5.xsd">\n'
-    "  <jmriversion>\n    <major>5</major>\n    <modifier />\n  </jmriversion>\n"
-    '  <sensors class="a.MqttSensorManagerXml">\n'
-    '    <sensor inverted="false">\n      <systemName>M2S1</systemName>\n'
-    "      <userName>BS K-1</userName>\n    </sensor>\n  </sensors>\n"
-    '  <sensors class="a.InternalSensorManagerXml">\n'
-    "    <defaultInitialState>unknown</defaultInitialState>\n"
-    '    <sensor inverted="false">\n      <systemName>ISNX:1</systemName>\n    </sensor>\n'
-    "  </sensors>\n"
-    '  <turnouts class="a.OlcbTurnoutManagerXml">\n'
-    '    <operations automate="false" />\n'
-    '    <turnout feedback="DIRECT" inverted="false">\n      <systemName>MTT1</systemName>\n'
-    "      <userName>DCC Switch 1</userName>\n    </turnout>\n  </turnouts>\n"
-    '  <turnouts class="a.MqttTurnoutManagerXml">\n'
-    '    <turnout feedback="DIRECT" inverted="false">\n      <systemName>M2T1</systemName>\n'
-    '      <userName>Switch 1</userName>\n      <comment>A &amp; B &lt;2&gt; "q"</comment>\n'
-    "    </turnout>\n  </turnouts>\n"
-    '  <signalmasts class="a.DefaultSignalMastManagerXml">\n'
-    '    <signalmast class="a.SignalHeadSignalMastXml">\n'
-    "      <systemName>IF$shsm:basic:one-low(IH1)</systemName>\n"
-    "      <userName>Mast 2R</userName>\n    </signalmast>\n"
-    '    <virtualsignalmast class="a.VirtualSignalMastXml">\n'
-    "      <systemName>IF$vsm:basic:one-low($1)</systemName>\n"
-    '      <userName>Mast 4LA</userName>\n      <unlit allowed="yes" />\n'
-    "    </virtualsignalmast>\n  </signalmasts>\n"
-    '  <blocks class="a.BlockManagerXml">\n'
-    "    <defaultspeed>Normal</defaultspeed>\n"
-    '    <block systemName="IB1">\n      <systemName>IB1</systemName>\n'
-    "      <userName>OS Switch 1</userName>\n    </block>\n"
-    '    <block systemName="IB1" length="254.0" curve="0">\n      <systemName>IB1</systemName>\n'
-    "      <userName>OS Switch 1</userName>\n      <permissive>no</permissive>\n    </block>\n"
-    "  </blocks>\n"
-    '  <signalmastlogics class="a.DefaultSignalMastLogicManagerXml">\n'
-    "    <logicDelay>500</logicDelay>\n"
-    '    <signalmastlogic source="Mast 2R">\n      <sourceSignalMast>Mast 2R</sourceSignalMast>\n'
-    '      <destinationMast destination="Mast 4LA">\n'
-    "        <destinationSignalMast>Mast 4LA</destinationSignalMast>\n      </destinationMast>\n"
-    "    </signalmastlogic>\n  </signalmastlogics>\n"
-    '  <LayoutEditor name="HART Railroad" class="a.LayoutEditorXml">\n'
-    '    <layoutturnout ident="TO1" type="RH_TURNOUT" continuing="4" turnoutname="Switch 1" />\n'
-    '    <layoutturnout ident="TO2" type="LH_TURNOUT" turnoutname="MTT1" />\n'
-    "  </LayoutEditor>\n"
-    '  <LayoutEditor name="Dispatcher System" class="a.LayoutEditorXml" />\n'
-    "  <!--Written by JMRI version 5.16 on Mon Sep 07 15:46:05 EDT 2026-->\n"
-    "</layout-config>\n"
-).encode("utf-8")
+    b'<?xml version="1.0" encoding="UTF-8"?>\n'
+    b'<?xml-stylesheet href="/xml/XSLT/panelfile-5-5-5.xsl" type="text/xsl"?>\n'
+    b'<layout-config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+    b'xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/layout-5-5-5.xsd">\n'
+    b"  <jmriversion>\n    <major>5</major>\n    <modifier />\n  </jmriversion>\n"
+    b'  <sensors class="a.MqttSensorManagerXml">\n'
+    b'    <sensor inverted="false">\n      <systemName>M2S1</systemName>\n'
+    b"      <userName>BS K-1</userName>\n    </sensor>\n  </sensors>\n"
+    b'  <sensors class="a.InternalSensorManagerXml">\n'
+    b"    <defaultInitialState>unknown</defaultInitialState>\n"
+    b'    <sensor inverted="false">\n      <systemName>ISNX:1</systemName>\n    </sensor>\n'
+    b"  </sensors>\n"
+    b'  <turnouts class="a.OlcbTurnoutManagerXml">\n'
+    b'    <operations automate="false" />\n'
+    b'    <turnout feedback="DIRECT" inverted="false">\n      <systemName>MTT1</systemName>\n'
+    b"      <userName>DCC Switch 1</userName>\n    </turnout>\n  </turnouts>\n"
+    b'  <turnouts class="a.MqttTurnoutManagerXml">\n'
+    b'    <turnout feedback="DIRECT" inverted="false">\n      <systemName>M2T1</systemName>\n'
+    b'      <userName>Switch 1</userName>\n      <comment>A &amp; B &lt;2&gt; "q"</comment>\n'
+    b"    </turnout>\n  </turnouts>\n"
+    b'  <signalmasts class="a.DefaultSignalMastManagerXml">\n'
+    b'    <signalmast class="a.SignalHeadSignalMastXml">\n'
+    b"      <systemName>IF$shsm:basic:one-low(IH1)</systemName>\n"
+    b"      <userName>Mast 2R</userName>\n    </signalmast>\n"
+    b'    <virtualsignalmast class="a.VirtualSignalMastXml">\n'
+    b"      <systemName>IF$vsm:basic:one-low($1)</systemName>\n"
+    b'      <userName>Mast 4LA</userName>\n      <unlit allowed="yes" />\n'
+    b"    </virtualsignalmast>\n  </signalmasts>\n"
+    b'  <blocks class="a.BlockManagerXml">\n'
+    b"    <defaultspeed>Normal</defaultspeed>\n"
+    b'    <block systemName="IB1">\n      <systemName>IB1</systemName>\n'
+    b"      <userName>OS Switch 1</userName>\n    </block>\n"
+    b'    <block systemName="IB1" length="254.0" curve="0">\n      <systemName>IB1</systemName>\n'
+    b"      <userName>OS Switch 1</userName>\n      <permissive>no</permissive>\n    </block>\n"
+    b"  </blocks>\n"
+    b'  <signalmastlogics class="a.DefaultSignalMastLogicManagerXml">\n'
+    b"    <logicDelay>500</logicDelay>\n"
+    b'    <signalmastlogic source="Mast 2R">\n      <sourceSignalMast>Mast 2R</sourceSignalMast>\n'
+    b'      <destinationMast destination="Mast 4LA">\n'
+    b"        <destinationSignalMast>Mast 4LA</destinationSignalMast>\n      </destinationMast>\n"
+    b"    </signalmastlogic>\n  </signalmastlogics>\n"
+    b'  <LayoutEditor name="HART Railroad" class="a.LayoutEditorXml">\n'
+    b'    <layoutturnout ident="TO1" type="RH_TURNOUT" continuing="4" turnoutname="Switch 1" />\n'
+    b'    <layoutturnout ident="TO2" type="LH_TURNOUT" turnoutname="MTT1" />\n'
+    b"  </LayoutEditor>\n"
+    b'  <LayoutEditor name="Dispatcher System" class="a.LayoutEditorXml" />\n'
+    b"  <!--Written by JMRI version 5.16 on Mon Sep 07 15:46:05 EDT 2026-->\n"
+    b"</layout-config>\n"
+)
 
 
 class RoundTripTest(unittest.TestCase):
@@ -126,17 +126,17 @@ class EscapeTest(unittest.TestCase):
     # Every character JDOM2 escapes: & < > and CR in text; & < > " CR LF tab in attributes.
     # Quotes and apostrophes stay literal in text, apostrophes in attributes.
     JDOM = (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        "<layout-config>\n"
-        "  <memory value=\"a&#xA;b&#x9;c&#xD;d &quot;q&quot; &lt;x&gt; &amp; 's'\">\n"
-        "    <comment>line one&#xD;\nline two &lt;3&gt; &amp; \"q\" 's'</comment>\n"
-        "  </memory>\n"
-        "</layout-config>\n"
-    ).encode("utf-8")
+        b'<?xml version="1.0" encoding="UTF-8"?>\n'
+        b"<layout-config>\n"
+        b"  <memory value=\"a&#xA;b&#x9;c&#xD;d &quot;q&quot; &lt;x&gt; &amp; 's'\">\n"
+        b"    <comment>line one&#xD;\nline two &lt;3&gt; &amp; \"q\" 's'</comment>\n"
+        b"  </memory>\n"
+        b"</layout-config>\n"
+    )
     ELEMENTTREE = (
-        "<?xml version='1.0' encoding='UTF-8'?>\n"
-        '<layout-config>\n  <memory value="a&#10;b&#09;c&#13;d" />\n</layout-config>'
-    ).encode("utf-8")
+        b"<?xml version='1.0' encoding='UTF-8'?>\n"
+        b'<layout-config>\n  <memory value="a&#10;b&#09;c&#13;d" />\n</layout-config>'
+    )
 
     def test_jdom_store_is_byte_identical(self):
         doc = tables.loads(self.JDOM)

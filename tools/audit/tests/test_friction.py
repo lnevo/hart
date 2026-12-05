@@ -36,7 +36,7 @@ def notification(task: str, agent: str, limit: int = 80) -> str:
 
 
 def enqueue(task: str, agent: str, when: datetime.datetime) -> str:
-    stamp = when.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    stamp = when.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     return json.dumps(
         {"type": "queue-operation", "operation": "enqueue", "timestamp": stamp, "content": notification(task, agent)}
     )
@@ -182,7 +182,7 @@ class Errors(Fixture):
         self.assertEqual(friction.read_blocks(self.root / "none.jsonl"), friction.Source([], 0))
 
     def test_a_z_time_reads_as_utc(self) -> None:
-        when = datetime.datetime(2026, 11, 27, 12, tzinfo=datetime.timezone.utc)
+        when = datetime.datetime(2026, 11, 27, 12, tzinfo=datetime.UTC)
         self.assertEqual(friction.local_day("2026-11-27T12:00:00.000Z"), when.astimezone().date().isoformat())
 
     def test_a_missing_transcript_folder_is_refused(self) -> None:

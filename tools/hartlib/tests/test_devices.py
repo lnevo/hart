@@ -40,7 +40,7 @@ def tearDownModule():
 def blank(**cells) -> dict:
     """A master row of `cells`, the rest empty; a row with a level gets a test id from its layer and name unless
     `cells` gives one (check_rows wants one on every row with a level)."""
-    row = {c: "" for c in D.COLUMNS}
+    row = dict.fromkeys(D.COLUMNS, "")
     row.update(cells)
     if row["level"] and "id" not in cells:
         row["id"] = fixture_id(row)
@@ -266,7 +266,7 @@ class TheChecks(unittest.TestCase):
                 self.assertIn(col if col != "level" else "level", problems([row]))
 
     def test_an_empty_description_or_name_fails(self):
-        self.assertIn("description is empty", problems([turnout(**{}) | {"description": " "}]))
+        self.assertIn("description is empty", problems([turnout() | {"description": " "}]))
         self.assertIn("user_name is empty", problems([turnout("")]))
 
     def test_the_same_level_layer_and_name_twice_fails_but_another_level_may_share_a_name(self):

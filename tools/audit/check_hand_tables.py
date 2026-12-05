@@ -40,7 +40,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import Optional
 from pathlib import Path
 
 sys.path[:0] = [
@@ -77,7 +77,7 @@ class Table:
     sentences: bool = False
 
 
-Words = Optional[Tuple[int, bool]]
+Words = Optional[tuple[int, bool]]
 
 
 def text_words(text: str) -> tuple[int, bool]:

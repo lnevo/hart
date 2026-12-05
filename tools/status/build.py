@@ -30,7 +30,7 @@ import sys
 import tarfile
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 CODE = Path(__file__).resolve().parents[2]
 REPO = Path(os.environ.get("HART_REPO") or CODE)
@@ -98,7 +98,7 @@ def write(dest: Path, obj: Any) -> None:
     os.replace(tmp, dest)
 
 
-def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: Optional[Path] = None) -> list[str]:
+def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: Path | None = None) -> list[str]:
     """Build the portal into `out`; return the warnings (a part that could not be built; the page shows its error)."""
     warnings: list[str] = []
     if not from_checkout:
@@ -136,7 +136,7 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     return warnings
 
 
-def main_code() -> Optional[Path]:
+def main_code() -> Path | None:
     """origin/main's build.py, extracted once per commit into CODE_CACHE (the last CODE_KEPT kept); None when git fails."""
     try:
         sha = git("rev-parse", "origin/main").strip()
@@ -162,7 +162,7 @@ def main_code() -> Optional[Path]:
         return None
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Build the status portal (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("out", type=Path)
     ap.add_argument("--from-checkout", action="store_true", help="pages and shelf from this checkout, not origin/main")

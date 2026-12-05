@@ -694,7 +694,7 @@ class RunOrder(unittest.TestCase):
             ev.append("%.1f STOP all steps complete" % (t + 100))
             return ev
 
-        lengths = {n: 1000.0 for n in analyze.ORDER}
+        lengths = dict.fromkeys(analyze.ORDER, 1000.0)
         old, new = log(1000.0, 10.0), log(5000.0, 5.0)
         runs = []
         for lines, name in ((new, "new.log"), (old, "old.log")):  # newest first on the command line

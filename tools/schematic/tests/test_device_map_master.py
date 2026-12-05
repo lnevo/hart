@@ -67,7 +67,7 @@ class MasterForm(unittest.TestCase):
                 self.assertFalse(master.is_numbered({**row, **change}))
 
     def test_a_numbering_problem_is_a_map_error(self):
-        row = {c: "" for c in devices.COLUMNS} | {
+        row = dict.fromkeys(devices.COLUMNS, "") | {
             "layer": "block",
             "level": "2",
             "role": "track",

@@ -461,7 +461,7 @@ def intro_text(meta: Meta) -> str:
 
 
 def staging_text(low: LevelMeta, fig: str) -> str:
-    if not TERMINAL_SWITCHES <= set(low["labels"]):
+    if not set(low["labels"]) >= TERMINAL_SWITCHES:
         raise LevelsPageError("the staging drawing has no Switch 7, 9, 11 and 13; the engine terminal text needs them")
     return (
         '<div class="key"><span class="k-trk">track</span><span class="k-ramp">helix, below its top layer</span></div>'

@@ -64,7 +64,7 @@ def synth_log(log_name: str, loco: str, direction: str, warmup: bool = True) -> 
 
 
 def nominal_lengths() -> dict[str, float | None]:
-    out: dict = {s: None for s in analyze.ORDER}
+    out: dict = dict.fromkeys(analyze.ORDER)
     for r in csv.DictReader(open(EVENTS)):
         out[sensor(r["block"])] = float(r["block_len_mm"])
     return out
@@ -368,33 +368,33 @@ class Correction(unittest.TestCase):
         return {s: 430.0 * (correct.interp(float(s), pts) / 255.0) ** power for s in range(2, 127, 2)}
 
     def test_entry_is_scaled_by_the_measured_ratio(self):
-        measured = {s: 100.0 for s in range(0, 127, 6)}
-        target = {s: 120.0 for s in range(0, 127, 6)}
+        measured = dict.fromkeys(range(0, 127, 6), 100.0)
+        target = dict.fromkeys(range(0, 127, 6), 120.0)
         rep = correct.propose([100] * 28, measured, target, tol=0.03)
         self.assertEqual(rep["values"], [120] * 28)
         self.assertFalse(rep["all_within"])
 
     def test_within_tolerance_leaves_the_entry_alone(self):
-        flat = {s: 100.0 for s in range(0, 127, 6)}
-        rep = correct.propose([50] * 28, flat, {s: 102.0 for s in flat})
+        flat = dict.fromkeys(range(0, 127, 6), 100.0)
+        rep = correct.propose([50] * 28, flat, dict.fromkeys(flat, 102.0))
         self.assertEqual(rep["values"], [50] * 28)
         self.assertTrue(rep["all_within"])
 
     def test_clamped_and_monotonic(self):
         table = list(range(10, 38)) + []
-        measured = {s: 100.0 for s in range(0, 127, 6)}
+        measured = dict.fromkeys(range(0, 127, 6), 100.0)
         target = {s: (20.0 if s < 60 else 400.0) for s in range(0, 127, 6)}  # down then up
         rep = correct.propose(table, measured, target, max_ratio=100)
         v = rep["values"]
         self.assertTrue(all(1 <= x <= 255 for x in v))
         self.assertEqual(v, sorted(v))
-        sat = correct.propose([250] * 28, measured, {s: 400.0 for s in measured}, max_ratio=100)
+        sat = correct.propose([250] * 28, measured, dict.fromkeys(measured, 400.0), max_ratio=100)
         self.assertEqual(sat["values"], [255] * 28)
         self.assertIn("reaches 255", sat["anchors"][0]["note"])
 
     def test_one_round_cannot_move_an_entry_more_than_max_ratio(self):
-        measured = {s: 10.0 for s in range(0, 127, 6)}
-        target = {s: 100.0 for s in measured}
+        measured = dict.fromkeys(range(0, 127, 6), 10.0)
+        target = dict.fromkeys(measured, 100.0)
         rep = correct.propose([40] * 28, measured, target, max_ratio=1.5)
         self.assertEqual(rep["values"], [60] * 28)
 

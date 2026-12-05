@@ -33,7 +33,7 @@ def stand_in_name():
 
 
 def review_row(**kw):
-    row = {c: "" for c in st.REVIEW_COLUMNS}
+    row = dict.fromkeys(st.REVIEW_COLUMNS, "")
     row.update(
         photo="IMG_1.png",
         kind="car",
@@ -374,7 +374,7 @@ class RealCarRecordTests(unittest.TestCase):
             "ocr_text",
         ]
         rows = [
-            {c: "" for c in columns}
+            dict.fromkeys(columns, "")
             | {"roster_id": "NW32800", "road_number": "32800", "reporting_marks": "N&W", "road_name": "N&W"}
         ]
         queue = []

@@ -159,7 +159,7 @@ def norm(name):
     return re.sub(r"\s+", " ", name.replace("_", " ")).strip().lower()
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def csv_lengths(route: str) -> dict[str, float]:
     """sensor -> mm from block_lengths.csv for a route (read once per route, then cached).
     Without the CSV the blocks show no length (a log's LENGTHS line still fills them); the

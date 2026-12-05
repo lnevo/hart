@@ -254,7 +254,7 @@ class StagingRowSteps(unittest.TestCase):
 
     @staticmethod
     def field(**cells: str) -> dict:
-        return dict({c: "" for c in devices.COLUMNS}, **cells)
+        return dict(dict.fromkeys(devices.COLUMNS, ""), **cells)
 
     def test_unnamed_blocks_are_those_the_owner_gives_no_bean_names(self):
         s = self.blocks(

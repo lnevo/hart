@@ -34,7 +34,7 @@ def _builder():
 B = _builder()
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def staging_alone():
     """Staging drawn alone, built once for this file."""
     with contextlib.redirect_stdout(io.StringIO()):

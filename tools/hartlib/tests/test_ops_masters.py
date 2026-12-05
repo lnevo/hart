@@ -97,7 +97,7 @@ class ColumnFileContract(Temp):
 
 
 def car(**cells: str) -> dict[str, str]:
-    base = {c: "" for c in ops.CAR_COLUMNS}
+    base = dict.fromkeys(ops.CAR_COLUMNS, "")
     base.update(
         source_image="IMG_1.png",
         crop_status="ok",

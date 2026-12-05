@@ -34,7 +34,8 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Literal, Mapping, Sequence
+from typing import Literal
+from collections.abc import Iterable, Mapping, Sequence
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -88,7 +89,7 @@ class Route:
         return self.dest.startswith("Bumper")
 
     @classmethod
-    def of(cls, pair: sml_snapshot.Pair) -> "Route":
+    def of(cls, pair: sml_snapshot.Pair) -> Route:
         need = {t.name: t.need for t in pair.turnouts}
         sensors: list[str] = []
         switches: list[str] = []

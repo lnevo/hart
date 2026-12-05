@@ -273,7 +273,7 @@ def doc_edges(
                     to = set_nodes[names[ref.raw]]
                 if to is not None and to != nid:
                     found.add((nid, to))
-    edges = {pair: "points to" for pair in reading_order(found, set_nodes[START])}
+    edges = dict.fromkeys(reading_order(found, set_nodes[START]), "points to")
     owners = {o for f in checked if (o := _owner(f, set_nodes, folders)) is not None}
     for owner in owners:
         edges[(owner, checker)] = "check"

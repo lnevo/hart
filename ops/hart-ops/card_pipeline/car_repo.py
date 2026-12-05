@@ -137,7 +137,7 @@ def as_fields(row: CarRow) -> dict[str, str]:
 
 def blank_row(columns: list[str]) -> CarRow:
     """A row with every repository column blank."""
-    return cast(CarRow, {c: "" for c in columns})
+    return cast(CarRow, dict.fromkeys(columns, ""))
 
 
 def row_id(row: CarRow | dict[str, str]) -> str:

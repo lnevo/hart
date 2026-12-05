@@ -35,7 +35,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
-from car_repo import (  # noqa: I001  (car_repo first: it sets HART_CAR_CARDS_ROOT before car_paths loads)
+from car_repo import (
     DEPLOY_NOTE,
     MERGED,
     OPS_MERGED,

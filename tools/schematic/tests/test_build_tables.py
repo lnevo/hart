@@ -37,7 +37,7 @@ def plugin_here() -> bool:
     return True
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def generated() -> tuple[bytes, dict]:
     with repo_read_only(), pd.cache_on(), contextlib.redirect_stdout(io.StringIO()):
         return bt.generate()

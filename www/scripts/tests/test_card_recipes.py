@@ -15,7 +15,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
-import make_share_cards  # noqa: E402,F401  (loads the kit before the recipes, as the package does)
+import make_share_cards  # noqa: E402  (loads the kit before the recipes, as the package does)
 from share_card_recipes.editor_view import SHOWN_FUNCTION, function_lines, shown_lines  # noqa: E402
 from share_card_recipes import CardError  # noqa: E402
 from share_card_recipes.panel_image import ROSTER_PAGE, RosterRow, roster_picks, roster_rows  # noqa: E402

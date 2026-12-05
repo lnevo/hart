@@ -31,7 +31,7 @@ from card_errors import CardPipelineError  # noqa: E402
 
 def shipment(**fields: str) -> gcl.Shipment:
     """A Shipment row: every field blank except FIELDS."""
-    row = {name: "" for name in gcl.SHIPMENT_FIELDS}
+    row = dict.fromkeys(gcl.SHIPMENT_FIELDS, "")
     row.update(fields)
     return cast("gcl.Shipment", row)  # the keys are SHIPMENT_FIELDS, the TypedDict's own
 

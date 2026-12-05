@@ -87,7 +87,7 @@ class Sources:
     stations: Path
 
     @classmethod
-    def under(cls, data: Path = paths.LAYOUT_DATA, tables_xml: Path | None = None) -> "Sources":
+    def under(cls, data: Path = paths.LAYOUT_DATA, tables_xml: Path | None = None) -> Sources:
         """The files at their places under a data folder laid out as jmri/layouts/hart/data/ is."""
         from . import devices  # devices imports this module, so the import waits for the call
 
@@ -104,7 +104,7 @@ class Sources:
             stations=s / "stations.csv",
         )
 
-    def but(self, **changes: Path) -> "Sources":
+    def but(self, **changes: Path) -> Sources:
         """These sources with some files swapped (a builder's patched path, a test's copy)."""
         return replace(self, **changes)
 
@@ -135,7 +135,7 @@ class _Lines:
     def __init__(self, fh: Iterator[str], count: int) -> None:
         self.fh, self.count, self.first = fh, count, 0
 
-    def __iter__(self) -> "_Lines":
+    def __iter__(self) -> _Lines:
         return self
 
     def __next__(self) -> str:

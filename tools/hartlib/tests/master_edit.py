@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
-from typing import Mapping
+from collections.abc import Mapping
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -79,7 +79,7 @@ def change(path: Path, key: tuple[str, str, str], **columns: str) -> None:
 
 def add(path: Path, **columns: str) -> None:
     rows = _rows(path)
-    row = {c: "" for c in devices.COLUMNS}
+    row = dict.fromkeys(devices.COLUMNS, "")
     row.update({"assignment": "virtual", "description": "A row the test added."})
     unknown = set(columns) - set(devices.COLUMNS)
     assert not unknown, f"not master columns: {sorted(unknown)}"
@@ -99,7 +99,7 @@ def drop(path: Path, key: tuple[str, str, str]) -> None:
 def name_store(path: Path, names: dict[str, str]) -> Path:
     """Write a one-file master at `path` (devices.ONE_FILE beside a fixture's switches.csv) holding a level 1 block
     for each {id: user name} of `names`: the name store a fixture's staging rows are read against."""
-    blank = {c: "" for c in devices.COLUMNS}
+    blank = dict.fromkeys(devices.COLUMNS, "")
     rows = [
         blank
         | dict(

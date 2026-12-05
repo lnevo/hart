@@ -14,7 +14,8 @@ import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, Iterator, Literal, TextIO
+from typing import Literal, TextIO
+from collections.abc import Callable, Iterator
 
 Kind = Literal["light", "edit", "heavy"]
 LIGHT = 0.5

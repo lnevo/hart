@@ -45,7 +45,7 @@ import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Optional, TypedDict, cast, get_args
+from typing import Literal, TypedDict, cast, get_args
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -80,7 +80,7 @@ class Run:
     day: str
     runner: Runner
     step: str
-    seconds: Optional[float]
+    seconds: float | None
     result: Result
     mode: Mode
 
@@ -93,9 +93,9 @@ class StepSummary(TypedDict):
     runner: str
     step: str
     runs: int
-    warm_s: Optional[float]
-    cold_s: Optional[float]
-    skip_rate: Optional[float]
+    warm_s: float | None
+    cold_s: float | None
+    skip_rate: float | None
     last: str
 
 
@@ -105,7 +105,7 @@ class Summary(TypedDict):
     steps: dict[str, StepSummary]
 
 
-def parse_line(line: str) -> Optional[Run]:
+def parse_line(line: str) -> Run | None:
     """The run a log line records, or None when it does not read as one."""
     cols = line.rstrip("\r\n").split("\t")
     if len(cols) == 5:
@@ -116,7 +116,7 @@ def parse_line(line: str) -> Optional[Run]:
     day = TIME_RE.fullmatch(when)
     if not day or runner not in RUNNERS or not STEP_RE.fullmatch(step) or result not in RESULTS or mode not in MODES:
         return None
-    seconds: Optional[float] = None
+    seconds: float | None = None
     if secs:
         try:
             seconds = float(secs)
@@ -142,7 +142,7 @@ def parse_log(text: str) -> tuple[list[Run], int]:
     return runs, bad
 
 
-def _median(values: list[float]) -> Optional[float]:
+def _median(values: list[float]) -> float | None:
     return round(statistics.median(values), 1) if values else None
 
 
@@ -164,7 +164,7 @@ def step_summary(runs: list[Run]) -> StepSummary:
     )
 
 
-def summarize(runs: list[Run], known: Optional[set[str]] = None) -> Summary:
+def summarize(runs: list[Run], known: set[str] | None = None) -> Summary:
     """The summary of the runs, leaving out the steps `known` (of "<runner>:<step>" keys) does not hold."""
     by_step: dict[str, list[Run]] = defaultdict(list)
     for run in runs:
@@ -236,7 +236,7 @@ def unknown_steps(summary: dict, known: set[str]) -> list[str]:
     return problems
 
 
-def default_log() -> Optional[Path]:
+def default_log() -> Path | None:
     """The log the runners append to, or None when HART_STEP_TIMINGS_LOG is set and empty."""
     if "HART_STEP_TIMINGS_LOG" in os.environ:
         value = os.environ["HART_STEP_TIMINGS_LOG"].strip()
@@ -244,14 +244,14 @@ def default_log() -> Optional[Path]:
     return paths.cache_dir(LOG_NAME)
 
 
-def cmd_summarize(log: Optional[Path], out: Path) -> int:
+def cmd_summarize(log: Path | None, out: Path) -> int:
     text = ""
     if log is not None and log.is_file():
         text = log.read_text(encoding="utf-8", errors="replace")
     runs, bad = parse_log(text)
     if bad:
         print(f"timings: left out {bad} line(s) of the log that are not runs", file=sys.stderr)
-    summary: Optional[Summary] = None
+    summary: Summary | None = None
     if runs:
         known = known_steps()
         summary = summarize(runs, known)
@@ -291,7 +291,7 @@ def cmd_check(out: Path) -> int:
     return 0
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__.split("\n\n")[1], formatter_class=argparse.RawDescriptionHelpFormatter
     )

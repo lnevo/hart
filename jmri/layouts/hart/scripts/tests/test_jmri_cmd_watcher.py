@@ -88,9 +88,8 @@ class CmdWatcher(unittest.TestCase):
 
         self.env["time"] = types.SimpleNamespace(sleep=sleep)
         printed = io.StringIO()
-        with jmri_modules(self.layout), contextlib.redirect_stdout(printed):
-            with self.assertRaises(_Stop):
-                self.env["_loop"]()
+        with jmri_modules(self.layout), contextlib.redirect_stdout(printed), self.assertRaises(_Stop):
+            self.env["_loop"]()
         self.assertEqual(set(slept), {0.5})
         return printed.getvalue()
 

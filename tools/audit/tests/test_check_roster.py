@@ -156,7 +156,7 @@ class Write(Fixture):
         header, rows = C.read_master(self.locos_csv)
         rows.append(
             {
-                **{h: "" for h in header},
+                **dict.fromkeys(header, ""),
                 "roster_id": "ZZ 1",
                 "road_name": "ZZ",
                 "road_number": "1",

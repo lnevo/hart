@@ -57,8 +57,8 @@ class FakeBroker:
 class ClearRetain(unittest.TestCase):
     def _run(self, broker: FakeBroker, err: io.StringIO | None = None) -> tuple[int, str]:
         mod = _load()
-        setattr(mod, "_sub", broker.sub)  # the broker calls, replaced by the fake
-        setattr(mod, "_clear", broker.clear)
+        mod._sub = broker.sub  # the broker calls, replaced by the fake
+        mod._clear = broker.clear
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err or io.StringIO()):
             code = mod.main()

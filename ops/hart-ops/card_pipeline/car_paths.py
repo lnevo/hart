@@ -13,7 +13,7 @@ from hartlib import paths  # noqa: E402
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 
-from card_errors import CardPipelineError  # noqa: E402,F401  re-exported: callers that already import car_paths
+from card_errors import CardPipelineError  # noqa: E402  re-exported: callers that already import car_paths
 
 
 PIPELINE = Path(__file__).resolve().parent

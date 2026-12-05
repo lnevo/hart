@@ -38,7 +38,7 @@ class GateTests(unittest.TestCase):
                 tmp / "b1/review.csv",
                 st.REVIEW_COLUMNS,
                 [
-                    {**{c: "" for c in st.REVIEW_COLUMNS}, "photo": "a.png", "status": s}
+                    {**dict.fromkeys(st.REVIEW_COLUMNS, ""), "photo": "a.png", "status": s}
                     for s in ("pending", "approved", "recorded", "rejected")
                 ],
             )
@@ -81,7 +81,7 @@ class GateTests(unittest.TestCase):
             st.write_csv(
                 tmp / "b1/review.csv",
                 st.REVIEW_COLUMNS,
-                [{**{c: "" for c in st.REVIEW_COLUMNS}, "photo": "a.png", "status": "pending"}],
+                [{**dict.fromkeys(st.REVIEW_COLUMNS, ""), "photo": "a.png", "status": "pending"}],
             )
             kw = dict(batch_root=tmp, tracked=[], ops_local=tmp, pi_host="pi", pi_dir="/x", backups_dir=tmp / "none")
             full = gate.run_gate(only=False, skip=["pi"], **kw)
@@ -151,9 +151,9 @@ class PublishOnlyTests(unittest.TestCase):
             mock.patch.object(cars, "publish_gate"),
             mock.patch("build_car_roster_sor.main"),
             mock.patch.object(cars, "read_queue", return_value=[]),
+            self.assertRaises(cars.CardPipelineError),
         ):
-            with self.assertRaises(cars.CardPipelineError):
-                cars.cmd_publish(SimpleNamespace(only=["ZZ9"], skip_check=[], ops_live="/x"))
+            cars.cmd_publish(SimpleNamespace(only=["ZZ9"], skip_check=[], ops_live="/x"))
 
 
 class PipelineErrorTests(unittest.TestCase):
@@ -185,16 +185,16 @@ class PipelineErrorTests(unittest.TestCase):
 
         import export_operations_roster as export
 
-        with tempfile.TemporaryDirectory() as tmp:
-            with (
-                mock.patch.object(export, "MERGED", Path(tmp) / "none.xml"),
-                mock.patch.object(export, "OPERATIONS", Path(tmp) / "out.xml"),
-            ):
-                with self.assertRaises(export.CardPipelineError):
-                    export.export_roster()
-                with self.assertRaises(SystemExit) as ctx:
-                    export.main()
-                self.assertFalse((Path(tmp) / "out.xml").exists())
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(export, "MERGED", Path(tmp) / "none.xml"),
+            mock.patch.object(export, "OPERATIONS", Path(tmp) / "out.xml"),
+        ):
+            with self.assertRaises(export.CardPipelineError):
+                export.export_roster()
+            with self.assertRaises(SystemExit) as ctx:
+                export.main()
+            self.assertFalse((Path(tmp) / "out.xml").exists())
         self.assertIn("run build_car_roster_sor.py first", str(ctx.exception.code))
 
 

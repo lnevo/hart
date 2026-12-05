@@ -138,7 +138,7 @@ class LcosMimicNameMapTest(unittest.TestCase):
         added = ET.fromstring(
             '<sensor inverted="false"><systemName>M2S9999</systemName><userName>BS Store Added</userName></sensor>'
         )
-        row = {c: "" for c in D.COLUMNS}
+        row = dict.fromkeys(D.COLUMNS, "")
         row.update(
             layer="occupancy",
             user_name="BS Store Added",

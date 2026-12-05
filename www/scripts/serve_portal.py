@@ -13,7 +13,7 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -206,7 +206,7 @@ def _update_archive_item(body: dict) -> tuple[int, dict]:
     archive_catalogue.sync_item(item, CATALOGUE_PATH)  # a credit, link or rights fix belongs to the catalogue
     ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
     with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
-        entry = {"ts": datetime.now(timezone.utc).isoformat(), "id": item_id, "before": before, "after": changes}
+        entry = {"ts": datetime.now(UTC).isoformat(), "id": item_id, "before": before, "after": changes}
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return 200, {"item": item}
 
@@ -259,7 +259,7 @@ def _move_archive_item_to_layout(body: dict) -> tuple[int, dict]:
     ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
     with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
         entry = {
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "ts": datetime.now(UTC).isoformat(),
             "id": item_id,
             "before": {"bucket": item.get("bucket")},
             "after": {"moved_to": "layout-photos"},
@@ -338,7 +338,7 @@ def _update_gallery_item(body: dict) -> tuple[int, dict]:
     _write_json_atomic(GALLERY_PATH, gallery)
     ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
     with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
-        entry = {"ts": datetime.now(timezone.utc).isoformat(), "gallery_src": src, "before": before, "after": after}
+        entry = {"ts": datetime.now(UTC).isoformat(), "gallery_src": src, "before": before, "after": after}
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return 200, {"gallery": gallery}
 

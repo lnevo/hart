@@ -57,7 +57,7 @@ class Lines(unittest.TestCase):
 
     def test_a_next_drops_are_not_reported_without_a_move(self):
         h = head("1", "C21", [(f"BS R{i}", "S") for i in range(8)] + [("BS N", "A-next")])
-        ns = LRS.node_slots([h], {n: (22, 0) for n in [*(f"BS R{i}" for i in range(8)), "BS N"]}, {})
+        ns = LRS.node_slots([h], dict.fromkeys([*(f"BS R{i}" for i in range(8)), "BS N"], (22, 0)), {})
         self.assertEqual([w.name for w in ns["C21"].blocks.dropped], ["BS N"])
         self.assertEqual(dms.lines(ns, {}), [])
 

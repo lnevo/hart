@@ -155,9 +155,8 @@ class RowRules(Master):
             ("system_name", "a field device needs a system_name"),
             ("jmri_name", "a field device needs a system_name and a jmri_name"),
         ):
-            with self.subTest(col=col):
-                with self.assertRaisesRegex(cdm.devices.DevicesError, why):
-                    cdm.devices.check_rows([r for _n, r in self.edited({("1", "Switch 1"): {col: ""}})])
+            with self.subTest(col=col), self.assertRaisesRegex(cdm.devices.DevicesError, why):
+                cdm.devices.check_rows([r for _n, r in self.edited({("1", "Switch 1"): {col: ""}})])
 
     def test_a_jmri_name_given_twice(self):
         got = cdm.check_rows(

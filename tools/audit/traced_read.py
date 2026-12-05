@@ -108,7 +108,7 @@ def traced_spawns(t: Trace) -> set[str]:
             continue
         argv = found[1]
         args = argv[1:]
-        if args and child[-len(args) :] == args or not args and PYTHON_NAME.search(program(argv)):
+        if (args and child[-len(args) :] == args) or (not args and PYTHON_NAME.search(program(argv))):
             done.add(token)
     return done
 
@@ -410,7 +410,7 @@ def changed_since(t: Trace, rs: dict[str, list[str]], root: str, extra_files: It
         if n in holders:
             continue  # the job made or removed something in it itself
         p = _abs(n, root)
-        if as_listed.get(n, None) not in (None, listing(p) or kind_of(p)):
+        if as_listed.get(n) not in (None, listing(p) or kind_of(p)):
             late.append(n)  # its names now are not the ones the job listed
     seen = {n: v for n, v in ((keep(p, root, skip), v) for p, v in t.present.items()) if n is not None}
     for n in rs["missing"]:
@@ -446,7 +446,7 @@ def mismatch(stamp: dict | None, key: str, root: str, hasher: _Hasher | None = N
         if now != found:
             return f"shutil.which({name!r}) finds {now or 'nothing'} now, not {found or 'nothing'}"
     st = stamp.get("state") or {}
-    rs = {k: sorted((st.get(k) or {})) for k in ("files", "missing", "dirs", "present")}
+    rs = {k: sorted(st.get(k) or {}) for k in ("files", "missing", "dirs", "present")}
     now = hash_entries(rs, root, hasher)
     for k, label in (("files", "read"), ("missing", "absent"), ("dirs", "listed"), ("present", "stat'ed")):
         for n, v in (st.get(k) or {}).items():

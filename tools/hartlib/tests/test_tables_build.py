@@ -29,7 +29,7 @@ from hartlib import (  # noqa: E402
 
 
 def blank(**cells) -> dict:
-    row = {c: "" for c in D.COLUMNS}
+    row = dict.fromkeys(D.COLUMNS, "")
     row.update({"level": "1", "description": "A device.", **cells})
     return row
 
@@ -628,7 +628,7 @@ STAGING_HELIX = blank(
     layout_block="ILB76",
     jmri_comment="Helix track, outer",
 )
-ALL_LENGTHS = dict(LENGTHS, **{n: 10.0 for n in ("OS Switch 101", "Track 101-103", "Track Helix Outer")})
+ALL_LENGTHS = dict(LENGTHS, **dict.fromkeys(("OS Switch 101", "Track 101-103", "Track Helix Outer"), 10.0))
 
 
 class ShapeByColumn(unittest.TestCase):

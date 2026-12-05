@@ -31,7 +31,7 @@ import sys
 import urllib.request
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -195,7 +195,7 @@ def pull(
     out: Path,
     helpers: Callable[[], tuple[Any, Any]] = load_helpers,
     operating: Callable[[], str | None] = operating_reason,
-    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> dict[str, int]:
     """Read every kind and write the snapshot; returns the row count per kind."""
     api, sync = helpers()

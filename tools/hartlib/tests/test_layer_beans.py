@@ -15,7 +15,7 @@ from hartlib.tables_sections import BLOCKS, HEADS, LAYOUT_BLOCKS, MASTS, MQTT_SE
 
 
 def row(**cells: str) -> dict[str, str]:
-    out = {c: "" for c in D.COLUMNS}
+    out = dict.fromkeys(D.COLUMNS, "")
     out.update({"level": "1", "assignment": "field", **cells})
     return out
 

@@ -58,16 +58,14 @@ class RepoGuide(unittest.TestCase):
     def test_undescribed_submodule_stops(self):
         subs = dict(rg.SUBMODULES)
         del subs["sts-helpers"]
-        with mock.patch.object(rg, "SUBMODULES", subs):
-            with self.assertRaisesRegex(rg.PageError, "sts-helpers"):
-                rg.facts()
+        with mock.patch.object(rg, "SUBMODULES", subs), self.assertRaisesRegex(rg.PageError, "sts-helpers"):
+            rg.facts()
 
     def test_undescribed_hartlib_module_stops(self):
         other = dict(rg.HARTLIB_OTHER)
         del other["parked"]
-        with mock.patch.object(rg, "HARTLIB_OTHER", other):
-            with self.assertRaisesRegex(rg.PageError, "parked"):
-                rg.facts()
+        with mock.patch.object(rg, "HARTLIB_OTHER", other), self.assertRaisesRegex(rg.PageError, "parked"):
+            rg.facts()
 
     def test_lists_of_any_length_read(self):
         self.assertEqual(rg._and(["a"]), "a")

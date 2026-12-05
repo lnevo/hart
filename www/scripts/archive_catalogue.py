@@ -94,7 +94,7 @@ def _text(value) -> str:
 def row_for(item: dict, collection: str = "archive") -> dict:
     """The catalogue row an archive.json item copies."""
     row = {col: _text(item.get(key)) for col, key in ARCHIVE_FIELDS.items()}
-    return {**{c: "" for c in COLUMNS}, **row, "collection": collection}
+    return {**dict.fromkeys(COLUMNS, ""), **row, "collection": collection}
 
 
 def sync_item(item: dict, path: Path = CATALOGUE) -> None:

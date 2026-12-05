@@ -74,9 +74,8 @@ class WriteAtomicTest(unittest.TestCase):
     def test_failed_write_keeps_the_old_file_and_no_temp(self):
         target = self.dir / "t"
         target.write_text("old")
-        with mock.patch("hartlib.files.os.replace", side_effect=OSError("disk")):
-            with self.assertRaises(OSError):
-                files.write_atomic(target, "new")
+        with mock.patch("hartlib.files.os.replace", side_effect=OSError("disk")), self.assertRaises(OSError):
+            files.write_atomic(target, "new")
         self.assertEqual(target.read_text(), "old")
         self.assertEqual(self.leftovers(), [])
 

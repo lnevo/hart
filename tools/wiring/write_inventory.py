@@ -271,7 +271,9 @@ def gather(rows, node_rows, lamps: dict | None = None) -> dict[int, Node]:
             continue
         n = get(int(r["node"]))
         m = PORT.search(r["comment"])
-        if r["layer"] in ("turnout", "fb") and not m or r["layer"] == "occupancy" and not NODE_K.match(r["comment"]):
+        if (r["layer"] in ("turnout", "fb") and not m) or (
+            r["layer"] == "occupancy" and not NODE_K.match(r["comment"])
+        ):
             raise FactsError(
                 f"{DEVICE_MAP.name}: {r['layer']} {r['user_name']} is on node {r['node']} but its wiring "
                 f"{r['comment']!r} gives no port"

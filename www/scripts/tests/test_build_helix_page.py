@@ -16,7 +16,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 HAVE = all(importlib.util.find_spec(m) for m in ("markdown", "trimesh"))
 if HAVE:
-    import build_helix_page as helix  # noqa: E402
+    import build_helix_page as helix
 
 
 @unittest.skipUnless(HAVE, "markdown and trimesh not installed")

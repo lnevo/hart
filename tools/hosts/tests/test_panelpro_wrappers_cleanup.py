@@ -48,7 +48,7 @@ def _group_commands(pgid: int) -> str:
     )
 
 
-def _wrapper_shells(box: "Sandbox", wrapper: str, pgid: int) -> int:
+def _wrapper_shells(box: Sandbox, wrapper: str, pgid: int) -> int:
     """How many processes in group PGID run WRAPPER's command line: its shell, and its wait helper (a fork)."""
     return _group_commands(pgid).splitlines().count(" ".join(box.cmd(wrapper)))
 

@@ -128,9 +128,8 @@ class DeclarationsTest(unittest.TestCase):
             (step(name="1"), "not text"),
             ("", "no \\[\\[step\\]\\]"),
         ):
-            with self.subTest(why=why):
-                with self.assertRaisesRegex(M.ManifestError, why):
-                    self.decls(text)
+            with self.subTest(why=why), self.assertRaisesRegex(M.ManifestError, why):
+                self.decls(text)
 
     def test_two_steps_running_the_same_words_are_two_jobs(self) -> None:
         text = step(name='"a"', group='"static"') + step(name='"b"', group='"static"')
@@ -202,11 +201,13 @@ class FileAndRepoTest(unittest.TestCase):
 
     def test_a_broken_map_is_an_error(self) -> None:
         graph_map = M.pipeline_map()
-        with mock.patch.object(
-            graph_map, "hand_kept", side_effect=graph_map.GraphError("domains.toml is not valid TOML")
+        with (
+            mock.patch.object(
+                graph_map, "hand_kept", side_effect=graph_map.GraphError("domains.toml is not valid TOML")
+            ),
+            self.assertRaisesRegex(M.ManifestError, "tools/pipeline/map: domains.toml is not valid TOML"),
         ):
-            with self.assertRaisesRegex(M.ManifestError, "tools/pipeline/map: domains.toml is not valid TOML"):
-                M.repo()
+            M.repo()
         with self.assertRaisesRegex(M.ManifestError, "no domains"):
             M.repo_from(TRACKED, {"domains": [], "nodes": []})
 

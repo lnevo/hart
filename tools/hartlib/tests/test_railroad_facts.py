@@ -49,7 +49,7 @@ class Tmp(unittest.TestCase):
     def master(self) -> Path:
         """A two-file device master holding one staging turnout, Switch 9, with the owner's cells."""
         key = dict(level="1", layer="turnout", user_name="Switch 9", id="switch:9")
-        blank = {c: "" for c in devices.COLUMNS}
+        blank = dict.fromkeys(devices.COLUMNS, "")
         (self.tmp / devices.GENERATED_FILE).write_text(
             devices.master_text(
                 [blank | key | dict(written_by="build_device_map.py", description="Switch 9's turnout.")]
@@ -178,7 +178,7 @@ class SmallHelpers(Tmp):
 
 
 def sw(**cells) -> dict:
-    return {c: "" for c in rf.SWITCH_COLUMNS + rf.SWITCH_OPTIONAL} | {k: str(v) for k, v in cells.items()}
+    return dict.fromkeys(rf.SWITCH_COLUMNS + rf.SWITCH_OPTIONAL, "") | {k: str(v) for k, v in cells.items()}
 
 
 # The fixture's name store: the staging blocks its rows give by ID (a one-file master beside the fixture, SwitchFiles)
@@ -239,7 +239,7 @@ def switch_rows() -> list[dict]:
 
 def staging_rows() -> list[tuple[int, dict[str, str]]]:
     """Staging rows of the master in read_staging_rows' form: Switch 1's turnout, and a block that is no turnout."""
-    blank = {c: "" for c in rf.STAGING_COLUMNS}
+    blank = dict.fromkeys(rf.STAGING_COLUMNS, "")
     return [
         (2, blank | dict(layer="turnout", user_name="Switch 1", system_name="M2T1", dcc="100", cp="Brick")),
         (3, blank | dict(layer="block", user_name="Switch 7", system_name="IB7")),
@@ -492,8 +492,8 @@ class StagingDevicesRead(Tmp):
 
     def rows(self, **cells):
         return [
-            (2, {c: "" for c in rf.STAGING_COLUMNS} | dict(layer="turnout", user_name="Switch 1", dcc="100")),
-            (3, {c: "" for c in rf.STAGING_COLUMNS} | dict(layer="block", user_name="OS Switch 1") | cells),
+            (2, dict.fromkeys(rf.STAGING_COLUMNS, "") | dict(layer="turnout", user_name="Switch 1", dcc="100")),
+            (3, dict.fromkeys(rf.STAGING_COLUMNS, "") | dict(layer="block", user_name="OS Switch 1") | cells),
         ]
 
     def test_the_rows_by_layer_and_name(self) -> None:
@@ -731,7 +731,7 @@ class PlanOverrides(Tmp):
 
 
 def device(**cells) -> dict:
-    return {c: "" for c in rf.DEVICE_COLUMNS} | cells
+    return dict.fromkeys(rf.DEVICE_COLUMNS, "") | cells
 
 
 class DeviceFacts(unittest.TestCase):

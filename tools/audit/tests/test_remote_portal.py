@@ -16,7 +16,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from typing import Any
 
@@ -168,7 +168,7 @@ class Portal(unittest.TestCase):
             return e.code, json.loads(e.read())
 
     def invite(self, **over: object) -> dict:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         inv = {
             "v": 1,
             "invite_id": "inv_" + base64.urlsafe_b64encode(os.urandom(18)).decode().rstrip("="),
@@ -271,7 +271,7 @@ class Portal(unittest.TestCase):
         self.assertEqual(self.call("POST", f"/remote/api/guest/invite/{inv['invite_id']}/key", body)[0], 409)
 
     def test_an_expired_or_cancelled_link_takes_no_key(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         old = self.invite(created=iso(now - timedelta(hours=3)), invite_expires=iso(now - timedelta(hours=1)))
         self.make(old)
         body = {"public_key": base64.b64encode(os.urandom(32)).decode(), "claim": "c" * 40}
@@ -298,9 +298,7 @@ class Portal(unittest.TestCase):
         }
         self.assertEqual(self.call("GET", "/remote/api/admin/invites", headers=headers)[0], 200)
         self.assertEqual(self.call("GET", "/remote/api/admin/invites", headers=headers)[0], 403)
-        self.assertEqual(
-            self.make(self.invite(invite_expires=iso(datetime.now(timezone.utc) + timedelta(hours=72))))[0], 400
-        )
+        self.assertEqual(self.make(self.invite(invite_expires=iso(datetime.now(UTC) + timedelta(hours=72))))[0], 400)
         self.assertEqual(self.make(self.invite(name="<script>"))[0], 400)
         self.assertEqual(self.make(self.invite(job="dispatcher"))[0], 400)
 

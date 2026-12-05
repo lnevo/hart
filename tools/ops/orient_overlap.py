@@ -187,7 +187,7 @@ def collect(
     pr_of = {p.branch: p.number for p in prs}
     work = [t for t in trees[1:] if os.path.isdir(t.path) and not (exclude and same_path(t.path, exclude))]
 
-    def read(tree: TreeLike) -> set[str] | None | str:
+    def read(tree: TreeLike) -> set[str] | str | None:
         try:
             return tree_changes(tree, line)
         except OverlapError as err:

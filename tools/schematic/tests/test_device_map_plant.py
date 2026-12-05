@@ -418,7 +418,7 @@ class Tracks(unittest.TestCase):
         names = [t["name"], f"{t['name']} 1", f"{t['name']} 2"]
         start = dict(
             found=[t],
-            trials={n: "e1" for n in names},
+            trials=dict.fromkeys(names, "e1"),
             track_ids={n: f"block:{n}" for n in names},
             area_of={"201": (2, "North"), "203": (2, "North")},
             home={"201": 4, "203": 5},

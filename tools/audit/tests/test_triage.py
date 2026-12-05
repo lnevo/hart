@@ -325,16 +325,14 @@ class Tree(unittest.TestCase):
         self.assertEqual(len(self.worktrees().strip().splitlines()), 1)
 
     def test_the_tree_is_removed_when_the_run_raises(self) -> None:
-        with self.assertRaises(RuntimeError):
-            with triage.verifier_tree(self.sha, self.repo) as tree:
-                raise RuntimeError("verifier crash")
+        with self.assertRaises(RuntimeError), triage.verifier_tree(self.sha, self.repo) as tree:
+            raise RuntimeError("verifier crash")
         self.assertFalse(tree.parent.exists())
         self.assertEqual(len(self.worktrees().strip().splitlines()), 1)
 
     def test_an_unknown_sha_is_a_triage_error(self) -> None:
-        with self.assertRaises(triage.TriageError):
-            with triage.verifier_tree("f" * 40, self.repo):
-                pass
+        with self.assertRaises(triage.TriageError), triage.verifier_tree("f" * 40, self.repo):
+            pass
 
     def test_fetch_refuses_a_sha_that_is_not_here(self) -> None:
         bare = Path(self.tmp.name, "origin.git")

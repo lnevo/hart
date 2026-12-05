@@ -373,7 +373,7 @@ def validate(data: Graph) -> Graph:
             problems.append(f"preset {i + 1} needs a label and a focus that is a node: {pr}")
         for side in ("up", "down"):
             v = pr.get(side)
-            if not (v == "all" or isinstance(v, int) and not isinstance(v, bool) and v >= 0):
+            if not (v == "all" or (isinstance(v, int) and not isinstance(v, bool) and v >= 0)):
                 problems.append(f'preset {pr.get("label")!r}: {side} must be a step count or "all"')
         if "line" in pr:
             problems.extend(

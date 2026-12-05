@@ -167,7 +167,7 @@ def _source_vars(tree: ast.Module) -> set[str]:
 
 def _refers(node: ast.AST, names: set[str]) -> bool:
     return any(
-        isinstance(n, ast.Name) and n.id in names or isinstance(n, ast.Attribute) and n.attr in names
+        (isinstance(n, ast.Name) and n.id in names) or (isinstance(n, ast.Attribute) and n.attr in names)
         for n in ast.walk(node)
     )
 
@@ -236,10 +236,8 @@ def import_exits(tree: ast.AST) -> int:
     def visit(node: ast.AST) -> None:
         nonlocal count
         for child in ast.iter_child_nodes(node):
-            if (
-                _is_main_guard(child)
-                or isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and child.name == "main"
+            if _is_main_guard(child) or (
+                isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name == "main"
             ):
                 continue
             if _is_hartlib_bootstrap(child):
@@ -258,9 +256,7 @@ def exec_parts(tree: ast.AST) -> int:
         if not isinstance(node, ast.Call):
             continue
         f = node.func
-        if isinstance(f, ast.Name) and f.id == "exec":
-            count += 1
-        elif (
+        if (isinstance(f, ast.Name) and f.id == "exec") or (
             isinstance(f, ast.Attribute)
             and f.attr == "update"
             and isinstance(f.value, ast.Call)
@@ -333,7 +329,7 @@ def climbs_and_edits(tree: ast.Module, rel: str = "") -> tuple[int, int]:
         elif isinstance(node, ast.Assign):
             assigns.append(node)
             edits += (
-                any(_is_sys_path(t) or isinstance(t, ast.Subscript) and _is_sys_path(t.value) for t in node.targets)
+                any(_is_sys_path(t) or (isinstance(t, ast.Subscript) and _is_sys_path(t.value)) for t in node.targets)
                 and ast.unparse(node) != STANDARD_LINE
             )
         elif isinstance(node, ast.AugAssign):
@@ -390,7 +386,7 @@ def comments(text: str) -> list[tuple[int, str]]:
     return [
         (n, s)
         for n, s in found
-        if not (DIRECTIVE.match(s) or n == 1 and s.startswith("#!") or n <= 2 and CODING.match(s))
+        if not (DIRECTIVE.match(s) or (n == 1 and s.startswith("#!")) or (n <= 2 and CODING.match(s)))
     ]
 
 

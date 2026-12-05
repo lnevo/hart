@@ -138,7 +138,7 @@ class MapInputs(NamedTuple):
     local: Sequence[railroad.LocalSwitch] = ()
 
     @classmethod
-    def of(cls, rr: railroad.Railroad) -> "MapInputs":
+    def of(cls, rr: railroad.Railroad) -> MapInputs:
         """The inputs from `rr`'s sources. railroad.FactsError when one does not read."""
         return cls(rr.plan_overrides.data, rr.level_control_points, rr.lcos_nodes, rr.local_switches)
 

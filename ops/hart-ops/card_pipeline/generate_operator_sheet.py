@@ -23,8 +23,8 @@ from docx.shared import Inches, Pt, RGBColor
 from docx.table import Table, _Cell, _Row
 from docx.text.paragraph import Paragraph
 
-import car_paths  # noqa: E402,F401  (puts ops/hart-ops/publications on sys.path)
-import car_repo  # noqa: E402
+import car_paths
+import car_repo
 import crew_master
 import industry_facts
 from card_errors import CardPipelineError

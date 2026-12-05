@@ -144,7 +144,7 @@ class MasterRow:
         return hash(self._values())
 
     @staticmethod
-    def from_master(row: Mapping[str, str], line: int, where: str) -> "MasterRow":
+    def from_master(row: Mapping[str, str], line: int, where: str) -> MasterRow:
         """A row of the device master's text (every MASTER_COLUMNS cell) at place `line` of the merged view: a
         DeviceRow, its level parsed (parse_level, naming `where`), or a MasterRow with no level for a Store's
         level-less row."""
@@ -180,7 +180,7 @@ class DeviceRow(MasterRow):
         return frozenset(t.strip() for t in self.trial_name.split(",") if t.strip())
 
     @classmethod
-    def from_dict(cls, row: dict, line: int = 0) -> "DeviceRow":
+    def from_dict(cls, row: dict, line: int = 0) -> DeviceRow:
         """A row as build_device_map.py makes it (str or int level); its role is the row's own (a row with none stops)."""
         row = {"role": "", **row}  # a row with no role stops in __post_init__, naming it
         cells = {k: str(v) for k, v in row.items() if k not in ("line", "level")}

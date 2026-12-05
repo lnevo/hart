@@ -17,7 +17,7 @@ from hartlib.tables_sections import BLOCKS, MQTT_SENSORS, TablesBuildError  # no
 
 
 def row(**cells: str) -> dict[str, str]:
-    out = {c: "" for c in D.COLUMNS}
+    out = dict.fromkeys(D.COLUMNS, "")
     out.update({"layer": "sensor", "user_name": "Test sensor", "jmri_comment": "on the bench", **cells})
     return out
 
