@@ -25,3 +25,4 @@ With the pull request submitted, the owner asked for the overlay back for the MQ
 - The exception in AGENTS.md covers this one class until the hosts run a JMRI release that carries #16004: the 5.20 production release, not the 5.19.2 test release (owner, 2026-11-27). Then remove `tools/jmri/mqtt_overlay/` and the deploy lines that call it (the version check has already taken it out of `jmri.conf` by then).
 - A change asked for in #16004 is copied into `MqttAdapter.java` and the jar rebuilt, so the hosts run what JMRI reviews.
 - `install_overlay.py --remove --settings-dir <dir>` takes it off one host by hand.
+- The remote dispatcher's profile zip carries the jar, `MqttAdapter.java` and a GPL note in `mqtt-fix/`; guests load it by hand through `jmri.conf` (owner asked, 2026-12-04; [remote-dispatch](../projects/remote-dispatch.md)).

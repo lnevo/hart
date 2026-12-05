@@ -14,6 +14,8 @@ TEMPLATE = ROOT / "tools/hosts/remote"
 TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
 JYTHON_LIST = ROOT / "tools/hosts/pi/jython_scripts.txt"
 RESOURCES = ROOT / "jmri/resources"
+OVERLAY = ROOT / "tools/jmri/mqtt_overlay"
+OVERLAY_FILES = ("hart-mqtt-race-fix.jar", "MqttAdapter.java")
 FOLDER = "HART_Remote.jmri"
 FIXED_DATE = (2026, 1, 1, 0, 0, 0)
 LOADED_ROLES = ("sibling", "part")
@@ -86,6 +88,8 @@ def entries(address: str | None = None) -> list[Entry]:
         if not src.is_file():
             raise ProfileError("tables.xml names preference:%s, which is not in jmri/resources" % rel)
         out.append(Entry(FOLDER + "/" + rel, src.read_bytes()))
+    out += [Entry("mqtt-fix/" + name, (OVERLAY / name).read_bytes()) for name in OVERLAY_FILES]
+    out.append(Entry("mqtt-fix/README.txt", (TEMPLATE / "mqtt-fix-README.txt").read_bytes()))
     names = [e.name for e in out]
     if len(names) != len(set(names)):
         raise ProfileError("two files would land at the same path in the profile")
