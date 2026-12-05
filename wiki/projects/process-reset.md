@@ -64,6 +64,25 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L9 | Use the Windows box fully. Every full `check.sh` already runs there (19 runs on 2026-12-04); `make static`, whole test suites and the capacity tool stayed on the Mac. `make capacity` shows the box's slots, `capacity.py heavy --remote-ok` sends a heavy job there when the Mac is full, and `make static TESTS=changed` runs only the tests a change touches (#1637) | tool-fixer (opus) |
 | P-L10 | Keep the main checkout current. Hooks run from it, and nothing fast-forwarded it after a merge: on 2026-12-04 it fell 17 commits behind, so agents ran the old guard after #1634 merged. `make land` fast-forwards a clean main checkout after each merge, and `make orient` warns when it is behind | tool-fixer (opus) |
 | P-L5 | One quality bar enforced in CI on changed code (lint, types, tests) | tool-fixer (opus) |
+| P-L11 | Progress files: worktree isolation, not the edit guard, refused writes to the main checkout | tool-fixer (opus) |
+| P-L12 | `progress_keep.py`: progress files are copied out before the sweep removes a worktree | tool-fixer (opus) |
+| P-L13 | `make ready NEW_PR=1 TOPIC=` opens a stacked PR | tool-fixer (opus) |
+| P-L5a | `ruff format` and the safe autofixes repo-wide; Jython excluded by its imports; size limits measured against the formatted base; `.git-blame-ignore-revs`; `make ready` merges older branches across the format commit | tool-fixer (opus) |
+| P-L5b | Bug-candidate rules (B, SIM, PLW, RUF, PERF, C4, UP): each hit fixed or marked deliberate, one folder per PR; a family is turned on once the repo is clean | tool-fixer (opus) |
+| P-L14 | Merges up to date with main: `make land` updates a behind PR and waits for its check; then GitHub's strict rule goes on | tool-fixer (opus) |
+| P-L15 | `.cursor/` generated from the Claude hooks and commands, with a check that it is current | tool-fixer (opus) |
+| P-L16 | Review where risk is: `make land` refuses a PR touching hooks, guards, `tools/agent`, `tools/ci`, `tools/hosts`, deploy, hartlib or `tools/schematic` without a `Reviewed:` line naming the review and its verified findings | tool-fixer (opus) |
+| P-L17 | Skill trigger tests: an eval suite of sample prompts per skill, run on any PR that touches a skill or agent description | tool-fixer (opus) |
+| P-L18 | Agent outcomes on the report card: land success, guard blocks (real and false), review findings and the share confirmed, turn-limit hits; weekly | tool-fixer (opus) |
+| P-L19 | Model per task: read-only verifiers and searches on a smaller model; refactors and the advisor stay on the largest | tool-fixer (opus) |
+| P-L20 | Supply chain: Dependabot alerts and security updates on; `.github/dependabot.yml` for pip and Actions; Actions pinned to commit hashes | tool-fixer (opus) |
+| P-L21 | Tests: each suite also runs in one process in random order in CI; changed-line coverage reported on the PR (information, not a gate) | tool-fixer (opus) |
+| P-L22 | Repo weight: a check that refuses large new binaries (LFS or outside git); `.git` is 515 MB | tool-fixer (opus) |
+| P-L23 | Agent friction: `make wt` checks out submodules; guard false positives seen on 2026-12-04 (`git restore`, a heredoc naming `import subprocess`, `git submodule update`); the comment ratchet allows a comment that says why | tool-fixer (opus) |
+| P-L24 | Debt that only stops growing: fix on touch for the files over their size limit, import-exit and exec-parts; the 56 dated owner notes in code move out in one pass; a per-worktree venv with hartlib installed from the worktree retires the bootstrap line | tool-fixer (opus) |
+| P-L25 | Two named agents where `general-purpose` did the work (547 of 1,741 chosen launches, 2026-11-05 to 2026-12-05): `process-engineer` (tools/agent, tools/ci, hooks, .github, Makefile; guard changes take a test and a high review) and `docs-keeper` (wiki, docs, ADRs, project pages, archiving); `schematic-builder` names the plugin; low-use agents (`data-lane` 16, `archive-researcher` 11, `voice-reviewer` 7) reviewed against P-L18's numbers | tool-fixer (opus) |
+| P-L26 | `make whois <path>`: the lane or session that claims it, open PRs touching it, the check steps that read it, and where a new check on it goes; answers what sessions asked each other for on 2026-12-05 | tool-fixer (opus) |
+| P-L27 | Owner decisions waiting, from every session, on the status dashboard as multiple choice; the owner picks and copies one answer block, pastes it into any session, and that session records it in one local file and tells each owning session. Question text passes the public-text checks; answers stay local. A link that opens a session with the answers filled in, only if claude.ai supports it | tool-fixer (opus) |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
@@ -85,6 +104,8 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 1. P-L1 (running); P-L6 capacity; P-L2a ratchets from the base commit, ledgers and drivers removed; P-L3a the rulings registry and check; P-L8 owner-marks sort (read-only).
 2. P-L2b `land.py` cut to auto-merge (after P-L1, which touches it); P-L2c the CI guards job; P-L4 audit prune; P-L3b the `AGENTS.md` and skills rewrite, the hook messages and the `subagent_guard` simplification.
 3. P-L7 the repo root and packaging sweep (touches about 300 files, so it runs alone); then P-L5 the quality bar (ruff rules, the mypy floor), one folder per PR.
+4. P-L5a (alone: it touches most files), P-L14, P-L15; then P-L5b by folder, P-L16, P-L20, P-L21, P-L23.
+5. P-L17, P-L18, P-L19, P-L22, P-L24, P-L25, P-L26, P-L27.
 
 ## Learned on the way
 
@@ -93,6 +114,24 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 - The hand-off's "node digit = area" check would have enforced a wrong rule: the owner corrected it the same day (the address is an octal radio route; children sit near their parent hub). The formal source is the LCOS addressing doc, which the re-plan checks against.
 
 - Hooks run from the main checkout, not the worktree. A guard fix takes effect only once the main checkout has it (lane P-L10).
+
+## Feedback from the sessions (2026-12-05)
+
+hart-1e and hart-a7, asked for the owner. Taken into lanes:
+
+- `make ready` and `make panels` run past the 600 s command limit; they get a background form with a `-wait` command, as `make land` has (P-L23).
+- The brief template's `make ready` prefix is one the guard refuses; agent worktrees lack `media/` and the car cards, so site lanes cannot build photos; a worktree with a checked-out submodule is not removed after a land; the owner-mark check does not say it scans data CSVs, and `make ready` once passed a mark that GitHub's check then failed (#1632); when to skip the signal twin is written nowhere and `make ready` should decide it from what changed (P-L23).
+- Site lanes skipped review; P-L16 says which PRs need one.
+- A conductor session: both would use it for "who owns this file" and "where does this check go", and neither wants a land to wait on it. Merge order is now GitHub's (P-L14); the lookups become a tool (P-L26) and pending owner decisions one list (P-L27). No conductor agent.
+- GitHub auto-merge once stayed armed on a clean, green PR for 20 minutes (#1664) until it was re-armed; `make land` re-arms after a grace period (P-L14).
+
+## Owner allows
+
+When the owner offers a resource for a task ("add a node if you need one"), the session writes it on that project's page under this heading: the resource and its scope. Agents on that project use it without asking again; it ends with the project and is not a ruling.
+
+## Next projects
+
+- Data structure reviews (owner, to come after this project).
 
 ## Done when
 

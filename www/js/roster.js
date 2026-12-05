@@ -90,6 +90,7 @@
       .then(init)
       .catch(function (err) {
         console.error(err);
+        if (document.getElementById("roster-body").hasAttribute("data-static")) return;
         window.HARTOps.renderError(document.querySelector("main .table-wrap"), { what: "the device viewer", err: err });
       });
   });

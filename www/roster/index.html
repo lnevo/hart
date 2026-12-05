@@ -19,8 +19,15 @@
         JMRI (Java Model Railroad Interface) and the radio nodes under the layout, which run LCOS (Layout Control Operating System; <a href="../behind/bridge.html">LCOS and the bridge</a>). More in the
         <a href="../operators/glossary/index.html">Glossary</a>.</p>
       <noscript><p class="small">The device table needs JavaScript. The <a href="../crew/maps/schematic/system-schematic.pdf">system schematic (SM-01, PDF)</a> shows the switch numbers and masts.</p></noscript>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#roster-tools">Search and filters</a></li>
+          <li><a href="#roster-devices">Device table</a></li>
+        </ul>
+      </nav>
     </div>
-    <div class="toolbar">
+    <div class="toolbar" id="roster-tools">
       <input id="roster-search" type="search" placeholder="Search…">
       <select id="kind-filter">
         <option value="all">All kinds</option>
@@ -35,7 +42,7 @@
       <span class="muted" id="roster-count"></span>
     </div>
     <p class="scroll-hint" hidden>Scroll sideways for more columns</p>
-    <div class="table-wrap" role="region" aria-label="Devices" tabindex="0">
+    <div class="table-wrap" id="roster-devices" role="region" aria-label="Devices" tabindex="0">
       <table class="roster">
         <thead>
           <tr>
