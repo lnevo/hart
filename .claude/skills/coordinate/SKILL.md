@@ -26,7 +26,7 @@ On "go" for a hand-off, run its independent items as parallel agents without bei
 
 Set each brief's interval by the job's expected length: under about 10 minutes, start and end lines only; 10 to 30 minutes, a line at least every 3 minutes; longer, every 5. The main session keeps the same intervals in its own reports, and logs before and after each long command (full `check.sh`, `make remote`, a build) with its expected duration. Watch the progress folder (Monitor recipe in `handoff-notes.md`) and put ETAs and blockers on the portal with `make note`. Tell the owner only blockers, decisions and merges. Never report a pending agent's result before it arrives.
 
-## Dashboard (owner, 2026-11-26)
+## Dashboard
 
 The status portal (www.hartrailroad.com/status/work/) builds itself from logs (ADR-040 amendment of 2026-11-30). The coordinator names each lane once with `make wt PROJECT= LANE=` and types only ETAs, blockers and rulings with `make note` ([`dashboard`](../dashboard/SKILL.md) skill). A lane session tells the coordinator its plan and each change.
 
