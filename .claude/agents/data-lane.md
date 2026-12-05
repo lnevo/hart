@@ -10,7 +10,7 @@ hooks:
     - matcher: Bash
       hooks:
         - type: command
-          command: "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"
+          command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" subagent_guard.py'
 ---
 
 You build one lane of ADR-039 (data masters in git). Read `wiki/decisions/ADR-039-data-masters-in-git.md`, your lane's row on `wiki/projects/data-masters.md`, `docs/data/README.md`, `docs/data/sidecars.md` and `docs/data/entities.csv` first, then only what the job needs. `python3 tools/ops/pipeline_query.py node <path>` shows what writes, reads or sits downstream of a file; find every reader and writer before you change a file.

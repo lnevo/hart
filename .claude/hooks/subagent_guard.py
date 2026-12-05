@@ -47,6 +47,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:  # loaded by path from the tests
     sys.path.insert(0, HERE)
 import shell_parse  # noqa: E402
+import subagent_allow  # noqa: E402
 from block_log import Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand, base  # noqa: E402
 
@@ -305,8 +306,9 @@ RULES = {
         "ssh <host> tail -n 50 <file> (one read-only command, no quotes or $)",
     ),
     "interpreter-code": Rule(
-        "The interpreter's code names a command that acts (ssh, subprocess, a git write, a deploy).",
-        f"run the read-only part as its own shell command; {TO_MAIN}",
+        "The interpreter's code names a command that acts (ssh, subprocess, a git write, a deploy), strings included.",
+        f"to edit a file, use the Edit or Write tool, not an interpreter script; run the read-only part as its own"
+        f" shell command; {TO_MAIN}",
     ),
     "stdin-code": Rule(
         "The shell or interpreter reads code from a pipe, file or stdin the guard cannot see.",
@@ -702,7 +704,7 @@ def git_env_names(cmd: SimpleCommand) -> list[str]:
     return names
 
 
-def find(command: str) -> Found | None:
+def find(command: str, cwd: str = "", agent: str = "", agent_id: str = "") -> Found | None:
     command = strip_harmless_redirects(command)
     try:
         try:
@@ -716,10 +718,15 @@ def find(command: str) -> Found | None:
     runs_git, git_env = "", ""
     for cmd in parsed:
         found = check_command(cmd)
-        if found:
-            return found
         program = base(plain(cmd.words[0])) if cmd.words else ""
         args = [plain(w) for w in cmd.words[1:]]
+        own = (
+            program == "git"
+            and not any(map(expands, cmd.words))
+            and subagent_allow.own_worktree_git(command, args, cwd, agent, agent_id)
+        )
+        if found and not (found[0] == "git-write" and own):
+            return found
         if program in RUNS_GIT or (
             cmd.words and (ready_call(program, args) is not None or sync_call(program, args) is not None)
         ):
@@ -730,9 +737,9 @@ def find(command: str) -> Found | None:
     return None
 
 
-def problem(command: str) -> str:
+def problem(command: str, cwd: str = "", agent: str = "", agent_id: str = "") -> str:
     """'' when a subagent may run `command`, else the rule id that blocks it and why."""
-    found = find(command)
+    found = find(command, cwd, agent, agent_id)
     return f"[{found[0]}] {found[1] or RULES[found[0]].why}" if found else ""
 
 
@@ -757,7 +764,12 @@ def main() -> int:
         if isinstance(loaded, dict) and loaded.get("hook_event_name") == "SubagentStop":
             return stop_answer(loaded)
         command = loaded.get("tool_input", {}).get("command", "")
-        found = find(command)
+        found = find(
+            command,
+            str(loaded.get("cwd") or ""),
+            str(loaded.get("agent_type") or ""),
+            str(loaded.get("agent_id") or ""),
+        )
     except Exception as exc:  # a broken guard must block, not wave the command through
         found = ("guard-error", f"The guard failed ({exc!r}).")
     if found:

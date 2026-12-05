@@ -132,7 +132,7 @@ def run(hook: str, data: Mapping[str, object], argv: list[str] | None = None) ->
     limit = mapped.timeout - MAP.MARGIN
     env = dict(os.environ, CLAUDE_PROJECT_DIR=project_dir(data))
     proc = subprocess.Popen(
-        argv or [sys.executable, str(HERE / mapped.script)],
+        argv or ["/bin/sh", str(HERE / "run_hook.sh"), mapped.script],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

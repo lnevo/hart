@@ -35,6 +35,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
+# why: car_repo first, since it sets HART_CAR_CARDS_ROOT before car_paths loads.
 from car_repo import (
     DEPLOY_NOTE,
     MERGED,

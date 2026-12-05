@@ -25,7 +25,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
 
-from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run  # noqa: E402
+from guards_case import GIT_ONLY_PATH, HOOK_PATH, ROOT, load, mock_env, run  # noqa: E402
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
@@ -209,7 +209,7 @@ class CursorGuard(unittest.TestCase):
             input=payload,
             capture_output=True,
             text=True,
-            env=dict(os.environ, CURSOR_PROJECT_DIR=self.repo, PATH=GIT_ONLY_PATH),
+            env=dict(os.environ, CURSOR_PROJECT_DIR=self.repo, PATH=HOOK_PATH),
         )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["permission"], "deny")

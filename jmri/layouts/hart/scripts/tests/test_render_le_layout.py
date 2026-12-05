@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 try:
+    # why: render_le_layout first, since it puts hartlib on the path for its parts.
     import render_le_layout
     import render_le_draw
 except ModuleNotFoundError as exc:  # CI has no Pillow

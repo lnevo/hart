@@ -14,7 +14,7 @@ Counted per tracked CPython and Jython .py file (not archive/, external/, refere
   Not counted: a file importing jmri, java or javax at top level, or anywhere in a non-test jmri/ file (tools/hartlib/README.md).
 
 The base is tools/audit/ratchet_base.py's. A file's count fails when it is above the base and the habit's total is
-above the base too, so code may move between files. Comments and docstring lines follow the same rule.
+above the base too, so code may move between files. Comments and docstring lines too; a `# why:` comment is free.
 """
 
 from __future__ import annotations
@@ -71,9 +71,10 @@ FILE_NAME = re.compile(r"""["'/\\]([A-Za-z_]\w*)\.py["']""")
 
 
 DIRECTIVE = re.compile(r"#\s*(noqa|type:|pragma|pylint:|fmt:|ruff:|mypy:)")
+WHY_COMMENT = re.compile(r"#\s*why:\s*\S")
 DEFS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 CODING = re.compile(r"#.*coding[:=]")
-WHY = "put the why in a test named for the rule, the ruling page or ADR, or the commit message"
+WHY = "put the why in a `# why:` comment, a test named for the rule, the ruling page or ADR, or the commit message"
 
 
 class HabitsError(Exception):
@@ -386,7 +387,12 @@ def comments(text: str) -> list[tuple[int, str]]:
     return [
         (n, s)
         for n, s in found
-        if not (DIRECTIVE.match(s) or (n == 1 and s.startswith("#!")) or (n <= 2 and CODING.match(s)))
+        if not (
+            DIRECTIVE.match(s)
+            or WHY_COMMENT.match(s)
+            or (n == 1 and s.startswith("#!"))
+            or (n <= 2 and CODING.match(s))
+        )
     ]
 
 
