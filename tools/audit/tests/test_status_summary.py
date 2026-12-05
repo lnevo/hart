@@ -4,7 +4,7 @@ import subprocess
 import sys
 import time
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, UTC
 from pathlib import Path
 
 sys.path[:0] = [
@@ -160,7 +160,7 @@ class MainStateTest(unittest.TestCase):
         got = work.main_ci(run, NOW)
         assert got is not None
         self.assertEqual((got["done_conclusion"], got["done_url"]), ("failure", "u2"))
-        self.assertEqual(datetime.fromisoformat(got["done_at"]), datetime(2026, 12, 5, 16, 0, tzinfo=timezone.utc))
+        self.assertEqual(datetime.fromisoformat(got["done_at"]), datetime(2026, 12, 5, 16, 0, tzinfo=UTC))
 
 
 class PrLaneTest(unittest.TestCase):
@@ -222,7 +222,6 @@ class LandsStoppedTest(unittest.TestCase):
             [{"pr": 1, "at": at("09:00"), "text": "STOP: check failed", "url": "https://example.invalid/1"}],
         )
 
-
     def test_a_stop_on_an_old_head_is_dropped(self):
         evs = [
             {"at": at("09:00"), "kind": "land", "text": "STOP: `check` on 0d37da4dd38c ended failure", "pr": 1},
@@ -261,7 +260,9 @@ class LaneNotesTest(NewYorkClock):
 
     def test_a_blocker_stays_until_a_later_note_or_a_merge(self):
         self.assertEqual(self.lane_status([("08:00", {"text": "q", "blocker": "x"})]).status, "blocked")
-        later = self.lane_status([("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "going", "eta": "10:00"})])
+        later = self.lane_status(
+            [("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "going", "eta": "10:00"})]
+        )
         self.assertEqual((later.status, later.blocker), ("running", ""))
         done = self.lane_status([("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "merged #5"})])
         self.assertEqual(done.status, "merged")
