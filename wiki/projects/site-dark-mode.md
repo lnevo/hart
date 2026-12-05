@@ -3,19 +3,19 @@
 Status: active
 
 - **Owner:** lnevo
-- **Status:** Active. DM1 (the base) is in review; the palette pick and DM2/DM3 come after it.
+- **Status:** Active. DM1 (the base) is in review; DM2/DM3 follow it.
 - **Code:** [`www/css/ops.css`](../../www/css/ops.css) (tokens) · [`www/js/theme.js`](../../www/js/theme.js) (stored choice, before paint) · [`www/js/nav.js`](../../www/js/nav.js) (the header button and menu row)
 
 ## Owner's choices (2026-12-05)
 
 - The site follows the device's light/dark setting, with a toggle that is remembered.
-- Dark palette: probably the LCOS mast sheets' one, with a second option to compare. The pick decides DM2/DM3.
+- Dark palette: the owner chose A, the LCOS mast sheets' one (2026-12-05 compared against a warmer charcoal B, which was removed).
 - No new look goes live without the owner's approval; nothing is deployed from DM1.
 
 ## How it works (DM1)
 
 - `ops.css` `:root` holds semantic tokens (`--surface`, `--surface-raised`, `--text`, `--text-muted`, `--border`, `--link`, `--focus-ring`, `--status-ok|warn|danger|info` with `--on-status-*`, `-text` and `-bg` forms, `--code-bg`, `--stripe`, `--overlay`, `--shadow`) at the original light values. The old names (`--ink`, `--paper`, `--card`, `--rule`, `--ok`, `--signal` and the rest) alias them. `--brand` is the text colour; solid brand surfaces use `--brand-bg` and `--brand-bg-2` with `--on-brand`.
-- Dark is `:root[data-theme="dark"]`, and `:root:not([data-theme="light"])` under `prefers-color-scheme: dark`, screen only (print stays light). Palette A is the LCOS mast sheets' dark. Palette B (warmer charcoal) is selected by `data-palette="b"`, set by `?palette=b` for this tab only; it is removed after the pick.
+- Dark is `:root[data-theme="dark"]`, and `:root:not([data-theme="light"])` under `prefers-color-scheme: dark`, screen only (print stays light). The dark set is the LCOS mast sheets' dark, extended to the new tokens.
 - `js/theme.js` runs in `<head>` of every page and generator output, applies `localStorage["hart-theme"]` (`light` or `dark`; none follows the device) before paint, and exposes `HARTTheme`.
 - Header: a sun/moon button (`aria-pressed` when dark) and a Colours row in the menu (Device, Light, Dark) as the way back to the device setting.
 - `library/lcos-sheets.html` and `library/lcos-differences.html` use the site theme; their own switch and the `lcs-theme` key are gone. Lamp colours stay fixed.
@@ -27,7 +27,7 @@ Status: active
 |------|------|-------|
 | D0 | Dashboard fix | open |
 | DM1 | Tokens, dark sets, theme.js, toggle, ops.css literals, lcos-sheets | in review |
-| DM2 | Other stylesheets (`css/*.css`, `play/`, `exam/`, `remote/`) onto tokens; contrast fixes from the Website UX card | after the palette pick |
+| DM2 | Other stylesheets (`css/*.css`, `play/`, `exam/`, `remote/`) onto tokens; contrast fixes from the Website UX card | next |
 | DM3 | Pages with their own `<style>`, style attributes, page generators, the pipeline map page; contrast fixes from the Website UX card | after DM2 starts |
 | UX-A | Tap targets, scrollers, overflow | after DM1 |
 | UX-B | JS-off content, jump lists, glosses | parallel |

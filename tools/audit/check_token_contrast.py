@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Fail when a text or UI colour pair of www/css/ops.css falls under its WCAG contrast in light, dark A or dark B.
+"""Fail when a text or UI colour pair of www/css/ops.css falls under its WCAG contrast in light or dark.
 
-The tokens are read from the file: `:root` (light), `:root[data-theme="dark"]` (palette A, laid over light) and
-`:root[data-theme="dark"][data-palette="b"]` (palette B, laid over A). The device-setting copies of the dark sets
-(`@media (prefers-color-scheme: dark)`) must hold the same declarations as the ones above. PAIRS lists what is
+The tokens are read from the file: `:root` (light) and `:root[data-theme="dark"]` (dark, laid over light). The device-setting copy of the dark set
+(`@media (prefers-color-scheme: dark)`) must hold the same declarations as the one above. PAIRS lists what is
 measured: text pairs need 4.5:1, UI pairs (focus ring, borders that mark a control, status fills) 3:1.
 KNOWN names light-theme pairs that fail today and are left as they are (the original look); they print as
 "existing" and do not fail.
@@ -69,13 +68,9 @@ def themes(css: str) -> dict[str, dict[str, str]]:
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     light = block(css, ":root")
     dark = block(css, ':root[data-theme="dark"]')
-    dark_b = block(css, ':root[data-theme="dark"][data-palette="b"]')
     if dark != block(css, ':root:not([data-theme="light"])'):
-        raise ContrastError(f"{CSS}: the device-setting copy of dark A differs from :root[data-theme=\"dark\"]")
-    if dark_b != block(css, ':root:not([data-theme="light"])[data-palette="b"]'):
-        raise ContrastError(f"{CSS}: the device-setting copy of dark B differs from its data-theme copy")
-    a = {**light, **dark}
-    return {"light": light, "dark A": a, "dark B": {**a, **dark_b}}
+        raise ContrastError(f"{CSS}: the device-setting copy of the dark set differs from :root[data-theme=\"dark\"]")
+    return {"light": light, "dark": {**light, **dark}}
 
 
 def resolve(tokens: dict[str, str], name: str, depth: int = 0) -> str:
@@ -131,7 +126,7 @@ def main(argv: list[str]) -> int:
         for line in bad:
             print(f"  {line}")
         return 1
-    print(f"check_token_contrast: {len(rows)} pairs in 3 themes meet 4.5:1 (text) and 3:1 (UI)")
+    print(f"check_token_contrast: {len(rows)} pairs in 2 themes meet 4.5:1 (text) and 3:1 (UI)")
     return 0
 
 

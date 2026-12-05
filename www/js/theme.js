@@ -3,9 +3,6 @@
 // With no stored choice the page follows the device (the prefers-color-scheme rules in css/ops.css). A stored choice
 // ("light" or "dark" under the localStorage key "hart-theme") sets data-theme on <html>, which those rules obey.
 // The header button in js/nav.js changes the choice through HARTTheme.
-//
-// ?palette=b shows the alternative dark palette (data-palette="b" on <html>) for comparing the two; ?palette=a puts
-// it back. The pick lasts for the browser tab (sessionStorage) and is not kept. Remove it once the owner has chosen.
 (function () {
   var KEY = "hart-theme";
   var root = document.documentElement;
@@ -34,14 +31,6 @@
 
   function notify() {
     for (var i = 0; i < listeners.length; i++) listeners[i](stored(), effective());
-  }
-
-  try {
-    var m = /[?&]palette=([a-z])/.exec(location.search);
-    if (m) sessionStorage.setItem("hart-palette", m[1]);
-    if (sessionStorage.getItem("hart-palette") === "b") root.setAttribute("data-palette", "b");
-  } catch (e) {
-    /* storage blocked: the default palette */
   }
 
   apply(stored());

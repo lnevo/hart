@@ -16,8 +16,6 @@ TINY = """
 :root { --surface: #ffffff; --surface-2: #ffffff; --surface-raised: #ffffff; --text: #000000; --alias: var(--text); }
 @media screen { :root[data-theme="dark"] { --surface: #000000; --text: #ffffff; } }
 @media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --surface: #000000; --text: #ffffff; } }
-@media screen { :root[data-theme="dark"][data-palette="b"] { --text: #111111; } }
-@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-palette="b"] { --text: #111111; } }
 """
 
 
@@ -32,16 +30,15 @@ class Maths(unittest.TestCase):
 
 class Reading(unittest.TestCase):
 
-    def test_dark_sets_lay_over_light_and_b_over_a(self) -> None:
+    def test_dark_set_lays_over_light(self) -> None:
         t = CTC.themes(TINY)
         self.assertEqual(t["light"]["text"], "#000000")
-        self.assertEqual(t["dark A"]["text"], "#ffffff")
-        self.assertEqual(t["dark B"]["text"], "#111111")
-        self.assertEqual(t["dark B"]["surface"], "#000000")
+        self.assertEqual(t["dark"]["text"], "#ffffff")
+        self.assertEqual(t["dark"]["surface-2"], "#ffffff")
 
     def test_alias_resolves_in_the_theme_it_is_read_in(self) -> None:
         t = CTC.themes(TINY)
-        self.assertEqual(CTC.resolve(t["dark A"], "alias"), "#ffffff")
+        self.assertEqual(CTC.resolve(t["dark"], "alias"), "#ffffff")
 
     def test_copy_that_differs_is_an_error(self) -> None:
         bad = TINY.replace(':root:not([data-theme="light"]) { --surface: #000000; --text: #ffffff; }',
@@ -54,10 +51,10 @@ class Reading(unittest.TestCase):
             CTC.resolve({}, "text")
 
     def test_failing_pair_is_reported(self) -> None:
-        css = TINY.replace("--text: #111111;", "--text: #000001;").replace("--surface: #ffffff;", "--surface: #777777;", 1)
+        css = TINY.replace("--text: #ffffff; } }", "--text: #111111; } }").replace("--surface: #000000;", "--surface: #101010;")
         rows = [(t, CTC.Pair("text", "surface", CTC.TEXT), CTC.ratio(CTC.resolve(v, "text"), CTC.resolve(v, "surface")))
                 for t, v in CTC.themes(css).items()]
-        self.assertEqual([line.split(":")[0] for line in CTC.failures(rows)], ["dark B"])
+        self.assertEqual([line.split(":")[0] for line in CTC.failures(rows)], ["dark"])
 
 
 class RealFile(unittest.TestCase):
@@ -65,7 +62,7 @@ class RealFile(unittest.TestCase):
     def test_ops_css_meets_its_contrast(self) -> None:
         rows = CTC.measure((hartlib.root.REPO_ROOT / CTC.CSS).read_text(encoding="utf-8"))
         self.assertEqual(CTC.failures(rows), [])
-        self.assertEqual(len(rows), 3 * len(CTC.PAIRS))
+        self.assertEqual(len(rows), 2 * len(CTC.PAIRS))
 
 
 if __name__ == "__main__":

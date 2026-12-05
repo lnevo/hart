@@ -3,8 +3,8 @@
 
 :root {
   /* Colour tokens. The semantic names are the ones to use; the old names (--ink, --paper, ...) alias them and stay
-     working. Light values are the original look. The dark sets sit under this block: palette A (the LCOS mast
-     sheets' dark) and palette B (warmer charcoal, only for comparing, chosen with ?palette=b; js/theme.js). */
+     working. Light values are the original look. The dark set (the LCOS mast sheets' dark,
+     extended; the owner's pick, 2026-12-05) sits under this block. */
   --surface: #e4ebf0;
   --surface-2: #d3dde5;
   --surface-raised: #f3f6f8;
@@ -105,7 +105,7 @@
 }
 
 /* Dark: the device's setting unless the visitor chose (data-theme, set by js/theme.js before paint). Screen only:
-   print stays light. Palette A first, then B (data-palette="b"), whose selectors are more specific. */
+   print stays light. */
 @media screen {
   :root[data-theme="dark"] {
     --surface: #0e1418;
@@ -207,111 +207,6 @@
     --sheet-head-bg: rgba(14, 20, 24, 0.97);
     --surface-hover: #1f2b34;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-    color-scheme: dark;
-  }
-}
-
-@media screen {
-  :root[data-theme="dark"][data-palette="b"] {
-    --surface: #171410;
-    --surface-2: #1f1b16;
-    --surface-raised: #27221b;
-    --text: #f0eadf;
-    --text-soft: #d6ccbb;
-    --text-muted: #b0a592;
-    --border: #40382d;
-    --border-ui: #8a7e6c;
-    --brand: #86d3df;
-    --brand-2: #5cbccd;
-    --brand-bg: #0f4a58;
-    --brand-bg-2: #17697d;
-    --on-brand: #ffffff;
-    --accent: #d4a017;
-    --accent-text: #f5c04d;
-    --accent-on-dark: #f5c04d;
-    --on-accent: #1a1406;
-    --focus-ring: #5cbccd;
-    --code-bg: #120f0c;
-    --stripe: #2c261e;
-    --status-ok: #74c697;
-    --on-status-ok: #0a1a10;
-    --status-ok-text: #74c697;
-    --status-ok-bg: #1d3626;
-    --status-warn: #e8b53a;
-    --on-status-warn: #1a1406;
-    --status-warn-text: #f5c04d;
-    --status-warn-bg: #41330f;
-    --status-danger: #f09a8a;
-    --on-status-danger: #2a0c08;
-    --status-danger-text: #f09a8a;
-    --status-danger-bg: #44211c;
-    --status-info: #5cbccd;
-    --on-status-info: #06161a;
-    --status-info-text: #5cbccd;
-    --status-info-bg: #173843;
-    --header-bg: rgba(23, 20, 16, 0.92);
-    --page-top: #12100c;
-    --glow-brand: rgba(92, 188, 205, 0.07);
-    --glow-accent: rgba(212, 160, 23, 0.07);
-    --hover-tint: rgba(92, 188, 205, 0.12);
-    --note-bg: rgba(212, 160, 23, 0.14);
-    --note-border: rgba(212, 160, 23, 0.4);
-    --chip-border: rgba(240, 234, 223, 0.35);
-    --sheet-head-bg: rgba(23, 20, 16, 0.97);
-    --surface-hover: #312b22;
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-    color-scheme: dark;
-  }
-}
-@media screen and (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"])[data-palette="b"] {
-    --surface: #171410;
-    --surface-2: #1f1b16;
-    --surface-raised: #27221b;
-    --text: #f0eadf;
-    --text-soft: #d6ccbb;
-    --text-muted: #b0a592;
-    --border: #40382d;
-    --border-ui: #8a7e6c;
-    --brand: #86d3df;
-    --brand-2: #5cbccd;
-    --brand-bg: #0f4a58;
-    --brand-bg-2: #17697d;
-    --on-brand: #ffffff;
-    --accent: #d4a017;
-    --accent-text: #f5c04d;
-    --accent-on-dark: #f5c04d;
-    --on-accent: #1a1406;
-    --focus-ring: #5cbccd;
-    --code-bg: #120f0c;
-    --stripe: #2c261e;
-    --status-ok: #74c697;
-    --on-status-ok: #0a1a10;
-    --status-ok-text: #74c697;
-    --status-ok-bg: #1d3626;
-    --status-warn: #e8b53a;
-    --on-status-warn: #1a1406;
-    --status-warn-text: #f5c04d;
-    --status-warn-bg: #41330f;
-    --status-danger: #f09a8a;
-    --on-status-danger: #2a0c08;
-    --status-danger-text: #f09a8a;
-    --status-danger-bg: #44211c;
-    --status-info: #5cbccd;
-    --on-status-info: #06161a;
-    --status-info-text: #5cbccd;
-    --status-info-bg: #173843;
-    --header-bg: rgba(23, 20, 16, 0.92);
-    --page-top: #12100c;
-    --glow-brand: rgba(92, 188, 205, 0.07);
-    --glow-accent: rgba(212, 160, 23, 0.07);
-    --hover-tint: rgba(92, 188, 205, 0.12);
-    --note-bg: rgba(212, 160, 23, 0.14);
-    --note-border: rgba(212, 160, 23, 0.4);
-    --chip-border: rgba(240, 234, 223, 0.35);
-    --sheet-head-bg: rgba(23, 20, 16, 0.97);
-    --surface-hover: #312b22;
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
   }
 }

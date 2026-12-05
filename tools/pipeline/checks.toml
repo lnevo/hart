@@ -921,7 +921,7 @@ quiet_inputs = [
   "tools/ops/pipeline_map_view*.js",
 ]
 
-# The WCAG contrast of the text and UI colour pairs of www/css/ops.css's tokens in light, dark A and dark B.
+# The WCAG contrast of the text and UI colour pairs of www/css/ops.css's tokens in light and dark.
 [[step]]
 name = "token-contrast"
 runner = "check"
@@ -929,10 +929,9 @@ group = "static"
 cmd = ["python3", "tools/audit/check_token_contrast.py"]
 domain = "extras"
 label = "check_token_contrast"
-desc = "Fails when a listed text pair of the ops.css tokens is under 4.5:1, or a UI pair under 3:1, in light, dark A or dark B."
-inputs = [
-  { path = "www/css/ops.css", label = "check", side = "check" },
-]
+desc = "Fails when a listed text pair of the ops.css tokens is under 4.5:1, or a UI pair under 3:1, in light or dark."
+# it reads the tokens of check_token_contrast.CSS
+quiet_inputs = ["www/css/ops.css"]
 
 # A ratchet on seven code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded
 # parts, repo-root climbs, sys.path edits) and comments, against the base commit. It lists files with git ls-files and reads the base with git.
