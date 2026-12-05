@@ -478,3 +478,13 @@ table.lineage-table .sep { border-left: 2px solid var(--rule); }
   color: var(--brand);
 }
 
+
+/* Dark: a lane head is its colour darkened, so grey lanes nearly vanish on the dark page; edge each head in the lane's text colour. */
+:root[data-theme="dark"] .lane-head {
+  box-shadow: inset 0 0 0 1px var(--lane-ink);
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-theme="device"] .lane-head {
+    box-shadow: inset 0 0 0 1px var(--lane-ink);
+  }
+}
