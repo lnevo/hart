@@ -137,7 +137,9 @@ def main(argv: list[str]) -> int:
     waived = [(t, p, r) for t, p, r in rows if r < p.need]
     note = (
         "; waived: "
-        + "; ".join(f"{t} {p.fg} on {p.bg} {r:.2f}:1 (needs {p.need}:1, {KNOWN[(t, p.fg, p.bg)]})" for t, p, r in waived)
+        + "; ".join(
+            f"{t} {p.fg} on {p.bg} {r:.2f}:1 (needs {p.need}:1, {KNOWN[(t, p.fg, p.bg)]})" for t, p, r in waived
+        )
         if waived
         else ""
     )
