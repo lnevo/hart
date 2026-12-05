@@ -134,8 +134,6 @@ RULES = {
                                    "make sync-main, then make sync-main CONTINUE=1 (or ABORT=1)"),
     "git-write": Rule("A subagent commits, pushes and merges only through make ready and make sync-main.",
                       f"{READY}; make sync-main merges origin/main"),
-    "git-stash": Rule("A subagent does not use git stash.",
-                      "commit work in progress on your branch; the stash is shared across sessions"),
     "git-fetch-form": Rule("git fetch passes only with -q, --prune, --tags, --no-tags or --depth N, and refspecs "
                            "with no ':' and no leading '+'.", "git fetch origin (or git fetch --prune origin main)"),
     "git-runs-program": Rule("This git option or config key writes a file or runs a program.",
@@ -279,8 +277,6 @@ def blocked_local(program: str, args: list[str]) -> str:
     rest = args[args.index(sub) + 1:] if sub in args else []
     if sub == "fetch" and not plain_fetch(rest):
         return "git-fetch-form"
-    if sub == "stash":
-        return "git-stash"
     return "git-write" if sub in BLOCKED_GIT or set(rest) & GIT_WRITING.get(sub, set()) else ""
 
 
