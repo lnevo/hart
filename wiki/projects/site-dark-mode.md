@@ -1,6 +1,7 @@
 # Project — Site dark mode
 
 Status: active
+Goal: Moves every website colour onto shared settings so the site has a dark look, turned on with a header button. The work is live; a few drawings that stay white in dark and the close-out remain.
 
 - **Owner:** lnevo
 - **Status:** Active. All lanes merged and deployed. The owner approved dark on 2026-12-05 after the contrast lift (#1690); `LIVE` is true, so the header button and the Colours row are on. Light stays the default.

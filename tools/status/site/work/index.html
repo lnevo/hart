@@ -15,10 +15,11 @@
 nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
 nav.tabs a{font-family:var(--f-head);font-weight:600;font-size:1rem;text-decoration:none;color:var(--mute);padding:6px 14px;border:1px solid var(--line);border-radius:4px}
 nav.tabs a[aria-current="page"]{color:var(--fg);border-color:var(--accent)}
-.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px 16px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:4px 16px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
 .prow:first-child{border-top:0}
 .prow a.t{font-weight:600;color:var(--fg);text-decoration:none} .prow a.t:hover{text-decoration:underline}
 .prow .m{font-family:var(--f-mono);font-size:.82rem;color:var(--mute);white-space:nowrap}
+.prow .m.warn-t{color:var(--warn)}
 @media (max-width:620px){.prow{grid-template-columns:1fr auto}.prow .m.x{display:none}}
 dl.exec{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:0;margin:0}
 dl.exec dt,dl.exec dd{padding:7px 0;border-top:1px solid var(--line);margin:0;min-width:0}
@@ -182,13 +183,16 @@ function gantt(){
   $('#runkey').innerHTML='<span><i style="background:var(--blue)"></i>finished</span><span><i style="background:var(--accent)"></i>running</span><span>│ merge</span><span>◆ deploy</span>';
 }
 let allProjects=false;
+/** A running project's ETA (the latest among its unfinished lanes), or a warning when none was logged. */
+const etaCell=(p,built)=>p.status!=='running'?'<span class="m x"></span>':p.lanes&&!p.open?'<span class="m x">lanes done</span>'
+  :p.eta?`<span class="m x${ms(p.eta)<ms(built)?' warn-t':''}">ETA ${esc(Portal.hm(p.eta))}</span>`:'<span class="m x warn-t">no ETA</span>';
 function projects(D){
   const recent=ms(D.built)-RECENT_DAYS*864e5;
   const P=D.projects.map(p=>({...p,...runSummary(p,D.built)}))
     .filter(p=>allProjects||p.status==='running'||(p.timeline.length&&ms(p.z)>=recent));
   const shown=allProjects?P:P.slice(0,PROJECTS_SHOWN);
   $('#plist').innerHTML=shown.map(p=>`<div class="prow"><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a>${pill(p.status)}
-    <span class="m">${p.timeline.length?dur(p.min):'—'}</span><span class="m x">${p.lanes?`${p.done}/${p.lanes} lanes`:'no lanes logged'}</span></div>`).join('')||'<p class="note">Nothing running.</p>';
+    <span class="m">${p.timeline.length?dur(p.min):'—'}</span><span class="m x">${p.lanes?`${p.done}/${p.lanes} lanes`:'no lanes logged'}</span>${etaCell(p,D.built)}</div>`).join('')||'<p class="note">Nothing running.</p>';
   $('#pmore').hidden=allProjects||D.projects.length<=shown.length;
 }
 $('#pmore').onclick=()=>{allProjects=true;S.work&&projects(S.work)};
