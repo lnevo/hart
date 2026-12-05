@@ -304,7 +304,7 @@ class G4TrustsCiPass(GateHarness):
         """The real ci_pass.py against the gh stand-in, which fails: G4 runs and stops the stale file."""
         (self.tmp / "tables_stale").touch()
         done = self.deploy("--pi", "--win")
-        self.assertRegex(done.stdout, r"ran G4: (CI stamps unreadable|no CI pass|the checkout cannot be read) for [0-9a-f]{12}: ")
+        self.assertRegex(done.stdout, r"ran G4: (CI record unreadable|no CI pass|the checkout cannot be read) for [0-9a-f]{12}: ")
         self.assertIn("STOP: tables.xml is not what tools/schematic/build_tables.py writes", done.stderr)
         self.assertNotIn("Traceback", done.stdout + done.stderr)
         self.assert_nothing_shipped(done)
