@@ -408,7 +408,6 @@ class Pages(unittest.TestCase):
 
 
 class PhotosAndRoster(unittest.TestCase):
-    """portal_nojs_photos.py: Photos and the Device viewer."""
 
     def real(self, rel: Path) -> str:
         return (WWW / rel).read_text(encoding="utf-8")

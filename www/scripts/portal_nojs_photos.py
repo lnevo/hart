@@ -1,5 +1,3 @@
-"""Stage 7b, Photos and the Device viewer: their content as plain HTML (www/README.md, Sections)."""
-
 from __future__ import annotations
 
 import json

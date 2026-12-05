@@ -990,6 +990,17 @@ links = [
 ]
 
 [[node]]
+id = "www/scripts/portal_nojs_photos.py"
+label = "portal_nojs_photos.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_nojs_photos.py"
+desc = "Site build part, stage 7b: Photos (the archive, layout and rolling-stock items from data/archive.json, gallery.json and fleet-gallery.json) and the Device viewer table (data/layout-index.json) as plain HTML, in the markup js/archive.js, gallery.js, fleet.js and roster.js write."
+links = [
+  { to = "www/scripts/portal_nojs.py", label = "Photos and Device viewer without JavaScript (import)" },
+]
+
+[[node]]
 id = "www/scripts/portal_photos.py"
 label = "portal_photos.py"
 kind = "generator"
