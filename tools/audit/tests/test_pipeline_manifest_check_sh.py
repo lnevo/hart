@@ -97,7 +97,7 @@ class CheckShTest(unittest.TestCase):
                       done.stdout)
 
     def test_the_results_file_names_each_job_and_its_result(self) -> None:
-        """CHECK_RESULTS_TO: what tools/ci/stamp_gate.py's skip record and weekly guard read."""
+        """CHECK_RESULTS_TO: what tools/ci/shards.py merge-results joins over the shards in CI."""
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "results.tsv"
             done = self.run_check(STUB_STATIC=STATIC + "gone python3 tools/none.py\n", CHECK_RESULTS_TO=str(out))

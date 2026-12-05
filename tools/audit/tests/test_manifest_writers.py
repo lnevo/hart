@@ -24,7 +24,7 @@ REPO = M.repo_from(TRACKED, GRAPH)
 
 def check_step(name: str, *outputs: str) -> str:
     outs = ", ".join(f'"{o}"' for o in outputs)
-    return (f'[[step]]\nname = "{name}"\nrunner = "check"\ncmd = ["python3", "tools/a.py"]\ngit = []\n'
+    return (f'[[step]]\nname = "{name}"\nrunner = "check"\ncmd = ["python3", "tools/a.py"]\n'
             f'domain = "layout"\nlabel = "a.py"\ndesc = "A check."\noutputs = [{outs}]\n')
 
 

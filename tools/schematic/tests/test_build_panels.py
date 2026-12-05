@@ -25,7 +25,7 @@ REPO = HERE.parents[1]
 SCRIPT = HERE / "build_panels.sh"
 WIKI = REPO / "wiki/pipelines/schematic-panels.md"
 sys.path.insert(0, str(HERE))
-if "pipeline_manifest" not in sys.modules:      # the name panel_stamps.py and check_stamps.py load it by
+if "pipeline_manifest" not in sys.modules:      # the name panel_stamps.py and changed_kind.py load it by
     _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "tools/pipeline/manifest.py")
     sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)    # its dataclasses look it up there
     _spec.loader.exec_module(sys.modules["pipeline_manifest"])

@@ -16,8 +16,6 @@ from manifest_base import (MANIFEST, NAME_RE, PROGRAM_RE, Edge, ManifestError, R
 
 RUNNERS = ("check",)          # panels and manual steps come with stage 5 (panels.toml)
 GROUPS = ("static",)          # the read-only checks check.sh queues ahead of the unit tests, each a job of its own
-# The git refs a step's stamp key may hold (its `git` field); check_stamps.GIT_REFS says how each is read.
-GIT_REFS = ("head", "base", "origin")
 MODULE_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 PLAIN_DIR_RE = re.compile(r"[\w./-]+")        # a PYTHONPATH folder written unquoted into the shell line
 PYTHON = "{python}"                            # check.sh's $HOPS_PY
@@ -27,7 +25,7 @@ FIELDS: dict[str, tuple[type, bool]] = {
     "name": (str, True), "runner": (str, True), "cmd": (list, True), "domain": (str, True), "label": (str, True),
     "desc": (str, True), "after_edit": (bool, False),
     "group": (str, False), "docs_only": (bool, False), "inputs": (list, False), "outputs": (list, False),
-    "programs": (dict, False), "quiet_inputs": (list, False), "git": (list, True), "reads_all": (str, False),
+    "programs": (dict, False), "quiet_inputs": (list, False), "reads_all": (str, False),
 }
 # The globs that name every file of the repo: a scan glob a step may hold only with reads_all (_scan_problems)
 WHOLE_REPO = ("**", "**/*")
@@ -49,8 +47,7 @@ class Step:
     inputs: tuple[Edge, ...] = ()
     outputs: tuple[Edge, ...] = ()
     programs: tuple[tuple[str, tuple[str, ...]], ...] = ()
-    quiet_inputs: tuple[str, ...] = ()          # read, not drawn on the map: for the trace audit only
-    git: tuple[str, ...] = ()                   # the git refs in its stamp key (GIT_REFS)
+    quiet_inputs: tuple[str, ...] = ()          # read, not drawn on the map
     reads_all: str = ""                         # why its script reads every tracked file (quiet_inputs **/*)
 
 
@@ -100,10 +97,10 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
     if out:
         return out
     if not NAME_RE.fullmatch(entry["name"]):
-        out.append(f"name: {entry['name']!r} must be lower case letters, digits and hyphens (stamps key on it)")
+        out.append(f"name: {entry['name']!r} must be lower case letters, digits and hyphens")
     if entry["name"] in GROUPS:
         out.append(f"name: {entry['name']!r} is a group's name (and the job the static group ran as until ADR-037 "
-                   f"stage 4b, whose old stamps check_stamps.RETIRED drops)")
+                   f"stage 4b)")
     if entry["runner"] not in RUNNERS:
         out.append(f"runner: {entry['runner']!r} is not one of {', '.join(RUNNERS)}")
     if "group" in entry and entry["group"] not in GROUPS:
@@ -112,9 +109,6 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
         out.append(f"domain: {entry['domain']!r} is not a map domain ({', '.join(sorted(where.domains))})")
     out += [f"cmd: {msg}" for msg in _cmd_problems(entry["cmd"], "group" in entry, where,
                                                                   entry.get("after_edit") is True)]
-    why = git_problem(entry["git"])
-    if why:
-        out.append(f"git: {why}")
     for key in EDGE_KEYS:
         out += [f"{key}: {msg}" for msg in _edge_problems(entry.get(key, []), EDGE_KEYS[key], where)]
     quiet = entry.get("quiet_inputs", [])
@@ -154,19 +148,6 @@ def _scan_problems(quiet: list[str], reads_all: str | None, where: Repo) -> list
     if reads_all is not None and not whole:
         out.append(f"reads_all is set, so quiet_inputs must hold {WHOLE_REPO[-1]} (the script reads every file)")
     return out
-
-
-
-def git_problem(refs: object) -> str | None:
-    """Why `refs` is not a step's git field (a list of distinct names from GIT_REFS, [] for none), or None."""
-    if not isinstance(refs, list) or not all(isinstance(r, str) for r in refs):
-        return f"{refs!r} must be a list of ref names ({', '.join(GIT_REFS)}), [] for none"
-    bad = [r for r in refs if r not in GIT_REFS]
-    if bad:
-        return f"{', '.join(map(repr, bad))}: not a ref name ({', '.join(GIT_REFS)})"
-    if len(set(refs)) != len(refs):
-        return f"{refs!r} names a ref twice"
-    return None
 
 
 
@@ -277,7 +258,7 @@ def _step(entry: dict) -> Step:
         script=_script(cmd), group=entry.get("group", ""), docs_only=entry.get("docs_only", False),
         inputs=_edges(entry.get("inputs", [])), outputs=_edges(entry.get("outputs", [])),
         programs=tuple((p, tuple(g)) for p, g in entry.get("programs", {}).items()),
-        quiet_inputs=tuple(entry.get("quiet_inputs", ())), git=tuple(entry["git"]),
+        quiet_inputs=tuple(entry.get("quiet_inputs", ())),
         reads_all=entry.get("reads_all", ""),
     )
 

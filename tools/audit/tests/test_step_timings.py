@@ -195,19 +195,18 @@ class Shell(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             jobs, log = Path(tmp) / "jobs", Path(tmp) / "log.tsv"
             jobs.mkdir()
-            (jobs / "0.skip").write_text("", encoding="utf-8")
-            for i, rc, secs in ((1, "0", "12"), (2, "1", "3"), (3, "0", "9"), (4, "0", "2")):
+            for i, rc, secs in ((0, "0", "12"), (1, "1", "3"), (2, "0", "9"), (3, "0", "2")):
                 (jobs / f"{i}.rc").write_text(rc + "\n", encoding="utf-8")
                 (jobs / f"{i}.time").write_text(secs + "\n", encoding="utf-8")
-                (jobs / f"{i}.log").write_text("SKIPPED: no plugin\n" if i == 4 else "fine\n", encoding="utf-8")
-            r = self.bash(f'step_timings_jobs "$PWD" "{jobs}" " ruff mypy panels-cats layout-docs " ruff mypy '
+                (jobs / f"{i}.log").write_text("SKIPPED: no plugin\n" if i == 3 else "fine\n", encoding="utf-8")
+            r = self.bash(f'step_timings_jobs "$PWD" "{jobs}" " mypy panels-cats layout-docs " mypy '
                           f'panels-cats "unit-jmri test_x" layout-docs', HART_STEP_TIMINGS_LOG=str(log),
                           SCHEMATIC_CACHE="")
             self.assertEqual(r.returncode, 0, r.stderr)
             runs, bad = T.parse_log(log.read_text(encoding="utf-8"))
         self.assertEqual((bad, len({r.day for r in runs})), (0, 1))
         self.assertEqual([(r.step, r.seconds, r.result, r.mode) for r in runs],
-                         [("ruff", 0.0, "skipped", "cold"), ("mypy", 12.0, "ok", "cold"),
+                         [("mypy", 12.0, "ok", "cold"),
                           ("panels-cats", 3.0, "failed", "cold"), ("layout-docs", 2.0, "skipped", "cold")])
 
     def test_a_log_it_cannot_write_leaves_one_err_line_and_the_run_unchanged(self):
