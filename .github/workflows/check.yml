@@ -432,17 +432,19 @@ jobs:
           none=0
           all=0
           # GitHub answered one download with HTTP 503 (job 142150998213): each call gets 3 tries, 20 s and 40 s apart
+          # (RETRY_SECONDS, the first wait; the tests set 0)
+          wait="${RETRY_SECONDS:-20}"
           count() { gh api "repos/$repo/actions/runs/$1/artifacts" \
             --jq '[.artifacts[] | select(.name == "check-skips" and .expired == false)] | length'; }
           for run in $runs; do
             all=$((all + 1))
-            for try in 1 2 3; do art="$(count "$run")" && break; [ "$try" = 3 ] && exit 1; sleep $((try * 20)); done
+            for try in 1 2 3; do art="$(count "$run")" && break; [ "$try" = 3 ] && exit 1; sleep $((try * wait)); done
             if [ "$art" = 0 ]; then none=$((none + 1)); continue; fi
             for try in 1 2 3; do
               rm -rf "${dir:?}/$run"
               gh run download "$run" -R "$repo" -n check-skips -D "$dir/$run" && break
               [ "$try" = 3 ] && exit 1
-              sleep $((try * 20))
+              sleep $((try * wait))
             done
           done
           echo "pull request runs since $since that passed: $all; without a skip record: $none"

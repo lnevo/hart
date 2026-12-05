@@ -97,7 +97,9 @@ if [[ -n "${CI:-}" ]]; then RECORD=0; fi
 # The checkout's .cache (gitignored) before any job starts: a job may make it (make panels made .cache/panel-stamps
 # there), and a job that lists the root and passed before that recorded a listing without it, so the next run reran it.
 # Without the folder the run goes on; a job that saw it appear then records nothing and reruns next time.
-mkdir -p "$ROOT/.cache" 2>/dev/null || echo "cannot make $ROOT/.cache: a job that lists the root and finishes before a step makes it reruns next time"
+if ! mkdir -p "$ROOT/.cache" 2>/dev/null; then
+  echo "cannot make $ROOT/.cache: a job that lists the root and finishes before a step makes it reruns next time"
+fi
 # CI only (.github/workflows/check.yml, tools/ci/stamp_gate.py): CHECK_RECORD_TO=<folder> is main's push run, which runs
 # every job and records the stamps of the ones that passed there; CHECK_SKIP_FROM=<folder> is a pull request run with
 # main's stamps for its merge base, which skips a job whose inputs are byte-identical to that pass and records nothing.
@@ -208,9 +210,7 @@ OWN_LINES=("${MANIFEST_LINES[@]}")
 for line in "${STATIC_LINES[@]}" "${OWN_LINES[@]}"; do MANIFEST_JOBS+="${line%% *} "; done
 has_step panels-tables "${STATIC_LINES[@]}" || { echo "STOP: no panels-tables job in tools/pipeline/manifest.py jobs check --group static: the panels step of tools/pipeline/checks.toml lists the steps of tools/pipeline/panels.toml, and the deploy gate reads panels-tables" >&2; exit 2; }
 has_step portal "${OWN_LINES[@]}" || { echo "STOP: no portal step in tools/pipeline/checks.toml; check.sh decides when it runs" >&2; exit 2; }
-# The guards (tools/ci/guards.sh, CI's list; those CHECK_ONLY matches) run first, unstamped, and a failure stops the run
-# before any job. CHECK_GUARDS (guards.sh --names): first, go-on (the jobs run anyway), elsewhere (CI's shards: the
-# guards job ran them), pool (queued as jobs, as in an audit run). A guard that runs first or elsewhere is no job here.
+# The guards (tools/ci/guards.sh) run first and stop the run; CHECK_GUARDS: docs/pipeline-map/checks-and-remote.md.
 [[ -z "${CHECK_AUDIT:-}" && ${#AUDIT_FAILS[@]} -eq 0 ]] || GUARDS_HOW=pool
 GUARD_NAMES=" $(bash tools/ci/guards.sh --names "$GUARDS_HOW" | paste -sd' ' -) " || exit 2
 [[ "$GUARDS_HOW" != first && "$GUARDS_HOW" != go-on ]] || HOPS_PY="$HOPS_PY" bash tools/ci/guards.sh || fail=1
