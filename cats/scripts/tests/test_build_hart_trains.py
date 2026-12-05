@@ -1,15 +1,20 @@
 """cats/data/hart_trains.csv is built from the train master, in the CATS file's own columns. The tests use fixtures
-only: unit-cats may read code, jmri/ and cats/ (check_stamps.BY_KIND), not ops/; the hart-trains step checks the
+only: unit-cats may read code, jmri/ and cats/ (tools/ci/unit_decls.py BY_KIND), not ops/; the hart-trains step checks the
 committed file."""
 from __future__ import annotations
 
 import importlib.util
 import tempfile
 import unittest
+import sys
 from pathlib import Path
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[1] / "build_hart_trains.py"
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+SCRIPT = root.REPO_ROOT / "cats/scripts/build_hart_trains.py"
 
 
 def _load():

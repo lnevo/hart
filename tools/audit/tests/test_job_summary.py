@@ -51,8 +51,7 @@ class Folder:
 
 
 JOBS = [("one", "passed", "ok\n", 4),
-        ("gone", "failed", "checking things\nFAILED: 2 rows differ\nrow 3\n--- stamps (gone):\nnot recorded\n", 7),
-        ("old", "skipped", "old: current, skipped\n", None),
+        ("gone", "failed", "checking things\nFAILED: 2 rows differ\nrow 3\n", 7),
         ("bad|name", "failed", "line a\nline b\n", None)]
 
 
@@ -72,9 +71,8 @@ class HelperTest(unittest.TestCase):
         md = self.summary.read_text(encoding="utf-8")
         rows = [line for line in md.splitlines() if line.startswith("| ") and not line.startswith("| Job")]
         self.assertEqual(["| gone | **failed** | 7 |", "| bad\\|name | **failed** | ? |", "| one | passed | 4 |"], rows)
-        self.assertIn("<details><summary>1 jobs skipped</summary>", md)
-        self.assertIn("4 jobs: 2 failed, 1 passed, 1 skipped; 11 s of job time summed; check.sh wall time 125 s (2:05).",
-                      md)
+        self.assertNotIn("skipped", md)
+        self.assertIn("3 jobs: 2 failed, 1 passed; 11 s of job time summed; check.sh wall time 125 s (2:05).", md)
 
     def test_the_summary_is_appended_not_overwritten(self) -> None:
         self.summary.write_text("earlier step\n", encoding="utf-8")
@@ -91,9 +89,9 @@ class HelperTest(unittest.TestCase):
         self.assertEqual("1%3A2%2C3", job_summary.escape_property("1:2,3"))
         self.assertNotIn("\n", job_summary.annotation(job, "a\rb"))
 
-    def test_a_failure_in_the_stamp_lines_is_used_when_the_job_output_names_none(self) -> None:
-        log = "all fine\n--- stamps (x):\nx: FAILED by the declaration audit above\n"
-        self.assertEqual(["x: FAILED by the declaration audit above"], job_summary.failure_lines(log))
+    def test_the_last_lines_are_used_when_no_line_names_a_failure(self) -> None:
+        log = "one\n\ntwo\nthree\nfour\n"
+        self.assertEqual(["two", "three", "four"], job_summary.failure_lines(log))
         self.assertEqual([], job_summary.failure_lines(""))
         long = "Error " + "y" * 400
         self.assertEqual(job_summary.MAX_CHARS, len(job_summary.failure_lines(long)[0]))
@@ -121,7 +119,9 @@ class HelperTest(unittest.TestCase):
         f.results.write_text("one\tmaybe\n", encoding="utf-8")
         rc, out, err = f.run(str(self.summary))
         self.assertEqual((2, ""), (rc, out))
-        self.assertIn("line 1 is not '<name>\\t<failed|passed|skipped>'", err)
+        self.assertIn("line 1 is not '<name>\\t<failed|passed>'", err)
+        f.results.write_text("one\tskipped\n", encoding="utf-8")
+        self.assertIn("line 1 is not '<name>\\t<failed|passed>': 'one\\tskipped'", f.run(str(self.summary))[2])
         (f.dir / "0.time").write_text("soon\n", encoding="utf-8")
         f.results.write_text("one\tpassed\n", encoding="utf-8")
         self.assertIn("'soon' is not a number of seconds", f.run(str(self.summary))[2])
@@ -179,7 +179,7 @@ class CheckShTest(unittest.TestCase):
         self.assertEqual("FAILED", out.splitlines()[-1])
         md = summary.read_text(encoding="utf-8")
         self.assertRegex(md, r"\| gone \| \*\*failed\*\* \| \d+ \|\n\| panels-tables \| passed \|")
-        self.assertIn("3 jobs: 1 failed, 2 passed, 0 skipped;", md)
+        self.assertIn("3 jobs: 1 failed, 2 passed;", md)
 
     def test_a_job_line_that_looks_like_a_workflow_command_is_not_one_in_ci(self) -> None:
         """A job that prints ::endgroup::, ::error:: or ##[group] must not close its fold or annotate the run: in CI

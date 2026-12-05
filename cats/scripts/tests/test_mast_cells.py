@@ -6,11 +6,12 @@ import sys
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-ROOT = SCRIPTS.parents[1]
-sys.path.insert(0, str(SCRIPTS))
-sys.path.insert(0, str(ROOT / "jmri/layouts/hart/scripts"))
-sys.path.insert(0, str(ROOT / "tools/audit"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
+root.use("tools/audit", "jmri/layouts/hart/scripts", "cats/scripts")
 
 import check_layout_facts as facts_check  # noqa: E402
 import desks  # noqa: E402  (cats/scripts/tests/desks.py: the live desks)

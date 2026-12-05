@@ -8,8 +8,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+root.use("cats/scripts")
 import cats_inspect  # noqa: E402
 
 # A plant at (2,1) in OS Switch 1: points LEFT, legs RIGHT (to Track Main) and BOTTOM (to Track Siding).

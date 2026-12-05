@@ -115,7 +115,7 @@ class SourceAsserts(unittest.TestCase):
     def test_calibration_file(self) -> None:
         # the flagged calibration file (cats/scripts/tests/test_signal_coordinator.py) became behaviour tests on main;
         # the synthetic cases below cover the flagged side
-        clean = ROOT / "tools/audit/tests/test_stamp_gate.py"
+        clean = ROOT / "tools/audit/tests/test_ci_shards.py"
         self.assertEqual(H.source_asserts(ast.parse(clean.read_text(encoding="utf-8"))), 0)
 
     def test_mostly_text_checks_flags_each_one(self) -> None:

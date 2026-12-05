@@ -19,9 +19,11 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
 sys.path.insert(0, str(ROOT / "tools" / "audit"))
 import changed_kind  # noqa: E402
-import check_stamps  # noqa: E402
 import docs_unit_tests  # noqa: E402
 import portal_inputs  # noqa: E402
+import unit_decls  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools" / "schematic"))
+import panel_stamps  # noqa: E402
 sys.path.insert(0, str(ROOT / "tools" / "hartlib" / "src"))
 from hartlib import devices  # noqa: E402
 
@@ -32,7 +34,7 @@ _spec.loader.exec_module(AGENT_DOCS_MAP)
 
 FIELD_MASTER = devices.field_path().relative_to(ROOT).as_posix()   # a CSV master, by the one path
 
-manifest = check_stamps.pm      # tools/pipeline/manifest.py, as the stamps load it
+manifest = panel_stamps._load_manifest()      # tools/pipeline/manifest.py, as changed_kind loads it
 
 
 def kind_of(paths: list[str]) -> str:
@@ -45,8 +47,7 @@ def checkout_line(root: Path, base: str) -> str:
     return v if isinstance(v, str) else v.line
 
 # check.sh's variables that pick a path; the tests start each run without them.
-PATH_VARS = ("CI", "FULL", "CHECK_ONLY", "CHECK_AUDIT", "CHECK_AUDIT_FAILS", "HART_TABLES", "PORTAL_CHECK",
-             "CHECK_RECORD_TO", "CHECK_SKIP_FROM", "CHECK_SKIP_NOTE", "CHECK_STAMPS_DIR", "PYTHONPATH",
+PATH_VARS = ("CI", "FULL", "CHECK_ONLY", "HART_TABLES", "PORTAL_CHECK", "CHECK_SHARD", "PYTHONPATH",
              "CHECK_GUARDS")
 # Stand-ins for what check.sh calls before and on the docs path: the plugin pin guard (STUB_PIN stops the run there,
 # before any job, so a full-path run ends at once) and the docs checks (they print what they were given).
@@ -293,8 +294,8 @@ def check_sh_list(name: str) -> set[str]:
 
 
 class DocsUnitTests(unittest.TestCase):
-    """The unit tests docs_checks.sh runs: tools/ci/docs_unit_tests.py makes them from the stamp declarations of what
-    reads docs (tools/audit/stamps_tables.py), so every declaration on docs is run or left out with a reason."""
+    """The unit tests docs_checks.sh runs: tools/ci/docs_unit_tests.py makes them from the unit-job declarations of
+    what reads docs (tools/ci/unit_decls.py), so every declaration on docs is run or left out with a reason."""
 
     def test_the_real_list_runs_as_check_sh_names_its_tests(self) -> None:
         tests = docs_unit_tests.tests()
@@ -325,10 +326,9 @@ class DocsUnitTests(unittest.TestCase):
                 self.assertIn(k.split(".")[0], classes, f"-k {k} names no test class of {file}")
 
     def stamps(self, extra: dict, by_kind: dict | None = None, docs_k: dict | None = None):
-        """A stand-in for check_stamps with only these declarations."""
+        """A stand-in for unit_decls with only these declarations."""
         return type("Stamps", (), {"BY_KIND": by_kind or {"unit-guards": ("tools/**/*",)}, "EXTRA": extra,
-                                   "MANIFEST_CHECK": ("tools/**/*",), "RUNS_JOBS": {}, "DOCS_K": docs_k or {},
-                                   "declared": staticmethod(lambda name: ())})
+                                   "DOCS_K": docs_k or {}})
 
     def test_problems_fail_the_list_and_name_the_reason(self) -> None:
         real = "unit-guards test_name_copies"
@@ -352,12 +352,7 @@ class DocsUnitTests(unittest.TestCase):
                 mock.patch("sys.stderr"):
             self.assertEqual(1, docs_unit_tests.main())
 
-    def test_a_job_that_runs_jobs_with_no_declaration_covers_no_docs(self) -> None:
-        stamps = type("Stamps", (), {"BY_KIND": {}, "EXTRA": {}, "MANIFEST_CHECK": (), "DOCS_K": {},
-                                     "RUNS_JOBS": {"docs-all skipped": ()}, "declared": staticmethod(lambda name: None)})
-        self.assertEqual(set(), docs_unit_tests.on_docs(stamps))
-
-    def test_the_probe_reads_patterns_as_the_stamps_do(self) -> None:
+    def test_the_probe_reads_patterns_as_make_panels_does(self) -> None:
         covers = docs_unit_tests.covers_markdown_docs
         self.assertTrue(covers(("**/*",)))
         self.assertTrue(covers(("docs/jmri/**/*",)))
@@ -366,34 +361,34 @@ class DocsUnitTests(unittest.TestCase):
         self.assertFalse(covers(("docs/x.json",)))
         self.assertTrue(covers(("docs/jmri/*/**/*",)))     # a wildcard segment in the middle
         self.assertTrue(covers(("wiki/*/notes/*.md",)))
-        self.assertTrue(covers(check_stamps.AGENT_DOCS))
+        self.assertTrue(covers(unit_decls.AGENT_DOCS))
         self.assertTrue(covers((".claude/skills/*/SKILL.md",)))
-        self.assertFalse(covers(check_stamps.CODE))
+        self.assertFalse(covers(unit_decls.CODE))
 
     def test_the_tests_that_read_agent_docs_run_on_the_docs_path(self) -> None:
         # a skill or subagent Markdown change is docs (changed_kind.CLAUDE_DOCS): every test declared on those files
         # runs on the docs path or is left out with its reason
-        readers = {k for k, v in check_stamps.EXTRA.items() if set(check_stamps.AGENT_DOCS) <= set(v)}
+        readers = {k for k, v in unit_decls.EXTRA.items() if set(unit_decls.AGENT_DOCS) <= set(v)}
         self.assertIn("unit-guards test_agent_docs_map", readers)
         run = {stamp for stamp, *_ in docs_unit_tests.tests()}
         self.assertEqual(set(), readers - run - set(docs_unit_tests.LEFT_OUT))
 
     def test_every_claude_file_is_code_or_an_agent_doc(self) -> None:
-        # the unit suites declare .claude/ code whole (check_stamps.CLAUDE_CODE in CODE) and the agent docs only where
+        # the unit suites declare .claude/ code whole (unit_decls.CLAUDE_CODE in CODE) and the agent docs only where
         # read: each tracked file under .claude/ is in exactly one, and the agent docs are what changed_kind calls docs
         files = subprocess.run(["git", "-C", str(ROOT), "ls-files", ".claude"], capture_output=True, text=True,
                                check=True).stdout.splitlines()
         self.assertTrue(files)
         for path in files:
             with self.subTest(path):
-                code = any(_glob(path, pat) for pat in check_stamps.CODE)
-                doc = any(_glob(path, pat) for pat in check_stamps.AGENT_DOCS)
-                self.assertNotEqual(code, doc, "in both or in neither of check_stamps.CLAUDE_CODE and AGENT_DOCS: "
+                code = any(_glob(path, pat) for pat in unit_decls.CODE)
+                doc = any(_glob(path, pat) for pat in unit_decls.AGENT_DOCS)
+                self.assertNotEqual(code, doc, "in both or in neither of unit_decls.CLAUDE_CODE and AGENT_DOCS: "
                                     "add its kind to CLAUDE_CODE, or name it so changed_kind.is_docs agrees")
                 self.assertEqual(doc, changed_kind.is_docs(path))
 
     def test_a_skill_doc_reruns_no_whole_suite_and_a_hook_reruns_them_all(self) -> None:
-        units = {k: v for k, v in check_stamps.BY_KIND.items() if k.startswith("unit-")}
+        units = {k: v for k, v in unit_decls.BY_KIND.items() if k.startswith("unit-")}
         for doc in (".claude/skills/deploy/SKILL.md", ".claude/agents/panel-tracer.md"):
             with self.subTest(doc):
                 self.assertEqual([], [k for k, pats in units.items() if any(_glob(doc, p) for p in pats)])
@@ -513,9 +508,9 @@ class RealDeclarations(unittest.TestCase):
         self.assertFalse(self.d.jobs["portal"].on_light_path)
         self.assertFalse(self.d.jobs["mypy"].on_light_path)
 
-    def test_unit_declarations_match_as_the_stamps_match_them(self) -> None:
-        # the unit jobs' patterns go through manifest.covers here; on plain repo paths it must agree with the
-        # stamps' own glob rule (panel_stamps), on every declared pattern
+    def test_unit_declarations_match_as_make_panels_matches_them(self) -> None:
+        # the unit jobs' patterns go through manifest.covers here; on plain repo paths it must agree with
+        # make panels' glob rule (panel_stamps), on every declared pattern
         paths = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True,
                                check=True).stdout.splitlines()
         paths += [".claude/skills/x/SKILL.md", "a.md", "x/y/z.md", "AGENTS.md.bak"]
@@ -581,9 +576,7 @@ def _covers(pattern: str, path: str) -> bool:
 
 
 def _glob(path: str, pattern: str) -> bool:
-    sys.path.insert(0, str(ROOT / "tools" / "audit"))
-    import check_stamps
-    return check_stamps.ps._glob_match(path, pattern)
+    return panel_stamps._glob_match(path, pattern)
 
 
 class PipelineMap(unittest.TestCase):

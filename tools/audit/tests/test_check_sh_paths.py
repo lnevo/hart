@@ -72,7 +72,7 @@ class CheckSh(unittest.TestCase):
         self.s.write("tools/x.py", "x = 1\n")
         self.s.write("wiki/a.md", "# A, edited\n")
         for env in ({"FULL": "1"}, {"CI": "true"}, {"CHECK_ONLY": "phase02"}, {"PORTAL_CHECK": "1"},
-                    {"CHECK_AUDIT_FAILS": "1"}):
+                    {"CHECK_SHARD": "1/1"}):
             with self.subTest(env):
                 done = self.s.check_sh(**env)
                 self.assertNotIn("Docs-only", done.stdout)

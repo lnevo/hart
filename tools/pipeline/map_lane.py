@@ -46,7 +46,7 @@ if TYPE_CHECKING:
     from tools.pipeline.manifest_panels import PanelStep
 
 ROOT = Path(__file__).resolve().parents[2]
-if "pipeline_manifest" not in sys.modules:      # once per process: check_stamps.py and the tests load it by this name
+if "pipeline_manifest" not in sys.modules:      # once per process: changed_kind.py and the tests load it by this name
     _spec = importlib.util.spec_from_file_location("pipeline_manifest", ROOT / "tools/pipeline/manifest.py")
     if _spec is None or _spec.loader is None:
         raise ImportError(f"cannot load {ROOT / 'tools/pipeline/manifest.py'}")

@@ -284,9 +284,8 @@ kind = "generator"
 status = "live"
 path = "tools/check.sh"
 runner = true
-desc = "Pre-commit runner executing every --check and audit as parallel jobs; skips a job whose stamped inputs are unchanged; runs its read-only checks from the step manifest (tools/pipeline/checks.toml); HART_TABLES overrides the tables file."
+desc = "Pre-commit runner executing every --check and audit as parallel jobs, every queued job each run; runs its read-only checks from the step manifest (tools/pipeline/checks.toml); HART_TABLES overrides the tables file."
 links = [
-  { to = "ext:check-stamps", label = "records a pass" },
   { to = "tools/ci/job_summary.py", label = "job results (CI)" },
 ]
 
@@ -556,13 +555,12 @@ label = "manifest.py"
 kind = "generator"
 status = "live"
 path = "tools/pipeline/manifest.py"
-desc = "Loads and checks the step manifest against git and the map (names, commands, paths, lanes); prints each runner's job lines (jobs) and the steps (list); check.sh and docs_checks.sh run those lines, and the job stamps key on each job's entry and git refs (job_keys); every step is a job of its own."
+desc = "Loads and checks the step manifest against git and the map (names, commands, paths, lanes); prints each runner's job lines (jobs) and the steps (list); check.sh and docs_checks.sh run those lines; every step is a job of its own."
 links = [
   { to = "tools/ops/pipeline_map_eff.py", label = "load_both: the steps" },
   { to = "tools/pipeline/map_lane.py", label = "load: the steps" },
   { to = "tools/schematic/build_panels.sh", label = "jobs panels: the steps in order" },
   { to = "tools/check.sh", label = "jobs check: the static group and its own jobs" },
-  { to = "tools/audit/check_stamps.py", label = "job keys (pipeline_manifest)" },
 ]
 
 [[node]]
@@ -587,78 +585,18 @@ links = [
 ]
 
 [[node]]
-id = "ext:check-stamps"
-label = "<main checkout>/.cache/hart/check-stamps"
-kind = "output"
-status = "live"
-path = ""
-desc = "tools/check.sh job stamps (check_stamps.py): content hashes of a job's declared inputs; a job whose inputs match its last pass is skipped (not in CI, not with FULL=1) (#880). On the Windows box each ref of make remote has its own copy (check-stamps-by-ref/, win_run.sh)."
-links = [
-  { to = "tools/check.sh", label = "skips a current job" },
-]
-
-[[node]]
 id = "ext:github-ci"
 label = "GitHub Actions CI"
 kind = "external"
 status = "live"
-desc = "The check workflow (.github/workflows/check.yml) running tools/check.sh on pushes and PRs; its run log and stamp cache are read by the deploy gate and stamp_gate.py."
+desc = "The check workflow (.github/workflows/check.yml) running tools/check.sh on pushes and PRs, every queued job each run; its run log is read by the deploy gate."
 links = [
   { to = "tools/hosts/deploy/ci_pass.py", label = "run log of the commit's full pass" },
   { to = "tools/check.sh", label = "runs in CI" },
   { to = "tools/ci/light_checks.sh", label = "Light checks job" },
-  { to = "tools/ci/stamp_gate.py", label = "decide, record-skips" },
   { to = "tools/ci/docs_checks.sh", label = "Quick docs checks job" },
   { to = "tools/ci/watch_jmri_pr.sh", label = "watch-jmri-pr workflow" },
   { to = "tools/agent/land.py", label = "the PR's check and main's push run" },
-]
-
-[[node]]
-id = "tools/audit/check_stamps.py"
-label = "check_stamps.py"
-kind = "generator"
-status = "live"
-path = "tools/audit/check_stamps.py"
-desc = "Traced stamps of check.sh's jobs: a job whose recorded reads are unchanged since its last pass is skipped."
-links = [
-  { to = "tools/check.sh", label = "current, record" },
-  { to = "ext:check-stamps", label = "writes" },
-  { to = "tools/ci/changed_kind.py", label = "imports (stamp declarations)" },
-  { to = "tools/ci/docs_unit_tests.py", label = "imports (stamp declarations)" },
-]
-
-[[node]]
-id = "tools/audit/stamps_cache.py"
-label = "stamps_cache.py"
-kind = "generator"
-status = "live"
-path = "tools/audit/stamps_cache.py"
-desc = "check_stamps.py's shared ground: the walk of a pattern set, the file-hash cache and the Checker."
-links = [
-  { to = "tools/audit/check_stamps.py", label = "re-exported" },
-  { to = "tools/audit/stamps_audit.py", label = "imports" },
-]
-
-[[node]]
-id = "tools/audit/stamps_audit.py"
-label = "stamps_audit.py"
-kind = "generator"
-status = "live"
-path = "tools/audit/stamps_audit.py"
-desc = "check_stamps.py's audits: the CHECK_AUDIT folder's reads and the declaration audit of the step-manifest jobs."
-links = [
-  { to = "tools/audit/check_stamps.py", label = "re-exported" },
-]
-
-[[node]]
-id = "tools/audit/stamps_tables.py"
-label = "stamps_tables.py"
-kind = "generator"
-status = "live"
-path = "tools/audit/stamps_tables.py"
-desc = "check_stamps.py's declaration tables: what each unit job kind and test reads, and the masters the data checks' tests read."
-links = [
-  { to = "tools/audit/check_stamps.py", label = "re-exported" },
 ]
 
 [[node]]
@@ -667,10 +605,9 @@ label = "traced.py"
 kind = "generator"
 status = "live"
 path = "tools/audit/traced.py"
-desc = "Traced stamps' shared half: records what a step's Python processes read; used by panel_stamps.py and check_stamps.py."
+desc = "Traced stamps' shared half: records what a step's Python processes read; used by panel_stamps.py (make panels)."
 links = [
   { to = "tools/schematic/panel_stamps.py", label = "imports" },
-  { to = "tools/audit/check_stamps.py", label = "imports" },
 ]
 
 [[node]]
@@ -701,21 +638,9 @@ label = "hook_chain.py"
 kind = "generator"
 status = "live"
 path = "tools/audit/trace_hook/hook_chain.py"
-desc = "Runs the next sitecustomize on sys.path after the trace hook or the stamp-audit hook, which would hide it."
+desc = "Runs the next sitecustomize on sys.path after the trace hook, which would hide it."
 links = [
   { to = "tools/audit/trace_hook/sitecustomize.py", label = "loaded by path" },
-  { to = "tools/audit/stamp_audit/sitecustomize.py", label = "loaded by path" },
-]
-
-[[node]]
-id = "tools/audit/stamp_audit/sitecustomize.py"
-label = "sitecustomize.py"
-kind = "generator"
-status = "live"
-path = "tools/audit/stamp_audit/sitecustomize.py"
-desc = "Logs the repo files a Python process opens or lists, for check_stamps.py's trace audit (CHECK_AUDIT)."
-links = [
-  { to = "tools/audit/check_stamps.py", label = "trace audit log" },
 ]
 
 [[node]]
@@ -776,17 +701,6 @@ links = [
 ]
 
 [[node]]
-id = "tools/ci/stamp_gate.py"
-label = "stamp_gate.py"
-kind = "generator"
-status = "live"
-path = "tools/ci/stamp_gate.py"
-desc = "Decides whether a PR's CI run may skip the check.sh jobs main's last full pass covered; writes and reads the stamps manifest."
-links = [
-  { to = "tools/check.sh", label = "jobs CI may skip" },
-]
-
-[[node]]
 id = "tools/ci/job_summary.py"
 label = "job_summary.py"
 kind = "generator"
@@ -800,7 +714,7 @@ label = "shards.py"
 kind = "generator"
 status = "live"
 path = "tools/ci/shards.py"
-desc = "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results and check stamps for the check job."
+desc = "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results for the check job."
 links = [
   { to = "tools/check.sh", label = "shard's jobs (CHECK_SHARD)" },
 ]
@@ -855,7 +769,7 @@ label = "manifest_jobs.py"
 kind = "generator"
 status = "live"
 path = "tools/pipeline/manifest_jobs.py"
-desc = "What check_stamps.py reads of checks.toml per job: stamp keys and the trace audit's declarations."
+desc = "What a step of checks.toml declares per job (its reads and outputs, for changed_kind.py), re-exported by manifest.py."
 links = [
   { to = "tools/pipeline/manifest.py", label = "re-exported" },
 ]
@@ -966,9 +880,21 @@ label = "docs_unit_tests.py"
 kind = "generator"
 status = "live"
 path = "tools/ci/docs_unit_tests.py"
-desc = "Lists the unit tests a docs-only change runs, from check_stamps.py's declarations of what reads docs/ or wiki/; docs_checks.sh runs them."
+desc = "Lists the unit tests a docs-only change runs, from unit_decls.py's declarations of what reads docs/ or wiki/; docs_checks.sh runs them."
 links = [
   { to = "tools/ci/docs_checks.sh", label = "unit test lines" },
+]
+
+[[node]]
+id = "tools/ci/unit_decls.py"
+label = "unit_decls.py"
+kind = "generator"
+status = "live"
+path = "tools/ci/unit_decls.py"
+desc = "The unit jobs' declarations: what each check.sh unit job kind and test file may read, and the masters the data checks' tests read."
+links = [
+  { to = "tools/ci/changed_kind.py", label = "imports (unit declarations)" },
+  { to = "tools/ci/docs_unit_tests.py", label = "imports (unit declarations)" },
 ]
 
 [[node]]
