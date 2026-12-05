@@ -154,6 +154,10 @@ def local(ts: str | None) -> str:
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().isoformat(timespec="seconds")
 
 
+# why: a cancelled, skipped or neutral run says nothing about main; the last pass or fail does.
+NO_VERDICT = frozenset({"cancelled", "skipped", "neutral"})
+
+
 def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str, Any] | None:
     """Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot answer."""
     try:
@@ -186,7 +190,7 @@ def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str,
         return None
     if not isinstance(runs, list) or not runs:
         return None
-    done = [r for r in runs if r.get("status") == "completed"]
+    done = [r for r in runs if r.get("status") == "completed" and r.get("conclusion") not in NO_VERDICT]
     mins = sorted(
         (
             datetime.fromisoformat(r["updatedAt"].replace("Z", "+00:00"))

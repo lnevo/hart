@@ -171,6 +171,23 @@ class MainStateTest(unittest.TestCase):
         self.assertEqual((got["done_conclusion"], got["done_url"]), ("failure", "u2"))
         self.assertEqual(datetime.fromisoformat(got["done_at"]), datetime(2026, 12, 5, 16, 0, tzinfo=UTC))
 
+    def test_main_ci_skips_cancelled_skipped_and_neutral_runs(self):
+        runs = [
+            {"conclusion": "cancelled", "status": "completed", "createdAt": utc("16:20"), "updatedAt": utc("16:21")},
+            {"conclusion": "skipped", "status": "completed", "createdAt": utc("16:10"), "updatedAt": utc("16:10")},
+            {"conclusion": "neutral", "status": "completed", "createdAt": utc("16:05"), "updatedAt": utc("16:05")},
+            {"conclusion": "success", "status": "completed", "createdAt": utc("16:00"), "updatedAt": utc("16:09")},
+        ]
+        runs[3]["url"] = "u4"
+
+        def run(cmd, **kw):
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(runs) if cmd[0] == "gh" else "3\n", "")
+
+        got = work.main_ci(run, NOW)
+        assert got is not None
+        self.assertEqual((got["done_conclusion"], got["done_url"], got["median_min"]), ("success", "u4", 9.0))
+        self.assertEqual(summary.main_state(got)["state"], "green")
+
 
 class PrLaneTest(unittest.TestCase):
     def test_the_lane_line_must_open_the_body(self):
