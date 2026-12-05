@@ -537,8 +537,8 @@ kind = "owner"
 text = "A PR merges into main only when its branch is up to date with main and its check passed on that head (re-confirmed 2026-12-05)."
 scope = "tools/agent/**"
 enforcer = [
-  "test:tools/audit/tests/test_land.py::UpToDate::test_behind_is_updated_checked_and_armed_on_the_new_head",
-  "test:tools/audit/tests/test_land.py::UpToDate::test_main_moving_every_round_stops_after_the_bound",
+  "test:tools/audit/tests/test_land.py::UpToDate::test_behind_is_updated_and_merged_only_once_up_to_date_and_passed",
+  "test:tools/audit/tests/test_land.py::UpToDate::test_any_conclusion_but_success_stops",
 ]
 motive = "owner"
 adr = "ADR-042"

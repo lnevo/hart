@@ -448,7 +448,7 @@ def merge_or_stop(repo: Path, ref: str, name: str) -> None:
 
 
 def catch_up_own_branch(repo: Path, branch: str, say: Callable[[str], None]) -> None:
-    if not (tip := origin_tip(repo, branch)):
+    if not (tip := next(iter(git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{branch}").split()), "")):
         return
     git(repo, "fetch", "-q", "origin", f"refs/heads/{branch}")
     if is_ancestor(repo, tip, "HEAD"):
@@ -475,13 +475,12 @@ def run_steps(repo: Path, steps: Sequence[Step], touched: set[str], say: Callabl
 def push(repo: Path, branch: str) -> None:
     """HEAD to the branch's own name on origin; never main, never forced."""
     check_branch(branch)
-    if (tip := origin_tip(repo, branch)) and not is_ancestor(repo, tip, "HEAD"):
-        raise ReadyError(f"origin/{branch} moved while make ready ran (update-branch or a push); run make ready again")
-    git(repo, "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}")
-
-
-def origin_tip(repo: Path, branch: str) -> str:
-    return next(iter(git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{branch}").split()), "")
+    try:
+        git(repo, "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}")
+    except ReadyError as e:
+        if re.search(r"non-fast-forward|fetch first|\[rejected\]", str(e)):
+            raise ReadyError(f"origin/{branch} moved (make land updated it?): run make ready again") from e
+        raise
 
 
 def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:

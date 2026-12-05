@@ -70,7 +70,7 @@ class OwnRemote(ReadyCase):
         self.ship()
         self.update_branch("b.txt", "b2\n")
         before = self.origin_tip()
-        with self.assertRaisesRegex(R.ReadyError, f"origin/{BRANCH} moved while make ready ran.*run make ready again"):
+        with self.assertRaisesRegex(R.ReadyError, rf"origin/{BRANCH} moved \(make land updated it\?\): run make ready again"):
             R.push(self.wt, BRANCH)
         self.assertEqual(before, self.origin_tip(), "nothing pushed")
 
