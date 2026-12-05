@@ -121,7 +121,7 @@ function ashby({setBox5,w1}){
       why:"GCOR 14.9: the conductor and the engineer each have a copy, every crew member must read and "+
         "understand it, and the copy shows the date."}),
     ask({sec:"twc",src:"GC · 14.0 form",ref:"w101",title:"Box 5",
-      get body(){return `Warrant 101 has its OK time, and Box 5 reads “Not in effect until ${fmt(state.box5)}.” It is ${fmt(state.clock)}. May you leave now?`},
+      get body(){return `Warrant 101 has its OK time, and Box 5 reads “Not in effect until ${fmt(state.box5)}.” It is ${fmt(state.clock)}, earlier than that. May you leave now?`},
       get right(){return `No; wait until ${fmt(state.box5)}, when the warrant takes effect`},
       get wrong(){return [["Yes; the OK time puts it in effect",
         {end:true,
@@ -308,7 +308,7 @@ function ironton(){
           "warrant, except under yard limits, restricted limits, track permits, signal protection by lining a "+
           "switch in ABS, or DTC. Approach block and interlocking signals prepared to stop unless they show proceed."}),
         ask({sec:"def",src:"GC · Glossary",where:"Hollis to Ironton",title:"Current of traffic",
-          body:"What is the current of traffic on this double track?",
+          body:"Between Hollis and Ironton, eastward trains use Main 1 and westward trains use Main 2. What is the current of traffic on this double track?",
           right:"The direction trains move on each main as the rules specify: eastward on Main 1, westward on Main 2",
           wrong:[["Whichever way the last train went"],["The direction the dispatcher sets for each warrant"],
             ["The direction of the steepest grade"]],
