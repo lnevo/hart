@@ -1186,5 +1186,23 @@
     "Only the first block on each route that gives Approach is watched (BS Switch 33); deeper remote blocks are dropped, so with the next signal at Stop and only its farther blocks occupied this head stays green."
    ]
   }
- }
+ },
+ "left_out": [
+  {
+   "node": "C2",
+   "block": "BS Switch 35b",
+   "heads": [
+    "Mast 24RA T"
+   ],
+   "why": "C2's East End masts need 9 remote blocks and a node has 8 slots. BS Switch 35b is the Approach block of one head only (24RA T toward 36RA); leaving out 35a instead would cap two heads (24RA B, 24RB). Decided 2026-12-05: masts stay where they are, and the least needed block is left out."
+  },
+  {
+   "node": "C13",
+   "block": "BS Switch 33",
+   "heads": [
+    "Mast 8RB T"
+   ],
+   "why": "C13's Barn and S-R masts need 9 remote blocks and a node has 8 slots. BS Switch 33 is the Approach block of one head only (8RB T); leaving out BS Switch 5 instead would cap three heads (8LA T, 8LA B, 8LB). Decided 2026-12-05: masts stay where they are, and the least needed block is left out; 8RB T was reviewed, and capping it beats capping three heads."
+  }
+ ]
 }
