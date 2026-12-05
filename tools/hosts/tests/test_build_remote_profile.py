@@ -81,6 +81,19 @@ class Built(unittest.TestCase):
                 self.assertIn(PREFIX + "jython/" + Path(parts[1]).name, names)
         self.assertEqual(self.read("tables.xml"), brp.TABLES.read_text(encoding="utf-8"))
 
+    def test_the_mqtt_fix_jar_ships_with_its_source_for_jmri_5_16_0(self) -> None:
+        with zipfile.ZipFile(self.zip_path) as z:
+            jar = z.read("mqtt-fix/hart-mqtt-race-fix.jar")
+            source = z.read("mqtt-fix/MqttAdapter.java")
+            readme = z.read("mqtt-fix/README.txt").decode("utf-8")
+        self.assertEqual(jar, (brp.OVERLAY / "hart-mqtt-race-fix.jar").read_bytes())
+        self.assertEqual(source, (brp.OVERLAY / "MqttAdapter.java").read_bytes())
+        with zipfile.ZipFile(brp.OVERLAY / "hart-mqtt-race-fix.jar") as j:
+            manifest = j.read("META-INF/MANIFEST.MF").decode("utf-8")
+        self.assertIn("HART-JMRI-Base: 5.16.0 909e15189e", manifest)
+        self.assertIn("5.16.0 (build 909e15189e)", readme)
+        self.assertIn("GNU General Public License", readme)
+
     def test_the_same_repo_builds_the_same_bytes(self) -> None:
         again = Path(self.tmp.name) / "again.zip"
         self.assertEqual(brp.main(["--out", str(again)]), 0)
