@@ -1,6 +1,6 @@
 # ADR-043 — Cursor's files are generated from the Claude Code files
 
-- **Status:** Accepted 2026-12-05; it confirms the 2026-11-10 decision to keep `.cursor/` and adapt it
+- **Status:** Accepted 2026-12-05 (ruling R52); it confirms the 2026-11-10 decision to keep `.cursor/` and adapt it
 - **Date:** 2026-12-05
 - **Deciders:** lnevo
 - **Related:** lane P-L15 of [process-reset](../projects/process-reset.md); [ADR-037](ADR-037-one-step-manifest.md) (the check step)

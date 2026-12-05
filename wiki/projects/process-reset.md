@@ -37,7 +37,7 @@ The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, 
   - `subagent_guard` drops its variable resolution: an expansion blocks only in the program or subcommand word.
   - SessionStart says "the main checkout is read-only; `make wt TOPIC=`".
 - **Skills:** `whats-left`, `session-lifecycle` and `owner-preview` stay. They are short runbooks for rare events, and with no budget an unused skill costs only its description; folding them would load their text into larger skills every time (agent's call, P-L3b). `coordinate` keeps lanes; `dashboard` keeps the portal and report cards. Agent boilerplate moves into `ready.py`'s usage text and the brief template.
-- **Cursor:** `.cursor/` is generated from the Claude hooks, commands and skills, and Cursor runs the Claude hooks through an adapter (decided 2026-12-05, confirming 2026-11-10; [ADR-043](../decisions/ADR-043-cursor-mirror.md), lane P-L15).
+- **Cursor:** `.cursor/` is generated from the Claude hooks, commands and skills, and Cursor runs the Claude hooks through an adapter (ruling R52, 2026-12-05, confirming 2026-11-10; [ADR-043](../decisions/ADR-043-cursor-mirror.md), lane P-L15).
 
 ## Evidence (2026-12-04)
 
