@@ -254,7 +254,7 @@ label = "ready.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/ready.py"
-desc = "make ready: a lane ships its worktree: commits the named files, merges main when needed, regenerates and checks, pushes, runs make remote unless light, opens the PR; never merges or deploys."
+desc = "make ready: a lane ships its worktree: commits the named files, merges main when needed, regenerates and checks, pushes, runs make remote unless light, opens the PR; never merges or deploys. NEW_PR=1 TOPIC=<t> opens a second PR from the worktree on a new branch, based on the open PR's branch (kept in git config branch.<name>.hart-ready-base); TOPIC= for another topic without it stops while the branch's PR is open."
 links = [
   { to = "tools/hosts/win_run.sh", label = "make remote" },
 ]

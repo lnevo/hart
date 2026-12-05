@@ -195,6 +195,8 @@ class SubagentGuard(unittest.TestCase):
                         "make ready MSG='fix: deploy-layout docs' 2>&1",
                         "python3 tools/agent/ready.py --files a.py --msg 'fix: git push text'",
                         "python3 ./tools/agent/ready.py --help",
+                        "make ready TITLE=t TOPIC=second NEW_PR=1 BODY_FILE=/tmp/b.md",
+                        "python3 tools/agent/ready.py --topic second --new-pr --body b",
                         "make ready TITLE='fix: x' BODY_FILE=/tmp/b.md",
                         "make ready TITLE='fix: x' TOPIC=x BODY_FILE=/tmp/b.md > /tmp/ready.log 2>&1",
                         "make ready FILES=a.py MSG='fix: x\n\nWhy.\n\nCo-Authored-By: C <c@example.invalid>' "
