@@ -1,4 +1,4 @@
-"""The unit jobs' stamp declarations (tools/audit/stamps_tables.py BY_KIND and EXTRA) name the files each suite reads,
+"""The unit jobs' declarations (tools/ci/unit_decls.py BY_KIND and EXTRA) name the files each suite reads,
 not whole folders, so a data edit no suite reads is light (tools/ci/changed_kind.py). For each narrowed declaration:
 a file the suite reads is still covered and makes the change full, and a file beside it that the suite does not read
 is not covered. With that job's declaration the only one loaded, an edit to the file beside it is not full because of
@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tools" / "ci"))
 sys.path.insert(0, str(ROOT / "tools" / "audit"))
 sys.path.insert(0, str(ROOT / "tools" / "hartlib" / "src"))
 import changed_kind  # noqa: E402
-import check_stamps  # noqa: E402
+import unit_decls  # noqa: E402
 from hartlib import hand_tables  # noqa: E402
 
 ENTITIES = hand_tables.ENTITIES.relative_to(ROOT).as_posix()
@@ -105,7 +105,7 @@ class NarrowedDeclarations(unittest.TestCase):
         cls.d = changed_kind.load_declarations()
 
     def declared(self, job: str) -> tuple[str, ...]:
-        pats = check_stamps.declared(job)
+        pats = unit_decls.declared(job)
         assert pats is not None, job
         return pats
 
@@ -128,7 +128,7 @@ class NarrowedDeclarations(unittest.TestCase):
 
     def test_each_hart_ops_data_name_is_a_file(self) -> None:
         """A renamed or removed master left in UNIT_HART_OPS_DATA would match nothing, and its replacement go light."""
-        for name in check_stamps.UNIT_HART_OPS_DATA:
+        for name in unit_decls.UNIT_HART_OPS_DATA:
             with self.subTest(name=name):
                 self.assertTrue((ROOT / "ops/hart-ops/data" / name).is_file(), name)
 
@@ -183,22 +183,22 @@ class NarrowedDeclarations(unittest.TestCase):
 
 
 class MasterLists(unittest.TestCase):
-    """check_stamps.SIDECAR_MASTERS and ENTITY_MASTERS are the masters outside the unit jobs' code that the data
+    """unit_decls.SIDECAR_MASTERS and ENTITY_MASTERS are the masters outside the unit jobs' code that the data
     checks' sources name: a new master there must join the declaration, or an edit to it would be called light."""
 
     @staticmethod
     def outside_code(paths: list[str]) -> list[str]:
-        cover = check_stamps.pm.covers
-        return sorted(p for p in set(paths) if not any(cover(pat, p) for pat in check_stamps.CODE))
+        cover = changed_kind.load_declarations().covers
+        return sorted(p for p in set(paths) if not any(cover(pat, p) for pat in unit_decls.CODE))
 
     def test_the_sidecar_masters_are_check_data_s(self) -> None:
         check_data = load("check_data_for_declarations", "tools/ops/check_data.py")
         masters = [m.relative_to(ROOT).as_posix() for s in check_data.find_sidecars() for m in check_data.master_files(s)]
-        self.assertEqual(self.outside_code(masters), sorted(check_stamps.SIDECAR_MASTERS))
+        self.assertEqual(self.outside_code(masters), sorted(unit_decls.SIDECAR_MASTERS))
 
     def test_the_entity_masters_are_entities_csv_s(self) -> None:
         self.assertEqual(self.outside_code([ENTITIES, *hand_tables.master_files()]),
-                         sorted(check_stamps.ENTITY_MASTERS))
+                         sorted(unit_decls.ENTITY_MASTERS))
 
 
 if __name__ == "__main__":

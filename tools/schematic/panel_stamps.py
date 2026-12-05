@@ -87,7 +87,7 @@ class Step:
 
 
 def _load_manifest():
-    """tools/pipeline/manifest.py, by path, under the name tools/audit/check_stamps.py and the map lane load it by: its
+    """tools/pipeline/manifest.py, by path, under the name tools/ci/changed_kind.py and the map lane load it by: its
     dataclasses look their module up in sys.modules, so it is put there before it runs."""
     if "pipeline_manifest" not in sys.modules:
         spec = importlib.util.spec_from_file_location("pipeline_manifest", ROOT / "tools" / "pipeline" / "manifest.py")
@@ -214,7 +214,7 @@ def unstampable(root: Path = ROOT) -> str | None:
 def digest(label: str, cmd, patterns, root: Path = ROOT, publishes: bool = False, hasher=None, extra: str = "", files=None,
            plugin: str | None = None) -> str:
     """The sha256 over a job's label and command line, the Python, SCHEMATIC_REQUIRED, the plugin's state, `extra`, the
-    merge base with origin/main when `publishes`, and every file `patterns` name. Shared with tools/audit/check_stamps.py;
+    merge base with origin/main when `publishes`, and every file `patterns` name.
     `hasher(path)` may stand in for reading the file (a cache keyed on its size and mtime); `files` replaces the expansion
     of `patterns` (a caller that walks a wide tree and prunes it); `plugin` replaces plugin_state(root) (a caller that
     checks many jobs at one moment and works it out once)."""

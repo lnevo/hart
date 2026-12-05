@@ -1,7 +1,7 @@
 """Traced stamps: record what a step's Python processes really read, and skip the step while all of that is unchanged.
 
-Shared by tools/schematic/panel_stamps.py (the make panels steps) and tools/audit/check_stamps.py (the tools/check.sh
-jobs), like a compiler's depfile. Two halves:
+Used by tools/schematic/panel_stamps.py (the make panels steps), like a compiler's depfile. tools/check.sh keeps no
+stamps (ADR-037, amendment of 2026-12-04). Two halves:
 
 Capture. A runner sets HART_TRACE_LOG=<file> and puts tools/audit/trace_hook on PYTHONPATH; its sitecustomize calls
 install() in every Python process that starts with that environment (the step and its Python children). The hook
@@ -342,8 +342,8 @@ def _patch_which() -> None:
 
 def _patch_skips() -> None:
     """In a `python -m unittest` process, every skip ("k": the test's id and the reason; a skipped class reports each
-    of its tests, a skipped class or module fixture reports itself once, as unittest does). tools/audit/check_stamps.py
-    puts them in the stamp's key, so a job whose tests skipped may record a stamp that says which and why."""
+    of its tests, a skipped class or module fixture reports itself once, as unittest does). A stamp's key holds them,
+    so a step whose tests skipped records a stamp that says which and why."""
     import unittest.result
     real = unittest.result.TestResult.addSkip
 
@@ -376,9 +376,8 @@ def _note_probe(path: object, dir_fd: int | None, st: os.stat_result | None) -> 
 
 
 HOOK_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trace_hook")
-# This file, its parts, the hook that loads it and the hooks' shared hook_chain.py, from the repo root. Each is in the
-# stamps' key (check_stamps ALWAYS, panel_stamps CODE) and in tools/ci/stamp_gate.MACHINERY, so editing a part reruns
-# what editing this does.
+# This file, its parts, the hook that loads it and the hook's hook_chain.py, from the repo root. Each is in make
+# panels' stamp key (panel_stamps CODE), so editing a part reruns what editing this does.
 PARTS = ("traced_read",)
 HOOK_FILES = ("tools/audit/traced.py", *(f"tools/audit/{p}.py" for p in PARTS),
               "tools/audit/trace_hook/sitecustomize.py",

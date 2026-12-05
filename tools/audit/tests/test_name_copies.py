@@ -4,7 +4,7 @@ The 16R rename (PR #441) touched 13 files. Each test below renames in a temporar
 of devices.csv the way ADR-005 does it (the row takes the new name; the master keeps no alias row, so the
 old name is simply no longer anything's) and expects every copy of the old name to fail. Every test runs on a scratch
 tree: the check of the real checkout is the name-copies job of tools/pipeline/checks.toml, so this suite reads only the
-device master, tables.xml, masts.csv and code (tools/audit/check_stamps.py declares nothing more for it).
+device master, tables.xml, masts.csv and code (tools/ci/unit_decls.py declares nothing more for it).
 """
 from __future__ import annotations
 

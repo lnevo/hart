@@ -1,0 +1,247 @@
+﻿2026-12-05T02:45:04.2454242Z Current runner version: '2.338.2'
+2026-12-05T02:45:04.2480075Z ##[group]Runner Image Provisioner
+2026-12-05T02:45:04.2481120Z Hosted Compute Agent
+2026-12-05T02:45:29.0806388Z ##[group]Run ./tools/check.sh
+2026-12-05T02:45:29.0806827Z [36;1m./tools/check.sh[0m
+2026-12-05T02:45:29.0828624Z shell: /usr/bin/bash -e {0}
+2026-12-05T02:45:29.0829099Z env:
+2026-12-05T02:45:29.0829485Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-05T02:45:29.0830073Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
+2026-12-05T02:45:29.0830645Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-05T02:45:29.0831114Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-05T02:45:29.0831629Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-05T02:45:29.0832084Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
+2026-12-05T02:45:29.0832594Z   CHECK_SHARD: 1/3
+2026-12-05T02:45:29.0832908Z   CHECK_BASE: HEAD^1
+2026-12-05T02:45:29.0833521Z   SCHEMATIC_REQUIRED: 1
+2026-12-05T02:45:29.0833954Z   CHECK_RESULTS_TO: /home/runner/work/_temp/check-results.tsv
+2026-12-05T02:45:29.0834677Z   CHECK_GUARDS: elsewhere
+2026-12-05T02:45:29.0835023Z ##[endgroup]
+2026-12-05T02:45:31.9673972Z shard 1/3: 115 of 315 queued jobs
+2026-12-05T02:47:16.7317075Z ##[group]panels-schematic (36s, passed)
+2026-12-05T02:47:16.7346056Z --- panels-schematic (36s)
+2026-12-05T02:47:16.7410652Z ::stop-commands::***
+2026-12-05T02:47:16.7411417Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.7425414Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.7435780Z Staging level: 0 drawing faults []
+2026-12-05T02:47:16.7465431Z main_upper: main track turns back at 225, 227
+2026-12-05T02:47:16.7495317Z Main level: 0 drawing faults []
+2026-12-05T02:47:16.7525272Z Upper level: 0 drawing faults []
+2026-12-05T02:47:16.7555346Z mileposts: every 0.5 mile
+2026-12-05T02:47:16.7585571Z R12: 3 labels still have no free position
+2026-12-05T02:47:16.7635569Z /tmp/tmphynggi9q/sheet.svg: 255 labels, 12 label faults {'track': 9, 'symbol': 2, 'label': 1}
+2026-12-05T02:47:16.7645503Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.7675642Z Brick and Plane: switches 1, 3, 5 -> /tmp/tmpcjtaq2u1/brick-and-plane.svg
+2026-12-05T02:47:16.7685525Z /tmp/tmpcjtaq2u1/brick-and-plane.svg: 32 labels, 2 label faults {'symbol': 2}
+2026-12-05T02:47:16.7705337Z Barn: switches 7, 9, 11, 13 -> /tmp/tmpcjtaq2u1/barn.svg
+2026-12-05T02:47:16.7735347Z /tmp/tmpcjtaq2u1/barn.svg: 35 labels, 0 label faults {}
+2026-12-05T02:47:16.7765430Z South Yard: switches 7, 9, 11, 13, 15, 17, 19, 21 -> /tmp/tmpcjtaq2u1/south-yard.svg
+2026-12-05T02:47:16.7775554Z /tmp/tmpcjtaq2u1/south-yard.svg: 51 labels, 0 label faults {}
+2026-12-05T02:47:16.7795695Z South Yard and East End: switches 15, 17, 19, 21, 23, 25, 27, 29, 31, 33 -> /tmp/tmpcjtaq2u1/south-yard-and-east-end.svg
+2026-12-05T02:47:16.7825598Z /tmp/tmpcjtaq2u1/south-yard-and-east-end.svg: 45 labels, 1 label faults {'track': 1}
+2026-12-05T02:47:16.7835466Z East End: switches 23, 25, 27, 29, 31, 33 -> /tmp/tmpcjtaq2u1/east-end.svg
+2026-12-05T02:47:16.7865832Z /tmp/tmpcjtaq2u1/east-end.svg: 41 labels, 0 label faults {}
+2026-12-05T02:47:16.7884424Z Princess: switches 35, 37, 39 -> /tmp/tmpcjtaq2u1/princess.svg
+2026-12-05T02:47:16.7915479Z /tmp/tmpcjtaq2u1/princess.svg: 38 labels, 0 label faults {}
+2026-12-05T02:47:16.7920234Z Staging level: switches 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39 -> /tmp/tmpcjtaq2u1/staging-level.svg
+2026-12-05T02:47:16.7945598Z /tmp/tmpcjtaq2u1/staging-level.svg: 103 labels, 2 label faults {'symbol': 2}
+2026-12-05T02:47:16.7967346Z Main level: switches 101A, 101B, 103A, 103B, 105, 107, 109, 111, 113, 115, 117, 119A, 119B, 121A, 121B, 123, 125A, 125B, 127A, 129, 131A -> /tmp/tmpcjtaq2u1/main-level.svg
+2026-12-05T02:47:16.7985606Z /tmp/tmpcjtaq2u1/main-level.svg: 69 labels, 5 label faults {'symbol': 3, 'label': 2}
+2026-12-05T02:47:16.7987158Z Upper level: switches 127B, 131B, 201, 203, 205, 207, 209, 211A, 211B, 213, 215, 217A, 217B, 219, 221A, 221B, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 243A, 243B, 245A, 245B -> /tmp/tmpcjtaq2u1/upper-level.svg
+2026-12-05T02:47:16.7989453Z /tmp/tmpcjtaq2u1/upper-level.svg: 110 labels, 5 label faults {'track': 3, 'label': 2}
+2026-12-05T02:47:16.7990361Z published draft is current
+2026-12-05T02:47:16.7991052Z station sheets are current
+2026-12-05T02:47:16.7991768Z station map pages carry the title block's revision and date
+2026-12-05T02:47:16.7993506Z ::***::
+2026-12-05T02:47:16.7994391Z ##[endgroup]
+2026-12-05T02:47:16.7995517Z ##[group]panels-cats (7s, passed)
+2026-12-05T02:47:16.7996146Z --- panels-cats (7s)
+2026-12-05T02:47:16.7997279Z ::stop-commands::***
+2026-12-05T02:47:16.7997878Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.7998403Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.7999354Z switches 101, 103 share one OS block on the desk (OS Switch 101): the track between them is too short to part them
+2026-12-05T02:47:16.8000326Z blocks named OS Switch 101 on the desk are one block
+2026-12-05T02:47:16.8001051Z blocks named OS Switch 121 on the desk are one block
+2026-12-05T02:47:16.8001836Z blocks named OS Switch 125 on the desk are one block
+2026-12-05T02:47:16.8002548Z blocks named OS Switch 125 on the desk are one block
+2026-12-05T02:47:16.8003324Z blocks named OS Switch 127 on the desk are one block
+2026-12-05T02:47:16.8003947Z blocks named OS Switch 127 on the desk are one block
+2026-12-05T02:47:16.8015817Z blocks named OS Switch 131 on the desk are one block
+2026-12-05T02:47:16.8016616Z blocks named OS Switch 131 on the desk are one block
+2026-12-05T02:47:16.8018039Z Track 107-109: not a block of its own on the desk (inside its switches' OS blocks on the desk (99.8 cm, too short at one cell per grid unit for a block)); its detector BS 107-109 has no block to bind
+2026-12-05T02:47:16.8020044Z Track 125-127: not a block of its own on the desk (inside its switches' OS blocks on the desk (86.8 cm, too short at one cell per grid unit for a block)); its detector BS 125-127 has no block to bind
+2026-12-05T02:47:16.8021452Z CATS desk faults: 0
+2026-12-05T02:47:16.8023151Z Staging level, Main level, Upper level: 656 track cells, 77 switch points, 1 crossings, 155 blocks, 4 logical joins, 113 labels; bound: 154 block sensors, 77 switch points, 69 masts; shows 63 x 28 cells (1890 x 840 pixels at the 30 pixel grid), fit 63 x 31 in a 1920 x 1032 window
+2026-12-05T02:47:16.8028818Z Main level: switch 125B is laid straight on the crossover's diagonal: wire its machine reversed so Closed lines the through route
+2026-12-05T02:47:16.8030700Z Main level: switch 121B is laid straight on the crossover's diagonal: wire its machine reversed so Closed lines the through route
+2026-12-05T02:47:16.8032332Z Main level: grid column -9 is not widened (a one-row slope from switch to switch crosses it), so the switches at the ends of its short track share one OS block
+2026-12-05T02:47:16.8033736Z Upper level: 1 row(s) opened below grid row 4 for a double crossover's corner blocks
+2026-12-05T02:47:16.8034941Z switches 101A, 103A share one OS block: the tracks between them are too short to hold a block of their own
+2026-12-05T02:47:16.8035920Z blocks OS 101A-103A, OS 101B are one block, OS Switch 101
+2026-12-05T02:47:16.8036592Z blocks OS 121A, OS 121B are one block, OS Switch 121
+2026-12-05T02:47:16.8037275Z blocks 125A-125B, OS 125A, OS 125B are one block, OS Switch 125
+2026-12-05T02:47:16.8038023Z blocks 127A-link B, OS 127A, OS 127B are one block, OS Switch 127
+2026-12-05T02:47:16.8038768Z blocks OS 131A, OS 131B, link A-131A are one block, OS Switch 131
+2026-12-05T02:47:16.8039508Z mast 8RA: its gap moved 1 cell(s) along track Scale
+2026-12-05T02:47:16.8040417Z mast 8LB: its gap moved 1 cell(s) along track Main East
+2026-12-05T02:47:16.8041150Z mast 4RA: its gap moved 1 cell(s) along track W-1
+2026-12-05T02:47:16.8041826Z mast 4RB: its gap moved 1 cell(s) along track W-2
+2026-12-05T02:47:16.8042484Z mast 6LA: its gap moved 1 cell(s) along track Scale
+2026-12-05T02:47:16.8043230Z mast 6LB: its gap moved 1 cell(s) along track East Ext
+2026-12-05T02:47:16.8043861Z mast 24RB: its gap moved 1 cell(s) along track S-R
+2026-12-05T02:47:16.8075351Z mast 24L: its gap moved 1 cell(s) along track West Ext
+2026-12-05T02:47:16.8076252Z mast 36RA: its gap moved 1 cell(s) along track West Ext
+2026-12-05T02:47:16.8077132Z mast 38LA: its gap moved 1 cell(s) along track Helix Inner
+2026-12-05T02:47:16.8077808Z mast 38LB: its gap moved 1 cell(s) along track K-2
+2026-12-05T02:47:16.8078496Z mast 40LA: its gap moved 1 cell(s) along track K-1
+2026-12-05T02:47:16.8079155Z mast 40LB: its gap moved 1 cell(s) along track Helix Outer
+2026-12-05T02:47:16.8079798Z mast 120RA: its gap moved 1 cell(s) along track e17
+2026-12-05T02:47:16.8080672Z mast 108LA: its gap moved 1 cell(s) along track 107 Loop 1
+2026-12-05T02:47:16.8081357Z mast 108LB: its gap moved 1 cell(s) along track 107 Loop 2
+2026-12-05T02:47:16.8082123Z mast 220R: its gap moved 1 cell(s) along track e75
+2026-12-05T02:47:16.8082745Z mast 212RA: its gap moved 1 cell(s) along track e71
+2026-12-05T02:47:16.8083472Z mast 212LA: its gap moved 1 cell(s) along track e67
+2026-12-05T02:47:16.8084109Z mast 218RA: its gap moved 1 cell(s) along track e74
+2026-12-05T02:47:16.8085082Z mast 218LA: its gap moved 1 cell(s) along track e71
+2026-12-05T02:47:16.8085724Z mast 224LA: its gap moved 1 cell(s) along track e79
+2026-12-05T02:47:16.8086527Z mast 224LB: its gap moved 1 cell(s) along track e78
+2026-12-05T02:47:16.8087243Z mast 128LB: its gap moved 1 cell(s) along track e73
+2026-12-05T02:47:16.8087887Z mast 132RB: its gap moved 1 cell(s) along track Helix Inner
+2026-12-05T02:47:16.8089143Z cats/panels/HART_CTC.xml is current
+2026-12-05T02:47:16.8089762Z cats/panels/HART_ABS.xml is current
+2026-12-05T02:47:16.8090398Z cats/panels/HART_CTC.bindings.json is current
+2026-12-05T02:47:16.8091817Z ::***::
+2026-12-05T02:47:16.8092621Z ##[endgroup]
+2026-12-05T02:47:16.8093481Z ##[group]panels-hands (1s, passed)
+2026-12-05T02:47:16.8094052Z --- panels-hands (1s)
+2026-12-05T02:47:16.8095456Z ::stop-commands::***
+2026-12-05T02:47:16.8096057Z switches.csv plan hands up to date
+2026-12-05T02:47:16.8096988Z ::***::
+2026-12-05T02:47:16.8097698Z ##[endgroup]
+2026-12-05T02:47:16.8098491Z ##[group]panels-staging-sets (1s, passed)
+2026-12-05T02:47:16.8099202Z --- panels-staging-sets (1s)
+2026-12-05T02:47:16.8100172Z ::stop-commands::***
+2026-12-05T02:47:16.8100751Z staging stations, control points and sheets are current
+2026-12-05T02:47:16.8101669Z ::***::
+2026-12-05T02:47:16.8102392Z ##[endgroup]
+2026-12-05T02:47:16.8186188Z ##[group]panels-main-route (0s, passed)
+2026-12-05T02:47:16.8218397Z --- panels-main-route (0s)
+2026-12-05T02:47:16.8237803Z ::stop-commands::***
+2026-12-05T02:47:16.8255460Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.8305595Z main route and staging main lines are current
+2026-12-05T02:47:16.8335838Z ::***::
+2026-12-05T02:47:16.8355700Z ##[endgroup]
+2026-12-05T02:47:16.8385710Z ##[group]panels-device-map (1s, passed)
+2026-12-05T02:47:16.8425213Z --- panels-device-map (1s)
+2026-12-05T02:47:16.8440479Z ::stop-commands::***
+2026-12-05T02:47:16.8475221Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.8496000Z ::***::
+2026-12-05T02:47:16.8545639Z ##[endgroup]
+2026-12-05T02:47:16.8575608Z ##[group]panels-plan-lengths (1s, passed)
+2026-12-05T02:47:16.8615318Z --- panels-plan-lengths (1s)
+2026-12-05T02:47:16.8656050Z ::stop-commands::***
+2026-12-05T02:47:16.8675474Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.8695644Z plan lengths: no plan file Lee Nevo Design Version 5.3c.any; the OS rows only are checked
+2026-12-05T02:47:16.8706074Z ::***::
+2026-12-05T02:47:16.8735709Z ##[endgroup]
+2026-12-05T02:47:16.8765870Z ##[group]panels-masts (2s, passed)
+2026-12-05T02:47:16.8795154Z --- panels-masts (2s)
+2026-12-05T02:47:16.8806674Z ::stop-commands::***
+2026-12-05T02:47:16.8825466Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.8875841Z ::***::
+2026-12-05T02:47:16.8888229Z ##[endgroup]
+2026-12-05T02:47:16.8939893Z ##[group]panels-panel-items (0s, passed)
+2026-12-05T02:47:16.8975296Z --- panels-panel-items (0s)
+2026-12-05T02:47:16.8977502Z ::stop-commands::***
+2026-12-05T02:47:16.9047973Z ::***::
+2026-12-05T02:47:16.9053242Z ##[endgroup]
+2026-12-05T02:47:16.9132656Z ##[group]panels-signals (1s, passed)
+2026-12-05T02:47:16.9163386Z --- panels-signals (1s)
+2026-12-05T02:47:16.9169830Z ::stop-commands::***
+2026-12-05T02:47:16.9193447Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.9194264Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.9195289Z signals.json[staging] is current
+2026-12-05T02:47:16.9196128Z signals.json[main_upper] is current
+2026-12-05T02:47:16.9256572Z ::***::
+2026-12-05T02:47:16.9257990Z ##[endgroup]
+2026-12-05T02:47:16.9351564Z ##[group]panels-head-plan (0s, passed)
+2026-12-05T02:47:16.9394348Z --- panels-head-plan (0s)
+2026-12-05T02:47:16.9397371Z ::stop-commands::***
+2026-12-05T02:47:16.9432617Z signal_head_plan.csv: current
+2026-12-05T02:47:16.9517194Z ::***::
+2026-12-05T02:47:16.9526096Z ##[endgroup]
+2026-12-05T02:47:16.9699606Z ##[group]panels-sml-current (3s, passed)
+2026-12-05T02:47:16.9754909Z --- panels-sml-current (3s)
+2026-12-05T02:47:16.9756862Z ::stop-commands::***
+2026-12-05T02:47:16.9788536Z plugin: submodule at 2437afd5
+2026-12-05T02:47:16.9789816Z ok: jmri/layouts/hart/data/schematic/discovered_sml.stamp matches the discovery base
+2026-12-05T02:47:16.9861364Z ::***::
+2026-12-05T02:47:16.9863077Z ##[endgroup]
+2026-12-05T02:47:16.9983225Z ##[group]panels-tables (3s, passed)
+2026-12-05T02:47:17.0045800Z --- panels-tables (3s)
+2026-12-05T02:47:17.0047855Z ::stop-commands::***
+2026-12-05T02:47:17.0060496Z plugin: submodule at 2437afd5
+2026-12-05T02:47:17.0061884Z ok: jmri/layouts/hart/output/tables.xml current (69 signal mast logics, 5 mast properties, 1 digicon masts, 1 digicon destinations disabled)
+2026-12-05T02:47:17.0109994Z ::***::
+2026-12-05T02:47:17.0132067Z ##[endgroup]
+2026-12-05T02:47:17.0227614Z ##[group]panels-signals-sync (0s, passed)
+2026-12-05T02:47:17.0288008Z --- panels-signals-sync (0s)
+2026-12-05T02:47:17.0306364Z ::stop-commands::***
+2026-12-05T02:47:17.0325618Z ok: every level's signals in jmri/layouts/hart/output/tables.xml follow masts.csv (98 masts)
+2026-12-05T02:47:17.0386600Z ::***::
+2026-12-05T02:47:17.0392162Z ##[endgroup]
+2026-12-05T02:47:17.0495993Z ##[group]panels-device-master (2s, passed)
+2026-12-05T02:47:17.0525720Z --- panels-device-master (2s)
+2026-12-05T02:47:17.0551058Z ::stop-commands::***
+2026-12-05T02:47:17.0551860Z plugin: submodule at 2437afd5
+2026-12-05T02:47:17.0553355Z WARNING: remote slots, main and upper (ruling 17): warning only while 12 required blocks or turnouts have no node in the devices master, so the counts are low
+2026-12-05T02:47:17.0555898Z WARNING: C14: not counted, no node in the devices master: BS 207-211 (S, detector none), BS Switch 207 (S, detector none), BS 203-207 (S, detector none), Switch 207 (A-own, hand-thrown)
+2026-12-05T02:47:17.0557890Z WARNING: C22: not counted, no node in the devices master: BS Switch 129 (S, detector none), BS 129 Spur 1 (A-own, detector none), BS 129 Spur 2 (A-own, detector none)
+2026-12-05T02:47:17.0559540Z WARNING: C23: not counted, no node in the devices master: BS 203-207 (A-own, detector none), Switch 207 (A-own, hand-thrown)
+2026-12-05T02:47:17.0560768Z WARNING: C42: not counted, no node in the devices master: BS 121 Spur (S, detector none)
+2026-12-05T02:47:17.0562309Z WARNING: C43: not counted, no node in the devices master: BS 119 Spur (S, detector none), BS Switch 115 (S, detector none), BS 115 Spur (A-own, detector none), BS Switch 113 (A-own, detector none)
+2026-12-05T02:47:17.0592901Z ok: devices_generated.csv, stations.csv, masts.csv hold their rules
+2026-12-05T02:47:17.0611275Z ::***::
+2026-12-05T02:47:17.0612502Z ##[endgroup]
+2026-12-05T02:47:17.0720027Z ##[group]panels-approved-desks (1s, passed)
+2026-12-05T02:47:17.0805802Z --- panels-approved-desks (1s)
+2026-12-05T02:47:17.0812001Z ::stop-commands::***
+2026-12-05T02:47:17.0816329Z cats-ctc: matches the approved fingerprint
+2026-12-05T02:47:17.0817267Z cats-abs: matches the approved fingerprint
+2026-12-05T02:47:17.0867532Z ::***::
+2026-12-05T02:47:17.0873048Z ##[endgroup]
+2026-12-05T02:47:17.0965426Z ##[group]panels-approved-live (1s, passed)
+2026-12-05T02:47:17.1005116Z --- panels-approved-live (1s)
+2026-12-05T02:47:17.1011402Z ::stop-commands::***
+2026-12-05T02:47:17.1043949Z le-panel: matches the approved fingerprint
+2026-12-05T02:47:17.1091499Z ::***::
+2026-12-05T02:47:17.1103419Z ##[endgroup]
+2026-12-05T02:47:17.1188616Z ##[group]unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity) (10s, passed)
+2026-12-05T02:47:17.1230744Z --- unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity) (10s)
+2026-12-05T02:47:17.1233651Z ::stop-commands::***
+2026-12-05T02:47:17.1266733Z ----------------------------------------------------------------------
+2026-12-05T02:47:17.1273612Z Ran 99 tests in 9.731s
+2026-12-05T02:47:17.1274209Z 
+2026-12-05T02:47:17.1274738Z OK
+2026-12-05T02:47:17.1319772Z ::***::
+2026-12-05T02:47:17.1340624Z ##[endgroup]
+2026-12-05T02:47:17.1429913Z ##[group]phase02 (0s, passed)
+2026-12-05T02:47:17.1469914Z --- phase02 (0s)
+2026-12-05T02:47:17.1496529Z ::stop-commands::***
+2026-12-05T02:47:17.1505585Z PASS hart phase 0–2 checks
+2026-12-05T02:47:17.1570419Z ::***::
+2026-12-05T02:47:17.1582045Z ##[endgroup]
+2026-12-05T02:47:17.1666448Z ##[group]tables-browser (1s, passed)
+2026-12-05T02:47:17.1715367Z --- tables-browser (1s)
+2026-12-05T02:47:17.1736496Z ::stop-commands::***
+2026-12-05T02:47:17.1737567Z tables-file.html is current and tables-browser.json builds and passes its checks
+2026-12-05T02:47:17.1786186Z ::***::
+2026-12-05T02:47:17.1797595Z ##[endgroup]
+2026-12-05T02:47:51.1636952Z ##[group]mypy (35s, passed)
+2026-12-05T02:47:51.1662824Z --- mypy (35s)
+2026-12-05T02:47:51.1664186Z ::stop-commands::***
+2026-12-05T02:47:51.1686046Z check_mypy: strict folders clean, no file's count rose with the total since ce6e1cdcc1d0
+2026-12-05T02:47:51.1721722Z ::***::
+2026-12-05T02:47:51.1722130Z ##[endgroup]
+2026-12-05T02:47:51.2461795Z ALL PASSED
+2026-12-05T02:47:51.3066563Z ##[group]Run actions/upload-artifact@v4
