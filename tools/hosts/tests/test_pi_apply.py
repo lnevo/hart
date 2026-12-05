@@ -3,14 +3,16 @@ from __future__ import annotations
 
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
-root.use("tools/hosts/tests")
-from pi_drop import PiHost, applied, profile_scripts, start_up  # noqa: E402
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import PiHost, applied, profile_scripts, start_up
 
 SCRIPT = root.REPO_ROOT / "tools/hosts/pi/apply_hart_package_local.sh"
 WIN_SRC = root.REPO_ROOT / "tools/hosts/windows"

@@ -17,11 +17,7 @@ import sounddevice as sd
 from pymumble_py3.callbacks import PYMUMBLE_CLBK_SOUNDRECEIVED
 from pymumble_py3.constants import PYMUMBLE_CONN_STATE_CONNECTED
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-hartlib.root.use("tools/hosts/mac/mumble")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from desk_logic import FRAME_SAMPLES, RATE, Transmitter, VoiceGate, dbfs, lead_in, should_send  # noqa: E402
 
 ENV_FILE = Path.home() / ".config/hart/mumble.env"

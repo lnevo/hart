@@ -9,15 +9,17 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
-root.use("tools/hosts/tests")
-from pi_drop import JYTHON, ROOT, applied, files_under, jython_rows  # noqa: E402
-from win_jython import PWSH, PwshError, declared_roles, run_reader, windows_jython  # noqa: E402
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import JYTHON, ROOT, applied, files_under, jython_rows
+    from win_jython import PWSH, PwshError, declared_roles, run_reader, windows_jython
 
 COMMON = ROOT / "tools/hosts/deploy/common.sh"
 ARRAYS = {"startup": "JYTHON_STARTUP_SCRIPTS", "sibling": "JYTHON_SIBLING_MODULES", "part": "JYTHON_PANEL_STATUS_PARTS"}

@@ -5,6 +5,7 @@ import re
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -13,8 +14,9 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
-root.use("tools/hosts/remote")
-import build_remote_profile as brp  # noqa: E402
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/remote")
+    import build_remote_profile as brp
 
 PREFIX = brp.FOLDER + "/"
 

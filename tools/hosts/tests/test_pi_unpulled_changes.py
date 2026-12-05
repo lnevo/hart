@@ -14,14 +14,16 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
-root.use("tools/hosts/tests")
-from test_deploy_stage import keep_repo_tables, stage_env  # noqa: E402
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from test_deploy_stage import keep_repo_tables, stage_env
 
 ROOT = root.REPO_ROOT
 CHECK = ROOT / "tools/hosts/pi/unpulled_changes.sh"

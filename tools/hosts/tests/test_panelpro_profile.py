@@ -20,8 +20,9 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-root.use("tools/hosts/tests")
-from pi_drop import jython_rows  # noqa: E402
+with mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import jython_rows
 SCRIPT = ROOT / "tools/hosts/panelpro_profile.py"
 LIVE_ID = "My_JMRI_Railroad.3ef75bfd"
 

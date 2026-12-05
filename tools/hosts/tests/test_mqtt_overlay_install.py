@@ -8,6 +8,7 @@ import io
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -17,8 +18,9 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-root.use("tools/jmri/mqtt_overlay")
-import install_overlay as io_  # noqa: E402
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/jmri/mqtt_overlay")
+    import install_overlay as io_
 
 JAR = ROOT / "tools/jmri/mqtt_overlay" / io_.JAR_NAME
 

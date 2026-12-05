@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
@@ -22,9 +23,10 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 from hartlib import coordinator, root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-root.use("tools/hosts/tests")
-from pi_drop import applied  # noqa: E402
-from win_jython import windows_jython  # noqa: E402
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import applied
+    from win_jython import windows_jython
 
 DEPLOY = ROOT / "tools/hosts/deploy"
 PI_APPLY = ROOT / "tools/hosts/pi/apply_hart_package_local.sh"

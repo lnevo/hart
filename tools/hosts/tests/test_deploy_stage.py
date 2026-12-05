@@ -24,9 +24,11 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-root.use("tools/hosts/tests")
-from pi_drop import LOGGER, applied, jython_rows  # noqa: E402
-from win_jython import windows_jython  # noqa: E402
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import LOGGER, applied, jython_rows
+    from win_jython import windows_jython
+
 SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
 STEPS = ROOT / "tools/hosts/deploy"   # the entry point's steps: gate, stage, ship_mac, ship_pi, ship_win; common.sh is shared
 WRAPPER = ROOT / "cats/scripts/sync_hart_package.sh"

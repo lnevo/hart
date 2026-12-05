@@ -27,8 +27,9 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-root.use("tools/hosts/deploy")
-import ci_pass  # noqa: E402
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/deploy")
+    import ci_pass
 
 SLUG = "owner/repo"
 RUN_ID = 111

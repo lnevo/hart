@@ -3,22 +3,24 @@ from __future__ import annotations
 
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
-root.use("tools/hosts/mac/mumble")
-from desk_logic import (  # noqa: E402
-    RATE,
-    SILENCE_DBFS,
-    Transmitter,
-    VoiceGate,
-    dbfs,
-    lead_in,
-    should_send,
-)
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/mac/mumble")
+    from desk_logic import (
+        RATE,
+        SILENCE_DBFS,
+        Transmitter,
+        VoiceGate,
+        dbfs,
+        lead_in,
+        should_send,
+    )
 
 
 class Level(unittest.TestCase):
