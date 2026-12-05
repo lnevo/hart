@@ -8,6 +8,7 @@ logic is in waybill_deck.py.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Mapping
 from functools import cache
 from pathlib import Path
@@ -15,9 +16,8 @@ from typing import TypedDict, cast
 
 from card_errors import CardPipelineError
 from card_template_records import WaybillCardRecord
-import hartlib_path  # noqa: E402
-
-hartlib_path.ensure_on_path()
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import operations, waybills  # noqa: E402
 from hartlib.waybills import EmptyReturn, InterchangeCard  # noqa: E402
 
