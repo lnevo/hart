@@ -15,7 +15,11 @@ from types import ModuleType
 from typing import ClassVar
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 WIRING = ROOT / "tools/wiring"
 SCRIPT = WIRING / "create_wiring_schematic_ppt.py"
 HAS_PPTX = importlib.util.find_spec("pptx") is not None
@@ -37,8 +41,10 @@ class ReadsTheModel(unittest.TestCase):
     def test_it_builds_a_slide_per_client_node_without_opening_any_workbook(self):
         from pptx import Presentation
 
-        sys.path.insert(0, str(WIRING))
-        self.addCleanup(sys.path.remove, str(WIRING))
+        patcher = mock.patch.object(sys, "path", list(sys.path))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        hartlib.root.use("tools/wiring")
         import write_inventory
 
         ids = [r[0].value for r in write_inventory.workbook()["Nodes"].iter_rows(min_row=2)
@@ -102,7 +108,7 @@ class Steps(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        sys.path.insert(0, str(WIRING))
+        hartlib.root.use("tools/wiring")
         spec = importlib.util.spec_from_file_location("wiring_deck", SCRIPT)
         assert spec is not None and spec.loader is not None
         cls.D = sys.modules["wiring_deck"] = importlib.util.module_from_spec(spec)

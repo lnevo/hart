@@ -16,7 +16,11 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 _spec = importlib.util.spec_from_file_location("pipeline_timings", ROOT / "tools/pipeline/timings.py")
 assert _spec is not None and _spec.loader is not None
 T = importlib.util.module_from_spec(_spec)

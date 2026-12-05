@@ -19,7 +19,11 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 
 
 def load(path: Path, name: str):
@@ -30,7 +34,7 @@ def load(path: Path, name: str):
     return module
 
 
-sys.path.insert(0, str(ROOT / "tools/ops"))   # orient.py imports orient_pages from its own folder, as when it runs
+hartlib.root.use("tools/ops")   # orient.py imports orient_pages from its own folder, as when it runs
 OR = load(ROOT / "tools/ops/orient.py", "hart_orient_test")
 import orient_pages as PAGES  # noqa: E402
 WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_for_orient_test")

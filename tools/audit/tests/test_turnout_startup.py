@@ -9,9 +9,11 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/schematic"))
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 from hartlib import devices  # noqa: E402
 from hartlib import level_devices as L  # noqa: E402
 from hartlib import startup_logixng, tables_sections, tables_build as tb  # noqa: E402

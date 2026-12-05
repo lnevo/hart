@@ -19,11 +19,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/audit"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/audit")
 import check_name_copies as check  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "tools/hartlib/tests"))
+hartlib.root.use("tools/hartlib/tests")
 from master_edit import drop  # noqa: E402
 from hartlib import devices  # noqa: E402
 
