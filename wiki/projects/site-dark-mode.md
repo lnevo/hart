@@ -21,6 +21,10 @@ Status: active
 - `library/lcos-sheets.html` and `library/lcos-differences.html` use the site theme; their own switch and the `lcs-theme` key are gone. Lamp colours stay fixed.
 - Contrast ratios for every pairing are in the DM1 PR body.
 
+## Rollout switch
+
+Dark mode is off for visitors until DM2 and DM3 have migrated the pages. `LIVE` at the top of `www/js/theme.js` is the one switch (`var LIVE = false;`). While it is false the pages stay light: `<html>` has no `data-theme-live`, so the device-setting block of `ops.css` does not apply; a stored `hart-theme` is ignored; the header button and the Colours row are not drawn. `?theme=dark` or `?theme=light` (kept for the browser tab only) turns dark on for testing. The last migration PR sets `LIVE` to `true`, which turns on the device setting, the stored choice, the button and the row. `library/lcos-sheets.html` and `lcos-differences.html` are light for visitors while it is off (they were dark by default on their own switch).
+
 ## Lanes
 
 | Lane | What | State |
@@ -32,8 +36,8 @@ Status: active
 | UX-A | Tap targets, scrollers, overflow | after DM1 |
 | UX-B | JS-off content, jump lists, glosses | parallel |
 | UX-C | Page weight | parallel |
-| check | `check_colour_literals.py` (a PR may not add literals) and `check_token_contrast.py` | in review |
+| check | `check_colour_literals.py` (per-file count may not rise against the base commit; swapping one literal for another in a different file passes) and `check_token_contrast.py` | in review |
 
 ## Colour literals left (DM1 end, outside token definitions and print rules)
 
-About 481 in 44 files (the check also counts every script under `www/scripts`). Most: `tools/ops/pipeline_map_page.html` 148, `css/clinic.css` 40, `play/play.css` 31, `tools/ops/build_pipeline_map.py` 25, `tools/anyrail/levels_page.py` 24, `operators/cards/index.html` 24, `ai/clinic.html` 22, `exam/answers.html` 21, `scripts/build_exam_answers.js` 21, `behind/layout-docs.html` 13, `css/wiring.css` 13, `scripts/layout_docs_template.html` 13, `exam/run.css` 12, `404.html` 11, `css/lineage.css` 10, `play/answers.html` 10, `scripts/build_play_answers.js` 10, `css/article.css` 9, `css/archive.css` 7. `ops.css` has 2, both in print rules.
+About 1232 in 50 files (hex, rgb and hsl in CSS values, `<style>` blocks, `style=` and SVG presentation attributes, and the scripts under `www/scripts`). Most: `tools/ops/pipeline_map_page.html` 148, `css/clinic.css` 40, `play/play.css` 31, `tools/ops/build_pipeline_map.py` 25, `tools/anyrail/levels_page.py` 24, `operators/cards/index.html` 24, `ai/clinic.html` 22, `exam/answers.html` 21, `scripts/build_exam_answers.js` 21, `behind/layout-docs.html` 13, `css/wiring.css` 13, `scripts/layout_docs_template.html` 13, `exam/run.css` 12, `404.html` 11, `css/lineage.css` 10, `play/answers.html` 10, `scripts/build_play_answers.js` 10, `css/article.css` 9, `css/archive.css` 7. `ops.css` has 2, both in print rules.

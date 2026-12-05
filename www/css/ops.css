@@ -104,7 +104,7 @@
   --header-h: 4.1rem;
 }
 
-/* Dark: the device's setting unless the visitor chose (data-theme, set by js/theme.js before paint). Screen only:
+/* Dark: while js/theme.js has LIVE off (data-theme-live missing) only ?theme=dark turns it on. With it on, the device's setting unless the visitor chose (data-theme, set by js/theme.js before paint). Screen only:
    print stays light. */
 @media screen {
   :root[data-theme="dark"] {
@@ -159,7 +159,7 @@
   }
 }
 @media screen and (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root[data-theme-live]:not([data-theme="light"]) {
     --surface: #0e1418;
     --surface-2: #151d23;
     --surface-raised: #18222a;

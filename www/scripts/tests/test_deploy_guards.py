@@ -130,7 +130,8 @@ class ThemeHeadTest(unittest.TestCase):
     def test_pages_with_the_script_pass(self):
         head = '<head><link rel="stylesheet" href="../css/ops.css"><script src="../js/theme.js"></script></head>'
         headless = '<meta charset="utf-8"><script src="../../js/theme.js"></script><style></style><body></body>'
-        self.assertEqual(self.problems({"a/index.html": head, "404.html": head.replace("../", "/"), "b/c.html": headless}), [])
+        self.assertEqual(self.problems({"a/index.html": head, "404.html": head.replace("../", "/"), "b/c.html": headless,
+                                       "d.html": '<head><script src="js/theme.js?v=2"></script></head>'}), [])
 
     def test_missing_deferred_or_body_script_is_named(self):
         pages = {

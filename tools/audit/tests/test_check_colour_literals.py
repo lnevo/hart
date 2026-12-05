@@ -43,8 +43,15 @@ class Counting(unittest.TestCase):
         html = '<style>p { color: #abc; }</style><p style="color:#fff;margin:0">x</p><p style="--k:#fff">y</p>'
         self.assertEqual(CCL.count_text("a.html", html), 2)
 
-    def test_html_svg_attributes_do_not_count(self) -> None:
-        self.assertEqual(CCL.count_text("a.html", '<svg><circle fill="#fff"/></svg>'), 0)
+    def test_html_svg_attributes_count(self) -> None:
+        html = '<svg><circle fill="#fff" stroke="rgba(0,0,0,.5)"/><path fill="none" stroke="currentColor"/></svg>'
+        self.assertEqual(CCL.count_text("a.html", html), 2)
+
+    def test_marked_svg_attribute_does_not_count(self) -> None:
+        self.assertEqual(CCL.count_text("a.html", '<circle fill="#e0322b"/> <!-- colour-ok: lamp -->'), 0)
+
+    def test_svg_attributes_in_a_generator_count(self) -> None:
+        self.assertEqual(CCL.count_text("www/scripts/build_x.py", "S = '<rect stop-color=\"#123456\" fill=\'#abc\'/>'"), 2)
 
     def test_generator_text_counts_css_in_strings(self) -> None:
         self.assertEqual(CCL.count_text("www/scripts/build_x.py", 'S = "a { color: #fff; }"\n'), 1)

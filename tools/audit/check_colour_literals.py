@@ -29,6 +29,7 @@ COMMENT = re.compile(r"/\*.*?\*/", re.S)
 TOKEN_DEF = re.compile(r"--[\w-]+\s*:[^;{}]*;?")
 DECL_VALUE = re.compile(r"[\w-]+\s*:\s*([^;{}]+)")
 STYLE_BLOCK = re.compile(r"<style[^>]*>(.*?)</style>", re.S)
+SVG_ATTR = re.compile(r"""\b(?:fill|stroke|stop-color|flood-color|lighting-color)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 STYLE_ATTR = re.compile(r"""\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
 
@@ -80,14 +81,19 @@ def count_css(css: str) -> int:
     return sum(len(LITERAL.findall(v)) for v in DECL_VALUE.findall(css))
 
 
+def count_svg_attrs(text: str) -> int:
+    kept = "\n".join(line for line in text.split("\n") if MARKER not in line)
+    return sum(len(LITERAL.findall(a or b)) for a, b in SVG_ATTR.findall(kept))
+
+
 def count_text(path: str, text: str) -> int:
     if path.endswith(".css"):
         return count_css(text)
     if path.endswith(".html"):
         blocks = sum(count_css(b) for b in STYLE_BLOCK.findall(text))
         attrs = sum(count_css(a or b) for a, b in STYLE_ATTR.findall(STYLE_BLOCK.sub("", text)))
-        return blocks + attrs
-    return count_css(text) if "{" in text else 0
+        return blocks + attrs + count_svg_attrs(text)
+    return (count_css(text) if "{" in text else 0) + count_svg_attrs(text)
 
 
 def measure(root: Path | None = None) -> dict[str, int]:

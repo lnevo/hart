@@ -908,7 +908,7 @@ group = "static"
 cmd = ["python3", "tools/audit/check_colour_literals.py"]
 domain = "extras"
 label = "check_colour_literals"
-desc = "Fails when a site stylesheet, page or page generator has more colour literals than at the base commit (CHECK_BASE, else the merge base with origin/main); token definitions, print rules, share_card_recipes and lines marked colour-ok are left out."
+desc = "Fails when a site stylesheet, page or page generator has more colour literals than at the base commit (CHECK_BASE, else the merge base with origin/main); SVG fill, stroke and stop-color attributes count too; token definitions, print rules, share_card_recipes and lines marked colour-ok are left out. The test is per file, against the total: a literal swapped between files passes."
 # it counts the literals of the files in check_colour_literals.SCAN_GLOBS
 quiet_inputs = [
   "www/**",

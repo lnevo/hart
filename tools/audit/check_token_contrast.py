@@ -39,8 +39,13 @@ def build_pairs() -> list[Pair]:
 
 
 PAIRS = build_pairs()
-KNOWN = {("light", "text-muted", "surface-2"), ("light", "status-warn", "surface"),
-         ("light", "status-warn", "surface-raised")}
+# Existing light colours that miss their limit; the original look is kept and DM2 changes the colours
+# (wiki/projects/site-dark-mode.md). The success line names each one with its ratio.
+KNOWN = {
+    ("light", "text-muted", "surface-2"),  # muted grey text on the darker slate, 3.98:1 of 4.5
+    ("light", "status-warn", "surface"),  # the gold fill is for rules and buttons, never text, 2.29:1 of 3
+    ("light", "status-warn", "surface-raised"),  # the same gold fill on the card colour, 2.54:1 of 3
+}
 
 
 class ContrastError(Exception):
@@ -58,7 +63,7 @@ def themes(css: str) -> dict[str, dict[str, str]]:
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     light = block(css, ":root")
     dark = block(css, ':root[data-theme="dark"]')
-    if dark != block(css, ':root:not([data-theme="light"])'):
+    if dark != block(css, ':root[data-theme-live]:not([data-theme="light"])'):
         raise ContrastError(f"{CSS}: the device-setting copy of the dark set differs from :root[data-theme=\"dark\"]")
     return {"light": light, "dark": {**light, **dark}}
 
@@ -116,7 +121,10 @@ def main(argv: list[str]) -> int:
         for line in bad:
             print(f"  {line}")
         return 1
-    print(f"check_token_contrast: {len(rows)} pairs in 2 themes meet 4.5:1 (text) and 3:1 (UI)")
+    waived = [(t, p, r) for t, p, r in rows if r < p.need]
+    print(f"check_token_contrast: {len(rows) - len(waived)} of {len(rows)} pairs in 2 themes meet 4.5:1 (text) and "
+          f"3:1 (UI); waived, existing light colours: "
+          + "; ".join(f"{t} {p.fg} on {p.bg} {r:.2f}:1 (needs {p.need}:1)" for t, p, r in waived))
     return 0
 
 

@@ -285,7 +285,7 @@ def drops(new: dict[str, int], old: dict[str, int]) -> list[str]:
     ]
 
 
-THEME_SCRIPT = re.compile(r"<script\b(?![^>]*\b(?:defer|async)\b)[^>]*\bsrc=[\"'][^\"']*js/theme\.js[\"']", re.I)
+THEME_SCRIPT = re.compile(r"<script\b(?![^>]*\b(?:defer|async)\b)[^>]*\bsrc=[\"'][^\"']*js/theme\.js(?:\?[^\"']*)?[\"']", re.I)
 THEME_EXEMPT = {"google542f49f1175c633f.html"}
 
 
