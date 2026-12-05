@@ -15,7 +15,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from photo_tabs import tab_subs
-from portal_common import LEAK_PATTERNS, PORTAL, SHARE_DESCRIPTION, PortalBuildError
+from portal_common import LEAK_PATTERNS, SHARE_DESCRIPTION, PortalBuildError
 
 # The private-name check works by fingerprint, so the name itself is never written in this script.
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
