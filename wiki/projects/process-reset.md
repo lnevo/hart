@@ -64,6 +64,22 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L9 | Use the Windows box fully. Every full `check.sh` already runs there (19 runs on 2026-12-04); `make static`, whole test suites and the capacity tool stayed on the Mac. `make capacity` shows the box's slots, `capacity.py heavy --remote-ok` sends a heavy job there when the Mac is full, and `make static TESTS=changed` runs only the tests a change touches (#1637) | tool-fixer (opus) |
 | P-L10 | Keep the main checkout current. Hooks run from it, and nothing fast-forwarded it after a merge: on 2026-12-04 it fell 17 commits behind, so agents ran the old guard after #1634 merged. `make land` fast-forwards a clean main checkout after each merge, and `make orient` warns when it is behind | tool-fixer (opus) |
 | P-L5 | One quality bar enforced in CI on changed code (lint, types, tests) | tool-fixer (opus) |
+| P-L11 | Progress files: worktree isolation, not the edit guard, refused writes to the main checkout | tool-fixer (opus) |
+| P-L12 | `progress_keep.py`: progress files are copied out before the sweep removes a worktree | tool-fixer (opus) |
+| P-L13 | `make ready NEW_PR=1 TOPIC=` opens a stacked PR | tool-fixer (opus) |
+| P-L5a | `ruff format` and the safe autofixes repo-wide; Jython excluded by its imports; size limits measured against the formatted base; `.git-blame-ignore-revs`; `make ready` merges older branches across the format commit | tool-fixer (opus) |
+| P-L5b | Bug-candidate rules (B, SIM, PLW, RUF, PERF, C4, UP): each hit fixed or marked deliberate, one folder per PR; a family is turned on once the repo is clean | tool-fixer (opus) |
+| P-L14 | Merges up to date with main (owner ruling 2026-11-25, confirmed 2026-12-05): `make land` updates a behind PR and waits for its check; then GitHub's strict rule goes on | tool-fixer (opus) |
+| P-L15 | `.cursor/` generated from the Claude hooks and commands, with a check that it is current (owner, 2026-12-05) | tool-fixer (opus) |
+| P-L16 | Review where risk is: `make land` refuses a PR touching hooks, guards, `tools/agent`, `tools/ci`, `tools/hosts`, deploy, hartlib or `tools/schematic` without a `Reviewed:` line naming the review and its verified findings | tool-fixer (opus) |
+| P-L17 | Skill trigger tests: an eval suite of sample prompts per skill, run on any PR that touches a skill or agent description | tool-fixer (opus) |
+| P-L18 | Agent outcomes on the report card: land success, guard blocks (real and false), review findings and the share confirmed, turn-limit hits; weekly | tool-fixer (opus) |
+| P-L19 | Model per task: read-only verifiers and searches on a smaller model; refactors and the advisor stay on the largest | tool-fixer (opus) |
+| P-L20 | Supply chain: Dependabot alerts and security updates on; `.github/dependabot.yml` for pip and Actions; Actions pinned to commit hashes | tool-fixer (opus) |
+| P-L21 | Tests: each suite also runs in one process in random order in CI; changed-line coverage reported on the PR (information, not a gate) | tool-fixer (opus) |
+| P-L22 | Repo weight: a check that refuses large new binaries (LFS or outside git); `.git` is 515 MB | tool-fixer (opus) |
+| P-L23 | Agent friction: `make wt` checks out submodules; guard false positives seen on 2026-12-04 (`git restore`, a heredoc naming `import subprocess`, `git submodule update`); the comment ratchet allows a comment that says why | tool-fixer (opus) |
+| P-L24 | Debt that only stops growing: fix on touch for the files over their size limit, import-exit and exec-parts; the 56 dated owner notes in code move out in one pass; a per-worktree venv with hartlib installed from the worktree retires the bootstrap line | tool-fixer (opus) |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
@@ -85,6 +101,8 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 1. P-L1 (running); P-L6 capacity; P-L2a ratchets from the base commit, ledgers and drivers removed; P-L3a the rulings registry and check; P-L8 owner-marks sort (read-only).
 2. P-L2b `land.py` cut to auto-merge (after P-L1, which touches it); P-L2c the CI guards job; P-L4 audit prune; P-L3b the `AGENTS.md` and skills rewrite, the hook messages and the `subagent_guard` simplification.
 3. P-L7 the repo root and packaging sweep (touches about 300 files, so it runs alone); then P-L5 the quality bar (ruff rules, the mypy floor), one folder per PR.
+4. P-L5a (alone: it touches most files), P-L14, P-L15; then P-L5b by folder, P-L16, P-L20, P-L21, P-L23.
+5. P-L17, P-L18, P-L19, P-L22, P-L24.
 
 ## Learned on the way
 
