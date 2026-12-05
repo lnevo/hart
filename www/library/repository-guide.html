@@ -208,7 +208,7 @@
               <!--/rg--></tbody>
             </table>
           </div>
-          <p>The rule for what becomes a submodule: a project another modeler could use on their own layout. Those projects carry nothing specific to this railroad. HART's values live in the hart repository and are loaded as settings, such as the STS-to-JMRI names in <code>jmri/layouts/hart/data/sts_jmri_ops_settings.json</code>, or kept in one clearly named place, such as the <code>hart_layout</code> plugin in sts-plugins. A test in sts-plugins fails if a HART name appears anywhere else.</p>
+          <p class="wrap-anywhere">The rule for what becomes a submodule: a project another modeler could use on their own layout. Those projects carry nothing specific to this railroad. HART's values live in the hart repository and are loaded as settings, such as the STS-to-JMRI names in <code>jmri/layouts/hart/data/sts_jmri_ops_settings.json</code>, or kept in one clearly named place, such as the <code>hart_layout</code> plugin in sts-plugins. A test in sts-plugins fails if a HART name appears anywhere else.</p>
           <p>A project that mostly reads and writes this railroad's own files stays in hart. The car tools, <code>hart-ops</code>, were a separate repository until November 2026. Nearly everything they read and write is in hart, so every change needed two pull requests, one in each repository. They now live in <code>ops/hart-ops/</code>, and their tests run with the rest.</p>
           <p>Two folders look like submodules and are not. The STS data folder in <code>external/</code> holds the simulator's database, backups and photos, outside git. The research scans are a private repository of their own, cloned separately into <code>media/</code>.</p>
         </section>
@@ -287,6 +287,7 @@
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
+  <script src="../js/a11y.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       HARTOps.mountChrome("behind-repo").catch(function (err) {

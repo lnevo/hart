@@ -12,7 +12,12 @@
  * aria-controls pointing at it.
  *
  * HARTA11y.scroller(wrap): a .table-wrap that scrolls sideways shows the
- * .scroll-hint just before it only while its table is wider than the box. */
+ * .scroll-hint just before it only while its table is wider than the box.
+ *
+ * Scrollable regions: any box that scrolls and holds nothing focusable gets tabindex="0",
+ * role="region" and an aria-label (its table's caption, else the nearest heading before it),
+ * so a keyboard user can scroll it. Checked when the page loads, on resize and when content
+ * is added; a region that already has a tabindex or a label keeps it. */
 (function () {
   "use strict";
 
@@ -85,11 +90,54 @@
     check();
   }
 
-  window.HARTA11y = { tabs: tabs, scroller: scroller };
+  var FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+
+  function textOf(n) { return n ? n.textContent.replace(/\s+/g, " ").trim() : ""; }
+
+  // A caption in the box, else the heading nearest before it in the page.
+  function regionName(box) {
+    var cap = box.querySelector("caption");
+    if (textOf(cap)) return textOf(cap);
+    var heads = document.querySelectorAll("h1, h2, h3, h4, h5, h6");
+    var found = null;
+    for (var i = 0; i < heads.length; i++) {
+      if (heads[i].compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING) found = heads[i];
+      else break;
+    }
+    return textOf(found) || "Scrollable content";
+  }
+
+  function scrollRegions() {
+    var all = document.body ? document.body.querySelectorAll("*") : [];
+    Array.prototype.forEach.call(all, function (el) {
+      if (el.hasAttribute("tabindex") || el.closest("svg")) return;
+      if (el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) return;
+      var cs = getComputedStyle(el);
+      var sideways = el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(cs.overflowX);
+      var down = el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(cs.overflowY);
+      if (!sideways && !down) return;
+      if (el.querySelector(FOCUSABLE)) return;
+      el.tabIndex = 0;
+      if (!el.getAttribute("role")) el.setAttribute("role", "region");
+      if (!el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")) el.setAttribute("aria-label", regionName(el));
+    });
+  }
+
+  var scrollTimer = 0;
+  function scrollSoon() {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(scrollRegions, 250);
+  }
+
+  window.HARTA11y = { tabs: tabs, scroller: scroller, scrollRegions: scrollRegions };
 
   // Every tab set in the page's markup gets the keys; tabs drawn into it later are covered too.
   function wireAll() {
     Array.prototype.forEach.call(document.querySelectorAll('[role="tablist"]'), tabs);
+    scrollSoon();
+    window.addEventListener("load", scrollSoon);
+    window.addEventListener("resize", scrollSoon);
+    new MutationObserver(scrollSoon).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wireAll);
   else wireAll();
