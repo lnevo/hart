@@ -1,6 +1,6 @@
 """build_layout_le.build: staging drawn alone (levels "staging", the grid the three-level panel is drawn at) and the
 three-level "HART Railroad" panel build_tables.py writes into tables.xml, built from the device maps and
-panel_items.json (the device-map switch-over).
+panel_items.json (the device-map switch-over, owner 2026-11-17).
 
 Staging drawn alone must be a drop-in: the tables it is built on (the generator's base, hartlib.tables_build.base) and
 the one panel, every staging turnout as the live panel in tables.xml has it (ident,
@@ -229,7 +229,7 @@ class Cutover(unittest.TestCase):
         self.assertIn("panel 'HART Railroad'", out.getvalue())
 
     def test_the_viewing_trials_are_retired(self) -> None:
-        """build() without as_live (the retired viewing trials) stops, whatever the levels; the
+        """build() without as_live (the retired viewing trials, owner 2026-11-17) stops, whatever the levels; the
         trial cut-over copies, their options and the staging guard are retired too."""
         for levels in B.LEVELS:
             with self.subTest(levels=levels), self.assertRaisesRegex(B.BuildError, "retired.*as_live"):
@@ -281,7 +281,7 @@ class ThreeLevels(unittest.TestCase):
         urls = [el.find("icon").get("url") for el in self.le.iter("positionablelabel") if el.find("icon") is not None]
         self.assertEqual(sorted(u for u in urls if "hart_panel" in u),
                          ["preference:resources/misc/hart_panel_bg_plain.jpg",
-                          "preference:resources/misc/hart_panel_compass.png"])
+                          "preference:resources/misc/hart_panel_compass.png"])       # owner, 2026-11-18
         for name in ("hart_panel_bg_plain.jpg", "hart_panel_compass.png"):
             self.assertTrue((T.ROOT / "jmri/resources/misc" / name).exists(), name)
         rose = next(el for el in self.le.iter("positionablelabel")

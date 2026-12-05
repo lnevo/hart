@@ -69,7 +69,7 @@ case "${1:-}" in
     ;;
   guard)
     # sync_hart_package.sh (to the Pi or Windows) and redeploy_commit.sh call this, so a deploy run from a terminal
-    # stops too, not only one an agent types (ADR-025 amendment).
+    # stops too, not only one an agent types (owner, 2026-11-23, ADR-025 amendment).
     what="${2:-a deploy to the Pi or Windows}"
     [[ -e "$FLAG" ]] || exit 0
     if [[ "${HART_DEPLOY_WHILE_OPERATING:-0}" == 1 ]]; then

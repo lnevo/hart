@@ -1,6 +1,6 @@
 # Signal twin
 
-The signal twin checks the Signal Mast Logic of the real `tables.xml` in a twin JMRI on the Mac, with no layout, broker or host. It is a manual validation tool: run it to validate the schematic plugin and any new layout, to see what is wrong. Once the wiring and block scenarios pass, it needs no change unless a major change breaks it ([future directions](../../archive/history/wiki/projects/future-directions.md), part B, decision 4).
+The signal twin checks the Signal Mast Logic of the real `tables.xml` in a twin JMRI on the Mac, with no layout, broker or host. It is a manual validation tool: run it to validate the schematic plugin and any new layout, to see what is wrong. Once the wiring and block scenarios pass, it needs no change unless a major change breaks it (owner, 2026-11-28; [future directions](../../archive/history/wiki/projects/future-directions.md), part B, decision 4).
 
 ## What it does
 

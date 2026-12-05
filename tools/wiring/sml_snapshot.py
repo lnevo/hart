@@ -11,7 +11,7 @@ layout blocks in path order with the occupancy sensor's user name (the twin's IS
 through the device master), and the aspect the source showed in the clear case (null when the twin has none). A pair
 whose source or destination is not in masts.csv now is dropped and named under "dropped". The snapshot lists the
 masts both masts.csv and the run hold (the run's twin/tables.xml), so --check sees a mast added, removed or
-renamed since; the page builder (lcos_head_rules.py) reads only this file, never a twin run (ruling 7, archive/history/wiki/projects/lcos-mast-sheets.md).
+renamed since; the page builder (lcos_head_rules.py) reads only this file, never a twin run (owner ruling 7, archive/history/wiki/projects/lcos-mast-sheets.md).
 No extraction time is written: the same run gives the same bytes.
 """
 from __future__ import annotations

@@ -8,7 +8,7 @@ Holds source material for the website that is kept for reference and not publish
   of it. Keep this file for reference; it is not published.
   Where the sticker came from and who wrote its wording is not recorded.
 
-Rules for the website, kept here because they govern pages under `www/`:
+Owner rulings on the website, kept here because they govern pages under `www/`:
 
 - [`writing-voice.md`](writing-voice.md): the AI-speak filter and where it applies.
 - [`share-thumbnails.md`](share-thumbnails.md): what a page's share picture should show.

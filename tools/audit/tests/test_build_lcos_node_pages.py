@@ -148,8 +148,8 @@ class PlanReader(unittest.TestCase):
 
 
 class SignalNumbers(unittest.TestCase):
-    """Each node's LCOS signals run 0, 1, 2 ... with no gaps or repeats, in board-pin order
-    (docs/wiring/README.md): the README's planned heads, with each wired head of wiring.csv in its place."""
+    """Each node's LCOS signals run 0, 1, 2 ... with no gaps or repeats, in board-pin order (owner ruling,
+    docs/wiring/README.md): the README's planned heads, with each wired head of wiring.csv in its place."""
     nodes: dict[int, list[tuple[tuple[int, int], int, tuple[str, str]]]]   # node: [(R pin, signal, (mast, role))]
 
     PLACE = {"single": "S", "top": "T", "bottom": "B"}

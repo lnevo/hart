@@ -702,7 +702,7 @@ class Coordinator(unittest.TestCase):
         self.assertIsNone(self.sc["_owned_claim"](object()))  # a controller from an older copy
 
 
-# --- two hosts racing for Digicon -------------------------
+# --- two hosts racing for Digicon (owner decision 2026-11-19) -------------------------
 
 SML = "track/bridge/sml_mode"
 CLAIM = "track/bridge/sml_claim"

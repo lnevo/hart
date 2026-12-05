@@ -5,13 +5,13 @@ Status: owner's picks made, drafts for printing. Nothing here is published. From
 
 ## The picks
 
-- **Item 4, control point signs:** option A, the plate. `out/cp-signs-A-plate.pdf` (and `.svg`):
+- **Item 4, control point signs:** option A, the plate (owner, 2026-11-26). `out/cp-signs-A-plate.pdf` (and `.svg`):
   thirteen plates, 62 x 42 mm, one page on US Letter at 100 percent. Each has a level colour band, the name and its
   switches, and a dashed strip below it that marks where the stick is glued on the back.
-- **Item 5, crew board:** option B, the columns. `out/crew-board-B-columns.pdf` (and `.svg`):
+- **Item 5, crew board:** option B, the columns (owner, 2026-11-26). `out/crew-board-B-columns.pdf` (and `.svg`):
   tabloid (11 x 17 in) landscape, six tall cards left to right with the order number on top, destination colour
   chips and a name box at the bottom.
-- **Item 6, mock signals:** not wanted; items 6 and 8 are marked so on the punch list.
+- **Item 6, mock signals:** not wanted (owner, 2026-11-26); items 6 and 8 are marked so on the punch list.
 
 ## Where the facts come from
 

@@ -1,4 +1,4 @@
-"""Each main and upper bean's comment, in staging's form (naming-layers step 11): a head's and a
+"""Each main and upper bean's comment, in staging's form (owner, 2026-11-23, naming-layers step 11): a head's and a
 mast's name its planned physical device, or nothing after the place when the draft plant has no board room for it
 (ADR-024), never "planned ?". build_device_map.py writes the text into each row's bean_comment
 (device_map_rows.bean_cells, naming-layers steps 9 and 11); hartlib.tables_build.master_beans puts it on the bean."""

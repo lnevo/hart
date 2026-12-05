@@ -1,6 +1,6 @@
 # ADR-042 — Main no longer requires branches to be up to date
 
-- **Status:** Accepted (2026-11-27); in force once the owner turns `strict` off on main's branch protection
+- **Status:** Accepted (owner, 2026-11-27); in force once the owner turns `strict` off on main's branch protection
 - **Amended 2026-12-04** (lane P-L2b of [process-reset](../projects/process-reset.md)): GitHub does the merges and `make land` watches main's push run ([`merging.md`](../../.claude/skills/coordinate/merging.md)); the land queue (`land_queue.py`) and its hook rule are gone. Several sessions may land at once.
 - **Date:** 2026-11-27
 - **Deciders:** lnevo
@@ -20,7 +20,7 @@ The order was set by the owner on 2026-11-27: PR A (ADR-041: the baseline sweep 
 4. **Files with merge drivers merge locally only.** The union merge (`tools/audit/py_sizes.csv`, `docs/INDEX.md`; `archive/history/wiki/STATUS_LOG.md` until 2026-11-29) and the hand-tables driver (`tools/audit/hand_tables.csv`) run in a local `git merge origin/main`, never in GitHub's merge button, update-branch or the web conflict editor. A PR that touches one of them merges main locally and pushes. `.gitattributes` holds the full list.
 5. **Whoever merged watches main's push run** of `check.yml` for the merge commit and reports how it ended. A red run falls under the Main red rule in `.claude/skills/coordinate/merging.md`.
 
-### Deploys (2026-11-27)
+### Deploys (owner rulings, 2026-11-27)
 
 The layout deploy gate (G0c in `tools/hosts/deploy/gate.sh`) and the website deploy ask `ci_pass.py --main-red` about main's push run:
 

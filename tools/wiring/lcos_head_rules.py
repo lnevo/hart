@@ -7,7 +7,7 @@ LCOS mast sheets (www/data/lcos-sheets.json).
                                                      check, or the SML snapshot is stale against masts.csv
 
 The JSON is a site view (ADR-036): gitignored, built by the site build and the local preview through
-www/scripts/site_views.py. The rulings are in archive/history/wiki/projects/lcos-mast-sheets.md: each head is its own LCOS
+www/scripts/site_views.py. The owner's rulings are in archive/history/wiki/projects/lcos-mast-sheets.md: each head is its own LCOS
 signal (5) and carries the routes where JMRI's aspect lights it; a block checkbox sets Stop or Approach for the whole
 head (4, 8), never one route; Approach blocks are the next signal's blocks (6), and Approach comes only from them,
 never from the next signal's turnouts (10); the JMRI side is the stored snapshot sml_resolved.json (7,

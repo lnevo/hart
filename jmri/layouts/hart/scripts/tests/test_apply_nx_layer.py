@@ -108,7 +108,7 @@ class Slots(unittest.TestCase):
         out, _counts = apply_nx.apply_text(self.PANEL, mode="sml")
         self.assertIn('<sensoricon sensor="NX Mast 2L" x="650" y="90"', out)
         self.assertIn('<signalmasticon signalmast="Mast 2L" x="700" y="100"', out)
-        # NX Mast 6LA has no icon and gets none
+        # NX Mast 6LA has no icon and gets none (owner, 2026-11-16)
         self.assertNotIn('<sensoricon sensor="NX Mast 6LA"', out)
 
     def test_the_main_panel_ends_at_its_own_closing_tag(self) -> None:

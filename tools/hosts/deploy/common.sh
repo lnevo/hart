@@ -398,7 +398,7 @@ pi_unpulled_words() {
 # (a programming session, a new loco). Nothing is sent. Unless
 # HART_NO_AUTOPULL=1 the gate first saves what it found (autopull_pi_changes), then stops anyway: the person
 # reviews the pulled files, and a deploy never ships over a Store that is not split in.
-# HART_DISCARD_PI_CHANGES=1 skips the check and replaces them.
+# HART_DISCARD_PI_CHANGES=1 skips the check and replaces them (the owner's call).
 check_pi_unpulled() {
   [[ "${HART_DISCARD_PI_CHANGES:-0}" != "1" ]] || return 0
   local unpulled msg

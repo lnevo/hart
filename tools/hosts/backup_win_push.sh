@@ -38,7 +38,7 @@ FOLDERS=(
   "pi-snapshots|$ROOT/pi"
   "Layout|$HOME/Documents/Layout"
   "NMRA-AP|$HOME/Documents/NMRA AP"
-  # secrets: the Pi image's keys and passwords, the router notes, the
+  # secrets (owner, 2026-11-25): the Pi image's keys and passwords, the router notes, the
   # Sheets credentials. ~/.ssh is not here: agents cannot read it; the owner adds it by hand.
   "secrets-pi-os|$HOME/.config/hart/pi-os"
   "secrets-net|$HOME/dev/net"
