@@ -1,39 +1,41 @@
 #!/usr/bin/env python3
-"""No new railroad data typed into code: a top-level table in a script that holds the railroad's own names, or that
-this check cannot tell from a code setting, fails unless tools/audit/hand_tables.csv lists it (the owner's rule:
-anything kept by hand goes in a CSV read through hartlib).
+"""No new railroad data typed into code (the owner's rule: anything kept by hand goes in a CSV read through hartlib).
+Measured against the base commit (tools/audit/ratchet_base.py: CHECK_BASE, else the merge base with origin/main):
+
+- a railroad table (below) may not be added: one that is not a railroad table of the same name in the same file at
+  the base (the file's rename source when git pairs one) fails;
+- a table that is not a setting may not grow: when the entries of all such tables together are more than at the
+  base, each table with more entries than at the base fails (a new table counts from 0). Entries that move from one
+  file or table to another, with no rise in the total, pass. So one table may grow while another shrinks by as much:
+  the count rule is on the total by design (advisor's decision, process-reset P-L2a).
 
     python3 tools/audit/check_hand_tables.py            # tools/check.sh runs it (job hand-tables)
     python3 tools/audit/check_hand_tables.py --list     # every table it finds, with its class and why
-    python3 tools/audit/check_hand_tables.py --update   # drop rows for tables gone, lower entries that fell
+
+Exit 1 on a problem, 2 when it cannot run (no base commit, a master that cannot be read).
 
 What it reads. Every tracked .py outside archive/, external/ and reference/ (vendor and retired code) and the
 parked features' folder (jmri/layouts/hart/parked/), and every
-tracked .js under www/, less tests (a tests/ folder, test_*.py) and minified or vendor files. A table is a top-level
+tracked .js under www/ (untracked files git does not ignore too, as absent at the base), less tests (a tests/ folder, test_*.py) and minified or vendor files. A table is a top-level
 assignment of a dict, list, tuple or set literal (also one wrapped in a call, such as frozenset({...})) with at least
 MIN_ENTRIES entries and MIN_LITERALS string or number literals in it. Smaller lookups and tables inside functions
-are not seen.
+are not seen. The base's tables are read from the base's text of each changed file.
 
 How it classes a table (classify):
 - railroad: at least MIN_HITS different strings in it are railroad names or ids, as the data masters hold them
   (hartlib.hand_tables.railroad_names: the key and name columns of every CSV master in docs/data/entities.csv).
-  It must be listed; its row's status is `move` until it moves to a CSV.
 - setting: no railroad name, no number and no repo path (a string starting with a top folder of the repo and a
   slash), and every string in it is one word (no whitespace): column names, keywords, patterns, attribute names. It
-  passes and is not listed.
-- unclear: anything else (sentences, numbers by item, lists of repo files, rows of values). It must be listed; `unreviewed` until the
-  owner decides, then `move` or `keep` with the reason.
-
-A listed table may not grow: its entries may not pass the row's. A row for a table no longer found is a note, not a
-failure, so a branch that removes a table need not touch the list (ADR-041: the queue holder's wave-end
-`make baselines` sweep runs --update, which drops such rows and lowers entries; it never adds a row or raises one). A
-new table that must stay in code is added by hand with status keep and the reason.
+  is not counted.
+- unclear: anything else (sentences, numbers by item, lists of repo files, rows of values).
 """
 from __future__ import annotations
 
 import argparse
 import ast
+import os
 import re
+import subprocess
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -42,14 +44,15 @@ from pathlib import Path
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import files, hand_tables, parked, paths  # noqa: E402
-from hartlib.hand_tables import HandTablesError, Listed  # noqa: E402
+from hartlib.hand_tables import HandTablesError  # noqa: E402
+
+import ratchet_base  # noqa: E402
 
 REPO = paths.REPO_ROOT
 SCAN_GLOBS = ("**/*.py", "www/**/*.js")
 # vendor and retired code, and the parked features' own folder (wiki/not-pending.md: parked code is not listed)
 SKIP = ("archive/", "external/", "reference/", parked.FOLDER.relative_to(paths.REPO_ROOT).as_posix() + "/")
 ENTITIES = "docs/data/entities.csv"
-LISTED = "tools/audit/hand_tables.csv"
 MIN_ENTRIES = 4
 MIN_LITERALS = 8
 MIN_HITS = 2
@@ -72,9 +75,22 @@ def is_scanned(path: str) -> bool:
                 or name.endswith(".min.js") or "/vendor/" in f"/{path}")
 
 
+def untracked(root: Path = REPO) -> set[str]:
+    """The scanned files git does not track and does not ignore (git ls-files -o --exclude-standard)."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "-o", "--exclude-standard", "--",
+                               *(f":(glob){g}" for g in SCAN_GLOBS)], capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as err:
+        raise files.GitError(f"git ls-files -o could not run in {root}: {err}") from err
+    if done.returncode != 0:
+        raise files.GitError(f"git ls-files -o failed in {root}: {done.stderr.decode(errors='replace').strip()}")
+    return {p for p in os.fsdecode(done.stdout).split("\0") if p and is_scanned(p)}
+
+
 def scripts(root: Path = REPO) -> list[str]:
-    return sorted({p for g in SCAN_GLOBS for p in files.tracked_files(root, f":(glob){g}", submodules=False)
-                   if is_scanned(p) and (root / p).is_file()})
+    """The scanned files: tracked ones, and untracked ones git does not ignore (a new script before it is staged)."""
+    tracked = {p for g in SCAN_GLOBS for p in files.tracked_files(root, f":(glob){g}", submodules=False)}
+    return sorted(p for p in tracked | untracked(root) if is_scanned(p) and (root / p).is_file())
 
 
 # ---------------------------------------------------------------- Python
@@ -222,71 +238,71 @@ def found_tables(root: Path = REPO) -> list[Table]:
     return out
 
 
-def problems(tables: list[Table], names: dict[str, str], listed: dict[tuple[str, str], Listed],
-             tops: frozenset[str] = frozenset()) -> list[str]:
-    out = []
-    for t in tables:
-        cls, why = classify(t, names, tops)
-        key = (t.file, t.name)
-        row = listed.get(key)
-        if row is not None:
-            if t.entries > row.entries:
-                out.append(f"{t.file}:{t.line}: {t.name} has {t.entries} entries, more than its {row.entries} in "
-                           "hand_tables.csv: a listed table may not grow; put the new entries in a CSV")
-        elif cls != "setting":
-            out.append(f"{t.file}:{t.line}: {t.name} is {'an' if cls == 'unclear' else 'a'} {cls} table ({why}); railroad data goes in a CSV read "
-                       "through hartlib, or list it in tools/audit/hand_tables.csv with status keep and the reason")
+def base_tables(root: Path, base: str, now: list[Table]) -> list[Table]:
+    """The tables at the base commit: those of files unchanged since it, and those read from its text of the rest.
+    An untracked file counts as changed, so its tables are absent at the base unless the base has the path."""
+    changed = {p for p in ratchet_base.changed(root, base, *SCAN_GLOBS) if is_scanned(p)} | untracked(root)
+    out = [t for t in now if t.file not in changed]
+    for path, src in ratchet_base.texts(root, base, sorted(changed)).items():
+        if src is not None:
+            out += tables_in(path, src)
     return out
 
 
-def gone(tables: list[Table], listed: dict[tuple[str, str], Listed]) -> list[str]:
-    """The listed (file, table) pairs no longer found, as notes: --update drops their rows. Not a failure."""
-    found = {(t.file, t.name) for t in tables}
-    return [f"{file} {table}" for file, table in sorted(set(listed) - found)]
+def entries(tables: list[Table], names: dict[str, str], tops: frozenset[str]) -> dict[str, int]:
+    """{"file table": entries} of the tables that are not settings (a name assigned twice in a file: its largest)."""
+    out: dict[str, int] = {}
+    for t in tables:
+        if classify(t, names, tops)[0] != "setting":
+            key = f"{t.file} {t.name}"
+            out[key] = max(out.get(key, 0), t.entries)
+    return out
 
 
-def updated(tables: list[Table], listed: dict[tuple[str, str], Listed]) -> list[Listed]:
-    """The rows --update writes: rows of tables still found, entries lowered where the table shrank."""
-    now: dict[tuple[str, str], int] = {}
-    for t in tables:                     # a name assigned twice in a file: its largest copy
-        now[(t.file, t.name)] = max(now.get((t.file, t.name), 0), t.entries)
-    return [Listed(r.file, r.table, min(r.entries, now[k]), r.status, r.reason)
-            for k, r in listed.items() if k in now]
+def problems(now: list[Table], was: list[Table], names: dict[str, str], tops: frozenset[str] = frozenset(),
+             renamed: dict[str, str] | None = None) -> list[str]:
+    """What fails, `now` against `was` (the base's tables); `renamed` maps a file to its rename source."""
+    source = renamed or {}
+    railroad_then = {(t.file, t.name) for t in was if classify(t, names, tops)[0] == "railroad"}
+    out = []
+    for t in now:
+        cls, why = classify(t, names, tops)
+        if cls == "railroad" and (source.get(t.file, t.file), t.name) not in railroad_then:
+            out.append(f"{t.file}:{t.line}: {t.name} is a new railroad table ({why}): railroad data goes in a CSV "
+                       "read through hartlib")
+    lines = {f"{t.file} {t.name}": t.line for t in now}
+    for key, (a, b) in ratchet_base.rises(entries(now, names, tops), entries(was, names, tops)).items():
+        path, name = key.split(" ", 1)
+        out.append(f"{path}:{lines[key]}: {name} has {b} entries, {a} at the base: a table in code may not grow; "
+                   "put the new entries in a CSV")
+    return out
 
 
 def main(argv: list[str] | None = None, root: Path = REPO) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--list", action="store_true", help="print every table found, with its class and why")
-    ap.add_argument("--update", action="store_true", help="drop rows of tables gone and lower entries that fell")
     args = ap.parse_args(argv)
     try:
         names = hand_tables.railroad_names(root / ENTITIES, root)
-        listed = hand_tables.read_listed(root / LISTED)
         tables = found_tables(root)
         tops = top_dirs(root)
-    except (HandTablesError, files.GitError) as exc:
+        if args.list:
+            for t in tables:
+                cls, why = classify(t, names, tops)
+                print(f"{t.file}:{t.line}\t{t.name}\t{cls}\t{why}")
+            return 0
+        base = ratchet_base.resolve(root)
+        was = base_tables(root, base, tables)
+        renamed = ratchet_base.sources(root, base)
+    except (HandTablesError, files.GitError, ratchet_base.BaseError) as exc:
         print(f"check_hand_tables: {exc}", file=sys.stderr)
         return 2
-    if args.list:
-        for t in tables:
-            cls, why = classify(t, names, tops)
-            row = listed.get((t.file, t.name))
-            print(f"{t.file}:{t.line}\t{t.name}\t{cls}\t{row.status if row else '-'}\t{why}")
-        return 0
-    if args.update:
-        rows = updated(tables, listed)
-        hand_tables.write_listed(root / LISTED, rows)
-        print(f"check_hand_tables: {len(rows)} rows kept, {len(listed) - len(rows)} dropped")
-        return 0
-    found = problems(tables, names, listed, tops)
+    found = problems(tables, was, names, tops, renamed)
     for line in found:
         print(line)
-    left = gone(tables, listed)
-    for line in left:
-        print(f"check_hand_tables: note: {LISTED} lists {line}, no longer found; --update drops the row")
-    counts = {s: sum(1 for r in listed.values() if r.status == s) for s in hand_tables.STATUSES}
-    print(f"check_hand_tables: {len(tables)} tables, {len(listed)} listed "
-          f"({', '.join(f'{n} {s}' for s, n in counts.items())}); {len(found)} problems")
+    counted = sum(entries(tables, names, tops).values())
+    print(f"check_hand_tables: {len(tables)} tables, {counted} entries in those not settings; {len(found)} problems "
+          f"against {base[:12]}")
     return 1 if found else 0
 
 

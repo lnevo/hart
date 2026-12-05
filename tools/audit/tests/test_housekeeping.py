@@ -118,7 +118,13 @@ def scripts_and_their_folders_modules(*rels: str) -> set[str]:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                 [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
-            todo += [f"{Path(rel).parent.as_posix()}/{n}.py" for n in names if (path.parent / f"{n}.py").is_file()]
+            for name in names:
+                if (path.parent / f"{name}.py").is_file():
+                    todo.append(f"{Path(rel).parent.as_posix()}/{name}.py")
+                elif (ROOT / f"{name.replace('.', '/')}.py").is_file():
+                    todo.append(f"{name.replace('.', '/')}.py")
+                elif name.split(".")[0] not in sys.stdlib_module_names | {"__future__"}:
+                    raise ImportError(f"{rel} imports {name}: no module of its folder, nor the standard library")
     return found
 
 
@@ -191,9 +197,15 @@ class Siblings(unittest.TestCase):
     def test_the_sweep_test_copies_each_module_the_scripts_import_from_their_folders(self) -> None:
         got = scripts_and_their_folders_modules("tools/agent/worktrees.py", "tools/ops/orient.py")
         self.assertLessEqual({"tools/agent/worktree_rules.py", "tools/agent/worktree_busy.py",
-                              "tools/agent/worktree_setup.py", "tools/ops/orient_overlap.py",
+                              "tools/ops/orient_overlap.py",
                               "tools/ops/orient_pages.py"}, got)
         self.assertNotIn("tools/ops/os.py", got)
+
+    def test_an_import_from_neither_the_folder_nor_the_standard_library_fails_loudly(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT / "tools") as d:
+            (Path(d) / "s.py").write_text("import os\nimport not_a_module_here\n", encoding="utf-8")
+            with self.assertRaisesRegex(ImportError, "imports not_a_module_here"):
+                scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
 
 
 class AfterLand(unittest.TestCase):

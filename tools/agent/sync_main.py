@@ -10,14 +10,13 @@ main itself and a detached HEAD are refused. A plain run also needs no merge in 
 the worktree: git merges around them, and refuses on its own (its message is printed, exit 2) when the merge would
 overwrite a changed file.
 
-The merge is local, so the merge drivers in .gitattributes run; when hand_tables.csv's driver
-is not in the git config yet, `tools/ops/merge_drivers.py --install` sets it first. On a conflict the merge stays in place: each
+On a conflict the merge stays in place: each
 conflicted file is printed with the line ranges of its conflict hunks (from `<<<<<<<` to `>>>>>>>`), or with git's
 reason when it has none (a file deleted on one side), and the run exits 1, keeping each file's digest (RECORD, in
 the git dir). Edit the files, then run --continue: it refuses (exit 1, naming each file) while a file holds a
 `<<<<<<<`, `|||||||` or `>>>>>>>` line or is unchanged since the merge stopped (a file left without markers, such as
-a driver's merge that fails its checks, needs an edit, a delete or --keep PATH once checked; with no RECORD, every
-such file needs --keep), stages each by name (`git add`, or `git rm --cached` for one resolved by deleting it) and
+one deleted on one side and changed on the other, needs an edit, a delete or --keep PATH once checked; with no
+RECORD, every such file needs --keep), stages each by name (`git add`, or `git rm --cached` for one resolved by deleting it) and
 commits with git's merge message. Files outside the conflict that the agent changed stay unstaged. --abort runs
 `git merge --abort`.
 
@@ -44,8 +43,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ready import WORKTREES, ReadyError, git, git_paths, lines  # noqa: E402
 
 UPSTREAM = "origin/main"
-DRIVER_KEYS = ("merge.hand-tables.driver",)  # merge_drivers.DRIVERS
-DRIVER_SCRIPT = "tools/ops/merge_drivers.py"
 START = re.compile(r"<{7}(?: |$)")
 BASE = re.compile(r"\|{7} \S")    # git's labelled base line of a diff3-style hunk (a bare ||||||| is a table row)
 END = re.compile(r">{7}(?: |$)")
@@ -170,23 +167,6 @@ def describe(conflict: Conflict) -> str:
     return f"  {conflict.path}: {conflict.reason}, {len(conflict.hunks)} hunk(s) at lines {ranges}"
 
 
-def ensure_drivers(top: Path, say: Callable[[str], None]) -> None:
-    """Set the merge drivers when the git config lacks one of DRIVER_KEYS (the session-start hook normally has)."""
-    unset = [key for key in DRIVER_KEYS
-             if subprocess.run(["git", "config", "--get", key], cwd=top, capture_output=True).returncode != 0]
-    if not unset:
-        return
-    script = top / DRIVER_SCRIPT
-    if not script.is_file():
-        say(f"{' and '.join(unset)} not set and {DRIVER_SCRIPT} is missing; merging without it")
-        return
-    done = subprocess.run([sys.executable, str(script), "--install", "--repo", str(top)], cwd=top,
-                          capture_output=True, text=True)
-    if done.returncode != 0:
-        raise SyncError(f"setting the merge drivers failed:\n{(done.stdout + done.stderr).strip()}")
-    say("set the merge drivers (merge_drivers.py --install)")
-
-
 def report_conflicts(top: Path, say: Callable[[str], None]) -> int:
     found = conflicts(top)
     say(f"merge of {UPSTREAM} stopped on {len(found)} conflicted file(s):")
@@ -201,7 +181,6 @@ def sync(top: Path, branch: str, say: Callable[[str], None]) -> int:
     if merging(top):
         raise SyncError("a merge is in progress; run make sync-main CONTINUE=1 or ABORT=1")
     git(top, "fetch", "-q", "origin")
-    ensure_drivers(top, say)
     record_path(top).unlink(missing_ok=True)  # one left by a merge aborted outside this script
     done = subprocess.run(["git", "merge", "--no-edit", UPSTREAM], cwd=top, capture_output=True, text=True)
     if done.returncode == 0:

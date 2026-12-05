@@ -559,8 +559,8 @@ desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/
 quiet_inputs = ["**/*.py"]
 
 # No new railroad data typed into code (owner, 2026-11-26: anything kept by hand goes in a CSV read through hartlib):
-# a top-level table of railroad names, or one it cannot tell from a code setting, must be listed in hand_tables.csv,
-# and a listed table may not grow. The names come from the CSV masters entities.csv names (hartlib.hand_tables).
+# measured against the base commit (tools/audit/ratchet_base.py), a table of railroad names may not be added and a table
+# that is not a code setting may not grow. The names come from the CSV masters entities.csv names (hartlib.hand_tables).
 [[step]]
 name = "hand-tables"
 runner = "check"
@@ -569,9 +569,8 @@ cmd = ["python3", "tools/audit/check_hand_tables.py"]
 git = ["head", "base"]
 domain = "extras"
 label = "check_hand_tables"
-desc = "Audit: a top-level table in a .py or www .js file that holds railroad names (from the CSV masters in entities.csv), or that it cannot tell from a code setting, fails unless tools/audit/hand_tables.csv lists it; a listed table may not grow, a row for a table gone is a note, and --update (make baselines) drops such rows, so the list only shrinks."
+desc = "Audit, against the base commit: a top-level table in a .py or www .js file that holds railroad names (from the CSV masters in entities.csv) may not be added, and when the entries of the tables that are not code settings rise in total, each table that grew fails (entries moved between files pass)."
 inputs = [
-  { path = "tools/audit/hand_tables.csv", label = "listed tables" },
   { path = "docs/data/entities.csv", label = "masters" },
 ]
 # it reads every tracked .py and www .js (check_hand_tables.SCAN_GLOBS) and the CSV masters for their names
