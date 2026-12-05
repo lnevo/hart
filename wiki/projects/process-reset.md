@@ -83,6 +83,10 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L25 | Two named agents where `general-purpose` did the work (547 of 1,741 chosen launches, 2026-11-05 to 2026-12-05): `process-engineer` (tools/agent, tools/ci, hooks, .github, Makefile; guard changes take a test and a high review) and `docs-keeper` (wiki, docs, ADRs, project pages, archiving); `schematic-builder` names the plugin; low-use agents (`data-lane` 16, `archive-researcher` 11, `voice-reviewer` 7) reviewed against P-L18's numbers | tool-fixer (opus) |
 | P-L26 | `make whois <path>`: the lane or session that claims it, open PRs touching it, the check steps that read it, and where a new check on it goes; answers what sessions asked each other for on 2026-12-05 | tool-fixer (opus) |
 | P-L27 | Owner decisions waiting, from every session, on the status dashboard as multiple choice; the owner picks and copies one answer block, pastes it into any session, and that session records it in one local file and tells each owning session. Question text passes the public-text checks; answers stay local. A link that opens a session with the answers filled in, only if claude.ai supports it | tool-fixer (opus) |
+| P-L28 | One hand-off: the project page holds what only a person can write (goal, design, lanes, decisions, owner allows, learned, next); lane status is computed from the PRs that name the lane and shown by `make orient`, the dashboard and the session-start hook (also after a compaction); progress files are archived when their PR merges; no separate hand-off files | tool-fixer (opus) |
+| P-L29 | Notify the owner only when they must act: a decision waiting (P-L27), main red with no obvious fix, a guard blocking legitimate work twice, a lane stuck past its ETA, a coordinator near compaction mid-task | tool-fixer (opus) |
+| P-L30 | `make report-cards`: each card's measurements from the tools already run, cached per file by git hash so a rescore measures only what changed; a committed rubric maps numbers to grades; calibrated on the commits of the last hand scores so the trend lines continue, and a better measured state scores higher | tool-fixer (opus) |
+| P-L31 | Saved workflows in `.claude/workflows/`: `lane` (brief, build, ship, review, verify each finding, fix, land) and `rescore` (run P-L30, sample the changes for the judgment parts, write the cards); lanes and rescoring run as workflows, a ruling with these files as its enforcer | tool-fixer (opus) |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
@@ -105,7 +109,7 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 2. P-L2b `land.py` cut to auto-merge (after P-L1, which touches it); P-L2c the CI guards job; P-L4 audit prune; P-L3b the `AGENTS.md` and skills rewrite, the hook messages and the `subagent_guard` simplification.
 3. P-L7 the repo root and packaging sweep (touches about 300 files, so it runs alone); then P-L5 the quality bar (ruff rules, the mypy floor), one folder per PR.
 4. P-L5a (alone: it touches most files), P-L14, P-L15; then P-L5b by folder, P-L16, P-L20, P-L21, P-L23.
-5. P-L17, P-L18, P-L19, P-L22, P-L24, P-L25, P-L26, P-L27.
+5. P-L30, P-L31 first, then P-L17, P-L18, P-L19, P-L22, P-L24, P-L25, P-L26, P-L27, P-L28, P-L29.
 
 ## Learned on the way
 
@@ -125,6 +129,10 @@ hart-1e and hart-a7, asked for the owner. Taken into lanes:
 - A conductor session: both would use it for "who owns this file" and "where does this check go", and neither wants a land to wait on it. Merge order is now GitHub's (P-L14); the lookups become a tool (P-L26) and pending owner decisions one list (P-L27). No conductor agent.
 - GitHub auto-merge once stayed armed on a clean, green PR for 20 minutes (#1664) until it was re-armed; `make land` re-arms after a grace period (P-L14).
 
+## Report cards after P-L30
+
+The five cards stay. Security and supply chain (Dependabot alerts, Actions pinned to hashes, secret-scanning findings, dependencies with known vulnerabilities) is an area of the project card; process health (ruling rows and their enforcers, owner notes in code, `AGENTS.md` size, stale project pages, decisions waiting) is an area of the agent-experience card. The data card keeps its existing feedback; its model-fit judgment waits for the data structure reviews project.
+
 ## Owner allows
 
 When the owner offers a resource for a task ("add a node if you need one"), the session writes it on that project's page under this heading: the resource and its scope. Agents on that project use it without asking again; it ends with the project and is not a ruling.
@@ -135,4 +143,4 @@ When the owner offers a resource for a task ("add a node if you need one"), the 
 
 ## Done when
 
-Every lane is merged with tests, `AGENTS.md` fits on one screen, no process budget check remains, and the owner has a short report with the before and after numbers.
+A retro on this page (what worked and what to fix, from the coordinator, the agents' reports, the other sessions and the owner), each fix a lane rather than a rule. Every lane is merged with tests, `AGENTS.md` fits on one screen, no process budget check remains, and the owner has a short report with the before and after numbers.
