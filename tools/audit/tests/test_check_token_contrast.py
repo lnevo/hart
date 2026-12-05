@@ -63,6 +63,11 @@ class RealFile(unittest.TestCase):
         self.assertEqual(CTC.failures(rows), [])
         self.assertEqual(len(rows), 2 * len(CTC.PAIRS))
 
+    def test_no_pair_is_waived(self) -> None:
+        rows = CTC.measure((hartlib.root.REPO_ROOT / CTC.CSS).read_text(encoding="utf-8"))
+        self.assertEqual(CTC.KNOWN, {})
+        self.assertEqual([r for r in rows if r[2] < r[1].need], [])
+
 
 if __name__ == "__main__":
     unittest.main()

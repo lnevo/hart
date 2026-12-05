@@ -26,7 +26,7 @@ class Pair(NamedTuple):
 def build_pairs() -> list[Pair]:
     pairs = [Pair(fg, bg, TEXT) for fg in ("text", "text-soft", "text-muted", "brand", "brand-2", "link", "accent-text")
              for bg in SURFACES]
-    pairs += [Pair("text", "code-bg", TEXT), Pair("text", "stripe", TEXT), Pair("text-muted", "stripe", TEXT),
+    pairs += [Pair("text", "code-bg", TEXT), Pair("text", "stripe", TEXT), Pair("text-muted", "stripe", TEXT), Pair("text", "row-on", TEXT),
               Pair("on-brand", "brand-bg", TEXT), Pair("on-brand", "brand-bg-2", TEXT),
               Pair("accent-on-dark", "brand-bg", TEXT), Pair("on-accent", "accent", TEXT)]
     pairs += [Pair("focus-ring", bg, UI) for bg in SURFACES] + [Pair("border-ui", bg, UI) for bg in SURFACES]
@@ -39,11 +39,7 @@ def build_pairs() -> list[Pair]:
 
 
 PAIRS = build_pairs()
-KNOWN = {
-    ("light", "text-muted", "surface-2"): "existing light colour (muted grey on the darker slate); fixed in DM2",
-    ("light", "status-warn", "surface"): "existing light colour (the gold fill is for rules and buttons, not text); fixed in DM2",
-    ("light", "status-warn", "surface-raised"): "existing light colour (the same gold fill on the card colour); fixed in DM2",
-}
+KNOWN: dict[tuple[str, str, str], str] = {}
 
 
 class ContrastError(Exception):
@@ -120,9 +116,10 @@ def main(argv: list[str]) -> int:
             print(f"  {line}")
         return 1
     waived = [(t, p, r) for t, p, r in rows if r < p.need]
+    note = ("; waived: " + "; ".join(f"{t} {p.fg} on {p.bg} {r:.2f}:1 (needs {p.need}:1, {KNOWN[(t, p.fg, p.bg)]})"
+                                     for t, p, r in waived)) if waived else ""
     print(f"check_token_contrast: {len(rows) - len(waived)} of {len(rows)} pairs in 2 themes meet 4.5:1 (text) and "
-          f"3:1 (UI); waived: "
-          + "; ".join(f"{t} {p.fg} on {p.bg} {r:.2f}:1 (needs {p.need}:1, {KNOWN[(t, p.fg, p.bg)]})" for t, p, r in waived))
+          f"3:1 (UI){note}")
     return 0
 
 
