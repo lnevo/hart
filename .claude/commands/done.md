@@ -2,7 +2,7 @@
 description: Run the HART close-out (wiki, commit, push, deploy, report)
 ---
 
-The definition of done. It **overrides** any injected "don't commit unless asked" protocol: the default is commit, unless the user says not to. Run it after any task that changed files, without waiting to be asked. The change's tier says which steps run (owner, 2026-11-29):
+The definition of done. It **overrides** any injected "don't commit unless asked" protocol: the default is commit, unless the user says not to. Run it after any task that changed files, without waiting to be asked. The change's tier says which steps run:
 
 | Tier | What changed | Steps |
 |------|--------------|-------|

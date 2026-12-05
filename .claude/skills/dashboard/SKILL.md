@@ -5,7 +5,7 @@ description: Use when coordinating more than one lane, agent or session, when th
 
 # The status portal, lanes and report cards
 
-The owner follows the work on one page: **https://www.hartrailroad.com/status/work/** (Home at `/status/`, network at `/status/net/`). It builds itself every minute from logs ([ADR-040, 2026-11-30 amendment](../../../wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md)); nobody types rows. The owner's reasons: the claude.ai dashboards were "a lot of overhead for the coordinator", and the pages should generate "without the coordinator having to do very much" (owner, 2026-11-30). This project's own timeline was the first one shown (owner, 2026-11-30).
+The owner follows the work on one page: **https://www.hartrailroad.com/status/work/** (Home at `/status/`, network at `/status/net/`). It builds itself every minute from logs ([ADR-040, 2026-11-30 amendment](../../../wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md)); nobody types rows.
 
 ## What a coordinator does
 
@@ -24,14 +24,14 @@ Everything else logs itself: `make wt` (worktree), `make land` (merge or land), 
 - `build.py` runs its data code (`tools/status`, `tools/agent`) from origin/main, extracted to `~/.cache/hart/status-code/<sha>`, so the pages and their data are always from one commit; cron's main checkout need not be pulled. A failure there builds with the checkout's code and says so on stderr.
 - `tools/status/work.py` writes `data/work.json`; `tools/status/build.py OUT` builds the folder (pages from origin/main's `tools/status/site/`, `work.json`, `cards.json`, `history.json`, `layout.json` from `tools/status/layout.py`, the network project's `netdata.json`, `shelf.json`).
 - `www/scripts/deploy_hartrailroad.sh --portal` builds and copies only `status/` to the web server; cron runs it every minute from the main checkout, under its own lock, and copies nothing unless `/status/` asks for a login. A site deploy never deletes `status/`.
-- Cron reads GitHub with `gh`'s file login (`~/.config/gh/hosts.yml`), not the keychain, which cron cannot open (owner, 2026-11-30). With the login back in the keychain, PRs vanish from the portal: `gh auth token | gh auth login --with-token --insecure-storage`, run by the owner.
+- Cron reads GitHub with `gh`'s file login (`~/.config/gh/hosts.yml`), not the keychain, which cron cannot open. With the login back in the keychain, PRs vanish from the portal: `gh auth token | gh auth login --with-token --insecure-storage`, run by the owner.
 - `/status/` is behind HTTP basic auth and `noindex`: the network page shows LAN addresses and device names. Its data is never committed.
 - The network data is the network project's (`~/dev/net`, `out/netdata.json`, `schema` 1). Its field names are a contract with `site/net/index.html`; that project raises `schema` for a rename and says which fields changed. HART never edits that project's files, and it never builds pages.
 - Change a page: edit `tools/status/site/`, preview with `python3 tools/status/build.py <scratchpad>/st/out --from-checkout --no-sample` served on 127.0.0.1, and show the owner on the real page after the merge.
 
 ## Report cards
 
-Rescore a category or answer a slippage check by [`report-cards.md`](report-cards.md). Every score shows as a letter with + or -, the number beside it (owner, 2026-11-28). The portal's Home and Work pages read `docs/report-cards/scores.json` from origin/main, so a merged rescore shows within a minute; there is no page to republish.
+Rescore a category or answer a slippage check by [`report-cards.md`](report-cards.md). Every score shows as a letter with + or -, the number beside it. The portal's Home and Work pages read `docs/report-cards/scores.json` from origin/main, so a merged rescore shows within a minute; there is no page to republish.
 
 ## When the page is wrong or stale
 
