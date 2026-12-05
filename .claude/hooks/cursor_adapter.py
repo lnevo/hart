@@ -13,7 +13,6 @@ from pathlib import Path
 from types import ModuleType
 
 HERE = Path(__file__).resolve().parent
-PATH_KEYS = ("file_path", "path", "target_file")
 TAIL = 2000
 
 
@@ -37,7 +36,7 @@ def project_dir(data: Mapping[str, object]) -> str:
 
 
 def given_path(found: Mapping[str, object]) -> str:
-    return next((v for k in PATH_KEYS if isinstance(v := found.get(k), str) and v), "")
+    return next((v for k in MAP.PATH_KEYS if isinstance(v := found.get(k), str) and v), "")
 
 
 def tool_input(data: Mapping[str, object]) -> dict[str, object]:
@@ -70,7 +69,10 @@ def to_claude(data: Mapping[str, object]) -> dict[str, object]:
         found = tool_input(data)
         out["tool_input"] = found
         if event == "preToolUse" and out["tool_name"] == "Write" and not given_path(found):
-            raise ValueError("Cursor's Write call names no file path")
+            given = data.get("tool_input")
+            keys = sorted(map(str, given)) if isinstance(given, Mapping) else []
+            raise ValueError(f"Cursor Write payload has no known path key; keys seen: {', '.join(keys) or 'none'}; "
+                             "add the right one to PATH_KEYS in .claude/hooks/cursor_map.py")
     if claude == "PostToolUse" and "tool_output" in data:
         out["tool_response"] = data["tool_output"]
     if claude == "SessionStart":
@@ -107,20 +109,32 @@ def to_cursor(event: str, code: int, stdout: str, stderr: str) -> dict[str, obje
     return {"additional_context": context} if context else {}
 
 
-def run(hook: str, data: Mapping[str, object]) -> dict[str, object]:
+def stop(proc: subprocess.Popen[str]) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    try:
+        proc.communicate(timeout=MAP.REAP)
+    except subprocess.TimeoutExpired:
+        for pipe in (proc.stdin, proc.stdout, proc.stderr):
+            if pipe is not None:
+                pipe.close()
+
+
+def run(hook: str, data: Mapping[str, object], argv: list[str] | None = None) -> dict[str, object]:
     event = str(data.get("hook_event_name", ""))
     mapped = MAP.load().find(hook, event)
     payload = json.dumps(to_claude(data))
     limit = mapped.timeout - MAP.MARGIN
     env = dict(os.environ, CLAUDE_PROJECT_DIR=project_dir(data))
-    proc = subprocess.Popen([sys.executable, str(HERE / mapped.script)], stdin=subprocess.PIPE,
+    proc = subprocess.Popen(argv or [sys.executable, str(HERE / mapped.script)], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
                             cwd=project_dir(data), start_new_session=True)
     try:
         out, err = proc.communicate(payload, timeout=limit)
     except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
-        proc.communicate()
+        stop(proc)
         raise TimeoutError(f"{hook} ran past {limit} s and was stopped") from None
     return to_cursor(event, proc.returncode, out, err)
 
@@ -133,7 +147,7 @@ def main(argv: list[str]) -> int:
         data = loaded if isinstance(loaded, dict) else {}
         reply = run(hook, data)
     except Exception as exc:  # noqa: BLE001 - a broken adapter must block a guarded action, not wave it through
-        why = f"The Cursor hook adapter failed ({exc!r}); see .claude/hooks/cursor_adapter.py."
+        why = f"The Cursor hook adapter failed ({type(exc).__name__}): {exc}. See .claude/hooks/cursor_adapter.py."
         closed = hook in MAP.GUARDS or data.get("hook_event_name") in MAP.PERMISSION_EVENTS
         reply = deny(why) if closed else {"additional_context": why}
     print(json.dumps(reply))

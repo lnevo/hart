@@ -16,9 +16,11 @@ PERMISSION_EVENTS = (SHELL_EVENT, "preToolUse")
 TOOLS = {"Bash": "Shell", "Edit": "Write", "Write": "Write", "MultiEdit": "Write"}
 CLAUDE_TOOLS = {"Shell": "Bash", "Write": "Write"}
 NO_TOOL = {"NotebookEdit": "Cursor has no notebook edit tool to match"}
+PATH_KEYS = ("file_path", "path", "target_file")
 GUARDS = ("main_guard.py", "edit_guard.py")
 DEFAULT_TIMEOUT = 60
 MARGIN = 5
+REAP = 5
 UNMAPPED = {
     ("SubagentStop", "subagent_guard.py"): "it asks a named agent of `.claude/agents/` for its progress file, by "
                                            "Claude Code's `agent_type` and transcript; Cursor's subagents are not "
@@ -88,6 +90,9 @@ def cursor_matcher(matcher: str) -> str:
 def cursor_event(event: str, matcher: str, script: str) -> tuple[str, str]:
     if event == "PreToolUse" and matcher == "Bash":
         return SHELL_EVENT, ""
+    if "Bash" in matcher.split("|") and matcher != "Bash":
+        raise MappingError(f"{event} {script}: matcher {matcher!r} mixes Bash with other tools; give Bash its own "
+                           "group so it runs on beforeShellExecution")
     if event in EVENTS:
         return EVENTS[event], cursor_matcher(matcher) if matcher else ""
     raise MappingError(f"no Cursor event for {event} {script}; map it in EVENTS or list it in UNMAPPED")

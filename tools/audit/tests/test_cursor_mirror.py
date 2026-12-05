@@ -55,7 +55,8 @@ class AdapterPayload(unittest.TestCase):
                                                    "tool_input": {"command": "git status"}})
 
     def test_write_tool_path_becomes_file_path(self) -> None:
-        for key in ADAPTER.PATH_KEYS:
+        self.assertEqual(TABLE.PATH_KEYS[0], "file_path")
+        for key in TABLE.PATH_KEYS:
             data = {"hook_event_name": "preToolUse", "tool_name": "Write", "tool_input": {key: "/w/a.py"}, "cwd": "/w"}
             claude = ADAPTER.to_claude(data)
             self.assertEqual((claude["tool_name"], claude["tool_input"]["file_path"]), ("Write", "/w/a.py"), key)
@@ -69,6 +70,13 @@ class AdapterPayload(unittest.TestCase):
         for tool_input in ({}, {"file_path": ""}, {"path": ["a"]}):
             with self.subTest(tool_input=tool_input), self.assertRaises(ValueError):
                 ADAPTER.to_claude({"hook_event_name": "preToolUse", "tool_name": "Write", "tool_input": tool_input})
+
+    def test_the_no_path_refusal_names_the_keys_seen_and_the_table(self) -> None:
+        with self.assertRaises(ValueError) as caught:
+            ADAPTER.to_claude({"hook_event_name": "preToolUse", "tool_name": "Write",
+                               "tool_input": {"uri": "/w/a.py", "contents": "x"}})
+        self.assertIn("keys seen: contents, uri;", str(caught.exception))
+        self.assertIn("PATH_KEYS in .claude/hooks/cursor_map.py", str(caught.exception))
 
     def test_shell_post_tool_use_keeps_the_command_and_working_directory(self) -> None:
         data = {"hook_event_name": "postToolUse", "tool_name": "Shell",
@@ -166,15 +174,31 @@ class AdapterRuns(unittest.TestCase):
         saved = ADAPTER.MAP.load
         ADAPTER.MAP.load = lambda *a: table
         self.addCleanup(setattr, ADAPTER.MAP, "load", saved)
-        saved_exe = ADAPTER.sys.executable
-        script = Path(self.project, "slow.sh")
-        script.write_text("#!/bin/sh\nsleep 30\n")
-        script.chmod(0o755)
-        ADAPTER.sys.executable = str(script)
-        self.addCleanup(setattr, ADAPTER.sys, "executable", saved_exe)
         with self.assertRaises(TimeoutError):
             ADAPTER.run("main_guard.py", {"hook_event_name": "beforeShellExecution", "command": "ls",
-                                          "workspace_roots": [self.project]})
+                                          "workspace_roots": [self.project]}, argv=["sleep", "30"])
+
+    def test_a_hook_that_will_not_end_has_its_pipes_closed(self) -> None:
+        class Pipe:
+            closed = False
+
+            def close(self) -> None:
+                self.closed = True
+
+        child = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        self.addCleanup(child.wait)
+
+        class Stuck:
+            pid = child.pid
+            stdin, stdout, stderr = Pipe(), Pipe(), Pipe()
+
+            def communicate(self, timeout: float) -> None:
+                raise subprocess.TimeoutExpired("hook", timeout)
+
+        stuck = Stuck()
+        ADAPTER.stop(stuck)
+        self.assertEqual([p.closed for p in (stuck.stdin, stuck.stdout, stuck.stderr)], [True, True, True])
+        self.assertEqual(child.wait(timeout=5), -9)
 
 
 class Generator(unittest.TestCase):
@@ -194,13 +218,16 @@ class Generator(unittest.TestCase):
             ".cursor/.DS_Store": "x",
             ".cursor/plans/p.md": "plan\n",
             ".cursor/rules/mine.mdc": "user rule\n",
+            ".cursor/commands/review.md": "my own command\n",
             ".cursor/hooks/main_guard.py": "stale\n",
+            ".cursor/hooks/x.py": "my own hook\n",
             ".cursor/hooks/__pycache__/main_guard.cpython-313.pyc": "x",
         }
         for rel, text in files.items():
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.root / rel).write_text(text)
-        self.others = ("environment.json", "mcp.json", ".DS_Store", "plans/p.md", "rules/mine.mdc")
+        self.others = ("environment.json", "mcp.json", ".DS_Store", "plans/p.md", "rules/mine.mdc",
+                       "commands/review.md", "hooks/x.py", "hooks/__pycache__/main_guard.cpython-313.pyc")
 
     def run_main(self, *args: str) -> tuple[int, str]:
         out = io.StringIO()
@@ -237,7 +264,7 @@ class Generator(unittest.TestCase):
         code, out = self.run_main()
         self.assertEqual(code, 0)
         self.assertIn("removed .cursor/hooks/main_guard.py", out)
-        self.assertFalse((self.root / ".cursor/hooks").exists())
+        self.assertFalse((self.root / ".cursor/hooks/main_guard.py").exists())
         first = {p: p.read_bytes() for p in (self.root / ".cursor").rglob("*") if p.is_file()}
         self.assertEqual(self.run_main(), (0, ""))
         self.assertEqual({p: p.read_bytes() for p in (self.root / ".cursor").rglob("*") if p.is_file()}, first)
@@ -280,15 +307,25 @@ class Generator(unittest.TestCase):
         self.assertIn(".cursor/commands/done.md: differs", out)
         self.assertIn("run python3 tools/agent/cursor_mirror.py", out)
 
-    def test_check_fails_on_a_command_or_legacy_hook_it_does_not_write(self) -> None:
-        self.run_main()
-        (self.root / ".cursor/commands/extra.md").write_text("x")
-        (self.root / ".cursor/hooks").mkdir()
-        (self.root / ".cursor/hooks/old.py").write_text("x")
+    def test_check_fails_on_the_legacy_hook_until_it_is_removed(self) -> None:
         code, out = self.run_main("--check")
         self.assertEqual(code, 1)
-        self.assertIn(".cursor/commands/extra.md: not generated here", out)
-        self.assertIn(".cursor/hooks/old.py: not generated here", out)
+        self.assertIn(".cursor/hooks/main_guard.py: no longer generated", out)
+        self.assertNotIn("review.md", out)
+        self.assertNotIn("hooks/x.py", out)
+
+    def test_the_legacy_folder_goes_once_empty(self) -> None:
+        (self.root / ".cursor/hooks/x.py").unlink()
+        for path in (self.root / ".cursor/hooks/__pycache__").iterdir():
+            path.unlink()
+        (self.root / ".cursor/hooks/__pycache__").rmdir()
+        self.run_main()
+        self.assertFalse((self.root / ".cursor/hooks").exists())
+
+    def test_a_mixed_matcher_with_bash_is_refused(self) -> None:
+        settings = {"hooks": {"PreToolUse": [{"matcher": "Bash|Edit", "hooks": [{"command": ".claude/hooks/x.py"}]}]}}
+        with self.assertRaises(TABLE.MappingError):
+            TABLE.mapping(settings)
 
 
 if __name__ == "__main__":

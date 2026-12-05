@@ -998,6 +998,8 @@ docs_only = true
 inputs = [
   { path = ".claude/settings.json", label = "hooks" },
   { path = ".claude/skills/whats-left/SKILL.md", label = "command" },
+  { path = ".claude/hooks/cursor_map.py", label = "imports" },
+  { path = ".claude/hooks/cursor_adapter.py", label = "hooks.json runs" },
 ]
 outputs = [".cursor"]
 # every command (one Cursor command each), the named agents' names and frontmatter hooks (the rule lists them), and
