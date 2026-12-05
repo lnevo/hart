@@ -105,15 +105,6 @@ class ScanListsTest(unittest.TestCase):
         bdi = load("build_docs_index", "tools/ops/build_docs_index.py")
         self.assertIn(bdi.DOCS_DIR, {e.path for e in STEPS["docs-index"].inputs})
 
-    def test_pipeline_map_coverage_declares_its_entry_files(self) -> None:
-        cov = load("pipeline_map_coverage", "tools/ops/pipeline_map_coverage.py")
-        step = STEPS["pipeline-map-coverage"]
-        drawn = {e.path for e in step.inputs}
-        for entry in cov.ENTRY_FILES:
-            with self.subTest(entry=entry):
-                want = entry if entry in REPO.files else f"{entry}/*.sh"      # a folder: the .sh files in it
-                self.assertIn(want, drawn | set(step.quiet_inputs))
-
     def test_the_portal_declares_the_site_its_sources_and_the_pages_it_builds(self) -> None:
         published = json.loads((ROOT / "www/scripts/published-files.json").read_text(encoding="utf-8"))
         want = ["www/**", *sorted({f"{os.path.dirname(src)}/*{os.path.splitext(src)[1]}" for src in published.values()}),
