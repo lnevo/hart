@@ -639,6 +639,8 @@ SITE = """<!DOCTYPE html>
   <link rel="stylesheet" href="../css/article.css">
   <style>
     :root{--track:#6b7a86;--sw7:#a85a10;--fg:var(--ink);--display:var(--font-display);--body:var(--font-body)}
+    :root[data-theme="dark"]{--track:#8d9892;--sw7:#e0994f}
+    @media screen and (prefers-color-scheme:dark){:root[data-theme-live]:not([data-theme="light"]){--track:#8d9892;--sw7:#e0994f}}
     .lv section,.lv .plan{min-width:0;max-width:100%%}
     .lv h3{font-family:var(--font-display);font-size:1.15rem;margin:1.6rem 0 .4rem;color:var(--brand-2)}
 %s
@@ -689,7 +691,7 @@ h3{font-family:var(--display);font-size:1.05rem;margin:1.6rem 0 6px}
 p{margin:.5rem 0;max-width:70ch}.muted{color:var(--muted)}
 a{color:var(--track)}
 %s
-.panel img{border:1px solid var(--rule);border-radius:6px;background:#121418;max-width:100%%}
+.panel img{border:1px solid var(--rule);border-radius:6px;background:#121418;max-width:100%%}  /* colour-ok: the schematic's own dark backing */
 </style></head><body><div class="wrap"><h1>Level plans from plan @PLAN@</h1>
 <p class="muted">Staging, main and upper level, drawn to scale from plan @PLAN@.</p>
 <div class="lv">

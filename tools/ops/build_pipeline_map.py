@@ -446,12 +446,12 @@ SITE_CSS = """
 /* site look: the page is a column of site header and map; the panels float over the map in site tokens */
 html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;font:14px/1.4 var(--font-body);background:var(--paper)}
-main#main{flex:1;min-height:0;display:flex;flex-direction:column}
+main#main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%}
 .site-footer{margin:0;padding:.35rem 1.25rem}
 #stage{position:relative;inset:auto;flex:1;min-height:0;background:var(--paper-2)}
 .panel{background:var(--card);border:1px solid var(--rule);border-radius:6px;box-shadow:var(--shadow);color:var(--ink)}
 #bar h1{font:700 1.35rem/1 var(--font-display);letter-spacing:.04em;color:var(--brand);margin:0 8px 0 0}
-#bar input,#bar button,#bar summary{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--rule);border-radius:4px}
+#bar input,#bar button,#bar summary{font:inherit;color:var(--ink);background:var(--surface-hover);border:1px solid var(--rule);border-radius:4px}
 #bar button{cursor:pointer}
 #bar button:hover,.menu>summary:hover{border-color:var(--brand-2)}
 #strip2{border-top-color:var(--rule);color:var(--ink-soft)}
@@ -461,7 +461,7 @@ main#main{flex:1;min-height:0;display:flex;flex-direction:column}
 #info .off{color:var(--muted)}
 #legend summary{cursor:pointer}
 #legend b,#info b{color:var(--ink)}
-#nav .vr{fill:rgba(179,58,58,.08);stroke:var(--signal)}
+#nav .vr{fill:color-mix(in srgb,var(--signal) 8%,transparent);stroke:var(--signal)}
 #steps{background:color-mix(in srgb,var(--paper-2) 90%,transparent);border-bottom-color:var(--rule)}
 #steps span{color:var(--ink-soft);font-family:var(--font-body)}
 #lanetags span{background:var(--card);font-family:var(--font-body)}
