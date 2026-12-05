@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Read-only: the SML destination count of tables.xml, and no ISNX sensor in it while Entry/Exit (NX) is parked."""
+
 from __future__ import annotations
 
 import sys
@@ -11,8 +12,9 @@ class SmlInvariantsError(Exception):
     """The check cannot run: no tools/hartlib/src above this script."""
 
 
-_HARTLIB = next((p / "tools/hartlib/src" for p in Path(__file__).resolve().parents
-                 if (p / "tools/hartlib/src").is_dir()), None)
+_HARTLIB = next(
+    (p / "tools/hartlib/src" for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()), None
+)
 if _HARTLIB is None:
     if __name__ == "__main__":
         print(f"FAIL: no tools/hartlib/src above {__file__}", file=sys.stderr)
@@ -29,9 +31,11 @@ def expected_dests(root: ET.Element, tables_xml: Path = TABLES) -> int:
     ValueError when the main panel is not a generated one or the panel counts are wrong, OSError when that file
     cannot be read."""
     import importlib.util
+
     tables.require_generated_panel(root, paths.rel(tables_xml))
-    spec = importlib.util.spec_from_file_location("audit_panel_contracts",
-                                                  paths.LAYOUT_SCRIPTS / "audit_panel_contracts.py")
+    spec = importlib.util.spec_from_file_location(
+        "audit_panel_contracts", paths.LAYOUT_SCRIPTS / "audit_panel_contracts.py"
+    )
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {paths.LAYOUT_SCRIPTS / 'audit_panel_contracts.py'}")
     audit = importlib.util.module_from_spec(spec)

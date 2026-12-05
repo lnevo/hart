@@ -1,5 +1,6 @@
 """The after-edit hook (.claude/hooks/check_after_edit.py): which checks an edited file runs, and its ruff
 pass. Split from test_guards.py."""
+
 from __future__ import annotations
 
 import contextlib
@@ -15,8 +16,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
@@ -61,8 +63,9 @@ class AfterEditMatchingTests(unittest.TestCase):
             self.ran.append(argv)
             return subprocess.CompletedProcess(argv, self.fail_code, "", "boom" if self.fail_code else "")
 
-        self.after.subprocess = type("FakeSubprocess", (), {
-            "run": staticmethod(run), "TimeoutExpired": subprocess.TimeoutExpired})
+        self.after.subprocess = type(
+            "FakeSubprocess", (), {"run": staticmethod(run), "TimeoutExpired": subprocess.TimeoutExpired}
+        )
 
     def hook(self, rel: str) -> tuple[int, str]:
         saved, err = sys.stdin, io.StringIO()
@@ -84,16 +87,23 @@ class AfterEditMatchingTests(unittest.TestCase):
         code, err = self.hook("jmri/scripts/one.py")
         self.assertEqual(code, 0, err)
         self.assertEqual(self.unit_runs(), [["-s", self.TESTS, "-p", "test_one.py"]])
-        self.assertEqual([argv for argv in self.ran if "unittest" not in argv],
-                         [argv for argv in self.every_check() if "unittest" not in argv])
+        self.assertEqual(
+            [argv for argv in self.ran if "unittest" not in argv],
+            [argv for argv in self.every_check() if "unittest" not in argv],
+        )
         self.assertIn("test_one.py", err)
 
     def test_script_with_several_matching_test_files_runs_each(self) -> None:
         code, err = self.hook("jmri/scripts/many.py")
         self.assertEqual(code, 0, err)
-        self.assertEqual(self.unit_runs(), [["-s", self.TESTS, "-p", "test_lists.py"],
-                                            ["-s", self.TESTS, "-p", "test_many_a.py"],
-                                            ["-s", "jmri/scripts/tests", "-p", "test_many_b.py"]])
+        self.assertEqual(
+            self.unit_runs(),
+            [
+                ["-s", self.TESTS, "-p", "test_lists.py"],
+                ["-s", self.TESTS, "-p", "test_many_a.py"],
+                ["-s", "jmri/scripts/tests", "-p", "test_many_b.py"],
+            ],
+        )
         self.assertIn("3 test file(s)", err)
 
     def test_script_with_no_matching_test_file_leaves_the_whole_job_to_check_sh_and_says_so(self) -> None:
@@ -147,14 +157,18 @@ class AfterEditMatchingTests(unittest.TestCase):
 
     def slow(self, *names: str, fail: tuple[str, ...] = ()):
         """A run() that times out for the checks whose argv holds one of `names` and fails for those of `fail`."""
+
         def run(argv, **kwargs):
             self.ran.append(argv)
             if any(n in argv for n in names):
                 raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
-            return subprocess.CompletedProcess(argv, 1 if any(f in argv for f in fail) else 0, "",
-                                               "boom" if any(f in argv for f in fail) else "")
-        self.after.subprocess = type("FakeSubprocess", (), {
-            "run": staticmethod(run), "TimeoutExpired": subprocess.TimeoutExpired})
+            return subprocess.CompletedProcess(
+                argv, 1 if any(f in argv for f in fail) else 0, "", "boom" if any(f in argv for f in fail) else ""
+            )
+
+        self.after.subprocess = type(
+            "FakeSubprocess", (), {"run": staticmethod(run), "TimeoutExpired": subprocess.TimeoutExpired}
+        )
 
     def test_a_check_past_the_budget_is_not_run_not_failed_and_said_plainly(self) -> None:
         """Row 7 of section E (pipeline-coverage-handoff): unit-jmri under load runs past 20 s on a tables.xml edit."""
@@ -167,7 +181,7 @@ class AfterEditMatchingTests(unittest.TestCase):
         self.assertEqual(context, {"hookEventName": "PostToolUse", "additionalContext": line})
 
     def test_a_budget_used_up_names_each_check_left(self) -> None:
-        clock = iter([0.0, 0.0, 16.0, 16.0])    # start; check one starts at 0; then 16 s are used, 4 left
+        clock = iter([0.0, 0.0, 16.0, 16.0])  # start; check one starts at 0; then 16 s are used, 4 left
         self.after.time = type("FakeTime", (), {"monotonic": staticmethod(lambda: next(clock, 16.0))})
         code, err, out = self.hook_out("jmri/layouts/hart/output/tables.xml")
         self.assertEqual(code, 0, err)
@@ -196,8 +210,11 @@ class AfterEditCommentTests(unittest.TestCase):
         self.root = Path(os.path.realpath(tmp.name))
         self.write("tools/a.py", "x = 1  # kept\n# gone\n")
         for args in (["init", "-q"], ["add", "tools"], ["commit", "-q", "-m", "base"]):
-            subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
-                           check=True, capture_output=True)
+            subprocess.run(
+                ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                check=True,
+                capture_output=True,
+            )
         self.after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_comment_test")
         self.after.toplevel = lambda directory: str(self.root)
         self.after.ruff_problem = lambda root, path: ""
@@ -242,7 +259,6 @@ class AfterEditCommentTests(unittest.TestCase):
         self.assertEqual(self.hook(self.write("external/x/a.py", "# vendor\n")), (0, ""))
 
 
-
 class AfterEditRuffTests(unittest.TestCase):
     """check_after_edit.py runs tools/audit/check_ruff.py on each edited .py file of the checkout.
 
@@ -261,18 +277,31 @@ class AfterEditRuffTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(os.path.realpath(tmp.name))
-        for rel in ("ruff.toml", "requirements.txt", "tools/audit/check_ruff.py"):
+        for rel in (
+            "ruff.toml",
+            "mypy.ini",
+            "requirements.txt",
+            "tools/audit/check_ruff.py",
+            "tools/audit/python_scope.py",
+        ):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.root / rel)
-        shutil.copytree(ROOT / "tools/hartlib/src", self.root / "tools/hartlib/src",
-                        ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(
+            ROOT / "tools/hartlib/src", self.root / "tools/hartlib/src", ignore=shutil.ignore_patterns("__pycache__")
+        )
         (self.root / ".venv/bin").mkdir(parents=True)
         (self.root / ".venv/bin/ruff").symlink_to(self.ruff)
         self.after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_ruff_test")
         self.after.toplevel = lambda directory: str(self.root)
         self.ran: list[list[str]] = []
-        self.after.subprocess = type("FakeSubprocess", (), {     # the table checks: none here
-            "run": staticmethod(lambda argv, **kw: self.ran.append(argv)), "TimeoutExpired": subprocess.TimeoutExpired})
+        self.after.subprocess = type(
+            "FakeSubprocess",
+            (),
+            {  # the table checks: none here
+                "run": staticmethod(lambda argv, **kw: self.ran.append(argv)),
+                "TimeoutExpired": subprocess.TimeoutExpired,
+            },
+        )
 
     def hook(self, path: Path) -> tuple[int, str]:
         saved, err = sys.stdin, io.StringIO()
@@ -297,7 +326,7 @@ class AfterEditRuffTests(unittest.TestCase):
         self.assertEqual(self.ran, [])
 
     def test_a_clean_file_and_an_excluded_file_pass_quietly(self) -> None:
-        self.assertEqual(self.hook(self.write("tools/x.py", "import os\nprint(os.sep)\n")), (0, ""))
+        self.assertEqual(self.hook(self.write("tools/x.py", "import os\n\nprint(os.sep)\n")), (0, ""))
         self.assertEqual(self.hook(self.write("archive/old.py", "import os\n")), (0, ""))
 
     def test_a_relative_dotted_path_is_the_same_file(self) -> None:
@@ -315,7 +344,7 @@ class AfterEditRuffTests(unittest.TestCase):
         self.write("tools/x.py", "import os\n")
         with tempfile.TemporaryDirectory() as d:
             link = Path(d) / "link"
-            link.symlink_to(self.root)           # git gives the resolved root, the edit names the link
+            link.symlink_to(self.root)  # git gives the resolved root, the edit names the link
             code, err = self.hook(link / "tools/x.py")
         self.assertEqual(code, 2, err)
         self.assertIn("F401", err)
@@ -340,6 +369,29 @@ class AfterEditRuffTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("tools/audit/check_ruff.py did not load", err)
 
+    def test_a_cpython_file_is_formatted_and_claude_told_a_jython_one_is_not(self) -> None:
+        path = self.write("tools/x.py", "import os\nprint( os.sep )\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code, err = self.hook(path)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(path.read_text(encoding="utf-8"), "import os\n\nprint(os.sep)\n")
+        self.assertIn(
+            "ruff format rewrote x.py; read it again",
+            json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"],
+        )
+        jython = self.write("tools/j.py", "import jmri\nprint( jmri )\n")
+        self.assertEqual(self.hook(jython), (0, ""))
+        self.assertEqual(jython.read_text(encoding="utf-8"), "import jmri\nprint( jmri )\n")
+
+    def test_lint_findings_name_the_lines_of_the_formatted_file(self) -> None:
+        path = self.write("tools/x.py", "X = [1,\n     2]\nprint(missing)\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            code, err = self.hook(path)
+        self.assertEqual(code, 2)
+        self.assertEqual(path.read_text(encoding="utf-8"), "X = [1, 2]\nprint(missing)\n")
+        self.assertIn("x.py:2:7: F821", err)
+
     def test_a_file_outside_the_checkout_is_not_checked(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             outside = Path(d) / "bad.py"
@@ -348,11 +400,18 @@ class AfterEditRuffTests(unittest.TestCase):
 
     def test_a_watched_script_gets_ruff_and_its_checks(self) -> None:
         self.after.checks_for = lambda root, path: ([("phase02", ["python3", "phase02.py"])], "")
-        self.after.subprocess = type("FakeSubprocess", (), {
-            "run": staticmethod(lambda argv, **kw: (self.ran.append(argv), subprocess.CompletedProcess(argv, 0, "", ""))[1]),
-            "TimeoutExpired": subprocess.TimeoutExpired})
+        self.after.subprocess = type(
+            "FakeSubprocess",
+            (),
+            {
+                "run": staticmethod(
+                    lambda argv, **kw: (self.ran.append(argv), subprocess.CompletedProcess(argv, 0, "", ""))[1]
+                ),
+                "TimeoutExpired": subprocess.TimeoutExpired,
+            },
+        )
         code, err = self.hook(self.write("jmri/scripts/signal_coordinator.py", "x = latch.await(1)\n"))
-        self.assertEqual(code, 0, err)       # excluded by ruff.toml: Jython that Python 3 cannot parse
+        self.assertEqual(code, 0, err)  # excluded by ruff.toml: Jython that Python 3 cannot parse
         self.assertEqual(self.ran, [["python3", "phase02.py"]])
         code, err = self.hook(self.write("jmri/scripts/sml_beans.py", "import os\n"))
         self.assertEqual(code, 2, err)
@@ -360,7 +419,6 @@ class AfterEditRuffTests(unittest.TestCase):
 
 
 class AfterEditMarkdownTests(unittest.TestCase):
-
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -379,9 +437,16 @@ class AfterEditMarkdownTests(unittest.TestCase):
 
     def test_agent_docs_and_skills_run_no_size_check(self) -> None:
         self.assertFalse(hasattr(self.after, "CAP_CHECKS"))
-        for rel in ("AGENTS.md", "tools/AGENTS.md", ".claude/agents/advisor.md", ".claude/skills/deploy/SKILL.md",
-                    "tools/wiring/.claude/skills/lcos-signals/SKILL.md", ".claude/skills/deploy/reference.md",
-                    "README.md", "wiki/home.md"):
+        for rel in (
+            "AGENTS.md",
+            "tools/AGENTS.md",
+            ".claude/agents/advisor.md",
+            ".claude/skills/deploy/SKILL.md",
+            "tools/wiring/.claude/skills/lcos-signals/SKILL.md",
+            ".claude/skills/deploy/reference.md",
+            "README.md",
+            "wiki/home.md",
+        ):
             self.assertEqual(self.hook(rel), (0, "", ""), rel)
 
 

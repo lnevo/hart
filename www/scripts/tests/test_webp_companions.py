@@ -1,5 +1,6 @@
 """The build's WebP step: rotated photos stay upright, an author's WebP is never touched, and lazy or
 responsive images keep their own markup."""
+
 import os
 import sys
 import tempfile
@@ -7,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
@@ -42,7 +44,7 @@ class WebpCompanions(unittest.TestCase):
         return p
 
     def test_wraps_large_jpeg_and_applies_exif_rotation(self):
-        _noisy_jpeg(self.root / "a.jpg", orientation=6)   # stored landscape, shown portrait
+        _noisy_jpeg(self.root / "a.jpg", orientation=6)  # stored landscape, shown portrait
         page = self.page('<img src="a.jpg" alt="">')
         self.assertGreater(pgp._webp_companions(self.root), 0)
         self.assertIn('<picture><source srcset="a.webp" type="image/webp"><img src="a.jpg"', page.read_text())
@@ -82,8 +84,10 @@ class WebpCompanions(unittest.TestCase):
 
     def test_lazy_and_responsive_images_are_skipped(self):
         _noisy_jpeg(self.root / "c.jpg")
-        body = ('<img data-src="c.jpg" src="placeholder.gif" alt="">'
-                '<img src="c.jpg" srcset="c.jpg 900w" sizes="100vw" alt="">')
+        body = (
+            '<img data-src="c.jpg" src="placeholder.gif" alt="">'
+            '<img src="c.jpg" srcset="c.jpg 900w" sizes="100vw" alt="">'
+        )
         page = self.page(body)
         pgp._webp_companions(self.root)
         self.assertNotIn("<picture>", page.read_text())

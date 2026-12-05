@@ -7,6 +7,7 @@ with it; resolve_track finds that track among the named tracks. read_block_split
 into two blocks at their turnback, which is the owner's choice, not a rule. hartlib's HandListError comes out as a
 MapError.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -17,11 +18,11 @@ from hartlib import hand_lists
 from map_error import MapError
 from plan_tracks import Track, plan_order, track_key
 
-OVERRIDES_NAME = hand_lists.OVERRIDES_NAME     # in the schematic data folder, beside plan_overrides.json
+OVERRIDES_NAME = hand_lists.OVERRIDES_NAME  # in the schematic data folder, beside plan_overrides.json
 OVERRIDE_COLUMNS = hand_lists.OVERRIDE_COLUMNS
 OVERRIDE_KINDS = hand_lists.OVERRIDE_KINDS
 
-OverrideRow = dict[str, Any]       # one checked row of block_overrides.csv, as hand_lists.read_block_overrides gives it
+OverrideRow = dict[str, Any]  # one checked row of block_overrides.csv, as hand_lists.read_block_overrides gives it
 
 
 def read_block_overrides(path: Path, kinds: tuple[str, ...] = OVERRIDE_KINDS) -> list[OverrideRow]:
@@ -32,8 +33,12 @@ def read_block_overrides(path: Path, kinds: tuple[str, ...] = OVERRIDE_KINDS) ->
         raise MapError(str(exc)) from exc
 
 
-def os_block_name(level: str, ident: str, halves: Mapping[tuple[str, str, str], str],
-                  names: Mapping[tuple[str, str], str] | None = None) -> str:
+def os_block_name(
+    level: str,
+    ident: str,
+    halves: Mapping[tuple[str, str, str], str],
+    names: Mapping[tuple[str, str], str] | None = None,
+) -> str:
     """hartlib.hand_lists.os_block_name, its HandListError a MapError."""
     try:
         return hand_lists.os_block_name(level, ident, halves, names)
@@ -50,20 +55,23 @@ def resolve_track(row: OverrideRow, found: Sequence[Track]) -> Track | None:
         same.sort(key=plan_order)
     label = f"Switch {key[0]}" + (f" to Switch {key[1]}" if key[1] else " spur")
     if not same:
-        near = sorted({t["name"] for t in found
-                       if (tk := track_key(t)) and set(key[:1 + bool(key[1])]) & set(tk)})
+        near = sorted({t["name"] for t in found if (tk := track_key(t)) and set(key[: 1 + bool(key[1])]) & set(tk)})
         row["problem"] = f"no track runs {label} (tracks at those switches: {', '.join(near) or 'none'})"
         return None
     if row["parallel"]:
         k = int(row["parallel"])
         if len(same) < 2 or k > len(same):
-            row["problem"] = (f"parallel {k} of {label}, but {len(same)} track{'s' * (len(same) != 1)} run there "
-                              f"({', '.join(t['name'] for t in same)})")
+            row["problem"] = (
+                f"parallel {k} of {label}, but {len(same)} track{'s' * (len(same) != 1)} run there "
+                f"({', '.join(t['name'] for t in same)})"
+            )
             return None
         return same[k - 1]
     if len(same) > 1:
-        row["problem"] = (f"{len(same)} tracks run {label} ({', '.join(t['name'] for t in same)}): "
-                          "give parallel, 1 for the first by plan ends (plan_tracks.plan_order)")
+        row["problem"] = (
+            f"{len(same)} tracks run {label} ({', '.join(t['name'] for t in same)}): "
+            "give parallel, 1 for the first by plan ends (plan_tracks.plan_order)"
+        )
         return None
     return same[0]
 

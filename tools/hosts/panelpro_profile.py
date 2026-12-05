@@ -18,6 +18,7 @@ restore refuses while JMRI or CATS runs, and when profile.xml is neither the pat
 run sealed nor the backup (something else changed it since). --force restores anyway and says
 what it overwrote.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -28,8 +29,9 @@ import shutil
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import jmri_profile, tables  # noqa: E402
 
 LIVE_PROFILE_ID = "My_JMRI_Railroad.3ef75bfd"
@@ -40,9 +42,12 @@ USER_FILES_KEY = "jmri-implementation.user-files"
 # Start Up items that stay on during a wrapper run. Everything else that runs code is switched
 # off: scripts (they publish over MQTT, take STS moves, run dropped-in commands), actions (the web,
 # WiThrottle and simple servers let other devices drive the layout) and route triggers.
-ALLOWED_SCRIPTS = ("hide_cats_desk_windows.py",)   # hides CATS desk windows; touches no beans
-ALLOWED_ACTIONS = ("apps.SystemConsoleAction", "jmri.jmrit.powerpanel.PowerPanelAction",
-                   "jmri.jmrit.analogclock.AnalogClockAction")
+ALLOWED_SCRIPTS = ("hide_cats_desk_windows.py",)  # hides CATS desk windows; touches no beans
+ALLOWED_ACTIONS = (
+    "apps.SystemConsoleAction",
+    "jmri.jmrit.powerpanel.PowerPanelAction",
+    "jmri.jmrit.analogclock.AnalogClockAction",
+)
 # Items that run nothing at start: file loads (tables, panels), buttons, pauses.
 INERT_CLASSES = ("PerformFileModelXml", "ScriptButtonModelXml", "StartupPauseModelXml")
 
@@ -96,21 +101,28 @@ def quiet_startup(profile: Path, run_script: str) -> list[str]:
     for m in _TAG.finditer(text):
         tag = m.group(0)
         if 'enabled="yes"' in tag and not _allowed(tag):
-            out.append(text[last:m.start()] + tag.replace('enabled="yes"', 'enabled="no"'))
+            out.append(text[last : m.start()] + tag.replace('enabled="yes"', 'enabled="no"'))
             last = m.end()
             notes.append(f"off: {_attr(tag, 'name')}")
     text = "".join(out) + text[last:]
-    text, removed = re.subn(r'\n?[ \t]*<perform\b[^>]*\bname="(?:[^"]*[/:])?' + re.escape(run_base) + r'"[^>]*/>',
-                            "", text)
-    loads = [name for t in _TAG.findall(text)
-             if "PerformFileModelXml" in t and (name := _attr(t, "name")) is not None and name.endswith("tables.xml")]
+    text, removed = re.subn(
+        r'\n?[ \t]*<perform\b[^>]*\bname="(?:[^"]*[/:])?' + re.escape(run_base) + r'"[^>]*/>', "", text
+    )
+    loads = [
+        name
+        for t in _TAG.findall(text)
+        if "PerformFileModelXml" in t and (name := _attr(t, "name")) is not None and name.endswith("tables.xml")
+    ]
     if len(loads) != 1:
         raise ProfileError(f"{profile}: expected one tables load in Start Up, found {len(loads)}")
     profile.write_text(text, encoding="utf-8")
     jmri_profile.insert_after(profile, run_script, loads[0])
     text = profile.read_text(encoding="utf-8")
-    still = [t for t in _TAG.findall(text)
-             if 'enabled="no"' not in t and not _allowed(t) and _basename(_attr(t, "name") or "") != run_base]
+    still = [
+        t
+        for t in _TAG.findall(text)
+        if 'enabled="no"' not in t and not _allowed(t) and _basename(_attr(t, "name") or "") != run_base
+    ]
     if still:
         raise ProfileError(f"{profile}: a Start Up item could not be switched off: {still[0]}")
     runs = [t for t in _TAG.findall(text) if _basename(_attr(t, "name") or "") == run_base and 'enabled="yes"' in t]
@@ -176,11 +188,15 @@ def restore_profile(profile: Path, force: bool = False) -> str:
         if running:
             raise ProfileError("PanelPro, DecoderPro or CATS is running; quit it, then restore")
         if sealed is None:
-            raise ProfileError(f"{seal} is missing (the run stopped while patching): compare {profile} "
-                             f"with {bak} by hand, then restore with --force")
+            raise ProfileError(
+                f"{seal} is missing (the run stopped while patching): compare {profile} "
+                f"with {bak} by hand, then restore with --force"
+            )
         if unexpected:
-            raise ProfileError(f"{profile} changed since the run patched it (not the sealed file); "
-                             f"compare it with {bak}, then restore with --force")
+            raise ProfileError(
+                f"{profile} changed since the run patched it (not the sealed file); "
+                f"compare it with {bak}, then restore with --force"
+            )
     elif unexpected:
         note = f" (overwrote changes made to {profile} after the run patched it)"
     tmp = profile.with_name(profile.name + ".hart-run.tmp")
@@ -227,13 +243,13 @@ def _unescape(chars: str, where: Path) -> str:
             break
         c = chars[i]
         if c == "u":
-            code = chars[i + 1:i + 5]
+            code = chars[i + 1 : i + 5]
             if not re.fullmatch(r"[0-9a-fA-F]{4}", code):
-                raise ProfileError(f"{where}: malformed \\u escape {chars[i - 1:i + 5]!r}")
+                raise ProfileError(f"{where}: malformed \\u escape {chars[i - 1 : i + 5]!r}")
             out.append(chr(int(code, 16)))
             i += 5
             continue
-        out.append(_ESCAPES.get(c, c))   # Java drops the backslash before any other character
+        out.append(_ESCAPES.get(c, c))  # Java drops the backslash before any other character
         i += 1
     return "".join(out)
 
@@ -264,9 +280,9 @@ def read_properties(path: Path) -> dict[str, str]:
 def _portable_dir(value: str, profile_dir: Path) -> Path | None:
     """JMRI portable path (home:, profile:, absolute) as a folder; None for other forms."""
     if value.startswith("home:"):
-        return Path.home() / value[len("home:"):]
+        return Path.home() / value[len("home:") :]
     if value.startswith("profile:"):
-        return profile_dir / value[len("profile:"):]
+        return profile_dir / value[len("profile:") :]
     if value.startswith("/"):
         return Path(value)
     return None
@@ -287,21 +303,27 @@ def profile_user_files(profile_dir: Path) -> Path:
             if v:
                 nodes[p] = v
         if len(set(nodes.values())) > 1:
-            raise ProfileError(f"{profile_dir}: its node folders name different user files folders "
-                             f"({sorted(set(nodes.values()))}); make them agree")
+            raise ProfileError(
+                f"{profile_dir}: its node folders name different user files folders "
+                f"({sorted(set(nodes.values()))}); make them agree"
+            )
         if nodes:
             value = next(iter(nodes.values()))
     found = _portable_dir(value, profile_dir)
     if found is None:
-        raise ProfileError(f"{profile_dir}: user files {value!r} is a form this cannot resolve "
-                         "(use home:, profile: or an absolute folder)")
+        raise ProfileError(
+            f"{profile_dir}: user files {value!r} is a form this cannot resolve "
+            "(use home:, profile: or an absolute folder)"
+        )
     return found
 
 
 def _safe(what: str, value: str) -> None:
     if not SAFE_PATH.fullmatch(value):
-        raise ProfileError(f"{what} {value!r} holds a space or a shell character; StartJMRI splits it. "
-                         "Use a path of letters, digits and . _ - / only")
+        raise ProfileError(
+            f"{what} {value!r} holds a space or a shell character; StartJMRI splits it. "
+            "Use a path of letters, digits and . _ - / only"
+        )
 
 
 def check_profile(profile: Path, launch: str, user_files: str | None) -> Path:
@@ -325,15 +347,19 @@ def check_profile(profile: Path, launch: str, user_files: str | None) -> Path:
                 "the run would patch one profile and start another"
             )
     elif not pid:
-        raise ProfileError(f"{profile.parent / 'profile.properties'} has no profile.id to check JMRI_PROFILE {launch} against")
+        raise ProfileError(
+            f"{profile.parent / 'profile.properties'} has no profile.id to check JMRI_PROFILE {launch} against"
+        )
     elif pid != launch:
         raise ProfileError(
             f"JMRI_PROFILE {launch} is not the profile of JMRI_PROFILE_XML {profile} (its id is {pid}): "
             "the run would patch one profile and start another"
         )
     elif not live and launch == LIVE_PROFILE_ID:
-        raise ProfileError(f"{profile_dir} carries the live profile's id; JMRI could start the live profile. "
-                         "Leave JMRI_PROFILE unset so the run starts it by folder")
+        raise ProfileError(
+            f"{profile_dir} carries the live profile's id; JMRI could start the live profile. "
+            "Leave JMRI_PROFILE unset so the run starts it by folder"
+        )
     found = profile_user_files(profile_dir)
     if not live and found.resolve() == live_user_files().resolve():
         raise ProfileError(
@@ -346,7 +372,7 @@ def check_profile(profile: Path, launch: str, user_files: str | None) -> Path:
     return found
 
 
-JMRI_UNKNOWN = 2      # jmri-running's exit when the check cannot say (pgrep missing or failing)
+JMRI_UNKNOWN = 2  # jmri-running's exit when the check cannot say (pgrep missing or failing)
 
 
 def _dispatch(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -362,7 +388,7 @@ def _dispatch(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
             ap.error("quiet-startup requires --run")
         try:
             print("\n".join(quiet_startup(args.profile, args.run)))
-        except jmri_profile.StartupPatchError as exc:     # one line, as the profile checks above
+        except jmri_profile.StartupPatchError as exc:  # one line, as the profile checks above
             raise ProfileError(f"{args.profile}: {exc}") from exc
     elif args.action == "backup":
         print(backup_profile(args.profile))
@@ -374,8 +400,7 @@ def _dispatch(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", choices=("check-profile", "quiet-startup", "backup", "seal", "restore",
-                                       "jmri-running"))
+    ap.add_argument("action", choices=("check-profile", "quiet-startup", "backup", "seal", "restore", "jmri-running"))
     ap.add_argument("--profile", type=Path)
     ap.add_argument("--launch", help="check-profile: the JMRI -p value (profile id or folder)")
     ap.add_argument("--user-files", help="check-profile: the user files folder the run expects")

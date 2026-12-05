@@ -27,6 +27,7 @@ hook, or when a file the step read and did not write changed while it ran; build
 step that printed SKIPPED. The stamps are kept per checkout in .cache/panel-stamps/ (gitignored). `make panels
 FULL=1` ignores them (and records). Guards never use them: they are cheap and they check.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -73,7 +74,7 @@ CODE = (
     "jmri/layouts/hart/scripts/layout_facts.py",
     "jmri/layouts/hart/scripts/build_hart_signal_heads.py",
     "jmri/scripts/signal_coordinator.py",
-    "jmri/scripts/sml_*.py",     # its modules: le_names.lcos_rule imports the LCOS head rule, sml_lcos.py
+    "jmri/scripts/sml_*.py",  # its modules: le_names.lcos_rule imports the LCOS head rule, sml_lcos.py
     *traced.HOOK_FILES,
 )
 
@@ -81,7 +82,7 @@ CODE = (
 @dataclass(frozen=True)
 class Step:
     outputs: tuple[str, ...]
-    publishes: bool = False       # reads main's published files through git: the merge base with origin/main is input
+    publishes: bool = False  # reads main's published files through git: the merge base with origin/main is input
     # untraceable programs the step may run (matched by name, case-insensitive substring) -> the files they read
     programs: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
@@ -119,8 +120,11 @@ def steps() -> dict[str, Step]:
             listed = manifest.panel_steps()
         except manifest.ManifestError as err:
             raise StepsError(str(err)) from err
-        found = {s.name: Step(tuple(o.path for o in s.outputs), s.publishes, {p: tuple(g) for p, g in s.programs})
-                 for s in listed if s.mode == "step"}
+        found = {
+            s.name: Step(tuple(o.path for o in s.outputs), s.publishes, {p: tuple(g) for p, g in s.programs})
+            for s in listed
+            if s.mode == "step"
+        }
         if not found:
             raise StepsError(f"{manifest.PANELS} lists no step")
         _STEPS = found
@@ -132,6 +136,7 @@ def __getattr__(name: str):
     if name == "STEPS":
         return steps()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 SKIP_PARTS = {"__pycache__", ".DS_Store"}
 
@@ -178,8 +183,13 @@ def _git(*args: str, cwd: Path) -> str:
 def _tree_state(folder: Path) -> str:
     """A folder's git HEAD, its uncommitted changes (status and a hash of the diff against HEAD)."""
     diff = subprocess.run(["git", "diff", "HEAD"], cwd=folder, capture_output=True, timeout=60)
-    return "|".join((_git("rev-parse", "HEAD", cwd=folder), _git("status", "--porcelain", cwd=folder),
-                     hashlib.sha256(diff.stdout).hexdigest()))
+    return "|".join(
+        (
+            _git("rev-parse", "HEAD", cwd=folder),
+            _git("status", "--porcelain", cwd=folder),
+            hashlib.sha256(diff.stdout).hexdigest(),
+        )
+    )
 
 
 def plugin_state(root: Path = ROOT) -> str:
@@ -211,8 +221,17 @@ def unstampable(root: Path = ROOT) -> str | None:
     return None
 
 
-def digest(label: str, cmd, patterns, root: Path = ROOT, publishes: bool = False, hasher=None, extra: str = "", files=None,
-           plugin: str | None = None) -> str:
+def digest(
+    label: str,
+    cmd,
+    patterns,
+    root: Path = ROOT,
+    publishes: bool = False,
+    hasher=None,
+    extra: str = "",
+    files=None,
+    plugin: str | None = None,
+) -> str:
     """The sha256 over a job's label and command line, the Python, SCHEMATIC_REQUIRED, the plugin's state, `extra`, the
     merge base with origin/main when `publishes`, and every file `patterns` name.
     `hasher(path)` may stand in for reading the file (a cache keyed on its size and mtime); `files` replaces the expansion
@@ -233,7 +252,7 @@ def digest(label: str, cmd, patterns, root: Path = ROOT, publishes: bool = False
     if publishes:
         put("merge-base", _git("merge-base", "HEAD", "origin/main", cwd=root))
     hasher = hasher or (lambda p: hashlib.sha256(p.read_bytes()).hexdigest())
-    for p in (files if files is not None else expand(patterns, root)):
+    for p in files if files is not None else expand(patterns, root):
         put(p.relative_to(root).as_posix(), hasher(p))
     return h.hexdigest()
 
@@ -249,8 +268,9 @@ def key(name: str, cmd, root: Path, programs: list[str], gits: list) -> str:
     """The stamp key: the step's command, outputs, code, plugin, interpreter and environment, the untraced programs it
     ran with the files STEPS says they read, and its git commands' output now."""
     step = steps()[name]
-    extra_pats = [pat for k, pats in step.programs.items() if any(k.lower() in p.lower() for p in programs)
-                  for pat in pats]
+    extra_pats = [
+        pat for k, pats in step.programs.items() if any(k.lower() in p.lower() for p in programs) for pat in pats
+    ]
     extra = f"programs={','.join(programs)}\ngit={','.join(traced.git_replay(gits, str(root)))}"
     return digest(name, cmd, (*step.outputs, *CODE, *extra_pats), root, step.publishes, extra=extra)
 
@@ -279,7 +299,9 @@ def snapshot(root: Path = ROOT) -> str:
     return traced.snapshot(root, plugin_state(root))
 
 
-def record(name: str, trace_log, cmd=(), root: Path = ROOT, store: Path = STORE, before: str | None = None) -> str | None:
+def record(
+    name: str, trace_log, cmd=(), root: Path = ROOT, store: Path = STORE, before: str | None = None
+) -> str | None:
     """Record `name`'s stamp from `trace_log`; None when recorded, else why not (and any old stamp is dropped).
     `before` is the snapshot() taken before the step ran: a different one now records nothing."""
     reason = unstampable(root)
@@ -296,7 +318,9 @@ def record(name: str, trace_log, cmd=(), root: Path = ROOT, store: Path = STORE,
                 reason = f"ran {', '.join(bad)}, which the trace cannot see and STEPS does not declare"
             else:
                 rs = traced.read_set(t, str(root))
-                late = traced.changed_since(t, rs, str(root), [p.relative_to(root).as_posix() for p in expand(CODE, root)])
+                late = traced.changed_since(
+                    t, rs, str(root), [p.relative_to(root).as_posix() for p in expand(CODE, root)]
+                )
                 if late:
                     reason = f"{late[0]} changed while the step ran"
                 else:
@@ -316,7 +340,7 @@ def _main_checkout(root: Path) -> str | None:
 
 def forget(name: str, store: Path = STORE) -> None:
     _file(name, store).unlink(missing_ok=True)
-    (store / f"{name}.sha256").unlink(missing_ok=True)      # the declared-input stamps before the traced ones
+    (store / f"{name}.sha256").unlink(missing_ok=True)  # the declared-input stamps before the traced ones
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -333,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
         print(__doc__.split("\n\n")[0], file=sys.stderr)
         return 2
     action, name, rest = argv[0], argv[1], argv[2:]
-    if action == "forget":      # needs no manifest: a failed step's stamp goes even when panels.toml is broken
+    if action == "forget":  # needs no manifest: a failed step's stamp goes even when panels.toml is broken
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
             print(f"panel_stamps.py: {name!r} is not a step name", file=sys.stderr)
             return 2

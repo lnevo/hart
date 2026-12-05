@@ -1,4 +1,5 @@
 """The Pi publisher of live speed-match runs (publish_live.py), with a fake /tmp."""
+
 from __future__ import annotations
 
 import json
@@ -9,8 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 DASH = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch/dashboard"
@@ -22,6 +24,7 @@ T = 1794300000.0
 
 def fake_fetch(folder):
     """Answer SshSource's list and tail commands from folder instead of the Pi's /tmp."""
+
     def fetch(cmd):
         if cmd.startswith('echo "@@NOW'):
             files = sorted(Path(folder).glob("*.log"), key=lambda p: -p.stat().st_mtime)
@@ -30,14 +33,16 @@ def fake_fetch(folder):
         m = re.fullmatch(r"tail -c \+(\d+) (.+)", cmd)
         if m:
             data = Path(shlex.split(m.group(2))[0]).read_bytes()
-            return data[int(m.group(1)) - 1:]
+            return data[int(m.group(1)) - 1 :]
         raise AssertionError("unexpected command " + cmd)
+
     return fetch
 
 
 STEPRUN = [
     "%.3f RUN loco=CSX 2738 direction=forward" % T,
-    "%.3f CFG route=loop1 mode=distance steps=8,16 target_mm=6000 min_blocks=2 max_s=60 rel=0.03 warm_s=0 warm_step=48 cv3=26 cv4=24 mid=x" % T,
+    "%.3f CFG route=loop1 mode=distance steps=8,16 target_mm=6000 min_blocks=2 max_s=60 rel=0.03 warm_s=0 warm_step=48 cv3=26 cv4=24 mid=x"
+    % T,
     "%.3f STEP 8" % (T + 1),
 ]
 
@@ -80,8 +85,9 @@ class Publish(unittest.TestCase):
         log.write_text("\n".join(STEPRUN) + "\n")
         p = self.pub()
         p.once()
-        self.assertEqual([f.name for f in (self.out / "runs").glob("*.json")],
-                         ["steprun_CSX_2738_forward_20261113_120000.json"])
+        self.assertEqual(
+            [f.name for f in (self.out / "runs").glob("*.json")], ["steprun_CSX_2738_forward_20261113_120000.json"]
+        )
         (self.out / "runs" / "stale_old_run.json").write_text("{}")
         log.unlink()  # the publisher sees it leave the listing and drops it itself
         p.once()
@@ -96,20 +102,24 @@ class Publish(unittest.TestCase):
         pl.time.time = lambda: now[0]
         try:
             self.assertEqual(p.once(), 1)
-            self.assertIsNone(p.once())          # same refresh window, nothing new
+            self.assertIsNone(p.once())  # same refresh window, nothing new
             now[0] += pl.REFRESH_S
-            self.assertEqual(p.once(), 1)        # still running: republished for stale/countdowns
+            self.assertEqual(p.once(), 1)  # still running: republished for stale/countdowns
         finally:
             pl.time.time = real
 
     def test_a_failing_poll_is_logged_once(self):
         def bad(cmd):
             raise OSError("no tmp")
+
         p = pl.Publisher(self.out, fetch=bad)
         import io, contextlib
+
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            p.once(); p.once(); p.once()
+            p.once()
+            p.once()
+            p.once()
         self.assertEqual(err.getvalue().count("no tmp"), 1)
 
     def test_each_run_shows_only_the_runs_up_to_it(self):
@@ -117,15 +127,19 @@ class Publish(unittest.TestCase):
         (self.logs / "steprun_CSX_2738_forward_20261113_120000.log").write_text("\n".join(STEPRUN) + "\n")
         later = ["%.3f%s" % (float(l.split(" ", 1)[0]) + 50, " " + l.split(" ", 1)[1]) for l in STEPRUN]
         (self.logs / "steprun_CSX_2121_forward_20261113_120100.log").write_text(
-            "\n".join(l.replace("CSX 2738", "CSX 2121") for l in later) + "\n")
+            "\n".join(l.replace("CSX 2738", "CSX 2121") for l in later) + "\n"
+        )
         (self.logs / "steprun_CSX_2738_reverse_20261113_120200.log").write_text("")  # just started, no line yet
         (self.logs / "moveto_CSX_2738_20261113_115900.log").write_text("%.3f GO x\n" % (T - 5))
         self.pub().once()
+
         def held(rid):
             snap = json.loads((self.out / "runs" / (rid + ".json")).read_text())
             return sorted(Path(r["id"]).name for r in snap["runs"])
-        self.assertEqual(held("steprun_CSX_2738_forward_20261113_120000"),
-                         ["steprun_CSX_2738_forward_20261113_120000.log"])
+
+        self.assertEqual(
+            held("steprun_CSX_2738_forward_20261113_120000"), ["steprun_CSX_2738_forward_20261113_120000.log"]
+        )
         self.assertEqual(len(held("steprun_CSX_2121_forward_20261113_120100")), 2)
 
     def test_no_temporary_files_are_left(self):

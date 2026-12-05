@@ -1,4 +1,5 @@
 """check_public_text finds personal email addresses and reads PDFs."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -8,8 +9,9 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -20,6 +22,7 @@ spec.loader.exec_module(cpt)
 
 try:
     import pypdf  # noqa: F401
+
     HAVE_PYPDF = True
 except ImportError:
     HAVE_PYPDF = False
@@ -58,8 +61,13 @@ class PersonalEmail(unittest.TestCase):
             self.assertTrue(cpt.personal_email(text), text)
 
     def test_service_addresses_pass(self) -> None:
-        for text in ("git@github.com:lnevo/hart.git", "jmriusers@groups.io", "noreply@anthropic.com",
-                     "user@host.local", "a@mac.community"):
+        for text in (
+            "git@github.com:lnevo/hart.git",
+            "jmriusers@groups.io",
+            "noreply@anthropic.com",
+            "user@host.local",
+            "a@mac.community",
+        ):
             self.assertFalse(cpt.personal_email(text), text)
 
 

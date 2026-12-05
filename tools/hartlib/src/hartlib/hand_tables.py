@@ -10,6 +10,7 @@ master or a fact with no master.
 railroad_names reads docs/data/entities.csv and, for every kind whose master is a CSV, the master's key column and
 its NAME_COLUMNS. A new master in entities.csv adds its names with no change here.
 """
+
 from __future__ import annotations
 
 import csv
@@ -22,8 +23,20 @@ from .errors import HartlibError
 ENTITIES = paths.REPO_ROOT / "docs/data/entities.csv"
 
 # the columns of a master that hold a name a person types (beside the kind's key column)
-NAME_COLUMNS = ("name", "public_name", "station", "interlocking", "user_name", "train_name", "opspro_name",
-                "road_name", "reporting_marks", "mast", "switch", "Industry")
+NAME_COLUMNS = (
+    "name",
+    "public_name",
+    "station",
+    "interlocking",
+    "user_name",
+    "train_name",
+    "opspro_name",
+    "road_name",
+    "reporting_marks",
+    "mast",
+    "switch",
+    "Industry",
+)
 # a value too short or too plain to say "railroad" on its own: one or two characters, or a number under 100
 PLAIN = re.compile(r".{0,2}|\d{1,2}")
 
@@ -85,5 +98,5 @@ def railroad_names(entities: Path = ENTITIES, root: Path = paths.REPO_ROOT) -> d
 def master_files(entities: Path = ENTITIES, root: Path = paths.REPO_ROOT) -> list[str]:
     """The paths under `root` railroad_names reads: entities.csv and the CSV masters."""
     return [entities.relative_to(root).as_posix()] + sorted(
-        p.relative_to(root).as_posix() for _, _, p in masters(entities, root))
-
+        p.relative_to(root).as_posix() for _, _, p in masters(entities, root)
+    )

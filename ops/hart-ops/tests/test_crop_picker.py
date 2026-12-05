@@ -1,4 +1,5 @@
 """Crop picker on the intake review page: box format, page, re-cut and sheet-import."""
+
 import sys
 import tempfile
 import unittest
@@ -9,8 +10,9 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
@@ -21,7 +23,7 @@ import intake_stages as stages  # noqa: E402
 
 
 def row(photo, **fields):
-    r = {c: "" for c in stages.REVIEW_COLUMNS}
+    r = dict.fromkeys(stages.REVIEW_COLUMNS, "")
     r.update({"photo": photo, "kind": "car", "status": "pending", "blur": "100", **fields})
     return r
 
@@ -69,8 +71,10 @@ class Page(unittest.TestCase):
             batch = Path(tmp) / "b1"
             (batch / cp.VIEW_DIR).mkdir(parents=True)
             (batch / cp.VIEW_DIR / "a.car.jpg").write_bytes(b"x")
-            cp.write_data(batch, {"a.jpg": {"kind": "car", "src": "picker/a.car.jpg",
-                                            "w": 400, "h": 300, "auto": [1, 2, 300, 100]}})
+            cp.write_data(
+                batch,
+                {"a.jpg": {"kind": "car", "src": "picker/a.car.jpg", "w": 400, "h": 300, "auto": [1, 2, 300, 100]}},
+            )
             rows = [row("a.jpg", image="/x/a.png"), row("b.jpg", image="/x/b.png")]
             stages.contact_sheet(batch / "review.html", rows)
             text = (batch / "review.html").read_text(encoding="utf-8")
@@ -91,8 +95,9 @@ class Page(unittest.TestCase):
             batch = Path(tmp)
             (batch / cp.VIEW_DIR).mkdir()
             (batch / cp.VIEW_DIR / "a.car.jpg").write_bytes(b"x")
-            cp.write_data(batch, {"a.jpg": {"kind": "car", "src": "picker/a.car.jpg",
-                                            "w": 4, "h": 3, "auto": [0, 0, 4, 3]}})
+            cp.write_data(
+                batch, {"a.jpg": {"kind": "car", "src": "picker/a.car.jpg", "w": 4, "h": 3, "auto": [0, 0, 4, 3]}}
+            )
             *_, pick = cp.page_parts(batch, [row("a.jpg", kind="loco")])
         self.assertEqual(pick, {})
 
@@ -105,14 +110,16 @@ class SheetImport(unittest.TestCase):
             batch.mkdir()
             old = [row("a.jpg", crop="1,1,100,100"), row("b.jpg"), row("c.jpg", crop="5,5,100,100")]
             new = [dict(r) for r in old]
-            new[1]["crop"] = "2,2,200,100"   # newly picked
-            new[2]["crop"] = "6,6,100,100"   # changed
+            new[1]["crop"] = "2,2,200,100"  # newly picked
+            new[2]["crop"] = "6,6,100,100"  # changed
             stages.write_csv(batch / "review.csv", stages.REVIEW_COLUMNS, old)
             stages.write_csv(root / "down.csv", stages.REVIEW_COLUMNS, new)
             cut = []
-            with mock.patch.object(stages, "BATCH_ROOT", root), \
-                 mock.patch.object(cp, "apply", side_effect=lambda r, ctx: cut.append(r["photo"])), \
-                 mock.patch.object(stages, "refresh_rows"):
+            with (
+                mock.patch.object(stages, "BATCH_ROOT", root),
+                mock.patch.object(cp, "apply", side_effect=lambda r, ctx: cut.append(r["photo"])),
+                mock.patch.object(stages, "refresh_rows"),
+            ):
                 stages.cmd_sheet_import(SimpleNamespace(batch="b1", file=str(root / "down.csv")), None)
             saved = stages.read_csv(batch / "review.csv")
         self.assertEqual(cut, ["b.jpg", "c.jpg"])

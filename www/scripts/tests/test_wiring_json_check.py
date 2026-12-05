@@ -1,5 +1,6 @@
 """build_wiring_json.py: the wiring viewer's JSON is built from the wiring model, never committed (ADR-036); its checks
 fail a build that is empty or leaks a network detail, and a broken model is a named error, not a traceback."""
+
 from __future__ import annotations
 
 import copy
@@ -15,8 +16,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -40,9 +42,12 @@ class FromTheModel(unittest.TestCase):
 
     def test_it_builds_without_opening_any_workbook(self):
         never = mock.Mock(side_effect=AssertionError("a workbook file was opened"))
-        with mock.patch("openpyxl.load_workbook", never), mock.patch("openpyxl.reader.excel.load_workbook", never), \
-                mock.patch.object(BW.write_inventory, "load_workbook", never), \
-                mock.patch.object(BW.write_inventory, "OUT", Path(tempfile.gettempdir()) / "no-such-v86.xlsx"):
+        with (
+            mock.patch("openpyxl.load_workbook", never),
+            mock.patch("openpyxl.reader.excel.load_workbook", never),
+            mock.patch.object(BW.write_inventory, "load_workbook", never),
+            mock.patch.object(BW.write_inventory, "OUT", Path(tempfile.gettempdir()) / "no-such-v86.xlsx"),
+        ):
             inv = BW.build_inventory().data
         never.assert_not_called()
         self.assertEqual(inv["source"], {"file": "LCOS_Layout_Inventory_v86.xlsx", "version": "v86"})
@@ -107,7 +112,9 @@ class TheChecks(unittest.TestCase):
     def test_data_text_raises_a_named_error(self):
         inv = copy.deepcopy(INV)
         inv["turnouts"] = []
-        with self.assertRaisesRegex(BW.WiringDataError, r"www/data/wiring-inventory.json fails its checks:\n.*turnouts"):
+        with self.assertRaisesRegex(
+            BW.WiringDataError, r"www/data/wiring-inventory.json fails its checks:\n.*turnouts"
+        ):
             BW.data_text(inv)
 
 
@@ -132,8 +139,10 @@ class Errors(unittest.TestCase):
             BW.build_inventory(wb)
 
     def test_check_exits_1_with_the_reason_and_writes_nothing(self):
-        with tempfile.TemporaryDirectory() as d, \
-                mock.patch.object(BW, "problems", return_value=["'blocks' has no entries"]):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            mock.patch.object(BW, "problems", return_value=["'blocks' has no entries"]),
+        ):
             code, out, err = run_main("--check", "--out-dir", d)
             self.assertEqual(list(Path(d).iterdir()), [])
         self.assertEqual(code, 1)
@@ -146,7 +155,10 @@ class Turnouts(unittest.TestCase):
     def inventory(self) -> Any:  # BW.Inventory; BW is loaded by path
         inv = BW.Inventory({}, "test.xlsx", BW.BuildLog())
         inv.device_ports = {"Switch 3 N": ["C1-OU1-1"], "Switch 3 R": ["C1-OU1-2"]}
-        inv.nodes["C1"] = {"id": "C1", "inputs": [{"board": "IN1", "pins": [{"port": "C1-IN1-1", "device": "Switch 3 BTN"}]}]}
+        inv.nodes["C1"] = {
+            "id": "C1",
+            "inputs": [{"board": "IN1", "pins": [{"port": "C1-IN1-1", "device": "Switch 3 BTN"}]}],
+        }
         return inv
 
     def test_a_crossover_half_names_its_os_block(self):
@@ -164,20 +176,29 @@ class Turnouts(unittest.TestCase):
 
     def test_a_wired_turnout_gives_its_record_and_no_warning(self):
         inv = self.inventory()
-        t = inv.turnout({"JMRI Turnout": "Switch 3", "Parent Node": "C1", "Button": "C1-IN1-1",
-                         "Entry Signal": "12 upper"}, "Switch 3")
-        self.assertEqual((t["motorN"], t["motorR"], t["half"], t["signals"]), ("C1-OU1-1", "C1-OU1-2", "", {"entry": "12 upper"}))
+        t = inv.turnout(
+            {"JMRI Turnout": "Switch 3", "Parent Node": "C1", "Button": "C1-IN1-1", "Entry Signal": "12 upper"},
+            "Switch 3",
+        )
+        self.assertEqual(
+            (t["motorN"], t["motorR"], t["half"], t["signals"]), ("C1-OU1-1", "C1-OU1-2", "", {"entry": "12 upper"})
+        )
         self.assertEqual(inv.log.warnings, [])
 
     def test_wrong_pins_are_warnings(self):
         inv = self.inventory()
-        inv.turnout({"JMRI Turnout": "Switch 3", "Parent Node": "C2", "Feedback N": "C1-IN1-1", "Button": "C9-IN1-1"},
-                    "Switch 3")
-        self.assertEqual(inv.log.warnings, [
-            "TurnoutSummary: Switch 3 parent node C2, but its motor is on ['C1']",
-            "TurnoutSummary: Switch 3 button → C9-IN1-1, but DNIN8 has nothing there",
-            "TurnoutSummary: Switch 3 fbN → C1-IN1-1, but DNIN8 has Switch 3 BTN there",
-        ])
+        inv.turnout(
+            {"JMRI Turnout": "Switch 3", "Parent Node": "C2", "Feedback N": "C1-IN1-1", "Button": "C9-IN1-1"},
+            "Switch 3",
+        )
+        self.assertEqual(
+            inv.log.warnings,
+            [
+                "TurnoutSummary: Switch 3 parent node C2, but its motor is on ['C1']",
+                "TurnoutSummary: Switch 3 button → C9-IN1-1, but DNIN8 has nothing there",
+                "TurnoutSummary: Switch 3 fbN → C1-IN1-1, but DNIN8 has Switch 3 BTN there",
+            ],
+        )
 
     def test_no_motor_pins_is_a_warning(self):
         inv = self.inventory()
@@ -212,8 +233,9 @@ class Main(unittest.TestCase):
 
     def test_the_file_is_not_committed(self):
         rel = "www/" + BW.OUT_REL
-        tracked = subprocess.run(["git", "ls-files", "--", rel], cwd=ROOT, capture_output=True, text=True,
-                                 check=True).stdout.split()
+        tracked = subprocess.run(
+            ["git", "ls-files", "--", rel], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.split()
         self.assertEqual(tracked, [], "git rm --cached it (ADR-036)")
 
 

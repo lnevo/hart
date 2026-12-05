@@ -1,4 +1,5 @@
 """Achievement dashboard status and bar rules: runs achievements_status_test.js with node; skipped when node is missing."""
+
 import re
 import shutil
 import subprocess
@@ -7,8 +8,9 @@ import unittest
 from pathlib import Path
 
 JS = Path(__file__).with_name("achievements_status_test.js")
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 PAGE = hartlib.root.REPO_ROOT / "www" / "ap" / "index.html"
@@ -50,7 +52,7 @@ class PathTable(unittest.TestCase):
 
     def cert_status(self, cid):
         m = re.search(r'<details class="ap-cert" id="' + re.escape(cid) + r'"[^>]*>(.*?)</details>', self.html, re.S)
-        self.assertIsNotNone(m, f"no checklist <details class=\"ap-cert\" id=\"{cid}\">")
+        self.assertIsNotNone(m, f'no checklist <details class="ap-cert" id="{cid}">')
         lists = re.findall(r'<ul class="ap-list">(.*?)</ul>', m.group(1), re.S)
         return status_of(re.findall(r'class="ap-mark (\w+)"', "".join(lists)))
 

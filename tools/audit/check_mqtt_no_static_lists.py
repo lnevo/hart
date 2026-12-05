@@ -4,14 +4,16 @@
 The HART files are always read; a missing one fails. The two LCOS bridge files are read when the bridge is
 checked out (external/lcos-bridge, or a sibling clone: hartlib.paths.lcos_bridge); a missing one then fails.
 With no bridge checkout (CI clones only external/model-railroad-skills) the check says so and reads the rest."""
+
 from __future__ import annotations
 
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import coordinator, paths  # noqa: E402
 
 HART_ROOT = paths.REPO_ROOT
@@ -49,8 +51,10 @@ def run(strict: Sequence[Path], guard_ok: Sequence[Path], lcos: Path) -> int:
     if checked_out(lcos):
         targets += [(lcos / name, True) for name in LCOS_FILES]
     else:
-        print(f"NOT CHECKED: no LCOS bridge checkout at {paths.rel(lcos, HART_ROOT)}; "
-              f"{', '.join(LCOS_FILES)} not read (git submodule update --init external/lcos-bridge)")
+        print(
+            f"NOT CHECKED: no LCOS bridge checkout at {paths.rel(lcos, HART_ROOT)}; "
+            f"{', '.join(LCOS_FILES)} not read (git submodule update --init external/lcos-bridge)"
+        )
     found = [line for path, is_strict in targets for line in problems(path, is_strict)]
     for line in found:
         print(line)
@@ -62,7 +66,7 @@ def run(strict: Sequence[Path], guard_ok: Sequence[Path], lcos: Path) -> int:
 
 def main() -> int:
     try:
-        files = coordinator.files()   # signal_coordinator.py and every sibling module it loads
+        files = coordinator.files()  # signal_coordinator.py and every sibling module it loads
     except coordinator.CoordinatorError as exc:
         print(f"FAIL {exc}")
         return 1

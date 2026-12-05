@@ -8,14 +8,21 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
 SCRIPT = ROOT / "cats/scripts/install_ops_files.sh"
-FILES = ("Operations.xml", "OperationsCarRoster.xml", "OperationsEngineRoster.xml",
-         "OperationsLocationRoster.xml", "OperationsRouteRoster.xml", "OperationsTrainRoster.xml")
+FILES = (
+    "Operations.xml",
+    "OperationsCarRoster.xml",
+    "OperationsEngineRoster.xml",
+    "OperationsLocationRoster.xml",
+    "OperationsRouteRoster.xml",
+    "OperationsTrainRoster.xml",
+)
 
 
 class InstallOpsFiles(unittest.TestCase):
@@ -39,7 +46,8 @@ class InstallOpsFiles(unittest.TestCase):
     def run_it(self, *extra, **env):
         return subprocess.run(
             ["bash", str(SCRIPT), str(self.src), str(self.dest), *extra],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
             env={**os.environ, "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", **env},
         )
 

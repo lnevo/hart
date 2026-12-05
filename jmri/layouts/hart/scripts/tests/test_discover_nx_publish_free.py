@@ -5,6 +5,7 @@ the Brick smoke and the clear before Discover must be painted with setOwnState. 
 here in CPython against small stand-ins; its background worker never starts and nothing can reach
 a broker (the stand-in sensors record what would have been sent).
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -17,8 +18,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/discover_nx.py"
@@ -42,7 +44,7 @@ class Sensor:
     def getKnownState(self):
         return self.state
 
-    def setKnownState(self, state):   # MqttSensor: publish, then setOwnState
+    def setKnownState(self, state):  # MqttSensor: publish, then setOwnState
         if self.mqtt:
             self.published.append(state)
         self.state = state
@@ -81,7 +83,7 @@ class Thread:
         pass
 
     def start(self):
-        Thread.started.append(self.target)   # never run
+        Thread.started.append(self.target)  # never run
 
     @staticmethod
     def sleep(ms):
@@ -95,32 +97,52 @@ def _modules(manager):
         return m
 
     iface = type("Iface", (), {})
-    entryexit = mod("jmri.jmrit.entryexit", EntryExitPairs=types.SimpleNamespace(FULLINTERLOCK=1,
-                                                                               SETUPSIGNALMASTLOGIC=2))
+    entryexit = mod(
+        "jmri.jmrit.entryexit", EntryExitPairs=types.SimpleNamespace(FULLINTERLOCK=1, SETUPSIGNALMASTLOGIC=2)
+    )
     layout_editor = mod("jmri.jmrit.display.layoutEditor", LayoutBlockConnectivityTools=iface)
     display = mod("jmri.jmrit.display", layoutEditor=layout_editor)
     jmrit = mod("jmri.jmrit", display=display, entryexit=entryexit)
     util = mod("jmri.util", FileUtil=types.SimpleNamespace())
-    jmri = mod("jmri", Sensor=types.SimpleNamespace(UNKNOWN=UNKNOWN, ACTIVE=ACTIVE, INACTIVE=INACTIVE),
-               InstanceManager=types.SimpleNamespace(sensorManagerInstance=lambda: manager),
-               jmrit=jmrit, util=util)
+    jmri = mod(
+        "jmri",
+        Sensor=types.SimpleNamespace(UNKNOWN=UNKNOWN, ACTIVE=ACTIVE, INACTIVE=INACTIVE),
+        InstanceManager=types.SimpleNamespace(sensorManagerInstance=lambda: manager),
+        jmrit=jmrit,
+        util=util,
+    )
     lang = mod("java.lang", Runnable=iface, System=types.SimpleNamespace(exit=lambda code: None), Thread=Thread)
     beans = mod("java.beans", PropertyChangeListener=iface)
     swing = mod("javax.swing", SwingUtilities=types.SimpleNamespace())
-    return {"jmri": jmri, "jmri.jmrit": jmrit, "jmri.jmrit.display": display,
-            "jmri.jmrit.display.layoutEditor": layout_editor, "jmri.jmrit.entryexit": entryexit,
-            "jmri.util": util, "java": mod("java", lang=lang, beans=beans), "java.lang": lang,
-            "java.beans": beans, "javax": mod("javax", swing=swing), "javax.swing": swing}
+    return {
+        "jmri": jmri,
+        "jmri.jmrit": jmrit,
+        "jmri.jmrit.display": display,
+        "jmri.jmrit.display.layoutEditor": layout_editor,
+        "jmri.jmrit.entryexit": entryexit,
+        "jmri.util": util,
+        "java": mod("java", lang=lang, beans=beans),
+        "java.lang": lang,
+        "java.beans": beans,
+        "javax": mod("javax", swing=swing),
+        "javax.swing": swing,
+    }
 
 
 class DefaultPathPublishesNothing(unittest.TestCase):
     def setUp(self) -> None:
-        self.sensors = [Sensor("M2S100", "Block East Lead"), Sensor("M2S101", "BS Switch 1", INACTIVE),
-                        Sensor("M2S102", None), Sensor("IS:SML_MODE", "Signals", mqtt=False)]
+        self.sensors = [
+            Sensor("M2S100", "Block East Lead"),
+            Sensor("M2S101", "BS Switch 1", INACTIVE),
+            Sensor("M2S102", None),
+            Sensor("IS:SML_MODE", "Signals", mqtt=False),
+        ]
         self.manager = SensorManager(self.sensors)
         env = {k: v for k, v in os.environ.items() if not k.startswith("HART_NX_")}
-        self.patches = [mock.patch.dict(os.environ, env, clear=True),
-                        mock.patch.dict(sys.modules, _modules(self.manager))]
+        self.patches = [
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch.dict(sys.modules, _modules(self.manager)),
+        ]
         for p in self.patches:
             p.start()
         Thread.started.clear()
@@ -135,7 +157,7 @@ class DefaultPathPublishesNothing(unittest.TestCase):
     def test_defaults_are_smoke_off_throw_off(self) -> None:
         self.assertFalse(self.ns["SMOKE"])
         self.assertFalse(self.ns["THROW"])
-        self.assertEqual(1, len(Thread.started))   # worker scheduled, not run here
+        self.assertEqual(1, len(Thread.started))  # worker scheduled, not run here
 
     def test_occupancy_is_painted_never_published(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()):
@@ -143,12 +165,12 @@ class DefaultPathPublishesNothing(unittest.TestCase):
             self.ns["_set_occupancy"](True)
             occupied = self.manager.getSensor("BS Switch 1").state
             self.ns["_set_occupancy"](False)
-        self.assertEqual(2, cleared)   # Block East Lead and M2S102; BS Switch 1 was already clear
+        self.assertEqual(2, cleared)  # Block East Lead and M2S102; BS Switch 1 was already clear
         self.assertEqual(ACTIVE, occupied)
         for s in self.sensors:
             self.assertEqual([], s.published, s.system)
         self.assertEqual(INACTIVE, self.manager.getSensor("M2S100").state)
-        self.assertEqual(ACTIVE, self.manager.getSensor("IS:SML_MODE").state)   # not an occupancy sensor
+        self.assertEqual(ACTIVE, self.manager.getSensor("IS:SML_MODE").state)  # not an occupancy sensor
 
     def test_a_sensor_without_a_paint_only_setter_stops_the_smoke(self) -> None:
         odd = types.SimpleNamespace(getDisplayName=lambda: "BS Switch 1", published=[])

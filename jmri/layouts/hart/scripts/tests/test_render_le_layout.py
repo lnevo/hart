@@ -1,5 +1,6 @@
 """render_le_layout and its parts: load_geometry skips hidden track segments, draws circle arcs as JMRI does and stops
 on numbers it cannot read; the drawing steps; --kinds; the command's errors."""
+
 import contextlib
 import io
 import sys
@@ -9,8 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 try:
-    import render_le_layout  # noqa: E402  first: it puts hartlib on the path for its parts
-    import render_le_draw  # noqa: E402
+    import render_le_layout
+    import render_le_draw
 except ModuleNotFoundError as exc:  # CI has no Pillow
     raise unittest.SkipTest(f"render_le_layout needs {exc.name}")
 
@@ -38,7 +39,9 @@ class HiddenSegments(unittest.TestCase):
         self.assertEqual(sorted(pp), ["A1", "A2"])
 
 
-ARC = PANEL.replace('mainline="no" hidden="yes" />', 'mainline="no" hidden="no" arc="yes" flip="no" circle="yes" angle="90" />')
+ARC = PANEL.replace(
+    'mainline="no" hidden="yes" />', 'mainline="no" hidden="no" arc="yes" flip="no" circle="yes" angle="90" />'
+)
 
 
 class Arcs(unittest.TestCase):
@@ -46,7 +49,7 @@ class Arcs(unittest.TestCase):
         pts = render_le_layout.arc_points((0.0, 0.0), (10.0, 0.0), 90.0, False)
         self.assertAlmostEqual(pts[0][0], 0.0)
         self.assertAlmostEqual(pts[-1][0], 10.0)
-        self.assertLess(pts[len(pts) // 2][1], 0.0)       # going east, the arc bows north (up the screen)
+        self.assertLess(pts[len(pts) // 2][1], 0.0)  # going east, the arc bows north (up the screen)
         flipped = render_le_layout.arc_points((0.0, 0.0), (10.0, 0.0), 90.0, True)
         self.assertGreater(flipped[len(flipped) // 2][1], 0.0)
 
@@ -74,21 +77,28 @@ class ReviewFixes(unittest.TestCase):
 
     def test_curve_shape_is_a_circle_and_open_shapes_stay_open(self):
         import math
+
         R = 10 / math.cos(math.pi / 8)
-        pts = [(R * math.cos(math.pi / 8 + i * math.pi / 4), R * math.sin(math.pi / 8 + i * math.pi / 4), "Curve")
-               for i in range(8)]
+        pts = [
+            (R * math.cos(math.pi / 8 + i * math.pi / 4), R * math.sin(math.pi / 8 + i * math.pi / 4), "Curve")
+            for i in range(8)
+        ]
         outline = render_le_layout.shape_outline(pts, "Closed")
         for q in outline:
             self.assertAlmostEqual(math.hypot(*q), 10.0, delta=0.4)
         line = render_le_layout.shape_outline([(0, 0, "Straight"), (10, 0, "Curve")], "Open")
         self.assertEqual(line[0], (0, 0))
-        self.assertEqual(line[-1], (10, 0))                 # two points: a line, not dropped, not closed
+        self.assertEqual(line[-1], (10, 0))  # two points: a line, not dropped, not closed
 
     def test_labels_count_toward_the_picture(self):
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / "panel.xml"
-            src.write_text(PANEL.replace("</LayoutEditor>", '<positionablelabel x="-200" y="0" text="FAR WEST" '
-                                         'size="10" style="1"/></LayoutEditor>'))
+            src.write_text(
+                PANEL.replace(
+                    "</LayoutEditor>",
+                    '<positionablelabel x="-200" y="0" text="FAR WEST" size="10" style="1"/></LayoutEditor>',
+                )
+            )
             geometry = render_le_layout.load_geometry(src)
             decor = render_le_layout.load_decor(src)
             outs = []
@@ -98,13 +108,13 @@ class ReviewFixes(unittest.TestCase):
                     render_le_layout.render_view(*geometry, out, "t", "", decor=dec)
                 outs.append(out)
             from PIL import Image
+
             sizes = []
             for o in outs:
                 with Image.open(o) as im:
                     sizes.append(im.size)
             (w0, h0), (w1, h1) = sizes
-            self.assertGreater(w1 / h1, w0 / h0)        # the picture widened to take in the label far to the west
-
+            self.assertGreater(w1 / h1, w0 / h0)  # the picture widened to take in the label far to the west
 
 
 class MastKinds(unittest.TestCase):
@@ -123,6 +133,7 @@ class MastKinds(unittest.TestCase):
 
     def test_the_default_signals_file_is_hartlibs(self):
         from hartlib import layer_files, paths
+
         self.assertEqual(render_le_layout.KINDS_FILE, layer_files.path("signals"))
         self.assertEqual(render_le_layout.KINDS_FILE.parent, paths.LAYOUT_DATA / "schematic")
 
@@ -137,7 +148,7 @@ class MastKinds(unittest.TestCase):
         self.assertTrue(staging and main_upper)
         self.assertNotEqual(staging, main_upper)
         self.assertTrue(all(name.startswith(("Mast ", "Bumper ")) for name in [*staging, *main_upper]))
-        self.assertIn("Bumper W-1", staging)            # a bumper mast's name is whole, not "Mast Bumper W-1"
+        self.assertIn("Bumper W-1", staging)  # a bumper mast's name is whole, not "Mast Bumper W-1"
         with self.assertRaisesRegex(render_le_layout.MastKindsError, "no section 'upper'"):
             render_le_layout.mast_kinds(render_le_layout.KINDS_FILE, "upper")
 
@@ -153,15 +164,21 @@ class MastKinds(unittest.TestCase):
             render_le_layout.mast_kinds(path, "main_upper")
 
     def test_a_file_it_cannot_use_stops(self):
-        for text in ("not json", '{"masts": []}', '{"signals": [{"mast": "2L", "kind": "phantom"}]}',
-                     '{"signals": [{"kind": "field"}]}', '{"signals": ["2L"]}'):
+        for text in (
+            "not json",
+            '{"masts": []}',
+            '{"signals": [{"mast": "2L", "kind": "phantom"}]}',
+            '{"signals": [{"kind": "field"}]}',
+            '{"signals": ["2L"]}',
+        ):
             with self.subTest(text=text), self.assertRaises(render_le_layout.MastKindsError):
                 render_le_layout.mast_kinds(self.write(text))
         with self.assertRaises(render_le_layout.MastKindsError):
             render_le_layout.mast_kinds("/nonexistent/signals.json")
-        with self.assertRaises(render_le_layout.MastKindsError):                       # one mast, two kinds
-            render_le_layout.mast_kinds(self.write('{"signals": [{"mast": "4LA", "kind": "virtual"}, '
-                                                   '{"mast": "4LA", "kind": "planned"}]}'))
+        with self.assertRaises(render_le_layout.MastKindsError):  # one mast, two kinds
+            render_le_layout.mast_kinds(
+                self.write('{"signals": [{"mast": "4LA", "kind": "virtual"}, {"mast": "4LA", "kind": "planned"}]}')
+            )
 
 
 class ViewSteps(unittest.TestCase):
@@ -179,9 +196,9 @@ class ViewSteps(unittest.TestCase):
         self.assertEqual(render_le_draw._xover_diagonals(a, b, c, dd, "LH_XOVER"), (a, c, b, dd))
         # legs stored mirrored: A-D and B-C cross, whatever the type says
         self.assertEqual(render_le_draw._xover_diagonals(a, b, dd, c, "LH_XOVER"), (a, c, b, dd))
-        flat = (0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (3.0, 0.0)   # all on one line: only a touch counts
+        flat = (0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (3.0, 0.0)  # all on one line: only a touch counts
         self.assertTrue(render_le_draw._crosses(*flat[:2], (1.0, 0.0), (4.0, 0.0)))
-        far = (0.0, 0.0), (10.0, 0.0), (5.0, 10.0), (5.0, 1.0)   # D inside A-B-C: neither pair crosses
+        far = (0.0, 0.0), (10.0, 0.0), (5.0, 10.0), (5.0, 1.0)  # D inside A-B-C: neither pair crosses
         self.assertEqual(render_le_draw._xover_diagonals(*far, "RH_XOVER"), (far[0], far[3], far[1], far[2]))
         self.assertEqual(render_le_draw._xover_diagonals(*far, "LH_XOVER"), (far[0], far[2], far[1], far[3]))
 
@@ -230,8 +247,11 @@ class PanelErrors(unittest.TestCase):
             self.load(PANEL.replace('ident="A1" type="ANCHOR" x="0.0"', 'ident="A1" type="ANCHOR"'))
 
     def test_icons_read_with_their_defaults(self):
-        good = PANEL.replace("</LayoutEditor>", '<signalmasticon signalmast="Mast 2L" x="3" y="4" degrees="450"/>'
-                             '<sensoricon sensor="MoveToYard_stored" x="5" y="6"/></LayoutEditor>')
+        good = PANEL.replace(
+            "</LayoutEditor>",
+            '<signalmasticon signalmast="Mast 2L" x="3" y="4" degrees="450"/>'
+            '<sensoricon sensor="MoveToYard_stored" x="5" y="6"/></LayoutEditor>',
+        )
         _pp, _legs, _t, _segs, signals, stations = self.load(good)
         self.assertEqual((signals[0]["x"], signals[0]["degrees"]), (3.0, 90))
         self.assertEqual(stations, [{"name": "Yard", "x": 5.0, "y": 6.0}])
@@ -256,6 +276,7 @@ class PanelErrors(unittest.TestCase):
     def test_all_views_draws_each_view_with_labels_and_scale(self):
         from PIL import Image
         from unittest import mock
+
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / "panel.xml"
             src.write_text(PANEL, encoding="utf-8")
@@ -263,13 +284,15 @@ class PanelErrors(unittest.TestCase):
             for scale in ("1", "4"):
                 out = Path(d) / f"s{scale}"
                 out.mkdir()
-                with mock.patch.object(render_le_layout, "render_view", wraps=render_le_layout.render_view) as rv, \
-                        contextlib.redirect_stdout(io.StringIO()):
+                with (
+                    mock.patch.object(render_le_layout, "render_view", wraps=render_le_layout.render_view) as rv,
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
                     rc = render_le_layout.main([str(src), "--all-views", str(out), "--labels", "--scale", scale])
                 self.assertEqual(rc, 0)
                 self.assertEqual(rv.call_count, len(render_le_layout.VIEWS))
                 for call in rv.call_args_list:
-                    self.assertIsNotNone(call.kwargs["decor"])                 # --labels reaches every view
+                    self.assertIsNotNone(call.kwargs["decor"])  # --labels reaches every view
                     self.assertEqual(call.kwargs["fixed_scale"], float(scale))
                 with Image.open(out / "hart_ctc_01_overview.png") as im:
                     widths[scale] = im.width
@@ -281,12 +304,17 @@ class PanelErrors(unittest.TestCase):
             with self.subTest(extra=extra), contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
                 render_le_layout.main(["panel.xml", "--all-views", "outdir", *extra])
             self.assertEqual(cm.exception.code, 2)
-            self.assertIn("--all-views draws each view with its own title and window: drop "
-                          + ("out" if extra == ["o.png"] else extra[0]), err.getvalue())
+            self.assertIn(
+                "--all-views draws each view with its own title and window: drop "
+                + ("out" if extra == ["o.png"] else extra[0]),
+                err.getvalue(),
+            )
 
     def test_the_sources_are_the_three_parts(self):
-        self.assertEqual([p.name for p in render_le_layout.SOURCES],
-                         ["render_le_layout.py", "render_le_geometry.py", "render_le_draw.py"])
+        self.assertEqual(
+            [p.name for p in render_le_layout.SOURCES],
+            ["render_le_layout.py", "render_le_geometry.py", "render_le_draw.py"],
+        )
         self.assertTrue(all(p.is_file() for p in render_le_layout.SOURCES))
 
 

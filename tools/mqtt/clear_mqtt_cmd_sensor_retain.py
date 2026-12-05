@@ -24,8 +24,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.hosts import mqtt_broker  # noqa: E402
 
 import mosquitto_cli  # noqa: E402  (sibling module; the script's folder is on sys.path)
@@ -48,7 +49,7 @@ def _under(prefix: str) -> Callable[[str, str], bool]:
 
 
 def _leaf(topic: str, prefix: str) -> str | None:
-    return topic[len(prefix):] if topic.startswith(prefix) else None
+    return topic[len(prefix) :] if topic.startswith(prefix) else None
 
 
 def _root_sensor(topic: str, payload: str) -> bool:

@@ -13,6 +13,7 @@ A dead session's lock is lifted by worktrees.lock_held, after the sweep's 30-min
 busy check above still applies first. Any other locked worktree, and any worktree outside the agent-* names, keeps
 the lock rule of worktrees.lock_held.
 """
+
 from __future__ import annotations
 
 import os
@@ -112,9 +113,22 @@ def is_agent_lock(path: str, reason: str) -> bool:
     return os.path.basename(os.path.normpath(path)).startswith(AGENT_PREFIX) and reason.startswith(AGENT_LOCK)
 
 
-def agent_lock_released(path: str, reason: str, pr_merged: bool, merged_for: timedelta, on_base: Callable[[], bool],
-                        stopped: Callable[[], bool], dirty: Callable[[], bool]) -> bool:
+def agent_lock_released(
+    path: str,
+    reason: str,
+    pr_merged: bool,
+    merged_for: timedelta,
+    on_base: Callable[[], bool],
+    stopped: Callable[[], bool],
+    dirty: Callable[[], bool],
+) -> bool:
     """Whether a live agent lock no longer keeps this worktree (module docstring): `merged_for` is the time since
     its PR merged. The reads run cheapest first."""
-    return (is_agent_lock(path, reason) and pr_merged and merged_for > AGENT_LOCK_AGE and on_base()
-            and not stopped() and not dirty())
+    return (
+        is_agent_lock(path, reason)
+        and pr_merged
+        and merged_for > AGENT_LOCK_AGE
+        and on_base()
+        and not stopped()
+        and not dirty()
+    )

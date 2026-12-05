@@ -1,6 +1,7 @@
 """What render_le_layout.py draws, read from a JMRI panel file: the Layout Editor's anchors, turnout legs, track
 segments (straight, or the points of a Bezier or circle arc), signal mast icons and Dispatcher station sensors, and
 the panel's own labels and shapes. CPython; imported through render_le_layout.py, which puts hartlib on the path."""
+
 from __future__ import annotations
 
 import math
@@ -22,6 +23,7 @@ class RenderError(HartlibError, ValueError):
 class Segment(NamedTuple):
     """One drawn piece of track: a straight segment, or one chord of a curve (only the middle one carries the
     block name)."""
+
     a: Point
     b: Point
     main: bool
@@ -43,7 +45,7 @@ class MastIcon(TypedDict):
     degrees: int
     hidden: bool
     size: tuple[int, int]
-    kind: NotRequired[str | None]     # set by --kinds: the signals file's kind, None for a mast it does not list
+    kind: NotRequired[str | None]  # set by --kinds: the signals file's kind, None for a mast it does not list
 
 
 class StationIcon(TypedDict):
@@ -57,13 +59,17 @@ class Shape(TypedDict):
     outline: list[Point]
 
 
-Label = tuple[str, float, float, int, bool]    # text, x, y, size, bold
+Label = tuple[str, float, float, int, bool]  # text, x, y, size, bold
 Decor = tuple[list[Label], list[Shape]]
 Legs = dict[tuple[str, str], Point]
 Geometry = tuple[dict[str, Point], Legs, list[TurnoutRow], list[Segment], list[MastIcon], list[StationIcon]]
 
-TURNOUT_LEGS = (("TURNOUT_A", ("xa", "ya")), ("TURNOUT_B", ("xb", "yb")),
-                ("TURNOUT_C", ("xc", "yc")), ("TURNOUT_D", ("xd", "yd")))
+TURNOUT_LEGS = (
+    ("TURNOUT_A", ("xa", "ya")),
+    ("TURNOUT_B", ("xb", "yb")),
+    ("TURNOUT_C", ("xc", "yc")),
+    ("TURNOUT_D", ("xd", "yd")),
+)
 
 
 def number(el: ET.Element, attr: str, default: str | None = None) -> float:
@@ -93,7 +99,7 @@ def bezier_points(a: Point, controls: list[Point], b: Point, n: int = 16) -> lis
     for i in range(n + 1):
         t = i / n
         pts = list(ctrl)
-        while len(pts) > 1:      # de Casteljau, any number of control points
+        while len(pts) > 1:  # de Casteljau, any number of control points
             pts = [((1 - t) * p[0] + t * q[0], (1 - t) * p[1] + t * q[1]) for p, q in zip(pts, pts[1:])]
         out.append(pts[0])
     return out
@@ -109,8 +115,10 @@ def arc_points(a: Point, b: Point, angle: float, flip: bool, n: int = 16) -> lis
     r = math.hypot(dx, dy) / 2 / math.sin(half)
     start = math.atan2(dx, dy) - half
     cx, cy = a2[0] - math.cos(start) * r, a2[1] + math.sin(start) * r
-    pts = [(cx + r * math.cos(start + math.radians(angle) * i / n), cy - r * math.sin(start + math.radians(angle) * i / n))
-           for i in range(n + 1)]
+    pts = [
+        (cx + r * math.cos(start + math.radians(angle) * i / n), cy - r * math.sin(start + math.radians(angle) * i / n))
+        for i in range(n + 1)
+    ]
     return pts if flip else pts[::-1]
 
 
@@ -147,9 +155,13 @@ def shape_outline(points: list[tuple[float, float, str]], kind: str, n: int = 8)
         if kind == "Open" and i in (0, cnt - 1):
             typ = "Straight"
         if typ == "Curve":
-            out += [((1 - t) ** 2 * mid_l[0] + 2 * (1 - t) * t * x + t * t * mid_r[0],
-                     (1 - t) ** 2 * mid_l[1] + 2 * (1 - t) * t * y + t * t * mid_r[1]) for t in
-                    (k / n for k in range(n + 1))]
+            out += [
+                (
+                    (1 - t) ** 2 * mid_l[0] + 2 * (1 - t) * t * x + t * t * mid_r[0],
+                    (1 - t) ** 2 * mid_l[1] + 2 * (1 - t) * t * y + t * t * mid_r[1],
+                )
+                for t in (k / n for k in range(n + 1))
+            ]
         elif kind == "Open":
             out += ([] if i == 0 else [mid_l]) + [(x, y)] + ([] if i == cnt - 1 else [mid_r])
         else:
@@ -163,8 +175,17 @@ def load_decor(src: Path, panel: str | None = None, root: ET.Element | None = No
     """The panel's text labels [(text, x, y, size, bold)] and shapes [{"type", "outline"}], each outline the
     points Layout Editor draws through. RenderError on a label or shape point whose numbers do not read."""
     le = find_panel(src, panel, root)
-    labels = [(lb.get("text") or "", number(lb, "x", "0"), number(lb, "y", "0"), int(number(lb, "size", "10")),
-               lb.get("style") == "1") for lb in le.findall("positionablelabel") if lb.get("text")]
+    labels = [
+        (
+            lb.get("text") or "",
+            number(lb, "x", "0"),
+            number(lb, "y", "0"),
+            int(number(lb, "size", "10")),
+            lb.get("style") == "1",
+        )
+        for lb in le.findall("positionablelabel")
+        if lb.get("text")
+    ]
     shapes: list[Shape] = []
     for sh in le.findall("layoutShape"):
         pts = [(number(p, "x"), number(p, "y"), p.get("type") or "Straight") for p in sh.iter("point")]
@@ -182,15 +203,24 @@ def _turnouts(le: ET.Element) -> tuple[Legs, list[TurnoutRow]]:
         for leg, (ax, ay) in TURNOUT_LEGS:
             if t.get(ax) and t.get(ay):
                 legs[(ident, leg)] = (number(t, ax), number(t, ay))
-        turnouts.append({"ident": ident, "cen": (number(t, "xcen"), number(t, "ycen")),
-                         "block": t.get("blockname") or "", "tn": t.get("turnoutname") or "", "type": t.get("type") or ""})
+        turnouts.append(
+            {
+                "ident": ident,
+                "cen": (number(t, "xcen"), number(t, "ycen")),
+                "block": t.get("blockname") or "",
+                "tn": t.get("turnoutname") or "",
+                "type": t.get("type") or "",
+            }
+        )
     return legs, turnouts
 
 
 def _curve(s: ET.Element, a: Point, b: Point) -> list[Point] | None:
     """The points a Bezier or circle-arc track segment is drawn through, None for one drawn straight."""
-    controls = [(number(c, "x"), number(c, "y"))
-                for c in sorted(s.iter("controlpoint"), key=lambda c: int(number(c, "index", "0")))]
+    controls = [
+        (number(c, "x"), number(c, "y"))
+        for c in sorted(s.iter("controlpoint"), key=lambda c: int(number(c, "index", "0")))
+    ]
     if s.get("bezier") == "yes" and controls:
         return bezier_points(a, controls, b)
     if s.get("arc") == "yes" and s.get("circle") == "yes":
@@ -202,6 +232,7 @@ def _curve(s: ET.Element, a: Point, b: Point) -> list[Point] | None:
 def _segments(le: ET.Element, pp: dict[str, Point], legs: Legs, curves: bool) -> list[Segment]:
     """The track segments drawn: a hidden one left out (as PanelPro does), one whose ends are not both found left
     out, and with `curves` a Bezier or arc as its chords, the middle one carrying the block name."""
+
     def resolve(name: str | None, typ: str | None) -> Point | None:
         if typ == "POS_POINT":
             return pp.get(name or "")
@@ -224,7 +255,9 @@ def _segments(le: ET.Element, pp: dict[str, Point], legs: Legs, curves: bool) ->
         if curve:
             mid = (len(curve) - 1) // 2
             # one piece carries the block name, so a curve weighs as much as a straight in the label's place
-            segs.extend(Segment(p, q, main, block if i == mid else "") for i, (p, q) in enumerate(zip(curve, curve[1:])))
+            segs.extend(
+                Segment(p, q, main, block if i == mid else "") for i, (p, q) in enumerate(zip(curve, curve[1:]))
+            )
         else:
             segs.append(Segment(a, b, main, block))
     return segs
@@ -232,10 +265,17 @@ def _segments(le: ET.Element, pp: dict[str, Point], legs: Legs, curves: bool) ->
 
 def _mast_icons(le: ET.Element, system: dict[str, str]) -> list[MastIcon]:
     """Every signal mast icon, its size the icon size of its mast's system name (`system`: user name to system)."""
-    return [{"name": icon.get("signalmast") or "", "x": number(icon, "x", "0"), "y": number(icon, "y", "0"),
-             "degrees": int(number(icon, "degrees", "0")) % 360, "hidden": icon.get("hidden") == "yes",
-             "size": tables.mast_icon_size(system.get(icon.get("signalmast") or "", ""))[0]}
-            for icon in le.findall("signalmasticon")]
+    return [
+        {
+            "name": icon.get("signalmast") or "",
+            "x": number(icon, "x", "0"),
+            "y": number(icon, "y", "0"),
+            "degrees": int(number(icon, "degrees", "0")) % 360,
+            "hidden": icon.get("hidden") == "yes",
+            "size": tables.mast_icon_size(system.get(icon.get("signalmast") or "", ""))[0],
+        }
+        for icon in le.findall("signalmasticon")
+    ]
 
 
 def _stations(le: ET.Element) -> list[StationIcon]:
@@ -246,13 +286,19 @@ def _stations(le: ET.Element) -> list[StationIcon]:
     for icon in le.findall("sensoricon"):
         sensor = icon.get("sensor") or ""
         if sensor.startswith("MoveTo") and sensor.endswith("_stored"):
-            out.append({"name": icon.get("text") or sensor.removeprefix("MoveTo").removesuffix("_stored"),
-                        "x": number(icon, "x", "0"), "y": number(icon, "y", "0")})
+            out.append(
+                {
+                    "name": icon.get("text") or sensor.removeprefix("MoveTo").removesuffix("_stored"),
+                    "x": number(icon, "x", "0"),
+                    "y": number(icon, "y", "0"),
+                }
+            )
     return out
 
 
-def load_geometry(src: Path, panel: str | None = None, curves: bool = False,
-                  root: ET.Element | None = None) -> Geometry:
+def load_geometry(
+    src: Path, panel: str | None = None, curves: bool = False, root: ET.Element | None = None
+) -> Geometry:
     """(anchors drawn, turnout legs, turnouts, track segments, mast icons, station icons) of the panel. `curves`
     draws Bezier and arc track as curves; off, every segment is a straight chord (the site's overview image).
     RenderError on a panel the file lacks or an item whose numbers do not read."""

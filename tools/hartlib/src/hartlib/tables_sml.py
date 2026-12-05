@@ -2,6 +2,7 @@
 (DISCOVERED, taken from a discovery Store by build_tables.py --discovered-from), merged into the tables
 (merge_discovered), and the Digicon boot rule (the Digicon masts' destinations stored disabled: disable_digicon).
 """
+
 from __future__ import annotations
 
 import copy
@@ -24,7 +25,9 @@ def discovered_from_store(store: ET.Element) -> ET.Element:
     TablesBuildError when the Store holds no Signal Mast Logic or a logic with no source."""
     logics = tables.mast_logics(store)
     if not logics:
-        raise TablesBuildError("the Store holds no Signal Mast Logic: discovery found nothing, or this is not its Store")
+        raise TablesBuildError(
+            "the Store holds no Signal Mast Logic: discovery found nothing, or this is not its Store"
+        )
     out = ET.Element(DISCOVERED_ROOT)
     for m in tables.masts(store):
         props = m.find("properties")
@@ -41,7 +44,7 @@ def discovered_from_store(store: ET.Element) -> ET.Element:
 
 def write_discovered(doc: ET.Element, path: Path = DISCOVERED) -> bool:
     """Write the discovered document (read_discovered reads it back); True when the bytes changed."""
-    read_discovered_root(doc, paths.rel(path))       # never write what cannot be read back
+    read_discovered_root(doc, paths.rel(path))  # never write what cannot be read back
     return tables.Tables(root=doc, path=path, prolog=DISCOVERED_PROLOG, epilog=b"\n").save(path)
 
 
@@ -50,8 +53,9 @@ def read_discovered(path: Path = DISCOVERED) -> tuple[list[ET.Element], dict[str
     try:
         root = tables.read(path)
     except OSError as exc:
-        raise TablesBuildError(f"{paths.rel(path)}: cannot read it ({exc.strerror}); run "
-                               "jmri/layouts/hart/scripts/run_sml_discover.sh") from exc
+        raise TablesBuildError(
+            f"{paths.rel(path)}: cannot read it ({exc.strerror}); run jmri/layouts/hart/scripts/run_sml_discover.sh"
+        ) from exc
     except ET.ParseError as exc:
         raise TablesBuildError(f"{paths.rel(path)}: not XML ({exc})") from exc
     return read_discovered_root(root, paths.rel(path))
@@ -91,12 +95,16 @@ def merge_discovered(root: ET.Element, logics: list[ET.Element], props: Mapping[
     if box is None or tables.mast_logics(root):
         raise TablesBuildError("the tables have no <signalmastlogics>, or hold logic already")
     masts = {n: m for m in tables.masts(root) for n in (tables.user_name(m), tables.system_name(m)) if n}
-    named = sorted({logic.get("source") or "" for logic in logics} |
-                   {d.get("destination") or "" for logic in logics for d in logic.findall("destinationMast")})
+    named = sorted(
+        {logic.get("source") or "" for logic in logics}
+        | {d.get("destination") or "" for logic in logics for d in logic.findall("destinationMast")}
+    )
     gone = [n for n in named if n not in masts] + [m for m in props if m not in masts]
     if gone:
-        raise TablesBuildError(f"{paths.rel(DISCOVERED)} names masts the tables do not hold ({', '.join(gone[:8])}): "
-                               "run jmri/layouts/hart/scripts/run_sml_discover.sh again")
+        raise TablesBuildError(
+            f"{paths.rel(DISCOVERED)} names masts the tables do not hold ({', '.join(gone[:8])}): "
+            "run jmri/layouts/hart/scripts/run_sml_discover.sh again"
+        )
     for logic in logics:
         box.append(copy.deepcopy(logic))
     for mast, p in props.items():
@@ -113,8 +121,9 @@ def missing_logic(root: ET.Element) -> list[str]:
     one of them logic (data/schematic/discovered_sml.xml), so a gap means a mast added or renamed since
     discovery ran."""
     sources = {logic.get("source") for logic in tables.mast_logics(root)}
-    named = sources | {d.get("destination") for logic in tables.mast_logics(root)
-                       for d in logic.findall("destinationMast")}
+    named = sources | {
+        d.get("destination") for logic in tables.mast_logics(root) for d in logic.findall("destinationMast")
+    }
     out = []
     for m in tables.masts(root):
         user = tables.user_name(m) or tables.system_name(m)
@@ -132,8 +141,9 @@ def digicon_masts(root: ET.Element, wiring: Path = paths.WIRING) -> set[str]:
     """The masts signal_coordinator.py takes over: with a wired head in wiring.csv (hartlib.wiring.digicon_rows) and
     standing on wired LCOS heads (IH and digits) in `root`. A mast wiring.csv names that is on internal heads is never
     taken over."""
-    from . import wiring as wiring_source     # here, not at the top: wiring imports railroad_facts
+    from . import wiring as wiring_source  # here, not at the top: wiring imports railroad_facts
     from .railroad_facts import FactsError
+
     try:
         planned = {r["mast_user_name"] for r in wiring_source.digicon_rows(wiring)}
     except FactsError as exc:
@@ -163,6 +173,10 @@ def disable_digicon(root: ET.Element, masts: set[str]) -> tuple[int, int]:
 
 def enabled_digicon(root: ET.Element, masts: set[str]) -> list[tuple[str, str]]:
     """(source, destination) of each Digicon destination still enabled."""
-    return [(logic.get("source") or "", d.get("destination") or "") for logic in tables.mast_logics(root)
-            if logic.get("source") in masts for d in logic.findall("destinationMast")
-            if (d.findtext("enabled") or "") != "no"]
+    return [
+        (logic.get("source") or "", d.get("destination") or "")
+        for logic in tables.mast_logics(root)
+        if logic.get("source") in masts
+        for d in logic.findall("destinationMast")
+        if (d.findtext("enabled") or "") != "no"
+    ]

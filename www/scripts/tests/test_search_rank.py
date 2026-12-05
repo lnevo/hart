@@ -1,4 +1,5 @@
 """Search result ranking: runs search_rank_test.js with node; skipped when node is missing."""
+
 import shutil
 import subprocess
 import unittest

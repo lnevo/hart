@@ -22,6 +22,7 @@ Staging's masts stand on internal heads too (IH:HART:C1:24RA_Top; ADR-024), all 
 (IH432, one high head): each must carry the heads masts.csv gives it. The wiring plan lists wired heads only;
 the rest is planned when the owner wires them.
 """
+
 from __future__ import annotations
 
 import re
@@ -29,8 +30,9 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import level_masts, paths, tables, wiring  # noqa: E402
 from hartlib.railroad_facts import FactsError  # noqa: E402
 
@@ -129,8 +131,9 @@ def is_internal_mast(system_name: str) -> bool:
 
 def internal_heads(path: Path = MASTS) -> dict[str, list[str]]:
     """{mast: [head system names]} of masts.csv's rows on internal heads, every level (hartlib.level_masts.read)."""
-    return {r["mast"]: [h for h, _u in r["heads"]] for r in level_masts.read(path)
-            if is_internal_mast(r["system_name"])}
+    return {
+        r["mast"]: [h for h, _u in r["heads"]] for r in level_masts.read(path) if is_internal_mast(r["system_name"])
+    }
 
 
 def read_tables(
@@ -160,7 +163,7 @@ def read_tables(
     return head_comments, masts, bad
 
 
-DIRECTIONS = ("East", "West")       # the word a mast's comment carries after its place (tables_build.with_direction)
+DIRECTIONS = ("East", "West")  # the word a mast's comment carries after its place (tables_build.with_direction)
 
 
 def mast_places(root: ET.Element) -> dict[str, str]:
@@ -193,9 +196,10 @@ def problems(wiring_rows: list[dict[str, str]], tables_root: ET.Element) -> list
     for mast in sorted(set(masts) - set(plan)):
         have = masts[mast]
         if have and all(is_internal_head(h) for h in have):
-            if internal.get(mast) != have:      # internal until wired, every level: as masts.csv gives them
-                out.append(f"{mast}: internal heads {' '.join(have)}, {MASTS.name} "
-                           f"{' '.join(internal.get(mast) or ['none'])}")
+            if internal.get(mast) != have:  # internal until wired, every level: as masts.csv gives them
+                out.append(
+                    f"{mast}: internal heads {' '.join(have)}, {MASTS.name} {' '.join(internal.get(mast) or ['none'])}"
+                )
             continue
         out.append(f"{mast}: head mast {' '.join(have)} has no head in wiring.csv")
 
@@ -207,7 +211,7 @@ def problems(wiring_rows: list[dict[str, str]], tables_root: ET.Element) -> list
         if name not in on_mast:
             out.append(f"{name} ({h['mast']} {h['role']}): wired head is on no mast")
         comment = expected_comment(h)
-        place = places.get(name)        # a wired head reads its mast's place first: "Plane | Switch 5 | Node: 4 ..."
+        place = places.get(name)  # a wired head reads its mast's place first: "Plane | Switch 5 | Node: 4 ..."
         if place:
             comment = f"{place} | {comment}"
         got = head_comments[name]

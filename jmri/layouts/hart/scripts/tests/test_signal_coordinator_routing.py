@@ -3,6 +3,7 @@
 Run against an in-memory JMRI (jmri_fake); the MQTT adapter only records. The hand-off,
 quit and two-host behaviour is in test_signal_coordinator_behaviour.py.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -11,8 +12,9 @@ import types
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
@@ -79,8 +81,13 @@ class Routing(unittest.TestCase):
             self.assertEqual(self.calls, [("enroll", "432"), ("apply", "432")], topic)
 
     def test_signalhead_and_other_topics_are_ignored(self) -> None:
-        for topic in ("track/signalhead/432", "x/signalhead/432", "signalhead/432",
-                      "track/signalmast/abc", "track/turnout/7"):
+        for topic in (
+            "track/signalhead/432",
+            "x/signalhead/432",
+            "signalhead/432",
+            "track/signalmast/abc",
+            "track/turnout/7",
+        ):
             self.c.notifyMqttMessage(topic, "Stop")
         self.assertEqual(self.calls, [])
 
@@ -104,7 +111,8 @@ class Routing(unittest.TestCase):
         swing = sys.modules["jmri.util.swing"]
         saved = swing.JmriJOptionPane
         swing.JmriJOptionPane = types.SimpleNamespace(
-            WARNING_MESSAGE=2, showMessageDialog=lambda parent, msg, title, kind: shown.append((title, msg)))
+            WARNING_MESSAGE=2, showMessageDialog=lambda parent, msg, title, kind: shown.append((title, msg))
+        )
         self.addCleanup(setattr, swing, "JmriJOptionPane", saved)
         return shown
 

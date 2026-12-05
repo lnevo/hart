@@ -5,6 +5,7 @@ The main checkout stays on main for pulls and deploys; another session's half-do
 there ends up in someone else's commit. Gitignored files (local settings, mirrors) pass,
 and so does anything outside a repo that uses agent worktrees. Uses main_guard's test.
 """
+
 import importlib.util
 import json
 import os
@@ -13,23 +14,27 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:        # loaded by path from the tests
+if HERE not in sys.path:  # loaded by path from the tests
     sys.path.insert(0, HERE)
 from block_log import Rule, refuse  # noqa: E402
 
 VENDOR = re.compile(r"(^|/)external/lcos-bridge/(lcos|reference)(/|$)")
 ALLOW_VENDOR = os.path.join(".claude", "allow-vendor-edit")
 RULES = {
-    "edit-main-checkout": Rule("The main checkout stays on main; another session's half-done edit there ends up in "
-                               "someone else's commit.",
-                               "make wt TOPIC=<topic>, then edit the same path under .claude/worktrees/<topic>/"),
-    "edit-vendor": Rule("Vendor source (external/lcos-bridge/lcos/, external/lcos-bridge/reference/) is edited only "
-                        "on the owner's instruction.",
-                        "report the change the vendor code needs; when the owner instructs a vendor edit they create "
-                        ".claude/allow-vendor-edit (gitignored) in the checkout, and the edit passes"),
-    "edit-no-path": Rule("The edit names no file path, so the guard cannot tell whether it is in the main checkout "
-                         "or vendor source.",
-                         "retry the edit with its file path; report it to the main session if the tool sent none"),
+    "edit-main-checkout": Rule(
+        "The main checkout stays on main; another session's half-done edit there ends up in someone else's commit.",
+        "make wt TOPIC=<topic>, then edit the same path under .claude/worktrees/<topic>/",
+    ),
+    "edit-vendor": Rule(
+        "Vendor source (external/lcos-bridge/lcos/, external/lcos-bridge/reference/) is edited only "
+        "on the owner's instruction.",
+        "report the change the vendor code needs; when the owner instructs a vendor edit they create "
+        ".claude/allow-vendor-edit (gitignored) in the checkout, and the edit passes",
+    ),
+    "edit-no-path": Rule(
+        "The edit names no file path, so the guard cannot tell whether it is in the main checkout or vendor source.",
+        "retry the edit with its file path; report it to the main session if the tool sent none",
+    ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
 }
 
@@ -53,8 +58,12 @@ def lexical_top(path):
 
 
 def ignored(top, path):
-    return subprocess.run(["git", "-C", top, "check-ignore", "-q", "--no-index", os.path.relpath(path, top)],
-                          capture_output=True).returncode == 0
+    return (
+        subprocess.run(
+            ["git", "-C", top, "check-ignore", "-q", "--no-index", os.path.relpath(path, top)], capture_output=True
+        ).returncode
+        == 0
+    )
 
 
 def tracked_target(guard, path):
@@ -62,8 +71,9 @@ def tracked_target(guard, path):
     if real == path:
         return False
     top = lexical_top(real)
-    return (bool(top) and os.path.isdir(os.path.join(top, ".git")) and guard.main_checkout(top)
-            and not ignored(top, real))
+    return (
+        bool(top) and os.path.isdir(os.path.join(top, ".git")) and guard.main_checkout(top) and not ignored(top, real)
+    )
 
 
 def main():
@@ -84,7 +94,7 @@ def decide(data):
         return refuse(data, "edit_guard", RULES, "edit-no-path", f"{data.get('tool_name', 'edit')} with no path")
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
     vendor = VENDOR.search(path.replace(os.sep, "/"))
-    if vendor and not os.path.exists(os.path.join(path[:vendor.start()] or os.sep, ALLOW_VENDOR)):
+    if vendor and not os.path.exists(os.path.join(path[: vendor.start()] or os.sep, ALLOW_VENDOR)):
         return refuse(data, "edit_guard", RULES, "edit-vendor", f"edit {path}")
     top = lexical_top(path)
     if not top or not os.path.isdir(os.path.join(top, ".git")):
@@ -94,8 +104,14 @@ def decide(data):
         return 0
     if ignored(top, path) and not tracked_target(guard, path):
         return 0
-    return refuse(data, "edit_guard", RULES, "edit-main-checkout", f"edit {path}",
-                  f"{path} is in the main checkout, which stays on main.")
+    return refuse(
+        data,
+        "edit_guard",
+        RULES,
+        "edit-main-checkout",
+        f"edit {path}",
+        f"{path} is in the main checkout, which stays on main.",
+    )
 
 
 if __name__ == "__main__":

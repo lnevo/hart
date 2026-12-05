@@ -1,4 +1,5 @@
 """Tests for tools/hosts/remote/build_remote_profile.py (wiki/projects/remote-dispatch.md, stage 4)."""
+
 from __future__ import annotations
 
 import re
@@ -10,8 +11,9 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
@@ -64,12 +66,15 @@ class Built(unittest.TestCase):
     def test_start_up_loads_the_tables_then_status_and_coordinator_only(self) -> None:
         root = ET.fromstring(self.read("profile/profile.xml"))
         performed = [p.get("name") for p in root.iter("perform") if p.get("enabled") == "yes"]
-        self.assertEqual(performed, [
-            "apps.SystemConsoleAction",
-            "preference:tables.xml",
-            "preference:jython/panel_status.py",
-            "preference:jython/signal_coordinator.py",
-        ])
+        self.assertEqual(
+            performed,
+            [
+                "apps.SystemConsoleAction",
+                "preference:tables.xml",
+                "preference:jython/panel_status.py",
+                "preference:jython/signal_coordinator.py",
+            ],
+        )
 
     def test_user_files_are_the_profile_folder(self) -> None:
         props = self.read("profile/profile.properties").splitlines()
@@ -79,7 +84,7 @@ class Built(unittest.TestCase):
     def test_every_file_the_profile_names_is_in_the_zip(self) -> None:
         names = set(self.names())
         tables = self.read("tables.xml")
-        for rel in re.findall(r'["]preference:([^"]+)"', tables) + re.findall(r'>preference:([^<]+)<', tables):
+        for rel in re.findall(r'["]preference:([^"]+)"', tables) + re.findall(r">preference:([^<]+)<", tables):
             self.assertIn(PREFIX + rel, names)
         for role_rel in brp.JYTHON_LIST.read_text().splitlines():
             parts = role_rel.split()
@@ -122,8 +127,10 @@ class Refusals(unittest.TestCase):
             brp.with_address(one + one, "b")
 
     def test_tables_paths_in_any_quoting_are_collected_and_unknown_ones_refused(self) -> None:
-        xml = ("<a url='preference:resources/misc/one.png'/><b>preference:resources/misc/two.png</b>"
-               '<c url="preference:resources/misc/one.png"/><script>preference:jython/x.py</script>')
+        xml = (
+            "<a url='preference:resources/misc/one.png'/><b>preference:resources/misc/two.png</b>"
+            '<c url="preference:resources/misc/one.png"/><script>preference:jython/x.py</script>'
+        )
         self.assertEqual(brp.preference_paths(xml), (["x.py"], ["resources/misc/one.png", "resources/misc/two.png"]))
         with self.assertRaises(brp.ProfileError):
             brp.preference_paths('<a url="preference:operations/OperationsCarRoster.xml"/>')

@@ -1,4 +1,5 @@
 """Staged intake: flags, approval, records, and the locomotive repository."""
+
 import json
 import sys
 import tempfile
@@ -7,8 +8,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
@@ -27,14 +29,21 @@ def stand_in_name():
 
     import private_name
 
-    return mock.patch.object(private_name, "FINGERPRINTS",
-                             frozenset({hashlib.sha256(STAND_IN.encode()).hexdigest()}))
+    return mock.patch.object(private_name, "FINGERPRINTS", frozenset({hashlib.sha256(STAND_IN.encode()).hexdigest()}))
 
 
 def review_row(**kw):
-    row = {c: "" for c in st.REVIEW_COLUMNS}
-    row.update(photo="IMG_1.png", kind="car", reporting_marks="N&W", road_number="32800",
-               roster_id="NW32800", crop_status="ok", blur="1500", status="pending")
+    row = dict.fromkeys(st.REVIEW_COLUMNS, "")
+    row.update(
+        photo="IMG_1.png",
+        kind="car",
+        reporting_marks="N&W",
+        road_number="32800",
+        roster_id="NW32800",
+        crop_status="ok",
+        blur="1500",
+        status="pending",
+    )
     row.update(kw)
     return row
 
@@ -86,8 +95,13 @@ class KindTests(unittest.TestCase):
 
     def test_ai_type_disagreeing_with_kind(self):
         rows = [review_row(photo="a.png"), review_row(photo="b.png", kind="loco")]
-        st.apply_ai_notes(rows, {"a.png": {"marks": "N&W", "number": "32800", "type": "Diesel"},
-                                 "b.png": {"marks": "N&W", "number": "32800", "type": "Boxcar"}})
+        st.apply_ai_notes(
+            rows,
+            {
+                "a.png": {"marks": "N&W", "number": "32800", "type": "Diesel"},
+                "b.png": {"marks": "N&W", "number": "32800", "type": "Boxcar"},
+            },
+        )
         self.assertEqual(rows[0]["flags"], "ai-says-loco")
         self.assertEqual(rows[1]["flags"], "ai-says-car")
 
@@ -100,8 +114,11 @@ class KindTests(unittest.TestCase):
             st.BATCH_ROOT = Path(tmp)
             out = st.batch_dir("k")
             out.mkdir()
-            st.write_csv(out / "review.csv", st.REVIEW_COLUMNS,
-                         [review_row(photo="a.png", flags="maybe-loco;blurry"), review_row(photo="b.png")])
+            st.write_csv(
+                out / "review.csv",
+                st.REVIEW_COLUMNS,
+                [review_row(photo="a.png", flags="maybe-loco;blurry"), review_row(photo="b.png")],
+            )
             st.cmd_kind(SimpleNamespace(batch="k", kind="loco", photos=["a.png"]), Ctx())
             a, b = st.read_csv(out / "review.csv")
             self.assertEqual((a["kind"], a["roster_id"], a["flags"]), ("loco", "NW 32800", "blurry"))
@@ -118,8 +135,9 @@ class PhotoTests(unittest.TestCase):
                 (tmp / name).write_bytes(b"x")
             repo = [{"source_image": "known.png"}]
             found = st.photos_to_review(tmp, repo, {".png", ".jpg"})
-            self.assertEqual([(p.name, k) for p, k in found],
-                             [("a.png", "car"), ("b.jpg", "car"), ("loco_c.png", "loco")])
+            self.assertEqual(
+                [(p.name, k) for p, k in found], [("a.png", "car"), ("b.jpg", "car"), ("loco_c.png", "loco")]
+            )
 
     def test_converted_copy_is_one_photo(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -136,10 +154,14 @@ class ApproveRecordTests(unittest.TestCase):
         st.BATCH_ROOT = Path(self.tmp.name)
         out = st.batch_dir("b1")
         out.mkdir()
-        st.write_csv(out / "review.csv", st.REVIEW_COLUMNS, [
-            review_row(photo="ok.png"),
-            review_row(photo="bad.png", flags="blurry", roster_id="NW1"),
-        ])
+        st.write_csv(
+            out / "review.csv",
+            st.REVIEW_COLUMNS,
+            [
+                review_row(photo="ok.png"),
+                review_row(photo="bad.png", flags="blurry", roster_id="NW1"),
+            ],
+        )
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -178,9 +200,13 @@ class ApproveRecordTests(unittest.TestCase):
 class AiNotesTests(unittest.TestCase):
     def test_agreement_and_disagreement(self):
         rows = [review_row(photo="a.png"), review_row(photo="b.png")]
-        unknown = st.apply_ai_notes(rows, {
-            "a.png": {"marks": "N & W", "number": "32800", "type": "Flatcar"},
-            "b.png": {"marks": "N&W", "number": "32808", "note": "last digit is an 8"}})
+        unknown = st.apply_ai_notes(
+            rows,
+            {
+                "a.png": {"marks": "N & W", "number": "32800", "type": "Flatcar"},
+                "b.png": {"marks": "N&W", "number": "32808", "note": "last digit is an 8"},
+            },
+        )
         self.assertEqual(unknown, [])
         self.assertEqual(rows[0]["flags"], "")
         self.assertEqual(rows[1]["flags"], "ai-disagrees")
@@ -225,13 +251,22 @@ class ReviewStageTests(unittest.TestCase):
                 return {"reporting_marks": "N&W", "road_number": "32800"}
 
             ctx = SimpleNamespace(
-                IMAGES_DIR=images, FINAL_DIR=root / "final", IMAGE_SUFFIXES=frozenset({".png"}),
-                read_rows=lambda: ([], []), to_png=lambda p: p, process_photo=process_photo,
-                guess_roster_id=lambda row, kind: "NW32800", find_car=find)
+                IMAGES_DIR=images,
+                FINAL_DIR=root / "final",
+                IMAGE_SUFFIXES=frozenset({".png"}),
+                read_rows=lambda: ([], []),
+                to_png=lambda p: p,
+                process_photo=process_photo,
+                guess_roster_id=lambda row, kind: "NW32800",
+                find_car=find,
+            )
             fake_roster = SimpleNamespace(load_roster=lambda: [{"roster_road": "N&W"}])
-            with mock.patch.object(st, "BATCH_ROOT", root / "intake"), \
-                    mock.patch.dict(sys.modules, {"process_car_images": fake_roster}), \
-                    mock.patch("crop_picker.prepare"), mock.patch.object(st, "contact_sheet"):
+            with (
+                mock.patch.object(st, "BATCH_ROOT", root / "intake"),
+                mock.patch.dict(sys.modules, {"process_car_images": fake_roster}),
+                mock.patch("crop_picker.prepare"),
+                mock.patch.object(st, "contact_sheet"),
+            ):
                 self.assertEqual(st.cmd_review(SimpleNamespace(batch="b"), ctx), 0)
                 rows = {r["photo"]: r for r in st.read_csv(st.batch_dir("b") / "review.csv")}
         self.assertEqual(rows["bad.png"]["flags"], "process-failed")
@@ -247,8 +282,7 @@ class ReviewStageTests(unittest.TestCase):
             st.write_csv(out / "review.csv", st.REVIEW_COLUMNS, [review_row(photo="a.png")])
             with self.assertRaises(st.CardPipelineError):
                 st.cmd_approve(SimpleNamespace(batch="b2", no_ai=False), None)
-            st.apply_ai_notes(rows := st.read_csv(out / "review.csv"),
-                              {"a.png": {"marks": "N&W", "number": "32800"}})
+            st.apply_ai_notes(rows := st.read_csv(out / "review.csv"), {"a.png": {"marks": "N&W", "number": "32800"}})
             st.write_csv(out / "review.csv", st.REVIEW_COLUMNS, rows)
             st.cmd_approve(SimpleNamespace(batch="b2", no_ai=False), None)
             self.assertEqual(st.read_csv(out / "review.csv")[0]["status"], "approved")
@@ -281,11 +315,31 @@ class FakeCtx:
 
 class RealCarRecordTests(unittest.TestCase):
     def test_new_car_row_gets_roster_id_and_queue(self):
-        columns = ["source_image", "reporting_marks", "road_name", "road_number", "car_type",
-                   "roster_id", "roster_road", "roster_length_ft", "roster_weight_oz",
-                   "roster_weight_tons", "crop_status", "cropped_image", "ocr_zoom_image",
-                   "match_confidence", "notes", "car_class", "color", "capy_lbs", "ld_lmt_lbs",
-                   "lt_wt_lbs", "built", "full_name", "ocr_text"]
+        columns = [
+            "source_image",
+            "reporting_marks",
+            "road_name",
+            "road_number",
+            "car_type",
+            "roster_id",
+            "roster_road",
+            "roster_length_ft",
+            "roster_weight_oz",
+            "roster_weight_tons",
+            "crop_status",
+            "cropped_image",
+            "ocr_zoom_image",
+            "match_confidence",
+            "notes",
+            "car_class",
+            "color",
+            "capy_lbs",
+            "ld_lmt_lbs",
+            "lt_wt_lbs",
+            "built",
+            "full_name",
+            "ocr_text",
+        ]
         rows, queue = [], []
         row = review_row(car_type="Flatcar", roster_length_ft="52")
         outcome = car_intake.record_car(row, rows, columns, queue, False)
@@ -294,13 +348,35 @@ class RealCarRecordTests(unittest.TestCase):
         self.assertEqual(queue[0]["roster_id"], "NW32800")
 
     def test_existing_unphotographed_car_gets_the_photo(self):
-        columns = ["source_image", "reporting_marks", "road_name", "road_number", "car_type",
-                   "roster_id", "roster_road", "roster_length_ft", "roster_weight_oz",
-                   "roster_weight_tons", "crop_status", "cropped_image", "ocr_zoom_image",
-                   "match_confidence", "notes", "car_class", "color", "capy_lbs", "ld_lmt_lbs",
-                   "lt_wt_lbs", "built", "full_name", "ocr_text"]
-        rows = [{c: "" for c in columns} | {"roster_id": "NW32800", "road_number": "32800",
-                                             "reporting_marks": "N&W", "road_name": "N&W"}]
+        columns = [
+            "source_image",
+            "reporting_marks",
+            "road_name",
+            "road_number",
+            "car_type",
+            "roster_id",
+            "roster_road",
+            "roster_length_ft",
+            "roster_weight_oz",
+            "roster_weight_tons",
+            "crop_status",
+            "cropped_image",
+            "ocr_zoom_image",
+            "match_confidence",
+            "notes",
+            "car_class",
+            "color",
+            "capy_lbs",
+            "ld_lmt_lbs",
+            "lt_wt_lbs",
+            "built",
+            "full_name",
+            "ocr_text",
+        ]
+        rows = [
+            dict.fromkeys(columns, "")
+            | {"roster_id": "NW32800", "road_number": "32800", "reporting_marks": "N&W", "road_name": "N&W"}
+        ]
         queue = []
         outcome = car_intake.record_car(review_row(car_type="Flatcar"), rows, columns, queue, False)
         self.assertEqual(outcome, "photo added to NW32800")
@@ -333,8 +409,16 @@ class LocoTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def full(self, **kw):
-        base = dict(road_name="NW", road_number="1776", dcc_address="1776", model="SW1200",
-                    loco_type="Diesel", length_ft="45", weight_tons="124", hp="1200")
+        base = dict(
+            road_name="NW",
+            road_number="1776",
+            dcc_address="1776",
+            model="SW1200",
+            loco_type="Diesel",
+            length_ft="45",
+            weight_tons="124",
+            hp="1200",
+        )
         base.update(kw)
         return base
 
@@ -345,13 +429,16 @@ class LocoTests(unittest.TestCase):
     def test_add_then_update_keeps_one_row_and_one_queue_entry(self):
         rows, queue = [], []
         self.assertEqual(locos.upsert(rows, queue, {"road_name": "NW", "road_number": "1776"}), "added")
-        self.assertEqual(locos.upsert(rows, queue, {"road_name": "NW", "road_number": "1776",
-                                                    "model": "SW1200"}), "updated")
+        self.assertEqual(
+            locos.upsert(rows, queue, {"road_name": "NW", "road_number": "1776", "model": "SW1200"}), "updated"
+        )
         self.assertEqual((len(rows), len(queue), rows[0]["model"]), (1, 1, "SW1200"))
 
     def test_missing_fields(self):
-        self.assertEqual(locos.missing_fields({"road_name": "NW", "road_number": "1"}),
-                         ["dcc_address", "model", "loco_type", "length_ft"])
+        self.assertEqual(
+            locos.missing_fields({"road_name": "NW", "road_number": "1"}),
+            ["dcc_address", "model", "loco_type", "length_ft"],
+        )
 
     def test_merge_engines_adds_and_keeps_state(self):
         row = {**self.full(), "roster_id": "NW 1776"}

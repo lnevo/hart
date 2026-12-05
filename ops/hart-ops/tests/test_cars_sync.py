@@ -1,4 +1,5 @@
 """bin/cars sync: dry run by default, identity fields only, every refusal before a write. Fakes only."""
+
 import contextlib
 import io
 import os
@@ -9,8 +10,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
@@ -19,12 +21,21 @@ import car_repo  # noqa: E402
 import car_sync  # noqa: E402
 from car_live_sts import LiveCar, LiveCars  # noqa: E402
 
-ROW = {"roster_id": "NW2", "roster_road": "NW", "road_number": "2", "car_type": "Flatcar",
-       "roster_length_ft": "52", "color": "Black", "notes": ""}
+ROW = {
+    "roster_id": "NW2",
+    "roster_road": "NW",
+    "road_number": "2",
+    "car_type": "Flatcar",
+    "roster_length_ft": "52",
+    "color": "Black",
+    "notes": "",
+}
 HEADER = '<?xml version="1.0" ?>\n<?xml-stylesheet href="x.xsl"?>\n'
-OPS_OLD = HEADER + ('<operations-config><cars>'
-                    '<car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" length="50" color="Black" '
-                    'locationId="9" moves="7" /></cars></operations-config>\n')
+OPS_OLD = HEADER + (
+    "<operations-config><cars>"
+    '<car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" length="50" color="Black" '
+    'locationId="9" moves="7" /></cars></operations-config>\n'
+)
 LIVE_URL = "http://sts.example.invalid/sts/api/v1"
 
 
@@ -86,14 +97,19 @@ class SyncTests(unittest.TestCase):
         self.stack.enter_context(unittest.mock.patch.object(car_sync, "OPS_MERGED", self.tmp / "ops.xml"))
         self.pi_problems = []
         self.stack.enter_context(
-            unittest.mock.patch("publish_gate.pi_out_of_step", lambda *a, **k: list(self.pi_problems)))
+            unittest.mock.patch("publish_gate.pi_out_of_step", lambda *a, **k: list(self.pi_problems))
+        )
         self.operating = None
         self.stack.enter_context(unittest.mock.patch.object(car_sync, "operating_reason", lambda: self.operating))
         self.stack.enter_context(unittest.mock.patch.object(car_sync, "load_sts_api", lambda: self.api))
         self.live = [dict(self.api.car)]
-        self.stack.enter_context(unittest.mock.patch.object(
-            car_sync, "fetch_live_cars",
-            lambda: LiveCars(LIVE_URL, "live", [LiveCar.from_api(c, LIVE_URL) for c in self.live])))
+        self.stack.enter_context(
+            unittest.mock.patch.object(
+                car_sync,
+                "fetch_live_cars",
+                lambda: LiveCars(LIVE_URL, "live", [LiveCar.from_api(c, LIVE_URL) for c in self.live]),
+            )
+        )
         del env
 
     def run_sync(self, **kw):
@@ -164,7 +180,8 @@ class SyncTests(unittest.TestCase):
         seed.mkdir()
         (seed / car_repo.MERGED.name).write_text(
             '<operations-config><cars><car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" '
-            'length="40" color="Black"/></cars></operations-config>')
+            'length="40" color="Black"/></cars></operations-config>'
+        )
         row = dict(ROW, notes="CarImagesFinal/x.png")
         self.stack.enter_context(unittest.mock.patch.object(car_sync, "read_rows", lambda: ([row], [])))
         self.stack.enter_context(unittest.mock.patch.object(car_sync, "SEED_INPUTS", seed))
@@ -215,13 +232,16 @@ class SyncTests(unittest.TestCase):
         seed.mkdir()
         (seed / car_repo.MERGED.name).write_text(
             '<operations-config><cars><car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" '
-            'length="40" color="Black"/></cars></operations-config>')
+            'length="40" color="Black"/></cars></operations-config>'
+        )
         row = dict(ROW, notes="CarImagesFinal/x.png")
         self.stack.enter_context(unittest.mock.patch.object(car_sync, "read_rows", lambda: ([row], [])))
         self.stack.enter_context(unittest.mock.patch.object(car_sync, "SEED_INPUTS", seed))
         self.ops.write_text(OPS_OLD.replace('length="50"', 'length="52"'))
-        with unittest.mock.patch("build_car_roster_sor.main") as build, \
-                unittest.mock.patch.object(car_sync, "sync_seed_copies") as copy:
+        with (
+            unittest.mock.patch("build_car_roster_sor.main") as build,
+            unittest.mock.patch.object(car_sync, "sync_seed_copies") as copy,
+        ):
             rc, out, _ = self.run_sync(apply=True)
         self.assertEqual(rc, 0, out)
         build.assert_called_once()

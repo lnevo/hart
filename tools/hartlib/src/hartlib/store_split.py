@@ -44,6 +44,7 @@ The work is in three modules: hartlib.store_items (the items: index, label, chan
 hartlib.store_plan (plan and its records) and this one (the owner's choices, the new template, verify, report). The
 names callers use are imported here, so `store_split.X` is the one place to reach them.
 """
+
 from __future__ import annotations
 
 import copy
@@ -54,10 +55,38 @@ from dataclasses import dataclass
 
 from . import devices, tables, tables_sections
 from .store_items import LOGIC, PANEL, SplitError, index, index_section, label, normalised, value  # noqa: F401
-from .store_keys import (BY_CONTENT, BY_ID, AttrsKey, BeanKey, ByContent, ById, ItemKey, LogicKey,  # noqa: F401
-                         PanelKey, SecKey, SectionKey, SettingKey, canon)
-from .store_plan import (CLASH, DEVICE, DROPPED, KEPT, KINDS, REVIEWED, ROW, DeviceEdit, Edit, Item,  # noqa: F401
-                         Plan, RowAdd, RowDelete, plan, unplaced_row)
+from .store_keys import (  # noqa: F401
+    BY_CONTENT,
+    BY_ID,
+    AttrsKey,
+    BeanKey,
+    ByContent,
+    ById,
+    ItemKey,
+    LogicKey,
+    PanelKey,
+    SecKey,
+    SectionKey,
+    SettingKey,
+    canon,
+)
+from .store_plan import (  # noqa: F401
+    CLASH,
+    DEVICE,
+    DROPPED,
+    KEPT,
+    KINDS,
+    REVIEWED,
+    ROW,
+    DeviceEdit,
+    Edit,
+    Item,
+    Plan,
+    RowAdd,
+    RowDelete,
+    plan,
+    unplaced_row,
+)
 
 
 # ---------------------------------------------------------------- choices
@@ -66,6 +95,7 @@ from .store_plan import (CLASH, DEVICE, DROPPED, KEPT, KINDS, REVIEWED, ROW, Dev
 @dataclass(frozen=True)
 class Choices:
     """What the owner chose: merge these CLASH and DEVICE ids (the rest are dropped) and drop these KEPT ids."""
+
     merge: frozenset[str] = frozenset()
     drop: frozenset[str] = frozenset()
 
@@ -76,8 +106,10 @@ def check_choices(p: Plan, c: Choices) -> None:
     bad = [i for i in c.merge if i not in ids or ids[i].kind not in REVIEWED]
     bad += [i for i in c.drop if i not in ids or ids[i].kind != KEPT]
     if bad:
-        raise SplitError(f"not in this plan, or not of a kind that can take that choice: {', '.join(sorted(bad))} "
-                         "(merge takes C and D ids, drop takes K ids)")
+        raise SplitError(
+            f"not in this plan, or not of a kind that can take that choice: {', '.join(sorted(bad))} "
+            "(merge takes C and D ids, drop takes K ids)"
+        )
     both = [d for d in p.of(DEVICE) if d.id in c.merge]
     cells: dict[tuple[devices.RowKey, str], str] = {}
     for d in both:
@@ -85,8 +117,9 @@ def check_choices(p: Plan, c: Choices) -> None:
             if not isinstance(e, Edit):
                 continue
             if cells.setdefault((e.key, e.column), e.new) != e.new:
-                raise SplitError(f"{d.id} and another merge write {devices.FIELD_FILE} {devices.key_text(e.key)} "
-                                 f"{e.column} two ways")
+                raise SplitError(
+                    f"{d.id} and another merge write {devices.FIELD_FILE} {devices.key_text(e.key)} {e.column} two ways"
+                )
 
 
 def template_changes(p: Plan, c: Choices) -> list[Item]:
@@ -108,16 +141,19 @@ def edited_rows(rows: Iterable[Mapping[str, str]], edits: Iterable[DeviceEdit]) 
 
     def find(key: devices.RowKey) -> int:
         if key not in at:
-            raise SplitError(f"{devices.FIELD_FILE} has no row {devices.key_text(key)} (a Store's device or an "
-                             "owner's row); change it by hand")
+            raise SplitError(
+                f"{devices.FIELD_FILE} has no row {devices.key_text(key)} (a Store's device or an "
+                "owner's row); change it by hand"
+            )
         return at[key]
 
-    places = [(find(e.key), e) for e in edits if isinstance(e, (Edit, RowDelete))]    # every key before any edit
+    places = [(find(e.key), e) for e in edits if isinstance(e, (Edit, RowDelete))]  # every key before any edit
     for n, e in places:
         if isinstance(e, Edit):
             if out[n][e.column] != e.old:
-                raise SplitError(f"{devices.FIELD_FILE} {devices.key_text(e.key)} {e.column} is "
-                                 f"{out[n][e.column]!r}, not {e.old!r}")
+                raise SplitError(
+                    f"{devices.FIELD_FILE} {devices.key_text(e.key)} {e.column} is {out[n][e.column]!r}, not {e.old!r}"
+                )
             out[n][e.column] = e.new
     for n, gone in sorted(((n, e) for n, e in places if isinstance(e, RowDelete)), key=lambda t: -t[0]):
         if not devices.is_unplaced(out[n]):
@@ -132,14 +168,21 @@ def edited_rows(rows: Iterable[Mapping[str, str]], edits: Iterable[DeviceEdit]) 
     return out
 
 
-def new_template(template: tables.Tables, store: ET.Element, changes: Iterable[Item],
-                 by_content: frozenset[tuple] = frozenset()) -> tables.Tables:
+def new_template(
+    template: tables.Tables, store: ET.Element, changes: Iterable[Item], by_content: frozenset[tuple] = frozenset()
+) -> tables.Tables:
     """A copy of the template with each change's Store version in it (or the item deleted), beans in JMRI order.
     An item the template lacks goes where the Store has it: a bean into its section, a setting after the section's
     last setting of that tag (else before its beans), an extra section after the section before it in the Store.
     `by_content` is the plan's (Plan.by_content), so settings are found by the keys the plan gave them."""
-    doc = tables.Tables(root=copy.deepcopy(template.root), path=template.path, prolog=template.prolog,
-                        epilog=template.epilog, original=template.original, escapes=template.escapes)
+    doc = tables.Tables(
+        root=copy.deepcopy(template.root),
+        path=template.path,
+        prolog=template.prolog,
+        epilog=template.epilog,
+        original=template.original,
+        escapes=template.escapes,
+    )
     root = doc.root
     store_top = [c for c in tables.elements(store)]
 
@@ -181,7 +224,6 @@ def new_template(template: tables.Tables, store: ET.Element, changes: Iterable[I
     tables_sections.jmri_sort(root)
     tables_sections.finish(root)
     return doc
-
 
 
 def _slot(sec: ET.Element, key: BeanKey | SettingKey) -> int:
@@ -235,13 +277,15 @@ def verify(p: Plan, c: Choices, repo: ET.Element, rebuilt: ET.Element, template:
                     bad.append(f"{i.id} {label(key)}: the rebuilt tables do not hold the Store's version")
             continue
         for key, store_el in ((i.key, i.store),) + i.also:
-            if store_el is None:        # a rename or comment is of a bean the Store holds (store_plan._build_drafts)
+            if store_el is None:  # a rename or comment is of a bean the Store holds (store_plan._build_drafts)
                 bad.append(f"{i.id} {label(key)}: the plan merges a {i.part} of a bean the Store lacks")
                 continue
             el = _rebuilt_bean(N, key, store_el)
             if el is None or value(el, i.part) != value(store_el, i.part):
-                bad.append(f"{i.id} {label(key)}: the rebuilt tables give {i.part} {value(el, i.part)!r}, not the "
-                           f"Store's {value(store_el, i.part)!r}")
+                bad.append(
+                    f"{i.id} {label(key)}: the rebuilt tables give {i.part} {value(el, i.part)!r}, not the "
+                    f"Store's {value(store_el, i.part)!r}"
+                )
     for key in set(R) | set(N):
         if key in changed:
             continue
@@ -276,8 +320,10 @@ def report(p: Plan, *, verbose: bool = False) -> list[str]:
     }
     out = [f"plan {p.fingerprint}: " + ", ".join(f"{len(p.of(k))} {k}" for k in KINDS)]
     if not p.has_base:
-        out.append("NO BASE: what the host had before the session is not known, so every template change is a CLASH "
-                   "and a repo change since the deploy shows as the owner's")
+        out.append(
+            "NO BASE: what the host had before the session is not known, so every template change is a CLASH "
+            "and a repo change since the deploy shows as the owner's"
+        )
     for kind in KINDS:
         got = p.of(kind)
         if not got:
@@ -295,11 +341,13 @@ def report(p: Plan, *, verbose: bool = False) -> list[str]:
 
 def show(i: Item) -> list[str]:
     """A unified diff of one item: the repo's (or base's) version against the Store's."""
+
     def lines(el: ET.Element | None) -> list[str]:
         if el is None:
             return []
         c = copy.deepcopy(el)
         tables_sections.finish(c)
         return ET.tostring(c, encoding="unicode").splitlines()
+
     before = i.repo if i.repo is not None else i.base
     return list(difflib.unified_diff(lines(before), lines(i.store), "repo", "store", lineterm="", n=2))

@@ -1,4 +1,5 @@
 """layout_facts.py refuses switch facts that would be ambiguous."""
+
 from __future__ import annotations
 
 import shutil
@@ -7,8 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
@@ -16,8 +18,14 @@ hartlib.root.use("jmri/layouts/hart/scripts")
 import layout_facts as facts  # noqa: E402
 from hartlib import devices, hand_lists  # noqa: E402
 
-FILES = ("switches.csv", devices.MASTER_FILE, "schematic/stations.csv", "schematic/interlockings.csv", "mast_cells.csv",
-         f"schematic/{hand_lists.OVERRIDES_NAME}")
+FILES = (
+    "switches.csv",
+    devices.MASTER_FILE,
+    "schematic/stations.csv",
+    "schematic/interlockings.csv",
+    "mast_cells.csv",
+    f"schematic/{hand_lists.OVERRIDES_NAME}",
+)
 
 STATIONS = "schematic/stations.csv"
 INTERLOCKINGS = "schematic/interlockings.csv"
@@ -29,7 +37,7 @@ class LoaderTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.data)
         for name in FILES:
             (self.data / name).parent.mkdir(exist_ok=True)
-            if name == devices.MASTER_FILE:      # the master's two files, as the reader finds them in the folder
+            if name == devices.MASTER_FILE:  # the master's two files, as the reader finds them in the folder
                 devices.pair_copy(self.data)
             else:
                 shutil.copy(facts.DATA / name, self.data / name)
@@ -59,7 +67,7 @@ class LoaderTest(unittest.TestCase):
     def test_an_os_block_on_two_rows_names_both(self) -> None:
         path = self.data / "switches.csv"
         lines = path.read_text().splitlines(keepends=True)
-        lines.insert(7, "1,9,,os:9,block:11B-end,block:9C-end,,,,,,,,\n")       # right after Switch 9's row
+        lines.insert(7, "1,9,,os:9,block:11B-end,block:9C-end,,,,,,,,\n")  # right after Switch 9's row
         path.write_text("".join(lines))
         with self.assertRaisesRegex(ValueError, r"lines 7 and 8: both are OS Switch 9"):
             facts.load_switches(self.data)
@@ -68,7 +76,9 @@ class LoaderTest(unittest.TestCase):
         # a staging row's OS block is its os_id (os_block is the name store's name of it, naming-layers step 5)
         text = (self.data / "switches.csv").read_text().replace("1,11,,os:11,", "1,11,,os:9,")
         (self.data / "switches.csv").write_text(text)
-        with self.assertRaisesRegex(ValueError, r"line 8 \(Switch 11\): a row keyed by its OS block gives the device IDs of it \(os_id os:11"):
+        with self.assertRaisesRegex(
+            ValueError, r"line 8 \(Switch 11\): a row keyed by its OS block gives the device IDs of it \(os_id os:11"
+        ):
             facts.load_switches(self.data)
 
     def test_a_shared_lever_names_both_rows(self) -> None:
@@ -79,18 +89,19 @@ class LoaderTest(unittest.TestCase):
 
     def test_levels_come_from_switches_and_control_points(self) -> None:
         levels = facts.staging_levels()
-        self.assertEqual(levels[("turnout", "Switch 9")], "1")       # switches.csv
-        self.assertEqual(levels[("fb", "FB Switch 9 N")], "1")       # its switch
+        self.assertEqual(levels[("turnout", "Switch 9")], "1")  # switches.csv
+        self.assertEqual(levels[("fb", "FB Switch 9 N")], "1")  # its switch
         self.assertEqual(levels[("block", "Track Main East")], "1")  # a leg of Switch 7 and 33
-        self.assertEqual(levels[("mast", "Bumper EH-2")], "1")       # cp Engine House
+        self.assertEqual(levels[("mast", "Bumper EH-2")], "1")  # cp Engine House
         self.assertEqual(levels[("block", "Track Main West")], "1")  # its cp, Brick;East End, both level 1
 
     def test_a_line_block_takes_its_places_level_only_when_every_place_has_one(self) -> None:
         def row(cp):
             return dict(layer="block", user_name="Track X", role="track", cp=cp)
+
         self.assertEqual(facts.staging_levels(rows=[row("Brick Plane;West Yard")]), {("block", "Track X"): "1"})
-        self.assertEqual(facts.staging_levels(rows=[row("Brick;Nowhere")]), {})       # a place with no level
-        self.assertEqual(facts.staging_levels(rows=[row("Princess;CP 127")]), {})     # places on two levels
+        self.assertEqual(facts.staging_levels(rows=[row("Brick;Nowhere")]), {})  # a place with no level
+        self.assertEqual(facts.staging_levels(rows=[row("Princess;CP 127")]), {})  # places on two levels
         self.assertEqual(facts.staging_levels(rows=[row("")]), {})
 
     def test_a_control_point_without_a_level_is_refused(self) -> None:
@@ -102,7 +113,7 @@ class LoaderTest(unittest.TestCase):
         self.move_princess("2")
         levels = facts.staging_levels(self.data)
         self.assertEqual(levels[("mast", "Mast 38LA")], "2")
-        self.assertEqual(levels[("turnout", "Switch 37")], "1")      # switches.csv still says 1
+        self.assertEqual(levels[("turnout", "Switch 37")], "1")  # switches.csv still says 1
 
     def test_every_staging_switch_has_the_owners_hand(self) -> None:
         switches = facts.load_switches()

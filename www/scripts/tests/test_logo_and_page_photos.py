@@ -1,4 +1,5 @@
 """Logos get a WebP companion and a size in the built data; page photos are sized to their largest display at 2x."""
+
 import os
 import subprocess
 import sys
@@ -6,8 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
@@ -71,8 +73,13 @@ class WithoutPillow(unittest.TestCase):
 
     def test_missing_media_skips_with_a_message(self):
         env = {**os.environ, "HART_MEDIA": "/nonexistent-media"}
-        done = subprocess.run([sys.executable, str(SCRIPTS / "resize_page_photos.py"), "--check"],
-                              capture_output=True, text=True, env=env, timeout=60)
+        done = subprocess.run(
+            [sys.executable, str(SCRIPTS / "resize_page_photos.py"), "--check"],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=60,
+        )
         self.assertEqual(done.returncode, 0)
         self.assertIn("skipped: no originals", done.stdout)
 

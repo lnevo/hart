@@ -10,6 +10,7 @@ are not seen (the test names those steps; their declarations are coarse). The sc
 output goes to stderr so stdout holds only the list.
 With the pycache redirected (PYTHONPYCACHEPREFIX, empty), imports are read from source and show up as reads.
 """
+
 from __future__ import annotations
 
 import os
@@ -17,15 +18,17 @@ import runpy
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import paths  # noqa: E402
+
 ROOT = paths.REPO_ROOT
 READ: set[str] = set()
 WRITTEN: set[str] = set()
-MISSED: set[str] = set()      # opened for reading and not there
-LISTED: set[str] = set()      # folders listed or globbed
+MISSED: set[str] = set()  # opened for reading and not there
+LISTED: set[str] = set()  # folders listed or globbed
 
 
 def rel_of(path) -> str | None:
@@ -86,8 +89,12 @@ def main() -> int:
         pass
     except BaseException as exc:  # noqa: BLE001 - the reads so far still count
         print(f"audit_reads: {script.name}: {type(exc).__name__}: {exc}", file=sys.stderr)
-    lines = ([f"R {p}" for p in sorted(READ)] + [f"W {p}" for p in sorted(WRITTEN)]
-             + [f"M {p}" for p in sorted(MISSED)] + [f"D {p}" for p in sorted(LISTED)])
+    lines = (
+        [f"R {p}" for p in sorted(READ)]
+        + [f"W {p}" for p in sorted(WRITTEN)]
+        + [f"M {p}" for p in sorted(MISSED)]
+        + [f"D {p}" for p in sorted(LISTED)]
+    )
     sys.__stdout__.write("\n".join(lines) + "\n")
     return 0
 

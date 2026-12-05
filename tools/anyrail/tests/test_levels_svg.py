@@ -1,6 +1,7 @@
 """tools/anyrail/levels_svg.py: how a part gets its level, how a helix is drawn and each symbol, on made-up parts; and,
 where the owner's plan 5.3c is on this machine (never in CI), that the committed drawings are what it gives and the
 counts agree with the plan's own parts."""
+
 import json
 import math
 import sys
@@ -13,8 +14,9 @@ from pathlib import Path
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/anyrail")
@@ -83,7 +85,11 @@ class Levels(unittest.TestCase):
         main to upper (piece 5), and a flat piece on each level (6 to 8)."""
         zs = [-38.1 + 38.1 * k / 5 for k in range(6)]
         return [arc(k, step * k, step * (k + 1), zs[k], zs[k + 1]) for k in range(5)] + [
-            flex(5, 1000, 0.0, 10.79), flex(6, 2000, -38.1), flex(7, 3000, 0.0), flex(8, 4000, 10.79)]
+            flex(5, 1000, 0.0, 10.79),
+            flex(6, 2000, -38.1),
+            flex(7, 3000, 0.0),
+            flex(8, 4000, 10.79),
+        ]
 
     def test_a_helix_is_drawn_on_the_level_it_reaches_down_to_where_it_would_pass_under_itself(self) -> None:
         where, ramp, _, partial = L.assign(self.plan(), HEIGHTS)
@@ -92,22 +98,23 @@ class Levels(unittest.TestCase):
         self.assertEqual(where[0], "staging")
         self.assertEqual(set(partial), {1})
         (upper, up_cm), (lower, low_cm) = partial[1]["main"], partial[1]["staging"]
-        self.assertEqual(upper[-1], lower[0])                          # split at one point, drawn on both levels
-        self.assertAlmostEqual(up_cm + low_cm, 100.0)                  # the piece's plan length, shared
+        self.assertEqual(upper[-1], lower[0])  # split at one point, drawn on both levels
+        self.assertAlmostEqual(up_cm + low_cm, 100.0)  # the piece's plan length, shared
         angle = math.degrees(math.atan2(upper[-1][1], upper[-1][0]))
         self.assertAlmostEqual(angle, 140, delta=8)
         self.assertEqual(ramp, set(range(6)))
 
     def test_a_staging_climb_of_less_than_one_turn_is_split_at_the_cut(self) -> None:
-        where, _, _, partial = L.assign(self.plan(step=60), HEIGHTS)     # 300 degrees in all
+        where, _, _, partial = L.assign(self.plan(step=60), HEIGHTS)  # 300 degrees in all
         # the pieces' mid heights are -34.3, -26.7, -19.1, -11.4 and -3.8 against the cut at -5
         self.assertEqual([where[i] for i in range(5)], ["staging"] * 4 + ["main"])
         self.assertEqual(partial, {})
 
     def test_a_one_piece_climb_from_staging_is_drawn(self) -> None:
-        where, _, _, _ = L.assign([flex(0, 0, -38.1, 0.0), flex(1, 2000, -38.1), flex(2, 3000, 0.0),
-                                   flex(3, 4000, 10.79)], HEIGHTS)
-        self.assertEqual(where[0], "staging")                          # its middle, at -19 cm, is below the cut
+        where, _, _, _ = L.assign(
+            [flex(0, 0, -38.1, 0.0), flex(1, 2000, -38.1), flex(2, 3000, 0.0), flex(3, 4000, 10.79)], HEIGHTS
+        )
+        self.assertEqual(where[0], "staging")  # its middle, at -19 cm, is below the cut
 
     def test_a_track_crossing_under_a_higher_one_is_cut_there_and_not_under_a_lower_one(self) -> None:
         walk = [(0, [(0.0, 0.0, 0.0), (10.0, 0.0, -1.0), (20.0, 0.0, -2.0)])]
@@ -128,13 +135,15 @@ class Levels(unittest.TestCase):
 
     def test_a_ramp_that_does_not_climb_to_a_higher_level_stops(self) -> None:
         with self.assertRaisesRegex(L.LevelsError, "not at a level"):
-            L.assign([flex(0, 0, 0.0, 3.0)], HEIGHTS)       # ends at 3 cm: no level there
+            L.assign([flex(0, 0, 0.0, 3.0)], HEIGHTS)  # ends at 3 cm: no level there
 
     def test_ramps_are_listed_by_foot_and_top(self) -> None:
         parts = self.plan()
         links, _ = L.anyplan().joins(parts)
         got = L.ramps(parts, links, HEIGHTS)
-        self.assertEqual([(r["foot"], r["top"], r["flex_m"]) for r in got], [("staging", "main", 5.0), ("main", "upper", 1.0)])
+        self.assertEqual(
+            [(r["foot"], r["top"], r["flex_m"]) for r in got], [("staging", "main", 5.0), ("main", "upper", 1.0)]
+        )
 
 
 class Symbols(unittest.TestCase):
@@ -154,7 +163,7 @@ class Symbols(unittest.TestCase):
 
     def test_a_double_crossover_finds_its_sides_with_any_end_headings(self) -> None:
         dx = part(0, [(0, 0, 0, 180), (0, 5, 0, 180), (50, 0, 0, 0), (50, 5, 0, 0)])
-        for heading in (0.0, math.pi / 2):          # every end the same way, then every end across the track
+        for heading in (0.0, math.pi / 2):  # every end the same way, then every end across the track
             for e in dx["ends"]:
                 e["a"] = heading
             rails = [l for l in L.turnout_lines(dx) if l[1] == l[3]]
@@ -162,8 +171,15 @@ class Symbols(unittest.TestCase):
 
     def test_a_double_crossover_pairs_its_rails_by_position_not_by_the_end_headings(self) -> None:
         # plan 5.3c's T322: its end headings point across the track, and its far ends come in the other order
-        dx = part(0, [(461.4, 325.0, 10.79, 270), (413.7, 320.0, 10.79, 90), (413.7, 325.1, 10.79, 90),
-                      (461.4, 319.9, 10.79, 270)])
+        dx = part(
+            0,
+            [
+                (461.4, 325.0, 10.79, 270),
+                (413.7, 320.0, 10.79, 90),
+                (413.7, 325.1, 10.79, 90),
+                (461.4, 319.9, 10.79, 270),
+            ],
+        )
         self.assertEqual(dx["kind"], "double_crossover")
         rails = [l for l in L.turnout_lines(dx) if abs(l[1] - l[3]) < 0.5]
         self.assertEqual(sorted(round(l[1]) for l in rails), [320, 325])
@@ -180,7 +196,7 @@ class Symbols(unittest.TestCase):
         names = {"T7": "wrong", "TO_3W1-1": "101A", "TO_3W1-2": "103A", "T9": "105"}
         self.assertEqual(L.label_of(threeway, names), "101A/103A")
         self.assertEqual(L.label_of(dict(left_turnout(9, 0.0), index=9), names), "105")
-        self.assertEqual(L.label_of(dict(left_turnout(8, 0.0), index=8), names), "T8")    # no number: its T name
+        self.assertEqual(L.label_of(dict(left_turnout(8, 0.0), index=8), names), "T8")  # no number: its T name
 
     def test_the_plan_version_is_read_from_the_file_name(self) -> None:
         self.assertEqual(L.plan_version("/x/Lee Nevo Design Version 5.3c.any"), "5.3c")
@@ -203,8 +219,9 @@ class Symbols(unittest.TestCase):
         self.assertEqual(svg.count('<polyline class="trk"'), 1)
         self.assertEqual(svg.count('<line class="to"'), 3)
         self.assertIn('<text class="tl" x="69.7" y="0.3">', svg)
-        self.assertEqual((counts["switches"], counts["flex"], counts["flex_m"], counts["bbox"]),
-                         (1, 1, 1.0, [0.0, 0.0, 100.0, 10.0]))
+        self.assertEqual(
+            (counts["switches"], counts["flex"], counts["flex_m"], counts["bbox"]), (1, 1, 1.0, [0.0, 0.0, 100.0, 10.0])
+        )
 
 
 class Cli(unittest.TestCase):
@@ -218,8 +235,9 @@ class Cli(unittest.TestCase):
         self.assertIn("does not exist", err.getvalue())
 
     def test_switch_labels_sort_by_their_number_then_text(self) -> None:
-        self.assertEqual(sorted(["211A", "T12", "101A/103A", "7", "211"], key=L.switch_key),
-                         ["7", "101A/103A", "211", "211A", "T12"])
+        self.assertEqual(
+            sorted(["211A", "T12", "101A/103A", "7", "211"], key=L.switch_key), ["7", "101A/103A", "211", "211A", "T12"]
+        )
 
     def test_two_three_ways_on_one_level_stop(self) -> None:
         names = {"TO_3Wa-1": "101A", "TO_3Wa-2": "103A", "TO_3Wb-1": "105A"}
@@ -233,25 +251,35 @@ class Cli(unittest.TestCase):
 
     def test_a_missing_plugin_is_an_error_that_names_it(self) -> None:
         missing = L.le_common().BuildError("schematic-maps plugin not found: run git submodule update --init ...")
-        with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()) as err, \
-                mock.patch.object(L.le_common(), "plugin_module", side_effect=missing):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            redirect_stderr(io.StringIO()) as err,
+            mock.patch.object(L.le_common(), "plugin_module", side_effect=missing),
+        ):
             self.assertEqual(L.main(["/nonexistent/Version 9.9z.any", tmp]), 2)
         self.assertIn("the schematic-maps plugin: schematic-maps plugin not found", err.getvalue())
 
     def test_check_without_the_plugin_skips_unless_it_is_required(self) -> None:
         missing = L.le_common().BuildError("schematic-maps plugin not found")
-        with tempfile.NamedTemporaryFile(suffix=".any") as plan, \
-                mock.patch.object(L.le_common(), "plugin_module", side_effect=missing):
+        with (
+            tempfile.NamedTemporaryFile(suffix=".any") as plan,
+            mock.patch.object(L.le_common(), "plugin_module", side_effect=missing),
+        ):
             for required, want in (("", 0), ("1", 2)):
-                with mock.patch.dict("os.environ", {"SCHEMATIC_REQUIRED": required}), \
-                        redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()) as out:
+                with (
+                    mock.patch.dict("os.environ", {"SCHEMATIC_REQUIRED": required}),
+                    redirect_stderr(io.StringIO()),
+                    redirect_stdout(io.StringIO()) as out,
+                ):
                     self.assertEqual(L.main([plan.name, "--check"]), want)
                 self.assertEqual("SKIPPED" in out.getvalue(), want == 0)
 
     def test_importing_it_loads_no_layout_editor_build(self) -> None:
         """levels_page.py imports this file for switch_key: le_common (and the plugin) load only to read a plan."""
-        code = (f"import sys; sys.path.insert(0, {str(HERE.parent)!r}); import levels_svg; "
-                "print('le_common' in sys.modules)")
+        code = (
+            f"import sys; sys.path.insert(0, {str(HERE.parent)!r}); import levels_svg; "
+            "print('le_common' in sys.modules)"
+        )
         got = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
         self.assertEqual(got.stdout.strip(), "False")
 
@@ -278,25 +306,35 @@ class Plan53c(unittest.TestCase):
 
     def test_every_flex_piece_is_drawn_once_and_the_ramps_are_the_sloped_ones(self) -> None:
         flat = sum(lv["flex"] for lv in self.meta["levels"].values())
-        sloped = sum(1 for p in self.parts if len(p["ends"]) == 2
-                     and abs(p["ends"][0]["z"] - p["ends"][1]["z"]) > L.anyplan().LEVEL_CM)
+        sloped = sum(
+            1
+            for p in self.parts
+            if len(p["ends"]) == 2 and abs(p["ends"][0]["z"] - p["ends"][1]["z"]) > L.anyplan().LEVEL_CM
+        )
         self.assertEqual(flat + sloped, sum(1 for p in self.parts if len(p["ends"]) == 2))
         # each helix track's top layer ends inside one piece, drawn in two parts (upper level and staging)
         self.assertEqual(sum(self.files[k + ".svg"].count('class="ramp"') for k in L.LEVELS), sloped + 2)
 
     def test_no_drawn_helix_track_runs_under_another_on_the_main_level(self) -> None:
         import re
-        lines = [[tuple(map(float, q.split(","))) for q in m.split()]
-                 for m in re.findall(r'class="ramp" points="([^"]+)"', self.files["main.svg"])]
+
+        lines = [
+            [tuple(map(float, q.split(","))) for q in m.split()]
+            for m in re.findall(r'class="ramp" points="([^"]+)"', self.files["main.svg"])
+        ]
         segs = [(n, a, b) for n, pts in enumerate(lines) for a, b in zip(pts, pts[1:])]
         crossings = [(n, m) for n, a, b in segs for m, c, d in segs if n < m and L._crosses(a, b, c, d)]
         self.assertEqual(crossings, [])
 
     def test_the_helix_runs_are_the_plans(self) -> None:
-        self.assertEqual(sorted((t["foot"], t["top"], round(t["cm"] / 2.54, 1)) for t in self.meta["helix"]),
-                         [("37", "131B", 916.5), ("39", "131A", 947.2)])
-        self.assertEqual([(r["foot"], r["top"]) for r in self.meta["ramps"]],
-                         [("staging", "main"), ("staging", "main"), ("main", "upper")])
+        self.assertEqual(
+            sorted((t["foot"], t["top"], round(t["cm"] / 2.54, 1)) for t in self.meta["helix"]),
+            [("37", "131B", 916.5), ("39", "131A", 947.2)],
+        )
+        self.assertEqual(
+            [(r["foot"], r["top"]) for r in self.meta["ramps"]],
+            [("staging", "main"), ("staging", "main"), ("main", "upper")],
+        )
 
     def test_every_turnout_has_the_owners_number(self) -> None:
         labels = [s for lv in self.meta["levels"].values() for s in lv["labels"]]
@@ -306,7 +344,11 @@ class Plan53c(unittest.TestCase):
     def test_only_track_reaches_a_drawing(self) -> None:
         for name, text in self.files.items():
             if name.endswith(".svg"):
-                tags = {line.split(" ")[0] for line in text.replace("<", "\n<").split("\n") if line.startswith("<") and line[1] != "/"}
+                tags = {
+                    line.split(" ")[0]
+                    for line in text.replace("<", "\n<").split("\n")
+                    if line.startswith("<") and line[1] != "/"
+                }
                 self.assertEqual(tags, {"<polyline", "<line", "<text"})
 
 

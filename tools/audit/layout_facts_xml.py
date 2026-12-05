@@ -1,5 +1,6 @@
 """The XML readers of tools/audit/check_layout_facts.py: desks, GUIObjects.xml and tables.xml, each parsed once per
 file version, and the elements and attributes the checks need, with a named error when one is missing."""
+
 from __future__ import annotations
 
 import functools
@@ -23,7 +24,7 @@ def _cached(load: Callable[[str], T], path: Path) -> T:
     return cast(T, _load_cached(load, str(Path(path).resolve()), (st.st_mtime_ns, st.st_size)))
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _load_cached(load: Callable[[str], object], path: str, _stamp: tuple[int, int]) -> object:
     return load(path)
 

@@ -101,10 +101,7 @@ def _box_car_target_height() -> int:
 
 
 def _is_flatcar_crop(tw: int, th: int) -> bool:
-    return (
-        FLATCAR_MIN_HEIGHT < th < FLATCAR_MAX_HEIGHT
-        and tw / max(th, 1) >= FLATCAR_MIN_RATIO
-    )
+    return FLATCAR_MIN_HEIGHT < th < FLATCAR_MAX_HEIGHT and tw / max(th, 1) >= FLATCAR_MIN_RATIO
 
 
 def _level_for_finalize(src_path: Path, stem: str) -> tuple[Image.Image, float]:
@@ -146,7 +143,7 @@ def _rolling_stock_span(gray: np.ndarray) -> tuple[int, int]:
     l0 = max(0, blo - reach)
     left_tip = l0 + int(np.argmax(lfrac[l0 : blo + 1]))
     r1 = min(w, bhi + reach + 1)
-    right_tip = bhi + int(np.argmax(lfrac[bhi : r1]))
+    right_tip = bhi + int(np.argmax(lfrac[bhi:r1]))
     return left_tip, right_tip
 
 
@@ -274,7 +271,7 @@ def finalize_box(stem: str, verbose: bool = False) -> dict | None:
         w_note = f" w={out_tw}" if out_tw != tw else ""
         print(
             f"{stem}: {tw}x{th}{w_note}{h_note}  origin=({src_left},{src_top})  "
-            f"shift={shift}px ({shift/pitch:.1f} ties){pan_note}{extra_note}  "
+            f"shift={shift}px ({shift / pitch:.1f} ties){pan_note}{extra_note}  "
             f"before L/R={ties_l:.1f}/{ties_r:.1f} ties"
         )
     return {"leveled": leveled, "center": (center_x, center_y), "size": (out_tw, out_th)}

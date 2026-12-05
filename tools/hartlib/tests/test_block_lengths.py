@@ -6,6 +6,7 @@ layout pages) never calls the operating reader, and a reader of the operating le
 in tables.xml, speed matching) never calls a plan reader. SIDES lists each module that calls a reader of
 hartlib.block_lengths; a module that calls one and is not listed fails, so a new reader picks a side.
 """
+
 from __future__ import annotations
 
 import re
@@ -17,8 +18,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import block_lengths as BL  # noqa: E402
 from hartlib import paths, railroad_facts, tables  # noqa: E402
@@ -31,32 +33,36 @@ PLAN, OPERATING, BOTH = "plan", "operating", "both"
 
 # module -> its side. "both": prints the plan length and the length tables.xml holds side by side.
 SIDES = {
-    "tools/schematic/build_signals.py": PLAN,           # mast distances on the drawn tracks
-    "tools/schematic/device_map_masts.py": PLAN,        # staging mast placement (build_device_map, build_masts)
-    "tools/schematic/le_names.py": PLAN,                # the Layout Editor drawing's staging cuts and main lengths
-    "tools/schematic/plan_lengths.py": PLAN,            # the plan file's writer
-    "tools/anyrail/levels_page.py": PLAN,               # the track plan page
-    "www/scripts/build_layout_docs.py": PLAN,           # the layout documentation page
-    "tools/hartlib/src/hartlib/railroad.py": PLAN,      # Railroad.block_lengths
+    "tools/schematic/build_signals.py": PLAN,  # mast distances on the drawn tracks
+    "tools/schematic/device_map_masts.py": PLAN,  # staging mast placement (build_device_map, build_masts)
+    "tools/schematic/le_names.py": PLAN,  # the Layout Editor drawing's staging cuts and main lengths
+    "tools/schematic/plan_lengths.py": PLAN,  # the plan file's writer
+    "tools/anyrail/levels_page.py": PLAN,  # the track plan page
+    "www/scripts/build_layout_docs.py": PLAN,  # the layout documentation page
+    "tools/hartlib/src/hartlib/railroad.py": PLAN,  # Railroad.block_lengths
     "tools/hartlib/src/hartlib/railroad_invariants.py": PLAN,
-    "tools/hartlib/src/hartlib/tables_build.py": OPERATING,     # the Dispatcher's block lengths in tables.xml
+    "tools/hartlib/src/hartlib/tables_build.py": OPERATING,  # the Dispatcher's block lengths in tables.xml
     "jmri/layouts/hart/scripts/infer_block_lengths.py": OPERATING,  # speed matching, the measured file's writer
     "jmri/layouts/hart/scripts/export_track_lengths.py": BOTH,  # docs/jmri/TRACK_LENGTHS.md and its tables check
 }
 # the modules that may read the measured rows themselves: the pages that print them beside the plan length, the
 # export, the measured file's writer, and the facts check that holds its ids to the plan file
-MEASURED_READERS = {"tools/anyrail/levels_page.py", "www/scripts/build_layout_docs.py",
-                    "jmri/layouts/hart/scripts/export_track_lengths.py",
-                    "jmri/layouts/hart/scripts/infer_block_lengths.py",
-                    "tools/hartlib/src/hartlib/railroad_invariants.py"}
+MEASURED_READERS = {
+    "tools/anyrail/levels_page.py",
+    "www/scripts/build_layout_docs.py",
+    "jmri/layouts/hart/scripts/export_track_lengths.py",
+    "jmri/layouts/hart/scripts/infer_block_lengths.py",
+    "tools/hartlib/src/hartlib/railroad_invariants.py",
+}
 CALL = re.compile(r"\bblock_lengths\.(\w+)\(")
 SKIP = ("archive/", "external/", "reference/", "tools/cats/src-repo/")
 
 
 def calls() -> dict[str, set[str]]:
     """{module: the hartlib.block_lengths functions it calls} of every tracked script outside tests."""
-    files = subprocess.run(["git", "ls-files", "*.py"], cwd=REPO, capture_output=True, text=True,
-                           check=True).stdout.split()
+    files = subprocess.run(
+        ["git", "ls-files", "*.py"], cwd=REPO, capture_output=True, text=True, check=True
+    ).stdout.split()
     out = {}
     for f in files:
         if f.startswith(SKIP) or "/tests/" in f or f == "tools/hartlib/src/hartlib/block_lengths.py":
@@ -78,8 +84,11 @@ class Sides(unittest.TestCase):
         cls.calls = calls()
 
     def test_every_reader_is_on_a_side(self) -> None:
-        self.assertEqual(sorted(set(self.calls) - set(SIDES)), [],
-                         "call the readers as block_lengths.<name>() and list the module in SIDES")
+        self.assertEqual(
+            sorted(set(self.calls) - set(SIDES)),
+            [],
+            "call the readers as block_lengths.<name>() and list the module in SIDES",
+        )
 
     def test_no_reader_takes_the_other_sides_length(self) -> None:
         bad = []
@@ -100,8 +109,9 @@ class Sides(unittest.TestCase):
 
     def test_the_check_sees_a_reader_on_the_wrong_side(self) -> None:
         """CALL finds a qualified call, so a plan-side module that called the operating reader would be caught."""
-        self.assertEqual({m.group(1) for m in CALL.finditer("x = block_lengths.operating_lengths()")},
-                         {"operating_lengths"})
+        self.assertEqual(
+            {m.group(1) for m in CALL.finditer("x = block_lengths.operating_lengths()")}, {"operating_lengths"}
+        )
 
 
 class Files(unittest.TestCase):
@@ -130,7 +140,7 @@ class Files(unittest.TestCase):
         self.assertEqual(len(blocks), len(plan))
         w1 = blocks["Track W-1"]
         self.assertEqual((w1.level, w1.id, w1.occupancy_sensor, w1.plan_in), ("1", "block:3B-end", "Block 4-4", 105.2))
-        self.assertEqual(blocks["Track Helix Outer"].occupancy_sensor, "BS Helix Outer")   # no occupancy row
+        self.assertEqual(blocks["Track Helix Outer"].occupancy_sensor, "BS Helix Outer")  # no occupancy row
         # a part reports on its block's detector
         self.assertEqual(blocks["Track 1-3 at 1"].occupancy_sensor, blocks["OS Switch 1"].occupancy_sensor)
 
@@ -156,14 +166,18 @@ class Files(unittest.TestCase):
     def test_each_measured_detector_adds_up_to_its_measured_length(self) -> None:
         """A measured length is the timing of the whole detector: the operating lengths of the detector's JMRI blocks
         add up to it, so the Dispatcher counts no track twice."""
-        blocks, operating, measured = BL.plan_blocks(self.plan), BL.operating_lengths(self.plan), BL.measured_lengths(self.plan)
+        blocks, operating, measured = (
+            BL.plan_blocks(self.plan),
+            BL.operating_lengths(self.plan),
+            BL.measured_lengths(self.plan),
+        )
         groups = BL.detector_blocks(blocks)
         shared = 0
         for name, m in measured.items():
             names = groups[(blocks[name].level, blocks[name].occupancy_sensor)]
             shared += len(names) > 1
             self.assertAlmostEqual(sum(operating[n] for n in names), m.measured_in, places=6, msg=name)
-        self.assertGreaterEqual(shared, 3)              # OS Switch 1, 15 and 35a carry parts
+        self.assertGreaterEqual(shared, 3)  # OS Switch 1, 15 and 35a carry parts
 
     def test_a_detector_its_parts_overfill_stops(self) -> None:
         path = self.tmp / BL.MEASURED_NAME
@@ -175,27 +189,32 @@ class Files(unittest.TestCase):
 
     def test_a_bad_plan_row_stops(self) -> None:
         w1 = next(line for line in self.text.splitlines() if line.startswith("1,block:3B-end,"))
-        for bad, why in ((w1.replace(",105.2,", ",long,"), "plan_in 'long' is not a number"),
-                         (w1.replace(",105.2,", ",,"), "no plan_in"),
-                         (w1.replace(",105.2,", ",-1,"), "plan_in -1 is below zero"),
-                         (w1.replace("1,block:3B-end,", "4,block:3B-end,"), "a level 1 to 3"),
-                         (w1.replace("1,block:3B-end,", "1,,"), "a level 1 to 3")):
+        for bad, why in (
+            (w1.replace(",105.2,", ",long,"), "plan_in 'long' is not a number"),
+            (w1.replace(",105.2,", ",,"), "no plan_in"),
+            (w1.replace(",105.2,", ",-1,"), "plan_in -1 is below zero"),
+            (w1.replace("1,block:3B-end,", "4,block:3B-end,"), "a level 1 to 3"),
+            (w1.replace("1,block:3B-end,", "1,,"), "a level 1 to 3"),
+        ):
             self.plan.write_text(self.text.replace(w1, bad), encoding="utf-8")
             self.fails(lambda: BL.read_plan(self.plan), f"line 2: .*{why}")
-        self.plan.write_text(self.text + w1.replace("1,", "2,", 1) + "\n", encoding="utf-8")   # an id on two levels
+        self.plan.write_text(self.text + w1.replace("1,", "2,", 1) + "\n", encoding="utf-8")  # an id on two levels
         self.fails(lambda: BL.read_plan(self.plan), "each id once")
         self.plan.write_text(self.text.replace(w1, w1.replace("block:3B-end", "block:3Z-end")), encoding="utf-8")
-        self.fails(lambda: BL.plan_blocks(self.plan), "line 2: block:3Z-end is no level 1 block row of the device "
-                                                     "master")
+        self.fails(
+            lambda: BL.plan_blocks(self.plan), "line 2: block:3Z-end is no level 1 block row of the device master"
+        )
 
     def test_a_bad_measured_row_stops(self) -> None:
         path = self.tmp / BL.MEASURED_NAME
         first = self.mtext.splitlines()[1]
         ident, inches = first.split(",")[:2]
-        for bad, why in ((first.replace(ident, "block:nowhere", 1), "no row of block_lengths.csv"),
-                         (first.replace(f",{inches},", ",0,", 1), "measured_in 0 is not above zero"),
-                         (first.replace("loop1 laps", ""), "run '' and date"),
-                         (first.replace("2026-11-08", "8 Nov"), "date '8 Nov'")):
+        for bad, why in (
+            (first.replace(ident, "block:nowhere", 1), "no row of block_lengths.csv"),
+            (first.replace(f",{inches},", ",0,", 1), "measured_in 0 is not above zero"),
+            (first.replace("loop1 laps", ""), "run '' and date"),
+            (first.replace("2026-11-08", "8 Nov"), "date '8 Nov'"),
+        ):
             path.write_text(self.mtext.replace(first, bad), encoding="utf-8")
             self.fails(lambda: BL.read_measured(plan=self.plan), f"line 2: .*{why}")
         path.write_text(self.mtext + first + "\n", encoding="utf-8")
@@ -207,16 +226,20 @@ class Files(unittest.TestCase):
         self.assertEqual((self.tmp / BL.MEASURED_NAME).read_text(encoding="utf-8"), self.mtext)
         ok = BL.Measured(0, "block:3B-end", 1.0, "loop1 laps", "2026-11-08", "")
         from dataclasses import replace
-        for bad, why in ((replace(ok, id="block:nowhere"), "'block:nowhere' is no row"),
-                         (replace(ok, id=rows[0].id), "or is given twice"),
-                         (replace(ok, measured_in=0.0), "measured_in 0.0 is not above zero"),
-                         (replace(ok, run=""), "run '' and date"),
-                         (replace(ok, date="Nov 8"), "date 'Nov 8'")):
+
+        for bad, why in (
+            (replace(ok, id="block:nowhere"), "'block:nowhere' is no row"),
+            (replace(ok, id=rows[0].id), "or is given twice"),
+            (replace(ok, measured_in=0.0), "measured_in 0.0 is not above zero"),
+            (replace(ok, run=""), "run '' and date"),
+            (replace(ok, date="Nov 8"), "date 'Nov 8'"),
+        ):
             self.fails(lambda: BL.write_measured(rows + [bad], self.plan), why)
-        self.assertEqual((self.tmp / BL.MEASURED_NAME).read_text(encoding="utf-8"), self.mtext)   # nothing written
+        self.assertEqual((self.tmp / BL.MEASURED_NAME).read_text(encoding="utf-8"), self.mtext)  # nothing written
 
     def test_two_blocks_with_one_name_stop(self) -> None:
         from hartlib import devices
+
         rows = [r.cells() for r in devices.load()]
         for r in rows:
             if r["level"] == "1" and r["id"] == "block:3C-end":
@@ -229,8 +252,11 @@ class Outputs(unittest.TestCase):
     """The committed outputs take each side's length."""
 
     def test_tables_xml_holds_the_operating_length(self) -> None:
-        held = {tables.user_name(b): float(b.get("length")) for b in tables.blocks(tables.read(paths.TABLES_XML))
-                if b.get("length") and tables.user_name(b)}
+        held = {
+            tables.user_name(b): float(b.get("length"))
+            for b in tables.blocks(tables.read(paths.TABLES_XML))
+            if b.get("length") and tables.user_name(b)
+        }
         operating, measured = BL.operating_lengths(), BL.measured_lengths()
         self.assertTrue(measured)
         for name, inches in operating.items():
@@ -243,13 +269,16 @@ class Outputs(unittest.TestCase):
         self.enterContext(unittest.mock.patch.object(sys, "path", list(sys.path)))
         hartlib.root.use("speedmatch", root=paths.LAYOUT_SCRIPTS)
         import analyze
+
         blocks, operating, measured = BL.plan_blocks(), BL.operating_lengths(), BL.measured_lengths()
         groups = BL.detector_blocks(blocks)
         for route, loop in analyze.ROUTES.items():
             got = analyze.load_lengths(trusted=("timed", "plan"), loop=loop)
             for sensor, name in loop:
                 b = blocks[name]
-                want = sum(operating[n] for n in groups[(b.level, b.occupancy_sensor)]) if name in measured else b.plan_in
+                want = (
+                    sum(operating[n] for n in groups[(b.level, b.occupancy_sensor)]) if name in measured else b.plan_in
+                )
                 self.assertAlmostEqual(got[sensor], want * BL.MM_PER_INCH, msg=f"{route} {name}")
 
 

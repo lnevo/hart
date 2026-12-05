@@ -1,4 +1,5 @@
 """xml_need.need: the element a path names, or an AssertionError naming the path."""
+
 from __future__ import annotations
 
 import unittest

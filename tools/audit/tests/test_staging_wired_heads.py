@@ -1,6 +1,7 @@
 """device_map_masts.py (build_device_map.py's staging masts): a wired staging head is wiring.csv's, found by its
 device ID, its notes the owner's (devices_field.csv, by ID), and it is kept on every rebuild; a wired head the rule
 cannot carry stops the build."""
+
 from __future__ import annotations
 
 import sys
@@ -9,8 +10,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -19,7 +21,7 @@ import device_map_masts as dmm  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
 from hartlib import devices  # noqa: E402
 
-SIX_LB = "mast:5:B:west:single"          # Head 6LB's device ID: wiring.csv keys a head by it (naming-layers step 5)
+SIX_LB = "mast:5:B:west:single"  # Head 6LB's device ID: wiring.csv keys a head by it (naming-layers step 5)
 
 
 def owned(ident=SIX_LB, notes="wired (owner, 2026-11-18)") -> dict:
@@ -46,20 +48,24 @@ class CommittedMap(unittest.TestCase):
         rows = sdm.read_device_rows(sdm.DEVICE_MAP)
         mast = [r for r in rows if r["layer"] == "mast" and r["user_name"] == "Mast 6LB"]
         head = [r for r in rows if r["layer"] == "head" and r["user_name"] == "Head 6LB"]
-        self.assertEqual([(r["system_name"], r["jmri_name"]) for r in mast],
-                         [("IF$shsm:basic:one-searchlight(IH432)",) * 2])
+        self.assertEqual(
+            [(r["system_name"], r["jmri_name"]) for r in mast], [("IF$shsm:basic:one-searchlight(IH432)",) * 2]
+        )
         self.assertEqual([(r["system_name"], r["jmri_name"]) for r in head], [("IH432", "IH432")])
 
 
 class WiredHeads(unittest.TestCase):
     """wired_heads: a wired head's address, node and wiring text are wiring.csv's, by its ID, its notes its field
     row's; a field head row wiring.csv does not list stops."""
+
     HEAD = ",".join(dmm.wiring.COLUMNS) + "\n"
 
     def test_the_committed_head(self):
         h = dmm.wired_heads(owned())[SIX_LB]
-        self.assertEqual((h["jmri_name"], h["node"], h["comment"], h["notes"]),
-                         ("IH432", "4", "Node: 4 Signal: 0 | OU: 2 Ports: 1,2,3", "wired (owner, 2026-11-18)"))
+        self.assertEqual(
+            (h["jmri_name"], h["node"], h["comment"], h["notes"]),
+            ("IH432", "4", "Node: 4 Signal: 0 | OU: 2 Ports: 1,2,3", "wired (owner, 2026-11-18)"),
+        )
 
     def test_a_moved_head_follows_wiring_csv(self):
         p = wiring_file(self.HEAD + f'1,head,{SIX_LB},,,,,,4,1,OU2,"4,5,6",wired,\n')
@@ -68,15 +74,19 @@ class WiredHeads(unittest.TestCase):
 
     def test_a_wired_heads_notes_are_the_owners_else_wiring_csvs_else_wired(self):
         p = wiring_file(self.HEAD + f'1,head,{SIX_LB},,,,,,4,0,OU2,"1,2,3",wired,\n')
-        self.assertEqual(dmm.wired_heads(owned(notes="one high head (owner)"), p)[SIX_LB]["notes"],
-                         "one high head (owner)")
+        self.assertEqual(
+            dmm.wired_heads(owned(notes="one high head (owner)"), p)[SIX_LB]["notes"], "one high head (owner)"
+        )
         self.assertEqual(dmm.wired_heads({}, p)[SIX_LB]["notes"], "wired")
         noted = wiring_file(self.HEAD + f'1,head,{SIX_LB},,,,,,4,0,OU2,"1,2,3",wired,from wiring\n')
         self.assertEqual(dmm.wired_heads({}, noted)[SIX_LB]["notes"], "from wiring")
 
     def test_a_wired_head_wiring_csv_does_not_list_stops(self):
-        with self.assertRaisesRegex(dmm.RuleError, rf"devices_field.csv: head {SIX_LB} has no head row in "
-                                                   r"wiring.csv: add its wiring there, or remove the field row"):
+        with self.assertRaisesRegex(
+            dmm.RuleError,
+            rf"devices_field.csv: head {SIX_LB} has no head row in "
+            r"wiring.csv: add its wiring there, or remove the field row",
+        ):
             dmm.wired_heads(owned(), wiring_file(self.HEAD))
         with self.assertRaisesRegex(dmm.RuleError, "Head 6LB is on node 41, no staging node"):
             dmm.wired_heads(owned(), wiring_file(self.HEAD + f'1,head,{SIX_LB},,,,,,41,0,OU2,"1,2,3",wired,\n'))
@@ -129,7 +139,7 @@ class Rebuild(unittest.TestCase):
         self.assertEqual((head["jmri_name"], head["node"], head["notes"]), ("IH1332", "13", "wired (test)"))
         mast = rows["Mast 4RA"]
         self.assertIn("(IH1332)", mast["system_name"])
-        self.assertEqual(mast["node"], "13")              # no field node: the head row's
+        self.assertEqual(mast["node"], "13")  # no field node: the head row's
 
     def test_a_wired_intermediate_is_a_field_signal(self):
         inter = next(m for m in self.got["placed"] if "milepost" in m)

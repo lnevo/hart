@@ -28,7 +28,9 @@ MUTED = RGBColor(0x4A, 0x4A, 0x4A)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
 
-def _set_run_font(run, *, size_pt: float, bold: bool = False, color: RGBColor | None = None, name: str = "Georgia") -> None:
+def _set_run_font(
+    run, *, size_pt: float, bold: bool = False, color: RGBColor | None = None, name: str = "Georgia"
+) -> None:
     run.font.name = name
     run._element.rPr.rFonts.set(qn("w:ascii"), name)
     run._element.rPr.rFonts.set(qn("w:hAnsi"), name)

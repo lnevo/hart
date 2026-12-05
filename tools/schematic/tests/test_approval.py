@@ -1,4 +1,5 @@
 """approval: fingerprints of the approved panels and desks."""
+
 import contextlib
 import dataclasses
 import io
@@ -8,8 +9,9 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -18,8 +20,10 @@ import approval  # noqa: E402
 import check_approved  # noqa: E402
 
 DESK = "<DOCUMENT VERSION='3.1'><LINE NAME='a' X='1' Y='2'/><LINE NAME='b' X='3' Y='4'/></DOCUMENT>"
-TABLES = ("<?xml version='1.0'?><layoutconfig><LayoutEditor name='HART Railroad' x='0' y='0'>"
-          "<layoutturnout ident='TO1' x='1'/><positionablelabel text='hi' x='2'/></LayoutEditor></layoutconfig>")
+TABLES = (
+    "<?xml version='1.0'?><layoutconfig><LayoutEditor name='HART Railroad' x='0' y='0'>"
+    "<layoutturnout ident='TO1' x='1'/><positionablelabel text='hi' x='2'/></LayoutEditor></layoutconfig>"
+)
 
 
 class FingerprintTest(unittest.TestCase):
@@ -40,7 +44,9 @@ class FingerprintTest(unittest.TestCase):
 
     def test_compare_counts_elements_when_one_is_added(self):
         want = approval.fingerprint(ET.fromstring(DESK), "DOCUMENT")
-        got = approval.fingerprint(ET.fromstring(DESK.replace("</DOCUMENT>", "<LINE NAME='c'/></DOCUMENT>")), "DOCUMENT")
+        got = approval.fingerprint(
+            ET.fromstring(DESK.replace("</DOCUMENT>", "<LINE NAME='c'/></DOCUMENT>")), "DOCUMENT"
+        )
         self.assertIn("3 children, approved 2", approval.compare(want, got))
 
     def test_parse_refuses_a_bad_line_and_a_missing_panel_hash(self):
@@ -81,11 +87,15 @@ class RobustnessTest(unittest.TestCase):
         self.assertNotIn("0x", " ".join(w for _, w in got))
 
     def test_trackplan_children_are_named_by_place(self):
-        text = ("<DOCUMENT><TRACKPLAN COLUMNS='4'><SECTION X='2' Y='1'><SEC_NAME NAME='WEST'/></SECTION>"
-                "<SECTION X='5' Y='1'/></TRACKPLAN></DOCUMENT>")
+        text = (
+            "<DOCUMENT><TRACKPLAN COLUMNS='4'><SECTION X='2' Y='1'><SEC_NAME NAME='WEST'/></SECTION>"
+            "<SECTION X='5' Y='1'/></TRACKPLAN></DOCUMENT>"
+        )
         got = approval.fingerprint(ET.fromstring(text), "DOCUMENT")
-        self.assertEqual([w for _, w in got], ["DOCUMENT DOCUMENT", "TRACKPLAN #0", "TRACKPLAN/SECTION 2,1 WEST",
-                                               "TRACKPLAN/SECTION 5,1", "panel"])
+        self.assertEqual(
+            [w for _, w in got],
+            ["DOCUMENT DOCUMENT", "TRACKPLAN #0", "TRACKPLAN/SECTION 2,1 WEST", "TRACKPLAN/SECTION 5,1", "panel"],
+        )
         moved = approval.fingerprint(ET.fromstring(text.replace("X='5'", "X='6'")), "DOCUMENT")
         self.assertIn("child 3 is TRACKPLAN/SECTION 6,1", approval.compare(got, moved))
 
@@ -106,9 +116,17 @@ class OutputTest(unittest.TestCase):
         self.dir = Path(self._tmp.name)
         (self.dir / "desk.xml").write_text(DESK, encoding="utf-8")
         (self.dir / "tables.xml").write_text(TABLES, encoding="utf-8")
-        self.desk = approval.Output("desk", "the test desk", self.dir / "desk.xml", self.dir / "desk.sha256", "DOCUMENT")
-        self.panel = approval.Output("panel", "the test panel", self.dir / "tables.xml", self.dir / "panel.sha256",
-                                     "LayoutEditor", "HART Railroad")
+        self.desk = approval.Output(
+            "desk", "the test desk", self.dir / "desk.xml", self.dir / "desk.sha256", "DOCUMENT"
+        )
+        self.panel = approval.Output(
+            "panel",
+            "the test panel",
+            self.dir / "tables.xml",
+            self.dir / "panel.sha256",
+            "LayoutEditor",
+            "HART Railroad",
+        )
 
     def test_approve_then_check_passes_for_desk_and_panel(self):
         for out in (self.desk, self.panel):

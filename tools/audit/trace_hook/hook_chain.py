@@ -4,6 +4,7 @@ Python imports only the first sitecustomize it finds, so a hook folder put on PY
 (Homebrew's adds its site-packages there; a venv may have one). The hook loads this file by path, with nothing of
 the repo on sys.path, and calls run_next with its own folder.
 """
+
 import importlib.util
 import os
 import sys

@@ -6,6 +6,7 @@ long after tables.xml moved them to basic:one-low). This checks the rows it buil
 and the published www/data/layout-index.json against tables.xml. The JSON is not committed (ADR-036): this builds it
 in memory with index_text(), the text the site build publishes, so no file on disk is read in its place.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -14,8 +15,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
 from hartlib import devices  # noqa: E402
 
@@ -38,11 +40,20 @@ class BlockKindFromTheMaster(unittest.TestCase):
         import tempfile
         import xml.etree.ElementTree as ET
         from hartlib import jmri_bean, tables_sections
-        el = ET.fromstring('<block systemName="IB999" length="0.0" curve="0"><systemName>IB999</systemName>'
-                           '<userName>OS Store Added</userName><permissive>no</permissive></block>')
-        row = {c: "" for c in devices.COLUMNS}
-        row.update(layer="block", user_name="OS Store Added", assignment="field", system_name="IB999",
-                   jmri_name="IB999", description="Added in PanelPro.")
+
+        el = ET.fromstring(
+            '<block systemName="IB999" length="0.0" curve="0"><systemName>IB999</systemName>'
+            "<userName>OS Store Added</userName><permissive>no</permissive></block>"
+        )
+        row = dict.fromkeys(devices.COLUMNS, "")
+        row.update(
+            layer="block",
+            user_name="OS Store Added",
+            assignment="field",
+            system_name="IB999",
+            jmri_name="IB999",
+            description="Added in PanelPro.",
+        )
         row["jmri_bean"] = jmri_bean.bean_json([(tables_sections.BLOCKS, el)], row)
         with tempfile.TemporaryDirectory() as d:
             files = devices.Files(Path(d) / devices.MASTER_FILE, devices.Files.here().dictionary)
@@ -63,8 +74,9 @@ class SiteDeviceNamesTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         # The masts and heads the site covers (load_devices' own filter), and the published index.
         builder = _load_builder()
-        cls.expected = {sn: d["userName"] for sn, d in builder.load_devices(paths.TABLES_XML).items()
-                        if d["kind"] in SIGNAL_KINDS}
+        cls.expected = {
+            sn: d["userName"] for sn, d in builder.load_devices(paths.TABLES_XML).items() if d["kind"] in SIGNAL_KINDS
+        }
         cls.items = json.loads(builder.index_text())["items"]
         cls.published = {it["systemName"] for it in cls.items if it.get("systemName")}
 

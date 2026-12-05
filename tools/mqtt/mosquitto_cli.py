@@ -62,8 +62,9 @@ def parse_messages(out: str) -> list[Message]:
     return rows
 
 
-def subscribe(host: str, topic: str, *, wait: int = 1, count: int | None = None,
-              run: Runner = run_command) -> list[Message]:
+def subscribe(
+    host: str, topic: str, *, wait: int = 1, count: int | None = None, run: Runner = run_command
+) -> list[Message]:
     """The messages on `topic` (a filter) at `host` within `wait` seconds, at most `count` of them when given.
     The wait running out ends the read; any other failure (no broker, a refused connection) is MosquittoError."""
     cmd = [SUB, "-h", host, "-t", topic, "-v", "-W", str(wait)]

@@ -1,5 +1,6 @@
 """win_run.sh refuses before it reaches Windows: while the operating flag is set (CATS has the box), and with no
 command. A stand-in ssh on PATH records any call, so a refusal that still connected would show."""
+
 from __future__ import annotations
 
 import hashlib
@@ -12,8 +13,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
@@ -32,10 +34,16 @@ class WinRunRefuses(unittest.TestCase):
         self.flag = self.tmp / "operating"
 
     def run_it(self, *args: str) -> subprocess.CompletedProcess:
-        env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", HART_OPERATING_FLAG=str(self.flag),
-                   HART_WIN_SSH="nobody@example.invalid", HART_WIN_SSH_PORT="2222")
-        return subprocess.run(["bash", str(WIN_RUN), *args], cwd=ROOT, env=env, capture_output=True, text=True,
-                              timeout=60)
+        env = dict(
+            os.environ,
+            PATH=f"{self.bin}:{os.environ['PATH']}",
+            HART_OPERATING_FLAG=str(self.flag),
+            HART_WIN_SSH="nobody@example.invalid",
+            HART_WIN_SSH_PORT="2222",
+        )
+        return subprocess.run(
+            ["bash", str(WIN_RUN), *args], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60
+        )
 
     def test_operating_flag_set_exits_3_without_ssh(self) -> None:
         self.flag.write_text("by=owner\nsince=2026-11-20T00:00:00\nreason=test\n")
@@ -50,8 +58,14 @@ class WinRunRefuses(unittest.TestCase):
         self.assertFalse(self.called.exists())
 
     def test_make_remote_without_cmd_is_a_usage_error(self) -> None:
-        r = subprocess.run(["make", "-s", "remote"], cwd=ROOT, capture_output=True, text=True, timeout=60,
-                           env=dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}"))
+        r = subprocess.run(
+            ["make", "-s", "remote"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env=dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}"),
+        )
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("set CMD", r.stderr)
         self.assertFalse(self.called.exists())
@@ -73,19 +87,32 @@ class WinRunSlots(unittest.TestCase):
         (self.bin / "nproc").write_text("#!/bin/sh\necho 8\n")
         (self.bin / "nproc").chmod(0o755)
         env = dict(os.environ, WIN_RUN_SLOTS="2", HART_WIN_SSH="nobody@example.invalid")
-        script = subprocess.run(["bash", str(WIN_RUN), "--print-script", "--", "true"], cwd=ROOT, env=env,
-                                capture_output=True, text=True, timeout=60, check=True).stdout
+        script = subprocess.run(
+            ["bash", str(WIN_RUN), "--print-script", "--", "true"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        ).stdout
         block = script.split("# --- slots", 1)[1].split("# --- end slots", 1)[0]
         self.block = self.tmp / "slots.sh"
-        self.block.write_text(f'set -euo pipefail\nmain="{self.tmp}/main"\n#{block}\necho "jobs=$CHECK_MAX_JOBS slot=$got"\n')
+        self.block.write_text(
+            f'set -euo pipefail\nmain="{self.tmp}/main"\n#{block}\necho "jobs=$CHECK_MAX_JOBS slot=$got"\n'
+        )
 
     def run_block(self, timeout: float) -> subprocess.CompletedProcess:
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}")
         try:
             return subprocess.run(["bash", str(self.block)], env=env, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired as exc:
-            return subprocess.CompletedProcess(exc.cmd, -1, exc.stdout or "", (exc.stderr or b"").decode()
-                                               if isinstance(exc.stderr, bytes) else (exc.stderr or ""))
+            return subprocess.CompletedProcess(
+                exc.cmd,
+                -1,
+                exc.stdout or "",
+                (exc.stderr or b"").decode() if isinstance(exc.stderr, bytes) else (exc.stderr or ""),
+            )
 
     def hold(self, slot: int) -> subprocess.Popen:
         p = subprocess.Popen([FLOCK, str(self.tmp / f"main/.git/win_run.slot{slot}"), "sleep", "30"])
@@ -125,27 +152,44 @@ class WinRunRuff(unittest.TestCase):
         self.bin.mkdir()
         self.uv_log = self.tmp / "uv.log"
         self.fake("python3", 'echo "${FAKE_PIN:-ruff==9.9.9}"; exit "${FAKE_PIN_RC:-0}"')
-        if not FLOCK:       # the Mac: the lock is not what these tests check
+        if not FLOCK:  # the Mac: the lock is not what these tests check
             self.fake("flock", "exit 0")
         # uv pip install -q --target <dir> <spec>: makes <dir>/bin/ruff, or fails with FAKE_UV_RC
-        self.fake("uv", f'echo "$@" >> {self.uv_log}; [ "${{FAKE_UV_RC:-0}}" = 0 ] || exit "$FAKE_UV_RC"\n'
-                        'mkdir -p "$5/bin" && printf "#!/bin/sh\\n" > "$5/bin/ruff" && chmod +x "$5/bin/ruff"')
+        self.fake(
+            "uv",
+            f'echo "$@" >> {self.uv_log}; [ "${{FAKE_UV_RC:-0}}" = 0 ] || exit "$FAKE_UV_RC"\n'
+            'mkdir -p "$5/bin" && printf "#!/bin/sh\\n" > "$5/bin/ruff" && chmod +x "$5/bin/ruff"',
+        )
         env = dict(os.environ, HART_WIN_SSH="nobody@example.invalid")
-        script = subprocess.run(["bash", str(WIN_RUN), "--print-script", "--", "true"], cwd=ROOT, env=env,
-                                capture_output=True, text=True, timeout=60, check=True).stdout
+        script = subprocess.run(
+            ["bash", str(WIN_RUN), "--print-script", "--", "true"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        ).stdout
         block = script.split("# --- ruff", 1)[1].split("# --- end ruff", 1)[0]
         self.block = self.tmp / "ruff.sh"
-        self.block.write_text(f'set -euo pipefail\ntrap "echo SETUP FAILED >&2; exit 3" ERR\n#{block}\necho "PATH=$PATH"\n')
+        self.block.write_text(
+            f'set -euo pipefail\ntrap "echo SETUP FAILED >&2; exit 3" ERR\n#{block}\necho "PATH=$PATH"\n'
+        )
 
     def fake(self, name: str, body: str) -> None:
         (self.bin / name).write_text(f"#!/bin/sh\n{body}\n")
         (self.bin / name).chmod(0o755)
 
     def run_block(self, **env: str) -> subprocess.CompletedProcess:
-        full = dict(os.environ, HOME=str(self.tmp / "home"), PATH=f"{self.bin}:{os.environ['PATH']}",
-                    **{f"FAKE_{k.upper()}": v for k, v in env.items()})
-        return subprocess.run(["bash", str(self.block)], cwd=self.wt, env=full, capture_output=True, text=True,
-                              timeout=30)
+        full = dict(
+            os.environ,
+            HOME=str(self.tmp / "home"),
+            PATH=f"{self.bin}:{os.environ['PATH']}",
+            **{f"FAKE_{k.upper()}": v for k, v in env.items()},
+        )
+        return subprocess.run(
+            ["bash", str(self.block)], cwd=self.wt, env=full, capture_output=True, text=True, timeout=30
+        )
 
     def test_the_pin_is_installed_once_and_put_first_on_path(self) -> None:
         rdir = self.tmp / "home/.cache/hart/ruff/9.9.9"
@@ -153,7 +197,7 @@ class WinRunRuff(unittest.TestCase):
             done = self.run_block()
             self.assertEqual(0, done.returncode, done.stderr)
             self.assertIn(f"PATH={rdir}/bin:", done.stdout)
-        self.assertEqual(1, len(self.uv_log.read_text().splitlines()))     # the second run reuses the install
+        self.assertEqual(1, len(self.uv_log.read_text().splitlines()))  # the second run reuses the install
         self.assertTrue((rdir / "bin/ruff").is_file())
         self.assertFalse(Path(f"{rdir}.tmp").exists())
 
@@ -168,7 +212,7 @@ class WinRunRuff(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertNotIn("SETUP FAILED", done.stderr)
         self.assertIn("could not install ruff==9.9.9", done.stderr)
-        self.assertNotIn(f"{self.tmp}/home/.cache/hart/ruff/", done.stdout)    # the caller's own PATH may hold one
+        self.assertNotIn(f"{self.tmp}/home/.cache/hart/ruff/", done.stdout)  # the caller's own PATH may hold one
         self.assertFalse((self.tmp / "home/.cache/hart/ruff/9.9.9").exists())
 
     def test_no_pin_warns_and_a_commit_without_the_check_installs_nothing(self) -> None:
@@ -203,12 +247,19 @@ class WinRunVenv(unittest.TestCase):
         self.uv_log = self.tmp / "uv.log"
         if not FLOCK:
             self.fake("flock", "exit 0")
-        if not shutil.which("sha256sum"):      # the Mac has shasum only
+        if not shutil.which("sha256sum"):  # the Mac has shasum only
             self.fake("sha256sum", 'shasum -a 256 "$@"')
         self.fake("uv", f'echo "$@" >> {self.uv_log}; exit "${{FAKE_UV_RC:-0}}"')
         env = dict(os.environ, HART_WIN_SSH="nobody@example.invalid")
-        script = subprocess.run(["bash", str(WIN_RUN), "--print-script", "--", "true"], cwd=ROOT, env=env,
-                                capture_output=True, text=True, timeout=60, check=True).stdout
+        script = subprocess.run(
+            ["bash", str(WIN_RUN), "--print-script", "--", "true"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        ).stdout
         block = script.split("# --- venv", 1)[1].split("# --- end venv", 1)[0]
         self.block = self.tmp / "venv.sh"
         self.block.write_text(f'set -euo pipefail\ntrap "echo SETUP FAILED >&2; exit 3" ERR\n#{block}\n')
@@ -218,10 +269,15 @@ class WinRunVenv(unittest.TestCase):
         (self.bin / name).chmod(0o755)
 
     def run_block(self, **env: str) -> subprocess.CompletedProcess:
-        full = dict(os.environ, HOME=str(self.tmp / "home"), PATH=f"{self.bin}:{os.environ['PATH']}",
-                    **{f"FAKE_{k.upper()}": v for k, v in env.items()})
-        return subprocess.run(["bash", str(self.block)], cwd=self.wt, env=full, capture_output=True, text=True,
-                              timeout=30)
+        full = dict(
+            os.environ,
+            HOME=str(self.tmp / "home"),
+            PATH=f"{self.bin}:{os.environ['PATH']}",
+            **{f"FAKE_{k.upper()}": v for k, v in env.items()},
+        )
+        return subprocess.run(
+            ["bash", str(self.block)], cwd=self.wt, env=full, capture_output=True, text=True, timeout=30
+        )
 
     def installs(self) -> int:
         return len(self.uv_log.read_text().splitlines()) if self.uv_log.exists() else 0
@@ -230,11 +286,10 @@ class WinRunVenv(unittest.TestCase):
         for _ in range(2):
             done = self.run_block()
             self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual(1, self.installs())                  # the second run finds the stamp current
+        self.assertEqual(1, self.installs())  # the second run finds the stamp current
         want = hashlib.sha256(b"mypy==1.0\n").hexdigest()
         self.assertEqual(want, self.stamp.read_text().strip())
-        self.assertIn(f"--python {self.tmp}/home/hart/.venv/bin/python -r requirements.txt",
-                      self.uv_log.read_text())
+        self.assertIn(f"--python {self.tmp}/home/hart/.venv/bin/python -r requirements.txt", self.uv_log.read_text())
         (self.wt / "requirements.txt").write_text("mypy==2.0\n")
         self.assertEqual(0, self.run_block().returncode)
         self.assertEqual(2, self.installs())
@@ -245,7 +300,7 @@ class WinRunVenv(unittest.TestCase):
         self.assertNotIn("SETUP FAILED", done.stderr)
         self.assertIn("could not install requirements.txt", done.stderr)
         self.assertFalse(self.stamp.exists())
-        self.assertEqual(0, self.run_block().returncode)      # so the next run tries again
+        self.assertEqual(0, self.run_block().returncode)  # so the next run tries again
         self.assertEqual(2, self.installs())
 
     def test_a_commit_without_requirements_installs_nothing(self) -> None:
@@ -274,32 +329,50 @@ class WinRunFetch(unittest.TestCase):
         subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True)
         subprocess.run(["git", "-C", str(work), *g, "commit", "-q", "--allow-empty", "-m", "c1"], check=True)
         subprocess.run(["git", "-C", str(work), "push", "-q", "origin", "HEAD:main"], check=True)
-        subprocess.run(["git", "clone", "-q", str(origin), str(self.clone)], check=True)     # origin/main at c1
+        subprocess.run(["git", "clone", "-q", str(origin), str(self.clone)], check=True)  # origin/main at c1
         subprocess.run(["git", "-C", str(work), *g, "commit", "-q", "--allow-empty", "-m", "c2"], check=True)
         subprocess.run(["git", "-C", str(work), "push", "-q", "origin", "HEAD:main"], check=True)
         subprocess.run(["git", "-C", str(work), *g, "commit", "-q", "--allow-empty", "-m", "branch"], check=True)
         subprocess.run(["git", "-C", str(work), "push", "-q", "origin", "HEAD:refs/heads/agent/x"], check=True)
         self.main_sha, self.branch_sha = (self.rev(work, r) for r in ("HEAD^", "HEAD"))
         env = dict(os.environ, HART_WIN_SSH="nobody@example.invalid")
-        script = subprocess.run(["bash", str(WIN_RUN), "--print-script", "--", "true"], cwd=ROOT, env=env,
-                                capture_output=True, text=True, timeout=60, check=True).stdout
-        rendered = self.rev(ROOT, "HEAD")      # --print-script fills in this checkout's HEAD
+        script = subprocess.run(
+            ["bash", str(WIN_RUN), "--print-script", "--", "true"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        ).stdout
+        rendered = self.rev(ROOT, "HEAD")  # --print-script fills in this checkout's HEAD
         self.block = self.tmp / "fetch.sh"
-        self.block.write_text(f'set -euo pipefail\nmain="{self.clone}"\n'
-                              f'{block_of(script, "fetch").replace(rendered, self.branch_sha)}\n')
+        self.block.write_text(
+            f'set -euo pipefail\nmain="{self.clone}"\n{block_of(script, "fetch").replace(rendered, self.branch_sha)}\n'
+        )
 
     @staticmethod
     def rev(repo: Path, ref: str) -> str:
-        return subprocess.run(["git", "-C", str(repo), "rev-parse", ref], check=True, capture_output=True,
-                              text=True).stdout.strip()
+        return subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", ref], check=True, capture_output=True, text=True
+        ).stdout.strip()
 
     def test_the_run_commit_and_origin_main_are_fetched(self) -> None:
-        done = subprocess.run(["bash", str(self.block)], capture_output=True, text=True, timeout=60,
-                              env=dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}"))
+        done = subprocess.run(
+            ["bash", str(self.block)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env=dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}"),
+        )
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual(self.main_sha, self.rev(self.clone, "origin/main"))
-        self.assertEqual("commit", subprocess.run(["git", "-C", str(self.clone), "cat-file", "-t", self.branch_sha],
-                                                  capture_output=True, text=True).stdout.strip())
+        self.assertEqual(
+            "commit",
+            subprocess.run(
+                ["git", "-C", str(self.clone), "cat-file", "-t", self.branch_sha], capture_output=True, text=True
+            ).stdout.strip(),
+        )
 
 
 class WinRunStampName(unittest.TestCase):
@@ -312,18 +385,20 @@ class WinRunStampName(unittest.TestCase):
         git = ["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
         subprocess.run(["git", "init", "-q", "-b", "main", str(self.repo)], check=True)
         subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "c"], check=True)
-        self.sha = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+        self.sha = subprocess.run(
+            [*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+        ).stdout.strip()
         for b in ("agent/claude/x", "agent_claude_x", "odd.name+1", "x" * 80):
             subprocess.run([*git, "branch", b], check=True)
         for r in ("refs/remotes/origin/main", "refs/remotes/origin/feature/y"):
             subprocess.run([*git, "update-ref", r, self.sha], check=True)
         self.block = self.tmp / "name.sh"
-        self.block.write_text(f'set -euo pipefail\n{block_of(WIN_RUN.read_text(), "stamp name")}\n'
-                              'stamp_name "$@"\n')
+        self.block.write_text(f'set -euo pipefail\n{block_of(WIN_RUN.read_text(), "stamp name")}\nstamp_name "$@"\n')
 
     def name(self, ref: str, sha: str | None = None) -> subprocess.CompletedProcess:
-        return subprocess.run(["bash", str(self.block), str(self.repo), ref, sha or self.sha], capture_output=True,
-                              text=True, timeout=30)
+        return subprocess.run(
+            ["bash", str(self.block), str(self.repo), ref, sha or self.sha], capture_output=True, text=True, timeout=30
+        )
 
     def suffix(self, branch: str) -> str:
         data = branch.encode()
@@ -331,8 +406,13 @@ class WinRunStampName(unittest.TestCase):
 
     def test_a_non_ascii_name_is_cut_by_bytes(self) -> None:
         subprocess.run(["git", "-C", str(self.repo), "branch", "agent/éclair"], check=True)
-        done = subprocess.run(["bash", str(self.block), str(self.repo), "agent/éclair", self.sha], capture_output=True,
-                              text=True, timeout=30, env=dict(os.environ, LC_ALL="en_US.UTF-8"))
+        done = subprocess.run(
+            ["bash", str(self.block), str(self.repo), "agent/éclair", self.sha],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=dict(os.environ, LC_ALL="en_US.UTF-8"),
+        )
         self.assertEqual(f"agent___clair-{self.suffix('agent/éclair')}", done.stdout.strip(), done.stderr)
 
     def test_slashes_and_odd_characters_become_underscores_with_the_name_hash(self) -> None:
@@ -370,8 +450,10 @@ class WinRunLog(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.logs = self.tmp / "remote-logs"
         self.block = self.tmp / "log.sh"
-        self.block.write_text('set -euo pipefail\nremote_script() { echo "the script"; }\n'
-                              f'{block_of(WIN_RUN.read_text(), "log")}\n"$@"\n')
+        self.block.write_text(
+            'set -euo pipefail\nremote_script() { echo "the script"; }\n'
+            f'{block_of(WIN_RUN.read_text(), "log")}\n"$@"\n'
+        )
         self.ssh = self.tmp / "fake-ssh"
 
     def bash(self, *args: str) -> subprocess.CompletedProcess:
@@ -385,15 +467,17 @@ class WinRunLog(unittest.TestCase):
         return self.bash("run_logged", str(log), "header line", str(self.ssh))
 
     def test_the_whole_stream_and_stderr_go_to_the_log_and_the_exit_code_stays(self) -> None:
-        self.fake_ssh('read -r got; echo "ran: $got"; echo "--- unit-a (3s)"; echo "--- unit-b FAILED (4s)"\n'
-                      'echo "oops" >&2; exit 1')
+        self.fake_ssh(
+            'read -r got; echo "ran: $got"; echo "--- unit-a (3s)"; echo "--- unit-b FAILED (4s)"\n'
+            'echo "oops" >&2; exit 1'
+        )
         log = self.tmp / "one.log"
         done = self.run_logged(log)
         self.assertEqual(done.returncode, 1, done.stderr)
         text = log.read_text()
         for line in ("header line", "ran: the script", "--- unit-b FAILED (4s)", "oops", "win_run.sh: exit 1"):
             self.assertIn(line, text)
-        self.assertIn("--- unit-b FAILED (4s)", done.stdout)       # still shown as it runs
+        self.assertIn("--- unit-b FAILED (4s)", done.stdout)  # still shown as it runs
 
     def test_a_passing_run_exits_0(self) -> None:
         self.fake_ssh("cat >/dev/null; echo ALL PASSED")
@@ -409,9 +493,11 @@ class WinRunLog(unittest.TestCase):
         self.fake_ssh('cat >/dev/null; echo "--- unit-a FAILED (1s)"; sleep 4')
         log = self.tmp / "stopped.log"
         script = self.tmp / "stop.sh"
-        script.write_text(f'set -euo pipefail\nremote_script() {{ echo s; }}\n{block_of(WIN_RUN.read_text(), "log")}\n'
-                          f'trap \'finish_log "{log}" "{self.tmp}" 20\' EXIT\ntrap "exit 143" TERM\n'
-                          f'run_logged "{log}" header "{self.ssh}"\n')
+        script.write_text(
+            f"set -euo pipefail\nremote_script() {{ echo s; }}\n{block_of(WIN_RUN.read_text(), 'log')}\n"
+            f'trap \'finish_log "{log}" "{self.tmp}" 20\' EXIT\ntrap "exit 143" TERM\n'
+            f'run_logged "{log}" header "{self.ssh}"\n'
+        )
         p = subprocess.Popen(["/bin/bash", str(script)], stdout=subprocess.PIPE, text=True)
         time.sleep(1.5)
         p.terminate()
@@ -421,16 +507,20 @@ class WinRunLog(unittest.TestCase):
 
     def test_end_log_names_the_failed_jobs_then_the_path_last(self) -> None:
         log = self.tmp / "x.log"
-        log.write_text("--- a (1s)\n--- b FAILED (2s)\nnoise --- c FAILED\n--- d FAILED (killed before it finished, no s)\n")
+        log.write_text(
+            "--- a (1s)\n--- b FAILED (2s)\nnoise --- c FAILED\n--- d FAILED (killed before it finished, no s)\n"
+        )
         out = self.bash("end_log", str(log)).stdout.splitlines()
-        self.assertEqual(out, ["--- b FAILED (2s)", "--- d FAILED (killed before it finished, no s)",
-                               f"log: {log} (failed: b, d)"])
+        self.assertEqual(
+            out, ["--- b FAILED (2s)", "--- d FAILED (killed before it finished, no s)", f"log: {log} (failed: b, d)"]
+        )
 
     def test_end_log_of_a_failed_run_with_no_failed_job_names_the_exit_code(self) -> None:
         log = self.tmp / "z.log"
         log.write_text("win_run.sh: setup on Windows failed\n")
-        self.assertEqual(self.bash("end_log", str(log), "3").stdout.splitlines(),
-                         [f"log: {log} (failed: exit 3, no job named)"])
+        self.assertEqual(
+            self.bash("end_log", str(log), "3").stdout.splitlines(), [f"log: {log} (failed: exit 3, no job named)"]
+        )
 
     def test_end_log_of_a_clean_run_prints_only_the_path(self) -> None:
         log = self.tmp / "y.log"
@@ -468,8 +558,14 @@ class WinRunLog(unittest.TestCase):
 
     def test_a_bad_keep_count_is_a_usage_error(self) -> None:
         env = dict(os.environ, WIN_RUN_KEEP_LOGS="0", HART_WIN_SSH="nobody@example.invalid")
-        done = subprocess.run(["bash", str(WIN_RUN), "--print-script", "--", "true"], cwd=ROOT, env=env,
-                              capture_output=True, text=True, timeout=60)
+        done = subprocess.run(
+            ["bash", str(WIN_RUN), "--print-script", "--", "true"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         self.assertEqual(done.returncode, 2, done.stderr)
         self.assertIn("WIN_RUN_KEEP_LOGS", done.stderr)
 
@@ -484,22 +580,30 @@ class WinRunMacLock(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.lock = self.tmp / "remote.lock"
         self.block = self.tmp / "lock.sh"
-        self.block.write_text('set -euo pipefail\nslots="${WIN_RUN_SLOTS:-2}"\n'
-                              f'{block_of(WIN_RUN.read_text(), "mac lock")}\n'
-                              'trap release_lock EXIT\ntake_lock some/branch\necho "TAKEN $lock_dir"\n'
-                              'cat "$lock_dir/owner"\nsleep "${END_SLEEP:-0}"\nexit "${END_RC:-0}"\n')
+        self.block.write_text(
+            'set -euo pipefail\nslots="${WIN_RUN_SLOTS:-2}"\n'
+            f"{block_of(WIN_RUN.read_text(), 'mac lock')}\n"
+            'trap release_lock EXIT\ntake_lock some/branch\necho "TAKEN $lock_dir"\n'
+            'cat "$lock_dir/owner"\nsleep "${END_SLEEP:-0}"\nexit "${END_RC:-0}"\n'
+        )
         self.env = dict(os.environ, WIN_RUN_LOCK=str(self.lock), WIN_RUN_LOCK_POLL="1", WIN_RUN_LOCK_SAY="60")
 
     def slot(self, n: int) -> Path:
         return Path(f"{self.lock}.{n}")
 
     def bash(self, **env: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["/bin/bash", str(self.block)], capture_output=True, text=True, timeout=30,
-                              env={**self.env, **env})
+        return subprocess.run(
+            ["/bin/bash", str(self.block)], capture_output=True, text=True, timeout=30, env={**self.env, **env}
+        )
 
     def start(self, **env: str) -> subprocess.Popen:
-        return subprocess.Popen(["/bin/bash", str(self.block)], env={**self.env, **env}, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True)
+        return subprocess.Popen(
+            ["/bin/bash", str(self.block)],
+            env={**self.env, **env},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
 
     def hold(self, n: int, pid: int, since: int) -> None:
         self.slot(n).mkdir()
@@ -539,14 +643,20 @@ class WinRunMacLock(unittest.TestCase):
         out, err = proc.communicate(timeout=10)
         self.assertNotIn("TAKEN", out)
         self.assertIn("all 2 remote slots", err)
-        self.assertTrue((self.slot(1) / "owner").exists() and (self.slot(2) / "owner").exists(),
-                        "the other holders' slots stay")
+        self.assertTrue(
+            (self.slot(1) / "owner").exists() and (self.slot(2) / "owner").exists(), "the other holders' slots stay"
+        )
 
     def test_one_slot_waits_when_win_run_slots_is_1(self) -> None:
         self.hold(1, os.getpid(), int(time.time()))
         with self.assertRaises(subprocess.TimeoutExpired):
-            subprocess.run(["/bin/bash", str(self.block)], env={**self.env, "WIN_RUN_SLOTS": "1"},
-                           capture_output=True, text=True, timeout=3)
+            subprocess.run(
+                ["/bin/bash", str(self.block)],
+                env={**self.env, "WIN_RUN_SLOTS": "1"},
+                capture_output=True,
+                text=True,
+                timeout=3,
+            )
         self.assertFalse(self.slot(2).exists())
 
     def test_a_stale_slot_is_reclaimed(self) -> None:
@@ -591,12 +701,19 @@ class WinRunMacLock(unittest.TestCase):
         shim = self.tmp / "bin"
         shim.mkdir()
         real_cat = shutil.which("cat")
-        (shim / "cat").write_text(f'#!/bin/sh\n"{real_cat}" "$@"\n[ "$1" != "{self.slot(2)}/owner" ] || [ -f "{self.tmp}/swapped" ] || '
-                                  f'{{ printf "%s\\n" "{fresh}" > "{self.slot(2)}/owner"; : > "{self.tmp}/swapped"; }}\n')
+        (shim / "cat").write_text(
+            f'#!/bin/sh\n"{real_cat}" "$@"\n[ "$1" != "{self.slot(2)}/owner" ] || [ -f "{self.tmp}/swapped" ] || '
+            f'{{ printf "%s\\n" "{fresh}" > "{self.slot(2)}/owner"; : > "{self.tmp}/swapped"; }}\n'
+        )
         (shim / "cat").chmod(0o755)
         with self.assertRaises(subprocess.TimeoutExpired):
-            subprocess.run(["/bin/bash", str(self.block)], env={**self.env, "PATH": f"{shim}:{os.environ['PATH']}"},
-                           capture_output=True, text=True, timeout=3)
+            subprocess.run(
+                ["/bin/bash", str(self.block)],
+                env={**self.env, "PATH": f"{shim}:{os.environ['PATH']}"},
+                capture_output=True,
+                text=True,
+                timeout=3,
+            )
         self.assertEqual(fresh, (self.slot(2) / "owner").read_text().strip())
 
 

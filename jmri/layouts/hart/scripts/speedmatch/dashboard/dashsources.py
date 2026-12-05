@@ -3,6 +3,7 @@
 A source has poll() -> (reachable, message) and feeds a state.Store. Nothing here writes to
 the Pi: the only remote commands are ls, stat and tail.
 """
+
 from __future__ import annotations
 
 import csv
@@ -35,6 +36,7 @@ LogSet = list[tuple[str, list[str]]]  # [(run id, lines)]
 
 class RefPoint(TypedDict):
     """One point of a reference curve, as the dashboard client reads it."""
+
     step: int
     mm_s: float
 
@@ -50,7 +52,8 @@ def reference_curves() -> dict[str, list[RefPoint]]:
             for r in csv.DictReader(fh):
                 loco = r["loco"].split()[-1]
                 out.setdefault(loco, []).append(
-                    {"step": int(r["step"]), "mm_s": round(float(r["mean_mm_per_s"]) * LOOP_FACTOR, 1)})
+                    {"step": int(r["step"]), "mm_s": round(float(r["mean_mm_per_s"]) * LOOP_FACTOR, 1)}
+                )
     except OSError as e:
         print("dashsources: no reference curves (%s)" % e, file=sys.stderr)
     return out
@@ -58,13 +61,15 @@ def reference_curves() -> dict[str, list[RefPoint]]:
 
 # ---------------------------------------------------------------- the Pi over ssh
 
+
 def ssh_fetcher(host: str | None = None, timeout: float = 12) -> Fetch:
     """Return fetch(cmd) -> bytes running cmd on the Pi (BatchMode, so never a prompt)."""
     host = host or os.environ.get("HART_PI_SSH", "pi")
 
     def fetch(cmd: str) -> bytes:
-        p = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", host, cmd],
-                           capture_output=True, timeout=timeout)
+        p = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", host, cmd], capture_output=True, timeout=timeout
+        )
         if p.returncode != 0:
             raise OSError((p.stderr or b"ssh failed").decode("utf-8", "replace").strip()[:200])
         return p.stdout
@@ -74,9 +79,11 @@ def ssh_fetcher(host: str | None = None, timeout: float = 12) -> Fetch:
 
 def list_cmd() -> str:
     pats = " ".join("/tmp/%s_*.log" % p for p in PATTERNS)
-    return ("echo \"@@NOW $(date +%%s)\"; "
-            "for f in $(ls -t %s 2>/dev/null | head -%d); do echo \"@@FILE $f $(stat -c %%s $f)\"; done; true"
-            % (pats, MAX_FILES))
+    return (
+        'echo "@@NOW $(date +%%s)"; '
+        'for f in $(ls -t %s 2>/dev/null | head -%d); do echo "@@FILE $f $(stat -c %%s $f)"; done; true'
+        % (pats, MAX_FILES)
+    )
 
 
 def tail_cmd(path: str, offset: int) -> str:
@@ -141,8 +148,10 @@ class SshSource:
 
 # ---------------------------------------------------------------- replay and demo
 
-def replay_schedule(logs: Iterable[tuple[str, Sequence[str]]], rate: float = 20.0,
-                    max_gap: float = 120.0) -> list[tuple[float, float, str, str]]:
+
+def replay_schedule(
+    logs: Iterable[tuple[str, Sequence[str]]], rate: float = 20.0, max_gap: float = 120.0
+) -> list[tuple[float, float, str, str]]:
     """logs: [(run id, [lines])]. Returns [(wall_due_seconds, ts, run id, line)] in time order.
 
     Lines of all logs are merged by their own timestamps (stable for equal times), then spaced
@@ -170,8 +179,13 @@ def replay_schedule(logs: Iterable[tuple[str, Sequence[str]]], rate: float = 20.
 class ReplaySource:
     mode = "replay"
 
-    def __init__(self, logs: Iterable[tuple[str, Sequence[str]]], rate: float = 20.0,
-                 clock: Callable[[], float] = time.monotonic, max_gap: float = 120.0) -> None:
+    def __init__(
+        self,
+        logs: Iterable[tuple[str, Sequence[str]]],
+        rate: float = 20.0,
+        clock: Callable[[], float] = time.monotonic,
+        max_gap: float = 120.0,
+    ) -> None:
         self.items = replay_schedule(logs, rate, max_gap)
         self.clock = clock
         self.start: float | None = None
@@ -214,8 +228,7 @@ class DemoError(RuntimeError):
     """The demo logs cannot be made (no reference speeds to run at)."""
 
 
-DEMO_BIAS = {("2121", "forward"): 1.0, ("2121", "reverse"): 0.97,
-             ("2738", "forward"): 1.0, ("2738", "reverse"): 1.04}
+DEMO_BIAS = {("2121", "forward"): 1.0, ("2121", "reverse"): 0.97, ("2738", "forward"): 1.0, ("2738", "reverse"): 1.04}
 
 
 def _demo_blocks(route: str) -> list[state.Block]:
@@ -234,8 +247,10 @@ class _Demo:
         self.ref = {k: {r["step"]: r["mm_s"] for r in v} for k, v in reference_curves().items()}
         missing = [loco for loco in DEMO_LOCOS if loco not in self.ref]
         if missing:
-            raise DemoError("the demo needs reference speeds for %s from %s; none were read for them"
-                            % (", ".join(missing), REF_CSV))
+            raise DemoError(
+                "the demo needs reference speeds for %s from %s; none were read for them"
+                % (", ".join(missing), REF_CSV)
+            )
         self.t = t0
         self.lines: list[str] = []
 
@@ -292,11 +307,22 @@ class _DistanceRun:
     def header(self) -> None:
         d = self.demo
         d.log(0, "RUN loco=%s direction=%s" % (self.loco, self.direction))
-        d.log(0.1, "CFG route=loop1 mode=distance steps=%s target_mm=%g min_blocks=%d max_s=%g rel=%g warm_s=%g "
-                   "warm_step=%d cv3=%d cv4=%d mid=BS_Switch_23a" % (
-                       ",".join(map(str, DEMO_STEPS)), lr.DIST_TARGET_MM, lr.DIST_MIN_BLOCKS, lr.DIST_MAX_S,
-                       lr.DIST_REL, lr.DIST_WARM_S if self.warm else 0, lr.DIST_WARM_STEP, lr.DIST_CV3,
-                       lr.DIST_CV4))
+        d.log(
+            0.1,
+            "CFG route=loop1 mode=distance steps=%s target_mm=%g min_blocks=%d max_s=%g rel=%g warm_s=%g "
+            "warm_step=%d cv3=%d cv4=%d mid=BS_Switch_23a"
+            % (
+                ",".join(map(str, DEMO_STEPS)),
+                lr.DIST_TARGET_MM,
+                lr.DIST_MIN_BLOCKS,
+                lr.DIST_MAX_S,
+                lr.DIST_REL,
+                lr.DIST_WARM_S if self.warm else 0,
+                lr.DIST_WARM_STEP,
+                lr.DIST_CV3,
+                lr.DIST_CV4,
+            ),
+        )
         d.log(0.1, "LENGTHS " + json.dumps({b["sensor"]: b["mm"] for b in self.base}))
         d.t += 1.0
         self.k = d.rng.randrange(self.n)
@@ -319,8 +345,10 @@ class _DistanceRun:
                 break
             b2, t2 = self.enter(step)
             dt = t2 - cur[1]
-            self.lines.append("%.3f BLOCK %d block=%s mm=%d dt=%.2f mm_s=%.1f" % (
-                t2, step, cur[0]["sensor"].replace(" ", "_"), round(cur[0]["mm"]), dt, cur[0]["mm"] / dt))
+            self.lines.append(
+                "%.3f BLOCK %d block=%s mm=%d dt=%.2f mm_s=%.1f"
+                % (t2, step, cur[0]["sensor"].replace(" ", "_"), round(cur[0]["mm"]), dt, cur[0]["mm"] / dt)
+            )
             ds.add(cur[0]["mm"], dt)
             cur = (b2, t2)
             done, why = ds.check(t2 - mstart)
@@ -353,8 +381,11 @@ class _DistanceRun:
             self.advance(d.t + secs, step)
             ds, reason = self.measure(step)
             cnt, mm, secs_m, speed, rsd = lr.aggregate(ds.blocks)
-            d.log(0.0, "STEPDONE %d reason=%s n=%d mm=%.1f s=%.2f mm_s=%.1f relsd=%.4f" % (
-                step, reason, cnt, mm, secs_m, speed, rsd))
+            d.log(
+                0.0,
+                "STEPDONE %d reason=%s n=%d mm=%.1f s=%.2f mm_s=%.1f relsd=%.4f"
+                % (step, reason, cnt, mm, secs_m, speed, rsd),
+            )
             prev = step
         d.log(0.5, "speed 0")
         d.log(0.1, "STOP all steps complete")

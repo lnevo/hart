@@ -5,8 +5,10 @@ import unittest
 from pathlib import Path
 
 import sys
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/loco_roster_import.py"
@@ -14,9 +16,17 @@ spec = importlib.util.spec_from_file_location("loco_roster_import", SCRIPT)
 imp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(imp)
 
-ENTRY = {"id": "NW 1776", "road_name": "NW", "road_number": "1776", "mfg": "Atlas",
-         "model": "SW1200", "dcc_address": "1776", "long_address": True,
-         "image": "preference:resources/roster/1776.jpg", "comment": ""}
+ENTRY = {
+    "id": "NW 1776",
+    "road_name": "NW",
+    "road_number": "1776",
+    "mfg": "Atlas",
+    "model": "SW1200",
+    "dcc_address": "1776",
+    "long_address": True,
+    "image": "preference:resources/roster/1776.jpg",
+    "comment": "",
+}
 
 
 class PlanTests(unittest.TestCase):

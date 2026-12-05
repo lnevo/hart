@@ -3,6 +3,7 @@
 Every write goes through ``write_ops``, which keeps the stylesheet and DOCTYPE lines ElementTree drops.
 Cars already in the roster keep their session state (location, moves); only the named attributes change.
 """
+
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
@@ -53,9 +54,7 @@ def ops_ids(path: Path) -> set[str]:
 def ops_out_of_service(path: Path) -> set[str]:
     if not path.is_file():
         return set()
-    return {
-        c.get("id", "") for c in operations.cars(path) if c.get("outOfService") == "true"
-    }
+    return {c.get("id", "") for c in operations.cars(path) if c.get("outOfService") == "true"}
 
 
 def ops_car_attrs(path: Path) -> dict[str, dict[str, str]]:

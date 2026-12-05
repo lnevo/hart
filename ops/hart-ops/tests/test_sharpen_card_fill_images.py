@@ -1,4 +1,5 @@
 """sharpen_card_fill_images: the command line reads car_paths' card-fill folders and writes the print copies."""
+
 import contextlib
 import io
 import sys
@@ -7,8 +8,9 @@ import unittest
 import unittest.mock as mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 HERE = REPO_ROOT / "ops/hart-ops"
@@ -57,8 +59,10 @@ class CommandLine(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_no_folders_given_uses_the_car_paths_folders(self):
-        with mock.patch.object(car_paths, "CARD_FILL_DIR", self.src), \
-                mock.patch.object(car_paths, "CARD_FILL_PRINT_DIR", self.out):
+        with (
+            mock.patch.object(car_paths, "CARD_FILL_DIR", self.src),
+            mock.patch.object(car_paths, "CARD_FILL_PRINT_DIR", self.out),
+        ):
             code, _ = quiet(scf.main, [])
         self.assertEqual(code, 0)
         self.assertEqual(len(list(self.out.iterdir())), 2)

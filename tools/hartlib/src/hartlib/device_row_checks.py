@@ -1,24 +1,26 @@
 """The device master's invariants (hartlib.devices.check_rows), one step per concern. devices.check_rows calls
 check_rows here; this module reads devices' column lists and helpers, so it is imported when the check runs."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from . import devices       # read at call time: tests patch its lists (WRITERS)
+from . import devices  # read at call time: tests patch its lists (WRITERS)
 
 
 @dataclass
 class _Seen:
     """What check_rows has met so far, by the row (devices.row_text) that holds it."""
-    keys: dict[tuple[str, str, str], str] = field(default_factory=dict)        # (level, layer, user_name)
-    jmri: dict[tuple[str, bool, str], str] = field(default_factory=dict)       # (layer, is an LCC alias, jmri_name)
-    field_systems: dict[str, dict[str, str]] = field(default_factory=dict)     # layer -> field system_name -> row
-    ids: dict[tuple[str, str], str] = field(default_factory=dict)              # (level, id)
+
+    keys: dict[tuple[str, str, str], str] = field(default_factory=dict)  # (level, layer, user_name)
+    jmri: dict[tuple[str, bool, str], str] = field(default_factory=dict)  # (layer, is an LCC alias, jmri_name)
+    field_systems: dict[str, dict[str, str]] = field(default_factory=dict)  # layer -> field system_name -> row
+    ids: dict[tuple[str, str], str] = field(default_factory=dict)  # (level, id)
     ranks: list[tuple[tuple[int, int, int], str]] = field(default_factory=list)
-    parts: list[tuple[str, str, str]] = field(default_factory=list)            # (row, level, part_of)
-    part_names: set[tuple[str, str]] = field(default_factory=set)              # (level, user_name) of each part
-    whole: set[tuple[str, str]] = field(default_factory=set)                   # (level, user_name) of each block
+    parts: list[tuple[str, str, str]] = field(default_factory=list)  # (row, level, part_of)
+    part_names: set[tuple[str, str]] = field(default_factory=set)  # (level, user_name) of each part
+    whole: set[tuple[str, str]] = field(default_factory=set)  # (level, user_name) of each block
 
 
 def _check_words(r: Mapping[str, str], at: str, bad: list[str]) -> bool:
@@ -29,10 +31,13 @@ def _check_words(r: Mapping[str, str], at: str, bad: list[str]) -> bool:
         bad.append(f"{at}: {', '.join(broken)} hold a line break (a record would no longer be one file line)")
     unknown = False
     allowed_by: tuple[tuple[str, tuple[str, ...]], ...] = (
-        ("role", devices.ROLES), ("assignment", devices.ASSIGNMENTS), ("written_by", ("",) + devices.WRITERS))
+        ("role", devices.ROLES),
+        ("assignment", devices.ASSIGNMENTS),
+        ("written_by", ("",) + devices.WRITERS),
+    )
     for col, allowed in allowed_by:
         if col == "role" and not r["level"] and not r[col]:
-            continue                            # a level-less device has no role yet
+            continue  # a level-less device has no role yet
         if r[col] not in allowed:
             bad.append(f"{at}: {col} {r[col]!r} is not one of {', '.join(a or 'empty' for a in allowed)}")
             unknown = unknown or col == "written_by"
@@ -44,13 +49,14 @@ def _check_words(r: Mapping[str, str], at: str, bad: list[str]) -> bool:
 
 def _check_id(r: Mapping[str, str], at: str, seen: _Seen, bad: list[str]) -> None:
     """A row with a level has an id, unique on its level; a turnout row's id follows its role's grammar."""
-    if not r["level"]:                      # a Store's level-less row has none (devices._unplaced_problems)
+    if not r["level"]:  # a Store's level-less row has none (devices._unplaced_problems)
         return
     if not r["id"].strip():
         bad.append(f"{at}: id is empty (the builders give every row with a level one, hartlib.device_ids)")
     elif (r["level"], r["id"]) in seen.ids:
-        bad.append(f"{at}: id {r['id']!r} is {seen.ids[(r['level'], r['id'])]}'s as well (an id is unique on "
-                   "its level)")
+        bad.append(
+            f"{at}: id {r['id']!r} is {seen.ids[(r['level'], r['id'])]}'s as well (an id is unique on its level)"
+        )
     else:
         seen.ids[(r["level"], r["id"])] = at
     if r["layer"] == "turnout":
@@ -58,8 +64,10 @@ def _check_id(r: Mapping[str, str], at: str, seen: _Seen, bad: list[str]) -> Non
         if grammar is None:
             bad.append(f"{at}: a turnout row's role is {' or '.join(devices.TURNOUT_IDS)}, not {r['role']!r}")
         elif not grammar.fullmatch(r["id"]):
-            bad.append(f"{at}: id {r['id']!r} is not {grammar.pattern.split(':')[0]}:<switch number> (a "
-                       f"{r['role']} row's id names its switch, hartlib.device_ids)")
+            bad.append(
+                f"{at}: id {r['id']!r} is not {grammar.pattern.split(':')[0]}:<switch number> (a "
+                f"{r['role']} row's id names its switch, hartlib.device_ids)"
+            )
 
 
 def _check_names(r: Mapping[str, str], at: str, seen: _Seen, bad: list[str]) -> None:
@@ -89,8 +97,10 @@ def _check_assignment(r: Mapping[str, str], at: str, seen: _Seen, bad: list[str]
             bad.append(f"{at}: field, but system_name {r['system_name']!r} is not jmri_name {jn!r}")
         if r["system_name"]:
             if r["system_name"] in seen.field_systems.get(r["layer"], {}):
-                bad.append(f"{at}: field system_name {r['system_name']!r} is "
-                           f"{seen.field_systems[r['layer']][r['system_name']]}'s as well")
+                bad.append(
+                    f"{at}: field system_name {r['system_name']!r} is "
+                    f"{seen.field_systems[r['layer']][r['system_name']]}'s as well"
+                )
             seen.field_systems.setdefault(r["layer"], {})[r["system_name"]] = at
     elif a == "virtual" and not jn:
         bad.append(f"{at}: a virtual device needs a jmri_name")
@@ -110,16 +120,22 @@ def _check_cells(r: Mapping[str, str], at: str, bad: list[str]) -> None:
     if r["layout_block"] and (r["layer"] != "block" or not r["layout_block"].startswith("ILB")):
         bad.append(f"{at}: layout_block {r['layout_block']!r} is for a block row, an ILB name")
     if r["cats_discipline"] and (r["layer"] != "block" or r["cats_discipline"] not in devices.CATS_DISCIPLINES):
-        bad.append(f"{at}: cats_discipline {r['cats_discipline']!r} is for a block row, one of "
-                   f"{', '.join(devices.CATS_DISCIPLINES)}")
+        bad.append(
+            f"{at}: cats_discipline {r['cats_discipline']!r} is for a block row, one of "
+            f"{', '.join(devices.CATS_DISCIPLINES)}"
+        )
     if r["cp"] and r["layer"] == "turnout":
         bad.append(f"{at}: a turnout row has no cp; its switch's place is in the switch lists (places.of)")
     if devices.LIST in r["cp"] and r["role"] not in devices.LINE_ROLES:
-        bad.append(f"{at}: cp {r['cp']!r} is a list, but a {r['role'] or r['layer']} sits in one control point "
-                   f"(only a line block, roles {', '.join(devices.LINE_ROLES)}, lists the places it joins)")
+        bad.append(
+            f"{at}: cp {r['cp']!r} is a list, but a {r['role'] or r['layer']} sits in one control point "
+            f"(only a line block, roles {', '.join(devices.LINE_ROLES)}, lists the places it joins)"
+        )
     if r["start"] and r["start"] not in devices.START.get(r["layer"], ()):
-        bad.append(f"{at}: start {r['start']!r} is not one a {r['layer']} row takes "
-                   f"({', '.join(devices.START.get(r['layer'], ())) or 'none'})")
+        bad.append(
+            f"{at}: start {r['start']!r} is not one a {r['layer']} row takes "
+            f"({', '.join(devices.START.get(r['layer'], ())) or 'none'})"
+        )
     elif r["start"] and (not jn or r["role"] == "lcc_alias"):
         bad.append(f"{at}: start is set, but the row makes no bean of its own (no jmri_name, or an LCC alias)")
     if r["wiring"] and r["jmri_comment"]:
@@ -136,8 +152,10 @@ def _check_part(r: Mapping[str, str], at: str, seen: _Seen, bad: list[str]) -> N
             bad.append(f"{at}: part_of is for a block row (a piece of track inside another block)")
         made = [c for c in ("node", "detector", "wiring", "dcc") if r[c]]
         if made or r["assignment"] not in ("none", "virtual"):
-            bad.append(f"{at}: a part has no detector of its own (its sensor is its block's), so assignment "
-                       "none or virtual and no " + ", ".join(made or ["field facts"]))
+            bad.append(
+                f"{at}: a part has no detector of its own (its sensor is its block's), so assignment "
+                "none or virtual and no " + ", ".join(made or ["field facts"])
+            )
         seen.parts.append((at, r["level"], r["part_of"]))
         seen.part_names.add((r["level"], r["user_name"]))
     elif r["layer"] == "block":
@@ -179,8 +197,10 @@ def _check_mast_ids(rows: Sequence[Mapping[str, str]], bad: list[str]) -> None:
             other = [v for (_lv, b), v in block_id.items() if b == r["facing"]]
             got = other[0] if len(other) == 1 else None
         if got is not None and r["id"] != f"mast:{got}:{r['dir']}":
-            bad.append(f"{devices.row_text(r)}: id {r['id']!r} does not name the block it faces, {r['facing']} "
-                       f"(id {got!r}), and its dir {r['dir']!r}")
+            bad.append(
+                f"{devices.row_text(r)}: id {r['id']!r} does not name the block it faces, {r['facing']} "
+                f"(id {got!r}), and its dir {r['dir']!r}"
+            )
 
 
 def _check_parts_and_order(seen: _Seen, bad: list[str]) -> None:
@@ -193,8 +213,10 @@ def _check_parts_and_order(seen: _Seen, bad: list[str]) -> None:
             bad.append(f"{at}: part_of {target!r} is no block row")
     for (a, na), (b, nb) in zip(seen.ranks, seen.ranks[1:]):
         if b < a:
-            bad.append(f"{nb}: out of order (level, layer, then a Store's level-less rows after every level, each "
-                       f"writer's rows in WRITERS order); it follows {na}")
+            bad.append(
+                f"{nb}: out of order (level, layer, then a Store's level-less rows after every level, each "
+                f"writer's rows in WRITERS order); it follows {na}"
+            )
             break
 
 

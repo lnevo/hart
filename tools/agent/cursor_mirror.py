@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Writes or checks .cursor/ from the Claude files: wiki/decisions/ADR-043-cursor-mirror.md."""
+
 from __future__ import annotations
 
 import argparse
@@ -13,8 +14,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -61,8 +63,10 @@ def mirrored(root: Path, src: str, dest: str) -> str:
         raise MirrorError(f"{src}: write its description on one line, not as a > or | block")
     description = found.group(1).strip().strip("\"'").rstrip(".")
     link = posixpath.relpath(src, posixpath.dirname(dest))
-    return (HEADER.format(src=src) + f"\n{description}.\n\nRead [`{src}`]({link}) and follow it as written: it is "
-            "the file Claude Code runs for this command.\n")
+    return (
+        HEADER.format(src=src) + f"\n{description}.\n\nRead [`{src}`]({link}) and follow it as written: it is "
+        "the file Claude Code runs for this command.\n"
+    )
 
 
 def agents_with_hooks(root: Path) -> list[str]:
@@ -105,8 +109,7 @@ def expected(root: Path) -> dict[str, str]:
         table = MAP.load(str(root / SETTINGS))
     except MAP.MappingError as err:
         raise MirrorError(f"{SETTINGS}: {err}") from err
-    files = {"hooks.json": json.dumps({"version": 1, "hooks": table.hooks()}, indent=2) + "\n",
-             RULE: rule(root, table)}
+    files = {"hooks.json": json.dumps({"version": 1, "hooks": table.hooks()}, indent=2) + "\n", RULE: rule(root, table)}
     for path in sorted((root / COMMANDS).glob("*.md")):
         files[f"commands/{path.name}"] = mirrored(root, f"{COMMANDS}/{path.name}", f"{CURSOR}/commands/{path.name}")
     for skill in COMMAND_SKILLS:
@@ -116,8 +119,11 @@ def expected(root: Path) -> dict[str, str]:
 
 def present(root: Path, names: Iterable[str]) -> dict[str, str]:
     base = root / CURSOR
-    return {rel: (base / rel).read_text(encoding="utf-8", errors="replace") for rel in sorted(names)
-            if (base / rel).is_file()}
+    return {
+        rel: (base / rel).read_text(encoding="utf-8", errors="replace")
+        for rel in sorted(names)
+        if (base / rel).is_file()
+    }
 
 
 def compared(root: Path) -> tuple[dict[str, str], dict[str, str]]:
@@ -127,9 +133,12 @@ def compared(root: Path) -> tuple[dict[str, str], dict[str, str]]:
 
 def differences(root: Path) -> list[str]:
     want, have = compared(root)
-    return [f"{CURSOR}/{rel}: " + ("missing" if rel not in have else "no longer generated" if rel not in want
-                                   else "differs") for rel in sorted(want.keys() | have.keys())
-            if want.get(rel) != have.get(rel)]
+    return [
+        f"{CURSOR}/{rel}: "
+        + ("missing" if rel not in have else "no longer generated" if rel not in want else "differs")
+        for rel in sorted(want.keys() | have.keys())
+        if want.get(rel) != have.get(rel)
+    ]
 
 
 def write(root: Path) -> list[str]:

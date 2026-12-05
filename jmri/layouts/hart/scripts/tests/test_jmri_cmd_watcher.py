@@ -1,5 +1,6 @@
 """jmri_cmd_watcher.py in the JMRI fake: a failure is printed and the watcher goes on, and
 the result file only ever appears complete (temp name, then rename)."""
+
 from __future__ import annotations
 
 import contextlib
@@ -14,8 +15,10 @@ from unittest import mock
 from jmri_fake import Layout, jmri_modules, load_script
 
 import sys
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/jmri_cmd_watcher.py"
@@ -85,9 +88,8 @@ class CmdWatcher(unittest.TestCase):
 
         self.env["time"] = types.SimpleNamespace(sleep=sleep)
         printed = io.StringIO()
-        with jmri_modules(self.layout), contextlib.redirect_stdout(printed):
-            with self.assertRaises(_Stop):
-                self.env["_loop"]()
+        with jmri_modules(self.layout), contextlib.redirect_stdout(printed), self.assertRaises(_Stop):
+            self.env["_loop"]()
         self.assertEqual(set(slept), {0.5})
         return printed.getvalue()
 
@@ -237,11 +239,14 @@ class CmdWatcher(unittest.TestCase):
         # Passes 1-5 fail on the same command, pass 6 runs it, pass 7 fails on the second one.
         with self.failing_rename(self.env["LAST"], errors):
             printed = self.run_loop(look, look, look, look, look, second_command, look)
-        self.assertEqual(printed.splitlines(), [
-            FAILED + "cannot move the command",
-            FAILED + "another reason",
-            FAILED + "cannot move the command",
-        ])
+        self.assertEqual(
+            printed.splitlines(),
+            [
+                FAILED + "cannot move the command",
+                FAILED + "another reason",
+                FAILED + "cannot move the command",
+            ],
+        )
         # The caller finds an error result while the failure stands; it is not removed and
         # rewritten on every pass, and it says the command is still waiting.
         first = "error\n" + FAILED + "cannot move the command\nThe command is still waiting and is tried again.\n"
@@ -260,8 +265,13 @@ class CmdWatcher(unittest.TestCase):
         with self.failing_rename(str(self.out), [OSError("disk trouble")]):
             printed = self.run_loop(next_command)
         self.assertEqual(printed, FAILED + "disk trouble\n")
-        self.assertEqual(seen, ["error\n" + FAILED + "disk trouble\n"
-                                "The command file is gone (it ran, or was removed) and is not run again.\n"])
+        self.assertEqual(
+            seen,
+            [
+                "error\n" + FAILED + "disk trouble\n"
+                "The command file is gone (it ran, or was removed) and is not run again.\n"
+            ],
+        )
         self.assertEqual(self.out.read_text(), "ok\nsecond")
 
     def test_result_that_cannot_be_written_at_all_is_printed_and_watcher_runs_the_next(self):
@@ -274,8 +284,9 @@ class CmdWatcher(unittest.TestCase):
 
         with self.failing_rename(str(self.out), [OSError("disk trouble"), JavaError("still no disk")]):
             printed = self.run_loop(next_command)
-        self.assertEqual(printed, FAILED + "disk trouble\n"
-                         "jmri_cmd_watcher: no result could be written: still no disk\n")
+        self.assertEqual(
+            printed, FAILED + "disk trouble\njmri_cmd_watcher: no result could be written: still no disk\n"
+        )
         self.assertEqual(seen, [False])
         self.assertEqual(self.out.read_text(), "ok\nsecond")
 

@@ -4,6 +4,7 @@ catches (a Java RuntimeException, a JMRI without the dialog) against those it le
 Run against an in-memory JMRI (jmri_fake): a fake Java call fails with RuntimeError, the fake's
 java.lang.RuntimeException.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -14,8 +15,9 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
@@ -93,8 +95,14 @@ class SmlUi(unittest.TestCase):
     def test_no_strip_retries_then_gives_up(self) -> None:
         self.layout.button_space = None
         lines = self.run_attach()
-        self.assertEqual(lines, ["mqtt_signalhead: buttonSpace attempt %d failed: Apps.buttonSpace() is None" % n
-                                 for n in range(1, self.ui._BUTTON_ATTEMPTS + 1)] + [GIVE_UP])
+        self.assertEqual(
+            lines,
+            [
+                "mqtt_signalhead: buttonSpace attempt %d failed: Apps.buttonSpace() is None" % n
+                for n in range(1, self.ui._BUTTON_ATTEMPTS + 1)
+            ]
+            + [GIVE_UP],
+        )
         self.assertEqual(self.labels, [])
 
     def test_a_strip_that_appears_on_a_retry_gets_the_button(self) -> None:
@@ -122,8 +130,9 @@ class SmlUi(unittest.TestCase):
             self.c._add_toggle_button()
             self.c._shutting_down = True
             jf.run_threads()
-        self.assertEqual(out.getvalue().splitlines(),
-                         ["mqtt_signalhead: buttonSpace attempt 1 failed: Apps.buttonSpace() is None"])
+        self.assertEqual(
+            out.getvalue().splitlines(), ["mqtt_signalhead: buttonSpace attempt 1 failed: Apps.buttonSpace() is None"]
+        )
 
     def test_a_swing_failure_on_the_strip_is_a_failed_attempt(self) -> None:
         space = _Space()
@@ -146,12 +155,17 @@ class SmlUi(unittest.TestCase):
         space.components.append(_BadComponent(RuntimeError("no text")))
         self.layout.button_space = space
         lines = self.run_attach()
-        self.assertEqual(lines, ["mqtt_signalhead: cannot read button-strip component BadComponent: no text",
-                                 "mqtt_signalhead: SML toggle on PanelPro button strip"])
+        self.assertEqual(
+            lines,
+            [
+                "mqtt_signalhead: cannot read button-strip component BadComponent: no text",
+                "mqtt_signalhead: SML toggle on PanelPro button strip",
+            ],
+        )
         self.assertIn(self.c._button, space.components)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertTrue(self.c._button_on_strip(space))      # a retry: the same failure is not printed again
+            self.assertTrue(self.c._button_on_strip(space))  # a retry: the same failure is not printed again
         self.assertEqual(out.getvalue(), "")
 
     def test_a_python_error_on_the_strip_is_not_swallowed(self) -> None:
@@ -179,14 +193,18 @@ class SmlUi(unittest.TestCase):
         swing: Any = sys.modules["javax.swing"]
         saved = swing.JOptionPane
         swing.JOptionPane = types.SimpleNamespace(
-            WARNING_MESSAGE=2, YES_NO_OPTION=0, YES_OPTION=0, NO_OPTION=1,
+            WARNING_MESSAGE=2,
+            YES_NO_OPTION=0,
+            YES_OPTION=0,
+            NO_OPTION=1,
             showMessageDialog=lambda parent, msg, title, kind: shown.append(title),
-            showConfirmDialog=confirm)
+            showConfirmDialog=confirm,
+        )
         self.addCleanup(setattr, swing, "JOptionPane", saved)
         self.ui.JOptionPane = swing.JOptionPane
         self.addCleanup(setattr, self.ui, "JOptionPane", saved)
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):        # the fake JmriJOptionPane has no methods: AttributeError
+        with contextlib.redirect_stdout(out):  # the fake JmriJOptionPane has no methods: AttributeError
             self.assertTrue(self.c._warn_if_stored_sml_enabled())
             self.assertTrue(self.c._ask_force_override_edt())
         self.assertEqual(shown, ["Digicon SML stored Enabled", "SML Enabled"])
@@ -196,11 +214,18 @@ class SmlUi(unittest.TestCase):
         swing: Any = sys.modules["jmri.util.swing"]
         saved = swing.JmriJOptionPane
         swing.JmriJOptionPane = types.SimpleNamespace(
-            YES_NO_OPTION=0, WARNING_MESSAGE=2,
-            showConfirmDialog=lambda *a: (_ for _ in ()).throw(RuntimeError("headless")))
+            YES_NO_OPTION=0,
+            WARNING_MESSAGE=2,
+            showConfirmDialog=lambda *a: (_ for _ in ()).throw(RuntimeError("headless")),
+        )
         self.addCleanup(setattr, swing, "JmriJOptionPane", saved)
-        plain = types.SimpleNamespace(YES_NO_OPTION=0, WARNING_MESSAGE=2, YES_OPTION=0, NO_OPTION=1,
-                                      showConfirmDialog=lambda *a: (_ for _ in ()).throw(RuntimeError("headless")))
+        plain = types.SimpleNamespace(
+            YES_NO_OPTION=0,
+            WARNING_MESSAGE=2,
+            YES_OPTION=0,
+            NO_OPTION=1,
+            showConfirmDialog=lambda *a: (_ for _ in ()).throw(RuntimeError("headless")),
+        )
         saved_plain = self.ui.JOptionPane
         self.ui.JOptionPane = plain
         self.addCleanup(setattr, self.ui, "JOptionPane", saved_plain)

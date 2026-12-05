@@ -4,6 +4,7 @@ branches skipped, and the lines orient prints.
 Temporary repos with several worktrees stand in for hart; PR data is given as gh's JSON, so nothing here touches the
 network or the real worktrees.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -16,8 +17,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -65,18 +67,27 @@ class Repo(unittest.TestCase):
         sh("git", "init", "-q", "-b", "main", cwd=self.main)
         sh("git", "config", "user.email", "t@example.com", cwd=self.main)
         sh("git", "config", "user.name", "t", cwd=self.main)
-        commit(self.main, {".gitattributes": "map.json merge=union\nplain.txt merge\n", "x.py": "0\n",
-                           "map.json": "{}\n", "plain.txt": "p\n", ".gitignore": "*.log\n"}, "init")
+        commit(
+            self.main,
+            {
+                ".gitattributes": "map.json merge=union\nplain.txt merge\n",
+                "x.py": "0\n",
+                "map.json": "{}\n",
+                "plain.txt": "p\n",
+                ".gitignore": "*.log\n",
+            },
+            "init",
+        )
         self.d = self.add("d")
         commit(self.d, {"x.py": "d\n"})
         sh("git", "merge", "-q", "--no-ff", "-m", "merge d", "agent/d", cwd=self.main)
         sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.main)
         self.a = self.add("a")
-        commit(self.a, {"x.py": "a\n", "map.json": "{\"a\": 1}\n", "plain.txt": "a\n"})
+        commit(self.a, {"x.py": "a\n", "map.json": '{"a": 1}\n', "plain.txt": "a\n"})
         self.b = self.add("b")
         (self.b / "x.py").write_text("b\n")
         sh("git", "add", "x.py", cwd=self.b)
-        (self.b / "map.json").write_text("{\"b\": 1}\n")
+        (self.b / "map.json").write_text('{"b": 1}\n')
         (self.b / "plain.txt").write_text("b\n")
         (self.b / "skip.log").write_text("ignored\n")
         self.c = self.base / "c"
@@ -100,14 +111,16 @@ class OverlapTest(Repo):
     def test_committed_staged_and_untracked_changes_clash(self):
         rep = self.report()
         got = {o.path: o.places for o in rep.clashes}
-        self.assertEqual(got, {"x.py": ("agent/a", "agent/b"), "new.py": ("agent/e", self.cl),
-                               "plain.txt": ("agent/a", "agent/b")})
+        self.assertEqual(
+            got, {"x.py": ("agent/a", "agent/b"), "new.py": ("agent/e", self.cl), "plain.txt": ("agent/a", "agent/b")}
+        )
         self.assertEqual(rep.notes, [])
 
     def test_a_merge_driver_path_auto_merges_and_plain_merge_does_not(self):
         rep = self.report()
-        self.assertEqual([(o.path, o.places, o.auto_merge) for o in rep.auto],
-                         [("map.json", ("agent/a", "agent/b"), True)])
+        self.assertEqual(
+            [(o.path, o.places, o.auto_merge) for o in rep.auto], [("map.json", ("agent/a", "agent/b"), True)]
+        )
         self.assertNotIn("map.json", {o.path for o in rep.clashes})
 
     def test_a_merged_branch_is_skipped(self):
@@ -121,9 +134,11 @@ class OverlapTest(Repo):
         self.assertEqual({o.path: o.places for o in self.report().clashes}["x.py"], ("agent/a", "agent/b"))
 
     def test_prs_count_once_with_their_worktree_and_alone_otherwise(self):
-        prs = [{"number": 7, "headRefName": "agent/a", "files": [{"path": "x.py"}, {"path": "only_on_github.py"}]},
-               {"number": 9, "headRefName": "agent/remote", "files": [{"path": "x.py"}, {"path": "q.py"}]},
-               {"number": "bad"}]
+        prs = [
+            {"number": 7, "headRefName": "agent/a", "files": [{"path": "x.py"}, {"path": "only_on_github.py"}]},
+            {"number": 9, "headRefName": "agent/remote", "files": [{"path": "x.py"}, {"path": "q.py"}]},
+            {"number": "bad"},
+        ]
         got = {o.path: o.places for o in self.report(prs).clashes}
         self.assertEqual(got["x.py"], ("PR #9 (agent/remote)", "agent/a (PR #7)", "agent/b"))
         self.assertNotIn("only_on_github.py", got)  # PR 7 is read from its worktree, which lacks it
@@ -132,8 +147,7 @@ class OverlapTest(Repo):
     def test_no_origin_main_compares_uncommitted_changes_only(self):
         sh("git", "update-ref", "-d", "refs/remotes/origin/main", cwd=self.main)
         rep = self.report()
-        self.assertEqual({o.path: o.places for o in rep.clashes},
-                         {"new.py": ("agent/e", self.cl)})
+        self.assertEqual({o.path: o.places for o in rep.clashes}, {"new.py": ("agent/e", self.cl)})
         self.assertEqual(rep.notes, ["origin/main not found; committed changes not compared, only uncommitted ones"])
 
     def test_a_worktree_that_cannot_be_read_is_a_note(self):
@@ -160,57 +174,82 @@ class OverlapTest(Repo):
 class OverlapsForTest(Repo):
     def test_the_callers_paths_against_the_other_worktrees(self):
         got = OV.overlaps_for(["x.py", "map.json", "lonely.py", "new.py"], self.a)
-        self.assertEqual([(o.path, o.places, o.auto_merge) for o in got],
-                         [("map.json", ("agent/b",), True), ("new.py", ("agent/e", self.cl), False),
-                          ("x.py", ("agent/b",), False)])
+        self.assertEqual(
+            [(o.path, o.places, o.auto_merge) for o in got],
+            [("map.json", ("agent/b",), True), ("new.py", ("agent/e", self.cl), False), ("x.py", ("agent/b",), False)],
+        )
 
     def test_prs_are_read_only_when_given(self):
         prs = OV.parse_prs([{"number": 9, "headRefName": "agent/remote", "files": [{"path": "q.py"}]}])
         self.assertEqual(OV.overlaps_for(["q.py"], self.e), [])
-        self.assertEqual([o.places for o in OV.overlaps_for(["q.py"], self.e, root=self.main, prs=prs)],
-                         [("PR #9 (agent/remote)",)])
+        self.assertEqual(
+            [o.places for o in OV.overlaps_for(["q.py"], self.e, root=self.main, prs=prs)], [("PR #9 (agent/remote)",)]
+        )
 
 
 class LinesTest(unittest.TestCase):
     def rep(self, clashes: int, notes: list[str] | None = None) -> OV.OverlapReport:
-        return OV.OverlapReport([OV.Overlap(f"f{i}.py", ("a", "b"), False) for i in range(clashes)],
-                                [OV.Overlap("map.json", ("a", "b"), True)], notes or [])
+        return OV.OverlapReport(
+            [OV.Overlap(f"f{i}.py", ("a", "b"), False) for i in range(clashes)],
+            [OV.Overlap("map.json", ("a", "b"), True)],
+            notes or [],
+        )
 
     def test_short_line(self):
         self.assertEqual(OV.short_line(self.rep(0)), [])
         self.assertEqual(OV.short_line(self.rep(0, ["x"])), ["Overlap: not checked in part (1 note(s)); make orient"])
-        self.assertEqual(OV.short_line(self.rep(1)),
-                         ["Overlap: 1 file changed in two or more places (f0.py: a, b); make orient"])
-        self.assertEqual(OV.short_line(self.rep(5)),
-                         ["Overlap: 5 files changed in two or more places (f0.py: a, b; f1.py: a, b; f2.py: a, b; "
-                          "and 2 more); make orient"])
+        self.assertEqual(
+            OV.short_line(self.rep(1)), ["Overlap: 1 file changed in two or more places (f0.py: a, b); make orient"]
+        )
+        self.assertEqual(
+            OV.short_line(self.rep(5)),
+            [
+                "Overlap: 5 files changed in two or more places (f0.py: a, b; f1.py: a, b; f2.py: a, b; "
+                "and 2 more); make orient"
+            ],
+        )
 
     def test_full_lines(self):
-        self.assertEqual(OV.full_lines(self.rep(1, ["n"]), "2 open PRs"), [
-            "Overlap (files changed in two or more places; local worktrees, 2 open PRs):", "  f0.py: a, b",
-            "Auto-merges (1; a merge driver in .gitattributes joins both sides):", "  map.json: a, b", "  NOTE: n"])
-        self.assertEqual(OV.full_lines(OV.OverlapReport(), "no open PRs read")[0],
-                         "Overlap (files changed in two or more places; local worktrees, no open PRs read): none")
+        self.assertEqual(
+            OV.full_lines(self.rep(1, ["n"]), "2 open PRs"),
+            [
+                "Overlap (files changed in two or more places; local worktrees, 2 open PRs):",
+                "  f0.py: a, b",
+                "Auto-merges (1; a merge driver in .gitattributes joins both sides):",
+                "  map.json: a, b",
+                "  NOTE: n",
+            ],
+        )
+        self.assertEqual(
+            OV.full_lines(OV.OverlapReport(), "no open PRs read")[0],
+            "Overlap (files changed in two or more places; local worktrees, no open PRs read): none",
+        )
 
 
 class OrientWiringTest(Repo):
     def setUp(self):
         super().setUp()
         # the fixture's worktrees sit beside main, not under main/.claude/worktrees/: count that folder as home
-        for patch in (mock.patch.object(OR, "ROOT", self.main), mock.patch.object(OR, "ROOT_MAIN", self.main),
-                      mock.patch.object(OR, "WORKTREES", Path("..")),
-                      mock.patch.object(OR, "load_worktrees_module", return_value=WT)):
+        for patch in (
+            mock.patch.object(OR, "ROOT", self.main),
+            mock.patch.object(OR, "ROOT_MAIN", self.main),
+            mock.patch.object(OR, "WORKTREES", Path("..")),
+            mock.patch.object(OR, "load_worktrees_module", return_value=WT),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
     def test_short_report_ends_with_the_overlap_line_and_runs_no_network(self):
         with mock.patch.object(OR, "run", side_effect=AssertionError("network part called")):
             out = OR.report(short=True, here=str(self.a))
-        self.assertTrue(out[-1].startswith(f"Overlap: 3 files changed in two or more places (new.py: agent/e, {self.cl}; "))
+        self.assertTrue(
+            out[-1].startswith(f"Overlap: 3 files changed in two or more places (new.py: agent/e, {self.cl}; ")
+        )
 
     def test_full_report_reads_pr_files_from_the_one_pr_call(self):
-        prs = [{"number": 9, "title": "t", "headRefName": "agent/remote", "isDraft": False,
-                "files": [{"path": "new.py"}]}]
+        prs = [
+            {"number": 9, "title": "t", "headRefName": "agent/remote", "isDraft": False, "files": [{"path": "new.py"}]}
+        ]
         calls = []
 
         def fake(cmd, timeout):
@@ -229,16 +268,20 @@ class OrientWiringTest(Repo):
 class HomeAndLanesTest(Repo):
     def setUp(self):
         super().setUp()
-        for patch in (mock.patch.object(OR, "ROOT", self.main), mock.patch.object(OR, "ROOT_MAIN", self.main),
-                      mock.patch.object(OR, "load_worktrees_module", return_value=WT)):
+        for patch in (
+            mock.patch.object(OR, "ROOT", self.main),
+            mock.patch.object(OR, "ROOT_MAIN", self.main),
+            mock.patch.object(OR, "load_worktrees_module", return_value=WT),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
     def test_only_clean_idle_worktrees_outside_home_are_left_out(self):
         clean = self.add("clean")  # outside home, no commit, no change
         trees = {t.path: t for t in OR.read_trees(WT)}
-        self.assertEqual([OR.at_home(trees[str(p)]) for p in (self.a, self.b, self.c, clean)],
-                         [True, True, True, False])  # a: commits ahead; b: staged; c: untracked
+        self.assertEqual(
+            [OR.at_home(trees[str(p)]) for p in (self.a, self.b, self.c, clean)], [True, True, True, False]
+        )  # a: commits ahead; b: staged; c: untracked
         home = self.main / ".claude/worktrees/h"
         sh("git", "worktree", "add", "-q", "-b", "agent/h", str(home), "origin/main", cwd=self.main)
         trees = {t.path: t for t in OR.read_trees(WT)}
@@ -258,22 +301,42 @@ class HomeAndLanesTest(Repo):
         out = OR.report(short=True, here="/")
         line = next(l for l in out if l.startswith("Overlap:"))  # the fixture's own worktrees clash too
         self.assertIn("shared.py: agent/claude/ax-gate, agent/claude/ux-cards, agent/claude/ux-nav;", line)
-        self.assertTrue(line.endswith("; within one lane prefix: agent/claude/ux-*: 1 file(s) (ux_only.py) in "
-                                      "agent/claude/ux-cards, agent/claude/ux-nav; make orient"), line)
+        self.assertTrue(
+            line.endswith(
+                "; within one lane prefix: agent/claude/ux-*: 1 file(s) (ux_only.py) in "
+                "agent/claude/ux-cards, agent/claude/ux-nav; make orient"
+            ),
+            line,
+        )
         rep = OV.classify(self.main, {"q.py": ["agent/claude/ux-a (PR #3)", "PR #4 (agent/claude/ux-b)"]}, [])
         self.assertEqual((rep.clashes, list(rep.lanes)), ([], ["agent/claude/ux-"]))
-        self.assertEqual(OV.short_line(rep), ["Overlap: none between lane prefixes; within one: agent/claude/ux-*: "
-                                              "1 file(s) (q.py) in PR #4 (agent/claude/ux-b), agent/claude/ux-a "
-                                              "(PR #3); make orient"])
+        self.assertEqual(
+            OV.short_line(rep),
+            [
+                "Overlap: none between lane prefixes; within one: agent/claude/ux-*: "
+                "1 file(s) (q.py) in PR #4 (agent/claude/ux-b), agent/claude/ux-a "
+                "(PR #3); make orient"
+            ],
+        )
         self.assertIn("Lane overlaps (1; only branches of one lane prefix share them):", OV.full_lines(rep, "0 PRs"))
 
     def add_at(self, path: Path, branch: str) -> None:
         sh("git", "worktree", "add", "-q", "-b", branch, str(path), "origin/main", cwd=self.main)
 
     def test_lane_prefixes(self):
-        self.assertEqual([OV.lane(x) for x in ("agent/claude/ux-a", "agent/a", "detached wt/c", "fix-x",
-                                               "PR #2 (agent/claude/data-masters-L3)")],
-                         ["agent/claude/ux-", None, None, "fix-", "agent/claude/data-"])
+        self.assertEqual(
+            [
+                OV.lane(x)
+                for x in (
+                    "agent/claude/ux-a",
+                    "agent/a",
+                    "detached wt/c",
+                    "fix-x",
+                    "PR #2 (agent/claude/data-masters-L3)",
+                )
+            ],
+            ["agent/claude/ux-", None, None, "fix-", "agent/claude/data-"],
+        )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """tools/ops/check_json.py: the repo's four build-input JSON files pass their schemas, and a missing required key or a
 wrong type fails with the file and the key path named; the panel_items schema keeps panel_items.py's field lists."""
+
 from __future__ import annotations
 
 import copy
@@ -11,8 +12,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -50,13 +52,19 @@ class ShapeSteps(unittest.TestCase):
         self.assertEqual(J.problems(True, J.const(True)), [])
 
     def test_text_array_and_object(self) -> None:
-        self.assertEqual(J.problems(" ", J.text(nonempty=True, values=["a"])),
-                         ["top level: is empty", "top level: ' ' is not one of a"])
-        self.assertEqual(J.problems([{"id": 1}, {"id": 1}], J.arr(J.obj({"id": J.whole()}), unique="id")),
-                         ["[1].id: 1 is given twice"])
+        self.assertEqual(
+            J.problems(" ", J.text(nonempty=True, values=["a"])),
+            ["top level: is empty", "top level: ' ' is not one of a"],
+        )
+        self.assertEqual(
+            J.problems([{"id": 1}, {"id": 1}], J.arr(J.obj({"id": J.whole()}), unique="id")),
+            ["[1].id: 1 is given twice"],
+        )
         self.assertEqual(J.problems([], J.arr(min=1, max=1)), ["top level: has 0 items, needs 1"])
-        self.assertEqual(J.problems({"b": 1}, J.obj({"a": J.whole()}, required=["a"], closed=True)),
-                         ["a: is required", "b: is not a key here (keys: a)"])
+        self.assertEqual(
+            J.problems({"b": 1}, J.obj({"a": J.whole()}, required=["a"], closed=True)),
+            ["a: is required", "b: is not a key here (keys: a)"],
+        )
 
     def test_cross_field_rule_runs_only_after_the_shape_passes(self) -> None:
         rule = J.obj({"a": J.whole()}, check=lambda v: "a must be 2" if v.get("a") != 2 else None)
@@ -68,8 +76,16 @@ class ShapeSteps(unittest.TestCase):
             J.problems(1, {"type": "blob"})
 
     def test_every_repo_schema_node_has_the_keys_of_its_typed_node(self) -> None:
-        typed = {"object": J.ObjectNode, "array": J.ArrayNode, "str": J.StrNode, "int": J.IntNode,
-                 "number": J.NumberNode, "bool": J.BoolNode, "any": J.AnyNode, "const": J.ConstNode}
+        typed = {
+            "object": J.ObjectNode,
+            "array": J.ArrayNode,
+            "str": J.StrNode,
+            "int": J.IntNode,
+            "number": J.NumberNode,
+            "bool": J.BoolNode,
+            "any": J.AnyNode,
+            "const": J.ConstNode,
+        }
 
         def walk(node, at: str):
             yield node, at
@@ -108,7 +124,7 @@ class Broken(unittest.TestCase):
         edit(data)
         out = self.root / Path(rel).name
         out.write_text(json.dumps(data), encoding="utf-8")
-        return J.check_file(rel, path=out)        # a published source is looked up in the repo
+        return J.check_file(rel, path=out)  # a published source is looked up in the repo
 
     def assertNamed(self, found: list[str], rel: str, path: str, words: str) -> None:
         hits = [p for p in found if p.startswith(f"{rel}: {path}: ") and words in p]
@@ -130,6 +146,7 @@ class Broken(unittest.TestCase):
     def test_plan_relabel_needs_a_map(self):
         def edit(d):
             next(e for e in d["staging"]["edits"] if e["op"] == "relabel").pop("map")
+
         self.assertNamed(self.broken(PLAN, edit), PLAN, "staging.edits[0]", "needs a map")
 
     # preferences.json
@@ -166,6 +183,7 @@ class Broken(unittest.TestCase):
         def edit(d):
             d["items"][0]["colour"] = "red"
             d["items"].append(copy.deepcopy(d["items"][1]))
+
         found = self.broken(ITEMS, edit)
         self.assertNamed(found, ITEMS, "items[0].colour", "is not a key here")
         self.assertNamed(found, ITEMS, f"items[{len(load(ITEMS)['items'])}].id", "is given twice")

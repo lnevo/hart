@@ -8,6 +8,7 @@ Java exceptions are modelled on Jython 2.7.4 (checked against JMRI's jython-stan
 2026-11-19): the script's `except Exception` does not catch them, so `JavaException` derives
 from BaseException.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -18,8 +19,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
@@ -199,12 +201,12 @@ class Desk:
 
     def __init__(self, command=PANELPRO, config="PanelProConfig2.xml"):
         self.props = {"sun.java.command": command, "org.jmri.Apps.configFilename": config}
-        self.windows = []          # java.awt.Window.getWindows()
-        self.jmri_frames = {}      # JmriJFrame.getFrame(title)
-        self.space = None          # Apps.buttonSpace()
+        self.windows = []  # java.awt.Window.getWindows()
+        self.jmri_frames = {}  # JmriJFrame.getFrame(title)
+        self.space = None  # Apps.buttonSpace()
         self.space_error = None
-        self.gui_calls = 0         # ThreadingUtil.runOnGUI
-        self.delayed = []          # (function, ms) from ThreadingUtil.runOnGUIDelayed
+        self.gui_calls = 0  # ThreadingUtil.runOnGUI
+        self.delayed = []  # (function, ms) from ThreadingUtil.runOnGUIDelayed
         self.quits = 0
         self.help = []
         self.help_error = None
@@ -248,20 +250,36 @@ class Desk:
 
         window_cls = type("Window", (Window,), {"getWindows": staticmethod(lambda: list(self.windows))})
         event = mod("java.awt.event", ActionListener=type("ActionListener", (object,), {}))
-        awt = mod("java.awt", BorderLayout=BorderLayout, FlowLayout=FlowLayout, Frame=Frame,
-                  Window=window_cls, event=event)
-        lang = mod("java.lang", System=types.SimpleNamespace(getProperty=self.props.get),
-                   Throwable=JavaThrowable, Exception=JavaException)
+        awt = mod(
+            "java.awt", BorderLayout=BorderLayout, FlowLayout=FlowLayout, Frame=Frame, Window=window_cls, event=event
+        )
+        lang = mod(
+            "java.lang",
+            System=types.SimpleNamespace(getProperty=self.props.get),
+            Throwable=JavaThrowable,
+            Exception=JavaException,
+        )
         swing = mod("javax.swing", JButton=JButton, JPanel=JPanel)
-        util = mod("jmri.util", JmriJFrame=types.SimpleNamespace(getFrame=self.jmri_frames.get),
-                   ThreadingUtil=types.SimpleNamespace(
-                       runOnGUI=self._run_on_gui,
-                       runOnGUIDelayed=lambda function, ms: self.delayed.append((function, ms))),
-                   HelpUtil=types.SimpleNamespace(displayHelpRef=self._help))
+        util = mod(
+            "jmri.util",
+            JmriJFrame=types.SimpleNamespace(getFrame=self.jmri_frames.get),
+            ThreadingUtil=types.SimpleNamespace(
+                runOnGUI=self._run_on_gui, runOnGUIDelayed=lambda function, ms: self.delayed.append((function, ms))
+            ),
+            HelpUtil=types.SimpleNamespace(displayHelpRef=self._help),
+        )
         apps = mod("apps", Apps=types.SimpleNamespace(buttonSpace=self._button_space, handleQuit=self._quit))
-        return {"java": mod("java", awt=awt, lang=lang), "java.awt": awt, "java.awt.event": event,
-                "java.lang": lang, "javax": mod("javax", swing=swing), "javax.swing": swing,
-                "jmri": mod("jmri", util=util), "jmri.util": util, "apps": apps}
+        return {
+            "java": mod("java", awt=awt, lang=lang),
+            "java.awt": awt,
+            "java.awt.event": event,
+            "java.lang": lang,
+            "javax": mod("javax", swing=swing),
+            "javax.swing": swing,
+            "jmri": mod("jmri", util=util),
+            "jmri.util": util,
+            "apps": apps,
+        }
 
     def load(self, case):
         """Run the script as JMRI does. The fake modules stay in place until the test ends."""
@@ -348,7 +366,7 @@ class UnderCats(unittest.TestCase):
     def test_cats_config_file_in_any_case(self):
         self.assertTrue(self.under(Desk(config="CATSConfig.xml")))
         self.assertTrue(self.under(Desk(config="catsconfig.XML")))
-        self.assertFalse(self.under(Desk(config="/profile/CATSConfig.xml")))   # the whole name must match
+        self.assertFalse(self.under(Desk(config="/profile/CATSConfig.xml")))  # the whole name must match
 
     def test_a_window_of_a_cats_class(self):
         desk = Desk()
@@ -359,6 +377,7 @@ class UnderCats(unittest.TestCase):
         class Broken(Window):
             def getClass(self):
                 raise RuntimeError("disposed")
+
         desk = Desk()
         desk.window(Broken("x"))
         desk.window(Frame("CATS notes", cls="jmri.util.JmriJFrame"))
@@ -369,9 +388,16 @@ class UnderCats(unittest.TestCase):
 class Hiding(unittest.TestCase):
     def test_hides_hart_railroad_and_leaves_every_other_window(self):
         desk = cats_desk()
-        others = [desk.ctc, desk.dispatcher, desk.jmri_frame("WiThrottle"), desk.jmri_frame("HART Railroad Staging"),
-                  desk.jmri_frame("hart railroad"), desk.jmri_frame("HART Railroad "), desk.jmri_frame("PanelPro"),
-                  desk.window(Frame("Train Sheet", cls="cats.gui.Sheet"))]
+        others = [
+            desk.ctc,
+            desk.dispatcher,
+            desk.jmri_frame("WiThrottle"),
+            desk.jmri_frame("HART Railroad Staging"),
+            desk.jmri_frame("hart railroad"),
+            desk.jmri_frame("HART Railroad "),
+            desk.jmri_frame("PanelPro"),
+            desk.window(Frame("Train Sheet", cls="cats.gui.Sheet")),
+        ]
         desk.load(self)
         self.assertFalse(desk.railroad.visible)
         self.assertEqual([w.title for w in others if not w.visible], [])
@@ -382,7 +408,7 @@ class Hiding(unittest.TestCase):
     def test_the_hide_goes_through_the_gui_thread_call(self):
         desk = cats_desk()
         desk.load(self)
-        self.assertEqual(desk.gui_calls, 2)          # the hide, then the first pass
+        self.assertEqual(desk.gui_calls, 2)  # the hide, then the first pass
 
     def test_a_plain_frame_with_the_title_is_hidden_when_jmri_does_not_know_it(self):
         desk = Desk(command=CATS)
@@ -404,12 +430,13 @@ class Hiding(unittest.TestCase):
         second = desk.window(Frame("HART Railroad"))
         desk.load(self)
         self.assertFalse(desk.railroad.visible)
-        self.assertTrue(second.visible)              # JMRI's frame was found first; the scan stops there
+        self.assertTrue(second.visible)  # JMRI's frame was found first; the scan stops there
 
     def test_a_frame_that_fails_on_its_title_is_skipped(self):
         class Broken(Frame):
             def getTitle(self):
                 raise RuntimeError("disposed")
+
         desk = Desk(command=CATS)
         desk.window(Broken("x"))
         plain = desk.window(Frame("HART Railroad"))
@@ -425,9 +452,9 @@ class Hiding(unittest.TestCase):
 
     def test_the_window_is_not_hidden_twice_once_hidden(self):
         desk = cats_desk()
-        desk.space = None                            # no button strip: keeps the passes going
+        desk.space = None  # no button strip: keeps the passes going
         desk.load(self)
-        desk.railroad.visible = True                 # the operator shows it again
+        desk.railroad.visible = True  # the operator shows it again
         desk.tick(limit=3)
         self.assertTrue(desk.railroad.visible)
 
@@ -445,7 +472,7 @@ class NoCatsWindows(unittest.TestCase):
     def test_it_gives_up_after_forty_passes_and_says_so_once(self):
         desk = Desk(command=CATS)
         desk.load(self)
-        self.assertEqual(desk.tick(), 39)            # the first pass ran at load
+        self.assertEqual(desk.tick(), 39)  # the first pass ran at load
         self.assertEqual(desk.delayed, [])
         self.assertEqual(desk.script["_state"], {"tries": 40, "hid": False, "chrome": False})
         self.assertEqual(desk.printed(), ["HART: CATS Help/Quit incomplete (CTC Panel button strip not found)"])
@@ -516,12 +543,15 @@ class Chrome(unittest.TestCase):
     def test_help_and_quit_go_on_the_button_strip_once_and_the_passes_stop(self):
         desk = cats_desk()
         script = desk.load(self)
-        self.assertEqual([(b.text, b.name, b.tip) for b in desk.space.children],
-                         [("Help", "HART:CATS:Help", "Help"), ("Quit", "HART:CATS:Quit", "Quit")])
+        self.assertEqual(
+            [(b.text, b.name, b.tip) for b in desk.space.children],
+            [("Help", "HART:CATS:Help", "Help"), ("Quit", "HART:CATS:Quit", "Quit")],
+        )
         self.assertEqual(desk.delayed, [])
         self.assertEqual(script["_state"], {"tries": 0, "hid": True, "chrome": True})
-        self.assertEqual(desk.printed(), ["HART: CATS control hid HART Railroad",
-                                          "HART: CATS Help/Quit on CTC Panel button strip"])
+        self.assertEqual(
+            desk.printed(), ["HART: CATS control hid HART Railroad", "HART: CATS Help/Quit on CTC Panel button strip"]
+        )
         script["_pass"]()
         self.assertEqual(len(desk.space.children), 2)
         self.assertTrue(desk.ctc.visible and desk.dispatcher.visible)
@@ -593,6 +623,7 @@ class Chrome(unittest.TestCase):
         class Broken(Frame):
             def getTitle(self):
                 raise RuntimeError("disposed")
+
         desk = cats_desk()
         desk.windows.insert(0, Broken("x"))
         del desk.jmri_frames["HART Railroad"]
@@ -604,7 +635,7 @@ class Chrome(unittest.TestCase):
 class Source(unittest.TestCase):
     def test_script_stays_ascii_and_commands_nothing_on_the_layout(self):
         raw = SCRIPT.read_bytes()
-        raw.decode("ascii")                           # Jython 2.7 fails the whole file on a non-ASCII byte
+        raw.decode("ascii")  # Jython 2.7 fails the whole file on a non-ASCII byte
         text = raw.decode("ascii")
         for word in ("setCommandedState", "mqtt", "publish", "setKnownState", "dispose("):
             self.assertNotIn(word, text)

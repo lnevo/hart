@@ -14,6 +14,7 @@ plugin's GUIDE.md) are not covered.
 Each pattern names what is wrong with it. Rewrite the sentence (usually by deleting the
 clause); there is no suppression marker. Pass paths to check other files.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,20 +23,34 @@ import re
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-DEFAULT_GLOBS = ("www/ai/*.html", "www/library/*.html", "www/behind/*.html",
-                 "www/guides/*.html", "www/ap/*.html", "www/exam/index.html", "www/exam/run.html")
+DEFAULT_GLOBS = (
+    "www/ai/*.html",
+    "www/library/*.html",
+    "www/behind/*.html",
+    "www/guides/*.html",
+    "www/ap/*.html",
+    "www/exam/index.html",
+    "www/exam/run.html",
+)
 
 # (pattern, why it is flagged). Case-insensitive, matched on the text with tags removed,
 # entities decoded, curly apostrophes made straight and line breaks joined.
 PATTERNS: tuple[tuple[str, str], ...] = (
-    (r"\b(people|students|crews|readers|many|most)\b[^.;]{0,20}\b(mix(es|ed)? (up|them|the)|confuse|muddle)", "claim about readers' mistakes"),
+    (
+        r"\b(people|students|crews|readers|many|most)\b[^.;]{0,20}\b(mix(es|ed)? (up|them|the)|confuse|muddle)",
+        "claim about readers' mistakes",
+    ),
     (r"\b(often|commonly|easily|frequently) (confused|mixed up|misread|forgotten)", "claim about readers' mistakes"),
-    (r"\bthe (exam|quiz)\b[^.;]{0,25}\b(won't|will not|doesn't|does not|loves|likes|expects|wants)\b", "speaking for the exam"),
+    (
+        r"\bthe (exam|quiz)\b[^.;]{0,25}\b(won't|will not|doesn't|does not|loves|likes|expects|wants)\b",
+        "speaking for the exam",
+    ),
     (r"\b(questions?|answers?) (often |usually |mostly )?turns? on\b", "speaking for the exam"),
     (r"\bthink of (it|the|this|them)\b", "coaching aside"),
     (r"(?<![\w-])picture (this|a|an|eastbound|westbound|northbound|southbound)\b", "coaching aside"),

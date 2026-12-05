@@ -1,6 +1,7 @@
 """audit_panel_contracts.audit_bindings holds every staging mast (masts.csv) to one slot that resolves to its
 facing and protected blocks, by the plugin's slot index, the rule the LE build places masts by. It replaces the
 recorded idents and slots of le_signal_boundaries.csv (retired)."""
+
 from __future__ import annotations
 
 import contextlib
@@ -18,8 +19,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, ClassVar
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
@@ -51,8 +53,9 @@ class AuditBindings(unittest.TestCase):
 
     def run_audit(self, panel, staging=None):
         audit = self.apc.Audit("t", Path("t"))
-        self.apc.audit_bindings(panel, self.staging if staging is None else staging, audit,
-                                levels=self.apc.draws_levels(panel))
+        self.apc.audit_bindings(
+            panel, self.staging if staging is None else staging, audit, levels=self.apc.draws_levels(panel)
+        )
         return audit
 
     def test_the_repo_panel_binds_every_staging_mast_where_it_belongs(self) -> None:
@@ -70,8 +73,12 @@ class AuditBindings(unittest.TestCase):
                 if el is None or not (el.text or "").strip():
                     continue
                 for dst in "ABCD":
-                    if dst != src and t.get(f"connect{dst.lower()}name") and t.find(f"signal{dst}Mast") is None \
-                            and ix.blocks("turnout", t.get("ident"), dst) != ix.blocks("turnout", t.get("ident"), src):
+                    if (
+                        dst != src
+                        and t.get(f"connect{dst.lower()}name")
+                        and t.find(f"signal{dst}Mast") is None
+                        and ix.blocks("turnout", t.get("ident"), dst) != ix.blocks("turnout", t.get("ident"), src)
+                    ):
                         pick = (t, el, dst)
                         break
                 if pick:
@@ -114,9 +121,10 @@ class AuditBindings(unittest.TestCase):
             path.write_text("".join(lines[:1] + lines[5:7]), encoding="utf-8")  # the header and two staging rows
             with mock.patch.object(self.apc, "MASTS", path):
                 rows = self.apc.load_staging_masts()
-        self.assertEqual([("Mast 2L", 1, ("OS Switch 1",)), ("Mast 2R", 1, ("OS Switch 1",))],
-                         [(m.mast, m.level, m.protects) for m in rows])
-
+        self.assertEqual(
+            [("Mast 2L", 1, ("OS Switch 1",)), ("Mast 2R", 1, ("OS Switch 1",))],
+            [(m.mast, m.level, m.protects) for m in rows],
+        )
 
     def test_a_staging_mast_missing_from_the_panel_is_an_error(self) -> None:
         panel = self.panel()
@@ -184,16 +192,19 @@ class AuditSettings(unittest.TestCase):
         self.assertTrue(any("blockrouting" in e for e in self.errors(root)))
 
     def test_an_aar_two_head_mast_must_disable_restricting(self) -> None:
-        root = ET.fromstring('<r><signalmast><systemName>IF$shsm:AAR-1946:SL-2-high-abs(x)</systemName>'
-                             '<disabledAspects><disabledAspect>Clear Alt</disabledAspect></disabledAspects>'
-                             '</signalmast><layoutblocks blockrouting="yes"/></r>')
+        root = ET.fromstring(
+            "<r><signalmast><systemName>IF$shsm:AAR-1946:SL-2-high-abs(x)</systemName>"
+            "<disabledAspects><disabledAspect>Clear Alt</disabledAspect></disabledAspects>"
+            '</signalmast><layoutblocks blockrouting="yes"/></r>'
+        )
         self.assertTrue(any("Restricting" in e for e in self.errors(root)))
 
     def test_virtual_masts_must_agree_with_devices_csv(self) -> None:
         root = tables.read(paths.TABLES_XML)
         staging = self.apc.load_staging_masts()
-        flipped = [dataclasses.replace(m, system_name="") if m.system_name.startswith("IF$vsm:") else m
-                   for m in staging]
+        flipped = [
+            dataclasses.replace(m, system_name="") if m.system_name.startswith("IF$vsm:") else m for m in staging
+        ]
         audit = self.apc.Audit("t", Path("t"))
         self.apc.audit_masts(root, flipped, audit)
         self.assertTrue(any("differ between masts.csv and the device master" in e for e in audit.errors))

@@ -40,6 +40,7 @@ id that is malformed, given twice or under the wrong prefix, on an id of a cell 
 control point name given twice (on any level, as ids() has no level to choose by; a staging interlocking named as
 a station of its own level is the one exception), naming both rows.
 """
+
 from __future__ import annotations
 
 import csv
@@ -62,13 +63,14 @@ STATIONS = SCHEMATIC / "stations.csv"
 INTERLOCKINGS = SCHEMATIC / "interlockings.csv"
 STATION_PREFIX, CP_PREFIX = "st:", "cp:"
 ID = re.compile(r"(st|cp):[a-z0-9]+(?:-[a-z0-9]+)*")
-LIST = ";"                      # between the items of a cp cell (hartlib.devices.LIST)
-COLUMN = "cp"                   # the column of the device pair and masts.csv that holds place ids
+LIST = ";"  # between the items of a cp cell (hartlib.devices.LIST)
+COLUMN = "cp"  # the column of the device pair and masts.csv that holds place ids
 
 
 def _error(message: str) -> Exception:
     """A railroad_facts.FactsError (imported here: railroad_facts imports level_masts, which imports this module)."""
     from .railroad_facts import FactsError
+
     return FactsError(message)
 
 
@@ -77,19 +79,24 @@ class Table:
     """The places of one stations.csv and interlockings.csv (table, _table). Compared and hashed by identity: _table
     gives one object per pair of file contents, so a cache keyed on a Table (hartlib.devices._read) reads again when
     either file changes."""
-    by_id: Mapping[str, str]        # id -> name
-    by_name: Mapping[str, str]      # name -> id (a station's before a staging interlocking's of the same name)
+
+    by_id: Mapping[str, str]  # id -> name
+    by_name: Mapping[str, str]  # name -> id (a station's before a staging interlocking's of the same name)
 
     def names(self, cell: str, where: str = "") -> str:
         """The names of a cp cell's ids, ';' between them; an item that is no id is kept. FactsError on an id that
         no row of the two files has."""
+
         def one(item: str) -> str:
             if not ID.fullmatch(item):
                 return item
             if item not in self.by_id:
-                raise _error(f"{where + ': ' if where else ''}{item} is no station_id of {STATIONS.name} or cp_id "
-                             f"of {INTERLOCKINGS.name}")
+                raise _error(
+                    f"{where + ': ' if where else ''}{item} is no station_id of {STATIONS.name} or cp_id "
+                    f"of {INTERLOCKINGS.name}"
+                )
             return self.by_id[item]
+
         return _map(cell, one)
 
     def ids(self, cell: str) -> str:
@@ -118,8 +125,10 @@ def _rows(name: str, data: bytes, id_col: str, name_col: str) -> list[tuple[int,
     missing = [c for c in (id_col, "level", name_col) if c not in (reader.fieldnames or [])]
     if missing:
         raise _error(f"{name}: no column {', '.join(missing)}")
-    return [(line, (r[id_col] or "").strip(), (r["level"] or "").strip(), (r[name_col] or "").strip())
-            for line, r in enumerate(reader, 2)]
+    return [
+        (line, (r[id_col] or "").strip(), (r["level"] or "").strip(), (r[name_col] or "").strip())
+        for line, r in enumerate(reader, 2)
+    ]
 
 
 @lru_cache(maxsize=4)
@@ -130,11 +139,12 @@ def _table(stations: bytes, interlockings: bytes) -> Table:
     file and line on a malformed id, an id or name given twice (both rows), or an empty name."""
     by_id: dict[str, str] = {}
     by_name: dict[str, str] = {}
-    first: dict[str, tuple[str, str, str]] = {}     # name -> (id, level, where) of the row that holds it
-    shadow: dict[str, str] = {}                     # name -> where of the interlocking that carries a station's name
+    first: dict[str, tuple[str, str, str]] = {}  # name -> (id, level, where) of the row that holds it
+    shadow: dict[str, str] = {}  # name -> where of the interlocking that carries a station's name
     for fname, data, id_col, name_col, prefix in (
-            (STATIONS.name, stations, "station_id", "station", STATION_PREFIX),
-            (INTERLOCKINGS.name, interlockings, "cp_id", "interlocking", CP_PREFIX)):
+        (STATIONS.name, stations, "station_id", "station", STATION_PREFIX),
+        (INTERLOCKINGS.name, interlockings, "cp_id", "interlocking", CP_PREFIX),
+    ):
         for line, ident, level, name in _rows(fname, data, id_col, name_col):
             where = f"{fname} line {line} ({name or 'no name'}, level {level or 'empty'})"
             if not name:
@@ -150,11 +160,13 @@ def _table(stations: bytes, interlockings: bytes) -> Table:
                 continue
             held, held_level, held_where = first[name]
             if prefix == CP_PREFIX and held.startswith(STATION_PREFIX) and held_level == level and name not in shadow:
-                shadow[name] = where                # a staging interlocking named as its station
+                shadow[name] = where  # a staging interlocking named as its station
                 continue
-            raise _error(f"{where}: {name_col} {name!r} is the name of {shadow.get(name, held_where)} as well (a "
-                         "station or control point name is given once; only an interlocking may carry the name of a "
-                         "station on its own level)")
+            raise _error(
+                f"{where}: {name_col} {name!r} is the name of {shadow.get(name, held_where)} as well (a "
+                "station or control point name is given once; only an interlocking may carry the name of a "
+                "station on its own level)"
+            )
     return Table(by_id, by_name)
 
 
@@ -200,9 +212,11 @@ def _stamp(path: Path) -> tuple[str, int, int]:
 
 
 @lru_cache(maxsize=8)
-def _switch_places(stations: tuple[str, int, int], interlockings: tuple[str, int, int]
-                   ) -> tuple[Mapping[tuple[str, str], str], Table]:
-    from . import railroad_facts                # it imports level_masts, which imports this module
+def _switch_places(
+    stations: tuple[str, int, int], interlockings: tuple[str, int, int]
+) -> tuple[Mapping[tuple[str, str], str], Table]:
+    from . import railroad_facts  # it imports level_masts, which imports this module
+
     st_path, il_path = Path(stations[0]), Path(interlockings[0])
     places = _table(_bytes(st_path), _bytes(il_path))
     by_name = places.by_name
@@ -211,13 +225,16 @@ def _switch_places(stations: tuple[str, int, int], interlockings: tuple[str, int
         if name not in by_name:
             raise _error(f"{fname}: {name!r} is no station or interlocking of {st_path.name} or {il_path.name}")
         return by_name[name]
+
     out: dict[tuple[str, str], str] = {}
 
     def put(key: tuple[str, str], ident: str, fname: str) -> None:
         if key in out and out[key] != ident:
-            raise _error(f"{fname}: switch {key[1]} (level {key[0]}) is in {out[key]} and in {ident}: a switch has "
-                         "one place")
+            raise _error(
+                f"{fname}: switch {key[1]} (level {key[0]}) is in {out[key]} and in {ident}: a switch has one place"
+            )
         out[key] = ident
+
     for a in railroad_facts.read_desk_areas(st_path):
         if a.level == 1:
             ident = ident_of(a.name, st_path.name)
@@ -261,7 +278,7 @@ def lists_beside(source: devices_mod.Files | Path | str | None) -> Path | None:
     return None
 
 
-SWITCH_ID = re.compile(r"(?:switch|dcc):([1-9]\d*)")   # a turnout row's id: Switch <n> or DCC Switch <n>
+SWITCH_ID = re.compile(r"(?:switch|dcc):([1-9]\d*)")  # a turnout row's id: Switch <n> or DCC Switch <n>
 
 
 def of(device: MasterRow | Mapping[str, str], schematic: Path | None = None) -> str:
@@ -276,16 +293,20 @@ def of(device: MasterRow | Mapping[str, str], schematic: Path | None = None) -> 
         return ""
     m = SWITCH_ID.fullmatch(row["id"])
     if not m:
-        raise _error(f"turnout {row.get('user_name', '?')!r} (level {row['level']}): id {row['id']!r} is not "
-                     "switch:<n> or dcc:<n>, so it names no switch")
+        raise _error(
+            f"turnout {row.get('user_name', '?')!r} (level {row['level']}): id {row['id']!r} is not "
+            "switch:<n> or dcc:<n>, so it names no switch"
+        )
     ident = switch_place(row["level"], m.group(1), schematic)
     if not ident:
         return ""
     st, il = _files(schematic)
     by_id = _switch_places(_stamp(st), _stamp(il))[1].by_id
-    if ident not in by_id:          # switch_places gives only ids of the lists; this guards a stand-in for it
-        raise _error(f"turnout {row.get('user_name', '?')!r} (level {row['level']}): its switch's place {ident!r} "
-                     "is no id of the lists")
+    if ident not in by_id:  # switch_places gives only ids of the lists; this guards a stand-in for it
+        raise _error(
+            f"turnout {row.get('user_name', '?')!r} (level {row['level']}): its switch's place {ident!r} "
+            "is no id of the lists"
+        )
     return by_id[ident]
 
 

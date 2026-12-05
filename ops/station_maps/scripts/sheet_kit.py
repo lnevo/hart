@@ -109,8 +109,9 @@ def dot(d: ImageDraw.ImageDraw, pt: Point, r: float, fill: RGB) -> None:
     d.ellipse([x - r, y - r, x + r, y + r], fill=fill)
 
 
-def arrow(d: ImageDraw.ImageDraw, tip: Point, direction: Literal["left", "right"], size: float = 14,
-          fill: RGB = TRACK) -> None:
+def arrow(
+    d: ImageDraw.ImageDraw, tip: Point, direction: Literal["left", "right"], size: float = 14, fill: RGB = TRACK
+) -> None:
     """A filled arrowhead with its point at ``tip``."""
     x, y = tip
     if direction == "left":
@@ -121,8 +122,16 @@ def arrow(d: ImageDraw.ImageDraw, tip: Point, direction: Literal["left", "right"
 
 
 def badge_near(
-    d: ImageDraw.ImageDraw, pt: Point, text: str, font: ImageFont.ImageFont, corner: Corner = "ne", *,
-    dot_r: float, gap: float, fill: RGB, ink: RGB,
+    d: ImageDraw.ImageDraw,
+    pt: Point,
+    text: str,
+    font: ImageFont.ImageFont,
+    corner: Corner = "ne",
+    *,
+    dot_r: float,
+    gap: float,
+    fill: RGB,
+    ink: RGB,
 ) -> None:
     """A teal switch pill beside the frog dot at ``pt``, on the named corner."""
     box = d.textbbox((0, 0), text, font=font)
@@ -169,8 +178,12 @@ def patch_core_title(xml_bytes: bytes, title: str) -> bytes:
 
 
 def write_sheet_docx(
-    template: Path, png: Path, dest: Path, *,
-    media_names: tuple[str, str] | None = None, title: str | None = None,
+    template: Path,
+    png: Path,
+    dest: Path,
+    *,
+    media_names: tuple[str, str] | None = None,
+    title: str | None = None,
 ) -> Path:
     """Copy an SM-series docx to ``dest`` with ``png`` as its map image and return ``dest``.
 

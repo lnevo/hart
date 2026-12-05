@@ -14,18 +14,21 @@ import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, Iterator, Literal, TextIO
+from typing import Literal, TextIO
+from collections.abc import Callable, Iterator
 
 Kind = Literal["light", "edit", "heavy"]
 LIGHT = 0.5
 EDIT = 1.0
 POLL = 15.0
-USAGE = ("Weights in cores: read-only agent 0.5, editing agent 1, heavy job half the cores. Headroom is cores minus the 1-minute load. "
-         "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
-         "locks (default 1); with --remote-ok, when the Mac has no heavy room and a Windows slot is free, it runs "
-         "`tools/hosts/win_run.sh -- bash -c CMD` (what make remote runs) on the pushed commit instead. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, "
-         "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 600 s), HART_WIN_CORES (default 8), WIN_RUN_SLOTS, "
-         "WIN_RUN_LOCK, HART_OPERATING_FLAG, HART_PROBE_CACHE (a probe holds 30 s).")
+USAGE = (
+    "Weights in cores: read-only agent 0.5, editing agent 1, heavy job half the cores. Headroom is cores minus the 1-minute load. "
+    "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
+    "locks (default 1); with --remote-ok, when the Mac has no heavy room and a Windows slot is free, it runs "
+    "`tools/hosts/win_run.sh -- bash -c CMD` (what make remote runs) on the pushed commit instead. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, "
+    "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 600 s), HART_WIN_CORES (default 8), WIN_RUN_SLOTS, "
+    "WIN_RUN_LOCK, HART_OPERATING_FLAG, HART_PROBE_CACHE (a probe holds 30 s)."
+)
 EXIT_GO, EXIT_HOLD, EXIT_USAGE = 0, 1, 2
 EXIT_BOX_DOWN = 3
 REMOTE_PROBE = 3.0
@@ -33,8 +36,9 @@ REMOTE_SLOTS = 2
 REMOTE_CORES = 8
 REMOTE_STALE = 2700
 PROBE_TTL = 30.0
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -88,12 +92,16 @@ class Snapshot:
         return False, f"hold: {why}; {self.describe()}"
 
     def describe(self) -> str:
-        return (f"load {self.load1:.1f}/{self.load5:.1f} on {self.cores} cores, {self.claude} Claude running, "
-                f"heavy {self.heavy_busy}/{self.heavy_slots} busy")
+        return (
+            f"load {self.load1:.1f}/{self.load5:.1f} on {self.cores} cores, {self.claude} Claude running, "
+            f"heavy {self.heavy_busy}/{self.heavy_slots} busy"
+        )
 
     def line(self) -> str:
-        return (f"agents: {self.free_light} light or {self.free_edit} editing free; heavy: {self.free_heavy} free; "
-                f"{self.describe()}")
+        return (
+            f"agents: {self.free_light} light or {self.free_edit} editing free; heavy: {self.free_heavy} free; "
+            f"{self.describe()}"
+        )
 
 
 @dataclass(frozen=True)
@@ -116,11 +124,15 @@ class Remote:
     def line(self) -> str:
         held = f"{self.busy} of {self.slots} remote slot(s) held from this Mac"
         if self.state == "up":
-            return (f"windows: {self.free} of {self.slots} remote slot(s) free, {self.jobs} check jobs each on "
-                    f"{self.cores} CPUs; {held}")
-        why = {"unreachable": f"{self.host or 'the box'} did not answer in {REMOTE_PROBE:g} s",
-               "operating": "the operating flag is set (the box is left to CATS)",
-               "unset": "HART_WIN_SSH or HART_WIN_SSH_PORT is not set"}[self.state]
+            return (
+                f"windows: {self.free} of {self.slots} remote slot(s) free, {self.jobs} check jobs each on "
+                f"{self.cores} CPUs; {held}"
+            )
+        why = {
+            "unreachable": f"{self.host or 'the box'} did not answer in {REMOTE_PROBE:g} s",
+            "operating": "the operating flag is set (the box is left to CATS)",
+            "unset": "HART_WIN_SSH or HART_WIN_SSH_PORT is not set",
+        }[self.state]
         return f"windows: unusable: {why}; {held}"
 
 
@@ -181,14 +193,21 @@ def heavy_busy(folder: Path, slots: int) -> int:
     return sum(1 for path in slot_paths(folder, slots) if not lock_free(path))
 
 
-def snapshot(load: Callable[[], tuple[float, float, float]] = os.getloadavg,
-             claude: Callable[[], int] = running_claude) -> Snapshot:
+def snapshot(
+    load: Callable[[], tuple[float, float, float]] = os.getloadavg, claude: Callable[[], int] = running_claude
+) -> Snapshot:
     cores = env_int("HART_CORES", os.cpu_count() or 1)
     slots = env_int("HART_HEAVY_SLOTS", 1)
     load1, load5, _ = load()
-    return Snapshot(cores=cores, load1=load1, load5=load5, claude=claude(),
-                    max_agents=env_int("HART_MAX_AGENTS", cores), heavy_slots=slots,
-                    heavy_busy=heavy_busy(heavy_dir(), slots))
+    return Snapshot(
+        cores=cores,
+        load1=load1,
+        load5=load5,
+        claude=claude(),
+        max_agents=env_int("HART_MAX_AGENTS", cores),
+        heavy_slots=slots,
+        heavy_busy=heavy_busy(heavy_dir(), slots),
+    )
 
 
 def host_setting(name: str) -> str:
@@ -196,6 +215,7 @@ def host_setting(name: str) -> str:
     if value:
         return value
     from hartlib import hosts
+
     return (hosts.read_env_file().get(name) or hosts.read_env_file(hosts.DEFAULTS_FILE).get(name) or "").strip()
 
 
@@ -249,8 +269,9 @@ def probe_cache() -> Path:
     return Path(os.environ.get("HART_PROBE_CACHE") or Path.home() / ".cache/hart/remote-probe.json")
 
 
-def cached_probe(host: str, port: int, probe: Callable[[str, int], bool] = reachable,
-                 now: Callable[[], float] = time.time) -> bool:
+def cached_probe(
+    host: str, port: int, probe: Callable[[str, int], bool] = reachable, now: Callable[[], float] = time.time
+) -> bool:
     path = probe_cache()
     try:
         seen = json.loads(path.read_text())
@@ -282,8 +303,9 @@ def remote_snapshot(probe: Callable[[str, int], bool] = cached_probe) -> Remote:
 
 
 @contextmanager
-def heavy_slot(folder: Path, slots: int, say: Callable[[str], None],
-               sleep: Callable[[float], None] = time.sleep) -> Iterator[TextIO]:
+def heavy_slot(
+    folder: Path, slots: int, say: Callable[[str], None], sleep: Callable[[float], None] = time.sleep
+) -> Iterator[TextIO]:
     folder.mkdir(parents=True, exist_ok=True)
     waited = 0.0
     while True:
@@ -310,8 +332,12 @@ def heavy_slot(folder: Path, slots: int, say: Callable[[str], None],
         waited += POLL
 
 
-def run_heavy(cmd: list[str], say: Callable[[str], None], sleep: Callable[[float], None] = time.sleep,
-              snap: Callable[[], Snapshot] = snapshot) -> int:
+def run_heavy(
+    cmd: list[str],
+    say: Callable[[str], None],
+    sleep: Callable[[float], None] = time.sleep,
+    snap: Callable[[], Snapshot] = snapshot,
+) -> int:
     max_wait = env_int("HART_HEAVY_MAX_LOAD_WAIT", 600)
     waited = 0
     with heavy_slot(heavy_dir(), env_int("HART_HEAVY_SLOTS", 1), say, sleep) as lock:
@@ -353,11 +379,15 @@ def make_remote_argv(cmd: list[str]) -> list[str]:
     return [str(ROOT / "tools/hosts/win_run.sh"), "--", "bash", "-c", shlex.join(cmd)]
 
 
-def run_heavy_or_remote(cmd: list[str], say: Callable[[str], None], snap: Callable[[], Snapshot] = snapshot,
-                        remote: Callable[[], Remote] = remote_snapshot,
-                        pushed: Callable[[], str] = not_pushed,
-                        run: Callable[[list[str]], int] = lambda argv: subprocess.run(argv).returncode,
-                        local: Callable[[list[str]], int] | None = None) -> int:
+def run_heavy_or_remote(
+    cmd: list[str],
+    say: Callable[[str], None],
+    snap: Callable[[], Snapshot] = snapshot,
+    remote: Callable[[], Remote] = remote_snapshot,
+    pushed: Callable[[], str] = not_pushed,
+    run: Callable[[list[str]], int] = lambda argv: subprocess.run(argv).returncode,
+    local: Callable[[list[str]], int] | None = None,
+) -> int:
     on_mac = local or (lambda c: run_heavy(c, say))
     mac = snap()
     if mac.free_heavy > 0:
@@ -392,6 +422,7 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
 
         def say(line: str) -> None:
             print(line, file=sys.stderr, flush=True)
+
         return run_heavy_or_remote(cmd, say) if remote_ok else run_heavy(cmd, say)
     parser = argparse.ArgumentParser(description="Free agent and heavy-job slots now.", epilog=USAGE)
     parser.add_argument("--json", action="store_true")
@@ -406,8 +437,12 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
             print(remote_snapshot().line(), file=out)
         return EXIT_GO if go else EXIT_HOLD
     if opts.json:
-        data = asdict(snap) | {"headroom": round(snap.headroom, 2), "free_light": snap.free_light,
-                               "free_edit": snap.free_edit, "free_heavy": snap.free_heavy}
+        data = asdict(snap) | {
+            "headroom": round(snap.headroom, 2),
+            "free_light": snap.free_light,
+            "free_edit": snap.free_edit,
+            "free_heavy": snap.free_heavy,
+        }
         if opts.remote:
             box = remote_snapshot()
             data["remote"] = asdict(box) | {"free": box.free, "jobs": box.jobs}

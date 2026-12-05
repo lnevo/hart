@@ -14,6 +14,7 @@ the dashboard's own client in its recorded mode, re-reading those files every 1.
 written under a temporary name and renamed, so the page never reads half a file. Nothing here
 writes anywhere but --out, and it never touches JMRI, the layout or MQTT.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -102,8 +103,9 @@ class Publisher:
             if run.t_last is None and run.t0 is None:
                 continue  # nothing readable yet
             lines = self.read(rid) if run.kind == "stoptest" else []
-            snap, entry = ex.run_view(self.store, rid, lines, self.reference, None,
-                                      now=None if run.t_end else time.time(), mode="live")
+            snap, entry = ex.run_view(
+                self.store, rid, lines, self.reference, None, now=None if run.t_end else time.time(), mode="live"
+            )
             write_atomic(self.out / entry["file"], json.dumps(snap, separators=(",", ":"), sort_keys=True) + "\n")
             files.add(Path(entry["file"]).name)
             index.append(entry)
@@ -130,7 +132,8 @@ def build_page(dest):
             shutil.copy2(jpg, dest / jpg.name)
             photos[loco] = jpg.name
     cfg = '<script>window.SM_RECORDED = %s;</script>\n<script src="app.js"></script>' % json.dumps(
-        {"base": "live/", "poll": POLL_MS, "photos": photos})
+        {"base": "live/", "poll": POLL_MS, "photos": photos}
+    )
     html, n = re.subn(r'<script src="app\.js"></script>', cfg, html)
     if n != 1:
         raise SystemExit("static/index.html: expected one app.js script tag")

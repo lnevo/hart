@@ -2,6 +2,7 @@
 
 Only sync() is called, with fakes passed in; nothing reaches a broker or JMRI.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -13,8 +14,9 @@ import unittest.mock
 from pathlib import Path
 from types import ModuleType
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -56,11 +58,11 @@ class Sync(unittest.TestCase):
     def setUp(self) -> None:
         self.mod = _load()
         self.table = [
-            _row("M2T3", "Switch 3", "FB R"),   # differs: set
-            _row("M2T4", "Switch 4", "FB N"),   # matches the retain
-            _row("M2T6", "Switch 6"),           # no clear feedback
+            _row("M2T3", "Switch 3", "FB R"),  # differs: set
+            _row("M2T4", "Switch 4", "FB N"),  # matches the retain
+            _row("M2T6", "Switch 6"),  # no clear feedback
             _row("M2T117", "Switch 7", "FB N"),  # yard: skipped
-            _row("M2T8", "Switch 8", "FB N"),   # differs: publish fails
+            _row("M2T8", "Switch 8", "FB N"),  # differs: publish fails
         ]
         self.retained = {3: "CLOSED", 4: "CLOSED", 8: "THROWN"}
         self.published: list[tuple[int, str]] = []
@@ -96,12 +98,16 @@ class Main(unittest.TestCase):
             return True
 
         err = io.StringIO()
-        with unittest.mock.patch.object(mod.tf, "get_json", return_value=[_row("M2T3", "Switch 3", "FB R")]), \
-                unittest.mock.patch.object(mod.tf, "mqtt_retain",
-                                           side_effect=mosquitto_cli.MosquittoError("connection refused")), \
-                unittest.mock.patch.object(mod, "_mqtt_pub", record), \
-                unittest.mock.patch.object(sys, "argv", ["sync_mqtt_turnouts_from_fb.py"]), \
-                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+        with (
+            unittest.mock.patch.object(mod.tf, "get_json", return_value=[_row("M2T3", "Switch 3", "FB R")]),
+            unittest.mock.patch.object(
+                mod.tf, "mqtt_retain", side_effect=mosquitto_cli.MosquittoError("connection refused")
+            ),
+            unittest.mock.patch.object(mod, "_mqtt_pub", record),
+            unittest.mock.patch.object(sys, "argv", ["sync_mqtt_turnouts_from_fb.py"]),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(err),
+        ):
             code = mod.main()
         self.assertEqual(code, 1)
         self.assertEqual(published, [])
@@ -133,9 +139,12 @@ class Main(unittest.TestCase):
     def test_a_publish_error_is_reported_and_returns_false(self) -> None:
         mod = _load()
         err = io.StringIO()
-        with unittest.mock.patch.object(mod.mosquitto_cli, "set_retained",
-                                        side_effect=mosquitto_cli.MosquittoError("exited 5: not authorised")), \
-                contextlib.redirect_stderr(err):
+        with (
+            unittest.mock.patch.object(
+                mod.mosquitto_cli, "set_retained", side_effect=mosquitto_cli.MosquittoError("exited 5: not authorised")
+            ),
+            contextlib.redirect_stderr(err),
+        ):
             self.assertFalse(mod._mqtt_pub(3, "THROWN"))
         self.assertIn("track/turnout/3: exited 5: not authorised", err.getvalue())
 

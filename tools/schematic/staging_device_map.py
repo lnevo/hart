@@ -69,6 +69,7 @@ The panel's own icons and labels are not device facts and are not here: the stat
 are in panel_items.json (panel_items.py); the occupancy lamps and station clusters are parked with the Dispatcher
 System (jmri/layouts/hart/parked/staging_panel_lamps.json).
 """
+
 from __future__ import annotations
 
 import re
@@ -77,8 +78,9 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple, TypeVar
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -90,19 +92,40 @@ from hartlib import device_ids, devices, drawing_keys, layer_files, paths, railr
 from plan_bands import Band, Bands  # noqa: E402  the plugin's solved band shapes
 from plan_tracks import Leg  # noqa: E402
 from staging_records import (  # noqa: E402,F401  the records and the error; re-exported: callers read them here
-    Beyond, Idents, Joined, MastFact, MastKind, Ref, Row, SignalMast, StagingMapError, StagingMast, StagingNames,
-    TrackRuns)
+    Beyond,
+    Idents,
+    Joined,
+    MastFact,
+    MastKind,
+    Ref,
+    Row,
+    SignalMast,
+    StagingMapError,
+    StagingMast,
+    StagingNames,
+    TrackRuns,
+)
 from staging_mast_rows import (  # noqa: E402,F401  masts.csv's staging rows; re-exported: callers read them here
-    DEVICE_MAP, LEVEL, LIST, MASTS, load_masts, load_signal_masts, mast_facts, mast_kind, read_device_rows,
-    signal_rows, staging_masts)
+    DEVICE_MAP,
+    LEVEL,
+    LIST,
+    MASTS,
+    load_masts,
+    load_signal_masts,
+    mast_facts,
+    mast_kind,
+    read_device_rows,
+    signal_rows,
+    staging_masts,
+)
 
-STATIONS = pd.DATA / "stations.csv"          # the stations; their desk areas are staging's control points
-INTERLOCKINGS = railroad.Sources.under().interlockings     # every level's (the control points a row's cp may name)
-SHEET = "staging"           # staging's section of the layer files (plan_overrides.json, signals.json)
+STATIONS = pd.DATA / "stations.csv"  # the stations; their desk areas are staging's control points
+INTERLOCKINGS = railroad.Sources.under().interlockings  # every level's (the control points a row's cp may name)
+SHEET = "staging"  # staging's section of the layer files (plan_overrides.json, signals.json)
 # what signals.json's staging section names as its source: the file the masts were first read from (the hand-drawn panel's)
 SIGNALS_SOURCE = "tables.xml"
 LAYERS = ("turnout", "fb", "block", "occupancy", "mast", "head")
-TRACK_RE = re.compile(r"Track (\S+?(?: #\d+)?)(?: (\d+)/(\d+))?")       # a track by its piece (piece_refs), k-th of n blocks
+TRACK_RE = re.compile(r"Track (\S+?(?: #\d+)?)(?: (\d+)/(\d+))?")  # a track by its piece (piece_refs), k-th of n blocks
 
 
 T = TypeVar("T")
@@ -147,6 +170,7 @@ def band_refs(bands: Bands, joined: Joined, bi: int) -> dict[str, Ref]:
     and leg where the run beyond it, on the band `joined` (the plugin's partners: {(band, node): (band, node)}) gives,
     ends: one track cut by a connector has one key on both bands. StagingMapError on a connector `joined` does not
     pair, or one whose run beyond ends at another connector."""
+
     def beyond(end: Leg) -> str:
         if (bi, end[0]) not in joined:
             raise StagingMapError(f"{bands[bi][0]}: connector {end[0]} is joined to no other band")
@@ -159,11 +183,18 @@ def band_refs(bands: Bands, joined: Joined, bi: int) -> dict[str, Ref]:
                     raise StagingMapError(f"{bands[bj][0]}: the run from connector {m} ends at another connector")
                 return end_key(other, far)
         raise StagingMapError(f"{bands[bj][0]}: no run reaches connector {m}")
+
     return piece_refs(bands[bi][1], beyond)
 
 
-def strand_names(bands: Bands, joined: Joined, bi: int, section: Mapping[str, Any],
-                 owner: Mapping[tuple[str, str], str] | None = None, data: Path | None = None) -> dict[str, str]:
+def strand_names(
+    bands: Bands,
+    joined: Joined,
+    bi: int,
+    section: Mapping[str, Any],
+    owner: Mapping[tuple[str, str], str] | None = None,
+    data: Path | None = None,
+) -> dict[str, str]:
     """{strand id: its track's name, without "Track "} of every strand of band `bi` the name store names, looked up
     by the strand's ID part (band_refs) in hartlib.track_names (piece_names over `section`, the hand plan_overrides
     section of the band's drawing; `owner`, owner_names of `data`, default publish_draft.DATA), never read off the
@@ -171,8 +202,9 @@ def strand_names(bands: Bands, joined: Joined, bi: int, section: Mapping[str, An
     return _names_by_ref(band_refs(bands, joined, bi), section, owner, data, bands[bi][0])
 
 
-def staging_names(band: Band, data: Path, section: Mapping[str, Any] | None = None,
-                  owner: Mapping[tuple[str, str], str] | None = None) -> dict[str, str]:
+def staging_names(
+    band: Band, data: Path, section: Mapping[str, Any] | None = None, owner: Mapping[tuple[str, str], str] | None = None
+) -> dict[str, str]:
     """strand_names of the staging band alone (`band`, no connector: piece_refs), from the schematic folder `data` the
     band was solved from: staging's hand section there (`section`, default) and the owner rows beside it (`owner`,
     default)."""
@@ -184,13 +216,19 @@ def staging_names(band: Band, data: Path, section: Mapping[str, Any] | None = No
     return _names_by_ref(piece_refs(band), section, owner, data, "staging")
 
 
-def _names_by_ref(refs: Mapping[str, Ref], section: Mapping[str, Any], owner: Mapping[tuple[str, str], str] | None,
-                  data: Path | None, where: str) -> dict[str, str]:
+def _names_by_ref(
+    refs: Mapping[str, Ref],
+    section: Mapping[str, Any],
+    owner: Mapping[tuple[str, str], str] | None,
+    data: Path | None,
+    where: str,
+) -> dict[str, str]:
     """{strand id: its track's name} of each strand of `refs` whose piece the name store names
     (track_names.piece_names); StagingMapError naming `where` when the names do not read."""
     try:
-        got = track_names.piece_names(section, {piece for piece, _rev in refs.values()}, owner,
-                                      pd.DATA if data is None else data)
+        got = track_names.piece_names(
+            section, {piece for piece, _rev in refs.values()}, owner, pd.DATA if data is None else data
+        )
     except track_names.TrackNameError as exc:
         raise StagingMapError(f"{where}: {exc}") from exc
     return {sid: got[piece] for sid, (piece, _rev) in refs.items() if piece in got}
@@ -232,8 +270,11 @@ def os_keys(band: Band) -> dict[str, tuple[str, str]]:
     A goes (hartlib.device_ids: the plan has no corner letter for a staging half)."""
     out: dict[str, tuple[str, str]] = {}
     for n, (label, half) in _switch_halves(band).items():
-        out[n] = ((f"OS {label} A-{half}", device_ids.os_id(label, f"A-{half}")) if half else
-                  (f"OS Switch {label}", device_ids.os_id(label)))
+        out[n] = (
+            (f"OS {label} A-{half}", device_ids.os_id(label, f"A-{half}"))
+            if half
+            else (f"OS Switch {label}", device_ids.os_id(label))
+        )
     if len({ph for ph, _id in out.values()}) != len(out):
         raise StagingMapError(f"two crossover halves have one key: {sorted(ph for ph, _id in out.values())}")
     return out
@@ -311,7 +352,7 @@ def staging_band() -> tuple[Band, dict[str, Any], Any]:
     except core.SchematicError as exc:
         raise StagingMapError(f"schematic le: {exc}") from exc
     try:
-        _t, band, opts = bands[lc.base_band(bands)]     # the band of the level the base holds, by its level
+        _t, band, opts = bands[lc.base_band(bands)]  # the band of the level the base holds, by its level
     except lc.BuildError as exc:
         raise StagingMapError(f"the staging band: {exc}") from exc
     return band, opts, core
@@ -322,8 +363,9 @@ def occupancy_blocks(r: Mapping[str, str]) -> list[str]:
     return railroad.device_list(r["blocks"])
 
 
-def check_helix(band: Band, names: StagingNames, stored: Mapping[str, str],
-                helix: Mapping[str, Mapping[str, str]] | None = None) -> list[str]:
+def check_helix(
+    band: Band, names: StagingNames, stored: Mapping[str, str], helix: Mapping[str, Mapping[str, str]] | None = None
+) -> list[str]:
     """Each helix track of plan_overrides.json is drawn on the staging band from its staging_switch, and its staging
     piece is that file's block (load()'s names). A strand is the helix track the name store names it by its ID
     (`stored`: staging_names of the band, from the caller's data folder). The problems, one per track."""
@@ -335,12 +377,17 @@ def check_helix(band: Band, names: StagingNames, stored: Mapping[str, str],
             bad.append(f"helix track {plan}: drawn {len(sids)} times on the staging band")
             continue
         s = band["strands"][sids[0]]
-        labels = [lc.bare(band["nodes"][e[0]].get("label")) for e in (s["src"], s["dst"])
-                  if band["nodes"][e[0]]["kind"] == "switch"]
+        labels = [
+            lc.bare(band["nodes"][e[0]].get("label"))
+            for e in (s["src"], s["dst"])
+            if band["nodes"][e[0]]["kind"] == "switch"
+        ]
         if labels != [h["staging_switch"]] or names["blocks"].get(sids[0]) != [h["block"]]:
-            bad.append(f"helix track {plan}: from switch {', '.join(map(str, labels)) or 'none'} in block(s) "
-                       f"{names['blocks'].get(sids[0])}, {plan_bands.HELIX_SOURCE.name} says Switch {h['staging_switch']}, "
-                       f"{h['block']}")
+            bad.append(
+                f"helix track {plan}: from switch {', '.join(map(str, labels)) or 'none'} in block(s) "
+                f"{names['blocks'].get(sids[0])}, {plan_bands.HELIX_SOURCE.name} says Switch {h['staging_switch']}, "
+                f"{h['block']}"
+            )
     return bad
 
 
@@ -398,7 +445,7 @@ def run_blocks(band: Band, names: StagingNames) -> list[tuple[Leg, list[str], Le
         seq: list[str] = []
         for sid, rev in chain:
             bl = names["blocks"][sid]
-            for b in (bl[::-1] if rev else bl):
+            for b in bl[::-1] if rev else bl:
                 if not seq or seq[-1] != b:
                     seq.append(b)
         out.append((start, seq, end))
@@ -438,8 +485,10 @@ def normal_legs(band: Band, names: StagingNames) -> dict[str, str]:
             continue
         legs = [p for p in "BC" if first.get((n, p)) == want]
         if len(legs) != 1:
-            bad.append(f"switch {d['label']}: closed leg {want} is first past {len(legs)} of its legs "
-                       f"(B: {first.get((n, 'B'))}, C: {first.get((n, 'C'))})")
+            bad.append(
+                f"switch {d['label']}: closed leg {want} is first past {len(legs)} of its legs "
+                f"(B: {first.get((n, 'B'))}, C: {first.get((n, 'C'))})"
+            )
             continue
         out[n] = legs[0]
     if bad:
@@ -481,13 +530,17 @@ class _Trials:
 def _staging_lines(device_map: Path, master_rows: Sequence[Mapping[str, str]] | None) -> list[tuple[int, Row]]:
     """(line, row) of the master's level 1 rows that a device map holds: of the file at `device_map`, or of
     `master_rows` (rows a builder is writing, numbered from 2 as a file's lines). StagingMapError when there is none."""
-    import check_device_master as cdm       # the rules of every level's rows (it imports this module)
+    import check_device_master as cdm  # the rules of every level's rows (it imports this module)
+
     try:
         if master_rows is None:
             lines = [(n, r) for n, r in cdm.master_lines(device_map) if r["level"] == str(LEVEL)]
-        else:                               # as master_lines reads a file: a device map's rows, placed ones
-            lines = [(n, dict(r)) for n, r in enumerate(master_rows, 2) if r["level"] == str(LEVEL)
-                     and r["role"] not in devices.OUT_OF_MAPS]
+        else:  # as master_lines reads a file: a device map's rows, placed ones
+            lines = [
+                (n, dict(r))
+                for n, r in enumerate(master_rows, 2)
+                if r["level"] == str(LEVEL) and r["role"] not in devices.OUT_OF_MAPS
+            ]
     except cdm.DeviceMasterError as exc:
         raise StagingMapError(str(exc)) from exc
     if not lines:
@@ -495,11 +548,13 @@ def _staging_lines(device_map: Path, master_rows: Sequence[Mapping[str, str]] | 
     return lines
 
 
-def _row_problems(lines: list[tuple[int, Row]], device_map: Path, stations_path: Path,
-                  interlockings_path: Path) -> tuple[list[str], set[str]]:
+def _row_problems(
+    lines: list[tuple[int, Row]], device_map: Path, stations_path: Path, interlockings_path: Path
+) -> tuple[list[str], set[str]]:
     """(the problems of `lines` under the rules every level's rows keep (check_device_master.row_problems), staging's
     control point names). StagingMapError when interlockings.csv or stations.csv does not read."""
     import check_device_master as cdm
+
     try:
         interlockings = railroad.read_interlockings(interlockings_path)
         cps = cdm.control_points(interlockings, stations_path)
@@ -528,16 +583,19 @@ def strand_blocks(strands: Mapping[str, Ref], runs: TrackRuns, trials: _Trials) 
     for sid, (piece, against) in sorted(strands.items()):
         got = runs.get(piece, {})
         if not got:
-            trials.bad.append(f"track {piece} ({sid}) is on no block row: give it a block, or a part row naming the "
-                              "block it is part of (build_device_map.py writes them)")
+            trials.bad.append(
+                f"track {piece} ({sid}) is on no block row: give it a block, or a part row naming the "
+                "block it is part of (build_device_map.py writes them)"
+            )
             continue
         counts = {c for c, _ph in got.values()}
         if len(counts) != 1 or sorted(got) != list(range(1, next(iter(counts)) + 1)):
-            trials.bad.append(f"track {piece}: blocks {sorted(ph for _c, ph in got.values()) or 'none'} are not 1/n "
-                              "to n/n")
+            trials.bad.append(
+                f"track {piece}: blocks {sorted(ph for _c, ph in got.values()) or 'none'} are not 1/n to n/n"
+            )
             continue
-        blocks = [trials.name(got[k][1], "block") for k in sorted(got)]     # from the run's first end
-        out[sid] = blocks[::-1] if against else blocks                       # from the strand's first end, as drawn
+        blocks = [trials.name(got[k][1], "block") for k in sorted(got)]  # from the run's first end
+        out[sid] = blocks[::-1] if against else blocks  # from the strand's first end, as drawn
     return out
 
 
@@ -559,6 +617,7 @@ class LoadOptions(NamedTuple):
     interlockings.csv. `master_rows`: the master's rows as a builder writes them, read in place of `device_map`.
     `turnout_idents`, `with_masts` and `with_normal`: whether load() gives each turnout's Layout Editor ident, the
     masts and switches.csv's closed legs."""
+
     device_map: Path = DEVICE_MAP
     masts_path: Path = MASTS
     stations_path: Path = STATIONS
@@ -569,7 +628,7 @@ class LoadOptions(NamedTuple):
     with_normal: bool = True
 
 
-DEFAULT_LOAD = LoadOptions()        # the repo's files; idents, masts and closed legs all given
+DEFAULT_LOAD = LoadOptions()  # the repo's files; idents, masts and closed legs all given
 
 
 def load(band: Band, options: LoadOptions = DEFAULT_LOAD) -> StagingNames:
@@ -592,24 +651,29 @@ def load(band: Band, options: LoadOptions = DEFAULT_LOAD) -> StagingNames:
     if bad:
         raise StagingMapError("; ".join(bad))
     turnout_ph, os_ph, strands = placeholders(band)
-    try:        # the one reader of every level's drawing keys, keyed by device ID
+    try:  # the one reader of every level's drawing keys, keyed by device ID
         keys = drawing_keys.read((str(LEVEL),), None if master_rows is not None else device_map, rows=master_rows)
     except (drawing_keys.DrawingKeyError, railroad.FactsError) as exc:
         raise StagingMapError(f"{paths.rel(device_map)}: {exc}") from exc
     names = _drawn_names(keys, turnout_ph, os_ph, strands, paths.rel(device_map))
-    if options.with_normal:     # switches.csv names a leg by its first OS block
-        names["normal"] = normal_legs(band, os_layer(names, keys.parts()))   # a part's pieces are its own JMRI block
+    if options.with_normal:  # switches.csv names a leg by its first OS block
+        names["normal"] = normal_legs(band, os_layer(names, keys.parts()))  # a part's pieces are its own JMRI block
     if options.turnout_idents:
         names["idents"] = Idents(turnouts=le_idents(turnout_ph, bad), boundaries=[], ends={}, segments={})
-    if options.with_masts:      # masts.csv's staging rows, for the readers of the drawn masts
+    if options.with_masts:  # masts.csv's staging rows, for the readers of the drawn masts
         names["masts"] = load_masts(options.masts_path, cp_names, [r for _n, r in lines], device_map)
     if bad:
         raise StagingMapError("; ".join(bad))
     return names
 
 
-def _drawn_names(keys: drawing_keys.Keys, turnout_ph: Mapping[str, str], os_ph: Mapping[str, str],
-                 strands: Mapping[str, Ref], where: str) -> StagingNames:
+def _drawn_names(
+    keys: drawing_keys.Keys,
+    turnout_ph: Mapping[str, str],
+    os_ph: Mapping[str, str],
+    strands: Mapping[str, Ref],
+    where: str,
+) -> StagingNames:
     """load()'s turnouts, OS blocks and strand blocks: each placeholder of the drawing (placeholders) bound to the row
     whose trial key it is. StagingMapError naming `where` (the master) on a placeholder no row has, a broken k/n run,
     a track the drawing does not have, or a trial key the drawing does not use."""
@@ -622,8 +686,10 @@ def _drawn_names(keys: drawing_keys.Keys, turnout_ph: Mapping[str, str], os_ph: 
     drawn = {piece for piece, _against in strands.values()}
     left = {piece: got for piece, got in runs.items() if piece not in drawn}
     for piece, got in left.items():
-        bad.append(f"trial names for track {piece}, which the staging drawing does not have: "
-                   f"{sorted(ph for _c, ph in got.values())}")
+        bad.append(
+            f"trial names for track {piece}, which the staging drawing does not have: "
+            f"{sorted(ph for _c, ph in got.values())}"
+        )
     unused = sorted(set(keys.ids) - trials.used - {ph for got in left.values() for _c, ph in got.values()})
     if unused:
         bad.append(f"trial names the staging drawing does not have: {unused}")
@@ -660,7 +726,8 @@ def staging_chains(band: Band, names: StagingNames) -> list[dict[str, Any]]:
     idents = names["idents"]["turnouts"]
     out: list[dict[str, Any]] = []
     for start, seq, end in run_blocks(band, names):
-        ends = [("END", str(e[1])) if nodes[e[0]]["kind"] != "switch" else (idents[e[0]], str(e[1]))
-                for e in (start, end)]
+        ends = [
+            ("END", str(e[1])) if nodes[e[0]]["kind"] != "switch" else (idents[e[0]], str(e[1])) for e in (start, end)
+        ]
         out.append(dict(ends=ends, blocks=seq))
     return out

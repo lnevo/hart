@@ -45,8 +45,10 @@ def sharpen_for_print(img: Image.Image) -> Image.Image:
 
 def _folders(src_dir: Path | None, out_dir: Path | None) -> tuple[Path, Path]:
     """The given folders, or car_paths' card-fill folders, read when called."""
-    return (car_paths.CARD_FILL_DIR if src_dir is None else src_dir,
-            car_paths.CARD_FILL_PRINT_DIR if out_dir is None else out_dir)
+    return (
+        car_paths.CARD_FILL_DIR if src_dir is None else src_dir,
+        car_paths.CARD_FILL_PRINT_DIR if out_dir is None else out_dir,
+    )
 
 
 def sharpen_one(stem: str, src_dir: Path | None = None, out_dir: Path | None = None, verbose: bool = True) -> bool:

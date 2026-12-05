@@ -40,6 +40,7 @@ or a make deploy target. A new step name is not covered until the hook's program
 Everything below runs with ssh, scp, rsync-to-a-host and tar as recorders on PATH (the hosts are example.invalid
 names) and a temporary HOME; nothing reaches a host, and nothing publishes MQTT.
 """
+
 from __future__ import annotations
 
 import json
@@ -52,8 +53,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_deploy_preflight import FAKE_RSYNC, PI, ROOT, SYNC, WIN, DeployHarness  # noqa: E402
-from test_deploy_stage import stage_env  # noqa: E402
+from test_deploy_preflight import FAKE_RSYNC, PI, ROOT, SYNC, WIN, DeployHarness
+from test_deploy_stage import stage_env
 
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
 
@@ -81,14 +82,25 @@ def is_read_only(call: str) -> bool:
 
 def git_env() -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
-               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+    env.update(
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_SYSTEM=os.devnull,
+        GIT_AUTHOR_NAME="t",
+        GIT_AUTHOR_EMAIL="t@example.invalid",
+        GIT_COMMITTER_NAME="t",
+        GIT_COMMITTER_EMAIL="t@example.invalid",
+    )
     return env
 
 
 def git_in(repo: Path, *args: str) -> str:
-    done = subprocess.run(["git", "-c", "commit.gpgsign=false", "-C", str(repo), *args], env=git_env(),
-                          capture_output=True, text=True, check=True)
+    done = subprocess.run(
+        ["git", "-c", "commit.gpgsign=false", "-C", str(repo), *args],
+        env=git_env(),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     return done.stdout.strip()
 
 
@@ -112,7 +124,8 @@ def wrapper(tmp: Path, real: Path) -> None:
     otherwise hands over to the harness python3 (the tables and Digicon stand-ins)."""
     tool = tmp / "bin2/python3"
     tool.parent.mkdir()
-    tool.write_text(f"""#!/bin/bash
+    tool.write_text(
+        f"""#!/bin/bash
 for a in "$@"; do
   case "$a" in
     hartlib.parked) [[ ! -f "{tmp}/fail_parked" ]] || {{ echo "stand-in: parked features unreadable" >&2; exit 1; }} ;;
@@ -122,7 +135,9 @@ for a in "$@"; do
   esac
 done
 exec "{real}" "$@"
-""", encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
     tool.chmod(0o755)
 
 
@@ -140,18 +155,23 @@ class GateHarness(DeployHarness):
             if not path:
                 raise RuntimeError(f"{name} is not on PATH: the deploy staging tests need it")
         bins = self.tmp / "bin"
-        (bins / "rsync").write_text(FAKE_RSYNC.replace("@TMP@", str(self.tmp)).replace("@RSYNC@", rsync),
-                                    encoding="utf-8")
-        (bins / "tar").write_text(f'#!/bin/bash\necho "tar $*" >>"{self.tmp}/ship.log"\nexec "{tar}" "$@"\n',
-                                  encoding="utf-8")
+        (bins / "rsync").write_text(
+            FAKE_RSYNC.replace("@TMP@", str(self.tmp)).replace("@RSYNC@", rsync), encoding="utf-8"
+        )
+        (bins / "tar").write_text(
+            f'#!/bin/bash\necho "tar $*" >>"{self.tmp}/ship.log"\nexec "{tar}" "$@"\n', encoding="utf-8"
+        )
         (bins / "scp").write_text(f'#!/bin/sh\necho "scp $*" >>"{self.tmp}/network.log"\nexit 0\n', encoding="utf-8")
         # the unpulled check prints what unpulled.txt holds (ops, tables)
         ssh = (bins / "ssh").read_text(encoding="utf-8")
-        old = '''"bash -s -- '"*) cat >/dev/null; exit 0 ;;'''
+        old = """"bash -s -- '"*) cat >/dev/null; exit 0 ;;"""
         if old not in ssh:
             raise RuntimeError("the preflight ssh stand-in (test_deploy_preflight.FAKE_SSH) changed: update this test")
-        ssh = ssh.replace(old, f'''"bash -s -- '"*) cat >/dev/null; [[ ! -f "{self.tmp}/unpulled_fail" ]] || exit 5; '''
-                               f'''cat "{self.tmp}/unpulled.txt" 2>/dev/null; exit 0 ;;''')
+        ssh = ssh.replace(
+            old,
+            f'''"bash -s -- '"*) cat >/dev/null; [[ ! -f "{self.tmp}/unpulled_fail" ]] || exit 5; '''
+            f'''cat "{self.tmp}/unpulled.txt" 2>/dev/null; exit 0 ;;''',
+        )
         (bins / "ssh").write_text(ssh, encoding="utf-8")
         for name in ("rsync", "tar", "scp", "ssh"):
             (bins / name).chmod(0o755)
@@ -165,22 +185,36 @@ class GateHarness(DeployHarness):
         d.mkdir()
         log = self.tmp / "autopull.log"
         t = self.tmp
-        (d / "quit.sh").write_text(f'echo "quit $*" >>"{log}"\n[[ ! -f "{t}/fail_quit" ]] || exit 4\n', encoding="utf-8")
+        (d / "quit.sh").write_text(
+            f'echo "quit $*" >>"{log}"\n[[ ! -f "{t}/fail_quit" ]] || exit 4\n', encoding="utf-8"
+        )
         (d / "tables.sh").write_text(
             f'echo "tables" >>"{log}"\n[[ ! -f "{t}/fail_tables" ]] || {{ echo "ssh dropped" >&2; exit 1; }}\n'
-            'echo "Pulled: the Pi\'s Store is kept as /pulled/pi-20261121.xml (outside every checkout), '
-            'its base (abc) in /pulled/pi-20261121.xml.base."\n', encoding="utf-8")
+            "echo \"Pulled: the Pi's Store is kept as /pulled/pi-20261121.xml (outside every checkout), "
+            'its base (abc) in /pulled/pi-20261121.xml.base."\n',
+            encoding="utf-8",
+        )
         (d / "ops.sh").write_text(
             f'echo "ops in $(pwd) $*" >>"{log}"\n[[ ! -f "{t}/fail_ops" ]] || {{ echo "scp dropped" >&2; exit 1; }}\n'
-            'echo "Operations files -> $(pwd)/jmri/layouts/hart/operations. Commit any changes."\n', encoding="utf-8")
+            'echo "Operations files -> $(pwd)/jmri/layouts/hart/operations. Commit any changes."\n',
+            encoding="utf-8",
+        )
         (d / "newwt.sh").write_text(
             f'echo "newwt $1" >>"{log}"\n[[ ! -f "{t}/fail_newwt" ]] || exit 1\n'
-            f'mkdir -p "{t}/wt/$1" && echo "{t}/wt/$1"\n', encoding="utf-8")
+            f'mkdir -p "{t}/wt/$1" && echo "{t}/wt/$1"\n',
+            encoding="utf-8",
+        )
         (d / "rmwt.sh").write_text(f'echo "rmwt $2" >>"{log}"\nrm -rf "$1"\n', encoding="utf-8")
-        self.env.update(HART_AUTOPULL_RMWT=str(d / "rmwt.sh"), HART_AUTOPULL_WT_DIR=str(t / "wt"),
-                        HART_AUTOPULL_QUIT=str(d / "quit.sh"), HART_AUTOPULL_TABLES=str(d / "tables.sh"),
-                        HART_AUTOPULL_OPS=str(d / "ops.sh"), HART_AUTOPULL_NEWWT=str(d / "newwt.sh"),
-                        HART_AUTOPULL_FROM_MAIN="0", HART_AUTOPULL_DETACHED="0")
+        self.env.update(
+            HART_AUTOPULL_RMWT=str(d / "rmwt.sh"),
+            HART_AUTOPULL_WT_DIR=str(t / "wt"),
+            HART_AUTOPULL_QUIT=str(d / "quit.sh"),
+            HART_AUTOPULL_TABLES=str(d / "tables.sh"),
+            HART_AUTOPULL_OPS=str(d / "ops.sh"),
+            HART_AUTOPULL_NEWWT=str(d / "newwt.sh"),
+            HART_AUTOPULL_FROM_MAIN="0",
+            HART_AUTOPULL_DETACHED="0",
+        )
         del self.env["HART_NO_AUTOPULL"]
 
     def autopull_log(self) -> list[str]:
@@ -203,8 +237,11 @@ class GateHarness(DeployHarness):
 
     def shipped(self) -> list[str]:
         """Everything that is not a read-only gate call: any other ssh, an rsync to a host, scp or the tarball."""
-        sent = [c for c in self.calls()
-                if c.startswith(("rsync ", "scp ")) or (c.startswith("ssh ") and not is_read_only(c))]
+        sent = [
+            c
+            for c in self.calls()
+            if c.startswith(("rsync ", "scp ")) or (c.startswith("ssh ") and not is_read_only(c))
+        ]
         return sent + self.ship_log()
 
     def mac_installed(self) -> bool:
@@ -304,7 +341,9 @@ class G4TrustsCiPass(GateHarness):
         """The real ci_pass.py against the gh stand-in, which fails: G4 runs and stops the stale file."""
         (self.tmp / "tables_stale").touch()
         done = self.deploy("--pi", "--win")
-        self.assertRegex(done.stdout, r"ran G4: (CI record unreadable|no CI pass|the checkout cannot be read) for [0-9a-f]{12}: ")
+        self.assertRegex(
+            done.stdout, r"ran G4: (CI record unreadable|no CI pass|the checkout cannot be read) for [0-9a-f]{12}: "
+        )
         self.assertIn("STOP: tables.xml is not what tools/schematic/build_tables.py writes", done.stderr)
         self.assertNotIn("Traceback", done.stdout + done.stderr)
         self.assert_nothing_shipped(done)
@@ -359,8 +398,13 @@ class OnlyMergedCommitsShip(GateHarness):
         """A merged but older commit (a stale main checkout) would roll the hosts back: it stops too. The newer
         origin/main is a commit on top of HEAD, made with fixed dates so every run makes the same object."""
         env = dict(git_env(), GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
-        newer = subprocess.run(["git", "-C", str(ROOT), "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "newer main"],
-                               env=env, capture_output=True, text=True, check=True).stdout.strip()
+        newer = subprocess.run(
+            ["git", "-C", str(ROOT), "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "newer main"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
         self.env["HART_MAIN_REF"] = newer
         done = self.deploy("--pi", "--win")
         self.assertIn("is behind origin/main", done.stderr)
@@ -384,8 +428,14 @@ class OnlyMergedCommitsShip(GateHarness):
                 folder = self.tmp / "staged" / script
                 folder.mkdir(parents=True)
                 (folder / "tables.xml").write_text("<x/>\n", encoding="utf-8")
-                done = subprocess.run(["bash", str(ROOT / "tools/hosts/deploy" / script), str(folder)], cwd=ROOT,
-                                      env=self.env, capture_output=True, text=True, timeout=300)
+                done = subprocess.run(
+                    ["bash", str(ROOT / "tools/hosts/deploy" / script), str(folder)],
+                    cwd=ROOT,
+                    env=self.env,
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                )
                 self.assertEqual(1, done.returncode, done.stderr[-1500:])
                 self.assertIn("is not on origin/main", done.stderr)
                 self.assertEqual([], self.calls())
@@ -465,8 +515,11 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.unpulled("tables")
         done = self.deploy("--pi", "--win")
         self.assertEqual(["tables"], self.autopull_log(), "a Store pull needs no PanelPro quit")
-        self.assertIn("kept the Pi's Store as /pulled/pi-20261121.xml; split it "
-                      "(python3 tools/schematic/split_store.py /pulled/pi-20261121.xml), merge, then deploy", done.stderr)
+        self.assertIn(
+            "kept the Pi's Store as /pulled/pi-20261121.xml; split it "
+            "(python3 tools/schematic/split_store.py /pulled/pi-20261121.xml), merge, then deploy",
+            done.stderr,
+        )
         self.assertNotIn("brought the Pi's Operations", done.stderr)
         self.assert_nothing_shipped(done)
 
@@ -474,8 +527,11 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.unpulled("ops")
         done = self.deploy("--pi")
         self.assertEqual(["quit --for-deploy", f"ops in {ROOT} --no-mark"], self.autopull_log())
-        self.assertIn(f"brought the Pi's Operations session into {ROOT}/jmri/layouts/hart/operations; "
-                      "review, commit and merge it, then deploy", done.stderr)
+        self.assertIn(
+            f"brought the Pi's Operations session into {ROOT}/jmri/layouts/hart/operations; "
+            "review, commit and merge it, then deploy",
+            done.stderr,
+        )
         self.assert_nothing_shipped(done)
 
     def test_from_the_main_checkout_operations_go_to_a_new_worktree(self) -> None:
@@ -526,7 +582,9 @@ class PiChangesAreSavedByTheGate(GateHarness):
         (self.tmp / "fail_ops").touch()
         self.unpulled("ops")
         done = self.deploy("--pi")
-        self.assertIn("the pull of the Pi's Operations files failed (see above); nothing was kept for them", done.stderr)
+        self.assertIn(
+            "the pull of the Pi's Operations files failed (see above); nothing was kept for them", done.stderr
+        )
         self.assertNotIn("brought the Pi's Operations", done.stderr)
         self.assert_nothing_shipped(done)
 
@@ -543,7 +601,9 @@ class PiChangesAreSavedByTheGate(GateHarness):
         (self.tmp / "fail_quit").touch()
         self.unpulled("ops", "tables")
         done = self.deploy("--pi")
-        self.assertEqual(["tables", "quit --for-deploy"], self.autopull_log(), "the Store pull does not wait for the quit")
+        self.assertEqual(
+            ["tables", "quit --for-deploy"], self.autopull_log(), "the Store pull does not wait for the quit"
+        )
         self.assertIn("kept the Pi's Store as", done.stderr)
         self.assertIn("could not quit PanelPro on the Pi", done.stderr)
         self.assertIn("nothing was kept for the Operations files", done.stderr)
@@ -574,7 +634,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
         repo = throwaway_repo(self.tmp / "repo")
         old = self.tmp / "wt" / "ops-pull-20261120-101010"
         add_worktree(repo, old, "agent/claude/ops-pull-20261120-101010")
-        old = old.resolve()   # git lists real paths
+        old = old.resolve()  # git lists real paths
         self.env["HART_AUTOPULL_WT_REPO"] = str(repo)
         self.unpulled("ops")
         done = self.deploy("--pi")
@@ -613,7 +673,6 @@ class PiChangesAreSavedByTheGate(GateHarness):
         asks = [c for c in self.calls() if "bash -s -- '" in c]
         self.assertTrue(asks and " ops:" in asks[0], asks)
 
-
     def test_panelpro_comes_back_after_the_stop(self) -> None:
         self.unpulled("ops")
         (self.tmp / "restart.txt").write_text("yes\n", encoding="utf-8")
@@ -631,17 +690,35 @@ class ReusableOpsPullWorktree(unittest.TestCase):
         self.dir = self.tmp / "wt"
 
     def pick(self) -> str:
-        env = dict(git_env(), PATH=os.environ["PATH"], HOME=str(self.tmp), HART_ENV_FILE=str(self.tmp / "none"), HART_EVENTS_DIR="off")
-        done = subprocess.run(["bash", "-c", 'source "$1"; reusable_ops_pull_worktree "$2" "$3"', "x",
-                               str(ROOT / "tools/hosts/deploy/common.sh"), str(self.repo), str(self.dir)],
-                              env=env, capture_output=True, text=True, check=True)
+        env = dict(
+            git_env(),
+            PATH=os.environ["PATH"],
+            HOME=str(self.tmp),
+            HART_ENV_FILE=str(self.tmp / "none"),
+            HART_EVENTS_DIR="off",
+        )
+        done = subprocess.run(
+            [
+                "bash",
+                "-c",
+                'source "$1"; reusable_ops_pull_worktree "$2" "$3"',
+                "x",
+                str(ROOT / "tools/hosts/deploy/common.sh"),
+                str(self.repo),
+                str(self.dir),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         return done.stdout.strip()
 
     def test_an_unmerged_worktree_is_picked_and_a_merged_one_is_not(self) -> None:
         wt = self.dir / "ops-pull-20261120-101010"
         add_worktree(self.repo, wt, "agent/claude/ops-pull-20261120-101010")
         self.assertEqual(str(wt.resolve()), str(Path(self.pick()).resolve()))
-        git_in(wt, "update-ref", "refs/remotes/origin/main", "HEAD")   # origin/main now holds its branch
+        git_in(wt, "update-ref", "refs/remotes/origin/main", "HEAD")  # origin/main now holds its branch
         self.assertEqual("", self.pick())
 
     def test_the_newest_unmerged_one_wins(self) -> None:
@@ -697,10 +774,16 @@ class WhatShipsWhere(GateHarness):
         self.assertTrue(done.stdout.rstrip().endswith("DONE"), done.stdout[-300:])
         # each host runs the apply step its package carries, into the user files stage_env names; the tarball is in TMPDIR
         pi, win = self.pi_applies()[0], self.win_applies()[0]
-        self.assertRegex(pi, r" HART=/tmp/hart-deploy\.fake JMRI_USERFILES='/srv/fake-pi/JMRI_UserFiles' .* "
-                             r"bash /tmp/hart-deploy\.fake/cats/scripts/pi/apply_hart_package_local\.sh$")
-        self.assertIn('-File "C:\\Temp\\hart-deploy-fake\\cats\\scripts\\windows\\apply_hart_package_local.ps1" '
-                      '-Hart "C:\\Temp\\hart-deploy-fake"', win)
+        self.assertRegex(
+            pi,
+            r" HART=/tmp/hart-deploy\.fake JMRI_USERFILES='/srv/fake-pi/JMRI_UserFiles' .* "
+            r"bash /tmp/hart-deploy\.fake/cats/scripts/pi/apply_hart_package_local\.sh$",
+        )
+        self.assertIn(
+            '-File "C:\\Temp\\hart-deploy-fake\\cats\\scripts\\windows\\apply_hart_package_local.ps1" '
+            '-Hart "C:\\Temp\\hart-deploy-fake"',
+            win,
+        )
         self.assertTrue(win.endswith('-UserFiles "X:/fake-win/JMRI_UserFiles"'), win)
         self.assertIn(f" {self.scratch}/hart-pkg.", self.scps()[0])
         self.assertEqual([], sorted(p.name for p in self.scratch.iterdir()))
@@ -782,8 +865,11 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         self.assertIn(f"STOP: {uf}/tables.xml changed since the last deploy (a PanelPro Store)", done.stderr)
         self.assert_nothing_shipped(done)
         self.assertEqual("<!-- a Store the owner saved -->\n", (uf / "tables.xml").read_text())
-        self.assertEqual(["JMRI_UserFiles", "JMRI_UserFiles/.tables_deployed.sha256", "JMRI_UserFiles/tables.xml"],
-                         self.mac_files(), "the Mac install began before the Store check")
+        self.assertEqual(
+            ["JMRI_UserFiles", "JMRI_UserFiles/.tables_deployed.sha256", "JMRI_UserFiles/tables.xml"],
+            self.mac_files(),
+            "the Mac install began before the Store check",
+        )
         # the hosts are still asked first: both no-ops and the Pi's unpulled check ran before the Mac gate
         self.assertTrue(any(" bash -s -- '" in c for c in self.calls()), self.calls())
 
@@ -802,7 +888,7 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         self.assertEqual([], self.mac_files(), "the Mac install ran before the package was known to build")
 
     def test_a_windows_failure_stops_before_the_pi_is_touched(self) -> None:
-        (self.tmp / "pi_ok").touch()          # the Pi would take the package; Windows fails the probe
+        (self.tmp / "pi_ok").touch()  # the Pi would take the package; Windows fails the probe
         (self.tmp / "win_probe_fails").touch()
         done = self.deploy("--pi", "--win")
         self.assertEqual(1, done.returncode, done.stderr[-2000:])
@@ -846,8 +932,14 @@ class StepsRunAlone(GateHarness):
     once per run; what a step does comes from its flags, never from DO_PI, DO_WIN or DRY_RUN in the environment."""
 
     def step(self, script: str, *args: str, **env: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["bash", str(ROOT / "tools/hosts/deploy" / script), *args], cwd=ROOT,
-                              env={**self.env, **env}, capture_output=True, text=True, timeout=300)
+        return subprocess.run(
+            ["bash", str(ROOT / "tools/hosts/deploy" / script), *args],
+            cwd=ROOT,
+            env={**self.env, **env},
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
 
     def staged(self, host: str) -> str:
         folder = self.tmp / "staged" / host
@@ -951,6 +1043,7 @@ class ParkedFeaturesAreNotInstalled(GateHarness):
 
     def parked(self) -> set[str]:
         from hartlib import parked
+
         return set(parked.PARKED)
 
     def test_mac_install_skips_parked_folders_and_says_so(self) -> None:
@@ -991,8 +1084,9 @@ class OperatingFlagRefusal(unittest.TestCase):
 
     def hook(self, command: str) -> subprocess.CompletedProcess:
         payload = json.dumps({"tool_input": {"command": command}, "cwd": str(ROOT)})
-        return subprocess.run([sys.executable, str(HOOK)], input=payload, env=self.env,
-                              capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            [sys.executable, str(HOOK)], input=payload, env=self.env, capture_output=True, text=True, timeout=60
+        )
 
     def deploy(self, script: Path, *args: str, **extra: str) -> subprocess.CompletedProcess:
         """Run a deploy script as the staging tests do (stage_env: hosts that cannot resolve, ssh and scp stubs that log
@@ -1000,13 +1094,19 @@ class OperatingFlagRefusal(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp(dir=self.flag.parent))
         env = dict(stage_env(tmp), HOME=str(tmp), HART_OPERATING_FLAG=str(self.flag), HART_EVENTS_DIR="off", **extra)
         self.network_log = tmp / "network.log"
-        return subprocess.run(["bash", str(script), *args], cwd=ROOT, env=env, capture_output=True, text=True,
-                              timeout=300)
+        return subprocess.run(
+            ["bash", str(script), *args], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300
+        )
 
     def test_the_deploy_scripts_refuse_a_host_while_the_flag_is_set(self) -> None:
         self.operating("on", "ops session")
-        for script, args in ((SYNC, ("--pi",)), (SYNC, ("--win",)), (SYNC, ("--all",)),
-                             (REDEPLOY, ("HEAD", "--pi")), (REDEPLOY, ("HEAD", "--pi", "--win"))):
+        for script, args in (
+            (SYNC, ("--pi",)),
+            (SYNC, ("--win",)),
+            (SYNC, ("--all",)),
+            (REDEPLOY, ("HEAD", "--pi")),
+            (REDEPLOY, ("HEAD", "--pi", "--win")),
+        ):
             with self.subTest(script=script.name, args=args):
                 done = self.deploy(script, *args)
                 self.assertEqual(3, done.returncode, done.stdout + done.stderr)
@@ -1018,19 +1118,29 @@ class OperatingFlagRefusal(unittest.TestCase):
         """HART_DEPLOY_WHILE_OPERATING=1, --dry-run and --check-only get past the flag; they stop later, at the stub
         ssh or another gate, never at the flag's refusal, and never reach a real host (stage_env)."""
         self.operating("on", "ops session")
-        for script, args, extra in ((SYNC, ("--pi",), {"HART_DEPLOY_WHILE_OPERATING": "1"}),
-                                    (SYNC, ("--pi", "--dry-run"), {}), (SYNC, ("--check-only", "--pi"), {}),
-                                    (REDEPLOY, ("HEAD", "--pi", "--dry-run"), {})):
+        for script, args, extra in (
+            (SYNC, ("--pi",), {"HART_DEPLOY_WHILE_OPERATING": "1"}),
+            (SYNC, ("--pi", "--dry-run"), {}),
+            (SYNC, ("--check-only", "--pi"), {}),
+            (REDEPLOY, ("HEAD", "--pi", "--dry-run"), {}),
+        ):
             with self.subTest(script=script.name, args=args, extra=extra):
                 done = self.deploy(script, *args, **extra)
                 self.assertNotIn("REFUSED: the operating flag", done.stderr)
-                self.assertNotEqual(0, done.returncode, "a stub host cannot take a deploy: " + done.stdout + done.stderr)
+                self.assertNotEqual(
+                    0, done.returncode, "a stub host cannot take a deploy: " + done.stdout + done.stderr
+                )
 
     def test_deploys_to_a_host_are_refused_while_the_flag_is_set(self) -> None:
         self.operating("on", "ops session")
-        for command in ("./tools/hosts/sync_hart_package.sh --pi --win", "tools/hosts/sync_hart_package.sh --pi",
-                        "./tools/hosts/sync_hart_package.sh --win", "./tools/hosts/sync_hart_package.sh --all",
-                        "make deploy-layout", 'make redeploy COMMIT=abc HOSTS="--pi --win"'):
+        for command in (
+            "./tools/hosts/sync_hart_package.sh --pi --win",
+            "tools/hosts/sync_hart_package.sh --pi",
+            "./tools/hosts/sync_hart_package.sh --win",
+            "./tools/hosts/sync_hart_package.sh --all",
+            "make deploy-layout",
+            'make redeploy COMMIT=abc HOSTS="--pi --win"',
+        ):
             with self.subTest(command=command):
                 done = self.hook(command)
                 self.assertEqual(2, done.returncode, done.stdout + done.stderr)
@@ -1041,16 +1151,24 @@ class OperatingFlagRefusal(unittest.TestCase):
         """tools/hosts/deploy/: the ship steps for a host and the gate with a host flag name a host, whatever runs
         them. The Mac step, staging and a gate for the Mac stay open."""
         self.operating("on", "ops session")
-        for command in ("./tools/hosts/deploy/ship_pi.sh /tmp/stage/pi", "bash tools/hosts/deploy/ship_win.sh /tmp/stage/win",
-                        "tools/hosts/deploy/ship_pi.sh --dry-run /tmp/stage/pi",
-                        "./tools/hosts/deploy/gate.sh --pi --win", "bash tools/hosts/deploy/gate.sh --win --dry-run",
-                        "cd tools/hosts/deploy && ./ship_win.sh /tmp/stage/win"):
+        for command in (
+            "./tools/hosts/deploy/ship_pi.sh /tmp/stage/pi",
+            "bash tools/hosts/deploy/ship_win.sh /tmp/stage/win",
+            "tools/hosts/deploy/ship_pi.sh --dry-run /tmp/stage/pi",
+            "./tools/hosts/deploy/gate.sh --pi --win",
+            "bash tools/hosts/deploy/gate.sh --win --dry-run",
+            "cd tools/hosts/deploy && ./ship_win.sh /tmp/stage/win",
+        ):
             with self.subTest(command=command):
                 done = self.hook(command)
                 self.assertEqual(2, done.returncode, done.stdout + done.stderr)
                 self.assertIn("the operating flag is set", done.stderr)
-        for command in ("./tools/hosts/deploy/ship_mac.sh", "./tools/hosts/deploy/stage.sh --pi --win /tmp/stage",
-                        "./tools/hosts/deploy/gate.sh", "./tools/hosts/deploy/gate.sh --mac --dry-run"):
+        for command in (
+            "./tools/hosts/deploy/ship_mac.sh",
+            "./tools/hosts/deploy/stage.sh --pi --win /tmp/stage",
+            "./tools/hosts/deploy/gate.sh",
+            "./tools/hosts/deploy/gate.sh --mac --dry-run",
+        ):
             with self.subTest(command=command):
                 done = self.hook(command)
                 self.assertEqual(0, done.returncode, done.stdout + done.stderr)

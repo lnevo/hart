@@ -6,8 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -57,8 +58,11 @@ class UnitImportsTest(unittest.TestCase):
                 missing.append(f"{name}: no kind in unit_decls.BY_KIND")
                 continue
             for f in files:
-                missing += [f"{name}: {f} imports {mod}" for mod in sorted(changed_kind.import_closure(f, root))
-                            if not any(self.d.covers(p, mod) for p in pats)]
+                missing += [
+                    f"{name}: {f} imports {mod}"
+                    for mod in sorted(changed_kind.import_closure(f, root))
+                    if not any(self.d.covers(p, mod) for p in pats)
+                ]
         return missing
 
     def test_check_sh_runs_no_test_folder_this_does_not_know(self) -> None:
@@ -77,8 +81,9 @@ class UnitImportsTest(unittest.TestCase):
             (root / "www/scripts").mkdir(parents=True)
             (root / "www/scripts/thing.py").write_text("", encoding="utf-8")
             (root / "tools/mqtt-mimic/tests/test_x.py").write_text("import www.scripts.thing\n", encoding="utf-8")
-            self.assertEqual(["unit-mimic: tools/mqtt-mimic/tests/test_x.py imports www/scripts/thing.py"],
-                             self.undeclared(root))
+            self.assertEqual(
+                ["unit-mimic: tools/mqtt-mimic/tests/test_x.py imports www/scripts/thing.py"], self.undeclared(root)
+            )
 
 
 if __name__ == "__main__":

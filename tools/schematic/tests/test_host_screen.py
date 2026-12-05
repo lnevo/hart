@@ -1,6 +1,7 @@
 """host_screen: the layout hosts' screen, the one setting the Layout Editor panel's and the CATS desks' windows are
 derived from, checked before either is set; publish_draft.apply_host_screen, which reads it for the solved sheet; and
 le_common.schematic, which turns its stop into a BuildError."""
+
 from __future__ import annotations
 
 import json
@@ -10,8 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -59,23 +61,29 @@ class ApplyTest(unittest.TestCase):
         opts = {"title": "x"}
         self.assertIs(hs.apply(opts, sections(), PAGE), opts)
         self.assertEqual(opts, {"title": "x", "le_window": [1920, 1032], "cats_window": [1920, 1032]})
-        hs.apply(opts, sections(), PAGE)               # again (a cached sheet handed back): the same, no stop
+        hs.apply(opts, sections(), PAGE)  # again (a cached sheet handed back): the same, no stop
         self.assertEqual(opts["le_window"], [1920, 1032])
 
     def test_a_window_set_by_hand_in_any_section_stops(self) -> None:
         for key in hs.DERIVED:
             for where in (dict(page=dict(GOOD, **{key: [1900, 1140]})), dict(staging={key: [1900, 1140]})):
-                with self.subTest(key=key, where=where), \
-                        self.assertRaisesRegex(hs.HostScreenError, rf"sets (main_upper|staging)\.{key}: "):
+                with (
+                    self.subTest(key=key, where=where),
+                    self.assertRaisesRegex(hs.HostScreenError, rf"sets (main_upper|staging)\.{key}: "),
+                ):
                     hs.apply({}, sections(**where), PAGE)
 
     def test_a_window_merged_into_the_options_from_elsewhere_stops(self) -> None:
         for key in hs.DERIVED:
-            with self.subTest(key=key), self.assertRaisesRegex(hs.HostScreenError, f"{key} \\[1900, 1140\\], which did "
-                                                                                    "not come from host_screen"):
+            with (
+                self.subTest(key=key),
+                self.assertRaisesRegex(
+                    hs.HostScreenError, f"{key} \\[1900, 1140\\], which did not come from host_screen"
+                ),
+            ):
                 hs.apply({key: [1900, 1140]}, sections(), PAGE)
         opts = hs.apply({}, sections(), PAGE)
-        opts["cats_window"] = [1900, 1020]             # changed after this module set it: not its own any more
+        opts["cats_window"] = [1900, 1020]  # changed after this module set it: not its own any more
         with self.assertRaisesRegex(hs.HostScreenError, "cats_window \\[1900, 1020\\]"):
             hs.apply(opts, sections(), PAGE)
 
@@ -116,9 +124,11 @@ class SolvedSheetTest(unittest.TestCase):
             folder = self.data(tmp, {"host_screen": {"size": [1920, 1080], "taskbar": 2000}})
             LC.schematic.cache_clear()
             try:
-                with mock.patch.object(LC, "plugin", return_value=(object(), None, None)), \
-                        mock.patch.object(pd, "solved_sheet", lambda _sheet: pd.apply_host_screen({}, folder)), \
-                        self.assertRaisesRegex(LC.BuildError, "taskbar must be whole px"):
+                with (
+                    mock.patch.object(LC, "plugin", return_value=(object(), None, None)),
+                    mock.patch.object(pd, "solved_sheet", lambda _sheet: pd.apply_host_screen({}, folder)),
+                    self.assertRaisesRegex(LC.BuildError, "taskbar must be whole px"),
+                ):
                     LC.schematic()
             finally:
                 LC.schematic.cache_clear()

@@ -1,4 +1,5 @@
 """template_edit.py: edits of data/tables_template.xml on a temporary copy (no PanelPro, no rebuild)."""
+
 from __future__ import annotations
 
 import contextlib
@@ -11,8 +12,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -37,8 +39,13 @@ class TemplateEditTests(unittest.TestCase):
     def test_list_shows_kinds_and_writes_nothing(self):
         code, out, _ = self.run_cmd("list")
         self.assertEqual(code, 0)
-        for want in ("memory  IMRATEFACTOR", "sensor  ISCLOCKRUNNING", "clock   rate=1.0", "setting blockrouting=yes",
-                     "logixng IQ:AUTO:0001"):
+        for want in (
+            "memory  IMRATEFACTOR",
+            "sensor  ISCLOCKRUNNING",
+            "clock   rate=1.0",
+            "setting blockrouting=yes",
+            "logixng IQ:AUTO:0001",
+        ):
             self.assertIn(want, out)
         _, only, _ = self.run_cmd("list", "memory")
         self.assertNotIn("sensor", only)
@@ -55,8 +62,11 @@ class TemplateEditTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("add memory IMZZ_TEST", out)
         text = self.path.read_text()
-        self.assertIn("<systemName>IMZZ_TEST</systemName>\n      <userName>Test memory</userName>\n      <comment>A test"
-                      "</comment>", text)
+        self.assertIn(
+            "<systemName>IMZZ_TEST</systemName>\n      <userName>Test memory</userName>\n      <comment>A test"
+            "</comment>",
+            text,
+        )
         self.assertEqual(tb.read_template(self.path).root.tag, "layout-config")
         self.assertEqual(self.run_cmd("memory", "set", "IMZZ_TEST", "--comment", "Changed")[0], 0)
         self.assertIn("<comment>Changed</comment>", self.path.read_text())
@@ -72,13 +82,13 @@ class TemplateEditTests(unittest.TestCase):
 
     def test_refusals_write_nothing(self):
         cases = [
-            ("memory", "add", "IMRATEFACTOR", "--user-name", "X"),            # duplicate system name
-            ("memory", "add", "IMNEW", "--user-name", "Clock rate"),          # duplicate user name
-            ("memory", "add", "NEW", "--user-name", "X"),                     # not an IM name
-            ("memory", "add", "IM BAD", "--user-name", "X"),                  # space
-            ("memory", "add", "IMNEW"),                                       # no user name
-            ("memory", "set", "IMNOPE", "--comment", "x"),                    # unknown
-            ("memory", "set", "IMRATEFACTOR"),                                # nothing to set
+            ("memory", "add", "IMRATEFACTOR", "--user-name", "X"),  # duplicate system name
+            ("memory", "add", "IMNEW", "--user-name", "Clock rate"),  # duplicate user name
+            ("memory", "add", "NEW", "--user-name", "X"),  # not an IM name
+            ("memory", "add", "IM BAD", "--user-name", "X"),  # space
+            ("memory", "add", "IMNEW"),  # no user name
+            ("memory", "set", "IMNOPE", "--comment", "x"),  # unknown
+            ("memory", "set", "IMRATEFACTOR"),  # nothing to set
             ("memory", "set", "IMRATEFACTOR", "--user-name", "Current time"),  # clash
             ("memory", "remove", "IMNOPE"),
             ("clock", "set", "nope=1"),
@@ -94,8 +104,8 @@ class TemplateEditTests(unittest.TestCase):
             ("clock", "set", "rate=nan"),
             ("clock", "set", "rate=inf"),
             ("clock", "set", "startclockoption=3"),
-            ("memory", "remove", "IMHART_MIMIC"),                             # read by mimic_relay.py
-            ("memory", "add", "IMNEW", "--user-name", "Hide WiThrottle"),     # a ConditionalNG's user name
+            ("memory", "remove", "IMHART_MIMIC"),  # read by mimic_relay.py
+            ("memory", "add", "IMNEW", "--user-name", "Hide WiThrottle"),  # a ConditionalNG's user name
             ("setting", "set", "nothing=1"),
         ]
         for argv in cases:
@@ -128,14 +138,31 @@ class TemplateEditTests(unittest.TestCase):
         self.assertIn('startrunning="no"', b[changed[0]])
         self.assertEqual(self.run_cmd("clock", "set", "rate=1.0", "startrunning=yes")[0], 0)
         self.assertEqual(self.path.read_bytes(), self.original)
-        self.assertEqual(self.run_cmd("setting", "set", "blockrouting=no", "logicdelay=250", "blockspeed=Slow",
-                                      "closedspeed=Slow", "thrownspeed=Slow")[0], 0)
+        self.assertEqual(
+            self.run_cmd(
+                "setting",
+                "set",
+                "blockrouting=no",
+                "logicdelay=250",
+                "blockspeed=Slow",
+                "closedspeed=Slow",
+                "thrownspeed=Slow",
+            )[0],
+            0,
+        )
         text = self.path.read_text()
         self.assertIn('blockrouting="no"', text)
         self.assertIn("<logicDelay>250</logicDelay>", text)
         self.assertEqual(text.count("<defaultclosedspeed>Slow</defaultclosedspeed>"), 3)
-        self.run_cmd("setting", "set", "blockrouting=yes", "logicdelay=500", "blockspeed=Normal",
-                     "closedspeed=Normal", "thrownspeed=Restricted")
+        self.run_cmd(
+            "setting",
+            "set",
+            "blockrouting=yes",
+            "logicdelay=500",
+            "blockspeed=Normal",
+            "closedspeed=Normal",
+            "thrownspeed=Restricted",
+        )
         self.assertEqual(self.path.read_bytes(), self.original)
 
     def test_clock_rate_written_as_jmri_does(self):
@@ -160,9 +187,11 @@ class TemplateEditTests(unittest.TestCase):
         built = self.dir / "tables.xml"
         built.write_bytes(b"built")
         with mock.patch.object(te.paths, "REPO_TABLES_XML", built), mock.patch.object(te, "rebuild") as rb:
+
             def fail():
                 built.write_bytes(b"half written")
                 return 1
+
             rb.side_effect = fail
             self.path.write_bytes(self.original + b"<!-- edited -->")
             with contextlib.redirect_stderr(io.StringIO()):
@@ -174,14 +203,20 @@ class TemplateEditTests(unittest.TestCase):
         built = self.dir / "tables.xml"
         built.write_bytes(b"built")
         err = io.StringIO()
-        with mock.patch.object(te.paths, "REPO_TABLES_XML", built), mock.patch.object(te, "rebuild", return_value=3), \
-                contextlib.redirect_stderr(err):
+        with (
+            mock.patch.object(te.paths, "REPO_TABLES_XML", built),
+            mock.patch.object(te, "rebuild", return_value=3),
+            contextlib.redirect_stderr(err),
+        ):
             te.rebuild_or_restore(self.path, self.original)
         self.assertIn("--no-build", err.getvalue())
 
     def test_dry_run_writes_nothing(self):
-        for argv in (("memory", "add", "IMZZ", "--user-name", "Z"), ("clock", "set", "rate=3.0"),
-                     ("memory", "set", "IMRATEFACTOR", "--comment", "Other")):
+        for argv in (
+            ("memory", "add", "IMZZ", "--user-name", "Z"),
+            ("clock", "set", "rate=3.0"),
+            ("memory", "set", "IMRATEFACTOR", "--comment", "Other"),
+        ):
             with self.subTest(argv=argv):
                 code, out, _ = self.run_cmd("--dry-run", *argv)
                 self.assertEqual(code, 0)

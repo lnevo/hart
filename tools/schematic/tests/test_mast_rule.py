@@ -1,6 +1,7 @@
 """mast_rule.py's home mast rule on small hand-written inputs: where a leg gets a mast (leg_mast), how it is named and
 numbered (home_mast, letter_masts), which masts stay (signalled) and the error paths. masts() over the committed plan
 is tested in tools/audit/tests/test_build_device_map.py."""
+
 from __future__ import annotations
 
 import sys
@@ -8,8 +9,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -23,13 +25,30 @@ import plan_tracks  # noqa: E402
 
 def track(name: str, ends, legs, *, cm: float = 200.0, loop: bool = False, main: bool = False) -> plan_tracks.Track:
     """A track entry as plan_tracks.tracks gives it, on band 0."""
-    return plan_tracks.Track(level=2, ends=ends, legs=legs, band=0, plan_ends=("1A", "3A"), cm=cm, loop=loop, main=main,
-                    row=0, strands=[f"s-{name}"], trial=[f"Track {name}"], name=name)
+    return plan_tracks.Track(
+        level=2,
+        ends=ends,
+        legs=legs,
+        band=0,
+        plan_ends=("1A", "3A"),
+        cm=cm,
+        loop=loop,
+        main=main,
+        row=0,
+        strands=[f"s-{name}"],
+        trial=[f"Track {name}"],
+        name=name,
+    )
 
 
 SWITCH = {"kind": "switch", "label": "101"}
-RULE = mr.MastInputs(cp_of={"101": "CP 101", "103": "CP 103"}, corner_blocks={}, running_extra=frozenset(),
-                     spurs=frozenset(), split=frozenset())
+RULE = mr.MastInputs(
+    cp_of={"101": "CP 101", "103": "CP 103"},
+    corner_blocks={},
+    running_extra=frozenset(),
+    spurs=frozenset(),
+    split=frozenset(),
+)
 
 
 def spot(leg: str = "A", eastward: bool = True) -> mr.LegSpot:
@@ -38,12 +57,23 @@ def spot(leg: str = "A", eastward: bool = True) -> mr.LegSpot:
 
 class HomeMast(unittest.TestCase):
     def test_number_letter_and_kind(self):
-        m = mr.home_mast(spot(), cp="CP 101", switch="101", protects="", heads=2, track="Track 101-103", half=0,
-                         running=True)
-        self.assertEqual((m["number"], m["letter"], m["dir"], m["kind"], m["row"], m["node"], m["leg"]),
-                         (102, "L", "west", "two-searchlight", 3, "n101", "A"))
-        east = mr.home_mast(spot("B", eastward=False), cp="CP 101", switch="101", protects="", heads=1,
-                            track="Track 101-103", half=0, running=False)
+        m = mr.home_mast(
+            spot(), cp="CP 101", switch="101", protects="", heads=2, track="Track 101-103", half=0, running=True
+        )
+        self.assertEqual(
+            (m["number"], m["letter"], m["dir"], m["kind"], m["row"], m["node"], m["leg"]),
+            (102, "L", "west", "two-searchlight", 3, "n101", "A"),
+        )
+        east = mr.home_mast(
+            spot("B", eastward=False),
+            cp="CP 101",
+            switch="101",
+            protects="",
+            heads=1,
+            track="Track 101-103",
+            half=0,
+            running=False,
+        )
         self.assertEqual((east["letter"], east["dir"], east["kind"]), ("R", "east", "one-low"))
         run = mr.home_mast(spot("B"), cp="", switch="101", protects="", heads=1, track="T", half=0, running=True)
         self.assertEqual(run["kind"], "one-searchlight")
@@ -57,8 +87,10 @@ class LegMast(unittest.TestCase):
     def test_a_track_from_outside_the_control_point_gets_a_mast(self):
         t = track("Track 101-105", (("sw", "101"), ("sw", "105")), [("n101", "A"), ("n105", "A")], main=True)
         m, order = self.mast(t)
-        self.assertEqual((m["cp"], m["heads"], m["kind"], m["track"], m["running"]),
-                         ("CP 101", 2, "two-searchlight", "Track 101-105", True))
+        self.assertEqual(
+            (m["cp"], m["heads"], m["kind"], m["track"], m["running"]),
+            ("CP 101", 2, "two-searchlight", "Track 101-105", True),
+        )
         self.assertEqual(order, plan_tracks.letter_order(t, 0, "A"))
 
     def test_a_short_track_inside_one_control_point_or_to_a_bumper_gets_none(self):
@@ -96,8 +128,16 @@ class LegMast(unittest.TestCase):
 
 class Letters(unittest.TestCase):
     def home(self, node: str, leg: str) -> mr.HomeMast:
-        return mr.home_mast(mr.LegSpot(2, 0, node, leg, "s", 0, True), cp="CP", switch="101", protects="", heads=1,
-                            track="T", half=0, running=True)
+        return mr.home_mast(
+            mr.LegSpot(2, 0, node, leg, "s", 0, True),
+            cp="CP",
+            switch="101",
+            protects="",
+            heads=1,
+            track="T",
+            half=0,
+            running=True,
+        )
 
     def test_two_masts_of_one_number_and_way_are_a_and_b_in_plan_order(self):
         a, b = self.home("n", "C"), self.home("n", "B")
@@ -129,6 +169,7 @@ class Signalled(unittest.TestCase):
 
         def reaches(_bands, _bi, node, _leg, posts, _joined):
             return node == "z" or (node == "x" and ("y", "A") in posts[0])
+
         with unittest.mock.patch.object(mr, "reaches_signal", reaches):
             self.assertEqual(mr.signalled([], [x, y, z], {}), [z])
 
@@ -139,7 +180,9 @@ class HelixTracks(unittest.TestCase):
             plan_bands.read_helix_tracks(Path("/nonexistent/plan_overrides.json"))
 
     def test_the_helix_map_must_match_the_helix_tracks(self):
-        helix = {"H-1": plan_bands.HelixEntry(block="Track H-1", staging_switch="9", level_switch="131A", shown="Helix")}
+        helix = {
+            "H-1": plan_bands.HelixEntry(block="Track H-1", staging_switch="9", level_switch="131A", shown="Helix")
+        }
         with self.assertRaisesRegex(MapError, "the helix tracks are"):
             plan_bands.helix_blocks({"helix": {"131": "H-2"}}, helix)
         self.assertEqual(plan_bands.helix_blocks({"helix": {"131": "H-1"}}, helix), {"H1": "Track H-1"})
@@ -147,8 +190,12 @@ class HelixTracks(unittest.TestCase):
     def test_helix_tags_need_the_relabel_edit(self):
         band = {"nodes": {"S": {"label": "131A"}}}
         over = {"levels": {"bands": [{"name": "Upper", "level": 3, "below": 5}]}, "helix": {"T131": "H-1"}}
-        self.assertEqual(plan_bands.helix_tags([("Upper", band, {})], {**over, "edits": [
-            {"op": "relabel", "map": {"T131": "131A"}}]}), {3: "H1"})
+        self.assertEqual(
+            plan_bands.helix_tags(
+                [("Upper", band, {})], {**over, "edits": [{"op": "relabel", "map": {"T131": "131A"}}]}
+            ),
+            {3: "H1"},
+        )
         with self.assertRaisesRegex(MapError, "no relabel edit"):
             plan_bands.helix_tags([("Upper", band, {})], {**over, "edits": []})
 
@@ -157,12 +204,16 @@ class PlanTracks(unittest.TestCase):
     """plan_tracks: the keys a track is found by."""
 
     def test_track_key_and_edge_key(self):
-        self.assertEqual(plan_tracks.track_key(track("Track 1-3", (("sw", "3"), ("sw", "1")), [("A", "B"), ("C", "A")])),
-                         ("1", "3"))
-        self.assertEqual(plan_tracks.track_key(track("Track 1 Spur", (("sw", "1"), ("bumper", None)),
-                                                     [("A", "B"), ("E", "A")])), ("1", ""))
-        self.assertIsNone(plan_tracks.track_key(track("Track H", (("sw", "1"), ("helix", "H1")),
-                                                      [("A", "B"), ("H", "A")])))
+        self.assertEqual(
+            plan_tracks.track_key(track("Track 1-3", (("sw", "3"), ("sw", "1")), [("A", "B"), ("C", "A")])), ("1", "3")
+        )
+        self.assertEqual(
+            plan_tracks.track_key(track("Track 1 Spur", (("sw", "1"), ("bumper", None)), [("A", "B"), ("E", "A")])),
+            ("1", ""),
+        )
+        self.assertIsNone(
+            plan_tracks.track_key(track("Track H", (("sw", "1"), ("helix", "H1")), [("A", "B"), ("H", "A")]))
+        )
         self.assertEqual(plan_tracks.edge_key("e12x"), "e12")
         self.assertEqual(plan_tracks.edge_key("e12"), "e12")
 
@@ -172,8 +223,11 @@ class BlockOverrideRows(unittest.TestCase):
 
     def test_a_row_names_one_track_or_says_why_not(self):
         import block_override_rows as bor
-        found = [track("Track 1-3 1", (("sw", "1"), ("sw", "3")), [("A", "B"), ("C", "A")]),
-                 track("Track 1-3 2", (("sw", "1"), ("sw", "3")), [("A", "C"), ("C", "B")])]
+
+        found = [
+            track("Track 1-3 1", (("sw", "1"), ("sw", "3")), [("A", "B"), ("C", "A")]),
+            track("Track 1-3 2", (("sw", "1"), ("sw", "3")), [("A", "C"), ("C", "B")]),
+        ]
         row = {"switch_a": "1", "switch_b": "3", "parallel": "2"}
         self.assertIs(bor.resolve_track(row, found), found[1])
         row = {"switch_a": "1", "switch_b": "3", "parallel": ""}

@@ -3,6 +3,7 @@
 Temporary repos stand in for hart and GitHub is a dict of merged PR heads, so nothing here touches the network or
 the real worktrees.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -11,13 +12,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from types import ModuleType
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -86,14 +88,15 @@ class Sweep(unittest.TestCase):
         if lock_pid is not None:
             sh("git", "worktree", "lock", "--reason", f"claude agent {name} (pid {lock_pid})", path, cwd=self.main)
         self.prs = getattr(self, "prs", {})
-        merged = MERGED_AT if merged_ago is None else (datetime.now(timezone.utc) - merged_ago).isoformat()
+        merged = MERGED_AT if merged_ago is None else (datetime.now(UTC) - merged_ago).isoformat()
         self.prs[branch] = [{"headRefOid": head, "mergedAt": merged}]
         return path
 
     def sweep(self, busy) -> list[str]:
         with mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: self.prs):
-            return WT.sweep_repo(self.main, WT.worktrees(self.main), False, [], None, WT.Clock(), "main", None,
-                                 None, busy)
+            return WT.sweep_repo(
+                self.main, WT.worktrees(self.main), False, [], None, WT.Clock(), "main", None, None, busy
+            )
 
     def test_a_merged_clean_agent_worktree_goes_despite_its_live_session_lock(self) -> None:
         path = self.tree("agent-a1")
@@ -129,7 +132,7 @@ class Sweep(unittest.TestCase):
         dead.wait()
         fresh = self.tree("agent-a8", lock_pid=dead.pid, merged_ago=WT.GRACE - timedelta(minutes=5))
         old = self.tree("agent-a9", lock_pid=dead.pid, merged_ago=WT.GRACE + timedelta(minutes=10))
-        with mock.patch.object(WT, "idle_since", return_value=datetime(2026, 1, 1, tzinfo=timezone.utc)):
+        with mock.patch.object(WT, "idle_since", return_value=datetime(2026, 1, 1, tzinfo=UTC)):
             lines = self.sweep(WB.Busy([]))
         self.assertTrue(os.path.exists(fresh), lines)
         self.assertFalse(os.path.exists(old), lines)

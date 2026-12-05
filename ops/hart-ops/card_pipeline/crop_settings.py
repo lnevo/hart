@@ -3,6 +3,7 @@
 Each value was tuned on the fleet's light-box photos; ``CROP`` is the one instance the
 detection reads. Fractions are of the image (or analysis band) width or height.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -46,7 +47,11 @@ class ToneSettings:
     body_thresh: int = 120  # car body / handbrake — ignores gray studio-flag wedges
     dark_body_mean: int = 130
     edge_shadow_mean: int = 145
-    fleet_lightbox_wall: tuple[float, float, float] = (212.8, 208.8, 203.8)  # mean light-box wall RGB from a representative fleet sample (neutral grey)
+    fleet_lightbox_wall: tuple[float, float, float] = (
+        212.8,
+        208.8,
+        203.8,
+    )  # mean light-box wall RGB from a representative fleet sample (neutral grey)
     edge_umean_delta: int = 3  # edge-relative umean fallback
     light_umean_pctile: int = 45  # high-percentile umean for near-backdrop cars
     light_umean_pad: int = 5

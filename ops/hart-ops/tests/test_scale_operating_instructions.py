@@ -1,4 +1,5 @@
 """Behaviour tests for publications/rebuild_scale_operating_instructions.py (EQ-01)."""
+
 import sys
 import tempfile
 import unittest
@@ -7,8 +8,9 @@ from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 PUB = REPO_ROOT / "ops/hart-ops/publications"
@@ -53,13 +55,26 @@ class Content(unittest.TestCase):
 class Masthead(unittest.TestCase):
     def test_lines_are_replaced_by_prefix(self):
         doc = Document()
-        for line in ("Scale Operating Instructions  ·  Revision C", "Effective 1 May 2020",
-                     "Publication EQ-9", "Revision C", "Unrelated line"):
+        for line in (
+            "Scale Operating Instructions  ·  Revision C",
+            "Effective 1 May 2020",
+            "Publication EQ-9",
+            "Revision C",
+            "Unrelated line",
+        ):
             doc.add_paragraph(line)
         eq._update_masthead(doc)
         texts = [p.text for p in doc.paragraphs]
-        self.assertEqual(texts, [eq.PUBLICATION["title_line"], eq.PUBLICATION["effective"],
-                                 eq.PUBLICATION["eq"], eq.PUBLICATION["revision"], "Unrelated line"])
+        self.assertEqual(
+            texts,
+            [
+                eq.PUBLICATION["title_line"],
+                eq.PUBLICATION["effective"],
+                eq.PUBLICATION["eq"],
+                eq.PUBLICATION["revision"],
+                "Unrelated line",
+            ],
+        )
 
     def test_body_after_official_is_replaced_by_one_page_break(self):
         doc = Document()

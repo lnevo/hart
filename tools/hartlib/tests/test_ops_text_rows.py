@@ -1,6 +1,7 @@
 """hartlib.operations for the scripts that read an ops master and write it back or print its cells: the loco master
 (read_locos), the car master as text (read_car_rows), a queue row as text (queue_row), and the train and industry
 columns beyond the card and sheet ones (Train's engine, font, runs_job, opspro_name, notes; IndustrySheet's names)."""
+
 from __future__ import annotations
 
 import csv
@@ -10,8 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import operations as ops  # noqa: E402
 from hartlib.operations import OpsDataError  # noqa: E402
 
@@ -56,7 +58,9 @@ class Locos(Temp):
         with self.assertRaisesRegex(OpsDataError, r"locos.csv:2: roster_id is needed"):
             ops.read_locos(self.write("locos.csv", LOCO_HEADER + ",X,1,,,,,,,,,,,,\n"))
         with self.assertRaisesRegex(OpsDataError, r"locos.csv:3: roster_id X 1 is listed twice"):
-            ops.read_locos(self.write("locos.csv", LOCO_HEADER + "X 1,X,1" + "," * 12 + "\n" + "X 1,X,1" + "," * 12 + "\n"))
+            ops.read_locos(
+                self.write("locos.csv", LOCO_HEADER + "X 1,X,1" + "," * 12 + "\n" + "X 1,X,1" + "," * 12 + "\n")
+            )
 
     def test_the_repo_master_reads_as_its_rows(self):
         self.assertEqual([dataclasses.asdict(r) for r in ops.read_locos().values()], raw_rows(ops.LOCOS_CSV))
@@ -74,10 +78,12 @@ class TextRows(Temp):
             ops.read_car_rows(path)
 
     def test_queue_rows_read_back_as_the_file_gives_them(self):
-        self.assertEqual([ops.queue_row(q, ops.CAR_QUEUE_COLUMNS) for q in ops.read_car_queue()],
-                         raw_rows(ops.CAR_QUEUE))
-        self.assertEqual([ops.queue_row(q, ops.LOCO_QUEUE_COLUMNS) for q in ops.read_loco_queue().values()],
-                         raw_rows(ops.LOCO_QUEUE))
+        self.assertEqual(
+            [ops.queue_row(q, ops.CAR_QUEUE_COLUMNS) for q in ops.read_car_queue()], raw_rows(ops.CAR_QUEUE)
+        )
+        self.assertEqual(
+            [ops.queue_row(q, ops.LOCO_QUEUE_COLUMNS) for q in ops.read_loco_queue().values()], raw_rows(ops.LOCO_QUEUE)
+        )
 
 
 TRAIN_HEADER = "train_symbol,train_name,road_name,card_number,on_desks"
@@ -85,11 +91,15 @@ TRAIN_HEADER = "train_symbol,train_name,road_name,card_number,on_desks"
 
 class TrainsAndIndustries(Temp):
     def test_the_more_columns_read_and_default_to_blank(self):
-        full = self.write("t.csv", TRAIN_HEADER + ",engine,font,runs_job,opspro_name,notes\n"
-                                                  "X1,Extra 1,XR,,yes,XR 42,East,true,Extra One,a note\n")
+        full = self.write(
+            "t.csv",
+            TRAIN_HEADER + ",engine,font,runs_job,opspro_name,notes\n"
+            "X1,Extra 1,XR,,yes,XR 42,East,true,Extra One,a note\n",
+        )
         t = ops.read_trains(full)["X1"]
-        self.assertEqual((t.engine, t.font, t.runs_job, t.opspro_name, t.notes),
-                         ("XR 42", "East", "true", "Extra One", "a note"))
+        self.assertEqual(
+            (t.engine, t.font, t.runs_job, t.opspro_name, t.notes), ("XR 42", "East", "true", "Extra One", "a note")
+        )
         short = ops.read_trains(self.write("s.csv", TRAIN_HEADER + "\nX1,Extra 1,XR,,yes\n"))["X1"]
         self.assertEqual((short.engine, short.font, short.notes), ("", "", ""))
 
@@ -102,8 +112,9 @@ class TrainsAndIndustries(Temp):
         rows = {r["industry_id"]: r for r in raw_rows(ops.INDUSTRIES)}
         for i in ops.read_industry_sheet():
             r = rows[i.industry_id]
-            self.assertEqual((i.name, i.public_name, i.slug, i.blurb),
-                             (r["name"], r["public_name"], r["slug"], r["blurb"]))
+            self.assertEqual(
+                (i.name, i.public_name, i.slug, i.blurb), (r["name"], r["public_name"], r["slug"], r["blurb"])
+            )
 
 
 if __name__ == "__main__":

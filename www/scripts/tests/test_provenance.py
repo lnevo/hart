@@ -1,4 +1,5 @@
 """Every public page says whether it is real history, fiction or layout documentation."""
+
 import json
 import subprocess
 import tempfile
@@ -6,8 +7,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
@@ -16,16 +18,17 @@ import provenance  # noqa: E402
 PORTAL = hartlib.root.REPO_ROOT / "www"
 SITE = "https://example.invalid/"
 DATA = {
-    "site": {"name": "Test", "summary": "S.", "notes": ["N."],
-             "setting": {"@type": "Place", "name": "Neville Island"}},
+    "site": {"name": "Test", "summary": "S.", "notes": ["N."], "setting": {"@type": "Place", "name": "Neville Island"}},
     "classes": {c: c.title() for c in provenance.CLASSES},
     "rules": {
         "history/": {"class": "prototype", "citation": ["A source", "/library/a.html"]},
         "crew/": {"class": "fiction"},
         "crew/maps/": {"class": "hobby"},
         "crew/maps/odd.html": {"class": "fiction", "note": "In-world map."},
-        "library/mix.html": {"class": "mixed", "parts": [{"section": "Plant", "class": "prototype"},
-                                                         {"section": "HART", "class": "fiction"}]},
+        "library/mix.html": {
+            "class": "mixed",
+            "parts": [{"section": "Plant", "class": "prototype"}, {"section": "HART", "class": "fiction"}],
+        },
     },
 }
 
@@ -97,9 +100,11 @@ class JsonLd(unittest.TestCase):
 
 class Sources(unittest.TestCase):
     def test_reads_the_list_under_a_sources_heading_only(self):
-        page = ("<h2>Intro</h2><ul><li>not a source</li></ul>"
-                "<h2>Sources</h2><ul><li><a href='x'>Post-Gazette</a>, 1990</li><li>EPA <em>report</em></li></ul>"
-                "<h2>More</h2><ul><li>after</li></ul>")
+        page = (
+            "<h2>Intro</h2><ul><li>not a source</li></ul>"
+            "<h2>Sources</h2><ul><li><a href='x'>Post-Gazette</a>, 1990</li><li>EPA <em>report</em></li></ul>"
+            "<h2>More</h2><ul><li>after</li></ul>"
+        )
         self.assertEqual(provenance.sources(page), ["Post-Gazette, 1990", "EPA report"])
 
     def test_page_sources_join_the_map_citations(self):
@@ -137,12 +142,15 @@ class BuildPass(unittest.TestCase):
     def test_tags_pages_and_writes_root_files(self):
         hartlib.root.use("www/scripts")
         import prepare_github_pages as pgp
+
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "crew").mkdir()
             (root / "crew/index.html").write_text("<html><head><title>Crew — HART</title></head><body></body></html>")
             (root / "crew/sheet.html").write_text("<!doctype html><meta charset=utf-8><title>Sheet</title><p>x</p>")
-            (root / "crew/old.html").write_text('<meta http-equiv="refresh" content="0; url=index.html"><title>Moved</title>')
+            (root / "crew/old.html").write_text(
+                '<meta http-equiv="refresh" content="0; url=index.html"><title>Moved</title>'
+            )
             (root / "404.html").write_text("<head><title>Lost</title></head>")
             self.assertEqual(pgp._add_provenance(root), [])
             head = (root / "crew/index.html").read_text()
@@ -160,6 +168,7 @@ class BuildPass(unittest.TestCase):
     def test_unclassified_page_is_reported(self):
         hartlib.root.use("www/scripts")
         import prepare_github_pages as pgp
+
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "nowhere").mkdir()
@@ -173,9 +182,12 @@ class RealMap(unittest.TestCase):
     # pages are stripped later), so a page passing here is classified in the build too.
     def test_every_published_page_is_classified(self):
         data = provenance.load()
-        out = subprocess.run(["git", "-C", str(PORTAL), "ls-files", "*.html"], capture_output=True, text=True, check=True)
+        out = subprocess.run(
+            ["git", "-C", str(PORTAL), "ls-files", "*.html"], capture_output=True, text=True, check=True
+        )
         hartlib.root.use("www/scripts")
         import prepare_github_pages as pgp
+
         pages = {}
         for name in out.stdout.split():
             rel = Path(name)

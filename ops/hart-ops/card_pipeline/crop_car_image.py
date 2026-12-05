@@ -61,9 +61,7 @@ def _estimate_tie_pitch(
     sm = np.convolve(col, np.ones(frame.tie_pitch_smooth) / frame.tie_pitch_smooth, mode="same")
     edge = frame.tie_pitch_smooth // 2  # columns at each end the moving average does not cover
     peaks = [
-        i
-        for i in range(edge, len(sm) - edge)
-        if sm[i] > sm[i - 1] and sm[i] > sm[i + 1] and sm[i] > frame.tie_peak_min
+        i for i in range(edge, len(sm) - edge) if sm[i] > sm[i - 1] and sm[i] > sm[i + 1] and sm[i] > frame.tie_peak_min
     ]
     lo, hi = frame.tie_pitch_width_range
     cw_pitch = float(np.clip((x1 - x0) / frame.ties_per_car_width, lo, hi))
@@ -246,7 +244,7 @@ def _crop_at_fixed_size(
 
 
 def assess_crop(bbox: Box, img_size: tuple[int, int]) -> CropStatus:
-    """"review" when the box is narrower or lower than CROP.frame's review minimums, else "ok"."""
+    """ "review" when the box is narrower or lower than CROP.frame's review minimums, else "ok"."""
     W, H = img_size
     x0, y0, x1, y1 = bbox
     cw, ch = x1 - x0, y1 - y0
@@ -263,9 +261,7 @@ def process_image(src: Path, dst: Path | None = None) -> Crop:
     gray = np.asarray(ImageOps.grayscale(img), dtype=np.uint8)
 
     bx0, by0, bx1, by1 = detect_car_bbox(img)
-    src_left, src_top, src_right, src_bottom = _centered_crop_box(
-        gray, bx0, by0, bx1, by1
-    )
+    src_left, src_top, src_right, src_bottom = _centered_crop_box(gray, bx0, by0, bx1, by1)
     canvas = img.crop((src_left, src_top, src_right, src_bottom))
 
     if dst is not None:
@@ -296,6 +292,7 @@ def main() -> None:
         f"status={meta['crop_status']}  "
         f"wrote {dst}  ({ow}x{oh}, ratio {meta['ratio']:.2f})"
     )
+
 
 if __name__ == "__main__":
     main()

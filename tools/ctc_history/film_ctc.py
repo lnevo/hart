@@ -42,7 +42,7 @@ PAD_COLOR = (180, 155, 95)  # tan panel background
 
 
 class Frame(NamedTuple):
-    name: str     # screenshot file in docs/ctc/history
+    name: str  # screenshot file in docs/ctc/history
     caption: str
 
 
@@ -104,21 +104,14 @@ def panel_trim(img: Image.Image) -> Image.Image:
     img = img.convert("RGB")
     w, h = img.size
     px = img.load()
-    col_count = [
-        sum(1 for y in range(h) if is_panel_pixel(px[x, y], y)) for x in range(w)
-    ]
+    col_count = [sum(1 for y in range(h) if is_panel_pixel(px[x, y], y)) for x in range(w)]
     thresh = max(8, h // 30)
     panel_cols = [i for i, n in enumerate(col_count) if n >= thresh]
     if not panel_cols:
         return img
 
     x0, x1 = panel_cols[0], panel_cols[-1]
-    ys = [
-        y
-        for y in range(h)
-        for x in range(x0, x1 + 1)
-        if is_panel_pixel(px[x, y], y)
-    ]
+    ys = [y for y in range(h) for x in range(x0, x1 + 1) if is_panel_pixel(px[x, y], y)]
     y0, y1 = min(ys), max(ys)
     for y in range(h - 1, -1, -1):
         if sum(1 for x in range(x0, x1 + 1) if is_gold(px[x, y])) > 10:
@@ -251,15 +244,29 @@ def main() -> None:
         frame_paths = build_frames(work, font)
         list_path = work / "concat.txt"
         write_concat_list(frame_paths, list_path)
-        run_ffmpeg(mp4_command(list_path, len(frame_paths),
-                               ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"], OUT_MP4))
+        run_ffmpeg(
+            mp4_command(
+                list_path,
+                len(frame_paths),
+                ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
+                OUT_MP4,
+            )
+        )
 
         # GIF: a palette pass, then the film at 5 fps through that palette
         palette = work / "palette.png"
         scale = f"fps=5,scale={CANVAS[0]}:{CANVAS[1]}:flags=lanczos"
         run_ffmpeg([*concat_input(list_path), "-vf", f"{scale},palettegen", str(palette)])
-        run_ffmpeg([*concat_input(list_path), "-i", str(palette),
-                    "-lavfi", f"{scale}[x];[x][1:v]paletteuse=dither=bayer", str(OUT_GIF)])
+        run_ffmpeg(
+            [
+                *concat_input(list_path),
+                "-i",
+                str(palette),
+                "-lavfi",
+                f"{scale}[x];[x][1:v]paletteuse=dither=bayer",
+                str(OUT_GIF),
+            ]
+        )
 
     print(f"Wrote {OUT_MP4}")
     print(f"Wrote {OUT_GIF}")

@@ -30,8 +30,10 @@ def resolve(root: Path) -> str:
         return done.stdout.decode().strip()
     done = _git(root, "merge-base", "HEAD", MAIN)
     if done.returncode != 0 or not done.stdout.strip():
-        raise BaseError(f"no base commit: {ENV} is not set and HEAD has no merge base with {MAIN} "
-                        f"(fetch {MAIN}, or set {ENV}=<commit>)")
+        raise BaseError(
+            f"no base commit: {ENV} is not set and HEAD has no merge base with {MAIN} "
+            f"(fetch {MAIN}, or set {ENV}=<commit>)"
+        )
     return done.stdout.decode().strip()
 
 
@@ -52,7 +54,7 @@ def texts(root: Path, base: str, paths: Iterable[str]) -> dict[str, str | None]:
         if len(head) == 3:
             size = int(head[2])
             if head[1] == b"blob":
-                out[name] = buf[at:at + size].decode("utf-8", "replace")
+                out[name] = buf[at : at + size].decode("utf-8", "replace")
             at += size + 1
     return out
 

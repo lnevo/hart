@@ -5,6 +5,7 @@ Unheld, when a field report repaints a head and mast, and how sml_mode messages 
 answered. The MQTT adapter only records; nothing reaches a broker. Topic routing, the Signals
 lamp sensor and the stored-Enabled warning: test_signal_coordinator_routing.py.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -13,7 +14,7 @@ import sys
 import types
 import unittest
 
-import jmri_fake as jf  # noqa: E402
+import jmri_fake as jf
 
 SCRIPT = jf.REPO / "jmri/scripts/signal_coordinator.py"
 H = jf.SignalHead
@@ -57,7 +58,7 @@ class FakeLogic:
     def __init__(self, mast, *dests):
         self.mast = mast
         self.dests = [_Dest(d) for d in dests]
-        self.enabled = {d: True for d in dests}
+        self.enabled = dict.fromkeys(dests, True)
 
     def getSourceMast(self):
         return self.mast
@@ -207,7 +208,7 @@ class Coordinator(unittest.TestCase):
 
     def test_lcos_signal_ids(self) -> None:
         f = self.sc["_packed_is_lcos_signal"]
-        self.assertTrue(f("432"))   # node 4, signal UID 32
+        self.assertTrue(f("432"))  # node 4, signal UID 32
         self.assertTrue(f("1047"))  # node 10 (octal-legal), UID 47
         self.assertFalse(f("431"))  # UID 31 is below the signal range
         self.assertFalse(f("448"))  # UID 48 is a crossing
@@ -353,8 +354,10 @@ class Coordinator(unittest.TestCase):
         self.c._global_enabled = True
         self.c._claim = (T0, False)
         self.c.notifyMqttMessage("track/bridge/sml_mode", "query")
-        self.assertEqual(self.sent(), [("track/bridge/sml_mode", "enabled", True),
-                                       ("track/bridge/sml_claim", "enabled rpi-jmri %d" % T0, True)])
+        self.assertEqual(
+            self.sent(),
+            [("track/bridge/sml_mode", "enabled", True), ("track/bridge/sml_claim", "enabled rpi-jmri %d" % T0, True)],
+        )
 
     def test_enable_probe_query_is_not_retained(self) -> None:
         # A retained "query" would replace the retained mode on the broker and replay to every
@@ -377,8 +380,9 @@ class Coordinator(unittest.TestCase):
         self.own_by_sml()
         self.c.notifyMqttMessage("track/bridge/sml_mode", "enabling")
         jf.run_threads()
-        self.assertEqual(self.sent(), [("track/bridge/sml_mode", "aborting", True),
-                                       ("track/bridge/sml_mode", "aborted", True)])
+        self.assertEqual(
+            self.sent(), [("track/bridge/sml_mode", "aborting", True), ("track/bridge/sml_mode", "aborted", True)]
+        )
         self.assertEqual(self.bulk, [False])
         self.assertFalse(self.c._global_enabled)
 
@@ -412,8 +416,9 @@ class Coordinator(unittest.TestCase):
         self.assertEqual(len(jf.Thread.started), 1)
         self.assertEqual(self.sent(), [])
         jf.run_threads()
-        self.assertEqual(self.sent(), [("track/bridge/sml_mode", "aborting", True),
-                                       ("track/bridge/sml_mode", "aborted", True)])
+        self.assertEqual(
+            self.sent(), [("track/bridge/sml_mode", "aborting", True), ("track/bridge/sml_mode", "aborted", True)]
+        )
         self.assertEqual(self.bulk, [False])
 
     # --- abort during a running Disable or Enable worker -------------------------------
@@ -571,8 +576,9 @@ class Coordinator(unittest.TestCase):
         self.assertNotIn(first, self.mast.listeners)
         self.assertIn(second, self.mast.listeners)
         gone = {t for t, l in self.layout.adapter.unsubscribed if l is first}
-        self.assertEqual(gone, {"track/bridge/sml_mode", "track/bridge/sml_claim",
-                                "track/signalmast/#", "track/signalhead/#"})
+        self.assertEqual(
+            gone, {"track/bridge/sml_mode", "track/bridge/sml_claim", "track/signalmast/#", "track/signalhead/#"}
+        )
         self.assertFalse([t for t, l in self.layout.adapter.unsubscribed if l is second])
         self.assertEqual([t._controller for t in self.layout.shutdown.tasks], [second])
         self.assertEqual(len(space.frame.listeners), 1)
@@ -634,8 +640,10 @@ class Coordinator(unittest.TestCase):
     def test_button_is_changed_only_on_the_swing_thread(self) -> None:
         self.sc["SwingUtilities"] = _QueuedSwing
         self.addCleanup(_QueuedSwing.queue.clear)
-        for start in (lambda: self.c._enter_enabled(force=True, from_boot=True),
-                      lambda: self.c._enter_disabled(release=False)):
+        for start in (
+            lambda: self.c._enter_enabled(force=True, from_boot=True),
+            lambda: self.c._enter_disabled(release=False),
+        ):
             self.c._busy = False
             self.c._button = jf.FakeButton("SML Disabled")
             start()
@@ -678,7 +686,8 @@ class Coordinator(unittest.TestCase):
         real = self.layout.instance
         manager = types.SimpleNamespace(getSignalMastLogicList=lambda: [layout_logic])
         self.layout.instance = lambda cls: (
-            manager if getattr(cls, "__name__", "") == "SignalMastLogicManager" else real(cls))
+            manager if getattr(cls, "__name__", "") == "SignalMastLogicManager" else real(cls)
+        )
         first = self.load_running()
         jf.run_threads()
         first._claim = (T0, False)
@@ -892,8 +901,7 @@ class TwoHosts(unittest.TestCase):
         for c in (self.pi, self.win):
             for t, p, r in c.mqtt.published:
                 if t == SML:
-                    self.assertIn(p, ("enabling", "enabled", "aborting", "aborted",
-                                      "disabling", "disabled", "query"))
+                    self.assertIn(p, ("enabling", "enabled", "aborting", "aborted", "disabling", "disabled", "query"))
         # The bare word goes out before the claim, so an idle host stands back first.
         pi = [(t, p.split()[0]) for t, p, r in self.pi.mqtt.published]
         self.assertEqual(pi[:2], [(SML, "enabling"), (CLAIM, "enabling")])
@@ -1136,7 +1144,6 @@ class TwoHosts(unittest.TestCase):
         self.assertEqual([c._host for c in self.owners()], ["minipc-e5h6x"])
         self.assertNotEqual(self.broker.retained[SML], "disabled")
 
-
     # a bulk set that fails ---------------------------------------------------------------------
 
     def uncheck_fails(self, c):
@@ -1268,14 +1275,14 @@ class Sequences(unittest.TestCase):
         self.own()
         self.c._on_jmri_shutdown()
         self.assertEqual(_Sleeps.log, [(self.sc["HOLD_WAIT_MS"], (True, [], []))])
-        self.assertEqual(self.sent(), [("track/signalhead/432", "Unheld", True),
-                                       ("track/bridge/sml_mode", "disabled", True)])
+        self.assertEqual(
+            self.sent(), [("track/signalhead/432", "Unheld", True), ("track/bridge/sml_mode", "disabled", True)]
+        )
         self.assertEqual(self.bulk, [(False, True)])  # pairs off while still held
         self.assertFalse(self.mast.held)
         c = self.c
         self.assertEqual((c._global_enabled, c._enabling_originator, c._claim), (False, False, None))
-        self.assertEqual((c._busy, c._releasing, c._shutting_down, c._shutdown_released),
-                         (False, False, True, True))
+        self.assertEqual((c._busy, c._releasing, c._shutting_down, c._shutdown_released), (False, False, True, True))
 
     def test_hold_wait_is_three_seconds(self) -> None:
         self.assertEqual(self.sc["HOLD_WAIT_MS"], 3000)
@@ -1312,8 +1319,7 @@ class Sequences(unittest.TestCase):
         self.c._on_jmri_shutdown()
         self.assertIn("shutdown task failed: layout hung", self.out.getvalue())
         # disabled went out before the uncheck failed: the release is done.
-        self.assertEqual((self.c._busy, self.c._releasing, self.c._shutdown_released),
-                         (False, False, True))
+        self.assertEqual((self.c._busy, self.c._releasing, self.c._shutdown_released), (False, False, True))
         self.assertFalse(self.mast.held)
         before = list(self.sent())
         self.assertEqual(before[-1], ("track/bridge/sml_mode", "disabled", True))
@@ -1336,8 +1342,9 @@ class Sequences(unittest.TestCase):
         self.c._publish_unheld = publish_unheld
         self.c._on_jmri_shutdown()
         self.assertTrue(self.c._shutdown_released)
-        self.assertEqual(self.sent(), [("track/signalhead/432", "Unheld", True),
-                                       ("track/bridge/sml_mode", "disabled", True)])
+        self.assertEqual(
+            self.sent(), [("track/signalhead/432", "Unheld", True), ("track/bridge/sml_mode", "disabled", True)]
+        )
 
     def test_no_head_set_after_disabled_on_quit_even_when_the_uncheck_fails(self) -> None:
         self.own()
@@ -1366,7 +1373,7 @@ class Sequences(unittest.TestCase):
         self.mast.setHeld = held
         c._on_jmri_shutdown()
         sent = self.sent()
-        after = sent[sent.index(("track/bridge/sml_mode", "disabled", True)) + 1:]
+        after = sent[sent.index(("track/bridge/sml_mode", "disabled", True)) + 1 :]
         self.assertEqual([x for x in after if x[0] == "track/signalhead/432"], [])
         self.assertEqual((c._global_enabled, c._claim), (False, None))
 
@@ -1444,8 +1451,9 @@ class Sequences(unittest.TestCase):
         self.run_disable(True)
         self.assertEqual(_Sleeps.log, [(self.sc["HOLD_WAIT_MS"], (True, [], []))])
         self.assertEqual(self.bulk, [(False, True)])
-        self.assertEqual(self.sent(), [("track/signalhead/432", "Unheld", True),
-                                       ("track/bridge/sml_mode", "disabled", True)])
+        self.assertEqual(
+            self.sent(), [("track/signalhead/432", "Unheld", True), ("track/bridge/sml_mode", "disabled", True)]
+        )
         self.assertFalse(self.mast.held)
         self.assertFalse(self.c._global_enabled)
         self.assertEqual((self.c._busy, self.c._releasing), (False, False))
@@ -1642,8 +1650,9 @@ class Sequences(unittest.TestCase):
 
     def test_bulk_set_reports_a_timeout_and_does_not_run_it_twice(self) -> None:
         queued = []
-        self.fake_layout_thread(on_layout=False, times_out=True,
-                                run_on_layout=queued.append)  # the layout thread is stuck
+        self.fake_layout_thread(
+            on_layout=False, times_out=True, run_on_layout=queued.append
+        )  # the layout thread is stuck
         logic = self.two_dests()
         self.real_bulk(False)
         self.assertIn("SML bulk set timed out on layout thread", self.out.getvalue())
@@ -1671,7 +1680,6 @@ class Sequences(unittest.TestCase):
         self.assertEqual(self.out.getvalue().count("SML pairs disabled"), 1)
         self.assertIn("SML bulk set fallback: late", self.out.getvalue())
         self.assertEqual(logic.enabled["Mast 8RA"], False)
-
 
     # --- failures that must still unhold the masts and release ---------------------------------
 
@@ -1725,7 +1733,6 @@ class Sequences(unittest.TestCase):
             action.run()  # the layout thread gets to it late
         self.assertTrue(logic.enabled["Mast 8RA"])
 
-
     # --- never two owners: a bulk set that does not fully succeed ---------------------------
 
     def fail_bulk(self, *failing):
@@ -1751,8 +1758,13 @@ class Sequences(unittest.TestCase):
         self.assertFalse(self.mast.held)
         c = self.c
         self.assertEqual((c._global_enabled, c._claim), (True, (T0, False)))
-        self.assertEqual(self.sent(), [("track/bridge/sml_mode", "enabled", True),
-                                       ("track/bridge/sml_claim", "enabled %s %d" % (c._host, T0), True)])
+        self.assertEqual(
+            self.sent(),
+            [
+                ("track/bridge/sml_mode", "enabled", True),
+                ("track/bridge/sml_claim", "enabled %s %d" % (c._host, T0), True),
+            ],
+        )
         self.assertIn("Disable FAILED", self.out.getvalue())
         self.assertEqual((c._busy, c._releasing), (False, False))
 
@@ -1798,14 +1810,14 @@ class Sequences(unittest.TestCase):
         self.fail_bulk(False)
         self.c._on_jmri_shutdown()
         # JMRI is exiting: Unheld and disabled still go out, the masts are unheld.
-        self.assertEqual(self.sent(), [("track/signalhead/432", "Unheld", True),
-                                       ("track/bridge/sml_mode", "disabled", True)])
+        self.assertEqual(
+            self.sent(), [("track/signalhead/432", "Unheld", True), ("track/bridge/sml_mode", "disabled", True)]
+        )
         self.assertFalse(self.mast.held)
         self.assertEqual(len(_Sleeps.log), 1)  # one Hold wait, no retry to slow the quit
         self.assertTrue(self.c._shutdown_released)
         self.assertEqual((self.c._global_enabled, self.c._claim), (False, None))
-        self.assertIn("shutdown FAILED to turn all SML pairs off (still on: Mast 6LB -> Mast 8RA)",
-                      self.out.getvalue())
+        self.assertIn("shutdown FAILED to turn all SML pairs off (still on: Mast 6LB -> Mast 8RA)", self.out.getvalue())
 
     def test_quit_sends_unheld_and_disabled_before_the_pairs_go_off(self) -> None:
         # A layout hang in the uncheck cannot skip the release.
@@ -1815,8 +1827,9 @@ class Sequences(unittest.TestCase):
         sent_at_bulk = []
         c._set_all_digicon_sml_destinations = lambda on: sent_at_bulk.append(self.sent()) or ok_bulk(on)
         c._on_jmri_shutdown()
-        self.assertEqual(sent_at_bulk, [[("track/signalhead/432", "Unheld", True),
-                                         ("track/bridge/sml_mode", "disabled", True)]])
+        self.assertEqual(
+            sent_at_bulk, [[("track/signalhead/432", "Unheld", True), ("track/bridge/sml_mode", "disabled", True)]]
+        )
 
     def test_quit_snapshot_error_does_not_cancel_the_release(self) -> None:
         self.own()
@@ -1857,6 +1870,7 @@ class Sequences(unittest.TestCase):
 
     def partial_bulk(self):
         """Pairs end up off whatever is asked, and the set reports a failure."""
+
         def bulk(on):
             self.bulk.append((on, self.mast.held))
             self.logic.enabled["Mast 8RA"] = False
@@ -1871,8 +1885,9 @@ class Sequences(unittest.TestCase):
         self.run_disable(True)
         sent = self.sent()
         self.assertIn(("track/signalhead/432", "Unheld", True), sent)
-        self.assertLess(sent.index(("track/signalhead/432", "Unheld", True)),
-                        sent.index(("track/bridge/sml_mode", "enabled", True)))
+        self.assertLess(
+            sent.index(("track/signalhead/432", "Unheld", True)), sent.index(("track/bridge/sml_mode", "enabled", True))
+        )
         self.assertTrue(self.c._global_enabled)
         self.assertIn("Unheld their heads: Mast 6LB", self.out.getvalue())
 
@@ -1898,8 +1913,10 @@ class Sequences(unittest.TestCase):
         c._abort_in_progress = True
         c._run_abort()
         self.assertEqual(calls, [False, False])
-        self.assertIn("abort FAILED to turn all SML pairs off (still on: Mast 6LB -> Mast 8RA) "
-                      "-- retrying once", self.out.getvalue())
+        self.assertIn(
+            "abort FAILED to turn all SML pairs off (still on: Mast 6LB -> Mast 8RA) -- retrying once",
+            self.out.getvalue(),
+        )
         modes = [p for t, p, r in self.sent() if t == "track/bridge/sml_mode"]
         self.assertEqual(modes, ["aborting", "aborted"])
 
@@ -1908,10 +1925,8 @@ class Sequences(unittest.TestCase):
         self.own()
         self.c._abort_in_progress = True
         self.c._run_abort()
-        self.assertIn("abort retry FAILED -- SML pairs still on: Mast 6LB -> Mast 8RA",
-                      self.out.getvalue())
-        self.assertEqual([p for t, p, r in self.sent() if t == "track/bridge/sml_mode"],
-                         ["aborting", "aborted"])
+        self.assertIn("abort retry FAILED -- SML pairs still on: Mast 6LB -> Mast 8RA", self.out.getvalue())
+        self.assertEqual([p for t, p, r in self.sent() if t == "track/bridge/sml_mode"], ["aborting", "aborted"])
 
     # --- bulk set result and cancel -----------------------------------------------------------
 
@@ -1967,8 +1982,7 @@ class Sequences(unittest.TestCase):
         c._run_abort()
         self.assertEqual(calls, [False, False])
         self.assertIn("abort retry FAILED", self.out.getvalue())
-        self.assertEqual([p for t, p, r in self.sent() if t == "track/bridge/sml_mode"],
-                         ["aborting", "aborted"])
+        self.assertEqual([p for t, p, r in self.sent() if t == "track/bridge/sml_mode"], ["aborting", "aborted"])
 
     def test_bulk_set_counts_only_verified_flips(self) -> None:
         logic = self.two_dests()

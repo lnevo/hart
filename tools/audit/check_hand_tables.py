@@ -28,6 +28,7 @@ How it classes a table (classify):
   slash), and every string in it is one word (no whitespace): column names, keywords, patterns, attribute names.
 - paths: only tracked files or folders, no number. unclear: anything else (sentences, numbers by item, rows).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -39,11 +40,12 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import Optional
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import files, hand_tables, parked, paths  # noqa: E402
 from hartlib.hand_tables import HandTablesError  # noqa: E402
 
@@ -70,12 +72,12 @@ class Table:
     name: str
     line: int
     entries: int
-    strings: tuple[str, ...]      # every string literal in it, keys and values
-    numbers: int                  # how many number literals
+    strings: tuple[str, ...]  # every string literal in it, keys and values
+    numbers: int  # how many number literals
     sentences: bool = False
 
 
-Words = Optional[Tuple[int, bool]]
+Words = Optional[tuple[int, bool]]
 
 
 def text_words(text: str) -> tuple[int, bool]:
@@ -86,8 +88,13 @@ def text_words(text: str) -> tuple[int, bool]:
 def all_sentences(values: list[Words]) -> bool:
     known = [v for v in values if v is not None]
     counts = [n for n, _ in known]
-    return (bool(values) and len(known) == len(values) and min(counts) >= MIN_VALUE_WORDS
-            and statistics.median(counts) >= MIN_WORDS and sum(name for _, name in known) <= MAX_NAME_LIKE)
+    return (
+        bool(values)
+        and len(known) == len(values)
+        and min(counts) >= MIN_VALUE_WORDS
+        and statistics.median(counts) >= MIN_WORDS
+        and sum(name for _, name in known) <= MAX_NAME_LIKE
+    )
 
 
 def py_text(node: ast.AST) -> str | None:
@@ -111,15 +118,33 @@ def py_words(node: ast.AST) -> Words:
 
 def is_scanned(path: str) -> bool:
     name = path.rsplit("/", 1)[-1]
-    return not (path.startswith(SKIP) or "/tests/" in f"/{path}" or name.startswith("test_")
-                or name.endswith(".min.js") or "/vendor/" in f"/{path}")
+    return not (
+        path.startswith(SKIP)
+        or "/tests/" in f"/{path}"
+        or name.startswith("test_")
+        or name.endswith(".min.js")
+        or "/vendor/" in f"/{path}"
+    )
 
 
 def untracked(root: Path = REPO) -> set[str]:
     """The scanned files git does not track and does not ignore (git ls-files -o --exclude-standard)."""
     try:
-        done = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "-o", "--exclude-standard", "--",
-                               *(f":(glob){g}" for g in SCAN_GLOBS)], capture_output=True, timeout=60)
+        done = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(root),
+                "ls-files",
+                "-z",
+                "-o",
+                "--exclude-standard",
+                "--",
+                *(f":(glob){g}" for g in SCAN_GLOBS),
+            ],
+            capture_output=True,
+            timeout=60,
+        )
     except (OSError, subprocess.SubprocessError) as err:
         raise files.GitError(f"git ls-files -o could not run in {root}: {err}") from err
     if done.returncode != 0:
@@ -135,11 +160,12 @@ def scripts(root: Path = REPO) -> list[str]:
 
 # ---------------------------------------------------------------- Python
 
+
 def py_tables(path: str, src: str) -> list[Table]:
     """The top-level tables of a Python script's text ([] when Python 3 cannot parse it: Jython is left out)."""
     try:
         tree = ast.parse(src)
-    except (SyntaxError, ValueError):     # ValueError: a NUL byte, before Python 3.12
+    except (SyntaxError, ValueError):  # ValueError: a NUL byte, before Python 3.12
         return []
     out = []
     for node in tree.body:
@@ -166,12 +192,18 @@ def py_tables(path: str, src: str) -> list[Table]:
 # ---------------------------------------------------------------- JavaScript
 
 # a table: `const|let|var NAME = ` then `[` or `{`, or one wrapper call round it (Object.freeze, new Map, new Set)
-JS_START = re.compile(r"^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*"
-                      r"(?:Object\.freeze\(|new\s+(?:Map|Set)\()?(?=[\[{])", re.M)
-JS_TOKEN = re.compile(r"""(?P<skip>\s+|//[^\n]*|/\*.*?\*/)"""
-                      r"""|(?P<str>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)"""
-                      r"""|(?P<key>[A-Za-z_$][\w$]*)(?=\s*:)|(?P<num>\d+(?:\.\d+)?)(?![\w$])"""
-                      r"""|(?P<word>[A-Za-z_$][\w$]*)|(?P<op>[\[\]{}(),:]|=>|.)""", re.S)
+JS_START = re.compile(
+    r"^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*"
+    r"(?:Object\.freeze\(|new\s+(?:Map|Set)\()?(?=[\[{])",
+    re.M,
+)
+JS_TOKEN = re.compile(
+    r"""(?P<skip>\s+|//[^\n]*|/\*.*?\*/)"""
+    r"""|(?P<str>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)"""
+    r"""|(?P<key>[A-Za-z_$][\w$]*)(?=\s*:)|(?P<num>\d+(?:\.\d+)?)(?![\w$])"""
+    r"""|(?P<word>[A-Za-z_$][\w$]*)|(?P<op>[\[\]{}(),:]|=>|.)""",
+    re.S,
+)
 # a regex literal, taken where the token before a `/` cannot end a value (so `/` is not division)
 JS_REGEX = re.compile(r"/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[a-z]*")
 REGEX_AFTER = {"[", "(", ",", ":", "=", "!", "&", "|", "?", "{", ";", "=>", "return"}
@@ -255,6 +287,7 @@ def tables_in(path: str, src: str) -> list[Table]:
 
 # ---------------------------------------------------------------- classes
 
+
 def top_dirs(root: Path = REPO) -> frozenset[str]:
     """The top folders of the files git tracks at `root`."""
     return frozenset(p.split("/", 1)[0] for p in files.tracked_files(root, submodules=False) if "/" in p)
@@ -274,8 +307,9 @@ def is_repo_path(s: str, tops: frozenset[str]) -> bool:
     return bool(sep) and head in tops
 
 
-def classify(table: Table, names: dict[str, str], tops: frozenset[str] = frozenset(),
-             known: frozenset[str] = frozenset()) -> tuple[str, str]:
+def classify(
+    table: Table, names: dict[str, str], tops: frozenset[str] = frozenset(), known: frozenset[str] = frozenset()
+) -> tuple[str, str]:
     """(railroad | sentences | paths | setting | unclear, why) of a table, against `names` (railroad_names), the
     checkout's top folders `tops` (top_dirs) and its tracked paths `known` (tracked_paths)."""
     hits = sorted({s for s in table.strings if s in names})
@@ -284,7 +318,10 @@ def classify(table: Table, names: dict[str, str], tops: frozenset[str] = frozens
         kinds = sorted({names[h].split(" (")[0] for h in hits})
         return "railroad", f"{len(hits)} railroad names ({', '.join(kinds)})"
     if table.sentences:
-        return "sentences", f"every value is a sentence of {MIN_VALUE_WORDS}+ words, {MIN_WORDS}+ at the median, or a record of them"
+        return (
+            "sentences",
+            f"every value is a sentence of {MIN_VALUE_WORDS}+ words, {MIN_WORDS}+ at the median, or a record of them",
+        )
     if table.strings and not table.numbers and all(s.removeprefix("./").rstrip("/") in known for s in table.strings):
         return "paths", "every string names a tracked file or folder"
     if any(is_repo_path(s, tops) for s in table.strings):
@@ -317,8 +354,13 @@ def base_tables(root: Path, base: str, now: list[Table]) -> list[Table]:
     return out
 
 
-def entries(tables: list[Table], names: dict[str, str], tops: frozenset[str],
-            railroad: frozenset[tuple[str, str]] = frozenset(), known: frozenset[str] = frozenset()) -> dict[str, int]:
+def entries(
+    tables: list[Table],
+    names: dict[str, str],
+    tops: frozenset[str],
+    railroad: frozenset[tuple[str, str]] = frozenset(),
+    known: frozenset[str] = frozenset(),
+) -> dict[str, int]:
     """{"file table": entries} of the counted tables: not exempt (EXEMPT), or in `railroad` (file, name)."""
     out: dict[str, int] = {}
     for t in tables:
@@ -328,28 +370,40 @@ def entries(tables: list[Table], names: dict[str, str], tops: frozenset[str],
     return out
 
 
-def railroad_at_base(now: list[Table], was: list[Table], names: dict[str, str], tops: frozenset[str],
-                     source: dict[str, str]) -> frozenset[tuple[str, str]]:
+def railroad_at_base(
+    now: list[Table], was: list[Table], names: dict[str, str], tops: frozenset[str], source: dict[str, str]
+) -> frozenset[tuple[str, str]]:
     then = {(t.file, t.name) for t in was if classify(t, names, tops)[0] == "railroad"}
     return frozenset((t.file, t.name) for t in now if (source.get(t.file, t.file), t.name) in then)
 
 
-def problems(now: list[Table], was: list[Table], names: dict[str, str], tops: frozenset[str] = frozenset(),
-             renamed: dict[str, str] | None = None, known: frozenset[str] = frozenset()) -> list[str]:
+def problems(
+    now: list[Table],
+    was: list[Table],
+    names: dict[str, str],
+    tops: frozenset[str] = frozenset(),
+    renamed: dict[str, str] | None = None,
+    known: frozenset[str] = frozenset(),
+) -> list[str]:
     """What fails, `now` against `was` (the base's tables); `renamed` maps a file to its rename source."""
     kept = railroad_at_base(now, was, names, tops, renamed or {})
     out = []
     for t in now:
         cls, why = classify(t, names, tops, known)
         if cls == "railroad" and (t.file, t.name) not in kept:
-            out.append(f"{t.file}:{t.line}: {t.name} is a new railroad table ({why}): railroad data goes in a CSV "
-                       "read through hartlib")
+            out.append(
+                f"{t.file}:{t.line}: {t.name} is a new railroad table ({why}): railroad data goes in a CSV "
+                "read through hartlib"
+            )
     lines = {f"{t.file} {t.name}": t.line for t in now}
-    for key, (a, b) in ratchet_base.rises(entries(now, names, tops, kept, known),
-                                         entries(was, names, tops, known=known)).items():
+    for key, (a, b) in ratchet_base.rises(
+        entries(now, names, tops, kept, known), entries(was, names, tops, known=known)
+    ).items():
         path, name = key.split(" ", 1)
-        out.append(f"{path}:{lines[key]}: {name} has {b} entries, {a} at the base: a table in code may not grow; "
-                   "put the new entries in a CSV")
+        out.append(
+            f"{path}:{lines[key]}: {name} has {b} entries, {a} at the base: a table in code may not grow; "
+            "put the new entries in a CSV"
+        )
     return out
 
 
@@ -377,8 +431,9 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     for line in found:
         print(line)
     counted = sum(entries(tables, names, tops, railroad_at_base(tables, was, names, tops, renamed), known).values())
-    print(f"check_hand_tables: {len(tables)} tables, {counted} counted entries; {len(found)} problems "
-          f"against {base[:12]}")
+    print(
+        f"check_hand_tables: {len(tables)} tables, {counted} counted entries; {len(found)} problems against {base[:12]}"
+    )
     return 1 if found else 0
 
 

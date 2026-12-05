@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The remote dispatcher's JMRI profile zip (wiki/projects/remote-dispatch.md, stage 4)."""
+
 from __future__ import annotations
 
 import argparse
@@ -9,8 +10,9 @@ import zipfile
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -50,8 +52,11 @@ def with_address(profile_xml: str, address: str) -> str:
 
 
 def jython_files(scripts: list[str]) -> list[Path]:
-    rows = [line.split() for line in JYTHON_LIST.read_text(encoding="utf-8").splitlines()
-            if line.strip() and not line.startswith("#")]
+    rows = [
+        line.split()
+        for line in JYTHON_LIST.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
     by_name = {Path(rel).name: ROOT / rel for _role, rel in rows}
     missing = [s for s in scripts if s not in by_name]
     if missing:

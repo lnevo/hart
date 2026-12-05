@@ -12,6 +12,7 @@ Only a call that Claude Code started is logged: its payload carries a session_id
 the guard tests leave the log alone. Nothing that goes wrong here reaches the hook: a failure leaves the block
 standing. The file is appended to and never trimmed.
 """
+
 from __future__ import annotations
 
 import datetime
@@ -36,7 +37,8 @@ SECRET = re.compile(
     r"|(?i:bearer)\s+\S+|(?<=://)[^/\s:@]+:[^/\s@]+(?=@)"
     r"|(?i:--(?:token|password|secret|api-key))\s+\S+"
     r"|(?i:(?:token|secret|passw(?:or)?d|api[_-]?key|credential)s?\w*)\s*[=:]\s*['\"]?[^\s'\"]+",
-    re.S)
+    re.S,
+)
 
 
 class Rule(NamedTuple):
@@ -74,7 +76,9 @@ def last_block_age(session: str, hook: str, rule: str, now: datetime.datetime) -
 
 def message(rule_id: str, command: str, why: str, instead: str, repeat: int | None = None) -> str:
     shown = redact(" ".join(command.split()))[:SHOWN_CHARS]
-    lines = [f"Second block on this rule in {repeat} s. Stop and run the Do instead line."] if repeat is not None else []
+    lines = (
+        [f"Second block on this rule in {repeat} s. Stop and run the Do instead line."] if repeat is not None else []
+    )
     lines += [f"BLOCKED [{rule_id}] {shown}", why, f"Do instead: {instead}", VARIANT, NO_WORKAROUND]
     return "\n".join(lines)
 
@@ -91,8 +95,13 @@ def log_block(payload: object, hook: str, rule: Callable[[], str], command: str 
         session = session_of(payload)
         if not session:
             return False
-        line = {"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-                "hook": hook, "rule": rule(), "session": session, "command": redact(command)[:COMMAND_CHARS]}
+        line = {
+            "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+            "hook": hook,
+            "rule": rule(),
+            "session": session,
+            "command": redact(command)[:COMMAND_CHARS],
+        }
         path = log_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:
@@ -102,8 +111,7 @@ def log_block(payload: object, hook: str, rule: Callable[[], str], command: str 
     return True
 
 
-def refuse(payload: object, hook: str, rules: Mapping[str, Rule], rule_id: str, command: str,
-           why: str = "") -> int:
+def refuse(payload: object, hook: str, rules: Mapping[str, Rule], rule_id: str, command: str, why: str = "") -> int:
     try:
         rule = rules[rule_id]
         session = session_of(payload)

@@ -3,6 +3,7 @@
 The intake stage modules (intake_stages, crop_picker, site_gallery) get the repository reads and the
 per-photo steps through ``intake_context``, built at call time.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -12,34 +13,60 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from car_repo import (
-    IMAGE_SUFFIXES, OPS, as_fields, ask, blank_row, enqueue, find_car, finish_row, merge_car, parse_sets,
-    read_queue, read_rows, row_id, write_queue, write_rows,
+    IMAGE_SUFFIXES,
+    OPS,
+    as_fields,
+    ask,
+    blank_row,
+    enqueue,
+    find_car,
+    finish_row,
+    merge_car,
+    parse_sets,
+    read_queue,
+    read_rows,
+    row_id,
+    write_queue,
+    write_rows,
 )
 from car_paths import FINAL_DIR, IMAGES_DIR, CardPipelineError
 from car_records import CarRow, IntakeContext, MergeOutcome, QueueItem
 from hartlib import operations
 
 # Repository columns a stage 2 car row copies from the review sheet as they are.
-RECORD_COLUMNS = ("road_number", "car_type", "car_class", "color", "roster_length_ft",
-                  "capy_lbs", "ld_lmt_lbs", "lt_wt_lbs", "built", "full_name", "ocr_text")
+RECORD_COLUMNS = (
+    "road_number",
+    "car_type",
+    "car_class",
+    "color",
+    "roster_length_ft",
+    "capy_lbs",
+    "ld_lmt_lbs",
+    "lt_wt_lbs",
+    "built",
+    "full_name",
+    "ocr_text",
+)
 
 
 def legacy_row(car: Mapping[str, str], columns: list[str]) -> CarRow:
     """A repository row for one Operations Pro roster car that has no photo."""
     row = blank_row(columns)
-    as_fields(row).update({
-        "reporting_marks": car.get("roadName", ""),
-        "road_number": car.get("roadNumber", ""),
-        "car_type": car.get("type", ""),
-        "color": car.get("color", ""),
-        "roster_id": car.get("id", ""),
-        "roster_road": car.get("roadName", ""),
-        "roster_length_ft": car.get("length", ""),
-        "roster_weight_oz": car.get("weight", ""),
-        "roster_weight_tons": car.get("weightTons", ""),
-        "match_confidence": "operations-pro",
-        "notes": "No photo yet",
-    })
+    as_fields(row).update(
+        {
+            "reporting_marks": car.get("roadName", ""),
+            "road_number": car.get("roadNumber", ""),
+            "car_type": car.get("type", ""),
+            "color": car.get("color", ""),
+            "roster_id": car.get("id", ""),
+            "roster_road": car.get("roadName", ""),
+            "roster_length_ft": car.get("length", ""),
+            "roster_weight_oz": car.get("weight", ""),
+            "roster_weight_tons": car.get("weightTons", ""),
+            "match_confidence": "operations-pro",
+            "notes": "No photo yet",
+        }
+    )
     return row
 
 
@@ -64,8 +91,7 @@ def to_png(src: Path) -> Path:
         return src
     dst = src.with_suffix(".png")
     if src.suffix.lower() == ".heic":
-        subprocess.run(["sips", "-s", "format", "png", str(src), "--out", str(dst)],
-                       check=True, capture_output=True)
+        subprocess.run(["sips", "-s", "format", "png", str(src), "--out", str(dst)], check=True, capture_output=True)
     else:
         from PIL import Image
 
@@ -95,9 +121,7 @@ def process_photo(png: Path) -> dict[str, str]:
     if not final.finalize_one(stem):
         raise CardPipelineError(f"Could not finalize {png.name}")
     CARD_FILL_PRINT_DIR.mkdir(parents=True, exist_ok=True)
-    sharpen_for_print(Image.open(FINAL_DIR / f"{stem}.png")).save(
-        CARD_FILL_PRINT_DIR / f"{stem}.png"
-    )
+    sharpen_for_print(Image.open(FINAL_DIR / f"{stem}.png")).save(CARD_FILL_PRINT_DIR / f"{stem}.png")
     read = proc.ocr_lettering(Image.open(FINAL_DIR / f"{stem}.png"))
     if read.get("reporting_marks"):  # the colour read of the finished crop beats the general OCR
         marks, number = read["reporting_marks"], read["road_number"]
@@ -125,9 +149,7 @@ def process_photo(png: Path) -> dict[str, str]:
 def new_photos(rows: list[CarRow]) -> list[Path]:
     seen = {Path(r["source_image"]).stem for r in rows if r.get("source_image")}
     return sorted(
-        p
-        for p in IMAGES_DIR.iterdir()
-        if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES and p.stem not in seen
+        p for p in IMAGES_DIR.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES and p.stem not in seen
     )
 
 
@@ -196,8 +218,9 @@ def guess_roster_id(review_row: Mapping[str, str], kind: str) -> str:
     return row.get("roster_id", "")
 
 
-def record_car(r: Mapping[str, str], rows: list[CarRow], columns: list[str], queue: list[QueueItem],
-               dry_run: bool) -> str:
+def record_car(
+    r: Mapping[str, str], rows: list[CarRow], columns: list[str], queue: list[QueueItem], dry_run: bool
+) -> str:
     """Stage 2 for one approved car row, the same writes as ``intake`` makes."""
     row = blank_row(columns)
     photo = Path(r["photo"])
@@ -228,8 +251,12 @@ def record_loco(r: Mapping[str, str], dry_run: bool) -> str:
     import locos
 
     rows, queue = locos.read_locos(), locos.read_queue()
-    fields = {"road_name": r["reporting_marks"], "road_number": r["road_number"],
-              "source_image": r["photo"], "loco_type": "Diesel"}
+    fields = {
+        "road_name": r["reporting_marks"],
+        "road_number": r["road_number"],
+        "source_image": r["photo"],
+        "loco_type": "Diesel",
+    }
     fields = {k: v for k, v in fields.items() if v}
     if dry_run:
         return f"loco {locos.loco_roster_id(fields.get('road_name', ''), fields.get('road_number', ''))}"
@@ -243,10 +270,19 @@ def record_loco(r: Mapping[str, str], dry_run: bool) -> str:
 
 def intake_context() -> IntakeContext:
     return IntakeContext(
-        IMAGES_DIR=IMAGES_DIR, FINAL_DIR=FINAL_DIR, IMAGE_SUFFIXES=frozenset(IMAGE_SUFFIXES),
-        read_rows=read_rows, write_rows=write_rows, read_queue=read_queue, write_queue=write_queue,
-        find_car=find_car, guess_roster_id=guess_roster_id, to_png=to_png,
-        process_photo=process_photo, record_car=record_car, record_loco=record_loco,
+        IMAGES_DIR=IMAGES_DIR,
+        FINAL_DIR=FINAL_DIR,
+        IMAGE_SUFFIXES=frozenset(IMAGE_SUFFIXES),
+        read_rows=read_rows,
+        write_rows=write_rows,
+        read_queue=read_queue,
+        write_queue=write_queue,
+        find_car=find_car,
+        guess_roster_id=guess_roster_id,
+        to_png=to_png,
+        process_photo=process_photo,
+        record_car=record_car,
+        record_loco=record_loco,
     )
 
 

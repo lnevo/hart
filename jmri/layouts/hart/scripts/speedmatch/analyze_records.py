@@ -4,6 +4,7 @@ The records are TypedDicts: parse_log fills a run while it reads the log, the ro
 infer_block_lengths.py reads the passes by key. Positional tuples are NamedTuples. Standard library only: the Pi's
 speed-match publisher imports analyze.py, and this file ships with it (tools/hosts/deploy/stage.sh).
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -32,6 +33,7 @@ class LogError(AnalyzeError):
 
 class Event(NamedTuple):
     """A sensor went ACTIVE at epoch t."""
+
     t: float
     sensor: str
 
@@ -44,6 +46,7 @@ class _Step(TypedDict):
 
 class StepRecord(_Step, total=False):
     """One STEP of a run. measuring (distance mode only): events count from MEASURE to FREEZE or STEPDONE."""
+
     measuring: bool
     done_reason: str
 
@@ -51,6 +54,7 @@ class StepRecord(_Step, total=False):
 class RunRecord(TypedDict):
     """One RUN of a log (parse_log). cfg holds the CFG line's settings by their CFG_KEYS names; lengths is the
     LENGTHS line (sensor -> mm), None in logs without one; complete is the runner's "STOP all steps complete"."""
+
     loco: str
     direction: str
     steps: list[StepRecord]
@@ -63,6 +67,7 @@ class RunRecord(TypedDict):
 
 class ProfileRow(TypedDict):
     """One step of a run, as profile.csv writes it: median and rel_sd are None without readings."""
+
     loco: str
     direction: str
     step: int
@@ -80,6 +85,7 @@ class ProfileRow(TypedDict):
 
 class RunSummary(TypedDict):
     """One run of summarize_runs: its number (oldest first) and its rows."""
+
     run: int
     loco: str
     direction: str
@@ -91,6 +97,7 @@ class RunSummary(TypedDict):
 
 class PassRecord(TypedDict):
     """One PASS of a pass-job log (parse_pass_log)."""
+
     loco: str
     direction: str
     step: int
@@ -104,6 +111,7 @@ class PassRecord(TypedDict):
 
 class BlockReading(NamedTuple):
     """One whole block of a distance-mode step, as the BLOCK line has it."""
+
     sensor: str
     mm: float
     s: float
@@ -111,6 +119,7 @@ class BlockReading(NamedTuple):
 
 class DistanceReplay(NamedTuple):
     """replay_distance's answer: reason is 'settled', 'timed', 'max' or '' (the data ended first)."""
+
     blocks: list[BlockReading]
     reason: str
     relsd: float | None
@@ -119,6 +128,7 @@ class DistanceReplay(NamedTuple):
 
 class EventRow(TypedDict):
     """One block transit (block_events); a length or speed the run does not have is ''."""
+
     loco: str
     log: str
     step: int

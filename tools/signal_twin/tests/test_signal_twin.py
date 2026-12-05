@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/signal_twin")
@@ -61,21 +62,26 @@ class TwinTablesTest(unittest.TestCase):
 
     def test_moves_renames_and_rewrites_references(self) -> None:
         renames = twin_tables.build_twin(self.src, self.tmp / "out/tables.xml")
-        self.assertEqual({r.old: r.new for r in renames},
-                         {"M2S100": "IS:TWIN:M2S100", "M2S10": "IS:TWIN:M2S10", "MTT100": "IT:TWIN:MTT100"})
+        self.assertEqual(
+            {r.old: r.new for r in renames},
+            {"M2S100": "IS:TWIN:M2S100", "M2S10": "IS:TWIN:M2S10", "MTT100": "IT:TWIN:MTT100"},
+        )
         root = ET.parse(self.tmp / "out/tables.xml").getroot()
         self.assertEqual([e.get("class") for e in root.findall("sensors")], [INT_S])
-        self.assertEqual(len(one(root, "sensors")), 3)                       # moved beside the internal one
+        self.assertEqual(len(one(root, "sensors")), 3)  # moved beside the internal one
         turnouts = one(root, "turnouts")
-        self.assertEqual(turnouts.get("class"), twin_tables.INTERNAL_MANAGERS["turnouts"][2])   # created
-        self.assertEqual(list(root).index(turnouts), 1)                    # where the OpenLCB one was, after sensors
+        self.assertEqual(turnouts.get("class"), twin_tables.INTERNAL_MANAGERS["turnouts"][2])  # created
+        self.assertEqual(list(root).index(turnouts), 1)  # where the OpenLCB one was, after sensors
         self.assertEqual(one(turnouts, "defaultclosedspeed").text, "Normal")
         self.assertEqual(one(turnouts, "turnout").get("sensor1"), "IS:TWIN:M2S100")
-        self.assertEqual(one(root, ".//layoutblock").get("occupancysensor"), "IS:TWIN:M2S10")   # not M2S100's prefix
+        self.assertEqual(one(root, ".//layoutblock").get("occupancysensor"), "IS:TWIN:M2S10")  # not M2S100's prefix
         self.assertEqual(one(root, ".//layoutturnout").get("turnoutname"), "IT:TWIN:MTT100")
-        self.assertEqual(one(root, ".//layoutturnout").get("blockname"), "M2S1000x")             # not a whole word
-        self.assertEqual(twin_tables.summary(renames), "renamed 3 hardware devices to internal: 2 sensors from "
-                         "MqttSensorManagerXml, 1 turnouts from OlcbTurnoutManagerXml")
+        self.assertEqual(one(root, ".//layoutturnout").get("blockname"), "M2S1000x")  # not a whole word
+        self.assertEqual(
+            twin_tables.summary(renames),
+            "renamed 3 hardware devices to internal: 2 sensors from "
+            "MqttSensorManagerXml, 1 turnouts from OlcbTurnoutManagerXml",
+        )
 
     def test_refuses_a_dangling_hardware_reference(self) -> None:
         self.src.write_text(TABLES.replace('blockname="M2S1000x"', 'blockname="M2S555"'), encoding="utf-8")
@@ -83,8 +89,9 @@ class TwinTablesTest(unittest.TestCase):
             twin_tables.build_twin(self.src, self.tmp / "out/tables.xml")
 
     def test_refuses_a_hardware_manager_it_cannot_map(self) -> None:
-        self.src.write_text(TABLES.replace("<layoutblocks>", '<signalheads class="jmri.jmrix.mqtt.X"/><layoutblocks>'),
-                            encoding="utf-8")
+        self.src.write_text(
+            TABLES.replace("<layoutblocks>", '<signalheads class="jmri.jmrix.mqtt.X"/><layoutblocks>'), encoding="utf-8"
+        )
         with self.assertRaisesRegex(TwinError, "no internal counterpart"):
             twin_tables.build_twin(self.src, self.tmp / "out/tables.xml")
 
@@ -131,8 +138,12 @@ class TwinProfileTest(unittest.TestCase):
     def test_refuses_a_connection_or_an_mqtt_word(self) -> None:
         twin = twin_profile.write_profile(self.tmp / "jmri", self.tables, 22056)
         xml = twin.profile / "profile/profile.xml"
-        xml.write_text(xml.read_text("utf-8").replace(
-            '/>\n  <startup', '><connection class="jmri.jmrix.mqtt.Cfg"/></connections>\n  <startup'), "utf-8")
+        xml.write_text(
+            xml.read_text("utf-8").replace(
+                "/>\n  <startup", '><connection class="jmri.jmrix.mqtt.Cfg"/></connections>\n  <startup'
+            ),
+            "utf-8",
+        )
         with self.assertRaisesRegex(TwinError, "(?s)names 'mqtt'.*has a connection"):
             twin_profile.check_profile(twin)
 
@@ -148,8 +159,12 @@ class TwinProfileTest(unittest.TestCase):
     def test_refuses_a_profile_that_could_store_on_quit(self) -> None:
         twin = twin_profile.write_profile(self.tmp / "jmri", self.tables, 22056)
         props = twin.profile / "profile/profile.properties"
-        props.write_text(props.read_text("utf-8").replace(twin_profile.STORE_CHECK_OFF,
-                                                          "jmri-configurexml.displayDialog=SkipDialog"), "utf-8")
+        props.write_text(
+            props.read_text("utf-8").replace(
+                twin_profile.STORE_CHECK_OFF, "jmri-configurexml.displayDialog=SkipDialog"
+            ),
+            "utf-8",
+        )
         with self.assertRaisesRegex(TwinError, "a quit could Store"):
             twin_profile.check_profile(twin)
 
@@ -191,8 +206,10 @@ class RunnerTest(unittest.TestCase):
         self.src.write_text(TABLES, encoding="utf-8")
 
     def test_refuses_to_start_while_operating(self) -> None:
-        with mock.patch.object(run_twin, "operating_status", return_value="operating since 18:00"), \
-                mock.patch.object(run_twin, "start_jmri") as start:
+        with (
+            mock.patch.object(run_twin, "operating_status", return_value="operating since 18:00"),
+            mock.patch.object(run_twin, "start_jmri") as start,
+        ):
             with self.assertRaisesRegex(TwinError, "operating since 18:00"):
                 run_twin.prepare(self.tmp / "run", self.src, 22056)
             start.assert_not_called()
@@ -210,7 +227,6 @@ class RunnerTest(unittest.TestCase):
             run_twin.system_name(root, "signalmast", "Mast 1")
 
 
-
 class LaunchTest(unittest.TestCase):
     """The GUI launch: twin folders only, the caller's launcher variables dropped, no start beside another JMRI."""
 
@@ -225,8 +241,9 @@ class LaunchTest(unittest.TestCase):
         self.twin = twin_profile.write_profile(self.tmp / "jmri", tables, 22057)
 
     def test_gui_args_and_env_name_only_the_twin(self) -> None:
-        with mock.patch.dict(os.environ, {"JMRI_OPTIONS": "-Dorg.jmri.profile=My_JMRI_Railroad.3ef75bfd",
-                                          "DEBUG": "yes"}):
+        with mock.patch.dict(
+            os.environ, {"JMRI_OPTIONS": "-Dorg.jmri.profile=My_JMRI_Railroad.3ef75bfd", "DEBUG": "yes"}
+        ):
             args, env = run_twin.launch_command(self.home, self.twin, "gui")
         self.assertTrue(args[0].endswith("PanelPro.app/Contents/MacOS/StartJMRI"))
         self.assertIn(f"--settingsdir={self.twin.settings}", args)
@@ -244,8 +261,10 @@ class LaunchTest(unittest.TestCase):
             run_twin.launch_command(self.home, owner, "gui")
 
     def test_refuses_to_start_beside_another_jmri(self) -> None:
-        with mock.patch.object(run_twin, "other_jmri", return_value=["123 java apps.PanelPro.PanelPro"]), \
-                mock.patch.object(run_twin.subprocess, "Popen") as popen:
+        with (
+            mock.patch.object(run_twin, "other_jmri", return_value=["123 java apps.PanelPro.PanelPro"]),
+            mock.patch.object(run_twin.subprocess, "Popen") as popen,
+        ):
             with self.assertRaisesRegex(TwinError, "another JMRI or CATS runs"):
                 run_twin.start_jmri(self.home, self.twin, self.tmp / "log", "gui")
             popen.assert_not_called()
@@ -257,25 +276,31 @@ class LaunchTest(unittest.TestCase):
                 run_twin.other_jmri()
 
     def test_java_command_skips_the_launcher_and_the_version_check(self) -> None:
-        lines = {"11": "/bin/bash StartJMRI --settingsdir=/s",
-                 "12": "java -Djmri.prefsdir=/s -cp lib/JavaVersionCheckWindow.jar apps.JavaVersionCheckWindow",
-                 "13": "java -Djmri.prefsdir=/s -cp .:lib/JavaVersionCheckWindow.jar:lib/x.jar apps.PanelPro.PanelPro"}
+        lines = {
+            "11": "/bin/bash StartJMRI --settingsdir=/s",
+            "12": "java -Djmri.prefsdir=/s -cp lib/JavaVersionCheckWindow.jar apps.JavaVersionCheckWindow",
+            "13": "java -Djmri.prefsdir=/s -cp .:lib/JavaVersionCheckWindow.jar:lib/x.jar apps.PanelPro.PanelPro",
+        }
 
         def run(args: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
             out = "11\n12\n13\n" if args[0] == "pgrep" else lines[args[-1]]
             return subprocess.CompletedProcess(args, 0, out, "")
+
         with mock.patch.object(run_twin.subprocess, "run", side_effect=run):
             self.assertEqual(run_twin.java_command(mock.Mock(pid=11)), lines["13"])
 
     def test_check_launch(self) -> None:
         home = self.twin.userfiles.parent / "home"
-        good = (f"java -Djmri.prefsdir={self.twin.settings} -Dorg.jmri.profile={self.twin.profile} "
-                f"-Duser.home={home} -cp x apps.PanelPro.PanelPro")
+        good = (
+            f"java -Djmri.prefsdir={self.twin.settings} -Dorg.jmri.profile={self.twin.profile} "
+            f"-Duser.home={home} -cp x apps.PanelPro.PanelPro"
+        )
         run_twin.check_launch(good, self.twin)
         with self.assertRaisesRegex(TwinError, "missing"):
-            run_twin.check_launch(good.replace(f"-Dorg.jmri.profile={self.twin.profile}",
-                                               "-Dorg.jmri.profile=My_JMRI_Railroad.3ef75bfd"), self.twin)
-
+            run_twin.check_launch(
+                good.replace(f"-Dorg.jmri.profile={self.twin.profile}", "-Dorg.jmri.profile=My_JMRI_Railroad.3ef75bfd"),
+                self.twin,
+            )
 
 
 class FakeSocket:
@@ -298,7 +323,7 @@ class FakeJsonServer:
     written from the signal logic's thread while the post's reply is being written, so its bytes land inside it."""
 
     def __init__(self, shared: dict[str, str]) -> None:
-        self.shared = shared              # the layout state, which outlives a connection
+        self.shared = shared  # the layout state, which outlives a connection
         self.inbox, self.outbox = b"", b'{"type":"hello","data":{}}'
         self.subscribed: set[tuple[str, str]] = set()
         self.dropped: list[str] = []
@@ -324,13 +349,17 @@ class FakeJsonServer:
     def answer(self, msg: dict) -> None:
         kind, data = msg["type"], msg["data"]
         rid = msg.get("id", 0)
-        reply = run_twin.json.dumps({"type": kind, "data": {**data, "aspect": self.shared["aspect"]},
-                                     **({"id": rid} if rid > 0 else {})}).encode("utf-8")
+        reply = run_twin.json.dumps(
+            {"type": kind, "data": {**data, "aspect": self.shared["aspect"]}, **({"id": rid} if rid > 0 else {})}
+        ).encode("utf-8")
         pushes = b""
         if kind == "sensor" and self.shared["aspect"] != "Clear":
             self.shared["aspect"] = "Clear"
-            pushes = b"".join(run_twin.json.dumps({"type": k, "data": {"name": n, "aspect": "Clear"}}).encode("utf-8")
-                              for k, n in sorted(self.subscribed) if k == "signalMast")
+            pushes = b"".join(
+                run_twin.json.dumps({"type": k, "data": {"name": n, "aspect": "Clear"}}).encode("utf-8")
+                for k, n in sorted(self.subscribed)
+                if k == "signalMast"
+            )
         half = len(reply) // 2
         self.outbox += reply[:half] + pushes + reply[half:]
         self.subscribed.add((kind, data["name"]))
@@ -349,8 +378,8 @@ class JsonClientTest(unittest.TestCase):
         return client
 
     def test_a_quiet_spell_and_a_split_character_do_not_end_the_wait(self) -> None:
-        reply = '{"type":"signalMast","data":{"name":"Mäst","aspect":"Stop"}}'.encode("utf-8")
-        cut = reply.index("ä".encode("utf-8")) + 1  # inside the two-byte character
+        reply = '{"type":"signalMast","data":{"name":"Mäst","aspect":"Stop"}}'.encode()
+        cut = reply.index("ä".encode()) + 1  # inside the two-byte character
         client = self.client([None, reply[:cut], None, reply[cut:]])
         self.assertEqual(client._next(run_twin.time.monotonic() + 5)["data"]["aspect"], "Stop")
 
@@ -359,9 +388,11 @@ class JsonClientTest(unittest.TestCase):
         # reply; on one long connection that text never parses, so every later reply waits behind it.
         shared = {"aspect": "Stop"}
         servers: list[FakeJsonServer] = []
+
         def connect() -> FakeJsonServer:
             servers.append(FakeJsonServer(shared))
             return servers[-1]
+
         client = self.on(connect)
         servers.clear()
         client.request("signalMast", "IF$4RA", wait=0.2)
@@ -382,9 +413,17 @@ class JsonClientTest(unittest.TestCase):
 class WatchAspectTest(unittest.TestCase):
     def test_with_no_before_it_returns_the_aspect_the_mast_settled_on(self) -> None:
         client = mock.Mock()
-        client.request.side_effect = [{"aspect": "Approach"}, {"aspect": "Approach"}, {"aspect": "Clear"}, {"aspect": "Clear"}]
+        client.request.side_effect = [
+            {"aspect": "Approach"},
+            {"aspect": "Approach"},
+            {"aspect": "Clear"},
+            {"aspect": "Clear"},
+        ]
         clock = iter([0.0, 0.1, 0.2, 0.3, 0.4, 9.0])  # the deadline, four polls, then past it
-        with mock.patch.object(run_twin.time, "sleep"), mock.patch.object(run_twin.time, "monotonic", lambda: next(clock)):
+        with (
+            mock.patch.object(run_twin.time, "sleep"),
+            mock.patch.object(run_twin.time, "monotonic", lambda: next(clock)),
+        ):
             self.assertEqual(run_twin.watch_aspect(client, "Mast 1", None, 1.0), "Clear")
         self.assertEqual(client.request.call_count, 4)
 
@@ -419,18 +458,22 @@ class InterruptTest(unittest.TestCase):
 
     def patched(self, wait_ready: Any = None) -> Any:
         twin = mock.Mock(tables=self.tmp / "t.xml")
-        return mock.patch.multiple(run_twin, prepare=mock.Mock(return_value=(twin, "renamed 0")), Names=mock.Mock(),
-                                   start_jmri=mock.Mock(side_effect=self.fake_jmri),
-                                   wait_ready=wait_ready or mock.Mock(return_value=mock.Mock()))
+        return mock.patch.multiple(
+            run_twin,
+            prepare=mock.Mock(return_value=(twin, "renamed 0")),
+            Names=mock.Mock(),
+            start_jmri=mock.Mock(side_effect=self.fake_jmri),
+            wait_ready=wait_ready or mock.Mock(return_value=mock.Mock()),
+        )
 
     def test_sigint_and_sigterm_inside_the_session_stop_the_twin(self) -> None:
         import signal
+
         before = signal.getsignal(signal.SIGTERM)
         for signum in (signal.SIGINT, signal.SIGTERM):
-            with self.patched(), self.assertRaises(KeyboardInterrupt):
-                with self.session() as s:
-                    os.kill(os.getpid(), signum)
-                    time.sleep(5)
+            with self.patched(), self.assertRaises(KeyboardInterrupt), self.session() as s:
+                os.kill(os.getpid(), signum)
+                time.sleep(5)
             self.assertIsNotNone(self.procs[-1].poll(), signum)
             self.assertTrue(s.stop.startswith("stopped"), s.stop)
         self.assertIs(signal.getsignal(signal.SIGTERM), before)
@@ -443,23 +486,32 @@ class InterruptTest(unittest.TestCase):
 
     def test_a_signal_while_start_jmri_spawns_is_held_until_the_group_can_be_stopped(self) -> None:
         import signal
+
         before = signal.getsignal(signal.SIGINT)
         for signum in (signal.SIGINT, signal.SIGTERM):
+
             def spawn_then_signal(*args: object, signum: int = signum) -> subprocess.Popen[bytes]:
                 proc = self.fake_jmri(*args)
-                os.kill(os.getpid(), signum)     # lands before start_jmri returns, so before self.proc is set
+                os.kill(os.getpid(), signum)  # lands before start_jmri returns, so before self.proc is set
                 return proc
-            with self.patched(), mock.patch.object(run_twin, "start_jmri", side_effect=spawn_then_signal), \
-                    self.assertRaises(KeyboardInterrupt):
-                with self.session():
-                    self.fail("the session must not start")
+
+            with (
+                self.patched(),
+                mock.patch.object(run_twin, "start_jmri", side_effect=spawn_then_signal),
+                self.assertRaises(KeyboardInterrupt),
+                self.session(),
+            ):
+                self.fail("the session must not start")
             self.assertIsNotNone(self.procs[-1].poll(), signum)
         self.assertIs(signal.getsignal(signal.SIGINT), before)
 
     def test_an_interrupted_run_writes_no_report_and_does_not_name_one(self) -> None:
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(scenarios, "run", side_effect=KeyboardInterrupt), \
-                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err):
+        with (
+            mock.patch.object(scenarios, "run", side_effect=KeyboardInterrupt),
+            mock.patch.object(sys, "stdout", out),
+            mock.patch.object(sys, "stderr", err),
+        ):
             code = scenarios.main(["--scratch", str(self.tmp / "run")])
         self.assertEqual(code, 130)
         self.assertNotIn("report", out.getvalue())
@@ -468,9 +520,11 @@ class InterruptTest(unittest.TestCase):
 
     def test_a_finished_run_names_its_report(self) -> None:
         out = io.StringIO()
-        with mock.patch.object(scenarios, "run", return_value=({}, [])), \
-                mock.patch.object(scenarios, "summary_text", return_value="summary\n"), \
-                mock.patch.object(sys, "stdout", out):
+        with (
+            mock.patch.object(scenarios, "run", return_value=({}, [])),
+            mock.patch.object(scenarios, "summary_text", return_value="summary\n"),
+            mock.patch.object(sys, "stdout", out),
+        ):
             code = scenarios.main(["--scratch", str(self.tmp / "run")])
         self.assertEqual(code, 0)
         self.assertIn(f"scenarios: report {(self.tmp / 'run').resolve() / 'scenarios.txt'}", out.getvalue())
@@ -481,8 +535,9 @@ class InterruptTest(unittest.TestCase):
         proc.wait.side_effect = [KeyboardInterrupt, 0]
         with mock.patch.object(run_twin.os, "killpg") as killpg, self.assertRaises(KeyboardInterrupt):
             run_twin.stop_jmri(proc)
-        self.assertEqual([c.args for c in killpg.call_args_list],
-                         [(4321, run_twin.signal.SIGTERM), (4321, run_twin.signal.SIGKILL)])
+        self.assertEqual(
+            [c.args for c in killpg.call_args_list], [(4321, run_twin.signal.SIGTERM), (4321, run_twin.signal.SIGKILL)]
+        )
 
 
 if __name__ == "__main__":
