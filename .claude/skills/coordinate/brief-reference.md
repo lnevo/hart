@@ -76,6 +76,8 @@ Gates and close: finish with, in your worktree,
     BODY_FILE=<scratchpad>/<topic>/body.md BRANCH=agent/claude/<topic>
   It runs the gates, pushes and opens the PR. If it stops, fix what it names and
   run it again. Never a local full ./tools/check.sh. Do NOT merge.
+  Each further PR from this worktree: make ready ... NEW_PR=1 TOPIC=<next topic>
+  (a new branch, its PR stacked on the open one).
 Review fixes: ship them all in ONE make ready run.
 Shell: write paths out; set variables at a line's start or after `;` (not `&&`, not `$(...)`).
 Progress (required): append one line per milestone, blocker or failed check to

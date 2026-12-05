@@ -63,6 +63,7 @@ BODY_SUFFIXES = (".md", ".txt")
 LOG_DIR = Path("/tmp/hart-ready")
 ATTRIBUTION_ENV = "HART_READY_ATTRIBUTION"
 ATTRIBUTION_FILE = ".claude/ready-attribution.json"
+BASE_KEY = "hart-ready-base"
 WORKTREES = ".claude/worktrees"
 NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
 PASS_LINE = "ALL PASSED"
@@ -120,6 +121,7 @@ class Request:
     topic: str = ""
     notes: tuple[str, ...] = ()
     replace_body: bool = False
+    new_pr: bool = False
 
 
 @dataclass(frozen=True)
@@ -289,10 +291,14 @@ def branch_files(repo: Path) -> set[str]:
     return set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
 
 
-def changed_files(repo: Path, leave_out: Sequence[str] = ()) -> list[str]:
+def worktree_changes(repo: Path, leave_out: Sequence[str] = ()) -> list[str]:
     skip = {os.path.realpath(p) for p in leave_out if p}
-    found = sorted(name for entry in git_paths(repo, "status", "--no-renames", "--untracked-files=all", "--porcelain")
-                   if not ((repo / (name := entry[3:])).is_dir() or os.path.realpath(repo / name) in skip))
+    return sorted(name for entry in git_paths(repo, "status", "--no-renames", "--untracked-files=all", "--porcelain")
+                  if not ((repo / (name := entry[3:])).is_dir() or os.path.realpath(repo / name) in skip))
+
+
+def changed_files(repo: Path, leave_out: Sequence[str] = ()) -> list[str]:
+    found = worktree_changes(repo, leave_out)
     risky = [p for p in found if CREDENTIAL_LIKE.search(p)]
     if risky:
         raise ReadyError(f"with no FILES, make ready stages every changed file, and these look like credentials: "
@@ -499,6 +505,50 @@ def open_pr_of(repo: Path, tools: Tools, branch: str) -> PrView | None:
     return found
 
 
+def is_ancestor(repo: Path, older: str, newer: str) -> bool:
+    return subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=repo,
+                          capture_output=True).returncode == 0
+
+
+def pr_base(repo: Path, branch: str) -> str:
+    kept = subprocess.run(["git", "config", "--get", f"branch.{branch}.{BASE_KEY}"], cwd=repo, capture_output=True,
+                          text=True).stdout.strip()
+    return kept if BRANCH.fullmatch(kept) else "main"
+
+
+def shipping_branch(repo: Path, tools: Tools, req: Request, branch: str) -> str:
+    target = req.branch or (f"agent/claude/{req.topic}" if req.topic else "")
+    if not target or target == branch:
+        return branch
+    found = open_pr_of(repo, tools, branch)
+    if not req.new_pr:
+        if found:
+            raise ReadyError(f"this worktree's branch already has PR #{found.number}; to open another PR add "
+                             f"NEW_PR=1 (stacked on #{found.number})")
+        return branch
+    check_branch(target)
+    if lines(git(repo, "branch", "--list", target)) or lines(git(repo, "ls-remote", "--heads", "origin", target)):
+        raise ReadyError(f"branch {target} already exists here or on origin; pick another TOPIC=")
+    named = {os.path.normpath(p) for p in req.files}
+    other = [p for p in worktree_changes(repo, req.notes) if req.files and p not in named]
+    if other:
+        raise ReadyError(f"NEW_PR=1 needs a clean tree but for FILES; also changed: {' '.join(other)}; name them "
+                         "in FILES or remove them")
+    git(repo, "fetch", "-q", "origin")
+    base, tip = "main", f"origin/{branch}"
+    if found and not is_ancestor(repo, tip, "HEAD"):
+        raise ReadyError(f"PR #{found.number}'s head {tip} holds commits HEAD lacks; NEW_PR=1 stacks only on a PR "
+                         "whose head this worktree holds")
+    if found and not is_ancestor(repo, tip, "origin/main"):
+        base = branch
+    git(repo, "switch", "-q", "-c", target)
+    git(repo, "config", f"branch.{target}.{BASE_KEY}", base)
+    stacked = (f", stacked on #{found.number} (GitHub retargets it to main when #{found.number} merges)"
+               if found and base != "main" else "")
+    tools.say(f"NEW_PR=1: branch {target} from {branch}'s HEAD; its PR's base is {base}{stacked}")
+    return target
+
+
 LIGHT_NOTE = "`make pr-kind` printed `light`."
 FOOTER_MARKER = "<!-- ready-footer -->"
 FOOTER_LINE = re.compile(r"Generated with|^Co-Authored-By:|claude\.ai/code/session_|^" + re.escape(LIGHT_NOTE) + "$|^"
@@ -581,7 +631,8 @@ def open_pr(repo: Path, tools: Tools, req: Request, branch: str, kind: str, attr
     title, body = pr_text(req, kind, attribution, draft)
     if name_check(title) or name_check(body):
         raise ReadyError("the PR title or body holds the private name")
-    made = gh_with_body(repo, tools, body, ["pr", "create", "--base", "main", "--head", branch, "--title", title],
+    made = gh_with_body(repo, tools, body, ["pr", "create", "--base", pr_base(repo, branch), "--head", branch,
+                                            "--title", title],
                         ["--draft"] if draft else [])
     if made.returncode != 0:
         raise ReadyError(f"gh pr create failed:\n{made.stdout}{made.stderr}")
@@ -594,7 +645,11 @@ def open_pr(repo: Path, tools: Tools, req: Request, branch: str, kind: str, attr
 def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     tools = tools or Tools()
     say = tools.say
-    branch = check_place(repo, req.branch, req.topic)
+    if req.new_pr and not (req.branch or req.topic):
+        raise ReadyError("NEW_PR=1 needs TOPIC=<topic> (or BRANCH=agent/claude/<topic>) for the new PR's branch")
+    stacking = req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current"))
+    branch = check_place(repo, "" if stacking else req.branch, "" if stacking else req.topic)
+    branch = shipping_branch(repo, tools, req, branch)
     if not req.msg.strip() and req.title.strip():
         req = replace(req, msg=req.title)
     name_check = private_name_check(repo)
@@ -683,6 +738,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--topic", default="", help="<topic>: rename an isolation worktree's branch to "
                         "agent/claude/<topic> (when --branch is not given)")
     parser.add_argument("--remote", action="store_true", help="run make remote whatever the gate says (REMOTE=1)")
+    parser.add_argument("--new-pr", action="store_true", help="a new branch agent/claude/<topic> and PR, stacked on "
+                        "this branch's open PR (NEW_PR=1)")
     parser.add_argument("--escaped", action="store_true", help="the text values carry backslash escapes (the "
                         "Makefile's form, so that MSG and BODY may hold newlines)")
     args = parser.parse_args(argv)
@@ -696,7 +753,7 @@ def main(argv: list[str] | None = None) -> int:
         body = read_body_file(Path.cwd(), args.body_file) if args.body_file else args.body
         shipped = ready(Path.cwd(), Request(tuple(args.files.split()), msg, args.title, body, args.branch,
                                             args.remote, args.topic, (args.body_file, args.msg_file),
-                                            args.replace_body))
+                                            args.replace_body, args.new_pr))
     except (OSError, ReadyError) as exc:
         print(f"make ready: {exc}", file=sys.stderr)
         return 1

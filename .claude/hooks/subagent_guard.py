@@ -68,10 +68,11 @@ GH_WRITING = {"merge", "create", "close", "edit", "comment", "delete", "review",
               "unlock", "rerun", "cancel", "upload", "transfer", "archive", "fork", "sync"}
 GH_WORKFLOW_WRITING = {"run", "enable", "disable"}
 READY_SCRIPT = "tools/agent/ready.py"
-READY_VARS = {"FILES", "MSG", "MSG_FILE", "TITLE", "BODY", "BODY_FILE", "BRANCH", "TOPIC", "REMOTE", "REPLACE_BODY"}
+READY_VARS = {"FILES", "MSG", "MSG_FILE", "TITLE", "BODY", "BODY_FILE", "BRANCH", "TOPIC", "REMOTE", "REPLACE_BODY",
+              "NEW_PR"}
 MAKE_EXPANSION = re.compile(r"\$[({]")
 READY_OPTIONS = {"--files", "--msg", "--msg-file", "--title", "--body", "--body-file", "--branch", "--topic",
-                 "--remote", "--replace-body", "-h", "--help"}
+                 "--remote", "--replace-body", "--new-pr", "-h", "--help"}
 SYNC_SCRIPT = "tools/agent/sync_main.py"
 SYNC_VARS = {"CONTINUE=1", "ABORT=1"}
 SYNC_OPTIONS = {"--continue", "--abort", "-h", "--help"}
