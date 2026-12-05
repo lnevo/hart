@@ -1,7 +1,7 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help capacity mqtt-clean mqtt-watch wt note wt-sweep orient skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help capacity mqtt-clean mqtt-watch wt note wt-sweep orient whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
@@ -45,6 +45,12 @@ skill-usage:  ## How often each repo skill was loaded in the last 30 days, from 
 
 orient:  ## Who works on what: claims, worktrees in progress, operating flag, last deploys, open PRs, what waits to be pulled in
 	@python3 tools/ops/orient.py
+
+# PATH=<path> replaces the recipe's PATH, so the recipe takes back the PATH make started with (whois_path).
+whois_path = $(shell printf %s "$$PATH")
+whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the pipeline steps that read or write it, its AGENTS.md and agent, where a new check on it goes: make whois PATH=<path> [OFFLINE=1]
+	@test "$(origin PATH)" = "command line" || { echo 'make whois: set PATH=<path>' >&2; exit 2; }
+	@export PATH='$(whois_path)'; python3 tools/ops/whois.py '$(value PATH)' $(if $(OFFLINE),--offline)
 
 check:  ## Run every repo check
 	./tools/check.sh
