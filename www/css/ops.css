@@ -4786,6 +4786,24 @@ html.zoomer-open body {
     width: 1.5rem;
     height: 1.5rem;
   }
+
+  /* 44 x 44px hit area on the footer links (padding and an equal negative margin keep the look). */
+  .site-footer a {
+    padding: 0.8rem 0.5rem;
+    margin: -0.8rem -0.5rem;
+  }
+
+  /* The layout map dots keep their drawn size; a transparent square around each (44px at the smallest the dot is drawn) takes the click. */
+  .hotspot::before {
+    content: "";
+    position: absolute;
+    inset: -21px;
+  }
+
+  /* Long URLs and file paths wrap instead of widening a phone page. */
+  .wrap-anywhere {
+    overflow-wrap: anywhere;
+  }
 }
 
 /* The layout map: on a phone the whole board is 9% of its size and unreadable, so the box is taller than the
