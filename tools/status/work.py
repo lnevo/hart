@@ -86,14 +86,14 @@ PROJECTS = "wiki/projects/"
 ARCHIVED = "archive/history/wiki/projects/"
 
 
-def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS) -> dict[str, str]:
-    """{slug: page text} for <folder>*.md on origin/main (wiki/projects/ by default); {} when git cannot answer."""
+def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: Optional[set[str]] = None) -> dict[str, str]:
+    """{slug: page text} for <folder>*.md on origin/main (the `only` slugs if given); {} when git cannot answer."""
     try:
         names = run(["git", "-C", str(REPO), "ls-tree", "--name-only", "origin/main", folder],
                     capture_output=True, text=True, check=True, timeout=20).stdout.split()
         out = {}
         for name in names:
-            if name.endswith(".md"):
+            if name.endswith(".md") and (only is None or Path(name).stem in only):
                 out[Path(name).stem] = run(["git", "-C", str(REPO), "show", f"origin/main:{name}"],
                                            capture_output=True, text=True, check=True, timeout=20).stdout
         return out
@@ -404,8 +404,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         except OSError as e:
             print(f"work: sample not written: {e}", file=sys.stderr)
     since = (now - timedelta(days=DAYS)).date()
-    data = build(list(events.read(since)), pull_requests(), wiki_pages(), hook_blocks(since=now - timedelta(days=1)), now,
-                 main_ci(now=now), wiki_pages(folder=ARCHIVED))
+    evs, pages = list(events.read(since)), wiki_pages()
+    archived = wiki_pages(folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages))
+    data = build(evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), now, main_ci(now=now), archived)
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

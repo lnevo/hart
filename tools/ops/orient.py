@@ -59,7 +59,7 @@ from typing import TYPE_CHECKING
 
 from orient_overlap import OverlapError, full_lines, overlap_report, parse_prs, short_line
 from orient_overlap import git as quiet_git  # GIT_OPTIONAL_LOCKS=0: never rewrites another worktree's index
-from orient_pages import BRANCH, Claim, Coordinator, parse_page, queue_holders  # this folder is on sys.path when the script runs; the tests add it
+from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, queue_holders  # this folder is on sys.path when the script runs; the tests add it
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 from housekeeping import main_state  # noqa: E402
 
@@ -274,25 +274,23 @@ def queue_trees(trees: list[Tree]) -> list[Tree]:
 
 
 def read_queue(trees: list[Tree]) -> tuple[list[Coordinator], list[str]]:
-    """The queue's holders, each once (a worktree's only when its page is active on main), and the warning lines."""
+    """The queue's holders, each once (not a worktree's copy of a page main has closed), and the warning lines."""
+    main = [t for t in trees if same_path(t.path, str(ROOT_MAIN))]
+    if not main:
+        raise OrientError(f"the main checkout {ROOT_MAIN} is not in the worktree list")
     found: tuple[list[Coordinator], list[str]] = queue_holders(
-        [(Path(t.path) / PROJECTS, short_path(t.path)) for t in trees],
-        lambda names, main_active: active_on_main(trees[0].path, names, main_active))
+        [(Path(t.path) / PROJECTS, short_path(t.path)) for t in main + [t for t in trees if t is not main[0]]],
+        lambda names, main_status: closed_on_main(main[0].path, names, main_status))
     return found
 
 
-def active_on_main(main: str, names: set[str], main_active: set[str]) -> tuple[set[str], str]:
-    active = names & main_active
+def closed_on_main(main: str, names: set[str], main_status: dict[str, str | None]) -> tuple[set[str], str]:
     try:
-        listed = set(git("ls-tree", "--name-only", BASE, f"{PROJECTS.as_posix()}/", cwd=main).splitlines()
-                     if active != names else [])
-        for name in sorted(names - active):
-            if (path := (PROJECTS / name).as_posix()) in listed and parse_page(
-                    name, git("show", f"{BASE}:{path}", cwd=main)).status == "active":
-                active.add(name)
+        return closed_pages(names, main_status, lambda: git("ls-tree", "--name-only", BASE, f"{PROJECTS.as_posix()}/",
+                                                            f"archive/history/{PROJECTS.as_posix()}/", cwd=main),
+                            lambda path: git("show", f"{BASE}:{path}", cwd=main)), ""
     except OrientError as err:
-        return names, f"  warning: worktree Coordinator lines counted unchecked: {err}"
-    return active, ""
+        return set(), f"  warning: worktree Coordinator lines counted unchecked: {err}"
 
 
 def queue_lines(trees: list[Tree]) -> list[str]:

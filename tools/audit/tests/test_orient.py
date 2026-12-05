@@ -380,45 +380,51 @@ class ReportTest(Repo):
 
     def test_stale_copies_in_idle_or_outside_worktrees_give_no_queue_warning(self):
         bad = "Status: done (2026-11-01)\nCoordinator: hart-6d, since 2026-11-27 18:13\n"
-        old_page = self.main / "wiki/projects/old.md"
-        good = old_page.read_text()
+        old_page = self.main / "wiki/projects/gone.md"
         old_page.write_text(bad)  # main once carried the bad line; a worktree cut then keeps that copy
-        sh("git", "commit", "-q", "-am", "bad line", cwd=self.main)
+        sh("git", "add", "wiki/projects/gone.md", cwd=self.main)
+        sh("git", "commit", "-q", "-m", "bad line", cwd=self.main)
         sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.main)
         home = self.main / ".claude/worktrees"
         self.add_at(home / "old", "agent/claude/old")
         outside = self.base / "scratch"  # another session's scratchpad worktree, clean, cut from the same commit
         self.add_at(outside, "agent/claude/scratch")
-        old_page.write_text(good)
-        sh("git", "commit", "-q", "-am", "fixed", cwd=self.main)
+        sh("git", "rm", "-q", "wiki/projects/gone.md", cwd=self.main)
+        sh("git", "commit", "-q", "-m", "removed, not closed: worktree copies of it still count", cwd=self.main)
         sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.main)
 
         def warnings() -> list[str]:
             return [line for line in OR.report(short=True, here="/") if line.startswith("  warning:")]
         self.assertEqual(warnings(), [], "idle clean worktrees on origin/main's history, home or outside, are not read")
-        (home / "old/wiki/projects/old.md").write_text(bad + "\n")
+        (home / "old/wiki/projects/gone.md").write_text(bad + "\n")
         self.assertEqual(len(warnings()), 1, "an uncommitted change under wiki/projects/ makes the copy live")
-        (home / "old/wiki/projects/old.md").write_text(bad)
+        (home / "old/wiki/projects/gone.md").write_text(bad)
         with mock.patch.object(OR, "lock_state", side_effect=lambda wt, t: "session running"
                                if t.path == str(outside) else ""):
             self.assertIn(f"in {outside}:", "\n".join(warnings()), "a running session's worktree counts wherever it is")
-        (outside / "wiki/projects/old.md").write_text(bad + "\n")
+        (outside / "wiki/projects/gone.md").write_text(bad + "\n")
         self.assertIn(f"in {outside}:", "\n".join(warnings()), "so does one outside with uncommitted changes")
 
-    def test_a_worktree_coordinator_line_counts_only_for_a_page_active_on_main(self):
+    def test_a_worktree_coordinator_line_on_a_page_main_closed_holds_no_queue(self):
+        (self.main / "archive/history/wiki/projects").mkdir(parents=True)
+        (self.main / "archive/history/wiki/projects/arch.md").write_text("# Arch\n\nStatus: done\n")
+        sh("git", "add", ".", cwd=self.main)
+        sh("git", "commit", "-q", "-m", "archive", cwd=self.main)
+        sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.main)
         kept = self.worktree("kept", commits=1)
-        (kept / "wiki/projects/closed.md").write_text("# Closed\n\nStatus: active\nCoordinator: hart-64, since 2026-12-02 07:30\n")
-        (kept / "wiki/projects/work.md").write_text("# Work\n\nStatus: active\nCoordinator: hart-4e, since 2026-12-03 09:00\n")
-        trees = [OR.Tree(str(self.main), "main", "", ""), OR.Tree(str(kept), "agent/claude/kept", "", "")]
+        for i, name in enumerate(("arch", "old", "new", "work")):
+            (kept / f"wiki/projects/{name}.md").write_text(f"Status: active\nCoordinator: hart-{i}, since 2026-12-02 07:3{i}\n"
+                                                         + ("Coordinator: nobody\n" if name == "old" else ""))
+        trees = [OR.Tree(str(kept), "agent/claude/kept", "", ""), OR.Tree(str(self.main), "main", "", "")]
         holders, warnings = OR.read_queue(trees)
-        self.assertEqual([(c.page, c.name) for c in holders], [("work.md", "hart-4e")],
-                         "closed.md is on neither origin/main nor the main checkout, so its line holds no queue")
-        self.assertEqual(warnings, [])
-        (self.main / "wiki/projects/closed.md").write_text("# Closed\n\nStatus: active\n")
-        self.assertEqual(len(OR.read_queue(trees)[0]), 2, "the main checkout's active copy is enough")
-        (self.main / "wiki/projects/closed.md").write_text("# Closed\n\nStatus: done (2026-12-03)\n")
-        (self.main / "wiki/projects/work.md").write_text("# Work\n\nStatus: done (2026-12-03)\n")
-        self.assertEqual([c.page for c in OR.read_queue(trees)[0]], ["work.md"], "origin/main's active copy is enough")
+        self.assertEqual([c.page for c in holders], ["new.md", "work.md"], "archived or done on main: skipped; absent: counts")
+        self.assertEqual(warnings, [], "a closed page's worktree copy gives no warning either")
+        (self.main / "wiki/projects/work.md").write_text("Status: done\n")
+        (self.main / "wiki/projects/old.md").write_text("Status: active\n")
+        self.assertEqual([c.page for c in OR.read_queue(trees)[0]], ["old.md", "new.md", "work.md"],
+                         "active in the main checkout or on origin/main is enough")
+        with mock.patch.object(OR, "ROOT_MAIN", self.base / "elsewhere"), self.assertRaises(OR.OrientError):
+            OR.read_queue(trees)
 
     def test_a_git_failure_counts_worktree_coordinator_lines_with_a_warning(self):
         kept = self.worktree("kept", commits=1)

@@ -316,6 +316,9 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(work.wiki_pages(run, work.ARCHIVED), {"p": "# P\n"})
         self.assertEqual(calls[0][-1], "archive/history/wiki/projects/")
         self.assertEqual(calls[1][-1], "origin/main:archive/history/wiki/projects/p.md")
+        calls.clear()
+        self.assertEqual(work.wiki_pages(run, work.ARCHIVED, only={"q"}), {})
+        self.assertEqual(len(calls), 1, "only the named slugs are read: one ls-tree, no git show")
 
         def fails(cmd, **kw):
             raise subprocess.CalledProcessError(128, cmd, stderr="fatal: not a valid object name origin/main")
