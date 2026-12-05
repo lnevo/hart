@@ -1,18 +1,21 @@
-"""tools/audit/check_hand_tables.py, run on a small checkout: a new table of railroad names fails, a table of code
-words passes, a listed table may not grow, a row for a table gone is a note and --update drops it, a row listed
-twice stops the check, and the real repo passes."""
+"""tools/audit/check_hand_tables.py, run on a small checkout against a base commit: a new railroad table fails, a
+table of code words passes, a new or grown table fails when the total rises, entries moved between files pass, a
+railroad table renamed with its file passes, no base stops the check with exit 2, and the real repo passes."""
 from __future__ import annotations
 
 import contextlib
 import importlib.util
 import io
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/audit"))
 SPEC = importlib.util.spec_from_file_location("check_hand_tables", ROOT / "tools/audit/check_hand_tables.py")
 assert SPEC is not None and SPEC.loader is not None
 CHT = importlib.util.module_from_spec(SPEC)
@@ -21,10 +24,14 @@ SPEC.loader.exec_module(CHT)
 
 ENTITIES = "kind,key,master\nstation,station_id,data/stations.csv\nnot a csv,id,data/notes.json\n"
 STATIONS = "station_id,station,notes\nsouth_yard,South Yard,\neast_end,East End,\nbarn,Barn,two words\n"
-HEADER = "file,table,entries,status,reason\n"
 NAMES_PY = 'STOPS = {"South Yard": 1, "East End": 2, "Barn": 3, "west": 4}\n'
 WORDS_PY = 'COLUMNS = ("id", "name", "level", "notes", "area", "cp", "role", "node")\n'
 TEXT_PY = 'HELP = ["one long line of words", "two long lines of words", "three", "four", "five", "six", "7", "8"]\n'
+
+
+def text(n: int, name: str = "HELP") -> str:
+    """An unclear table of n entries (n >= 4): rows of a sentence and a number."""
+    return f"{name} = [" + ", ".join(f'("line {i} of some words", {i})' for i in range(n)) + "]\n"
 
 
 class Checkout(unittest.TestCase):
@@ -34,68 +41,128 @@ class Checkout(unittest.TestCase):
         self.root = Path(tmp.name)
         self.write("docs/data/entities.csv", ENTITIES)
         self.write("data/stations.csv", STATIONS)
-        self.write("tools/audit/hand_tables.csv", HEADER)
-        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        self.git("init", "-q")
+        env = {k: v for k, v in os.environ.items() if k != "CHECK_BASE"}
+        patch = mock.patch.dict(os.environ, env, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.root), *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
 
     def write(self, rel: str, text: str) -> None:
         path = self.root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
-    def run_check(self, *args: str) -> tuple[int, str]:
-        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+    def base(self) -> None:
+        """Commit what is written so far and make it the base commit."""
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "base")
+        os.environ["CHECK_BASE"] = self.git("rev-parse", "HEAD")
+
+    def run_check(self, *args: str, stage: bool = True) -> tuple[int, str]:
+        if stage:
+            self.git("add", "-A")
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = CHT.main(list(args), root=self.root)
         return code, out.getvalue()
 
     def test_a_new_table_of_railroad_names_fails(self):
+        self.base()
         self.write("tools/stops.py", NAMES_PY)
         code, out = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn("tools/stops.py:1: STOPS is a railroad table (3 railroad names (station))", out)
+        self.assertIn("tools/stops.py:1: STOPS is a new railroad table (3 railroad names (station))", out)
 
-    def test_code_words_pass_and_sentences_need_a_row(self):
+    def test_a_railroad_table_at_the_base_passes_and_may_not_grow(self):
+        self.write("tools/stops.py", NAMES_PY)
+        self.base()
+        self.assertEqual(self.run_check()[0], 0)
+        self.write("tools/stops.py", NAMES_PY.replace('"west": 4', '"west": 4, "north": 5'))
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("tools/stops.py:1: STOPS has 5 entries, 4 at the base", out)
+
+    def test_a_railroad_table_may_not_be_added_even_when_one_goes(self):
+        self.write("tools/stops.py", NAMES_PY)
+        self.base()
+        (self.root / "tools/stops.py").unlink()
+        self.write("tools/other.py", NAMES_PY + "".join(f"x{i} = {i}\n" for i in range(40)))  # not a rename
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("tools/other.py:1: STOPS is a new railroad table", out)
+
+    def test_a_railroad_table_renamed_with_its_file_passes(self):
+        self.write("tools/stops.py", NAMES_PY + "\n# the rest of the file\n" * 3)
+        self.base()
+        self.git("mv", "tools/stops.py", "tools/moved.py")
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
+    def test_an_untracked_script_counts_as_new(self):
+        self.write(".gitignore", "ignored/\n")
+        self.base()
+        self.write("tools/new.py", text(6, "NEW"))
+        self.write("ignored/skip.py", NAMES_PY)
+        code, out = self.run_check(stage=False)
+        self.assertEqual(code, 1, out)
+        self.assertIn("tools/new.py:1: NEW has 6 entries, 0 at the base", out)
+        self.assertNotIn("ignored/", out)
+        self.write("tools/new.py", NAMES_PY)
+        code, out = self.run_check(stage=False)
+        self.assertIn("tools/new.py:1: STOPS is a new railroad table", out)
+
+    def test_code_words_pass_and_new_table_entries_fail(self):
+        self.base()
         self.write("tools/cols.py", WORDS_PY)
         self.assertEqual(self.run_check()[0], 0)
         self.write("tools/help.py", TEXT_PY)
         code, out = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn("HELP is an unclear table (holds sentences", out)
+        self.assertIn("tools/help.py:1: HELP has 8 entries, 0 at the base", out)
 
-    def test_a_listed_table_passes_until_it_grows(self):
-        self.write("tools/stops.py", NAMES_PY)
-        self.write("tools/audit/hand_tables.csv", HEADER + "tools/stops.py,STOPS,4,move,stations\n")
-        self.assertEqual(self.run_check()[0], 0)
-        self.write("tools/stops.py", NAMES_PY.replace('"west": 4', '"west": 4, "north": 5'))
+    def test_entries_moved_between_files_pass(self):
+        self.write("tools/a.py", text(6, "A") + text(5, "B"))
+        self.base()
+        self.write("tools/a.py", text(5, "A"))
+        self.write("tools/b.py", text(6, "B"))
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 problems", out)
+        self.write("tools/b.py", text(7, "B"))
         code, out = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn("STOPS has 5 entries, more than its 4", out)
+        self.assertIn("tools/b.py:1: B has 7 entries, 0 at the base", out)
 
-    def test_a_row_for_a_table_gone_is_a_note_and_update_drops_it(self):
-        self.write("tools/stops.py", NAMES_PY)
-        self.write("tools/audit/hand_tables.csv",
-                   HEADER + "tools/stops.py,STOPS,9,move,stations\ntools/old.py,OLD,5,keep,gone\n")
-        code, out = self.run_check()
-        self.assertEqual(code, 0)
-        self.assertIn("note: tools/audit/hand_tables.csv lists tools/old.py OLD, no longer found", out)
-        self.assertIn("0 problems", out)
-        self.assertEqual(self.run_check("--update")[0], 0)
-        self.assertEqual((self.root / "tools/audit/hand_tables.csv").read_text(),
-                         HEADER + "tools/stops.py,STOPS,4,move,stations\n")
-        code, out = self.run_check()
-        self.assertEqual(code, 0)
-        self.assertNotIn("note:", out)
+    def test_a_table_that_shrinks_passes(self):
+        self.write("tools/a.py", text(6))
+        self.base()
+        self.write("tools/a.py", text(4))
+        self.assertEqual(self.run_check()[0], 0)
 
-    def test_a_row_listed_twice_stops_with_exit_2(self):
-        self.write("tools/stops.py", NAMES_PY)
-        self.write("tools/audit/hand_tables.csv",
-                   HEADER + "tools/stops.py,STOPS,4,move,stations\ntools/stops.py,STOPS,3,move,stations\n")
+    def test_no_base_stops_with_exit_2(self):
+        self.write("tools/a.py", text(6))
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "c")
         code, out = self.run_check()
         self.assertEqual(code, 2)
-        self.assertIn("tools/stops.py STOPS is listed twice", out)
+        self.assertIn("no base commit", out)
+        os.environ["CHECK_BASE"] = "nope"
+        code, out = self.run_check()
+        self.assertEqual(code, 2)
+        self.assertIn("CHECK_BASE=nope is not a commit", out)
+
+    def test_list_needs_no_base(self):
+        self.write("tools/stops.py", NAMES_PY)
+        code, out = self.run_check("--list")
+        self.assertEqual(code, 0)
+        self.assertIn("tools/stops.py:1\tSTOPS\trailroad", out)
 
     def test_javascript_tables_and_tests_and_archive(self):
+        self.base()
         self.write("www/play/game.js", 'const STN = [\n  "South Yard", // a comment, with commas\n  "East End",'
                                        ' `Barn`, "x", "y", "z", 1, 2];\nfunction f() { return {a: 1}; }\n')
         self.write("archive/old.py", NAMES_PY)
@@ -103,29 +170,23 @@ class Checkout(unittest.TestCase):
         self.write("tools/tests/test_x.py", NAMES_PY)
         code, out = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn("www/play/game.js:1: STN is a railroad table", out)
+        self.assertIn("www/play/game.js:1: STN is a new railroad table", out)
         self.assertNotIn("archive/", out)
         self.assertNotIn("parked/", out)
         self.assertNotIn("tests/", out)
 
-    def test_a_name_assigned_twice_keeps_its_largest_copy(self):
-        self.write("tools/stops.py", NAMES_PY + NAMES_PY.replace(', "west": 4', ''))
-        self.write("tools/audit/hand_tables.csv", HEADER + "tools/stops.py,STOPS,9,move,stations\n")
-        self.assertEqual(self.run_check("--update")[0], 0)
-        self.assertIn("STOPS,4,", (self.root / "tools/audit/hand_tables.csv").read_text())
+    def test_a_name_assigned_twice_counts_its_largest_copy(self):
+        self.write("tools/a.py", text(6) + text(4))
+        self.base()
+        self.write("tools/a.py", text(4) + text(6))
         self.assertEqual(self.run_check()[0], 0)
 
     def test_words_that_explain_a_key_pick_no_column(self):
         self.write("docs/data/entities.csv", ENTITIES + "override,station_id by kind (split rows),data/over.csv\n")
         self.write("data/over.csv", "station_id,kind\nwest_yard,split\nnorth_yard,track\n")
+        self.base()
         self.write("tools/cols.py", 'COLUMNS = ("split", "track", "level", "kind", "id", "name", "role", "node")\n')
         self.assertEqual(self.run_check()[0], 0)
-
-    def test_a_bad_row_stops_with_exit_2(self):
-        self.write("tools/audit/hand_tables.csv", HEADER + "tools/x.py,X,4,maybe,why\n")
-        code, out = self.run_check()
-        self.assertEqual(code, 2)
-        self.assertIn("hand_tables.csv:2: status 'maybe' is not one of move, unreviewed, keep", out)
 
 
 class JavaScript(unittest.TestCase):

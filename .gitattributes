@@ -1,3 +1,0 @@
-# hand_tables.csv merges by file and table: tools/ops/merge_hand_tables.py, set up by make wt and the
-# session-start hook (tools/ops/merge_drivers.py --install); GitHub never runs it; a row both sides changed keeps the higher count and both reasons, and two statuses are a conflict.
-tools/audit/hand_tables.csv merge=hand-tables

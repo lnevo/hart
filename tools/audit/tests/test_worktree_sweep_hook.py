@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -210,6 +211,29 @@ class Memory(unittest.TestCase):
             slug = str(real).replace("/", "-").replace(".", "-").replace("_", "-")
             self.assertEqual(HOOK.memory_folder(tmp), Path.home() / ".claude" / "projects" / slug / "memory")
 
+
+
+class OldDrivers(unittest.TestCase):
+    """The old merge drivers' git config sections go at session start; other merge settings stay."""
+
+    def test_old_sections_are_removed_once_and_others_kept(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            git = ["git", "-C", tmp]
+            subprocess.run([*git, "init", "-q"], check=True)
+            for key, value in (("merge.hand-tables.driver", "x"), ("merge.hand-tables.name", "y"),
+                               ("merge.pipeline-map.driver", "z"), ("merge.other.driver", "keep"),
+                               ("merge.conflictStyle", "diff3")):
+                subprocess.run([*git, "config", key, value], check=True)
+            self.assertEqual(HOOK.old_drivers_line(tmp), ["Removed the old merge driver settings from git config: "
+                                                          "merge.hand-tables, merge.pipeline-map"])
+            left = subprocess.run([*git, "config", "--get-regexp", "^merge\\."], capture_output=True, text=True,
+                                  check=True).stdout.split()
+            self.assertEqual(left[0::2], ["merge.other.driver", "merge.conflictstyle"])
+            self.assertEqual(HOOK.old_drivers_line(tmp), [])
+
+    def test_a_folder_that_is_not_a_repo_says_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(HOOK.old_drivers_line(tmp), [])
 
 
 class MainCheckoutLine(unittest.TestCase):

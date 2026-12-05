@@ -53,8 +53,6 @@ class SyncMain(unittest.TestCase):
         self.wt = self.main / ".claude/worktrees/topic"
         sh("git", "worktree", "add", "-q", "-b", "worktree-agent-abc", str(self.wt), "origin/main", cwd=self.main)
         self.configure(self.wt)
-        for key in S.DRIVER_KEYS:  # as the session-start hook sets them
-            sh("git", "config", key, "true", cwd=self.wt)
         self.out: list[str] = []
 
     @staticmethod
@@ -97,17 +95,6 @@ class SyncMain(unittest.TestCase):
         self.assertIn(sh("git", "rev-parse", "origin/main", cwd=self.wt), parents)
         self.assertEqual(sh("git", "status", "--porcelain", cwd=self.wt), "")
         self.assertIn("merged origin/main", self.text())
-
-    def test_a_missing_hand_tables_driver_is_installed_too(self) -> None:
-        """A clone without the hand_tables.csv driver's key: install runs."""
-        sh("git", "config", "--unset", "merge.hand-tables.driver", cwd=self.wt)
-        S.ensure_drivers(self.wt, self.out.append)  # this scratch repo has no tools/ops/merge_drivers.py
-        self.assertEqual(self.out, [f"merge.hand-tables.driver not set and {S.DRIVER_SCRIPT} is missing; "
-                                    f"merging without it"])
-        self.out.clear()
-        sh("git", "config", "merge.hand-tables.driver", "true", cwd=self.wt)
-        S.ensure_drivers(self.wt, self.out.append)
-        self.assertEqual(self.out, [])
 
     def test_up_to_date_says_so(self) -> None:
         self.assertEqual(self.sync(), 0)
