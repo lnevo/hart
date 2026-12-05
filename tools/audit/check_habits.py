@@ -9,9 +9,9 @@ Counted per tracked CPython and Jython .py file (not archive/, external/, refere
 - source-asserts: in a test file whose asserts mostly test the text of a .py file it read, each such assert.
 - import-exit: `raise SystemExit` or `sys.exit(...)` outside `main()` and the `__main__` block, in a file others import.
 - exec-parts: `exec(...)` or `globals().update(...)`, the ways a script loads its parts into its own namespace.
-- root-climb: `.parents[N]` (N > 0) or `.parent.parent` on a path from `__file__`; hartlib.root finds the checkout.
-- path-edit: a sys.path insert, append, extend or assignment other than the standard hartlib line and hartlib.root.use;
-  Jython files (they import jmri, java or javax) count neither of the two (tools/hartlib/README.md, "How a script finds it").
+- root-climb: `.parents[N]` (N > 0) or `.parent.parent` on a path from `__file__` (any scope); hartlib.root finds the root.
+- path-edit: a sys.path insert, append, extend or assignment other than exactly the standard hartlib line, or hartlib.root.use.
+  Not counted: a file importing jmri, java or javax at top level, or anywhere under jmri/ (tools/hartlib/README.md).
 
 The base is tools/audit/ratchet_base.py's. A file's count fails when it is above the base and the habit's total is
 above the base too, so code may move between files. Comments and docstring lines follow the same rule.
@@ -44,6 +44,9 @@ Habit = Literal["lost-cause", "dated-note", "source-asserts", "import-exit", "ex
 FIXES = {"root-climb": "take the root from hartlib.root", "path-edit": "use the standard hartlib line and hartlib.root.use"}
 PATH_HELPER = "tools/hartlib/src/hartlib/root.py"
 JYTHON = {"jmri", "java", "javax"}
+STANDARD_LINE = ast.unparse(ast.parse('sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents '
+                                      'if (p / "tools/hartlib/src").is_dir()][:1] '
+                                      'or sys.exit(f"no tools/hartlib/src above {__file__}")'))
 HABITS: tuple[str, ...] = get_args(Habit)
 Counts = dict[str, dict[str, int]]
 
@@ -216,43 +219,57 @@ def _is_sys_path(node: ast.AST) -> bool:
             and node.value.id == "sys")
 
 
-def _is_standard_line(node: ast.Assign) -> bool:
-    text = ast.unparse(node.value)
-    return _is_hartlib_bootstrap(node) and "tools/hartlib/src" in text and "__file__" in text
+def _imports_jython(node: ast.AST) -> bool:
+    if not isinstance(node, (ast.Import, ast.ImportFrom)):
+        return False
+    mods = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+    return any(m.split(".")[0] in JYTHON for m in mods)
 
 
-def climbs_and_edits(tree: ast.Module) -> tuple[int, int]:
-    file_names = {"__file__"}
-    for stmt in tree.body:
-        if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None and _names(stmt.value) & file_names:
-            file_names |= {t.id for t in (stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target])
-                           if isinstance(t, ast.Name)}
-    climbs = edits = 0
+def _file_aliases(assigns: list[ast.Assign | ast.AnnAssign]) -> set[str]:
+    names = {"__file__"}
+    for _ in range(2):
+        for stmt in assigns:
+            if stmt.value is not None and _names(stmt.value) & names:
+                names |= {t.id for t in (stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target])
+                          if isinstance(t, ast.Name)}
+    return names
+
+
+def climbs_and_edits(tree: ast.Module, rel: str = "") -> tuple[int, int]:
+    if any(map(_imports_jython, tree.body)):
+        return 0, 0
+    edits = 0
+    assigns: list[ast.Assign | ast.AnnAssign] = []
+    climbed: list[ast.AST] = []
     inner: set[int] = set()
     for node in ast.walk(tree):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            mods = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
-            if any(m.split(".")[0] in JYTHON for m in mods):
-                return 0, 0
+        if _imports_jython(node) and rel.startswith("jmri/"):
+            return 0, 0
+        if isinstance(node, ast.AnnAssign):
+            assigns.append(node)
         elif isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and node.value.attr == "parents":
             index = node.slice
-            climbs += (isinstance(index, ast.Constant) and type(index.value) is int and index.value > 0
-                       and bool(_names(node.value.value) & file_names))
+            if isinstance(index, ast.Constant) and type(index.value) is int and index.value > 0:
+                climbed.append(node.value.value)
         elif (isinstance(node, ast.Attribute) and node.attr == "parent" and id(node) not in inner
               and isinstance(node.value, ast.Attribute) and node.value.attr == "parent"):
             below: ast.AST = node.value
             while isinstance(below, ast.Attribute) and below.attr == "parent":
                 inner.add(id(below))
                 below = below.value
-            climbs += bool(_names(below) & file_names)
+            climbed.append(below)
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             edits += node.func.attr in ("insert", "append", "extend") and _is_sys_path(node.func.value)
         elif isinstance(node, ast.Assign):
+            assigns.append(node)
             edits += (any(_is_sys_path(t) or isinstance(t, ast.Subscript) and _is_sys_path(t.value) for t in node.targets)
-                      and not _is_standard_line(node))
+                      and ast.unparse(node) != STANDARD_LINE)
         elif isinstance(node, ast.AugAssign):
             edits += _is_sys_path(node.target)
-    return climbs, edits
+    assigns.sort(key=lambda a: (a.lineno, a.col_offset))
+    aliases = _file_aliases(assigns)
+    return sum(1 for base in climbed if _names(base) & aliases), edits
 
 
 def imported_stems(texts: Mapping[str, str]) -> set[str]:
@@ -278,7 +295,7 @@ def count_file(rel: str, text: str, imported: bool) -> dict[str, int]:
                   "source-asserts": source_asserts(tree) if is_test(rel) else 0,
                   "import-exit": import_exits(tree) if imported else 0,
                   "exec-parts": exec_parts(tree)}
-        counts["root-climb"], counts["path-edit"] = climbs_and_edits(tree)
+        counts["root-climb"], counts["path-edit"] = climbs_and_edits(tree, rel)
         if rel == PATH_HELPER:
             counts["path-edit"] = 0
     return {h: n for h, n in counts.items() if n}

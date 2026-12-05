@@ -175,6 +175,17 @@ class Checkout(unittest.TestCase):
             'WORDS = {"a": "x", "b": "y", "c": "z", "d": "w"}\n'))}
         self.assertEqual(tables, {"ONE": False, "SHORT": False, "NUMS": False, "WORDS": False})
 
+    def test_more_than_one_title_case_name_is_not_sentences(self):
+        long = '"the {} things this module reads"'
+        body = ", ".join(f'"m{i}": {long.format(i)}' for i in range(6))
+        src = (f'ONE = {{{body}, "x": "South Yard"}}\n'
+               f'TWO = {{{body}, "x": "South Yard", "y": "East End Siding"}}\n'
+               f'LOWER = {{{body}, "x": "the parked features", "y": "their control-point masts"}}\n')
+        tables = {t.name: t.sentences for t in CHT.py_tables("x.py", src)}
+        self.assertEqual(tables, {"ONE": True, "TWO": False, "LOWER": True})
+        js = f'const J = {{a: {long.format(1)}, b: {long.format(2)}, c: "South Yard", d: "East End"}};\n'
+        self.assertEqual([t.sentences for t in CHT.js_tables("x.js", js)], [False])
+
     def test_a_long_tuple_of_numbers_may_not_grow(self):
         def numbers(n: int) -> str:
             return "OFFSETS = (" + ", ".join(f"({i}, {i * 2})" for i in range(n)) + ")\n"

@@ -23,7 +23,7 @@ the base's text of each changed file.
 How it classes a table (classify):
 - railroad: at least MIN_HITS different strings in it are railroad names or ids, as the data masters hold them
   (hartlib.hand_tables.railroad_names: the key and name columns of every CSV master in docs/data/entities.csv).
-- sentences: every value is a string of MIN_VALUE_WORDS+ words (a record call: each of its strings), MIN_WORDS+ at the median.
+- sentences: values of MIN_VALUE_WORDS+ words (records: each string), MIN_WORDS+ at the median, <= MAX_NAME_LIKE Title Case names.
 - setting: no railroad name, no number and no repo path (a string starting with a top folder of the repo and a
   slash), and every string in it is one word (no whitespace): column names, keywords, patterns, attribute names.
 - unclear: anything else (sentences, numbers by item, lists of repo files, rows of values).
@@ -39,6 +39,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Optional, Tuple
 from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
@@ -58,6 +59,7 @@ MIN_LITERALS = 8
 MIN_HITS = 2
 MIN_WORDS = 4
 MIN_VALUE_WORDS = 2
+MAX_NAME_LIKE = 1
 ONE_WORD = re.compile(r"\S*")
 EXEMPT = ("setting", "sentences")
 
@@ -73,10 +75,19 @@ class Table:
     sentences: bool = False
 
 
-def all_sentences(counts: list[int | None]) -> bool:
-    known = [n for n in counts if n is not None]
-    return (bool(counts) and len(known) == len(counts) and min(known) >= MIN_VALUE_WORDS
-            and statistics.median(known) >= MIN_WORDS)
+Words = Optional[Tuple[int, bool]]
+
+
+def text_words(text: str) -> tuple[int, bool]:
+    words = text.split()
+    return len(words), 2 <= len(words) <= 3 and all(w[:1].isupper() for w in words)
+
+
+def all_sentences(values: list[Words]) -> bool:
+    known = [v for v in values if v is not None]
+    counts = [n for n, _ in known]
+    return (bool(values) and len(known) == len(values) and min(counts) >= MIN_VALUE_WORDS
+            and statistics.median(counts) >= MIN_WORDS and sum(name for _, name in known) <= MAX_NAME_LIKE)
 
 
 def py_text(node: ast.AST) -> str | None:
@@ -87,14 +98,14 @@ def py_text(node: ast.AST) -> str | None:
     return None
 
 
-def py_words(node: ast.AST) -> int | None:
+def py_words(node: ast.AST) -> Words:
     text = py_text(node)
     if text is not None:
-        return len(text.split())
+        return text_words(text)
     if isinstance(node, ast.Call):
         fields = [py_text(a) for a in [*node.args, *(k.value for k in node.keywords)]]
         texts = [t for t in fields if t is not None]
-        return min(len(t.split()) for t in texts) if texts else None
+        return (min(len(t.split()) for t in texts), False) if texts else None
     return None
 
 
@@ -193,10 +204,10 @@ def js_tokens(src: str, pos: int) -> Iterator[tuple[str, str]]:
         yield kind, m.group()
 
 
-def js_words(item: list[tuple[str, str]]) -> int | None:
+def js_words(item: list[tuple[str, str]]) -> Words:
     if len(item) == 3 and item[0][0] in ("str", "key") and item[1] == ("op", ":"):
         item = item[2:]
-    return len(_unquote(item[0][1]).split()) if len(item) == 1 and item[0][0] == "str" else None
+    return text_words(_unquote(item[0][1])) if len(item) == 1 and item[0][0] == "str" else None
 
 
 def js_tables(path: str, src: str) -> list[Table]:
@@ -207,7 +218,7 @@ def js_tables(path: str, src: str) -> list[Table]:
     for m in JS_START.finditer(src):
         depth, entries, item, strings, numbers = 0, 0, False, [], 0
         cur: list[tuple[str, str]] = []
-        verdicts: list[int | None] = []
+        verdicts: list[Words] = []
         for kind, t in js_tokens(src, m.end()):
             if depth >= 1 and not (depth == 1 and kind == "op" and t in ",]})"):
                 cur.append((kind, t))
