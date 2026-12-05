@@ -466,7 +466,7 @@ def _webp_companions(dest_root: Path) -> int:
                 with Image.open(jpg) as im:
                     icc = im.info.get("icc_profile")
                     is_png = jpg.suffix.lower() == ".png"
-                    out = ImageOps.exif_transpose(im).convert("RGBA" if is_png and "A" in im.getbands() else "RGB")
+                    out = ImageOps.exif_transpose(im).convert("RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB")
                     out.save(webp, "WEBP", method=6, **({"lossless": True} if is_png else {"quality": 78}),
                              **({"icc_profile": icc} if icc else {}))
                 gain = jpg.stat().st_size - webp.stat().st_size
