@@ -39,7 +39,7 @@ The status portal (www.hartrailroad.com/status/work/) builds itself from logs (A
 
 ## Merging
 
-GitHub's auto-merge does the merges; several may land at once.
+GitHub's auto-merge does the merges; several may land at once, and main's up-to-date rule puts them in order (`make land` updates a PR that is behind).
 
 1. Finish the PR's reviews: findings go through `make triage` before any fix ([`handoff-notes.md`](handoff-notes.md), "Review and merge order").
 2. Merge `origin/main` in only by the rule in `merging.md` (a conflict), regenerate what the PR owns, push.

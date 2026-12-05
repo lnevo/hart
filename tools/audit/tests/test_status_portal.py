@@ -296,6 +296,38 @@ class WorkTest(unittest.TestCase):
         (q,) = work.build_projects(evs, [], {"p": PAGE}, date(2026, 11, 16))
         self.assertEqual(q.status, "running")  # the page says active; the page wins
 
+    def test_a_project_whose_page_moved_to_the_archive_is_done(self):
+        evs = [{"at": at("11:59"), "kind": "project", "project": "p", "status": "running", "text": "start"}]
+        archived = {"p": "# Mast sheets\n\nStatus: active\n"}
+        (p,) = work.build_projects(evs, [], {}, date(2026, 11, 16), archived)
+        self.assertEqual((p.title, p.status, p.page, p.ended), ("Mast sheets", "done", "archive/history/wiki/projects/p.md", ""))
+        (q,) = work.build_projects(evs, [], {"p": PAGE}, date(2026, 11, 16), archived)
+        self.assertEqual((q.status, q.page), ("running", "wiki/projects/p.md"), "a page in wiki/projects/ wins")
+        (r,) = work.build_projects(evs, [], {}, date(2026, 11, 16), {"other": "# Other\n"})
+        self.assertEqual((r.title, r.status), ("p", "running"), "with neither page the events decide")
+
+    def test_wiki_pages_reads_the_named_folder_and_is_empty_when_git_fails(self):
+        calls = []
+
+        def run(cmd, **kw):
+            calls.append(cmd)
+            out = "archive/history/wiki/projects/p.md\n" if cmd[3] == "ls-tree" else "# P\n"
+            return subprocess.CompletedProcess(cmd, 0, stdout=out)
+        self.assertEqual(work.wiki_pages(run, work.ARCHIVED), {"p": "# P\n"})
+        self.assertEqual(calls[0][-1], "archive/history/wiki/projects/")
+        self.assertEqual(calls[1][-1], "origin/main:archive/history/wiki/projects/p.md")
+        calls.clear()
+        self.assertEqual(work.wiki_pages(run, work.ARCHIVED, only={"q"}), {})
+        self.assertEqual(len(calls), 1, "only the named slugs are read: one ls-tree, no git show")
+
+        def fails(cmd, **kw):
+            raise subprocess.CalledProcessError(128, cmd, stderr="fatal: not a valid object name origin/main")
+        self.assertEqual(work.wiki_pages(fails, work.ARCHIVED), {})
+
+        def hangs(cmd, **kw):
+            raise subprocess.TimeoutExpired(cmd, 20)
+        self.assertEqual(work.wiki_pages(hangs, work.ARCHIVED), {})
+
     def test_active_pages_show_without_events_and_unowned_events_stay_global(self):
         evs = [{"at": at("12:00"), "kind": "deploy", "host": "pi", "exit": 0, "text": "layout deploy"}]
         projects = work.build_projects(evs, [], {"a": PAGE, "b": "# B\n\nStatus: done\n"}, date(2026, 11, 16))

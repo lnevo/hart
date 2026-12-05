@@ -9,21 +9,20 @@ for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job s
 
 1. The PR is open, its base is main, its head has a full SHA and main is not red (ci_pass.py's main_red, gate G0c).
    GitHub's `mergeable` is read until known (MERGEABLE_WAIT); a conflict stops it: merge origin/main in and push.
-2. A draft is marked ready (`gh pr ready N`); then `gh pr merge N --auto --merge --match-head-commit <head>`
-   (`--squash` only when asked; never --admin). GitHub merges once `check` passes on the head.
-3. The job waits for the merge with no time limit while `check` is queued or running, a line every HEARTBEAT seconds.
-   The newest `check` ending failure or timed_out, a conflict, a closed PR or auto-merge off on two reads stops it
-   with exit 1 (auto-merge turned off first). A new head is armed again with its own SHA. A network error is a
-   line and the next poll reads again.
+2. Main's strict setting is read (a WARNING when off, ADR-042). A draft is marked ready and the PR read again. `gh pr
+   merge N --auto --merge --match-head-commit <head>` arms it on the head read (`--squash` only when asked; never
+   --admin); a branch that moved first stops it. GitHub merges once the head holds main and `check` passed on it.
+3. The job polls, a line every HEARTBEAT seconds. A PR behind main gets `gh pr update-branch N`. `check` ending in
+   STOPPING, a conflict, a closed PR or auto-merge off on two reads stops it with exit 1 (auto-merge off first).
+   READ_FAILS failed gh calls in a row or STALL s with no change stop it with exit 5, auto-merge left as is. A PR clean
+   with `check` passed for STUCK_GRACE seconds is merged directly, MERGE_TRIES times at most.
 4. Main's push run of check.yml for the merge commit, by its full SHA, is watched to the end; red prints MAIN_RED_RULE.
-5. What the PR ships (the layout hosts in tools/hosts/live_paths.txt, the site in www/, or nothing), a status portal
-   event (tools/agent/events.py: merge with its commit, else land with its exit), the end line, then
-   tools/agent/housekeeping.py's after_land, and last the result file and the PID file's removal. Nothing deploys.
+5. What the PR ships (hosts in tools/hosts/live_paths.txt, www/, or nothing), a status portal event (events.py), the
+   end line, housekeeping.py's after_land, then the result file and the PID file's removal. Nothing deploys.
 
-Every end, an exception or a signal included, writes the result and a line "land of #N ended with exit C".
-Exit 0 merged and main green, 1 stopped with nothing merged, 2 a bad call or no result for --wait, 4 (MAIN_RED_EXIT)
-merged and main red, 5 (UNWATCHED_EXIT) auto-merge armed or merged but not watched to the end. Every gh call goes
-through one runner (Lander.gh), which the tests replace.
+Every end, an exception or a signal included, writes the result and a line "land of #N ended with exit C". Exit 0
+merged and main green, 1 stopped with nothing merged, 2 a bad call or no result for --wait, 4 (MAIN_RED_EXIT) merged
+and main red, 5 (UNWATCHED_EXIT) auto-merge armed or merged but not watched. Lander.gh runs every gh call.
 """
 from __future__ import annotations
 
@@ -55,14 +54,21 @@ HEARTBEAT = 180             # seconds between "still waiting" lines
 MERGEABLE_WAIT = 300        # seconds for GitHub to compute `mergeable`
 REGISTER_WAIT = 600         # seconds for main's push run to appear
 RUN_WAIT = 3600             # seconds for main's push run to finish once it exists
+STUCK_GRACE, MERGE_TRIES, READ_FAILS, STALL = 180, 3, 20, 7200
+STOPPING = ("FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED")
+PASSING = ("SUCCESS", "SKIPPED", "NEUTRAL")
 GH_NETWORK_ERROR = re.compile(r"i/o timeout|connection refused|connection reset|error connecting to|TLS handshake "
                               r"timeout|no such host|network is unreachable|temporary failure in name resolution", re.I)
+HEAD_MOVED = re.compile(r"head branch was modified|expected head|head (?:sha|oid|commit)? ?(?:does not|did not) match",
+                        re.I)
+CONFLICT_WORDS = re.compile(r"conflict|not mergeable|cannot be merged|could not (?:be )?merge", re.I)
+AUTO_OFF = re.compile(r"not enabled|not in (?:the )?auto.?merge|already (?:disabled|off)", re.I)
 REFUSED_EXIT, MAIN_RED_EXIT, UNWATCHED_EXIT = 1, 4, 5
-FAILED = ("FAILURE", "TIMED_OUT")
 SHA = re.compile(r"[0-9a-f]{40}")
 MAIN_RED_RULE = ("Main red: give no go and deploy nothing until main is green again. The PR that broke it fixes "
                  "forward, or one PR reverts it (.claude/skills/coordinate/merging.md, After a merge).")
-VIEW = "state,headRefOid,headRefName,baseRefName,mergeable,isDraft,files,autoMergeRequest,mergeCommit,statusCheckRollup"
+VIEW = ("state,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,isDraft,files,autoMergeRequest,"
+        "mergeCommit,statusCheckRollup")
 
 
 class LandError(Exception):
@@ -71,6 +77,20 @@ class LandError(Exception):
 
 class Refused(LandError):
     """Stopped with nothing merged (auto-merge, if armed, turned off)."""
+
+
+class Unwatched(LandError):
+    pass
+
+
+class AlreadyMerged(Exception):
+    pass
+
+
+def merged_oid(pr: dict[str, Any] | None) -> str:
+    commit: Any = (pr or {}).get("mergeCommit")
+    oid = str(commit.get("oid", "")) if isinstance(commit, dict) else ""
+    return oid if (pr or {}).get("state") == "MERGED" and SHA.fullmatch(oid) else ""
 
 
 def run_gh(args: list[str]) -> str:
@@ -119,6 +139,14 @@ class Lander:
     merged_sha: str = ""
     branch: str = ""
     method: str = "--merge"
+    merges: int = 0
+    fails: int = 0
+    slug: str = ""
+    clean_since: float | None = None
+
+    def conflict(self, number: int) -> str:
+        return (f"PR #{number} conflicts with main: merge origin/main into {self.branch} and push (make sync-main; "
+                f"gh pr update-branch {number} once nothing conflicts)")
 
     def say(self, line: str) -> None:
         print(line, flush=True)
@@ -136,12 +164,24 @@ class Lander:
             raise LandError(f"PR #{number} is not a JSON object")
         return obj
 
-    def refuse(self, number: int, why: str) -> Refused:
+    def refuse(self, number: int, why: str) -> LandError:
         if self.armed:
-            self.gh(["pr", "merge", str(number), "--disable-auto"])
+            error = self.act(number, ["pr", "merge", str(number), "--disable-auto"])
+            if error is not None and not AUTO_OFF.search(str(error)):
+                return Unwatched(f"{why}; auto-merge could NOT be turned off ({error})")
             self.armed = False
             why += "; auto-merge turned off"
         return Refused(why)
+
+    def act(self, number: int, args: list[str]) -> LandError | None:
+        try:
+            self.gh(args)
+            return None
+        except LandError as e:
+            if oid := merged_oid(self.view(number, waiting=True)):
+                self.say(f"{e}; PR #{number} is merged")
+                raise AlreadyMerged(oid) from e
+            return e
 
     def open_pr(self, number: int) -> dict[str, Any]:
         start = self.clock()
@@ -153,9 +193,9 @@ class Lander:
                 raise Refused(f"PR #{number} targets {pr.get('baseRefName')!r}, not main")
             if not SHA.fullmatch(str(pr.get("headRefOid", ""))):
                 raise Refused(f"PR #{number} has no full head SHA ({pr.get('headRefOid')!r})")
-            if pr.get("mergeable") == "CONFLICTING":
-                raise Refused(f"PR #{number} conflicts with main: merge origin/main into {pr.get('headRefName')} and "
-                              f"push (make sync-main; gh pr update-branch {number} once nothing conflicts)")
+            if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
+                self.branch = str(pr.get("headRefName", ""))
+                raise Refused(self.conflict(number))
             if pr.get("mergeable") == "MERGEABLE":
                 return pr
             if self.clock() - start > MERGEABLE_WAIT:
@@ -174,7 +214,8 @@ class Lander:
                 raise ci.Unreadable(str(e)) from e
 
         try:
-            main = json.loads(self.gh(["api", f"repos/{ci.repo_slug(self.root)}/commits/main"])).get("sha", "")
+            self.slug = ci.repo_slug(self.root)
+            main = json.loads(self.gh(["api", f"repos/{self.slug}/commits/main"])).get("sha", "")
         except ci.CiPassError as e:
             raise LandError(f"cannot name the GitHub repository: {e}") from e
         red, line = ci.main_red(str(main), self.root, gh)
@@ -182,44 +223,106 @@ class Lander:
             raise Refused(f"main is red ({str(main)[:12]}): no merges. {MAIN_RED_RULE}")
         self.say(line)
 
-    def arm(self, number: int, head: str) -> None:
-        self.gh(["pr", "merge", str(number), "--auto", self.method, "--match-head-commit", head])
-        self.armed = True
-        self.say(f"auto-merge armed on #{number} at {head[:12]}; GitHub merges once `{CHECK}` passes")
+    def check_strict(self) -> None:
+        call = ["api", f"repos/{self.slug}/branches/main/protection/required_status_checks"]
+        try:
+            strict = json.loads(self.gh(call)).get("strict")
+        except (LandError, ValueError, AttributeError) as e:
+            strict = f"unreadable ({e})"
+        if strict is not True:
+            self.say(f"WARNING: main's required_status_checks.strict is {strict}: GitHub does not require branches to "
+                     "be up to date, so R52 is not enforced (ADR-042). Turn it on: gh api -X PATCH "
+                     f"repos/{self.slug}/branches/main/protection/required_status_checks -F strict=true")
 
-    def wait_merged(self, number: int, head: str) -> str:
-        said, unarmed = self.clock(), 0
+    def arm(self, number: int, head: str) -> None:
+        error = self.act(number, ["pr", "merge", str(number), "--auto", self.method, "--match-head-commit", head])
+        if error is None:
+            self.armed = True
+            self.say(f"auto-merge armed on #{number} at {head[:12]}; GitHub merges once `{CHECK}` passes")
+        elif HEAD_MOVED.search(str(error)):
+            raise Refused(f"the branch moved from {head[:12]} before auto-merge was armed: make land PR={number} "
+                          "again") from error
+        elif GH_NETWORK_ERROR.search(str(error)):
+            self.fails += 1
+            self.say(f"{error}; reading at the next poll whether auto-merge is on")
+        else:
+            raise error
+
+    def update(self, number: int) -> bool:
+        error = self.act(number, ["pr", "update-branch", str(number)])
+        if error is None:
+            self.say(f"PR #{number} is behind main: gh pr update-branch (auto-merge stays on)")
+            return True
+        if CONFLICT_WORDS.search(str(error)):
+            raise self.refuse(number, f"{error}. {self.conflict(number)}") from error
+        if not (GH_NETWORK_ERROR.search(str(error)) or HEAD_MOVED.search(str(error))):
+            raise self.refuse(number, str(error)) from error
+        self.say(f"{error}; trying again at the next poll")
+        return False
+
+    def stuck(self, number: int, head: str, ready: bool) -> None:
+        self.clean_since = (self.clock() if self.clean_since is None else self.clean_since) if ready else None
+        if self.clean_since is None or self.clock() - self.clean_since <= STUCK_GRACE:
+            return
+        if self.merges >= MERGE_TRIES:
+            raise self.refuse(number, f"GitHub has not merged PR #{number}, clean with `{CHECK}` passed on "
+                              f"{head[:12]}, after {MERGE_TRIES} direct merges: not merged; see the PR on GitHub")
+        self.merges += 1
+        self.say(f"#{number} clean with `{CHECK}` passed on {head[:12]} but not merged for {STUCK_GRACE} s: merging "
+                 f"it directly ({self.merges} of at most {MERGE_TRIES})")
+        error = self.act(number, ["pr", "merge", str(number), self.method, "--match-head-commit", head])
+        self.say(f"direct merge: {error}" if error else "direct merge sent")
+        self.clean_since = self.clock()
+
+    def wait_merged(self, number: int, target: str) -> str:
+        said = progress = self.clock()
+        unarmed, updated_from, head = 0, "", target
+        last: tuple[Any, ...] = ()
         while True:
+            left = "armed" if self.armed else "not armed"
+            if self.fails >= READ_FAILS or self.clock() - progress > STALL:
+                why = f"{READ_FAILS} failed gh calls in a row" if self.fails >= READ_FAILS else f"no change, {STALL} s"
+                raise Unwatched(f"PR #{number}: {why}; auto-merge is left as it is ({left})")
             pr = self.view(number, waiting=True)
-            if pr is not None:
-                commit: Any = pr.get("mergeCommit")
-                oid = str(commit.get("oid", "")) if isinstance(commit, dict) else ""
-                if pr.get("state") == "MERGED" and SHA.fullmatch(oid):
-                    return oid
-                if pr.get("state") != "OPEN":
-                    raise self.refuse(number, f"PR #{number} is {pr.get('state')}, not merged")
-                status, conclusion = check_state(pr)
-                if pr.get("mergeable") == "CONFLICTING":
-                    raise self.refuse(number, f"PR #{number} conflicts with main: merge origin/main into "
-                                      f"{self.branch} and push (make sync-main; gh pr update-branch {number} once "
-                                      "nothing conflicts)")
-                if pr.get("headRefOid") != head:
-                    head = str(pr.get("headRefOid"))
-                    self.say(f"head moved to {head[:12]}")
-                    self.arm(number, head)
-                    unarmed = 0
-                    self.sleep(self.poll)
-                    continue
-                if status == "COMPLETED" and conclusion in FAILED:
-                    raise self.refuse(number, f"`{CHECK}` on {head[:12]} ended {conclusion.lower()}: not merged")
-                unarmed = 0 if pr.get("autoMergeRequest") or oid else unarmed + 1
-                if unarmed > 1:         # one read may race a direct merge
-                    self.armed = False
-                    raise Refused(f"auto-merge on PR #{number} was turned off on GitHub: not merged")
-                if self.clock() - said >= HEARTBEAT:
-                    said = self.clock()
-                    self.say(f"{time.strftime('%H:%M')} #{number} waiting for the merge: `{CHECK}` "
-                             f"{(status or 'not registered').lower()} on {head[:12]}")
+            if pr is None:
+                self.fails += 1
+                self.sleep(self.poll)
+                continue
+            self.fails = 0 if self.armed else self.fails
+            if oid := merged_oid(pr):
+                return oid
+            if pr.get("state") != "OPEN":
+                raise self.refuse(number, f"PR #{number} is {pr.get('state')}, not merged")
+            if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
+                raise self.refuse(number, self.conflict(number))
+            now, (status, conclusion) = str(pr.get("headRefOid")), check_state(pr)
+            state = (now, status, conclusion, pr.get("mergeStateStatus"), bool(pr.get("autoMergeRequest")))
+            last, progress = (last, progress) if state == last else (state, self.clock())
+            if now != head:
+                by = "update-branch" if head == updated_from else "pushed by someone else"
+                self.say(f"head moved to {now[:12]} ({by})")
+                head = now
+            if not self.armed and pr.get("autoMergeRequest"):
+                self.armed = True
+                self.say(f"auto-merge on #{number} is on")
+            elif not self.armed:
+                self.arm(number, target)
+                self.sleep(self.poll)
+                continue
+            unarmed = 0 if pr.get("autoMergeRequest") else unarmed + 1
+            if unarmed > 1:         # one read may race a direct merge
+                self.armed = False
+                raise Refused(f"auto-merge on PR #{number} was turned off on GitHub: not merged")
+            if status == "COMPLETED" and conclusion in STOPPING:
+                raise self.refuse(number, f"`{CHECK}` on {now[:12]} ended {conclusion.lower()}: not merged")
+            if pr.get("mergeStateStatus") == "BEHIND" and now != updated_from and self.update(number):
+                updated_from = now
+            passed = status == "COMPLETED" and conclusion in PASSING
+            self.stuck(number, now, pr.get("mergeStateStatus") == "CLEAN" and passed)
+            if self.clock() - said >= HEARTBEAT:
+                said = self.clock()
+                self.say(f"{time.strftime('%H:%M')} #{number} waiting for the merge: `{CHECK}` "
+                         f"{(status or 'not registered').lower()} on {now[:12]}")
             self.sleep(self.poll)
 
     def watch_main(self, sha: str) -> int:
@@ -261,15 +364,20 @@ class Lander:
             pr = self.open_pr(number)
             self.branch, self.method = str(pr.get("headRefName", "")), "--squash" if squash else "--merge"
             self.check_main()
+            self.check_strict()
             if pr.get("isDraft") is True:
                 self.gh(["pr", "ready", str(number)])
                 self.say(f"PR #{number} marked ready")
+                pr = self.open_pr(number)
             self.arm(number, str(pr["headRefOid"]))
             self.merged_sha = self.wait_merged(number, str(pr["headRefOid"]))
+        except AlreadyMerged as e:
+            self.merged_sha = str(e)
         except LandError as e:
-            tail = f" Auto-merge is armed: check PR #{number} on GitHub." if self.armed else " Nothing was merged."
+            unsure = self.armed or isinstance(e, Unwatched)
+            tail = f" Auto-merge may be armed: check PR #{number} on GitHub." if unsure else " Nothing was merged."
             self.say(f"STOP: {e}.{tail}")
-            return UNWATCHED_EXIT if self.armed else REFUSED_EXIT
+            return UNWATCHED_EXIT if unsure else REFUSED_EXIT
         self.say(f"Merged #{number}: {self.merged_sha}")
         code = self.watch_main(self.merged_sha) if watch_main else 0
         self.say(self.ships([str(f.get("path")) for f in pr.get("files") or [] if isinstance(f, dict)]))

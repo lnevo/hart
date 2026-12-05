@@ -41,7 +41,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:        # loaded by path from the Cursor hook, edit_guard.py and the tests
+if HERE not in sys.path:        # loaded by path from edit_guard.py, worktree_sweep.py and the tests
     sys.path.insert(0, HERE)
 import push_gate  # noqa: E402
 import shell_parse  # noqa: E402

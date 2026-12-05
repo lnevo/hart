@@ -64,7 +64,6 @@ path = ".claude/hooks/main_guard.py"
 desc = "PreToolUse hook: blocks a commit or push on main, a force-push, an admin merge, git add -A / . / --all and git commit -a in any checkout, and pkill -f on a pattern that names neither a worktree nor this checkout's path, or killall; asks before a track/cmd publish, and holds the operating-flag host gates. Each rule has an id and a Do instead line (RULES)."
 links = [
   { to = ".claude/hooks/edit_guard.py", label = "imports" },
-  { to = ".cursor/hooks/main_guard.py", label = "loads" },
 ]
 
 [[node]]
@@ -156,12 +155,29 @@ links = [
 ]
 
 [[node]]
-id = ".cursor/hooks/main_guard.py"
-label = "main_guard.py"
+id = ".claude/hooks/cursor_adapter.py"
+label = "cursor_adapter.py"
 kind = "generator"
 status = "live"
-path = ".cursor/hooks/main_guard.py"
-desc = "Cursor beforeShellExecution hook: runs .claude/hooks/main_guard.py's rules on the command and answers Cursor."
+path = ".claude/hooks/cursor_adapter.py"
+desc = "Runs a Claude Code hook for Cursor (.cursor/hooks.json, ADR-043): Cursor's hook JSON becomes the payload Claude Code sends, and the hook's exit code and output become Cursor's reply (exit 2 is deny, permissionDecision and additionalContext carry over). Always prints one JSON reply and exits 0; a failure of its own denies a guarded action."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "runs" },
+  { to = ".claude/hooks/edit_guard.py", label = "runs" },
+  { to = ".claude/hooks/check_after_edit.py", label = "runs" },
+  { to = ".claude/hooks/worktree_sweep.py", label = "runs" },
+]
+
+[[node]]
+id = ".claude/hooks/cursor_map.py"
+label = "cursor_map.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/cursor_map.py"
+desc = "The one Claude to Cursor hook table (ADR-043): events, tools, the guard hooks that fail closed, and the mapping of .claude/settings.json that cursor_mirror.py writes into hooks.json and cursor_adapter.py takes as its allow-list and timeouts."
+links = [
+  { to = ".claude/hooks/cursor_adapter.py", label = "imports" },
+]
 
 [[node]]
 id = "tools/agent/progress_prune.py"
@@ -362,7 +378,7 @@ desc = "Dashboard skill (report cards): validates the scores master and prints s
 
 [[link]]
 from = ".cursor"
-to = ".cursor/hooks/main_guard.py"
+to = ".claude/hooks/cursor_adapter.py"
 label = "hooks.json"
 
 [[link]]
