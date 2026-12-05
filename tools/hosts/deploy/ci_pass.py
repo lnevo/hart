@@ -33,14 +33,14 @@ names the reason:
    tools/pipeline/panels.toml run with its check_args, one job per panels step since ADR-037 stage 6). check.sh runs
    every queued job each time, so each shard's log must show: the check.sh step with CHECK_SHARD <i>/<n> (its own
    shard), SCHEMATIC_REQUIRED 1 and no CHECK_ONLY; its last line "ALL PASSED"; and across the shards one
-   "--- panels-tables (Ns)" job heading, not FAILED; in that job's own output (up to the next job) "plugin: submodule
-   at <the pin>" (no other plugin line) and "ok: jmri/layouts/hart/output/tables.xml current (...)", and no SKIPPED,
-   "skipped" or FAILED. A log of the shape before stage 6 (one "panels" job) has no such heading: G4 runs.
+   "--- panels-tables (Ns)" job heading, not FAILED; in that job's own output (up to its fold's end, the next job's
+   heading or the step's last line) "plugin: submodule at <the pin>" (no other plugin line) and
+   "ok: jmri/layouts/hart/output/tables.xml current (...)", and no SKIPPED, "skipped" or FAILED. A log of the shape before stage 6 (one "panels" job) has no such heading: G4 runs.
 
 The run's own log is the record of what that check.sh run covered. Anything that cannot be read (no gh, no network,
 no login, an unexpected answer) is "CI record unreadable" and G4 runs. A log of another shape than check.sh prints (a
-format change) is "no CI pass", never a skip: tools/hosts/tests/fixtures/ci_pass/main_pass.txt is a real main run's
-log, and the tests keep this check passing on it.
+format change) is "no CI pass", never a skip: tools/hosts/tests/fixtures/ci_pass/shard_pass.txt is a real shard's
+log of check.sh as it prints today, and the tests keep this check passing on it.
 """
 from __future__ import annotations
 
@@ -67,23 +67,26 @@ TABLES_JOB = "panels-tables"       # check.sh's job for panels.toml's tables ste
 TABLES_OK = "ok: jmri/layouts/hart/output/tables.xml current ("
 # check.sh's heading for a job that finished: "--- <name> (<s>s)", or "--- <name> FAILED (<s>s)"
 JOB_HEAD = re.compile(r"--- (?P<name>.+?)(?P<failed> FAILED)? \([^()]*s\)")
-# in CI check.sh folds each job's lines: "##[group]<name> (<s>s, passed|failed)" or "<name> (skipped)", then
-# "##[endgroup]" (tools/check.sh, ci_group); a fold is not the next step's group
-JOB_FOLD = re.compile(r"##\[group\].+ \((?:[^()]*s, )?(?:passed|failed|skipped)\)")
+# in CI check.sh folds each job's lines: "##[group]<name> (<s>s, passed|failed)", then "##[endgroup]" (tools/check.sh,
+# ci_group); a fold is not the next step's group
+JOB_FOLD = re.compile(r"##\[group\].+ \([^()]*s, (?:passed|failed)\)")
 FOLD_END = "##[endgroup]"
 # and wraps each job's log in "::stop-commands::<token>" ... "::<token>::" (job_log), if the log shows them
 STOP_COMMANDS = re.compile(r"::stop-commands::(?P<token>\S+)")
 
 
 def without_command_stops(lines: list[str]) -> list[str]:
-    """The lines less each ::stop-commands:: line and the resume line of its token."""
+    """The lines less each ::stop-commands:: line and the resume line of its token; a fold's end ("##[endgroup]")
+    that a job printed itself, between them, is its text and comes back as an empty line."""
     out, resume = [], None
     for line in lines:
         stop = STOP_COMMANDS.fullmatch(line)
         if stop:
             resume = f"::{stop.group('token')}::"
-        elif line != resume:
-            out.append(line)
+        elif line == resume:
+            resume = None
+        else:
+            out.append("" if resume is not None and line == FOLD_END else line)
     return out
 SHA = re.compile(r"[0-9a-f]{40}")
 GITHUB_URL = re.compile(r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+)/([\w.-]+?)(?:\.git)?/?")
@@ -359,7 +362,8 @@ def find_jobs(slug: str, sha: str, run_id: int, gh: Gh) -> list[tuple[str, int]]
 
 
 def _tables_job(out: list[str]) -> list[str]:
-    """The panels-tables job's own output: after its "--- panels-tables (Ns)" heading, up to the next job's heading."""
+    """The panels-tables job's own output: after its "--- panels-tables (Ns)" heading, up to its fold's end, the next
+    job's heading or the step's last line ("ALL PASSED", which check_log made sure of), whichever comes first."""
     heads = [(i, m) for i, m in ((i, JOB_HEAD.fullmatch(line)) for i, line in enumerate(out))
              if m and m.group("name") == TABLES_JOB]
     if len(heads) != 1:
@@ -368,8 +372,8 @@ def _tables_job(out: list[str]) -> list[str]:
     if head.group("failed"):
         raise NoPass(f"its {TABLES_JOB} job FAILED")
     job = []
-    for line in out[at + 1:]:
-        if JOB_HEAD.fullmatch(line):
+    for line in out[at + 1:-1]:
+        if line == FOLD_END or JOB_HEAD.fullmatch(line):
             break
         job.append(line)
     return job
@@ -425,11 +429,13 @@ def check_log(text: str, shard: str) -> list[str]:
     if env.get("SCHEMATIC_REQUIRED") != "1":
         raise NoPass(f"its check.sh run had SCHEMATIC_REQUIRED {env.get('SCHEMATIC_REQUIRED')!r}, not 1 as G4 runs: a "
                      "missing plugin could have passed as SKIPPED")
-    out = [line for line in without_command_stops(step[end_at + 1:])
-           if line.strip() and line != FOLD_END and not JOB_FOLD.fullmatch(line)]
-    if not out or out[-1] != "ALL PASSED":
+    out = [line for line in without_command_stops(step[end_at + 1:]) if line.strip() and not JOB_FOLD.fullmatch(line)]
+    said = [line for line in out if line != FOLD_END]
+    if not said or said[-1] != "ALL PASSED":
         raise NoPass(f"its check.sh log of shard {shard} does not end ALL PASSED "
-                     f"(last line {out[-1] if out else 'none'!r})")
+                     f"(last line {said[-1] if said else 'none'!r})")
+    while out[-1] == FOLD_END:
+        out.pop()
     return out
 
 

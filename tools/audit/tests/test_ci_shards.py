@@ -93,14 +93,17 @@ class MergeTest(unittest.TestCase):
 
     def test_results_join_in_shard_order(self) -> None:
         a = self.write("r1.tsv", "one\tpassed\n")
-        b = self.write("r2.tsv", "two\tfailed\nthree\tskipped\n")
+        b = self.write("r2.tsv", "two\tfailed\nthree\tpassed\n")
         self.assertEqual(3, shards.merge_results(self.tmp / "all.tsv", [a, b]))
-        self.assertEqual("one\tpassed\ntwo\tfailed\nthree\tskipped\n", (self.tmp / "all.tsv").read_text())
+        self.assertEqual("one\tpassed\ntwo\tfailed\nthree\tpassed\n", (self.tmp / "all.tsv").read_text())
 
     def test_results_missing_empty_or_twice_are_refused(self) -> None:
         a = self.write("r1.tsv", "one\tpassed\n")
         for files, why in (([a, self.tmp / "gone.tsv"], "cannot read"), ([a, self.write("e.tsv", "")], "no job"),
-                           ([a, self.write("d.tsv", "one\tfailed\n")], "in two shards")):
+                           ([a, self.write("d.tsv", "one\tfailed\n")], "in two shards"),
+                           ([a, self.write("s.tsv", "two\tskipped\n")], "tskipped' is not '<name>"),
+                           ([a, self.write("n.tsv", "two passed\n")], "'two passed' is not"),
+                           ([a, self.write("b.tsv", "\tpassed\n")], "is not '<name>")):
             with self.subTest(why=why), self.assertRaisesRegex(shards.ShardError, why):
                 shards.merge_results(self.tmp / "all.tsv", files)
 

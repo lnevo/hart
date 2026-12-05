@@ -243,6 +243,7 @@ unit-guards test_tracked_policy	0
 unit-guards test_triage	4
 unit-guards test_turnout_startup	1
 unit-guards test_unit_declarations	3
+unit-guards test_unit_imports	6
 unit-guards test_watch_discard	0
 unit-guards test_wiring_crosswalk	1
 unit-guards test_wiring_csv_readers	0

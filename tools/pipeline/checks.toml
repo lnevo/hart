@@ -2,43 +2,32 @@
 # tools/check.sh and tools/ci/docs_checks.sh run what is listed here, through `tools/pipeline/manifest.py jobs check`;
 # a file that does not load, or a list with no step, stops them before any job. To add a check, add a [[step]] and run
 # `python3 tools/pipeline/manifest.py check` (docs/pipeline-map/checks-and-remote.md). Every step is a job of its own
-# under its name (ADR-037 stage 4b), and each job's stamp key holds its own entry, so an edit here reruns only the job
-# it changes.
+# under its name (ADR-037 stage 4b), and every queued job runs each time (ADR-037, amendment of 2026-12-04).
 #
 # Fields (manifest.py checks each one and refuses any other):
-#   name        the job name as check.sh prints it; stamps key on it, so a rename reruns the check once
+#   name        the job name as check.sh prints it
 #   runner      "check" (a tools/check.sh job)
 #   group       "static" for the read-only checks check.sh queues ahead of the unit tests (python3 or bash); a step
 #               without a group is queued after them and may run "{python}" (public-text, ruff, portal)
 #   cmd         argv. "{python}" is check.sh's $HOPS_PY (ops/hart-ops/.venv's Python, which has pypdf). A
-#               "PYTHONPATH=dir" word after "env" keeps the caller's PYTHONPATH after dir, as check.sh does (the trace
-#               hook is on it); the -m module must be a file under dir
+#               "PYTHONPATH=dir" word after "env" keeps the caller's PYTHONPATH after dir, as check.sh does; the -m
+#               module must be a file under dir
 #   domain      the map lane (a domain of tools/pipeline/map/domains.toml); label and desc are the map box's
 #               name and text: the map draws each step's script as a box, with its inputs, outputs and an edge to
 #               tools/check.sh, from this file (tools/pipeline/map_lane.py, "gen": "manifest" in the map); one box
 #               per script, so two steps may not run one script; each input and output must be a box of the map
-#   git         the git refs the job's stamp key holds, so that it reruns when one moves: "head" (HEAD), "base" (its
-#               merge base with origin/main), "origin" (origin/main); [] for none. Required, so each step says it. A
-#               read-only git command the step runs is replayed at compare time whatever this says; a ref is for what
-#               the trace cannot replay: git read by bash or by a file under .git, a clone of HEAD. ["head", "base"]
-#               until the step's trace shows it reads git only through commands it replays, then [] with the reason
-#               in a comment (check_stamps.py: a wrongly skipped check is the worst failure here)
 #   docs_only   also run on the docs-only path (tools/ci/docs_checks.sh)
 #   after_edit  also run by .claude/hooks/check_after_edit.py after an edit to tables.xml or the signal files;
 #               keep these quick (the hook has 20 s for all of them) and free of "{python}"
 #   inputs      what the step reads, as map edges into its script: a path or glob, or { path, label, side }, side
 #               one of the map's edge sides ("check": a check or comparison reads it)
 #   outputs     what the step writes when run without --check (the map's edges out of its script)
-#   programs    a program the trace cannot see into, and the files it reads
+#   programs    a program other than Python that the step runs, and the files it reads
 #   quiet_inputs  paths or globs the step reads that the map does not draw (tables.xml or the device master read
-#               through hartlib by many scripts, or the files a scanner walks); only the trace audit reads them. A
+#               through hartlib by many scripts, or the files a scanner walks); tools/ci/changed_kind.py reads them. A
 #               path is in inputs or here, not both. A glob must match a tracked file. A scanner's globs are its
 #               script's own scan list (its SCAN_GLOBS; tools/audit/tests/test_manifest_scans.py keeps the two equal)
 #   reads_all   why the script reads every tracked file: only then may quiet_inputs hold "**/*" (public-text)
-# After each traced pass of a job, tools/audit/check_stamps.py prints a WARNING naming each repo file a step read as
-# data that is in none of inputs, quiet_inputs, outputs and programs (the code it imported or ran, which the trace
-# marks, is left out; a .py file or a file under tools/ read as text is not);
-# `python3 tools/audit/check_stamps.py audit [job]` shows it again from the job's last stamp (ADR-037 stages 4a, 4c).
 # Every path is from the repo root and names a tracked file or folder, or a map node marked "local". Inputs and
 # outputs were filled once from the map's edges (2026-11-25): code the script imports or is called by is left out,
 # and a map node with no repo path (ext:...) is named in a comment instead.
@@ -49,9 +38,6 @@ runner = "check"
 group = "static"
 after_edit = true
 cmd = ["python3", "jmri/scripts/check_hart_phase02.py"]
-# git = []: its trace (2026-11-25) shows one Python process that runs no git and opens nothing under .git, so
-# its read set holds all it reads; HEAD in its key only reran it after every commit (ADR-037 stage 4b)
-git = []
 domain = "layout"
 label = "check_hart_phase02.py"
 desc = "Acceptance checks for phases 0-2: tables.xml against the device master (devices_generated.csv and devices_field.csv) and switches.csv (check.sh phase02)."
@@ -70,7 +56,6 @@ runner = "check"
 group = "static"
 after_edit = true
 cmd = ["python3", "www/scripts/build_tables_browser.py", "--check"]
-git = ["head", "base"]
 domain = "website"
 label = "build_tables_browser.py"
 desc = "Writes tables-browser.json (allowlisted fields; not committed, ADR-036: the site build and the preview build it through site_views.py) and fills regions of behind/tables-file.html via tables_page.py; --check builds the JSON in memory and runs its checks, and compares the committed page."
@@ -92,7 +77,6 @@ name = "repo-guide"
 runner = "check"
 group = "static"
 cmd = ["python3", "www/scripts/repo_guide_page.py", "--check"]
-git = ["head", "base"]
 domain = "website"
 label = "repo_guide_page.py"
 desc = "Fills lists and counts on library/repository-guide.html from the repo's folders, submodules and modules; --check."
@@ -109,7 +93,6 @@ name = "pipeline-map"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/ops/build_pipeline_map.py", "--check"]
-git = ["head", "base"]
 domain = "extras"
 label = "build_pipeline_map.py"
 desc = "Derives the map from its declarations (tools/pipeline/map) and the generated lanes, and checks both map pages build; --check writes nothing and warns on a box whose path git does not track. Neither the graph nor the pages are committed (ADR-036, ADR-037): make map locally, the site build for the website."
@@ -145,7 +128,6 @@ name = "jmri-additions"
 runner = "check"
 group = "static"
 cmd = ["python3", "www/scripts/jmri_additions_page.py", "--check"]
-git = ["head", "base"]
 domain = "website"
 label = "jmri_additions_page.py"
 desc = "Fills counts and host lists on behind/jmri-additions.html from tables.xml, the device master (devices_generated.csv and devices_field.csv) and host scripts; --check."
@@ -177,7 +159,6 @@ name = "layout-index"
 runner = "check"
 group = "static"
 cmd = ["python3", "www/scripts/build_layout_index.py", "--check"]
-git = ["head", "base"]
 domain = "website"
 label = "build_layout_index.py"
 desc = "Builds layout-index.json (hotspots, devices, MQTT, CPs; not committed, ADR-036: the site build and the preview build it through site_views.py) and the schematic PNG, stamped with the hash of what it is drawn from, from tables.xml, stations.csv and LE geometry; --check builds the JSON in memory, runs its checks and compares the PNG's stamp."
@@ -202,7 +183,6 @@ name = "layout-docs"
 runner = "check"
 group = "static"
 cmd = ["python3", "www/scripts/build_layout_docs.py", "--check"]
-git = ["head", "base"]
 domain = "website"
 label = "build_layout_docs.py"
 desc = "Writes behind/layout-docs.html from layout_docs_template.html, with the section list from block_lengths.csv (by level and id; the measured lengths from block_lengths_measured.csv) and the track and switch names and DCC addresses from the device master, so a rename in devices_field.csv reaches the page, and the station names from stations.csv; fills the lengths, the siding's 50 ft cars at the plan's scale (plan_overrides.json) and the crossovers its text states; checks drawing D2's section count, plans P3 and P4's lengths, the plans' switch numbers and the drawings' station labels (data-station) against stations.csv; --check. Drawings and photos are its own files (the frozen SOQ is not read)."
@@ -231,7 +211,6 @@ name = "layout-index-cats"
 runner = "check"
 group = "static"
 cmd = ["python3", "www/scripts/build_cats_layout_index.py", "--check"]
-git = ["head", "base"]
 domain = "website"
 label = "build_cats_layout_index.py"
 desc = "Builds layout-index-cats.json (Digicon/CATS device-map hotspots; not committed, ADR-036: the site build and the preview build it through site_views.py) and the stamped panel PNG from HART_CTC.xml, joined to the layout index it builds in memory (build_layout_index.py); --check builds the JSON in memory, runs its checks and compares the PNG's stamp."
@@ -257,7 +236,6 @@ name = "wiring-json"
 runner = "check"
 group = "static"
 cmd = ["python3", "www/scripts/build_wiring_json.py", "--check"]
-git = ["head", "base"]
 domain = "website"
 label = "build_wiring_json.py"
 desc = "Builds the website wiring viewer JSON (wiring-inventory.json; not committed, ADR-036: the site build and the preview build it through site_views.py) from the wiring model (write_inventory.workbook(), in memory, never the v86 file; ADR-039); --check builds it in memory and runs its checks (lists filled, no network detail left)."
@@ -281,7 +259,6 @@ runner = "check"
 group = "static"
 after_edit = true
 cmd = ["python3", "jmri/layouts/hart/scripts/export_track_lengths.py", "--check"]
-git = ["head", "base"]
 domain = "layout"
 label = "export_track_lengths.py"
 desc = "Track length export (check: track-lengths) reading levels data."
@@ -303,7 +280,6 @@ name = "speedmatch-routes"
 runner = "check"
 group = "static"
 cmd = ["python3", "jmri/layouts/hart/scripts/speedmatch/build_routes.py", "--check"]
-git = ["head", "base"]
 domain = "layout"
 label = "speedmatch/build_routes.py"
 desc = "Writes speedmatch/routes.json, each test route's block sensor and block pairs, from tables.xml and analyze.py's route lists."
@@ -326,7 +302,6 @@ runner = "check"
 group = "static"
 after_edit = true
 cmd = ["python3", "jmri/layouts/hart/scripts/audit_panel_contracts.py", "--strict"]
-git = ["head", "base"]
 domain = "layout"
 label = "audit_panel_contracts.py"
 desc = "Audits tables.xml panel contracts; also run at deploy."
@@ -347,7 +322,6 @@ name = "digicon-disabled"
 runner = "check"
 group = "static"
 cmd = ["python3", "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py", "--check"]
-git = ["head", "base"]
 domain = "layout"
 label = "disable_digicon_sml_in_tables.py"
 desc = "Deploy gate: --check that Digicon masts' logic is stored disabled in tables.xml."
@@ -363,20 +337,15 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
 # Every output drawn from the schematic, checked by the steps of make panels (tools/pipeline/panels.toml), from the
 # hands to the approved fingerprints, with tables.xml among them (an output, ADR-029: a Store is never copied over
 # it; make tables-pull and split_store.py). check.sh does not run this command: this step stands for one job per step
-# of panels.toml, panels-<step>, which runs that step's check (its cmd and check_args) under check.sh's own trace and
-# stamps (ADR-037 stage 6; tools/pipeline/manifest_jobs.py panel_jobs). A check writes nothing, so the jobs run side
-# by side in any order; make panels CHECK=1 (this command) still runs them in build order with make panels' stamps.
-# Each job's key holds its panels.toml entry and this one, the step's outputs and make panels' code
-# (panel_stamps.CODE) whole, and the merge base for a step that publishes; with HART_TABLES set nothing is skipped.
+# of panels.toml, panels-<step>, which runs that step's check (its cmd and check_args) (ADR-037 stage 6;
+# tools/pipeline/manifest_jobs.py panel_jobs). A check writes nothing, so the jobs run side by side in any order; make
+# panels CHECK=1 (this command) still runs them in build order with make panels' stamps.
 # A step fails when the schematic-maps plugin submodule is not checked out (SCHEMATIC_REQUIRED=1, as in CI).
 [[step]]
 name = "panels"
 runner = "check"
 group = "static"
 cmd = ["bash", "tools/schematic/build_panels.sh", "--check"]
-# git = []: the jobs' traces replay the git commands the steps run, as make panels' stamps do; a step that publishes
-# reads main's files through git and its job holds "base" (manifest_jobs.job_keys)
-git = []
 domain = "layout"
 label = "build_panels.sh (make panels)"
 desc = "make panels: runs the schematic builders and guards in order (hands to CATS: head-plan and panel-items steps and the sml-current guard included), skipping a step whose stamped inputs are unchanged (FULL=1 runs all)."
@@ -394,7 +363,6 @@ name = "levels-svg"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/anyrail/levels_svg.py", "--check"]
-git = ["head", "base"]
 domain = "layout"
 label = "levels_svg.py / levels_page.py"
 desc = "Reads the .any plan and writes per-level SVGs and levels_meta.json; --check by tools/check.sh; skipped where plan is absent."
@@ -410,7 +378,6 @@ name = "levels-page"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/anyrail/levels_page.py", "--check"]
-git = ["head", "base"]
 domain = "layout"
 label = "levels_page.py"
 desc = "Renders the Build track-plan article from level SVGs, block_lengths, the helix tracks (plan_overrides, track_labels) and speedmatch routes; --check in tools/check.sh."
@@ -439,7 +406,6 @@ name = "wiring-v86"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/wiring/write_inventory.py", "--check"]
-git = ["head", "base"]
 domain = "wiring"
 label = "write_inventory.py"
 desc = "Writes LCOS_Layout_Inventory_v86.xlsx from scratch for every level; --check run by tools/check.sh (wiring-v86)."
@@ -465,9 +431,6 @@ runner = "check"
 group = "static"
 after_edit = true
 cmd = ["python3", "tools/audit/check_sml_invariants.py"]
-# git = []: its trace (2026-11-25) shows one Python process that runs no git and opens nothing under .git, so
-# its read set holds all it reads; HEAD in its key only reran it after every commit (ADR-037 stage 4b)
-git = []
 domain = "extras"
 label = "check_sml_invariants"
 desc = "Audit of signal mast logic invariants in tables.xml."
@@ -483,9 +446,6 @@ name = "parked"
 runner = "check"
 group = "static"
 cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.parked", "check"]
-# git = []: its trace (2026-11-25) shows one Python process that runs no git and opens nothing under .git, so
-# its read set holds all it reads; HEAD in its key only reran it after every commit (ADR-037 stage 4b)
-git = []
 domain = "layout"
 label = "hartlib parked.py"
 desc = "Defines the parked features (nx, dispatcher, uss); lists folders and jython the deploy skips; checks tables.xml against tables_parked.xml."
@@ -500,7 +460,6 @@ runner = "check"
 group = "static"
 after_edit = true
 cmd = ["python3", "tools/audit/check_mqtt_no_static_lists.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_mqtt_no_static_lists"
 desc = "Audit: signal_coordinator and build_hart_signal_heads contain no static MQTT head lists."
@@ -524,7 +483,6 @@ name = "data-readers"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_data_readers.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_data_readers"
 desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/hart/data/) but the pairs it allows, each with its reason; Jython inside JMRI reads only generated outputs."
@@ -539,7 +497,6 @@ name = "hand-tables"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_hand_tables.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_hand_tables"
 desc = "Audit, against the base commit: a top-level table in a .py or www .js file that holds railroad names (from the CSV masters in entities.csv) may not be added, and when the entries of the tables that are not code settings rise in total, each table that grew fails (entries moved between files pass)."
@@ -591,7 +548,6 @@ runner = "check"
 group = "static"
 after_edit = true
 cmd = ["python3", "tools/audit/check_wiring_crosswalk.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_wiring_crosswalk"
 desc = "Audit: each physical mast head matches wiring.csv; staging and main/upper heads match mast csvs and tables.xml."
@@ -611,7 +567,6 @@ name = "wiring-frozen"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/wiring/check_wiring_frozen.py"]
-git = ["head", "base"]
 domain = "wiring"
 label = "check_wiring_frozen.py"
 desc = "Audits wiring.csv against the form the wiring freeze left it in; writes nothing."
@@ -628,7 +583,6 @@ name = "layout-facts"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_layout_facts.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_layout_facts"
 desc = "Audit: switches.csv, the device master (devices_generated.csv and devices_field.csv), tables.xml and CATS desk panels agree."
@@ -657,9 +611,6 @@ name = "railroad-facts"
 runner = "check"
 group = "static"
 cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.railroad", "check"]
-# git = []: its trace (2026-11-25) shows one Python process that runs no git and opens nothing under .git, so
-# its read set holds all it reads; HEAD in its key only reran it after every commit (ADR-037 stage 4b)
-git = []
 domain = "layout"
 label = "hartlib railroad.py"
 desc = "The fact files against each other (the device master, switches.csv, masts.csv, the tables file); KNOWN in hartlib.railroad lists what is reported and left."
@@ -687,9 +638,6 @@ name = "devices"
 runner = "check"
 group = "static"
 cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.devices", "check"]
-# git = []: its trace (2026-11-25) shows one Python process that runs no git and opens nothing under .git, so
-# its read set holds all it reads; HEAD in its key only reran it after every commit (ADR-037 stage 4b)
-git = []
 domain = "layout"
 label = "hartlib devices.py (and railroad*, wiring, layer_files)"
 desc = "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.devices check validates the master and public names, and holds every mast name (retired ones too) to the lever plan (hartlib.level_masts; python3 -m hartlib.level_masts writes docs/jmri/MAST_NAMES.md)."
@@ -710,7 +658,6 @@ name = "data-schemas"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/ops/check_data.py"]
-git = ["head", "base"]
 domain = "layout"
 label = "check_data.py"
 desc = "Checks every master CSV against its <name>.columns.csv sidecar: types, enum values, required cells, unique keys and references into other masters (ADR-039)."
@@ -767,9 +714,6 @@ name = "json-schemas"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/ops/check_json.py"]
-# git = []: its trace (2026-11-25) shows one Python process that runs no git and opens nothing under .git, so its
-# read set holds all it reads; HEAD in its key would only rerun it after every commit
-git = []
 domain = "layout"
 label = "check_json.py"
 desc = "Checks plan_overrides.json, preferences.json, panel_items.json and published-files.json against a schema each: the keys, types and values their readers depend on (ADR-039)."
@@ -787,7 +731,6 @@ name = "loco-refs"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/ops/check_locos.py"]
-git = ["head", "base"]
 domain = "ops"
 label = "check_locos.py"
 desc = "Checks that every engine in both Operations Pro engine rosters and every engine in the train list is a row of the loco master locos.csv, keyed on roster_id (ADR-039)."
@@ -806,7 +749,6 @@ name = "roster-locos"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/ops/check_roster.py"]
-git = ["head", "base"]
 domain = "ops"
 label = "check_roster.py"
 desc = "Checks the DecoderPro roster master (roster.xml and the entry files it names) and that each roster loco is a locos.csv row with the roster's DCC address (ADR-039)."
@@ -822,7 +764,6 @@ name = "fleet-gallery"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/ops/check_fleet_gallery.py"]
-git = ["head", "base"]
 domain = "website"
 label = "check_fleet_gallery.py"
 desc = "Checks the public rolling-stock gallery fleet-gallery.json against the car master image_metadata.csv and the loco master locos.csv: each item is a master row with its number and type, album counts match, and every photographed row is shown (ADR-039); and that each car's roster_road is roads.csv's code for its painted marks."
@@ -839,7 +780,6 @@ name = "archive-catalogue"
 runner = "check"
 group = "static"
 cmd = ["python3", "www/scripts/archive_catalogue.py"]
-git = ["head", "base"]
 domain = "website"
 label = "archive_catalogue.py"
 desc = "Checks archive.json and the lineage charts against the archive catalogue archive_catalogue.csv: each archive item's file and credit are its row's, and each lineage logo cites a catalogue id (ADR-039); --write sets the logos from their ids."
@@ -856,7 +796,6 @@ name = "hart-trains"
 runner = "check"
 group = "static"
 cmd = ["python3", "cats/scripts/build_hart_trains.py", "--check"]
-git = ["head", "base"]
 domain = "layout"
 label = "build_hart_trains.py"
 desc = "Writes the CATS train list cats/data/hart_trains.csv from the train master trains.csv, in the CATS file's own columns (ADR-039); --check."
@@ -872,7 +811,6 @@ name = "train-symbols"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_train_symbols.py"]
-git = ["head", "base"]
 domain = "ops"
 label = "check_train_symbols.py"
 desc = "Checks that the crew master's crew job codes, the Operations Pro train names and the CATS desks' train list name trains of trains.csv (ADR-039)."
@@ -888,7 +826,6 @@ name = "crew-json"
 runner = "check"
 group = "static"
 cmd = ["python3", "ops/hart-ops/publications/build_crew_json.py", "--check"]
-git = ["head", "base"]
 domain = "website"
 label = "build_crew_json.py"
 desc = "Writes www/data/crew.json from the crew master ops/hart-ops/data/crew.json after its schema check, with the spot sheet's industry names from industries.csv, each industry's spots, traffic, parties and verified history from the STS-shaped masters and industry_history.csv (industry_facts.py), and the schematic's revision from the title block (ADR-039); --check."
@@ -915,7 +852,6 @@ name = "name-copies"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_name_copies.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_name_copies"
 desc = "Audit: no stale copies of renamed track names in code or data; reads the device master (devices_generated.csv and devices_field.csv) and keyed data files."
@@ -933,7 +869,6 @@ name = "ai-speak"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_ai_speak.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_ai_speak"
 desc = "Audit flagging AI-style phrasing in tracked prose."
@@ -947,19 +882,17 @@ name = "tracked-policy"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_tracked_policy.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_tracked_policy"
 desc = "Audit that tracked files obey the tracking policy."
 
 # A .py or .js file over 800 lines, or a .sh file over 500, may not grow against the base commit
-# (tools/audit/ratchet_base.py). It lists files with git ls-files and reads the base with git, so it keeps HEAD and the base.
+# (tools/audit/ratchet_base.py). It lists files with git ls-files and reads the base with git.
 [[step]]
 name = "py-sizes"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_py_sizes.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_py_sizes"
 desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, is longer than at the base commit (CHECK_BASE, else the merge base with origin/main; a rename is measured against its source); warns at 90 percent of the limit."
@@ -973,7 +906,6 @@ name = "habits"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_habits.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_habits"
 desc = "Fails when a tracked .py file's count of a code habit (lost traceback, dated owner note, source-text test, exit on import, exec-loaded part), or its comments, rose against the base commit while that count's total rose too."
@@ -988,7 +920,6 @@ name = "rulings"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_rulings.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_rulings"
 desc = "Fails when a row of wiki/rulings.toml names an enforcer that does not exist, or when the branch adds an owner mark that cites no ruling, removes a row or turns its enforcer to judgment without moving it to [[withdrawn]], or gives a row with a number no check or test."
@@ -1007,7 +938,6 @@ name = "devices-one-path"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_devices_one_path.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_devices_one_path"
 desc = "Audit: no tracked .py outside hartlib names a devices file (devices_generated.csv, devices_field.csv) or opens the master itself; it reaches them through hartlib.devices (MASTER_FILE, FIELD_FILE, master_path, field_path, load, index, field_index, write_field)."
@@ -1019,7 +949,6 @@ name = "agent-docs"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/audit/check_agent_docs.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_agent_docs"
 desc = "Audit that repo paths named in agent docs (AGENTS.md etc.) exist."
@@ -1062,7 +991,6 @@ name = "docs-index"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/ops/build_docs_index.py", "--check", "--strict"]
-git = ["head", "base"]
 domain = "extras"
 label = "build_docs_index.py"
 desc = "Builds the docs/ index in memory (docs/INDEX.md is not committed; make docs-index writes it) and fails on a Markdown document with no summary."
@@ -1075,7 +1003,6 @@ inputs = [
 name = "public-text"
 runner = "check"
 cmd = ["{python}", "tools/audit/check_public_text.py"]
-git = []
 domain = "extras"
 label = "check_public_text"
 desc = "Audit of public site and card text for private or banned wording."
@@ -1090,11 +1017,10 @@ quiet_inputs = ["**/*"]
 name = "ruff"
 runner = "check"
 cmd = ["python3", "tools/audit/check_ruff.py"]
-git = []
 domain = "extras"
 label = "check_ruff"
 desc = "Pyflakes (ruff F rules, ruff.toml) over every .py file; the edit hook runs it on each edited file."
-# ruff is a program the trace cannot see into: what it reads (check_stamps.BY_KIND["ruff"])
+# ruff is a program, not Python: what it reads
 programs = { ruff = ["**/*.py", "ruff.toml", "requirements.txt", ".gitignore", "**/.gitignore"] }
 
 # mypy (mypy.ini): the strict folders must have no errors, and no other file's count may rise against the base
@@ -1103,7 +1029,6 @@ programs = { ruff = ["**/*.py", "ruff.toml", "requirements.txt", ".gitignore", "
 name = "mypy"
 runner = "check"
 cmd = ["python3", "tools/audit/check_mypy.py"]
-git = ["head", "base"]
 domain = "extras"
 label = "check_mypy"
 desc = "mypy (mypy.ini) over the CPython files: the strict folders with no errors; every other file fails when its error count rose against the base commit (checked with this checkout's mypy.ini) and the total rose too."
@@ -1118,7 +1043,6 @@ programs = { mypy = ["**/*.py", "mypy.ini"] }
 name = "portal"
 runner = "check"
 cmd = ["python3", "www/scripts/check_portal_build.py"]
-git = ["head", "base"]
 domain = "website"
 label = "check_portal_build.py"
 desc = "Smoke-tests built tree: internal href/src and data JSON link fields resolve; writes manifest and compares counts; runs share_cards check."

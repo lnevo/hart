@@ -28,7 +28,6 @@ class LoadTest(Refusing):
         (s,) = parse(GOOD)
         self.assertEqual((s.name, s.group, s.script, s.docs_only), ("one", "static", "tools/a.py", True))
         self.assertEqual(s.cmd, ("python3", "tools/a.py", "--check"))
-        self.assertEqual(s.git, ("head", "base"))
         self.assertEqual(s.inputs, (M.Edge("data/x.csv"), M.Edge("data/sub", "reads", "check")))
         self.assertEqual(s.outputs, (M.Edge("www/index.html"),))
 
@@ -66,17 +65,7 @@ class LoadTest(Refusing):
         self.assertRefused(step(runner='"panels"'), "runner: 'panels' is not one of check")
         self.assertRefused(step(group='"fast"'), "group: 'fast'")
         self.assertRefused(step(domain='"ops"'), "domain: 'ops' is not a map domain (layout, website)")
-
-    def test_the_git_refs(self) -> None:
-        """Every step says which refs its stamp key holds ([] for none): a step that leaves it out is refused, never
-        given a default, and only refs check_stamps can read are taken."""
-        self.assertEqual(parse(step(git='["origin", "head"]'))[0].git, ("origin", "head"))
-        self.assertEqual(parse(step())[0].git, ())
-        self.assertRefused(step(git=None), "step 'one': git: missing")
-        self.assertRefused(step(git='"head"'), "git: must be a list")
-        self.assertRefused(step(git='["HEAD"]'), "git: 'HEAD': not a ref name (head, base, origin)")
-        self.assertRefused(step(git='["head", "head"]'), "names a ref twice")
-        self.assertRefused(step(git="[1]"), "must be a list of ref names")
+        self.assertRefused(step(git="[]"), "step 'one': git: not a field")
 
     def test_every_problem_is_listed_with_its_file_step_and_field(self) -> None:
         msg = self.assertRefused(step(domain='"ops"') + step(name='"two"', cmd='["python3", "tools/none.py"]'))

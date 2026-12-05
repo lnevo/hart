@@ -27,8 +27,8 @@ class ManifestError(Exception):
 
 @functools.cache
 def pipeline_map():
-    """tools/ops/build_pipeline_map.py, loaded on first use: only the checks against the map need it, not the stamps'
-    job_keys (tools/audit/check_stamps.py imports this module for every job it checks or records)."""
+    """tools/ops/build_pipeline_map.py, loaded on first use: only the checks against the map need it, not
+    declarations() (tools/ci/changed_kind.py)."""
     spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "tools/ops/build_pipeline_map.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

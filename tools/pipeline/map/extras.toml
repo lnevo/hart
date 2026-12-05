@@ -769,7 +769,7 @@ label = "manifest_jobs.py"
 kind = "generator"
 status = "live"
 path = "tools/pipeline/manifest_jobs.py"
-desc = "What a step of checks.toml declares per job (its reads, outputs and job key), re-exported by manifest.py."
+desc = "What a step of checks.toml declares per job (its reads and outputs, for changed_kind.py), re-exported by manifest.py."
 links = [
   { to = "tools/pipeline/manifest.py", label = "re-exported" },
 ]

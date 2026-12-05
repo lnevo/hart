@@ -305,11 +305,8 @@ def panel_lines(steps) -> list[str]:
 
 
 # check.sh's jobs for the panels steps (ADR-037 stage 6): the panels step of checks.toml, the one that runs
-# build_panels.sh, stands for one job per step here, panels-<step>, which runs that step's check (cmd and check_args)
-# under check.sh's own trace and stamps, so an unchanged panels check is skipped locally and on pull requests.
+# build_panels.sh, stands for one job per step here, panels-<step>, which runs that step's check (cmd and check_args).
 PANEL_JOB_PREFIX = "panels-"
-PANELS_UNAUDITED = ("tools/pipeline/panels.toml's inputs are the map's edges, not every file a step reads, so the "
-                    "reads of its jobs are not audited (ADR-037 stage 6)")
 
 
 def runs_panels(cmd) -> bool:

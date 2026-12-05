@@ -1,6 +1,6 @@
-"""Starts tools/audit/traced.py's hook in a Python process when HART_TRACE_LOG is set (the traced stamps of make panels
-and tools/check.sh put this folder on PYTHONPATH for that), then runs the next sitecustomize on sys.path (Homebrew's,
-a venv's, tools/audit/stamp_audit's), which this file would otherwise hide, through hook_chain.py beside it."""
+"""Starts tools/audit/traced.py's hook in a Python process when HART_TRACE_LOG is set (make panels' traced stamps
+put this folder on PYTHONPATH for that), then runs the next sitecustomize on sys.path (Homebrew's, a venv's), which
+this file would otherwise hide, through hook_chain.py beside it."""
 import importlib.util
 import os
 import sys

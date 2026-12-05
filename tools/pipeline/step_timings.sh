@@ -5,7 +5,7 @@
 # Each line, tab-separated:
 #   iso_time  runner  step  seconds  result  mode
 # runner is panels or check, step the manifest step's name (check.sh's job name: panels-<step> for the panels jobs),
-# result ok, failed or skipped (its stamp said current, or it printed SKIPPED), mode cold (the schematic cache off or
+# result ok, failed or skipped (a make panels step whose stamp said current, or a step that printed SKIPPED), mode cold (the schematic cache off or
 # empty), warm or empty. HART_STEP_TIMINGS_LOG names another log (spaces trimmed, a leading ~ expanded); set and
 # empty or spaces, nothing is written (tests that run a runner on stubs).
 # Nothing here can fail a run or change its output: a log that cannot be made or written is left alone, and the
@@ -72,8 +72,8 @@ step_timing() {
 }
 
 # step_timings_jobs ROOT JOBS MANIFEST_JOBS NAME...: check.sh's lines, after its jobs are collected. NAME are its queued
-# jobs in order; job i left $JOBS/i.skip (its stamp was current) or $JOBS/i.rc, $JOBS/i.time and $JOBS/i.log (a job
-# that printed SKIPPED, as collect counts it, is logged skipped). Only the jobs named in MANIFEST_JOBS (space-separated,
+# jobs in order; job i left $JOBS/i.rc, $JOBS/i.time and $JOBS/i.log (a job that printed SKIPPED, as collect counts
+# it, is logged skipped). Only the jobs named in MANIFEST_JOBS (space-separated,
 # with a space at each end) are logged, all with the time the run ends. mode is read after the jobs ran, so it is cold
 # only when the schematic cache is off or still empty.
 step_timings_jobs() {
@@ -85,14 +85,10 @@ step_timings_jobs() {
   STEP_TIMINGS_NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" || return 0
   for name in "$@"; do
     if [[ "$manifest" == *" $name "* ]]; then
-      if [[ -e "$jobs/$i.skip" ]]; then
-        res=skipped secs=0
-      else
-        res=failed
-        [[ "$(cat "$jobs/$i.rc" 2>/dev/null)" == 0 ]] && res=ok
-        [[ "$res" == ok ]] && grep -q SKIPPED "$jobs/$i.log" 2>/dev/null && res=skipped
-        secs="$(cat "$jobs/$i.time" 2>/dev/null)" || secs=""
-      fi
+      res=failed
+      [[ "$(cat "$jobs/$i.rc" 2>/dev/null)" == 0 ]] && res=ok
+      [[ "$res" == ok ]] && grep -q SKIPPED "$jobs/$i.log" 2>/dev/null && res=skipped
+      secs="$(cat "$jobs/$i.time" 2>/dev/null)" || secs=""
       step_timing check "$name" "$secs" "$res" "$mode"
     fi
     i=$((i + 1))

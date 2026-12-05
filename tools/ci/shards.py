@@ -106,7 +106,9 @@ def merge_results(out: Path, files: Sequence[Path]) -> int:
         if not got:
             raise ShardError(f"{f}: no job in the shard's results (its check.sh stopped before the end)")
         for line in got:
-            name = line.rpartition("\t")[0]
+            name, sep, status = line.rpartition("\t")
+            if not sep or not name or status not in ("passed", "failed"):
+                raise ShardError(f"{f}: {line!r} is not '<name>\\t<passed|failed>' (check.sh runs every queued job)")
             if name in names:
                 raise ShardError(f"{f}: job {name!r} is in two shards' results")
             names.add(name)

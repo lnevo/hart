@@ -157,6 +157,24 @@ def is_docs(path: str) -> bool:
     return p.endswith(".md")
 
 
+def _by_path(name: str, rel: str) -> ModuleType:
+    """The module in the file `rel`, loaded once under `name` in sys.modules (the manifest's dataclasses look their
+    module up there); tools/schematic/panel_stamps.py loads tools/pipeline/manifest.py under the same name."""
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {rel}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        del sys.modules[name]
+        raise
+    return module
+
+
 @functools.cache
 def _map_module() -> ModuleType:
     """tools/ops/build_pipeline_map.py, loaded once: it derives the map (graph())."""
@@ -174,10 +192,8 @@ def load_declarations(root: Path = ROOT) -> Declarations:
     another `root` (a scratch repo) is refused rather than read half from each."""
     if root.resolve() != ROOT:
         raise ValueError(f"the declarations are read from {ROOT}, not {root}")
-    sys.path.insert(0, str(ROOT / "tools" / "schematic"))
-    import panel_stamps
-    import unit_decls
-    pm = panel_stamps._load_manifest()
+    pm = _by_path("pipeline_manifest", "tools/pipeline/manifest.py")
+    unit_decls = _by_path("unit_decls", "tools/ci/unit_decls.py")
     steps = pm.load()
     by_name = {s.name: s for s in steps}
     panels = next((s for s in steps if pm.runs_panels(s.cmd)), None)

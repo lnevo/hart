@@ -21,7 +21,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/tools/env/load_env.sh"
-source "$ROOT/tools/hosts/profile_tables_guard.sh"     # hart_cache_dir, sent to Windows below
+source "$ROOT/tools/hosts/profile_tables_guard.sh"     # hart_cache_dir: the Mac's folder of run logs
 WIN="${HART_WIN_SSH:?HART_WIN_SSH is not set}"
 PORT="${HART_WIN_SSH_PORT:-2222}"
 DISTRO="${HART_WIN_WSL_DISTRO:-Ubuntu-24.04}"

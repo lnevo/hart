@@ -1,12 +1,11 @@
-"""tools/pipeline/manifest.py: what the loader refuses and how it says so, the shell lines it prints, the per-job
-digests and git refs the stamps key on, and tools/check.sh and tools/ci/docs_checks.sh running what it lists (in
+"""tools/pipeline/manifest.py: what the loader refuses and how it says so, the shell lines it prints, each job's
+declarations, and tools/check.sh and tools/ci/docs_checks.sh running what it lists (in
 scratch repos with a stand-in manifest.py): a manifest that fails or lists nothing stops them, each step is a job of
 its own, and check.sh's own conditions (the panels jobs first, when the portal job runs) still apply.
 
 Split for size on 2026-11-26: the loader's refusals of a step are in test_pipeline_manifest_refusals.py and check.sh
 on the stand-in manifest in test_pipeline_manifest_check_sh.py. Both import their helpers from here. The tests that
-read this repo's map stay here, as the stamp of this file's job lists the map as an input (tools/audit/check_stamps.py
-EXTRA)."""
+read this repo's map stay here, as this file's job declares the map as an input (tools/ci/unit_decls.py EXTRA)."""
 from __future__ import annotations
 
 import importlib.util
@@ -39,7 +38,6 @@ name = "one"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/a.py", "--check"]
-git = ["head", "base"]
 domain = "layout"
 label = "a.py"
 desc = "First."
@@ -56,14 +54,13 @@ def parse(text: str, where=REPO):
 def step(**fields) -> str:
     """GOOD's step with fields replaced (a value of None drops the field), as TOML."""
     base = {"name": '"one"', "runner": '"check"', "cmd": '["python3", "tools/a.py"]', "domain": '"layout"',
-            "label": '"a.py"', "desc": '"First."', "git": "[]"}
+            "label": '"a.py"', "desc": '"First."'}
     base.update(fields)
     return "[[step]]\n" + "".join(f"{k} = {v}\n" for k, v in base.items() if v is not None)
 
 
 class DeclarationsTest(unittest.TestCase):
-    """manifest.declarations, covers and undeclared: what the trace audit (check_stamps.step_reads) compares a
-    job's reads with."""
+    """manifest.declarations and covers: what tools/ci/changed_kind.py reads of each job."""
     TEXT = (step(name='"a"', group='"static"', inputs='["data/sub", { path = "data/x.csv", label = "l" }]',
                  outputs='["www/index.html"]', quiet_inputs='["lib/*.txt"]')
             + step(name='"b"', group='"static"', cmd='["env", "PYTHONPATH=lib/src", "python3", "-m", "pkg.mod", "x"]')
@@ -81,21 +78,11 @@ class DeclarationsTest(unittest.TestCase):
         self.assertEqual(list(d), ["a", "b", "p", "r"])
         self.assertEqual({len(steps) for steps in d.values()}, {1})
         (a,), (b,), (p,), (r,) = d.values()
-        self.assertEqual((a.name, a.python, a.script), ("a", True, "tools/a.py"))
+        self.assertEqual((a.name, a.script), ("a", "tools/a.py"))
         self.assertEqual(a.patterns, ("data/sub", "data/x.csv", "www/index.html", "lib/*.txt"))
         self.assertEqual(b.script, "lib/src/pkg/mod.py")
-        self.assertFalse(p.python)
+        self.assertEqual(p.script, "tools/b.sh")
         self.assertEqual(r.patterns, ("**/*.py", "ruff.toml"))
-
-    def test_undeclared(self) -> None:
-        a = self.decls(self.TEXT)["a"][0]
-        reads = ["data/sub/y.csv", "data/x.csv", "www/index.html", "lib/n.txt", "tools/fixture.json", "jmri/x.py",
-                 "data/subway.csv", "lib/deep/n.txt", "wiki/STATUS.md", "wiki/STATUS.md"]
-        # a data file under tools/ and a .py file read as data are reads like any other (the code a job imported or
-        # ran never reaches undeclared: check_stamps.step_reads leaves it out by the trace's "c" lines)
-        self.assertEqual(M.undeclared(a, reads), ["data/subway.csv", "jmri/x.py", "lib/deep/n.txt",
-                                                  "tools/fixture.json", "wiki/STATUS.md"])
-        self.assertEqual(M.undeclared(a, ["tools/a.py"]), [])          # its own script
 
     def test_errors_are_manifest_errors(self) -> None:
         for text, why in ((step(cmd='"python3 tools/a.py"'), "cmd: not a list of words"),
@@ -106,6 +93,7 @@ class DeclarationsTest(unittest.TestCase):
                           (step(programs='{ ruff = "x" }'), "programs: not a table"),
                           (step(programs='{ ruff = ["../x"] }'), "programs: ../x has an empty"),
                           (step(name='"a"') + step(name='"a"'), "two steps named 'a'"),
+                          (step(name=None), "step 1: no name"), (step(name="1"), "not text"),
                           ("", "no \\[\\[step\\]\\]")):
             with self.subTest(why=why):
                 with self.assertRaisesRegex(M.ManifestError, why):
@@ -116,10 +104,14 @@ class DeclarationsTest(unittest.TestCase):
         self.assertEqual(list(self.decls(text)), ["a", "b"])
 
     def test_this_repo(self) -> None:
+        """Every step is a job, except the panels step: one job per panels.toml step in its place (stage 6)."""
         d = M.declarations()
-        self.assertEqual(set(d), set(M.job_keys()))
-        steps = {s.name: s for s in M.load()}
+        loaded = M.load()
+        steps = {s.name: s for s in loaded}
         panels = {M.PANEL_JOB_PREFIX + s.name: s for s in M.panel_steps()}
+        self.assertEqual(list(d), [n for s in loaded for n in (panels if M.runs_panels(s.cmd) else [s.name])])
+        self.assertNotIn("static", d)
+        self.assertNotIn("panels", d)
         for job, decls in d.items():
             for s in decls:
                 with self.subTest(step=s.name):
@@ -127,7 +119,6 @@ class DeclarationsTest(unittest.TestCase):
                     self.assertEqual(s.script, full.script)
                     self.assertEqual(set(s.patterns), {e.path for e in (*full.inputs, *full.outputs)}
                                      | set(getattr(full, "quiet_inputs", ())) | {p for _, g in full.programs for p in g})
-                    self.assertEqual(s.unaudited, M.PANELS_UNAUDITED if s.name in panels else "")
 
 
 class FileAndRepoTest(unittest.TestCase):
@@ -235,75 +226,6 @@ class ThisRepoTest(unittest.TestCase):
         steps = M.load()
         self.assertTrue(steps)
         self.assertTrue(M.select(steps, "check", group="static"))
-
-
-class JobKeyTest(unittest.TestCase):
-    """job_keys: what check.sh's stamps key each manifest job on (tools/audit/check_stamps.manifest_key): every step is
-    a job of its own, keyed on its own entry and the git refs it names."""
-    TEXT = (step(name='"a"', group='"static"', git='["head", "base"]')
-            + step(name='"b"', group='"static"', cmd='["python3", "tools/b.py"]')
-            + step(name='"c"') + step(name='"d"', cmd='["python3", "tools/d.py"]'))
-
-    def keys(self, text: str) -> dict:
-        with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "checks.toml"
-            p.write_text(text, encoding="utf-8")
-            return M.job_keys(p)
-
-    def changed(self, before: str, after: str) -> list[str]:
-        old, new = self.keys(before), self.keys(after)
-        self.assertEqual(set(old), set(new))
-        return sorted(job for job in old if old[job] != new[job])
-
-    def test_one_job_per_step_grouped_or_not(self) -> None:
-        keys = self.keys(self.TEXT)
-        self.assertEqual(list(keys), ["a", "b", "c", "d"])
-        self.assertEqual(keys["a"].git, ("head", "base"))
-        self.assertEqual(keys["b"].git, ())
-
-    def test_an_edited_cmd_changes_its_own_job_only(self) -> None:
-        self.assertEqual(self.changed(self.TEXT, self.TEXT.replace('"tools/d.py"', '"tools/d.py", "--check"')), ["d"])
-        self.assertEqual(self.changed(self.TEXT, self.TEXT.replace('"tools/b.py"', '"tools/b.py", "--check"')), ["b"])
-
-    def test_a_changed_git_field_changes_its_own_job_only(self) -> None:
-        self.assertEqual(self.changed(self.TEXT, self.TEXT.replace('git = ["head", "base"]', "git = []")), ["a"])
-
-    def test_the_order_of_the_steps_changes_nothing(self) -> None:
-        a, b, c, d = self.TEXT.split("[[step]]\n")[1:]
-        self.assertEqual(self.changed(self.TEXT, "".join("[[step]]\n" + x for x in (d, b, c, a))), [])
-
-    def test_comments_and_layout_change_nothing(self) -> None:
-        relaid = "# a comment\n" + self.TEXT.replace('desc = "First."', 'desc   =   "First."  # why')
-        self.assertEqual(self.changed(self.TEXT, relaid), [])
-
-    def test_any_field_of_the_entry_counts(self) -> None:
-        self.assertEqual(self.changed(self.TEXT, self.TEXT.replace('name = "c"\n', 'name = "c"\ndocs_only = true\n')),
-                         ["c"])
-
-    def test_errors(self) -> None:
-        with self.assertRaisesRegex(M.ManifestError, "gone.toml: cannot read it"):
-            M.job_keys(Path("/nonexistent/gone.toml"))
-        for text, why in (("", "no \\[\\[step\\]\\]"), (step(name=None), "step 1: no name"),
-                          (step(name="1"), "not text"),
-                          (step(name='"x"') + step(name='"x"'), "two steps named 'x'"),
-                          (step(git=None), "step 'one': git: None must be a list"),
-                          (step(git='["tip"]'), "step 'one': git: 'tip': not a ref name"),
-                          (step(when="2026-11-25"), "JSON cannot hold")):
-            with self.subTest(why=why):
-                with self.assertRaisesRegex(M.ManifestError, why):
-                    self.keys(text)
-
-    def test_this_repo(self) -> None:
-        """Every step is a job, except the panels step: one job per panels.toml step in its place (stage 6)."""
-        keys = M.job_keys()
-        steps = M.load()
-        panels = [M.PANEL_JOB_PREFIX + s.name for s in M.panel_steps()]
-        want = [n for s in steps for n in (panels if M.runs_panels(s.cmd) else [s.name])]
-        self.assertEqual(list(keys), want)
-        self.assertEqual({k: v.git for k, v in keys.items() if k not in panels},
-                         {s.name: s.git for s in steps if not M.runs_panels(s.cmd)})
-        self.assertNotIn("static", keys)
-        self.assertNotIn("panels", keys)
 
 
 def scratch_check_sh(base: Path):

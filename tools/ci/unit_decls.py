@@ -124,6 +124,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # check_sh_problems takes the steps' scripts from manifest.repo(), which reads the map
     # it loads changed_kind's declarations, the map's boxes among them
     "unit-guards test_unit_declarations": ("tools/pipeline/map/**/*",),
+    "unit-guards test_unit_imports": ("tools/pipeline/map/**/*", "**/*.py"),
     # the scanners' scan lists against the manifest: the map (manifest.repo()), the site build's sources and imports
     # and check_hand_tables' scan list, whose CSV masters entities.csv names (hartlib.hand_tables.master_files)
     "unit-guards test_manifest_scans": ("tools/pipeline/map/**/*", "docs/data/entities.csv",
