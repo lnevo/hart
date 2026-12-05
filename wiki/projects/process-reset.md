@@ -148,14 +148,17 @@ When the owner offers a resource for a task ("add a node if you need one"), the 
 
 - Data-masters follow-ups (ADR-039), after this project: hand-coding that should come from data or a generator (the site's colour literals, the counted hand tables) and leftovers of one-off requests (scripts, pages, flags and notes nothing reads or runs). Start from a ranked list (P-L30's counts, the pipeline map and git history), not a full read.
 
-## Next (hand-off, 2026-12-05 03:00)
+## Next (hand-off, 2026-12-05 18:00)
 
-Running, each reporting to the coordinator (hart-f9):
-- #1678 P-L5a ruff format and autofixes: runs 3 (fixes) and 4 (enforcement) and `.git-blame-ignore-revs` left; then `/code-review high`, findings to `finding-verifier`, land.
-- #1662 P-L14: being redesigned so `make land` arms once and GitHub's strict rule does the waiting; then review, land, and `gh api -X PATCH repos/lnevo/hart/branches/main/protection/required_status_checks -F strict=true`.
-- #1674 P-L15: fail-closed fixes (adapter, `edit_guard.py` crash and empty path, mirror owns only its files); its ruling takes the number after P-L14's R52; then `/code-review high` again, land.
+Landed 2026-12-05: #1678 P-L5a, #1674 P-L15, #1686 P-L20, #1689 P-L26, #1687 P-L23a, #1705 P-L32 (executive summary), #1709 (project page summaries, from hart-a7). Strict mode is on; any session lands its own PRs with `make land`.
 
-Then wave 4 (P-L5b, P-L16, P-L20, P-L21, P-L23, P-L25 to P-L29, P-L32) as `make capacity` allows, then wave 5. Lanes and rescoring run as saved workflows once P-L31 lands. Every review finding goes to `finding-verifier` before a fix. Final report owed to the owner.
+1. P-L31 first, with what today's workflow runs taught: a fix agent continues an existing PR branch (today a tool-fixer is always isolated and `make ready` cannot reuse a branch, so fixes went through a patch or a general-purpose agent); the lane workflow ends in `make land`; low-risk lanes get one lighter review (#1705's took 22 min and ~150k tokens for one finding); a `make status-preview` builds the portal from any set of branches, so previews show what will ship.
+2. P-L34 (Dependabot pile-up, 16 PRs open) and P-L33 (Goal lines), both small.
+3. Wave 4 left: P-L5b, P-L16, P-L21, P-L23 (rest), P-L25, P-L27, P-L28, P-L29. Then wave 5: P-L30, then P-L17, P-L18, P-L19, P-L22, P-L24.
+4. Not verified: whether the PreToolUse payload carries `agent_id`. The restore allowance fails closed without it; check the block log the first time an isolated agent runs `git restore`.
+5. Owner's report still owed: before/after numbers, what was skipped (the signal twin runs by hand only), the `ready-attribution.json` naming an older session, the "Owner allows" convention, and today's lessons; then the retro in Done when.
+
+Learned 2026-12-05: when reviews keep finding edge cases, redesign instead of patching (string blanking, the restore allowance, `whois PATH=` became `FILE=`); guards fail closed; a make variable named PATH replaces the recipe's PATH; owner feedback on a page goes to the page's owner session, not through the coordinator.
 
 ## Done when
 
