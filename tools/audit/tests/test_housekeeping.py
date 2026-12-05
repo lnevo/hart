@@ -152,7 +152,7 @@ class Locks(unittest.TestCase):
 
     def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
         for rel in ("tools/agent/worktrees.py", "tools/agent/worktree_rules.py", "tools/agent/worktree_busy.py",
-                    "tools/agent/worktree_setup.py", "tools/ops/orient.py",
+                    "tools/agent/worktree_setup.py", "tools/agent/housekeeping.py", "tools/ops/orient.py",
                     "tools/ops/orient_overlap.py", "tools/ops/orient_pages.py"):
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.repo / rel)
@@ -184,6 +184,9 @@ class AfterLand(unittest.TestCase):
         git("worktree", "lock", "--reason", "claude agent wt-held (pid 1)", str(self.locked), cwd=self.root)
         self.lock = self.base / "cache/housekeeping.lock"
         self.stubs(0)
+        patch = mock.patch.object(HK, "fast_forward_main", return_value=(True, []))
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def stubs(self, code: int) -> None:
         (self.root / "tools/agent").mkdir(parents=True, exist_ok=True)
@@ -204,8 +207,7 @@ class AfterLand(unittest.TestCase):
         lines = HK.after_land(self.root, lock=self.lock)
         self.assertEqual(self.calls(), [f"worktrees.py sweep --keep {self.root} --keep {self.locked}",
                                         "orient.py drop-stale", "progress_prune.py "])
-        self.assertEqual(lines, ["main checkout: not fast-forwarded: it has changes",
-                                 "housekeeping after the merge:", "worktree sweep: 1 line(s)",
+        self.assertEqual(lines, ["housekeeping after the merge:", "worktree sweep: 1 line(s)",
                                  "stub line from worktrees.py", "stale claims: 1 line(s)", "stub line from orient.py",
                                  "progress prune: 1 line(s)", "stub line from progress_prune.py"])
 
@@ -224,8 +226,7 @@ class AfterLand(unittest.TestCase):
         with HK.held(self.lock) as got:
             self.assertTrue(got)
             lines = HK.after_land(self.root, lock=self.lock)
-        self.assertEqual(lines, ["main checkout: not fast-forwarded: it has changes",
-                                 "housekeeping: another run holds the lock; the hourly run takes the rest"])
+        self.assertEqual(lines, ["housekeeping: another run holds the lock; the hourly run takes the rest"])
         self.assertEqual(self.calls(), [])
 
 
@@ -250,44 +251,88 @@ class FastForward(unittest.TestCase):
         return git("rev-parse", "HEAD", cwd=self.repo)
 
     def test_a_clean_main_checkout_is_fast_forwarded_from_a_worktree(self) -> None:
-        self.assertEqual(HK.fast_forward_main(self.tree), ["main checkout: fast-forwarded 2 commit(s) to origin/main"])
+        self.assertEqual(HK.fast_forward_main(self.tree),
+                         (True, ["main checkout: fast-forwarded 2 commit(s) to origin/main"]))
         self.assertEqual(self.head(), self.origin_head)
-        self.assertEqual(HK.fast_forward_main(self.tree), ["main checkout: up to date with origin/main"])
+        self.assertEqual(HK.fast_forward_main(self.tree), (True, ["main checkout: up to date with origin/main"]))
+
+    def test_untracked_files_do_not_stop_it(self) -> None:
+        (self.repo / "note.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(HK.fast_forward_main(self.tree)[1],
+                         ["main checkout: fast-forwarded 2 commit(s) to origin/main"])
+        self.assertEqual(self.head(), self.origin_head)
 
     def test_dry_run_names_the_count_and_moves_nothing(self) -> None:
-        self.assertEqual(HK.fast_forward_main(self.tree, dry_run=True),
+        self.assertEqual(HK.fast_forward_main(self.tree, dry_run=True)[1],
                          ["main checkout: would fast-forward 2 commit(s) to origin/main"])
         self.assertEqual(self.head(), self.start)
 
     def test_a_dirty_checkout_is_left(self) -> None:
         (self.repo / "note.txt").write_text("x", encoding="utf-8")
-        self.assertEqual(HK.fast_forward_main(self.tree), ["main checkout: not fast-forwarded: it has changes"])
+        git("add", "note.txt", cwd=self.repo)
+        self.assertEqual(HK.fast_forward_main(self.tree),
+                         (True, ["main checkout: not fast-forwarded: has changes to tracked files"]))
         self.assertEqual(self.head(), self.start)
+        self.assertEqual(HK.main_state(self.tree), "main checkout: make land and housekeeping will not "
+                                                   "fast-forward it: has changes to tracked files")
 
     def test_another_branch_is_left(self) -> None:
         git("checkout", "-q", "-b", "side", cwd=self.repo)
-        self.assertEqual(HK.fast_forward_main(self.tree),
-                         ["main checkout: not fast-forwarded: it is on side, not main"])
+        self.assertEqual(HK.fast_forward_main(self.tree)[1], ["main checkout: not fast-forwarded: on side, not main"])
         self.assertEqual(self.head(), self.start)
+        self.assertEqual(HK.main_state(self.tree),
+                         "main checkout: make land and housekeeping will not fast-forward it: on side, not main")
 
     def test_a_diverged_checkout_is_left(self) -> None:
         git("commit", "-q", "--allow-empty", "-m", "local only", cwd=self.repo)
         local = self.head()
-        self.assertEqual(HK.fast_forward_main(self.tree),
-                         ["main checkout: not fast-forwarded: it has 1 commit(s) not on origin/main"])
+        self.assertEqual(HK.fast_forward_main(self.tree)[1],
+                         ["main checkout: not fast-forwarded: has 1 commit(s) not on origin/main"])
         self.assertEqual(self.head(), local)
+        self.assertTrue(HK.main_state(self.tree).endswith("has 1 commit(s) not on origin/main"))
 
     def test_a_merge_in_progress_is_left(self) -> None:
         merge_head = Path(git("rev-parse", "--absolute-git-dir", cwd=self.repo)) / "MERGE_HEAD"
         merge_head.write_text(self.origin_head + "\n", encoding="utf-8")
-        line = HK.fast_forward_main(self.tree)[0]
-        self.assertIn("MERGE_HEAD is present", line)
+        self.assertIn("MERGE_HEAD is present", HK.fast_forward_main(self.tree)[1][0])
         self.assertEqual(self.head(), self.start)
 
-    def test_a_failure_is_one_line_never_an_exception(self) -> None:
-        line = HK.fast_forward_main(self.base / "not-a-repo")
-        self.assertEqual(len(line), 1)
-        self.assertTrue(line[0].startswith("main checkout: not fast-forwarded"), line)
+    def test_a_failure_is_one_line_and_not_ok_never_an_exception(self) -> None:
+        ok, lines = HK.fast_forward_main(self.base / "not-a-repo")
+        self.assertFalse(ok)
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith("main checkout: not fast-forwarded"), lines)
+        self.assertEqual(HK.main_state(self.base / "not-a-repo"), "")
+
+    def test_main_state_counts_from_origin_main_as_last_fetched(self) -> None:
+        self.assertEqual(HK.main_state(self.tree), "")
+        git("fetch", "-q", "origin", "main", cwd=self.repo)
+        self.assertEqual(HK.main_state(self.tree), "main checkout is 2 behind origin/main; hooks run from it "
+                                                   "(make land and housekeeping fast-forward it)")
+
+    def test_main_state_says_nothing_when_git_prints_no_count(self) -> None:
+        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            if "rev-list" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, "garbage\n", "")
+            return HK.run_cmd(cmd, cwd, timeout)
+
+        self.assertEqual(HK.main_state(self.tree, run), "")
+
+    def test_a_failed_fetch_makes_the_hourly_run_exit_1(self) -> None:
+        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            if "fetch" in cmd:
+                return subprocess.CompletedProcess(cmd, 128, "", "no network")
+            if cmd[0] == "git":
+                return HK.run_cmd(cmd, cwd, timeout)
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = HK.run_all(self.tree, False, run, lock=self.base / "lock", log=self.base / "none.log")
+        self.assertEqual(code, 1)
+        self.assertIn("main checkout: not fast-forwarded (GitCommandError: git fetch failed: no network)",
+                      out.getvalue().splitlines())
+        self.assertEqual(self.head(), self.start)
 
     def test_after_land_fast_forwards_first(self) -> None:
         lines = HK.after_land(self.tree, lock=self.base / "cache/housekeeping.lock",
@@ -295,6 +340,8 @@ class FastForward(unittest.TestCase):
                               if args[0] == "git" else subprocess.CompletedProcess(args, 0, "", ""))
         self.assertEqual(lines[0], "main checkout: fast-forwarded 2 commit(s) to origin/main")
         self.assertEqual(self.head(), self.origin_head)
+
+
 
 
 class BranchFailures(unittest.TestCase):

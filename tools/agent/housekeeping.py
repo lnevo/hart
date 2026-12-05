@@ -22,8 +22,8 @@
    `git branch -d` refuses a branch not merged into its upstream (or the main checkout's HEAD when it has none), so a
    refusal is one line and the branch stays. Remote branches are never touched. A git call that fails to run or
    times out ends the step with one "branches: did not run" line.
-No step but fast_forward_main changes a working tree. A step that fails is one line and the next still runs; the exit is 1 when one
-failed. Runs that overlap (the hourly agent and a land job) take LOCK; the second one prints a line and exits 0.
+Only fast_forward_main changes a working tree (a dry run still fetches). A step that fails is one line and the next
+still runs; the exit is 1 when one failed, a failed fetch or fast-forward included. Runs that overlap (the hourly agent and a land job) take LOCK; the second one prints a line and exits 0.
 The log trim (below) runs under that lock.
 
 `after_land` is the land job's half (tools/agent/land.py runs it after a merge): steps 1 and 2, its lines for the
@@ -135,7 +135,7 @@ def tidy(root: Path, dry_run: bool, run: Run = run_cmd, landed: str = "") -> tup
 def after_land(root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed: str = "") -> list[str]:
     """The land job's housekeeping after a merge: the sweep and the progress prune, as lines; never raises.
     `landed` is the merged branch once main's push run is green: its worktree goes without the grace wait."""
-    ff = fast_forward_main(root, run=run)
+    ff = fast_forward_main(root, run=run)[1]
     try:
         with held(lock) as got:
             if not got:
@@ -190,55 +190,75 @@ def _prune_branches(repo: Path, dry_run: bool, run: Run, lines: list[str]) -> tu
                           f"ones a worktree has out"]
 
 
-def fast_forward_main(root: Path, dry_run: bool = False, run: Run = run_cmd) -> list[str]:
+@dataclass(frozen=True)
+class MainCheckout:
+    path: Path
+    branch: str | None
+    run: Run
+
+    @classmethod
+    def of(cls, root: Path, run: Run) -> MainCheckout:
+        trees = worktrees(root)
+        if not trees:
+            raise GitCommandError("git worktree list printed nothing")
+        return cls(Path(trees[0].path), trees[0].branch, run)
+
+    def git(self, *args: str) -> str:
+        done = self.run(["git", "-C", str(self.path), *args], cwd=self.path, timeout=GIT_TIMEOUT)
+        if done.returncode != 0:
+            raise GitCommandError(f"git {args[0]} failed: {done.stderr.strip() or f'exit {done.returncode}'}")
+        return done.stdout.strip()
+
+    def blocker(self) -> str:
+        if self.branch != BASE:
+            return f"on {self.branch or 'a detached HEAD'}, not {BASE}"
+        if self.git("status", "--porcelain", "--untracked-files=no"):
+            return "has changes to tracked files"
+        for name in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
+            if (self.path / self.git("rev-parse", "--git-path", name)).exists():
+                return f"{name} is present, an operation is in progress"
+        return ""
+
+    def counts(self) -> tuple[int, int]:
+        ahead, behind = self.git("rev-list", "--left-right", "--count", f"HEAD...origin/{BASE}").split()
+        return int(ahead), int(behind)
+
+
+def fast_forward_main(root: Path, dry_run: bool = False, run: Run = run_cmd) -> tuple[bool, list[str]]:
     try:
-        return [_fast_forward_main(root, dry_run, run)]
+        line = _fast_forward_main(MainCheckout.of(root, run), dry_run)
     except Exception as err:
-        return [f"main checkout: not fast-forwarded ({type(err).__name__}: {err})"]
+        return False, [f"main checkout: not fast-forwarded ({type(err).__name__}: {err})"]
+    return True, [f"main checkout: {line}"]
 
 
-def _fast_forward_main(root: Path, dry_run: bool, run: Run) -> str:
-    trees = worktrees(root)
-    if not trees:
-        return "main checkout: not fast-forwarded: git worktree list printed nothing"
-    main, branch = Path(trees[0].path), trees[0].branch
-
-    def git(*args: str) -> subprocess.CompletedProcess[str]:
-        return run(["git", "-C", str(main), *args], cwd=main, timeout=GIT_TIMEOUT)
-
-    def failed(what: str, done: subprocess.CompletedProcess[str]) -> str:
-        return f"main checkout: not fast-forwarded: {what} failed: {done.stderr.strip() or f'exit {done.returncode}'}"
-
-    if branch != BASE:
-        return f"main checkout: not fast-forwarded: it is on {branch or 'a detached HEAD'}, not {BASE}"
-    status = git("status", "--porcelain")
-    if status.returncode != 0:
-        return failed("git status", status)
-    if status.stdout.strip():
-        return "main checkout: not fast-forwarded: it has changes"
-    for name in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
-        found = git("rev-parse", "--git-path", name)
-        if found.returncode != 0:
-            return failed("git rev-parse", found)
-        if (main / found.stdout.strip()).exists():
-            return f"main checkout: not fast-forwarded: {name} is present, an operation is in progress"
-    fetched = git("fetch", "-q", "origin", BASE)
-    if fetched.returncode != 0:
-        return failed("git fetch", fetched)
-    counts = git("rev-list", "--left-right", "--count", f"HEAD...origin/{BASE}")
-    if counts.returncode != 0:
-        return failed("git rev-list", counts)
-    ahead, behind = (int(n) for n in counts.stdout.split())
+def _fast_forward_main(main: MainCheckout, dry_run: bool) -> str:
+    if why := main.blocker():
+        return f"not fast-forwarded: {why}"
+    main.git("fetch", "-q", "origin", BASE)
+    ahead, behind = main.counts()
     if ahead:
-        return f"main checkout: not fast-forwarded: it has {ahead} commit(s) not on origin/{BASE}"
+        return f"not fast-forwarded: has {ahead} commit(s) not on origin/{BASE}"
     if not behind:
-        return f"main checkout: up to date with origin/{BASE}"
+        return f"up to date with origin/{BASE}"
     if dry_run:
-        return f"main checkout: would fast-forward {behind} commit(s) to origin/{BASE}"
-    merged = git("merge", "-q", "--ff-only", f"origin/{BASE}")
-    if merged.returncode != 0:
-        return failed("git merge --ff-only", merged)
-    return f"main checkout: fast-forwarded {behind} commit(s) to origin/{BASE}"
+        return f"would fast-forward {behind} commit(s) to origin/{BASE}"
+    main.git("merge", "-q", "--ff-only", f"origin/{BASE}")
+    return f"fast-forwarded {behind} commit(s) to origin/{BASE}"
+
+
+def main_state(root: Path, run: Run = run_cmd) -> str:
+    try:
+        main = MainCheckout.of(root, run)
+        why = main.blocker()
+        ahead, behind = (0, 0) if why else main.counts()
+    except Exception:
+        return ""
+    why = why or (f"has {ahead} commit(s) not on origin/{BASE}" if ahead else "")
+    if why:
+        return f"main checkout: make land and housekeeping will not fast-forward it: {why}"
+    return (f"main checkout is {behind} behind origin/{BASE}; hooks run from it (make land and housekeeping "
+            "fast-forward it)") if behind else ""
 
 
 @contextmanager
@@ -288,11 +308,11 @@ def run_all(root: Path, dry_run: bool, run: Run = run_cmd, lock: Path = LOCK,
             return 0
         trim(log)
         ok, lines = tidy(root, dry_run, run)
-        lines += fast_forward_main(root, dry_run, run)
+        ok_f, ff_lines = fast_forward_main(root, dry_run, run)
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
-    for line in lines + branch_lines:
+    for line in lines + ff_lines + branch_lines:
         print(line)
-    return 0 if ok and ok_b else 1
+    return 0 if ok and ok_f and ok_b else 1
 
 
 def plist(main: Path, path_env: str, log_dir: Path = LOG_DIR) -> bytes:

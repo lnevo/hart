@@ -336,6 +336,10 @@ class ReportTest(Repo):
         sh("git", "update-ref", "refs/remotes/origin/main", sh("git", "rev-parse", "HEAD", cwd=ahead), cwd=self.main)
         self.assertIn("main checkout is 2 behind origin/main; hooks run from it (make land and housekeeping "
                       "fast-forward it)", OR.report(short=True, here=str(self.main)))
+        sh("git", "checkout", "-q", "-b", "side", cwd=self.main)
+        out = OR.report(short=True, here=str(self.main))
+        self.assertIn("main checkout: make land and housekeeping will not fast-forward it: on side, not main", out)
+        self.assertNotIn("behind", "\n".join(out))
 
     def test_short_report_shows_claims_and_work_in_progress(self):
         busy = self.worktree("busy", commits=2)

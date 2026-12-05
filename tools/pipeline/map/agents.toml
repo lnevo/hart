@@ -311,7 +311,7 @@ label = "housekeeping.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/housekeeping.py"
-desc = "make housekeeping (hourly launchd agent, make housekeeping-install) and the land job after a merge: worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is clean, on main and has no commit of its own; anything else is one line and never fails the run."
+desc = "make housekeeping (hourly launchd agent, make housekeeping-install) and the land job after a merge: worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land). main_state gives orient its line about the main checkout."
 links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
