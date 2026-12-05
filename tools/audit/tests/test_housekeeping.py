@@ -204,7 +204,8 @@ class AfterLand(unittest.TestCase):
         lines = HK.after_land(self.root, lock=self.lock)
         self.assertEqual(self.calls(), [f"worktrees.py sweep --keep {self.root} --keep {self.locked}",
                                         "orient.py drop-stale", "progress_prune.py "])
-        self.assertEqual(lines, ["housekeeping after the merge:", "worktree sweep: 1 line(s)",
+        self.assertEqual(lines, ["main checkout: not fast-forwarded: it has changes",
+                                 "housekeeping after the merge:", "worktree sweep: 1 line(s)",
                                  "stub line from worktrees.py", "stale claims: 1 line(s)", "stub line from orient.py",
                                  "progress prune: 1 line(s)", "stub line from progress_prune.py"])
 
@@ -223,8 +224,77 @@ class AfterLand(unittest.TestCase):
         with HK.held(self.lock) as got:
             self.assertTrue(got)
             lines = HK.after_land(self.root, lock=self.lock)
-        self.assertEqual(lines, ["housekeeping: another run holds the lock; the hourly run takes the rest"])
+        self.assertEqual(lines, ["main checkout: not fast-forwarded: it has changes",
+                                 "housekeeping: another run holds the lock; the hourly run takes the rest"])
         self.assertEqual(self.calls(), [])
+
+
+class FastForward(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(os.path.realpath(tmp.name))
+        self.repo = new_repo(self.base)
+        self.tree = self.base / "wt"
+        git("worktree", "add", "-q", "-b", "agent/claude/wt", str(self.tree), cwd=self.repo)
+        other = self.base / "other"
+        git("clone", "-q", str(self.base / "origin.git"), str(other), cwd=self.base)
+        for n in (1, 2):
+            git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty",
+                "-m", f"merged {n}", cwd=other)
+        git("push", "-q", "origin", "main", cwd=other)
+        self.origin_head = git("rev-parse", "HEAD", cwd=other)
+        self.start = git("rev-parse", "HEAD", cwd=self.repo)
+
+    def head(self) -> str:
+        return git("rev-parse", "HEAD", cwd=self.repo)
+
+    def test_a_clean_main_checkout_is_fast_forwarded_from_a_worktree(self) -> None:
+        self.assertEqual(HK.fast_forward_main(self.tree), ["main checkout: fast-forwarded 2 commit(s) to origin/main"])
+        self.assertEqual(self.head(), self.origin_head)
+        self.assertEqual(HK.fast_forward_main(self.tree), ["main checkout: up to date with origin/main"])
+
+    def test_dry_run_names_the_count_and_moves_nothing(self) -> None:
+        self.assertEqual(HK.fast_forward_main(self.tree, dry_run=True),
+                         ["main checkout: would fast-forward 2 commit(s) to origin/main"])
+        self.assertEqual(self.head(), self.start)
+
+    def test_a_dirty_checkout_is_left(self) -> None:
+        (self.repo / "note.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(HK.fast_forward_main(self.tree), ["main checkout: not fast-forwarded: it has changes"])
+        self.assertEqual(self.head(), self.start)
+
+    def test_another_branch_is_left(self) -> None:
+        git("checkout", "-q", "-b", "side", cwd=self.repo)
+        self.assertEqual(HK.fast_forward_main(self.tree),
+                         ["main checkout: not fast-forwarded: it is on side, not main"])
+        self.assertEqual(self.head(), self.start)
+
+    def test_a_diverged_checkout_is_left(self) -> None:
+        git("commit", "-q", "--allow-empty", "-m", "local only", cwd=self.repo)
+        local = self.head()
+        self.assertEqual(HK.fast_forward_main(self.tree),
+                         ["main checkout: not fast-forwarded: it has 1 commit(s) not on origin/main"])
+        self.assertEqual(self.head(), local)
+
+    def test_a_merge_in_progress_is_left(self) -> None:
+        merge_head = Path(git("rev-parse", "--absolute-git-dir", cwd=self.repo)) / "MERGE_HEAD"
+        merge_head.write_text(self.origin_head + "\n", encoding="utf-8")
+        line = HK.fast_forward_main(self.tree)[0]
+        self.assertIn("MERGE_HEAD is present", line)
+        self.assertEqual(self.head(), self.start)
+
+    def test_a_failure_is_one_line_never_an_exception(self) -> None:
+        line = HK.fast_forward_main(self.base / "not-a-repo")
+        self.assertEqual(len(line), 1)
+        self.assertTrue(line[0].startswith("main checkout: not fast-forwarded"), line)
+
+    def test_after_land_fast_forwards_first(self) -> None:
+        lines = HK.after_land(self.tree, lock=self.base / "cache/housekeeping.lock",
+                              run=lambda args, cwd, timeout: HK.run_cmd(args, cwd, timeout)
+                              if args[0] == "git" else subprocess.CompletedProcess(args, 0, "", ""))
+        self.assertEqual(lines[0], "main checkout: fast-forwarded 2 commit(s) to origin/main")
+        self.assertEqual(self.head(), self.origin_head)
 
 
 class BranchFailures(unittest.TestCase):

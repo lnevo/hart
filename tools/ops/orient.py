@@ -614,6 +614,8 @@ def report(short: bool, here: str) -> list[str]:
     out = [] if short else [f"Orient {datetime.now():%Y-%m-%d %H:%M} ({fetched})", f"Operating flag: {flag}"]
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
+    elif trees[0].head.strip("0") and (behind := int(git("rev-list", "--count", f"{trees[0].head}..{BASE}"))):
+        out.append(f"main checkout is {behind} behind {BASE}; hooks run from it (make land and housekeeping fast-forward it)")
     out += queue_lines(queue_trees(trees))
     unlisted = unlisted_dashboards(ROOT)
     if unlisted:
