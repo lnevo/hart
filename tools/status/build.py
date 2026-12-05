@@ -39,6 +39,7 @@ sys.path.insert(0, str(CODE / "tools" / "agent"))
 import history  # noqa: E402
 import layout  # noqa: E402
 import report_cards_page  # noqa: E402
+import summary  # noqa: E402
 import work  # noqa: E402
 
 NETDATA = Path(os.environ.get("HART_NETDATA") or Path.home() / "dev" / "net" / "out" / "netdata.json")
@@ -109,12 +110,19 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     data.mkdir(exist_ok=True)
     built = work.events.now().isoformat(timespec="seconds")
     work.main([str(data / "work.json")] + ([] if sample else ["--no-sample"]))
+    scores = None
     try:
-        scores = read(SCORES, from_checkout)
-        write(data / "cards.json", cards(scores, built))
-        write(data / "history.json", history.build(json.loads(scores)))
+        scores_text = read(SCORES, from_checkout)
+        write(data / "cards.json", cards(scores_text, built))
+        scores = json.loads(scores_text)
+        write(data / "history.json", history.build(scores))
     except (subprocess.SubprocessError, OSError, ValueError) as e:
         warnings.append(f"cards.json or history.json not built: {e}")
+    try:
+        work_data = json.loads((data / "work.json").read_text(encoding="utf-8"))
+        write(data / "summary.json", summary.build(work_data, scores, work.events.now()))
+    except (OSError, ValueError, KeyError) as e:
+        warnings.append(f"summary.json not built: {e}")
     try:
         write(data / "shelf.json", json.loads(read(SHELF, from_checkout)))
     except (subprocess.SubprocessError, OSError, ValueError) as e:

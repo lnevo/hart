@@ -1,0 +1,270 @@
+import json
+import os
+import subprocess
+import sys
+import time
+import unittest
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/status", "tools/agent")
+import summary  # noqa: E402
+import work  # noqa: E402
+
+TZ = timezone(timedelta(hours=-5))
+NOW = datetime(2026, 12, 5, 12, 0, tzinfo=TZ)
+PAGE = (
+    "# Process reset\n\nStatus: active\n\nThe owner asked for fewer rules. Goals: a fast factory and better code. "
+    "More text follows here.\n\n## Waiting on the owner\n\n- Pick A or B for the audit prune\n- [Merge order](x.md): "
+    "**strict** or not\n\n## Lanes\n\n- not a question\n"
+)
+DONE_PAGE = "# Old project\n\nStatus: done (2026-11-30)\n\n## Waiting on the owner\n\n- stale question\n"
+SCORES = {
+    "categories": [
+        {"id": "code", "title": "Code", "scale": 4, "scores": [{"value": 3.0}, {"value": 3.3}]},
+        {"id": "ux", "title": "UX", "scale": 10, "scores": [{"value": 8.0}, {"value": 7.2}]},
+        {"id": "ax", "title": "AX", "scale": 10, "scores": [{"value": 8.8}, {"value": 8.8}]},
+        {"id": "data", "title": "Data", "scale": 10, "scores": [{"value": 9.4}]},
+    ]
+}
+
+
+def utc(hhmm: str, day: str = "2026-12-05") -> str:
+    return f"{day}T{hhmm}:00Z"
+
+
+def at(hhmm: str, day: str = "2026-12-05") -> str:
+    return datetime.fromisoformat(f"{day}T{hhmm}:00").replace(tzinfo=TZ).isoformat()
+
+
+def pr(number, branch, state, body="", merged=None, checks=None, created="2026-12-05T14:00:00Z"):
+    return {
+        "number": number,
+        "title": f"PR {number}",
+        "state": state,
+        "headRefName": branch,
+        "createdAt": created,
+        "mergedAt": merged,
+        "closedAt": merged,
+        "url": f"https://example.invalid/{number}",
+        "isDraft": False,
+        "body": body,
+        "statusCheckRollup": checks or [],
+    }
+
+
+def run_check(conclusion, status="COMPLETED"):
+    return {"__typename": "CheckRun", "status": status, "conclusion": conclusion}
+
+
+def lane_body(lane: str, page: str = "process-reset") -> str:
+    return f"Lane {lane} of wiki/projects/{page}.md: the work\n\nMore."
+
+
+class NewYorkClock(unittest.TestCase):
+    def setUp(self):
+        old = os.environ.get("TZ")
+        os.environ["TZ"] = "America/New_York"
+        time.tzset()
+
+        def back():
+            if old is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old
+            time.tzset()
+
+        self.addCleanup(back)
+
+
+class PageFieldsTest(unittest.TestCase):
+    def test_goal_is_the_first_prose_cut_to_whole_sentences(self):
+        self.assertEqual(
+            summary.page_goal(PAGE), "The owner asked for fewer rules. Goals: a fast factory and better code."
+        )
+
+    def test_a_goal_field_wins_and_links_and_bold_are_plain(self):
+        text = "# P\n\nStatus: active\nGoal: **Ship** the [portal](x.md) summary.\n\nOther prose.\n"
+        self.assertEqual(summary.page_goal(text), "Ship the portal summary.")
+
+    def test_a_long_goal_is_cut_at_a_word(self):
+        goal = summary.page_goal("# P\n\n" + "word " * 100)
+        self.assertLessEqual(len(goal), summary.GOAL_CHARS + 1)
+        self.assertTrue(goal.endswith("word…"))
+
+    def test_no_prose_before_the_first_section_is_no_goal(self):
+        self.assertEqual(summary.page_goal("# P\n\nStatus: active\n\n- **Owner:** x\n\n## A\n\nProse.\n"), "")
+
+    def test_eta_field_as_written_else_empty(self):
+        self.assertEqual(summary.page_eta("# P\n\n- **ETA:** Sat 18:00\n"), "Sat 18:00")
+        self.assertEqual(summary.page_eta(PAGE), "")
+
+    def test_owner_questions_are_the_bullets_of_the_section(self):
+        self.assertEqual(
+            summary.owner_questions(PAGE), ["Pick A or B for the audit prune", "Merge order: strict or not"]
+        )
+        self.assertEqual(summary.owner_questions("# P\n\n## Owner decisions\n\n- taken\n"), [])
+
+
+class ChecksStateTest(unittest.TestCase):
+    def test_rollup_words(self):
+        self.assertEqual(summary.checks_state([]), "")
+        self.assertEqual(summary.checks_state([run_check("SUCCESS"), run_check("SKIPPED")]), "pass")
+        self.assertEqual(summary.checks_state([run_check("SUCCESS"), run_check(None, "IN_PROGRESS")]), "pending")
+        self.assertEqual(summary.checks_state([run_check("FAILURE"), run_check(None, "QUEUED")]), "fail")
+        self.assertEqual(summary.checks_state([{"__typename": "StatusContext", "state": "ERROR"}]), "fail")
+
+
+class CardGradesTest(unittest.TestCase):
+    def test_letters_and_trends_from_the_scores(self):
+        got = {c["id"]: (c["letter"], c["trend"], c["before"]) for c in summary.card_grades(SCORES)}
+        self.assertEqual(
+            got,
+            {
+                "code": ("B+", "up", "B"),
+                "ux": ("C-", "down", "B-"),
+                "ax": ("B+", "flat", "B+"),
+                "data": ("A", "first", ""),
+            },
+        )
+
+    def test_no_scores_is_no_cards(self):
+        self.assertEqual(summary.card_grades(None), [])
+
+
+class MainStateTest(unittest.TestCase):
+    def test_green_red_running_and_unknown(self):
+        self.assertEqual(summary.main_state(None)["state"], "unknown")
+        red = summary.main_state(
+            {"status": "in_progress", "done_conclusion": "failure", "done_at": "t", "done_url": "u"}
+        )
+        self.assertEqual((red["state"], red["at"], red["url"], red["running"]), ("red", "t", "u", True))
+        self.assertEqual(summary.main_state({"status": "completed", "done_conclusion": "success"})["state"], "green")
+
+    def test_main_ci_reports_the_last_completed_run(self):
+        runs = [
+            {"conclusion": None, "status": "in_progress", "createdAt": utc("16:20"), "updatedAt": utc("16:21")},
+            {"conclusion": "failure", "status": "completed", "createdAt": utc("16:00"), "updatedAt": utc("16:09")},
+        ]
+        runs[1]["url"] = "u2"
+
+        def run(cmd, **kw):
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(runs) if cmd[0] == "gh" else "3\n", "")
+
+        got = work.main_ci(run, NOW)
+        assert got is not None
+        self.assertEqual((got["done_conclusion"], got["done_url"]), ("failure", "u2"))
+        self.assertEqual(datetime.fromisoformat(got["done_at"]), datetime(2026, 12, 5, 16, 0, tzinfo=timezone.utc))
+
+
+class PrLaneTest(unittest.TestCase):
+    def test_the_lane_line_must_open_the_body(self):
+        self.assertEqual(work.pr_lane(pr(1, "b", "OPEN", lane_body("P-L32"))), ("process-reset", "P-L32"))
+        self.assertEqual(
+            work.pr_lane(pr(1, "b", "MERGED", "Lane P-L7 (stage 2, tools/audit) of wiki/projects/process-reset.md")),
+            ("process-reset", "P-L7"),
+        )
+        self.assertIsNone(work.pr_lane(pr(1, "b", "OPEN", "Fixes a bug.\n\n" + lane_body("P-L32"))))
+        self.assertIsNone(work.pr_lane(pr(1, "b", "OPEN", "Lane P-L1 of the process reset")))
+        self.assertIsNone(work.pr_lane(pr(1, "b", "CLOSED", lane_body("P-L32"))))
+
+
+class PrLanesInProjectsTest(NewYorkClock):
+    def test_lanes_come_from_the_prs_that_name_them(self):
+        prs = [
+            pr(10, "agent/claude/a1", "OPEN", lane_body("P-L32")),
+            pr(11, "agent/claude/a2", "MERGED", lane_body("P-L7"), merged=utc("15:00")),
+            pr(12, "agent/claude/a3", "OPEN", lane_body("P-L7")),
+            pr(13, "agent/claude/a4", "MERGED", lane_body("P-L9"), merged=utc("15:30")),
+            pr(14, "agent/claude/a5", "OPEN", lane_body("X-L1", "no-such-page")),
+        ]
+        projects = work.build_projects([], prs, {"process-reset": PAGE}, date(2026, 11, 21))
+        (p,) = projects
+        lanes = {ln.id: (ln.status, ln.prs) for ln in p.lanes}
+        self.assertEqual(lanes, {"P-L32": ("review", [10]), "P-L7": ("review", [11, 12]), "P-L9": ("merged", [13])})
+        self.assertEqual((p.goal, p.questions[0]), (summary.page_goal(PAGE), "Pick A or B for the audit prune"))
+        self.assertEqual(next(ln for ln in p.lanes if ln.id == "P-L32").text, "PR 10")
+
+    def test_a_lane_tag_from_make_wt_wins_over_the_pr_line(self):
+        evs = [
+            {
+                "at": at("09:00"),
+                "kind": "worktree",
+                "branch": "b1",
+                "topic": "t",
+                "project": "process-reset",
+                "lane": "P-L3",
+            }
+        ]
+        (p,) = work.build_projects(
+            evs, [pr(1, "b1", "OPEN", lane_body("P-L99"))], {"process-reset": PAGE}, date(2026, 11, 21)
+        )
+        self.assertEqual([ln.id for ln in p.lanes], ["P-L3"])
+
+
+class LandsStoppedTest(unittest.TestCase):
+    def test_a_stopped_land_counts_while_its_pr_is_open_and_not_landed_since(self):
+        evs = [
+            {"at": at("09:00"), "kind": "land", "text": "STOP: check failed", "pr": 1, "exit": 1},
+            {"at": at("09:00"), "kind": "land", "text": "STOP: conflicts", "pr": 2, "exit": 1},
+            {"at": at("09:30"), "kind": "merge", "text": "merged", "pr": 2},
+            {"at": at("09:00"), "kind": "land", "text": "STOP: x", "pr": 3, "exit": 1},
+        ]
+        prs = [pr(1, "b1", "OPEN"), pr(2, "b2", "OPEN"), pr(3, "b3", "MERGED", merged=utc("15:00"))]
+        self.assertEqual(
+            work.lands_stopped(evs, prs),
+            [{"pr": 1, "at": at("09:00"), "text": "STOP: check failed", "url": "https://example.invalid/1"}],
+        )
+
+
+class SummaryTest(NewYorkClock):
+    def test_counts_attention_and_waiting_from_prs_scores_and_events(self):
+        evs = [
+            {
+                "at": at("08:00"),
+                "kind": "worktree",
+                "branch": "w1",
+                "topic": "w",
+                "project": "process-reset",
+                "lane": "P-L40",
+            },
+            {"at": at("10:00"), "kind": "land", "text": "STOP: check failed", "pr": 21, "exit": 1},
+        ]
+        fail = [run_check("FAILURE")]
+        prs = [
+            pr(20, "a1", "MERGED", lane_body("P-L1"), merged=utc("15:00")),
+            pr(21, "a2", "OPEN", lane_body("P-L2"), checks=fail),
+            pr(22, "a3", "MERGED", lane_body("P-L3"), merged=utc("15:00", "2026-12-03")),
+            pr(23, "a4", "OPEN", lane_body("P-L4")),
+        ]
+        pages = {"process-reset": PAGE, "old": DONE_PAGE}
+        main = {"status": "completed", "done_conclusion": "failure", "done_at": at("11:00"), "done_url": "run-url"}
+        data = json.loads(json.dumps(work.build(evs, prs, pages, [], NOW, main)))
+        got = summary.build(data, SCORES, NOW)
+        (line,) = got["projects"]
+        self.assertEqual(line["lanes"], {"running": ["P-L40"], "review": ["P-L4", "P-L2"], "merged": ["P-L1", "P-L3"]})
+        self.assertEqual(got["totals"], {"running": 1, "review": 2, "blocked": 0, "merged_today": 1})
+        self.assertEqual(line["merged_today"], ["P-L1"])
+        self.assertEqual(got["main"]["state"], "red")
+        self.assertEqual(
+            [(a["kind"], a["url"]) for a in got["attention"]],
+            [("main", "run-url"), ("checks", "https://example.invalid/21"), ("land", "https://example.invalid/21")],
+        )
+        self.assertEqual([q["text"] for q in got["waiting"]], summary.owner_questions(PAGE))
+        self.assertEqual([c["id"] for c in got["cards"]], ["code", "ux", "ax", "data"])
+
+    def test_nothing_needs_attention_on_a_quiet_day(self):
+        main = {"status": "completed", "done_conclusion": "success", "done_at": at("11:00"), "done_url": "u"}
+        data = json.loads(json.dumps(work.build([], [], {"process-reset": PAGE}, [], NOW, main)))
+        got = summary.build(data, None, NOW)
+        self.assertEqual((got["attention"], got["main"]["state"], got["cards"]), ([], "green", []))
+        self.assertEqual(got["totals"], {"running": 0, "review": 0, "blocked": 0, "merged_today": 0})
+
+
+if __name__ == "__main__":
+    unittest.main()
