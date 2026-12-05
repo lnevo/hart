@@ -11,9 +11,14 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
-PORTAL = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+PORTAL = REPO_ROOT / "www"
 # Strings that mean a local host, port, or workspace path leaked into the public tree.
 LEAK_PATTERNS = re.compile(r"localhost|127\.0\.0\.1|/Users/|external/sts-docker-data|\.\./media/|media/archive/|media/hart-research|media/photos-layout|media/dj-trains|ops/car-cards")
 # The gitignored mirrors and source folders that data files point into with ../; the photo and logo stages copy

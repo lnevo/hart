@@ -31,15 +31,15 @@ from typing import TypedDict
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import block_lengths, devices, layer_files, railroad  # noqa: E402
+from hartlib import block_lengths, devices, layer_files, railroad, root  # noqa: E402
 from hartlib.railroad_facts import DeviceRow  # noqa: E402
 
 class LayoutDocsError(Exception):
     """The page's sources disagree with each other or with the template; the message names the file and the fix."""
 
 
-PORTAL = Path(__file__).resolve().parents[1]
-ROOT = PORTAL.parent
+ROOT = root.REPO_ROOT
+PORTAL = ROOT / "www"
 TEMPLATE = PORTAL / "scripts/layout_docs_template.html"
 PAGE = PORTAL / "behind/layout-docs.html"
 DRAWINGS = PORTAL / "assets/behind/layout-docs/drawings"

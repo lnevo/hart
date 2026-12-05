@@ -18,13 +18,17 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
+hartlib.root.use("www/scripts")
 import png_stamp  # noqa: E402
 import serve_portal  # noqa: E402
 import site_views  # noqa: E402
 
-ROOT = SCRIPTS.parents[1]
+ROOT = hartlib.root.REPO_ROOT
 
 
 def _png(path: Path, w: int = 3, h: int = 2) -> Path:

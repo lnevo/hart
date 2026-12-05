@@ -41,7 +41,7 @@ SITE_TOOLS = ("tools/ops/build_pipeline_map.py", "tools/ops/pipeline_map_page.ht
               "tools/ops/pipeline_map_view_rail.js", "tools/ops/pipeline_map_view_nav.js",
               "tools/ops/pipeline_map_view_input.js",
               "tools/ops/pipeline_map_eff.py", "tools/ops/agent_docs_map.py",
-              "tools/wiring/write_inventory.py")
+              "tools/wiring/write_inventory.py", "tools/wiring/lcos_head_rules.py")
 # The schematic PNG's renderer: render_le_layout.py and the parts it imports from beside it (render_le_layout.SOURCES)
 RENDERER = "jmri/layouts/hart/scripts/render_le_"
 NO_CHANGE = 3

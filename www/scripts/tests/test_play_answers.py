@@ -3,10 +3,15 @@ Runs build_play_answers.js with node; skipped when node is missing."""
 import json
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
-WWW = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+WWW = hartlib.root.REPO_ROOT / "www"
 SCRIPT = WWW / "scripts" / "build_play_answers.js"
 RUNS = WWW / "play" / "runs.js"
 INDEX = WWW / "play" / "index.html"
