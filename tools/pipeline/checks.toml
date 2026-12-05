@@ -997,12 +997,12 @@ desc = "Writes .cursor/ (hooks.json, the close-out rule, the commands) from .cla
 docs_only = true
 inputs = [
   { path = ".claude/settings.json", label = "hooks" },
-  { path = ".claude/commands/done.md", label = "command" },
   { path = ".claude/skills/whats-left/SKILL.md", label = "command" },
 ]
 outputs = [".cursor"]
-# the named agents' names and frontmatter hooks (the rule lists them), and the .cursor/ files it compares
-quiet_inputs = [".claude/agents/*.md", ".cursor/**"]
+# every command (one Cursor command each), the named agents' names and frontmatter hooks (the rule lists them), and
+# the .cursor/ files it compares
+quiet_inputs = [".claude/commands/*.md", ".claude/agents/*.md", ".cursor/**"]
 
 # Every Markdown document under docs/ needs a summary line (see summarize() in the script).
 [[step]]

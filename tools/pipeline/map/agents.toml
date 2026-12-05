@@ -169,6 +169,17 @@ links = [
 ]
 
 [[node]]
+id = ".claude/hooks/cursor_map.py"
+label = "cursor_map.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/cursor_map.py"
+desc = "The one Claude to Cursor hook table (ADR-043): events, tools, the guard hooks that fail closed, and the mapping of .claude/settings.json that cursor_mirror.py writes into hooks.json and cursor_adapter.py takes as its allow-list and timeouts."
+links = [
+  { to = ".claude/hooks/cursor_adapter.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/agent/progress_prune.py"
 label = "progress_prune.py"
 kind = "generator"

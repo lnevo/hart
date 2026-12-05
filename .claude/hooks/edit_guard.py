@@ -27,6 +27,10 @@ RULES = {
                         "on the owner's instruction.",
                         "report the change the vendor code needs; when the owner instructs a vendor edit they create "
                         ".claude/allow-vendor-edit (gitignored) in the checkout, and the edit passes"),
+    "edit-no-path": Rule("The edit names no file path, so the guard cannot tell whether it is in the main checkout "
+                         "or vendor source.",
+                         "retry the edit with its file path; report it to the main session if the tool sent none"),
+    "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
 }
 
 
@@ -63,12 +67,22 @@ def tracked_target(guard, path):
 
 
 def main():
-    data = json.load(sys.stdin)
-    tool_input = data.get("tool_input", {})
+    data = {}
+    try:
+        loaded = json.load(sys.stdin)
+        data = loaded if isinstance(loaded, dict) else {}
+        return decide(data)
+    except Exception as exc:  # noqa: BLE001 - a broken guard must block, not wave the edit through
+        return refuse(data, "edit_guard", RULES, "guard-error", "", f"The edit guard failed ({exc!r}).")
+
+
+def decide(data):
+    tool_input = data.get("tool_input")
+    tool_input = tool_input if isinstance(tool_input, dict) else {}
     path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-    if not path:
-        return 0
-    path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
+    if not isinstance(path, str) or not path:
+        return refuse(data, "edit_guard", RULES, "edit-no-path", f"{data.get('tool_name', 'edit')} with no path")
+    path =os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
     vendor = VENDOR.search(path.replace(os.sep, "/"))
     if vendor and not os.path.exists(os.path.join(path[:vendor.start()] or os.sep, ALLOW_VENDOR)):
         return refuse(data, "edit_guard", RULES, "edit-vendor", f"edit {path}")

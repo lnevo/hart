@@ -12,13 +12,15 @@
       {
         "command": "python3 .claude/hooks/cursor_adapter.py edit_guard.py",
         "matcher": "Write",
+        "timeout": 60,
         "failClosed": true
       }
     ],
     "postToolUse": [
       {
         "command": "python3 .claude/hooks/cursor_adapter.py check_after_edit.py",
-        "matcher": "Write"
+        "matcher": "Write",
+        "timeout": 60
       },
       {
         "command": "python3 .claude/hooks/cursor_adapter.py worktree_sweep.py",
