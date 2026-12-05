@@ -458,22 +458,14 @@ def stage_and_commit(repo: Path, req: Request, attribution: Attribution) -> None
 
 def merge_main_if_needed(repo: Path, say: Callable[[str], None]) -> bool:
     """Merge origin/main when main changed a file this branch touches since the merge base; True when merged."""
-    git(repo, "fetch", "-q", "origin")
-    base = git(repo, "merge-base", "HEAD", "origin/main")
-    on_main = set(git_paths(repo, "diff", "--name-only", base, "origin/main"))
-    touched = set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
-    both = sorted(on_main & touched)
-    if not both:
-        say("main has no change to a file this branch touches; no merge")
-        return False
-    say(f"merging origin/main: main changed {', '.join(both[:5])}{' ...' if len(both) > 5 else ''}")
     spec = importlib.util.spec_from_file_location("hart_style_merge", Path(__file__).with_name("style_merge.py"))
     style = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
     spec.loader.exec_module(style)  # type: ignore[union-attr]
-    style.merge(
-        repo, "origin/main", say, lambda paths, msg: commit(repo, paths, msg, read_attribution(repo)), ReadyError
+    return bool(
+        style.merge_if_needed(
+            repo, "origin/main", say, lambda paths, msg: commit(repo, paths, msg, read_attribution(repo)), ReadyError
+        )
     )
-    return True
 
 
 def merge_or_stop(repo: Path, ref: str, name: str) -> None:

@@ -1,4 +1,5 @@
 """wiki/decisions/ADR-042-strict-off-main-push-run-watched.md"""
+
 from __future__ import annotations
 
 import importlib.util
@@ -43,8 +44,11 @@ class OwnRemote(ReadyCase):
         self.change(text="again\n")
         shipped = self.ship(msg="fix: a again")
         self.assertEqual(shipped.head, self.origin_tip())
-        self.assertEqual(0, R.subprocess.run(["git", "merge-base", "--is-ancestor", updated, "HEAD"],
-                                             cwd=self.wt).returncode, "the update-branch merge is kept")
+        self.assertEqual(
+            0,
+            R.subprocess.run(["git", "merge-base", "--is-ancestor", updated, "HEAD"], cwd=self.wt).returncode,
+            "the update-branch merge is kept",
+        )
         self.assertEqual("b2", (self.wt / "b.txt").read_text().strip())
 
     def test_no_local_commits_is_a_fast_forward(self) -> None:
@@ -70,7 +74,9 @@ class OwnRemote(ReadyCase):
         self.ship()
         self.update_branch("b.txt", "b2\n")
         before = self.origin_tip()
-        with self.assertRaisesRegex(R.ReadyError, rf"origin/{BRANCH} moved \(make land updated it\?\): run make ready again"):
+        with self.assertRaisesRegex(
+            R.ReadyError, rf"origin/{BRANCH} moved \(make land updated it\?\): run make ready again"
+        ):
             R.push(self.wt, BRANCH)
         self.assertEqual(before, self.origin_tip(), "nothing pushed")
 
@@ -87,7 +93,9 @@ class OwnRemote(ReadyCase):
         self.ship()
         self.update_branch("b.txt", "b2\n")
         self.change("b.txt", "mine\n")
-        with self.assertRaisesRegex(R.ReadyError, f"merging origin/{BRANCH} failed and was aborted; conflicts in: b.txt"):
+        with self.assertRaisesRegex(
+            R.ReadyError, f"merging origin/{BRANCH} failed and was aborted; conflicts in: b.txt"
+        ):
             self.ship(files=("b.txt",), msg="fix: b")
         self.assertFalse((Path(sh("git", "rev-parse", "--git-dir", cwd=self.wt)) / "MERGE_HEAD").exists())
 

@@ -200,6 +200,24 @@ def merge(
         raise fail(str(err)) from err
 
 
+def merge_if_needed(
+    repo: Path, ref: str, say: Callable[[str], None], commit: Commit, fail: type[Exception] = StyleMergeError
+) -> bool:
+    try:
+        git(repo, "fetch", "-q", "origin")
+        base = git(repo, "merge-base", "HEAD", ref)
+        theirs, mine = paths(repo, "diff", "--name-only", base, ref), paths(repo, "diff", "--name-only", base, "HEAD")
+    except StyleMergeError as err:
+        raise fail(str(err)) from err
+    both = sorted(set(theirs) & set(mine))
+    if not both:
+        say("main has no change to a file this branch touches; no merge")
+        return False
+    say(f"merging {ref}: main changed {', '.join(both[:5])}{' ...' if len(both) > 5 else ''}")
+    merge(repo, ref, say, commit, fail)
+    return True
+
+
 def merge_across(repo: Path, ref: str, say: Callable[[str], None], commit: Commit) -> None:
     cross(repo, ref, say, commit)
     base = git(repo, "merge-base", "HEAD", ref)
