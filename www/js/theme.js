@@ -12,7 +12,7 @@
 // A page can default to dark with <html data-theme-default="dark"> (the approved LCOS mast sheets). It is dark unless the
 // visitor chose otherwise, keeps the choice in localStorage and draws the header button even while LIVE is false.
 (function () {
-  var LIVE = false;
+  var LIVE = true;
   var KEY = "hart-theme";
   var CHOICES = { light: 1, dark: 1, device: 1 };
   var root = document.documentElement;
