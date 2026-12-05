@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,7 +11,11 @@ from pathlib import Path
 from test_check_docs_only import Scratch
 from test_pipeline_manifest import OWN, scratch_check_sh
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 GUARDS_SH = ROOT / "tools/ci/guards.sh"
 NAMES = subprocess.run(["bash", str(GUARDS_SH), "--names"], check=True, capture_output=True,
                        text=True).stdout.split()

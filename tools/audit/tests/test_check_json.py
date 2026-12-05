@@ -9,8 +9,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location("check_json", ROOT / "tools/ops/check_json.py")
 J = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(J)
@@ -204,11 +209,9 @@ class PanelItemsAgree(unittest.TestCase):
     """The schema's field lists are panel_items.py's, so the two cannot drift apart."""
 
     def test_field_lists(self):
-        sys.path.insert(0, str(ROOT / "tools/schematic"))
-        try:
+        with mock.patch.object(sys, "path", list(sys.path)):
+            hartlib.root.use("tools/schematic")
             import panel_items as pi
-        finally:
-            sys.path.remove(str(ROOT / "tools/schematic"))
         self.assertEqual(set(J.ITEM["keys"]), pi.ITEM_FIELDS)
         self.assertEqual(set(J.MEMBER["keys"]), pi.MEMBER_FIELDS)
         self.assertEqual(set(J.ANCHOR["keys"]), pi.ANCHOR_FIELDS)

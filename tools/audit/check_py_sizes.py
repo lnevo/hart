@@ -20,9 +20,13 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-import ratchet_base
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+import ratchet_base  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 # The line limit of each kind of file the check covers, by suffix. Shell is lower: check.sh grew from 47 to 526 lines
 # in 14 days, and at 800 no shell file in the repo would have a row (tools/audit size sweep, 2026-11-25).
 LIMITS = {".py": 800, ".js": 800, ".sh": 500}

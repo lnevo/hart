@@ -6,16 +6,14 @@ scripts (layout_facts.py) and the CATS scripts (digicon_trace.py) on it.
 """
 from __future__ import annotations
 
-import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 
+import hartlib.root
 from hartlib import level_masts, paths, railroad
 
-if str(paths.LAYOUT_SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(paths.LAYOUT_SCRIPTS))
-if str(paths.CATS_DIR / "scripts") not in sys.path:
-    sys.path.append(str(paths.CATS_DIR / "scripts"))
+hartlib.root.use("scripts", root=paths.CATS_DIR)
+hartlib.root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)
 
 import digicon_trace as trace  # noqa: E402
 import layout_facts as facts  # noqa: E402

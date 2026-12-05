@@ -9,8 +9,11 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/schematic"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import check_device_master as cdm  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
 import test_staging_device_map as tsdm  # noqa: E402  the staging band and an edited copy of the master

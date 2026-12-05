@@ -19,12 +19,12 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
-from hartlib import device_ids, level_devices, paths, tables  # noqa: E402
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import device_ids, level_devices, paths, root as hl_root, tables  # noqa: E402
 from hartlib import railroad as T_railroad  # noqa: E402  the device map's columns
 
-TABLES = paths.TABLES_XML       # the generated tables.xml (build_tables.py), which the build no longer reads
+ROOT, TABLES = hl_root.REPO_ROOT, paths.TABLES_XML  # TABLES: the generated tables.xml, which the build no longer reads
 
 
 def staging_key(bands) -> str:
@@ -42,7 +42,7 @@ def _load(name: str, path: Path):
 
 
 B = _load("build_layout_le", ROOT / "tools/schematic/build_layout_le.py")
-sys.path.insert(0, str(paths.LAYOUT_SCRIPTS))
+hl_root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)
 AUDIT = _load("audit_panel_contracts", paths.LAYOUT_SCRIPTS / "audit_panel_contracts.py")
 RENDER = _load("render_le_layout", paths.LAYOUT_SCRIPTS / "render_le_layout.py")
 LIVE_PANEL = "HART Railroad"

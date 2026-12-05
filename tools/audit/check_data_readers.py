@@ -32,7 +32,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+REPO = hartlib.root.REPO_ROOT
 DATA = "jmri/layouts/hart/data/"
 MASTER_DIRS = ("ops/", "docs/wiring/", "www/scripts/")   # their masters count too: a .csv beside its .columns.csv
 SKIP = ("tools/hartlib/", "reference/", "archive/", "external/")

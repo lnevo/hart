@@ -15,16 +15,18 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools" / "ci"))
-sys.path.insert(0, str(ROOT / "tools" / "audit"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/audit", "tools/ci")
 import changed_kind  # noqa: E402
 import docs_unit_tests  # noqa: E402
 import portal_inputs  # noqa: E402
 import unit_decls  # noqa: E402
-sys.path.insert(0, str(ROOT / "tools" / "schematic"))
+hartlib.root.use("tools/schematic")
 import panel_stamps  # noqa: E402
-sys.path.insert(0, str(ROOT / "tools" / "hartlib" / "src"))
 from hartlib import devices  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("agent_docs_map", ROOT / "tools/ops/agent_docs_map.py")
@@ -570,7 +572,7 @@ class StandIns(unittest.TestCase):
 
 
 def _covers(pattern: str, path: str) -> bool:
-    sys.path.insert(0, str(ROOT / "tools" / "pipeline"))
+    hartlib.root.use("tools/pipeline")
     import manifest
     return manifest.covers(pattern, path)
 

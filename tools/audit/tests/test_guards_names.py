@@ -14,7 +14,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/audit/tests")
 
 from guards_case import ROOT, load, mock_env  # noqa: E402
 
@@ -144,7 +148,6 @@ class PrivateNameAndTables(unittest.TestCase):
         after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_real_test")
         tests = after.matching_tests(str(ROOT), "jmri/scripts/signal_coordinator.py")
         self.assertIn("jmri/layouts/hart/scripts/tests/test_signal_coordinator_behaviour.py", tests)
-        sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
         from hartlib import coordinator
         for path in coordinator.files():    # an edit to the script or a module it loads is checked, by its tests
             rel = path.relative_to(ROOT).as_posix()
