@@ -886,6 +886,16 @@ domain = "extras"
 label = "check_tracked_policy"
 desc = "Audit that tracked files obey the tracking policy."
 
+[[step]]
+name = "action-pins"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_action_pins.py"]
+domain = "extras"
+label = "check_action_pins"
+desc = "Fails a GitHub Actions uses: in .github/workflows/ that is not pinned to a 40-hex commit SHA; a tag or branch can be moved to other code, a commit cannot. Local ./ actions pass. .github/dependabot.yml keeps the pins current."
+quiet_inputs = [".github/workflows/*"]
+
 # A .py or .js file over 800 lines, or a .sh file over 500, may not grow against the base commit
 # (tools/audit/ratchet_base.py). It lists files with git ls-files and reads the base with git.
 [[step]]
