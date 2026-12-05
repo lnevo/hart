@@ -74,7 +74,7 @@ def themes(css: str) -> dict[str, dict[str, str]]:
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     light = block(css, ":root")
     dark = block(css, ':root[data-theme="dark"]')
-    if dark != block(css, ':root[data-theme-live]:not([data-theme="light"])'):
+    if dark != block(css, ':root[data-theme="device"]'):
         raise ContrastError(f'{CSS}: the device-setting copy of the dark set differs from :root[data-theme="dark"]')
     return {"light": light, "dark": {**light, **dark}}
 

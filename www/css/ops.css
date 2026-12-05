@@ -117,8 +117,8 @@
   --header-h: 4.1rem;
 }
 
-/* Dark: while js/theme.js has LIVE off (data-theme-live missing) only ?theme=dark turns it on. With it on, the device's setting unless the visitor chose (data-theme, set by js/theme.js before paint). Screen only:
-   print stays light. */
+/* Dark: only when the visitor chose it. js/theme.js sets data-theme on <html> before paint: "light" (the default),
+   "dark", or "device" (the device's setting, the media block below). Screen only: print stays light. */
 @media screen {
   :root[data-theme="dark"] {
     --surface: #0e1418;
@@ -183,7 +183,7 @@
   }
 }
 @media screen and (prefers-color-scheme: dark) {
-  :root[data-theme-live]:not([data-theme="light"]) {
+  :root[data-theme="device"] {
     --surface: #0e1418;
     --surface-2: #151d23;
     --surface-raised: #18222a;
@@ -255,8 +255,8 @@
   }
 }
 @media screen and (prefers-color-scheme: dark) {
-  :root[data-theme-live]:not([data-theme="light"]) img[src*="/drawings/"][src$=".svg"],
-  :root[data-theme-live]:not([data-theme="light"]) img[src*="/schematic-maps/"] {
+  :root[data-theme="device"] img[src*="/drawings/"][src$=".svg"],
+  :root[data-theme="device"] img[src*="/schematic-maps/"] {
     padding: 0.5rem;
     background: var(--paper-sheet);
     border-radius: 6px;

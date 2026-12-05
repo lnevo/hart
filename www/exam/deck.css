@@ -140,4 +140,4 @@
 .ce-feature{--ink:#121a22;--muted:#52616d;--rule:#b7c4cf;--paper:#f3f6f8;color:var(--ink)} /* colour-ok: fixed paper card */
 /* Dark: the answer washes follow the status tokens. */
 :root[data-theme="dark"] .ce{--red-wash:var(--status-danger-bg);--green-wash:var(--status-ok-bg);--yellow-wash:var(--status-warn-bg)}
-@media screen and (prefers-color-scheme:dark){:root[data-theme-live]:not([data-theme="light"]) .ce{--red-wash:var(--status-danger-bg);--green-wash:var(--status-ok-bg);--yellow-wash:var(--status-warn-bg)}}
+@media screen and (prefers-color-scheme:dark){:root[data-theme="device"] .ce{--red-wash:var(--status-danger-bg);--green-wash:var(--status-ok-bg);--yellow-wash:var(--status-warn-bg)}}

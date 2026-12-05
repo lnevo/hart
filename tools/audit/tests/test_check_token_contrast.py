@@ -15,7 +15,7 @@ import check_token_contrast as CTC  # noqa: E402
 TINY = """
 :root { --surface: #ffffff; --surface-2: #ffffff; --surface-raised: #ffffff; --text: #000000; --alias: var(--text); }
 @media screen { :root[data-theme="dark"] { --surface: #000000; --text: #ffffff; } }
-@media screen and (prefers-color-scheme: dark) { :root[data-theme-live]:not([data-theme="light"]) { --surface: #000000; --text: #ffffff; } }
+@media screen and (prefers-color-scheme: dark) { :root[data-theme="device"] { --surface: #000000; --text: #ffffff; } }
 """
 
 
@@ -40,8 +40,8 @@ class Reading(unittest.TestCase):
 
     def test_copy_that_differs_is_an_error(self) -> None:
         bad = TINY.replace(
-            ':root[data-theme-live]:not([data-theme="light"]) { --surface: #000000; --text: #ffffff; }',
-            ':root[data-theme-live]:not([data-theme="light"]) { --surface: #000000; --text: #eeeeee; }',
+            ':root[data-theme="device"] { --surface: #000000; --text: #ffffff; }',
+            ':root[data-theme="device"] { --surface: #000000; --text: #eeeeee; }',
         )
         with self.assertRaises(CTC.ContrastError):
             CTC.themes(bad)
