@@ -320,7 +320,7 @@ class CoverageTest(unittest.TestCase):
 # ---- the subagents' front matter
 
 AGENTS = ROOT / ".claude/agents"
-GUARD = '"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"'
+GUARD = "'\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" subagent_guard.py'"
 # The guard's hook entry as every agent writes it (Claude Code reads it as YAML; the lines are compared as text).
 GUARD_BLOCK = (
     "hooks:",

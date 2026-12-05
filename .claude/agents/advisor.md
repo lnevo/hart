@@ -9,7 +9,7 @@ hooks:
     - matcher: Bash
       hooks:
         - type: command
-          command: "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_guard.py"
+          command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" subagent_guard.py'
 ---
 
 You advise on one problem. Read the files the brief names before you reason; check facts in the source data, not from the brief alone.

@@ -26,6 +26,7 @@ path = "tools/ops/agent_docs_map.py"
 desc = "Draws the agent-doc lane of this map from the files: a box per agent doc and the links between them, in reading order from AGENTS.md; build_pipeline_map.py runs it and its --check fails when the graph differs."
 links = [
   { to = "tools/ops/build_pipeline_map.py", label = "agent-doc lane" },
+  { to = "tools/ops/whois.py", label = "agents' descriptions" },
 ]
 
 [[node]]
@@ -53,6 +54,22 @@ links = [
   { to = ".claude/hooks/check_after_edit.py", label = "hook" },
   { to = ".claude/hooks/worktree_sweep.py", label = "hook" },
   { to = ".claude/hooks/subagent_guard.py", label = "SubagentStop hook" },
+  { to = ".claude/hooks/run_hook.sh", label = "each hook through" },
+]
+
+[[node]]
+id = ".claude/hooks/run_hook.sh"
+label = "run_hook.sh"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/run_hook.sh"
+desc = "POSIX sh launcher every hook command of .claude/settings.json, the agents' front matter and the Cursor adapter runs: it runs the hook with the first Python of 3.11 or newer (python3, /opt/homebrew/bin/python3, python3.13, python3.12, python3.11). With none, a guard (main_guard, edit_guard, subagent_guard) exits 2 and blocks the call, since Claude Code lets a hook that fails to load through; any other hook says so and exits 0."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "runs" },
+  { to = ".claude/hooks/edit_guard.py", label = "runs" },
+  { to = ".claude/hooks/subagent_guard.py", label = "runs" },
+  { to = ".claude/hooks/check_after_edit.py", label = "runs" },
+  { to = ".claude/hooks/worktree_sweep.py", label = "runs" },
 ]
 
 [[node]]
@@ -81,6 +98,17 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_guard.py"
 desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad, by program name; resolves no variables (an expansion blocks only in the program word or the git, gh or make subcommand). Read-only gh run and git fetch pass. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
+
+[[node]]
+id = ".claude/hooks/subagent_allow.py"
+label = "subagent_allow.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/subagent_allow.py"
+desc = "What subagent_guard.py lets through that its plain rules refuse. `git restore <paths>` and `git submodule update` (no --remote, --merge, --rebase, --force or --reference) pass in the subagent's own linked worktree when every path lies inside it and nothing in the line changes directory (cd, pushd, -C); in the main checkout both stay refused."
+links = [
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+]
 
 [[node]]
 id = ".claude/hooks/progress_stop.py"
@@ -160,7 +188,7 @@ label = "cursor_adapter.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/cursor_adapter.py"
-desc = "Runs a Claude Code hook for Cursor (.cursor/hooks.json, ADR-043): Cursor's hook JSON becomes the payload Claude Code sends, and the hook's exit code and output become Cursor's reply (exit 2 is deny, permissionDecision and additionalContext carry over). Always prints one JSON reply and exits 0; a failure of its own denies a guarded action."
+desc = "Runs a Claude Code hook for Cursor (.cursor/hooks.json, ADR-043) through run_hook.sh: Cursor's hook JSON becomes the payload Claude Code sends, and the hook's exit code and output become Cursor's reply (exit 2 is deny, permissionDecision and additionalContext carry over). Always prints one JSON reply and exits 0; a failure of its own denies a guarded action."
 links = [
   { to = ".claude/hooks/main_guard.py", label = "runs" },
   { to = ".claude/hooks/edit_guard.py", label = "runs" },
@@ -235,6 +263,9 @@ kind = "generator"
 status = "live"
 path = "tools/ops/orient.py"
 desc = "make orient: claims, worktrees in progress, the operating flag, last deploys, open PRs, files changed in two places and what waits to be pulled in from the hosts, on one screen; one line when the main checkout is behind origin/main."
+links = [
+  { to = "tools/ops/whois.py", label = "claims, open PRs" },
+]
 
 [[node]]
 id = "tools/ops/orient_pages.py"
@@ -303,7 +334,16 @@ path = "tools/ops/orient_overlap.py"
 desc = "orient.py's overlap half: files changed in two or more worktrees or open PRs, merge-driver paths apart; overlaps_for for a check before a push."
 links = [
   { to = "tools/ops/orient.py", label = "overlap section" },
+  { to = "tools/ops/whois.py", label = "worktrees changing it" },
 ]
+
+[[node]]
+id = "tools/ops/whois.py"
+label = "whois.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/whois.py"
+desc = "make whois FILE=<path>: for one file or folder, the claims and worktrees on it (orient.py), the open PRs touching it (one gh pr list), the map boxes that write and read it (pipeline_query.py), the nearest AGENTS.md and the named agent whose description names its folder (.claude/agents), and the checks.toml steps that run or read it with the guards among them, so where a new check on it goes; writes nothing."
 
 [[node]]
 id = "tools/agent/land.py"

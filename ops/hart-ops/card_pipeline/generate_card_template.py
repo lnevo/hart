@@ -24,6 +24,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+# why: car_paths first, since it puts hartlib and publications/ on sys.path.
 import car_paths
 
 from docx.enum.table import WD_ALIGN_VERTICAL

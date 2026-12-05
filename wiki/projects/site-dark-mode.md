@@ -3,7 +3,7 @@
 Status: active
 
 - **Owner:** lnevo
-- **Status:** Active. DM1 to DM4 and UX-A are merged and deployed; dark is off for visitors (`LIVE` false) until the owner approves it.
+- **Status:** Active. All lanes merged and deployed. The owner approved dark on 2026-12-05 after the contrast lift (#1690); `LIVE` is true, so the header button and the Colours row are on. Light stays the default.
 - **Code:** [`www/css/ops.css`](../../www/css/ops.css) (tokens) · [`www/js/theme.js`](../../www/js/theme.js) (stored choice, before paint) · [`www/js/nav.js`](../../www/js/nav.js) (the header button and menu row)
 
 ## Owner's choices (2026-12-05)
@@ -23,7 +23,7 @@ Status: active
 
 ## Rollout switch
 
-Dark mode is off for visitors until the owner approves it. `LIVE` at the top of `www/js/theme.js` is the one switch (`var LIVE = false;`). While it is false a stored `hart-theme` is ignored and the header button and the Colours row are not drawn, so every page is light. `?theme=dark`, `?theme=light` or `?theme=device` (kept for the browser tab only) turns it on for testing. Setting `LIVE` to `true` turns on the stored choice, the button and the row; with no choice a page stays light. `library/lcos-sheets.html` and `lcos-differences.html` keep their approved dark default with `<html data-theme-default="dark">`, before and after the switch: dark unless the visitor chose otherwise, with the header button drawn.
+`LIVE` is true since 2026-12-05 (owner's approval). How it worked before: `LIVE` at the top of `www/js/theme.js` is the one switch (`var LIVE = false;`). While it is false a stored `hart-theme` is ignored and the header button and the Colours row are not drawn, so every page is light. `?theme=dark`, `?theme=light` or `?theme=device` (kept for the browser tab only) turns it on for testing. Setting `LIVE` to `true` turns on the stored choice, the button and the row; with no choice a page stays light. `library/lcos-sheets.html` and `lcos-differences.html` keep their approved dark default with `<html data-theme-default="dark">`, before and after the switch: dark unless the visitor chose otherwise, with the header button drawn.
 
 ## Lanes
 
