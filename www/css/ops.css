@@ -326,7 +326,7 @@ html {
   scroll-behavior: smooth;
 }
 
-/* <picture> (WebP with a JPEG fallback, added by the build) takes no box of its own: the img keeps its layout. */
+/* <picture> (WebP with the original JPEG or PNG as fallback, added by the build; keep the original in the tree) takes no box of its own: the img keeps its layout. */
 picture {
   display: contents;
 }
