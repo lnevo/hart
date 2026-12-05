@@ -274,18 +274,18 @@ def queue_trees(trees: list[Tree]) -> list[Tree]:
 
 
 def read_queue(trees: list[Tree]) -> tuple[list[Coordinator], list[str]]:
-    """The merge queue's holders (Coordinator lines under an active Status, parse_page) in every worktree's
-    wiki/projects/ (a worktree's only when its page is active on main), each once, and a warning line for each."""
-    return queue_holders([(Path(t.path) / PROJECTS, short_path(t.path)) for t in trees],
-                         lambda names, main_active: active_on_main(trees[0].path, names, main_active))
+    """The queue's holders, each once (a worktree's only when its page is active on main), and the warning lines."""
+    found: tuple[list[Coordinator], list[str]] = queue_holders(
+        [(Path(t.path) / PROJECTS, short_path(t.path)) for t in trees],
+        lambda names, main_active: active_on_main(trees[0].path, names, main_active))
+    return found
 
 
 def active_on_main(main: str, names: set[str], main_active: set[str]) -> tuple[set[str], str]:
     active = names & main_active
-    if active == names:
-        return active, ""
     try:
-        listed = set(git("ls-tree", "--name-only", BASE, f"{PROJECTS.as_posix()}/", cwd=main).splitlines())
+        listed = set(git("ls-tree", "--name-only", BASE, f"{PROJECTS.as_posix()}/", cwd=main).splitlines()
+                     if active != names else [])
         for name in sorted(names - active):
             if (path := (PROJECTS / name).as_posix()) in listed and parse_page(
                     name, git("show", f"{BASE}:{path}", cwd=main)).status == "active":
