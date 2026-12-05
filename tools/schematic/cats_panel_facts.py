@@ -7,7 +7,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  the pinned plugin and the sheet cache
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
@@ -16,7 +20,7 @@ from hartlib import hand_lists, paths, railroad  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
 from hartlib.cats import appearance_templates, mast_templates  # noqa: E402
 
-sys.path[:0] = [str(paths.CATS_DIR / "scripts"), str(paths.LAYOUT_SCRIPTS)]
+hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
 import cats_turnout_io as tio  # noqa: E402
 import digicon_lib as le  # noqa: E402
 

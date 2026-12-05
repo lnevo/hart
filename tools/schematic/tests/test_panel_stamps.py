@@ -14,7 +14,11 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 
 import panel_stamps as ps  # noqa: E402
 
@@ -55,7 +59,6 @@ class DeclarationTest(unittest.TestCase):
 
     def test_the_coordinator_and_its_modules_are_code_of_every_step(self) -> None:
         # le_names.lcos_rule imports sml_lcos.py, one of these files (hartlib.coordinator.lcos_rule)
-        sys.path.insert(0, str(REPO / "tools/hartlib/src"))
         from hartlib import coordinator
         for path in coordinator.files():
             rel = path.relative_to(REPO).as_posix()

@@ -27,7 +27,11 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import le_tables as lt  # noqa: E402
 from hartlib import block_lengths, devices, level_devices, paths, railroad, startup_logixng, tables, tables_sections  # noqa: E402
 from hartlib import tables_build as tb  # noqa: E402

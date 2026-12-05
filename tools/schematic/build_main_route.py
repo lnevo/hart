@@ -49,7 +49,11 @@ from collections import defaultdict
 from collections.abc import Callable
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS and the pinned plugin
 from hartlib import hand_lists, layer_files, track_names  # noqa: E402  (publish_draft put tools/hartlib/src on the path)
 

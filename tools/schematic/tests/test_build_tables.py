@@ -14,8 +14,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))     # repo_read_only.py
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic/tests", "tools/schematic")     # repo_read_only.py
 
 import build_tables as bt  # noqa: E402
 import publish_draft as pd  # noqa: E402
@@ -204,7 +207,7 @@ class ReviewFlagRetired(unittest.TestCase):
         check (check_approved.py le-panel), never passed to build_tables.py.
         Source text on purpose: the wrapper drives PanelPro on a host, so no test can run it; what it passes to
         build_tables.py is visible only in its lines."""
-        text = (Path(__file__).resolve().parents[3] / "jmri/layouts/hart/scripts/run_sml_discover.sh").read_text()
+        text = (paths.LAYOUT_SCRIPTS / "run_sml_discover.sh").read_text()
         self.assertNotIn("--review", text)
         self.assertEqual([line for line in text.splitlines() if "REVIEW" in line and "build_tables.py" in line], [])
         notes = [line for line in text.splitlines() if "build_tables.py" in line and ("Restore" in line or "Fix" in line)]

@@ -64,13 +64,17 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple, TypedDict
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 import staging_device_map as sdm  # noqa: E402  the staging tracks and their blocks (the level 1 rows of the device master)
 from hartlib import level_devices, level_masts, paths, railroad  # noqa: E402,F401  the tests read B.level_masts, B.railroad
 
-sys.path[:0] = [str(paths.CATS_DIR / "scripts"), str(paths.LAYOUT_SCRIPTS)]
+hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
 
 from cats_panel_facts import (DEVICE_MAP, CatsPanelError, DeviceMap, Facts, StagingTracks, load_device_map, load_facts,  # noqa: E402,F401
                               mast_type, staging_tracks, template_by_type)
@@ -125,7 +129,7 @@ NOTE = ("Written by tools/schematic/build_cats_panel.py from the railroad's fact
 
 def plugin_modules(plugin: Path) -> tuple[ModuleType, ModuleType]:
     """The plugin's cats and sheet modules, imported from `plugin` (the same code the command would run)."""
-    sys.path.insert(0, str(plugin))
+    hartlib.root.use(".", root=plugin)
     for name in [m for m in sys.modules if m == "schematic" or m.startswith("schematic.")]:
         if not str(getattr(sys.modules[name], "__file__", "")).startswith(str(plugin)):
             del sys.modules[name]                  # another copy of the plugin was imported first

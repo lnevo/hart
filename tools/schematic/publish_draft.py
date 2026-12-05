@@ -53,6 +53,7 @@ from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, layer_files, map_revision, paths  # noqa: E402
 
 REPO = paths.REPO_ROOT
@@ -62,9 +63,9 @@ GRAPHS = DATA / "inputs"
 OUT = REPO / "docs/ops"
 STATIONS = OUT / "stations"                                              # one SVG per station detail sheet
 INPUTS = [("staging.json", "staging"), ("main.json", "main_upper")]     # graph, layer file stem; the last sets the page
-sys.path.insert(0, str(REPO / "tools/ops"))  # screenshot.py is a script, not a package: import it by folder
+hartlib.root.use("tools/ops")  # screenshot.py is a script, not a package: import it by folder
 from screenshot import ChromeMissing, find_chrome  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("tools/schematic")
 import host_screen  # noqa: E402
 
 # the plugin's title box (it grows for a long title line), drawn after the drawing itself
