@@ -117,17 +117,17 @@
   --header-h: 4.1rem;
 }
 
-/* Dark: while js/theme.js has LIVE off (data-theme-live missing) only ?theme=dark turns it on. With it on, the device's setting unless the visitor chose (data-theme, set by js/theme.js before paint). Screen only:
-   print stays light. */
+/* Dark: only when the visitor chose it. js/theme.js sets data-theme on <html> before paint: "light" (the default),
+   "dark", or "device" (the device's setting, the media block below). Screen only: print stays light. */
 @media screen {
   :root[data-theme="dark"] {
     --surface: #0e1418;
-    --surface-2: #151d23;
-    --surface-raised: #18222a;
+    --surface-2: #1c2730;
+    --surface-raised: #24313b;
     --text: #e3eaef;
     --text-soft: #c2cdd6;
     --text-muted: #98a8b5;
-    --border: #2e3d48;
+    --border: #4a5f6e;
     --border-ui: #6d8294;
     --brand: #9fd3e0;
     --brand-2: #63b6ca;
@@ -140,7 +140,7 @@
     --on-accent: #1a1406;
     --focus-ring: #63b6ca;
     --code-bg: #0b1014;
-    --stripe: #1b252d;
+    --stripe: #222e37;
     --row-alt: rgba(99, 182, 202, 0.07);
     --row-on: #3a2e0e;
     --shadow-pop: 0 4px 14px rgba(0, 0, 0, 0.5);
@@ -174,7 +174,7 @@
     --note-border: rgba(201, 146, 18, 0.4);
     --chip-border: rgba(227, 234, 239, 0.35);
     --sheet-head-bg: rgba(14, 20, 24, 0.97);
-    --surface-hover: #1f2b34;
+    --surface-hover: #2d3c47;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     --fig-ink: #dbe4ea;
     --fig-edge: #7d909f;
@@ -183,14 +183,14 @@
   }
 }
 @media screen and (prefers-color-scheme: dark) {
-  :root[data-theme-live]:not([data-theme="light"]) {
+  :root[data-theme="device"] {
     --surface: #0e1418;
-    --surface-2: #151d23;
-    --surface-raised: #18222a;
+    --surface-2: #1c2730;
+    --surface-raised: #24313b;
     --text: #e3eaef;
     --text-soft: #c2cdd6;
     --text-muted: #98a8b5;
-    --border: #2e3d48;
+    --border: #4a5f6e;
     --border-ui: #6d8294;
     --brand: #9fd3e0;
     --brand-2: #63b6ca;
@@ -203,7 +203,7 @@
     --on-accent: #1a1406;
     --focus-ring: #63b6ca;
     --code-bg: #0b1014;
-    --stripe: #1b252d;
+    --stripe: #222e37;
     --row-alt: rgba(99, 182, 202, 0.07);
     --row-on: #3a2e0e;
     --shadow-pop: 0 4px 14px rgba(0, 0, 0, 0.5);
@@ -237,7 +237,7 @@
     --note-border: rgba(201, 146, 18, 0.4);
     --chip-border: rgba(227, 234, 239, 0.35);
     --sheet-head-bg: rgba(14, 20, 24, 0.97);
-    --surface-hover: #1f2b34;
+    --surface-hover: #2d3c47;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     --fig-ink: #dbe4ea;
     --fig-edge: #7d909f;
@@ -255,8 +255,8 @@
   }
 }
 @media screen and (prefers-color-scheme: dark) {
-  :root[data-theme-live]:not([data-theme="light"]) img[src*="/drawings/"][src$=".svg"],
-  :root[data-theme-live]:not([data-theme="light"]) img[src*="/schematic-maps/"] {
+  :root[data-theme="device"] img[src*="/drawings/"][src$=".svg"],
+  :root[data-theme="device"] img[src*="/schematic-maps/"] {
     padding: 0.5rem;
     background: var(--paper-sheet);
     border-radius: 6px;

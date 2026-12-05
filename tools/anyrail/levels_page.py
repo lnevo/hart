@@ -640,7 +640,7 @@ SITE = """<!DOCTYPE html>
   <style>
     :root{--track:#6b7a86;--sw7:#a85a10;--fg:var(--ink);--display:var(--font-display);--body:var(--font-body)}
     :root[data-theme="dark"]{--track:#8d9892;--sw7:#e0994f}
-    @media screen and (prefers-color-scheme:dark){:root[data-theme-live]:not([data-theme="light"]){--track:#8d9892;--sw7:#e0994f}}
+    @media screen and (prefers-color-scheme:dark){:root[data-theme="device"]{--track:#8d9892;--sw7:#e0994f}}
     .lv section,.lv .plan{min-width:0;max-width:100%%}
     .lv h3{font-family:var(--font-display);font-size:1.15rem;margin:1.6rem 0 .4rem;color:var(--brand-2)}
 %s
@@ -681,7 +681,7 @@ ART = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
 <style>
 :root{--bg:#f6f7f5;--fg:#1d2320;--muted:#5d6862;--rule:#d5dbd7;--track:#8d9892;--sw7:#b5651d;--card:#ffffff;--display:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,sans-serif;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141816;--fg:#e4e9e6;--muted:#9aa59f;--rule:#2c3330;--track:#6b7570;--sw7:#e0994f;--card:#1b201e;color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root[data-theme="device"]{--bg:#141816;--fg:#e4e9e6;--muted:#9aa59f;--rule:#2c3330;--track:#6b7570;--sw7:#e0994f;--card:#1b201e;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#141816;--fg:#e4e9e6;--muted:#9aa59f;--rule:#2c3330;--track:#6b7570;--sw7:#e0994f;--card:#1b201e;color-scheme:dark}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--body)}
 .wrap{max-width:1100px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}

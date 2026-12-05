@@ -540,6 +540,9 @@ kind = "generator"
 status = "live"
 path = "tools/ops/pipeline_query.py"
 desc = "Prints what writes or reads a file, from the pipeline map derived at run time, for agents and people."
+links = [
+  { to = "tools/ops/whois.py", label = "writers and readers" },
+]
 
 [[node]]
 id = "tools/pipeline/checks.toml"
@@ -556,6 +559,7 @@ links = [
   { to = "tools/ci/docs_checks.sh", label = "docs_only steps" },
   { to = "tools/ci/guards.sh", label = "the guards' lines" },
   { to = "tools/pipeline/timings.py", label = "step names" },
+  { to = "tools/ops/whois.py", label = "steps that read a path" },
 ]
 
 [[node]]
@@ -710,6 +714,7 @@ path = "tools/ci/guards.sh"
 desc = "The guards: the cheap static steps of checks.toml (ruff, the ratchets, name-copies, data-readers, agent-docs, rulings, tracked-policy, docs-index, hand-tables), run side by side by CI's guards job, which cancels a failing pull request's run, and first by check.sh, which stops on a failure."
 links = [
   { to = "tools/check.sh", label = "run first" },
+  { to = "tools/ops/whois.py", label = "guard names" },
 ]
 
 [[node]]

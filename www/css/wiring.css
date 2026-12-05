@@ -21,7 +21,7 @@
   --pin-motor: #12333d; --pin-feedback: #16303a; --pin-button: #3a2e0e; --pin-cal: #2a2438; --pin-relay: #33261a;
 }
 @media screen and (prefers-color-scheme: dark) {
-  :root[data-theme-live]:not([data-theme="light"]) .wiring-page, :root[data-theme-live]:not([data-theme="light"]) .wr-dialog {
+  :root[data-theme="device"] .wiring-page, :root[data-theme="device"] .wr-dialog {
     --pin-motor: #12333d; --pin-feedback: #16303a; --pin-button: #3a2e0e; --pin-cal: #2a2438; --pin-relay: #33261a;
   }
 }

@@ -85,7 +85,7 @@
   }
 
   // Light or dark (js/theme.js, loaded in <head>; without it the controls are left out). The header button switches
-  // between the two; the menu's Colours row adds Device, which goes back to following the device's setting.
+  // between the two; the menu's Colours row adds Device, which follows the device's setting.
   function themeButtonHtml() {
     if (!window.HARTTheme || !window.HARTTheme.shown) return "";
     return (
@@ -102,9 +102,9 @@
     return (
       '<div class="theme-choice" role="group" aria-label="Colours">' +
       '<span class="theme-choice-label" aria-hidden="true">Colours</span>' +
-      '<button type="button" data-theme-choice="" aria-pressed="false">Device</button>' +
       '<button type="button" data-theme-choice="light" aria-pressed="false">Light</button>' +
-      '<button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button></div>'
+      '<button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>' +
+      '<button type="button" data-theme-choice="device" aria-pressed="false">Device</button></div>'
     );
   }
 

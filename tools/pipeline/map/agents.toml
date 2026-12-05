@@ -26,6 +26,7 @@ path = "tools/ops/agent_docs_map.py"
 desc = "Draws the agent-doc lane of this map from the files: a box per agent doc and the links between them, in reading order from AGENTS.md; build_pipeline_map.py runs it and its --check fails when the graph differs."
 links = [
   { to = "tools/ops/build_pipeline_map.py", label = "agent-doc lane" },
+  { to = "tools/ops/whois.py", label = "agents' descriptions" },
 ]
 
 [[node]]
@@ -262,6 +263,9 @@ kind = "generator"
 status = "live"
 path = "tools/ops/orient.py"
 desc = "make orient: claims, worktrees in progress, the operating flag, last deploys, open PRs, files changed in two places and what waits to be pulled in from the hosts, on one screen; one line when the main checkout is behind origin/main."
+links = [
+  { to = "tools/ops/whois.py", label = "claims, open PRs" },
+]
 
 [[node]]
 id = "tools/ops/orient_pages.py"
@@ -330,7 +334,16 @@ path = "tools/ops/orient_overlap.py"
 desc = "orient.py's overlap half: files changed in two or more worktrees or open PRs, merge-driver paths apart; overlaps_for for a check before a push."
 links = [
   { to = "tools/ops/orient.py", label = "overlap section" },
+  { to = "tools/ops/whois.py", label = "worktrees changing it" },
 ]
+
+[[node]]
+id = "tools/ops/whois.py"
+label = "whois.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/whois.py"
+desc = "make whois FILE=<path>: for one file or folder, the claims and worktrees on it (orient.py), the open PRs touching it (one gh pr list), the map boxes that write and read it (pipeline_query.py), the nearest AGENTS.md and the named agent whose description names its folder (.claude/agents), and the checks.toml steps that run or read it with the guards among them, so where a new check on it goes; writes nothing."
 
 [[node]]
 id = "tools/agent/land.py"
