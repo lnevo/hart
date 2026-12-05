@@ -1,0 +1,177 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/audit/tests")
+
+from guards_case import ROOT, load, run  # noqa: E402
+
+SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
+GUARD = load(SUBAGENT_GUARD, "hart_subagent_guard_allow_test")
+ALLOW = GUARD.subagent_allow
+HEREDOC = "python3 - <<'EOF'\n{}\nEOF"
+
+
+def git(*args: str, cwd: str) -> None:
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+
+class Worktrees(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = os.path.realpath(tmp.name)
+        self.main = os.path.join(base, "main")
+        self.wt = os.path.join(self.main, ".claude", "worktrees", "x")
+        git("init", "-q", "-b", "main", self.main, cwd=base)
+        Path(self.main, "a.txt").write_text("a\n", encoding="utf-8")
+        Path(self.main, ".gitignore").write_text(".claude/worktrees/\n", encoding="utf-8")
+        git("add", "a.txt", ".gitignore", cwd=self.main)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a", cwd=self.main)
+        git("worktree", "add", "-q", "-b", "agent/claude/x", self.wt, cwd=self.main)
+        os.makedirs(os.path.join(self.wt, "sub"))
+
+    def rule(self, command: str, cwd: str) -> str:
+        found = GUARD.find(command, cwd)
+        return found[0] if found else ""
+
+
+class GitRestore(Worktrees):
+    def test_restoring_paths_in_the_own_worktree_passes(self) -> None:
+        for command in (
+            "git restore a.txt",
+            "git restore -- a.txt",
+            "git restore --staged a.txt",
+            "git restore -SW a.txt",
+            "git restore -s HEAD a.txt",
+            "git restore --source=HEAD~1 -- a.txt b.txt",
+            "git restore sub",
+            "git restore .",
+            "git restore a.txt && git status --short",
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command, self.wt), "")
+        self.assertEqual(self.rule("git restore ../a.txt", os.path.join(self.wt, "sub")), "")
+        self.assertEqual(run(SUBAGENT_GUARD, "git restore a.txt", self.wt).returncode, 0)
+
+    def test_restore_in_the_main_checkout_is_still_refused(self) -> None:
+        self.assertEqual(self.rule("git restore a.txt", self.main), "git-write")
+        self.assertEqual(run(SUBAGENT_GUARD, "git restore a.txt", self.main).returncode, 2)
+        self.assertEqual(self.rule("git restore a.txt", ""), "git-write")
+
+    def test_restore_that_reaches_outside_the_worktree_is_refused(self) -> None:
+        for command in (
+            "git restore ../../../a.txt",
+            f"git restore {self.main}/a.txt",
+            f"cd {self.main} && git restore a.txt",
+            f"(cd {self.main}; git restore a.txt)",
+            f"pushd {self.main} && git restore a.txt",
+            f"git -C {self.main} restore a.txt",
+            f"env -C {self.main} git restore a.txt",
+            "git restore ~/a.txt",
+            "git restore $F",
+            "git restore :/a.txt",
+            "git restore --pathspec-from-file=list",
+            "git restore --recurse-submodules a.txt",
+            "git restore",
+            "git restore --staged",
+        ):
+            with self.subTest(command):
+                self.assertNotEqual(self.rule(command, self.wt), "")
+
+    def test_the_other_git_writes_stay_refused_in_the_own_worktree(self) -> None:
+        for command in ("git checkout a.txt", "git reset --hard", "git clean -fd", "git stash", "git commit -m x"):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command, self.wt), "git-write")
+
+
+class SubmoduleUpdate(Worktrees):
+    def test_update_in_the_own_worktree_passes(self) -> None:
+        for command in (
+            "git submodule update --init",
+            "git submodule update --init --recursive",
+            "git submodule update --init external/model-railroad-skills",
+            "git submodule update --init --depth 1 -- sub",
+            "git submodule --quiet update --init --jobs=4",
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command, self.wt), "")
+
+    def test_update_in_the_main_checkout_is_still_refused(self) -> None:
+        self.assertEqual(self.rule("git submodule update --init", self.main), "git-write")
+        self.assertEqual(run(SUBAGENT_GUARD, "git submodule update --init", self.main).returncode, 2)
+
+    def test_the_forms_that_move_or_rewrite_a_submodule_are_refused(self) -> None:
+        for command in (
+            "git submodule update --remote",
+            "git submodule update --init --merge",
+            "git submodule update --rebase",
+            "git submodule update --force",
+            "git submodule update -f",
+            "git submodule update --reference /x",
+            "git submodule update --init ../../../elsewhere",
+            f"cd {self.main} && git submodule update --init",
+            "git submodule add https://example.invalid/x.git x",
+            "git submodule deinit --all",
+            "git submodule sync",
+        ):
+            with self.subTest(command):
+                self.assertNotEqual(self.rule(command, self.wt), "")
+
+
+class PythonStringsAreData(unittest.TestCase):
+    def rule(self, command: str) -> str:
+        found = GUARD.find(command, str(ROOT))
+        return found[0] if found else ""
+
+    def test_a_replacement_text_naming_an_import_passes(self) -> None:
+        for code in (
+            "p='x.py'\ns=open(p).read()\ns=s.replace('import os\\n','import os\\nimport subprocess\\n')\nopen(p,'w').write(s)",
+            "new = '''\\n    done = subprocess.run(['git', 'push'])\\n'''\nprint(new)",
+            "# subprocess is named only in this comment\nprint(1)",
+        ):
+            with self.subTest(code):
+                self.assertEqual(self.rule(HEREDOC.format(code)), "")
+        self.assertEqual(self.rule("python3 -c \"print('git push is the main session job')\""), "")
+
+    def test_code_that_acts_is_still_refused(self) -> None:
+        for code in (
+            "import subprocess\nsubprocess.run(['git', 'push'])",
+            "from subprocess import run\nrun(['ls'])",
+            "import os\nos.system('git push')",
+            "import os; os.popen('git push')",
+            "__import__('subprocess').run(['git', 'push'])",
+            "import importlib\nimportlib.import_module('subprocess').run(['ls'])",
+            "getattr(__import__('o' + 's'), 'system')('ssh fakepi.test reboot')",
+            "exec('import subprocess')",
+            "eval(compile('import subprocess', 'x', 'exec'))",
+            "import pty\npty.spawn(['ssh', 'fakepi.test'])",
+            's = f\'{__import__("os").system("git push")}\'',
+            "print('unterminated\nimport subprocess",
+        ):
+            with self.subTest(code):
+                self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")
+        self.assertEqual(self.rule("python3 -c \"import subprocess; subprocess.run(['ls'])\""), "interpreter-code")
+
+    def test_other_interpreters_still_read_their_strings(self) -> None:
+        self.assertEqual(self.rule("node <<'JS'\nconsole.log('git push')\nJS"), "interpreter-code")
+        self.assertEqual(self.rule("perl -e 'print \"ssh x\"'"), "interpreter-code")
+
+    def test_acting_code_keeps_names_and_drops_literals(self) -> None:
+        self.assertNotIn("subprocess", ALLOW.acting_code("x = 'import subprocess'\n"))
+        self.assertIn("subprocess", ALLOW.acting_code("import subprocess\n"))
+        self.assertIn("subprocess", ALLOW.acting_code("exec('import subprocess')\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,6 +8,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+# why: desks is cats/scripts/tests/desks.py, the live desks.
 import desks
 
 sys.path[:0] = [

@@ -171,6 +171,13 @@ class CommentGrowth(unittest.TestCase):
         )
         self.assertEqual(H.comment_growth("", new), [])
 
+    def test_a_why_comment_is_free_and_narration_still_counts(self) -> None:
+        new = "# why: car_repo first, it sets HART_CAR_CARDS_ROOT\nimport car_repo\nx = 1  #why: units are mm\n"
+        self.assertEqual(H.comment_growth("", new), [])
+        for narration in ("# loop over the rows\n", "# why\n", "# why:\n", "# the why: rows\n", "# Why it fails\n"):
+            with self.subTest(narration):
+                self.assertEqual(H.comment_growth("", narration), ["comments 0 -> 1, new at line(s) 1"])
+
     def test_hash_inside_strings_is_not_a_comment(self) -> None:
         self.assertEqual(H.comment_growth("", 'x = "# not"\ny = f"{x} # no"\nz = """\n# none\n"""\n'), [])
 

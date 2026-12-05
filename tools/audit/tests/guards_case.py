@@ -25,6 +25,12 @@ ROOT = hartlib.root.REPO_ROOT
 _BIN = tempfile.TemporaryDirectory()
 os.symlink(shutil.which("git"), os.path.join(_BIN.name, "git"))
 GIT_ONLY_PATH = _BIN.name
+_HOOK_BIN = tempfile.TemporaryDirectory()
+os.symlink(shutil.which("git"), os.path.join(_HOOK_BIN.name, "git"))
+with open(os.path.join(_HOOK_BIN.name, "python3"), "w", encoding="utf-8") as _py:
+    _py.write(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+os.chmod(os.path.join(_HOOK_BIN.name, "python3"), 0o755)
+HOOK_PATH = _HOOK_BIN.name
 
 
 # The guard reads the Mac's operating flag (tools/hosts/operating.sh); these tests never see the real one.

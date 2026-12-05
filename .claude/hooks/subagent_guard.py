@@ -25,7 +25,7 @@ passes only as `make sync-main`, with CONTINUE=1 or ABORT=1 at most, or as the s
 or `--help`, and no assignments in front. sync_main.py refuses the main checkout and main, and makes no git call
 but fetch, merge origin/main, add or rm --cached of the conflicted paths, commit and merge --abort; it never pushes.
 
-An interpreter's code is read for what acts (INLINE_ACTS): its arguments and the heredoc bodies it reads on stdin.
+An interpreter's code (arguments, a heredoc on stdin) is read for what acts (INLINE_ACTS); subagent_allow.py: what passes.
 
 Variables are not resolved. An expansion (`$NAME`, `${...}`, `$(...)`, a backtick, `$'...'` with an escape) blocks
 only where it decides what runs: the program word (an interpreter's or `source`'s script counts), git's subcommand
@@ -47,6 +47,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:  # loaded by path from the tests
     sys.path.insert(0, HERE)
 import shell_parse  # noqa: E402
+import subagent_allow  # noqa: E402
 from block_log import Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand, base  # noqa: E402
 
@@ -591,13 +592,15 @@ def reads_stdin(program: str, args: list[str]) -> bool:
     return script_index(program, shell_parse.operands(args)[0]) is None
 
 
-def inline_code(args: list[str], stdin: str) -> str:
+def inline_code(args: list[str], stdin: str, program: str = "") -> str:
     code = [stdin, *shell_parse.operands(args)[1]]
     for i, word in enumerate(args):
         if word in INTERPRETER_CODE or re.fullmatch(r"-[A-Za-z]*[ceE]", word):
             code += args[i + 1 : i + 2]
         elif re.fullmatch(r"-[ceE].+", word):
             code.append(word[2:])
+    if program.rstrip("0123456789.") == "python":
+        code = [subagent_allow.acting_code(c) for c in code]
     return " ".join(code)
 
 
@@ -653,7 +656,11 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
     if allowed is not None:
         return None if allowed and not marked_cmd.assigned else ("make-sync-main-options", "")
     stdin = marked_cmd.stdin.translate(shell_parse.UNMARK)
-    if INTERPRETER.fullmatch(program) and program not in SHELLS and INLINE_ACTS.search(inline_code(args, stdin)):
+    if (
+        INTERPRETER.fullmatch(program)
+        and program not in SHELLS
+        and INLINE_ACTS.search(inline_code(args, stdin, program))
+    ):
         return "interpreter-code", ""
     if program == "ssh":
         remote, wrong = remote_command(args)
@@ -702,7 +709,7 @@ def git_env_names(cmd: SimpleCommand) -> list[str]:
     return names
 
 
-def find(command: str) -> Found | None:
+def find(command: str, cwd: str = "") -> Found | None:
     command = strip_harmless_redirects(command)
     try:
         try:
@@ -716,10 +723,15 @@ def find(command: str) -> Found | None:
     runs_git, git_env = "", ""
     for cmd in parsed:
         found = check_command(cmd)
-        if found:
-            return found
         program = base(plain(cmd.words[0])) if cmd.words else ""
         args = [plain(w) for w in cmd.words[1:]]
+        own = (
+            program == "git"
+            and not any(map(expands, cmd.words))
+            and subagent_allow.own_worktree_git(command, args, cwd)
+        )
+        if found and not (found[0] == "git-write" and own):
+            return found
         if program in RUNS_GIT or (
             cmd.words and (ready_call(program, args) is not None or sync_call(program, args) is not None)
         ):
@@ -730,9 +742,9 @@ def find(command: str) -> Found | None:
     return None
 
 
-def problem(command: str) -> str:
+def problem(command: str, cwd: str = "") -> str:
     """'' when a subagent may run `command`, else the rule id that blocks it and why."""
-    found = find(command)
+    found = find(command, cwd)
     return f"[{found[0]}] {found[1] or RULES[found[0]].why}" if found else ""
 
 
@@ -757,7 +769,7 @@ def main() -> int:
         if isinstance(loaded, dict) and loaded.get("hook_event_name") == "SubagentStop":
             return stop_answer(loaded)
         command = loaded.get("tool_input", {}).get("command", "")
-        found = find(command)
+        found = find(command, str(loaded.get("cwd") or ""))
     except Exception as exc:  # a broken guard must block, not wave the command through
         found = ("guard-error", f"The guard failed ({exc!r}).")
     if found:
