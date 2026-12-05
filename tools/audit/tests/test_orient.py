@@ -405,6 +405,30 @@ class ReportTest(Repo):
         (outside / "wiki/projects/old.md").write_text(bad + "\n")
         self.assertIn(f"in {outside}:", "\n".join(warnings()), "so does one outside with uncommitted changes")
 
+    def test_a_worktree_coordinator_line_counts_only_for_a_page_active_on_main(self):
+        kept = self.worktree("kept", commits=1)
+        (kept / "wiki/projects/closed.md").write_text("# Closed\n\nStatus: active\nCoordinator: hart-64, since 2026-12-02 07:30\n")
+        (kept / "wiki/projects/work.md").write_text("# Work\n\nStatus: active\nCoordinator: hart-4e, since 2026-12-03 09:00\n")
+        trees = [OR.Tree(str(self.main), "main", "", ""), OR.Tree(str(kept), "agent/claude/kept", "", "")]
+        holders, warnings = OR.read_queue(trees)
+        self.assertEqual([(c.page, c.name) for c in holders], [("work.md", "hart-4e")],
+                         "closed.md is on neither origin/main nor the main checkout, so its line holds no queue")
+        self.assertEqual(warnings, [])
+        (self.main / "wiki/projects/closed.md").write_text("# Closed\n\nStatus: active\n")
+        self.assertEqual(len(OR.read_queue(trees)[0]), 2, "the main checkout's active copy is enough")
+        (self.main / "wiki/projects/closed.md").write_text("# Closed\n\nStatus: done (2026-12-03)\n")
+        (self.main / "wiki/projects/work.md").write_text("# Work\n\nStatus: done (2026-12-03)\n")
+        self.assertEqual([c.page for c in OR.read_queue(trees)[0]], ["work.md"], "origin/main's active copy is enough")
+
+    def test_a_git_failure_counts_worktree_coordinator_lines_with_a_warning(self):
+        kept = self.worktree("kept", commits=1)
+        (kept / "wiki/projects/closed.md").write_text("# Closed\n\nStatus: active\nCoordinator: hart-64, since 2026-12-02 07:30\n")
+        trees = [OR.Tree(str(self.main), "main", "", ""), OR.Tree(str(kept), "agent/claude/kept", "", "")]
+        with mock.patch.object(OR, "git", side_effect=OR.OrientError("git ls-tree failed")):
+            holders, warnings = OR.read_queue(trees)
+        self.assertEqual([c.name for c in holders], ["hart-64"])
+        self.assertEqual(warnings, ["  warning: worktree Coordinator lines counted unchecked: git ls-tree failed"])
+
     def add_at(self, path: Path, branch: str) -> None:
         sh("git", "worktree", "add", "-q", "-b", branch, str(path), "origin/main", cwd=self.main)
 

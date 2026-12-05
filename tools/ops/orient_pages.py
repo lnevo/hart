@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 
 STATUS = re.compile(r"^Status:\s*(\S.*)$")
 CLAIM = re.compile(r"^Claimed: (?P<branch>[^,\s]+), (?P<path>[^,]+?), since (?P<since>\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$")
@@ -174,3 +175,29 @@ def claim_problem(branch: str, path: str, since: str) -> str | None:
     except ValueError:
         return f"claim's time {since!r} is not a real date and time"
     return None
+
+
+def queue_holders(folders: list[tuple[Path, str]], on_main: Callable[[set[str], set[str]], tuple[set[str], str]]
+                  ) -> tuple[list[Coordinator], list[str]]:
+    held: list[tuple[int, Coordinator]] = []
+    main_active: set[str] = set()
+    warnings: dict[tuple[str, int, str], str] = {}
+    for i, (folder, label) in enumerate(folders):
+        if not folder.is_dir():
+            continue
+        for page_path in sorted(folder.glob("*.md")):
+            try:
+                page = parse_page(page_path.name, page_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError):
+                continue
+            if i == 0 and page.status == "active":
+                main_active.add(page_path.name)
+            held += [(i, c) for c in page.coordinators]
+            for no, msg in page.queue_problems:
+                warnings.setdefault((page_path.name, no, msg), f"  warning: wiki/projects/{page_path.name}:{no} in {label}: {msg}")
+    active, problem = on_main({c.page for i, c in held if i}, main_active) if held else (set(), "")
+    found: dict[tuple[str, str, str], Coordinator] = {}
+    for i, c in held:
+        if i == 0 or c.page in active:
+            found.setdefault((c.page, c.name, c.since), c)
+    return sorted(found.values(), key=lambda c: (c.since, c.page)), list(warnings.values()) + ([problem] if problem else [])

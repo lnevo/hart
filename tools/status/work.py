@@ -82,10 +82,14 @@ def wiki_status(text: str) -> tuple[str, str, str]:
     return title, status, (c.group(1).strip() if c else "")
 
 
-def wiki_pages(run: Run = subprocess.run) -> dict[str, str]:
-    """{slug: page text} for wiki/projects/*.md on origin/main; {} when git cannot answer."""
+PROJECTS = "wiki/projects/"
+ARCHIVED = "archive/history/wiki/projects/"
+
+
+def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS) -> dict[str, str]:
+    """{slug: page text} for <folder>*.md on origin/main (wiki/projects/ by default); {} when git cannot answer."""
     try:
-        names = run(["git", "-C", str(REPO), "ls-tree", "--name-only", "origin/main", "wiki/projects/"],
+        names = run(["git", "-C", str(REPO), "ls-tree", "--name-only", "origin/main", folder],
                     capture_output=True, text=True, check=True, timeout=20).stdout.split()
         out = {}
         for name in names:
@@ -149,8 +153,10 @@ def main_ci(run: Run = subprocess.run, now: Optional[datetime] = None) -> Option
 
 # ---- projects and lanes ----
 
-def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: dict[str, str], since: date) -> list[Project]:
-    """Every project with an event since `since`, plus every page whose Status is active."""
+def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: dict[str, str], since: date,
+                   archived: Optional[dict[str, str]] = None) -> list[Project]:
+    """Every project with an event since `since`, plus every page whose Status is active; an archived page is done."""
+    archived = archived or {}
     branch_lane: dict[str, tuple[str, str]] = {}
     for ev in evs:
         if ev["kind"] in ("worktree", "lane") and ev.get("project") and ev.get("branch"):
@@ -164,10 +170,14 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
 
     def project(pid: str) -> Project:
         if pid not in projects:
+            if pid not in pages and pid in archived:
+                title = wiki_status(archived[pid])[0]
+                projects[pid] = Project(pid, title or pid, "done", f"{ARCHIVED}{pid}.md")
+                return projects[pid]
             text = pages.get(pid, "")
             title, status, coord = wiki_status(text)
             claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
-            projects[pid] = Project(pid, title or pid, status or "running", f"wiki/projects/{pid}.md", coord, claims)
+            projects[pid] = Project(pid, title or pid, status or "running", f"{PROJECTS}{pid}.md", coord, claims)
         return projects[pid]
 
     def lane(p: Project, lid: str) -> Lane:
@@ -197,7 +207,7 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
         if ev["kind"] == "project":
             if ev.get("status") == "done":
                 p.ended = ev["at"]
-            if ev.get("status") and pid_status_from_events(pages, own[0]):
+            if ev.get("status") and pid_status_from_events(pages, archived, own[0]):
                 p.status = "done" if ev["status"] == "done" else "running"
         if not own[1]:
             continue
@@ -241,9 +251,9 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
     return sorted(projects.values(), key=lambda p: (p.status != "running", -(ms(p.timeline[-1]["at"]) if p.timeline else 0)))
 
 
-def pid_status_from_events(pages: dict[str, str], pid: str) -> bool:
-    """Project events set the status only for a project with no wiki Status line of its own."""
-    return not wiki_status(pages.get(pid, ""))[1]
+def pid_status_from_events(pages: dict[str, str], archived: dict[str, str], pid: str) -> bool:
+    """Project events set the status only for a project with no wiki Status line of its own and no archived page."""
+    return not wiki_status(pages.get(pid, ""))[1] and (pid in pages or pid not in archived)
 
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -350,14 +360,14 @@ def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) ->
 
 
 def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages: dict[str, str], blocks: list[dict[str, Any]],
-          now: datetime, main: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+          now: datetime, main: Optional[dict[str, Any]] = None, archived: Optional[dict[str, str]] = None) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
     sample_from = (now - timedelta(hours=SAMPLE_HOURS)).timestamp()   # compared as times: offsets differ across a DST change
     prs_ok = prs is not None
     prs = prs or []
     deploys = [e for e in evs if e["kind"] == "deploy"]
     samples = [e for e in evs if e["kind"] == "sample"]
-    projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since)
+    projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since, archived)
     for p in projects:
         p.samples = project_samples(p, samples, now)
     today = now.date().isoformat()
@@ -395,7 +405,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             print(f"work: sample not written: {e}", file=sys.stderr)
     since = (now - timedelta(days=DAYS)).date()
     data = build(list(events.read(since)), pull_requests(), wiki_pages(), hook_blocks(since=now - timedelta(days=1)), now,
-                 main_ci(now=now))
+                 main_ci(now=now), wiki_pages(folder=ARCHIVED))
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
