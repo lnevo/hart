@@ -433,6 +433,7 @@ class WorkflowTest(unittest.TestCase):
   "api repos/o/r/actions/runs/12/artifacts") echo 0 ;;
   api*) echo 1 ;;
   "run download") [ -z "$STUB_DOWNLOAD_FAIL" ] || exit 1
+                  [ -z "$STUB_FAIL_ONCE" ] || [ -e "$STUB_FAIL_ONCE" ] || { : >"$STUB_FAIL_ONCE"; exit 1; }
                   mkdir -p "$9"; cp "$STUB_RECORDS/$3.json" "$9/skips.json" ;;
   *) echo "unexpected gh $*" >&2; exit 9 ;;
 esac
@@ -453,7 +454,8 @@ esac
                 (recs / f"{run}.json").write_text(json.dumps(rec))
             (Path(d) / "check-results.tsv").write_text(results)
             full = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "o/r",
-                    "RUNNER_TEMP": d, "GH_TOKEN": "x", "STUB_RECORDS": str(recs), "STUB_DOWNLOAD_FAIL": "", **env}
+                    "RUNNER_TEMP": d, "GH_TOKEN": "x", "STUB_RECORDS": str(recs), "STUB_DOWNLOAD_FAIL": "", "STUB_FAIL_ONCE": "",
+                    "RETRY_SECONDS": "0", **env}
             return subprocess.run(["bash", "-e", "-c", self.step_block("Did a pull request skip a job that fails here?")],
                                   cwd=ROOT, env=full, capture_output=True, text=True, timeout=60)
 
@@ -474,6 +476,12 @@ esac
         done = self.run_weekly("y\tpassed\n", {"13": ["y"]}, STUB_DOWNLOAD_FAIL="1")
         self.assertNotEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertNotIn("skip record(s)", done.stdout)
+
+    def test_the_weekly_run_tries_a_failed_download_again(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            done = self.run_weekly("y\tpassed\n", {"13": ["y"]}, STUB_FAIL_ONCE=str(Path(d) / "failed"))
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("2 skip record(s) from pull request runs, 1 skipped job(s)", done.stdout)
 
     def test_the_gate_decides_once_in_plan_for_every_shard(self) -> None:
         """One verdict per run: the labels, the commit messages and stamp_gate.py decide are read in `plan`, and

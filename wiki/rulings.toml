@@ -485,6 +485,51 @@ enforcer = [
 ]
 motive = "owner"
 
+[[ruling]]
+id = "R48"
+date = "2026-11-15"
+kind = "owner"
+text = "Occupancy lamps on a generated panel are display only: a click never sets a block occupied."
+scope = "jmri/layouts/hart/scripts/**"
+enforcer = [
+  "test:jmri/layouts/hart/scripts/tests/test_gen_ctc_track_plan.py::Golden::test_board_block_and_icons_match_the_golden_snapshot",
+]
+motive = "owner"
+gap = "only the CTC board generator's golden snapshot pins forcecontroloff on its occupancy icons"
+
+[[ruling]]
+id = "R49"
+date = "2026-11-22"
+kind = "owner"
+text = "The submitted MRE Electrical SOQ is frozen: it is never rebuilt, refilled or tidied, and evaluator changes are one-off hand edits noted in SUBMITTED.md."
+scope = "docs/ap/electrical/**"
+enforcer = ["judgment"]
+why = "the build is archived and nothing runs it; wiki/not-pending.md and SUBMITTED.md say so to every agent"
+motive = "owner"
+
+[[ruling]]
+id = "R50"
+date = "2026-11-18"
+kind = "owner"
+text = "The STS repos keep their layout: master stays sts-docker's default branch, sts-helpers stays its own repo, and the STS remote branches are never deleted as cleanup."
+scope = "external/**"
+enforcer = ["judgment"]
+why = "the repos and branches live on GitHub outside this repo's checks; wiki/REPOS.md says so to every agent"
+motive = "owner"
+
+[[ruling]]
+id = "R51"
+date = "2026-11-24"
+kind = "owner"
+text = "Every device's values come from three layers, always in this order: generated, then the owner's, then frozen wiring, and a non-empty owner value always wins."
+scope = "jmri/layouts/hart/data/**"
+enforcer = [
+  "test:tools/hartlib/tests/test_devices_pair.py::TheMerge::test_a_field_cell_overrides_the_generated_one",
+  "test:tools/hartlib/tests/test_devices_pair.py::TheMerge::test_an_empty_field_cell_means_no_override",
+]
+motive = "owner"
+adr = "ADR-033"
+
 [[withdrawn]]
 id = "R44"
 date = "2026-11-28"

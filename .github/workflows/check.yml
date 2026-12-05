@@ -19,9 +19,10 @@ permissions:
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('check-pr-{0}', github.event.pull_request.number) || format('check-push-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-# Three jobs: `plan` says which path the change takes; on the full path `shard` runs tools/check.sh on three runners,
+# Four jobs: `guards` runs the cheap static checks (tools/ci/guards.sh) beside `plan` and cancels a pull request's run
+# when one fails; `plan` says which path the change takes; on the full path `shard` runs tools/check.sh on three runners,
 # each with CHECK_SHARD=<i>/3 (tools/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
-# balanced by their measured seconds); `check`, the required status check, passes only when every shard passed. A
+# balanced by their measured seconds); `check`, the required status check, passes only when the guards and every shard passed. A
 # docs-only or light change starts no shard: `check` runs its quick checks itself. One check.sh run took 306 s of
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
 jobs:
@@ -115,6 +116,37 @@ jobs:
           else
             echo "::notice::every check.sh job runs: ${verdict#full: }"
           fi
+  # The guards: 8 of 11 sampled failed runs failed on one of them, in 1-5 s, yet the run turned red only after the
+  # shards (3-4 min). A guard that fails here cancels a pull request's run, and `check` (always()) reports red at
+  # once. Push and scheduled runs are not cancelled: they save main's cache and stamps. The shards and the light path
+  # leave the guards out (CHECK_GUARDS=elsewhere). A fork's pull request has a read-only token: its cancel fails and
+  # the run goes on to the same red. All but ruff run on the runner's own Python.
+  guards:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write        # gh run cancel, this run only
+    env:
+      CHECK_BASE: HEAD^1    # the ratchets' base, as the shards'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: |
+          set -euo pipefail
+          pin="$(python3 tools/audit/check_ruff.py --pin)"
+          pip install "$pin"
+      - id: guards
+        run: bash tools/ci/guards.sh
+      - name: Cancel the run (a guard failed)
+        if: failure() && steps.guards.conclusion == 'failure' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" || echo "::warning::the run could not be cancelled; it goes on, and check fails on the guards"
   shard:
     name: check shard ${{ matrix.shard }}/3     # tools/hosts/deploy/ci_pass.py reads these names
     needs: plan
@@ -259,6 +291,7 @@ jobs:
           CHECK_RECORD_TO: ${{ github.event_name == 'push' && format('{0}/.cache/ci/main-stamps', github.workspace) || github.event_name == 'schedule' && format('{0}/weekly-stamps', runner.temp) || '' }}
           CHECK_AUDIT_FAILS: ${{ github.event_name == 'schedule' && '1' || '' }}
           CHECK_RESULTS_TO: ${{ runner.temp }}/check-results.tsv
+          CHECK_GUARDS: elsewhere     # the guards job ran them (an audit run, the weekly one, queues them as jobs)
       # after a failed check.sh too (the weekly guard reads failures), not when check.sh never ran
       - if: ${{ !cancelled() && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}
         uses: actions/upload-artifact@v4
@@ -293,7 +326,7 @@ jobs:
   # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
   # skipped shard or plan is a failed `check`, never a skipped one (which a required check would let through).
   check:
-    needs: [plan, shard]
+    needs: [plan, shard, guards]
     if: always()
     runs-on: ubuntu-latest
     env:
@@ -333,6 +366,7 @@ jobs:
         if: env.KIND == 'light'
         env:
           SCHEMATIC_REQUIRED: "1"
+          CHECK_GUARDS: elsewhere     # the guards job ran them
         # with the restored cache (no warm-up); the script tools/check.sh's light path runs, on the changed paths above
         run: git diff -z --no-renames --name-only HEAD^1 HEAD | bash tools/ci/light_checks.sh -z --compare HEAD^1
       - name: Hand the schematic cache to the push run of the merge
@@ -347,14 +381,15 @@ jobs:
           if-no-files-found: warn
       # The full path: the shards' job results as one list, every job once (tools/ci/shards.py merge-results refuses a
       # missing shard and a job on two), for the skip record and the weekly guard.
-      - if: ${{ !cancelled() && env.KIND == 'full' }}
+      # not after a cancelled shard (a failed guard cancels the run): no shard left results to merge
+      - if: ${{ !cancelled() && env.KIND == 'full' && needs.shard.result != 'cancelled' }}
         uses: actions/download-artifact@v4
         with:
           pattern: check-results-*
           path: ${{ runner.temp }}/shard-results
       - name: The shards' job results
         id: results
-        if: ${{ !cancelled() && env.KIND == 'full' }}
+        if: ${{ !cancelled() && env.KIND == 'full' && needs.shard.result != 'cancelled' }}
         run: |
           d="$RUNNER_TEMP/shard-results"
           python3 tools/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" \
@@ -397,12 +432,21 @@ jobs:
             --created ">=$since" -L 1000 --json databaseId --jq '.[].databaseId')"
           none=0
           all=0
+          # GitHub answered one download with HTTP 503 (job 142150998213): each call gets 3 tries, 20 s and 40 s apart
+          # (RETRY_SECONDS, the first wait; the tests set 0)
+          wait="${RETRY_SECONDS:-20}"
+          count() { gh api "repos/$repo/actions/runs/$1/artifacts" \
+            --jq '[.artifacts[] | select(.name == "check-skips" and .expired == false)] | length'; }
           for run in $runs; do
             all=$((all + 1))
-            art="$(gh api "repos/$repo/actions/runs/$run/artifacts" \
-              --jq '[.artifacts[] | select(.name == "check-skips" and .expired == false)] | length')"
+            for try in 1 2 3; do art="$(count "$run")" && break; [ "$try" = 3 ] && exit 1; sleep $((try * wait)); done
             if [ "$art" = 0 ]; then none=$((none + 1)); continue; fi
-            gh run download "$run" -R "$repo" -n check-skips -D "$dir/$run"
+            for try in 1 2 3; do
+              rm -rf "${dir:?}/$run"
+              gh run download "$run" -R "$repo" -n check-skips -D "$dir/$run" && break
+              [ "$try" = 3 ] && exit 1
+              sleep $((try * wait))
+            done
           done
           echo "pull request runs since $since that passed: $all; without a skip record: $none"
           python3 tools/ci/stamp_gate.py check-skips "$RUNNER_TEMP/check-results.tsv" "$dir"
@@ -434,12 +478,17 @@ jobs:
         with:
           path: .cache/ci/main-stamps
           key: check-stamps-${{ github.sha }}
-      - name: Every shard passed
+      - name: The guards and every shard passed
         if: always()
         env:
           PLAN: ${{ needs.plan.result }}
           SHARDS: ${{ needs.shard.result }}
+          GUARDS: ${{ needs.guards.result }}
         run: |
+          if [ "$GUARDS" != success ]; then
+            echo "::error::the guards job: $GUARDS (a failed guard cancels the run, its own job too; its log names the guard)"
+            exit 1
+          fi
           case "$KIND:$PLAN:$SHARDS" in
             full:success:success) echo "the full path: all three shards passed" ;;
             docs:success:skipped|light:success:skipped) echo "the $KIND path: no shard needed" ;;

@@ -65,5 +65,5 @@ One mast process places every mast on every level (owner, 2026-11-20). The rules
 ## Consequences
 
 - Change a control point, interlocking or list file, then run `make panels`. A changed mast set needs `sync_signals.py --check` to pass, stock discovery in a sandbox, and the owner's approval of the panel and desks.
-- The LCOS wiring plan (`docs/wiring/signals/`) lists only Mast 6LB's IH432 (owner, 2026-11-19); the other heads are planned when they are wired. Main and upper heads with no board room on the draft plant carry a "not on a node yet" note.
+- The LCOS wiring plan (`docs/wiring/signals/`) lists only Mast 6LB's IH432; the other heads are planned when they are wired. Main and upper heads with no board room on the draft plant carry a "not on a node yet" note.
 - ADR-005's mast grammar gains milepost intermediates (`Mast 67`, `Mast A86`).

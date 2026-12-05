@@ -403,14 +403,14 @@ class DocsChecksShTest(unittest.TestCase):
 
 
 # The scripts tools/check.sh may name itself: its own machinery (what changed, submodules, the manifest's lines, the
-# stamps, test classes, whether the portal runs, the docs-only list, the light checks, the profile guard, the timings log,
+# stamps, test classes, whether the portal runs, the docs-only and guards lists, the light checks, the profile guard, the timings log,
 # the CI run page's job table) and the unit test folders.
 # A read-only check goes in tools/pipeline/checks.toml, where the map lane and the stamps see it, not here.
 CHECK_SH_MACHINERY = {"tools/ci/changed_kind.py", "tools/ci/light_checks.sh", "tools/hosts/profile_tables_guard.sh",
                       "tools/agent/worktrees.py", "tools/ci/docs_checks.sh", "tools/pipeline/manifest.py", "tools/audit/check_stamps.py",
                       "tools/audit/test_classes.py", "tools/audit/portal_inputs.py",
                       "tools/pipeline/step_timings.sh", "tools/ci/job_summary.py",
-                      "tools/ci/shards.py"}
+                      "tools/ci/shards.py", "tools/ci/guards.sh"}
 SCRIPT_RE = re.compile(r"[\w$\"{}./*-]*/[\w*.-]*\.(?:py|sh)\b")
 TEST_GLOB_RE = re.compile(r'(?:"\$JMRI_TESTS"|[\w/]+/tests)/test\*\.py')
 # the only `later` calls with a command of their own: unit()'s, the manifest's static lines (run_line, the panels

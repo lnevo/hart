@@ -135,7 +135,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
   detector renames the row, and a part's `part_of` and the detector's `blocks` follow; a turnout, alias or feedback
   row's `wiring.csv` row is found by the generated name its id gives (`wired_name`, which replaces `wired_id`).
   `track_names.owner_names` reads only `block:` ids now that OS rows carry theirs.
-- **Main and upper, my call under the owner's rule of 2026-11-25:** their builders take no owner's name yet, so a
+- **Main and upper, my call (decided 2026-11-25):** their builders take no owner's name yet, so a
   main or upper field `user_name` other than the generated one stops the write (`unmerge` names both and says to drop
   the cell); step 7 brings them onto the staging path. Staging's masts and heads are the rule's, so `build_masts.py`
   still matches its two field rows by name and the same stop applies.
@@ -166,7 +166,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
 - **The merged view follows a rename.** `devices.merge` carries a block's owner's name into the generated cells that
   name it (`part_of`, `blocks`, `facing`, `protects`; `follow_renames`), and `build_masts.py` takes a home mast's OS
   block by its ID, so a mast's `facing` and `protects` follow too.
-- **My calls (owner's rule of 2026-11-25):** `masts.csv` keeps its columns: it is written again on every build from
+- **My calls (decided 2026-11-25):** `masts.csv` keeps its columns: it is written again on every build from
   the merged view, so its names follow; ID columns would add nothing a reader uses yet. A crossover half's
   `block_overrides.csv` row keeps its half's generated name (OS Switch 7b): that row names the half. `mast_cells.csv`
   stays as it is: parked with the USS machine, and two of its masts (2035, 2036) no longer exist; key it by mast ID
@@ -208,7 +208,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
   change; `plan_generated.json`'s `station_tracks` and `signals.json` took the new name.
 - **Outputs byte-identical:** the merged view's names unchanged, `make panels CHECK=1 FULL=1` all current,
   `check_approved.py --check` all matching. No main or upper change.
-- **Build order, my call (owner's rule of 2026-11-25):** 39 of the 54 IDs in `preferences.json` are main and upper
+- **Build order, my call (decided 2026-11-25):** 39 of the 54 IDs in `preferences.json` are main and upper
   blocks or staging parts with generated names only, which are the device-map step's output. Naming them from the
   plan inside hartlib is out of reach: the rule (`block_layer.name_tracks`, the parallel numbers, parts, loop halves
   and `block_numbering.csv`) runs on the solved drawing, and the solve reads the view. Steps cannot be reordered
@@ -316,7 +316,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
 - **`le_tables` reads them** (`level_block_beans`) and numbers nothing; it still stops on a stale numbering row or a
   retired block drawn again, on a drawn block whose row has no names, and on a name of the wrong form or given twice.
   `check_device_master.check_tables` now holds a block's bean and layout block to its row's names.
-- **My call (owner's rule of 2026-11-25):** the blocks are numbered over the generated names, not the owner's, so an
+- **My call (decided 2026-11-25):** the blocks are numbered over the generated names, not the owner's, so an
   owner's rename keeps every number. Before, the build sorted the merged names, and a main or upper rename with no
   `numbered_as` row would have shifted every block after it.
 - **Tests:** `tools/hartlib/tests/test_block_numbering.py` (the rule; the committed rows hold the file's numbers);
@@ -381,7 +381,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
   do not differ: `master_beans` reads `bean_comment`, which step 9 filled with today's words; step 11's listed comment
   diff is the change to `device_map_rows.bean_cells`' words. Staging's beans over every level are the staging-only
   ones but for the two helix blocks' and layout blocks' sensor.
-- **My calls (owner's rule of 2026-11-25):** feedback and aliases are found by id (`switch:<n>`, `dcc:<n>`,
+- **My calls (decided 2026-11-25):** feedback and aliases are found by id (`switch:<n>`, `dcc:<n>`,
   `fb:<n>:R|N`) on the turnout's own level among every row, not by user name; a turnout row with no such id, or an alias with no
   turnout row, stops. A `start` on a row that is not virtual stops (a field device reports its own state).
 - **Code review (medium), fixed:** a field turnout with no feedback beans stops, as before; `bean_name` keeps the old
@@ -450,7 +450,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
 - **One anchor rule and the head prefix as data** on every level: `file_rows` takes a home mast at no switch on any
   level as an anchor mast that must protect an OS block (`ANCHOR_LEVELS` gone); every builder names heads with
   `level_masts.head_name` (`HEAD_PREFIXES`).
-- **Letters, my call (owner's rule of 2026-11-25):** A and B follow the plan order of the tracks the masts face
+- **Letters, my call (decided 2026-11-25):** A and B follow the plan order of the tracks the masts face
   (`plan_tracks.letter_order`, then a loop's half and the leg); virtual masts by the switch leg their track leaves.
   No plan rule keeps every staging letter: this one would swap 6LA/6LB and 8RA/8RB (the 5-7 pair's plan order is
   the reverse of its rows), so those four keep their names as owner names in `devices_field.csv` (heads follow).
@@ -517,7 +517,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
   switch's alias and feedback rows the shape of its turnout's assignment, not its level: a field turnout's LCC alias
   is a turnout of its own (MTT<dcc>) and its feedback rows are their planned M2S sensors (TWOSENSOR); a virtual one's
   alias names its bean and its feedback has none (DIRECT). `follow_swaps` applies it after the owner's rows go over
-  the generated ones, and wires a swapped detector. My call (owner's rule of 2026-11-25): the feedback comes with the
+  the generated ones, and wires a swapped detector. My call (decided 2026-11-25): the feedback comes with the
   turnout, as staging's does, since `master_beans` stops a field turnout with none; a field row of its own overrides it.
   A field `jmri_name` with no field `assignment` sets the assignment the name gives (`owner_over`), so the swap is that
   one cell (code review).
