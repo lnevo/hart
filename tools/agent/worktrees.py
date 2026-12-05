@@ -513,16 +513,17 @@ def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str],
                 if unlocked.returncode != 0:
                     lines.append(f"kept {tree.path}: git worktree unlock refused: {unlocked.stderr.strip()}")
                     continue
+            refused: str | None
             try:
                 kept_progress = progress_keep.save(tree.path, main)
             except OSError as err:
-                why = f"copying its progress files failed: {err}"
+                refused = f"copying its progress files failed: {err}"
             else:
-                why = remove_worktree(tree.path, main) if os.path.isdir(tree.path) else None
-            if why:
+                refused = remove_worktree(tree.path, main) if os.path.isdir(tree.path) else None
+            if refused:
                 if tree.locked:  # put the lock back as it was, so the refusal changes nothing
                     git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
-                lines.append(f"kept {tree.path}: {why}")
+                lines.append(f"kept {tree.path}: {refused}")
                 continue
             cleanup = after_removal(tree, main)
         finally:
