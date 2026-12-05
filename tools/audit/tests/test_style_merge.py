@@ -96,8 +96,11 @@ class StyleMergeTests(unittest.TestCase):
         self.git("checkout", "-q", "topic")
         self.git("branch", "plain")
         self.git("checkout", "-q", "plain")
-        plain = subprocess.run(["git", "merge", "--no-edit", "main"], cwd=self.repo, capture_output=True, text=True)
-        self.assertNotEqual(plain.returncode, 0, "a plain merge conflicts: the test would prove nothing")
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        plain = subprocess.run(
+            ["git", *identity, "merge", "--no-edit", "main"], cwd=self.repo, capture_output=True, text=True
+        )
+        self.assertIn("CONFLICT (content): Merge conflict in tools/a.py", plain.stdout)
         self.git("merge", "--abort")
         self.git("checkout", "-q", "topic")
         self.merge()
