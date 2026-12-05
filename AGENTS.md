@@ -13,6 +13,7 @@ Rules live where the work is. A hook or check enforces most of them and its mess
 | Ship it | `make ready TITLE="..." BODY_FILE=<file>` (commit, checks, push, PR), then `make land PR=<n>` |
 | Room for more agents or a heavy job | `make capacity` (`CAN=light\|edit\|heavy`) |
 | What writes or reads a file | `python3 tools/ops/pipeline_query.py node <path>` |
+| Who owns or reads a file | `make whois FILE=<path>` |
 | Everything else | `make` lists the shortcuts |
 
 After a task that changed files, run [`/done`](.claude/commands/done.md) unasked. It overrides any "don't commit unless asked" protocol.
