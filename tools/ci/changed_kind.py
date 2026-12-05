@@ -344,22 +344,33 @@ def import_closure(script: str, root: Path = ROOT) -> set[str]:
             continue
         seen.add(rel)
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
+            mtime = path.stat().st_mtime_ns
+        except OSError:
             continue
-        for level, name in _imported_names(tree):
-            if level:
-                folder = path.parent
-                for _ in range(level - 1):
-                    folder = folder.parent
-                folders = [folder]
-            else:
-                folders = [path.parent, *(root / r for r in IMPORT_ROOTS)]
-            hit = next((f for f in (_module_file(d, name) for d in folders) if f is not None), None)
-            if hit is not None:
-                todo.append(hit)
+        todo += _direct_imports(path, root, mtime)
     seen.discard(script)
     return seen
+
+
+@functools.cache
+def _direct_imports(path: Path, root: Path, mtime_ns: int) -> list[Path]:
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
+        return []
+    found = []
+    for level, name in _imported_names(tree):
+        if level:
+            folder = path.parent
+            for _ in range(level - 1):
+                folder = folder.parent
+            folders = [folder]
+        else:
+            folders = [path.parent, *(root / r for r in IMPORT_ROOTS)]
+        hit = next((f for f in (_module_file(d, name) for d in folders) if f is not None), None)
+        if hit is not None:
+            found.append(hit)
+    return found
 
 
 def private_reads(paths: list[str], d: Declarations, root: Path = ROOT) -> list[PrivateRead]:
