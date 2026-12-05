@@ -911,14 +911,9 @@ label = "check_colour_literals"
 desc = "Fails when a site stylesheet, page or page generator has more colour literals than at the base commit (CHECK_BASE, else the merge base with origin/main); token definitions, print rules, share_card_recipes and lines marked colour-ok are left out."
 # it counts the literals of the files in check_colour_literals.SCAN_GLOBS
 quiet_inputs = [
-  "www/**/*.css",
-  "www/**/*.html",
-  "www/scripts/*.py",
-  "www/scripts/*.js",
+  "www/**",
   "tools/anyrail/levels_page.py",
-  "tools/ops/build_pipeline_map.py",
-  "tools/ops/pipeline_map_page.html",
-  "tools/ops/pipeline_map_view*.js",
+  "tools/ops/*pipeline_map*",
 ]
 
 # The WCAG contrast of the text and UI colour pairs of www/css/ops.css's tokens in light and dark.

@@ -16,10 +16,9 @@ import ratchet_base  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SCAN_GLOBS = (
-    "www/**/*.css", "www/**/*.html",
-    "www/scripts/*.py", "www/scripts/*.js",
-    "tools/anyrail/levels_page.py", "tools/ops/build_pipeline_map.py", "tools/ops/pipeline_map_page.html",
-    "tools/ops/pipeline_map_view*.js",
+    "www/**",
+    "tools/anyrail/levels_page.py",
+    "tools/ops/*pipeline_map*",
 )
 EXCLUDED = ("www/scripts/share_card_recipes/", "www/scripts/tests/", "www/google542f49f1175c633f.html")
 MARKER = "colour-ok"
@@ -44,7 +43,7 @@ class Problem(NamedTuple):
 
 
 def in_scope(path: str) -> bool:
-    return not path.startswith(EXCLUDED) and "node_modules" not in path.split("/")[:-1]
+    return path.endswith((".css", ".html", ".py", ".js")) and not path.startswith(EXCLUDED) and "node_modules" not in path.split("/")[:-1]
 
 
 def tracked(root: Path | None = None) -> list[str]:
