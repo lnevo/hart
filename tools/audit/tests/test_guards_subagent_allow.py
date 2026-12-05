@@ -40,10 +40,24 @@ class Worktrees(unittest.TestCase):
         git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a", cwd=self.main)
         git("worktree", "add", "-q", "-b", "agent/claude/x", self.wt, cwd=self.main)
         os.makedirs(os.path.join(self.wt, "sub"))
+        agents = Path(self.main, ".claude", "agents")
+        agents.mkdir(parents=True)
+        (agents / "builder.md").write_text("---\nname: builder\nisolation: worktree\n---\nBody.\n", encoding="utf-8")
+        (agents / "reader.md").write_text("---\nname: reader\n---\nisolation: worktree\n", encoding="utf-8")
 
-    def rule(self, command: str, cwd: str) -> str:
-        found = GUARD.find(command, cwd)
+    def rule(self, command: str, cwd: str, agent: str = "builder") -> str:
+        found = GUARD.find(command, cwd, agent)
         return found[0] if found else ""
+
+
+class OnlyAnIsolatedAgentOwnsItsWorktree(Worktrees):
+    def test_an_agent_without_worktree_isolation_may_not_restore(self) -> None:
+        for agent in ("reader", "", "missing", "../builder", "plugin:builder"):
+            with self.subTest(agent):
+                self.assertEqual(self.rule("git restore .", self.wt, agent), "git-write")
+                self.assertEqual(self.rule("git submodule update --init", self.wt, agent), "git-write")
+        self.assertEqual(run(SUBAGENT_GUARD, "git restore .", self.wt, "reader").returncode, 2)
+        self.assertEqual(run(SUBAGENT_GUARD, "git restore .", self.wt).returncode, 2)
 
 
 class GitRestore(Worktrees):
@@ -62,7 +76,7 @@ class GitRestore(Worktrees):
             with self.subTest(command):
                 self.assertEqual(self.rule(command, self.wt), "")
         self.assertEqual(self.rule("git restore ../a.txt", os.path.join(self.wt, "sub")), "")
-        self.assertEqual(run(SUBAGENT_GUARD, "git restore a.txt", self.wt).returncode, 0)
+        self.assertEqual(run(SUBAGENT_GUARD, "git restore a.txt", self.wt, "builder").returncode, 0)
 
     def test_restore_in_the_main_checkout_is_still_refused(self) -> None:
         self.assertEqual(self.rule("git restore a.txt", self.main), "git-write")
@@ -158,6 +172,11 @@ class PythonStringsAreData(unittest.TestCase):
             "import pty\npty.spawn(['ssh', 'fakepi.test'])",
             's = f\'{__import__("os").system("git push")}\'',
             "print('unterminated\nimport subprocess",
+            "from os import system as r\nr('git push origin x')",
+            "from os import popen as r; r('ssh fakepi.test reboot')",
+            "import os as o\no.popen('ssh fakepi.test reboot')",
+            "from os import execvp as r\nr('ssh', ['ssh', 'fakepi.test'])",
+            "from posix import system as r\nr('git push')",
         ):
             with self.subTest(code):
                 self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")

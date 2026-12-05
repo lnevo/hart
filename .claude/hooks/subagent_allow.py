@@ -9,9 +9,12 @@ import subprocess
 import tokenize
 
 DYNAMIC = re.compile(
-    r"__(?!name__|file__|main__)\w+__|importlib|runpy|getattr|\beval\b|\bexec\b|\bcompile\b|\bglobals\b|\bvars\b"
+    r"__(?!name__|file__|main__)\w+__|importlib|runpy|getattr|\beval\b|\bexec\w*|\bcompile\b|\bglobals\b|\bvars\b"
     r"|sys\.modules|\bpty\b|ctypes|spawn|pexpect|paramiko|fabric|multiprocessing|codecs|base64|\bchr\b|bytes"
+    r"|\bsystem\b|\bpopen\b|\bfrom\s+(os|posix|nt)\s+import\b|\b(posix|nt)\b"
 )
+AGENT = re.compile(r"[A-Za-z0-9_-]+")
+ISOLATED = re.compile(r"^isolation:\s*[\"']?worktree[\"']?\s*$", re.M)
 MOVES = re.compile(r"(^|[\s;&|(`])(cd|pushd|popd)(\s|$|[;&|)])|(^|\s)(-C|--chdir)(\s|=|$)|(^|\s)-C\S")
 RESTORE_FLAGS = {
     "-q",
@@ -71,9 +74,9 @@ def acting_code(code: str) -> str:
     return code if DYNAMIC.search(outside) else outside
 
 
-def linked_worktree(cwd: str) -> str:
+def checkouts(cwd: str) -> tuple[str, str]:
     if not cwd or not os.path.isdir(cwd):
-        return ""
+        return "", ""
     try:
         done = subprocess.run(
             ["git", "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir"],
@@ -83,13 +86,25 @@ def linked_worktree(cwd: str) -> str:
             timeout=20,
         )
     except (OSError, subprocess.SubprocessError):
-        return ""
+        return "", ""
     lines = done.stdout.splitlines()
     if done.returncode != 0 or len(lines) != 3:
-        return ""
+        return "", ""
     top, git_dir, common = (os.path.realpath(p) for p in lines)
     linked = git_dir != common and git_dir.startswith(os.path.join(common, "worktrees") + os.sep)
-    return top if linked else ""
+    return (top, os.path.dirname(common)) if linked else ("", "")
+
+
+def isolated(agent: str, main: str) -> bool:
+    if not AGENT.fullmatch(agent or "") or not main:
+        return False
+    try:
+        with open(os.path.join(main, ".claude", "agents", agent + ".md"), encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return False
+    parts = text.split("---", 2)
+    return text.startswith("---") and len(parts) == 3 and bool(ISOLATED.search(parts[1]))
 
 
 def restore_paths(args: list[str]) -> list[str] | None:
@@ -139,7 +154,7 @@ def inside(top: str, cwd: str, path: str) -> bool:
     return full == top or full.startswith(top + os.sep)
 
 
-def own_worktree_git(line: str, args: list[str], cwd: str) -> bool:
+def own_worktree_git(line: str, args: list[str], cwd: str, agent: str = "") -> bool:
     if MOVES.search(line):
         return False
     if args[:1] == ["restore"]:
@@ -148,5 +163,5 @@ def own_worktree_git(line: str, args: list[str], cwd: str) -> bool:
         paths = submodule_paths(args[1:])
     else:
         return False
-    top = linked_worktree(cwd) if paths is not None else ""
-    return bool(top) and all(inside(top, cwd, p) for p in paths or [])
+    top, main = checkouts(cwd) if paths is not None else ("", "")
+    return bool(top) and isolated(agent, main) and all(inside(top, cwd, p) for p in paths or [])
