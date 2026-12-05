@@ -48,6 +48,20 @@ def lexical_top(path):
     return None
 
 
+def ignored(top, path):
+    return subprocess.run(["git", "-C", top, "check-ignore", "-q", "--no-index", os.path.relpath(path, top)],
+                          capture_output=True).returncode == 0
+
+
+def tracked_target(guard, path):
+    real = os.path.realpath(path)
+    if real == path:
+        return False
+    top = lexical_top(real)
+    return (bool(top) and os.path.isdir(os.path.join(top, ".git")) and guard.main_checkout(top)
+            and not ignored(top, real))
+
+
 def main():
     data = json.load(sys.stdin)
     tool_input = data.get("tool_input", {})
@@ -64,10 +78,7 @@ def main():
     guard = load_guard()
     if not guard.main_checkout(top):
         return 0
-    rel = os.path.relpath(path, top)
-    ignored = subprocess.run(["git", "-C", top, "check-ignore", "-q", "--no-index", rel],
-                             capture_output=True).returncode == 0
-    if ignored:
+    if ignored(top, path) and not tracked_target(guard, path):
         return 0
     return refuse(data, "edit_guard", RULES, "edit-main-checkout", f"edit {path}",
                   f"{path} is in the main checkout, which stays on main.")

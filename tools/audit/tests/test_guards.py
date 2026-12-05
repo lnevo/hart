@@ -249,8 +249,9 @@ class SubagentGuard(unittest.TestCase):
         # the new description and a commit message of more than one line go in files; ready.py runs gh pr edit
         for command in ("make ready FILES=a.py MSG_FILE=/tmp/msg.md BODY_FILE=/tmp/body.md",
                         "make ready FILES=a.py MSG=m BODY_FILE=/tmp/body.md REMOTE=1",
+                        "make ready FILES=a.py MSG=m BODY_FILE=/tmp/body.md REPLACE_BODY=1",
                         "python3 tools/agent/ready.py --files a.py --msg-file /tmp/msg.md --body-file /tmp/body.md",
-                        "python3 tools/agent/ready.py --files a.py --msg m --remote"):
+                        "python3 tools/agent/ready.py --files a.py --msg m --remote --replace-body"):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
         for command in ("gh pr edit 7 --body-file /tmp/body.md", "gh pr edit --body x",
