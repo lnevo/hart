@@ -1,4 +1,5 @@
 """The shared game engine's pure helpers (game_engine_test.js). Skipped when node is missing."""
+
 import shutil
 import subprocess
 import unittest

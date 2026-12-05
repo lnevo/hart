@@ -1,4 +1,5 @@
 """tools/ci/changed_tests.py: docs/pipeline-map/checks-and-remote.md."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -13,8 +14,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -45,17 +47,20 @@ class Selection(unittest.TestCase):
             (self.root / rel).write_text(text)
 
     def test_a_module_brings_the_tests_that_import_it_directly_or_through_another_or_name_it(self) -> None:
-        self.assertEqual(CT.tests_for_code(["tools/lib/rails.py"], TESTS, self.root),
-                         ["tools/lib/tests/test_loaded.py", "tools/lib/tests/test_rails.py",
-                          "tools/lib/tests/test_yard.py"])
+        self.assertEqual(
+            CT.tests_for_code(["tools/lib/rails.py"], TESTS, self.root),
+            ["tools/lib/tests/test_loaded.py", "tools/lib/tests/test_rails.py", "tools/lib/tests/test_yard.py"],
+        )
 
     def test_a_shell_script_brings_the_tests_that_name_it(self) -> None:
-        self.assertEqual(CT.tests_for_code(["tools/lib/deploy.sh"], TESTS, self.root),
-                         ["tools/lib/tests/test_shell.py"])
+        self.assertEqual(
+            CT.tests_for_code(["tools/lib/deploy.sh"], TESTS, self.root), ["tools/lib/tests/test_shell.py"]
+        )
 
     def test_a_changed_test_file_runs_itself(self) -> None:
-        self.assertEqual(CT.tests_for_code(["tools/lib/tests/test_other.py"], TESTS, self.root),
-                         ["tools/lib/tests/test_other.py"])
+        self.assertEqual(
+            CT.tests_for_code(["tools/lib/tests/test_other.py"], TESTS, self.root), ["tools/lib/tests/test_other.py"]
+        )
 
     def test_a_bare_import_by_stem_counts_as_naming_it(self) -> None:
         self.assertTrue(CT.names("tools/agent/capacity.py").search("sys.path.insert(0, d)\nimport capacity\n"))
@@ -64,8 +69,9 @@ class Selection(unittest.TestCase):
     def test_select_reads_the_tracked_tests_and_keeps_deleted_paths(self) -> None:
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
-        tests, read = CT.select(["tools/lib/yard.py", "tools/lib/gone.py"], self.root,
-                                graph=lambda root: {"nodes": [], "edges": []})
+        tests, read = CT.select(
+            ["tools/lib/yard.py", "tools/lib/gone.py"], self.root, graph=lambda root: {"nodes": [], "edges": []}
+        )
         self.assertEqual((tests, read), (["tools/lib/tests/test_yard.py"], ["tools/lib/yard.py", "tools/lib/gone.py"]))
 
     def test_a_deleted_module_still_selects_the_tests_that_name_or_import_it(self) -> None:
@@ -89,7 +95,9 @@ class Selection(unittest.TestCase):
 
     def test_the_import_cache_sees_an_edited_file(self) -> None:
         test = self.root / "tools/lib/tests/test_other.py"
-        self.assertNotIn("tools/lib/rails.py", CT.changed_kind.import_closure("tools/lib/tests/test_other.py", self.root))
+        self.assertNotIn(
+            "tools/lib/rails.py", CT.changed_kind.import_closure("tools/lib/tests/test_other.py", self.root)
+        )
         test.write_text("from tools.lib import rails\n")
         os.utime(test, ns=(test.stat().st_atime_ns, test.stat().st_mtime_ns + 10**9))
         self.assertIn("tools/lib/rails.py", CT.changed_kind.import_closure("tools/lib/tests/test_other.py", self.root))
@@ -108,6 +116,7 @@ class Run(unittest.TestCase):
         def run(rel: str, root: Path, main: Path | None = None) -> tuple[bool, str]:
             ran.append(rel)
             return ok, "boom"
+
         out = io.StringIO()
         with mock.patch.object(CT, "select", return_value=(tests, ["a.py"])), redirect_stdout(out):
             code = CT.main(["a.py", *argv], run=run)

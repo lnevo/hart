@@ -4,6 +4,7 @@ without their rename history, port ids, and what a DNOU8 or DNIN8 pin drives or 
 No file is read here: the rows come from write_inventory.workbook() through build_wiring_json.read_sheets, already
 cleaned to one line of text per cell.
 """
+
 from __future__ import annotations
 
 import re
@@ -12,7 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal, NamedTuple
 
-Row = dict[str, str]                   # one sheet row, keyed by its header
+Row = dict[str, str]  # one sheet row, keyed by its header
 
 PORT_RE = re.compile(r"^(?P<node>[A-Z]+\d+)-(?P<board>(?:OU|IN|B)\d+)-(?P<pin>\d+)$")
 HEAD_RE = re.compile(r"^Head (?P<head>.+?) (?P<color>[RYG])$")
@@ -81,6 +82,7 @@ def node_sort(n: str) -> tuple[int, int]:
 
 class OutKind(NamedTuple):
     """What a DNOU8 pin drives; color and head are set for a lamp only ("Head 12 R": head "12", color "R")."""
+
     kind: OutKindName
     color: str = ""
     head: str = ""

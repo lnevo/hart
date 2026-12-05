@@ -1,6 +1,7 @@
 """The store split's items and who owns them (hartlib.store_split): the Store, the repo's tables, the base and the
 template parsed, normalised and indexed item by item (index), the words for an item and a change (label,
 change_text), and what claims an item the Store added (claimed_by). Every failure is a SplitError."""
+
 from __future__ import annotations
 
 import hashlib
@@ -9,8 +10,21 @@ from collections.abc import Iterable, Mapping
 
 from . import devices, level_devices, parked, tables, tables_normal, tables_sections
 from .errors import HartlibError
-from .store_keys import (BY_CONTENT, BY_ID, AttrsKey, BeanKey, ByContent, ById, ItemKey, LogicKey, PanelKey,
-                         SecKey, SectionKey, SettingKey, canon)
+from .store_keys import (
+    BY_CONTENT,
+    BY_ID,
+    AttrsKey,
+    BeanKey,
+    ByContent,
+    ById,
+    ItemKey,
+    LogicKey,
+    PanelKey,
+    SecKey,
+    SectionKey,
+    SettingKey,
+    canon,
+)
 
 PANEL = "LayoutEditor"
 LOGIC = "signalmastlogic"
@@ -28,13 +42,25 @@ def row_at(r: Mapping[str, str]) -> str:
 
 
 # The bean sections a master row can give, and the layers that give them.
-BEAN_LAYERS = {"turnouts": ("turnout",), "sensors": ("fb", "occupancy", "sensor"), "signalheads": ("head",),
-               "signalmasts": ("mast",), "blocks": ("block",), "layoutblocks": ("block",)}
+BEAN_LAYERS = {
+    "turnouts": ("turnout",),
+    "sensors": ("fb", "occupancy", "sensor"),
+    "signalheads": ("head",),
+    "signalmasts": ("mast",),
+    "blocks": ("block",),
+    "layoutblocks": ("block",),
+}
 # Names the build makes (on top of the master's rows and the main and upper naming rule).
 BUILD_PREFIXES = ("IQ$HART:", "IQC$HART:", "IQDA$HART:", "IS:HART:", "IT:HART:", "IH:HART:", "IB:HART:")
 # The device-master layer of a bean section, for a device the Store added.
-LAYER_OF = {"turnouts": "turnout", "sensors": "sensor", "signalheads": "head", "signalmasts": "mast",
-            "blocks": "block", "layoutblocks": "block"}
+LAYER_OF = {
+    "turnouts": "turnout",
+    "sensors": "sensor",
+    "signalheads": "head",
+    "signalmasts": "mast",
+    "blocks": "block",
+    "layoutblocks": "block",
+}
 
 
 class SplitError(HartlibError, ValueError):
@@ -106,7 +132,7 @@ def _setting_keys(sec: ET.Element, sk: SecKey, repeated: frozenset[tuple]) -> li
         if mode == BY_ID:
             out.append((SettingKey("setting", sk, el.tag, ById(BY_ID, _ident(el))), el))
             continue
-        content = canon(el) if mode == BY_CONTENT else ""     # a tag given once counts its copies by tag alone
+        content = canon(el) if mode == BY_CONTENT else ""  # a tag given once counts its copies by tag alone
         n = seen.get((el.tag, content), 0)
         seen[(el.tag, content)] = n + 1
         out.append((SettingKey("setting", sk, el.tag, ByContent(BY_CONTENT, content, n) if mode else n), el))
@@ -147,8 +173,7 @@ def index(root: ET.Element, what: str, by_content: frozenset[tuple] = frozenset(
     return out
 
 
-def index_section(sec: ET.Element, sk: SecKey, by_content: frozenset[tuple] = frozenset()
-                  ) -> dict[ItemKey, ET.Element]:
+def index_section(sec: ET.Element, sk: SecKey, by_content: frozenset[tuple] = frozenset()) -> dict[ItemKey, ET.Element]:
     """index() of one known section's children."""
     out: dict[ItemKey, ET.Element] = {}
     for el in tables.elements(sec):
@@ -157,6 +182,7 @@ def index_section(sec: ET.Element, sk: SecKey, by_content: frozenset[tuple] = fr
             out[BeanKey("bean", sk, el.tag, tables_sections.sort_group(el), name)] = el
     out.update(_setting_keys(sec, sk, by_content))
     return out
+
 
 def label(key: ItemKey) -> str:
     """An item key as words: "turnout M2T408", "<timebase> settings", "panel 'HART Railroad'"."""
@@ -323,9 +349,14 @@ def claimed_name(key: BeanKey, el: ET.Element, rows: Iterable[Mapping[str, str]]
 def name_holder(key: BeanKey, el: ET.Element, rows: Iterable[Mapping[str, str]]) -> str | None:
     """Why a bean the Store added cannot be a new row because a device-master row holds one of its names, with what to do;
     None when no row does."""
-    names = [(n, what, cols) for n, what, cols in (
-        (key.name, "system name", ("system_name", "jmri_name", "user_name")),
-        (tables.user_name(el), "user name", ("user_name", "jmri_name", "system_name"))) if n]
+    names = [
+        (n, what, cols)
+        for n, what, cols in (
+            (key.name, "system name", ("system_name", "jmri_name", "user_name")),
+            (tables.user_name(el), "user name", ("user_name", "jmri_name", "system_name")),
+        )
+        if n
+    ]
     for r in rows:
         for name, what, cols in names:
             for col in cols:
@@ -333,9 +364,11 @@ def name_holder(key: BeanKey, el: ET.Element, rows: Iterable[Mapping[str, str]])
                     continue
                 at = row_at(r)
                 if col == "system_name" and what == "system name" and r["assignment"] in ("virtual", "none"):
-                    return (f"{at} plans this device (system_name {name!r}, assignment {r['assignment']}); to bring "
-                            "it into JMRI, set that row's assignment to field and rebuild, or give the Store's device "
-                            "another name")
+                    return (
+                        f"{at} plans this device (system_name {name!r}, assignment {r['assignment']}); to bring "
+                        "it into JMRI, set that row's assignment to field and rebuild, or give the Store's device "
+                        "another name"
+                    )
                 return f"its {what} {name!r} is that row's {col}; give the Store's device another name in PanelPro"
     return None
 
@@ -362,4 +395,3 @@ def newer_jmri(store: ET.Element, repo: ET.Element) -> bool:
     """True when `store` names a newer JMRI than `repo` (one without a <jmriversion> counts as the oldest)."""
     s, g = jmri_version(store), jmri_version(repo)
     return s is not None and (g is None or s > g)
-

@@ -82,11 +82,7 @@ def _filter_gallery(path: Path, dest_root: Path) -> None:
     if not path.is_file():
         return
     data = json.loads(path.read_text(encoding="utf-8"))
-    kept = [
-        item
-        for item in (data.get("items") or [])
-        if _keep_src(str(item.get("src") or ""), dest_root)
-    ]
+    kept = [item for item in (data.get("items") or []) if _keep_src(str(item.get("src") or ""), dest_root)]
     data["items"] = kept
     albums = []
     for album in data.get("albums") or []:
@@ -129,7 +125,7 @@ def _vendor_fleet_images(path: Path, dest_root: Path, max_px: int = 1600, subdir
 # _render_jpeg, so a change to how photos are drawn never reuses copies drawn the old way.
 JPEG_CACHE_ENV = "HART_WEB_JPEG_CACHE"
 JPEG_CACHE_KEEP_DAYS = 60
-_CACHED_NAME = re.compile(r"^[0-9a-f]{64}(\.jpg|\.\d+\.tmp)$")   # only these are the cache's own files
+_CACHED_NAME = re.compile(r"^[0-9a-f]{64}(\.jpg|\.\d+\.tmp)$")  # only these are the cache's own files
 
 
 def _jpeg_cache() -> Path | None:
@@ -137,27 +133,29 @@ def _jpeg_cache() -> Path | None:
     return _jpeg_cache_at(os.environ.get(JPEG_CACHE_ENV))
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _jpeg_cache_at(value: str | None) -> Path | None:
     if value is not None and not value.strip():
         return None
     if value:
         path = Path(value).expanduser()
-    else:                         # the shared default, resolved only now (hartlib needs git)
-        sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                        if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+    else:  # the shared default, resolved only now (hartlib needs git)
+        sys.path[:0] = [
+            str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+        ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
         from hartlib import paths as hart_paths
+
         path = hart_paths.cache_dir("web-jpeg")
     try:
         path.mkdir(mode=0o700, parents=True, exist_ok=True)
-        path.chmod(0o700)            # resized copies of mirror-only originals: private to this user
+        path.chmod(0o700)  # resized copies of mirror-only originals: private to this user
     except OSError as exc:
         print(f"{JPEG_CACHE_ENV}: cannot use {path} ({exc}); resizing every photo", file=sys.stderr)
         return None
     return path
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _render_key() -> bytes:
     """What decides how a photo is drawn: _render_jpeg's own source and Pillow's version."""
     import PIL
@@ -180,15 +178,15 @@ def _web_jpeg(src: Path, out: Path, max_px: int) -> None:
             h.update(chunk)
     kept = cache / f"{h.hexdigest()}.jpg"
     try:
-        shutil.copyfile(kept, out)   # a fresh time stamp on the output, so rsync never passes over a changed photo
-        os.utime(kept)               # last use, for pruning
+        shutil.copyfile(kept, out)  # a fresh time stamp on the output, so rsync never passes over a changed photo
+        os.utime(kept)  # last use, for pruning
         return
-    except FileNotFoundError:        # not cached yet, or pruned by a build running at the same time
+    except FileNotFoundError:  # not cached yet, or pruned by a build running at the same time
         pass
     tmp = kept.with_name(f"{kept.stem}.{os.getpid()}.tmp")
     try:
         _render_jpeg(src, tmp, max_px)
-        os.replace(tmp, kept)        # atomic: a parallel build never reads half a file
+        os.replace(tmp, kept)  # atomic: a parallel build never reads half a file
     finally:
         tmp.unlink(missing_ok=True)
     shutil.copyfile(kept, out)
@@ -226,7 +224,7 @@ def _render_jpeg(src: Path, out: Path, max_px: int) -> None:
         im.save(out, "JPEG", quality=82, optimize=True, progressive=True)
 
 
-_RENDER_SOURCE = inspect.getsource(_render_jpeg)   # read once, as written: part of every cache key
+_RENDER_SOURCE = inspect.getsource(_render_jpeg)  # read once, as written: part of every cache key
 
 
 def _gallery_thumbs(path: Path, dest_root: Path, subdir: str, thumb_px: int = 640) -> None:
@@ -350,7 +348,7 @@ def _vendor_logo(logo: str, dest_root: Path) -> str:
     return rel.as_posix()
 
 
-LOGO_WEBP_BOX = (440, 192)   # the biggest a logo shows (industry cards, 220 x 96 px) at 2x; never enlarged
+LOGO_WEBP_BOX = (440, 192)  # the biggest a logo shows (industry cards, 220 x 96 px) at 2x; never enlarged
 
 
 def _logo_extras(rel: str, dest_root: Path) -> dict[str, object]:
@@ -361,13 +359,14 @@ def _logo_extras(rel: str, dest_root: Path) -> dict[str, object]:
     if not rel or png.suffix.lower() != ".png" or not have_pillow():
         return {}
     from PIL import Image, UnidentifiedImageError
+
     try:
         with Image.open(png) as im:
             size = im.size
             alpha = "A" in im.getbands() or "transparency" in im.info
             small = im.convert("RGBA" if alpha else "RGB")
             small.thumbnail(LOGO_WEBP_BOX, Image.LANCZOS)
-    except (UnidentifiedImageError, OSError):   # not a readable image: the logo stays a plain PNG
+    except (UnidentifiedImageError, OSError):  # not a readable image: the logo stays a plain PNG
         return {}
     webp = png.with_suffix(".webp")
     small.save(webp, "WEBP", quality=85, method=6)
@@ -419,15 +418,18 @@ def _card_thumbs(dest_root: Path) -> None:
                 _web_jpeg(dest_root / image, dest_root / thumb, share_cards.THUMB_PX)
         if thumbs:
             from PIL import Image
+
             up = "../" * (len(page.relative_to(dest_root).parts) - 1)
-            for thumb in thumbs:    # the thumbnail's own size, so the band holds its place before the picture loads
+            for thumb in thumbs:  # the thumbnail's own size, so the band holds its place before the picture loads
                 with Image.open(dest_root / thumb) as im:
-                    new = new.replace(f'class="card-thumb" src="{up}{thumb}"',
-                                      f'class="card-thumb" src="{up}{thumb}" width="{im.width}" height="{im.height}"')
+                    new = new.replace(
+                        f'class="card-thumb" src="{up}{thumb}"',
+                        f'class="card-thumb" src="{up}{thumb}" width="{im.width}" height="{im.height}"',
+                    )
             page.write_text(new, encoding="utf-8")
 
 
-_WEBP_MIN_BYTES = 20_000    # JPEGs and PNGs over this get a WebP companion (a PNG's is lossless)
+_WEBP_MIN_BYTES = 20_000  # JPEGs and PNGs over this get a WebP companion (a PNG's is lossless)
 _IMG_TAG = re.compile(r"<img\b[^>]*>")
 _IMG_SRC = re.compile(r"""(?<![\w-])src=(["'])([^"']+?\.(?:jpe?g|png))\1""", re.I)
 _IMG_SKIP = re.compile(r"""(?<![\w-])(?:srcset|sizes|data-src)=""", re.I)
@@ -440,7 +442,8 @@ def _webp_companions(dest_root: Path) -> int:
     Raises PillowMissing without Pillow."""
     _require_pillow("WebP companions")
     from PIL import Image, ImageOps
-    made: dict[Path, int] = {}      # JPEG -> bytes saved (0 when WebP did not pay)
+
+    made: dict[Path, int] = {}  # JPEG -> bytes saved (0 when WebP did not pay)
     for page in sorted(dest_root.rglob("*.html")):
         text = page.read_text(encoding="utf-8")
         if "<img" not in text:
@@ -449,7 +452,11 @@ def _webp_companions(dest_root: Path) -> int:
         def wrap(m: re.Match, page: Path = page, text: str = text) -> str:
             tag = m.group(0)
             src = _IMG_SRC.search(tag)
-            if not src or _IMG_SKIP.search(tag) or "<picture" in text[max(0, m.start() - 200):m.start()].rsplit("</picture>", 1)[-1]:
+            if (
+                not src
+                or _IMG_SKIP.search(tag)
+                or "<picture" in text[max(0, m.start() - 200) : m.start()].rsplit("</picture>", 1)[-1]
+            ):
                 return tag
             ref = src.group(2)
             if re.match(r"[a-z][a-z0-9+.-]*:|//|[?#]", ref, re.I) or "'" in ref or "+" in ref:
@@ -460,7 +467,7 @@ def _webp_companions(dest_root: Path) -> int:
                 return tag
             webp = jpg.with_suffix(".webp")
             if jpg not in made:
-                if webp.exists():   # a WebP already in the tree is the author's: never overwrite or delete it
+                if webp.exists():  # a WebP already in the tree is the author's: never overwrite or delete it
                     made[jpg] = 0
                     return tag
                 with Image.open(jpg) as im:
@@ -469,9 +476,16 @@ def _webp_companions(dest_root: Path) -> int:
                     if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
                         made[jpg] = 0
                         return tag
-                    out = ImageOps.exif_transpose(im).convert("RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB")
-                    out.save(webp, "WEBP", method=6, **({"lossless": True} if is_png else {"quality": 78}),
-                             **({"icc_profile": icc} if icc else {}))
+                    out = ImageOps.exif_transpose(im).convert(
+                        "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
+                    )
+                    out.save(
+                        webp,
+                        "WEBP",
+                        method=6,
+                        **({"lossless": True} if is_png else {"quality": 78}),
+                        **({"icc_profile": icc} if icc else {}),
+                    )
                 gain = jpg.stat().st_size - webp.stat().st_size
                 if gain < jpg.stat().st_size * 0.15:
                     webp.unlink()
@@ -530,7 +544,7 @@ _PHOTO_JSON = ("data/industries.json", "data/gallery.json", "data/fleet-gallery.
 PHOTO_CODE_FILES = (Path(__file__), Path(portal_common.__file__), Path(share_cards.__file__))
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _photo_code_key() -> str:
     """The version constant, the bytes of PHOTO_CODE_FILES and the drawing key, so editing any of that code misses the
     stamp."""
@@ -540,7 +554,7 @@ def _photo_code_key() -> str:
         h.update(path.read_bytes())
     if have_pillow():
         h.update(_render_key())
-    else:                    # no Pillow: _photo_load says so and the photo stages run without resizing
+    else:  # no Pillow: _photo_load says so and the photo stages run without resizing
         h.update(b"no-pillow")
     return h.hexdigest()
 
@@ -550,9 +564,9 @@ def _named_sources(node: object):
     if isinstance(node, dict):
         for key, value in node.items():
             if isinstance(value, str) and value:
-                if key == "logo" and value.startswith("../"):
-                    yield value
-                elif key in ("src", "thumb", "pdf") and not value.startswith(("http://", "https://")):
+                if (key == "logo" and value.startswith("../")) or (
+                    key in ("src", "thumb", "pdf") and not value.startswith(("http://", "https://"))
+                ):
                     yield value
             else:
                 yield from _named_sources(value)
@@ -617,7 +631,8 @@ def _photo_load(part: str, stamp: str, full: bool) -> tuple[Path, dict] | str:
         return "inputs changed"
     files = meta.get("files")
     if not isinstance(files, dict) or any(
-        not (store / "files" / rel).is_file() or (store / "files" / rel).stat().st_size != size for rel, size in files.items()
+        not (store / "files" / rel).is_file() or (store / "files" / rel).stat().st_size != size
+        for rel, size in files.items()
     ):
         return "saved files incomplete"
     return store, meta
@@ -627,13 +642,13 @@ def _photo_restore(store: Path, meta: dict, dest: Path) -> None:
     for rel in meta["files"]:
         out = dest / rel
         out.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(store / "files" / rel, out)   # fresh time stamp, as _web_jpeg does
+        shutil.copyfile(store / "files" / rel, out)  # fresh time stamp, as _web_jpeg does
 
 
 def _photo_save(part: str, stamp: str, dest: Path, before: dict, extra: dict | None = None) -> None:
     """Keep the files a part added or rewrote in dest, with the stamp, replacing the last saved run."""
     store = _photo_store(part)
-    if store is None or not have_pillow():   # a run without Pillow is never saved for reuse
+    if store is None or not have_pillow():  # a run without Pillow is never saved for reuse
         return
     after = _tree_state(dest)
     changed = sorted(rel for rel, st in after.items() if before.get(rel) != st)
@@ -682,7 +697,7 @@ def _late_stamp(dest: Path, early_stamp: str, early_files: set[str]) -> str:
     h = hashlib.sha256(_photo_code_key().encode())
     h.update(f"|{early_stamp}|{portal_common.SITE_URL}|".encode())
     if share_cards.CARDS.is_file():
-        h.update(share_cards.CARDS.read_bytes())   # the cards and links _card_thumbs reads
+        h.update(share_cards.CARDS.read_bytes())  # the cards and links _card_thumbs reads
     for p in sorted(dest.rglob("*")):
         if not p.is_file():
             continue

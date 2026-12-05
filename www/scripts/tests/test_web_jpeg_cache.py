@@ -1,4 +1,5 @@
 """prepare_github_pages._web_jpeg: resized photos come from the cache when the source, size and settings match."""
+
 import os
 import sys
 import tempfile
@@ -7,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
@@ -18,7 +20,7 @@ import portal_photos as photos  # noqa: E402  (a patch goes on the module that h
 
 try:
     from PIL import Image
-except ImportError:                      # CI without Pillow: _web_jpeg raises PillowMissing before the cache
+except ImportError:  # CI without Pillow: _web_jpeg raises PillowMissing before the cache
     Image = None
 
 
@@ -59,7 +61,7 @@ class WebJpegCache(unittest.TestCase):
 
     def test_new_bytes_a_new_size_or_new_drawing_code_resize_again(self):
         self.renders(self.src, self.tmp / "o.jpg")
-        self.photo("a.png", (10, 20, 30))                      # same name, new picture
+        self.photo("a.png", (10, 20, 30))  # same name, new picture
         self.assertEqual(self.renders(self.src, self.tmp / "o.jpg"), 1)
         self.assertEqual(self.renders(self.src, self.tmp / "o.jpg", max_px=50), 1)
         with mock.patch.object(photos, "_render_key", return_value=b"other drawing code"):
@@ -75,8 +77,7 @@ class WebJpegCache(unittest.TestCase):
     def test_a_folder_that_cannot_be_made_resizes_and_says_so(self):
         blocker = self.tmp / "file"
         blocker.write_text("x")
-        with mock.patch.dict(os.environ, {build.JPEG_CACHE_ENV: str(blocker / "sub")}), \
-                mock.patch("sys.stderr") as err:
+        with mock.patch.dict(os.environ, {build.JPEG_CACHE_ENV: str(blocker / "sub")}), mock.patch("sys.stderr") as err:
             self.assertEqual(self.renders(self.src, self.tmp / "o.jpg"), 1)
         self.assertIn("cannot use", "".join(c.args[0] for c in err.write.call_args_list))
 
@@ -91,7 +92,7 @@ class WebJpegCache(unittest.TestCase):
         self.renders(self.photo("b.png", (0, 0, 255)), self.tmp / "p.jpg")
         old, used = sorted(self.cache.glob("*.jpg"))
         long_ago = time.time() - (build.JPEG_CACHE_KEEP_DAYS + 1) * 86400
-        mine = self.cache / "holiday.jpg"                        # not the cache's: never removed
+        mine = self.cache / "holiday.jpg"  # not the cache's: never removed
         mine.write_bytes(b"x")
         for f in (old, mine):
             os.utime(f, (long_ago, long_ago))
@@ -103,8 +104,7 @@ class WebJpegCache(unittest.TestCase):
         self.assertEqual(self.cache.stat().st_mode & 0o777, 0o700)
         blocker = self.tmp / "file"
         blocker.write_text("x")
-        with mock.patch.dict(os.environ, {build.JPEG_CACHE_ENV: str(blocker / "sub")}), \
-                mock.patch("sys.stderr") as err:
+        with mock.patch.dict(os.environ, {build.JPEG_CACHE_ENV: str(blocker / "sub")}), mock.patch("sys.stderr") as err:
             self.renders(self.src, self.tmp / "o.jpg")
             self.renders(self.src, self.tmp / "p.jpg")
         self.assertEqual("".join(c.args[0] for c in err.write.call_args_list).count("cannot use"), 1)
@@ -120,6 +120,7 @@ class WebJpegCache(unittest.TestCase):
                 Path(a).unlink()
                 raise FileNotFoundError(a)
             return real(a, b)
+
         with mock.patch.object(build.shutil, "copyfile", side_effect=vanish_once):
             self.assertEqual(self.renders(self.src, self.tmp / "o.jpg"), 1)
         self.assertTrue((self.tmp / "o.jpg").stat().st_size > 0)

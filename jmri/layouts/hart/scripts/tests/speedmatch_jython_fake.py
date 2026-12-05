@@ -7,13 +7,15 @@ the jobs may use: the roster, the sensor manager and the throttle manager. A job
 anything else (track power, a turnout, a programmer) fails with an AttributeError, which the job
 logs as ERROR. A fake throttle answers only the calls a job is allowed to make.
 """
+
 from __future__ import annotations
 
 import builtins
 import io
 import threading
 import types
-from typing import Any, Callable, NamedTuple
+from typing import Any, NamedTuple
+from collections.abc import Callable
 
 ALLOWED_THROTTLE_CALLS = {"setSpeedSetting", "setIsForward", "getIsForward", "setF0", "setF8", "release"}
 
@@ -148,7 +150,9 @@ class FakeProfile:
 
     def getProfileSpeeds(self) -> Any:
         pts = self.points
-        speed = lambda key: types.SimpleNamespace(getForwardSpeed=lambda: pts[key][0], getReverseSpeed=lambda: pts[key][1])
+        speed = lambda key: types.SimpleNamespace(
+            getForwardSpeed=lambda: pts[key][0], getReverseSpeed=lambda: pts[key][1]
+        )
         return types.SimpleNamespace(keySet=lambda: list(pts), get=speed)
 
     def clearCurrentProfile(self) -> None:
@@ -222,8 +226,9 @@ def _modules(world: World) -> dict[str, Any]:
     class Roster:
         @staticmethod
         def getDefault() -> Any:
-            return types.SimpleNamespace(getEntryForId=world.entries.get,
-                                         writeRoster=lambda: world.calls.append("writeRoster"))
+            return types.SimpleNamespace(
+                getEntryForId=world.entries.get, writeRoster=lambda: world.calls.append("writeRoster")
+            )
 
     class ThrottleManager:
         def requestThrottle(self, entry: Any, listener: Any, _steal: bool) -> None:
@@ -231,21 +236,24 @@ def _modules(world: World) -> dict[str, Any]:
             if world.answer_throttle:
                 listener.notifyThrottleFound(world.throttle)
 
-    roster = types.SimpleNamespace(
-        Roster=Roster,
-        RosterSpeedProfile=lambda entry: FakeProfile(calls=world.calls))
+    roster = types.SimpleNamespace(Roster=Roster, RosterSpeedProfile=lambda entry: FakeProfile(calls=world.calls))
     instance = types.SimpleNamespace(
         sensorManagerInstance=lambda: types.SimpleNamespace(getNamedBeanSet=lambda: list(world.sensors)),
-        throttleManagerInstance=lambda: ThrottleManager())
+        throttleManagerInstance=lambda: ThrottleManager(),
+    )
     return {
         "time": types.SimpleNamespace(time=world.clock.time, sleep=world.clock.sleep),
-        "threading": types.SimpleNamespace(Thread=lambda target: SyncThread(target), Event=NoWaitEvent,
-                                           Lock=threading.Lock),
+        "threading": types.SimpleNamespace(
+            Thread=lambda target: SyncThread(target), Event=NoWaitEvent, Lock=threading.Lock
+        ),
         "os": types.SimpleNamespace(path=types.SimpleNamespace(exists=world.files.exists), remove=world.files.remove),
-        "java": types.SimpleNamespace(lang=types.SimpleNamespace(Throwable=JavaThrowable),
-                                      beans=types.SimpleNamespace(PropertyChangeListener=object)),
-        "jmri": types.SimpleNamespace(ThrottleListener=ThrottleListener, InstanceManager=instance,
-                                      jmrit=types.SimpleNamespace(roster=roster)),
+        "java": types.SimpleNamespace(
+            lang=types.SimpleNamespace(Throwable=JavaThrowable),
+            beans=types.SimpleNamespace(PropertyChangeListener=object),
+        ),
+        "jmri": types.SimpleNamespace(
+            ThrottleListener=ThrottleListener, InstanceManager=instance, jmrit=types.SimpleNamespace(roster=roster)
+        ),
     }
 
 

@@ -1,5 +1,6 @@
 """tools/ctc_history/film_common.py: the concat list, the ffmpeg commands and errors, and the frame loop (build_film),
 with a fake subprocess."""
+
 from __future__ import annotations
 
 import subprocess
@@ -9,8 +10,9 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/ctc_history")
@@ -47,8 +49,10 @@ class RunFfmpeg(unittest.TestCase):
         self.assertEqual(e.exception.returncode, 1)
         self.assertEqual(e.exception.cmd, self.CMD)
         self.assertIn("Invalid data found", e.exception.stderr)
-        self.assertEqual(str(e.exception), "ffmpeg exited 1 writing LE_Panel_Evolution.mp4\n"
-                                           "concat.txt: Invalid data found when processing input")
+        self.assertEqual(
+            str(e.exception),
+            "ffmpeg exited 1 writing LE_Panel_Evolution.mp4\nconcat.txt: Invalid data found when processing input",
+        )
         self.assertIsInstance(e.exception, film_common.FilmError)
 
     def test_failure_with_empty_stderr_keeps_the_head(self) -> None:
@@ -68,9 +72,28 @@ class RunFfmpeg(unittest.TestCase):
 class Commands(unittest.TestCase):
     def test_mp4_command_reads_the_list_and_cuts_to_the_film_length(self) -> None:
         cmd = film_common.mp4_command(Path("/w/concat.txt"), 6, ["-c:v", "libx264", "-crf", "26"], Path("/o/f.mp4"))
-        self.assertEqual(cmd, ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "/w/concat.txt",
-                               "-vf", "fps=30,format=yuv420p", "-t", str(film_pace.film_length(6)),
-                               "-c:v", "libx264", "-crf", "26", "/o/f.mp4"])
+        self.assertEqual(
+            cmd,
+            [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                "/w/concat.txt",
+                "-vf",
+                "fps=30,format=yuv420p",
+                "-t",
+                str(film_pace.film_length(6)),
+                "-c:v",
+                "libx264",
+                "-crf",
+                "26",
+                "/o/f.mp4",
+            ],
+        )
 
 
 class ConcatList(unittest.TestCase):
@@ -81,10 +104,18 @@ class ConcatList(unittest.TestCase):
             film_common.write_concat_list(frames, lst)
             lines = lst.read_text().splitlines()
         durs = film_pace.durations(3)
-        self.assertEqual(lines, [f"file '{frames[0]}'", f"duration {durs[0]:.3f}",
-                                 f"file '{frames[1]}'", f"duration {durs[1]:.3f}",
-                                 f"file '{frames[2]}'", f"duration {durs[2]:.3f}",
-                                 f"file '{frames[2]}'"])
+        self.assertEqual(
+            lines,
+            [
+                f"file '{frames[0]}'",
+                f"duration {durs[0]:.3f}",
+                f"file '{frames[1]}'",
+                f"duration {durs[1]:.3f}",
+                f"file '{frames[2]}'",
+                f"duration {durs[2]:.3f}",
+                f"file '{frames[2]}'",
+            ],
+        )
 
     def test_no_frames_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(film_common.FilmError):
@@ -131,8 +162,9 @@ class BuildFilm(unittest.TestCase):
                 self.assertTrue(lst.parent.name.startswith("t_evo_"))
                 return fake(cmd, **kw)
 
-            film_common.build_film([lambda c=c: Image.new("RGB", (4, 4), c) for c in colours], out, poster, "t_evo_",
-                                   runner=keep_list)
+            film_common.build_film(
+                [lambda c=c: Image.new("RGB", (4, 4), c) for c in colours], out, poster, "t_evo_", runner=keep_list
+            )
             self.assertEqual(Image.open(poster).format, "JPEG")
             self.assertEqual(Image.open(poster).size, (4, 4))
         self.assertEqual(seen, [[str(c) for c in [*colours, colours[-1]]]])
@@ -160,8 +192,13 @@ class BuildFilm(unittest.TestCase):
         from PIL import Image
 
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(film_common.FfmpegError):
-            film_common.build_film([lambda: Image.new("RGB", (2, 2))] * 2, Path(tmp) / "f.mp4", Path(tmp) / "p.jpg",
-                                   "t_", runner=FakeRun(returncode=1))
+            film_common.build_film(
+                [lambda: Image.new("RGB", (2, 2))] * 2,
+                Path(tmp) / "f.mp4",
+                Path(tmp) / "p.jpg",
+                "t_",
+                runner=FakeRun(returncode=1),
+            )
 
 
 if __name__ == "__main__":

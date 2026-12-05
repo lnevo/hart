@@ -24,20 +24,24 @@ Box = tuple[int, int, int, int]  # left, top, right, bottom in pixels, as PIL's 
 class _Layer(NamedTuple):
     """One panel picture of behind-panel-evolution: the crop of the poster, its zoom over the card width, and the
     fraction cx of its width that stays at the same fraction of the card's width."""
+
     name: str
     box: Box
     zoom: float
     cx: float
 
 
-PANEL_LAYERS = (_Layer("le-poster.jpg", (24, 14, 1258, 460), 1.42, 0.10),
-                _Layer("cats-poster.jpg", (0, 22, 1280, 335), 1.45, 0.50),
-                _Layer("uss-poster.jpg", (0, 62, 1200, 712), 1.0, 1.0))
+PANEL_LAYERS = (
+    _Layer("le-poster.jpg", (24, 14, 1258, 460), 1.42, 0.10),
+    _Layer("cats-poster.jpg", (0, 22, 1280, 335), 1.45, 0.50),
+    _Layer("uss-poster.jpg", (0, 62, 1200, 712), 1.0, 1.0),
+)
 PANEL_CUTS = ((470, 330), (870, 730))  # (x at top, x at bottom) of each diagonal between the layers
 TRACK_PLAN_LEVELS = ("Staging", "Main level", "Upper level")  # the order of the plan figures on the page
 
 
 # ---- Shared steps ------------------------------------------------------------------------------
+
 
 def _quicklook(card: str, doc: Path) -> Image.Image:
     """The first page of DOC drawn 2400 px wide by macOS Quick Look (qlmanage), as an RGB image."""
@@ -48,7 +52,9 @@ def _quicklook(card: str, doc: Path) -> Image.Image:
     except FileNotFoundError as exc:
         raise CardError(f"{card}: qlmanage not found; this card is drawn on macOS") from exc
     except subprocess.CalledProcessError as exc:
-        raise CardError(f"{card}: qlmanage could not draw {doc}: {exc.stderr.decode(errors='replace').strip()}") from exc
+        raise CardError(
+            f"{card}: qlmanage could not draw {doc}: {exc.stderr.decode(errors='replace').strip()}"
+        ) from exc
     return Image.open(kit._tmp / (doc.name + ".png")).convert("RGB")
 
 
@@ -58,7 +64,9 @@ def _top_band(im: Image.Image, top: int, x0: int = 0, x1: int | None = None) -> 
     return im.crop((x0, top, x1, top + round((x1 - x0) * H / W)))
 
 
-def _on_ground(im: Image.Image, ground: float | tuple[int, ...] | str | None, size: tuple[int, int], left: int) -> Image.Image:
+def _on_ground(
+    im: Image.Image, ground: float | tuple[int, ...] | str | None, size: tuple[int, int], left: int
+) -> Image.Image:
     """IM pasted on a SIZE canvas of colour GROUND (a name, or a pixel as getpixel reads it), LEFT px from the left edge and centred top to bottom."""
     from PIL import Image
 
@@ -68,6 +76,7 @@ def _on_ground(im: Image.Image, ground: float | tuple[int, ...] | str | None, si
 
 
 # ---- Composites and crops of pictures already in the repo -------------------------------------
+
 
 def _panel_layer(layer: _Layer) -> Image.Image:
     """One poster crop, scaled to ZOOM card widths and placed on a card of its own top-left colour."""
@@ -97,17 +106,23 @@ def ai_construction() -> Image.Image:
 def link_build_main_level() -> Image.Image:
     """link-build-main-level: the "Where the pieces go" drawings on the main level plywood cut plan (hub card for build/#main-level)."""
     im = kit.shot(kit._site + "build/files/main-level-plywood-cut-plan.html", (W, 2 * H))
-    return kit.card(_top_band(im, round(im.height * 0.42)))  # the drawings sit just below the middle of the first two screens
+    return kit.card(
+        _top_band(im, round(im.height * 0.42))
+    )  # the drawings sit just below the middle of the first two screens
 
 
 def _title_canvas(name: str, rel: str) -> Image.Image:
     """Shoot the pixel-art title canvas (#xwTitleCv) of the game page REL so it fills the card, the rest of the page hidden under it."""
     page = (PORTAL / rel).read_text(encoding="utf-8")
-    if "<head>" not in page or "</head>" not in page:  # without them the style and base are skipped and the wrong picture is written
+    if (
+        "<head>" not in page or "</head>" not in page
+    ):  # without them the style and base are skipped and the wrong picture is written
         raise CardError(f"{name}: {rel} has no plain <head> ... </head>; fix the patch in _title_canvas")
     # the canvas fills the frame, cropped evenly at the sides so the whole title stays in
-    fill = (f"<style>#xwTitleCv{{position:fixed!important;left:0!important;top:0!important;width:{W}px!important;height:{H}px!important;"
-            "object-fit:cover;object-position:center;z-index:9999}</style>")
+    fill = (
+        f"<style>#xwTitleCv{{position:fixed!important;left:0!important;top:0!important;width:{W}px!important;height:{H}px!important;"
+        "object-fit:cover;object-position:center;z-index:9999}</style>"
+    )
     out = kit._tmp / f"{name}.html"
     base = f'<base href="{(PORTAL / rel).parent.as_uri()}/">'  # the copy sits in a temp folder: load the scripts and CSS from www/
     out.write_text(page.replace("<head>", "<head>" + base, 1).replace("</head>", fill + "</head>", 1), encoding="utf-8")
@@ -127,15 +142,23 @@ def link_play_title() -> Image.Image:
 
 def _plan_figures(text: str) -> str:
     """The three level drawings of the track plan page TEXT as figures 440 px tall, captioned, the scale bar dropped."""
-    figs = re.findall(r'<div class="plan"><svg viewBox="([^"]+)" role="img" aria-label="([^"]+)">(.*?)</svg></div>', text, re.S)
+    figs = re.findall(
+        r'<div class="plan"><svg viewBox="([^"]+)" role="img" aria-label="([^"]+)">(.*?)</svg></div>', text, re.S
+    )
     if len(figs) != len(TRACK_PLAN_LEVELS):
-        raise CardError(f"build-track-plan: build/track-plan.html has {len(figs)} plan drawings, the card captions "
-                        f"{len(TRACK_PLAN_LEVELS)}; fix TRACK_PLAN_LEVELS or the pattern in _plan_figures")
+        raise CardError(
+            f"build-track-plan: build/track-plan.html has {len(figs)} plan drawings, the card captions "
+            f"{len(TRACK_PLAN_LEVELS)}; fix TRACK_PLAN_LEVELS or the pattern in _plan_figures"
+        )
     parts = []
     for (vb, _label, inner), name in zip(figs, TRACK_PLAN_LEVELS):
-        inner = re.sub(r'<line class="scale".*$', "", inner, flags=re.S)  # the 100 cm bar is too small to read at card size
+        inner = re.sub(
+            r'<line class="scale".*$', "", inner, flags=re.S
+        )  # the 100 cm bar is too small to read at card size
         _x, _y, vw, vh = map(float, vb.split())
-        parts.append(f'<figure><svg viewBox="{vb}" style="width:{vw / vh * 440:.0f}px">{inner}</svg><figcaption>{name}</figcaption></figure>')
+        parts.append(
+            f'<figure><svg viewBox="{vb}" style="width:{vw / vh * 440:.0f}px">{inner}</svg><figcaption>{name}</figcaption></figure>'
+        )
     return "".join(parts)
 
 
@@ -145,10 +168,15 @@ def build_track_plan() -> Image.Image:
     text = (PORTAL / page).read_text(encoding="utf-8")
     if "</style>" not in text:  # the drawings take their track colours from the page's own style
         raise CardError(f"build-track-plan: {page} has no <style>; the drawings would lose their colours")
-    style = (_page_style(page) + "svg text{display:none}body{background:" + PAPER + ";display:flex;justify-content:center;gap:40px;"
-             "align-items:center;box-sizing:border-box;padding:0 30px}figure{margin:0;text-align:center}"
-             "svg{height:440px;display:block}figure{flex:none}"
-             "figcaption{font:700 40px var(--font-display);letter-spacing:.04em;color:var(--brand);margin-top:16px}")
+    style = (
+        _page_style(page)
+        + "svg text{display:none}body{background:"
+        + PAPER
+        + ";display:flex;justify-content:center;gap:40px;"
+        "align-items:center;box-sizing:border-box;padding:0 30px}figure{margin:0;text-align:center}"
+        "svg{height:440px;display:block}figure{flex:none}"
+        "figcaption{font:700 40px var(--font-display);letter-spacing:.04em;color:var(--brand);margin-top:16px}"
+    )
     return kit.card(kit.draw("track-plan", _plan_figures(text), style))
 
 
@@ -191,8 +219,10 @@ def _swap_first_slides(doc: Path, copy: Path) -> None:
                 text = data.decode("utf-8")
                 slides = re.findall(r"<p:sldId [^>]*/>", text)
                 if len(slides) < 2 or slides[0] + slides[1] not in text:  # the swap below would leave the deck as it is
-                    raise CardError(f"crew-tt23: {doc.name} has no first two slides side by side in "
-                                    f"ppt/presentation.xml ({len(slides)} slide ids); fix _swap_first_slides")
+                    raise CardError(
+                        f"crew-tt23: {doc.name} has no first two slides side by side in "
+                        f"ppt/presentation.xml ({len(slides)} slide ids); fix _swap_first_slides"
+                    )
                 data = text.replace(slides[0] + slides[1], slides[1] + slides[0]).encode("utf-8")
             out.writestr(item, data)
 
@@ -226,16 +256,21 @@ def _crop_drawing(im: Image.Image, window: Box, src: Path | str, pad: int = 24, 
     from PIL import Image, ImageChops
 
     inner = im.crop(window)
-    ink = ImageChops.difference(inner, Image.new("RGB", inner.size, "white")).convert("L").point(
-        lambda v: 255 if v > 40 else 0)
+    ink = (
+        ImageChops.difference(inner, Image.new("RGB", inner.size, "white"))
+        .convert("L")
+        .point(lambda v: 255 if v > 40 else 0)
+    )
     box = ink.getbbox()
     if box is None:
         raise CardError(f"{src}: rendered blank")
     if box[1] < edge or box[3] > inner.height - edge:
-        raise CardError(f"{src}: drawing touches the crop window's top or bottom edge; the sheet has moved, "
-                        f"re-measure the window")
-    return inner.crop((max(box[0] - pad, 0), max(box[1] - pad, 0), min(box[2] + pad, inner.width),
-                       min(box[3] + pad, inner.height)))      # clamped: PIL pads past the edge with black
+        raise CardError(
+            f"{src}: drawing touches the crop window's top or bottom edge; the sheet has moved, re-measure the window"
+        )
+    return inner.crop(
+        (max(box[0] - pad, 0), max(box[1] - pad, 0), min(box[2] + pad, inner.width), min(box[3] + pad, inner.height))
+    )  # clamped: PIL pads past the edge with black
 
 
 def station_map_east_end() -> Image.Image:
@@ -245,7 +280,7 @@ def station_map_east_end() -> Image.Image:
     from PIL import Image
 
     src = REPO / "docs/ops/stations/east-end.svg"
-    im = kit.shot(src.as_uri(), (1056, 816))            # the sheet's own size (its viewBox), at 2x
+    im = kit.shot(src.as_uri(), (1056, 816))  # the sheet's own size (its viewBox), at 2x
     # The track drawing only: below the STAGING LEVEL heading, above the EAST END bracket and the title block,
     # inside the border (sheet units 1056 x 816, rendered at 2x).
     im = _crop_drawing(im, (60, 2 * 215, im.width - 60, 2 * 580), src)

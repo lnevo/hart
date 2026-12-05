@@ -2,29 +2,44 @@
 
 The sheets here are made in the test; the real model's build is tested in test_wiring_json_check.py.
 """
+
 from __future__ import annotations
 
 import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
 import wiring_inventory as WI  # noqa: E402
 
-NODES = [["Node ID", "Address", "Location", "Type", "DNOU8", "DNIN8", "Signal Names"],
-         ["C1", "0x01", "Fascia", "LCOS", "OU1", "IN1, IN2", "12 upper"]]
-DNOU8 = [["Output Port ID", "Parent Node ID", "Connected Device", "Device Type", "Voltage Rail (12V/5V)",
-          "Board Location", "Notes"],
-         ["C1-OU1-1", "C1", "Switch 3 N", "Turnout motor", "12V", "Fascia (east)", "renamed for linear6"],
-         ["C1-OU1-2", "C1", "Head 12 upper R", "Signal lamp", "12V", "", "CP1 | A → B"],
-         ["C1-OU1-2", "C1", "Switch 3 R", "Turnout motor", "12V", "", ""],
-         ["C9-OU1-1", "C1", "", "", "5V", "", ""]]
-DNIN8 = [["Input Port ID", "Connected Device", "Device Type (Sensor/Switch/etc.)", "Board Location", "Notes"],
-         ["C1-IN1-1", "Switch 3 BTN", "Button", "Fascia", ""]]
+NODES = [
+    ["Node ID", "Address", "Location", "Type", "DNOU8", "DNIN8", "Signal Names"],
+    ["C1", "0x01", "Fascia", "LCOS", "OU1", "IN1, IN2", "12 upper"],
+]
+DNOU8 = [
+    [
+        "Output Port ID",
+        "Parent Node ID",
+        "Connected Device",
+        "Device Type",
+        "Voltage Rail (12V/5V)",
+        "Board Location",
+        "Notes",
+    ],
+    ["C1-OU1-1", "C1", "Switch 3 N", "Turnout motor", "12V", "Fascia (east)", "renamed for linear6"],
+    ["C1-OU1-2", "C1", "Head 12 upper R", "Signal lamp", "12V", "", "CP1 | A → B"],
+    ["C1-OU1-2", "C1", "Switch 3 R", "Turnout motor", "12V", "", ""],
+    ["C9-OU1-1", "C1", "", "", "5V", "", ""],
+]
+DNIN8 = [
+    ["Input Port ID", "Connected Device", "Device Type (Sensor/Switch/etc.)", "Board Location", "Notes"],
+    ["C1-IN1-1", "Switch 3 BTN", "Button", "Fascia", ""],
+]
 
 
 def inventory(**sheets: list[list[str]]) -> WI.Inventory:
@@ -44,19 +59,22 @@ class Boards(unittest.TestCase):
         self.assertEqual(c1["outputs"][0]["rail"], "12V")
         self.assertEqual(c1["outputs"][0]["place"], "Fascia (east)")
         motor, lamp = c1["outputs"][0]["pins"]
-        self.assertEqual((motor["kind"], "note" in motor), ("motor", False))    # rename history is not published
+        self.assertEqual((motor["kind"], "note" in motor), ("motor", False))  # rename history is not published
         self.assertEqual((lamp["kind"], lamp["head"], lamp["color"]), ("lamp", "12 upper", "R"))
         self.assertEqual(dict(self.inv.device_ports), {"Switch 3 N": ["C1-OU1-1"], "Head 12 upper R": ["C1-OU1-2"]})
 
     def test_disagreements_are_warnings(self) -> None:
-        self.assertEqual(self.inv.log.warnings, [
-            "DNOU8: port C1-OU1-2 listed twice",
-            "DNOU8: C9-OU1-1 has Parent Node C1",
-            "DNOU8: C1-OU1 has no row for pin(s) [3, 4, 5, 6, 7, 8]",
-            "DNOU8: C9-OU1 has no row for pin(s) [2, 3, 4, 5, 6, 7, 8]",
-            "DNOU8: C9-OU1 names node C9, which is not on the Nodes sheet",
-            "DNIN8: C1-IN1 has no row for pin(s) [2, 3, 4, 5, 6, 7, 8]",
-        ])
+        self.assertEqual(
+            self.inv.log.warnings,
+            [
+                "DNOU8: port C1-OU1-2 listed twice",
+                "DNOU8: C9-OU1-1 has Parent Node C1",
+                "DNOU8: C1-OU1 has no row for pin(s) [3, 4, 5, 6, 7, 8]",
+                "DNOU8: C9-OU1 has no row for pin(s) [2, 3, 4, 5, 6, 7, 8]",
+                "DNOU8: C9-OU1 names node C9, which is not on the Nodes sheet",
+                "DNIN8: C1-IN1 has no row for pin(s) [2, 3, 4, 5, 6, 7, 8]",
+            ],
+        )
 
     def test_declared_boards_are_compared_then_dropped(self) -> None:
         self.inv.check_declared_boards()
@@ -83,19 +101,28 @@ class Signals(unittest.TestCase):
         inv.read_outputs()
         inv.read_led_heads()
         head = inv.heads["12 upper"]
-        self.assertEqual((head["type"], head["cp"], head["route"], head["lamps"]),
-                         ("RGB LED", "CP1", "A → B", {"R": "C1-OU1-2"}))
+        self.assertEqual(
+            (head["type"], head["cp"], head["route"], head["lamps"]), ("RGB LED", "CP1", "A → B", {"R": "C1-OU1-2"})
+        )
         self.assertIn("Signals: head 12 upper has no Y/G pin", inv.log.warnings)
-
 
     def test_a_planned_head_marks_its_pins_and_a_not_placed_one_has_none(self) -> None:
         cols = ["port_id", "parent_node_id", "user_name", "mast_user_name", "disc_role", "lamp_color", "notes"]
         dnou8 = DNOU8[:2] + [["C1-OU1-3", "C1", "Head 6LA R", "Searchlight Signal Head", "5V", "", "planned"]]
-        inv = WI.Inventory({"Nodes": NODES, "DNOU8": dnou8, "DNIN8": DNIN8, "DigiconSignals": [
-            cols,
-            ["C1-OU1-3", "C1", "Head 6LA R", "Mast 6LA", "S", "R", "planned, not connected"],
-            ["", "C1", "Head 6R T R", "Mast 6R", "T", "R", "not placed: no free pins on its node yet"]]},
-            "test_v7.xlsx", WI.BuildLog())
+        inv = WI.Inventory(
+            {
+                "Nodes": NODES,
+                "DNOU8": dnou8,
+                "DNIN8": DNIN8,
+                "DigiconSignals": [
+                    cols,
+                    ["C1-OU1-3", "C1", "Head 6LA R", "Mast 6LA", "S", "R", "planned, not connected"],
+                    ["", "C1", "Head 6R T R", "Mast 6R", "T", "R", "not placed: no free pins on its node yet"],
+                ],
+            },
+            "test_v7.xlsx",
+            WI.BuildLog(),
+        )
         inv.read_nodes()
         inv.read_outputs()
         inv.read_digicon_heads(inv.digicon_tables()[0])

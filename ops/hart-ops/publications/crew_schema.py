@@ -7,16 +7,41 @@ a record that exists (a job's colors and maps, a map's connections and sheets, t
 sheet's industries in industries.csv, each with its served line, and every industries.csv industry on the spot sheet), and each `docx` object holds only the fields the docx scripts read (colors and the timetable hold none).
 build_crew_json.py runs it before it builds; ops/hart-ops/tests/test_crew_master.py tests it.
 """
+
 from __future__ import annotations
 
 import re
 
-TOP = ("_about", "colors", "timetable", "spotsheet", "scale", "overview", "maps", "jobs", "sheets", "levels",
-       "schematic")
+TOP = (
+    "_about",
+    "colors",
+    "timetable",
+    "spotsheet",
+    "scale",
+    "overview",
+    "maps",
+    "jobs",
+    "sheets",
+    "levels",
+    "schematic",
+)
 COLOR_FIELDS = ("id", "label", "hex", "ink", "dest", "train", "group", "spot")
 GROUPS = ("interchange", "island")
-JOB_FIELDS = ("id", "code", "kind", "name", "title", "pub", "revision", "effective", "summary", "colors", "maps",
-              "talk", "source")
+JOB_FIELDS = (
+    "id",
+    "code",
+    "kind",
+    "name",
+    "title",
+    "pub",
+    "revision",
+    "effective",
+    "summary",
+    "colors",
+    "maps",
+    "talk",
+    "source",
+)
 LEGEND_FIELDS = ("label", "hex", "ink", "dest", "train")  # a yardmaster job's legend_extra row: a color without an id
 KINDS = ("crew", "yardmaster", "dispatcher")
 TRACK_FIELDS = ("track", "purpose")  # a row of a map's Tracks table
@@ -96,8 +121,11 @@ def _maps(master: dict, map_ids: set) -> list[str]:
 
 
 def _timetable(tt: dict) -> list[str]:
-    out = [f"timetable row {i + 1}: {len(r)} cells for {len(tt['columns'])} columns"
-           for i, r in enumerate(tt["rows"]) if len(r) != len(tt["columns"])]
+    out = [
+        f"timetable row {i + 1}: {len(r)} cells for {len(tt['columns'])} columns"
+        for i, r in enumerate(tt["rows"])
+        if len(r) != len(tt["columns"])
+    ]
     if "docx" in tt:
         out.append("timetable: holds no docx object (the sheet prints the site wording)")
     return out
@@ -129,7 +157,9 @@ def _desk(desk) -> list[str]:
         for n, lst in enumerate(d.get("lists") or [], 1):
             if not isinstance(lst, dict) or not lst.get("label") or not lst.get("items"):
                 out.append(f"{where}: list {n} needs a label and items")
-    out += [f"spot sheet: desk id {v!r} is given twice" for v in _dupes(d.get("id") for d in desk if isinstance(d, dict))]
+    out += [
+        f"spot sheet: desk id {v!r} is given twice" for v in _dupes(d.get("id") for d in desk if isinstance(d, dict))
+    ]
     return out
 
 
@@ -149,14 +179,19 @@ def _spotsheet(sheet: dict, industries: dict[str, dict], color_ids: set, map_ids
         out += [f"{where}: {f} must come from industries.csv, not the crew master" for f in ("id", "name") if f in ind]
         out += [f"{where}: {f} comes from {src}, not the crew master" for f, src in FROM_MASTERS.items() if f in ind]
         if "spots" in ind and "trackHead" not in ind:
-            out.append(f"{where}: spots come from sts_locations.csv and spot_assignments.csv; the crew master gives "
-                       "only a track table (trackHead and spots)")
+            out.append(
+                f"{where}: spots come from sts_locations.csv and spot_assignments.csv; the crew master gives "
+                "only a track table (trackHead and spots)"
+            )
         if ind.get("color") not in color_ids:
             out.append(f"{where}: color {ind.get('color')!r} is no color")
     for o in sheet.get("offline", []):
         where = f"spot sheet interchange {o.get('id')!r}"
-        out += [f"{where}: {f} come from the STS party station's shipments, not the crew master"
-                for f in ("inbound", "outbound") if f in o]
+        out += [
+            f"{where}: {f} come from the STS party station's shipments, not the crew master"
+            for f in ("inbound", "outbound")
+            if f in o
+        ]
         if not o.get("party_station"):
             out.append(f"{where}: no party_station (the STS station of its offline shippers and receivers)")
     out += _desk(sheet.get("desk"))
@@ -164,10 +199,15 @@ def _spotsheet(sheet: dict, industries: dict[str, dict], color_ids: set, map_ids
     for entry in sheet["industries"] + sheet.get("offline", []) + desk:
         if entry.get("map") and entry["map"] not in map_ids:
             out.append(f"spot sheet {entry.get('industry_id') or entry.get('id')!r}: map {entry['map']!r} is no map")
-    out += [f"spot sheet: industry {v!r} is given twice" for v in _dupes(i.get("industry_id") for i in sheet["industries"])]
+    out += [
+        f"spot sheet: industry {v!r} is given twice" for v in _dupes(i.get("industry_id") for i in sheet["industries"])
+    ]
     listed = {i.get("industry_id") for i in sheet["industries"]}
-    out += [f"spot sheet: industries.csv industry {iid!r} (sheet_order {row.get('sheet_order')}) has no entry"
-            for iid, row in industries.items() if iid not in listed]
+    out += [
+        f"spot sheet: industries.csv industry {iid!r} (sheet_order {row.get('sheet_order')}) has no entry"
+        for iid, row in industries.items()
+        if iid not in listed
+    ]
     return out
 
 
@@ -181,17 +221,24 @@ def _legend_extra(where: str, j: dict, colors: list[dict]) -> list[str]:
             continue
         out += [f"{where}: legend_extra row {k} has no {f}" for f in LEGEND_FIELDS if not row.get(f)]
         out += [f"{where}: legend_extra row {k}: unknown field {f!r}" for f in row if f not in LEGEND_FIELDS]
-        out += [f"{where}: legend_extra row {k}: {f} {row[f]!r} is not #rgb or #rrggbb"
-                for f in ("hex", "ink") if row.get(f) and not HEX.fullmatch(row[f])]
+        out += [
+            f"{where}: legend_extra row {k}: {f} {row[f]!r} is not #rgb or #rrggbb"
+            for f in ("hex", "ink")
+            if row.get(f) and not HEX.fullmatch(row[f])
+        ]
     labels = [c.get("label") for c in colors if c.get("id") in j.get("colors", [])]
     labels += [r.get("label") for r in extra if isinstance(r, dict)]
     out += [f"{where}: blocking list label {v!r} is given twice" for v in _dupes(labels)]
     missing = [c.get("id") for c in colors if c.get("id") not in j.get("colors", [])]
     if missing:
-        out.append(f"{where}: colors must list every color (the site shows legend_extra only then); "
-                   f"missing {', '.join(map(str, missing))}")
-    out += [f"{where}: colors gives {v!r} twice (YM-01's blocking list prints them in order)"
-            for v in _dupes(j.get("colors", []))]
+        out.append(
+            f"{where}: colors must list every color (the site shows legend_extra only then); "
+            f"missing {', '.join(map(str, missing))}"
+        )
+    out += [
+        f"{where}: colors gives {v!r} twice (YM-01's blocking list prints them in order)"
+        for v in _dupes(j.get("colors", []))
+    ]
     return out
 
 
@@ -254,6 +301,8 @@ def problems(master: dict, industries: dict[str, dict]) -> list[str]:
     out += _spotsheet(master["spotsheet"], industries, color_ids, map_ids)
     out += _jobs(master["jobs"], colors, color_ids, map_ids)
     if {"revision", "effective"} & set(master["schematic"]):
-        out.append("schematic: revision and effective come from the title block (hartlib.map_revision); "
-                   "leave them out of the master")
+        out.append(
+            "schematic: revision and effective come from the title block (hartlib.map_revision); "
+            "leave them out of the master"
+        )
     return out

@@ -5,6 +5,7 @@ Split out of test_pipeline_manifest.py on 2026-11-26 with no change in the tests
 limit (tools/audit/check_py_sizes.py). The module under test, the good step and the parse and step helpers come from
 that file.
 """
+
 from __future__ import annotations
 
 import unittest
@@ -69,10 +70,13 @@ class LoadTest(Refusing):
 
     def test_every_problem_is_listed_with_its_file_step_and_field(self) -> None:
         msg = self.assertRefused(step(domain='"ops"') + step(name='"two"', cmd='["python3", "tools/none.py"]'))
-        self.assertEqual(msg.splitlines(), [
-            "t.toml: step 'one': domain: 'ops' is not a map domain (layout, website)",
-            "t.toml: step 'two': cmd: tools/none.py is not a tracked file (a new script needs git add; a deleted one is gone)",
-        ])
+        self.assertEqual(
+            msg.splitlines(),
+            [
+                "t.toml: step 'one': domain: 'ops' is not a map domain (layout, website)",
+                "t.toml: step 'two': cmd: tools/none.py is not a tracked file (a new script needs git add; a deleted one is gone)",
+            ],
+        )
 
 
 class CmdTest(Refusing):
@@ -83,7 +87,7 @@ class CmdTest(Refusing):
         self.assertRefused(step(cmd='["python3"]'), "runs nothing")
         self.assertRefused(step(cmd='["python3", "tools"]'), "not a .py file")
         self.assertRefused(step(cmd='["node", "tools/a.py"]'), "runs node")
-        self.assertRefused(step(cmd='[]'), "none empty")
+        self.assertRefused(step(cmd="[]"), "none empty")
         self.assertRefused(step(cmd='["python3", ""]'), "none empty")
 
     def test_paths_are_from_the_repo_root(self) -> None:
@@ -95,18 +99,22 @@ class CmdTest(Refusing):
         (s,) = parse(step(cmd='["env", "PYTHONPATH=lib/src", "python3", "-m", "pkg.mod", "check"]'))
         self.assertEqual(s.script, "lib/src/pkg/mod.py")
         self.assertRefused(step(cmd='["python3", "-m", "pkg.mod"]'), "needs env PYTHONPATH=dir")
-        self.assertRefused(step(cmd='["env", "PYTHONPATH=lib/src", "python3", "-m", "pkg.gone"]'),
-                           "lib/src/pkg/gone.py is not a tracked file")
-        self.assertRefused(step(cmd='["env", "PYTHONPATH=lib/none", "python3", "-m", "pkg.mod"]'),
-                           "lib/none is not a tracked folder")
+        self.assertRefused(
+            step(cmd='["env", "PYTHONPATH=lib/src", "python3", "-m", "pkg.gone"]'),
+            "lib/src/pkg/gone.py is not a tracked file",
+        )
+        self.assertRefused(
+            step(cmd='["env", "PYTHONPATH=lib/none", "python3", "-m", "pkg.mod"]'), "lib/none is not a tracked folder"
+        )
         self.assertRefused(step(cmd='["env", "PYTHONPATH=./lib/src", "python3", "-m", "pkg.mod"]'), "./ or ../")
         self.assertRefused(step(cmd='["env", "PYTHONPATH=lib/src", "python3", "-m", "pkg..mod"]'), "not a module")
         self.assertRefused(step(cmd='["env", "PYTHONPATH=lib/src", "python3", "-m"]'), "not a module")
 
     def test_env_takes_one_pythonpath(self) -> None:
         self.assertRefused(step(cmd='["env", "FOO=1", "python3", "tools/a.py"]'), "env sets FOO")
-        self.assertRefused(step(cmd='["env", "PYTHONPATH=lib/src", "PYTHONPATH=lib", "python3", "tools/a.py"]'),
-                           "only one PYTHONPATH")
+        self.assertRefused(
+            step(cmd='["env", "PYTHONPATH=lib/src", "PYTHONPATH=lib", "python3", "tools/a.py"]'), "only one PYTHONPATH"
+        )
         self.assertRefused(step(cmd='["env", "python3", "tools/a.py"]'), "env sets nothing")
         self.assertRefused(step(cmd='["env", "PYTHONPATH=lib/src"]'), "no program after env")
         self.assertRefused(step(cmd='["env", "PYTHONPATH=lib/src", "bash", "tools/b.sh"]'), "env only before python3")
@@ -122,10 +130,16 @@ class EdgesTest(Refusing):
         for good in ("data/x.csv", "data/sub", "data/*.csv", "data/**/*.csv", "**/*.py", "media"):
             with self.subTest(good=good):
                 parse(step(inputs=f'["{good}"]'))
-        for bad, why in (("data/z.csv", "names no tracked file"), ("data/*.txt", "names no tracked file"),
-                         ("media/x", "names no tracked file"), ("data/", "empty, ./ or ../"),
-                         ("./data/x.csv", "./ or ../"), ("../hart/data/x.csv", "./ or ../"),
-                         ("/data/x.csv", "not a path from the repo root"), ("", "is not a path")):
+        for bad, why in (
+            ("data/z.csv", "names no tracked file"),
+            ("data/*.txt", "names no tracked file"),
+            ("media/x", "names no tracked file"),
+            ("data/", "empty, ./ or ../"),
+            ("./data/x.csv", "./ or ../"),
+            ("../hart/data/x.csv", "./ or ../"),
+            ("/data/x.csv", "not a path from the repo root"),
+            ("", "is not a path"),
+        ):
             with self.subTest(bad=bad):
                 self.assertRefused(step(inputs=f'["{bad}"]'), "step 'one': inputs:", why)
 
@@ -144,12 +158,12 @@ class EdgesTest(Refusing):
         self.assertRefused(step(inputs='[{ path = "data/x.csv", why = "x" }]'), "why not allowed")
         self.assertRefused(step(outputs='[{ path = "data/x.csv", side = "check" }]'), "outputs:", "side not allowed")
         self.assertRefused(step(inputs='["data/x.csv", { path = "data/x.csv", label = "x" }]'), "listed twice")
-        self.assertRefused(step(inputs='[1]'), "1 is not a path")
+        self.assertRefused(step(inputs="[1]"), "1 is not a path")
 
     def test_programs(self) -> None:
         (s,) = parse(step(programs='{ ruff = ["**/*.py", "data/x.csv"] }'))
         self.assertEqual(s.programs, (("ruff", ("**/*.py", "data/x.csv")),))
-        self.assertRefused(step(programs='{ ruff = [] }'), "programs: ruff: must be a list")
+        self.assertRefused(step(programs="{ ruff = [] }"), "programs: ruff: must be a list")
         self.assertRefused(step(programs='{ ruff = ["**/*.rs"] }'), "programs: ruff: **/*.rs names no tracked")
         self.assertRefused(step(programs='{ "Ru ff" = ["data/x.csv"] }'), "not a program name")
 
@@ -161,11 +175,12 @@ class EdgesTest(Refusing):
         self.assertRefused(step(quiet_inputs='["data/gone.csv"]'), "quiet_inputs: data/gone.csv names no tracked")
         self.assertRefused(step(quiet_inputs='["./data/x.csv"]'), "quiet_inputs: ./data/x.csv has an empty")
         self.assertRefused(step(quiet_inputs='"data/x.csv"'), "quiet_inputs: must be a list")
-        self.assertRefused(step(inputs='[{ path = "data/x.csv", label = "l" }]', quiet_inputs='["data/x.csv"]'),
-                           "quiet_inputs: data/x.csv also in inputs")
+        self.assertRefused(
+            step(inputs='[{ path = "data/x.csv", label = "l" }]', quiet_inputs='["data/x.csv"]'),
+            "quiet_inputs: data/x.csv also in inputs",
+        )
         # an input whose path is no text is named as such, beside quiet_inputs, not a TypeError
-        self.assertRefused(step(inputs='[{ path = ["data/x.csv"] }]', quiet_inputs='["data/x.csv"]'),
-                           "is not a path")
+        self.assertRefused(step(inputs='[{ path = ["data/x.csv"] }]', quiet_inputs='["data/x.csv"]'), "is not a path")
 
 
 if __name__ == "__main__":

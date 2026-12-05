@@ -18,12 +18,13 @@ Layout constants (card_template_layout), OOXML helpers (card_template_docx), the
 beside this file. This module holds the equipment card, its image paths and the wrapper that passes those paths to the
 label builder.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-import car_paths  # noqa: F401  (first: puts hartlib and publications/ on sys.path)
+import car_paths
 
 from docx.enum.table import WD_ALIGN_VERTICAL
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -71,9 +72,9 @@ from card_template_records import CardRecord, CcLabelRecord
 from card_template_sheet import CARDS_PER_PAGE, write_sticker_deck
 
 LOGO = ASSETS / "Logo.png"
-ICON_ROAD_NAME = ASSETS / "icon_railroad.png"   # tracks-in-a-circle line icon
-ICON_ROAD_NUM  = ASSETS / "icon_number.png"     # circled # line icon
-ICON_DESC      = ASSETS / "icon_pencil.png"     # circled pencil line icon
+ICON_ROAD_NAME = ASSETS / "icon_railroad.png"  # tracks-in-a-circle line icon
+ICON_ROAD_NUM = ASSETS / "icon_number.png"  # circled # line icon
+ICON_DESC = ASSETS / "icon_pencil.png"  # circled pencil line icon
 OUTPUT = OUTPUT_DIR / "HART_Equipment_Card_Template.docx"
 FORM_ID = "Form HART-CC-001    Rev A"
 
@@ -87,8 +88,10 @@ FIELD_ROWS = (("ROAD NAME:", "RoadName"), ("ROAD NUMBER:", "RoadNumber"), ("DESC
 
 # ── card builder ────────────────────────────────────────────────────────────
 
-def build_card(cell: _Cell, *, advance_record: bool, idx: int,
-               record: CardRecord | None = None, image_path: Path | None = None) -> None:
+
+def build_card(
+    cell: _Cell, *, advance_record: bool, idx: int, record: CardRecord | None = None, image_path: Path | None = None
+) -> None:
     """Place one prompt-styled card into a sticker-sheet slot.
 
     When ``record`` / ``image_path`` are given the card is filled with static values and an embedded photo; a record
@@ -101,7 +104,7 @@ def build_card(cell: _Cell, *, advance_record: bool, idx: int,
     _picture(t.rows[1], record, image_path)
     icon_field_section(t.rows[2], _fields(record, _card_images()))
     form_footer(t.rows[3], FORM_ID)
-    minimize_cell_tail(cell)   # keep all 9 cards on one page
+    minimize_cell_tail(cell)  # keep all 9 cards on one page
 
 
 def _header(row: _Row, record: CardRecord | None) -> None:

@@ -1,4 +1,5 @@
 """tools/agent/report_cards_page.py: the scores master's rules, dashboard times and the page build."""
+
 from __future__ import annotations
 
 import json
@@ -8,8 +9,9 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
@@ -17,17 +19,35 @@ hartlib.root.use("tools/agent")
 import report_cards_page as rc  # noqa: E402
 
 
-
 def master(**over: Any) -> dict[str, Any]:
     data: dict[str, Any] = {
         "page": "https://example.invalid/page",
-        "categories": [{"id": "code", "title": "Code", "scale": 4, "what": "w", "wiki": "wiki/x.md",
-                        "scores": [{"date": "2026-11-26", "value": 3.0, "label": "a"},
-                                   {"date": "2026-11-27", "value": 3.2, "label": "b"}],
-                        "table": {"columns": ["A", "B"], "rows": [["x", 1]]}}],
+        "categories": [
+            {
+                "id": "code",
+                "title": "Code",
+                "scale": 4,
+                "what": "w",
+                "wiki": "wiki/x.md",
+                "scores": [
+                    {"date": "2026-11-26", "value": 3.0, "label": "a"},
+                    {"date": "2026-11-27", "value": 3.2, "label": "b"},
+                ],
+                "table": {"columns": ["A", "B"], "rows": [["x", 1]]},
+            }
+        ],
         "unscored": [{"date": "2026-11-02", "title": "Old card", "text": "t"}],
-        "dashboards": [{"id": "w", "title": "Wave", "start": "2026-11-27T22:00", "store": "data/w",
-                        "link": "https://example.invalid/d", "wiki": "wiki/w.md", "summary": "s"}],
+        "dashboards": [
+            {
+                "id": "w",
+                "title": "Wave",
+                "start": "2026-11-27T22:00",
+                "store": "data/w",
+                "link": "https://example.invalid/d",
+                "wiki": "wiki/w.md",
+                "summary": "s",
+            }
+        ],
     }
     data.update(over)
     return data
@@ -95,8 +115,16 @@ class SlippageTest(unittest.TestCase):
 
     def test_rise_and_first_score(self) -> None:
         data = master()
-        data["categories"].append({"id": "ux", "title": "UX", "scale": 10, "what": "w", "wiki": "w",
-                                   "scores": [{"date": "2026-11-28", "value": 6.8, "label": "x"}]})
+        data["categories"].append(
+            {
+                "id": "ux",
+                "title": "UX",
+                "scale": 10,
+                "what": "w",
+                "wiki": "w",
+                "scores": [{"date": "2026-11-28", "value": 6.8, "label": "x"}],
+            }
+        )
         lines = rc.slippage(data)
         self.assertEqual(lines[0], "Code: B (3.2) on 2026-11-27, B (3.0) on 2026-11-26 (+0.2)")
         self.assertEqual(lines[1], "UX: D+ (6.8) on 2026-11-28 (first score)")
@@ -104,14 +132,34 @@ class SlippageTest(unittest.TestCase):
 
 class LetterTest(unittest.TestCase):
     def test_grade_point_cutoffs(self) -> None:
-        cases = [(4.0, "A"), (3.7, "A-"), (3.301, "B+"), (3.298, "B"), (2.868, "B-"), (2.3, "C+"),
-                 (1.0, "D"), (0.7, "D-"), (0.69, "F")]
+        cases = [
+            (4.0, "A"),
+            (3.7, "A-"),
+            (3.301, "B+"),
+            (3.298, "B"),
+            (2.868, "B-"),
+            (2.3, "C+"),
+            (1.0, "D"),
+            (0.7, "D-"),
+            (0.69, "F"),
+        ]
         for value, grade in cases:
             self.assertEqual(rc.letter(value, 4), grade, value)
 
     def test_ten_point_cutoffs(self) -> None:
-        cases = [(10, "A"), (9.3, "A"), (9, "A-"), (8.7, "B+"), (8.5, "B"), (8.3, "B"), (8, "B-"),
-                 (7.8, "C+"), (7.3, "C"), (6.0, "D-"), (4, "F")]
+        cases = [
+            (10, "A"),
+            (9.3, "A"),
+            (9, "A-"),
+            (8.7, "B+"),
+            (8.5, "B"),
+            (8.3, "B"),
+            (8, "B-"),
+            (7.8, "C+"),
+            (7.3, "C"),
+            (6.0, "D-"),
+            (4, "F"),
+        ]
         for value, grade in cases:
             self.assertEqual(rc.letter(value, 10), grade, value)
 

@@ -68,11 +68,7 @@ def _strong_horizontal_span(band: np.ndarray) -> Span:
         skip,
     )
     hi = next(
-        (
-            c
-            for c in range(W - skip, W // 2, -1)
-            if strong[c - sustain + 1 : c + 1].sum() >= need
-        ),
+        (c for c in range(W - skip, W // 2, -1) if strong[c - sustain + 1 : c + 1].sum() >= need),
         W - skip,
     )
     return _shrink_shadow_edges(band, lo, hi)
@@ -107,9 +103,7 @@ def _bridge_outboard_runs(
         max(gap_min, int(width * CROP.span.run_merge_gap_frac)),
     )
     significant = [
-        span
-        for span in runs
-        if span[1] - span[0] >= max(CROP.span.run_min_px, int(width * CROP.span.run_min_frac))
+        span for span in runs if span[1] - span[0] >= max(CROP.span.run_min_px, int(width * CROP.span.run_min_frac))
     ]
     if not significant:
         return None
@@ -385,7 +379,9 @@ def _extend_crane_arms(
     max_hi = min(W - 1, (anchor_hi if anchor_hi is not None else hi) + reach)
 
     def boom(c: int) -> bool:
-        return bool(body_frac[c] < span.crane_body_max and (crane[:, c] < CROP.tone.body_thresh).mean() > span.crane_dark_min)
+        return bool(
+            body_frac[c] < span.crane_body_max and (crane[:, c] < CROP.tone.body_thresh).mean() > span.crane_dark_min
+        )
 
     for c in range(lo - 1, min_lo - 1, -1):
         if boom(c):
@@ -421,9 +417,7 @@ def _horizontal_span(band: np.ndarray) -> Span:
         lo, hi = _peel_bare_track(band, lo, hi, body_frac, lfrac, ufrac)
 
     lo, hi = _clamp_truck_edges(lo, hi, lfrac, W)
-    lo, hi = _extend_crane_arms(
-        band, lo, hi, body_frac, anchor_lo=tip_lo, anchor_hi=tip_hi
-    )
+    lo, hi = _extend_crane_arms(band, lo, hi, body_frac, anchor_lo=tip_lo, anchor_hi=tip_hi)
     lo, hi = _peel_bare_track(band, lo, hi, body_frac, lfrac, ufrac)
     return _shrink_shadow_edges(band, lo, hi)
 

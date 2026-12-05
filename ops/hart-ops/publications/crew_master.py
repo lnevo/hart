@@ -18,6 +18,7 @@ TT-23 timetable, the spot sheet, EQ-01 and the station map text. Two kinds of re
 
 Standard library and hartlib only, so the site build and the checks import it without python-docx.
 """
+
 from __future__ import annotations
 
 import csv
@@ -29,7 +30,7 @@ import re
 from pathlib import Path
 from typing import NamedTuple
 
-import industry_facts   # a sibling module: its folder is on sys.path for every caller; it puts hartlib there too
+import industry_facts  # a sibling module: its folder is on sys.path for every caller; it puts hartlib there too
 from hartlib import operations
 from hartlib.root import REPO_ROOT
 
@@ -74,8 +75,15 @@ def _site_job(j: dict) -> dict:
         if k == "summary":
             v = " ".join([v, *([j["site_note"]] if j.get("site_note") else []), *j.get("rules", [])])
         if k == "lineup":
-            v = [{"n": r["n"], "train": r["train"], "action": f"{r['route']} {r['action']}",
-                  **({"colors": r["colors"]} if "colors" in r else {})} for r in v]
+            v = [
+                {
+                    "n": r["n"],
+                    "train": r["train"],
+                    "action": f"{r['route']} {r['action']}",
+                    **({"colors": r["colors"]} if "colors" in r else {}),
+                }
+                for r in v
+            ]
         out[k] = v
     return out
 
@@ -89,8 +97,15 @@ def _names(items: tuple[str, ...]) -> str:
 
 def site_spots(industry_id: str) -> list[list[str]]:
     """The spot table the site prints: spot, usage, cars, in, out (industry_facts.spots)."""
-    return [[s.spot, s.usage, ", ".join(s.cars), *(IDLE_TEXT[s.idle] if s.idle else (_names(s.inbound), _names(s.outbound)))]
-            for s in industry_facts.spots(industry_id)]
+    return [
+        [
+            s.spot,
+            s.usage,
+            ", ".join(s.cars),
+            *(IDLE_TEXT[s.idle] if s.idle else (_names(s.inbound), _names(s.outbound))),
+        ]
+        for s in industry_facts.spots(industry_id)
+    ]
 
 
 def traffic(ind: dict) -> str:
@@ -145,9 +160,11 @@ def _site_offline(o: dict) -> dict:
     return out
 
 
-NOTE = ("Built from ops/hart-ops/data/crew.json, industries.csv, industry_history.csv, sts_locations.csv, "
-        "sts_shipments.csv and spot_assignments.csv by "
-        "ops/hart-ops/publications/build_crew_json.py (ADR-039). Edit those, then rebuild; never edit this file.")
+NOTE = (
+    "Built from ops/hart-ops/data/crew.json, industries.csv, industry_history.csv, sts_locations.csv, "
+    "sts_shipments.csv and spot_assignments.csv by "
+    "ops/hart-ops/publications/build_crew_json.py (ADR-039). Edit those, then rebuild; never edit this file."
+)
 
 
 def site_view(master: dict, industries: dict[str, dict], schematic: tuple[str, str]) -> dict:
@@ -163,7 +180,9 @@ def site_view(master: dict, industries: dict[str, dict], schematic: tuple[str, s
             for ind in value["industries"]:
                 row = industries.get(ind["industry_id"])
                 if row is None:
-                    raise ValueError(f"{MASTER.name}: spot sheet industry {ind['industry_id']!r} is not in {INDUSTRIES.name}")
+                    raise ValueError(
+                        f"{MASTER.name}: spot sheet industry {ind['industry_id']!r} is not in {INDUSTRIES.name}"
+                    )
                 rows.append({"id": row["slug"], "name": row["name"], **_site_industry(ind)})
             value["industries"] = rows
             value["offline"] = [_site_offline(o) for o in value["offline"]]
@@ -188,7 +207,8 @@ def build(schematic: tuple[str, str], master: Path | None = None, industries: Pa
     starting with the file at fault (the master or industries.csv) and naming the problem: each one
     crew_schema.problems() finds, a file that is not JSON or CSV with the columns it needs. A missing file raises
     OSError, which names it."""
-    from crew_schema import problems          # a sibling module: its folder is on sys.path for every caller
+    from crew_schema import problems  # a sibling module: its folder is on sys.path for every caller
+
     master, industries = master or MASTER, industries or INDUSTRIES
     try:
         m = load(master)
@@ -217,6 +237,7 @@ def _rel(path: Path) -> str:
 
 # ---- the docx views -------------------------------------------------------------------------------------------
 
+
 def hex6(color: str) -> str:
     """'#0000CD' -> '0000CD', '#fff' -> 'FFFFFF'."""
     h = color.lstrip("#").upper()
@@ -225,6 +246,7 @@ def hex6(color: str) -> str:
 
 class Swatch(NamedTuple):
     """One destination colour of the master: its printed label, fill and ink as RRGGBB hex, and destination."""
+
     label: str
     fill: str
     ink: str
@@ -246,9 +268,10 @@ def fill_hex(master: dict, color_id: str) -> str:
 
 def color_key(master: dict) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """(interchange, island) swatches of the abridged color key: (fill, label) in the master's order."""
+
     def rows(group):
-        return [(hex6(c["hex"]), c["dest"])
-                for c in master["colors"] if c["group"] == group]
+        return [(hex6(c["hex"]), c["dest"]) for c in master["colors"] if c["group"] == group]
+
     return rows("interchange"), rows("island")
 
 
@@ -279,17 +302,19 @@ def crews(master: dict) -> list[dict]:
             continue
         d = j.get("docx", {})
         engine = j["engine"]["label"] if j.get("engine") else ""
-        out.append({
-            "train": j["code"],
-            "pub_id": j["pub"],
-            "file": docx_name(j),
-            "subtitle": j["name"],
-            "engine": d.get("engine", engine.replace(" · ", "  ·  ")),
-            "photo": d.get("photo"),
-            "intro": d.get("intro", j["summary"]),
-            "steps": d.get("steps", j["steps"]),
-            "publication": publication(j),
-        })
+        out.append(
+            {
+                "train": j["code"],
+                "pub_id": j["pub"],
+                "file": docx_name(j),
+                "subtitle": j["name"],
+                "engine": d.get("engine", engine.replace(" · ", "  ·  ")),
+                "photo": d.get("photo"),
+                "intro": d.get("intro", j["summary"]),
+                "steps": d.get("steps", j["steps"]),
+                "publication": publication(j),
+            }
+        )
     return out
 
 
@@ -298,8 +323,10 @@ def block_legend(master: dict) -> list[tuple[str, str, str, str, str]]:
     too, then the job's legend_extra rows (colors with no id, such as NONE), which it shows too."""
     ym = job(master, "yardmaster")
     colors = {c["id"]: c for c in master["colors"]}
-    rows = [(colors[i]["label"], hex6(colors[i]["hex"]), hex6(colors[i]["ink"]), colors[i]["dest"], colors[i]["train"])
-            for i in ym["colors"]]
+    rows = [
+        (colors[i]["label"], hex6(colors[i]["hex"]), hex6(colors[i]["ink"]), colors[i]["dest"], colors[i]["train"])
+        for i in ym["colors"]
+    ]
     rows += [(e["label"], hex6(e["hex"]), hex6(e["ink"]), e["dest"], e["train"]) for e in ym.get("legend_extra", [])]
     return rows
 
@@ -326,8 +353,10 @@ SMALL = {"a", "an", "and", "at", "for", "of", "on", "the", "to"}
 def heading_case(text: str) -> str:
     """'2.1 Preparing the scale' -> '2.1 Preparing the Scale': EQ-01 prints its part headings in title case."""
     words = text.split(" ")
-    return " ".join(w if (i and w in SMALL) else re.sub(r"[A-Za-z]+", lambda m: m[0][0].upper() + m[0][1:], w)
-                    for i, w in enumerate(words))
+    return " ".join(
+        w if (i and w in SMALL) else re.sub(r"[A-Za-z]+", lambda m: m[0][0].upper() + m[0][1:], w)
+        for i, w in enumerate(words)
+    )
 
 
 def scale_blocks(master: dict) -> list[dict]:

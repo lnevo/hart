@@ -23,8 +23,9 @@ import os
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths, tables  # noqa: E402
 from hartlib import tables_sml as sml  # noqa: E402
 
@@ -35,18 +36,28 @@ NEW_TABLES = paths.TABLES_XML
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--panel", type=Path, default=NEW_TABLES,
-                    help="tables XML to check or patch (default: jmri/layouts/hart/output/tables.xml)")
+    ap.add_argument(
+        "--panel",
+        type=Path,
+        default=NEW_TABLES,
+        help="tables XML to check or patch (default: jmri/layouts/hart/output/tables.xml)",
+    )
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--dry-run", action="store_true", help="report counts only; do not write")
-    g.add_argument("--check", action="store_true",
-                   help="fail if any Digicon (MQTT) SML destination is still Enabled=yes; do not write")
+    g.add_argument(
+        "--check",
+        action="store_true",
+        help="fail if any Digicon (MQTT) SML destination is still Enabled=yes; do not write",
+    )
     args = ap.parse_args(argv)
     if not (args.check or args.dry_run):
         paths.exit_if_overridden(Path(__file__).name)
         if os.path.realpath(args.panel) == os.path.realpath(paths.REPO_TABLES_XML):
-            print("tables.xml is generated (R9c): tools/schematic/build_tables.py applies the Digicon rule; "
-                  "this script only patches another tables file", file=sys.stderr)
+            print(
+                "tables.xml is generated (R9c): tools/schematic/build_tables.py applies the Digicon rule; "
+                "this script only patches another tables file",
+                file=sys.stderr,
+            )
             return 2
     try:
         doc = tables.load(args.panel)
@@ -55,9 +66,13 @@ def main(argv=None) -> int:
         if args.check:
             pairs = sml.enabled_digicon(doc.root, digicon)
             if pairs:
-                print(f"ERROR: {rel} has {len(pairs)} Digicon SML destination(s) Enabled=yes (MQTT masts must boot "
-                      "disabled): " + ", ".join(f"{s} -> {d}" for s, d in pairs[:24])
-                      + "; run tools/schematic/build_tables.py", file=sys.stderr)
+                print(
+                    f"ERROR: {rel} has {len(pairs)} Digicon SML destination(s) Enabled=yes (MQTT masts must boot "
+                    "disabled): "
+                    + ", ".join(f"{s} -> {d}" for s, d in pairs[:24])
+                    + "; run tools/schematic/build_tables.py",
+                    file=sys.stderr,
+                )
                 return 1
             print(f"ok: {rel} Digicon SML destinations Enabled=no (masts={len(digicon)})")
             return 0

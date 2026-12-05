@@ -1,4 +1,5 @@
 """The Claude to Cursor hook table, for cursor_adapter.py and cursor_mirror.py: wiki/decisions/ADR-043-cursor-mirror.md."""
+
 from __future__ import annotations
 
 import json
@@ -23,8 +24,8 @@ MARGIN = 5
 REAP = 5
 UNMAPPED = {
     ("SubagentStop", "subagent_guard.py"): "it asks a named agent of `.claude/agents/` for its progress file, by "
-                                           "Claude Code's `agent_type` and transcript; Cursor's subagents are not "
-                                           "those agents",
+    "Claude Code's `agent_type` and transcript; Cursor's subagents are not "
+    "those agents",
 }
 
 
@@ -91,8 +92,10 @@ def cursor_event(event: str, matcher: str, script: str) -> tuple[str, str]:
     if event == "PreToolUse" and matcher == "Bash":
         return SHELL_EVENT, ""
     if "Bash" in matcher.split("|") and matcher != "Bash":
-        raise MappingError(f"{event} {script}: matcher {matcher!r} mixes Bash with other tools; give Bash its own "
-                           "group so it runs on beforeShellExecution")
+        raise MappingError(
+            f"{event} {script}: matcher {matcher!r} mixes Bash with other tools; give Bash its own "
+            "group so it runs on beforeShellExecution"
+        )
     if event in EVENTS:
         return EVENTS[event], cursor_matcher(matcher) if matcher else ""
     raise MappingError(f"no Cursor event for {event} {script}; map it in EVENTS or list it in UNMAPPED")

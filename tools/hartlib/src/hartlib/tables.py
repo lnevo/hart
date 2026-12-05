@@ -35,6 +35,7 @@ Pitfalls for lookups:
 - There are two Layout Editor panels, ``HART Railroad`` and ``Dispatcher System``.
   ``root.find("LayoutEditor")`` happens to return the main one today; use ``layout_editor``.
 """
+
 from __future__ import annotations
 
 import os
@@ -66,11 +67,12 @@ MAST_TAGS = ("signalmast", "virtualsignalmast")
 # One line, so tools/audit/tests/test_jmri_process_patterns.py can read it.
 _JMRI_PROCESS = r"java .*(cats\.apps\.Crandic|apps\.PanelPro\.PanelPro|apps\.gui3\.dp3\.DecoderPro3|apps\.DecoderPro|apps\.DispatcherPro)"  # noqa: E501
 
-Escapes = Literal["jdom", "elementtree"]   # whose character escapes a file uses: JDOM's (JMRI) or ElementTree's
+Escapes = Literal["jdom", "elementtree"]  # whose character escapes a file uses: JDOM's (JMRI) or ElementTree's
 
 
 class JmriState(Enum):
     """What the process check found: a JMRI program runs, none runs, or the check itself could not run."""
+
     RUNNING = "running"
     STOPPED = "stopped"
     UNKNOWN = "unknown"
@@ -136,8 +138,7 @@ def loads(data: bytes, path: Path | None = None) -> Tables:
     start = _root_start(data)
     end = _root_end(data, root, start)
     escapes: Escapes = "elementtree" if _ET_ESCAPES.search(data) and not _JDOM_ESCAPES.search(data) else "jdom"
-    return Tables(root=root, path=path, prolog=data[:start], epilog=data[end:], original=data,
-                  escapes=escapes)
+    return Tables(root=root, path=path, prolog=data[:start], epilog=data[end:], original=data, escapes=escapes)
 
 
 def load(path: Path | str | None = None) -> Tables:
@@ -179,9 +180,8 @@ def jmri_state() -> JmriState:
     if forced in ("0", "1"):
         return JmriState.RUNNING if forced == "1" else JmriState.STOPPED
     try:
-        done = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", _JMRI_PROCESS],
-                              capture_output=True, timeout=5)
-    except (OSError, subprocess.SubprocessError, AttributeError):   # AttributeError: no os.getuid (Windows)
+        done = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", _JMRI_PROCESS], capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError, AttributeError):  # AttributeError: no os.getuid (Windows)
         return JmriState.UNKNOWN
     return {0: JmriState.RUNNING, 1: JmriState.STOPPED}.get(done.returncode, JmriState.UNKNOWN)
 
@@ -191,8 +191,10 @@ def jmri_running() -> bool:
     check cannot say: a caller that refuses to write while JMRI runs must not read that as "not running"."""
     state = jmri_state()
     if state is JmriState.UNKNOWN:
-        raise JmriCheckError("cannot tell whether PanelPro, DecoderPro or CATS is running: pgrep did not answer "
-                             "(set HART_GUARD_JMRI_RUNNING=0 or 1 to give the answer)")
+        raise JmriCheckError(
+            "cannot tell whether PanelPro, DecoderPro or CATS is running: pgrep did not answer "
+            "(set HART_GUARD_JMRI_RUNNING=0 or 1 to give the answer)"
+        )
     return state is JmriState.RUNNING
 
 
@@ -200,8 +202,11 @@ def _override_protected(target: Path) -> bool:
     """While HART_TABLES is set: the checkout's tables.xml, the override file, or anything in the JMRI profile."""
     real = Path(os.path.realpath(target))
     profile = Path(os.path.realpath(paths.JMRI_USER_FILES))
-    return (real in (Path(os.path.realpath(paths.REPO_TABLES_XML)), Path(os.path.realpath(paths.TABLES_XML)))
-            or real == profile or profile in real.parents)
+    return (
+        real in (Path(os.path.realpath(paths.REPO_TABLES_XML)), Path(os.path.realpath(paths.TABLES_XML)))
+        or real == profile
+        or profile in real.parents
+    )
 
 
 _atomic_write = files.write_atomic  # the one atomic writer (hartlib.files)
@@ -216,8 +221,7 @@ _SERIALIZE_LOCK = threading.Lock()
 def _jdom_cdata(text: str) -> str:
     """JDOM2 Format.escapeText: & < > and CR (LF stays the line separator)."""
     try:
-        return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\r", "&#xD;"))
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\r", "&#xD;")
     except (TypeError, AttributeError) as exc:
         raise TypeError(f"cannot serialize {text!r} (type {type(text).__name__})") from exc
 
@@ -225,9 +229,15 @@ def _jdom_cdata(text: str) -> str:
 def _jdom_attrib(text: str) -> str:
     """JDOM2 Format.escapeAttribute: & < > " and CR, tab, LF."""
     try:
-        return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace('"', "&quot;").replace("\r", "&#xD;").replace("\t", "&#x9;")
-                .replace("\n", "&#xA;"))
+        return (
+            text.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace('"', "&quot;")
+            .replace("\r", "&#xD;")
+            .replace("\t", "&#x9;")
+            .replace("\n", "&#xA;")
+        )
     except (TypeError, AttributeError) as exc:
         raise TypeError(f"cannot serialize {text!r} (type {type(text).__name__})") from exc
 
@@ -306,19 +316,33 @@ def remove_child(parent: ET.Element, child: ET.Element) -> None:
 # Where JMRI 5.16 stores a reference to another bean, by its name: Signal Mast Logic (DefaultSignalMastLogicManagerXml:
 # the source and destination masts, and the blocks, turnouts, sensors, masts and section a destination lists) and a
 # block's paths (BlockManagerXml: the next block, and each turnout setting).
-REFERENCE_TEXTS = frozenset({"sourceSignalMast", "destinationSignalMast", "blockName", "turnoutName", "sensorName",
-                             "mastName", "associatedSection"})
+REFERENCE_TEXTS = frozenset(
+    {
+        "sourceSignalMast",
+        "destinationSignalMast",
+        "blockName",
+        "turnoutName",
+        "sensorName",
+        "mastName",
+        "associatedSection",
+    }
+)
 REFERENCE_ATTRS = frozenset({"source", "destination", "block", "systemName"})
 
 
-def names_any(el: ET.Element, names: Iterable[str] = (), match: Callable[[str], object] | None = None, *,
-              references_only: bool = True,
-              deep: bool = True) -> bool:
+def names_any(
+    el: ET.Element,
+    names: Iterable[str] = (),
+    match: Callable[[str], object] | None = None,
+    *,
+    references_only: bool = True,
+    deep: bool = True,
+) -> bool:
     """Whether ``el`` (and, with ``deep``, anything in it) names one of ``names`` or a value ``match`` accepts.
     ``references_only``: only where JMRI stores a bean reference (REFERENCE_TEXTS, REFERENCE_ATTRS), so a comment or
     a setting that happens to read like a name is not one; off, every text and attribute value counts."""
     names = frozenset(names)
-    for x in (el.iter() if deep else (el,)):
+    for x in el.iter() if deep else (el,):
         if not isinstance(x.tag, str):
             continue
         values = [x.text] if not references_only or x.tag in REFERENCE_TEXTS else []
@@ -475,10 +499,22 @@ def generated_marker_label() -> ET.Element:
     """The hidden text label that marks a generated Layout Editor panel (level 0, top-left corner)."""
     label = ET.Element("positionablelabel")
     for attr, value in (
-        ("x", "2"), ("y", "2"), ("level", "0"), ("forcecontroloff", "false"), ("hidden", "yes"),
-        ("positionable", "false"), ("showtooltip", "false"), ("editable", "false"),
-        ("text", GENERATED_PANEL_MARKER), ("size", "9"), ("style", "0"), ("red", "128"), ("green", "128"),
-        ("blue", "128"), ("hasBackground", "no"), ("justification", "left"),
+        ("x", "2"),
+        ("y", "2"),
+        ("level", "0"),
+        ("forcecontroloff", "false"),
+        ("hidden", "yes"),
+        ("positionable", "false"),
+        ("showtooltip", "false"),
+        ("editable", "false"),
+        ("text", GENERATED_PANEL_MARKER),
+        ("size", "9"),
+        ("style", "0"),
+        ("red", "128"),
+        ("green", "128"),
+        ("blue", "128"),
+        ("hasBackground", "no"),
+        ("justification", "left"),
         ("class", "jmri.jmrit.display.configurexml.PositionableLabelXml"),
     ):
         label.set(attr, value)
@@ -493,8 +529,9 @@ def generated_panel(panel: ET.Element | None) -> bool:
         return False
     found = [lab for lab in panel.findall("positionablelabel") if lab.get("text") == GENERATED_PANEL_MARKER]
     if len(found) > 1:
-        raise ValueError(f"Layout Editor panel {panel.get('name')!r} has {len(found)} generated-panel markers, "
-                         "expected one")
+        raise ValueError(
+            f"Layout Editor panel {panel.get('name')!r} has {len(found)} generated-panel markers, expected one"
+        )
     return bool(found)
 
 
@@ -514,8 +551,10 @@ def require_generated(panel: ET.Element | None, what: str) -> ET.Element:
     except ValueError as exc:
         raise ValueError(f"{what}: {exc}") from exc
     if not generated:
-        raise ValueError(f"{what}: the {panel.get('name')!r} panel is not a generated one "
-                         "(tools/schematic/build_tables.py writes it)")
+        raise ValueError(
+            f"{what}: the {panel.get('name')!r} panel is not a generated one "
+            "(tools/schematic/build_tables.py writes it)"
+        )
     return panel
 
 
@@ -581,8 +620,9 @@ def ensure_block_contents_visible(
             x, y = spots[name]
             if not (same_number(icon.get("x"), x) and same_number(icon.get("y"), y)):
                 if check:
-                    errors.append(f"BlockContentsIcon {name!r} at ({icon.get('x')}, {icon.get('y')}), "
-                                  f"expected ({x}, {y})")
+                    errors.append(
+                        f"BlockContentsIcon {name!r} at ({icon.get('x')}, {icon.get('y')}), expected ({x}, {y})"
+                    )
                 else:
                     icon.set("x", str(x))
                     icon.set("y", str(y))

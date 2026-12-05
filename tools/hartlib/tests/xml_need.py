@@ -1,4 +1,5 @@
 """Test helper: the one element a path names, or the test fails at once (ElementTree's find returns None)."""
+
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET

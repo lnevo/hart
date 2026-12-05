@@ -1,4 +1,5 @@
 """Behaviour of the car workflow modules: live STS records, sync flags, roster errors, locos and gallery records."""
+
 import argparse
 import sys
 import tempfile
@@ -6,8 +7,9 @@ import unittest
 from pathlib import Path
 from typing import cast
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
@@ -50,7 +52,9 @@ class LiveCarTests(unittest.TestCase):
         api = Api()
         live = [car_live_sts.LiveCar(None, "NW2", "Flatcar 50ft")]
         with self.assertRaises(car_live_sts.LiveStsError) as ctx:
-            car_live_sts.write_live_cars(cast(car_live_sts.StsApi, api), live, [FieldDiff("NW2", "remarks", "Flatcar 52ft", "Flatcar 50ft")])
+            car_live_sts.write_live_cars(
+                cast(car_live_sts.StsApi, api), live, [FieldDiff("NW2", "remarks", "Flatcar 52ft", "Flatcar 50ft")]
+            )
         self.assertIn("has no id", str(ctx.exception))
         self.assertEqual(api.calls, [])
 
@@ -104,8 +108,15 @@ class RosterErrorTests(unittest.TestCase):
 
 class QueueChoiceTests(unittest.TestCase):
     def test_only_limits_the_queue(self) -> None:
-        item: QueueItem = {"roster_id": "NW2", "reason": "", "queued": "", "card_built": "", "card_printed": "",
-                "sts": "", "ops": ""}
+        item: QueueItem = {
+            "roster_id": "NW2",
+            "reason": "",
+            "queued": "",
+            "card_built": "",
+            "card_printed": "",
+            "sts": "",
+            "ops": "",
+        }
         self.assertTrue(cars.is_chosen(item, None))
         self.assertTrue(cars.is_chosen(item, ["NW2"]))
         self.assertFalse(cars.is_chosen(item, ["BO1"]))

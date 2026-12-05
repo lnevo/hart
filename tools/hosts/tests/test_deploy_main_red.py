@@ -5,6 +5,7 @@ The harness is test_deploy_gates.GateHarness: sync_hart_package.sh runs on this 
 and tar as recorders, and gh is a stand-in, so nothing reaches a host or GitHub and nothing publishes MQTT. The
 ci_pass.py decision itself is tested in test_ci_pass.py (MainRedTest).
 """
+
 from __future__ import annotations
 
 import json
@@ -14,8 +15,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
@@ -57,10 +59,12 @@ class MainRedStopsTheDeploy(GateHarness):
 
     def setUp(self) -> None:
         super().setUp()
-        self.sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
-                                  check=True).stdout.strip()
+        self.sha = subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
         gh = self.tmp / "bin/gh"
-        gh.write_text(f"""#!/bin/bash
+        gh.write_text(
+            f"""#!/bin/bash
 echo "gh $*" >>"{self.tmp}/gh.log"
 for a in "$@"; do
   if [[ "$a" == repos/*/actions/workflows/check.yml/runs && -f "{self.tmp}/runs.json" ]]; then
@@ -69,18 +73,31 @@ for a in "$@"; do
 done
 echo "stand-in: no GitHub in the tests" >&2
 exit 4
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
         gh.chmod(0o755)
 
     def main_run(self, status: str = "completed", conclusion: str | None = "success") -> None:
-        run = {"id": 999, "run_number": 9, "head_sha": self.sha, "head_branch": "main", "event": "push",
-               "path": ".github/workflows/check.yml", "status": status, "conclusion": conclusion,
-               "html_url": self.URL}
+        run = {
+            "id": 999,
+            "run_number": 9,
+            "head_sha": self.sha,
+            "head_branch": "main",
+            "event": "push",
+            "path": ".github/workflows/check.yml",
+            "status": status,
+            "conclusion": conclusion,
+            "html_url": self.URL,
+        }
         (self.tmp / "runs.json").write_text(json.dumps({"total_count": 1, "workflow_runs": [run]}), encoding="utf-8")
 
     def assert_red_stop(self, done: subprocess.CompletedProcess, conclusion: str) -> None:
-        self.assertIn(f"STOP: main is red: the push run of .github/workflows/check.yml on main for {self.sha[:12]} "
-                      f"ended {conclusion} ({self.URL}). Fix forward or revert first", done.stderr)
+        self.assertIn(
+            f"STOP: main is red: the push run of .github/workflows/check.yml on main for {self.sha[:12]} "
+            f"ended {conclusion} ({self.URL}). Fix forward or revert first",
+            done.stderr,
+        )
         self.assert_nothing_shipped(done)
         self.assertEqual([], self.calls(), "a host was asked after main was red")
         self.assertFalse((self.tmp / "tables_check.log").exists(), "the gate went on past a red main")
@@ -130,12 +147,19 @@ exit 4
         """No run yet and a gh error do not block; the line says which."""
         (self.tmp / "tables_stale").touch()
         cases = {
-            "no run yet": ({"total_count": 0, "workflow_runs": []},
-                           f"main red check: no push run of check.yml on main for {self.sha[:12]} yet; {NOT_BLOCKING}"),
-            "another ending": (None, f"ended startup_failure ({self.URL}), not failure, cancelled, timed_out; "
-                                     f"{NOT_BLOCKING}"),
-            "gh fails": ("", "main red check: could not ask GitHub (gh api -X failed (exit 4): stand-in: no GitHub in "
-                             f"the tests); {NOT_BLOCKING}"),
+            "no run yet": (
+                {"total_count": 0, "workflow_runs": []},
+                f"main red check: no push run of check.yml on main for {self.sha[:12]} yet; {NOT_BLOCKING}",
+            ),
+            "another ending": (
+                None,
+                f"ended startup_failure ({self.URL}), not failure, cancelled, timed_out; {NOT_BLOCKING}",
+            ),
+            "gh fails": (
+                "",
+                "main red check: could not ask GitHub (gh api -X failed (exit 4): stand-in: no GitHub in "
+                f"the tests); {NOT_BLOCKING}",
+            ),
         }
         for name, (reply, text) in cases.items():
             with self.subTest(case=name):
@@ -156,12 +180,15 @@ exit 4
         traceback on stderr, and exits `rc`."""
         crash = self.tmp / "bin3/python3"
         crash.parent.mkdir(exist_ok=True)
-        crash.write_text(f"""#!/bin/bash
+        crash.write_text(
+            f"""#!/bin/bash
 for a in "$@"; do
   if [[ "$a" == --main-red ]]; then printf '%s' '{stdout}'; echo "Traceback (stand-in): ImportError" >&2; exit {rc}; fi
 done
-exec "{self.tmp / 'bin2/python3'}" "$@"
-""", encoding="utf-8")
+exec "{self.tmp / "bin2/python3"}" "$@"
+""",
+            encoding="utf-8",
+        )
         crash.chmod(0o755)
         self.env["PATH"] = f"{crash.parent}:{self.env['PATH']}"
 
@@ -175,8 +202,11 @@ exec "{self.tmp / 'bin2/python3'}" "$@"
                 self.crash_check(rc, stdout)
                 done = self.deploy("--pi", "--win")
                 self.assertIn("Traceback (stand-in): ImportError", done.stderr)
-                self.assertIn(f"main red check: ci_pass.py --main-red exited {rc} without its verdict (see any error "
-                              f"above); {NOT_BLOCKING}", done.stdout)
+                self.assertIn(
+                    f"main red check: ci_pass.py --main-red exited {rc} without its verdict (see any error "
+                    f"above); {NOT_BLOCKING}",
+                    done.stdout,
+                )
                 self.assertNotIn("main is red", done.stderr)
                 self.assertIn("ran G4: ", done.stdout)
                 self.assertIn("STOP: tables.xml is not what", done.stderr)
@@ -184,7 +214,11 @@ exec "{self.tmp / 'bin2/python3'}" "$@"
     def test_check_only_staging_and_the_mac_alone_do_not_ask(self) -> None:
         self.main_run(conclusion="failure")
         self.hosts_ok()
-        for flags in (("--pi", "--win", "--check-only"), ("--pi", "--win", "--stage-only", str(self.tmp / "stage")), ()):
+        for flags in (
+            ("--pi", "--win", "--check-only"),
+            ("--pi", "--win", "--stage-only", str(self.tmp / "stage")),
+            (),
+        ):
             with self.subTest(flags=flags):
                 done = self.deploy(*flags)
                 self.assertEqual(0, done.returncode, done.stderr[-2000:])

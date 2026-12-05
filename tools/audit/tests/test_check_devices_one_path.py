@@ -1,5 +1,6 @@
 """check_devices_one_path fails a tracked .py outside hartlib that names a devices file or opens the master itself,
 and passes the same tree once the file asks hartlib.devices; it runs on a scratch git checkout, not the repo."""
+
 from __future__ import annotations
 
 import contextlib
@@ -11,8 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -52,15 +54,19 @@ class OnePathCheckTest(unittest.TestCase):
         self.tree({"tools/good.py": GOOD, "tools/bad.py": BAD_NAME})
         code, out = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn(f"FAIL tools/bad.py:1: names 'jmri/layouts/hart/data/{devices.MASTER_FILE}'; use "
-                      "hartlib.devices.MASTER_FILE, FIELD_FILE, master_path() or field_path()", out)
+        self.assertIn(
+            f"FAIL tools/bad.py:1: names 'jmri/layouts/hart/data/{devices.MASTER_FILE}'; use "
+            "hartlib.devices.MASTER_FILE, FIELD_FILE, master_path() or field_path()",
+            out,
+        )
         self.assertIn("FAIL 1 place(s): reach the master through hartlib.devices", out)
         self.assertNotIn("good.py", out)
 
     def test_opening_the_master_fails(self) -> None:
         self.tree({"tools/bad.py": BAD_OPEN})
-        self.assertEqual(C.problems(self.repo),
-                         ["tools/bad.py:2: reads or writes the master directly; use hartlib.devices"])
+        self.assertEqual(
+            C.problems(self.repo), ["tools/bad.py:2: reads or writes the master directly; use hartlib.devices"]
+        )
 
     def test_a_python_2_file_gets_the_text_scan(self) -> None:
         self.tree({"jmri/jython/old.py": JYTHON})

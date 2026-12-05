@@ -1,4 +1,5 @@
 """tools/hosts/operating.sh: set, show and clear the operating flag the main guard reads."""
+
 from __future__ import annotations
 
 import os
@@ -8,8 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 SCRIPT = root.REPO_ROOT / "tools/hosts/operating.sh"
@@ -45,11 +47,11 @@ class OperatingFlag(unittest.TestCase):
         self.assertTrue(self.flag.exists())
         self.assertEqual(self.run_it("off", "--owner").returncode, 0)
         self.assertFalse(self.flag.exists())
-        self.assertEqual(self.run_it("off").returncode, 0)          # already clear
+        self.assertEqual(self.run_it("off").returncode, 0)  # already clear
 
     def test_speedmatch_flag_cleared_by_the_agent_and_never_overwritten(self) -> None:
         self.assertEqual(self.run_it("on", "--by", "speedmatch", "job x").returncode, 0)
-        again = self.run_it("on", "--by", "speedmatch", "other")   # a second run's on keeps the first
+        again = self.run_it("on", "--by", "speedmatch", "other")  # a second run's on keeps the first
         self.assertIn("already set", again.stdout)
         self.assertEqual(self.fields()["by"], "speedmatch")
         self.assertEqual(self.run_it("off").returncode, 0)
@@ -61,9 +63,9 @@ class OperatingFlag(unittest.TestCase):
         self.assertEqual(took.returncode, 0)
         self.assertIn("taken over", took.stdout)
         self.assertEqual(self.fields()["by"], "owner")
-        self.assertEqual(self.run_it("off").returncode, 1)          # the run's agent can no longer clear it
+        self.assertEqual(self.run_it("off").returncode, 1)  # the run's agent can no longer clear it
         self.assertTrue(self.flag.exists())
-        self.assertEqual(list(self.flag.parent.glob("operating.*")), [])   # no temp file left behind
+        self.assertEqual(list(self.flag.parent.glob("operating.*")), [])  # no temp file left behind
 
     def test_bad_arguments_stop(self) -> None:
         self.assertEqual(self.run_it("on", "--by", "someone").returncode, 2)

@@ -10,6 +10,7 @@ user file that is not an image. A GUI JMRI stops at a modal dialog for a panel i
 source of JMRI_UserFiles' ``resources/``) into the twin's user files; nothing else goes there, so no Jython a LogixNG
 names can run. JMRI is not patched; this is an ordinary profile in a scratch folder.
 """
+
 from __future__ import annotations
 
 import re
@@ -24,8 +25,8 @@ PROFILE_NAME = "twin.jmri"
 PROFILE_ID = "HART_signal_twin.5197a1d0"
 JSON_ACTION = "jmri.server.json.JsonServerAction"
 ALLOWED_ACTIONS = frozenset({JSON_ACTION})
-SML_DUMP_SCRIPT = (Path(__file__).resolve().parent / "jython" / "sml_dump.py")
-SML_PROBE_SCRIPT = (Path(__file__).resolve().parent / "jython" / "sml_probe.py")   # scenarios.py --probe only
+SML_DUMP_SCRIPT = Path(__file__).resolve().parent / "jython" / "sml_dump.py"
+SML_PROBE_SCRIPT = Path(__file__).resolve().parent / "jython" / "sml_probe.py"  # scenarios.py --probe only
 ALLOWED_SCRIPTS = frozenset({SML_DUMP_SCRIPT, SML_PROBE_SCRIPT})
 AUX_NS = "http://www.netbeans.org/ns/auxiliary-configuration/1"
 CONNECTIONS_NS = "http://jmri.org/xml/schema/auxiliary-configuration/connections-2-9-6.xsd"
@@ -40,34 +41,47 @@ PREFERENCE_REF = re.compile(r'preference:([^"<>\s]+)')
 
 
 class TwinProfile(NamedTuple):
-    settings: Path     # the JMRI settings folder (--settingsdir)
-    profile: Path      # the profile folder (--profile)
-    tables: Path       # the twin tables copy the profile loads
-    port: int          # the JSON server port
-    userfiles: Path    # JMRI_UserFiles for the twin: images only, so no jython a LogixNG names can run
+    settings: Path  # the JMRI settings folder (--settingsdir)
+    profile: Path  # the profile folder (--profile)
+    tables: Path  # the twin tables copy the profile loads
+    port: int  # the JSON server port
+    userfiles: Path  # JMRI_UserFiles for the twin: images only, so no jython a LogixNG names can run
 
 
 def _profile_xml(tables: Path, scripts: tuple[Path, ...]) -> str:
-    performs = (f'    <perform xmlns="" class="{PERFORM.format("File")}" enabled="yes" name="{tables}" type="XmlFile"/>\n'
-                + "".join(f'    <perform xmlns="" class="{PERFORM.format("Script")}" enabled="yes" name="{s}" '
-                          'type="ScriptFile"/>\n' for s in scripts)
-                + f'    <perform xmlns="" class="{PERFORM.format("Action")}" enabled="yes" name="{JSON_ACTION}" '
-                f'type="Action">\n      <property name="systemPrefix" value=""/>\n    </perform>\n')
-    return (f'<?xml version="1.0" encoding="UTF-8"?>\n<auxiliary-configuration xmlns="{AUX_NS}">\n'
-            f'  <connections xmlns="{CONNECTIONS_NS}"/>\n  <startup xmlns="{STARTUP_NS}">\n{performs}  </startup>\n'
-            f'</auxiliary-configuration>\n')
+    performs = (
+        f'    <perform xmlns="" class="{PERFORM.format("File")}" enabled="yes" name="{tables}" type="XmlFile"/>\n'
+        + "".join(
+            f'    <perform xmlns="" class="{PERFORM.format("Script")}" enabled="yes" name="{s}" type="ScriptFile"/>\n'
+            for s in scripts
+        )
+        + f'    <perform xmlns="" class="{PERFORM.format("Action")}" enabled="yes" name="{JSON_ACTION}" '
+        f'type="Action">\n      <property name="systemPrefix" value=""/>\n    </perform>\n'
+    )
+    return (
+        f'<?xml version="1.0" encoding="UTF-8"?>\n<auxiliary-configuration xmlns="{AUX_NS}">\n'
+        f'  <connections xmlns="{CONNECTIONS_NS}"/>\n  <startup xmlns="{STARTUP_NS}">\n{performs}  </startup>\n'
+        f"</auxiliary-configuration>\n"
+    )
 
 
 def _properties(root: Path, port: int) -> str:
-    return "\n".join([
-        f"profile.id={PROFILE_ID}", "profile.name=HART signal twin",
-        f"jmri-server-json.port={port}",
-        f"jmri-implementation.user-files={root / 'userfiles'}/",
-        "jmri-managers.allInternalDefaults=true",
-        "jmri-util-zeroconf.useIPv4=false", "jmri-util-zeroconf.useIPv6=false",
-        "jmri-util-zeroconf.useLinkLocal=false", "jmri-util-zeroconf.useLoopback=true",
-        "jmri-jmrit-logixng-implementation.errorHandlingType=LogError",
-        STORE_CHECK_OFF, ""])
+    return "\n".join(
+        [
+            f"profile.id={PROFILE_ID}",
+            "profile.name=HART signal twin",
+            f"jmri-server-json.port={port}",
+            f"jmri-implementation.user-files={root / 'userfiles'}/",
+            "jmri-managers.allInternalDefaults=true",
+            "jmri-util-zeroconf.useIPv4=false",
+            "jmri-util-zeroconf.useIPv6=false",
+            "jmri-util-zeroconf.useLinkLocal=false",
+            "jmri-util-zeroconf.useLoopback=true",
+            "jmri-jmrit-logixng-implementation.errorHandlingType=LogError",
+            STORE_CHECK_OFF,
+            "",
+        ]
+    )
 
 
 def write_profile(root: Path, tables: Path, port: int, scripts: tuple[Path, ...] = ()) -> TwinProfile:
@@ -75,8 +89,10 @@ def write_profile(root: Path, tables: Path, port: int, scripts: tuple[Path, ...]
     ``scripts`` run after the tables load, in order; each must be one of ``ALLOWED_SCRIPTS``."""
     unknown = [str(s) for s in scripts if s.resolve() not in ALLOWED_SCRIPTS]
     if unknown:
-        raise TwinError(f"the twin runs only its own scripts ({', '.join(map(str, sorted(ALLOWED_SCRIPTS)))}), "
-                        f"not {', '.join(unknown)}")
+        raise TwinError(
+            f"the twin runs only its own scripts ({', '.join(map(str, sorted(ALLOWED_SCRIPTS)))}), "
+            f"not {', '.join(unknown)}"
+        )
     if root.exists() and any(root.iterdir()):
         raise TwinError(f"twin profile folder {root} is not empty; give a fresh one")
     if not 1024 < port < 65536:
@@ -145,7 +161,9 @@ def check_profile(twin: TwinProfile) -> None:
         image = path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES
         holds_image = path.is_dir() and any(f.is_file() and f.suffix.lower() in IMAGE_SUFFIXES for f in path.rglob("*"))
         if not (image or holds_image):
-            problems.append(f"user files folder {twin.userfiles} holds {path.relative_to(twin.userfiles)}, "
-                            "not an image (a LogixNG could run a script there)")
+            problems.append(
+                f"user files folder {twin.userfiles} holds {path.relative_to(twin.userfiles)}, "
+                "not an image (a LogixNG could run a script there)"
+            )
     if problems:
         raise TwinError(f"twin profile {twin.profile} is not safe:\n  " + "\n  ".join(problems))

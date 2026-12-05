@@ -13,19 +13,21 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
 import archive_catalogue  # noqa: E402  (the master that archive.json copies credits and paths from, ADR-039)
 import site_views  # noqa: E402
 from hartlib import paths  # noqa: E402
+
 ROOT = paths.REPO_ROOT
 ARCHIVE_PATH = ROOT / "www/data/archive.json"
 ARCHIVE_LOG = ROOT / "www/review-data/archive_review_log.jsonl"
@@ -159,8 +161,6 @@ class PortalHandler(SimpleHTTPRequestHandler):
         super().log_message(format, *args)
 
 
-
-
 def _update_archive_item(body: dict) -> tuple[int, dict]:
     """Apply an owner edit (bucket move, caption fix) to data/archive.json and log it."""
     item_id = str(body.get("id") or "")
@@ -206,7 +206,7 @@ def _update_archive_item(body: dict) -> tuple[int, dict]:
     archive_catalogue.sync_item(item, CATALOGUE_PATH)  # a credit, link or rights fix belongs to the catalogue
     ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
     with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
-        entry = {"ts": datetime.now(timezone.utc).isoformat(), "id": item_id, "before": before, "after": changes}
+        entry = {"ts": datetime.now(UTC).isoformat(), "id": item_id, "before": before, "after": changes}
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return 200, {"item": item}
 
@@ -258,7 +258,12 @@ def _move_archive_item_to_layout(body: dict) -> tuple[int, dict]:
     archive_catalogue.drop_item(item_id, CATALOGUE_PATH)
     ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
     with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
-        entry = {"ts": datetime.now(timezone.utc).isoformat(), "id": item_id, "before": {"bucket": item.get("bucket")}, "after": {"moved_to": "layout-photos"}}
+        entry = {
+            "ts": datetime.now(UTC).isoformat(),
+            "id": item_id,
+            "before": {"bucket": item.get("bucket")},
+            "after": {"moved_to": "layout-photos"},
+        }
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return 200, {"moved": item_id}
 
@@ -333,7 +338,7 @@ def _update_gallery_item(body: dict) -> tuple[int, dict]:
     _write_json_atomic(GALLERY_PATH, gallery)
     ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
     with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
-        entry = {"ts": datetime.now(timezone.utc).isoformat(), "gallery_src": src, "before": before, "after": after}
+        entry = {"ts": datetime.now(UTC).isoformat(), "gallery_src": src, "before": before, "after": after}
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return 200, {"gallery": gallery}
 
@@ -345,13 +350,20 @@ def main() -> int:
     failed = site_views.refresh()
     if failed:
         print("\n".join(failed), file=sys.stderr)
-        print(f"NOT SERVED: {len(failed)} of {len(site_views.VIEWS)} built files (pages that read them show an "
-              f"error); fix the source and run {site_views.BUILD}", file=sys.stderr, flush=True)
+        print(
+            f"NOT SERVED: {len(failed)} of {len(site_views.VIEWS)} built files (pages that read them show an "
+            f"error); fix the source and run {site_views.BUILD}",
+            file=sys.stderr,
+            flush=True,
+        )
     else:
         print(f"built {len(site_views.VIEWS)} files the site build makes: " + ", ".join(site_views.VIEWS), flush=True)
     server = HTTPServer(("127.0.0.1", port), PortalHandler)
     print(f"HART portal → http://127.0.0.1:{port}/www/", flush=True)
-    print(f"Archive → http://127.0.0.1:{port}/www/photos/index.html#historical (edits save to data/archive.json)", flush=True)
+    print(
+        f"Archive → http://127.0.0.1:{port}/www/photos/index.html#historical (edits save to data/archive.json)",
+        flush=True,
+    )
     print("(Ctrl+C to stop)", flush=True)
     try:
         server.serve_forever()

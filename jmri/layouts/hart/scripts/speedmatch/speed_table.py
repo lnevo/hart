@@ -13,6 +13,7 @@ one STEP; the first lighting in a step only starts the timing, so the partial la
 The route length is --loop-mm, or the sum of the route's trusted block lengths (analyze.load_lengths); a route
 with a block that has no trusted length stops.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,6 +38,7 @@ class SpeedTableError(AnalyzeError):
 
 class Lap(NamedTuple):
     """One whole lap of the route by one loco at one throttle step."""
+
     loco: str
     step: int
     lap_s: float
@@ -44,6 +46,7 @@ class Lap(NamedTuple):
 
 class StepSpeed(NamedTuple):
     """One row of the speed table; stdev_mm_s is None for a single lap."""
+
     loco: str
     step: int
     laps: int
@@ -60,8 +63,9 @@ def speed_by_step(laps: Iterable[Lap], loop_mm: float) -> list[StepSpeed]:
     by: dict[tuple[str, int], list[float]] = {}
     for lap in laps:
         if not math.isfinite(lap.lap_s) or lap.lap_s <= 0:
-            raise SpeedTableError("lap of %s at step %d is %g s; a lap takes a finite time above 0"
-                                  % (lap.loco, lap.step, lap.lap_s))
+            raise SpeedTableError(
+                "lap of %s at step %d is %g s; a lap takes a finite time above 0" % (lap.loco, lap.step, lap.lap_s)
+            )
         by.setdefault((lap.loco, lap.step), []).append(lap.lap_s)
     if not by:
         raise SpeedTableError("no laps")
@@ -69,9 +73,17 @@ def speed_by_step(laps: Iterable[Lap], loop_mm: float) -> list[StepSpeed]:
     for (loco, step), times in sorted(by.items()):
         speeds = [loop_mm / x for x in times]
         mean = statistics.mean(speeds)
-        rows.append(StepSpeed(loco, step, len(times), round(statistics.mean(times), 1), round(mean, 1),
-                              round(statistics.stdev(speeds), 1) if len(speeds) > 1 else None,
-                              round(mean * HO_SCALE / 1000 * MPH_PER_M_S, 1)))
+        rows.append(
+            StepSpeed(
+                loco,
+                step,
+                len(times),
+                round(statistics.mean(times), 1),
+                round(mean, 1),
+                round(statistics.stdev(speeds), 1) if len(speeds) > 1 else None,
+                round(mean * HO_SCALE / 1000 * MPH_PER_M_S, 1),
+            )
+        )
     return rows
 
 
@@ -82,14 +94,17 @@ def read_laps(path: str | Path, log_locos: Mapping[str, str]) -> list[Lap]:
         cols = set(reader.fieldnames or [])
         missing = {"step", "lap_s"} - cols
         if missing or not cols & {"loco", "log"}:
-            raise SpeedTableError("%s: needs columns step, lap_s and loco or log; has %s"
-                                  % (path, ", ".join(reader.fieldnames or []) or "none"))
+            raise SpeedTableError(
+                "%s: needs columns step, lap_s and loco or log; has %s"
+                % (path, ", ".join(reader.fieldnames or []) or "none")
+            )
         laps = []
         for n, row in enumerate(reader, start=2):
             loco = row.get("loco") or log_locos.get(row.get("log") or "")
             if not loco:
-                raise SpeedTableError("%s line %d: log %r has no loco; give --log-loco LOG=LOCO"
-                                      % (path, n, row.get("log")))
+                raise SpeedTableError(
+                    "%s line %d: log %r has no loco; give --log-loco LOG=LOCO" % (path, n, row.get("log"))
+                )
             try:
                 laps.append(Lap(loco, int(row["step"]), float(row["lap_s"])))
             except (ValueError, TypeError) as e:
@@ -104,8 +119,10 @@ def run_laps(runs: Iterable[RunRecord], route: str = analyze.DEFAULT_ROUTE) -> l
     for run in runs:
         name = str((run.get("cfg") or {}).get("route", route))
         if name != route:
-            raise SpeedTableError("run of %s is on route %s, not %s; give --route %s, and one route per table"
-                                  % (run["loco"], name, route, name))
+            raise SpeedTableError(
+                "run of %s is on route %s, not %s; give --route %s, and one route per table"
+                % (run["loco"], name, route, name)
+            )
         ref, mid = analyze.route_order(name)[0], analyze.route_mid(name)
         for s in run["steps"]:
             start: float | None = None
@@ -125,8 +142,9 @@ def route_mm(route: str, lengths: Lengths) -> float:
     order = analyze.route_order(route)
     untrusted = [s for s in order if lengths.get(s) is None]
     if untrusted:
-        raise SpeedTableError("route %s: no trusted length for %s; give --loop-mm or --trusted"
-                              % (route, ", ".join(untrusted)))
+        raise SpeedTableError(
+            "route %s: no trusted length for %s; give --loop-mm or --trusted" % (route, ", ".join(untrusted))
+        )
     return sum(float(lengths[s] or 0.0) for s in order)
 
 
@@ -135,8 +153,17 @@ def write_table(rows: Iterable[StepSpeed], path: str | Path) -> None:
         w = csv.writer(fh)
         w.writerow(FIELDS)
         for r in rows:
-            w.writerow([r.loco, r.step, r.laps, r.mean_lap_s, r.mean_mm_s,
-                        "" if r.stdev_mm_s is None else r.stdev_mm_s, r.mph_ho])
+            w.writerow(
+                [
+                    r.loco,
+                    r.step,
+                    r.laps,
+                    r.mean_lap_s,
+                    r.mean_mm_s,
+                    "" if r.stdev_mm_s is None else r.stdev_mm_s,
+                    r.mph_ho,
+                ]
+            )
 
 
 def log_loco_map(pairs: Sequence[str]) -> dict[str, str]:
@@ -155,8 +182,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     ap.add_argument("--laps", action="append", default=[], help="a lap CSV (repeatable, read in order)")
     ap.add_argument("--log-loco", action="append", default=[], help="LOG=LOCO for a lap CSV with a log column")
     ap.add_argument("--log", action="append", default=[], help="a runner log (repeatable)")
-    ap.add_argument("--route", default=analyze.DEFAULT_ROUTE, choices=sorted(analyze.ROUTES),
-                    help="route for logs whose CFG line names none, and for the route length")
+    ap.add_argument(
+        "--route",
+        default=analyze.DEFAULT_ROUTE,
+        choices=sorted(analyze.ROUTES),
+        help="route for logs whose CFG line names none, and for the route length",
+    )
     ap.add_argument("--loop-mm", type=float, help="the route length in mm (default: its trusted block lengths)")
     ap.add_argument("--lengths", default=str(analyze.DEFAULT_LENGTHS))
     ap.add_argument("--trusted", default=",".join(analyze.DEFAULT_TRUSTED))

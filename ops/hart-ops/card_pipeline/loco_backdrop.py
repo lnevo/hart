@@ -19,6 +19,7 @@ Run on an upright photo (loco wheels down, EXIF already applied)::
 track with a margin. ``--target`` is the grey the backdrop is balanced to (default 175);
 use the same value for photos that must match. Check the result by eye before using it.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,11 +46,7 @@ def loco_mask(small: np.ndarray, bg: np.ndarray) -> LocoMask:
     lum = small.mean(2)
     r = small[..., 0] / (small[..., 1] + 1)
     b = small[..., 2] / (small[..., 1] + 1)
-    near = (
-        (lum > 0.62 * bg.mean())
-        & (abs(r - bg[0] / bg[1]) < 0.045)
-        & (abs(b - bg[2] / bg[1]) < 0.07)
-    )
+    near = (lum > 0.62 * bg.mean()) & (abs(r - bg[0] / bg[1]) < 0.045) & (abs(b - bg[2] / bg[1]) < 0.07)
     near = ndi.binary_opening(near, iterations=1)
     labels, _ = ndi.label(near)
     edge = (set(np.unique(labels[0, :])) | set(np.unique(labels[-1, :]))) - {0}
@@ -79,14 +76,15 @@ def smooth_backdrop(small: np.ndarray, backdrop: np.ndarray, keep: np.ndarray, g
     return _basis(x, y) @ coef
 
 
-def clean(photo: Image.Image, box: tuple[int, int, int, int], target: float = 175.0,
-          shadow: float = 0.55, lift: float = 10.0) -> Image.Image:
+def clean(
+    photo: Image.Image, box: tuple[int, int, int, int], target: float = 175.0, shadow: float = 0.55, lift: float = 10.0
+) -> Image.Image:
     scale = photo.width / REF_WIDTH
     img = photo.convert("RGB").crop(tuple(int(v * scale) for v in box))
     w, h = img.size
     small = np.asarray(img.resize((w // SMALL, h // SMALL), Image.LANCZOS), float)
     sh, sw, _ = small.shape
-    bg = np.median(small[: int(sh * 0.07), int(sw * 0.35): int(sw * 0.65)].reshape(-1, 3), 0)
+    bg = np.median(small[: int(sh * 0.07), int(sw * 0.35) : int(sw * 0.65)].reshape(-1, 3), 0)
     gain = np.clip(target / bg, 0.8, 1.25)
     keep, backdrop = loco_mask(small, bg)
     surface = smooth_backdrop(small, backdrop, keep, gain)

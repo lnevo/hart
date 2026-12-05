@@ -29,8 +29,9 @@ from docx.oxml.ns import qn
 from docx.oxml.xmlchemy import BaseOxmlElement
 from docx.text.paragraph import Paragraph
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 ROOT = REPO_ROOT / "ops/hart-ops"
@@ -288,8 +289,7 @@ def _find_template() -> Path:
         if p.is_file():
             return p
     raise ScaleInstructionsError(
-        "No masthead template found. Expected one of:\n  "
-        + "\n  ".join(str(p) for p in TEMPLATE_CANDIDATES)
+        "No masthead template found. Expected one of:\n  " + "\n  ".join(str(p) for p in TEMPLATE_CANDIDATES)
     )
 
 
@@ -335,7 +335,7 @@ def _official_paragraph(doc: DocxDocument) -> Paragraph:
 def _remove_body_after(body: BaseOxmlElement, anchor: BaseOxmlElement) -> None:
     """Remove every body element after anchor up to the final w:sectPr."""
     children = list(body)
-    for child in children[children.index(anchor) + 1:]:
+    for child in children[children.index(anchor) + 1 :]:
         if child.tag == qn("w:sectPr"):
             break
         body.remove(child)

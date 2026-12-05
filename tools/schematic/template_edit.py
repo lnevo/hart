@@ -15,6 +15,7 @@ rebuild. A memory's value is not kept: a Store drops it (hartlib.tables_normal.E
 JMRI at run time. Items outside what the template holds (turnouts, masts, blocks, the panel) come from the device master.
 Exit 0 done, 1 refused or the rebuild failed (the template is put back), 2 usage.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,8 +26,9 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths, tables, tables_sections  # noqa: E402
 from hartlib import tables_build as tb  # noqa: E402
 
@@ -38,15 +40,36 @@ LOGICS = ("signalmastlogics", "jmri.managers.configurexml.DefaultSignalMastLogic
 BLOCKS = ("blocks", "jmri.configurexml.BlockManagerXml")
 MEMORY_NAME = re.compile(r"IM\S+")
 YES_NO = ("yes", "no")
-CLOCK_FLAGS = ("run", "master", "sync", "correct", "display", "startstopped", "startrunning", "startsettime",
-               "showbutton", "startsetrate")
+CLOCK_FLAGS = (
+    "run",
+    "master",
+    "sync",
+    "correct",
+    "display",
+    "startstopped",
+    "startrunning",
+    "startsettime",
+    "showbutton",
+    "startsetrate",
+)
 CLOCK_RATES = ("rate", "startrate")
-CLOCK_OPTIONS = ("0", "1", "2", "4")    # jmri.Timebase NONE, NIXIE_CLOCK, ANALOG_CLOCK, LCD_CLOCK
+CLOCK_OPTIONS = ("0", "1", "2", "4")  # jmri.Timebase NONE, NIXIE_CLOCK, ANALOG_CLOCK, LCD_CLOCK
 # The speed names of JMRI 5.16 xml/signals/signalSpeeds.xml (aspectSpeeds); a block's or turnout manager's default
 # speed also takes a number, and a turnout manager's takes "Block" (AbstractTurnoutManager.setDefaultClosedSpeed).
 # "Global" is a per-turnout speed, not a manager default.
-SPEEDS = ("Cab", "Maximum", "Normal", "Sixty", "Fifty", "Limited", "Medium", "Slow", "Restricted", "RestrictedSlow",
-          "Stop")
+SPEEDS = (
+    "Cab",
+    "Maximum",
+    "Normal",
+    "Sixty",
+    "Fifty",
+    "Limited",
+    "Medium",
+    "Slow",
+    "Restricted",
+    "RestrictedSlow",
+    "Stop",
+)
 # Where a memory is read besides tables.xml (mimic_relay.py, sts_car_sync.py ...).
 USER_PLACES = ("jmri/layouts/hart/scripts", "jmri/scripts")
 EXIT_NO_PLUGIN = 3
@@ -103,7 +126,7 @@ def _set_child(item: ET.Element, tag: str, text: str) -> None:
         return
     new = ET.Element(tag)
     new.text = text
-    before = CHILD_ORDER[:CHILD_ORDER.index(tag)]
+    before = CHILD_ORDER[: CHILD_ORDER.index(tag)]
     item.insert(len([c for c in item if c.tag in before]), new)
 
 
@@ -156,8 +179,9 @@ def _used_elsewhere(names: set[str], name: str) -> str | None:
     """Where the memory is used outside the template: a script under USER_PLACES, or another tables.xml item."""
     # the system name as a word; the user name only when quoted (a plain word such as "First" is also prose)
     users = names - {name}
-    pattern = re.compile("|".join([rf"(?<!\w){re.escape(name)}(?!\w)"]
-                                  + [rf"[\"']{re.escape(u)}[\"']" for u in users]).encode())
+    pattern = re.compile(
+        "|".join([rf"(?<!\w){re.escape(name)}(?!\w)"] + [rf"[\"']{re.escape(u)}[\"']" for u in users]).encode()
+    )
     for place in USER_PLACES:
         folder = paths.REPO_ROOT / place
         for f in sorted(folder.rglob("*")) if folder.is_dir() else []:
@@ -205,7 +229,7 @@ def clock_set(root, pairs: dict[str, str]) -> str:
             raise EditError(f"the clock has no setting {key!r} (held: {', '.join(held)})")
         if key in CLOCK_FLAGS and value not in YES_NO:
             raise EditError(f"{key} is yes or no, not {value!r}")
-        if key in CLOCK_RATES:     # JMRI writes a Java double: "2" is "2.0"
+        if key in CLOCK_RATES:  # JMRI writes a Java double: "2" is "2.0"
             try:
                 number = float(value)
             except ValueError as exc:
@@ -250,8 +274,9 @@ def setting_set(root, pairs: dict[str, str]) -> str:
             for el in els:
                 el.text = value
         else:
-            raise EditError(f"unknown setting {key!r}; one of blockrouting, logicdelay, blockspeed, closedspeed, "
-                            "thrownspeed")
+            raise EditError(
+                f"unknown setting {key!r}; one of blockrouting, logicdelay, blockspeed, closedspeed, thrownspeed"
+            )
     return "setting " + "; ".join(done)
 
 
@@ -269,9 +294,11 @@ def listing(root, kind: str | None) -> list[str]:
     if kind in (None, "setting"):
         for sec in tables.elements(root):
             if sec.tag == "turnouts":
-                out.append(f"setting {sec.get('class').rsplit('.', 1)[-1]}: "
-                           f"closedspeed={sec.findtext('defaultclosedspeed')} "
-                           f"thrownspeed={sec.findtext('defaultthrownspeed')}")
+                out.append(
+                    f"setting {sec.get('class').rsplit('.', 1)[-1]}: "
+                    f"closedspeed={sec.findtext('defaultclosedspeed')} "
+                    f"thrownspeed={sec.findtext('defaultthrownspeed')}"
+                )
         out.append(f"setting blockrouting={section(root, LAYOUT_BLOCKS).get('blockrouting')}")
         out.append(f"setting logicdelay={section(root, LOGICS).findtext('logicDelay')}")
         out.append(f"setting blockspeed={section(root, BLOCKS).findtext('defaultspeed')}")
@@ -361,9 +388,12 @@ def rebuild_or_restore(template: Path, before: bytes) -> int:
     template.write_bytes(before)
     if built_before is not None:
         built.write_bytes(built_before)
-    why = ("the schematic-maps plugin is missing or off its pin (git submodule update --init "
-           "external/model-railroad-skills, or rerun with --no-build)" if code == EXIT_NO_PLUGIN
-           else "the rebuild failed")
+    why = (
+        "the schematic-maps plugin is missing or off its pin (git submodule update --init "
+        "external/model-railroad-skills, or rerun with --no-build)"
+        if code == EXIT_NO_PLUGIN
+        else "the rebuild failed"
+    )
     print(f"template_edit.py: {why}; the template and tables.xml are put back", file=sys.stderr)
     return 1
 
@@ -379,8 +409,12 @@ def main(argv=None) -> int:
     if summary is None:
         return 0
     print(f"{args.template.name}: {summary}")
-    if (args.dry_run or args.no_build or args.template.resolve() != tb.TEMPLATE.resolve()
-            or summary.startswith("no change")):
+    if (
+        args.dry_run
+        or args.no_build
+        or args.template.resolve() != tb.TEMPLATE.resolve()
+        or summary.startswith("no change")
+    ):
         return 0
     return rebuild_or_restore(args.template, before)
 

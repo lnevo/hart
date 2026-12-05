@@ -6,9 +6,9 @@ from __future__ import annotations
 from typing import NotRequired, TypedDict
 
 import car_paths  # noqa: F401  (puts hartlib and ops/hart-ops/publications on sys.path)
-from hartlib import operations  # noqa: E402
-import crew_master  # noqa: E402
-import industry_facts  # noqa: E402
+from hartlib import operations
+import crew_master
+import industry_facts
 
 
 class TrackRow(TypedDict):
@@ -57,16 +57,20 @@ _SHEET = operations.read_industry_sheet()
 _CREW = crew_master.load()
 INDUSTRY_LOGOS: dict[str, tuple[str, float]] = {r.name: (r.logo, r.logo_width) for r in _SHEET}
 SHEET_INDUSTRY_ORDER: dict[str, int] = {r.name: r.sheet_order for r in _SHEET}
-SHEET_INDUSTRY_IDS: dict[str, str] = {r.name: r.industry_id for r in _SHEET}   # name -> industry_id
+SHEET_INDUSTRY_IDS: dict[str, str] = {r.name: r.industry_id for r in _SHEET}  # name -> industry_id
 INDUSTRY_SUMMARIES: dict[str, list[str]] = {
-    r.name: [*industry_facts.history(r.industry_id),
-                 "Traffic: " + _lead_lower(crew_master.traffic(crew_master.spot_industry(_CREW, r.industry_id)))]
-    for r in _SHEET}
+    r.name: [
+        *industry_facts.history(r.industry_id),
+        "Traffic: " + _lead_lower(crew_master.traffic(crew_master.spot_industry(_CREW, r.industry_id))),
+    ]
+    for r in _SHEET
+}
 
 # The coke works' track table: the crew master's (its trackHead is Track, Cars, In, Out).
 SHENANGO_TRACK_ROWS: list[TrackRow] = [
     {"track": t, "cars": c, "inbound": i, "outbound": o}
-    for t, c, i, o in crew_master.spot_industry(_CREW, "shenango")["spots"]]
+    for t, c, i, o in crew_master.spot_industry(_CREW, "shenango")["spots"]
+]
 
 
 def _parties(title: str) -> tuple[list[str], list[str]]:
@@ -156,8 +160,7 @@ YARD_PAGES: list[YardPage] = [
             {
                 "name": "NVL — POHC Island local",
                 "lines": [
-                    "Scully → South; interchange per YM; work Island industries + "
-                    "Shenango setouts.",
+                    "Scully → South; interchange per YM; work Island industries + Shenango setouts.",
                     "Finish Island/Shenango deliveries before return homebound. Final "
                     "South interchange → Scully. Shenango deliver-only on return.",
                 ],
@@ -213,8 +216,7 @@ YARD_PAGES: list[YardPage] = [
             ),
         ],
         "blocking": [
-            "1. Hold NVL Island work until South has taken the D749 inbound setout "
-            "and completed the block exchange.",
+            "1. Hold NVL Island work until South has taken the D749 inbound setout and completed the block exchange.",
             "2. Island / Shenango deliveries before NVL builds the homebound.",
             "3. CK1 scale string clear of West Lead conflicts during weigh (4 MPH).",
             "4. One road move at a time across shared leads when crews meet at South.",

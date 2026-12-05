@@ -5,6 +5,7 @@ of turnout Switch N, its OS sensors the code button's, and a column without
 signal levers a code button without SIDL. Each points dot sits on the CATS frog
 of that switch's OS block.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -14,8 +15,9 @@ from unittest import mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
@@ -40,6 +42,7 @@ def uss_panel_bytes(data: bytes) -> str:
 def uss_panel(path: Path) -> str:
     return uss_panel_bytes(path.read_bytes())
 
+
 hartlib.root.use("jmri/layouts/hart/scripts")
 import gen_ctc_track_plan as gen  # noqa: E402
 
@@ -48,16 +51,16 @@ def code_buttons() -> dict[str, dict[str, str]]:
     """Turnout user name -> code button fields, with the lever's system name."""
     root = uss_view()
     system = {
-        (s.findtext("userName") or "").strip(): (s.findtext("systemName") or "").strip()
-        for s in root.iter("sensor")
+        (s.findtext("userName") or "").strip(): (s.findtext("systemName") or "").strip() for s in root.iter("sensor")
     }
     out = {}
     for cb in root.iter("ctcCodeButtonData"):
         get = lambda tag: (cb.findtext(tag) or "").strip()  # noqa: E731
         out[get("SWDI_ExternalTurnout")] = {
             "lever": system.get(get("SWDL_InternalSensor"), ""),
-            "os": tuple(s for s in (get("OSSectionOccupiedExternalSensor"),
-                                    get("OSSectionOccupiedExternalSensor2")) if s),
+            "os": tuple(
+                s for s in (get("OSSectionOccupiedExternalSensor"), get("OSSectionOccupiedExternalSensor2")) if s
+            ),
             "signals": get("SIDL_Enabled") == "true",
         }
     return out
@@ -78,13 +81,12 @@ class LeverColumnsTest(unittest.TestCase):
                 self.assertEqual(slot not in gen.SWITCH_ONLY_SLOTS, cb["signals"])
 
     def test_uid_slot_has_no_strays(self) -> None:
-        self.assertEqual(set(gen.UID_SLOT),
-                         set(gen.SLOT_SW_NUM.values()) | set(gen.SLOT_LOCK_UID.values()))
+        self.assertEqual(set(gen.UID_SLOT), set(gen.SLOT_SW_NUM.values()) | set(gen.SLOT_LOCK_UID.values()))
 
 
 class PointsTest(unittest.TestCase):
     def test_points_dot_on_the_primary_os_frog(self) -> None:
-        frogs = gen.OS_FROG                         # the board's plant cells (uss_board_plants.csv)
+        frogs = gen.OS_FROG  # the board's plant cells (uss_board_plants.csv)
         buttons = code_buttons()
         seen = set()
         for xy, (turnout, _invert) in gen.PLANTS.items():
@@ -101,9 +103,14 @@ class GapsAndLevelsTest(unittest.TestCase):
         cols = gen.uss_columns(switches)
         self.assertEqual(cols["blank"], {2})
         self.assertNotIn(2, cols["sw_num"])
-        patch = {"N_SLOTS": cols["n_slots"], "BLANK_SLOTS": cols["blank"],
-                 "SWITCH_ONLY_SLOTS": cols["switch_only"], "SLOT_SW_NUM": cols["sw_num"],
-                 "SLOT_LOCK_UID": cols["lock_uid"], "UID_SLOT": cols["uid_slot"]}
+        patch = {
+            "N_SLOTS": cols["n_slots"],
+            "BLANK_SLOTS": cols["blank"],
+            "SWITCH_ONLY_SLOTS": cols["switch_only"],
+            "SLOT_SW_NUM": cols["sw_num"],
+            "SLOT_LOCK_UID": cols["lock_uid"],
+            "UID_SLOT": cols["uid_slot"],
+        }
         with mock.patch.multiple(gen, **patch):
             block = gen.build_block(gen.facts.load_uss_cells())
         self.assertIn('x="142" y="0"', block)  # slot 2 background
@@ -148,8 +155,7 @@ class DotsAndLabelsTest(unittest.TestCase):
             self.assertFalse(by_turnout[switches[n].turnout], f"Switch {n}")
 
     def test_dated_headers_and_titles_skipped(self) -> None:
-        for raw in ("DS-CTC  Rev A  Eff 2026-11-12", "DS-ABS  Rev A  Eff 2030-01-01",
-                    "CTC DIGICON", "ABS DIGICON"):
+        for raw in ("DS-CTC  Rev A  Eff 2026-11-12", "DS-ABS  Rev A  Eff 2030-01-01", "CTC DIGICON", "ABS DIGICON"):
             self.assertTrue(gen._skip_label(raw), raw)
         for raw in ("EH-1", "BRICK", "Track Main East"):
             self.assertFalse(gen._skip_label(raw), raw)
@@ -162,29 +168,40 @@ class RebuildMatchesStoreTest(unittest.TestCase):
     def test_store_format_fonts(self) -> None:
         for font in ("Dialog.plain", "Dialog.bold", "SansSerif.italic"):
             fam = font.split(".")[0]
-            self.assertEqual(gen.store_format(f'<x fontname="{font}" />'),
-                             f'<x fontFamily="{fam}" fontname="{fam}" />')
+            self.assertEqual(gen.store_format(f'<x fontname="{font}" />'), f'<x fontFamily="{fam}" fontname="{fam}" />')
 
     def test_rebuild_of_committed_files_is_byte_identical(self) -> None:
         import os
         import shutil
         import subprocess
         import tempfile
+
         gui = SCRIPTS.parent / "ctc" / "GUIObjects.xml"
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             t, g = tmp / "tables.xml", tmp / "GUIObjects.xml"
-            if "uss" in parked.PARKED:      # the USS panel is in the parked file: rebuild it in an unparked view
+            if "uss" in parked.PARKED:  # the USS panel is in the parked file: rebuild it in an unparked view
                 from hartlib import tables as hl_tables
+
                 hl_tables.Tables(root=uss_view()).save(t)
             else:
                 shutil.copy(TABLES, t)
             before = t.read_bytes()
             shutil.copy(gui, g)
             done = subprocess.run(
-                [sys.executable, str(SCRIPTS / "gen_ctc_track_plan.py"), "--xml-only",
-                 "--gui", str(g), "--tables", str(t)],
-                capture_output=True, text=True, env=dict(os.environ, HOME=str(tmp)))
+                [
+                    sys.executable,
+                    str(SCRIPTS / "gen_ctc_track_plan.py"),
+                    "--xml-only",
+                    "--gui",
+                    str(g),
+                    "--tables",
+                    str(t),
+                ],
+                capture_output=True,
+                text=True,
+                env=dict(os.environ, HOME=str(tmp)),
+            )
             self.assertEqual(done.returncode, 0, done.stderr)
             if "uss" in parked.PARKED:
                 self.assertEqual(uss_panel(t), uss_panel_bytes(before), "the parked USS panel differs from a rebuild")

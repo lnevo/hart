@@ -3,6 +3,7 @@
 A golden file is plain data under tests/golden/w4c/. Each test feeds the code small frozen
 fixtures (never live repo data), so a snapshot changes only when the behaviour does.
 """
+
 from __future__ import annotations
 
 import difflib
@@ -39,9 +40,7 @@ def check_golden(case, name: str, actual: str, *, depends_on: str, test_id: str)
     if expected != actual:
         diff = "\n".join(
             list(
-                difflib.unified_diff(
-                    expected.splitlines(), actual.splitlines(), "golden", "actual", lineterm="", n=1
-                )
+                difflib.unified_diff(expected.splitlines(), actual.splitlines(), "golden", "actual", lineterm="", n=1)
             )[:60]
         )
         case.fail(

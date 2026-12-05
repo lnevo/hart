@@ -9,6 +9,7 @@ found). With `--methods module.Class` it prints that class's test ids instead (c
 test, selected with -k "module.Class.test_name"). Exit 1 when the file cannot be loaded or holds no tests, so check.sh never drops a file's tests
 by listing nothing.
 """
+
 from __future__ import annotations
 
 import sys

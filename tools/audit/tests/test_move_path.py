@@ -1,4 +1,5 @@
 """tools/ops/move_path.py: move a tracked file or folder and rewrite what names it, in a throwaway git repo."""
+
 from __future__ import annotations
 
 import os
@@ -8,8 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -17,20 +19,20 @@ SCRIPT = ROOT / "tools/ops/move_path.py"
 
 FILES = {
     "tools/a/x.py": '"""Usage: python3 tools/a/x.py OUT"""\nfrom pathlib import Path\n'
-                    'REPO = Path(__file__).resolve().parents[2]\nHERE = Path(__file__).resolve().parents[0]\n',
+    "REPO = Path(__file__).resolve().parents[2]\nHERE = Path(__file__).resolve().parents[0]\n",
     "tools/a/helper.py": "VALUE = 1\n",
     "tools/a/README.md": "# a\n\nSee [the guide](../../docs/guide.md).\n",
     "tools/run.sh": 'python3 "$ROOT/tools/a/x.py"\nbash ${ROOT}/tools/a/x.py\ncp y "$OUT/tools/a/x.py"\n',
     "tools/deep/c/z.py": "from pathlib import Path\nTOOLS = Path(__file__).resolve().parents[2]\n"
-                         "REPO = Path(__file__).resolve().parents[3]\n",
+    "REPO = Path(__file__).resolve().parents[3]\n",
     "docs/README.md": "Read the docs here. See docs/guide.md and `docs`.\n",
     "docs/Mixed.md": "# Mixed\n",
     "tools/use.py": "import helper\nfrom helper import VALUE\n",
     "docs/guide.md": "# Guide\n\nRun `./tools/a/x.py` or tools/a/x.py.\n[x](../tools/a/x.py) [a](../tools/a/) "
-                     "[web](https://example.com/tools/a/x.py) [anchor](#top)\n"
-                     "Not these: mytools/a/x.py, tools/a/x.pyc, tools/a/x.py_old.\n",
+    "[web](https://example.com/tools/a/x.py) [anchor](#top)\n"
+    "Not these: mytools/a/x.py, tools/a/x.pyc, tools/a/x.py_old.\n",
     "docs/page.html": '<a href="../tools/a/x.py">x</a> <img src="../tools/a/pic.png">\n'
-                      '<img src="../tools/a/pic.png?v=2"> [t](../tools/a/x.py "The script")\n',
+    '<img src="../tools/a/pic.png?v=2"> [t](../tools/a/x.py "The script")\n',
     "docs/notes.md": "x.py is the script; helper.py too.\n",
     "docs/other.md": "index.py is another script.\n",
     "Makefile": "x:\n\tpython3 tools/a/x.py\n",
@@ -49,14 +51,24 @@ class MovePathTest(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         (self.repo / "tools/a/pic.png").write_bytes(b"\x89PNG\0\0binary tools/a/x.py")
-        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
-                   GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+        env = dict(
+            os.environ,
+            GIT_AUTHOR_NAME="t",
+            GIT_AUTHOR_EMAIL="t@example.invalid",
+            GIT_COMMITTER_NAME="t",
+            GIT_COMMITTER_EMAIL="t@example.invalid",
+        )
         for cmd in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "fixture"]):
             subprocess.run(["git", *cmd], cwd=self.repo, env=env, check=True, capture_output=True)
 
     def run_it(self, *args: str) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(SCRIPT), *args, "--no-rebuild"], cwd=self.repo,
-                              capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *args, "--no-rebuild"],
+            cwd=self.repo,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     def read(self, rel: str) -> str:
         return (self.repo / rel).read_text(encoding="utf-8")
@@ -83,8 +95,10 @@ class MovePathTest(unittest.TestCase):
         page = self.read("docs/page.html")
         self.assertIn('<a href="../tools/b/y.py">x</a> <img src="../tools/a/pic.png">', page)
         self.assertIn('[t](../tools/b/y.py "The script")', page)
-        self.assertEqual('python3 "$ROOT/tools/b/y.py"\nbash ${ROOT}/tools/b/y.py\ncp y "$OUT/tools/a/x.py"\n',
-                         self.read("tools/run.sh"))
+        self.assertEqual(
+            'python3 "$ROOT/tools/b/y.py"\nbash ${ROOT}/tools/b/y.py\ncp y "$OUT/tools/a/x.py"\n',
+            self.read("tools/run.sh"),
+        )
         self.assertIn("tools/a/x.py after $OUT, not the repo root", done.stdout)
         self.assertIn("python3 tools/b/y.py", self.read("Makefile"))
         self.assertIn('"""Usage: python3 tools/b/y.py OUT"""', self.read("tools/b/y.py"))
@@ -132,8 +146,10 @@ class MovePathTest(unittest.TestCase):
 
     def test_a_one_word_folder_is_rewritten_as_a_path_only(self) -> None:
         self.run_it("docs", "documentation", "--apply")
-        self.assertEqual("Read the docs here. See documentation/guide.md and `documentation`.\n",
-                         self.read("documentation/README.md"))
+        self.assertEqual(
+            "Read the docs here. See documentation/guide.md and `documentation`.\n",
+            self.read("documentation/README.md"),
+        )
 
     def test_a_lookup_the_move_did_not_change_is_reported(self) -> None:
         done = self.run_it("tools/deep/c/z.py", "tools/z.py", "--apply")
@@ -157,10 +173,12 @@ class MovePathTest(unittest.TestCase):
         self.assertEqual(b"see tools/b/y.py\r\nend\r\n", (self.repo / "docs/crlf.md").read_bytes())
 
     def test_refusals(self) -> None:
-        for args, says in ((("tools/nope.py", "tools/b.py"), "not a tracked file"),
-                           (("tools/a/x.py", "docs/guide.md"), "already exists"),
-                           (("tools/a", "tools/a/inner"), "into itself"),
-                           (("../x", "tools/b.py"), "from the repo root")):
+        for args, says in (
+            (("tools/nope.py", "tools/b.py"), "not a tracked file"),
+            (("tools/a/x.py", "docs/guide.md"), "already exists"),
+            (("tools/a", "tools/a/inner"), "into itself"),
+            (("../x", "tools/b.py"), "from the repo root"),
+        ):
             with self.subTest(args=args):
                 done = self.run_it(*args, "--apply")
                 self.assertEqual(2, done.returncode, done.stdout)

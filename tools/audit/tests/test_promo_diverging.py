@@ -2,6 +2,7 @@
 
 No rendering, no ffmpeg and no model: the voice lines are short silent WAVs with hand-written word timings.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -16,8 +17,9 @@ import wave
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -34,7 +36,7 @@ def _load(name: str, rel: str) -> types.ModuleType:
 
 
 TP = _load("tiktok_promo_test", "tools/promo/tiktok_promo.py")
-VO = _load("voiceover_test", "tools/promo/voiceover.py")    # imports without mlx: the model loads in main
+VO = _load("voiceover_test", "tools/promo/voiceover.py")  # imports without mlx: the model loads in main
 
 
 def silent_wav(path: Path, seconds: float, rate: int = 24000) -> None:
@@ -97,6 +99,7 @@ class Render(unittest.TestCase):
         def frames(n: int):
             for _ in range(n):
                 yield TP.Image.new("RGB", (4, 2), (1, 2, 3))
+
         return [TP.Segment(frames, seconds)]
 
     def encoder(self, body: str) -> list[str]:
@@ -110,7 +113,9 @@ class Render(unittest.TestCase):
             self.assertEqual(out.read_bytes(), bytes((1, 2, 3)) * 8 * TP.FPS)
 
     def test_a_failed_encoder_names_its_exit_code_and_stderr(self) -> None:
-        cmd = self.encoder("import sys; sys.stdin.buffer.read(); sys.stderr.write('Unknown encoder libx264'); sys.exit(3)")
+        cmd = self.encoder(
+            "import sys; sys.stdin.buffer.read(); sys.stderr.write('Unknown encoder libx264'); sys.exit(3)"
+        )
         with self.assertRaises(TP.PromoError) as e:
             TP.render(self.segs(), None, Path("x.mp4"), self.FMT, cmd)
         self.assertIn("exit 3", str(e.exception))
@@ -128,8 +133,10 @@ class Render(unittest.TestCase):
             TP.render(self.segs(400.0), None, Path("x.mp4"), self.FMT, cmd)
 
     def test_main_exits_with_the_message(self) -> None:
-        with mock.patch.object(TP, "_main", side_effect=TP.PromoError("ffmpeg not found")), \
-                self.assertRaises(SystemExit) as e:
+        with (
+            mock.patch.object(TP, "_main", side_effect=TP.PromoError("ffmpeg not found")),
+            self.assertRaises(SystemExit) as e,
+        ):
             TP.main()
         self.assertEqual(str(e.exception.code), "tiktok_promo.py: ffmpeg not found")
 
@@ -147,8 +154,10 @@ class VoiceoverReference(unittest.TestCase):
             VO.check_reference(44100, (48000,))
 
     def test_main_exits_with_the_message(self) -> None:
-        with mock.patch.object(VO, "_main", side_effect=VO.VoiceoverError("reference must be 24 kHz mono")), \
-                self.assertRaises(SystemExit) as e:
+        with (
+            mock.patch.object(VO, "_main", side_effect=VO.VoiceoverError("reference must be 24 kHz mono")),
+            self.assertRaises(SystemExit) as e,
+        ):
             VO.main()
         self.assertEqual(str(e.exception.code), "reference must be 24 kHz mono")
 
@@ -164,8 +173,11 @@ class Timing(unittest.TestCase):
 class Arguments(unittest.TestCase):
     def run_main(self, *argv: str) -> str:
         err = io.StringIO()
-        with mock.patch.object(sys, "argv", ["tiktok_promo.py", *argv]), contextlib.redirect_stderr(err), \
-                self.assertRaises(SystemExit) as e:
+        with (
+            mock.patch.object(sys, "argv", ["tiktok_promo.py", *argv]),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as e,
+        ):
             TP.main()
         self.assertEqual(e.exception.code, 2)
         return err.getvalue()

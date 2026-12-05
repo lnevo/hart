@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Runs a Claude Code hook for Cursor: wiki/decisions/ADR-043-cursor-mirror.md."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -71,8 +72,10 @@ def to_claude(data: Mapping[str, object]) -> dict[str, object]:
         if event == "preToolUse" and out["tool_name"] == "Write" and not given_path(found):
             given = data.get("tool_input")
             keys = sorted(map(str, given)) if isinstance(given, Mapping) else []
-            raise ValueError(f"Cursor Write payload has no known path key; keys seen: {', '.join(keys) or 'none'}; "
-                             "add the right one to PATH_KEYS in .claude/hooks/cursor_map.py")
+            raise ValueError(
+                f"Cursor Write payload has no known path key; keys seen: {', '.join(keys) or 'none'}; "
+                "add the right one to PATH_KEYS in .claude/hooks/cursor_map.py"
+            )
     if claude == "PostToolUse" and "tool_output" in data:
         out["tool_response"] = data["tool_output"]
     if claude == "SessionStart":
@@ -128,9 +131,16 @@ def run(hook: str, data: Mapping[str, object], argv: list[str] | None = None) ->
     payload = json.dumps(to_claude(data))
     limit = mapped.timeout - MAP.MARGIN
     env = dict(os.environ, CLAUDE_PROJECT_DIR=project_dir(data))
-    proc = subprocess.Popen(argv or [sys.executable, str(HERE / mapped.script)], stdin=subprocess.PIPE,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
-                            cwd=project_dir(data), start_new_session=True)
+    proc = subprocess.Popen(
+        argv or [sys.executable, str(HERE / mapped.script)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        cwd=project_dir(data),
+        start_new_session=True,
+    )
     try:
         out, err = proc.communicate(payload, timeout=limit)
     except subprocess.TimeoutExpired:

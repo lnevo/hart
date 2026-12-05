@@ -15,6 +15,7 @@ their system name carries, but their JMRI comment has no DCC group
 ``split_dcc`` only takes a DCC group out when ``jmri_comment`` puts the very same
 text back; a comment that mentions DCC any other way raises instead of being reordered.
 """
+
 from __future__ import annotations
 
 import re

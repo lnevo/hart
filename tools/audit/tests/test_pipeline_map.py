@@ -1,4 +1,5 @@
 """The pipeline map's graph checks and its layered layout (tools/ops/build_pipeline_map.py)."""
+
 from __future__ import annotations
 
 import contextlib
@@ -42,8 +43,10 @@ class GraphChecksTest(unittest.TestCase):
             load([node("x", kind="script", domain="c")], [])
 
     def test_missing_tracked_path_is_a_warning_unless_local(self) -> None:
-        data = load([node("x", path="no/such/file.csv"), node("y", path="no/such/y.csv", local=True)],
-                    [{"from": "x", "to": "y"}])
+        data = load(
+            [node("x", path="no/such/file.csv"), node("y", path="no/such/y.csv", local=True)],
+            [{"from": "x", "to": "y"}],
+        )
         warned = MAP.path_warnings(data)
         self.assertEqual(len(warned), 1)
         self.assertIn("node 'x': path no/such/file.csv does not exist in git", warned[0])
@@ -76,7 +79,7 @@ class GraphChecksTest(unittest.TestCase):
         data = MAP.load(MAP.GRAPH)
         for public in (False, True):
             page = MAP.build(data, public, MAP.SITE_BACK if public else "")
-            self.assertIn(f'{len(data["nodes"])} boxes, {len(data["edges"])} links', page)
+            self.assertIn(f"{len(data['nodes'])} boxes, {len(data['edges'])} links", page)
 
     def test_presets_name_a_node_and_steps(self) -> None:
         g = {"domains": DOMAINS, "nodes": [node("x"), node("y")], "edges": [{"from": "x", "to": "y"}]}
@@ -115,8 +118,9 @@ def js_layout(graph: dict, aspect: float = 0) -> dict:
         "process.stdin.on('data', d => s += d).on('end', () => { const g = JSON.parse(s);"
         f"process.stdout.write(JSON.stringify(m.layout(g.nodes, g.edges, g.domains, {aspect}))); }});"
     )
-    out = subprocess.run([NODE, "-e", script, str(MAP.LAYOUT_JS)], input=json.dumps(graph), capture_output=True,
-                         text=True, check=True)
+    out = subprocess.run(
+        [NODE, "-e", script, str(MAP.LAYOUT_JS)], input=json.dumps(graph), capture_output=True, text=True, check=True
+    )
     return json.loads(out.stdout)
 
 
@@ -124,8 +128,12 @@ def js_layout(graph: dict, aspect: float = 0) -> dict:
 class LayoutTest(unittest.TestCase):
     def graph(self) -> dict:
         nodes = [node("src", "structured"), node("gen"), node("out", "output", "b"), node("far", "output", "b")]
-        edges = [{"from": "src", "to": "gen"}, {"from": "gen", "to": "out"}, {"from": "src", "to": "far"},
-                 {"from": "out", "to": "gen", "label": "loops back"}]
+        edges = [
+            {"from": "src", "to": "gen"},
+            {"from": "gen", "to": "out"},
+            {"from": "src", "to": "far"},
+            {"from": "out", "to": "gen", "label": "loops back"},
+        ]
         return {"domains": DOMAINS, "nodes": nodes, "edges": edges}
 
     def test_flow_runs_left_to_right_and_cycles_are_marked(self) -> None:
@@ -153,7 +161,9 @@ class LayoutTest(unittest.TestCase):
         pb, pn = {b["id"]: b for b in plain["bands"]}, {n["id"]: n for n in plain["nodes"]}
         for n in tall["nodes"]:
             p, bp, bt = pn[n["id"]], pb[n["domain"]], bands[n["domain"]]
-            self.assertAlmostEqual((n["y"] + n["h"] / 2 - bt["y"]) / bt["h"], (p["y"] + p["h"] / 2 - bp["y"]) / bp["h"], places=6)
+            self.assertAlmostEqual(
+                (n["y"] + n["h"] / 2 - bt["y"]) / bt["h"], (p["y"] + p["h"] / 2 - bp["y"]) / bp["h"], places=6
+            )
 
     def test_nodes_stay_in_their_lane_without_overlap(self) -> None:
         for graph in (self.graph(), json.loads(MAP.graph_text(MAP.graph()))):
@@ -172,15 +182,24 @@ class LayoutTest(unittest.TestCase):
 
     def test_highlighted_only_keeps_the_lit_chain(self) -> None:
         """chainOf: both sides of the clicked box, stopping at a stop box, and only links inside one side."""
-        edges = [{"from": "a", "to": "x"}, {"from": "x", "to": "b"}, {"from": "a", "to": "b"},
-                 {"from": "c", "to": "b"}, {"from": "b", "to": "host"}, {"from": "host", "to": "d"}]
+        edges = [
+            {"from": "a", "to": "x"},
+            {"from": "x", "to": "b"},
+            {"from": "a", "to": "b"},
+            {"from": "c", "to": "b"},
+            {"from": "b", "to": "host"},
+            {"from": "host", "to": "d"},
+        ]
         script = (
             "const m = require(process.argv[1]); const c = m.chainOf(JSON.parse(process.argv[2]), 'x', v => v === 'host');"
             "process.stdout.write(JSON.stringify({up: [...c.up].sort(), down: [...c.down].sort(),"
             "lit: JSON.parse(process.argv[2]).filter(c.lit).map(e => e.from + e.to)}));"
         )
-        out = json.loads(subprocess.run([NODE, "-e", script, str(MAP.LAYOUT_JS), json.dumps(edges)], capture_output=True,
-                                        text=True, check=True).stdout)
+        out = json.loads(
+            subprocess.run(
+                [NODE, "-e", script, str(MAP.LAYOUT_JS), json.dumps(edges)], capture_output=True, text=True, check=True
+            ).stdout
+        )
         self.assertEqual(out["up"], ["a", "x"])
         self.assertEqual(out["down"], ["b", "host", "x"])  # c feeds b but is not on x's chain; d is past the host
         self.assertEqual(out["lit"], ["ax", "xb", "bhost"])  # a -> b bypasses x, so it stays dim and is left out
@@ -188,14 +207,21 @@ class LayoutTest(unittest.TestCase):
     def test_overview_hides_only_when_everything_is_in_view(self) -> None:
         """showsAll: the corner overview hides at Fit, and shows once part of the drawing is off screen or under the
         toolbar (the top tenth of the screen here)."""
-        cases = {"fit": ({"x": -200, "y": -150, "width": 1400, "height": 1300}, True),
-                 "zoomed": ({"x": 0, "y": 0, "width": 500, "height": 400}, False),
-                 "under toolbar": ({"x": -200, "y": -50, "width": 1400, "height": 1100}, False)}
-        script = ("const m = require(process.argv[1]); const c = JSON.parse(process.argv[2]); const o = {};"
-                  "for (const k in c) o[k] = m.showsAll(c[k][0], 1100, 1000, 100, {top: 0.1, right: 1, bottom: 1});"
-                  "process.stdout.write(JSON.stringify(o));")
-        out = json.loads(subprocess.run([NODE, "-e", script, str(MAP.LAYOUT_JS), json.dumps(cases)], capture_output=True,
-                                        text=True, check=True).stdout)
+        cases = {
+            "fit": ({"x": -200, "y": -150, "width": 1400, "height": 1300}, True),
+            "zoomed": ({"x": 0, "y": 0, "width": 500, "height": 400}, False),
+            "under toolbar": ({"x": -200, "y": -50, "width": 1400, "height": 1100}, False),
+        }
+        script = (
+            "const m = require(process.argv[1]); const c = JSON.parse(process.argv[2]); const o = {};"
+            "for (const k in c) o[k] = m.showsAll(c[k][0], 1100, 1000, 100, {top: 0.1, right: 1, bottom: 1});"
+            "process.stdout.write(JSON.stringify(o));"
+        )
+        out = json.loads(
+            subprocess.run(
+                [NODE, "-e", script, str(MAP.LAYOUT_JS), json.dumps(cases)], capture_output=True, text=True, check=True
+            ).stdout
+        )
         self.assertEqual(out, {k: want for k, (_, want) in cases.items()})
 
     def test_step_headers_thin_out_when_zoomed_out(self) -> None:
@@ -203,7 +229,9 @@ class LayoutTest(unittest.TestCase):
         among them), and only the columns near the part in view."""
         wide = self.run_js("m.stepTicks(65, 0, 1200, 1)", None)
         self.assertEqual(wide["every"], 1)
-        self.assertEqual([c["r"] for c in wide["cols"]], [0, 1, 2, 3])  # 400 units a column; up to one column past each edge
+        self.assertEqual(
+            [c["r"] for c in wide["cols"]], [0, 1, 2, 3]
+        )  # 400 units a column; up to one column past each edge
         far = self.run_js("m.stepTicks(65, 0, 26000, 0.01)", None)
         self.assertEqual((far["every"], [c["r"] for c in far["cols"]]), (20, [0, 20, 40, 60]))
         self.assertEqual(far["cols"][1]["x"], 20 * 400 + 125)  # the middle of the column's boxes
@@ -223,16 +251,26 @@ class LayoutTest(unittest.TestCase):
     def test_click_picks_box_then_card_then_line(self) -> None:
         """clickTarget: a box wins; a grown card over a line wins for a mouse, the line's box for a tap; a line alone
         opens its box; nothing under the pointer clears."""
-        cases = [["b", "c", "l", False], [None, "c", "l", False], [None, "c", "l", True], [None, None, "l", False],
-                 [None, None, None, False]]
+        cases = [
+            ["b", "c", "l", False],
+            [None, "c", "l", False],
+            [None, "c", "l", True],
+            [None, None, "l", False],
+            [None, None, None, False],
+        ]
         got = self.run_js("a.map(c => m.clickTarget(...c))", cases)
-        self.assertEqual(got, [{"pick": "b"}, {"pick": "c"}, {"pick": "l", "line": True}, {"pick": "l", "line": True},
-                               {"clear": True}])
+        self.assertEqual(
+            got,
+            [{"pick": "b"}, {"pick": "c"}, {"pick": "l", "line": True}, {"pick": "l", "line": True}, {"clear": True}],
+        )
 
     def test_line_click_opens_its_end_or_with_alt_its_start(self) -> None:
         """lineEnd: a click opens where the line leads, Alt where it comes from, nothing when that box is not drawn."""
         edge = {"from": "a", "to": "b"}
-        got = self.run_js("[m.lineEnd(a, false, () => true), m.lineEnd(a, true, () => true), m.lineEnd(a, true, id => id === 'b')]", edge)
+        got = self.run_js(
+            "[m.lineEnd(a, false, () => true), m.lineEnd(a, true, () => true), m.lineEnd(a, true, id => id === 'b')]",
+            edge,
+        )
         self.assertEqual(got, ["b", "a", None])
 
     def test_grown_box_moves_in_to_stay_on_screen(self) -> None:
@@ -265,7 +303,9 @@ class LayoutTest(unittest.TestCase):
         nodes = [node(f"c{i}") for i in range(5)] + [node("x1"), node("x2", domain="b"), node("x3")]
         edges = [{"from": f"c{i}", "to": f"c{i + 1}"} for i in range(4)] + [{"from": "c0", "to": "c4"}]
         edges += [{"from": "x1", "to": "c2"}, {"from": "x2", "to": "c3"}, {"from": "c1", "to": "x3"}]
-        lay = self.run_js("m.layout(a.nodes, a.edges, a.domains, 0, m.NARROW)", {"domains": DOMAINS, "nodes": nodes, "edges": edges})
+        lay = self.run_js(
+            "m.layout(a.nodes, a.edges, a.domains, 0, m.NARROW)", {"domains": DOMAINS, "nodes": nodes, "edges": edges}
+        )
         long = next(e for e in lay["edges"] if (e["from"], e["to"]) == ("c0", "c4"))
         way = long["pts"][1:-1]
         self.assertEqual([x for x, _ in way], [260, 440, 520, 700, 780, 960])  # in and out of each skipped column
@@ -294,8 +334,14 @@ for (const geo of ['NARROW', 'WIDE']) {
   out[geo] = [...bad].slice(0, 5);
 }
 process.stdout.write(JSON.stringify(out));"""
-        out = json.loads(subprocess.run([NODE, "-e", script, str(MAP.LAYOUT_JS), str(MAP.graph_file())], capture_output=True,
-                                        text=True, check=True).stdout)
+        out = json.loads(
+            subprocess.run(
+                [NODE, "-e", script, str(MAP.LAYOUT_JS), str(MAP.graph_file())],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+        )
         self.assertEqual(out, {"NARROW": [], "WIDE": []})
 
     def test_hidden_extras_give_the_strip_room_back(self) -> None:
@@ -304,25 +350,38 @@ process.stdout.write(JSON.stringify(out));"""
 
     def test_lane_names_lighten_for_dark_mode(self) -> None:
         """lighten: a lane colour goes halfway to white for the dark background; anything not #rrggbb is left alone."""
-        self.assertEqual(self.run_js("a.map(m.lighten)", ["#1d4ed8", "#000000", "red", "#fff"]),
-                         ["#8ea7ec", "#808080", "red", "#fff"])
+        self.assertEqual(
+            self.run_js("a.map(m.lighten)", ["#1d4ed8", "#000000", "red", "#fff"]),
+            ["#8ea7ec", "#808080", "red", "#fff"],
+        )
 
     def test_name_tags_never_overlap(self) -> None:
         """placeTags: in priority order, a tag that overlaps one already placed or a blocked area is left out."""
-        boxes = [{"x0": 0, "y0": 0, "x1": 100, "y1": 20},     # placed first
-                 {"x0": 50, "y0": 10, "x1": 150, "y1": 30},   # overlaps the first
-                 {"x0": 100, "y0": 0, "x1": 200, "y1": 20},   # touches the first only at its edge
-                 {"x0": 300, "y0": 0, "x1": 400, "y1": 20}]   # under the blocked area
+        boxes = [
+            {"x0": 0, "y0": 0, "x1": 100, "y1": 20},  # placed first
+            {"x0": 50, "y0": 10, "x1": 150, "y1": 30},  # overlaps the first
+            {"x0": 100, "y0": 0, "x1": 200, "y1": 20},  # touches the first only at its edge
+            {"x0": 300, "y0": 0, "x1": 400, "y1": 20},
+        ]  # under the blocked area
         got = self.run_js("m.placeTags(a, [{x0: 350, y0: 5, x1: 500, y1: 15}])", boxes)
         self.assertEqual(got, [0, 2])
 
     def test_hovered_line_lights_its_whole_chain(self) -> None:
         """linkChain: a line from a to b lights what feeds a and what b feeds, not a's other outputs, and stops at a
         chain stop."""
-        edges = [{"from": "s", "to": "a"}, {"from": "a", "to": "b"}, {"from": "a", "to": "side"},
-                 {"from": "b", "to": "c"}, {"from": "c", "to": "host"}, {"from": "host", "to": "past"}]
-        got = self.run_js("(c => [[...c.boxes].sort(), a.filter(c.lit).map(e => e.from + e.to)])"
-                          "(m.linkChain(a, 'a', 'b', id => id === 'host'))", edges)
+        edges = [
+            {"from": "s", "to": "a"},
+            {"from": "a", "to": "b"},
+            {"from": "a", "to": "side"},
+            {"from": "b", "to": "c"},
+            {"from": "c", "to": "host"},
+            {"from": "host", "to": "past"},
+        ]
+        got = self.run_js(
+            "(c => [[...c.boxes].sort(), a.filter(c.lit).map(e => e.from + e.to)])"
+            "(m.linkChain(a, 'a', 'b', id => id === 'host'))",
+            edges,
+        )
         self.assertEqual(got, [["a", "b", "c", "host", "s"], ["sa", "ab", "bc", "chost"]])
         # a line out of a host lights only the host on that side, not everything that feeds the host
         got = self.run_js("(c => [...c.boxes].sort())(m.linkChain(a, 'host', 'past', id => id === 'host'))", edges)
@@ -331,16 +390,26 @@ process.stdout.write(JSON.stringify(out));"""
     def test_cache_stops_a_chain(self) -> None:
         """isCache: a .cache/ store saves time and feeds no content, so on the real map the line from staging.json to
         publish_draft.py (which writes the schematic cache) lights publish_draft's own outputs, not all tables.xml feeds."""
-        self.assertEqual(self.run_js("a.map(m.isCache)", [{"label": "<main checkout>/.cache/hart/schematic"},
-                                                         {"label": ".cache/panel-stamps (per checkout)"},
-                                                         {"label": "panel stamps", "path": ".cache/panel-stamps"},
-                                                         {"label": "docs/cache_notes.md", "path": "docs/cache_notes.md"},
-                                                         None]), [True, True, True, False, False])
+        self.assertEqual(
+            self.run_js(
+                "a.map(m.isCache)",
+                [
+                    {"label": "<main checkout>/.cache/hart/schematic"},
+                    {"label": ".cache/panel-stamps (per checkout)"},
+                    {"label": "panel stamps", "path": ".cache/panel-stamps"},
+                    {"label": "docs/cache_notes.md", "path": "docs/cache_notes.md"},
+                    None,
+                ],
+            ),
+            [True, True, True, False, False],
+        )
         # the map is read from its file: passed on the command line it is over Linux's per-argument limit
-        call = ("(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; });"
-                " return [...m.linkChain(g.edges, 'jmri/layouts/hart/data/schematic/inputs/staging.json',"
-                " 'tools/schematic/publish_draft.py', id => m.stopsChain(by[id])).boxes]; })"
-                "(JSON.parse(require('fs').readFileSync(a, 'utf8')))")
+        call = (
+            "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; });"
+            " return [...m.linkChain(g.edges, 'jmri/layouts/hart/data/schematic/inputs/staging.json',"
+            " 'tools/schematic/publish_draft.py', id => m.stopsChain(by[id])).boxes]; })"
+            "(JSON.parse(require('fs').readFileSync(a, 'utf8')))"
+        )
         lit = self.run_js(call, str(MAP.graph_file()))
         self.assertIn("ext:schematic-cache", lit)  # the cache itself still lights, as an end
         self.assertIn("docs/ops/schematic-system-draft.pdf", lit)  # publish_draft's own output
@@ -350,16 +419,22 @@ process.stdout.write(JSON.stringify(out));"""
     def test_hovered_line_stops_at_hubs(self) -> None:
         """hubs: a box with HUB_OUT or more links out and one in is a hub; on the real map a hovered line's chain stops
         at hubs, so the line from staging.json to build_main_route.py lights its own pipeline, not what tables.xml feeds."""
-        edges = [{"from": "s", "to": "h"}] + [{"from": "h", "to": f"o{i}"} for i in range(6)] + \
-                [{"from": "r", "to": f"p{i}"} for i in range(6)] + \
-                [{"from": "q", "to": "q"}] + [{"from": "q", "to": f"p{i % 5}"} for i in range(6)]
+        edges = (
+            [{"from": "s", "to": "h"}]
+            + [{"from": "h", "to": f"o{i}"} for i in range(6)]
+            + [{"from": "r", "to": f"p{i}"} for i in range(6)]
+            + [{"from": "q", "to": "q"}]
+            + [{"from": "q", "to": f"p{i % 5}"} for i in range(6)]
+        )
         # r feeds six but nothing feeds it; q feeds five distinct boxes (one twice) and only itself feeds it
         self.assertEqual(self.run_js("[...m.hubs(a)]", edges), ["h"])
-        call = ("(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; });"
-                " const hub = m.liveHubs(g);"
-                " return [[...hub], [...m.linkChain(g.edges, 'jmri/layouts/hart/data/schematic/inputs/staging.json',"
-                " 'tools/schematic/build_main_route.py', id => m.stopsChain(by[id]) || hub.has(id)).boxes]]; })"
-                "(JSON.parse(require('fs').readFileSync(a, 'utf8')))")
+        call = (
+            "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; });"
+            " const hub = m.liveHubs(g);"
+            " return [[...hub], [...m.linkChain(g.edges, 'jmri/layouts/hart/data/schematic/inputs/staging.json',"
+            " 'tools/schematic/build_main_route.py', id => m.stopsChain(by[id]) || hub.has(id)).boxes]]; })"
+            "(JSON.parse(require('fs').readFileSync(a, 'utf8')))"
+        )
         hub, lit = self.run_js(call, str(MAP.graph_file()))
         self.assertIn("jmri/layouts/hart/output/tables.xml", hub)
         self.assertIn("jmri/layouts/hart/data/schematic/plan_generated.json", lit)  # build_main_route's output
@@ -372,14 +447,19 @@ process.stdout.write(JSON.stringify(out));"""
         names Cmd on a Mac and Ctrl elsewhere."""
         clicks = [{}, {"metaKey": True}, {"ctrlKey": True}, {"altKey": True}, {"shiftKey": True}]
         self.assertEqual(self.run_js("a.map(m.sourceClick)", clicks), [False, True, True, True, False])
-        self.assertEqual(self.run_js("a.map(m.sourceKey)", ["MacIntel", "Win32", "Linux x86_64", ""]),
-                         ["Cmd", "Ctrl", "Ctrl", "Ctrl"])
+        self.assertEqual(
+            self.run_js("a.map(m.sourceKey)", ["MacIntel", "Win32", "Linux x86_64", ""]),
+            ["Cmd", "Ctrl", "Ctrl", "Ctrl"],
+        )
 
     def test_line_chain_fades_with_distance(self) -> None:
         """linkChain gives each box its fewest links from the nearer end of the line; fadeOf shows up to 2 fully, 3 and 4
         fainter, further fainter still."""
-        edges = [{"from": f"u{i + 1}", "to": f"u{i}"} for i in range(5)] + [{"from": "u0", "to": "d0"}] + \
-                [{"from": f"d{i}", "to": f"d{i + 1}"} for i in range(5)]
+        edges = (
+            [{"from": f"u{i + 1}", "to": f"u{i}"} for i in range(5)]
+            + [{"from": "u0", "to": "d0"}]
+            + [{"from": f"d{i}", "to": f"d{i + 1}"} for i in range(5)]
+        )
         got = self.run_js("(c => Object.fromEntries(c.steps))(m.linkChain(a, 'u0', 'd0', () => false))", edges)
         self.assertEqual(got, {**{f"u{i}": i for i in range(6)}, **{f"d{i}": i for i in range(6)}})
         self.assertEqual(self.run_js("a.map(m.fadeOf)", [0, 1, 2, 3, 4, 5, 9]), ["", "", "", "2", "2", "3", "3"])
@@ -387,8 +467,17 @@ process.stdout.write(JSON.stringify(out));"""
     def test_grow_rank_keeps_selected_neighbours(self) -> None:
         """growRank: the hover first, then what it lights, the selection and hits, then the selected box's neighbours
         (sn, so the boxes a hover grew stay grown after the click); a box with none of these does not grow."""
-        cases = [[True, []], [False, ["hn"]], [False, ["sel"]], [False, ["hit"]], [False, ["sn"]], [False, ["sn", "hn"]],
-                 [False, ["near"]], [False, []], [False, ["ml"]]]  # ml: a Start button's main line, with the selection
+        cases = [
+            [True, []],
+            [False, ["hn"]],
+            [False, ["sel"]],
+            [False, ["hit"]],
+            [False, ["sn"]],
+            [False, ["sn", "hn"]],
+            [False, ["near"]],
+            [False, []],
+            [False, ["ml"]],
+        ]  # ml: a Start button's main line, with the selection
         got = self.run_js("a.map(([h, cs]) => m.growRank(h, c => cs.includes(c)))", cases)
         self.assertEqual(got, [0, 1, 2, 2, 3, 1, 4, 4, 2])
 
@@ -397,22 +486,34 @@ process.stdout.write(JSON.stringify(out));"""
         link bridged over a stop; on the real map every side value is known, and a line out of build_signals.py no
         longer reaches through the Store pull or the page captures."""
         hub = "new Set(['h'])"
-        self.assertEqual(self.run_js(f"a.map(n => m.hoverStop(n, {hub}))",
-                                     [{"id": "r", "runner": True}, {"id": "h"}, {"id": "x", "kind": "human"}, {"id": "p"}]),
-                         [True, True, True, False])
-        self.assertEqual(self.run_js("a.map(e => m.hoverWalks(e, id => id === 'h'))",
-                                     [{"side": "check"}, {"via": ["q", "h"]}, {"via": ["q"]}, {}]),
-                         [False, False, True, True])
+        self.assertEqual(
+            self.run_js(
+                f"a.map(n => m.hoverStop(n, {hub}))",
+                [{"id": "r", "runner": True}, {"id": "h"}, {"id": "x", "kind": "human"}, {"id": "p"}],
+            ),
+            [True, True, True, False],
+        )
+        self.assertEqual(
+            self.run_js(
+                "a.map(e => m.hoverWalks(e, id => id === 'h'))",
+                [{"side": "check"}, {"via": ["q", "h"]}, {"via": ["q"]}, {}],
+            ),
+            [False, False, True, True],
+        )
         graph = json.loads(MAP.graph_text(MAP.graph()))
         self.assertLessEqual({e["side"] for e in graph["edges"] if "side" in e}, set(MAP.SIDES))
-        self.assertEqual(sorted(n["id"] for n in graph["nodes"] if n.get("runner")),
-                         ["tools/check.sh", "tools/schematic/build_panels.sh"])
-        call = ("(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; }); const hub = m.liveHubs(g);"
-                " const stop = id => m.hoverStop(by[id], hub);"
-                " const live = g.edges.filter(e => by[e.from].status === 'live' && by[e.to].status === 'live');"
-                " return [...m.linkChain(live.filter(e => m.hoverWalks(e, stop)), 'tools/schematic/build_signals.py',"
-                " 'jmri/layouts/hart/data/schematic/signals.json', stop).boxes]; })"
-                "(JSON.parse(require('fs').readFileSync(a, 'utf8')))")
+        self.assertEqual(
+            sorted(n["id"] for n in graph["nodes"] if n.get("runner")),
+            ["tools/check.sh", "tools/schematic/build_panels.sh"],
+        )
+        call = (
+            "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; }); const hub = m.liveHubs(g);"
+            " const stop = id => m.hoverStop(by[id], hub);"
+            " const live = g.edges.filter(e => by[e.from].status === 'live' && by[e.to].status === 'live');"
+            " return [...m.linkChain(live.filter(e => m.hoverWalks(e, stop)), 'tools/schematic/build_signals.py',"
+            " 'jmri/layouts/hart/data/schematic/signals.json', stop).boxes]; })"
+            "(JSON.parse(require('fs').readFileSync(a, 'utf8')))"
+        )
         lit = self.run_js(call, str(MAP.graph_file()))
         page = MAP.render(graph)  # the page carries both marks, or the hover cannot see them
         self.assertIn('"side":"pull"', page)
@@ -428,49 +529,84 @@ process.stdout.write(JSON.stringify(out));"""
         """contract keeps a link's side, and a bridged link is a side link when any hop is; groupByFolder keeps side on
         a merged link only when every link in it is a side link."""
         nodes = [{"id": i} for i in ("a", "h", "b", "c")]
-        edges = [{"from": "a", "to": "b", "side": "check"}, {"from": "a", "to": "h"}, {"from": "h", "to": "c", "side": "pull"},
-                 {"from": "b", "to": "c"}]
-        got = self.run_js("m.contract(a.nodes, a.edges, id => id === 'h').edges.map(e => e.from + e.to + ':' + (e.side || ''))",
-                          {"nodes": nodes, "edges": edges})
+        edges = [
+            {"from": "a", "to": "b", "side": "check"},
+            {"from": "a", "to": "h"},
+            {"from": "h", "to": "c", "side": "pull"},
+            {"from": "b", "to": "c"},
+        ]
+        got = self.run_js(
+            "m.contract(a.nodes, a.edges, id => id === 'h').edges.map(e => e.from + e.to + ':' + (e.side || ''))",
+            {"nodes": nodes, "edges": edges},
+        )
         self.assertEqual(sorted(got), ["ab:check", "ac:pull", "bc:"])
-        nodes = [{"id": f"d/{i}", "path": f"d/{i}", "domain": "x"} for i in ("p", "q")] + \
-                [{"id": f"e/{i}", "path": f"e/{i}", "domain": "x"} for i in ("r", "s")] + [{"id": "f/t", "path": "f/t", "domain": "x"}]
-        edges = [{"from": "d/p", "to": "e/r", "side": "check"}, {"from": "d/q", "to": "e/s", "side": "check"},
-                 {"from": "d/p", "to": "f/t", "side": "pointer"}, {"from": "e/r", "to": "f/t"}]
-        got = self.run_js("m.groupByFolder(a.nodes, a.edges, new Set()).edges.map(e => e.from + '>' + e.to + ':' + (e.side || ''))",
-                          {"nodes": nodes, "edges": edges})
+        nodes = (
+            [{"id": f"d/{i}", "path": f"d/{i}", "domain": "x"} for i in ("p", "q")]
+            + [{"id": f"e/{i}", "path": f"e/{i}", "domain": "x"} for i in ("r", "s")]
+            + [{"id": "f/t", "path": "f/t", "domain": "x"}]
+        )
+        edges = [
+            {"from": "d/p", "to": "e/r", "side": "check"},
+            {"from": "d/q", "to": "e/s", "side": "check"},
+            {"from": "d/p", "to": "f/t", "side": "pointer"},
+            {"from": "e/r", "to": "f/t"},
+        ]
+        got = self.run_js(
+            "m.groupByFolder(a.nodes, a.edges, new Set()).edges.map(e => e.from + '>' + e.to + ':' + (e.side || ''))",
+            {"nodes": nodes, "edges": edges},
+        )
         self.assertIn("folder:d>folder:e:check", got)  # both links are checks
         self.assertIn("folder:d>f/t:pointer", got)
 
     def test_pointer_pick_order(self) -> None:
         """pointerPick: a box drawn under the pointer, then a grown box's drawn spot, then the hovered box's own card,
         then the hovered line, then a grown card, then a line; else nothing."""
-        cases = [{"box": "b", "spot": "s", "own": "o", "hovered": 1, "card": "c", "line": 2},
-                 {"spot": "s", "own": "o", "hovered": 1, "card": "c", "line": 2},
-                 {"own": "o", "hovered": 1, "card": "c", "line": 2},
-                 {"hovered": 0, "card": "c", "line": 0},
-                 {"card": "c", "line": 2}, {"line": 0}, {"box": None, "line": None}]
-        self.assertEqual(self.run_js("a.map(m.pointerPick)", cases),
-                         [{"box": "b"}, {"box": "s"}, {"box": "o"}, {"edge": 0}, {"box": "c"}, {"edge": 0}, {}])
+        cases = [
+            {"box": "b", "spot": "s", "own": "o", "hovered": 1, "card": "c", "line": 2},
+            {"spot": "s", "own": "o", "hovered": 1, "card": "c", "line": 2},
+            {"own": "o", "hovered": 1, "card": "c", "line": 2},
+            {"hovered": 0, "card": "c", "line": 0},
+            {"card": "c", "line": 2},
+            {"line": 0},
+            {"box": None, "line": None},
+        ]
+        self.assertEqual(
+            self.run_js("a.map(m.pointerPick)", cases),
+            [{"box": "b"}, {"box": "s"}, {"box": "o"}, {"edge": 0}, {"box": "c"}, {"edge": 0}, {}],
+        )
 
     def test_stop_kinds_and_note(self) -> None:
         """stopKind names why a chain stops at a box; stopsNote lists up to four, escaped, and counts the rest."""
         hub = "new Set(['h'])"
-        nodes = [{"id": "r", "runner": True}, {"label": ".cache/x"}, {"kind": "human"}, {"domain": "hosts"},
-                 {"id": "h"}, {"id": "p"}]
-        self.assertEqual(self.run_js(f"a.map(n => m.stopKind(n, {hub}))", nodes),
-                         ["runner", "cache", "hand work", "host", "hub", None])
+        nodes = [
+            {"id": "r", "runner": True},
+            {"label": ".cache/x"},
+            {"kind": "human"},
+            {"domain": "hosts"},
+            {"id": "h"},
+            {"id": "p"},
+        ]
+        self.assertEqual(
+            self.run_js(f"a.map(n => m.stopKind(n, {hub}))", nodes),
+            ["runner", "cache", "hand work", "host", "hub", None],
+        )
         self.assertEqual(self.run_js("m.stopsNote(a)", []), "")
-        note = self.run_js("m.stopsNote(a)", [["a<b>", "hub"], ["c", "runner"], ["d", "cache"], ["e", "hub"], ["f", "hub"]])
-        self.assertEqual(note, '<div class="off">stops at a&lt;b&gt; (hub), c (runner), d (cache), e (hub) and 1 more</div>')
+        note = self.run_js(
+            "m.stopsNote(a)", [["a<b>", "hub"], ["c", "runner"], ["d", "cache"], ["e", "hub"], ["f", "hub"]]
+        )
+        self.assertEqual(
+            note, '<div class="off">stops at a&lt;b&gt; (hub), c (runner), d (cache), e (hub) and 1 more</div>'
+        )
 
     def test_settle_start_and_transform_forms(self) -> None:
         """settleFrom: a box's old screen rect in drawing units through the screen matrix, with the scale its own width
         fills it at; boxTransform gives the SVG attribute and, with px, the CSS form the glide animates."""
         got = self.run_js("m.settleFrom({left: 110, top: 70, width: 40}, {a: 0.5, d: 0.5, e: 10, f: 20}, 40)", None)
         self.assertEqual(got, {"x": 200, "y": 100, "k": 2})
-        self.assertEqual(self.run_js("[m.boxTransform({x: 1, y: 2}, 1, true), m.boxTransform({x: 1, y: 2}, 2, true)]", None),
-                         ["translate(1.0px,2.0px) scale(1.0000)", "translate(1.0px,2.0px) scale(2.0000)"])
+        self.assertEqual(
+            self.run_js("[m.boxTransform({x: 1, y: 2}, 1, true), m.boxTransform({x: 1, y: 2}, 2, true)]", None),
+            ["translate(1.0px,2.0px) scale(1.0000)", "translate(1.0px,2.0px) scale(2.0000)"],
+        )
 
     def test_box_growth_cap(self) -> None:
         """spreadGeo and spreadFor take a cap on box growth (the lanes' room): the boxes stop there, the steps go on, and n
@@ -478,19 +614,27 @@ process.stdout.write(JSON.stringify(out));"""
         g = self.run_js("m.spreadGeo(m.NARROW, 3, 1.5)", None)
         self.assertEqual((g["nodeW"], g["scale"], g["nodeW"] + g["colGap"]), (270, 1.5, 3 * 260))
         self.assertEqual(self.run_js("m.spreadGeo(m.NARROW, 3, 0.5).nodeW", None), 180)  # never smaller than 1x
-        span = self.run_js("(() => { const k = m.spreadFor(46, 6, m.NARROW, 1.5), g = m.spreadGeo(m.NARROW, k, 1.5);"
-                           " return [5 * (g.nodeW + g.colGap) + g.nodeW, 45 * 260 + 180]; })()", None)
+        span = self.run_js(
+            "(() => { const k = m.spreadFor(46, 6, m.NARROW, 1.5), g = m.spreadGeo(m.NARROW, k, 1.5);"
+            " return [5 * (g.nodeW + g.colGap) + g.nodeW, 45 * 260 + 180]; })()",
+            None,
+        )
         self.assertLessEqual(abs(span[0] - span[1]), 5)
-        self.assertAlmostEqual(self.run_js("m.spreadFor(46, 6, m.NARROW, 0.5)", None),
-                               self.run_js("m.spreadFor(46, 6, m.NARROW, 1)", None))  # a cap below 1 is 1, as in spreadGeo
+        self.assertAlmostEqual(
+            self.run_js("m.spreadFor(46, 6, m.NARROW, 0.5)", None), self.run_js("m.spreadFor(46, 6, m.NARROW, 1)", None)
+        )  # a cap below 1 is 1, as in spreadGeo
 
     def test_layout_uses_spread_geometry(self) -> None:
         """layout with spreadGeo: columns k steps apart and boxes at the spread width."""
-        got = self.run_js("(() => { const g = m.spreadGeo(m.NARROW, 3), l1 = m.layout(a.nodes, a.edges, [{id: 'x'}], 0.5, m.NARROW),"
-                          " l2 = m.layout(a.nodes, a.edges, [{id: 'x'}], 0.5, g);"
-                          " return [(l2.nodes[1].x - l2.nodes[0].x) / (l1.nodes[1].x - l1.nodes[0].x), l2.nodes[0].w, g.nodeW]; })()",
-                          {"nodes": [{"id": "a", "label": "a", "domain": "x"}, {"id": "b", "label": "b", "domain": "x"}],
-                           "edges": [{"from": "a", "to": "b"}]})
+        got = self.run_js(
+            "(() => { const g = m.spreadGeo(m.NARROW, 3), l1 = m.layout(a.nodes, a.edges, [{id: 'x'}], 0.5, m.NARROW),"
+            " l2 = m.layout(a.nodes, a.edges, [{id: 'x'}], 0.5, g);"
+            " return [(l2.nodes[1].x - l2.nodes[0].x) / (l1.nodes[1].x - l1.nodes[0].x), l2.nodes[0].w, g.nodeW]; })()",
+            {
+                "nodes": [{"id": "a", "label": "a", "domain": "x"}, {"id": "b", "label": "b", "domain": "x"}],
+                "edges": [{"from": "a", "to": "b"}],
+            },
+        )
         self.assertAlmostEqual(got[0], 3, places=2)
         self.assertEqual(got[1], got[2])
 
@@ -499,39 +643,57 @@ process.stdout.write(JSON.stringify(out));"""
         BOX_GROW times; all of them, more than all, or a map of one column is 1."""
         self.assertEqual(self.run_js("[m.spreadFor(46, 46), m.spreadFor(46, 99), m.spreadFor(1, 3)]", None), [1, 1, 1])
         for n in (40, 23, 5, 3):  # below and above the box cap
-            span = self.run_js(f"(() => {{ const g = m.spreadGeo(m.NARROW, m.spreadFor(46, {n})), s = x => x.nodeW + x.colGap;"
-                               f" return [{n - 1} * s(g) + g.nodeW, 45 * s(m.NARROW) + m.NARROW.nodeW]; }})()", None)
+            span = self.run_js(
+                f"(() => {{ const g = m.spreadGeo(m.NARROW, m.spreadFor(46, {n})), s = x => x.nodeW + x.colGap;"
+                f" return [{n - 1} * s(g) + g.nodeW, 45 * s(m.NARROW) + m.NARROW.nodeW]; }})()",
+                None,
+            )
             self.assertLessEqual(abs(span[0] - span[1]), 2 + 0.5 * (n - 1), n)  # each size is rounded to a whole unit
 
     def test_spread_geometry(self) -> None:
         """spreadGeo: a step k times as wide; the boxes grow whole (scale) with it up to BOX_GROW times, as tall as wide,
         their lines wrapping as at 1x, and the gap takes the rest; 1x is the geometry as it is."""
         g = self.run_js("m.spreadGeo(m.NARROW, 2)", None)
-        self.assertEqual((g["nodeW"], g["scale"], g["titleWrap"], g["nodeW"] + g["colGap"]), (360, 2, 22, 2 * (180 + 80)))
+        self.assertEqual(
+            (g["nodeW"], g["scale"], g["titleWrap"], g["nodeW"] + g["colGap"]), (360, 2, 22, 2 * (180 + 80))
+        )
         g = self.run_js("m.spreadGeo(m.NARROW, 6)", None)
         self.assertEqual((g["nodeW"], g["scale"], g["nodeW"] + g["colGap"]), (450, 2.5, 6 * 260))  # boxes stop at 2.5x
         self.assertEqual(self.run_js("m.spreadGeo(m.WIDE, 1) === m.WIDE", None), True)
         box = {"id": "a", "label": "a fairly long box name", "path": "x/y.py", "desc": "what it does"}
         h = self.run_js("[m.nodeHeight(a, m.NARROW), m.nodeHeight(a, m.spreadGeo(m.NARROW, 2))]", box)
         self.assertEqual(h[1], 2 * h[0])  # twice as tall too
-        self.assertEqual(self.run_js("[m.boxTransform({x: 1, y: 2}), m.boxTransform({x: 1, y: 2}, 2)]", None),
-                         ["translate(1.0,2.0)", "translate(1.0,2.0) scale(2.0000)"])
+        self.assertEqual(
+            self.run_js("[m.boxTransform({x: 1, y: 2}), m.boxTransform({x: 1, y: 2}, 2)]", None),
+            ["translate(1.0,2.0)", "translate(1.0,2.0) scale(2.0000)"],
+        )
 
     def test_box_at_a_point(self) -> None:
         """boxAt: the box drawn at a point (a grown card lets the pointer through to it), edges included, else null."""
         boxes = [{"id": "a", "x": 0, "y": 0, "w": 10, "h": 5}, {"id": "b", "x": 20, "y": 0, "w": 10, "h": 5}]
-        self.assertEqual(self.run_js("a.pts.map(([x, y]) => m.boxAt(a.boxes, x, y))",
-                                     {"boxes": boxes, "pts": [[5, 2], [10, 5], [15, 2], [25, 4], [25, 6]]}),
-                         ["a", "a", None, "b", None])
+        self.assertEqual(
+            self.run_js(
+                "a.pts.map(([x, y]) => m.boxAt(a.boxes, x, y))",
+                {"boxes": boxes, "pts": [[5, 2], [10, 5], [15, 2], [25, 4], [25, 6]]},
+            ),
+            ["a", "a", None, "b", None],
+        )
 
     def test_line_note_names_both_ends_escaped(self) -> None:
         """edgeTip: the note over a hovered link names its ends and label, escaped, and says when it feeds back."""
         names = {"a": "a<b>.py", "b": "out & more"}
-        got = self.run_js("m.edgeTip(a[0], id => a[1][id])", [{"from": "a", "to": "b", "label": 'x "y"', "back": True}, names])
-        self.assertEqual(got, '<b>a&lt;b&gt;.py</b> → <b>out &amp; more</b><div>x &quot;y&quot;</div>'
-                              '<div class="off">feeds back to an earlier step</div>')
-        self.assertEqual(self.run_js("m.edgeTip(a[0], id => a[1][id])", [{"from": "a", "to": "b"}, names]),
-                         "<b>a&lt;b&gt;.py</b> → <b>out &amp; more</b>")
+        got = self.run_js(
+            "m.edgeTip(a[0], id => a[1][id])", [{"from": "a", "to": "b", "label": 'x "y"', "back": True}, names]
+        )
+        self.assertEqual(
+            got,
+            "<b>a&lt;b&gt;.py</b> → <b>out &amp; more</b><div>x &quot;y&quot;</div>"
+            '<div class="off">feeds back to an earlier step</div>',
+        )
+        self.assertEqual(
+            self.run_js("m.edgeTip(a[0], id => a[1][id])", [{"from": "a", "to": "b"}, names]),
+            "<b>a&lt;b&gt;.py</b> → <b>out &amp; more</b>",
+        )
 
     def test_step_zero_is_raw_data_only_when_the_whole_graph_feeds_none_of_it(self) -> None:
         """firstColumnIsRaw: a filtered view whose first column a hidden box builds, or a folder box, is plain step 0."""
@@ -551,11 +713,16 @@ process.stdout.write(JSON.stringify(out));"""
         behind the legend or too thin for it, and an open legend reaching up to the strip hides no names."""
         lanes = [[0, 200], [200, 300], [300, 320], [320, 900], [900, 1000]]
         out = self.run_js("m.laneTagTops(a, 50, 980, 880)", lanes)
-        self.assertEqual(out, [50,   # under the strip, not 6 px into a lane that starts above it
-                               206,  # 6 px in
-                               None,  # 20 px on screen: no room for the 22 px tag
-                               326,
-                               None])  # behind the legend
+        self.assertEqual(
+            out,
+            [
+                50,  # under the strip, not 6 px into a lane that starts above it
+                206,  # 6 px in
+                None,  # 20 px on screen: no room for the 22 px tag
+                326,
+                None,
+            ],
+        )  # behind the legend
         moved = self.run_js("m.laneTagTops(a, 50, 980, 880)", [[855, 1000], [800, 1000]])
         self.assertEqual(moved, [858, 806])  # 855: pushed up 3 px to sit just above the legend; 800: fits as it is
         tall_legend = self.run_js("m.laneTagTops(a, 50, 980, 60)", lanes)
@@ -563,20 +730,39 @@ process.stdout.write(JSON.stringify(out));"""
 
     def run_js(self, call: str, arg) -> dict:
         script = f"const m = require(process.argv[1]); const a = JSON.parse(process.argv[2]); process.stdout.write(JSON.stringify({call}));"
-        return json.loads(subprocess.run([NODE, "-e", script, str(MAP.LAYOUT_JS), json.dumps(arg)], capture_output=True,
-                                         text=True, check=True).stdout)
+        return json.loads(
+            subprocess.run(
+                [NODE, "-e", script, str(MAP.LAYOUT_JS), json.dumps(arg)], capture_output=True, text=True, check=True
+            ).stdout
+        )
 
     def test_github_link_only_for_tracked_paths(self) -> None:
         """githubUrl: this repo's files and folders on main, submodules in their own repo, nothing for local boxes."""
         links = {"": "https://github.com/o/r/blob/main/", "external/sub": "https://github.com/o/sub/blob/HEAD/"}
-        cases = [{"path": "www/data/a b.json"}, {"path": "docs/benchwork"}, {"path": "external/sub"},
-                 {"path": "external/sub/seed/x.py"}, {"path": "external/subway/y"}, {"path": "external/x", "local": True},
-                 {"path": ""}, {}]
+        cases = [
+            {"path": "www/data/a b.json"},
+            {"path": "docs/benchwork"},
+            {"path": "external/sub"},
+            {"path": "external/sub/seed/x.py"},
+            {"path": "external/subway/y"},
+            {"path": "external/x", "local": True},
+            {"path": ""},
+            {},
+        ]
         out = self.run_js("a.cases.map(n => m.githubUrl(n, a.links))", {"cases": cases, "links": links})
-        self.assertEqual(out, ["https://github.com/o/r/blob/main/www/data/a%20b.json",
-                               "https://github.com/o/r/blob/main/docs/benchwork", "https://github.com/o/sub",
-                               "https://github.com/o/sub/blob/HEAD/seed/x.py",
-                               "https://github.com/o/r/blob/main/external/subway/y", "", "", ""])
+        self.assertEqual(
+            out,
+            [
+                "https://github.com/o/r/blob/main/www/data/a%20b.json",
+                "https://github.com/o/r/blob/main/docs/benchwork",
+                "https://github.com/o/sub",
+                "https://github.com/o/sub/blob/HEAD/seed/x.py",
+                "https://github.com/o/r/blob/main/external/subway/y",
+                "",
+                "",
+                "",
+            ],
+        )
 
     def test_code_links_cover_every_submodule(self) -> None:
         links = MAP.code_links()
@@ -586,24 +772,39 @@ process.stdout.write(JSON.stringify(out));"""
 
     def test_hidden_kinds_are_bridged_over(self) -> None:
         """contract: links run on through hidden boxes, keep the hidden boxes in via, and a direct link wins."""
-        edges = [{"from": "a", "to": "s"}, {"from": "s", "to": "t"}, {"from": "t", "to": "b"}, {"from": "s", "to": "c"},
-                 {"from": "a", "to": "c", "label": "direct"}, {"from": "t", "to": "s"}]
-        out = self.run_js("m.contract(a.nodes, a.edges, id => id === 's' || id === 't')",
-                          {"nodes": [{"id": i} for i in "astbc"], "edges": edges})
+        edges = [
+            {"from": "a", "to": "s"},
+            {"from": "s", "to": "t"},
+            {"from": "t", "to": "b"},
+            {"from": "s", "to": "c"},
+            {"from": "a", "to": "c", "label": "direct"},
+            {"from": "t", "to": "s"},
+        ]
+        out = self.run_js(
+            "m.contract(a.nodes, a.edges, id => id === 's' || id === 't')",
+            {"nodes": [{"id": i} for i in "astbc"], "edges": edges},
+        )
         self.assertEqual([n["id"] for n in out["nodes"]], ["a", "b", "c"])
-        self.assertEqual(out["edges"], [{"from": "a", "to": "c", "label": "direct"},
-                                        {"from": "a", "to": "b", "via": ["s", "t"]}])  # the s <-> t loop ends
+        self.assertEqual(
+            out["edges"], [{"from": "a", "to": "c", "label": "direct"}, {"from": "a", "to": "b", "via": ["s", "t"]}]
+        )  # the s <-> t loop ends
 
     def test_hidden_chain_stops_are_left_out_not_bridged(self) -> None:
         """hideBoxes: a hidden box drop() marks (a chain stop: the host, the deploy script) goes with its links; a
         hidden box it does not mark is bridged over; with everything hidden, nothing is left."""
         nodes = [{"id": i} for i in ("data", "deploy", "pi", "pull", "repo")]
-        edges = [{"from": "data", "to": "deploy"}, {"from": "deploy", "to": "pi"}, {"from": "pi", "to": "pull"},
-                 {"from": "pull", "to": "repo"}]
+        edges = [
+            {"from": "data", "to": "deploy"},
+            {"from": "deploy", "to": "pi"},
+            {"from": "pi", "to": "pull"},
+            {"from": "pull", "to": "repo"},
+        ]
         call = "m.hideBoxes(a.nodes, a.edges, id => a.hide.includes(id), id => ['pi', 'deploy'].includes(id))"
         scripts = self.run_js(call, {"nodes": nodes, "edges": edges, "hide": ["deploy", "pull"]})
         self.assertEqual([n["id"] for n in scripts["nodes"]], ["data", "pi", "repo"])
-        self.assertEqual({(e["from"], e["to"]) for e in scripts["edges"]}, {("pi", "repo")})  # no data -> pi through the deploy
+        self.assertEqual(
+            {(e["from"], e["to"]) for e in scripts["edges"]}, {("pi", "repo")}
+        )  # no data -> pi through the deploy
         host = self.run_js(call, {"nodes": nodes, "edges": edges, "hide": ["pi"]})
         self.assertEqual([n["id"] for n in host["nodes"]], ["data", "deploy", "pull", "repo"])
         self.assertEqual({(e["from"], e["to"]) for e in host["edges"]}, {("data", "deploy"), ("pull", "repo")})
@@ -611,16 +812,35 @@ process.stdout.write(JSON.stringify(out));"""
         self.assertEqual(everything, {"nodes": [], "edges": []})
 
     def test_folders_group_two_or_more_and_merge_links(self) -> None:
-        nodes = [{"id": i, "path": p, "domain": "a"} for i, p in
-                 (("x1", "tools/x/one.py"), ("x2", "tools/x/two.py"), ("y", "www/y.html"), ("h", ""), ("top", "Makefile"))]
-        edges = [{"from": "x1", "to": "y"}, {"from": "x2", "to": "y"}, {"from": "x1", "to": "x2"}, {"from": "h", "to": "x1", "label": "runs"}]
-        out = self.run_js("[m.groupByFolder(a.nodes, a.edges, new Set()), m.groupByFolder(a.nodes, a.edges, new Set(['tools/x'])),"
-                          " a.nodes.map(m.folderOf)]", {"nodes": nodes, "edges": edges})
+        nodes = [
+            {"id": i, "path": p, "domain": "a"}
+            for i, p in (
+                ("x1", "tools/x/one.py"),
+                ("x2", "tools/x/two.py"),
+                ("y", "www/y.html"),
+                ("h", ""),
+                ("top", "Makefile"),
+            )
+        ]
+        edges = [
+            {"from": "x1", "to": "y"},
+            {"from": "x2", "to": "y"},
+            {"from": "x1", "to": "x2"},
+            {"from": "h", "to": "x1", "label": "runs"},
+        ]
+        out = self.run_js(
+            "[m.groupByFolder(a.nodes, a.edges, new Set()), m.groupByFolder(a.nodes, a.edges, new Set(['tools/x'])),"
+            " a.nodes.map(m.folderOf)]",
+            {"nodes": nodes, "edges": edges},
+        )
         shut, opened, folders = out
         self.assertEqual(folders, ["tools/x", "tools/x", "www", "outside the repo: a", "top level"])
         self.assertEqual(shut["members"], {"folder:tools/x": ["x1", "x2"]})  # single-box folders stay as the box
         self.assertEqual(sorted(n["id"] for n in shut["nodes"]), ["folder:tools/x", "h", "top", "y"])
-        self.assertEqual(shut["edges"], [{"from": "folder:tools/x", "to": "y", "label": "2 links"}, {"from": "h", "to": "folder:tools/x"}])
+        self.assertEqual(
+            shut["edges"],
+            [{"from": "folder:tools/x", "to": "y", "label": "2 links"}, {"from": "h", "to": "folder:tools/x"}],
+        )
         self.assertEqual(opened["members"], {})
         self.assertEqual(len(opened["edges"]), 4)
 
@@ -628,11 +848,13 @@ process.stdout.write(JSON.stringify(out));"""
         """fitView with pad: the drawing sits pad px inside the free area on the limiting sides, centred the other way,
         and showsAll still counts it as the whole map; clampView keeps that view as it is."""
         free = {"top": 0.1, "right": 1, "bottom": 1}
-        out = self.run_js("(() => { const f = m.fitView(1000, 500, 100, a.free, 1000, 800, 28);"
-                          " const c = v => m.clampView(v, 1000, 500, 100, a.free, f.width, 28 / 1000, 28 / 800);"
-                          " return [f, m.showsAll(f, 1000, 500, 100, a.free), c(f),"
-                          " c({...f, x: f.x + 40 * f.width / 1000}), c({...f, x: f.x - 40 * f.width / 1000})]; })()",
-                          {"free": free})
+        out = self.run_js(
+            "(() => { const f = m.fitView(1000, 500, 100, a.free, 1000, 800, 28);"
+            " const c = v => m.clampView(v, 1000, 500, 100, a.free, f.width, 28 / 1000, 28 / 800);"
+            " return [f, m.showsAll(f, 1000, 500, 100, a.free), c(f),"
+            " c({...f, x: f.x + 40 * f.width / 1000}), c({...f, x: f.x - 40 * f.width / 1000})]; })()",
+            {"free": free},
+        )
         view, fits, clamped, right, left = out
         for dragged in (right, left):  # at the Fit width a drag across cannot eat the margin
             self.assertAlmostEqual(dragged["x"], view["x"], places=6)
@@ -654,7 +876,9 @@ process.stdout.write(JSON.stringify(out));"""
         top_px = -view["y"] / s
         self.assertAlmostEqual(top_px, 80 + 28, places=3)
         self.assertAlmostEqual(top_px + 1000 / s, 800 - 28, places=3)
-        pads = self.run_js("[m.fitPad(28, a, 1000, 800), m.fitPad(28, {top: 0.9, right: 1, bottom: 0.95}, 1000, 800)]", free)
+        pads = self.run_js(
+            "[m.fitPad(28, a, 1000, 800), m.fitPad(28, {top: 0.9, right: 1, bottom: 0.95}, 1000, 800)]", free
+        )
         self.assertEqual(pads[0], 28)
         self.assertAlmostEqual(pads[1], 10, places=6)  # a 40 px high area keeps 10 px each side
 
@@ -662,9 +886,11 @@ process.stdout.write(JSON.stringify(out));"""
         """fitView: the drawing fills the free area left of an info panel, against its top, and showsAll agrees; the
         same view counts as not showing everything once the panel covers part of it."""
         free = {"top": 0.1, "right": 0.6, "bottom": 1}
-        out = self.run_js("(() => { const f = m.fitView(1000, 500, 100, a.free, 1000, 800);"
-                          " return [f, m.showsAll(f, 1000, 500, 100, a.free), m.showsAll(f, 1000, 500, 100, {top: 0.1, right: 0.3, bottom: 1})]; })()",
-                          {"free": free})
+        out = self.run_js(
+            "(() => { const f = m.fitView(1000, 500, 100, a.free, 1000, 800);"
+            " return [f, m.showsAll(f, 1000, 500, 100, a.free), m.showsAll(f, 1000, 500, 100, {top: 0.1, right: 0.3, bottom: 1})]; })()",
+            {"free": free},
+        )
         view, fits, covered = out
         s = view["width"] / 1000  # drawing units per px
         left_px = (-100 - view["x"]) / s  # where the drawing's left edge lands on screen
@@ -681,10 +907,12 @@ process.stdout.write(JSON.stringify(out));"""
         the free area's edge, whether the drawing is wider than the area or narrower."""
         free = {"top": 0.1, "right": 0.5, "bottom": 1}
         call = "a.views.map(v => m.clampView(v, 1000, 100000, 100, a.free, 2000))"
-        views = [{"x": 5000, "y": 7, "width": 4000, "height": 2000},  # too far out and off to the right
-                 {"x": -900, "y": 7, "width": 400, "height": 200},    # zoomed in, panned past the left edge
-                 {"x": 5000, "y": 7, "width": 400, "height": 200},    # zoomed in, panned past the right edge
-                 {"x": 300, "y": 7, "width": 400, "height": 200}]     # inside: unchanged
+        views = [
+            {"x": 5000, "y": 7, "width": 4000, "height": 2000},  # too far out and off to the right
+            {"x": -900, "y": 7, "width": 400, "height": 200},  # zoomed in, panned past the left edge
+            {"x": 5000, "y": 7, "width": 400, "height": 200},  # zoomed in, panned past the right edge
+            {"x": 300, "y": 7, "width": 400, "height": 200},
+        ]  # inside: unchanged
         out = self.run_js(call, {"free": free, "views": views})
         self.assertEqual(out[0]["width"], 2000)
         self.assertEqual(out[0]["height"], 1000)
@@ -694,26 +922,43 @@ process.stdout.write(JSON.stringify(out));"""
         self.assertEqual(out[2]["x"], 1000 - 100 - 200)  # drawing's right edge on the area's right edge
         self.assertEqual(out[3], views[3])
         hidden = {"x": 1, "y": 2, "width": 0, "height": 0}
-        self.assertEqual(self.run_js("m.clampView(a.v, 1000, 100000, 100, a.free, 2000)", {"free": free, "v": hidden}), hidden)
-        narrow = self.run_js("[m.clampView(a.views[0], 600, 100000, 100, a.free, 2000), m.clampView(a.views[1], 600, 100000, 100, a.free, 2000)]",
-                             {"free": free, "views": [{"x": -900, "y": 0, "width": 2000, "height": 1000},
-                                                      {"x": 900, "y": 0, "width": 2000, "height": 1000}]})
-        self.assertEqual(narrow[0]["x"], 600 - 100 - 1000)  # a 600-wide drawing in a 1000-wide area: right edge on its right
+        self.assertEqual(
+            self.run_js("m.clampView(a.v, 1000, 100000, 100, a.free, 2000)", {"free": free, "v": hidden}), hidden
+        )
+        narrow = self.run_js(
+            "[m.clampView(a.views[0], 600, 100000, 100, a.free, 2000), m.clampView(a.views[1], 600, 100000, 100, a.free, 2000)]",
+            {
+                "free": free,
+                "views": [
+                    {"x": -900, "y": 0, "width": 2000, "height": 1000},
+                    {"x": 900, "y": 0, "width": 2000, "height": 1000},
+                ],
+            },
+        )
+        self.assertEqual(
+            narrow[0]["x"], 600 - 100 - 1000
+        )  # a 600-wide drawing in a 1000-wide area: right edge on its right
         self.assertEqual(narrow[1]["x"], -100)  # left edge on its left
 
     def test_view_stays_on_the_drawing_up_and_down(self) -> None:
         """clampView down the page: the drawing's top stays at or below the step strip's edge of the free area and its
         bottom at or above the area's bottom; a drawing shorter than the area stays wholly inside it."""
         free = {"top": 0.1, "right": 1, "bottom": 0.9}
-        views = [{"x": 0, "y": -5000, "width": 1000, "height": 500},  # dragged far down: the top of the drawing shows
-                 {"x": 0, "y": 9000, "width": 1000, "height": 500},   # dragged far up: past the bottom
-                 {"x": 0, "y": 300, "width": 1000, "height": 500}]    # inside: unchanged
-        out = self.run_js("a.views.map(v => m.clampView(v, 1000, 2000, 0, a.free, 5000))", {"free": free, "views": views})
+        views = [
+            {"x": 0, "y": -5000, "width": 1000, "height": 500},  # dragged far down: the top of the drawing shows
+            {"x": 0, "y": 9000, "width": 1000, "height": 500},  # dragged far up: past the bottom
+            {"x": 0, "y": 300, "width": 1000, "height": 500},
+        ]  # inside: unchanged
+        out = self.run_js(
+            "a.views.map(v => m.clampView(v, 1000, 2000, 0, a.free, 5000))", {"free": free, "views": views}
+        )
         self.assertEqual(out[0]["y"], -50)  # drawing top on the area's top (0.1 of 500 down the view)
         self.assertEqual(out[1]["y"], 2000 - 450)  # drawing bottom on the area's bottom (0.9 of 500 down)
         self.assertEqual(out[2]["y"], 300)
-        short = self.run_js("[-900, 900].map(y => m.clampView({x: 0, y, width: 1000, height: 1000}, 1000, 300, 0, a.free, 5000).y)",
-                            {"free": free})
+        short = self.run_js(
+            "[-900, 900].map(y => m.clampView({x: 0, y, width: 1000, height: 1000}, 1000, 300, 0, a.free, 5000).y)",
+            {"free": free},
+        )
         self.assertEqual(short, [300 - 900, -100])  # 300 tall in an 800 tall area: bottom on its bottom, top on its top
 
     def test_empty_subset(self) -> None:
@@ -730,8 +975,10 @@ def run_main(args: list[str]) -> tuple[int, str, str]:
 class PageTest(unittest.TestCase):
     def test_check_builds_both_pages_and_writes_nothing(self) -> None:
         """The check check.sh and CI run: both pages drawn in memory and checked, no file written or compared."""
-        with unittest.mock.patch.object(MAP, "write_page") as write, \
-                unittest.mock.patch.object(MAP, "build", wraps=MAP.build) as build:
+        with (
+            unittest.mock.patch.object(MAP, "write_page") as write,
+            unittest.mock.patch.object(MAP, "build", wraps=MAP.build) as build,
+        ):
             rc, out, err = run_main(["--check"])
         self.assertEqual(rc, 0, err)
         self.assertIn("both pages build", out)
@@ -749,9 +996,11 @@ class PageTest(unittest.TestCase):
         self.assertEqual(stop.exception.code, 2)
 
     def test_plain_build_writes_both_local_pages(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, \
-                unittest.mock.patch.object(MAP, "PAGE", Path(tmp, "docs/index.html")), \
-                unittest.mock.patch.object(MAP, "SITE_PAGE", Path(tmp, "www/library/pipeline-map.html")):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            unittest.mock.patch.object(MAP, "PAGE", Path(tmp, "docs/index.html")),
+            unittest.mock.patch.object(MAP, "SITE_PAGE", Path(tmp, "www/library/pipeline-map.html")),
+        ):
             rc, out, err = run_main([])
             self.assertEqual(rc, 0, err)
             docs, site = MAP.PAGE.read_text(), MAP.SITE_PAGE.read_text()
@@ -787,13 +1036,21 @@ class PageTest(unittest.TestCase):
         MAP.check_page(page, data, site=False)
         cases = (
             (page.replace("const DATA = ", "const XDATA = "), "no graph data"),
-            (page.replace(MAP.script_text(), ""), "does not inline " + re.escape(", ".join(p.name for p in MAP.SCRIPTS)) + "$"),
+            (
+                page.replace(MAP.script_text(), ""),
+                "does not inline " + re.escape(", ".join(p.name for p in MAP.SCRIPTS)) + "$",
+            ),
             (page.replace(MAP.script_parts()[1][1], ""), r"does not inline pipeline_map_helpers\.js$"),
-            (page.replace(MAP.script_text(), "".join(t for _, t in MAP.script_parts()[::-1])), "in order, as one script"),
+            (
+                page.replace(MAP.script_text(), "".join(t for _, t in MAP.script_parts()[::-1])),
+                "in order, as one script",
+            ),
             (page + "__DATA__", "placeholders: __DATA__"),
             (page.replace('{"nodes":[{', '{"nodes":[{"id":"extra"},{', 1), r"holds \d+ nodes, the graph \d+"),
-            (page.replace('{"nodes":[{', '{"nodes":[{"id":"extra"},{', 1).replace('"x":0}', '"x":0}', 1),
-             r"not in the graph extra"),
+            (
+                page.replace('{"nodes":[{', '{"nodes":[{"id":"extra"},{', 1).replace('"x":0}', '"x":0}', 1),
+                r"not in the graph extra",
+            ),
             (page.replace('"edges":[{', '"edges":[{"to":"y"},{', 1), "malformed entry"),
         )
         for broken, why in cases:
@@ -865,8 +1122,12 @@ class PageTest(unittest.TestCase):
         self.assertIn("car-cards workspace", page)
 
     def test_page_escapes_text(self) -> None:
-        g = {"domains": DOMAINS, "nodes": [node("x", desc="<script>alert(1)</script>"), node("y")],
-             "edges": [{"from": "x", "to": "y"}], "updated": ""}
+        g = {
+            "domains": DOMAINS,
+            "nodes": [node("x", desc="<script>alert(1)</script>"), node("y")],
+            "edges": [{"from": "x", "to": "y"}],
+            "updated": "",
+        }
         page = MAP.render(g)
         self.assertNotIn("<script>alert(1)", page)
 

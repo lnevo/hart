@@ -1,8 +1,9 @@
 """File helpers several tools wrote for themselves: an atomic write and the checkout's tracked files.
 
-    files.write_atomic(path, text_or_bytes)     # readers see the old file or the new one, never half
-    files.tracked_files(root, ":(glob)**/*.py")  # git ls-files; GitError when git cannot list them
+files.write_atomic(path, text_or_bytes)     # readers see the old file or the new one, never half
+files.tracked_files(root, ":(glob)**/*.py")  # git ls-files; GitError when git cannot list them
 """
+
 from __future__ import annotations
 
 import os

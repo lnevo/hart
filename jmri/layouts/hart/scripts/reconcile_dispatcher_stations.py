@@ -29,8 +29,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import files, parked, paths, tables  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -130,13 +131,7 @@ class Changes:
 
     @property
     def total(self) -> int:
-        return (
-            self.block_comments
-            + self.sensors_created
-            + self.icons_created
-            + self.icons_repositioned
-            + self.retired
-        )
+        return self.block_comments + self.sensors_created + self.icons_created + self.icons_repositioned + self.retired
 
 
 def station_key(station: str) -> str:
@@ -149,7 +144,8 @@ def sensor_names(station: str) -> tuple[str, str]:
 
 
 def cluster_positions(
-    station: str, move_to: tuple[int, int],
+    station: str,
+    move_to: tuple[int, int],
 ) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]]:
     """Return progress, MoveTo, occupancy coordinates around the MoveTo icon at `move_to`."""
     move_to_pos = move_to
@@ -168,9 +164,7 @@ def cluster_positions(
 
 
 def parse_xml(path: Path) -> ET.ElementTree:
-    parser = ET.XMLParser(
-        target=ET.TreeBuilder(insert_comments=True, insert_pis=True)
-    )
+    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True, insert_pis=True))
     return ET.parse(path, parser=parser)
 
 
@@ -191,9 +185,7 @@ def set_stop_token(block: ET.Element, wanted: bool) -> bool:
     comment = block.find("comment")
     original = comment.text if comment is not None and comment.text else ""
     parts = original.split(";") if original else []
-    stop_parts = [
-        part for part in parts if part.strip().casefold() == STOP_TOKEN
-    ]
+    stop_parts = [part for part in parts if part.strip().casefold() == STOP_TOKEN]
     canonical = len(stop_parts) == 1 and stop_parts[0].strip() == STOP_TOKEN
     if (wanted and canonical) or (not wanted and not stop_parts):
         return False
@@ -231,9 +223,7 @@ def reconcile_block_comments(root: ET.Element, changes: Changes) -> None:
             wanted = name in found
             if set_stop_token(block, wanted):
                 changes.block_comments += 1
-                changes.details.append(
-                    f"{'added' if wanted else 'removed'} stop token: {name}"
-                )
+                changes.details.append(f"{'added' if wanted else 'removed'} stop token: {name}")
 
     missing = [name for name, rows in found.items() if len(rows) != 1]
     if missing:
@@ -242,15 +232,9 @@ def reconcile_block_comments(root: ET.Element, changes: Changes) -> None:
 
 
 def internal_sensor_manager(root: ET.Element) -> ET.Element:
-    managers = [
-        manager
-        for manager in root.findall("sensors")
-        if manager.get("class") == INTERNAL_SENSOR_CLASS
-    ]
+    managers = [manager for manager in root.findall("sensors") if manager.get("class") == INTERNAL_SENSOR_CLASS]
     if len(managers) != 1:
-        raise ValueError(
-            f"expected one internal sensor manager, found {len(managers)}"
-        )
+        raise ValueError(f"expected one internal sensor manager, found {len(managers)}")
     return managers[0]
 
 
@@ -297,9 +281,7 @@ def reconcile_sensors(root: ET.Element, changes: Changes) -> None:
             if existing:
                 manager, _sensor, _system = existing[0]
                 if manager is not internal:
-                    raise ValueError(
-                        f"{user_name!r} exists outside the internal sensor manager"
-                    )
+                    raise ValueError(f"{user_name!r} exists outside the internal sensor manager")
                 continue
 
             system_name = next_sensor_system_name(prefix, used_system_names)
@@ -379,9 +361,7 @@ def icon_element(
         }
     )
     for state, url in urls.items():
-        state_element = ET.SubElement(
-            icon, state, {"url": url, "degrees": "0", "scale": "1.0"}
-        )
+        state_element = ET.SubElement(icon, state, {"url": url, "degrees": "0", "scale": "1.0"})
         ET.SubElement(state_element, "rotation").text = "0"
     ET.SubElement(icon, "iconmaps")
     if kind == "move_to":
@@ -439,7 +419,7 @@ def xy(element: ET.Element) -> tuple[int, int] | None:
 def cluster_icons(editor: ET.Element | None) -> dict[str, list[ET.Element]]:
     """{sensor: its station cluster icons} on a panel (Stage 1 track lamps left out)."""
     out: dict[str, list[ET.Element]] = {}
-    for element in (editor.findall("sensoricon") if editor is not None else ()):
+    for element in editor.findall("sensoricon") if editor is not None else ():
         if not is_stage1_lamp(element):
             out.setdefault(element.get("sensor") or "", []).append(element)
     return out
@@ -466,11 +446,12 @@ def generated_positions(
         move_to = spot(move_to_name)
         if move_to is None:
             where = "the --reference panel or the panel" if reference is not None else "the panel"
-            raise ValueError(f"generated panel: {station}: no single {move_to_name} icon on {where}, so its "
-                             "cluster has no position (run with --reference <tables before Stage 1>)")
+            raise ValueError(
+                f"generated panel: {station}: no single {move_to_name} icon on {where}, so its "
+                "cluster has no position (run with --reference <tables before Stage 1>)"
+            )
         derived = cluster_positions(station, move_to)
-        out[station] = (spot(progress_name) or derived[0], move_to,
-                        spot(STATION_OCCUPANCY[station]) or derived[2])
+        out[station] = (spot(progress_name) or derived[0], move_to, spot(STATION_OCCUPANCY[station]) or derived[2])
     return out
 
 
@@ -480,9 +461,7 @@ def reconcile_icons(root: ET.Element, changes: Changes, reference: ET.Element | 
         tables.require_generated(reference, "--reference")
     positions = generated_positions(editor, reference)
     expected_names = {
-        sensor_name
-        for station in STATIONS
-        for sensor_name in (*sensor_names(station), STATION_OCCUPANCY[station])
+        sensor_name for station in STATIONS for sensor_name in (*sensor_names(station), STATION_OCCUPANCY[station])
     }
     existing: dict[str, list[ET.Element]] = {name: [] for name in expected_names}
     for element in editor.findall("sensoricon"):
@@ -499,25 +478,14 @@ def reconcile_icons(root: ET.Element, changes: Changes, reference: ET.Element | 
             anchors[name].append(element)
     bad_anchors = [name for name, rows in anchors.items() if not rows]
     if bad_anchors:
-        raise ValueError(
-            "expected at least one BlockContentsIcon per station "
-            f"({', '.join(bad_anchors)})"
-        )
+        raise ValueError(f"expected at least one BlockContentsIcon per station ({', '.join(bad_anchors)})")
 
     children = list(editor)
-    managed_elements = {
-        id(element)
-        for elements in existing.values()
-        for element in elements
-    }
+    managed_elements = {id(element) for elements in existing.values() for element in elements}
     insertion_index = min(
         (i for i, element in enumerate(children) if id(element) in managed_elements),
         default=max(
-            (
-                i + 1
-                for i, element in enumerate(children)
-                if element.tag == "BlockContentsIcon"
-            ),
+            (i + 1 for i, element in enumerate(children) if element.tag == "BlockContentsIcon"),
             default=len(children),
         ),
     )
@@ -535,15 +503,9 @@ def reconcile_icons(root: ET.Element, changes: Changes, reference: ET.Element | 
             occ_name: occ_pos,
         }
         expected_icons = {
-            move_to_name: icon_element(
-                move_to_name, station, move_to_pos[0], move_to_pos[1], "move_to"
-            ),
-            progress_name: icon_element(
-                progress_name, station, progress_pos[0], progress_pos[1], "progress"
-            ),
-            occ_name: icon_element(
-                occ_name, station, occ_pos[0], occ_pos[1], "occupancy"
-            ),
+            move_to_name: icon_element(move_to_name, station, move_to_pos[0], move_to_pos[1], "move_to"),
+            progress_name: icon_element(progress_name, station, progress_pos[0], progress_pos[1], "progress"),
+            occ_name: icon_element(occ_name, station, occ_pos[0], occ_pos[1], "occupancy"),
         }
         for name in (move_to_name, progress_name, occ_name):
             rows = existing[name]
@@ -558,7 +520,7 @@ def reconcile_icons(root: ET.Element, changes: Changes, reference: ET.Element | 
                     kept.set("x", str(expected_positions[name][0]))
                     kept.set("y", str(expected_positions[name][1]))
                 retext = False
-                if name == move_to_name:        # its text as station_display gives it ("K-1", not "Track K-1")
+                if name == move_to_name:  # its text as station_display gives it ("K-1", not "Track K-1")
                     display = station_display(station)
                     for e in [kept] + [c for c in kept if c.tag.endswith("Text")]:
                         if e.get("text") is not None and e.get("text") != display:
@@ -571,7 +533,7 @@ def reconcile_icons(root: ET.Element, changes: Changes, reference: ET.Element | 
             elif not rows:
                 changes.icons_created += 1
                 changes.details.append(f"created icon {name}")
-            else:                               # copies: one new icon at the spot replaces them all
+            else:  # copies: one new icon at the spot replaces them all
                 changes.icons_repositioned += 1
                 changes.details.append(f"reconciled icon {name}")
         new_icons.append(expected_icons[move_to_name])
@@ -599,40 +561,23 @@ def reconcile(tree: ET.ElementTree, reference: ET.Element | None = None) -> Chan
 
 def validate(root: ET.Element) -> None:
     full_blocks = [
-        block
-        for blocks in root.findall("blocks")
-        for block in blocks.findall("block")
-        if is_full_block(block)
+        block for blocks in root.findall("blocks") for block in blocks.findall("block") if is_full_block(block)
     ]
-    station_rows = {
-        bean_user_name(block)
-        for block in full_blocks
-        if comment_has_stop(block.findtext("comment") or "")
-    }
+    station_rows = {bean_user_name(block) for block in full_blocks if comment_has_stop(block.findtext("comment") or "")}
     if station_rows != set(STATIONS):
-        raise ValueError(
-            "full block stop-token set differs from intended stations: "
-            f"{sorted(station_rows)}"
-        )
+        raise ValueError(f"full block stop-token set differs from intended stations: {sorted(station_rows)}")
 
     internal = internal_sensor_manager(root)
     internal_users = [bean_user_name(sensor) for sensor in internal.findall("sensor")]
-    expected_sensors = [
-        name for station in STATIONS for name in sensor_names(station)
-    ]
-    expected_icons = expected_sensors + [
-        STATION_OCCUPANCY[station] for station in STATIONS
-    ]
-    bad_sensors = [
-        name for name in expected_sensors if internal_users.count(name) != 1
-    ]
+    expected_sensors = [name for station in STATIONS for name in sensor_names(station)]
+    expected_icons = expected_sensors + [STATION_OCCUPANCY[station] for station in STATIONS]
+    bad_sensors = [name for name in expected_sensors if internal_users.count(name) != 1]
     if bad_sensors:
         raise ValueError(f"missing or duplicate internal sensors: {bad_sensors}")
 
     # A block may store its sensor by system name (a GUI edit); accept either.
     user_by_system = {
-        (sensor.findtext("systemName") or "").strip(): bean_user_name(sensor)
-        for sensor in root.iter("sensor")
+        (sensor.findtext("systemName") or "").strip(): bean_user_name(sensor) for sensor in root.iter("sensor")
     }
     wrong_sensor = []
     for block in full_blocks:
@@ -643,25 +588,15 @@ def validate(root: ET.Element) -> None:
         if user_by_system.get(bound, bound) != STATION_OCCUPANCY[station]:
             wrong_sensor.append(f"{station}: {bound}")
     if wrong_sensor:
-        raise ValueError(
-            f"station blocks bind other occupancy sensors than STATION_OCCUPANCY: {wrong_sensor}"
-        )
+        raise ValueError(f"station blocks bind other occupancy sensors than STATION_OCCUPANCY: {wrong_sensor}")
 
     editor = main_panel(root)
-    icon_names = [
-        icon.get("sensor") or ""
-        for icon in editor.findall("sensoricon")
-        if not is_stage1_lamp(icon)
-    ]
+    icon_names = [icon.get("sensor") or "" for icon in editor.findall("sensoricon") if not is_stage1_lamp(icon)]
     bad_icons = [name for name in expected_icons if icon_names.count(name) != 1]
     if bad_icons:
         raise ValueError(f"missing or duplicate station icons: {bad_icons}")
 
-    positions = [
-        xy(icon)
-        for icon in editor.findall("sensoricon")
-        if (icon.get("sensor") or "") in expected_icons
-    ]
+    positions = [xy(icon) for icon in editor.findall("sensoricon") if (icon.get("sensor") or "") in expected_icons]
     if len(positions) != len(set(positions)):
         raise ValueError("station icon coordinate collision")
 
@@ -683,10 +618,7 @@ def safe_panel_path(path: Path) -> Path:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description=(
-            "Reconcile HART Dispatcher station comments, internal "
-            "sensors, and paired LayoutEditor icons."
-        ),
+        description=("Reconcile HART Dispatcher station comments, internal sensors, and paired LayoutEditor icons."),
         epilog=(
             "Run JMRI Dispatcher Stage 1 and Stage 2 in PanelPro only if the "
             "generated sections/transits/traininfo are absent or stale."
@@ -723,20 +655,23 @@ def main(argv: list[str] | None = None) -> int:
         paths.exit_if_overridden(Path(__file__).name)
     try:
         panel = safe_panel_path(args.panel)
-        tree = parse_xml(panel)         # parsed once: the parked test below and the reconcile read the same tree
+        tree = parse_xml(panel)  # parsed once: the parked test below and the reconcile read the same tree
     except (OSError, ET.ParseError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
     if "dispatcher" in parked.parked_in(tree.getroot()):
         # parked (hartlib.parked): tables without the Dispatcher System hold no station to reconcile
-        print("SKIPPED: the Dispatcher System is parked (hartlib.parked.PARKED); its stations are in "
-              f"{paths.rel(parked.PARKED_XML)}; waking it up: docs/parked/UNPARK.md")
+        print(
+            "SKIPPED: the Dispatcher System is parked (hartlib.parked.PARKED); its stations are in "
+            f"{paths.rel(parked.PARKED_XML)}; waking it up: docs/parked/UNPARK.md"
+        )
         return 0
     try:
         reference = None
         if args.reference:
-            reference = tables.require_generated_panel(parse_xml(args.reference).getroot(),
-                                                       f"--reference {args.reference}")
+            reference = tables.require_generated_panel(
+                parse_xml(args.reference).getroot(), f"--reference {args.reference}"
+            )
         changes = reconcile(tree, reference)
     except (OSError, ET.ParseError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
@@ -744,9 +679,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         if changes.total:
-            print(
-                f"CHECK FAILED: {panel} needs {changes.total} reconciliation change(s)"
-            )
+            print(f"CHECK FAILED: {panel} needs {changes.total} reconciliation change(s)")
             for detail in changes.details:
                 print(f"  - {detail}")
             return 1
@@ -771,10 +704,7 @@ def main(argv: list[str] | None = None) -> int:
                 pass
             elif sync_changes.total:
                 write_atomic(sync_tree, SYNC_PANEL)
-                print(
-                    f"Reconciled deployment independently "
-                    f"({sync_changes.total} change(s)) -> {SYNC_PANEL}"
-                )
+                print(f"Reconciled deployment independently ({sync_changes.total} change(s)) -> {SYNC_PANEL}")
             else:
                 print(f"Deployment already reconciled: {SYNC_PANEL}")
         except (OSError, ET.ParseError, ValueError) as error:

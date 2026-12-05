@@ -33,16 +33,18 @@ spawn the hook did not see into (a Python child that dropped the hook counts) is
 callers either refuse to record (make panels) or add their wide declarations (check.sh); a file, folder or absence
 the job saw that changed after the job started (changed_since) records nothing.
 """
+
 from __future__ import annotations
 
 import os
 import sys
 
-TYPE_CHECKING = False   # typing is not imported: this file runs at the start of every traced process
+TYPE_CHECKING = False  # typing is not imported: this file runs at the start of every traced process
 if TYPE_CHECKING:
     from collections.abc import Callable
     from types import FrameType
     from typing import Any
+
     # an audit event's arguments: their types are the event's own (the CPython audit events table)
     Args = tuple[Any, ...]
 
@@ -60,10 +62,20 @@ def install() -> bool:
         return False
     import threading
     import time
+
     fd = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
     now = time.time_ns()
-    _state.update(fd=fd, root=os.path.normpath(root) + os.sep, pid=os.getpid(), n=0, lock=threading.Lock(),
-                  last_popen=None, prefix=getattr(sys, "pycache_prefix", None), busy=threading.local(), born=now)
+    _state.update(
+        fd=fd,
+        root=os.path.normpath(root) + os.sep,
+        pid=os.getpid(),
+        n=0,
+        lock=threading.Lock(),
+        last_popen=None,
+        prefix=getattr(sys, "pycache_prefix", None),
+        busy=threading.local(),
+        born=now,
+    )
     argv = list(getattr(sys, "orig_argv", None) or sys.argv or [""])
     _write("s", f"{os.getppid()}\t{os.environ.get(TOKEN_ENV, '')}\t{now}\t{_words(argv)}")
     os.register_at_fork(after_in_child=_after_fork)
@@ -77,17 +89,18 @@ def install() -> bool:
 
 def _runs_unittest(argv: list[str]) -> bool:
     """Whether the process was started as `python ... -m unittest ...`."""
-    return any(a == "-m" and argv[i + 1:i + 2] == ["unittest"] for i, a in enumerate(argv))
+    return any(a == "-m" and argv[i + 1 : i + 2] == ["unittest"] for i, a in enumerate(argv))
 
 
 def _after_fork() -> None:
     # a forked child (no exec) keeps the hook; its lines carry its own pid, attributed by its "s" line
     import time
+
     _state["pid"], _state["born"], _state["n"] = os.getpid(), time.time_ns(), 0
     _write("s", f"{os.getppid()}\tfork\t0\tfork")
 
 
-def _words(argv: Any) -> str:     # an audit event's argv, of any type: fsdecode refuses the odd ones
+def _words(argv: Any) -> str:  # an audit event's argv, of any type: fsdecode refuses the odd ones
     """argv as tab-separated words (tabs and newlines inside a word made spaces)."""
     try:
         words = [os.fsdecode(a) for a in (argv if isinstance(argv, (list, tuple)) else [argv])]
@@ -128,7 +141,7 @@ def _source_of_pyc(p: str) -> str:
         return os.path.join(os.path.dirname(folder), stem + ".py")
     prefix = _state.get("prefix")
     if prefix and p.startswith(os.path.normpath(prefix) + os.sep):
-        return os.path.join(folder[len(os.path.normpath(prefix)):] or os.sep, stem + ".py")
+        return os.path.join(folder[len(os.path.normpath(prefix)) :] or os.sep, stem + ".py")
     return p
 
 
@@ -153,7 +166,7 @@ def _on_open(args: Args) -> None:
     if p is None:
         return
     if isinstance(mode, str):
-        writes, reads = any(c in mode for c in "wax+"), "r" in mode      # "w+" truncates: nothing of it is read
+        writes, reads = any(c in mode for c in "wax+"), "r" in mode  # "w+" truncates: nothing of it is read
     else:
         flags = flags if isinstance(flags, int) else 0
         acc = flags & (os.O_RDONLY | os.O_WRONLY | os.O_RDWR)
@@ -164,11 +177,11 @@ def _on_open(args: Args) -> None:
     if reads:
         p = _source_of_pyc(p)
         if os.path.isdir(p):
-            _write_listing(p)       # a folder opened by os.open (os.walk with fd, shutil) is a listing
+            _write_listing(p)  # a folder opened by os.open (os.walk with fd, shutil) is a listing
         elif os.path.exists(p):
             code = _opened_as_code()
             real = os.path.realpath(p)
-            for q in (p, real) if real != p else (p,):    # a link (a .cache view of the data) reads its target too
+            for q in (p, real) if real != p else (p,):  # a link (a .cache view of the data) reads its target too
                 _write("c" if code else "r", q)
         else:
             _write("m", p)
@@ -196,9 +209,13 @@ def _opened_as_code(frame: FrameType | None = None) -> bool:
     if name == "_get_code_from_file" and (file == "<frozen runpy>" or os.path.basename(file) == "runpy.py"):
         return True
     if file == "<frozen zipimport>" or os.path.basename(file) == "zipimport.py":
-        return True         # the import system asks whether a script or a sys.path entry is a zip of code
-    return (name == "open" and os.path.basename(file) == "tokenize.py" and up is not None
-            and os.path.basename(up.f_code.co_filename) == "linecache.py")
+        return True  # the import system asks whether a script or a sys.path entry is a zip of code
+    return (
+        name == "open"
+        and os.path.basename(file) == "tokenize.py"
+        and up is not None
+        and os.path.basename(up.f_code.co_filename) == "linecache.py"
+    )
 
 
 def _on_list(args: Args) -> None:
@@ -264,7 +281,7 @@ def _on_popen(args: Args) -> None:
 def _on_posix_spawn(args: Args) -> None:
     path, argv, env = args[:3]
     if _state.get("last_popen") is not None and list(argv) == _state["last_popen"]:
-        _state["last_popen"] = None     # subprocess's own posix_spawn of the Popen just noted
+        _state["last_popen"] = None  # subprocess's own posix_spawn of the Popen just noted
         return
     _spawn(list(argv), None, env)
 
@@ -284,10 +301,20 @@ def _on_spawn(args: Args) -> None:
 
 
 _EVENTS = {
-    "open": _on_open, "os.listdir": _on_list, "os.scandir": _on_list, "glob.glob/2": _on_glob,
-    "os.rename": _on_write, "os.replace": _on_write, "os.remove": _on_remove, "os.rmdir": _on_remove,
-    "shutil.rmtree": _on_remove, "subprocess.Popen": _on_popen, "os.posix_spawn": _on_posix_spawn,
-    "os.system": _on_system, "os.exec": _on_exec, "os.spawn": _on_spawn,
+    "open": _on_open,
+    "os.listdir": _on_list,
+    "os.scandir": _on_list,
+    "glob.glob/2": _on_glob,
+    "os.rename": _on_write,
+    "os.replace": _on_write,
+    "os.remove": _on_remove,
+    "os.rmdir": _on_remove,
+    "shutil.rmtree": _on_remove,
+    "subprocess.Popen": _on_popen,
+    "os.posix_spawn": _on_posix_spawn,
+    "os.system": _on_system,
+    "os.exec": _on_exec,
+    "os.spawn": _on_spawn,
 }
 
 
@@ -298,11 +325,15 @@ def _patch_stat() -> None:
     real_stat, real_lstat = os.stat, os.lstat
 
     def wrap(real: Callable[..., os.stat_result]) -> Callable[..., os.stat_result]:
-        def probe(path: object, *args: object, dir_fd: int | None = None,
-                  follow_symlinks: bool = True) -> os.stat_result:
+        def probe(
+            path: object, *args: object, dir_fd: int | None = None, follow_symlinks: bool = True
+        ) -> os.stat_result:
             try:
-                st = real(path, *args, dir_fd=dir_fd, follow_symlinks=follow_symlinks) if real is real_stat \
+                st = (
+                    real(path, *args, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
+                    if real is real_stat
                     else real(path, *args, dir_fd=dir_fd)
+                )
             except FileNotFoundError:
                 _note_probe(path, dir_fd, None)
                 raise
@@ -311,10 +342,12 @@ def _patch_stat() -> None:
                 raise
             _note_probe(path, dir_fd, st)
             return st
-        setattr(probe, "__wrapped__", real)     # inspect.unwrap finds the real function
+
+        setattr(probe, "__wrapped__", real)  # inspect.unwrap finds the real function
         probe.__name__ = real.__name__
         probe.__doc__ = real.__doc__
         return probe
+
     os.stat, os.lstat = wrap(real_stat), wrap(real_lstat)
 
 
@@ -324,20 +357,26 @@ def _patch_which() -> None:
     traced process hands its PATH to its children (HART_TRACE_PATH); a lookup on another PATH (a child started with a
     test's stub folder on it), or with an explicit path or mode, is no input of the job and is not noted."""
     import shutil
+
     real, start_path = shutil.which, os.environ.setdefault(PATH_ENV, os.environ.get("PATH", ""))
 
     def which(cmd: str, mode: int = os.F_OK | os.X_OK, path: str | None = None) -> str | None:
         found = real(cmd, mode, path)
         try:
-            if path is None and mode == os.F_OK | os.X_OK and isinstance(cmd, str) \
-                    and os.environ.get("PATH", "") == start_path:
+            if (
+                path is None
+                and mode == os.F_OK | os.X_OK
+                and isinstance(cmd, str)
+                and os.environ.get("PATH", "") == start_path
+            ):
                 _write("h", _words([cmd, found or ""]))
         except Exception:  # noqa: BLE001 - tracing must never break the traced program
             pass
         return found
+
     setattr(which, "__wrapped__", real)
     which.__doc__ = real.__doc__
-    setattr(shutil, "which", which)   # shutil.which is overloaded; this wrapper takes the str form the jobs use
+    setattr(shutil, "which", which)  # shutil.which is overloaded; this wrapper takes the str form the jobs use
 
 
 def _patch_skips() -> None:
@@ -345,6 +384,7 @@ def _patch_skips() -> None:
     of its tests, a skipped class or module fixture reports itself once, as unittest does). A stamp's key holds them,
     so a step whose tests skipped records a stamp that says which and why."""
     import unittest.result
+
     real = unittest.result.TestResult.addSkip
 
     def add_skip(self: unittest.result.TestResult, test: unittest.TestCase, reason: str) -> None:
@@ -353,6 +393,7 @@ def _patch_skips() -> None:
         except Exception:  # noqa: BLE001
             pass
         return real(self, test, reason)
+
     setattr(unittest.result.TestResult, "addSkip", add_skip)
 
 
@@ -368,6 +409,7 @@ def _note_probe(path: object, dir_fd: int | None, st: os.stat_result | None) -> 
                 _write("m", p)
             else:
                 import stat as _st
+
                 _write("p", f"{'d' if _st.S_ISDIR(st.st_mode) else f'f:{st.st_size}'}\t{p}")
     except Exception:  # noqa: BLE001
         pass
@@ -379,9 +421,12 @@ HOOK_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trace_hook"
 # This file, its parts, the hook that loads it and the hook's hook_chain.py, from the repo root. Each is in make
 # panels' stamp key (panel_stamps CODE), so editing a part reruns what editing this does.
 PARTS = ("traced_read",)
-HOOK_FILES = ("tools/audit/traced.py", *(f"tools/audit/{p}.py" for p in PARTS),
-              "tools/audit/trace_hook/sitecustomize.py",
-              "tools/audit/trace_hook/hook_chain.py")
+HOOK_FILES = (
+    "tools/audit/traced.py",
+    *(f"tools/audit/{p}.py" for p in PARTS),
+    "tools/audit/trace_hook/sitecustomize.py",
+    "tools/audit/trace_hook/hook_chain.py",
+)
 
 
 def _import_part(stem: str) -> None:
@@ -392,6 +437,7 @@ def _import_part(stem: str) -> None:
     already imported from another folder is refused, so a copy of traced.py never runs with another copy's part.
     """
     import importlib
+
     here = os.path.dirname(os.path.abspath(__file__))
     path = os.path.join(here, f"{stem}.py")
     if not os.path.isfile(path):
@@ -408,11 +454,39 @@ def _import_part(stem: str) -> None:
         raise ImportError(f"traced: its part {stem} was imported from {got}, not from {here}")
 
 
-_import_part("traced_read")     # the one part in PARTS; the capture half calls its listing() and kind_of()
+_import_part("traced_read")  # the one part in PARTS; the capture half calls its listing() and kind_of()
 # The read half's names are traced's own: callers use traced.parse, traced.read_set and the rest.
 from traced_read import (  # noqa: E402,F401
-    GIT_READ, GIT_READ_IF, LITTER_NAMES, PYTHON_NAME, ROOT_MARK, RUNNER_PID, VERSION, _ROOT_FORMS, Trace, _abs,
-    _root_forms, _skip_prefixes, changed_since, git_replay, git_reads_only, git_subcommand, hash_entries, keep,
-    kind_of, listing, load, make_stamp, mismatch, parse, problem, program, read_set, save, sha_file, snapshot,
-    traced_spawns, untraced,
+    GIT_READ,
+    GIT_READ_IF,
+    LITTER_NAMES,
+    PYTHON_NAME,
+    ROOT_MARK,
+    RUNNER_PID,
+    VERSION,
+    _ROOT_FORMS,
+    Trace,
+    _abs,
+    _root_forms,
+    _skip_prefixes,
+    changed_since,
+    git_replay,
+    git_reads_only,
+    git_subcommand,
+    hash_entries,
+    keep,
+    kind_of,
+    listing,
+    load,
+    make_stamp,
+    mismatch,
+    parse,
+    problem,
+    program,
+    read_set,
+    save,
+    sha_file,
+    snapshot,
+    traced_spawns,
+    untraced,
 )

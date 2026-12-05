@@ -11,6 +11,7 @@ ops/hart-ops/card_pipeline/locos.py. The master's other columns
 (on_desks, opspro_name) and its Operations Pro only trains (on_desks no, the staging trains) stay out of it. Edit the
 master, never the CATS file.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,10 +20,12 @@ import io
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import operations, paths  # noqa: E402
+
 ROOT = paths.REPO_ROOT
 hartlib.root.use("ops/hart-ops/card_pipeline")
 import locos  # noqa: E402  (cats_engine: the CATS form of a roster_id)
@@ -65,8 +68,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         current = OUT.read_bytes() if OUT.exists() else b""
         if current != text.encode("utf-8"):
-            print(f"build_hart_trains: {rel} differs from a build of the train master; "
-                  "run python3 cats/scripts/build_hart_trains.py")
+            print(
+                f"build_hart_trains: {rel} differs from a build of the train master; "
+                "run python3 cats/scripts/build_hart_trains.py"
+            )
             return 1
         print(f"build_hart_trains: {rel} is current")
         return 0

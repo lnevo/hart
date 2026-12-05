@@ -1,6 +1,7 @@
 """The data and levels part of tools/audit/check_layout_facts.py: switches.csv against stations.csv and the device
 master (check_data), the staging masts against mast_cells.csv, the desks and tables.xml (check_mast_cells), and one
 level for every control point, mast and block (check_levels)."""
+
 from __future__ import annotations
 
 import re
@@ -14,7 +15,7 @@ from layout_facts_desks import desk_mast_blocks
 from layout_facts_tables import Tables
 from layout_facts_xml import LayoutFactsError
 
-VIRTUAL_STAGING_MAST = "IF$vsm:"     # the system name prefix of a staging mast the desks do not draw
+VIRTUAL_STAGING_MAST = "IF$vsm:"  # the system name prefix of a staging mast the desks do not draw
 
 
 def listed_switches(data: Path) -> dict[int, str]:
@@ -36,8 +37,7 @@ def check_data(switches: dict[int, facts.Switch], data: Path, r: Report) -> None
         if not sw.hardware:
             r.add(f"data:{n}", f"{n}: no staging turnout row with a system_name in the device master")
         if sw.number in listed and sw.cp != listed[sw.number]:
-            r.add(f"data:{n}", f"{n}: stations.csv puts it at {listed[sw.number]}, "
-                               f"the device master at {sw.cp or '-'}")
+            r.add(f"data:{n}", f"{n}: stations.csv puts it at {listed[sw.number]}, the device master at {sw.cp or '-'}")
     for only in sorted(set(listed) - set(switches)):
         r.add(f"data:Switch {only}", f"Switch {only}: in stations.csv, not in switches.csv")
 
@@ -70,8 +70,11 @@ def _check_desk_masts(desks: Sequence[Path], r: Report) -> None:
             elif len(lamps) != 1:
                 r.add(f"mast:{mast}", f"{mast}: {name} has {len(lamps)} lamps for it, not one")
             elif lamps[0] != protects.get(mast):
-                r.add(f"mast:{mast}", f"{mast}: {name} has its lamp on the edge of {lamps[0]}, "
-                                      f"but it protects {protects.get(mast)} ({MASTS.name})")
+                r.add(
+                    f"mast:{mast}",
+                    f"{mast}: {name} has its lamp on the edge of {lamps[0]}, "
+                    f"but it protects {protects.get(mast)} ({MASTS.name})",
+                )
 
 
 def check_mast_cells(data: Path, rows: list[dict[str, str]], desks: Sequence[Path], t: Tables, r: Report) -> None:
@@ -84,12 +87,17 @@ def check_mast_cells(data: Path, rows: list[dict[str, str]], desks: Sequence[Pat
     grid = {} if uss_parked else facts.load_uss_cells(data)
     for c in cells:
         if not grid.get((c.x, c.y), {}).get("tracks"):
-            r.add(f"mast:{c.mast}", f"{c.mast}: mast_cells.csv puts it at ({c.x}, {c.y}), a cell with no track on "
-                                    f"the USS board's grid ({facts.USS_CELLS})")
+            r.add(
+                f"mast:{c.mast}",
+                f"{c.mast}: mast_cells.csv puts it at ({c.x}, {c.y}), a cell with no track on "
+                f"the USS board's grid ({facts.USS_CELLS})",
+            )
     _check_desk_masts(desks, r)
     named = {row["user_name"] for row in rows if row["layer"] == "mast"}
-    heads = {hart_tables.user_name(m): re.findall(r"\((IH\d+)\)", hart_tables.system_name(m))
-             for m in hart_tables.masts(t.root)}
+    heads = {
+        hart_tables.user_name(m): re.findall(r"\((IH\d+)\)", hart_tables.system_name(m))
+        for m in hart_tables.masts(t.root)
+    }
     for c in cells:
         if c.mast not in named:
             r.add(f"mast:{c.mast}", f"{c.mast}: in mast_cells.csv, not a staging mast row of the device master")
@@ -98,12 +106,16 @@ def check_mast_cells(data: Path, rows: list[dict[str, str]], desks: Sequence[Pat
             continue
         got = heads[c.mast]
         if (c.uss_kind == "d1" and got != [c.uss_head]) or (c.uss_kind == "h2" and len(got) != 2):
-            r.add(f"mast:{c.mast}", f"{c.mast}: mast_cells.csv draws it {c.uss_kind} "
-                                    f"{c.uss_head or ''}".rstrip() + f", tables.xml gives it heads {got}")
+            r.add(
+                f"mast:{c.mast}",
+                f"{c.mast}: mast_cells.csv draws it {c.uss_kind} {c.uss_head or ''}".rstrip()
+                + f", tables.xml gives it heads {got}",
+            )
 
 
-def _check_block_levels(switches: dict[int, facts.Switch], by_cp: dict[str, str], rows: list[dict[str, str]],
-                        t: Tables, r: Report) -> None:
+def _check_block_levels(
+    switches: dict[int, facts.Switch], by_cp: dict[str, str], rows: list[dict[str, str]], t: Tables, r: Report
+) -> None:
     """A block's level from its switches (throat blocks through their track) against its control point's."""
     by_block = facts.switch_block_levels(switches)
     block_cp = {row["user_name"]: row["cp"] for row in rows if row["layer"] == "block"}
@@ -114,12 +126,16 @@ def _check_block_levels(switches: dict[int, facts.Switch], by_cp: dict[str, str]
             continue
         for cp in (p for p in cps.split(";") if p in by_cp):
             if from_switch and by_cp[cp] not in from_switch:
-                r.add(f"level:{name}", f"{name}: is in {cp} (level {by_cp[cp]}), its switches in switches.csv "
-                                       f"say level {next(iter(from_switch))}")
+                r.add(
+                    f"level:{name}",
+                    f"{name}: is in {cp} (level {by_cp[cp]}), its switches in switches.csv "
+                    f"say level {next(iter(from_switch))}",
+                )
 
 
-def check_levels(switches: dict[int, facts.Switch], data: Path, rows: list[dict[str, str]], t: Tables,
-                 r: Report) -> None:
+def check_levels(
+    switches: dict[int, facts.Switch], data: Path, rows: list[dict[str, str]], t: Tables, r: Report
+) -> None:
     """Each control point, mast and block has one level, and every source for it agrees."""
     by_cp = facts.cp_levels(data)
     for cp in facts.load_control_points(data):
@@ -127,12 +143,18 @@ def check_levels(switches: dict[int, facts.Switch], data: Path, rows: list[dict[
             num = re.match(r"\d+", item.strip())
             sw = switches.get(int(num.group(0))) if num else None
             if sw and str(sw.level) != cp["level"]:
-                r.add(f"level:Switch {sw.number}", f"Switch {sw.number}: switches.csv level {sw.level}, "
-                                                   f"stations.csv puts {cp['cp_name']} on level {cp['level']}")
+                r.add(
+                    f"level:Switch {sw.number}",
+                    f"Switch {sw.number}: switches.csv level {sw.level}, "
+                    f"stations.csv puts {cp['cp_name']} on level {cp['level']}",
+                )
     # a line block's cp lists stations and control points of any level (check_device_master holds it); one row's is
     # a desk area of stations.csv
     for cp in sorted({row["cp"] for row in rows if row["cp"] and row["role"] not in devices.LINE_ROLES} - set(by_cp)):
-        r.add(f"level:{cp}", f"{cp}: a cp of a staging row of the device master with no desk area (and no level) in stations.csv")
+        r.add(
+            f"level:{cp}",
+            f"{cp}: a cp of a staging row of the device master with no desk area (and no level) in stations.csv",
+        )
     _check_block_levels(switches, by_cp, rows, t, r)
     levels = facts.staging_levels(data, switches, rows, t.track_name)
     for row in rows:
@@ -146,6 +168,9 @@ def check_levels(switches: dict[int, facts.Switch], data: Path, rows: list[dict[
             r.add(f"level:{name}", str(exc))
             continue
         if len(near) != 1:
-            r.add(f"level:{name}", f"{name}: no control point and no switch in the device master or "
-                                   f"switches.csv, and the blocks it joins in tables.xml are on levels "
-                                   f"{sorted(near) or 'none'}; give it a cp")
+            r.add(
+                f"level:{name}",
+                f"{name}: no control point and no switch in the device master or "
+                f"switches.csv, and the blocks it joins in tables.xml are on levels "
+                f"{sorted(near) or 'none'}; give it a cp",
+            )

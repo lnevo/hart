@@ -5,13 +5,13 @@ Edge every input and output becomes, the Repo of tracked files and map facts the
 and path rules, and reading a manifest file's [[step]] tables. tools/pipeline/manifest.py is the entry point and
 re-exports every name here; load it, not this module (its docstring says what the loader checks).
 """
+
 from __future__ import annotations
 
 import functools
 import importlib.util
 import re
 import subprocess
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -46,6 +46,7 @@ class Edge:
 class Repo:
     """What a manifest is checked against: the tracked files and folders, the map's domains, edge sides and the paths
     of its nodes marked local."""
+
     files: frozenset[str]
     folders: frozenset[str]
     domains: frozenset[str]
@@ -159,9 +160,17 @@ def read(path: Path = MANIFEST) -> tuple[dict, str]:
         raise ManifestError(f"{shown}: cannot read it: {err.strerror or err}") from err
     except UnicodeDecodeError as err:
         raise ManifestError(f"{shown}: not UTF-8 text: {err}") from err
+    for name in ("tomllib", "tomli"):
+        try:
+            toml = importlib.import_module(name)
+            break
+        except ImportError:
+            continue
+    else:
+        raise ManifestError(f"{shown}: reading it needs Python 3.11 or later (tomllib), or tomli")
     try:
-        return tomllib.loads(text), shown
-    except tomllib.TOMLDecodeError as err:
+        return toml.loads(text), shown
+    except toml.TOMLDecodeError as err:
         raise ManifestError(f"{shown}: not valid TOML: {err}") from err
 
 
@@ -197,5 +206,6 @@ def _path_list_problems(paths: list, where: Repo) -> list[str]:
 
 
 def _edges(items: list) -> tuple[Edge, ...]:
-    return tuple(Edge(i, "", "") if isinstance(i, str) else Edge(i["path"], i.get("label", ""), i.get("side", ""))
-                 for i in items)
+    return tuple(
+        Edge(i, "", "") if isinstance(i, str) else Edge(i["path"], i.get("label", ""), i.get("side", "")) for i in items
+    )

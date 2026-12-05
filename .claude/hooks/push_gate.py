@@ -96,11 +96,15 @@ def problem(target: str, revs: Sequence[str], commits_first: bool = False) -> st
         if not sha or (passed(sha) and not commits_first):
             continue
         if sha != head:
-            return (f"{DOCS_CHECKS} has not passed on {sha[:12]}, and the checks read the working tree: check out "
-                    f"{rev} first, or run `cd {top} && {RUN}` there.")
+            return (
+                f"{DOCS_CHECKS} has not passed on {sha[:12]}, and the checks read the working tree: check out "
+                f"{rev} first, or run `cd {top} && {RUN}` there."
+            )
         if not commits_first and dirty(top):
-            return (f"{DOCS_CHECKS} has not passed on {sha[:12]}, and tracked files have changes the checks would "
-                    f"read: commit them first.")
+            return (
+                f"{DOCS_CHECKS} has not passed on {sha[:12]}, and tracked files have changes the checks would "
+                f"read: commit them first."
+            )
         code, tail = run_checks(top)
         if code != 0:
             return f"{DOCS_CHECKS} failed (exit {code}) on {'the working tree' if commits_first else sha[:12]}:\n{tail}"
@@ -110,8 +114,9 @@ def problem(target: str, revs: Sequence[str], commits_first: bool = False) -> st
 
 
 def dirty(top: str) -> list[str]:
-    out = subprocess.run(["git", "-C", top, "status", "--porcelain", "--untracked-files=no"],
-                         capture_output=True, text=True)
+    out = subprocess.run(
+        ["git", "-C", top, "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True
+    )
     return out.stdout.splitlines() if out.returncode == 0 else ["(git status failed)"]
 
 
@@ -122,8 +127,10 @@ def main() -> int:
         return 2
     head = git(top, "rev-parse", "HEAD")
     if dirty(top):
-        print("push_gate: tracked files have changes; commit them (or set them aside) so the checks read HEAD",
-              file=sys.stderr)
+        print(
+            "push_gate: tracked files have changes; commit them (or set them aside) so the checks read HEAD",
+            file=sys.stderr,
+        )
         return 2
     code = subprocess.run(["bash", DOCS_CHECKS], cwd=top).returncode
     if code != 0:

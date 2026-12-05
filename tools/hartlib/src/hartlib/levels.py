@@ -1,4 +1,5 @@
 """The railroad's levels: 1 staging, 2 main, 3 upper. One type and one parser for every fact file."""
+
 from __future__ import annotations
 
 from collections.abc import Collection

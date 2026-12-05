@@ -1,13 +1,15 @@
 """shell_parse.py, which .claude/hooks/main_guard.py and .claude/hooks/subagent_guard.py read commands through,
 finds every command a line runs. Command text is data here, never run; host names are fake."""
+
 from __future__ import annotations
 
 import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
@@ -26,40 +28,66 @@ def programs(text: str) -> list[tuple[str, ...]]:
 
 class SimpleCommands(unittest.TestCase):
     def test_separators_and_groups_split(self) -> None:
-        self.assertEqual(programs("a 1; b && c || d | e & f\ng"),
-                         [("a", "1"), ("b",), ("c",), ("d",), ("e",), ("f",), ("g",)])
+        self.assertEqual(
+            programs("a 1; b && c || d | e & f\ng"), [("a", "1"), ("b",), ("c",), ("d",), ("e",), ("f",), ("g",)]
+        )
         self.assertEqual(programs("(a; b) && { c; }"), [("a",), ("b",), ("c",)])
         self.assertEqual(programs("ls 2>&1 | head"), [("ls", "2>&1"), ("head",)])
 
     def test_quotes_keep_words_whole(self) -> None:
         self.assertEqual(programs("echo 'a; b' \"c | d\" e\\ f"), [("echo", "a; b", "c | d", "e f")])
-        self.assertEqual(programs("echo a#; b"), [("echo", "a#"), ("b",)])     # '#' never hides text
+        self.assertEqual(programs("echo a#; b"), [("echo", "a#"), ("b",)])  # '#' never hides text
 
     def test_substitutions_nested_and_in_double_quotes(self) -> None:
         self.assertIn(("x", "1"), programs("echo $(echo $(x 1))"))
         self.assertIn(("x", "1"), programs('echo "$(echo "$(x 1)")"'))
         self.assertIn(("x", "1"), programs("echo `echo \\`x 1\\``"))
         self.assertIn(("x", "1"), programs("diff <(x 1) b"))
-        self.assertNotIn(("x", "1"), programs("echo '$(x 1)'"))                 # single quotes do not expand
+        self.assertNotIn(("x", "1"), programs("echo '$(x 1)'"))  # single quotes do not expand
 
     def test_marks_say_where_a_dollar_came_from(self) -> None:
         line = "echo '$a' \\$b \"$c \\$d\" $e '`f`'"
         lit, quoted, tick = shell_parse.LITERAL_DOLLAR, shell_parse.QUOTED_DOLLAR, shell_parse.LITERAL_TICK
-        self.assertEqual(shell_parse.simple_commands(line, marked=True)[0].words,
-                         ("echo", lit + "a", lit + "b", f"{quoted}c {lit}d", "$e", f"{tick}f{tick}"))
-        self.assertEqual(programs(line), [("echo", "$a", "$b", "$c $d", "$e", "`f`")])   # unmarked by default
-        self.assertEqual(shell_parse.simple_commands("echo $'a'", marked=True)[0].words,
-                         ("echo", shell_parse.ANSI_C + "a"))
+        self.assertEqual(
+            shell_parse.simple_commands(line, marked=True)[0].words,
+            ("echo", lit + "a", lit + "b", f"{quoted}c {lit}d", "$e", f"{tick}f{tick}"),
+        )
+        self.assertEqual(programs(line), [("echo", "$a", "$b", "$c $d", "$e", "`f`")])  # unmarked by default
+        self.assertEqual(
+            shell_parse.simple_commands("echo $'a'", marked=True)[0].words, ("echo", shell_parse.ANSI_C + "a")
+        )
         # a shell's -c text is read again, so its own quotes count, not the outer ones
         self.assertEqual(shell_parse.simple_commands("bash -c 'git $F'", marked=True)[0].words, ("git", "$F"))
 
     def test_wrappers_and_keywords_are_removed(self) -> None:
-        for line in ("env -u A B=1 x 1", "nohup x 1", "time -p x 1", "timeout -k 5 -s KILL 10 x 1",
-                     "sudo -u pi -g g x 1", "nice -n 5 x 1", "exec -a n x 1", "command x 1", "builtin x 1",
-                     "stdbuf -o L x 1", "caffeinate -t 5 x 1", "uv run --with a x 1", "if x 1; then :; fi",
-                     "while x 1; do :; done", "until x 1; do :; done", "! x 1", "{ x 1; }", "eval 'x 1'",
-                     "watch -n 2 'x 1'", "bash -c 'x 1'", "sh -ec 'x 1'", "zsh -o err -c 'x 1'", "bash s.sh",
-                     "for h in a; do x 1; done", "xargs -I {} -P 2 x 1", "find . -exec x 1 \\;"):
+        for line in (
+            "env -u A B=1 x 1",
+            "nohup x 1",
+            "time -p x 1",
+            "timeout -k 5 -s KILL 10 x 1",
+            "sudo -u pi -g g x 1",
+            "nice -n 5 x 1",
+            "exec -a n x 1",
+            "command x 1",
+            "builtin x 1",
+            "stdbuf -o L x 1",
+            "caffeinate -t 5 x 1",
+            "uv run --with a x 1",
+            "if x 1; then :; fi",
+            "while x 1; do :; done",
+            "until x 1; do :; done",
+            "! x 1",
+            "{ x 1; }",
+            "eval 'x 1'",
+            "watch -n 2 'x 1'",
+            "bash -c 'x 1'",
+            "sh -ec 'x 1'",
+            "zsh -o err -c 'x 1'",
+            "bash s.sh",
+            "for h in a; do x 1; done",
+            "xargs -I {} -P 2 x 1",
+            "find . -exec x 1 \\;",
+        ):
             with self.subTest(line=line):
                 found = programs(line)
                 want = ("s.sh",) if line == "bash s.sh" else ("x", "1")
@@ -67,23 +95,43 @@ class SimpleCommands(unittest.TestCase):
 
     def test_a_program_word_with_a_substitution_or_spaces_stays_a_program(self) -> None:
         cmds = shell_parse.simple_commands("$(git rev-parse --show-toplevel)/tools/check.sh -q")
-        self.assertEqual([c.words for c in cmds],
-                         [("git", "rev-parse", "--show-toplevel"), ("$(git rev-parse --show-toplevel)/tools/check.sh", "-q")])
+        self.assertEqual(
+            [c.words for c in cmds],
+            [("git", "rev-parse", "--show-toplevel"), ("$(git rev-parse --show-toplevel)/tools/check.sh", "-q")],
+        )
         self.assertEqual(programs('"/Applications/My App/x" 1'), [("/Applications/My App/x", "1")])
         self.assertEqual(programs("'x 1' 2"), [("x 1", "2")])
 
     def test_leading_redirections_are_dropped(self) -> None:
-        for line in ("2>/dev/null x 1", "2>&1 x 1", ">f x 1", "> f x 1", "<f x 1", "< f x 1", "&>f x 1",
-                     "2>>log A=1 x 1", "env 2>/dev/null x 1"):
+        for line in (
+            "2>/dev/null x 1",
+            "2>&1 x 1",
+            ">f x 1",
+            "> f x 1",
+            "<f x 1",
+            "< f x 1",
+            "&>f x 1",
+            "2>>log A=1 x 1",
+            "env 2>/dev/null x 1",
+        ):
             with self.subTest(line=line):
                 self.assertEqual(programs(line), [("x", "1")])
 
     def test_more_launchers_are_removed(self) -> None:
-        for line in ("setsid -f x 1", "ionice -c 3 -n 7 x 1", "flock -w 5 /tmp/lock x 1", "flock -c 'x 1' /tmp/l",
-                     "doas -u root x 1", "chronic x 1", "unbuffer -p x 1", "stdbuf -oL x 1", "caffeinate -i x 1"):
+        for line in (
+            "setsid -f x 1",
+            "ionice -c 3 -n 7 x 1",
+            "flock -w 5 /tmp/lock x 1",
+            "flock -c 'x 1' /tmp/l",
+            "doas -u root x 1",
+            "chronic x 1",
+            "unbuffer -p x 1",
+            "stdbuf -oL x 1",
+            "caffeinate -i x 1",
+        ):
             with self.subTest(line=line):
                 self.assertIn(("x", "1"), programs(line))
-        self.assertEqual(programs("flock 9"), [])               # a lock on a descriptor runs nothing
+        self.assertEqual(programs("flock 9"), [])  # a lock on a descriptor runs nothing
 
     def test_assignments_and_input_words_are_marked(self) -> None:
         last = shell_parse.simple_commands("A=1 B='2 3' bash -c 'x'")[-1]
@@ -98,11 +146,13 @@ class SimpleCommands(unittest.TestCase):
         cmds = shell_parse.simple_commands("cat <<'EOF' | y\nit's x 1\nEOF\nz")
         self.assertEqual([c.words for c in cmds], [("cat",), ("y",), ("z",)])
         self.assertEqual(cmds[0].stdin, "it's x 1")
-        self.assertIn(("x", "1"), programs("cat <<EOF\n$(x 1)\nEOF"))        # an unquoted body expands
+        self.assertIn(("x", "1"), programs("cat <<EOF\n$(x 1)\nEOF"))  # an unquoted body expands
         self.assertNotIn(("x", "1"), programs("cat <<'EOF'\n$(x 1)\nEOF"))
-        self.assertIn(("x", "1"), programs("bash <<EOF\nx 1\nEOF"))           # a shell runs its body
-        self.assertIn(("git", "commit", "-m"), [c.words[:3] for c in shell_parse.simple_commands(
-            "git commit -m \"$(cat <<'EOF'\nit's done\nEOF\n)\"")])
+        self.assertIn(("x", "1"), programs("bash <<EOF\nx 1\nEOF"))  # a shell runs its body
+        self.assertIn(
+            ("git", "commit", "-m"),
+            [c.words[:3] for c in shell_parse.simple_commands("git commit -m \"$(cat <<'EOF'\nit's done\nEOF\n)\"")],
+        )
 
     def test_unbalanced_lines_raise_and_the_rough_split_still_reads_them(self) -> None:
         for line in ("echo 'a", 'echo "a', "echo $(a", "echo `a", "echo $(a 'b)", "cat <<"):
@@ -117,23 +167,36 @@ class SimpleCommands(unittest.TestCase):
         self.assertRaises(shell_parse.TooDeep, shell_parse.simple_commands, line)
 
     def test_env_split_string_and_su_command_are_read_again(self) -> None:
-        for text in ('env -S "git push"', "env --split-string='git push'", 'env -i -S"git push"',
-                     'env -uX -S "git" push',
-                     'su -c "git push"', "su root -c 'git push'", "su --command='git push' root", "su -lc 'git push'",
-                     "for p in a; do su -c 'git push $p'; done"):
+        for text in (
+            'env -S "git push"',
+            "env --split-string='git push'",
+            'env -i -S"git push"',
+            'env -uX -S "git" push',
+            'su -c "git push"',
+            "su root -c 'git push'",
+            "su --command='git push' root",
+            "su -lc 'git push'",
+            "for p in a; do su -c 'git push $p'; done",
+        ):
             with self.subTest(text=text):
                 self.assertIn(("git", "push"), [c.words[:2] for c in shell_parse.simple_commands(text)])
         self.assertEqual(programs("env A=1 git log"), [("git", "log")])
         self.assertEqual(programs("su root"), [("su", "root")])
 
 
-
 class HiddenProgramsAndStdin(unittest.TestCase):
     """zsh's precommand modifiers, arch, trap actions, `=git`, herestrings and operands."""
 
     def test_zsh_modifiers_arch_and_trap_actions_are_unwrapped(self) -> None:
-        for line in ("noglob git push", "nocorrect git push", "- git push", "arch -arm64 git push",
-                     "arch -arch x86_64 -e A=1 git push", "trap 'git push' EXIT", "noglob - nocorrect git push"):
+        for line in (
+            "noglob git push",
+            "nocorrect git push",
+            "- git push",
+            "arch -arm64 git push",
+            "arch -arch x86_64 -e A=1 git push",
+            "trap 'git push' EXIT",
+            "noglob - nocorrect git push",
+        ):
             with self.subTest(line=line):
                 self.assertIn(("git", "push"), [c.words[:2] for c in shell_parse.simple_commands(line)])
 
@@ -145,7 +208,7 @@ class HiddenProgramsAndStdin(unittest.TestCase):
         self.assertEqual(shell_parse.operands(["<", "f"]), ([], [], True))
 
     def test_zsh_equals_expansion_names_the_program(self) -> None:
-        self.assertEqual(shell_parse.base("=git"), "git")       # zsh runs =git as the path of git
+        self.assertEqual(shell_parse.base("=git"), "git")  # zsh runs =git as the path of git
         self.assertEqual(shell_parse.base("/usr/bin/git"), "git")
         self.assertEqual(shell_parse.base("a=b"), "a=b")
 
@@ -162,17 +225,33 @@ class SubagentGuardThroughTheParser(unittest.TestCase):
     """Forms the shared parser added to the subagent guard."""
 
     def test_more_forms_are_blocked(self) -> None:
-        for command in ("echo $(echo $(git push))", 'echo "$(git push)"', "bash <<EOF\ngit push\nEOF",
-                        "time -p git push", "nice -n 5 git push", "echo x | xargs -n1 git push",
-                        "echo $(make deploy-layout", "ssh fakepi.test 'cat x", "2>&1 git push",
-                        "2>/dev/null git push", "setsid git push", "flock /tmp/l git push", "doas git push"):
+        for command in (
+            "echo $(echo $(git push))",
+            'echo "$(git push)"',
+            "bash <<EOF\ngit push\nEOF",
+            "time -p git push",
+            "nice -n 5 git push",
+            "echo x | xargs -n1 git push",
+            "echo $(make deploy-layout",
+            "ssh fakepi.test 'cat x",
+            "2>&1 git push",
+            "2>/dev/null git push",
+            "setsid git push",
+            "flock /tmp/l git push",
+            "doas git push",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
 
     def test_heredoc_text_and_searches_pass(self) -> None:
-        for command in ("cat > /tmp/notes.txt <<'EOF'\ngit push is the main session's\nEOF",
-                        "grep -rn 'git push' docs", "echo ssh", "ssh fakepi.test uptime",
-                        "$(git rev-parse --show-toplevel)/tools/check.sh", '"/Applications/My App/x" --version'):
+        for command in (
+            "cat > /tmp/notes.txt <<'EOF'\ngit push is the main session's\nEOF",
+            "grep -rn 'git push' docs",
+            "echo ssh",
+            "ssh fakepi.test uptime",
+            "$(git rev-parse --show-toplevel)/tools/check.sh",
+            '"/Applications/My App/x" --version',
+        ):
             with self.subTest(command=command):
                 done = run(SUBAGENT_GUARD, command, str(ROOT))
                 self.assertEqual(done.returncode, 0, done.stderr)

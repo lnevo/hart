@@ -2,6 +2,7 @@
 (macOS) can drop a finished background job so that `wait PID` says "not a child of this shell" for a job that
 passed (2026-11-25, seen under load as jobs marked FAILED whose output was OK). The function text is taken from
 check.sh itself and run with /bin/bash."""
+
 from __future__ import annotations
 
 import os
@@ -12,8 +13,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -59,18 +61,22 @@ class JobStatus(unittest.TestCase):
 
     def test_it_still_waits_for_a_running_child(self) -> None:
         """job_status blocks until its own child ends, then reads the code the child wrote."""
-        script = (job_status_function()
-                  + f'JOBS="{self.jobs}"; ( sleep 0.5; echo 0 >"$JOBS/0.rc" ) & pids[0]=$!; job_status 0\n')
+        script = (
+            job_status_function()
+            + f'JOBS="{self.jobs}"; ( sleep 0.5; echo 0 >"$JOBS/0.rc" ) & pids[0]=$!; job_status 0\n'
+        )
         done = subprocess.run(["/bin/bash", "-c", script], capture_output=True, text=True, timeout=30)
         self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_a_dropped_job_that_is_still_running_is_waited_for(self) -> None:
         """wait fails at once (the pid is not bash's child) while the job runs; its code is written 0.5 s later."""
-        alive = subprocess.Popen(["sleep", "1.5"])     # alive, and not a child of the bash below
+        alive = subprocess.Popen(["sleep", "1.5"])  # alive, and not a child of the bash below
         self.addCleanup(alive.kill)
-        script = (job_status_function()
-                  + f'JOBS="{self.jobs}"; ( sleep 0.5; echo 0 >"$JOBS/0.rc" ) & '
-                  + f'pids[0]={alive.pid}; job_status 0\n')
+        script = (
+            job_status_function()
+            + f'JOBS="{self.jobs}"; ( sleep 0.5; echo 0 >"$JOBS/0.rc" ) & '
+            + f"pids[0]={alive.pid}; job_status 0\n"
+        )
         done = subprocess.run(["/bin/bash", "-c", script], capture_output=True, text=True, timeout=30)
         self.assertEqual(done.returncode, 0, done.stderr)
 
@@ -91,7 +97,7 @@ class JobStatus(unittest.TestCase):
         collect = re.search(r"^collect\(\) \{\n(.*?)^\}\n", text, re.M | re.S).group(1)
         self.assertRegex(collect, r"job_status \S+")
         self.assertNotRegex(collect, r"\bwait\b")
-        self.assertRegex(text, r'>\s*"\$JOBS/\$n\.rc"')   # each job writes its code
+        self.assertRegex(text, r'>\s*"\$JOBS/\$n\.rc"')  # each job writes its code
 
 
 if __name__ == "__main__":

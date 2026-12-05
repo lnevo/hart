@@ -3,6 +3,7 @@
 Call build_cc_waybill_label through generate_card_template: it passes the logo and icon paths it holds, so patches
 of LOGO and ICON_* on that module apply.
 """
+
 from __future__ import annotations
 
 import functools
@@ -60,8 +61,14 @@ from card_template_records import CcLabelRecord
 # STS location colour names → RRGGBB, as the STS shipment-label palette has them. The names the crew master
 # (ops/hart-ops/data/crew.json) also has take its fill; STS's mediumblue is the master's blue. The rest are STS-only.
 _STS_NAME_TO_MASTER_ID: dict[str, str] = {
-    "pink": "pink", "red": "red", "orange": "orange", "yellow": "yellow", "green": "green",
-    "mediumblue": "blue", "purple": "purple", "black": "black",
+    "pink": "pink",
+    "red": "red",
+    "orange": "orange",
+    "yellow": "yellow",
+    "green": "green",
+    "mediumblue": "blue",
+    "purple": "purple",
+    "black": "black",
 }
 _STS_ONLY_HEX: dict[str, str] = {"lightblue": "ADD8E6", "lightgrey": "D3D3D3", "white": "FFFFFF"}
 
@@ -75,6 +82,7 @@ def sts_color_hex() -> dict[str, str]:
 
 class CcField(NamedTuple):
     """One row of a CC/WB label's data table: its label and the value lines under it."""
+
     label: str
     lines: list[str]
 

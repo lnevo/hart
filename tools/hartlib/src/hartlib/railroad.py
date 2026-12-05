@@ -31,6 +31,7 @@ are INVARIANTS, each run by Railroad.check once every layer it reads is loaded; 
 that disagree. KNOWN lists problems already reported to the owner, each by its exact message: `check` prints them
 and passes, any other problem fails, and a KNOWN message that no longer happens fails so the list stays honest.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -40,23 +41,66 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Callable  # noqa: F401
 
 from . import level_devices, level_masts, paths, tables  # noqa: F401  re-exported: callers use railroad.tables
+
 # The fact readers and the invariants moved to railroad_facts and railroad_invariants; every name stays importable
 # from hartlib.railroad (`from hartlib.railroad import X`, `railroad.X`).
-from .railroad_facts import *  # noqa: F401,F403
+from .railroad_facts import *  # noqa: F403
 
 if TYPE_CHECKING:
     from . import block_lengths as block_lengths_mod
 from .railroad_facts import _int, _level, _where, _yes  # noqa: F401
-from .railroad_facts import (LAYERS, LEVEL_NUMBERS, WRITERS, DeviceMap, FactsError, Hand, HelixTrack, LayerError,  # noqa: F401  re-exported (railroad.read_switches, railroad.read_masts)
-                             Interlocking, LcosNode, LocalSwitch, MainUpperSwitch, PlanOverrides, StagingDevices,
-                             Sources, Mast, Switch, SwitchRow, TablesNames, hands, join_main_upper,
-                             local_switches, read_switch_rows, staging_switches,
-                             read_device_map, read_hands, read_helix_tracks, read_lcos_nodes,
-                             read_interlockings, read_local_switches, read_staging_devices, read_staging_rows,
-                             no_train_pairs, read_plan_overrides, read_masts, read_switches, read_tables)
+from .railroad_facts import (  # noqa: F401  re-exported (railroad.read_switches, railroad.read_masts)
+    LAYERS,
+    LEVEL_NUMBERS,
+    WRITERS,
+    DeviceMap,
+    FactsError,
+    Hand,
+    HelixTrack,
+    LayerError,
+    Interlocking,
+    LcosNode,
+    LocalSwitch,
+    MainUpperSwitch,
+    PlanOverrides,
+    StagingDevices,
+    Sources,
+    Mast,
+    Switch,
+    SwitchRow,
+    TablesNames,
+    hands,
+    join_main_upper,
+    local_switches,
+    read_switch_rows,
+    staging_switches,
+    read_device_map,
+    read_hands,
+    read_helix_tracks,
+    read_lcos_nodes,
+    read_interlockings,
+    read_local_switches,
+    read_staging_devices,
+    read_staging_rows,
+    no_train_pairs,
+    read_plan_overrides,
+    read_masts,
+    read_switches,
+    read_tables,
+)
 from .railroad_invariants import INVARIANTS, Invariant, Problem, invariant  # noqa: F401
-from .railroad_invariants import (_device_map, _hands, _lcos_nodes, _masts, _name_clash, _staging_devices,  # noqa: F401
-                                  _plan_overrides, _staging_blocks, _switch_numbers, _tables)
+from .railroad_invariants import (  # noqa: F401
+    _device_map,
+    _hands,
+    _lcos_nodes,
+    _masts,
+    _name_clash,
+    _staging_devices,
+    _plan_overrides,
+    _staging_blocks,
+    _switch_numbers,
+    _tables,
+)
 
 
 class Railroad:
@@ -70,8 +114,10 @@ class Railroad:
 
     def _need(self, layer: str, what: str) -> None:
         if LAYERS.index(layer) > LAYERS.index(self.upto):
-            raise LayerError(f"{what} is the {layer} layer, written by {WRITERS[layer]}; this Railroad reads up to "
-                             f"the {self.upto} layer, so it may not read it (it would be a stale copy of a later step)")
+            raise LayerError(
+                f"{what} is the {layer} layer, written by {WRITERS[layer]}; this Railroad reads up to "
+                f"the {self.upto} layer, so it may not read it (it would be a stale copy of a later step)"
+            )
 
     def has(self, layer: str) -> bool:
         return LAYERS.index(layer) <= LAYERS.index(self.upto)
@@ -92,6 +138,7 @@ class Railroad:
         """switches.csv as read, once: the staging switches, the local switches and the hands are views of it. Its
         staging rows' names are the name store's of these sources' device master."""
         from . import devices
+
         return read_switch_rows(self.sources.switches, lambda: devices.user_names(self.sources.devices))
 
     @cached_property
@@ -129,6 +176,7 @@ class Railroad:
     def block_lengths(self) -> dict[str, block_lengths_mod.Block]:
         """{user name: hartlib.block_lengths.Block} of the plan file: each block's plan length and names."""
         from . import block_lengths
+
         return block_lengths.plan_blocks(self.sources.block_lengths, self.sources.devices)
 
     @cached_property
@@ -164,7 +212,7 @@ class Railroad:
         self._need("tables", self.sources.tables.name)
         return read_tables(self.sources.tables)
 
-    def check(self) -> list["Problem"]:
+    def check(self) -> list[Problem]:
         """Every invariant whose layers this Railroad reads, in INVARIANTS order."""
         out = []
         for inv in INVARIANTS:
@@ -187,8 +235,11 @@ def run_check(rr: Railroad, known: dict[str, str] = KNOWN) -> tuple[list[str], l
     seen = [str(p) for p in rr.check()]
     ran = {inv.name for inv in INVARIANTS if rr.has(inv.layer)}
     fails = [m for m in seen if m not in known]
-    fails += [f"KNOWN entry no longer happens; remove it from KNOWN: {m}" for m in known
-              if m not in seen and m.split(":", 1)[0] in ran]
+    fails += [
+        f"KNOWN entry no longer happens; remove it from KNOWN: {m}"
+        for m in known
+        if m not in seen and m.split(":", 1)[0] in ran
+    ]
     hits = Counter(known[m] for m in seen if m in known)
     return fails, [f"{reason} ({n} problem(s))" for reason, n in hits.items()]
 
@@ -217,11 +268,9 @@ def main(argv: list[str] | None = None) -> int:
     counts: defaultdict[str, int] = defaultdict(int)
     for inv in INVARIANTS:
         counts["run" if rr.has(inv.layer) else "skipped"] += 1
-    print(f"railroad facts: {counts['run']} invariants up to {args.upto}, {len(fails)} failure(s), "
-          f"{len(known)} known")
+    print(f"railroad facts: {counts['run']} invariants up to {args.upto}, {len(fails)} failure(s), {len(known)} known")
     return 1 if fails else 0
 
 
 if __name__ == "__main__":
     sys.exit(main())
-

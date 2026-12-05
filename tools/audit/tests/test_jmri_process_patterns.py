@@ -3,6 +3,7 @@
 JMRI 5 runs DecoderPro as apps.gui3.dp3.DecoderPro3, which the older apps.DecoderPro
 pattern misses, so a script would think JMRI was closed while DecoderPro held the tables.
 """
+
 from __future__ import annotations
 
 import re
@@ -11,8 +12,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -22,8 +24,9 @@ CHECK = re.compile(r"(\[a\]|a)pps\\?\.PanelPro")
 
 
 def checking_scripts():
-    files = subprocess.run(["git", "-C", str(ROOT), "ls-files", "*.sh", "*.ps1", "*.py"],
-                           capture_output=True, text=True, check=True).stdout.split()
+    files = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "*.sh", "*.ps1", "*.py"], capture_output=True, text=True, check=True
+    ).stdout.split()
     for name in files:
         # main_guard.py splits its pattern over two lines; test_guards covers it.
         if name.startswith(("archive/", "external/", ".claude/hooks/")) or "/tests/" in name:

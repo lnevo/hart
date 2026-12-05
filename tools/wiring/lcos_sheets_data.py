@@ -1,13 +1,16 @@
 """The mast sheets' data from the LCOS standard and remote slots: wiki/projects/lcos-standard-build.md."""
+
 from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/wiring")
@@ -33,8 +36,10 @@ class Need:
 
 
 def _route(row: Mapping[str, Any]) -> RouteView:
-    return RouteView(tuple(Need(t["name"], t["need"]) for t in row["next_turnouts"]),
-                     tuple(Need(t["name"], t["need"]) for t in row["turnouts"]))
+    return RouteView(
+        tuple(Need(t["name"], t["need"]) for t in row["next_turnouts"]),
+        tuple(Need(t["name"], t["need"]) for t in row["turnouts"]),
+    )
 
 
 def _block_names(doc: Mapping[str, Any]) -> dict[str, list[str]]:
@@ -56,8 +61,14 @@ def _slot_numbers(nodes: Mapping[str, slots.NodeSlots]) -> dict[tuple[str, str, 
     return out
 
 
-def _place(at: tuple[int, int] | None, node: str | None, kind: str, name: str, offset: int,
-           numbers: Mapping[tuple[str, str, str], int]) -> dict[str, Any]:
+def _place(
+    at: tuple[int, int] | None,
+    node: str | None,
+    kind: str,
+    name: str,
+    offset: int,
+    numbers: Mapping[tuple[str, str, str], int],
+) -> dict[str, Any]:
     if at is None or node is None:
         return {}
     if f"C{at[0]}" == node:
@@ -74,26 +85,61 @@ def _outcome(row: Mapping[str, Any], occupied: list[str], checks: list[rules.Che
     return rules.lcos_outcome(_route(row), occupied, checks, sets)
 
 
-def _head(entry: dict[str, Any], h: standard.HeadStandard, inp: rules.Inputs, names: Mapping[str, list[str]],
-          numbers: Mapping[tuple[str, str, str], int], ns: slots.NodeSlots | None) -> None:
+def _head(
+    entry: dict[str, Any],
+    h: standard.HeadStandard,
+    inp: rules.Inputs,
+    names: Mapping[str, list[str]],
+    numbers: Mapping[tuple[str, str, str], int],
+    ns: slots.NodeSlots | None,
+) -> None:
     caps = [c for c in (ns.caps if ns else []) if c.head == h.id]
     setup = caps[0].setup if caps else rules.setup_of(entry["signal"]["jmri_lamps"])
     if caps:
         entry["signal"] = signal_entry(setup, set(entry["signal"]["jmri_lamps"]), entry["ports"])
-    turnouts = [{"name": c.name, "clear": c.clear, "otherwise": c.otherwise, "motion_only": False,
-                 "reason": c.reason, "status": c.status, "rule_source": RULE_SOURCE,
-                 **_place(inp.turnout_wiring.get(c.name), h.node, "turnout", c.name, 0, numbers),
-                 **({"wiring": f"Node: {inp.turnout_wiring[c.name][0]} Turnout: {inp.turnout_wiring[c.name][1]}"}
-                    if c.name in inp.turnout_wiring else {})} for c in h.checked]
-    unchecked = [{"name": u.name, "reason": u.reason, "status": u.status,
-                  **({"wiring": f"Node: {inp.turnout_wiring[u.name][0]} Turnout: {inp.turnout_wiring[u.name][1]}"}
-                     if u.name in inp.turnout_wiring else {})} for u in h.unchecked]
+    turnouts = [
+        {
+            "name": c.name,
+            "clear": c.clear,
+            "otherwise": c.otherwise,
+            "motion_only": False,
+            "reason": c.reason,
+            "status": c.status,
+            "rule_source": RULE_SOURCE,
+            **_place(inp.turnout_wiring.get(c.name), h.node, "turnout", c.name, 0, numbers),
+            **(
+                {"wiring": f"Node: {inp.turnout_wiring[c.name][0]} Turnout: {inp.turnout_wiring[c.name][1]}"}
+                if c.name in inp.turnout_wiring
+                else {}
+            ),
+        }
+        for c in h.checked
+    ]
+    unchecked = [
+        {
+            "name": u.name,
+            "reason": u.reason,
+            "status": u.status,
+            **(
+                {"wiring": f"Node: {inp.turnout_wiring[u.name][0]} Turnout: {inp.turnout_wiring[u.name][1]}"}
+                if u.name in inp.turnout_wiring
+                else {}
+            ),
+        }
+        for u in h.unchecked
+    ]
     blocks = []
     for b in h.blocks:
         det = inp.detectors.get(b.sensor)
-        row = {"sensor": b.sensor, "set": b.set, "optional": b.optional, "class": b.cls,
-               "blocks": names.get(b.sensor, []), "rule_source": RULE_SOURCE,
-               **_place(det, h.node, "block", b.sensor, -1, numbers)}
+        row = {
+            "sensor": b.sensor,
+            "set": b.set,
+            "optional": b.optional,
+            "class": b.cls,
+            "blocks": names.get(b.sensor, []),
+            "rule_source": RULE_SOURCE,
+            **_place(det, h.node, "block", b.sensor, -1, numbers),
+        }
         if det:
             row["detector"] = f"Node: {det[0]} Block: {det[1]}"
         else:
@@ -109,12 +155,16 @@ def _head(entry: dict[str, Any], h: standard.HeadStandard, inp: rules.Inputs, na
         row["dropped"] = row["lit"] and not kept
         jm = {c: (row["jmri"][c] or {}).get("head") for c in CONDITIONS}
         occupied = [w["sensor"] for w in row["approach_blocks"]]
-        aspect = {"next_clear": _outcome(row, [], checks, entered) if row["jmri"]["next_clear"] else None,
-                  "next_stop": _outcome(row, occupied, checks, entered) if row["jmri"]["next_stop"] else None}
+        aspect = {
+            "next_clear": _outcome(row, [], checks, entered) if row["jmri"]["next_clear"] else None,
+            "next_stop": _outcome(row, occupied, checks, entered) if row["jmri"]["next_stop"] else None,
+        }
         lamps = {c: _lamp(setup, a) for c, a in aspect.items()}
         row["lcos_aspect"], row["lcos"] = aspect, lamps
-        row["lcos_blocks"] = {"stop": [s for s, a in entered.items() if a == "Stop"] if kept else [],
-                              "approach": [s for s in occupied if entered.get(s) == "Approach"] if kept else []}
+        row["lcos_blocks"] = {
+            "stop": [s for s, a in entered.items() if a == "Stop"] if kept else [],
+            "approach": [s for s in occupied if entered.get(s) == "Approach"] if kept else [],
+        }
         cases += [(jm[c], lamps[c]) for c in CONDITIONS if jm[c] and lamps[c]]
         wrong = [c for c in CONDITIONS if jm[c] and lamps[c] != jm[c]]
         if wrong:
@@ -132,11 +182,24 @@ def _head(entry: dict[str, Any], h: standard.HeadStandard, inp: rules.Inputs, na
         diffs.append({"kind": "cap", "text": f"LCOS: yellow at most, {c.line}; the head keeps its three pins."})
     entry["differences"] = diffs
     entry["compare"] = rules.compare(cases).json()
-    entry["lcos"] = {"start": "Clear" if entry["lcos"]["start"] else None, "no_route": entry["lcos"]["no_route"],
-                     "turnouts": turnouts, "unchecked": unchecked, "blocks": blocks}
+    entry["lcos"] = {
+        "start": "Clear" if entry["lcos"]["start"] else None,
+        "no_route": entry["lcos"]["no_route"],
+        "turnouts": turnouts,
+        "unchecked": unchecked,
+        "blocks": blocks,
+    }
     entry["status"] = h.status
-    entry["cap"] = {"max": "Approach", "status": caps[0].status, "blocks": [c.block for c in caps],
-                    "reason": "; ".join(c.line for c in caps)} if caps else None
+    entry["cap"] = (
+        {
+            "max": "Approach",
+            "status": caps[0].status,
+            "blocks": [c.block for c in caps],
+            "reason": "; ".join(c.line for c in caps),
+        }
+        if caps
+        else None
+    )
     entry["moves"] = [m.text for m in (ns.moves if ns else ()) if h.mast in m.masts]
     entry["slot_errors"] = [e for e in (ns.errors if ns else []) if h.id in e]
     entry["notes"] = list(h.notes)
@@ -148,8 +211,10 @@ def wont_fit(ns: slots.NodeSlots) -> str | None:
         return None
     wants = [s.want.name for s in f.slots] + [w.name for w in f.overflow + f.dropped]
     left = "; ".join(f"{w.name}, the Approach block of {', '.join(w.heads)} (yellow at most)" for w in f.dropped)
-    return (f"The blocks won't fit: the signals on {ns.node} need {len(wants)} remote blocks ({', '.join(wants)}), "
-            f"and a node has {slots.SLOTS} slots. Left out: {left}.")
+    return (
+        f"The blocks won't fit: the signals on {ns.node} need {len(wants)} remote blocks ({', '.join(wants)}), "
+        f"and a node has {slots.SLOTS} slots. Left out: {left}."
+    )
 
 
 def apply(doc: dict[str, Any], inp: rules.Inputs) -> dict[str, Any]:

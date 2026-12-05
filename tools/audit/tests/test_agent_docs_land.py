@@ -1,4 +1,5 @@
 """The single-copy rule for the `make land` steps in tools/audit/check_agent_docs.py."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -9,8 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -20,13 +22,13 @@ DOCS = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(DOCS)
 
 
-
 class LandCopiesTest(unittest.TestCase):
     """land_copies on text alone."""
 
     def test_a_copy_of_the_steps_fails_naming_file_and_line(self) -> None:
-        text = ("# Merging\n\nIntro.\n"
-                "`make land PR=N` arms auto-merge and returns; `make land-wait PR=N` waits for it.\n")
+        text = (
+            "# Merging\n\nIntro.\n`make land PR=N` arms auto-merge and returns; `make land-wait PR=N` waits for it.\n"
+        )
         problems = DOCS.land_copies("wiki/page.md", text)
         self.assertEqual(len(problems), 1)
         self.assertTrue(problems[0].startswith("wiki/page.md:4: describes the make land steps (auto merge, land-wait)"))
@@ -78,8 +80,10 @@ class LandCopiesTest(unittest.TestCase):
         self.assertTrue(problems[0].startswith("AGENTS.md:4: a code block runs make land"))
 
     def test_one_line_with_a_link_passes(self) -> None:
-        text = ("On go: `make land PR=N` (steps, exit codes and the log in [`merging.md`](merging.md); exit 0 means "
-                "queued, not merged).\n\nA support ticket is unrelated.\n")
+        text = (
+            "On go: `make land PR=N` (steps, exit codes and the log in [`merging.md`](merging.md); exit 0 means "
+            "queued, not merged).\n\nA support ticket is unrelated.\n"
+        )
         self.assertEqual(DOCS.land_copies(".claude/skills/coordinate/SKILL.md", text), [])
 
     def test_keywords_far_apart_or_without_make_land_pass(self) -> None:
@@ -100,19 +104,34 @@ class LandDocFilesTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_scope(self) -> None:
-        files = [DOCS.LAND_HOME, ".claude/skills/coordinate/SKILL.md", ".claude/hooks/guard.py",
-                 ".cursor/rules/close-out.mdc", "AGENTS.md", "jmri/AGENTS.md", "wiki/projects/p.md",
-                 "archive/history/wiki/STATUS_LOG.md", "wiki/archive/old.md", "docs/note.md"]
+        files = [
+            DOCS.LAND_HOME,
+            ".claude/skills/coordinate/SKILL.md",
+            ".claude/hooks/guard.py",
+            ".cursor/rules/close-out.mdc",
+            "AGENTS.md",
+            "jmri/AGENTS.md",
+            "wiki/projects/p.md",
+            "archive/history/wiki/STATUS_LOG.md",
+            "wiki/archive/old.md",
+            "docs/note.md",
+        ]
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         for rel in files:
             path = self.root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("x\n", encoding="utf-8")
         subprocess.run(["git", "add", "--", *files], cwd=self.root, check=True)
-        self.assertEqual(DOCS.land_doc_files(), [
-            ".claude/skills/coordinate/SKILL.md", ".cursor/rules/close-out.mdc", "AGENTS.md", "jmri/AGENTS.md",
-            "wiki/projects/p.md",
-        ])
+        self.assertEqual(
+            DOCS.land_doc_files(),
+            [
+                ".claude/skills/coordinate/SKILL.md",
+                ".cursor/rules/close-out.mdc",
+                "AGENTS.md",
+                "jmri/AGENTS.md",
+                "wiki/projects/p.md",
+            ],
+        )
 
 
 if __name__ == "__main__":

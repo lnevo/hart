@@ -18,8 +18,9 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, places  # noqa: E402
 
 
@@ -31,14 +32,15 @@ def child_text(element: ET.Element, tag: str) -> str:
 @dataclass(frozen=True)
 class Plant:
     """A field turnout row of the device master and its LCC alias row."""
+
     key: tuple[str, str, str]  # the turnout row's name key (devices.name_key: level, layer, user_name)
-    user: str              # Switch N
-    system: str            # M2T...
+    user: str  # Switch N
+    system: str  # M2T...
     dcc: str
-    alias: str             # the alias row's system name, MTT{dcc}
-    alias_user: str        # DCC Switch N
-    alias_comment: str     # the alias row's JMRI comment (devices.comment_of): its wiring, no DCC group
-    index: devices.Index = field(compare=False, repr=False)     # the master's devices.Index
+    alias: str  # the alias row's system name, MTT{dcc}
+    alias_user: str  # DCC Switch N
+    alias_comment: str  # the alias row's JMRI comment (devices.comment_of): its wiring, no DCC group
+    index: devices.Index = field(compare=False, repr=False)  # the master's devices.Index
 
     @property
     def where(self) -> str:
@@ -65,7 +67,7 @@ def field_plants(csv_path: Path) -> tuple[dict[str, Plant], set[str], list[str]]
     refused, problems): a refused row is a field turnout with no DCC address or no LCC alias row, or one whose alias's
     system name is not MTT{dcc}; an alias with no turnout row is a problem too. DevicesError when the master cannot be
     read."""
-    ix = devices.index(csv_path)               # built once; a row's location text only when a message needs it
+    ix = devices.index(csv_path)  # built once; a row's location text only when a message needs it
     rows = [r for _n, r in ix.lines]
     aliases = {pair_key(r): r for r in rows if r.role == "lcc_alias" and r.assignment == "field"}
     out, refused, bad = {}, set(), []
@@ -73,18 +75,34 @@ def field_plants(csv_path: Path) -> tuple[dict[str, Plant], set[str], list[str]]
         if r.role != "turnout" or r.assignment != "field":
             continue
         a = aliases.pop(pair_key(r), None)
-        problem = ("a field turnout with no dcc" if not r.dcc else
-                   f"no LCC alias row DCC {r.user_name}" if a is None else
-                   f"its alias DCC {r.user_name} is {a.system_name}, not MTT{r.dcc} (its dcc)"
-                   if a.system_name != f"MTT{r.dcc}" else "")
+        problem = (
+            "a field turnout with no dcc"
+            if not r.dcc
+            else f"no LCC alias row DCC {r.user_name}"
+            if a is None
+            else f"its alias DCC {r.user_name} is {a.system_name}, not MTT{r.dcc} (its dcc)"
+            if a.system_name != f"MTT{r.dcc}"
+            else ""
+        )
         if problem or a is None:
             bad.append(f"{ix.where(r)} ({r.system_name}): {problem}")
             refused.add(r.system_name)
         else:
-            out[r.system_name] = Plant(devices.name_key(r), r.user_name, r.system_name, r.dcc,
-                                       a.system_name, a.user_name, devices.comment_of(a), ix)
-    bad += [f"{ix.where(a)}: alias {a.user_name} ({a.system_name}) has no field turnout row "
-            f"{a.user_name.removeprefix('DCC ')}" for _k, a in sorted(aliases.items())]
+            out[r.system_name] = Plant(
+                devices.name_key(r),
+                r.user_name,
+                r.system_name,
+                r.dcc,
+                a.system_name,
+                a.user_name,
+                devices.comment_of(a),
+                ix,
+            )
+    bad += [
+        f"{ix.where(a)}: alias {a.user_name} ({a.system_name}) has no field turnout row "
+        f"{a.user_name.removeprefix('DCC ')}"
+        for _k, a in sorted(aliases.items())
+    ]
     return out, refused, bad
 
 
@@ -120,7 +138,7 @@ def contract_violations(root: ET.Element, csv_path: Path) -> list[str]:
         user = child_text(el, "userName")
         plant = plants.get(sn)
         if plant is None:
-            if sn not in refused:                   # a refused row is reported once, by field_plants
+            if sn not in refused:  # a refused row is reported once, by field_plants
                 problems.append(f"{sn} ({user or '?'}) has no field turnout row in {csv_path.name}")
             continue
         if user != plant.user:
@@ -150,6 +168,9 @@ def contract_violations(root: ET.Element, csv_path: Path) -> list[str]:
                 got = twin.get(attr) or ""
                 if got:
                     problems.append(f"{plant.alias} {attr}={got!r} but MQTT is {mqtt_fb}")
-    problems += [f"{p.alias} ({p.alias_user}): {p.where} has no MQTT plant {sn} in tables.xml"
-                 for sn, p in sorted(plants.items()) if sn not in mqtt]
+    problems += [
+        f"{p.alias} ({p.alias_user}): {p.where} has no MQTT plant {sn} in tables.xml"
+        for sn, p in sorted(plants.items())
+        if sn not in mqtt
+    ]
     return problems

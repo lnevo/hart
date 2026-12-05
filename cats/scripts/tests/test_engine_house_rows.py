@@ -3,12 +3,14 @@
 JMRI: Switch 11 closed -> Track EH-1, thrown -> Switch 9; Switch 9 closed -> Track EH-2, thrown -> Track EH-3.
 CATS keeps its drawing; NORMAL is each plant's closed BOTTOM leg, as on the Princess plants.
 """
+
 import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 root.use("jmri/layouts/hart/scripts", "cats/scripts")
@@ -22,7 +24,6 @@ PLANTS = {
 }
 TURNOUT = {(24, 8): "Switch 9", (26, 8): "Switch 11"}
 OS_BLOCK = {(24, 8): "OS Switch 9", (26, 8): "OS Switch 11"}
-
 
 
 def _legs():

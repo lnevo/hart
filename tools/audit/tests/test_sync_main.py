@@ -3,6 +3,7 @@
 Each test builds a bare origin, a main checkout and an agent worktree under its .claude/worktrees/ in a temp folder;
 fetches and merges reach only that origin.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -17,8 +18,9 @@ import unittest.mock
 from pathlib import Path
 from typing import Any
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -110,7 +112,7 @@ class SyncMain(unittest.TestCase):
         self.assertTrue(self.merging())
         self.assertIn("<<<<<<<", (self.wt / "a.txt").read_text())
         self.assertIn("a.txt: changed on both sides, 1 hunk(s) at lines 2-6", self.text())
-        self.assertEqual(self.sync(), 2)                 # a second plain run refuses the merge in progress
+        self.assertEqual(self.sync(), 2)  # a second plain run refuses the merge in progress
         self.assertIn("merge is in progress", self.text())
 
     def test_continue_refuses_markers_then_stages_by_name_and_commits(self) -> None:
@@ -205,7 +207,7 @@ class SyncMain(unittest.TestCase):
         self.assertEqual(self.sync("--continue"), 1)
         self.assertIn("b.txt: deleted here, unchanged since the merge stopped", self.text())
         self.assertTrue(self.merging())
-        self.assertEqual(self.unmerged(), "b.txt")       # nothing staged on a refusal
+        self.assertEqual(self.unmerged(), "b.txt")  # nothing staged on a refusal
         (self.wt / "b.txt").write_text("bee both\n")
         self.assertEqual(self.sync("--continue"), 0, self.text())
         self.assertEqual(sh("git", "show", "HEAD:b.txt", cwd=self.wt), "bee both")
@@ -235,7 +237,7 @@ class SyncMain(unittest.TestCase):
     def test_without_a_record_a_markerless_file_needs_keep(self) -> None:
         self.delete_conflict()
         (self.wt / "b.txt").write_text("bee both\n")
-        S.record_path(self.wt).unlink()                  # as after a merge this script did not start
+        S.record_path(self.wt).unlink()  # as after a merge this script did not start
         self.assertEqual(self.sync("--continue"), 1)
         self.assertIn("b.txt: deleted here, no record of how the merge left it", self.text())
         self.assertEqual(self.sync("--continue", "--keep", "b.txt"), 0, self.text())
@@ -303,11 +305,13 @@ class SyncMain(unittest.TestCase):
     def test_the_make_target_runs_the_script(self) -> None:
         out = subprocess.run(["make", "-n", "sync-main", "CONTINUE=1"], cwd=ROOT, capture_output=True, text=True)
         self.assertIn("tools/agent/sync_main.py --continue", out.stdout)
-        out = subprocess.run(["make", "-n", "sync-main", "CONTINUE=1", "KEEP=x/a.txt b.txt"], cwd=ROOT,
-                             capture_output=True, text=True)
+        out = subprocess.run(
+            ["make", "-n", "sync-main", "CONTINUE=1", "KEEP=x/a.txt b.txt"], cwd=ROOT, capture_output=True, text=True
+        )
         self.assertIn("--continue  --keep 'x/a.txt' --keep 'b.txt'", out.stdout)
-        out = subprocess.run(["make", "-n", "sync-main", "CONTINUE=1", "KEEP=it's.txt"], cwd=ROOT,
-                             capture_output=True, text=True)
+        out = subprocess.run(
+            ["make", "-n", "sync-main", "CONTINUE=1", "KEEP=it's.txt"], cwd=ROOT, capture_output=True, text=True
+        )
         self.assertIn("--keep 'it'\\''s.txt'", out.stdout)
 
 

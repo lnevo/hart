@@ -1,4 +1,5 @@
 """The JMRI-hosted mimic: generated layout, install step, and what the page may publish."""
+
 from __future__ import annotations
 
 import html
@@ -17,8 +18,9 @@ from types import ModuleType
 from typing import TypedDict
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -65,8 +67,10 @@ class BuildLayout(unittest.TestCase):
 
     def _main(self, build: ModuleType, out: Path) -> str:
         """Run build.main() with --out out; the message SystemExit carries."""
-        with mock.patch.object(sys, "argv", ["build_mimic_web.py", "--out", str(out)]), \
-                self.assertRaises(SystemExit) as stop:
+        with (
+            mock.patch.object(sys, "argv", ["build_mimic_web.py", "--out", str(out)]),
+            self.assertRaises(SystemExit) as stop,
+        ):
             build.main()
         return str(stop.exception.code)
 
@@ -77,8 +81,12 @@ class BuildLayout(unittest.TestCase):
                 self.assertEqual(build.main(), 0)
             written = json.loads((Path(tmp) / build.FILENAME).read_text(encoding="utf-8"))
         line = said.call_args.args[0]
-        self.assertTrue(line.endswith(f": {len(written['turnouts'])} turnouts, {len(written['blocks'])} blocks, "
-                                      f"{len(written['heads'])} heads"), line)
+        self.assertTrue(
+            line.endswith(
+                f": {len(written['turnouts'])} turnouts, {len(written['blocks'])} blocks, {len(written['heads'])} heads"
+            ),
+            line,
+        )
 
     def test_a_bad_master_ends_main_with_one_line_and_writes_nothing(self) -> None:
         build = _load("build_mimic_web")
@@ -90,8 +98,10 @@ class BuildLayout(unittest.TestCase):
 
     def test_a_mimic_error_ends_main_on_its_message(self) -> None:
         build = _load("build_mimic_web")
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(build, "load_layout", side_effect=build.MimicError("missing tables.xml")):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(build, "load_layout", side_effect=build.MimicError("missing tables.xml")),
+        ):
             self.assertEqual(self._main(build, Path(tmp)), "missing tables.xml")
 
     def test_an_out_folder_that_cannot_be_made_ends_main_with_one_line(self) -> None:
@@ -153,16 +163,26 @@ class MacMimicStatus(unittest.TestCase):
 
     def test_waiting_is_neutral_and_only_an_error_is_bad(self) -> None:
         text = (SCRIPTS / "lcos_mqtt_mimic.html").read_text(encoding="utf-8")
-        fn = text[text.index("    function showMqtt("):]
-        fn = fn[:fn.index("\n    }\n") + 6]
-        states = [{"connected": True, "host": "pi"}, {"connected": False, "waiting": True, "host": "pi"},
-                  {"connected": False, "error": "mosquitto_sub exited (1)"},
-                  {"connected": False, "waiting": False, "error": "", "host": "pi"}]
-        done = subprocess.run(["node", "-e", _STATUS_HARNESS, fn, json.dumps(states)],
-                              capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(done.stdout), [["dot ok", "MQTT pi"], ["dot ", "MQTT pi (waiting)"],
-                                                   ["dot bad", "MQTT disconnected mosquitto_sub exited (1)"],
-                                                   ["dot ", "MQTT pi (waiting)"]])
+        fn = text[text.index("    function showMqtt(") :]
+        fn = fn[: fn.index("\n    }\n") + 6]
+        states = [
+            {"connected": True, "host": "pi"},
+            {"connected": False, "waiting": True, "host": "pi"},
+            {"connected": False, "error": "mosquitto_sub exited (1)"},
+            {"connected": False, "waiting": False, "error": "", "host": "pi"},
+        ]
+        done = subprocess.run(
+            ["node", "-e", _STATUS_HARNESS, fn, json.dumps(states)], capture_output=True, text=True, check=True
+        )
+        self.assertEqual(
+            json.loads(done.stdout),
+            [
+                ["dot ok", "MQTT pi"],
+                ["dot ", "MQTT pi (waiting)"],
+                ["dot bad", "MQTT disconnected mosquitto_sub exited (1)"],
+                ["dot ", "MQTT pi (waiting)"],
+            ],
+        )
 
 
 class _PageParts(HTMLParser):
@@ -215,7 +235,9 @@ class SharedView(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_shared_view_sends_nothing(self):
         # Render._render fails when the view calls fetch, WebSocket, EventSource, XMLHttpRequest or sendBeacon.
-        out = Render("test_one_level_hides_the_tabs")._render({"level": "staging", "layout": _layout(blocks=[_rec(addr="S")])}, mount=True)
+        out = Render("test_one_level_hides_the_tabs")._render(
+            {"level": "staging", "layout": _layout(blocks=[_rec(addr="S")])}, mount=True
+        )
         self.assertEqual(out["used"], [])
 
     def test_mac_server_serves_the_shared_files(self):
@@ -263,7 +285,9 @@ const navigator = { sendBeacon() { used.push("sendBeacon"); } };
 # to call mountMimic() first. Output: each root's element tree, every innerHTML the
 # view set (mountMimic's fixed markup goes through insertAdjacentHTML instead), the
 # level render() settled on, and the network calls the view made (none).
-_RENDER_HARNESS = _DOM_PRELUDE + r"""
+_RENDER_HARNESS = (
+    _DOM_PRELUDE
+    + r"""
 const ctx = vm.createContext({ document, location: { hash: input.hash || "" }, window: new El("window"),
   history: { replaceState() {} }, console, navigator, ...network });
 vm.runInContext(fs.readFileSync(argv[0], "utf8"), ctx);
@@ -275,12 +299,15 @@ for (const id of ["tabs", "turnouts", "blocks", "heads", "heads-title"]) roots[i
 const level = vm.runInContext("state.level", ctx);
 process.stdout.write(JSON.stringify({ roots, markup, level, used }));
 """
+)
 
 # Runs the JMRI page (mimic_view.js, then the page's inline script) against a fake WebSocket and fetch. Input:
 # `layout` (what mimic_layout.json holds) and `steps`, each one of {open}, {message: <JSON message>},
 # {click: {to|occ, st}} or {clear}. Output: the layout URLs fetched, the socket's URL, whether render() is still the
 # view's, and for each step the messages the page sent, the alerts and the console errors.
-_PAGE_HARNESS = _DOM_PRELUDE + r"""
+_PAGE_HARNESS = (
+    _DOM_PRELUDE
+    + r"""
 (async () => {
   const sockets = [], fetched = [], sent = [], alerts = [], errors = [];
   class FakeSocket {
@@ -313,8 +340,9 @@ _PAGE_HARNESS = _DOM_PRELUDE + r"""
   process.stdout.write(JSON.stringify({ fetched, socket: ws && ws.url, sameRender, steps: out }));
 })();
 """
+)
 
-EVIL = '<img src=x onerror=alert(1)>"\''
+EVIL = "<img src=x onerror=alert(1)>\"'"
 
 
 class Node(TypedDict):
@@ -360,8 +388,9 @@ def _rec(level: str = "staging", plant: str = "East", **fields: object) -> dict[
     return {"level": level, "plant": plant, **fields}
 
 
-def _layout(turnouts: Sequence[dict] = (), blocks: Sequence[dict] = (),
-            heads: Sequence[dict] = ()) -> dict[str, list[dict]]:
+def _layout(
+    turnouts: Sequence[dict] = (), blocks: Sequence[dict] = (), heads: Sequence[dict] = ()
+) -> dict[str, list[dict]]:
     return {"turnouts": list(turnouts), "blocks": list(blocks), "heads": list(heads)}
 
 
@@ -375,7 +404,9 @@ class Render(unittest.TestCase):
             path.write_text(json.dumps({"state": state, **opts}), encoding="utf-8")
             return subprocess.run(
                 ["node", "-e", _RENDER_HARNESS, str(WEB / "mimic_view.js"), str(path)],
-                capture_output=True, text=True, check=False,
+                capture_output=True,
+                text=True,
+                check=False,
             )
 
     def _render(self, state: dict, **opts: object) -> Rendered:
@@ -394,14 +425,19 @@ class Render(unittest.TestCase):
 
     def test_names_and_aspect_stay_text(self) -> None:
         rec = _rec(plant=EVIL)
-        out = self._render({
-            "level": "staging",
-            "layout": _layout(
-                [dict(rec, label=EVIL, name=EVIL, addr=EVIL, tip=EVIL, n_addr=EVIL, r_addr=EVIL)],
-                [dict(rec, label=EVIL, userName=EVIL, name=EVIL, addr=EVIL)],
-                [dict(rec, id="IH1", systemName=EVIL, mast=EVIL)]),
-            "heads": {"1": EVIL + ";x"},
-        }, mount=True, headsTitle=EVIL)
+        out = self._render(
+            {
+                "level": "staging",
+                "layout": _layout(
+                    [dict(rec, label=EVIL, name=EVIL, addr=EVIL, tip=EVIL, n_addr=EVIL, r_addr=EVIL)],
+                    [dict(rec, label=EVIL, userName=EVIL, name=EVIL, addr=EVIL)],
+                    [dict(rec, id="IH1", systemName=EVIL, mast=EVIL)],
+                ),
+                "heads": {"1": EVIL + ";x"},
+            },
+            mount=True,
+            headsTitle=EVIL,
+        )
         everything = [n for root in out["roots"].values() for n in _walk(root)]
         self.assertNotIn("img", {n["tag"] for n in everything})
         for root in ("turnouts", "blocks", "heads"):
@@ -414,24 +450,34 @@ class Render(unittest.TestCase):
         self.assertEqual(_text(out["roots"]["heads-title"]), EVIL)
 
     def test_plain_heads_render_unchanged(self) -> None:
-        out = self._render({
-            "level": "staging",
-            "layout": _layout(heads=[_rec(id="IH7", systemName="IH7", mast="6LB")]),
-            "heads": {"7": "Green"},
-        })
-        self.assertEqual(_html(out["roots"]["heads"]["kids"][0]),
-                         '<div class="plant"><h3>East</h3><div class="lamps"><div class="mast">'
-                         '<i class="lamp Green" title="IH7 Green"></i><span class="lbl" title="6LB">6LB</span>'
-                         '</div></div></div>')
+        out = self._render(
+            {
+                "level": "staging",
+                "layout": _layout(heads=[_rec(id="IH7", systemName="IH7", mast="6LB")]),
+                "heads": {"7": "Green"},
+            }
+        )
+        self.assertEqual(
+            _html(out["roots"]["heads"]["kids"][0]),
+            '<div class="plant"><h3>East</h3><div class="lamps"><div class="mast">'
+            '<i class="lamp Green" title="IH7 Green"></i><span class="lbl" title="6LB">6LB</span>'
+            "</div></div></div>",
+        )
 
     def test_head_aspect_is_the_first_field_and_dark_without_a_report(self) -> None:
         heads = [_rec(id="IH7", mast="A"), _rec(id="IH8", systemName="West 8", mast="A"), _rec(id="IH9", mast="B")]
-        out = self._render({"level": "staging", "layout": _layout(heads=heads),
-                            "heads": {"7": "FlashingYellow ; 3", "IH9": "Red"}})
+        out = self._render(
+            {"level": "staging", "layout": _layout(heads=heads), "heads": {"7": "FlashingYellow ; 3", "IH9": "Red"}}
+        )
         lamps = [n["attrs"] for n in _walk(out["roots"]["heads"]) if n["tag"] == "i"]
-        self.assertEqual(lamps, [{"class": "lamp FlashingYellow", "title": "IH7 FlashingYellow"},
-                                 {"class": "lamp Dark", "title": "West 8 Dark"},
-                                 {"class": "lamp Red", "title": "IH9 Red"}])
+        self.assertEqual(
+            lamps,
+            [
+                {"class": "lamp FlashingYellow", "title": "IH7 FlashingYellow"},
+                {"class": "lamp Dark", "title": "West 8 Dark"},
+                {"class": "lamp Red", "title": "IH9 Red"},
+            ],
+        )
         masts = [n for n in _walk(out["roots"]["heads"]) if n["attrs"].get("class") == "mast"]
         self.assertEqual([_text(m) for m in masts], ["A", "B"])
 
@@ -440,11 +486,14 @@ class Render(unittest.TestCase):
         out = self._render({"level": "main", "layout": layout})
         tabs = out["roots"]["tabs"]
         self.assertFalse(tabs["hidden"])
-        self.assertEqual([(_text(b), b["attrs"]) for b in _elements(tabs)], [
-            ("Staging", {"class": "tab", "data-level": "staging"}),
-            ("Main", {"class": "tab on", "data-level": "main"}),
-            ("Upper", {"class": "tab", "data-level": "upper"}),
-        ])
+        self.assertEqual(
+            [(_text(b), b["attrs"]) for b in _elements(tabs)],
+            [
+                ("Staging", {"class": "tab", "data-level": "staging"}),
+                ("Main", {"class": "tab on", "data-level": "main"}),
+                ("Upper", {"class": "tab", "data-level": "upper"}),
+            ],
+        )
         self.assertEqual([b["attrs"]["data-occ"] for b in self._buttons(out, "blocks")], ["M"])
 
     def test_every_level_the_build_emits_gets_a_tab(self) -> None:
@@ -469,36 +518,60 @@ class Render(unittest.TestCase):
             _rec(label="Switch 2", name="M2T2", addr="2", feedback="DIRECT"),
             _rec(label="Switch 3", name="IT3", addr="IT3", virtual=True, tip="not shown"),
         ]
-        out = self._render({"level": "staging", "layout": _layout(turnouts),
-                            "turnouts": {"1": "thrown", "2": "CLOSED"}, "sensors": {"10": "active", "11": "INACTIVE"}})
+        out = self._render(
+            {
+                "level": "staging",
+                "layout": _layout(turnouts),
+                "turnouts": {"1": "thrown", "2": "CLOSED"},
+                "sensors": {"10": "active", "11": "INACTIVE"},
+            }
+        )
         rows = self._rows(out, "turnouts")
-        self.assertEqual([_text(r) for r in rows], [
-            "Switch 1 M2T1tip oneFB N 10 ACTIVE · R 11ClosedThrown",
-            "Switch 2 M2T2DIRECTDIRECT — turnout topic onlyClosedThrown",
-            "Switch 3 IT3Virtual turnout, set in JMRI (no MQTT)ClosedThrown",
-        ])
+        self.assertEqual(
+            [_text(r) for r in rows],
+            [
+                "Switch 1 M2T1tip oneFB N 10 ACTIVE · R 11ClosedThrown",
+                "Switch 2 M2T2DIRECTDIRECT — turnout topic onlyClosedThrown",
+                "Switch 3 IT3Virtual turnout, set in JMRI (no MQTT)ClosedThrown",
+            ],
+        )
         spans = [n["attrs"]["class"] for n in _walk(rows[0]) if n["tag"] == "span"]
         self.assertEqual(spans, ["sub", "n on", "r"])
-        self.assertEqual([(b["attrs"]["class"], b["attrs"]["data-to"], b["attrs"]["data-st"])
-                          for b in self._buttons(out, "turnouts")], [
-            ("sw", "1", "CLOSED"), ("sw on-thrown", "1", "THROWN"),
-            ("sw on-closed", "2", "CLOSED"), ("sw", "2", "THROWN"),
-            ("sw", "IT3", "CLOSED"), ("sw", "IT3", "THROWN"),
-        ])
+        self.assertEqual(
+            [
+                (b["attrs"]["class"], b["attrs"]["data-to"], b["attrs"]["data-st"])
+                for b in self._buttons(out, "turnouts")
+            ],
+            [
+                ("sw", "1", "CLOSED"),
+                ("sw on-thrown", "1", "THROWN"),
+                ("sw on-closed", "2", "CLOSED"),
+                ("sw", "2", "THROWN"),
+                ("sw", "IT3", "CLOSED"),
+                ("sw", "IT3", "THROWN"),
+            ],
+        )
 
     def test_block_button_offers_the_other_state(self) -> None:
-        blocks = [_rec(label="B1", userName="One", name="M2S1", addr="1"),
-                  _rec(label="B2", userName="Two", name="M2S2", addr="2")]
+        blocks = [
+            _rec(label="B1", userName="One", name="M2S1", addr="1"),
+            _rec(label="B2", userName="Two", name="M2S2", addr="2"),
+        ]
         out = self._render({"level": "staging", "layout": _layout(blocks=blocks), "sensors": {"1": "ACTIVE"}})
-        self.assertEqual([(_text(b), b["attrs"]) for b in self._buttons(out, "blocks")], [
-            ("Occupied", {"class": "occ active", "data-occ": "1", "data-st": "INACTIVE"}),
-            ("Clear", {"class": "occ inactive", "data-occ": "2", "data-st": "ACTIVE"}),
-        ])
+        self.assertEqual(
+            [(_text(b), b["attrs"]) for b in self._buttons(out, "blocks")],
+            [
+                ("Occupied", {"class": "occ active", "data-occ": "1", "data-st": "INACTIVE"}),
+                ("Clear", {"class": "occ inactive", "data-occ": "2", "data-st": "ACTIVE"}),
+            ],
+        )
         self.assertEqual(_text(self._rows(out, "blocks")[1]), "B2Two · M2S2Clear")
 
     def test_filter_hides_rows_that_do_not_match(self) -> None:
-        blocks = [_rec(label="Brick 1", userName="x", addr="1"),
-                  _rec(plant="West", label="Yard", userName="x", addr="2")]
+        blocks = [
+            _rec(label="Brick 1", userName="x", addr="1"),
+            _rec(plant="West", label="Yard", userName="x", addr="2"),
+        ]
         out = self._render({"level": "staging", "layout": _layout(blocks=blocks)}, q="  WEST ")
         self.assertEqual([r["attrs"]["class"] for r in self._rows(out, "blocks")], ["row hidden", "row"])
 
@@ -556,11 +629,16 @@ class Page(unittest.TestCase):
     VIRTUAL_T = f"{level_devices.TURNOUT_PREFIX}5"
     VIRTUAL_B = f"{level_devices.SENSOR_PREFIX}7"
     LAYOUT = _layout(
-        [_rec("staging", label="Sw 1", name="M2T1", addr="1", n_addr="11", r_addr="12", virtual=False),
-         _rec("main", label="Sw 5", name=VIRTUAL_T, addr=VIRTUAL_T, virtual=True),
-         _rec("main", label="Sw 6", name="IT:OTHER:6", addr="IT:OTHER:6", virtual=True)],
-        [_rec("staging", label="Blk 1", userName="BS 1", name="M2S21", addr="21", virtual=False),
-         _rec("main", label="Blk 7", userName="BS 7", name=VIRTUAL_B, addr=VIRTUAL_B, virtual=True)])
+        [
+            _rec("staging", label="Sw 1", name="M2T1", addr="1", n_addr="11", r_addr="12", virtual=False),
+            _rec("main", label="Sw 5", name=VIRTUAL_T, addr=VIRTUAL_T, virtual=True),
+            _rec("main", label="Sw 6", name="IT:OTHER:6", addr="IT:OTHER:6", virtual=True),
+        ],
+        [
+            _rec("staging", label="Blk 1", userName="BS 1", name="M2S21", addr="21", virtual=False),
+            _rec("main", label="Blk 7", userName="BS 7", name=VIRTUAL_B, addr=VIRTUAL_B, virtual=True),
+        ],
+    )
     HELLO = [{"open": True}, {"message": {"type": "memory", "data": {"name": "IMHART_MIMIC", "value": "ack 1"}}}]
 
     def _page(self, steps: list[dict]) -> dict:
@@ -569,8 +647,12 @@ class Page(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "input.json"
             path.write_text(json.dumps({"layout": self.LAYOUT, "steps": steps}), encoding="utf-8")
-            done = subprocess.run(["node", "-e", _PAGE_HARNESS, str(WEB / "mimic_view.js"), str(PAGE), str(path)],
-                                  capture_output=True, text=True, check=False)
+            done = subprocess.run(
+                ["node", "-e", _PAGE_HARNESS, str(WEB / "mimic_view.js"), str(PAGE), str(path)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
         self.assertEqual(done.returncode, 0, done.stderr)
         return json.loads(done.stdout)
 
@@ -593,32 +675,41 @@ class Page(unittest.TestCase):
         self.assertTrue(self._page([])["sameRender"])
 
     def test_only_builds_lcos_feedback_topics(self):
-        out = self._page(self.HELLO + [{"click": {"to": "1", "st": "THROWN"}}, {"click": {"occ": "21", "st": "ACTIVE"}},
-                                       {"clear": True}])
+        out = self._page(
+            self.HELLO
+            + [{"click": {"to": "1", "st": "THROWN"}}, {"click": {"occ": "21", "st": "ACTIVE"}}, {"clear": True}]
+        )
         lines = []
         for step in out["steps"][2:]:
             for post in self._posts(step):
                 lines += post["data"]["value"].splitlines()[1:]
         topics = {line.split()[0].rsplit("/", 1)[0] for line in lines}
         self.assertEqual(topics, {"track/sensor", "track/turnout"})
-        self.assertEqual(out["steps"][2]["sent"][0]["data"]["value"].splitlines()[1:],
-                         ["track/sensor/11 INACTIVE", "track/sensor/12 ACTIVE", "track/turnout/1 THROWN"])
+        self.assertEqual(
+            out["steps"][2]["sent"][0]["data"]["value"].splitlines()[1:],
+            ["track/sensor/11 INACTIVE", "track/sensor/12 ACTIVE", "track/turnout/1 THROWN"],
+        )
 
     def test_sets_only_virtual_devices_directly(self):
         # A JSON turnout post commands an LCOS motor, so LCOS feedback goes through the relay memory.
         # Only the main and upper levels' virtual devices are set directly, behind the VIRTUAL guard.
-        out = self._page(self.HELLO + [
-            {"click": {"to": "1", "st": "THROWN"}},            # LCOS: through the relay memory
-            {"click": {"to": self.VIRTUAL_T, "st": "THROWN"}},
-            {"click": {"occ": self.VIRTUAL_B, "st": "ACTIVE"}},
-            {"click": {"to": "IT:OTHER:6", "st": "THROWN"}},   # a virtual-looking name outside the guard
-        ])
+        out = self._page(
+            self.HELLO
+            + [
+                {"click": {"to": "1", "st": "THROWN"}},  # LCOS: through the relay memory
+                {"click": {"to": self.VIRTUAL_T, "st": "THROWN"}},
+                {"click": {"occ": self.VIRTUAL_B, "st": "ACTIVE"}},
+                {"click": {"to": "IT:OTHER:6", "st": "THROWN"}},  # a virtual-looking name outside the guard
+            ]
+        )
         lcos, turnout, block, refused = out["steps"][2:]
         self.assertEqual([p["type"] for p in self._posts(lcos)], ["memory"])
-        self.assertEqual(self._posts(turnout), [{"type": "turnout", "method": "post",
-                                                 "data": {"name": self.VIRTUAL_T, "state": 4}}])
-        self.assertEqual(self._posts(block), [{"type": "sensor", "method": "post",
-                                               "data": {"name": self.VIRTUAL_B, "state": 2}}])
+        self.assertEqual(
+            self._posts(turnout), [{"type": "turnout", "method": "post", "data": {"name": self.VIRTUAL_T, "state": 4}}]
+        )
+        self.assertEqual(
+            self._posts(block), [{"type": "sensor", "method": "post", "data": {"name": self.VIRTUAL_B, "state": 2}}]
+        )
         self.assertEqual(refused["sent"], [])
         self.assertIn("refused to set", refused["alerts"][0])
         self.assertEqual(len(refused["errors"]), 1)
@@ -635,14 +726,18 @@ class Page(unittest.TestCase):
 
     def test_virtual_guard_is_the_level_device_prefixes(self):
         # a name with each prefix is set; a name that stops short of the prefix is refused
-        for kind, prefix, click in (("turnout", level_devices.TURNOUT_PREFIX, "to"),
-                                    ("sensor", level_devices.SENSOR_PREFIX, "occ")):
+        for kind, prefix, click in (
+            ("turnout", level_devices.TURNOUT_PREFIX, "to"),
+            ("sensor", level_devices.SENSOR_PREFIX, "occ"),
+        ):
             near = prefix[:-1] + "X1"
             rows = [_rec("main", label="x", userName="u", name=n, addr=n, virtual=True) for n in (prefix + "1", near)]
             with self.subTest(kind):
                 self.LAYOUT = _layout(rows if kind == "turnout" else [], rows if kind == "sensor" else [])
-                out = self._page(self.HELLO + [{"click": {click: prefix + "1", "st": "THROWN"}},
-                                               {"click": {click: near, "st": "THROWN"}}])
+                out = self._page(
+                    self.HELLO
+                    + [{"click": {click: prefix + "1", "st": "THROWN"}}, {"click": {click: near, "st": "THROWN"}}]
+                )
                 self.assertEqual([p["type"] for p in self._posts(out["steps"][2])], [kind])
                 self.assertEqual(self._posts(out["steps"][3]), [])
                 self.assertIn("refused to set", out["steps"][3]["alerts"][0])

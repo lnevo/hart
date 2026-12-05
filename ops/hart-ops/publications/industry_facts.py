@@ -21,6 +21,7 @@ The masters come through hartlib.operations, but spot_assignments.csv, which has
 library and hartlib only: crew_master imports this module, and hartlib.map_revision imports crew_master; importing it
 puts this checkout's tools/hartlib/src on sys.path.
 """
+
 from __future__ import annotations
 
 import csv
@@ -28,12 +29,13 @@ import dataclasses
 import json
 import re
 import sys
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import operations  # noqa: E402
 from hartlib.root import REPO_ROOT  # noqa: E402
 
@@ -54,12 +56,13 @@ class FactsError(ValueError):
 
 class Spot(NamedTuple):
     """One row of an industry's spot table. inbound and outbound are STS commodity names; () for none."""
+
     spot: str
-    usage: str             # the label spot_usages.csv gives the usage (Pellet Unloading)
+    usage: str  # the label spot_usages.csv gives the usage (Pellet Unloading)
     cars: tuple[str, ...]
     inbound: tuple[str, ...]
     outbound: tuple[str, ...]
-    idle: str              # "" for a working spot, else the usage of IDLE_USAGES (off spot, storage)
+    idle: str  # "" for a working spot, else the usage of IDLE_USAGES (off spot, storage)
 
 
 def _read(path: Path) -> list[dict[str, str]]:
@@ -67,13 +70,17 @@ def _read(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(fh))
 
 
-@lru_cache(maxsize=None)
+@cache
 def _tables() -> tuple:
-    return (operations.read_industry_sheet(INDUSTRIES),
-            [dataclasses.asdict(r) for r in operations.read_sts_locations(LOCATIONS).values()],
-            [dataclasses.asdict(r) for r in operations.read_sts_shipments(SHIPMENTS).values()],
-            _read(SPOTS), operations.read_spot_usages(USAGES), operations.read_industry_history(HISTORY, INDUSTRIES),
-            json.loads(COMMODITIES.read_text(encoding="utf-8")))
+    return (
+        operations.read_industry_sheet(INDUSTRIES),
+        [dataclasses.asdict(r) for r in operations.read_sts_locations(LOCATIONS).values()],
+        [dataclasses.asdict(r) for r in operations.read_sts_shipments(SHIPMENTS).values()],
+        _read(SPOTS),
+        operations.read_spot_usages(USAGES),
+        operations.read_industry_history(HISTORY, INDUSTRIES),
+        json.loads(COMMODITIES.read_text(encoding="utf-8")),
+    )
 
 
 def _industry(industry_id: str) -> operations.IndustrySheet:
@@ -117,10 +124,12 @@ def format_spots(nums: list[int]) -> str:
 
 def car_types(cell: str) -> tuple[str, ...]:
     """spot_assignments.csv's Cars Applicable as the sheets print it: a loaded, empty or coal hopper is a Hopper."""
+
     def one(raw: str) -> str:
         name = " ".join(raw.split())
         low = name.lower()
         return "Hopper" if "hopper" in low and any(k in low for k in ("loaded", "empty", "coal")) else name
+
     return _unique(one(p) for p in cell.split(";"))
 
 
@@ -159,21 +168,27 @@ def spots(industry_id: str) -> list[Spot]:
     for row in _tables()[3]:
         if row["industry_id"] == industry_id:
             if not (row.get("Spot #") or "").strip().isdigit():
-                raise FactsError(f"{SPOTS.name}: {industry_id} {row['Usage'].strip()} has Spot # "
-                                 f"{row.get('Spot #')!r}, not a whole number")
+                raise FactsError(
+                    f"{SPOTS.name}: {industry_id} {row['Usage'].strip()} has Spot # "
+                    f"{row.get('Spot #')!r}, not a whole number"
+                )
             assigned.setdefault(row["Usage"].strip(), []).append(row)
     if not assigned:
         locs = ", ".join(f"{loc['code']} (spot {loc['spot']!r})" for loc in locations(industry_id)) or "none"
-        raise FactsError(f"{SPOTS.name}: {industry_id} ({_industry(industry_id).name}) has no row, so it has no "
-                         f"numbered spots and no spot table; its STS locations: {locs}")
+        raise FactsError(
+            f"{SPOTS.name}: {industry_id} ({_industry(industry_id).name}) has no row, so it has no "
+            f"numbered spots and no spot table; its STS locations: {locs}"
+        )
     ships = _industry_shipments()
     out: list[Spot] = []
     seen: dict[str, str] = {}  # usage: the location code that gave it
     for loc in locations(industry_id):
         usage = _usage(loc)
         if usage in seen:
-            raise FactsError(f"{LOCATIONS.name}: {seen[usage]} and {loc['code']} both give {industry_id} the usage "
-                             f"{usage}; spot_assignments.csv keys spots by usage, so each needs its own")
+            raise FactsError(
+                f"{LOCATIONS.name}: {seen[usage]} and {loc['code']} both give {industry_id} the usage "
+                f"{usage}; spot_assignments.csv keys spots by usage, so each needs its own"
+            )
         seen[usage] = loc["code"]
     for loc in locations(industry_id):
         usage = _usage(loc)
@@ -184,17 +199,33 @@ def spots(industry_id: str) -> list[Spot]:
             raise FactsError(f"{SPOTS.name}: {industry_id} has no spot for STS location {loc['code']} ({usage})")
         nums = _spot_numbers(loc["spot"])
         if sorted(nums) != sorted(int(r["Spot #"]) for r in rows):
-            raise FactsError(f"{LOCATIONS.name}: {loc['code']} is spot {loc['spot']!r}, but {SPOTS.name} gives "
-                             f"{industry_id} {usage} spots {format_spots([int(r['Spot #']) for r in rows])}")
-        out.append(Spot(loc["spot"], _usage_label(usage), _unique(c for r in rows for c in car_types(r["Cars Applicable"])),
-                        _unique(_commodity(s["commodity"]) for s in ships if s["unloading_location"] == loc["code"]),
-                        _unique(_commodity(s["commodity"]) for s in ships if s["loading_location"] == loc["code"]),
-                        ""))
+            raise FactsError(
+                f"{LOCATIONS.name}: {loc['code']} is spot {loc['spot']!r}, but {SPOTS.name} gives "
+                f"{industry_id} {usage} spots {format_spots([int(r['Spot #']) for r in rows])}"
+            )
+        out.append(
+            Spot(
+                loc["spot"],
+                _usage_label(usage),
+                _unique(c for r in rows for c in car_types(r["Cars Applicable"])),
+                _unique(_commodity(s["commodity"]) for s in ships if s["unloading_location"] == loc["code"]),
+                _unique(_commodity(s["commodity"]) for s in ships if s["loading_location"] == loc["code"]),
+                "",
+            )
+        )
     for usage, rows in assigned.items():
         if usage.lower() not in IDLE_USAGES:
             raise FactsError(f"{SPOTS.name}: {industry_id} {usage} has no STS location in {LOCATIONS.name}")
-        out.append(Spot(format_spots([int(r["Spot #"]) for r in rows]), _usage_label(usage),
-                        _unique(c for r in rows for c in car_types(r["Cars Applicable"])), (), (), usage.lower()))
+        out.append(
+            Spot(
+                format_spots([int(r["Spot #"]) for r in rows]),
+                _usage_label(usage),
+                _unique(c for r in rows for c in car_types(r["Cars Applicable"])),
+                (),
+                (),
+                usage.lower(),
+            )
+        )
     return sorted(out, key=lambda s: _spot_numbers(s.spot)[0])
 
 
@@ -224,8 +255,9 @@ def traffic(industry_id: str) -> str:
         return [f"{_lower(name)} ({'/'.join(c)})" for name, c in cars.items()]
 
     inbound, outbound = side("unloading_location"), side("loading_location")
-    text = f"{_and(inbound)} in; {_and(outbound) if outbound else 'empties'} out." if inbound else \
-        f"{_and(outbound)} out."
+    text = (
+        f"{_and(inbound)} in; {_and(outbound) if outbound else 'empties'} out." if inbound else f"{_and(outbound)} out."
+    )
     return text[0].upper() + text[1:]
 
 
@@ -237,9 +269,13 @@ def parties(station: str) -> tuple[list[str], list[str]]:
         raise FactsError(f"{LOCATIONS.name}: no location at the station {station!r}")
 
     def names(here: str, there: str) -> list[str]:
-        found = _unique(locs[s[here]]["rpt_station"] or locs[s[here]]["remarks"] for s in _industry_shipments()
-                        if s[there] in island and locs[s[here]]["station_name"] == station)
+        found = _unique(
+            locs[s[here]]["rpt_station"] or locs[s[here]]["remarks"]
+            for s in _industry_shipments()
+            if s[there] in island and locs[s[here]]["station_name"] == station
+        )
         return sorted(found, key=lambda n: re.sub(r"[^a-z0-9 ]", "", n.lower()))
+
     return names("loading_location", "unloading_location"), names("unloading_location", "loading_location")
 
 

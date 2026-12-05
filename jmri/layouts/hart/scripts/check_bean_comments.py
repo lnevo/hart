@@ -19,8 +19,9 @@ import sys
 from collections import OrderedDict
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import devices, levels, paths  # noqa: E402
 from hartlib.railroad_facts import FactsError  # noqa: E402
@@ -30,7 +31,7 @@ ROOT = paths.REPO_ROOT
 hartlib.root.use("jmri/layouts/hart/scripts")
 from lcc_turnout_contract import identity_lcc_rows  # noqa: E402  the one reader of the MTT rows of the device master
 
-WIRING = paths.WIRING                       # wiring.csv: the wired heads (hartlib.wiring.digicon_rows)
+WIRING = paths.WIRING  # wiring.csv: the wired heads (hartlib.wiring.digicon_rows)
 SIGNAL_HEAD_PLAN = paths.SIGNAL_HEAD_PLAN
 TABLES = paths.TABLES_XML
 
@@ -44,11 +45,7 @@ def section_names(text: str | None = None) -> dict[str, str]:
     if text is not None:
         return dict(_SECTION_RE.findall(text))
     if _SECTION_NAMES is None:
-        _SECTION_NAMES = (
-            dict(_SECTION_RE.findall(TABLES.read_text(encoding="utf-8")))
-            if TABLES.is_file()
-            else {}
-        )
+        _SECTION_NAMES = dict(_SECTION_RE.findall(TABLES.read_text(encoding="utf-8"))) if TABLES.is_file() else {}
     return _SECTION_NAMES
 
 
@@ -58,11 +55,13 @@ def section_direction_comment(system_name: str, names: dict[str, str] | None = N
     These are the forward/reverse sensors JMRI creates for each SML-generated
     section (fsensorname/rsensorname), not warrant sensors.
     """
-    body = system_name[len("IS:"):]
+    body = system_name[len("IS:") :]
     section, _, direction = body.rpartition(":")
     name = (names if names is not None else section_names()).get(section)
     where = f"{name} ({section})" if name else section
     return f"SML section {direction} direction: {where}"
+
+
 DEVICES = devices.MASTER
 
 # Slash: "Node 4 / OU-1 / Ports 1,2 / DCC 100"
@@ -87,10 +86,7 @@ _PORT_ID_RE = re.compile(r"^C(\d+)-(OU|IN)(\d+)-(\d+)$", re.I)
 
 def _units_from(body: str) -> list[tuple[str, str, str]]:
     for unit_re in _UNIT_RE:
-        units = [
-            (kind.upper(), num, ports.replace(" ", ""))
-            for kind, num, ports in unit_re.findall(body or "")
-        ]
+        units = [(kind.upper(), num, ports.replace(" ", "")) for kind, num, ports in unit_re.findall(body or "")]
         if units:
             return units
     return []
@@ -212,25 +208,22 @@ def load_fitted_single_heads(path: Path | None = None) -> dict[str, str]:
     with csv_path.open(newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             if (row.get("heads") or "").strip() == "1":
-                out[(row.get("mast_user_name") or "").strip()] = (
-                    row.get("packed_ids") or ""
-                ).strip()
+                out[(row.get("mast_user_name") or "").strip()] = (row.get("packed_ids") or "").strip()
     return out
 
 
-def load_wiring_head_comments(
-    path: Path | None = None, head_plan: Path | None = None
-) -> dict[str, str]:
+def load_wiring_head_comments(path: Path | None = None, head_plan: Path | None = None) -> dict[str, str]:
     """JMRI head userName → LCOS port comment from wiring.csv's wired heads.
 
     Match by public head name, not packed IH. The wiring plan lists wired heads
     only (ADR-024); staging's other heads are internal names and get no port comment.
     """
     from hartlib import wiring
+
     csv_path = path or WIRING
     singles = load_fitted_single_heads(head_plan)
-    ports: OrderedDict[str, list[str]] = OrderedDict()   # head -> its LCOS pins, in file order
-    signal: dict[str, str] = {}                          # head -> its LCOS signal object index
+    ports: OrderedDict[str, list[str]] = OrderedDict()  # head -> its LCOS pins, in file order
+    signal: dict[str, str] = {}  # head -> its LCOS signal object index
     if not csv_path.is_file():
         return {}
     for row in wiring.digicon_rows(csv_path):
@@ -264,9 +257,15 @@ def stale_head_comments(files: devices.Files | None = None, path: Path | None = 
             raise FactsError(f"{paths.rel(need)} is missing: the staging head check reads it")
     comments = load_wiring_head_comments(wiring_path)
     heads = {r.user_name: r for r in devices.load(files) if r.level == levels.STAGING and r.layer == "head"}
-    out = [f"{name}: wiring.csv gives {want!r}, the device master has {heads[name].wiring!r}"
-           for name, want in sorted(comments.items()) if name in heads and heads[name].wiring != want]
-    out += [f"{name}: in wiring.csv but no staging head row of the device master" for name in sorted(set(comments) - set(heads))]
+    out = [
+        f"{name}: wiring.csv gives {want!r}, the device master has {heads[name].wiring!r}"
+        for name, want in sorted(comments.items())
+        if name in heads and heads[name].wiring != want
+    ]
+    out += [
+        f"{name}: in wiring.csv but no staging head row of the device master"
+        for name in sorted(set(comments) - set(heads))
+    ]
     return out
 
 
@@ -535,9 +534,7 @@ BLOCK_COMMENTS = {
     "Track Helix Inner": "Helix track, inner: Switch 37 up to Switch 131B, one block; occupancy Block 31-1 / M2S3100 (main and upper device map); stop",
 }
 
-BLOCK_COMMENTS = {
-    key: refresh_block_prose(value) for key, value in BLOCK_COMMENTS.items()
-}
+BLOCK_COMMENTS = {key: refresh_block_prose(value) for key, value in BLOCK_COMMENTS.items()}
 
 TURNOUT_COMMENTS = {
     "Switch 1": "Brick CP; MQTT M2T408; FB Switch 4-1; rests Thrown",
@@ -562,10 +559,7 @@ TURNOUT_COMMENTS = {
     "Switch 9": "Hand-throw Engine House; MQTT M2T1310",
 }
 
-TURNOUT_COMMENTS = {
-    key: refresh_block_prose(value.replace("OS ", "Track "))
-    for key, value in TURNOUT_COMMENTS.items()
-}
+TURNOUT_COMMENTS = {key: refresh_block_prose(value.replace("OS ", "Track ")) for key, value in TURNOUT_COMMENTS.items()}
 
 OCC_SENSOR = {
     "Block 1-1": "Occupancy Track K-1 (and hidden Track K-1 West throat); MQTT M2S100",
@@ -613,15 +607,14 @@ OCC_SENSOR = {
     "Block 13-8": "Occupancy OS Switch 9; MQTT M2S1307",
 }
 
+
 def child_text(body: str, tag: str) -> str:
     match = re.search(rf"<{tag}>(.*?)</{tag}>", body, re.S)
     return match.group(1).strip() if match else ""
 
 
 def set_comment(body: str, comment: str) -> str:
-    escaped = (
-        comment.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    )
+    escaped = comment.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     if re.search(r"<comment>.*?</comment>", body, re.S):
         return re.sub(
             r"<comment>.*?</comment>",
@@ -640,9 +633,7 @@ def set_comment(body: str, comment: str) -> str:
 
 
 def set_user_name(body: str, user_name: str, *, replace: bool = False) -> str:
-    escaped = (
-        user_name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    )
+    escaped = user_name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     if re.search(r"<userName>.*?</userName>", body, re.S):
         if not replace:
             return body
@@ -749,7 +740,7 @@ def load_device_map_comments() -> tuple[dict[str, str], dict[tuple[str, str], st
         if not comment:
             continue
         if layer != "mast" and row.system_name.startswith(("M2T", "M2S", "IH", "MTT")):
-            by_sys[row.system_name] = comment     # a mast's system name holds its heads', whose rows give theirs
+            by_sys[row.system_name] = comment  # a mast's system name holds its heads', whose rows give theirs
         xml_kind = layer_kind[layer]
         by_user[(xml_kind, user)] = comment
         if xml_kind == "signalmast":
@@ -758,7 +749,9 @@ def load_device_map_comments() -> tuple[dict[str, str], dict[tuple[str, str], st
 
 
 DEVICE_MAP_COMMENTS_BY_SYS, DEVICE_MAP_COMMENTS_BY_USER = load_device_map_comments()
-@functools.lru_cache(maxsize=None)
+
+
+@functools.cache
 def wiring_head_comments() -> dict[str, str]:
     """load_wiring_head_comments of the committed files, read the first time a head comment is asked for (not at
     import: the parked USS CTC scripts import this module, and a fault in wiring.csv is main()'s to report)."""
@@ -776,9 +769,7 @@ def comment_for(kind: str, system_name: str, user_name: str, existing: str) -> s
         wired = wiring_head_comments().get(user_name)
         if wired:
             return wired
-    mapped = DEVICE_MAP_COMMENTS_BY_SYS.get(system_name) or DEVICE_MAP_COMMENTS_BY_USER.get(
-        (kind, user_name)
-    )
+    mapped = DEVICE_MAP_COMMENTS_BY_SYS.get(system_name) or DEVICE_MAP_COMMENTS_BY_USER.get((kind, user_name))
     if mapped:
         if kind in {"signalmast", "virtualsignalmast"}:
             return public_comment("mast", user_name, mapped)
@@ -831,8 +822,7 @@ def comment_for(kind: str, system_name: str, user_name: str, existing: str) -> s
         if system_name.startswith("ISNX:"):
             mast = system_name.split(":", 1)[-1]
             return existing or (
-                f"Entry/Exit at mast {mast}. Full interlock. "
-                "CATS CTC and USS Logic off while NX is in use."
+                f"Entry/Exit at mast {mast}. Full interlock. CATS CTC and USS Logic off while NX is in use."
             )
         if system_name.startswith("IS:DS"):
             return existing or f"Dispatcher System {user_name or system_name}"

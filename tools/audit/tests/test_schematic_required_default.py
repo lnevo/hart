@@ -1,5 +1,6 @@
 """check.sh and build_panels.sh fail a schematic step that cannot load the plugin, as CI does:
 SCHEMATIC_REQUIRED defaults to 1 there, and SCHEMATIC_REQUIRED=0 is the opt-out that lets those steps print SKIPPED."""
+
 from __future__ import annotations
 
 import subprocess
@@ -7,8 +8,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -36,8 +38,13 @@ class SchematicRequiredDefault(unittest.TestCase):
         for given, want in ((None, "1"), ("0", "0"), ("1", "1")):
             with self.subTest(given=given):
                 env = {"PATH": "/usr/bin:/bin"} | ({"SCHEMATIC_REQUIRED": given} if given is not None else {})
-                out = subprocess.run(["bash", "-c", DEFAULT + '; printf %s "$SCHEMATIC_REQUIRED"'], env=env,
-                                     capture_output=True, text=True, check=True).stdout
+                out = subprocess.run(
+                    ["bash", "-c", DEFAULT + '; printf %s "$SCHEMATIC_REQUIRED"'],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout
                 self.assertEqual(want, out)
 
     def test_check_sh_names_the_jobs_that_printed_skipped(self) -> None:

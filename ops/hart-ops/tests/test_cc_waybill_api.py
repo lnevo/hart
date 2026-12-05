@@ -2,6 +2,7 @@
 
 The API answers come from tests/fixtures/sts_api_session5.json (cut from R1's snapshot); nothing here calls STS.
 """
+
 import json
 import sys
 import tempfile
@@ -11,8 +12,9 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 HERE = REPO_ROOT / "ops/hart-ops"
@@ -23,9 +25,17 @@ from card_errors import CardPipelineError  # noqa: E402
 
 FIXTURE = HERE / "tests" / "fixtures" / "sts_api_session5.json"
 # The hand-picked list that made the Session 5 sheet, in its order (two codes twice: two pairs each)
-SESSION5_CODES = ["STUK-STEEL-IN-METAL-SVC", "STUK-STEEL-IN-METAL-SVC", "COKE-USS-BULK", "ARIS-RESIN-OUT-OI-TOLEDO",
-                  "KOSM-CEMENT-IN-MEDUSA", "KOSM-CEMENT-IN-MEDUSA", "ARIS-CHEM-IN-DOW-STY", "KOSM-CEMENT-IN-KOSMOS",
-                  "STUK-COILS-OUT-RYERSON"]
+SESSION5_CODES = [
+    "STUK-STEEL-IN-METAL-SVC",
+    "STUK-STEEL-IN-METAL-SVC",
+    "COKE-USS-BULK",
+    "ARIS-RESIN-OUT-OI-TOLEDO",
+    "KOSM-CEMENT-IN-MEDUSA",
+    "KOSM-CEMENT-IN-MEDUSA",
+    "ARIS-CHEM-IN-DOW-STY",
+    "KOSM-CEMENT-IN-KOSMOS",
+    "STUK-COILS-OUT-RYERSON",
+]
 
 
 def fixture_get_all(extra: dict | None = None):
@@ -56,8 +66,12 @@ class ApiShipments(unittest.TestCase):
 
 
 class Shortfall(unittest.TestCase):
-    ORDERS = [{"waybill_number": "004-002", "shipment": "A"}, {"waybill_number": "005-001", "shipment": "A"},
-              {"waybill_number": "005-003", "shipment": "A"}, {"waybill_number": "005-004", "shipment": "B"}]
+    ORDERS = [
+        {"waybill_number": "004-002", "shipment": "A"},
+        {"waybill_number": "005-001", "shipment": "A"},
+        {"waybill_number": "005-003", "shipment": "A"},
+        {"waybill_number": "005-004", "shipment": "B"},
+    ]
 
     def test_open_waybills_per_shipment_and_per_session(self) -> None:
         self.assertEqual(api.open_waybills(self.ORDERS), Counter(A=3, B=1))
@@ -75,17 +89,20 @@ class Shortfall(unittest.TestCase):
     def test_record_adds_the_pairs_and_keeps_the_line_ends(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             inv = Path(tmp) / "inv.csv"
-            inv.write_bytes(b"shipment_code,on_hand_pairs,status,description\r\n"
-                            b"A,1,ok,\"x, y\"\r\nC,0,not_printed,z\r\n")
+            inv.write_bytes(b'shipment_code,on_hand_pairs,status,description\r\nA,1,ok,"x, y"\r\nC,0,not_printed,z\r\n')
             api.record_printed(["A", "C", "C"], inv)
-            self.assertEqual(inv.read_bytes(), b"shipment_code,on_hand_pairs,status,description\r\n"
-                                               b"A,2,ok,\"x, y\"\r\nC,2,printed,z\r\n")
+            self.assertEqual(
+                inv.read_bytes(),
+                b'shipment_code,on_hand_pairs,status,description\r\nA,2,ok,"x, y"\r\nC,2,printed,z\r\n',
+            )
             with self.assertRaisesRegex(CardPipelineError, "no row for Q"):
                 api.record_printed(["Q"], inv)
 
-    RULED = (b"shipment_code,on_hand_pairs,need_through_s5,need_peak_s1_s20,short_through_s5,short_peak_s20,status\r\n"
-             b"A,0,2,3,2,3,not_printed\r\nB,1,2,3,1,2,short_s5\r\nC,0,0,0,0,0,not_printed\r\n"
-             b"D,1,2,3,1,2,short_s5\r\n")
+    RULED = (
+        b"shipment_code,on_hand_pairs,need_through_s5,need_peak_s1_s20,short_through_s5,short_peak_s20,status\r\n"
+        b"A,0,2,3,2,3,not_printed\r\nB,1,2,3,1,2,short_s5\r\nC,0,0,0,0,0,not_printed\r\n"
+        b"D,1,2,3,1,2,short_s5\r\n"
+    )
 
     def test_record_recomputes_short_and_status_by_the_rule(self) -> None:
         """A print recomputes short_* and status; a row not printed is left as it is."""
@@ -93,9 +110,16 @@ class Shortfall(unittest.TestCase):
             inv = Path(tmp) / "inv.csv"
             inv.write_bytes(self.RULED)
             api.record_printed(["A", "B", "B", "C"], inv)
-            self.assertEqual(inv.read_bytes().split(b"\r\n")[1:], [
-                b"A,1,2,3,1,2,short_s5", b"B,3,2,3,0,0,fully_covered_s20", b"C,1,0,0,0,0,fully_covered_s20",
-                b"D,1,2,3,1,2,short_s5", b""])
+            self.assertEqual(
+                inv.read_bytes().split(b"\r\n")[1:],
+                [
+                    b"A,1,2,3,1,2,short_s5",
+                    b"B,3,2,3,0,0,fully_covered_s20",
+                    b"C,1,0,0,0,0,fully_covered_s20",
+                    b"D,1,2,3,1,2,short_s5",
+                    b"",
+                ],
+            )
             with self.assertRaisesRegex(CardPipelineError, "A has need_through_s5 'x'"):
                 inv.write_bytes(self.RULED.replace(b"A,0,2,", b"A,0,x,"))
                 api.record_printed(["A"], inv)
@@ -108,10 +132,12 @@ class Shortfall(unittest.TestCase):
 
     def test_the_real_inventory_follows_the_rule(self) -> None:
         import csv
+
         with api.INVENTORY.open(newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
-                want = api.inventory_rule(int(row["on_hand_pairs"]), int(row["need_through_s5"]),
-                                          int(row["need_peak_s1_s20"]))
+                want = api.inventory_rule(
+                    int(row["on_hand_pairs"]), int(row["need_through_s5"]), int(row["need_peak_s1_s20"])
+                )
                 got = (int(row["short_through_s5"]), int(row["short_peak_s20"]), row["status"])
                 self.assertEqual(got, want, row["shipment_code"])
 
@@ -128,9 +154,11 @@ class Shortfall(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["inv.csv"])
 
     def test_bad_rows_are_named_errors_and_change_nothing(self) -> None:
-        for body, message in ((b"shipment_code,on_hand_pairs\r\nA,two\r\n", "A has on_hand_pairs 'two'"),
-                              (b"shipment_code,on_hand_pairs\r\nA,1,extra\r\n", "more cells than the header"),
-                              (b"code,pairs\r\nA,1\r\n", "no shipment_code or on_hand_pairs")):
+        for body, message in (
+            (b"shipment_code,on_hand_pairs\r\nA,two\r\n", "A has on_hand_pairs 'two'"),
+            (b"shipment_code,on_hand_pairs\r\nA,1,extra\r\n", "more cells than the header"),
+            (b"code,pairs\r\nA,1\r\n", "no shipment_code or on_hand_pairs"),
+        ):
             with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
                 inv = Path(tmp) / "inv.csv"
                 inv.write_bytes(body)
@@ -163,15 +191,17 @@ class Connect(unittest.TestCase):
         self.assertEqual(get_all("/shipments"), [])
 
     def test_another_stack_is_refused_before_any_read(self) -> None:
-        client = types.SimpleNamespace(ApiError=RuntimeError, guard=mock.Mock(side_effect=SystemExit("REFUSING: uat")),
-                                       get_all=mock.Mock())
-        with mock.patch.dict(api.os.environ, {}, clear=False):
-            with self.assertRaisesRegex(SystemExit, "REFUSING"):
-                api.connect("live", client)
+        client = types.SimpleNamespace(
+            ApiError=RuntimeError, guard=mock.Mock(side_effect=SystemExit("REFUSING: uat")), get_all=mock.Mock()
+        )
+        with mock.patch.dict(api.os.environ, {}, clear=False), self.assertRaisesRegex(SystemExit, "REFUSING"):
+            api.connect("live", client)
         client.get_all.assert_not_called()
 
     def test_a_health_answer_that_is_not_json_is_a_named_error(self) -> None:
-        client = types.SimpleNamespace(ApiError=RuntimeError, guard=mock.Mock(side_effect=ValueError("Expecting value")))
+        client = types.SimpleNamespace(
+            ApiError=RuntimeError, guard=mock.Mock(side_effect=ValueError("Expecting value"))
+        )
         with mock.patch.dict(api.os.environ, {}, clear=False):
             with self.assertRaisesRegex(CardPipelineError, "cannot reach the live STS"):
                 api.connect("live", client)

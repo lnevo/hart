@@ -1,4 +1,5 @@
 """deploy_status.sh reads the stamp back through a fake ssh: no network."""
+
 from __future__ import annotations
 
 import os
@@ -9,8 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
@@ -18,8 +20,9 @@ STATUS = ROOT / "tools/hosts/deploy_status.sh"
 
 
 def head() -> str:
-    return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
-                          text=True, check=True).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
 
 
 class DeployStatus(unittest.TestCase):
@@ -42,16 +45,24 @@ class DeployStatus(unittest.TestCase):
 
     def run_status(self, *flags: str) -> subprocess.CompletedProcess:
         env = {k: v for k, v in os.environ.items() if not k.startswith("HART_") and k != "PI_HOST"}
-        env.update(PATH=f"{self.tmp / 'bin'}{os.pathsep}{env['PATH']}",
-                   HART_ENV_FILE=str(self.tmp / "none.env"), HART_PI_SSH="pi.example.invalid",
-                   HART_PI_USERFILES="/srv/pi/JMRI_UserFiles", HART_WIN_SSH="me@win.example.invalid",
-                   HART_WIN_SSH_PORT="2299", HART_WIN_USERFILES="X:/w/JMRI_UserFiles", HOME=str(self.tmp), HART_EVENTS_DIR="off")
-        return subprocess.run(["bash", str(STATUS), *flags], env=env, capture_output=True, text=True,
-                              timeout=30)
+        env.update(
+            PATH=f"{self.tmp / 'bin'}{os.pathsep}{env['PATH']}",
+            HART_ENV_FILE=str(self.tmp / "none.env"),
+            HART_PI_SSH="pi.example.invalid",
+            HART_PI_USERFILES="/srv/pi/JMRI_UserFiles",
+            HART_WIN_SSH="me@win.example.invalid",
+            HART_WIN_SSH_PORT="2299",
+            HART_WIN_USERFILES="X:/w/JMRI_UserFiles",
+            HOME=str(self.tmp),
+            HART_EVENTS_DIR="off",
+        )
+        return subprocess.run(["bash", str(STATUS), *flags], env=env, capture_output=True, text=True, timeout=30)
 
     def stamp(self, commit: str, dirty: str = "no", target: str = "pi") -> str:
-        return (f"# Layout deploy stamp\ncommit={commit}\nbranch=main\ndirty={dirty}\ndirty_paths=0\n"
-                f"date=2026-11-12T10:00:00-0500\ndeployed_from=mac\ntarget={target}\n")
+        return (
+            f"# Layout deploy stamp\ncommit={commit}\nbranch=main\ndirty={dirty}\ndirty_paths=0\n"
+            f"date=2026-11-12T10:00:00-0500\ndeployed_from=mac\ntarget={target}\n"
+        )
 
     def test_pi_same_commit(self) -> None:
         self.fake_ssh(self.stamp(head()))
@@ -86,8 +97,9 @@ class DeployStatus(unittest.TestCase):
         self.assertIn("WARNING: the tables.xml shipped is not the committed one", done.stdout)
 
     def test_redeploy_is_named(self) -> None:
-        self.fake_ssh(self.stamp(head()).replace("branch=main", "branch=HEAD")
-                      + "source=redeploy\nredeploy_from=" + head() + "\n")
+        self.fake_ssh(
+            self.stamp(head()).replace("branch=main", "branch=HEAD") + "source=redeploy\nredeploy_from=" + head() + "\n"
+        )
         done = self.run_status("--pi")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("source=redeploy", done.stdout)

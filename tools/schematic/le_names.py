@@ -1,6 +1,7 @@
 """Names and bindings of the Layout Editor build: the main and upper levels' device-map names and masts, staging's
 plan lengths and columns (its names are the staging device map's: staging_device_map.load), and the bands as
 named for the plugin's label layer."""
+
 from __future__ import annotations
 
 import copy
@@ -12,19 +13,27 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402,F401  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 from hartlib import coordinator, devices, drawing_keys, level_devices, paths, railroad, tables  # noqa: E402
 from hartlib import level_masts as level_masts_lib  # noqa: E402  masts.csv and its virtual names
+
 # a run of tracks joined through turnbacks: start (node, port), [(strand id, reversed)], end (node, port)
 Run = tuple[tuple[str, str], list[tuple[str, bool]], tuple[str, str]]
 
 from le_common import (  # noqa: E402
-    band_key, band_levels, bare, STAGING_LEVELS, BuildError, DEVICE_MAP, main_upper_device_map,
+    band_key,
+    band_levels,
+    bare,
+    STAGING_LEVELS,
+    BuildError,
+    DEVICE_MAP,
+    main_upper_device_map,
 )
 
 
@@ -34,8 +43,13 @@ def crossover_strands(band: Mapping[str, Any]) -> set[str]:
     out = set()
     for sid, s in band["strands"].items():
         (u, pu), (v, pv) = s["src"], s["dst"]
-        if u != v and pu == pv == "C" and nodes[u]["kind"] == nodes[v]["kind"] == "switch" and \
-                nodes[u].get("label") and nodes[u]["label"] == nodes[v]["label"]:
+        if (
+            u != v
+            and pu == pv == "C"
+            and nodes[u]["kind"] == nodes[v]["kind"] == "switch"
+            and nodes[u].get("label")
+            and nodes[u]["label"] == nodes[v]["label"]
+        ):
             out.add(sid)
     return out
 
@@ -43,7 +57,7 @@ def crossover_strands(band: Mapping[str, Any]) -> set[str]:
 def runs(band: Mapping[str, Any], skip: Iterable[str] = ()) -> list[Run]:
     """Tracks joined through turnbacks: [(start (node, port), [(strand id, reversed)], end (node, port))]."""
     nodes, strands = band["nodes"], band["strands"]
-    turn = lambda n: nodes[n]["kind"].startswith("turn")      # noqa: E731
+    turn = lambda n: nodes[n]["kind"].startswith("turn")  # noqa: E731
     done: set[str] = set()
     out: list[Run] = []
     skip = set(skip)
@@ -100,6 +114,7 @@ def plan_lengths() -> dict[str, float]:
     """{block: plan inches} of block_lengths.csv (hartlib.block_lengths, the plan side); read once. BuildError on a
     file hartlib cannot read."""
     from hartlib import block_lengths, railroad
+
     try:
         return block_lengths.plan_lengths()
     except railroad.FactsError as exc:
@@ -107,7 +122,7 @@ def plan_lengths() -> dict[str, float]:
 
 
 MM_PER_INCH = 25.4
-MASTS = level_masts_lib.PATH      # masts.csv, every level's (build_masts.py)
+MASTS = level_masts_lib.PATH  # masts.csv, every level's (build_masts.py)
 # the levels the build adds (main and upper), whose masts it draws on internal heads: every level the base holds none of
 ADDED_LEVELS = tuple(lv for lv in level_masts_lib.LEVELS if lv not in STAGING_LEVELS)
 
@@ -120,19 +135,28 @@ def read_level_masts(path: Path = MASTS) -> list[dict[str, Any]]:
     try:
         rows = level_masts_lib.read(path, levels=ADDED_LEVELS)
     except ValueError as exc:
-        raise BuildError(str(exc)) from exc      # hartlib names the file and the line itself
-    swapped = {h for r in rows for h, planned in zip(level_masts_lib.mast_heads(r["system_name"]),
-                                                      level_masts_lib.mast_heads(r["device_system_name"]))
-               if h == planned and level_masts_lib.WIRED_HEAD.fullmatch(h)}
-    bad = lcos_named([r["system_name"] for r in rows if not swapped & set(level_masts_lib.mast_heads(r["system_name"]))]
-                     + [h for r in rows for h, _u in r["heads"] if h not in swapped])
+        raise BuildError(str(exc)) from exc  # hartlib names the file and the line itself
+    swapped = {
+        h
+        for r in rows
+        for h, planned in zip(
+            level_masts_lib.mast_heads(r["system_name"]), level_masts_lib.mast_heads(r["device_system_name"])
+        )
+        if h == planned and level_masts_lib.WIRED_HEAD.fullmatch(h)
+    }
+    bad = lcos_named(
+        [r["system_name"] for r in rows if not swapped & set(level_masts_lib.mast_heads(r["system_name"]))]
+        + [h for r in rows for h, _u in r["heads"] if h not in swapped]
+    )
     if bad:
-        raise BuildError(f"{paths.rel(path)}: names signal_coordinator.py takes for LCOS heads, which would reach "
-                         f"MQTT and the field before the cut-over: {bad}")
+        raise BuildError(
+            f"{paths.rel(path)}: names signal_coordinator.py takes for LCOS heads, which would reach "
+            f"MQTT and the field before the cut-over: {bad}"
+        )
     return rows
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def lcos_rule() -> coordinator.LcosRule:
     """signal_coordinator.py's own test for an LCOS head's system name (_is_lcos_ih_sys) and the pattern it finds
     heads in a mast's system name by (_HEAD_IN_MAST): its module sml_lcos.py, imported here in CPython
@@ -164,18 +188,29 @@ def level_masts(names: dict[str, dict[str, Any]], rows: Sequence[Mapping[str, An
     slot of the track it faces, as staging's are. Stops on a mast no band, or two, draws."""
     bad = []
     for r in rows:
-        if level_masts_lib.is_level_virtual(r["system_name"]):    # a hidden destination mast at a buffer stop
-            where = [k for k, v in names.items() if k not in skip
-                     and r["facing"] in {b for bl in v["blocks"].values() for b in bl}]
-        elif not r["switch"]:     # an APB intermediate: between two track blocks of one band
-            where = [k for k, v in names.items() if k not in skip
-                     and r["facing"] in {b for bl in v["blocks"].values() for b in bl}
-                     and r["protects"] in {b for bl in v["blocks"].values() for b in bl}]
+        if level_masts_lib.is_level_virtual(r["system_name"]):  # a hidden destination mast at a buffer stop
+            where = [
+                k
+                for k, v in names.items()
+                if k not in skip and r["facing"] in {b for bl in v["blocks"].values() for b in bl}
+            ]
+        elif not r["switch"]:  # an APB intermediate: between two track blocks of one band
+            where = [
+                k
+                for k, v in names.items()
+                if k not in skip
+                and r["facing"] in {b for bl in v["blocks"].values() for b in bl}
+                and r["protects"] in {b for bl in v["blocks"].values() for b in bl}
+            ]
         else:
-            where = [k for k, v in names.items() if k not in skip
-                     and r["facing"] in {b for bl in v["blocks"].values() for b in bl}
-                     and r["protects"] in set(v["os"].values()) | {b for x in v.get("xover_blocks", {}).values()
-                                                                  for b in x.values()}]
+            where = [
+                k
+                for k, v in names.items()
+                if k not in skip
+                and r["facing"] in {b for bl in v["blocks"].values() for b in bl}
+                and r["protects"]
+                in set(v["os"].values()) | {b for x in v.get("xover_blocks", {}).values() for b in x.values()}
+            ]
         if len(where) != 1:
             bad.append(f"{r['mast']} ({r['facing']} into {r['protects']}): drawn on {where or 'no band'}")
             continue
@@ -184,11 +219,18 @@ def level_masts(names: dict[str, dict[str, Any]], rows: Sequence[Mapping[str, An
             bad.append(f"{r['mast']}: no icon size for {r['system_name']}")
             continue
         if level_masts_lib.is_level_virtual(r["system_name"]):
-            entry = dict(mast=r["mast"], facing=r["facing"], protects=[], kind="end bumper", hidden=True,
-                         icon=list(size))
+            entry = dict(
+                mast=r["mast"], facing=r["facing"], protects=[], kind="end bumper", hidden=True, icon=list(size)
+            )
         else:
-            entry = dict(mast=r["mast"], facing=r["facing"], protects=[r["protects"]],
-                         kind="turnout" if r["switch"] else "anchor", hidden=False, icon=list(size))
+            entry = dict(
+                mast=r["mast"],
+                facing=r["facing"],
+                protects=[r["protects"]],
+                kind="turnout" if r["switch"] else "anchor",
+                hidden=False,
+                icon=list(size),
+            )
         if r["leg"]:
             entry["leg"] = r["leg"]
         names[where[0]].setdefault("masts", []).append(entry)
@@ -201,20 +243,30 @@ def level_masts(names: dict[str, dict[str, Any]], rows: Sequence[Mapping[str, An
 
 # ---------------------------------------------------------------- main and upper placeholders
 
+
 class Placeholders(NamedTuple):
     """placeholder_names' result: {band key: names} and {block: length mm}."""
+
     names: dict[str, dict[str, Any]]
     lengths: dict[str, float]
 
 
 class LevelNames(NamedTuple):
     """level_names' result: {band key: names} with the device-map names, and {block: plan length mm}."""
+
     names: dict[str, dict[str, Any]]
     lengths: dict[str, float]
 
 
-def _switch_names(title: str, key: str, band: Mapping[str, Any], le_mod: Any, page: Mapping[str, Any] | None,
-                  bdm: Any, halves: Mapping[str, str] | None = None) -> dict[str, Any]:
+def _switch_names(
+    title: str,
+    key: str,
+    band: Mapping[str, Any],
+    le_mod: Any,
+    page: Mapping[str, Any] | None,
+    bdm: Any,
+    halves: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
     """One band's turnouts, OS blocks and double crossovers' corner blocks, by node; `blocks` left empty. `halves`:
     {switch label: OS block} of the crossover halves with blocks of their own (device_map_schematic.half_blocks:
     "211A" -> OS Switch 211a)."""
@@ -229,8 +281,9 @@ def _switch_names(title: str, key: str, band: Mapping[str, Any], le_mod: Any, pa
                 raise BuildError(f"{title}: {exc}") from exc
         elif d["kind"] == "switch":
             names["turnouts"][n] = f"Switch {bare(d['label'])}"
-            names["os"][n] = (halves or {}).get(bare(d["label"])) or \
-                "OS Switch " + re.sub(r"[AB]$", "", bare(d["label"]))
+            names["os"][n] = (halves or {}).get(bare(d["label"])) or "OS Switch " + re.sub(
+                r"[AB]$", "", bare(d["label"])
+            )
     return names
 
 
@@ -238,7 +291,7 @@ def _end_label(bands: Sequence[Any], joined: Mapping[tuple[int, str], tuple[int,
     """The switch label at track end `n` of band `bi`: the switch beyond a connector `joined` pairs, else the node's
     own label when it is a switch or double crossover, else ""."""
     nodes = bands[bi][1]["nodes"]
-    if nodes[n].get("sub") == "link" and (bi, n) in joined:      # the far side of the connector
+    if nodes[n].get("sub") == "link" and (bi, n) in joined:  # the far side of the connector
         bj, m = joined[(bi, n)]
         other = bands[bj][1]
         sid = next(iter(list(other["nodes"][m]["ins"].values()) + list(other["nodes"][m]["outs"].values())))
@@ -266,11 +319,12 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
     to key a track by."""
     import build_device_map as bdm
     import staging_device_map as sdm
+
     joined = le_mod.partners(bands)
     out: dict[str, dict[str, Any]] = {}
     lengths: defaultdict[str, float] = defaultdict(float)
     counted: set[tuple[str, Any]] = set()
-    halves: dict[Any, dict[str, str]] = defaultdict(dict)    # {level: {half's switch label: its OS block}}
+    halves: dict[Any, dict[str, str]] = defaultdict(dict)  # {level: {half's switch label: its OS block}}
     for (lv, label), blk in bdm.half_blocks().items():
         halves[lv][label] = blk
     for bi, ((title, band, _), level) in enumerate(zip(bands, band_levels(bands))):
@@ -278,7 +332,7 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
             continue
         key = band_key(title)
         try:
-            loop_half = bdm.loop_halves(band, runs)      # a balloon loop is two blocks, parted at its turnback
+            loop_half = bdm.loop_halves(band, runs)  # a balloon loop is two blocks, parted at its turnback
         except bdm.MapError as exc:
             raise BuildError(f"{title}: {exc}") from exc
         names = _switch_names(title, key, band, le_mod, page, bdm, halves.get(level, {}))
@@ -290,8 +344,11 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
             a, b = (_end_label(bands, joined, bi, n) for n, _ in (start, end))
             for sid, _ in chain:
                 s = band["strands"][sid]
-                block = (halves[level].get(min(a, b), f"OS Switch {a[:-1]}") if inside_crossover(a, b) else
-                         sdm.strand_placeholders(refs[sid])[0])     # a crossover with halves: the crossing in half a
+                block = (
+                    halves[level].get(min(a, b), f"OS Switch {a[:-1]}")
+                    if inside_crossover(a, b)
+                    else sdm.strand_placeholders(refs[sid])[0]
+                )  # a crossover with halves: the crossing in half a
                 names["blocks"][sid] = [block]
                 # a turnback's two tracks each carry their whole edge's length (count it once, or half each for a
                 # balloon loop's two blocks); a connector or helix cut leaves a piece on each band (e36x, e36y):
@@ -315,12 +372,12 @@ def device_names(path: Path = DEVICE_MAP) -> dict[str, str]:
     a part of no main or upper block row, or a generated name out of form: a turnout not named "Switch <n>" or a
     block not named "Track ..." or "OS Switch <n>". A name the owner gives in devices_field.csv is the owner's to
     choose (naming-layers step 13: as hartlib.railroad.check_virtual_names takes it)."""
-    main_upper_device_map(path)         # read and checked by hartlib.railroad (BuildError naming the file)
+    main_upper_device_map(path)  # read and checked by hartlib.railroad (BuildError naming the file)
     try:
         keys = drawing_keys.read(level_devices.LEVELS, path)
     except (drawing_keys.DrawingKeyError, railroad.FactsError) as exc:
         raise BuildError(f"{paths.rel(path)}: {exc}") from exc
-    try:            # the rows the owner names (devices_field.csv): their names are free, as railroad's check holds
+    try:  # the rows the owner names (devices_field.csv): their names are free, as railroad's check holds
         owned = {k for k, f in devices.field_index(path).items() if f.get("user_name")}
     except railroad.FactsError as exc:
         raise BuildError(f"{paths.rel(path)}: {exc}") from exc
@@ -337,8 +394,9 @@ def device_names(path: Path = DEVICE_MAP) -> dict[str, str]:
     return out
 
 
-def level_names(bands: Sequence[Any], le_mod: Any, device: dict[str, str] | None = None,
-                page: Mapping[str, Any] | None = None) -> LevelNames:
+def level_names(
+    bands: Sequence[Any], le_mod: Any, device: dict[str, str] | None = None, page: Mapping[str, Any] | None = None
+) -> LevelNames:
     """placeholder_names with every placeholder replaced by its device-map name (device_names): ({band key: names},
     {block: length mm}, each block its block_lengths.csv plan length). Stops on a placeholder the device map does not name, or a device-map name the drawing does
     not use."""
@@ -356,21 +414,25 @@ def level_names(bands: Sequence[Any], le_mod: Any, device: dict[str, str] | None
 
     out: dict[str, dict[str, Any]] = {}
     for key, nm in names.items():
-        out[key] = dict(turnouts={n: to(t) for n, t in nm["turnouts"].items()},
-                        os={n: to(b) for n, b in nm["os"].items()},
-                        xover_blocks={n: {leg: to(b) for leg, b in v.items()} for n, v in nm["xover_blocks"].items()},
-                        blocks={sid: [to(b) for b in v] for sid, v in nm["blocks"].items()})
+        out[key] = dict(
+            turnouts={n: to(t) for n, t in nm["turnouts"].items()},
+            os={n: to(b) for n, b in nm["os"].items()},
+            xover_blocks={n: {leg: to(b) for leg, b in v.items()} for n, v in nm["xover_blocks"].items()},
+            blocks={sid: [to(b) for b in v] for sid, v in nm["blocks"].items()},
+        )
     drawn = {to(ph) for ph in lengths}
     if missing:
         raise BuildError(f"main and upper placeholders {paths.rel(DEVICE_MAP)} names nowhere: {sorted(missing)}")
     unused = sorted(set(device) - used)
     if unused:
         raise BuildError(f"{paths.rel(DEVICE_MAP)} trial names the drawing does not have: {unused}")
-    plan = plan_lengths()           # block_lengths.csv's plan_in, every level
+    plan = plan_lengths()  # block_lengths.csv's plan_in, every level
     no_length = sorted(b for b in drawn if b not in plan)
     if no_length:
-        raise BuildError(f"block_lengths.csv has no plan length for main and upper blocks {no_length}: run "
-                         "python3 tools/schematic/plan_lengths.py")
+        raise BuildError(
+            f"block_lengths.csv has no plan length for main and upper blocks {no_length}: run "
+            "python3 tools/schematic/plan_lengths.py"
+        )
     return LevelNames(out, {b: plan[b] * MM_PER_INCH for b in drawn})
 
 
@@ -402,8 +464,9 @@ def block_roles(path: Path = DEVICE_MAP) -> dict[str, str]:
     return out
 
 
-def named_bands(bands: Sequence[Any], names: Mapping[str, Mapping[str, Any]],
-                roles: dict[str, str] | None = None) -> list[Any]:
+def named_bands(
+    bands: Sequence[Any], names: Mapping[str, Mapping[str, Any]], roles: dict[str, str] | None = None
+) -> list[Any]:
     """A copy of `bands` in which each main and upper track block is named on one of its tracks (the longest; its
     name the block's without "Track "), so the plugin's label layer writes the device-map track names there; every
     other main and upper track is unnamed, but a helix track keeps its plan name (Helix Outer, Helix Inner): the
@@ -420,7 +483,7 @@ def named_bands(bands: Sequence[Any], names: Mapping[str, Mapping[str, Any]],
 
     def line_block(block: str) -> bool:
         nonlocal roles
-        roles = block_roles() if roles is None else roles      # read once a band names a block
+        roles = block_roles() if roles is None else roles  # read once a band names a block
         if block not in roles:
             raise BuildError(f"the device map has no main or upper block row {block!r}")
         return roles[block] in devices.LINE_ROLES
@@ -437,11 +500,19 @@ def named_bands(bands: Sequence[Any], names: Mapping[str, Mapping[str, Any]],
         for s in band["strands"].values():
             (u, pu), (v, pv) = s["src"], s["dst"]
             a, b = (bare(nodes[x].get("label")) for x in (u, v))
-            if u != v and pu == pv == "C" and nodes[u]["kind"] == nodes[v]["kind"] == "switch" and \
-                    re.fullmatch(r"\d+[AB]", a or "") and a[:-1] == b[:-1] and a != b:
+            if (
+                u != v
+                and pu == pv == "C"
+                and nodes[u]["kind"] == nodes[v]["kind"] == "switch"
+                and re.fullmatch(r"\d+[AB]", a or "")
+                and a[:-1] == b[:-1]
+                and a != b
+            ):
                 if names[key]["turnouts"].get(u) != names[key]["turnouts"].get(v):
-                    raise BuildError(f"{title}: switches {a} and {b} are joined as a crossover but the device map "
-                                     f"gives them two turnouts")
+                    raise BuildError(
+                        f"{title}: switches {a} and {b} are joined as a crossover but the device map "
+                        f"gives them two turnouts"
+                    )
                 nodes[u]["label"] = nodes[v]["label"] = a[:-1]
         by_block = defaultdict(list)
         for sid, blocks in names[key]["blocks"].items():
@@ -449,10 +520,13 @@ def named_bands(bands: Sequence[Any], names: Mapping[str, Mapping[str, Any]],
                 raise BuildError(f"{title}: track {sid} has blocks {blocks}, not one")
             if line_block(blocks[0]):
                 by_block[blocks[0]].append(sid)
-        helix = {sid for sid, s in band["strands"].items()
-                 if any(nodes[e[0]].get("sub") == "helix" for e in (s["src"], s["dst"]))}
+        helix = {
+            sid
+            for sid, s in band["strands"].items()
+            if any(nodes[e[0]].get("sub") == "helix" for e in (s["src"], s["dst"]))
+        }
         for sid, s in band["strands"].items():
-            if sid not in helix:        # a helix track keeps its plan name: le.partners joins the levels by it
+            if sid not in helix:  # a helix track keeps its plan name: le.partners joins the levels by it
                 s["name"] = ""
         for block, sids in by_block.items():
             if helix & set(sids):

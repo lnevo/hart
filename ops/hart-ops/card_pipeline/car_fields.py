@@ -9,6 +9,7 @@ STS AAR code (derived from several rules, not one field). Operations Pro's car t
 follows the STS car code, not car_type (archive/history/docs/ops/OPSPRO_MAPPING.md, D14), and no writer code in the
 repository derives it.
 """
+
 from __future__ import annotations
 
 import csv
@@ -94,8 +95,9 @@ def expected_cars(rows: list[CarRow], skip_types: AbstractSet[str]) -> dict[str,
     return out
 
 
-def field_diffs(expected: Mapping[str, Mapping[str, str]], tool: Mapping[str, Mapping[str, str]],
-                fields: Mapping[str, str]) -> list[FieldDiff]:
+def field_diffs(
+    expected: Mapping[str, Mapping[str, str]], tool: Mapping[str, Mapping[str, str]], fields: Mapping[str, str]
+) -> list[FieldDiff]:
     """The differing fields of cars in both, over the mapped fields only.
 
     A field the repository leaves blank is skipped: the roster build keeps the tool's own value.
@@ -144,10 +146,7 @@ def seed_meta_diffs(rows: list[CarRow], copy_path: Path, gen: SeedHelpers) -> li
 
 def added_cars_diffs(rows: list[CarRow], added: Mapping[str, Mapping[str, str]], gen: SeedHelpers) -> list[FieldDiff]:
     """Differences between the repository and sts_added_cars.csv (marks and remarks)."""
-    tool = {
-        cid: {"marks": a.get("reporting_marks", ""), "remarks": a.get("remarks", "")}
-        for cid, a in added.items()
-    }
+    tool = {cid: {"marks": a.get("reporting_marks", ""), "remarks": a.get("remarks", "")} for cid, a in added.items()}
     want = {
         cid: {"marks": f"{a['roadName']}{a['roadNumber']}", "remarks": f"{a['type']} {a['length']}ft"}
         for cid, a in expected_cars(rows, frozenset(gen.PASSENGER_TYPES)).items()
@@ -162,24 +161,38 @@ def field_targets(rows: list[CarRow], ops_path: Path, gen: SeedHelpers | None, s
     compare prints these and sync applies them, so both read the same differences. The STS
     entries are present only when the seed helpers loaded (gen) and the seed folder exists.
     """
-    targets = [FieldTarget(
-        "ops", "Operations Pro fields (OperationsCarRoster.xml, type left out)", ops_path,
-        lambda: field_diffs(expected_cars(rows, OPS_SKIP_TYPES), ops_car_attrs(ops_path), OPS_FIELDS),
-    )]
+    targets = [
+        FieldTarget(
+            "ops",
+            "Operations Pro fields (OperationsCarRoster.xml, type left out)",
+            ops_path,
+            lambda: field_diffs(expected_cars(rows, OPS_SKIP_TYPES), ops_car_attrs(ops_path), OPS_FIELDS),
+        )
+    ]
     if gen is None or not seed_inputs.is_dir():
         return targets
     seed = gen
     photos = {row_id(r) for r in rows if "CarImagesFinal" in (r.get("notes") or "")}
-    sts_expected = expected_cars(
-        [r for r in rows if row_id(r) in photos], frozenset(seed.PASSENGER_TYPES)
-    )
+    sts_expected = expected_cars([r for r in rows if row_id(r) in photos], frozenset(seed.PASSENGER_TYPES))
     roster, meta = seed_inputs / MERGED.name, seed_inputs / METADATA.name
     added = seed_inputs / "sts_added_cars.csv"
     return targets + [
-        FieldTarget("seed_roster", "STS seed roster copy fields (HART_MergedCarRoster.xml; cars with a photo only)",
-                    roster, lambda: field_diffs(sts_expected, ops_car_attrs(roster), ROSTER_FIELDS)),
-        FieldTarget("seed_meta", "STS seed metadata copy fields (image_metadata.csv)",
-                    meta, lambda: seed_meta_diffs(rows, meta, seed)),
-        FieldTarget("added", "STS added cars fields (sts_added_cars.csv)",
-                    added, lambda: added_cars_diffs(rows, seed.load_added_cars(seed_inputs), seed)),
+        FieldTarget(
+            "seed_roster",
+            "STS seed roster copy fields (HART_MergedCarRoster.xml; cars with a photo only)",
+            roster,
+            lambda: field_diffs(sts_expected, ops_car_attrs(roster), ROSTER_FIELDS),
+        ),
+        FieldTarget(
+            "seed_meta",
+            "STS seed metadata copy fields (image_metadata.csv)",
+            meta,
+            lambda: seed_meta_diffs(rows, meta, seed),
+        ),
+        FieldTarget(
+            "added",
+            "STS added cars fields (sts_added_cars.csv)",
+            added,
+            lambda: added_cars_diffs(rows, seed.load_added_cars(seed_inputs), seed),
+        ),
     ]

@@ -1,4 +1,5 @@
 """check_habits counts each habit per file, and a count may not grow against the base commit."""
+
 from __future__ import annotations
 
 import ast
@@ -12,8 +13,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -27,33 +29,39 @@ def counts(text: str, rel: str = "tools/x.py", imported: bool = True) -> dict[st
 
 class HabitCounts(unittest.TestCase):
     def test_lost_cause_only_when_the_error_text_is_kept(self) -> None:
-        text = ("try:\n    f()\nexcept OSError as err:\n    raise ValueError(str(err)) from None\n"
-                "try:\n    f()\nexcept OSError as e:\n    raise ValueError(f'bad {e.strerror}') from None\n"
-                "try:\n    f()\nexcept KeyError:\n    raise ValueError('no key') from None\n"
-                "try:\n    f()\nexcept OSError as err:\n    raise ValueError(str(err)) from err\n")
+        text = (
+            "try:\n    f()\nexcept OSError as err:\n    raise ValueError(str(err)) from None\n"
+            "try:\n    f()\nexcept OSError as e:\n    raise ValueError(f'bad {e.strerror}') from None\n"
+            "try:\n    f()\nexcept KeyError:\n    raise ValueError('no key') from None\n"
+            "try:\n    f()\nexcept OSError as err:\n    raise ValueError(str(err)) from err\n"
+        )
         self.assertEqual(counts(text), {"lost-cause": 2})
 
     def test_dated_note_in_comments_and_docstrings_only(self) -> None:
-        note = "(owner, " + "2026-11-25)"       # split, so this file holds no note of its own
+        note = "(owner, " + "2026-11-25)"  # split, so this file holds no note of its own
         text = f'"""Kept {note}."""\nX = 1  # {note.title()}\nY = "{note}" + ""\n'
-        self.assertEqual(counts(text)["dated-note"], 3)     # a plain string is a string token too
+        self.assertEqual(counts(text)["dated-note"], 3)  # a plain string is a string token too
         self.assertEqual(counts("X = 1  # owner said so\n"), {})
 
     def test_a_raise_in_nested_handlers_counts_once(self) -> None:
-        text = ("try:\n    f()\nexcept OSError as err:\n    try:\n        g()\n    except KeyError as key:\n"
-                "        raise ValueError(f'{err} {key}') from None\n")
+        text = (
+            "try:\n    f()\nexcept OSError as err:\n    try:\n        g()\n    except KeyError as key:\n"
+            "        raise ValueError(f'{err} {key}') from None\n"
+        )
         self.assertEqual(counts(text), {"lost-cause": 1})
 
     def test_dated_note_without_brackets_or_with_more_text(self) -> None:
-        year = "2026"                          # split, so this file holds no note of its own
+        year = "2026"  # split, so this file holds no note of its own
         text = f"# kept, owner {year}-12-01\n# (owner, {year}-12-01: the reason)\n# owner said so in {year}\n"
         self.assertEqual(counts(text), {"dated-note": 2})
 
     def test_exit_outside_main_counts_only_in_imported_files(self) -> None:
-        text = ("import sys\nif not sys.argv:\n    sys.exit(1)\n"
-                "def helper():\n    raise SystemExit('no')\n"
-                "def main():\n    sys.exit(2)\n"
-                "if __name__ == '__main__':\n    raise SystemExit(main())\n")
+        text = (
+            "import sys\nif not sys.argv:\n    sys.exit(1)\n"
+            "def helper():\n    raise SystemExit('no')\n"
+            "def main():\n    sys.exit(2)\n"
+            "if __name__ == '__main__':\n    raise SystemExit(main())\n"
+        )
         self.assertEqual(counts(text), {"import-exit": 2})
         self.assertEqual(counts(text, imported=False), {})
 
@@ -62,8 +70,9 @@ class HabitCounts(unittest.TestCase):
         self.assertEqual(counts(text), {"import-exit": 1})
 
     def test_exec_and_globals_update(self) -> None:
-        self.assertEqual(counts("exec(open('a.py').read())\nglobals().update(vars(m))\nd.update(x)\n"),
-                         {"exec-parts": 2})
+        self.assertEqual(
+            counts("exec(open('a.py').read())\nglobals().update(vars(m))\nd.update(x)\n"), {"exec-parts": 2}
+        )
 
     def test_python2_file_uses_line_patterns(self) -> None:
         text = "print 'x'\nexec code in ns\n# (owner, " + "2026-01-01)\n"
@@ -76,27 +85,36 @@ class HabitCounts(unittest.TestCase):
 
 class RootClimbsAndPathEdits(unittest.TestCase):
     def test_climbs_from_file_count_and_other_paths_do_not(self) -> None:
-        text = ("from pathlib import Path\nHERE = Path(__file__).resolve()\nROOT = HERE.parents[2]\n"
-                "A = Path(__file__).resolve().parents[3]\nB = HERE.parents[0]\nC = Path('x/y/z').parents[1]\n"
-                "D = Path(__file__).parent.parent.parent\nE = HERE.parent\n"
-                "def f(p):\n    return p.parent.parent\n")
+        text = (
+            "from pathlib import Path\nHERE = Path(__file__).resolve()\nROOT = HERE.parents[2]\n"
+            "A = Path(__file__).resolve().parents[3]\nB = HERE.parents[0]\nC = Path('x/y/z').parents[1]\n"
+            "D = Path(__file__).parent.parent.parent\nE = HERE.parent\n"
+            "def f(p):\n    return p.parent.parent\n"
+        )
         self.assertEqual(counts(text), {"root-climb": 3})
 
     def test_each_sys_path_edit_counts_but_the_standard_line(self) -> None:
-        text = ("import sys\nsys.path.insert(0, 'a')\nsys.path.append('b')\nsys.path.extend(['c'])\n"
-                "sys.path[:0] = ['d']\nsys.path += ['e']\nsys.path = ['f']\n"
-                f"{H.STANDARD_LINE}\n")
+        text = (
+            "import sys\nsys.path.insert(0, 'a')\nsys.path.append('b')\nsys.path.extend(['c'])\n"
+            "sys.path[:0] = ['d']\nsys.path += ['e']\nsys.path = ['f']\n"
+            f"{H.STANDARD_LINE}\n"
+        )
         self.assertEqual(counts(text, imported=False), {"path-edit": 6})
 
     def test_only_the_exact_standard_line_is_free(self) -> None:
-        near = ("sys.path[:0] = [str(ROOT / 'tools/hartlib/src')]\n"
-                "sys.path[:0] = [str(p / 'tools/hartlib/src') for p in Path(__file__).parents][:1] or sys.exit('no')\n"
-                + H.STANDARD_LINE.replace("[:1]", "") + "\n")
+        near = (
+            "sys.path[:0] = [str(ROOT / 'tools/hartlib/src')]\n"
+            "sys.path[:0] = [str(p / 'tools/hartlib/src') for p in Path(__file__).parents][:1] or sys.exit('no')\n"
+            + H.STANDARD_LINE.replace("[:1]", "")
+            + "\n"
+        )
         self.assertEqual(counts(near, imported=False), {"path-edit": 3})
 
     def test_a_climb_inside_a_function_counts(self) -> None:
-        text = ("def main():\n    here = Path(__file__).resolve()\n    root = here.parents[2]\n"
-                "    up = here.parent.parent\n    return root, up\n")
+        text = (
+            "def main():\n    here = Path(__file__).resolve()\n    root = here.parents[2]\n"
+            "    up = here.parent.parent\n    return root, up\n"
+        )
         self.assertEqual(counts(text), {"root-climb": 2})
 
     def test_jython_files_count_neither(self) -> None:
@@ -124,26 +142,33 @@ class SourceAsserts(unittest.TestCase):
         self.assertEqual(H.source_asserts(ast.parse(clean.read_text(encoding="utf-8"))), 0)
 
     def test_mostly_text_checks_flags_each_one(self) -> None:
-        text = ("SRC = ROOT / 'a.py'\n"
-                "def test_a(self):\n    src = SRC.read_text()\n    self.assertIn('def f', src)\n"
-                "    self.assertNotIn('x', src)\n    assert 'y' in src\n    self.assertEqual(f(), 1)\n")
+        text = (
+            "SRC = ROOT / 'a.py'\n"
+            "def test_a(self):\n    src = SRC.read_text()\n    self.assertIn('def f', src)\n"
+            "    self.assertNotIn('x', src)\n    assert 'y' in src\n    self.assertEqual(f(), 1)\n"
+        )
         self.assertEqual(counts(text, rel="tests/test_a.py"), {"source-asserts": 3})
 
     def test_mostly_behaviour_is_not_flagged(self) -> None:
-        text = ("def test_a(self):\n    src = open('a.py').read()\n    self.assertIn('def f', src)\n"
-                "    self.assertEqual(f(), 1)\n    self.assertEqual(g(), 2)\n")
+        text = (
+            "def test_a(self):\n    src = open('a.py').read()\n    self.assertIn('def f', src)\n"
+            "    self.assertEqual(f(), 1)\n    self.assertEqual(g(), 2)\n"
+        )
         self.assertEqual(counts(text, rel="tests/test_a.py"), {})
 
 
 def git(root: Path, *args: str) -> None:
-    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
-                   check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True
+    )
 
 
 class CommentGrowth(unittest.TestCase):
     def test_directive_lines_shebang_and_coding_are_exempt(self) -> None:
-        new = ("#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\nimport os  # noqa: F401\nx = 1  # type: int\n"
-               "# pragma: no cover\n# pylint: disable=x\n# fmt: off\n# ruff: noqa\n# mypy: strict\n")
+        new = (
+            "#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\nimport os  # noqa: F401\nx = 1  # type: int\n"
+            "# pragma: no cover\n# pylint: disable=x\n# fmt: off\n# ruff: noqa\n# mypy: strict\n"
+        )
         self.assertEqual(H.comment_growth("", new), [])
 
     def test_hash_inside_strings_is_not_a_comment(self) -> None:
@@ -162,8 +187,10 @@ class CommentGrowth(unittest.TestCase):
     def test_docstring_growth_fails_per_name(self) -> None:
         old = 'class C:\n    def f(self):\n        """One."""\n'
         new = 'class C:\n    def f(self):\n        """One.\n\n        Three."""\n\n\ndef g():\n    """New."""\n'
-        self.assertEqual(H.comment_growth(old, new),
-                         ["docstring of <module>.C.f 1 -> 3 line(s)", "docstring of <module>.g 0 -> 1 line(s)"])
+        self.assertEqual(
+            H.comment_growth(old, new),
+            ["docstring of <module>.C.f 1 -> 3 line(s)", "docstring of <module>.g 0 -> 1 line(s)"],
+        )
 
     def test_a_new_module_may_point_to_its_ruling_page_in_one_line(self) -> None:
         page = "docs/pipeline-map/checks-and-remote.md"
@@ -172,20 +199,24 @@ class CommentGrowth(unittest.TestCase):
         self.assertEqual(H.comment_growth("x = 1\n", f'"""See {page}."""\nx = 1\n', ROOT), [])
         self.assertEqual(H.comment_growth("", '"""Counts habits per file."""\n', ROOT), [fix])
         self.assertEqual(H.comment_growth("", '"""See docs/no-such-page.md."""\n', ROOT), [fix])
-        self.assertEqual(H.comment_growth("", f'"""See {page}.\n\nMore."""\n', ROOT),
-                         [f"docstring of <module> 0 -> 3 line(s): {H.MODULE_FIX}"])
-        self.assertEqual(H.comment_growth("", f'def f():\n    """See {page}."""\n', ROOT),
-                         ["docstring of <module>.f 0 -> 1 line(s)"])
+        self.assertEqual(
+            H.comment_growth("", f'"""See {page}.\n\nMore."""\n', ROOT),
+            [f"docstring of <module> 0 -> 3 line(s): {H.MODULE_FIX}"],
+        )
+        self.assertEqual(
+            H.comment_growth("", f'def f():\n    """See {page}."""\n', ROOT), ["docstring of <module>.f 0 -> 1 line(s)"]
+        )
 
     def test_a_new_file_with_a_comment_fails(self) -> None:
         self.assertEqual(H.comment_growth("", "x = 1\n# why\n"), ["comments 0 -> 1, new at line(s) 2"])
 
     def test_python2_text_still_counts_comments(self) -> None:
-        self.assertEqual(H.comment_growth("print 'a'\n", "print 'a'\n# why\nx = `1`\n"), ["comments 0 -> 1, new at line(s) 2"])
+        self.assertEqual(
+            H.comment_growth("print 'a'\n", "print 'a'\n# why\nx = `1`\n"), ["comments 0 -> 1, new at line(s) 2"]
+        )
 
 
 class Ratchet(unittest.TestCase):
-
     def setUp(self) -> None:
         self.root = Path(os.path.realpath(self.enterContext(tempfile.TemporaryDirectory())))
         env = {k: v for k, v in os.environ.items() if k != "CHECK_BASE"}

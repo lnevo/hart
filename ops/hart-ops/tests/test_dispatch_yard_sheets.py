@@ -1,4 +1,5 @@
 """DS-01 and YM-01 Rev E: page 1 fits, and the site copy matches the scripts."""
+
 import json
 import sys
 import tempfile
@@ -9,8 +10,9 @@ from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 PUB = REPO_ROOT / "ops/hart-ops/publications"
@@ -37,11 +39,13 @@ def lines_needed(runs, width_pt):
     from PIL import ImageFont
 
     fonts = {}
+
     def font(bold, size):
         key = (bold, size)
         if key not in fonts:
             fonts[key] = ImageFont.truetype(str(CALIBRI / ("Calibrib.ttf" if bold else "Calibri.ttf")), int(size * 20))
         return fonts[key]
+
     lines, x = 1, 0.0
     for text, bold, size in runs:
         for word in text.split():

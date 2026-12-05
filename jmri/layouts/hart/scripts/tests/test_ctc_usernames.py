@@ -6,8 +6,9 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
@@ -70,10 +71,26 @@ class CtcInternalNamesTest(unittest.TestCase):
             if (col.findtext("SWDL_Enabled") or "") == "true"
         }
         expected = {
-            "Switch 1", "Switch 3", "Switch 5", "Switch 7", "Switch 9",
-            "Switch 11", "Switch 13", "Switch 15", "Switch 17", "Switch 19",
-            "Switch 21", "Switch 23", "Switch 25", "Switch 27", "Switch 29",
-            "Switch 31", "Switch 33", "Switch 35", "Switch 37", "Switch 39",
+            "Switch 1",
+            "Switch 3",
+            "Switch 5",
+            "Switch 7",
+            "Switch 9",
+            "Switch 11",
+            "Switch 13",
+            "Switch 15",
+            "Switch 17",
+            "Switch 19",
+            "Switch 21",
+            "Switch 23",
+            "Switch 25",
+            "Switch 27",
+            "Switch 29",
+            "Switch 31",
+            "Switch 33",
+            "Switch 35",
+            "Switch 37",
+            "Switch 39",
         }
         self.assertEqual(turnouts, expected)
         levers = {

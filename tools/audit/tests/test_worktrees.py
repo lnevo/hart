@@ -3,6 +3,7 @@
 Temporary repos stand in for hart; GitHub is replaced by a dict of merged PR heads, so
 nothing here touches the network or the real worktrees.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -17,11 +18,12 @@ import time
 import unittest
 from unittest import mock
 from contextlib import redirect_stderr
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -65,7 +67,7 @@ class Repo(unittest.TestCase):
         self.head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
 
 
-LONG_AGO = datetime(2026, 1, 1, tzinfo=timezone.utc)
+LONG_AGO = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 class GitErrors(unittest.TestCase):
@@ -94,8 +96,10 @@ class GitErrors(unittest.TestCase):
 
     def test_main_prints_one_error_line(self) -> None:
         err = io.StringIO()
-        with mock.patch.object(WT, "worktrees", side_effect=WT.GitCommandError("git worktree list failed in /x: boom")), \
-                redirect_stderr(err):
+        with (
+            mock.patch.object(WT, "worktrees", side_effect=WT.GitCommandError("git worktree list failed in /x: boom")),
+            redirect_stderr(err),
+        ):
             self.assertEqual(WT.main(["sweep", "--dry-run"]), 1)
         self.assertEqual(err.getvalue(), "error: git worktree list failed in /x: boom\n")
 
@@ -103,8 +107,9 @@ class GitErrors(unittest.TestCase):
         err = io.StringIO()
         with redirect_stderr(err):
             self.assertEqual(WT.main(["new", "Bad Topic"]), 1)
-        self.assertEqual(err.getvalue(),
-                         "error: topic must be lower-case letters and digits, words joined by - or _: 'Bad Topic'\n")
+        self.assertEqual(
+            err.getvalue(), "error: topic must be lower-case letters and digits, words joined by - or _: 'Bad Topic'\n"
+        )
 
 
 class SweepGoesOn(unittest.TestCase):
@@ -117,18 +122,24 @@ class SweepGoesOn(unittest.TestCase):
             if cwd == "/repo/sub/a":
                 raise WT.GitCommandError("git worktree list --porcelain failed in /repo/sub/a: fatal: broken")
             return [main]
-        with mock.patch.object(WT, "worktrees", side_effect=trees), \
-                mock.patch.object(WT.shutil, "which", return_value="/bin/gh"), \
-                mock.patch.object(WT, "submodule_repos", return_value=["/repo/sub/a", "/repo/sub/b"]), \
-                mock.patch.object(WT, "default_branch", return_value="main"), \
-                mock.patch.object(WT, "sweep_repo", side_effect=lambda m, *a: [f"swept {m}"]):
+
+        with (
+            mock.patch.object(WT, "worktrees", side_effect=trees),
+            mock.patch.object(WT.shutil, "which", return_value="/bin/gh"),
+            mock.patch.object(WT, "submodule_repos", return_value=["/repo/sub/a", "/repo/sub/b"]),
+            mock.patch.object(WT, "default_branch", return_value="main"),
+            mock.patch.object(WT, "sweep_repo", side_effect=lambda m, *a: [f"swept {m}"]),
+        ):
             lines = WT.sweep()
-        self.assertEqual(lines, [
-            "swept /repo",
-            "left this submodule for the next sweep: git worktree list --porcelain failed in /repo/sub/a: "
-            "fatal: broken [submodule sub/a]",
-            "swept /repo/sub/b [submodule sub/b]",
-        ])
+        self.assertEqual(
+            lines,
+            [
+                "swept /repo",
+                "left this submodule for the next sweep: git worktree list --porcelain failed in /repo/sub/a: "
+                "fatal: broken [submodule sub/a]",
+                "swept /repo/sub/b [submodule sub/b]",
+            ],
+        )
 
     def test_a_failed_branch_delete_is_a_note_on_the_removed_line(self) -> None:
         tree = WT.Worktree("/repo/.claude/worktrees/x", "abc", "agent/claude/x")
@@ -137,12 +148,22 @@ class SweepGoesOn(unittest.TestCase):
             if args[:2] == ("branch", "-D"):
                 raise WT.GitCommandError("git branch -D agent/claude/x failed in /repo: error: locked")
             return ""
-        with mock.patch.object(WT, "git", side_effect=fake_git), mock.patch.object(WT, "branch_head", return_value="abc"):
-            self.assertEqual(WT.after_removal(tree, "/repo"),
-                             ["branch delete failed: git branch -D agent/claude/x failed in /repo: error: locked"])
-        with mock.patch.object(WT, "git", side_effect=WT.GitCommandError("git worktree prune failed in /repo: x")), \
-                mock.patch.object(WT, "branch_head", return_value=None):
-            self.assertEqual(WT.after_removal(tree, "/repo"), ["worktree prune failed: git worktree prune failed in /repo: x"])
+
+        with (
+            mock.patch.object(WT, "git", side_effect=fake_git),
+            mock.patch.object(WT, "branch_head", return_value="abc"),
+        ):
+            self.assertEqual(
+                WT.after_removal(tree, "/repo"),
+                ["branch delete failed: git branch -D agent/claude/x failed in /repo: error: locked"],
+            )
+        with (
+            mock.patch.object(WT, "git", side_effect=WT.GitCommandError("git worktree prune failed in /repo: x")),
+            mock.patch.object(WT, "branch_head", return_value=None),
+        ):
+            self.assertEqual(
+                WT.after_removal(tree, "/repo"), ["worktree prune failed: git worktree prune failed in /repo: x"]
+            )
 
 
 class Plan(Repo):
@@ -171,14 +192,14 @@ class Plan(Repo):
             self.assertEqual((remove, len(kept)), ([], 1), keep)
 
     def test_recent_merge_waits_for_the_grace_period(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         remove, kept = WT.plan(self.trees(), self.merged(now - timedelta(minutes=5)), [], WT.is_dirty, now)
         self.assertEqual((remove, len(kept)), ([], 1))
         remove, _ = WT.plan(self.trees(), self.merged(now - WT.GRACE - timedelta(minutes=1)), [], WT.is_dirty, now)
         self.assertEqual(len(remove), 1)
 
     def test_the_landed_worktree_skips_only_the_grace_period(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         just = self.merged(now - timedelta(minutes=1))
         remove, _ = WT.plan(self.trees(), just, [], WT.is_dirty, now, landed=lambda t: True)
         self.assertEqual([t.path for t in remove], [self.wt])
@@ -232,7 +253,7 @@ class Detached(Repo):
         return next(t for t in WT.worktrees(self.main) if t.path == self.det)
 
     def test_idle_detached_on_main_counts_as_merged(self) -> None:
-        later = datetime.now(timezone.utc) + WT.DETACHED_IDLE + timedelta(minutes=1)
+        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(minutes=1)
         self.assertIsNotNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
 
     def test_recent_detached_waits(self) -> None:
@@ -240,7 +261,7 @@ class Detached(Repo):
 
     def test_detached_with_its_own_commit_is_never_merged(self) -> None:
         sh("git", "commit", "-q", "--allow-empty", "-m", "local", cwd=self.det)
-        later = datetime.now(timezone.utc) + WT.DETACHED_IDLE + timedelta(days=30)
+        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(days=30)
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base=None, now=later))
 
@@ -262,13 +283,13 @@ class Detached(Repo):
 
     def test_missing_folder_is_skipped_not_fatal(self) -> None:
         shutil.rmtree(self.det)
-        later = datetime.now(timezone.utc) + WT.DETACHED_IDLE + timedelta(minutes=1)
+        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(minutes=1)
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
 
     def test_stopped_operation_keeps_it(self) -> None:
         gitdir = sh("git", "rev-parse", "--path-format=absolute", "--git-dir", cwd=self.det)
         Path(gitdir, "BISECT_LOG").write_text("bisect\n")
-        later = datetime.now(timezone.utc) + WT.DETACHED_IDLE + timedelta(minutes=1)
+        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(minutes=1)
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
 
 
@@ -298,8 +319,10 @@ class Sweep(Repo):
 
     def test_a_dead_sessions_lock_is_lifted_and_the_worktree_removed(self) -> None:
         self.lock("claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)")
-        with mock.patch.object(WT, "pid_running", return_value=False), \
-                mock.patch.object(WT, "idle_since", return_value=LONG_AGO):
+        with (
+            mock.patch.object(WT, "pid_running", return_value=False),
+            mock.patch.object(WT, "idle_since", return_value=LONG_AGO),
+        ):
             lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
         self.assertFalse(os.path.exists(self.wt))
@@ -313,9 +336,11 @@ class Sweep(Repo):
     def test_a_refused_removal_puts_the_lock_back(self) -> None:
         reason = "claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)"
         self.lock(reason)
-        with mock.patch.object(WT, "pid_running", return_value=False), \
-                mock.patch.object(WT, "idle_since", return_value=LONG_AGO), \
-                mock.patch.object(WT, "remove_worktree", return_value="refused for the test"):
+        with (
+            mock.patch.object(WT, "pid_running", return_value=False),
+            mock.patch.object(WT, "idle_since", return_value=LONG_AGO),
+            mock.patch.object(WT, "remove_worktree", return_value="refused for the test"),
+        ):
             lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
         self.assertTrue(os.path.exists(self.wt))
         self.assertTrue(any("refused for the test" in l for l in lines), lines)
@@ -325,8 +350,19 @@ class Sweep(Repo):
         """Give the worktree a checked-out submodule cloned from a local 'remote' repo; return its path."""
         src = os.path.dirname(self.main) + "/subsrc"
         sh("git", "init", "-q", "-b", "main", src, cwd=os.path.dirname(self.main))
-        sh("git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty",
-           "-m", "s", cwd=src)
+        sh(
+            "git",
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "s",
+            cwd=src,
+        )
         sh("git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", src, "ext/sub", cwd=self.wt)
         sh("git", "commit", "-q", "-m", "submodule", cwd=self.wt)
         return self.wt + "/ext/sub"
@@ -338,8 +374,19 @@ class Sweep(Repo):
         self.assertFalse(os.path.exists(self.wt))
 
     def subcommit(self, sub: str, msg: str) -> None:
-        sh("git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty",
-           "-m", msg, cwd=sub)
+        sh(
+            "git",
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            msg,
+            cwd=sub,
+        )
 
     def assert_kept(self, reason: str) -> None:
         lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
@@ -373,7 +420,9 @@ class Sweep(Repo):
         saved = WT.git_run
         WT.git_run = lambda *a, cwd=None: subprocess.CompletedProcess(a, 1, "", "fatal: some other reason")
         try:
-            self.assertEqual(WT.remove_worktree(self.wt, self.main), "git worktree remove refused: fatal: some other reason")
+            self.assertEqual(
+                WT.remove_worktree(self.wt, self.main), "git worktree remove refused: fatal: some other reason"
+            )
         finally:
             WT.git_run = saved
         self.assertTrue(os.path.exists(self.wt))
@@ -388,6 +437,7 @@ class Sweep(Repo):
         def slow(tree):
             time.sleep(0.3)
             return LONG_AGO
+
         lines = self.sweep(slow, budget=0.2)
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
 
@@ -431,22 +481,39 @@ class New(Repo):
         submodule; return the new worktree and what new() wrote to stderr."""
         src = os.path.dirname(self.main) + "/subsrc"
         sh("git", "init", "-q", "-b", "main", src, cwd=os.path.dirname(self.main))
-        sh("git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty",
-           "-m", "s", cwd=src)
+        sh(
+            "git",
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "s",
+            cwd=src,
+        )
         sh("git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", src, "ext/sub", cwd=self.main)
-        sh("git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "sub",
-           cwd=self.main)
+        sh("git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "sub", cwd=self.main)
         origin = self.main + "-origin.git"
         sh("git", "clone", "-q", "--bare", self.main, origin, cwd=self.main)
         sh("git", "remote", "add", "origin", origin, cwd=self.main)
         if not url_ok:
             shutil.rmtree(src)
         n = int(os.environ.get("GIT_CONFIG_COUNT", "0"))  # add to the caller's own config entries, not over them
-        env = {"GIT_CONFIG_COUNT": str(n + 1), f"GIT_CONFIG_KEY_{n}": "protocol.file.allow",
-               f"GIT_CONFIG_VALUE_{n}": "always"}
+        env = {
+            "GIT_CONFIG_COUNT": str(n + 1),
+            f"GIT_CONFIG_KEY_{n}": "protocol.file.allow",
+            f"GIT_CONFIG_VALUE_{n}": "always",
+        }
         err = io.StringIO()
-        with mock.patch.object(WT, "ROOT", Path(self.main)), mock.patch.object(WT, "CHECK_SUBMODULES", ("ext/sub",)), \
-                mock.patch.dict(os.environ, env), redirect_stderr(err):
+        with (
+            mock.patch.object(WT, "ROOT", Path(self.main)),
+            mock.patch.object(WT, "CHECK_SUBMODULES", ("ext/sub",)),
+            mock.patch.dict(os.environ, env),
+            redirect_stderr(err),
+        ):
             path = WT.new("probe", "claude")
         return path, err.getvalue()
 
@@ -462,8 +529,11 @@ class New(Repo):
         sh("git", "submodule", "deinit", "-q", "-f", "ext/sub", cwd=str(path))
         self.assertFalse(Path(path, "ext/sub/.git").exists())
         n = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
-        env = {"GIT_CONFIG_COUNT": str(n + 1), f"GIT_CONFIG_KEY_{n}": "protocol.file.allow",
-               f"GIT_CONFIG_VALUE_{n}": "always"}
+        env = {
+            "GIT_CONFIG_COUNT": str(n + 1),
+            f"GIT_CONFIG_KEY_{n}": "protocol.file.allow",
+            f"GIT_CONFIG_VALUE_{n}": "always",
+        }
         code, err = self.run_submodules(path, env)
         self.assertEqual(code, 0, err)
         self.assertTrue(Path(path, "ext/sub/.git").exists(), err)
@@ -473,8 +543,11 @@ class New(Repo):
 
     def run_submodules(self, path: Path, env: dict) -> tuple[int, str]:
         err = io.StringIO()
-        with mock.patch.object(WT, "CHECK_SUBMODULES", ("ext/sub",)), mock.patch.dict(os.environ, env), \
-                redirect_stderr(err):
+        with (
+            mock.patch.object(WT, "CHECK_SUBMODULES", ("ext/sub",)),
+            mock.patch.dict(os.environ, env),
+            redirect_stderr(err),
+        ):
             code = WT.main(["submodules", str(path)])
         return code, err.getvalue()
 
@@ -499,8 +572,13 @@ class MainCheckoutRules(Repo):
     def guard(self, hook: str, payload: dict, cwd: str) -> int:
         payload = dict(payload, cwd=cwd)
         env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, HART_GUARD_JMRI_RUNNING="0")
-        done = subprocess.run([sys.executable, str(ROOT / ".claude/hooks" / hook)], input=json.dumps(payload),
-                              capture_output=True, text=True, env=env)
+        done = subprocess.run(
+            [sys.executable, str(ROOT / ".claude/hooks" / hook)],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            env=env,
+        )
         return done.returncode
 
     def bash(self, command: str, cwd: str) -> int:
@@ -510,16 +588,33 @@ class MainCheckoutRules(Repo):
         return self.guard("edit_guard.py", {"tool_input": {"file_path": path}}, cwd)
 
     def test_main_checkout_blocks_commits_and_branch_moves(self) -> None:
-        for cmd in ("git commit -m x", "git switch -c agent/claude/y", "git checkout -b y",
-                    "git switch agent/claude/x", "git checkout agent/claude/x", f"git checkout {self.head[:8]}",
-                    "git checkout -", "git switch -", "git checkout HEAD~1", "git checkout @{-1}",
-                    "git checkout FETCH_HEAD", "git checkout main~1", f"git checkout {self.head[:8].upper()}"):
+        for cmd in (
+            "git commit -m x",
+            "git switch -c agent/claude/y",
+            "git checkout -b y",
+            "git switch agent/claude/x",
+            "git checkout agent/claude/x",
+            f"git checkout {self.head[:8]}",
+            "git checkout -",
+            "git switch -",
+            "git checkout HEAD~1",
+            "git checkout @{-1}",
+            "git checkout FETCH_HEAD",
+            "git checkout main~1",
+            f"git checkout {self.head[:8].upper()}",
+        ):
             self.assertEqual(self.bash(cmd, self.main), 2, cmd)
 
     def test_main_checkout_allows_staying_on_main(self) -> None:
-        for cmd in ("git checkout main", "git switch main", "git checkout -- f.txt", "git checkout .gitignore",
-                    "git pull --ff-only",
-                    "git status", "git worktree add ../wt2 -b agent/claude/z"):
+        for cmd in (
+            "git checkout main",
+            "git switch main",
+            "git checkout -- f.txt",
+            "git checkout .gitignore",
+            "git pull --ff-only",
+            "git status",
+            "git worktree add ../wt2 -b agent/claude/z",
+        ):
             self.assertEqual(self.bash(cmd, self.main), 0, cmd)
 
     def test_worktree_commits_and_branches_pass(self) -> None:
@@ -539,7 +634,7 @@ class MainCheckoutRules(Repo):
             self.assertEqual(self.edit(other + "/x.md", other), 0)
 
 
-SWEEP_NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
+SWEEP_NOW = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
 
 
 def fake_tree(name, branch="b", locked=False):
@@ -548,13 +643,21 @@ def fake_tree(name, branch="b", locked=False):
 
 class SubmodulePlanTest(unittest.TestCase):
     def run_plan(self, trees, when, keep=(), dirty=()):
-        return WT.plan([fake_tree("main", "main")] + trees, lambda t: when.get(t.path), list(keep),
-                       lambda p: p in dirty, now=SWEEP_NOW)
+        return WT.plan(
+            [fake_tree("main", "main")] + trees,
+            lambda t: when.get(t.path),
+            list(keep),
+            lambda p: p in dirty,
+            now=SWEEP_NOW,
+        )
 
     def test_only_old_clean_merged_worktrees_are_removed(self):
         old, fresh, dirty, openw = fake_tree("old"), fake_tree("fresh"), fake_tree("dirty"), fake_tree("open")
-        when = {old.path: SWEEP_NOW - timedelta(hours=2), fresh.path: SWEEP_NOW - timedelta(minutes=29),
-                dirty.path: SWEEP_NOW - timedelta(hours=2)}
+        when = {
+            old.path: SWEEP_NOW - timedelta(hours=2),
+            fresh.path: SWEEP_NOW - timedelta(minutes=29),
+            dirty.path: SWEEP_NOW - timedelta(hours=2),
+        }
         remove, kept = self.run_plan([old, fresh, dirty, openw], when, dirty={dirty.path})
         self.assertEqual(remove, [old])
         self.assertEqual({t.path for t, _ in kept}, {fresh.path, dirty.path})  # open work is not even listed
@@ -576,9 +679,11 @@ class SubmodulePlanTest(unittest.TestCase):
         live = WT.Worktree("/r/live", "abc", "b", True, "claude agent agent-y (pid 222 start Sat Nov 21 14:25:32 2026)")
         bare = WT.Worktree("/r/bare", "abc", "b", True, "")
         when = {t.path: SWEEP_NOW - timedelta(days=1) for t in (dead, live, bare)}
-        with mock.patch.object(WT, "pid_running", side_effect=lambda pid: pid == 222), \
-                mock.patch.object(WT, "process_start", return_value=datetime(2026, 11, 21, 14, 25, 32)), \
-                mock.patch.object(WT, "idle_since", return_value=SWEEP_NOW - timedelta(hours=2)):
+        with (
+            mock.patch.object(WT, "pid_running", side_effect=lambda pid: pid == 222),
+            mock.patch.object(WT, "process_start", return_value=datetime(2026, 11, 21, 14, 25, 32)),
+            mock.patch.object(WT, "idle_since", return_value=SWEEP_NOW - timedelta(hours=2)),
+        ):
             remove, kept = self.run_plan([dead, live, bare], when)
         self.assertEqual(remove, [dead])
         self.assertEqual({t.path: why for t, why in kept}, {live.path: "locked", bare.path: "locked"})
@@ -607,19 +712,23 @@ class SubmodulePlanTest(unittest.TestCase):
         """Claude Code records the session start in UTC; ps prints local time. The same moment is the same
         session, so a live session's lock must not count as gone (it did, hours off, before 2026-11-25)."""
         local = datetime(2026, 11, 24, 23, 8, 5)
-        utc = local.astimezone(timezone.utc).replace(tzinfo=None)
+        utc = local.astimezone(UTC).replace(tzinfo=None)
         reason = f"claude agent agent-x (pid 333 start {utc:%a %b %d %H:%M:%S %Y})"
-        with mock.patch.object(WT, "pid_running", return_value=True), \
-                mock.patch.object(WT, "process_start", return_value=local):
+        with (
+            mock.patch.object(WT, "pid_running", return_value=True),
+            mock.patch.object(WT, "process_start", return_value=local),
+        ):
             self.assertFalse(WT.lock_session_gone(reason))
-        with mock.patch.object(WT, "pid_running", return_value=True), \
-                mock.patch.object(WT, "process_start", return_value=local + timedelta(minutes=7)):
+        with (
+            mock.patch.object(WT, "pid_running", return_value=True),
+            mock.patch.object(WT, "process_start", return_value=local + timedelta(minutes=7)),
+        ):
             self.assertTrue(WT.lock_session_gone(reason))
 
     def test_odd_pids_never_count_as_gone(self):
         self.assertFalse(WT.lock_session_gone("pid 99999999999999999999 start x"))  # too long for the pattern
         with mock.patch.object(WT.os, "kill", side_effect=OverflowError):
-            self.assertTrue(WT.pid_running(2 ** 40))
+            self.assertTrue(WT.pid_running(2**40))
         with mock.patch.object(WT.os, "kill", side_effect=ProcessLookupError):
             self.assertFalse(WT.pid_running(12345))
         self.assertTrue(WT.pid_running(os.getpid()))
@@ -627,15 +736,25 @@ class SubmodulePlanTest(unittest.TestCase):
     def test_a_merged_worktree_outside_the_home_folder_is_kept(self):
         inside, outside = fake_tree("main/.claude/worktrees/a"), fake_tree("elsewhere/b")
         when = {t.path: SWEEP_NOW - timedelta(days=1) for t in (inside, outside)}
-        remove, kept = WT.plan([fake_tree("main", "main"), inside, outside], lambda t: when.get(t.path), [],
-                               lambda p: False, now=SWEEP_NOW, home="/r/main/.claude/worktrees")
+        remove, kept = WT.plan(
+            [fake_tree("main", "main"), inside, outside],
+            lambda t: when.get(t.path),
+            [],
+            lambda p: False,
+            now=SWEEP_NOW,
+            home="/r/main/.claude/worktrees",
+        )
         self.assertEqual(remove, [inside])
         self.assertEqual([(t, why.split(",")[0]) for t, why in kept], [(outside, "outside")])
 
 
 def git_in(*args, cwd):
-    subprocess.run(["git", "-c", "protocol.file.allow=always", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                    *args], cwd=cwd, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "protocol.file.allow=always", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+    )
 
 
 class SubmoduleSweepTest(unittest.TestCase):
@@ -647,7 +766,7 @@ class SubmoduleSweepTest(unittest.TestCase):
         base = Path(os.path.realpath(tmp.name))
         sub_src = base / "sub-src"
         sub_src.mkdir()
-        git_in("init", "-q", "-b", "master", cwd=sub_src)   # not main: the default branch is looked up
+        git_in("init", "-q", "-b", "master", cwd=sub_src)  # not main: the default branch is looked up
         (sub_src / "f").write_text("1")
         git_in("add", "f", cwd=sub_src)
         git_in("commit", "-q", "-m", "one", cwd=sub_src)
@@ -662,15 +781,18 @@ class SubmoduleSweepTest(unittest.TestCase):
         self.wts = self.sub / ".claude" / "worktrees"
         for name in ("merged", "open"):
             git_in("worktree", "add", "-q", "-b", f"agent/{name}", str(self.wts / name), cwd=self.sub)
-        self.head = subprocess.run(["git", "-C", str(self.sub), "rev-parse", "HEAD"], capture_output=True, text=True,
-                                   check=True).stdout.strip()
+        self.head = subprocess.run(
+            ["git", "-C", str(self.sub), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
         self.old = (SWEEP_NOW - timedelta(days=1)).isoformat()
 
     def sweep(self, **kw):
         merged = {"agent/merged": [{"headRefOid": self.head, "mergedAt": self.old}]}
-        for p in (mock.patch.object(WT, "ROOT", self.parent),
-                  mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: merged),
-                  mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh")):
+        for p in (
+            mock.patch.object(WT, "ROOT", self.parent),
+            mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: merged),
+            mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh"),
+        ):
             p.start()
             self.addCleanup(p.stop)
         return WT.sweep(**kw)
@@ -697,11 +819,15 @@ class SubmoduleSweepTest(unittest.TestCase):
 
     def test_only_agent_branches_are_swept_in_a_submodule(self):
         git_in("worktree", "add", "-q", "-b", "sts/line", str(self.wts / "line"), cwd=self.sub)
-        merged = {"sts/line": [{"headRefOid": self.head, "mergedAt": self.old}],
-                  "agent/merged": [{"headRefOid": self.head, "mergedAt": self.old}]}
-        for p in (mock.patch.object(WT, "ROOT", self.parent),
-                  mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: merged),
-                  mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh")):
+        merged = {
+            "sts/line": [{"headRefOid": self.head, "mergedAt": self.old}],
+            "agent/merged": [{"headRefOid": self.head, "mergedAt": self.old}],
+        }
+        for p in (
+            mock.patch.object(WT, "ROOT", self.parent),
+            mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: merged),
+            mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh"),
+        ):
             p.start()
             self.addCleanup(p.stop)
         lines = WT.sweep(dry_run=True)
@@ -715,9 +841,11 @@ class SubmoduleSweepTest(unittest.TestCase):
         self.assertTrue((self.wts / "merged").is_dir())
 
     def test_a_spent_budget_skips_the_submodules_and_their_network_calls(self):
-        for p in (mock.patch.object(WT, "ROOT", self.parent),
-                  mock.patch.object(WT, "merged_by_branch", side_effect=AssertionError("network call")),
-                  mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh")):
+        for p in (
+            mock.patch.object(WT, "ROOT", self.parent),
+            mock.patch.object(WT, "merged_by_branch", side_effect=AssertionError("network call")),
+            mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh"),
+        ):
             p.start()
             self.addCleanup(p.stop)
         lines = WT.sweep(budget=-1)
@@ -732,6 +860,7 @@ class SubmoduleSweepTest(unittest.TestCase):
             if cwd is not None and os.path.realpath(cwd) == os.path.realpath(self.sub):
                 raise subprocess.TimeoutExpired("git", 60)
             return real(cwd)
+
         with mock.patch.object(WT, "worktrees", listing):
             lines = self.sweep()
         self.assertEqual(lines, ["left this submodule for the next sweep: a git call timed out [submodule ext/sub]"])
@@ -743,16 +872,22 @@ class SubmoduleSweepTest(unittest.TestCase):
 
     def test_a_repository_with_only_its_main_checkout_makes_no_network_call(self):
         with mock.patch.object(WT, "merged_by_branch", side_effect=AssertionError("network call")):
-            self.assertEqual(WT.sweep_repo(str(self.parent), WT.worktrees(str(self.parent)), False, [], None, WT.Clock(),
-                                           "main", None, None), [])
+            self.assertEqual(
+                WT.sweep_repo(
+                    str(self.parent), WT.worktrees(str(self.parent)), False, [], None, WT.Clock(), "main", None, None
+                ),
+                [],
+            )
 
     def test_submodule_repos_lists_the_checked_out_submodule(self):
         self.assertEqual(WT.submodule_repos(str(self.parent)), [str(self.sub)])
 
     def test_dry_run_names_only_the_merged_submodule_worktree(self):
         lines = self.sweep(dry_run=True)
-        self.assertEqual([l for l in lines if l.startswith("would remove")],
-                         [f"would remove {self.wts}/merged (agent/merged) [submodule ext/sub]"])
+        self.assertEqual(
+            [l for l in lines if l.startswith("would remove")],
+            [f"would remove {self.wts}/merged (agent/merged) [submodule ext/sub]"],
+        )
         self.assertTrue((self.wts / "merged").is_dir())
 
     def test_sweep_removes_the_merged_one_and_keeps_the_rest(self):

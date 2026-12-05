@@ -1,5 +1,6 @@
 """USS CTC signal icons and the generator that draws them
 must follow the masts and heads in tables.xml and the CATS desk."""
+
 from __future__ import annotations
 
 import re
@@ -8,8 +9,9 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
@@ -47,9 +49,7 @@ def signal_icons(path: Path) -> set[tuple[str, str, str, str]]:
     text = path.read_text(encoding="utf-8")
     pe = re.search(r"<paneleditor\b.*?</paneleditor>", text, re.S).group(0)
     out = set()
-    for kind, name, x, y in re.findall(
-        r'<signal(mast|head)icon signal(?:mast|head)="([^"]+)" x="(\d+)" y="(\d+)"', pe
-    ):
+    for kind, name, x, y in re.findall(r'<signal(mast|head)icon signal(?:mast|head)="([^"]+)" x="(\d+)" y="(\d+)"', pe):
         out.add((kind, name, x, y))
     return out
 
@@ -61,16 +61,20 @@ def desk_lamps(desk: Path) -> dict[str, tuple[str, str | None]]:
     for sig in ET.parse(desk).getroot().iter("SECSIGNAL"):
         pan = sig.find("PANELSIGNAL")
         orient = pan.get("SIGORIENT")
-        out[(sig.text or "").strip()] = ("h2" if pan.get("SIGPANTYPE") == "LAMP2" else "d1",
-                                         {"RIGHT": "E", "LEFT": "W"}.get(orient))
+        out[(sig.text or "").strip()] = (
+            "h2" if pan.get("SIGPANTYPE") == "LAMP2" else "d1",
+            {"RIGHT": "E", "LEFT": "W"}.get(orient),
+        )
     return out
 
 
 class CtcSignalHeadsTest(unittest.TestCase):
     def test_icon_kind_follows_mast_head_count(self) -> None:
         """d1 (head icon) only for one-head masts, on that head; h2 (mast icon) only for two-head masts."""
-        self.skipTest("USS CTC is parked (hartlib.parked); its SIGNALS predate the ADR-024 staging masts "
-                      "(Mast 67/68, head counts, 8L/40L letters) and are redrawn on unpark (docs/parked/UNPARK.md)")
+        self.skipTest(
+            "USS CTC is parked (hartlib.parked); its SIGNALS predate the ADR-024 staging masts "
+            "(Mast 67/68, head counts, 8L/40L letters) and are redrawn on unpark (docs/parked/UNPARK.md)"
+        )
         masts = mast_heads()
         for mast, _x, _y, _facing, kind, head in gen.SIGNALS:
             with self.subTest(mast=mast):
@@ -92,8 +96,10 @@ class CtcSignalHeadsTest(unittest.TestCase):
                 self.assertTrue(cells[(x, y)]["tracks"], "the icon's cell holds no track")
 
     def test_icons_are_drawn_and_face_as_on_the_live_desks(self) -> None:
-        self.skipTest("USS CTC is parked (hartlib.parked); its SIGNALS predate the ADR-024 staging masts "
-                      "(Mast 67/68, head counts, 8L/40L letters) and are redrawn on unpark (docs/parked/UNPARK.md)")
+        self.skipTest(
+            "USS CTC is parked (hartlib.parked); its SIGNALS predate the ADR-024 staging masts "
+            "(Mast 67/68, head counts, 8L/40L letters) and are redrawn on unpark (docs/parked/UNPARK.md)"
+        )
         for desk in DESKS:
             lamps = desk_lamps(desk)
             for mast, _x, _y, face, kind, _head in gen.SIGNALS:
@@ -126,9 +132,7 @@ def uss_panel(path: Path) -> str:
 def track_lamps(pe: str) -> list[tuple[str, tuple[int, int, int, int], int]]:
     """Every sensor icon on the track diagram (above the lever machine), any name."""
     out = []
-    for name, x, y, level in re.findall(
-        r'<sensoricon sensor="([^"]+)" x="(-?\d+)" y="(-?\d+)" level="(\d+)"', pe
-    ):
+    for name, x, y, level in re.findall(r'<sensoricon sensor="([^"]+)" x="(-?\d+)" y="(-?\d+)" level="(\d+)"', pe):
         if int(y) < gen.OS_Y - 5:
             out.append((name, (int(x), int(y), gen.JEWEL, gen.JEWEL), int(level)))
     return out
@@ -187,7 +191,6 @@ class GeneratorTest(unittest.TestCase):
         """Switch 1 (Mast 2L) codes from R and Switch 3 (4RA/4RB) from L, as stored."""
         text = USS_TABLES.read_text(encoding="utf-8")
         self.assertEqual(gen.patch_brick_sidi(text), text)
-
 
 
 if __name__ == "__main__":

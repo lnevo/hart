@@ -26,6 +26,7 @@ conflicts and logs nothing), so the output says so instead of a number.
 --json prints {"since", "sources", "not_counted", "days": {date: counts}} for the dashboard skill (report cards). A line in a
 source that cannot be read is counted under "unreadable" for that source, never dropped.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,19 +39,20 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/agent", ".claude/hooks")     # block_log.py: the hooks folder is no package
+hartlib.root.use("tools/agent", ".claude/hooks")  # block_log.py: the hooks folder is no package
 from block_log import log_path as block_log_path  # noqa: E402
 from land import LOG_DIR, MAIN_RED_EXIT, UNWATCHED_EXIT  # noqa: E402
 
 DEFAULT_DAYS = 7
-REFUSED_EXIT = 1                    # land.py: stopped before the merge, nothing merged
+REFUSED_EXIT = 1  # land.py: stopped before the merge, nothing merged
 PROJECTS = Path.home() / ".claude" / "projects"
-TURN_MARK = "-turn limit (partial"   # every turn-limit notification's summary holds it; a cheap test per line
+TURN_MARK = "-turn limit (partial"  # every turn-limit notification's summary holds it; a cheap test per line
 TURN_LIMIT = re.compile(r'<summary>Agent "(?P<agent>.*?)" stopped at its (?P<limit>\d+)-turn limit')
 TASK_ID = re.compile(r"<task-id>(?P<id>[^<]+)</task-id>")
 NOT_COUNTED = {"hand-resolved merge conflicts": "no tool logs them; make sync-main prints its conflicts only"}
@@ -73,10 +75,10 @@ class FrictionError(Exception):
 
 
 class Event(NamedTuple):
-    day: str        # local date, YYYY-MM-DD
-    kind: str       # "block", "land" or "turn limit"
-    what: str       # the block's "hook: rule", the land's exit name, or the stopped agent's description
-    key: str = ""   # what makes two copies of one event the same (turn limits); "" for none
+    day: str  # local date, YYYY-MM-DD
+    kind: str  # "block", "land" or "turn limit"
+    what: str  # the block's "hook: rule", the land's exit name, or the stopped agent's description
+    key: str = ""  # what makes two copies of one event the same (turn limits); "" for none
 
 
 class Source(NamedTuple):
@@ -127,8 +129,7 @@ def read_blocks(path: Path) -> Source:
     return Source(events, bad)
 
 
-LAND_ENDS = {0: "merged, main green", REFUSED_EXIT: "refused", MAIN_RED_EXIT: "main red",
-             UNWATCHED_EXIT: "unwatched"}
+LAND_ENDS = {0: "merged, main green", REFUSED_EXIT: "refused", MAIN_RED_EXIT: "main red", UNWATCHED_EXIT: "unwatched"}
 
 
 def read_lands(folder: Path) -> Source:
@@ -156,7 +157,7 @@ def transcript_files(folder: Path, since: datetime.date) -> Iterator[Path]:
             if path.stat().st_mtime >= start:
                 yield path
         except OSError:
-            continue        # removed while the walk ran: nothing in it to count
+            continue  # removed while the walk ran: nothing in it to count
 
 
 def turn_limit(line: str) -> Event | None:
@@ -172,8 +173,12 @@ def turn_limit(line: str) -> Event | None:
         return None
     task = TASK_ID.search(content)
     stamp = str(row["timestamp"])
-    return Event(local_day(stamp), "turn limit", f"{found['agent']} ({found['limit']} turns)",
-                 key=f"{task['id'] if task else found['agent']} {stamp}")
+    return Event(
+        local_day(stamp),
+        "turn limit",
+        f"{found['agent']} ({found['limit']} turns)",
+        key=f"{task['id'] if task else found['agent']} {stamp}",
+    )
 
 
 def read_turn_limits(folders: list[Path], since: datetime.date) -> Source:
@@ -186,7 +191,7 @@ def read_turn_limits(folders: list[Path], since: datetime.date) -> Source:
             with path.open(encoding="utf-8", errors="replace") as f:
                 lines = [line for line in f if TURN_MARK in line]
         except OSError:
-            bad += 1        # a transcript that went away or cannot be opened counts as one unreadable line
+            bad += 1  # a transcript that went away or cannot be opened counts as one unreadable line
             continue
         for line in lines:
             try:
@@ -228,10 +233,17 @@ def tally(events: Iterable[Event], since: datetime.date, today: datetime.date) -
         lands = Counter(e.what for e in got if e.kind == "land")
         blocks = Counter(e.what for e in got if e.kind == "block")
         stopped = sorted(e.what for e in got if e.kind == "turn limit")
-        days[day] = DayCounts(blocks=sum(blocks.values()), lands=sum(lands.values()), refused=lands["refused"],
-                              main_red=lands["main red"], unwatched=lands["unwatched"], turn_limits=len(stopped),
-                              blocks_by_rule=dict(sorted(blocks.items())), lands_by_end=dict(sorted(lands.items())),
-                              stopped_agents=stopped)
+        days[day] = DayCounts(
+            blocks=sum(blocks.values()),
+            lands=sum(lands.values()),
+            refused=lands["refused"],
+            main_red=lands["main red"],
+            unwatched=lands["unwatched"],
+            turn_limits=len(stopped),
+            blocks_by_rule=dict(sorted(blocks.items())),
+            lands_by_end=dict(sorted(lands.items())),
+            stopped_agents=stopped,
+        )
     return days
 
 
@@ -240,11 +252,15 @@ COLUMNS = ("day", "blocks", "lands", "refused", "main red", "unwatched", "turn l
 
 def table(days: dict[str, DayCounts], unreadable: dict[str, int], agents: bool = False) -> str:
     rows = [list(COLUMNS)]
-    rows += [[day, *(str(n) for n in (c["blocks"], c["lands"], c["refused"], c["main_red"], c["unwatched"],
-                                      c["turn_limits"]))] for day, c in days.items()]
+    rows += [
+        [
+            day,
+            *(str(n) for n in (c["blocks"], c["lands"], c["refused"], c["main_red"], c["unwatched"], c["turn_limits"])),
+        ]
+        for day, c in days.items()
+    ]
     widths = [max(len(r[i]) for r in rows) for i in range(len(COLUMNS))]
-    out = ["  ".join(cell.rjust(w) if i else cell.ljust(w) for i, (cell, w) in enumerate(zip(r, widths)))
-           for r in rows]
+    out = ["  ".join(cell.rjust(w) if i else cell.ljust(w) for i, (cell, w) in enumerate(zip(r, widths))) for r in rows]
     for day, counts in days.items():
         for name, n in counts["blocks_by_rule"].items():
             out.append(f"{day} block  {n:3}  {name}")
@@ -274,17 +290,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--agents", action="store_true", help="name each agent that stopped at its turn limit")
     ap.add_argument("--blocks", type=Path, help="the hooks' block log (default: block_log.py's)")
     ap.add_argument("--land", type=Path, default=LOG_DIR, help="the land jobs' folder")
-    ap.add_argument("--transcripts", type=Path, action="append",
-                    help="a transcript folder, repeatable (default: the checkout's and its worktrees')")
+    ap.add_argument(
+        "--transcripts",
+        type=Path,
+        action="append",
+        help="a transcript folder, repeatable (default: the checkout's and its worktrees')",
+    )
     a = ap.parse_args(argv)
     try:
         today = datetime.date.today()
         since = since_day(a.since, today)
         blocks_path = a.blocks or Path(block_log_path())
         folders = a.transcripts or transcript_folders()
-        sources = {"blocks": (str(blocks_path), read_blocks(blocks_path)),
-                   "lands": (str(a.land), read_lands(a.land)),
-                   "turn_limits": (", ".join(map(str, folders)), read_turn_limits(folders, since))}
+        sources = {
+            "blocks": (str(blocks_path), read_blocks(blocks_path)),
+            "lands": (str(a.land), read_lands(a.land)),
+            "turn_limits": (", ".join(map(str, folders)), read_turn_limits(folders, since)),
+        }
     except FrictionError as err:
         print(f"friction.py: {err}", file=sys.stderr)
         return 2
@@ -292,8 +314,18 @@ def main(argv: list[str] | None = None) -> int:
     days = tally(events, since, today)
     unreadable = {name: src.unreadable for name, (_path, src) in sources.items()}
     if a.json:
-        print(json.dumps({"since": since.isoformat(), "sources": {n: p for n, (p, _s) in sources.items()},
-                          "unreadable": unreadable, "not_counted": NOT_COUNTED, "days": days}, indent=1))
+        print(
+            json.dumps(
+                {
+                    "since": since.isoformat(),
+                    "sources": {n: p for n, (p, _s) in sources.items()},
+                    "unreadable": unreadable,
+                    "not_counted": NOT_COUNTED,
+                    "days": days,
+                },
+                indent=1,
+            )
+        )
     else:
         print(table(days, unreadable, a.agents))
     return 0

@@ -16,6 +16,7 @@ crossover_half row's, by its ID, and not its name's.
 The whole build on such a copy was run by hand for each step (wiki/projects/naming-layers-handoff.md, step 5 and 5b
 findings, and "Left after the plan"); this pins the readers without the schematic plugin.
 """
+
 from __future__ import annotations
 
 import csv
@@ -26,8 +27,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import devices, paths, railroad, wiring  # noqa: E402
 
@@ -54,8 +56,15 @@ class RenameById(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.TemporaryDirectory()
         cls.data = Path(cls.tmp.name)
-        for name in (devices.GENERATED_FILE, devices.FIELD_FILE, "devices.columns.csv", "wiring.csv",
-                     "block_lengths.csv", "block_lengths_measured.csv", "switches.csv"):
+        for name in (
+            devices.GENERATED_FILE,
+            devices.FIELD_FILE,
+            "devices.columns.csv",
+            "wiring.csv",
+            "block_lengths.csv",
+            "block_lengths_measured.csv",
+            "switches.csv",
+        ):
             shutil.copy(paths.LAYOUT_DATA / name, cls.data / name)
         (cls.data / "schematic").mkdir()
         shutil.copy(paths.LAYOUT_DATA / "schematic/main_lines.csv", cls.data / "schematic/main_lines.csv")
@@ -103,7 +112,10 @@ class RenameById(unittest.TestCase):
 
     def test_block_lengths_take_the_new_names_and_keep_their_lengths(self) -> None:
         from hartlib import block_lengths
-        got = {(b.level, b.id): b for b in block_lengths.plan_blocks(self.data / "block_lengths.csv", self.files).values()}
+
+        got = {
+            (b.level, b.id): b for b in block_lengths.plan_blocks(self.data / "block_lengths.csv", self.files).values()
+        }
         before = {(b.level, b.id): b for b in block_lengths.plan_blocks(block_lengths.PLAN).values()}
         for key, name in RENAMES.items():
             if key in got:
@@ -115,16 +127,21 @@ class RenameById(unittest.TestCase):
         """switches.csv gives IDs only: its rows read the new names from the master beside it, the file unedited
         (test_only_the_field_file_was_edited) and nothing for build_hands.py to write."""
         import build_hands
+
         path = self.data / "switches.csv"
-        labels = [c for r in railroad.read_switch_rows(path) if r.level == 1
-                  for c in (r.os_block, r.closed_leg, r.thrown_leg)]
-        self.assertEqual(labels.count("OS South 19"), 2)     # Switch 19's own row and Switch 17's closed leg
+        labels = [
+            c for r in railroad.read_switch_rows(path) if r.level == 1 for c in (r.os_block, r.closed_leg, r.thrown_leg)
+        ]
+        self.assertEqual(labels.count("OS South 19"), 2)  # Switch 19's own row and Switch 17's closed leg
         self.assertFalse(set(labels) & OLD)
-        hands = {r.half: r.hand for r in railroad.read_switch_rows(path) if r.level in railroad.LEVEL_NUMBERS and r.hand}
+        hands = {
+            r.half: r.hand for r in railroad.read_switch_rows(path) if r.level in railroad.LEVEL_NUMBERS and r.hand
+        }
         self.assertEqual(build_hands.apply(path, hands), path.read_text(encoding="utf-8"))
 
     def test_main_lines_name_the_renamed_track(self) -> None:
         import build_main_route
+
         rows = build_main_route.read_lines("staging", self.data / "schematic/main_lines.csv", self.names)
         stops = [s for r in rows for c in build_main_route.STOP_CELLS for s in build_main_route.split(r[c])]
         self.assertIn("35@Princess Lead", stops)
@@ -132,9 +149,9 @@ class RenameById(unittest.TestCase):
 
     def test_a_stop_by_name_is_refused(self) -> None:
         import build_main_route
+
         with self.assertRaisesRegex(build_main_route.RouteError, "give its block id"):
             build_main_route.resolve_stop("35@East Lead", self.names, "here")
-
 
 
 class RenameInPreferencesAndStations(unittest.TestCase):
@@ -146,6 +163,7 @@ class RenameInPreferencesAndStations(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         from hartlib import track_names
+
         cls.tmp = tempfile.TemporaryDirectory()
         cls.data = Path(cls.tmp.name)
         for name in (devices.GENERATED_FILE, devices.FIELD_FILE, "devices.columns.csv"):
@@ -174,19 +192,25 @@ class RenameInPreferencesAndStations(unittest.TestCase):
 
     def test_the_merged_preferences_take_the_new_names(self) -> None:
         from hartlib import layer_files
+
         got = layer_files.merged(self.schematic, "preferences")
         labels = got["staging"]["le_labels"]
         self.assertEqual(labels["name_columns"], [["S-R", "South 1", "S-2", "S-3", "S-4"]])
         self.assertEqual(labels["extra_follow"], [["Track Brick 1", "Track W-2"]])
-        self.assertEqual(got["main_upper"]["track_labels"], {"Helix Outer": "McKees Rocks", "Helix Inner": "McKeesport"})
+        self.assertEqual(
+            got["main_upper"]["track_labels"], {"Helix Outer": "McKees Rocks", "Helix Inner": "McKeesport"}
+        )
         self.assertEqual(layer_files.merged(self.schematic)["staging"]["left_end"], "Brick 1")
 
     def test_the_station_tracks_take_the_new_names(self) -> None:
         import build_staging_sets
         import device_map_inputs
+
         stations = self.schematic / "stations.csv"
-        self.assertEqual(railroad.station_tracks(railroad.read_stations(stations), stations),
-                         {"West Yard": ("Track Brick 1", "Track W-2")})
+        self.assertEqual(
+            railroad.station_tracks(railroad.read_stations(stations), stations),
+            {"West Yard": ("Track Brick 1", "Track W-2")},
+        )
         _areas, sets = build_staging_sets.read_masters(stations, build_staging_sets.staging_switches())
         self.assertEqual(next(s.tracks for s in sets if s.name == "West Yard"), ("Brick 1", "W-2"))
         places = device_map_inputs.read_places(stations)
@@ -204,10 +228,18 @@ class RenameCrossoverHalf(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         from hartlib import track_names
+
         cls.tmp = tempfile.TemporaryDirectory()
         cls.data = Path(cls.tmp.name)
-        for name in (devices.GENERATED_FILE, devices.FIELD_FILE, "devices.columns.csv", "wiring.csv",
-                     "block_lengths.csv", "block_lengths_measured.csv", "switches.csv"):
+        for name in (
+            devices.GENERATED_FILE,
+            devices.FIELD_FILE,
+            "devices.columns.csv",
+            "wiring.csv",
+            "block_lengths.csv",
+            "block_lengths_measured.csv",
+            "switches.csv",
+        ):
             shutil.copy(paths.LAYOUT_DATA / name, cls.data / name)
         cls.schematic = cls.data / "schematic"
         shutil.copytree(paths.LAYOUT_DATA / "schematic", cls.schematic, symlinks=True)
@@ -245,18 +277,23 @@ class RenameCrossoverHalf(unittest.TestCase):
 
     def test_the_letter_comes_from_the_overrides_by_id(self) -> None:
         from hartlib import hand_lists
+
         letters = hand_lists.half_letters(self.schematic / hand_lists.OVERRIDES_NAME)
-        self.assertEqual({k: v for k, v in letters.items() if k[1].startswith("os:23:")},
-                         {("1", "os:23:A-1A"): "a", ("1", "os:23:A-31B"): "b"})
+        self.assertEqual(
+            {k: v for k, v in letters.items() if k[1].startswith("os:23:")},
+            {("1", "os:23:A-1A"): "a", ("1", "os:23:A-31B"): "b"},
+        )
         rows = hand_lists.read_block_overrides(self.schematic / hand_lists.OVERRIDES_NAME, ("track",), self.names)
-        self.assertNotIn(self.NEW, {r["block"] for r in rows})    # a track row's OS block by its generated name
+        self.assertNotIn(self.NEW, {r["block"] for r in rows})  # a track row's OS block by its generated name
 
     def test_switch_labels_and_desk_areas_follow(self) -> None:
         from hartlib import railroad_facts
+
         path = self.relabelled_switches()
         rows = [r for r in railroad.read_switch_rows(path) if r.level == 1 and r.switch == 23]
-        self.assertEqual([(r.os_id, r.os_block) for r in rows],
-                         [("os:23:A-1A", self.NEW), ("os:23:A-31B", "OS Switch 23b")])
+        self.assertEqual(
+            [(r.os_id, r.os_block) for r in rows], [("os:23:A-1A", self.NEW), ("os:23:A-31B", "OS Switch 23b")]
+        )
         self.assertEqual(rows[1].thrown_leg, self.NEW)
         stations = self.schematic / "stations.csv"
         areas = {r["cp_name"]: r["switches"] for r in railroad_facts.station_group_rows(stations, path)}
@@ -265,18 +302,22 @@ class RenameCrossoverHalf(unittest.TestCase):
     def test_the_desk_labels_and_plates_the_half_by_its_letter(self) -> None:
         import cats_panel
         from hartlib import hand_lists, railroad_facts
+
         path = self.relabelled_switches()
-        sw = railroad_facts.staging_switches(railroad.read_switch_rows(path), path, self.files.master,
-                                             railroad_facts.read_staging_rows(self.files))[23]
+        sw = railroad_facts.staging_switches(
+            railroad.read_switch_rows(path), path, self.files.master, railroad_facts.read_staging_rows(self.files)
+        )[23]
         letters = hand_lists.half_letters(self.schematic / hand_lists.OVERRIDES_NAME)
         self.assertEqual([cats_panel.half_label(sw, leg, letters) for leg in sw.legs], ["23A", "23B"])
 
         class F:
             switches, half_letters = {23: sw}, letters
+
         self.assertEqual(cats_panel.os_plates(F), {self.NEW: "23a", "OS Switch 23b": "23b"})
 
     def test_the_staging_beans_take_the_new_name(self) -> None:
         from hartlib import block_lengths, tables_build
+
         lengths = block_lengths.operating_lengths(self.data / "block_lengths.csv", self.files)
         beans = tables_build.master_beans([r.cells() for r in devices.load(self.files)], lengths, ("1",))
         names = {(e.tag, e.findtext("userName")) for section in beans.values() for e in section}
@@ -295,16 +336,20 @@ class FollowAcrossLevels(unittest.TestCase):
         return r
 
     def test_a_cross_level_reference_follows_by_id(self) -> None:
-        gen = [self.row("3", "block", "block:131BB-helix", "Track Helix Inner"),
-               self.row("2", "mast", "mast:131B:B:east", "Mast 132RB", facing="Track Helix Inner")]
+        gen = [
+            self.row("3", "block", "block:131BB-helix", "Track Helix Inner"),
+            self.row("2", "mast", "mast:131B:B:east", "Mast 132RB", facing="Track Helix Inner"),
+        ]
         merged = [self.row("3", "block", "block:131BB-helix", "Track Up"), gen[1]]
         got = devices.follow_renames(merged, gen)
         self.assertEqual(got[1]["facing"], "Track Up")
 
     def test_a_name_another_level_still_has_is_kept(self) -> None:
-        gen = [self.row("1", "block", "block:37B-helix", "Track Helix Inner"),
-               self.row("3", "block", "block:131BB-helix", "Track Helix Inner"),
-               self.row("2", "mast", "mast:131B:B:east", "Mast 132RB", facing="Track Helix Inner")]
+        gen = [
+            self.row("1", "block", "block:37B-helix", "Track Helix Inner"),
+            self.row("3", "block", "block:131BB-helix", "Track Helix Inner"),
+            self.row("2", "mast", "mast:131B:B:east", "Mast 132RB", facing="Track Helix Inner"),
+        ]
         merged = [self.row("1", "block", "block:37B-helix", "Track Up"), gen[1], gen[2]]
         self.assertEqual(devices.follow_renames(merged, gen)[2]["facing"], "Track Helix Inner")
 
@@ -314,10 +359,11 @@ class OtherKeys(unittest.TestCase):
 
     def test_a_track_row_names_its_os_block_by_id(self) -> None:
         import block_override_rows as bor
+
         rows = bor.read_block_overrides(paths.LAYOUT_DATA / "schematic" / bor.OVERRIDES_NAME, ("track",))
         got = {r["id"]: r["block"] for r in rows}
         self.assertEqual(got["os:15"], "OS Switch 15")
-        self.assertEqual(got["os:35:A-39A"], "OS Switch 35b")        # a half by its crossover_half row
+        self.assertEqual(got["os:35:A-39A"], "OS Switch 35b")  # a half by its crossover_half row
         self.assertEqual(bor.os_block_name("1", "os:7:A-5B", {("1", "7", "5"): "OS Switch 7b"}), "OS Switch 7b")
         with self.assertRaisesRegex(bor.MapError, "no crossover_half row"):
             bor.os_block_name("1", "os:7:A-9B", {})
@@ -326,8 +372,10 @@ class OtherKeys(unittest.TestCase):
 
     def test_a_double_crossover_corner_is_named_by_the_master(self) -> None:
         import block_override_rows as bor
-        self.assertEqual(bor.os_block_name("3", "os:225:C", {}, {("3", "os:225:C"): "OS Switch 225a"}),
-                         "OS Switch 225a")
+
+        self.assertEqual(
+            bor.os_block_name("3", "os:225:C", {}, {("3", "os:225:C"): "OS Switch 225a"}), "OS Switch 225a"
+        )
         with self.assertRaisesRegex(bor.MapError, "no level 3 OS block"):
             bor.os_block_name("3", "os:225:D", {}, {})
 
@@ -335,28 +383,34 @@ class OtherKeys(unittest.TestCase):
         import importlib
         import le_tables
         from unittest import mock
+
         with mock.patch.object(devices, "user_names", side_effect=devices.DevicesError("the master is broken")):
-            mod = importlib.reload(le_tables)                   # importing it reads no master
+            mod = importlib.reload(le_tables)  # importing it reads no master
             with self.assertRaisesRegex(devices.DevicesError, "the master is broken"):
                 mod.numbering()
         importlib.reload(le_tables)
         self.assertIn("Track 107 Loop 2", le_tables.numbering().appended)
-        self.assertIs(le_tables.numbering(), le_tables.numbering())                     # read once, then cached
-        for gone in ("BLOCK_NUMBERED_AS", "APPENDED_BLOCKS", "RETIRED_BLOCKS"):        # no module-level lookups
+        self.assertIs(le_tables.numbering(), le_tables.numbering())  # read once, then cached
+        for gone in ("BLOCK_NUMBERED_AS", "APPENDED_BLOCKS", "RETIRED_BLOCKS"):  # no module-level lookups
             with self.assertRaises(AttributeError, msg=gone):
                 getattr(le_tables, gone)
 
     def test_block_numbering_names_its_ids(self) -> None:
         import le_tables
+
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "block_numbering.csv"
-            path.write_text("id,numbered_as,append_order,retired,notes\n"
-                            "block:107B-107C#1,Track 107 Loop,,,\nblock:107B-107C#2,,1,,\n,,,Track 131-H1,\n",
-                            encoding="utf-8")
+            path.write_text(
+                "id,numbered_as,append_order,retired,notes\n"
+                "block:107B-107C#1,Track 107 Loop,,,\nblock:107B-107C#2,,1,,\n,,,Track 131-H1,\n",
+                encoding="utf-8",
+            )
             names = {("2", "block:107B-107C#1"): "Track Loop A", ("2", "block:107B-107C#2"): "Track Loop B"}
             got = le_tables.load_numbering(path, names)
-            self.assertEqual((dict(got.numbered_as), got.appended, got.retired),
-                             ({"Track Loop A": "Track 107 Loop"}, ("Track Loop B",), ("Track 131-H1",)))
+            self.assertEqual(
+                (dict(got.numbered_as), got.appended, got.retired),
+                ({"Track Loop A": "Track 107 Loop"}, ("Track Loop B",), ("Track 131-H1",)),
+            )
             path.write_text("id,numbered_as,append_order,retired,notes\nblock:9X-9Y,,1,,\n", encoding="utf-8")
             with self.assertRaisesRegex(le_tables.BuildError, "no main or upper device"):
                 le_tables.load_numbering(path, names)

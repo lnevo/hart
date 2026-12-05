@@ -6,6 +6,7 @@ a band with no level, two bands at one level and height, and a rule naming no ba
 
 The bands here carry made-up titles, so a lookup that matched a title word ("Staging", "Main") would fail them.
 """
+
 import json
 import sys
 import tempfile
@@ -13,8 +14,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -28,11 +30,20 @@ from le_common import BuildError  # noqa: E402
 
 def overrides(staging=None, levels=None) -> dict:
     """A plan_overrides.json of two sections: a one-band staging sheet and a sheet of `levels` bands."""
-    return {"_sections": True,
-            "staging": staging if staging is not None else {"level_title": "Cellar deck", "level": 1},
-            "main_upper": {"levels": {"bands": levels if levels is not None else [
-                {"name": "Lower deck", "level": 2, "below": 5},
-                {"name": "Top deck, 4 in", "level": 3, "below": 99}]}}}
+    return {
+        "_sections": True,
+        "staging": staging if staging is not None else {"level_title": "Cellar deck", "level": 1},
+        "main_upper": {
+            "levels": {
+                "bands": levels
+                if levels is not None
+                else [
+                    {"name": "Lower deck", "level": 2, "below": 5},
+                    {"name": "Top deck, 4 in", "level": 3, "below": 99},
+                ]
+            }
+        },
+    }
 
 
 class Folder:
@@ -64,24 +75,39 @@ class BandPlaces(unittest.TestCase):
     """plan_bands.band_places: each band entry's level and height (its `below`); a one-band sheet has no height."""
 
     def test_level_and_height_from_the_entries(self):
-        self.assertEqual(plan_bands.band_places(overrides()["main_upper"]),
-                         {"Lower deck": (2, 5), "Top deck, 4 in": (3, 99)})
+        self.assertEqual(
+            plan_bands.band_places(overrides()["main_upper"]), {"Lower deck": (2, 5), "Top deck, 4 in": (3, 99)}
+        )
         self.assertEqual(plan_bands.band_places(overrides()["staging"]), {"Cellar deck": (1, None)})
 
     def test_band_levels_is_band_places_without_the_height(self):
         self.assertEqual(plan_bands.band_levels(overrides()["main_upper"]), {"Lower deck": 2, "Top deck, 4 in": 3})
 
     def test_one_level_at_two_heights_is_two_places(self):
-        got = plan_bands.band_places({"levels": {"bands": [{"name": "Lower deck", "level": 3, "below": 5},
-                                                   {"name": "Peninsula", "level": 3, "below": 99}]}})
+        got = plan_bands.band_places(
+            {
+                "levels": {
+                    "bands": [
+                        {"name": "Lower deck", "level": 3, "below": 5},
+                        {"name": "Peninsula", "level": 3, "below": 99},
+                    ]
+                }
+            }
+        )
         self.assertEqual(got, {"Lower deck": (3, 5), "Peninsula": (3, 99)})
 
     def test_two_bands_at_one_level_and_height_stop(self):
         for heights in ((5, 5), (None, None)):
-            entries = [dict(name=n, level=2, **({"below": h} if h is not None else {}))
-                       for n, h in zip(("Lower deck", "Peninsula"), heights)]
-            with self.subTest(heights=heights), self.assertRaisesRegex(
-                    MapError, r"'Lower deck' and 'Peninsula' are both at level 2, (height 5|no height)"):
+            entries = [
+                dict(name=n, level=2, **({"below": h} if h is not None else {}))
+                for n, h in zip(("Lower deck", "Peninsula"), heights)
+            ]
+            with (
+                self.subTest(heights=heights),
+                self.assertRaisesRegex(
+                    MapError, r"'Lower deck' and 'Peninsula' are both at level 2, (height 5|no height)"
+                ),
+            ):
                 plan_bands.band_places({"levels": {"bands": entries}})
 
     def test_a_height_that_is_not_a_number_stops(self):
@@ -102,9 +128,9 @@ class PlanPlaces(unittest.TestCase):
 
     def test_find_band_takes_any_height_or_one_height(self):
         with Folder(overrides()):
-            self.assertEqual(le_common.find_band(BANDS, 3), 2)                      # ANY: whatever height
+            self.assertEqual(le_common.find_band(BANDS, 3), 2)  # ANY: whatever height
             self.assertEqual(le_common.find_band(BANDS, 2, 5), 1)
-            self.assertEqual(le_common.find_band(BANDS, 1, None), 0)               # None: a band with no height
+            self.assertEqual(le_common.find_band(BANDS, 1, None), 0)  # None: a band with no height
             with self.assertRaisesRegex(BuildError, r"no band is at level 2, height 7"):
                 le_common.find_band(BANDS, 2, 7)
 
@@ -118,19 +144,28 @@ class FindBand(unittest.TestCase):
             self.assertEqual(le_common.band_places(BANDS), [(1, None), (2, 5), (3, 99)])
 
     def test_by_level_and_height(self):
-        plan = overrides(levels=[{"name": "Lower deck", "level": 3, "below": 5},
-                                 {"name": "Top deck, 4 in", "level": 3, "below": 99}])
+        plan = overrides(
+            levels=[{"name": "Lower deck", "level": 3, "below": 5}, {"name": "Top deck, 4 in", "level": 3, "below": 99}]
+        )
         with Folder(plan):
             self.assertEqual(le_common.find_band(BANDS, 3, 99), 2)
             self.assertEqual(le_common.find_band(BANDS, 3, 5), 1)
-            with self.assertRaisesRegex(BuildError, r"2 bands are at level 3 \('Lower deck' at height 5, "
-                                                    r"'Top deck, 4 in' at height 99\): give the height"):
+            with self.assertRaisesRegex(
+                BuildError,
+                r"2 bands are at level 3 \('Lower deck' at height 5, "
+                r"'Top deck, 4 in' at height 99\): give the height",
+            ):
                 le_common.find_band(BANDS, 3)
 
     def test_no_band_at_the_level_stops_naming_the_bands(self):
-        with Folder(overrides()), self.assertRaisesRegex(
-                BuildError, r"no band is at level 2, height 7 \(bands: 'Cellar deck' at level 1, 'Lower deck' at "
-                            r"level 2, height 5, 'Top deck, 4 in' at level 3, height 99\)"):
+        with (
+            Folder(overrides()),
+            self.assertRaisesRegex(
+                BuildError,
+                r"no band is at level 2, height 7 \(bands: 'Cellar deck' at level 1, 'Lower deck' at "
+                r"level 2, height 5, 'Top deck, 4 in' at level 3, height 99\)",
+            ),
+        ):
             le_common.find_band(BANDS, 2, 7)
 
     def test_a_band_with_no_level_stops(self):
@@ -140,9 +175,14 @@ class FindBand(unittest.TestCase):
     def test_two_bands_at_one_level_and_height_stop(self):
         plan = overrides(staging={"level_title": "Cellar deck", "level": 2})
         plan["main_upper"]["levels"]["bands"][0].pop("below")
-        with Folder(plan), self.assertRaisesRegex(
-                BuildError, r"plan_overrides.json: bands 'Cellar deck' \(section staging\) and 'Lower deck' "
-                            r"\(section main_upper\) are both at level 2, no height"):
+        with (
+            Folder(plan),
+            self.assertRaisesRegex(
+                BuildError,
+                r"plan_overrides.json: bands 'Cellar deck' \(section staging\) and 'Lower deck' "
+                r"\(section main_upper\) are both at level 2, no height",
+            ),
+        ):
             le_common.find_band(BANDS, 3)
 
     def test_one_band_drawn_twice_stops(self):
@@ -153,17 +193,29 @@ class FindBand(unittest.TestCase):
         with Folder(overrides()):
             self.assertEqual(le_common.base_keys(BANDS), {"Cellar"})
             self.assertEqual(le_common.base_band(BANDS), 0)
-        with Folder(overrides(staging={"level_title": "Cellar deck", "level": 3},
-                              levels=[{"name": "Lower deck", "level": 2, "below": 5},
-                                      {"name": "Top deck, 4 in", "level": 1, "below": 99}])):
-            self.assertEqual(le_common.base_keys(BANDS), {"Top"})       # level 1, whatever its title
+        with Folder(
+            overrides(
+                staging={"level_title": "Cellar deck", "level": 3},
+                levels=[
+                    {"name": "Lower deck", "level": 2, "below": 5},
+                    {"name": "Top deck, 4 in", "level": 1, "below": 99},
+                ],
+            )
+        ):
+            self.assertEqual(le_common.base_keys(BANDS), {"Top"})  # level 1, whatever its title
             self.assertEqual(le_common.base_band(BANDS), 2)
 
     def test_no_base_band_stops(self):
-        with Folder(overrides(staging={"level_title": "Cellar deck", "level": 3},
-                              levels=[{"name": "Lower deck", "level": 2, "below": 5}])):
-            with self.assertRaisesRegex(BuildError, r"no band is at level 1"):
-                le_common.base_band(BANDS[:2])
+        with (
+            Folder(
+                overrides(
+                    staging={"level_title": "Cellar deck", "level": 3},
+                    levels=[{"name": "Lower deck", "level": 2, "below": 5}],
+                )
+            ),
+            self.assertRaisesRegex(BuildError, r"no band is at level 1"),
+        ):
+            le_common.base_band(BANDS[:2])
 
     def test_a_module_the_plugin_lacks_is_a_build_error(self):
         with self.assertRaisesRegex(BuildError, r"has no schematic\.no_such_module: update it"):
@@ -191,36 +243,53 @@ class LeBandAlign(unittest.TestCase):
         prefs = self.prefs({"le_band_align": {"1": "left"}}, {"le_band_align": {"3": "right"}})
         with Folder(overrides(), prefs):
             self.assertEqual(le_common.le_band_align(BANDS), {"Cellar": "left", "Top": "right"})
-            self.assertEqual(le_common.le_band_align(BANDS[:1]), {"Cellar": "left"})    # a band not drawn: no entry
+            self.assertEqual(le_common.le_band_align(BANDS[:1]), {"Cellar": "left"})  # a band not drawn: no entry
 
     def test_none_set_is_none(self):
         with Folder(overrides(), self.prefs()):
             self.assertEqual(le_common.le_band_align(BANDS), {})
 
     def test_a_level_of_no_band_of_the_section_stops(self):
-        for level in ("2", "4"):        # 2: a band of another section; 4: no band at all
+        for level in ("2", "4"):  # 2: a band of another section; 4: no band at all
             prefs = self.prefs({"le_band_align": {level: "left"}})
-            with self.subTest(level=level), Folder(overrides(), prefs), self.assertRaisesRegex(
-                    BuildError, rf"preferences.json section staging: le_band_align names level {level}, which no "
-                                r"band of the section is at \(its bands: 'Cellar deck' at level 1\)"):
+            with (
+                self.subTest(level=level),
+                Folder(overrides(), prefs),
+                self.assertRaisesRegex(
+                    BuildError,
+                    rf"preferences.json section staging: le_band_align names level {level}, which no "
+                    r"band of the section is at \(its bands: 'Cellar deck' at level 1\)",
+                ),
+            ):
                 le_common.le_band_align(BANDS)
 
     def test_a_bad_side_or_shape_stops(self):
-        for bad, why in (({"1": "middle"}, r"level 1: 'middle' is not left, centre or right"),
-                         ("left", r"must be an object of level: side"),
-                         ({"one": "left"}, r"names level 'one', which is not a level number")):
+        for bad, why in (
+            ({"1": "middle"}, r"level 1: 'middle' is not left, centre or right"),
+            ("left", r"must be an object of level: side"),
+            ({"one": "left"}, r"names level 'one', which is not a level number"),
+        ):
             prefs = self.prefs({"le_band_align": bad})
-            with self.subTest(bad=bad), Folder(overrides(), prefs), self.assertRaisesRegex(
-                    BuildError, "preferences.json section staging: le_band_align" + ".*" + why):
+            with (
+                self.subTest(bad=bad),
+                Folder(overrides(), prefs),
+                self.assertRaisesRegex(BuildError, "preferences.json section staging: le_band_align" + ".*" + why),
+            ):
                 le_common.le_band_align(BANDS)
 
     def test_two_bands_at_the_level_stop(self):
-        plan = overrides(levels=[{"name": "Lower deck", "level": 3, "below": 5},
-                                 {"name": "Top deck, 4 in", "level": 3, "below": 99}])
+        plan = overrides(
+            levels=[{"name": "Lower deck", "level": 3, "below": 5}, {"name": "Top deck, 4 in", "level": 3, "below": 99}]
+        )
         prefs = self.prefs(main_upper={"le_band_align": {"3": "left"}})
-        with Folder(plan, prefs), self.assertRaisesRegex(
-                BuildError, r"preferences.json section main_upper: le_band_align level 3: the section has 2 bands at "
-                            r"that level \('Lower deck' at height 5, 'Top deck, 4 in' at height 99\)"):
+        with (
+            Folder(plan, prefs),
+            self.assertRaisesRegex(
+                BuildError,
+                r"preferences.json section main_upper: le_band_align level 3: the section has 2 bands at "
+                r"that level \('Lower deck' at height 5, 'Top deck, 4 in' at height 99\)",
+            ),
+        ):
             le_common.le_band_align(BANDS)
 
     def test_the_committed_preferences_align_staging_left(self):
@@ -242,6 +311,7 @@ class LabelRuleNamingNoBand(unittest.TestCase):
 
     def test_the_staging_rules_are_read_from_its_section(self):
         from hartlib import layer_files
+
         # as named in the merged view: the hand file gives the tracks' block IDs
         own = layer_files.merged(le_common.pd.DATA, "preferences")["staging"]["le_labels"]
         bands, page = le_common.schematic()
@@ -257,8 +327,10 @@ class NamesSkipTheBaseByLevel(unittest.TestCase):
     def test_named_bands_names_a_track_by_the_role_it_is_given_never_its_name(self):
         """A line block (devices.LINE_ROLES) is named on its longest track; any other is not; a block `roles` does
         not hold stops. The roles are the caller's (le_names.block_roles of the map the names came from)."""
-        band = {"nodes": {"a": {"kind": "end"}, "b": {"kind": "end"}},
-                "strands": {"s1": {"src": ("a", "A"), "dst": ("b", "B"), "cm": 5.0, "name": "plan"}}}
+        band = {
+            "nodes": {"a": {"kind": "end"}, "b": {"kind": "end"}},
+            "strands": {"s1": {"src": ("a", "A"), "dst": ("b", "B"), "cm": 5.0, "name": "plan"}},
+        }
         empty = {"nodes": {}, "strands": {}}
         bands = [("Cellar deck", empty, {}), ("Lower deck", band, {}), ("Top deck, 4 in", empty, {})]
         names = {"Lower": dict(turnouts={}, blocks={"s1": ["Track 1-2"]}), "Top": dict(turnouts={}, blocks={})}
@@ -266,25 +338,32 @@ class NamesSkipTheBaseByLevel(unittest.TestCase):
             named = lambda roles: le_names.named_bands(bands, names, roles)[1][1]["strands"]["s1"]["name"]  # noqa: E731
             self.assertEqual(named({"Track 1-2": "track"}), "1-2")
             self.assertEqual(named({"Track 1-2": "part"}), "1-2")
-            self.assertEqual(named({"Track 1-2": "os"}), "")             # named like a track, but an OS block
+            self.assertEqual(named({"Track 1-2": "os"}), "")  # named like a track, but an OS block
             with self.assertRaisesRegex(BuildError, "no main or upper block row 'Track 1-2'"):
                 named({"OS Switch 1": "os"})
 
     def test_named_bands_leaves_the_base_band_as_it_is(self):
-        plan = overrides(staging={"level_title": "Cellar deck", "level": 2},
-                         levels=[{"name": "Lower deck", "level": 1, "below": 5},
-                                 {"name": "Top deck, 4 in", "level": 3, "below": 99}])
+        plan = overrides(
+            staging={"level_title": "Cellar deck", "level": 2},
+            levels=[
+                {"name": "Lower deck", "level": 1, "below": 5},
+                {"name": "Top deck, 4 in", "level": 3, "below": 99},
+            ],
+        )
         bands = [(t, {"nodes": {}, "strands": {}}, {}) for t, _b, _o in BANDS]
         names = {"Cellar": dict(turnouts={}, blocks={}), "Top": dict(turnouts={}, blocks={})}
         with Folder(plan):
             out = le_names.named_bands(bands, names)
-        self.assertIs(out[1][1], bands[1][1])               # level 1: the base's band, untouched
-        self.assertIsNot(out[0][1], bands[0][1])            # titled like staging, but level 2: named
+        self.assertIs(out[1][1], bands[1][1])  # level 1: the base's band, untouched
+        self.assertIsNot(out[0][1], bands[0][1])  # titled like staging, but level 2: named
         self.assertIsNot(out[2][1], bands[2][1])
 
     def test_shared_turnouts_skip_the_keys_given(self):
-        names = {"Cellar": dict(turnouts={"a": "Switch 1"}), "Lower": dict(turnouts={"b": "Switch 1"}),
-                 "Top": dict(turnouts={"c": "Switch 1"})}
+        names = {
+            "Cellar": dict(turnouts={"a": "Switch 1"}),
+            "Lower": dict(turnouts={"b": "Switch 1"}),
+            "Top": dict(turnouts={"c": "Switch 1"}),
+        }
         le_names.shared_turnouts(names, {"Lower"})
         self.assertEqual(names["Cellar"]["shared_turnouts"], ["Switch 1"])
         self.assertNotIn("shared_turnouts", names["Lower"])
@@ -292,8 +371,10 @@ class NamesSkipTheBaseByLevel(unittest.TestCase):
     def test_level_masts_skip_the_keys_given(self):
         row = dict(mast="Mast 1", system_name="IF$vsm:x", facing="Track A", protects="", switch="", leg="")
         names = {"Cellar": dict(blocks={"e": ["Track A"]}, os={}), "Lower": dict(blocks={"e": ["Track A"]}, os={})}
-        with mock.patch.object(le_names.level_masts_lib, "is_level_virtual", return_value=True), \
-                mock.patch.object(le_names.tables, "mast_icon_size", return_value=((10, 20), True)):
+        with (
+            mock.patch.object(le_names.level_masts_lib, "is_level_virtual", return_value=True),
+            mock.patch.object(le_names.tables, "mast_icon_size", return_value=((10, 20), True)),
+        ):
             le_names.level_masts(names, [row], {"Lower"})
         self.assertEqual([m["mast"] for m in names["Cellar"]["masts"]], ["Mast 1"])
         self.assertNotIn("masts", names["Lower"])
@@ -307,9 +388,14 @@ class ReviewFixes(unittest.TestCase):
     PLAN = staticmethod(lambda: overrides(staging={"level_title": "Cellar deck", "level": 2}))  # 2 at no height and 5
 
     def test_a_band_with_no_height_beside_one_with_a_height_stops_with_a_build_error(self):
-        with Folder(self.PLAN()), self.assertRaisesRegex(
-                BuildError, r"2 bands are at level 2 \('Cellar deck' at no height, 'Lower deck' at height 5\): "
-                            r"give the height"):
+        with (
+            Folder(self.PLAN()),
+            self.assertRaisesRegex(
+                BuildError,
+                r"2 bands are at level 2 \('Cellar deck' at no height, 'Lower deck' at height 5\): "
+                r"give the height",
+            ),
+        ):
             le_common.find_band(BANDS, 2)
 
     def test_no_height_is_a_height_to_find_by(self):
@@ -319,15 +405,26 @@ class ReviewFixes(unittest.TestCase):
 
     def test_bound_index_stops_with_its_message(self):
         import build_cats_panel as bcp
-        plan = overrides(staging={"level_title": "Cellar deck", "level": 1},
-                         levels=[{"name": "Lower deck", "level": 1, "below": 5},
-                                 {"name": "Top deck, 4 in", "level": 3, "below": 99}])
-        with Folder(plan), self.assertRaisesRegex(bcp.CatsPanelError, r"the band bound to the field: 2 bands are at level 1"):
+
+        plan = overrides(
+            staging={"level_title": "Cellar deck", "level": 1},
+            levels=[
+                {"name": "Lower deck", "level": 1, "below": 5},
+                {"name": "Top deck, 4 in", "level": 3, "below": 99},
+            ],
+        )
+        with (
+            Folder(plan),
+            self.assertRaisesRegex(bcp.CatsPanelError, r"the band bound to the field: 2 bands are at level 1"),
+        ):
             bcp.bound_index(BANDS)
 
     def test_le_band_align_finds_its_own_sections_band_by_height(self):
-        prefs = {"_sections": True, "staging": {"le_band_align": {"2": "left"}},
-                 "main_upper": {"le_band_align": {"2": "right"}}}
+        prefs = {
+            "_sections": True,
+            "staging": {"le_band_align": {"2": "left"}},
+            "main_upper": {"le_band_align": {"2": "right"}},
+        }
         with Folder(self.PLAN(), prefs):
             self.assertEqual(le_common.le_band_align(BANDS), {"Cellar": "left", "Lower": "right"})
 
@@ -355,10 +452,16 @@ class ReviewFixes(unittest.TestCase):
         self.assertEqual(le_common.band_levels(drawn), [1, 2, 3])
 
 
-STATIONS = {"Barn": ["7", "9", "11", "13"], "Engine House": {"switches": ["9", "11", "13"]}, "Yard": ["15", "17"],
-            "Yard West": ["17"]}
-STATIONS_CSV = ("level,station,switches,tracks,desk_code,notes\n1,Barn,\"7,9,11,13\",,BN,\n1,Engine House,\"9,11,13\",,EH,\n"
-                "1,Yard,\"15,17\",,YD,\n1,Yard West,17,,YD,\n")
+STATIONS = {
+    "Barn": ["7", "9", "11", "13"],
+    "Engine House": {"switches": ["9", "11", "13"]},
+    "Yard": ["15", "17"],
+    "Yard West": ["17"],
+}
+STATIONS_CSV = (
+    'level,station,switches,tracks,desk_code,notes\n1,Barn,"7,9,11,13",,BN,\n1,Engine House,"9,11,13",,EH,\n'
+    '1,Yard,"15,17",,YD,\n1,Yard West,17,,YD,\n'
+)
 
 
 class LeNestedStationLabels(unittest.TestCase):
@@ -368,8 +471,11 @@ class LeNestedStationLabels(unittest.TestCase):
     hands every station."""
 
     def bands(self):
-        return [("Cellar deck", {}, {"stations": dict(STATIONS), "station_tracks": {"Yard": ["Y-1"]}}),
-                ("Lower deck", {}, {"stations": dict(STATIONS)}), ("Top deck, 4 in", {}, {})]
+        return [
+            ("Cellar deck", {}, {"stations": dict(STATIONS), "station_tracks": {"Yard": ["Y-1"]}}),
+            ("Lower deck", {}, {"stations": dict(STATIONS)}),
+            ("Top deck, 4 in", {}, {}),
+        ]
 
     def prefs(self, staging=None, main_upper=None):
         return {"_sections": True, "staging": staging or {}, "main_upper": main_upper or {}}
@@ -380,10 +486,10 @@ class LeNestedStationLabels(unittest.TestCase):
             (folder / "stations.csv").write_text(STATIONS_CSV, encoding="utf-8")
             got = le_common.le_station_labels(bands)
         self.assertEqual(list(got[0][2]["stations"]), ["Barn", "Yard", "Yard West"])
-        self.assertEqual(got[0][2]["station_tracks"], {"Yard": ["Y-1"]})        # the rest of the options as given
-        self.assertEqual(list(got[1][2]["stations"]), list(STATIONS))           # another section's band: unchanged
+        self.assertEqual(got[0][2]["station_tracks"], {"Yard": ["Y-1"]})  # the rest of the options as given
+        self.assertEqual(list(got[1][2]["stations"]), list(STATIONS))  # another section's band: unchanged
         self.assertEqual(got[2], bands[2])
-        self.assertEqual(list(bands[0][2]["stations"]), list(STATIONS))         # the bands given are not changed
+        self.assertEqual(list(bands[0][2]["stations"]), list(STATIONS))  # the bands given are not changed
 
     def test_true_or_not_set_hands_every_station(self):
         for prefs in (self.prefs({"le_nested_station_labels": True}), self.prefs()):
@@ -392,16 +498,24 @@ class LeNestedStationLabels(unittest.TestCase):
                 self.assertEqual(le_common.le_station_labels(bands), bands)
 
     def test_a_bad_stations_file_stops_with_its_row(self):
-        with Folder(overrides(), self.prefs({"le_nested_station_labels": False})) as folder, \
-                self.assertRaisesRegex(BuildError, r"stations.csv line 2 \(Barn\): no desk code"):
+        with (
+            Folder(overrides(), self.prefs({"le_nested_station_labels": False})) as folder,
+            self.assertRaisesRegex(BuildError, r"stations.csv line 2 \(Barn\): no desk code"),
+        ):
             (folder / "stations.csv").write_text("level,station,switches,tracks,desk_code,notes\n1,Barn,7,,,\n")
             le_common.le_station_labels(self.bands())
 
     def test_a_value_that_is_not_true_or_false_stops(self):
         for bad in ("no", 0, None):
-            with self.subTest(bad=bad), Folder(overrides(), self.prefs({"le_nested_station_labels": bad})), \
-                    self.assertRaisesRegex(BuildError, r"preferences.json section staging: le_nested_station_labels "
-                                                       r"is true or false, not "):
+            with (
+                self.subTest(bad=bad),
+                Folder(overrides(), self.prefs({"le_nested_station_labels": bad})),
+                self.assertRaisesRegex(
+                    BuildError,
+                    r"preferences.json section staging: le_nested_station_labels "
+                    r"is true or false, not ",
+                ),
+            ):
                 le_common.le_station_labels(self.bands())
 
     def test_the_committed_preferences_leave_engine_house_off_staging(self):

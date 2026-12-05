@@ -4,6 +4,7 @@ inputs fails.
 A mast rename (16R, PR #441) used to leave www/data/layout-index.json behind until someone rebuilt it by hand; since
 2026-11-25 the JSON is not committed (ADR-036) and is built wherever it is used.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -18,8 +19,9 @@ from unittest import mock
 
 from PIL import Image
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
@@ -137,8 +139,10 @@ class LayoutIndexCheckTest(unittest.TestCase):
                 self.assertIn("ParseError", err)
                 self.assertNotIn("Traceback", err)
         refused = mock.Mock(side_effect=le_index.railroad_facts.FactsError("devices.csv: cannot read it"))
-        with mock.patch.object(le_index, "load_names", refused), \
-                self.assertRaisesRegex(le_index.LayoutIndexError, "FactsError: devices.csv: cannot read it"):
+        with (
+            mock.patch.object(le_index, "load_names", refused),
+            self.assertRaisesRegex(le_index.LayoutIndexError, "FactsError: devices.csv: cannot read it"),
+        ):
             le_index.build()
 
     def test_a_built_index_that_does_not_add_up_fails(self) -> None:
@@ -171,8 +175,12 @@ class Steps(unittest.TestCase):
         self.assertEqual(le_index.cp_for("Switch 9", pairs, ""), "")
 
     def test_item_kind(self) -> None:
-        for raw, want in (("lcc turnout", "turnout"), ("signal mast", "signal"), ("os block", "occupancy"),
-                          ("feedback", "sensor")):
+        for raw, want in (
+            ("lcc turnout", "turnout"),
+            ("signal mast", "signal"),
+            ("os block", "occupancy"),
+            ("feedback", "sensor"),
+        ):
             self.assertEqual(le_index.item_kind(raw), want, raw)
 
     def test_overview_maps_panel_points_inside_the_padding(self) -> None:

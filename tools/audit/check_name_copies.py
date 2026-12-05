@@ -25,6 +25,7 @@ dated records in ALLOW, each with its reason (a key ending in "/" covers every f
 Markdown is prose (the wiki and docs may keep a name; a record is not a copy) and is
 not read. The rename checklist is in wiki/pipelines/switch-facts.md.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,8 +36,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, files, level_masts, paths, railroad, tables  # noqa: E402
 
 DEVICES_REL = devices.MASTER.relative_to(paths.REPO_ROOT).as_posix()
@@ -48,26 +50,28 @@ LAYERS = ("block", "mast")
 # Files and folders not read. Each is a source, a file a generator writes under a
 # --check in tools/check.sh, or not ours.
 SKIP_PREFIXES = (
-    "archive/",                                   # retired material
-    "reference/", "external/",                    # vendor and submodule source
-    DEVICES_REL, FIELD_REL,                       # the source of the names (the master's two files)
-    TABLES_REL,                                   # JMRI's file; build_tables.py --check holds it to the master
+    "archive/",  # retired material
+    "reference/",
+    "external/",  # vendor and submodule source
+    DEVICES_REL,
+    FIELD_REL,  # the source of the names (the master's two files)
+    TABLES_REL,  # JMRI's file; build_tables.py --check holds it to the master
     # stock discovery's output, written only by run_sml_discover.sh; build_tables.py stops on a mast it names that
     # the tables do not hold (hartlib.tables_sml.merge_discovered)
     "jmri/layouts/hart/data/schematic/discovered_sml.xml",
     # the generated files of the schematic data; its hand-kept files (the overrides) are read
-    "jmri/layouts/hart/data/schematic/signals.json",                  # both sections generated from masts.csv:
-                                                                      # build_signals.py --check
-    "jmri/layouts/hart/data/schematic/masts.csv",                     # build_masts.py --check (every level)
-    "jmri/layouts/hart/data/schematic/inputs/",                       # plan graphs read from the AnyRail export
+    "jmri/layouts/hart/data/schematic/signals.json",  # both sections generated from masts.csv:
+    # build_signals.py --check
+    "jmri/layouts/hart/data/schematic/masts.csv",  # build_masts.py --check (every level)
+    "jmri/layouts/hart/data/schematic/inputs/",  # plan graphs read from the AnyRail export
     # a signal twin run's resolved SML, every level's names as JMRI held them; snapshot_stale() below holds its masts
     # list to masts.csv (as sml_snapshot.py --check does), and a rename means a new make twin and make sml-snapshot
     SML_SNAPSHOT_REL,
-    "www/data/",                                  # build_tables_browser / build_layout_index --check
+    "www/data/",  # build_tables_browser / build_layout_index --check
     "jmri/layouts/hart/scripts/speedmatch/routes.json",  # build_routes.py --check
-    "cats/panels/",                               # build_cats_panel.py --check: HART_CTC.xml, HART_ABS.xml and
-                                                  # HART_CTC.bindings.json, all the folder holds (the CATS cut-over)
-    "tools/audit/check_name_copies.py",           # this file
+    "cats/panels/",  # build_cats_panel.py --check: HART_CTC.xml, HART_ABS.xml and
+    # HART_CTC.bindings.json, all the folder holds (the CATS cut-over)
+    "tools/audit/check_name_copies.py",  # this file
 )
 # Tests are not read. A test that asserts the real data fails by itself after a rename;
 # the rest hold fixture names (Mast 99X) or old names on purpose, to test the rename
@@ -117,9 +121,14 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
         "the hidden staging masts dropped on 2026-11-20 with the system names they held, so no new mast reuses one "
         "and a Dispatcher unpark can restore them; a dated record of names that are gone",
     ),
-    "jmri/layouts/hart/scripts/ctc_logic_smoke.py": (None, "the USS CTC machine, parked (2026-11-17); updated on unpark"),
+    "jmri/layouts/hart/scripts/ctc_logic_smoke.py": (
+        None,
+        "the USS CTC machine, parked (2026-11-17); updated on unpark",
+    ),
     "jmri/layouts/hart/scripts/build_ctc_full_15col.py": (
-        None, "the USS CTC machine, parked (2026-11-17); updated on unpark"),
+        None,
+        "the USS CTC machine, parked (2026-11-17); updated on unpark",
+    ),
 }
 
 
@@ -136,8 +145,11 @@ class Hit:
 def load_names(devices_csv: Path) -> tuple[set[str], set[str]]:
     """(current names, every name the master holds: the same set, as it keeps no alias rows) of staging's blocks and
     masts, the user names of their rows in the device master. DevicesError when it cannot be read."""
-    names = {row.user_name.strip() for row in devices.load(devices_csv)
-             if row.level_cell == railroad.STAGING_LEVEL and row.layer in LAYERS}
+    names = {
+        row.user_name.strip()
+        for row in devices.load(devices_csv)
+        if row.level_cell == railroad.STAGING_LEVEL and row.layer in LAYERS
+    }
     return names, set(names)
 
 
@@ -157,8 +169,9 @@ _NUMBERED_TRACK = re.compile(r"Track \d+[a-z]?")
 
 
 def _track_pattern(known: set[str]) -> re.Pattern[str] | None:
-    tracks = sorted((n for n in known if n.startswith("Track ") and not _NUMBERED_TRACK.fullmatch(n)),
-                    key=len, reverse=True)
+    tracks = sorted(
+        (n for n in known if n.startswith("Track ") and not _NUMBERED_TRACK.fullmatch(n)), key=len, reverse=True
+    )
     if not tracks:
         return None
     return re.compile(r"(?<![\w-])(?:%s)(?![\w-])" % "|".join(re.escape(t) for t in tracks))
@@ -191,12 +204,20 @@ def tracked_files(root: Path) -> list[str]:
 
 
 def readable(rel: str) -> bool:
-    return (rel.endswith(TEXT_SUFFIXES) and not rel.startswith(SKIP_PREFIXES)
-            and not any(part in f"/{rel}" for part in SKIP_PARTS))
+    return (
+        rel.endswith(TEXT_SUFFIXES)
+        and not rel.startswith(SKIP_PREFIXES)
+        and not any(part in f"/{rel}" for part in SKIP_PARTS)
+    )
 
 
-def run(root: Path, files: list[str] | None = None, allow: Allow | None = None, devices_csv: Path | None = None,
-        tables_xml: Path | None = None) -> tuple[list[Hit], dict[str, int], set[tuple[str, str]]]:
+def run(
+    root: Path,
+    files: list[str] | None = None,
+    allow: Allow | None = None,
+    devices_csv: Path | None = None,
+    tables_xml: Path | None = None,
+) -> tuple[list[Hit], dict[str, int], set[tuple[str, str]]]:
     """(stale hits not in ALLOW, name copies per file read, the (file, name) ALLOW pairs used).
 
     devices_csv and tables_xml default to the ones under root; a test passes edited copies.
@@ -256,8 +277,9 @@ def snapshot_stale(root: Path) -> list[str]:
     except (OSError, ValueError, AttributeError) as exc:
         return [f"{SML_SNAPSHOT_REL}: cannot read its masts list ({exc})"]
     now = level_masts.names(masts_path)
-    return ([f"{SML_SNAPSHOT_REL}: {m} is in masts.csv, not in the snapshot" for m in sorted(now - then)]
-            + [f"{SML_SNAPSHOT_REL}: {m} is in the snapshot, no longer in masts.csv" for m in sorted(then - now)])
+    return [f"{SML_SNAPSHOT_REL}: {m} is in masts.csv, not in the snapshot" for m in sorted(now - then)] + [
+        f"{SML_SNAPSHOT_REL}: {m} is in the snapshot, no longer in masts.csv" for m in sorted(then - now)
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -282,16 +304,22 @@ def main(argv: list[str] | None = None) -> int:
     for line in stale:
         print(line)
     if stale:
-        print("FAIL: the SML snapshot is stale; run make twin, then python3 tools/wiring/sml_snapshot.py extract "
-              "<run folder>")
+        print(
+            "FAIL: the SML snapshot is stale; run make twin, then python3 tools/wiring/sml_snapshot.py extract "
+            "<run folder>"
+        )
         return 1
     if hits or unused:
-        print(f"FAIL: {len(hits)} stale name copies. Change each to the current name, look it up from "
-              "the data, or (dated records only) add it to ALLOW with its reason.")
+        print(
+            f"FAIL: {len(hits)} stale name copies. Change each to the current name, look it up from "
+            "the data, or (dated records only) add it to ALLOW with its reason."
+        )
         return 1
     if len(counts) < MIN_NAME_FILES:
-        print(f"FAIL: only {len(counts)} files hold a name (at least {MIN_NAME_FILES} expected): the scan read "
-              "almost nothing; is the file list right?")
+        print(
+            f"FAIL: only {len(counts)} files hold a name (at least {MIN_NAME_FILES} expected): the scan read "
+            "almost nothing; is the file list right?"
+        )
         return 1
     print(f"OK: every track, OS block and mast name in {len(counts)} hand-kept files is current")
     return 0

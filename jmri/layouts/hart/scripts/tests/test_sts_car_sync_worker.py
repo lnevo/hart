@@ -18,6 +18,7 @@ the GUI thread, as the worker calls it, it runs the function with `invokeAndWait
 whatever the function throws and returns normally. So the worker's `on_gui` catches the failure
 inside the function it hands over and raises it again on the worker thread.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -28,8 +29,9 @@ import types
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
@@ -94,10 +96,10 @@ class Jmri:
     def __init__(self):
         self.memories = jf.MemoryManager(jf.FakeMemory)
         self.rr = base.railroad()[0]
-        self.events = []          # "gui" and "save", in the order the worker made them
-        self.fetches = []         # the manager class names asked of InstanceManager
-        self.fetch_error = None   # raised by the Operations manager lookups when set
-        self.gui_errors = []      # what runOnGUI logged instead of throwing
+        self.events = []  # "gui" and "save", in the order the worker made them
+        self.fetches = []  # the manager class names asked of InstanceManager
+        self.fetch_error = None  # raised by the Operations manager lookups when set
+        self.gui_errors = []  # what runOnGUI logged instead of throwing
         self.replies = []
 
     def get_default(self, cls):
@@ -107,8 +109,12 @@ class Jmri:
         self.fetches.append(name)
         if self.fetch_error is not None:
             raise self.fetch_error
-        return {"CarManager": self.rr.cars, "LocationManager": self.rr.locations,
-                "CarLoads": self.rr.loads, "CarTypes": self.rr.types}[name]
+        return {
+            "CarManager": self.rr.cars,
+            "LocationManager": self.rr.locations,
+            "CarLoads": self.rr.loads,
+            "CarTypes": self.rr.types,
+        }[name]
 
     def run_on_gui(self, function):
         """Stock ThreadingUtil.runOnGUI off the GUI thread: a failure in `function` is logged
@@ -131,27 +137,48 @@ class Jmri:
         def cls(name):
             return type(name, (object,), {})
 
-        lang = mod("java.lang", Thread=Thread, Throwable=JavaThrowable, Exception=JavaException,
-                   Error=JavaError)
+        lang = mod("java.lang", Thread=Thread, Throwable=JavaThrowable, Exception=JavaException, Error=JavaError)
         beans = mod("java.beans", PropertyChangeListener=cls("PropertyChangeListener"))
         concurrent = mod("java.util.concurrent", LinkedBlockingQueue=Queue)
         util = mod("java.util", concurrent=concurrent)
         java = mod("java", lang=lang, beans=beans, util=util)
         locations = mod("jmri.jmrit.operations.locations", LocationManager=cls("LocationManager"))
-        cars = mod("jmri.jmrit.operations.rollingstock.cars", CarLoads=cls("CarLoads"),
-                   CarManager=cls("CarManager"), CarTypes=cls("CarTypes"))
+        cars = mod(
+            "jmri.jmrit.operations.rollingstock.cars",
+            CarLoads=cls("CarLoads"),
+            CarManager=cls("CarManager"),
+            CarTypes=cls("CarTypes"),
+        )
         stock = mod("jmri.jmrit.operations.rollingstock", cars=cars)
-        operations = mod("jmri.jmrit.operations", OperationsXml=types.SimpleNamespace(save=self.save),
-                         locations=locations, rollingstock=stock)
+        operations = mod(
+            "jmri.jmrit.operations",
+            OperationsXml=types.SimpleNamespace(save=self.save),
+            locations=locations,
+            rollingstock=stock,
+        )
         jmrit = mod("jmri.jmrit", operations=operations)
         jmri_util = mod("jmri.util", ThreadingUtil=types.SimpleNamespace(runOnGUI=self.run_on_gui))
-        jmri = mod("jmri", InstanceManager=types.SimpleNamespace(getDefault=self.get_default),
-                   MemoryManager=cls("MemoryManager"), jmrit=jmrit, util=jmri_util)
-        return {"java": java, "java.lang": lang, "java.beans": beans, "java.util": util,
-                "java.util.concurrent": concurrent, "jmri": jmri, "jmri.jmrit": jmrit,
-                "jmri.jmrit.operations": operations, "jmri.jmrit.operations.locations": locations,
-                "jmri.jmrit.operations.rollingstock": stock,
-                "jmri.jmrit.operations.rollingstock.cars": cars, "jmri.util": jmri_util}
+        jmri = mod(
+            "jmri",
+            InstanceManager=types.SimpleNamespace(getDefault=self.get_default),
+            MemoryManager=cls("MemoryManager"),
+            jmrit=jmrit,
+            util=jmri_util,
+        )
+        return {
+            "java": java,
+            "java.lang": lang,
+            "java.beans": beans,
+            "java.util": util,
+            "java.util.concurrent": concurrent,
+            "jmri": jmri,
+            "jmri.jmrit": jmrit,
+            "jmri.jmrit.operations": operations,
+            "jmri.jmrit.operations.locations": locations,
+            "jmri.jmrit.operations.rollingstock": stock,
+            "jmri.jmrit.operations.rollingstock.cars": cars,
+            "jmri.util": jmri_util,
+        }
 
 
 class Recorder:
@@ -218,9 +245,9 @@ class Worker(unittest.TestCase):
         self.request.setValue(batch("q1", load="Steel"))
         self.assertEqual(Queue.made[0].items, [batch("q1", load="Steel")])
         self.assertIsInstance(Queue.made[0].items[0], str)
-        self.assertEqual(self.jmri.fetches, [])       # no Operations lookup,
-        self.assertEqual(self.jmri.events, [])        # no GUI call, no save,
-        self.assertEqual(self.jmri.replies, [])       # and no reply until the worker runs
+        self.assertEqual(self.jmri.fetches, [])  # no Operations lookup,
+        self.assertEqual(self.jmri.events, [])  # no GUI call, no save,
+        self.assertEqual(self.jmri.replies, [])  # and no reply until the worker runs
         self.assertEqual(self.car().load, "E")
 
     def test_listener_ignores_other_properties_and_empty_values(self):
@@ -236,7 +263,7 @@ class Worker(unittest.TestCase):
         self.request.setValue(batch("p1", load="Steel"))
         self.run_worker()
         self.assertEqual(self.car().load, "Steel")
-        self.assertEqual(self.jmri.events, ["gui", "save"])   # save runs on the worker, after the GUI call
+        self.assertEqual(self.jmri.events, ["gui", "save"])  # save runs on the worker, after the GUI call
         self.assertEqual(len(self.jmri.replies), 1)
         out = self.jmri.replies[0]
         self.assertEqual((out["id"], out["ok"], out["saved"], out["summary"]), ("p1", True, True, {"changed": 1}))
@@ -294,8 +321,7 @@ class Worker(unittest.TestCase):
             self.request.setValue(text)
         self.request.setValue(batch("after"))
         self.run_worker()
-        self.assertEqual([(r["id"], r["ok"]) for r in self.jmri.replies],
-                         [(None, False)] * 3 + [("after", True)])
+        self.assertEqual([(r["id"], r["ok"]) for r in self.jmri.replies], [(None, False)] * 3 + [("after", True)])
         self.assertEqual(self.jmri.events, [])
 
     def test_cars_that_is_not_a_list_of_objects_fails_the_batch_but_keeps_its_id(self):
@@ -303,15 +329,20 @@ class Worker(unittest.TestCase):
         self.request.setValue(json.dumps({"id": "c2", "cars": 5}))
         self.request.setValue(batch("after"))
         self.run_worker()
-        self.assertEqual([(r["id"], r["ok"]) for r in self.jmri.replies],
-                         [("c1", False), ("c2", False), ("after", True)])
+        self.assertEqual(
+            [(r["id"], r["ok"]) for r in self.jmri.replies], [("c1", False), ("c2", False), ("after", True)]
+        )
 
     def test_a_python_error_in_one_car_is_reported_and_the_other_cars_still_change(self):
         def refuse(location, track):
             raise ValueError("bad car record")
+
         self.car("UTLX1").testLocation = refuse
-        self.request.setValue(json.dumps({"id": "m1", "cars": [
-            {"car": "UTLX1", "location": "Ferrellgas"}, {"car": "BO8476", "load": "Steel"}]}))
+        self.request.setValue(
+            json.dumps(
+                {"id": "m1", "cars": [{"car": "UTLX1", "location": "Ferrellgas"}, {"car": "BO8476", "load": "Steel"}]}
+            )
+        )
         self.run_worker()
         out = self.jmri.replies[0]
         self.assertEqual((out["id"], out["ok"], out["summary"]), ("m1", True, {"error": 1, "changed": 1}))
@@ -336,11 +367,16 @@ class Worker(unittest.TestCase):
     def test_a_java_exception_in_one_car_fails_the_whole_batch_without_an_id(self):
         """Fault, not fixed here: run_batch's `except Exception` ("one bad car must not stop the
         rest") does not catch a Java exception in Jython, so no car in the batch changes."""
+
         def refuse(location, track):
             raise JavaException("NullPointerException")
+
         self.car("UTLX1").testLocation = refuse
-        self.request.setValue(json.dumps({"id": "j2", "cars": [
-            {"car": "BO8476", "load": "Steel"}, {"car": "UTLX1", "location": "Ferrellgas"}]}))
+        self.request.setValue(
+            json.dumps(
+                {"id": "j2", "cars": [{"car": "BO8476", "load": "Steel"}, {"car": "UTLX1", "location": "Ferrellgas"}]}
+            )
+        )
         self.request.setValue(batch("after"))
         self.run_worker()
         self.assertEqual(self.jmri.replies[0], {"ok": False, "error": "NullPointerException"})
@@ -353,25 +389,29 @@ class Worker(unittest.TestCase):
     def test_a_python_error_while_applying_is_answered_as_a_failure_and_not_saved(self):
         def refuse(load):
             raise ValueError("cannot set load")
+
         self.car().setLoadName = refuse
         self.request.setValue(batch("a1", load="Steel"))
         self.request.setValue(batch("after"))
         self.run_worker()
         first, after = self.jmri.replies
         self.assertEqual((first["id"], first["ok"], first["saved"], first["applied"]), ("a1", False, False, []))
-        self.assertEqual(first["error"], "applying failed at car BO8476 (cannot set load); nothing was saved. "
-                                         "No car was changed.")
+        self.assertEqual(
+            first["error"], "applying failed at car BO8476 (cannot set load); nothing was saved. No car was changed."
+        )
         self.assertEqual([c["car"] for c in first["cars"]], ["BO8476"])
         self.assertEqual(self.car().load, "E")
-        self.assertEqual(self.jmri.events, ["gui"])                 # no save
-        self.assertEqual(self.jmri.gui_errors, [])                  # nothing left for JMRI to log
+        self.assertEqual(self.jmri.events, ["gui"])  # no save
+        self.assertEqual(self.jmri.gui_errors, [])  # nothing left for JMRI to log
         self.assertEqual((after["id"], after["ok"]), ("after", True))
 
     def test_a_java_exception_while_applying_names_the_cars_changed_before_it(self):
         """The cars before the failure change in memory and a later save writes them, so the reply names them.
         Sending the same batch again plans them as unchanged."""
+
         def refuse(location, track, force):
             raise JavaException("setLocation failed")
+
         self.car("UTLX1").setLocation = refuse
         cars = [{"car": "BO8476", "load": "Steel"}, {"car": "UTLX1", "location": "Ferrellgas"}]
         self.request.setValue(json.dumps({"id": "j3", "cars": cars}))
@@ -379,17 +419,22 @@ class Worker(unittest.TestCase):
         self.run_worker()
         out, again = self.jmri.replies
         self.assertEqual((out["id"], out["ok"], out["saved"], out["applied"]), ("j3", False, False, ["BO8476"]))
-        self.assertEqual(out["error"], "applying failed at car UTLX1 (setLocation failed); nothing was saved. "
-                                       "Changed in memory, saved by the next batch: BO8476.")
-        self.assertEqual(self.car().load, "Steel")                  # applied before the failure
-        self.assertEqual(self.jmri.events, ["gui"])                 # not saved
+        self.assertEqual(
+            out["error"],
+            "applying failed at car UTLX1 (setLocation failed); nothing was saved. "
+            "Changed in memory, saved by the next batch: BO8476.",
+        )
+        self.assertEqual(self.car().load, "Steel")  # applied before the failure
+        self.assertEqual(self.jmri.events, ["gui"])  # not saved
         self.assertEqual(self.jmri.gui_errors, [])
         self.assertEqual([c["status"] for c in again["cars"]], ["unchanged"])
 
     def test_a_java_error_while_applying_is_left_to_jmris_log(self):
         """A java.lang.Error is not turned into a routine reply: runOnGUI logs it, as stock JMRI does."""
+
         def broken(load):
             raise JavaError("NoClassDefFoundError")
+
         self.car().setLoadName = broken
         self.request.setValue(batch("e0", load="Steel"))
         self.run_worker()
@@ -405,7 +450,7 @@ class Worker(unittest.TestCase):
         with self.assertRaises(JavaError):
             Thread.made[0].target()
         self.assertEqual(self.jmri.replies, [])
-        self.assertEqual(Queue.made[0].items, [batch("never")])     # left waiting; nothing takes it
+        self.assertEqual(Queue.made[0].items, [batch("never")])  # left waiting; nothing takes it
 
     def test_a_python_error_outside_answer_ends_the_thread_with_no_reply(self):
         """Fault, not fixed here: only Java exceptions are caught around the fetch."""
@@ -420,9 +465,11 @@ class Worker(unittest.TestCase):
     def test_a_failure_setting_the_reply_ends_the_thread(self):
         """Fault, not fixed here: reply.setValue sits outside the try, so a reply listener that
         throws (or a reply json cannot encode) stops every later request."""
+
         class Broken:
             def propertyChange(self, event):
                 raise JavaException("reply listener failed")
+
         self.reply.addPropertyChangeListener(Broken())
         self.request.setValue(batch("e3"))
         self.request.setValue(batch("never"))
@@ -438,7 +485,7 @@ class Worker(unittest.TestCase):
         with self.assertRaises(JavaError):
             Thread.made[0].target()
         self.assertEqual(self.jmri.memories.getMemory(sync.READY).getValue(), sync.VERSION)
-        self.request.setValue(batch("later"))                       # still accepted, never answered
+        self.request.setValue(batch("later"))  # still accepted, never answered
         self.assertEqual(Queue.made[0].items, [batch("later")])
 
     @unittest.expectedFailure
@@ -474,7 +521,7 @@ class Worker(unittest.TestCase):
         self.request.setValue(batch("r1", load="Steel"))
         self.assertEqual([q.items for q in Queue.made], [[], [batch("r1", load="Steel")]])
         self.run_worker()
-        self.assertEqual([r["id"] for r in self.jmri.replies], ["r1"])   # answered once, by the new thread
+        self.assertEqual([r["id"] for r in self.jmri.replies], ["r1"])  # answered once, by the new thread
 
     def test_a_second_start_leaves_the_first_thread_waiting_on_its_own_queue(self):
         """The first thread is not stopped: it stays blocked on a queue nothing fills (daemon, so
@@ -497,15 +544,14 @@ class FakeModules(unittest.TestCase):
         self.assertNotIn("java", sys.modules)
         with jf.fake_modules({"java": types.ModuleType("java"), "json": fake_json}):
             self.assertIs(sys.modules["json"], fake_json)
-            sys.modules[late.__name__] = late     # as a first `import` inside a test does
-        self.assertNotIn("java", sys.modules)                 # a fake that hid nothing is removed
-        self.assertIs(sys.modules["json"], real_json)         # a hidden real module is back
-        self.assertIs(sys.modules[late.__name__], late)       # and a module imported meanwhile stays
+            sys.modules[late.__name__] = late  # as a first `import` inside a test does
+        self.assertNotIn("java", sys.modules)  # a fake that hid nothing is removed
+        self.assertIs(sys.modules["json"], real_json)  # a hidden real module is back
+        self.assertIs(sys.modules[late.__name__], late)  # and a module imported meanwhile stays
 
     def test_the_fakes_are_taken_out_when_the_body_fails(self):
-        with self.assertRaises(ValueError):
-            with jf.fake_modules({"java": types.ModuleType("java")}):
-                raise ValueError("test body failed")
+        with self.assertRaises(ValueError), jf.fake_modules({"java": types.ModuleType("java")}):
+            raise ValueError("test body failed")
         self.assertNotIn("java", sys.modules)
 
 

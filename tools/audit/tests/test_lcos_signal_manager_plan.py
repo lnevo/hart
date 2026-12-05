@@ -1,5 +1,6 @@
 """build_lcos_signal_manager_plan.load_live_ids: the detectors and turnouts are devices.csv's by layer and role, never by
 name (hand-off row 8); a tables.xml bean with no devices.csv row is left out with a warning naming it."""
+
 from __future__ import annotations
 
 import contextlib
@@ -12,13 +13,15 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("build_lcos_signal_manager_plan",
-                                              ROOT / "tools/wiring/build_lcos_signal_manager_plan.py")
+SPEC = importlib.util.spec_from_file_location(
+    "build_lcos_signal_manager_plan", ROOT / "tools/wiring/build_lcos_signal_manager_plan.py"
+)
 PLAN = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PLAN)
 from hartlib.device_rows import MasterRow  # noqa: E402  on sys.path once the script has loaded
@@ -29,12 +32,20 @@ class LiveIds(unittest.TestCase):
         doc = ET.parse(PLAN.TABLES)
         root = doc.getroot()
         sensors = next(s for s in root.iter("sensors") if "Mqtt" in (s.get("class") or ""))
-        sensors.append(ET.fromstring("<sensor inverted=\"false\"><systemName>M2S9998</systemName>"
-                                     "<userName>BS Ghost</userName><comment>Node: 99 Block: 8</comment></sensor>"))
+        sensors.append(
+            ET.fromstring(
+                '<sensor inverted="false"><systemName>M2S9998</systemName>'
+                "<userName>BS Ghost</userName><comment>Node: 99 Block: 8</comment></sensor>"
+            )
+        )
         turnouts = next(s for s in root.iter("turnouts") if "Mqtt" in (s.get("class") or ""))
-        turnouts.append(ET.fromstring("<turnout inverted=\"false\"><systemName>M2T9998</systemName>"
-                                      "<userName>Switch 998</userName><comment>Node: 99 Turnout: 8</comment>"
-                                      "</turnout>"))
+        turnouts.append(
+            ET.fromstring(
+                '<turnout inverted="false"><systemName>M2T9998</systemName>'
+                "<userName>Switch 998</userName><comment>Node: 99 Turnout: 8</comment>"
+                "</turnout>"
+            )
+        )
         with tempfile.TemporaryDirectory() as tmp:
             tables = Path(tmp) / "tables.xml"
             doc.write(tables, encoding="utf-8", xml_declaration=True)
@@ -87,11 +98,13 @@ class HandFilesByMastId(unittest.TestCase):
     def test_mast_names_are_the_mast_rows(self) -> None:
         names = PLAN.mast_names()
         self.assertEqual(names["mast:5:B:west"], "Mast 6LB")
-        self.assertNotIn("mast:5:B:west:single", names)          # the head row, not the mast
+        self.assertNotIn("mast:5:B:west:single", names)  # the head row, not the mast
 
     def test_a_mast_id_on_two_levels_stops(self) -> None:
-        rows = [MasterRow(1, "mast", "Mast 6LB", "home", id="mast:5:B:west"),
-                MasterRow(2, "mast", "Mast 106LB", "home", id="mast:5:B:west")]
+        rows = [
+            MasterRow(1, "mast", "Mast 6LB", "home", id="mast:5:B:west"),
+            MasterRow(2, "mast", "Mast 106LB", "home", id="mast:5:B:west"),
+        ]
         with self.assertRaisesRegex(PLAN.SignalPlanError, "mast:5:B:west names Mast 6LB and Mast 106LB on two levels"):
             PLAN.mast_names(rows)
 
@@ -116,9 +129,11 @@ class PlanErrors(unittest.TestCase):
             PLAN.port_index("nonsense")
 
     def test_main_exits_with_the_plan_error(self) -> None:
-        with mock.patch.object(PLAN, "load_live_ids", return_value=({}, {})), \
-                mock.patch.object(PLAN, "signal_rows", side_effect=PLAN.SignalPlanError("signals differ: ['X']")), \
-                self.assertRaises(SystemExit) as stop:
+        with (
+            mock.patch.object(PLAN, "load_live_ids", return_value=({}, {})),
+            mock.patch.object(PLAN, "signal_rows", side_effect=PLAN.SignalPlanError("signals differ: ['X']")),
+            self.assertRaises(SystemExit) as stop,
+        ):
             PLAN.main()
         self.assertEqual(stop.exception.code, "signals differ: ['X']")
 

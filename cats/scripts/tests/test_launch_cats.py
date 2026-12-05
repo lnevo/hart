@@ -3,6 +3,7 @@ CATS_LAUNCH_VIA is refused, and both refuse to start while a JMRI JVM runs, foun
 
 Runs the scripts against a stub JMRI install, a stub java and stub pgrep/osascript on PATH, so nothing real starts.
 """
+
 from __future__ import annotations
 
 import subprocess
@@ -11,8 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 from hartlib.tables import _JMRI_PROCESS  # noqa: E402
 
@@ -58,8 +60,9 @@ class LaunchCats(unittest.TestCase):
 
     def _run(self, via: str, script: Path = SCRIPT, **env: str) -> subprocess.CompletedProcess[str]:
         env = dict(self.env, CATS_LAUNCH_VIA=via, **env)
-        return subprocess.run(["bash", str(script), str(self.panel)], env=env,
-                              capture_output=True, text=True, timeout=30)
+        return subprocess.run(
+            ["bash", str(script), str(self.panel)], env=env, capture_output=True, text=True, timeout=30
+        )
 
     def test_direct_passes_the_cats_folder(self) -> None:
         proc = self._run("direct")
@@ -73,8 +76,10 @@ class LaunchCats(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         script = self.record.read_text(encoding="utf-8")
         home, jmri, java = self.env["HOME"], self.env["JMRI_HOME"], self.env["JAVA_HOME"]
-        cmd = (f"export JAVA_HOME={java}; export ARCH=aarch64; cd {jmri} && exec ./cats.csh "
-               f"-Dcats.folder={home}/JMRI_UserFiles/cats/panels --profile=My_JMRI_Railroad.3ef75bfd {self.panel}")
+        cmd = (
+            f"export JAVA_HOME={java}; export ARCH=aarch64; cd {jmri} && exec ./cats.csh "
+            f"-Dcats.folder={home}/JMRI_UserFiles/cats/panels --profile=My_JMRI_Railroad.3ef75bfd {self.panel}"
+        )
         self.assertEqual(script, f'tell application "Terminal" to do script "{cmd}"\n')
 
     def test_an_empty_log_setting_writes_no_log(self) -> None:
@@ -91,7 +96,6 @@ class LaunchCats(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn("Unknown CATS_LAUNCH_VIA=bogus", proc.stderr)
         self.assertFalse(self.record.exists())
-
 
     def test_a_running_jmri_stops_both_copies_with_the_one_pattern(self) -> None:
         for script in (SCRIPT, PI_SCRIPT):

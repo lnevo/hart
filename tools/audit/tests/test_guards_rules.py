@@ -10,8 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
@@ -36,35 +37,63 @@ class StagingKillingAndVendorEdits(unittest.TestCase):
         subprocess.run(["git", "-C", self.repo, "checkout", "-q", "-b", "agent/claude/x"], check=True)
 
     def test_staging_everything_is_blocked_in_any_checkout(self) -> None:
-        for command in ("git add -A", "git add .", "git add --all", "git add -A tools", "git commit -a -m x",
-                        "git commit -am x", "git commit --all -m x", "cd sub && git add .", "git -C x add -A"):
+        for command in (
+            "git add -A",
+            "git add .",
+            "git add --all",
+            "git add -A tools",
+            "git commit -a -m x",
+            "git commit -am x",
+            "git commit --all -m x",
+            "cd sub && git add .",
+            "git -C x add -A",
+        ):
             with self.subTest(command=command):
                 done = run(MAIN_GUARD, command, self.repo)
                 self.assertEqual(done.returncode, 2)
                 self.assertIn("BLOCKED [stage-everything]", done.stderr)
-        for command in ("git add a.py b.md", "git add tools/x.py", "git commit -m 'a -A b'", "git commit --amend -m x",
-                        "grep -n 'git add -A' AGENTS.md"):
+        for command in (
+            "git add a.py b.md",
+            "git add tools/x.py",
+            "git commit -m 'a -A b'",
+            "git commit --amend -m x",
+            "grep -n 'git add -A' AGENTS.md",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(MAIN_GUARD, command, self.repo).returncode, 0)
 
     def test_killing_by_a_shared_name_is_blocked(self) -> None:
-        for command in ("pkill -f speedmatch.py", "pkill -f check.sh", "pkill -9 -f 'python3 tools/x.py'",
-                        "killall python3", "sudo pkill -f serial_to_mqtt"):
+        for command in (
+            "pkill -f speedmatch.py",
+            "pkill -f check.sh",
+            "pkill -9 -f 'python3 tools/x.py'",
+            "killall python3",
+            "sudo pkill -f serial_to_mqtt",
+        ):
             with self.subTest(command=command):
                 done = run(MAIN_GUARD, command, self.repo)
                 self.assertEqual(done.returncode, 2)
                 self.assertIn("BLOCKED [kill-shared-name]", done.stderr)
-        for command in ("kill 1234", "pkill -f /Users/x/hart/.claude/worktrees/t/tools/x.py",
-                        "pkill -f .claude/worktrees/t/x.py",
-                        "pgrep -fl speedmatch.py"):
+        for command in (
+            "kill 1234",
+            "pkill -f /Users/x/hart/.claude/worktrees/t/tools/x.py",
+            "pkill -f .claude/worktrees/t/x.py",
+            "pgrep -fl speedmatch.py",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(MAIN_GUARD, command, self.repo).returncode, 0)
 
     def test_edits_to_vendor_source_are_blocked(self) -> None:
         def edit(path: str) -> subprocess.CompletedProcess[str]:
             payload = json.dumps({"tool_input": {"file_path": path}, "cwd": self.repo})
-            return subprocess.run([sys.executable, str(ROOT / ".claude/hooks/edit_guard.py")], input=payload,
-                                  capture_output=True, text=True, env=dict(os.environ, PATH=GIT_ONLY_PATH))
+            return subprocess.run(
+                [sys.executable, str(ROOT / ".claude/hooks/edit_guard.py")],
+                input=payload,
+                capture_output=True,
+                text=True,
+                env=dict(os.environ, PATH=GIT_ONLY_PATH),
+            )
+
         for rel in ("external/lcos-bridge/lcos/x.py", "external/lcos-bridge/reference/a.md"):
             with self.subTest(rel=rel):
                 done = edit(os.path.join(self.repo, rel))
@@ -114,8 +143,9 @@ class PrivateTextStaysOut(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             log = os.path.join(tmp, "blocks.jsonl")
             saved = sys.stdin
-            sys.stdin = io.StringIO(json.dumps({"tool_input": {"command": f"git commit -m 'a {self.MARK}'"},
-                                                "cwd": tmp, "session_id": "s"}))
+            sys.stdin = io.StringIO(
+                json.dumps({"tool_input": {"command": f"git commit -m 'a {self.MARK}'"}, "cwd": tmp, "session_id": "s"})
+            )
             err = io.StringIO()
             try:
                 with mock_env(CLAUDE_PROJECT_DIR=tmp, HART_BLOCK_LOG=log), contextlib.redirect_stderr(err):
@@ -143,19 +173,37 @@ class SubagentReviewForms(unittest.TestCase):
         self.guard = load(SUBAGENT_GUARD, "hart_subagent_guard_review_forms")
 
     def test_git_fetch_passes_only_in_plain_forms(self) -> None:
-        for command in ("git fetch origin", "git fetch -q --prune origin main", "git fetch --depth 1 origin",
-                        "git fetch --tags origin", "git fetch --no-tags --quiet origin"):
+        for command in (
+            "git fetch origin",
+            "git fetch -q --prune origin main",
+            "git fetch --depth 1 origin",
+            "git fetch --tags origin",
+            "git fetch --no-tags --quiet origin",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(self.guard.problem(command), "")
-        for command in ("git fetch --upload-pack=x origin", "git fetch --upload-pack x origin", "git fetch -u origin",
-                        "git fetch --exec=x origin", "git fetch -c x origin", "git fetch origin main:main",
-                        "git fetch origin +main", "git fetch --update-head-ok origin"):
+        for command in (
+            "git fetch --upload-pack=x origin",
+            "git fetch --upload-pack x origin",
+            "git fetch -u origin",
+            "git fetch --exec=x origin",
+            "git fetch -c x origin",
+            "git fetch origin main:main",
+            "git fetch origin +main",
+            "git fetch --update-head-ok origin",
+        ):
             with self.subTest(command=command):
                 self.assertNotEqual(self.guard.problem(command), "")
 
     def test_expansions_before_ssh_remote_command_and_in_gh_api_block(self) -> None:
-        for command in ("ssh $H uptime", "ssh -o $O pi uptime", "ssh -p $P pi uptime", "gh api $X",
-                        "gh api repos/$R/pulls", "gh api -H $H repos/o/r"):
+        for command in (
+            "ssh $H uptime",
+            "ssh -o $O pi uptime",
+            "ssh -p $P pi uptime",
+            "gh api $X",
+            "gh api repos/$R/pulls",
+            "gh api -H $H repos/o/r",
+        ):
             with self.subTest(command=command):
                 self.assertNotEqual(self.guard.problem(command), "")
         self.assertEqual(self.guard.problem("ssh pi uptime"), "")
@@ -184,12 +232,20 @@ class KillCommitAndVendorForms(unittest.TestCase):
         return run(MAIN_GUARD, command, self.repo).returncode
 
     def test_pkill_patterns_must_name_a_worktree_or_this_checkout(self) -> None:
-        for command in ("pkill -9f speedmatch.py", "pkill -f /usr/bin/python3", "pkill -f ~/x.py",
-                        'pkill -f "$HART_SANDBOX/x.conf"', "pkill -P 1 -f check.sh"):
+        for command in (
+            "pkill -9f speedmatch.py",
+            "pkill -f /usr/bin/python3",
+            "pkill -f ~/x.py",
+            'pkill -f "$HART_SANDBOX/x.conf"',
+            "pkill -P 1 -f check.sh",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(self.code(command), 2)
-        for command in (f"pkill -f {self.repo}/tools/x.py", "pkill -9f /w/.claude/worktrees/t/x.py",
-                        "pkill -P 1234 -f .claude/worktrees/t/x.py"):
+        for command in (
+            f"pkill -f {self.repo}/tools/x.py",
+            "pkill -9f /w/.claude/worktrees/t/x.py",
+            "pkill -P 1234 -f .claude/worktrees/t/x.py",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(self.code(command), 0)
 
@@ -204,8 +260,14 @@ class KillCommitAndVendorForms(unittest.TestCase):
     def test_vendor_edits_pass_with_the_owner_flag_and_src_repo_is_not_vendor(self) -> None:
         def edit(path: str) -> int:
             payload = json.dumps({"tool_input": {"file_path": path}, "cwd": self.repo})
-            return subprocess.run([sys.executable, str(ROOT / ".claude/hooks/edit_guard.py")], input=payload,
-                                  capture_output=True, text=True, env=dict(os.environ, PATH=GIT_ONLY_PATH)).returncode
+            return subprocess.run(
+                [sys.executable, str(ROOT / ".claude/hooks/edit_guard.py")],
+                input=payload,
+                capture_output=True,
+                text=True,
+                env=dict(os.environ, PATH=GIT_ONLY_PATH),
+            ).returncode
+
         vendor = os.path.join(self.repo, "external/lcos-bridge/lcos/x.py")
         self.assertEqual(edit(os.path.join(self.repo, "tools/cats/src-repo/A.java")), 0)
         self.assertEqual(edit(vendor), 2)

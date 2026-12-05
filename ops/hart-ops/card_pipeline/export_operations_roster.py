@@ -11,8 +11,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT  # noqa: E402
 
 from card_errors import CardPipelineError  # noqa: E402
@@ -33,10 +34,7 @@ def export_roster() -> None:
         lines = text.splitlines()
         for i, line in enumerate(lines):
             if line.strip().startswith("<!--Merged HART"):
-                lines[i] = (
-                    f"  <!--Exported to Operations Pro — {stamp} "
-                    f"(source: HART_MergedCarRoster.xml)-->"
-                )
+                lines[i] = f"  <!--Exported to Operations Pro — {stamp} (source: HART_MergedCarRoster.xml)-->"
                 break
         text = "\n".join(lines) + "\n"
 

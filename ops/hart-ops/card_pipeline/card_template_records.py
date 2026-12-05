@@ -3,6 +3,7 @@
 ``CardRecord`` is an equipment or train card (build_card) and ``CcLabelRecord`` a CC/WB shipment label
 (build_cc_waybill_label). Every value is text, as the merge fields and the STS shipments hold it.
 """
+
 from __future__ import annotations
 
 from typing import NotRequired, TypedDict

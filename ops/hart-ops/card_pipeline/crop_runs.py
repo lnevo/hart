@@ -145,8 +145,7 @@ def _deck_core_span(band: np.ndarray, deck_frac: np.ndarray) -> tuple[int, int]:
         (
             c
             for c in range(W - sustain)
-            if deck_frac[c : c + sustain].mean() > CROP.span.deck_core_thresh
-            and deck_frac[c] > CROP.span.deck_edge_min
+            if deck_frac[c : c + sustain].mean() > CROP.span.deck_core_thresh and deck_frac[c] > CROP.span.deck_edge_min
         ),
         0,
     )
@@ -154,8 +153,7 @@ def _deck_core_span(band: np.ndarray, deck_frac: np.ndarray) -> tuple[int, int]:
         (
             c
             for c in range(W - 1, sustain, -1)
-            if deck_frac[c - sustain : c].mean() > CROP.span.deck_core_thresh
-            and deck_frac[c] > CROP.span.deck_edge_min
+            if deck_frac[c - sustain : c].mean() > CROP.span.deck_core_thresh and deck_frac[c] > CROP.span.deck_edge_min
         ),
         W - 1,
     )

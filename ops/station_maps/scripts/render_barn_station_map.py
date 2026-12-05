@@ -20,8 +20,9 @@ from typing import Literal, NamedTuple
 
 from PIL import Image, ImageDraw
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
 from hartlib.root import use  # noqa: E402
 
@@ -191,9 +192,13 @@ def render(out: Path) -> None:
 
 def _write_docx(png: Path, dest: Path) -> None:
     """The SM-series landscape docx with the Barn map in it."""
-    sheet_kit.write_sheet_docx(DOCX_TEMPLATE, png, dest,
-                               media_names=("station_map_west_yard.png", "station_map_barn.png"),
-                               title="Neville Island Station Map — Barn")
+    sheet_kit.write_sheet_docx(
+        DOCX_TEMPLATE,
+        png,
+        dest,
+        media_names=("station_map_west_yard.png", "station_map_barn.png"),
+        title="Neville Island Station Map — Barn",
+    )
     print(f"wrote {dest}")
 
 

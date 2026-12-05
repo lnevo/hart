@@ -1,4 +1,5 @@
 """check_layout_facts.py's parts name what is missing (LayoutFactsError), and main turns that into exit 1."""
+
 from __future__ import annotations
 
 import contextlib
@@ -11,8 +12,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit")
@@ -45,8 +47,9 @@ class LayoutFactsErrors(unittest.TestCase):
         self.assertEqual(code, 1)
 
     def test_a_master_with_no_main_or_upper_block_rows_is_named(self) -> None:
-        rows = [r.cells() for r in devices.load(check.DEVICE_MAP)
-                if not (r.level_cell in ("2", "3") and r.layer == "block")]
+        rows = [
+            r.cells() for r in devices.load(check.DEVICE_MAP) if not (r.level_cell in ("2", "3") and r.layer == "block")
+        ]
         master = self.tmp / devices.ONE_FILE
         master.write_text(devices.master_text(rows), encoding="utf-8")
         desks.block_rows.cache_clear()
@@ -63,14 +66,21 @@ class LayoutFactsErrors(unittest.TestCase):
         t.segments, t.points = {}, {}
         for i in range(n):
             first = ("T", "TURNOUT_B") if i == 0 else (f"P{i - 1}", "POS_POINT")
-            t.segments[f"S{i}"] = ET.Element("tracksegment", ident=f"S{i}", blockname="Own",
-                                             connect1name=first[0], type1=first[1],
-                                             connect2name=f"P{i}", type2="POS_POINT")
-            t.points[f"P{i}"] = ET.Element("positionablepoint", ident=f"P{i}", connect1name=f"S{i}",
-                                           connect2name=f"S{i + 1}")
+            t.segments[f"S{i}"] = ET.Element(
+                "tracksegment",
+                ident=f"S{i}",
+                blockname="Own",
+                connect1name=first[0],
+                type1=first[1],
+                connect2name=f"P{i}",
+                type2="POS_POINT",
+            )
+            t.points[f"P{i}"] = ET.Element(
+                "positionablepoint", ident=f"P{i}", connect1name=f"S{i}", connect2name=f"S{i + 1}"
+            )
         with self.assertRaisesRegex(LayoutFactsError, "runs past .* segments inside Own"):
             t.leg_block("T", "B", "Own")
-        for i in (n - 1, n - 2):            # the chain now ends inside the limit: no block reached
+        for i in (n - 1, n - 2):  # the chain now ends inside the limit: no block reached
             t.segments.pop(f"S{i}")
         self.assertIsNone(t.leg_block("T", "B", "Own"))
 

@@ -31,8 +31,9 @@ from docx.shared import Inches, Pt
 from docx.text.paragraph import Paragraph
 from PIL import Image
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 ROOT = REPO_ROOT / "ops/hart-ops"
@@ -60,7 +61,7 @@ if Path(local_station_maps.__file__).resolve().parent != PUB / "local_station_ma
     )
 
 from local_station_maps import east_end, shenango, south_yard, west_yard  # noqa: E402
-from local_station_maps.kit import (  # noqa: E402, F401  (re-exported for importers and tests)
+from local_station_maps.kit import (  # noqa: E402,F401  (re-exported for importers and tests)
     ACCENT_RED,
     ARIAL,
     ARIAL_BOLD,
@@ -138,27 +139,62 @@ class StationMap:
         if self.key not in get_args(DrawerKey):
             raise StationMapError(f"{self.pub_id} {self.title}: no drawer {self.key!r}; one of {get_args(DrawerKey)}")
         if self.sheet not in get_args(SheetKind):
-            raise StationMapError(f"{self.pub_id} {self.title}: sheet {self.sheet!r} is not one of {get_args(SheetKind)}")
+            raise StationMapError(
+                f"{self.pub_id} {self.title}: sheet {self.sheet!r} is not one of {get_args(SheetKind)}"
+            )
         if not self.pub_id.startswith("SM-"):
             raise StationMapError(f"{self.title}: publication id {self.pub_id!r} does not start with SM-")
         if self.png.suffix != ".png" or self.docx.suffix != ".docx":
-            raise StationMapError(f"{self.pub_id} {self.title}: expected a .png and a .docx, got {self.png}, {self.docx}")
+            raise StationMapError(
+                f"{self.pub_id} {self.title}: expected a .png and a .docx, got {self.png}, {self.docx}"
+            )
 
 
 MAPS: list[StationMap] = [
-    StationMap("west_yard", "West Yard", "SM-02", REV_A,
-               DOCS / "Neville_Island_Station_Map_West_Yard.docx", ASSETS / "station_map_west_yard.png"),
-    StationMap("south_yard", "South Yard", "SM-03", REV_A,
-               DOCS / "Neville_Island_Station_Map_South_Yard.docx", ASSETS / "station_map_south_yard.png"),
-    StationMap("industries", "East End", "SM-04", REV_A,
-               DOCS / "Neville_Island_Station_Map_East_End.docx", ASSETS / "station_map_east_end.png"),
+    StationMap(
+        "west_yard",
+        "West Yard",
+        "SM-02",
+        REV_A,
+        DOCS / "Neville_Island_Station_Map_West_Yard.docx",
+        ASSETS / "station_map_west_yard.png",
+    ),
+    StationMap(
+        "south_yard",
+        "South Yard",
+        "SM-03",
+        REV_A,
+        DOCS / "Neville_Island_Station_Map_South_Yard.docx",
+        ASSETS / "station_map_south_yard.png",
+    ),
+    StationMap(
+        "industries",
+        "East End",
+        "SM-04",
+        REV_A,
+        DOCS / "Neville_Island_Station_Map_East_End.docx",
+        ASSETS / "station_map_east_end.png",
+    ),
     # SM-05 is drawn by ops/station_maps/scripts/render_shenango_station_map.py.
-    StationMap("shenango", "Shenango", "SM-05", SM05_REV_B,
-               DOCS / "Neville_Island_Station_Map_Shenango.docx", ASSETS / "station_map_shenango.png",
-               drawn_elsewhere=True),
-    StationMap("shenango", "Shenango", "SM-05", SM05_REV_B,
-               DOCS / "Neville_Island_Station_Map_Shenango_Rotated.docx", ASSETS / "station_map_shenango_rotated.png",
-               rotate180=True, drawn_elsewhere=True),
+    StationMap(
+        "shenango",
+        "Shenango",
+        "SM-05",
+        SM05_REV_B,
+        DOCS / "Neville_Island_Station_Map_Shenango.docx",
+        ASSETS / "station_map_shenango.png",
+        drawn_elsewhere=True,
+    ),
+    StationMap(
+        "shenango",
+        "Shenango",
+        "SM-05",
+        SM05_REV_B,
+        DOCS / "Neville_Island_Station_Map_Shenango_Rotated.docx",
+        ASSETS / "station_map_shenango_rotated.png",
+        rotate180=True,
+        drawn_elsewhere=True,
+    ),
 ]
 
 
@@ -219,7 +255,8 @@ def _add_letter_title_block(doc: DocxDocument, meta: StationMap) -> None:
     r = _centred_paragraph(doc, before=0, after=2).add_run("HART RAILROAD")
     _set_run_font(r, size_pt=13, bold=True, color=ACCENT, name="Arial")
     r = _centred_paragraph(doc, before=0, after=2).add_run(
-        "Pittsburgh & Chartiers Valley Division  ·  Neville Island Operations")
+        "Pittsburgh & Chartiers Valley Division  ·  Neville Island Operations"
+    )
     _set_run_font(r, size_pt=9.5, color=MUTED, name="Georgia")
     r = _centred_paragraph(doc, before=4, after=2 if meta.subtitle else 8).add_run(f"Station Map  ·  {meta.title}")
     _set_run_font(r, size_pt=16, bold=True, color=ACCENT, name="Georgia")

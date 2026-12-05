@@ -42,17 +42,9 @@ def audit_forbidden_mqtt_sensors(root: ET.Element, audit: Audit) -> None:
             elif not MQTT_SENSOR_SYSNAME.fullmatch(sysn):
                 garbage.append(sysn)
     if found:
-        audit.error(
-            "do not add MQTT sensors "
-            + ", ".join(FORBIDDEN_MQTT_SENSORS)
-            + f"; found {sorted(set(found))}"
-        )
+        audit.error("do not add MQTT sensors " + ", ".join(FORBIDDEN_MQTT_SENSORS) + f"; found {sorted(set(found))}")
     if garbage:
-        audit.error(
-            "MQTT sensor systemNames must be M2S plus digits "
-            "(not M2SBlock 1-1); "
-            f"found {sorted(set(garbage))}"
-        )
+        audit.error(f"MQTT sensor systemNames must be M2S plus digits (not M2SBlock 1-1); found {sorted(set(garbage))}")
 
 
 # Layout Editor stores continuingSense as the JMRI constant (CLOSED=2, THROWN=4, UNKNOWN=1); "1" draws both legs and
@@ -61,20 +53,31 @@ def audit_forbidden_mqtt_sensors(root: ET.Element, audit: Audit) -> None:
 # switch numbers; their Layout Editor idents are switches.csv's le_ident (continuing_closed_idents).
 CONTINUING_CLOSED_SWITCHES = (39, 37, 23, 35, 7)
 AAR_2_HEAD = "IF$shsm:AAR-1946:SL-2-high-abs"
-AAR_2_HEAD_DISABLED = ("Clear Alt", "Advance Approach Medium", "Approach Medium", "Advance Approach", "Medium Clear",
-                       "Medium Approach", "Restricting")
+AAR_2_HEAD_DISABLED = (
+    "Clear Alt",
+    "Advance Approach Medium",
+    "Approach Medium",
+    "Advance Approach",
+    "Medium Clear",
+    "Medium Approach",
+    "Restricting",
+)
 
 
 def continuing_closed_idents(path: Path | None = None) -> tuple[str, ...]:
     """The Layout Editor idents of CONTINUING_CLOSED_SWITCHES: their staging rows' le_ident in switches.csv (`path`,
     default this checkout's). FactsError when one of them has no staging row with an le_ident."""
     rows = railroad_facts.read_switch_rows(railroad_facts.Sources.under().switches if path is None else path)
-    ident = {r.switch: r.le_ident for r in rows
-             if r.level == levels.STAGING and r.switch in CONTINUING_CLOSED_SWITCHES and r.le_ident}
+    ident = {
+        r.switch: r.le_ident
+        for r in rows
+        if r.level == levels.STAGING and r.switch in CONTINUING_CLOSED_SWITCHES and r.le_ident
+    }
     missing = [n for n in CONTINUING_CLOSED_SWITCHES if n not in ident]
     if missing:
-        raise railroad_facts.FactsError(f"switches.csv gives no staging le_ident for Switch "
-                                        f"{', '.join(map(str, missing))}")
+        raise railroad_facts.FactsError(
+            f"switches.csv gives no staging le_ident for Switch {', '.join(map(str, missing))}"
+        )
     return tuple(ident[n] for n in CONTINUING_CLOSED_SWITCHES)
 
 
@@ -89,14 +92,18 @@ def audit_generated_settings(root: ET.Element, audit: Audit, switches: Path | No
         closed = ()
     for turnout in root.iter("layoutturnout"):
         if turnout.get("ident") in closed and turnout.get("continuing") != "2":
-            audit.error(f"layoutturnout {turnout.get('ident')} has continuing={turnout.get('continuing')!r}, not "
-                        "'2' (CLOSED = through; '1' is UNKNOWN and draws both legs)")
+            audit.error(
+                f"layoutturnout {turnout.get('ident')} has continuing={turnout.get('continuing')!r}, not "
+                "'2' (CLOSED = through; '1' is UNKNOWN and draws both legs)"
+            )
     blocks = next(root.iter("layoutblocks"), None)
     if blocks is None:
         audit.error("no layoutblocks element (SML Discover needs advanced routing on)")
     elif blocks.get("blockrouting") != "yes":
-        audit.error(f'layoutblocks blockrouting is {blocks.get("blockrouting")!r}, not "yes" (SML Discover needs '
-                    "advanced routing)")
+        audit.error(
+            f'layoutblocks blockrouting is {blocks.get("blockrouting")!r}, not "yes" (SML Discover needs '
+            "advanced routing)"
+        )
     for mast in root.iter("signalmast"):
         name = text(mast, "systemName")
         if name.startswith(AAR_2_HEAD):
@@ -134,11 +141,7 @@ def audit_turnout_feedback_sensors(root: ET.Element, audit: Audit, *, required: 
     Stale names make OpenLCB invent systemNames like MSSwitch 4-1 FB R.
     """
     problem = audit.reporter(required)
-    sensor_names = {
-        text(sensor, "userName")
-        for sensor in root.iter("sensor")
-        if text(sensor, "userName")
-    }
+    sensor_names = {text(sensor, "userName") for sensor in root.iter("sensor") if text(sensor, "userName")}
     missing: list[str] = []
     stale_old: list[str] = []
     for turnout in root.iter("turnout"):
@@ -237,6 +240,4 @@ def audit_placeholders(panel: ET.Element | None, audit: Audit) -> None:
             f"{sorted(redundant_occupancy_icons)}"
         )
     audit.facts["sig_placeholders"] = tuple(sorted(placeholders))
-    audit.facts["occupancy_sensor_icons"] = tuple(
-        sorted(redundant_occupancy_icons)
-    )
+    audit.facts["occupancy_sensor_icons"] = tuple(sorted(redundant_occupancy_icons))

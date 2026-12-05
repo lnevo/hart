@@ -4,6 +4,7 @@ Exit 7 means the guards let the deploy through to the build; exit 1 means a guar
 stand-ins on PATH that log each call: gh answers the check.yml runs list from runs.json (the main red check,
 tools/hosts/deploy/ci_pass.py --main-red, copied into the repo) and fails every other call, so nothing reaches GitHub
 or the web server."""
+
 import json
 import os
 import shutil
@@ -13,8 +14,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "www/scripts/deploy_hartrailroad.sh"
@@ -41,7 +43,8 @@ class DeployScriptTest(unittest.TestCase):
         scripts.mkdir(parents=True)
         shutil.copy(SCRIPT, scripts / SCRIPT.name)
         (scripts / "prepare_github_pages.py").write_text(
-            f"import sys\nopen({str(self.tmp / 'built')!r}, 'w').close()\nsys.exit(7)\n")
+            f"import sys\nopen({str(self.tmp / 'built')!r}, 'w').close()\nsys.exit(7)\n"
+        )
         (self.repo / "tools/hosts/deploy").mkdir(parents=True)
         shutil.copy(CI_PASS, self.repo / "tools/hosts/deploy/ci_pass.py")
         (self.repo / "ops" / "hart-ops" / "operator_logos").mkdir(parents=True)
@@ -51,7 +54,9 @@ class DeployScriptTest(unittest.TestCase):
         _git(self.repo, "remote", "add", "origin", str(origin))
         _git(self.repo, "push", "-q", "origin", "main")
         self.sha = _git(self.repo, "rev-parse", "HEAD")
-        self.lock = Path(_git(self.repo, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "hart-site-deploy.lock"
+        self.lock = (
+            Path(_git(self.repo, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "hart-site-deploy.lock"
+        )
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         for name in ("ssh", "rsync"):
@@ -72,14 +77,29 @@ exit 1
         gh.chmod(0o755)
 
     def deploy(self, *args: str) -> subprocess.CompletedProcess:
-        env = {**os.environ, "HART_WEB_HOST": "nowhere.invalid", "HART_WEB_DOCROOT": "/nowhere/",  # skips the openrsync check; rsync is never reached
-               "HART_CI_REPO": "owner/repo", "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}"}
-        return subprocess.run(["bash", str(self.repo / "www" / "scripts" / SCRIPT.name), *args],
-                              capture_output=True, text=True, env=env)
+        env = {
+            **os.environ,
+            "HART_WEB_HOST": "nowhere.invalid",
+            "HART_WEB_DOCROOT": "/nowhere/",  # skips the openrsync check; rsync is never reached
+            "HART_CI_REPO": "owner/repo",
+            "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
+        }
+        return subprocess.run(
+            ["bash", str(self.repo / "www" / "scripts" / SCRIPT.name), *args], capture_output=True, text=True, env=env
+        )
 
     def main_run(self, status: str = "completed", conclusion: str | None = "success") -> None:
-        run = {"id": 999, "run_number": 9, "head_sha": self.sha, "head_branch": "main", "event": "push",
-               "path": ".github/workflows/check.yml", "status": status, "conclusion": conclusion, "html_url": URL}
+        run = {
+            "id": 999,
+            "run_number": 9,
+            "head_sha": self.sha,
+            "head_branch": "main",
+            "event": "push",
+            "path": ".github/workflows/check.yml",
+            "status": status,
+            "conclusion": conclusion,
+            "html_url": URL,
+        }
         (self.tmp / "runs.json").write_text(json.dumps({"total_count": 1, "workflow_runs": [run]}))
 
     def network(self) -> list[str]:
@@ -141,12 +161,13 @@ exit 1
         """A build stub that writes one page, an rsync that logs and succeeds, and a curl that answers `status`."""
         (self.repo / "tools/status").mkdir(parents=True)
         (self.repo / "tools/status/build.py").write_text(
-            "import pathlib, sys\nout = pathlib.Path(sys.argv[1]); out.mkdir(parents=True); (out / 'index.html').write_text('x')\n")
+            "import pathlib, sys\nout = pathlib.Path(sys.argv[1]); out.mkdir(parents=True); (out / 'index.html').write_text('x')\n"
+        )
         rsync = self.bin / "rsync"
         rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
         rsync.chmod(0o755)
         curl = self.bin / "curl"
-        curl.write_text(f"#!/bin/sh\necho \"curl $*\" >>\"{self.tmp}/network.log\"\nprintf {status}\n")
+        curl.write_text(f'#!/bin/sh\necho "curl $*" >>"{self.tmp}/network.log"\nprintf {status}\n')
         curl.chmod(0o755)
 
     def test_portal_copies_only_status_and_skips_the_site_gates(self):
@@ -158,7 +179,9 @@ exit 1
         self.assertEqual(done.returncode, 0, done.stderr)
         curl, line = self.network()
         self.assertIn("https://www.hartrailroad.com/status/", curl)
-        self.assertTrue(line.startswith("rsync -az --delete ") and line.endswith("/status/ nowhere.invalid:/nowhere/status/"), line)
+        self.assertTrue(
+            line.startswith("rsync -az --delete ") and line.endswith("/status/ nowhere.invalid:/nowhere/status/"), line
+        )
         self.assertFalse((self.tmp / "built").exists())  # the site build never ran
         self.assertFalse(self.lock.exists())
 
@@ -203,8 +226,11 @@ exit 1
                 self.main_run(conclusion=conclusion)
                 done = self.deploy()
                 self.assertEqual(done.returncode, 1, done.stderr)
-                self.assertIn(f"STOP: main is red: the push run of .github/workflows/check.yml on main for "
-                              f"{self.sha[:12]} ended {conclusion} ({URL}). Fix forward or revert first", done.stderr)
+                self.assertIn(
+                    f"STOP: main is red: the push run of .github/workflows/check.yml on main for "
+                    f"{self.sha[:12]} ended {conclusion} ({URL}). Fix forward or revert first",
+                    done.stderr,
+                )
                 self.assertFalse((self.tmp / "built").exists(), "the site was built after a red main")
                 self.assertEqual([], self.network())
                 self.assertFalse(self.lock.exists())
@@ -220,8 +246,9 @@ exit 1
         (self.tmp / "runs.json").write_text(json.dumps({"total_count": 0, "workflow_runs": []}))
         done = self.deploy()
         self.assertEqual(done.returncode, 7, done.stderr)
-        self.assertIn(f"main red check: no push run of check.yml on main for {self.sha[:12]} yet; {NOT_BLOCKING}",
-                      done.stdout)
+        self.assertIn(
+            f"main red check: no push run of check.yml on main for {self.sha[:12]} yet; {NOT_BLOCKING}", done.stdout
+        )
 
     def test_a_run_still_going_does_not_block(self):
         self.main_run(status="in_progress", conclusion=None)
@@ -230,12 +257,16 @@ exit 1
         self.assertIn(f"is in_progress ({URL}); not waiting for it, {NOT_BLOCKING}", done.stdout)
 
     def test_a_gh_error_does_not_block_and_is_named(self):
-        done = self.deploy()   # no runs.json: gh fails as a logged-out gh does
+        done = self.deploy()  # no runs.json: gh fails as a logged-out gh does
         self.assertEqual(done.returncode, 7, done.stderr)
-        self.assertIn("main red check: could not ask GitHub (gh api -X failed (exit 1): HTTP 401: Bad credentials "
-                      f"(stand-in)); {NOT_BLOCKING}", done.stdout)
-        self.assertIn("gh api -X GET repos/owner/repo/actions/workflows/check.yml/runs", (self.tmp / "gh.log").read_text())
-
+        self.assertIn(
+            "main red check: could not ask GitHub (gh api -X failed (exit 1): HTTP 401: Bad credentials "
+            f"(stand-in)); {NOT_BLOCKING}",
+            done.stdout,
+        )
+        self.assertIn(
+            "gh api -X GET repos/owner/repo/actions/workflows/check.yml/runs", (self.tmp / "gh.log").read_text()
+        )
 
     def test_a_crash_of_the_check_does_not_block(self):
         """ci_pass.py --main-red that dies (an import error, exit 1) leaves the deploy going on to the build."""

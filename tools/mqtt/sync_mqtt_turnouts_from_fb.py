@@ -24,8 +24,9 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.hosts import jmri_json_url, mqtt_broker  # noqa: E402
 
 import mosquitto_cli  # noqa: E402  (sibling modules; the script's folder is on sys.path)
@@ -115,7 +116,9 @@ def main() -> int:
         return 1
 
     counts = sync(table, lambda addr: tf.mqtt_retain(MQTT_HOST, addr), _mqtt_pub, args.dry_run)
-    print(f"synced={counts.synced} unchanged={counts.unchanged} no_clear_fb={counts.no_clear_fb} failed={counts.failed}")
+    print(
+        f"synced={counts.synced} unchanged={counts.unchanged} no_clear_fb={counts.no_clear_fb} failed={counts.failed}"
+    )
     return 1 if counts.failed else 0
 
 

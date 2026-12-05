@@ -11,8 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
@@ -21,11 +22,18 @@ import capacity  # noqa: E402
 SCRIPT = Path(capacity.__file__)
 
 
-def snap(cores: int = 8, load1: float = 0.0, claude: int = 0, max_agents: int | None = None, slots: int = 1,
-         busy: int = 0) -> capacity.Snapshot:
-    return capacity.Snapshot(cores=cores, load1=load1, load5=load1, claude=claude,
-                             max_agents=cores if max_agents is None else max_agents, heavy_slots=slots,
-                             heavy_busy=busy)
+def snap(
+    cores: int = 8, load1: float = 0.0, claude: int = 0, max_agents: int | None = None, slots: int = 1, busy: int = 0
+) -> capacity.Snapshot:
+    return capacity.Snapshot(
+        cores=cores,
+        load1=load1,
+        load5=load1,
+        claude=claude,
+        max_agents=cores if max_agents is None else max_agents,
+        heavy_slots=slots,
+        heavy_busy=busy,
+    )
 
 
 class Slots(unittest.TestCase):
@@ -71,8 +79,12 @@ class HeavyLocks(unittest.TestCase):
 
     def test_a_held_slot_shows_busy_to_another_process(self) -> None:
         with capacity.heavy_slot(self.dir, 1, say=lambda _: None):
-            probe = subprocess.run([sys.executable, str(SCRIPT), "--can", "heavy"], capture_output=True, text=True,
-                                   env=os.environ | {"HART_CORES": "64", "HART_OPERATING_FLAG": __file__})
+            probe = subprocess.run(
+                [sys.executable, str(SCRIPT), "--can", "heavy"],
+                capture_output=True,
+                text=True,
+                env=os.environ | {"HART_CORES": "64", "HART_OPERATING_FLAG": __file__},
+            )
         self.assertEqual(probe.returncode, capacity.EXIT_HOLD, probe.stdout)
         self.assertIn("heavy slot(s) taken", probe.stdout)
         self.assertEqual(capacity.heavy_busy(self.dir, 1), 0)
@@ -85,15 +97,19 @@ class HeavyLocks(unittest.TestCase):
 
     def test_the_child_keeps_the_slot_if_the_wrapper_dies(self) -> None:
         probe = "import fcntl,sys; f=open(sys.argv[1],'a+'); fcntl.flock(f, fcntl.LOCK_EX|fcntl.LOCK_NB)"
-        code = capacity.run_heavy([sys.executable, "-c", probe, str(self.dir / "slot-0.lock")], say=lambda _: None,
-                                  snap=lambda: snap(cores=64))
+        code = capacity.run_heavy(
+            [sys.executable, "-c", probe, str(self.dir / "slot-0.lock")],
+            say=lambda _: None,
+            snap=lambda: snap(cores=64),
+        )
         self.assertNotEqual(code, 0)
 
     def test_run_heavy_runs_anyway_after_the_load_wait(self) -> None:
         lines: list[str] = []
         with mock.patch.dict(os.environ, {"HART_HEAVY_MAX_LOAD_WAIT": "30"}):
-            code = capacity.run_heavy([sys.executable, "-c", "pass"], say=lines.append, sleep=lambda _: None,
-                                      snap=lambda: snap(load1=8.0))
+            code = capacity.run_heavy(
+                [sys.executable, "-c", "pass"], say=lines.append, sleep=lambda _: None, snap=lambda: snap(load1=8.0)
+            )
         self.assertEqual(code, 0)
         self.assertTrue(any("running anyway" in line for line in lines), lines)
 
@@ -106,9 +122,17 @@ class RemoteBox(unittest.TestCase):
     def setUp(self) -> None:
         self.dir = Path(tempfile.mkdtemp())
         self.flag = self.dir / "operating"
-        self.env = mock.patch.dict(os.environ, {"WIN_RUN_LOCK": str(self.dir / "lock"), "WIN_RUN_SLOTS": "2",
-                                                "HART_OPERATING_FLAG": str(self.flag), "HART_WIN_SSH": "u@box.example",
-                                                "HART_WIN_SSH_PORT": "1234", "HART_WIN_CORES": "8"})
+        self.env = mock.patch.dict(
+            os.environ,
+            {
+                "WIN_RUN_LOCK": str(self.dir / "lock"),
+                "WIN_RUN_SLOTS": "2",
+                "HART_OPERATING_FLAG": str(self.flag),
+                "HART_WIN_SSH": "u@box.example",
+                "HART_WIN_SSH_PORT": "1234",
+                "HART_WIN_CORES": "8",
+            },
+        )
         self.env.start()
         self.addCleanup(self.env.stop)
 
@@ -150,6 +174,7 @@ class RemoteBox(unittest.TestCase):
         def probe(host: str, port: int) -> bool:
             probed.append(host)
             return True
+
         flagged = capacity.remote_snapshot(probe=probe)
         self.assertEqual((flagged.state, flagged.free, probed), ("operating", 0, []))
 
@@ -162,6 +187,7 @@ class RemoteBox(unittest.TestCase):
 
         def host_only(name: str) -> str:
             return "u@box.example" if name == "HART_WIN_SSH" else ""
+
         with mock.patch.object(capacity, "host_setting", side_effect=lambda name: ""):
             self.assertEqual(capacity.remote_snapshot(probe=probe).state, "unset")
         with mock.patch.object(capacity, "host_setting", side_effect=host_only):
@@ -178,6 +204,7 @@ class RemoteBox(unittest.TestCase):
 
         def ask(host: str) -> bool:
             return capacity.cached_probe(host, 1234, probe, now=lambda: clock[0])
+
         with mock.patch.dict(os.environ, {"HART_PROBE_CACHE": str(self.dir / "probe.json")}):
             self.assertTrue(ask("box.example"))
             clock[0] += 29
@@ -212,8 +239,16 @@ class RemoteHeavy(unittest.TestCase):
         def local(cmd: list[str]) -> int:
             self.local.append(cmd)
             return 7
-        return capacity.run_heavy_or_remote(["./tools/check.sh"], self.lines.append, snap=lambda: mac,
-                                            remote=lambda: remote, pushed=lambda: pushed, run=run, local=local)
+
+        return capacity.run_heavy_or_remote(
+            ["./tools/check.sh"],
+            self.lines.append,
+            snap=lambda: mac,
+            remote=lambda: remote,
+            pushed=lambda: pushed,
+            run=run,
+            local=local,
+        )
 
     def test_a_mac_with_heavy_room_runs_it_here(self) -> None:
         self.assertEqual(self.route(snap(load1=0.0), box()), 7)
@@ -248,6 +283,7 @@ class RemoteHeavy(unittest.TestCase):
     def test_pushed_means_on_an_origin_branch_with_a_clean_tree(self) -> None:
         def git(answers: dict[str, tuple[int, str]]):
             return lambda *args: answers[args[0]]
+
         clean = {"rev-parse": (0, "abc123"), "branch": (0, "origin/x"), "status": (0, "")}
         self.assertEqual(capacity.not_pushed(git(clean)), "")
         self.assertIn("not on origin", capacity.not_pushed(git(clean | {"branch": (0, "")})))
@@ -262,8 +298,10 @@ class RemoteHeavy(unittest.TestCase):
 
 class Cli(unittest.TestCase):
     def test_the_report_has_a_mac_line_a_windows_line_and_json(self) -> None:
-        with mock.patch.object(capacity, "snapshot", return_value=snap(load1=2.0)), \
-                mock.patch.object(capacity, "remote_snapshot", return_value=box(busy=1)):
+        with (
+            mock.patch.object(capacity, "snapshot", return_value=snap(load1=2.0)),
+            mock.patch.object(capacity, "remote_snapshot", return_value=box(busy=1)),
+        ):
             out = io.StringIO()
             self.assertEqual(capacity.main([], out), 0)
             mac, windows = out.getvalue().splitlines()
@@ -278,8 +316,10 @@ class Cli(unittest.TestCase):
             self.assertIn('"remote": {"state": "up"', out.getvalue())
 
     def test_json_and_can_edit_do_not_probe_the_box_and_can_heavy_does(self) -> None:
-        with mock.patch.object(capacity, "snapshot", return_value=snap(load1=2.0)), \
-                mock.patch.object(capacity, "remote_snapshot", return_value=box()) as remote:
+        with (
+            mock.patch.object(capacity, "snapshot", return_value=snap(load1=2.0)),
+            mock.patch.object(capacity, "remote_snapshot", return_value=box()) as remote,
+        ):
             capacity.main(["--json"], io.StringIO())
             capacity.main(["--can", "edit"], io.StringIO())
             self.assertEqual(remote.call_count, 0)

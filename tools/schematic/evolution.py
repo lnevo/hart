@@ -33,6 +33,7 @@ with it: a stale branch makes a short film and a false pass.
 when the page's count or dates differ, that is when the site film is behind the drawing. It needs the spike ref
 (origin/agent/claude/schematic-spike), so it is a manual check, not part of tools/check.sh (CI clones lack the ref).
 """
+
 import argparse
 import re
 import shutil
@@ -42,18 +43,25 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import film_pace, paths  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
 
-REPO = paths.REPO_ROOT          # this checkout (a worktree's own folder in a worktree)
+REPO = paths.REPO_ROOT  # this checkout (a worktree's own folder in a worktree)
 SPIKE = "tools/schematic/spike"
 SPIKE_REF = "origin/agent/claude/schematic-spike"
 DRAFT = "docs/ops/schematic-system-draft.svg"
 DRAFT_FROM = "60ce2ef3"  # the draft's first two commits are copies of spike samples already shown
 # the drawing that best shows the state at a commit, most complete first
-PRIORITY = ["signals_sample.svg", "system_sample.svg", "main_asbuilt_sample.svg", "staging_sample.svg", "built_sample.svg"]
+PRIORITY = [
+    "signals_sample.svg",
+    "system_sample.svg",
+    "main_asbuilt_sample.svg",
+    "staging_sample.svg",
+    "built_sample.svg",
+]
 WIDTH = 1400
 STEP_MS, HOLD_MS = 1600, 5000  # the GIF: each version's time on screen, and the last version's
 FPS = 25
@@ -81,11 +89,21 @@ def versions() -> list[tuple[str, ...]]:
     """(hash, time, subject, file) for each commit that changed a sample drawing, oldest first. EvolutionError when
     the spike ref is missing or git fails."""
     try:
-        log = git("log", "--reverse", "--format=@%h|%ad|%s", "--date=format:%Y-%m-%d %H:%M", "--name-only",
-                  SPIKE_REF, "--", f"{SPIKE}/*_sample.svg")
+        log = git(
+            "log",
+            "--reverse",
+            "--format=@%h|%ad|%s",
+            "--date=format:%Y-%m-%d %H:%M",
+            "--name-only",
+            SPIKE_REF,
+            "--",
+            f"{SPIKE}/*_sample.svg",
+        )
     except EvolutionError as exc:
-        raise EvolutionError(f"{SPIKE_REF} not found: run git fetch origin agent/claude/schematic-spike "
-                             f"(the spike's frames number the folder, so they must come first). {exc}") from exc
+        raise EvolutionError(
+            f"{SPIKE_REF} not found: run git fetch origin agent/claude/schematic-spike "
+            f"(the spike's frames number the folder, so they must come first). {exc}"
+        ) from exc
     out: list[tuple[str, ...]] = []
     head: list[str] | None = None
     files: list[str] = []
@@ -98,8 +116,9 @@ def versions() -> list[tuple[str, ...]]:
             head, files = (line[1:].split("|", 2) if "|" in line else None), []
         elif line.strip():
             files.append(line.strip())
-    log = git("log", "--reverse", "--format=%h|%ad|%s", "--date=format:%Y-%m-%d %H:%M",
-              f"{DRAFT_FROM}..HEAD", "--", DRAFT)
+    log = git(
+        "log", "--reverse", "--format=%h|%ad|%s", "--date=format:%Y-%m-%d %H:%M", f"{DRAFT_FROM}..HEAD", "--", DRAFT
+    )
     out += [(*line.split("|", 2), DRAFT) for line in log.splitlines() if line.strip()]
     return out
 
@@ -111,19 +130,33 @@ def render(svg: Path, png: Path) -> None:
     """The whole sheet as an image: Chrome when it is installed (sharp, twice the size), else sips. EvolutionError
     when the installed Chrome makes no image (no silent fall back to the blurrier sips frame), or sips fails."""
     from PIL import Image
+
     if Path(CHROME).exists():
         with tempfile.TemporaryDirectory() as tmp:
             shot = Path(tmp) / "shot.png"
             try:
-                run = subprocess.run([CHROME, "--headless", "--disable-gpu", f"--user-data-dir={tmp}/profile",
-                                      f"--screenshot={shot}", "--window-size=1056,816",
-                                      "--force-device-scale-factor=2", "--hide-scrollbars", svg.resolve().as_uri()],
-                                     capture_output=True, text=True, timeout=120)
+                run = subprocess.run(
+                    [
+                        CHROME,
+                        "--headless",
+                        "--disable-gpu",
+                        f"--user-data-dir={tmp}/profile",
+                        f"--screenshot={shot}",
+                        "--window-size=1056,816",
+                        "--force-device-scale-factor=2",
+                        "--hide-scrollbars",
+                        svg.resolve().as_uri(),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
             except subprocess.TimeoutExpired as exc:
                 raise EvolutionError(f"Chrome took over 120 s to render {svg.name}") from exc
             if not shot.exists():
-                raise EvolutionError(f"Chrome made no image of {svg.name} (exit {run.returncode}): "
-                                     f"{run.stderr.strip()[-300:]}")
+                raise EvolutionError(
+                    f"Chrome made no image of {svg.name} (exit {run.returncode}): {run.stderr.strip()[-300:]}"
+                )
             Image.open(shot).convert("RGB").save(png)
             return
     run = subprocess.run(["sips", "-s", "format", "png", str(svg), "--out", str(png)], capture_output=True, text=True)
@@ -136,6 +169,7 @@ def render(svg: Path, png: Path) -> None:
 
 def frame(png, caption):
     from PIL import Image, ImageDraw, ImageFont
+
     img = Image.open(png).convert("RGB")
     img = img.resize((WIDTH, round(img.height * WIDTH / img.width)))
     strip = 44
@@ -147,8 +181,10 @@ def frame(png, caption):
     return canvas
 
 
-ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "\
-       "seventeen eighteen nineteen".split()
+ONES = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen".split()
+)
 TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 MONTHS = "January February March April May June July August September October November December".split()
 
@@ -222,6 +258,7 @@ def page_drift(html, values, size):
 
 def check():
     from PIL import Image
+
     todo = versions()
     if not todo:
         print("no committed drawings found: run from a branch with the schematic history")
@@ -255,9 +292,36 @@ def site(frames, todo, out=SITE, page=PAGE):
         # fps=25 makes a steady-rate film: a variable-rate one reports a shorter length and browsers cut its hold
         (Path(tmp) / "list.txt").write_text("\n".join(lines) + "\n")
         film = Path(tmp) / MP4
-        run = subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "concat", "-i", "list.txt", "-vf", f"fps={FPS}", "-t", str(film_pace.film_length(len(frames))),
-                              "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-pix_fmt", "yuv420p",
-                              "-movflags", "+faststart", MP4], cwd=tmp, capture_output=True, text=True)
+        run = subprocess.run(
+            [
+                ffmpeg,
+                "-v",
+                "error",
+                "-y",
+                "-f",
+                "concat",
+                "-i",
+                "list.txt",
+                "-vf",
+                f"fps={FPS}",
+                "-t",
+                str(film_pace.film_length(len(frames))),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "slow",
+                "-crf",
+                "24",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                MP4,
+            ],
+            cwd=tmp,
+            capture_output=True,
+            text=True,
+        )
         if run.returncode or not film.exists():
             sys.exit(f"ffmpeg failed: {run.stderr.strip()}")
         shutil.copyfile(film, out / MP4)
@@ -268,6 +332,7 @@ def site(frames, todo, out=SITE, page=PAGE):
 
 def main(folder, with_site=False):
     from PIL import Image  # noqa: F401  stops before the slow renders when Pillow is missing
+
     if with_site and not shutil.which("ffmpeg"):  # before the slow renders
         sys.exit("ffmpeg not found: install it (brew install ffmpeg), --site makes the mp4 with it")
     folder.mkdir(parents=True, exist_ok=True)
@@ -295,6 +360,7 @@ def main(folder, with_site=False):
 
 def ImageOpsPad(img, height):
     from PIL import Image
+
     canvas = Image.new("RGB", (img.width, height), "white")
     canvas.paste(img, (0, 0))
     return canvas
@@ -304,15 +370,20 @@ def default_folder():
     """<repo>/media/schematic-evolution; stops when media/ is missing rather than making a stray folder."""
     media = REPO / "media"
     if not media.is_dir():
-        sys.exit(f"{media} is missing. In a worktree link the main checkout's media/ (what make wt does: ln -s <main checkout>/media {media}); "
-                 "in a fresh clone make the gitignored folder; or name an output folder")
+        sys.exit(
+            f"{media} is missing. In a worktree link the main checkout's media/ (what make wt does: ln -s <main checkout>/media {media}); "
+            "in a fresh clone make the gitignored folder; or name an output folder"
+        )
     return media / "schematic-evolution"
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """--site or --check (not both) and an output folder; --check takes no folder. Exits 2 on anything else."""
-    ap = argparse.ArgumentParser(prog="evolution.py", description=(__doc__ or "").split("\n\n")[1],
-                                 epilog="--site and --check count the checked-out branch's history: run them on main")
+    ap = argparse.ArgumentParser(
+        prog="evolution.py",
+        description=(__doc__ or "").split("\n\n")[1],
+        epilog="--site and --check count the checked-out branch's history: run them on main",
+    )
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--site", action="store_true", help="also make the website's film, poster and page text")
     mode.add_argument("--check", action="store_true", help="render nothing; exit 1 when the page is behind git")

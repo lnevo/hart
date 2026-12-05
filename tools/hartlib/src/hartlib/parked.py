@@ -23,6 +23,7 @@ What each feature holds (`FEATURES`):
 `check` holds both files to that: the tables hold no element of a parked feature and no reference to a parked
 name, and the parked file holds each parked feature's parts.
 """
+
 from __future__ import annotations
 
 import copy
@@ -152,8 +153,15 @@ def _split_one(root: ET.Element, feature: str) -> ET.Element:
     sensors = feature_sensors(root, feature)
     names = set(sensors) | {u for u in sensors.values() if u}
     actions = {_socket_action(root, c) for c in CONDITIONAL_NGS.get(feature, ())} - {None}
-    section_names = {n for whole in WHOLE.get(feature, ()) if whole == "sections"
-                     for sec in root.findall("sections") for s in sec for n in (_name(s), _user(s)) if n}
+    section_names = {
+        n
+        for whole in WHOLE.get(feature, ())
+        if whole == "sections"
+        for sec in root.findall("sections")
+        for s in sec
+        for n in (_name(s), _user(s))
+        if n
+    }
 
     def park_children(sec: ET.Element, pick: Callable[[ET.Element], bool]) -> None:
         kids = [c for c in sec if pick(c)]
@@ -191,19 +199,34 @@ def _split_one(root: ET.Element, feature: str) -> ET.Element:
         for dest in sml.findall("destinationMast"):
             for sec in dest.findall("associatedSection"):
                 if (sec.text or "").strip() in section_names:
-                    ET.SubElement(bindings, "binding", {"element": "signalmastlogic", "ident": sml.get("source", ""),
-                                                        "destination": dest.get("destination", ""),
-                                                        "child": "associatedSection",
-                                                        "value": (sec.text or "").strip()})
+                    ET.SubElement(
+                        bindings,
+                        "binding",
+                        {
+                            "element": "signalmastlogic",
+                            "ident": sml.get("source", ""),
+                            "destination": dest.get("destination", ""),
+                            "child": "associatedSection",
+                            "value": (sec.text or "").strip(),
+                        },
+                    )
                     remove_child(dest, sec)
-    for ng in root.iter("LogixNG"):            # a LogixNG's list of its ConditionalNGs
+    for ng in root.iter("LogixNG"):  # a LogixNG's list of its ConditionalNGs
         lst = ng.find("ConditionalNGs")
         if lst is None:
             continue
         for c in list(lst):
             if c.text and c.text.strip() in CONDITIONAL_NGS.get(feature, ()):
-                ET.SubElement(bindings, "binding", {"element": "LogixNG", "ident": _name(ng),
-                                                    "child": "ConditionalNGs/systemName", "value": c.text.strip()})
+                ET.SubElement(
+                    bindings,
+                    "binding",
+                    {
+                        "element": "LogixNG",
+                        "ident": _name(ng),
+                        "child": "ConditionalNGs/systemName",
+                        "value": c.text.strip(),
+                    },
+                )
                 remove_child(lst, c)
     for panel in [p for p in root if p.tag in ("LayoutEditor", "paneleditor")]:
         icons = [el for el in panel if el.get("sensor") in names]
@@ -217,8 +240,9 @@ def _split_one(root: ET.Element, feature: str) -> ET.Element:
             for tag in SLOT_TAGS:
                 for slot in el.findall(tag):
                     if (slot.text or "").strip() in names:
-                        ET.SubElement(bindings, "binding",
-                                      _where(panel, el, child=tag, value=(slot.text or "").strip()))
+                        ET.SubElement(
+                            bindings, "binding", _where(panel, el, child=tag, value=(slot.text or "").strip())
+                        )
                         remove_child(el, slot)
             for attr in SLOT_ATTRS:
                 if el.get(attr) in names:
@@ -241,9 +265,11 @@ def _where(panel: ET.Element, el: ET.Element, **what: str) -> dict[str, str]:
     return {"panel": panel.get("name", ""), "element": el.tag, "ident": el.get("ident", ""), **what}
 
 
-NOTE = ("A frozen snapshot of the parked features' live elements, split verbatim (hartlib.parked.freeze) from "
-        "jmri/layouts/hart/output/tables.xml at commit {source}, the tables deployed before the helix-join release. "
-        "Data, not regenerated; not a JMRI file; do not edit by hand. See README.md beside it.")
+NOTE = (
+    "A frozen snapshot of the parked features' live elements, split verbatim (hartlib.parked.freeze) from "
+    "jmri/layouts/hart/output/tables.xml at commit {source}, the tables deployed before the helix-join release. "
+    "Data, not regenerated; not a JMRI file; do not edit by hand. See README.md beside it."
+)
 SOURCE_PATH = "jmri/layouts/hart/output/tables.xml"
 
 
@@ -255,17 +281,28 @@ def to_bytes(doc: ET.Element, source: str | None = None) -> bytes:
         raise ParkError(f"the parked file records the commit its elements came from; got {source!r}")
     doc.set("source", source)
     ET.indent(doc, space="  ")
-    return (b'<?xml version="1.0" encoding="UTF-8"?>\n<!-- ' + NOTE.format(source=source).encode() + b" -->\n"
-            + _serialize(doc, "jdom") + b"\n")
+    return (
+        b'<?xml version="1.0" encoding="UTF-8"?>\n<!-- '
+        + NOTE.format(source=source).encode()
+        + b" -->\n"
+        + _serialize(doc, "jdom")
+        + b"\n"
+    )
 
 
 def freeze(commit: str, out: Path = PARKED_XML) -> ET.Element:
     """Split the parked features once from tables.xml as committed at `commit` (the live tables) into `out`."""
     import subprocess
-    sha = subprocess.run(["git", "-C", str(paths.REPO_ROOT), "rev-parse", "--short=8", f"{commit}^{{commit}}"],
-                         capture_output=True, text=True, check=True).stdout.strip()
-    data = subprocess.run(["git", "-C", str(paths.REPO_ROOT), "show", f"{sha}:{SOURCE_PATH}"],
-                          capture_output=True, check=True).stdout
+
+    sha = subprocess.run(
+        ["git", "-C", str(paths.REPO_ROOT), "rev-parse", "--short=8", f"{commit}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    data = subprocess.run(
+        ["git", "-C", str(paths.REPO_ROOT), "show", f"{sha}:{SOURCE_PATH}"], capture_output=True, check=True
+    ).stdout
     doc = split(ET.fromstring(data), PARKED)
     out.write_bytes(to_bytes(doc, sha))
     return read(out)
@@ -278,13 +315,13 @@ def read(path: Path = PARKED_XML) -> ET.Element:
     data = Path(path).read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     if digest not in _PARSED:
-        if len(_PARSED) >= 4:                           # a few versions at most: tests write many
+        if len(_PARSED) >= 4:  # a few versions at most: tests write many
             _PARSED.pop(next(iter(_PARSED)))
         _PARSED[digest] = ET.fromstring(data)
     return copy.deepcopy(_PARSED[digest])
 
 
-_PARSED: dict[str, ET.Element] = {}                    # read(): sha256 of the file -> its parsed root
+_PARSED: dict[str, ET.Element] = {}  # read(): sha256 of the file -> its parsed root
 
 
 def restore(root: ET.Element, doc: ET.Element, features: Collection[str] | None = None) -> ET.Element:
@@ -302,14 +339,21 @@ def restore(root: ET.Element, doc: ET.Element, features: Collection[str] | None 
             if (panel and box.get("class")) or box.tag in sum(WHOLE.values(), ()):
                 out.append(copy.deepcopy(box))
                 continue
-            home = next((s for s in out if s.tag == box.tag and (
-                s.get("name") == box.get("name") if panel else s.get("class") == box.get("class"))), None)
+            home = next(
+                (
+                    s
+                    for s in out
+                    if s.tag == box.tag
+                    and (s.get("name") == box.get("name") if panel else s.get("class") == box.get("class"))
+                ),
+                None,
+            )
             if home is None:
                 home = ET.SubElement(out, box.tag, dict(box.attrib))
             home.extend(copy.deepcopy(list(box)))
         for b in f.iter("binding"):
             _rebind(out, b)
-    ET.indent(out, space="  ")          # JMRI's two-space layout, so text readers see the stored form
+    ET.indent(out, space="  ")  # JMRI's two-space layout, so text readers see the stored form
     return out
 
 
@@ -345,12 +389,17 @@ def _unparked_wanted(features: Iterable[str], root: ET.Element) -> list[str]:
     return [f for f in features if f in PARKED and not any(root.find(w) is not None for w in WHOLE.get(f, ()))]
 
 
-def with_parked(features: Iterable[str], tables_path: Path | None = None, parked_path: Path = PARKED_XML,
-                root: ET.Element | None = None) -> ET.Element:
+def with_parked(
+    features: Iterable[str],
+    tables_path: Path | None = None,
+    parked_path: Path = PARKED_XML,
+    root: ET.Element | None = None,
+) -> ET.Element:
     """The tables (this checkout's by default, or `root` when the caller has parsed them already) as a root
     element, with `features` put back where they are parked (restore, a copy); the tables unchanged (the same
     root) when none of them is."""
     from . import tables
+
     if root is None:
         root = tables.read(tables_path or paths.TABLES_XML)
     wanted = _unparked_wanted(features, root)
@@ -366,6 +415,7 @@ def with_parked_file(features: Iterable[str], tables_path: Path | None = None) -
     import shutil
     import tempfile
     from . import tables
+
     path = Path(tables_path or paths.TABLES_XML)
     root = tables.read(path)
     if not _unparked_wanted(features, root):
@@ -410,8 +460,16 @@ def names_in(doc: ET.Element) -> set[str]:
         if tables_el is None:
             continue
         for box in tables_el:
-            if box.tag in ("sensors", "memories", "logixs", "conditionals", "LogixNGConditionalNGs",
-                           "LogixNGDigitalActions", "sections", "transits"):
+            if box.tag in (
+                "sensors",
+                "memories",
+                "logixs",
+                "conditionals",
+                "LogixNGConditionalNGs",
+                "LogixNGDigitalActions",
+                "sections",
+                "transits",
+            ):
                 for el in box:
                     out |= {n for n in (_name(el), _user(el)) if n}
     return out
@@ -432,8 +490,9 @@ def check(tables_root: ET.Element, doc: ET.Element, parked: Collection[str] = PA
         tables_el = f.find("tables")
         n = (len(tables_el) if tables_el is not None else 0) + len(list(f.iter("binding")))
         if n:
-            what = [e.tag for e in (tables_el if tables_el is not None else [])] + \
-                   [b.get("value") for b in f.iter("binding")]
+            what = [e.tag for e in (tables_el if tables_el is not None else [])] + [
+                b.get("value") for b in f.iter("binding")
+            ]
             bad.append(f"tables.xml still holds parked {f.get('name')} elements: {what[:8]}")
     # no reference in the tables to a name the parked file defines
     # (a name the tables still define for a bean of their own is not a parked name: Dispatcher sections over one
@@ -457,13 +516,16 @@ def check(tables_root: ET.Element, doc: ET.Element, parked: Collection[str] = PA
                 bad.append(f"the parked file's {name} has no <{whole}>")
         if name in PANELS:
             tag, title = PANELS[name]
-            if tables_el is None or not any(b.tag == tag and b.get("name") == title and b.get("class")
-                                            for b in tables_el):
+            if tables_el is None or not any(
+                b.tag == tag and b.get("name") == title and b.get("class") for b in tables_el
+            ):
                 bad.append(f"the parked file's {name} has no {tag} panel {title!r}")
         parked_sensors = feature_sensors(tables_el, name) if tables_el is not None else {}
         if len(parked_sensors) < EXPECTED_SENSORS[name]:
-            bad.append(f"the parked file's {name} holds {len(parked_sensors)} sensors, expected at least "
-                       f"{EXPECTED_SENSORS[name]}")
+            bad.append(
+                f"the parked file's {name} holds {len(parked_sensors)} sensors, expected at least "
+                f"{EXPECTED_SENSORS[name]}"
+            )
     return bad
 
 
@@ -482,6 +544,7 @@ def main(argv: list[str] | None = None) -> int:
     and jython the deploy skips (one per line), the check of tables.xml against the parked file, or (once, when a
     feature is parked) the snapshot of its live elements from tables.xml at COMMIT."""
     import argparse
+
     ap = argparse.ArgumentParser(description=main.__doc__)
     ap.add_argument("what", choices=("features", "dirs", "jython", "check", "freeze"))
     ap.add_argument("--from", dest="commit", help="freeze: the commit whose tables.xml holds the live elements")
@@ -491,8 +554,10 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("freeze needs --from COMMIT")
         paths.exit_if_overridden("hartlib.parked freeze")
         doc = freeze(args.commit)
-        print(f"wrote {paths.rel(PARKED_XML)} from {SOURCE_PATH} at {doc.get('source')}: " + "; ".join(
-            f"{f}: " + ", ".join(f"{v} {k}" for k, v in sorted(c.items())) for f, c in counts(doc).items()))
+        print(
+            f"wrote {paths.rel(PARKED_XML)} from {SOURCE_PATH} at {doc.get('source')}: "
+            + "; ".join(f"{f}: " + ", ".join(f"{v} {k}" for k, v in sorted(c.items())) for f, c in counts(doc).items())
+        )
     elif args.what == "features":
         print("\n".join(f for f in ORDER if f in PARKED))
     elif args.what == "dirs":
@@ -501,6 +566,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(shipped_jython()))
     else:
         from . import tables
+
         if not PARKED:
             print("ok: nothing parked")
             return 0
@@ -511,8 +577,10 @@ def main(argv: list[str] | None = None) -> int:
         if bad:
             return 1
         c = counts(doc)
-        print("ok: tables.xml holds no parked element or name; parked: "
-              + "; ".join(f"{f} ({sum(v.values())} items)" for f, v in c.items()))
+        print(
+            "ok: tables.xml holds no parked element or name; parked: "
+            + "; ".join(f"{f} ({sum(v.values())} items)" for f, v in c.items())
+        )
     return 0
 
 

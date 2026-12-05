@@ -1,6 +1,7 @@
 """tools/ci/shards.py and check.sh's CHECK_SHARD: every queued job runs on exactly one shard (a job with no measured
 seconds included), the panels jobs together on shard 1, and the merges the `check` job makes refuse a split that went
 wrong."""
+
 from __future__ import annotations
 
 import io
@@ -14,8 +15,9 @@ from contextlib import redirect_stderr
 from pathlib import Path
 from typing import Any, ClassVar
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -28,8 +30,11 @@ from test_pipeline_manifest import OWN, STATIC, STATIC_ONLY, scratch_check_sh  #
 
 def measured() -> list[str]:
     """The job names of the measured run, in its queue order, and two jobs added since (no seconds)."""
-    names = [line.rpartition("\t")[0] for line in shards.WEIGHTS.read_text(encoding="utf-8").splitlines()
-             if line and not line.startswith("#")]
+    names = [
+        line.rpartition("\t")[0]
+        for line in shards.WEIGHTS.read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#")
+    ]
     return names[:40] + ["unit-mimic signal_twin", "unit-new test_brand_new"] + names[40:]
 
 
@@ -66,8 +71,11 @@ class AssignTest(unittest.TestCase):
     def test_names_that_would_shift_the_places_are_refused(self) -> None:
         """Line k of the names file is job k: a name with a line break makes more lines than jobs, a tab is the
         results files' separator."""
-        for names, count, why in ((["a", "b\tc"], 2, "holds a tab"), (["a", ""], 2, "is empty"),
-                                  (["a", "b", "c"], 2, "3 job names for 2 queued jobs")):
+        for names, count, why in (
+            (["a", "b\tc"], 2, "holds a tab"),
+            (["a", ""], 2, "is empty"),
+            (["a", "b", "c"], 2, "3 job names for 2 queued jobs"),
+        ):
             with self.subTest(why=why), self.assertRaisesRegex(shards.ShardError, why):
                 shards.pick("1/2", names, {}, count)
         self.assertEqual([0], shards.pick("1/2", ["a", "b"], {}, 2))
@@ -103,11 +111,14 @@ class MergeTest(unittest.TestCase):
 
     def test_results_missing_empty_or_twice_are_refused(self) -> None:
         a = self.write("r1.tsv", "one\tpassed\n")
-        for files, why in (([a, self.tmp / "gone.tsv"], "cannot read"), ([a, self.write("e.tsv", "")], "no job"),
-                           ([a, self.write("d.tsv", "one\tfailed\n")], "in two shards"),
-                           ([a, self.write("s.tsv", "two\tskipped\n")], "tskipped' is not '<name>"),
-                           ([a, self.write("n.tsv", "two passed\n")], "'two passed' is not"),
-                           ([a, self.write("b.tsv", "\tpassed\n")], "is not '<name>")):
+        for files, why in (
+            ([a, self.tmp / "gone.tsv"], "cannot read"),
+            ([a, self.write("e.tsv", "")], "no job"),
+            ([a, self.write("d.tsv", "one\tfailed\n")], "in two shards"),
+            ([a, self.write("s.tsv", "two\tskipped\n")], "tskipped' is not '<name>"),
+            ([a, self.write("n.tsv", "two passed\n")], "'two passed' is not"),
+            ([a, self.write("b.tsv", "\tpassed\n")], "is not '<name>"),
+        ):
             with self.subTest(why=why), self.assertRaisesRegex(shards.ShardError, why):
                 shards.merge_results(self.tmp / "all.tsv", files)
 
@@ -120,8 +131,9 @@ class MergeTest(unittest.TestCase):
 
 class CheckShShardTest(unittest.TestCase):
     """check.sh with CHECK_SHARD in a scratch repo (test_pipeline_manifest.scratch_check_sh) and the real shards.py."""
+
     tmp: ClassVar[tempfile.TemporaryDirectory[str]]
-    s: ClassVar[Any]        # test_check_docs_only.Scratch
+    s: ClassVar[Any]  # test_check_docs_only.Scratch
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -162,8 +174,11 @@ class CheckShShardTest(unittest.TestCase):
         """A job's own test runs check.sh in a scratch repo: CHECK_SHARD must not reach it, or that inner run would
         keep only one shard of its own jobs."""
         self.s.write("tools/e.py", "import os\nprint('job sees CHECK_SHARD=' + str(os.environ.get('CHECK_SHARD')))\n")
-        done = self.run_check(CHECK_SHARD="1/1", STUB_STATIC=STATIC + "envy python3 tools/e.py\n",
-                              CHECK_ONLY=STATIC_ONLY.replace("odd)", "odd|envy)"))
+        done = self.run_check(
+            CHECK_SHARD="1/1",
+            STUB_STATIC=STATIC + "envy python3 tools/e.py\n",
+            CHECK_ONLY=STATIC_ONLY.replace("odd)", "odd|envy)"),
+        )
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn("job sees CHECK_SHARD=None\n", done.stdout)
 

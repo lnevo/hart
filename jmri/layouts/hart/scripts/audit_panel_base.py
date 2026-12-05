@@ -9,7 +9,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from collections.abc import Callable
 
 # Where a check sends a problem: Audit.error, or Audit.warn for a check that only warns (Audit.reporter).
 Problem = Callable[[str], None]

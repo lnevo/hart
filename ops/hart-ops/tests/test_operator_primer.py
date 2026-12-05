@@ -1,4 +1,5 @@
 """publications/rebuild_operator_primer.py: the primer text file and the document built from it."""
+
 import copy
 import json
 import sys
@@ -6,8 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 HERE = REPO_ROOT / "ops/hart-ops"
@@ -47,7 +49,9 @@ class LoadText(unittest.TestCase):
 
     def test_field_a_block_does_not_use_is_refused(self) -> None:
         raw = changed(lambda r: r["pages"][0][0].update(space_after=3))
-        with self.assertRaisesRegex(primer.PrimerDataError, r"heading block has fields it does not use: \['space_after'\]"):
+        with self.assertRaisesRegex(
+            primer.PrimerDataError, r"heading block has fields it does not use: \['space_after'\]"
+        ):
             load(raw)
 
     def test_body_without_text_is_refused(self) -> None:
@@ -59,6 +63,7 @@ class LoadText(unittest.TestCase):
         def edit(r: dict) -> None:
             links = next(b for b in r["pages"][3] if b["kind"] == "links")
             links["items"][0].pop("url")
+
         with self.assertRaisesRegex(primer.PrimerDataError, "a link needs a label and a url"):
             load(changed(edit))
 

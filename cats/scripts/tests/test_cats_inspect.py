@@ -1,4 +1,5 @@
 """cats_inspect.py sends each subcommand to its inspector and reads a panel without writing it."""
+
 from __future__ import annotations
 
 import contextlib
@@ -8,8 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
 root.use("cats/scripts")
@@ -50,8 +52,11 @@ class Dispatch(unittest.TestCase):
         return rc, out.getvalue()
 
     def test_each_subcommand_reaches_its_inspector(self) -> None:
-        for cmd, func in (("edges", cats_inspect.cmd_edges), ("grid", cats_inspect.cmd_grid),
-                          ("trace", cats_inspect.cmd_trace)):
+        for cmd, func in (
+            ("edges", cats_inspect.cmd_edges),
+            ("grid", cats_inspect.cmd_grid),
+            ("trace", cats_inspect.cmd_trace),
+        ):
             self.assertIs(cats_inspect.parser().parse_args([cmd, str(self.panel)]).func, func)
 
     def test_edges_counts_joints_and_totals_two_panels(self) -> None:
