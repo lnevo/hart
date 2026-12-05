@@ -87,6 +87,7 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L29 | Notify the owner only when they must act: a decision waiting (P-L27), main red with no obvious fix, a guard blocking legitimate work twice, a lane stuck past its ETA, a coordinator near compaction mid-task | tool-fixer (opus) |
 | P-L30 | `make report-cards`: each card's measurements from the tools already run, cached per file by git hash so a rescore measures only what changed; a committed rubric maps numbers to grades; calibrated on the commits of the last hand scores so the trend lines continue, and a better measured state scores higher | tool-fixer (opus) |
 | P-L31 | Saved workflows in `.claude/workflows/`: `lane` (brief, build, ship, review, verify each finding, fix, land) and `rescore` (run P-L30, sample the changes for the judgment parts, write the cards); lanes and rescoring run as workflows, a ruling with these files as its enforcer | tool-fixer (opus) |
+| P-L32 | Status portal (`/status/work/`, `tools/status/site/`): an executive summary on top (main green, card grades with trend, active projects with lanes running, in review and merged today, decisions waiting, items needing the owner) and one line per project in progress; numbers generated, the narrative written by the `rescore` workflow. Lanes started in Agent-tool worktrees carry no lane tag today and are missing from the portal; P-L28 takes lane status from the PRs' "Lane P-Lx" line instead | tool-fixer (opus) |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
@@ -117,6 +118,8 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 - A `tool-fixer` always runs in its own worktree, so it cannot commit to another lane's PR. Fixes to an open PR go to an agent on that PR's branch, or the coordinator applies them.
 - The hand-off's "node digit = area" check would have enforced a wrong rule: the owner corrected it the same day (the address is an octal radio route; children sit near their parent hub). The formal source is the LCOS addressing doc, which the re-plan checks against.
 
+- When reviews keep finding edge cases in one piece of code, change the design rather than patch it: `land.py`'s update loop drew 3 then 9 findings, and the fix was to let GitHub's strict rule do the waiting.
+- A guard fails closed: the Cursor adapter's review found four ways a guard error became an allow, and that `edit_guard.py` allowed an edit when it crashed under Claude Code.
 - Hooks run from the main checkout, not the worktree. A guard fix takes effect only once the main checkout has it (lane P-L10).
 
 ## Feedback from the sessions (2026-12-05)
@@ -139,7 +142,16 @@ When the owner offers a resource for a task ("add a node if you need one"), the 
 
 ## Next projects
 
-- Data structure reviews (owner, to come after this project).
+- Data-masters follow-ups (ADR-039), after this project: hand-coding that should come from data or a generator (the site's colour literals, the counted hand tables) and leftovers of one-off requests (scripts, pages, flags and notes nothing reads or runs). Start from a ranked list (P-L30's counts, the pipeline map and git history), not a full read.
+
+## Next (hand-off, 2026-12-05 03:00)
+
+Running, each reporting to the coordinator (hart-f9):
+- #1678 P-L5a ruff format and autofixes: runs 3 (fixes) and 4 (enforcement) and `.git-blame-ignore-revs` left; then `/code-review high`, findings to `finding-verifier`, land.
+- #1662 P-L14: being redesigned so `make land` arms once and GitHub's strict rule does the waiting; then review, land, and `gh api -X PATCH repos/lnevo/hart/branches/main/protection/required_status_checks -F strict=true`.
+- #1674 P-L15: fail-closed fixes (adapter, `edit_guard.py` crash and empty path, mirror owns only its files); its ruling takes the number after P-L14's R52; then `/code-review high` again, land.
+
+Then wave 4 (P-L5b, P-L16, P-L20, P-L21, P-L23, P-L25 to P-L29, P-L32) as `make capacity` allows, then wave 5. Lanes and rescoring run as saved workflows once P-L31 lands. Every review finding goes to `finding-verifier` before a fix. Final report owed to the owner.
 
 ## Done when
 

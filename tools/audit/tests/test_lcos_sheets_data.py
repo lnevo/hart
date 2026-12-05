@@ -14,7 +14,9 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/wiring")
 import lcos_head_rules as RULES  # noqa: E402
 
-PLAN = json.loads((ROOT / "docs/wiring/lcos-staging-plan.json").read_text(encoding="utf-8"))["heads"]
+DOC = json.loads((ROOT / "docs/wiring/lcos-staging-plan.json").read_text(encoding="utf-8"))
+PLAN = DOC["heads"]
+LEFT_OUT = {h for r in DOC["left_out"] for h in r["heads"]}
 
 
 def sheets() -> dict:
@@ -42,7 +44,7 @@ class SheetsFromCodeTest(unittest.TestCase):
                 self.assertEqual(sorted((b["sensor"], b["set"], bool(b.get("optional"))) for b in got["blocks"]),
                                  sorted((b["sensor"], b["set"], bool(b.get("optional"))) for b in plan["blocks"]))
                 self.assertEqual(self.heads[hid]["status"], "ruled")
-                self.assertIsNone(self.heads[hid]["cap"])
+                self.assertEqual(self.heads[hid]["cap"] is not None, hid in LEFT_OUT)
 
     def test_remote_slots_number_from_eight_without_a_collision(self):
         for hid in PLAN:
