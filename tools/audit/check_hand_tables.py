@@ -26,8 +26,7 @@ How it classes a table (classify):
 - sentences: values of MIN_VALUE_WORDS+ words (records: each string), MIN_WORDS+ at the median, <= MAX_NAME_LIKE Title Case names.
 - setting: no railroad name, no number and no repo path (a string starting with a top folder of the repo and a
   slash), and every string in it is one word (no whitespace): column names, keywords, patterns, attribute names.
-- paths: every string names a tracked file or folder, and no number. unclear: anything else (sentences, numbers by
-  item, rows of values).
+- paths: only tracked files or folders, no number. unclear: anything else (sentences, numbers by item, rows).
 """
 from __future__ import annotations
 
@@ -262,7 +261,6 @@ def top_dirs(root: Path = REPO) -> frozenset[str]:
 
 
 def tracked_paths(root: Path = REPO) -> frozenset[str]:
-    """Every file git tracks at `root` and every folder above one."""
     out: set[str] = set()
     for path in files.tracked_files(root, submodules=False):
         parts = path.split("/")
