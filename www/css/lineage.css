@@ -6,7 +6,7 @@
   --n: 4;
 }
 /* A lane colour as text on the page (years, labels): mixed toward the text colour so it keeps 4.5:1 in light and dark. As a fill with white text: darkened to keep 4.5:1. Set wherever --lane is. */
-.lineage-page, .lineage-page [style*="--lane"] {
+.lineage-page, .lineage-page [style*="--lane"], .lineage-page .trunk, .lineage-page .merge {
   --lane-ink: color-mix(in srgb, var(--lane) 50%, var(--text));
   --lane-fill: color-mix(in srgb, var(--lane) 80%, black);
 }
@@ -217,8 +217,8 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 0.2rem 0.75rem;
-  background: var(--brand);
-  color: var(--on-media-strong);
+  background: var(--brand-bg);
+  color: var(--on-brand);
   font-family: var(--font-display);
   font-size: 1.05rem;
   letter-spacing: 0.06em;
@@ -386,8 +386,8 @@ table.lineage-table .sep { border-left: 2px solid var(--rule); }
   max-width: 100%;
   margin: 0 auto;
   padding: 0.2rem 0.75rem;
-  background: var(--brand);
-  color: var(--on-media-strong);
+  background: var(--brand-bg);
+  color: var(--on-brand);
   font-family: var(--font-display);
   font-size: 1.05rem;
   letter-spacing: 0.06em;

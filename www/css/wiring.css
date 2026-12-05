@@ -229,7 +229,7 @@
 .wr-cell.k-button { background: var(--k-button); color: var(--ink); }
 .wr-cell.k-cal { background: var(--k-cal); }
 .wr-cell.k-relay { background: var(--k-relay); }
-.wr-cell.k-other { background: var(--ink-soft); }
+.wr-cell.k-other { background: var(--ink-soft); color: var(--surface-hover); }
 .wr-cell.k-reserved {
   color: var(--muted);
   background: repeating-linear-gradient(135deg, var(--paper-2) 0 3px, var(--card) 3px 6px);
