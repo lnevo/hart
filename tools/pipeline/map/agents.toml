@@ -89,7 +89,7 @@ label = "progress_stop.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/progress_stop.py"
-desc = "SubagentStop check, called by subagent_guard.py: a named agent (.claude/agents/<name>.md) that ran more than MIN_TURNS turns and has no .claude/progress/<name>-*.md in the main checkout written since its transcript began is asked once (decision block) to write its report there. stop_hook_active, any other agent or any error lets the stop go."
+desc = "SubagentStop check, called by subagent_guard.py: a named agent (.claude/agents/<name>.md) that ran more than MIN_TURNS turns and has no .claude/progress/<name>-*.md in its own worktree or in the main checkout written since its transcript began is asked once (decision block) to write its report in its worktree, where the worktree sweep keeps it (progress_keep.py). stop_hook_active, any other agent or any error lets the stop go."
 links = [
   { to = ".claude/hooks/subagent_guard.py", label = "imports" },
 ]
@@ -184,8 +184,17 @@ desc = "make wt: makes an agent worktree per task and sweeps merged ones; no pip
 links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
   { to = "tools/agent/worktree_busy.py", label = "imports" },
+  { to = "tools/agent/progress_keep.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
 ]
+
+[[node]]
+id = "tools/agent/progress_keep.py"
+label = "progress_keep.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/progress_keep.py"
+desc = "Before the sweep removes a worktree (git deletes its ignored files), copies each .md directly in its .claude/progress/ to the main checkout's, keeping the file's time: a missing file is copied, the same bytes or a newer main-checkout file leave it, an older different file keeps both with the worktree folder name as a suffix (<stem>-<worktree>.md). A copy that fails keeps the worktree."
 
 [[node]]
 id = "tools/agent/worktree_rules.py"

@@ -19,4 +19,4 @@ You advise on one problem. Read the files the brief names before you reason; che
 - Answer in this order: the recommendation in one or two sentences; the rule stated so code can follow it; a table of cases (case, result, matches the reference or not); open questions for the owner, multiple choice, recommended option first.
 - Mark anything you inferred rather than read as inferred.
 
-Keep `.claude/progress/advisor-<topic>.md` in the main checkout updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). If the job is bigger than the brief, stop at a clean point and say what is left.
+Keep `.claude/progress/advisor-<topic>.md` in your worktree (the sweep keeps it) updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). If the job is bigger than the brief, stop at a clean point and say what is left.

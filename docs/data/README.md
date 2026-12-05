@@ -33,9 +33,9 @@ A spreadsheet, a slide deck or a JSON file for the site is never a master. It is
 A table typed into a script that holds the railroad's own names is a copy of a master or a fact with no master.
 `tools/audit/check_hand_tables.py` (job `hand-tables`) fails on a new one: it takes the names from the key and name
 columns of every CSV master in `entities.csv` (`hartlib.hand_tables`), so a new master here widens the check. It
-measures against the base commit: a railroad table may not be added, and when the entries of the tables in code that
-are not code settings rise in total, each table that grew fails. Entries moved from one file to another pass, and
-one table may grow while another shrinks by as much: the rule is on the total by design.
+measures against the base commit: a railroad table may not be added, and when the entries of the railroad tables rise in
+total, each one that grew fails. Other tables (code settings, guard rules in sentences) may grow. Entries moved from
+one file to another pass, and one table may grow while another shrinks by as much: the rule is on the total by design.
 `python3 tools/audit/check_hand_tables.py --list` prints every table it finds, with its class and why.
 
 The owner's review set the rule for the rest: a table stays in code unless its values are re-used by another table, a

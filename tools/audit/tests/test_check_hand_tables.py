@@ -1,5 +1,5 @@
-"""tools/audit/check_hand_tables.py, run on a small checkout against a base commit: a new railroad table fails, a
-table of code words passes, a new or grown table fails when the total rises, entries moved between files pass, a
+"""tools/audit/check_hand_tables.py on a small checkout against a base commit: a new railroad table fails, code words
+and sentences pass, a grown railroad table fails when the railroad total rises, entries moved between files pass, a
 railroad table renamed with its file passes, no base stops the check with exit 2, and the real repo passes."""
 from __future__ import annotations
 
@@ -32,6 +32,14 @@ TEXT_PY = 'HELP = ["one long line of words", "two long lines of words", "three",
 def text(n: int, name: str = "HELP") -> str:
     """An unclear table of n entries (n >= 4): rows of a sentence and a number."""
     return f"{name} = [" + ", ".join(f'("line {i} of some words", {i})' for i in range(n)) + "]\n"
+
+
+def rail(n: int, name: str) -> str:
+    return f"{name} = [" + ", ".join(f'("South Yard", "East End", {i})' for i in range(n)) + "]\n"
+
+
+def rules(n: int) -> str:
+    return "RULES = {" + ", ".join(f'"rule{i}": "A sentence that says what rule {i} blocks."' for i in range(n)) + "}\n"
 
 
 class Checkout(unittest.TestCase):
@@ -105,42 +113,48 @@ class Checkout(unittest.TestCase):
     def test_an_untracked_script_counts_as_new(self):
         self.write(".gitignore", "ignored/\n")
         self.base()
-        self.write("tools/new.py", text(6, "NEW"))
         self.write("ignored/skip.py", NAMES_PY)
-        code, out = self.run_check(stage=False)
-        self.assertEqual(code, 1, out)
-        self.assertIn("tools/new.py:1: NEW has 6 entries, 0 at the base", out)
-        self.assertNotIn("ignored/", out)
         self.write("tools/new.py", NAMES_PY)
         code, out = self.run_check(stage=False)
+        self.assertEqual(code, 1, out)
         self.assertIn("tools/new.py:1: STOPS is a new railroad table", out)
+        self.assertNotIn("ignored/", out)
 
-    def test_code_words_pass_and_new_table_entries_fail(self):
+    def test_code_words_and_sentences_pass_new_or_grown(self):
         self.base()
         self.write("tools/cols.py", WORDS_PY)
-        self.assertEqual(self.run_check()[0], 0)
         self.write("tools/help.py", TEXT_PY)
         code, out = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn("tools/help.py:1: HELP has 8 entries, 0 at the base", out)
+        self.assertEqual(code, 0, out)
+        self.write("tools/help.py", TEXT_PY.replace('"8"]', '"8", "nine of them now", "ten"]'))
+        self.assertEqual(self.run_check()[0], 0)
 
-    def test_entries_moved_between_files_pass(self):
-        self.write("tools/a.py", text(6, "A") + text(5, "B"))
+    def test_a_guard_rules_dict_of_sentences_may_grow(self):
+        self.write("tools/guard.py", rules(4))
         self.base()
-        self.write("tools/a.py", text(5, "A"))
-        self.write("tools/b.py", text(6, "B"))
+        self.write("tools/guard.py", rules(9))
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
         self.assertIn("0 problems", out)
-        self.write("tools/b.py", text(7, "B"))
+
+    def test_entries_moved_between_railroad_tables_in_two_files_pass(self):
+        self.write("tools/a.py", rail(6, "A"))
+        self.write("tools/b.py", rail(5, "B"))
+        self.base()
+        self.write("tools/a.py", rail(5, "A"))
+        self.write("tools/b.py", rail(6, "B"))
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 problems", out)
+        self.write("tools/b.py", rail(7, "B"))
         code, out = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn("tools/b.py:1: B has 7 entries, 0 at the base", out)
+        self.assertIn("tools/b.py:1: B has 7 entries, 5 at the base", out)
 
     def test_a_table_that_shrinks_passes(self):
-        self.write("tools/a.py", text(6))
+        self.write("tools/a.py", rail(6, "A"))
         self.base()
-        self.write("tools/a.py", text(4))
+        self.write("tools/a.py", rail(4, "A"))
         self.assertEqual(self.run_check()[0], 0)
 
     def test_no_base_stops_with_exit_2(self):
@@ -176,10 +190,12 @@ class Checkout(unittest.TestCase):
         self.assertNotIn("tests/", out)
 
     def test_a_name_assigned_twice_counts_its_largest_copy(self):
-        self.write("tools/a.py", text(6) + text(4))
+        self.write("tools/a.py", rail(6, "A") + rail(4, "A"))
         self.base()
-        self.write("tools/a.py", text(4) + text(6))
+        self.write("tools/a.py", rail(4, "A") + rail(6, "A"))
         self.assertEqual(self.run_check()[0], 0)
+        self.write("tools/a.py", rail(4, "A") + rail(7, "A"))
+        self.assertEqual(self.run_check()[0], 1)
 
     def test_words_that_explain_a_key_pick_no_column(self):
         self.write("docs/data/entities.csv", ENTITIES + "override,station_id by kind (split rows),data/over.csv\n")

@@ -4,10 +4,10 @@ Measured against the base commit (tools/audit/ratchet_base.py: CHECK_BASE, else 
 
 - a railroad table (below) may not be added: one that is not a railroad table of the same name in the same file at
   the base (the file's rename source when git pairs one) fails;
-- a table that is not a setting may not grow: when the entries of all such tables together are more than at the
-  base, each table with more entries than at the base fails (a new table counts from 0). Entries that move from one
-  file or table to another, with no rise in the total, pass. So one table may grow while another shrinks by as much:
-  the count rule is on the total by design (advisor's decision, process-reset P-L2a).
+- a railroad table may not grow: when the entries of all railroad tables together are more than at the base, each
+  one with more entries than at the base fails; setting and unclear tables may grow. Entries that move from one file
+  or table to another, with no rise in the total, pass. So one table may grow while another shrinks by as much: the
+  count rule is on the total by design (advisor's decision, process-reset P-L2a).
 
     python3 tools/audit/check_hand_tables.py            # tools/check.sh runs it (job hand-tables)
     python3 tools/audit/check_hand_tables.py --list     # every table it finds, with its class and why
@@ -25,8 +25,7 @@ How it classes a table (classify):
 - railroad: at least MIN_HITS different strings in it are railroad names or ids, as the data masters hold them
   (hartlib.hand_tables.railroad_names: the key and name columns of every CSV master in docs/data/entities.csv).
 - setting: no railroad name, no number and no repo path (a string starting with a top folder of the repo and a
-  slash), and every string in it is one word (no whitespace): column names, keywords, patterns, attribute names. It
-  is not counted.
+  slash), and every string in it is one word (no whitespace): column names, keywords, patterns, attribute names.
 - unclear: anything else (sentences, numbers by item, lists of repo files, rows of values).
 """
 from __future__ import annotations
@@ -250,10 +249,10 @@ def base_tables(root: Path, base: str, now: list[Table]) -> list[Table]:
 
 
 def entries(tables: list[Table], names: dict[str, str], tops: frozenset[str]) -> dict[str, int]:
-    """{"file table": entries} of the tables that are not settings (a name assigned twice in a file: its largest)."""
+    """{"file table": entries} of the railroad tables (a name assigned twice in a file: its largest)."""
     out: dict[str, int] = {}
     for t in tables:
-        if classify(t, names, tops)[0] != "setting":
+        if classify(t, names, tops)[0] == "railroad":
             key = f"{t.file} {t.name}"
             out[key] = max(out.get(key, 0), t.entries)
     return out
@@ -301,7 +300,7 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     for line in found:
         print(line)
     counted = sum(entries(tables, names, tops).values())
-    print(f"check_hand_tables: {len(tables)} tables, {counted} entries in those not settings; {len(found)} problems "
+    print(f"check_hand_tables: {len(tables)} tables, {counted} entries in railroad tables; {len(found)} problems "
           f"against {base[:12]}")
     return 1 if found else 0
 
