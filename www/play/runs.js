@@ -370,6 +370,7 @@ ym:{covers:["def","sig","yl","gcor"],pace:3,code:"YM",name:"yardmaster at South 
         right:"The conductor: he must advise the engineer of any restriction on equipment being handled",wrong:[["Nobody; the tag on the car is enough"],["The PC&Y, when the car is interchanged"],["The engineer finds out at the dumper"]],
         why:"GCOR 1.47A: the conductor must advise the engineer and train dispatcher of any restriction placed on equipment being handled."}),
       moveU("#4","f1",14,"#4: coke on F1"),
+      H.mv("yint",0,null,"PC&Y"), // the transfer on the map, coming off the bridge to the Y Interchange
       H.info("the yard office","The PC&Y is coming","<p>The radio: the PC&amp;Y transfer is coming onto the island with ore from Scully Yard. From the Y Interchange it runs the main track, inside yard limits.</p>"),
       H.ask({sec:"yl",src:"GC · 6.13",title:"Who gives way?",body:"#6 wants to use the same main track to bring scrap loads west while the PC&Y transfer, a train, approaches. Inside yard limits, who gives way?",
         right:"#6: engines give way to trains as they approach",wrong:[["The PC&Y transfer, since it is a guest on the island"],["Whoever got there first"],["Neither: inside yard limits nobody gives way"]],
@@ -378,6 +379,7 @@ ym:{covers:["def","sig","yl","gcor"],pace:3,code:"YM",name:"yardmaster at South 
       H.ask({sec:"def",src:"GC · Glossary",title:"Engine or train?",body:"The PC&Y transfer displays a marker and is authorized on the main track. #4 with its cut of hoppers displays none. Under GCOR, what is #4 with its cut?",
         right:"An engine with cars, not a train",wrong:[["A train, since it has cars"],["An extra train"],["A work train"]],
         why:"GCOR glossary: a train is one or more engines coupled, with or without cars, displaying a marker, and authorized to operate on a main track. An engine is a unit propelled by any form of energy."}),
+      ()=>{delete H.S.units["PC&Y"];H.renderStatus();H.next()}, // the transfer goes off the map
       moveU("#6","eyard",18,"#6: scrap loads to the East Yard"),
       ask(H,Q.foul,{title:"The East Yard lead",body:"#6 has left the last scrap load short: its end stands between the clearance point and the switch points. What do you call that, before you tell #6 to shove it in?"}),
       moveU("#6","scale",16,"#6: scrap loads weighed"),H.done(4),

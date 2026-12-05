@@ -34,8 +34,8 @@ function renderYardMap(){
   s+=`<line x1="548" y1="14" x2="548" y2="54" stroke="#a3302b" stroke-width="1.5" stroke-dasharray="3 `+
     `2"/><text x="552" y="66" font-size="${fs(8)}" fill="#a3302b">CP · CTC →</text>`;
   s+=`<g transform="translate(${L.x} ${L.y})"><rect x="-13" y="-6" width="26" height="10" rx="2" `+
-    `fill="#a3302b"/><text x="0" y="2" font-size="${fs(7.5)}" text-anchor="middle" fill="#fff" `+
-    `font-weight="700">1502</text></g>`;
+    `fill="var(--green)" stroke="var(--red)" stroke-width="1.4"/><text x="0" y="2" font-size="${fs(7.5)}" text-anchor="middle" class="tag" `+
+    `font-weight="300">1502</text></g>`;
   box.innerHTML=s+`</svg>`;
 }
 /* Move the job to another place on the sketch, taking some minutes. */
