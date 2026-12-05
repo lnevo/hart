@@ -13,7 +13,11 @@ import textwrap
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 SCRIPT = ROOT / "tools/hosts/sandbox/panel_snapshot.py"
 
 BOOT = textwrap.dedent('''

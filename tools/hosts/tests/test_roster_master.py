@@ -16,13 +16,19 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_deploy_gates import GateHarness  # noqa: E402  (the gate harness: recorders, autopull stand-ins)
-from test_deploy_stage import keep_repo_tables, stage_env  # noqa: E402
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[3]
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from test_deploy_gates import GateHarness
+    from test_deploy_stage import keep_repo_tables, stage_env
+
+ROOT = root.REPO_ROOT
 SHA = ROOT / "tools/hosts/pi/roster_sha.sh"
 INSTALL = ROOT / "tools/hosts/pi/install_roster.sh"
 CHECK = ROOT / "tools/hosts/pi/unpulled_changes.sh"

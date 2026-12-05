@@ -10,10 +10,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-HELPER = ROOT / "tools/hosts/pi/jmri_profile_match.sh"
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 from hartlib.tables import _JMRI_PROCESS  # noqa: E402
+
+ROOT = root.REPO_ROOT
+HELPER = ROOT / "tools/hosts/pi/jmri_profile_match.sh"
 
 PANELPRO = "java -Djava.awt.headless=false {word} -cp .:jmri.jar apps.PanelPro.PanelPro"
 

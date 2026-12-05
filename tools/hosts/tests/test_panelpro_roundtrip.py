@@ -8,10 +8,16 @@ import shutil
 import subprocess
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_panelpro_wrappers import ROOT, WrapperCase, _default_signals  # noqa: E402
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from test_panelpro_wrappers import ROOT, WrapperCase, _default_signals
 
 WRAPPER = "tools/hosts/run_panelpro_roundtrip.sh"
 SCRIPT = "jmri/layouts/hart/scripts/panelpro_roundtrip.py"

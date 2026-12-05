@@ -12,15 +12,17 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths  # noqa: E402
+from hartlib import paths, root  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(ROOT / "tools/hosts"))
-import live_paths  # noqa: E402
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts")
+    import live_paths
 
 STEPS = ROOT / "tools/hosts/deploy"
 SYNC = (ROOT / "tools/hosts/sync_hart_package.sh").read_text(encoding="utf-8")   # the entry point
@@ -365,6 +367,21 @@ class DeployStatusReport(TempRepo):
         done = self.status("0" * 40)
         self.assertIn("The deployed commit is not in this checkout", done.stdout)
         self.assertNotIn("live artifact", done.stdout)
+
+
+class RootIsTheCopysOwnRepo(unittest.TestCase):
+    def test_a_copy_in_a_temp_repo_linking_the_real_hartlib_takes_the_temp_repo_not_repo_root(self) -> None:
+        tmp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, tmp)
+        (tmp / "tools/hosts").mkdir(parents=True)
+        (tmp / "tools/hartlib").symlink_to(ROOT / "tools/hartlib")
+        shutil.copy(ROOT / "tools/hosts/live_paths.py", tmp / "tools/hosts/live_paths.py")
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import live_paths, hartlib.root; " \
+               "print(live_paths.ROOT); print(hartlib.root.REPO_ROOT)"
+        done = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(tmp / "tools/hosts")],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.splitlines(), [str(tmp), str(ROOT.resolve())])
 
 
 if __name__ == "__main__":

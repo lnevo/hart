@@ -21,7 +21,11 @@ import time
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 SCRIPTS = "jmri/layouts/hart/scripts"
 WRAPPERS = ("run_panelpro_smoke_test.sh", "run_panelpro_stage1.sh", "run_panelpro_traininfo_repair.sh",
             "run_sml_discover.sh", "run_nx_discover.sh", "run_ctc_logic_smoke.sh")
@@ -439,7 +443,6 @@ class SmokeTestNames(unittest.TestCase):
         """panelpro_smoke_test.py is Jython and cannot import hartlib: its main and upper prefixes must be
         hartlib.level_devices' and the Layout Editor build's (le_common.py, which build_layout_le.py imports)."""
         import re
-        sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
         from hartlib import level_devices
         src = (ROOT / SCRIPTS / "panelpro_smoke_test.py").read_text(encoding="utf-8")
         got = dict(re.findall(r'^(LEVEL_\w+_PREFIX) = "([^"]+)"', src, re.M))

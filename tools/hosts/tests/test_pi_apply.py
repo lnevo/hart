@@ -3,12 +3,19 @@ from __future__ import annotations
 
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pi_drop import PiHost, applied, profile_scripts, start_up  # noqa: E402
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 
-SCRIPT = Path(__file__).resolve().parents[3] / "tools/hosts/pi/apply_hart_package_local.sh"
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import PiHost, applied, profile_scripts, start_up
+
+SCRIPT = root.REPO_ROOT / "tools/hosts/pi/apply_hart_package_local.sh"
+WIN_SRC = root.REPO_ROOT / "tools/hosts/windows"
 
 class PiTablesTest(unittest.TestCase):
     def test_deploy_moves_tables_out_of_hart(self) -> None:
@@ -17,7 +24,7 @@ class PiTablesTest(unittest.TestCase):
         self.assertNotIn('cp -f "$HART/tables.xml"', source)
 
     def test_hosts_have_no_hart_folder(self) -> None:
-        for folder in (SCRIPT.parent, SCRIPT.parent.parent / "windows"):
+        for folder in (SCRIPT.parent, WIN_SRC):
             for path in folder.iterdir():
                 if path.suffix in {".sh", ".bat", ".ps1", ".desktop", ".txt"} or path.name == "JMRI_CATS":
                     source = path.read_text(encoding="utf-8", errors="replace")
@@ -26,12 +33,12 @@ class PiTablesTest(unittest.TestCase):
                     self.assertNotIn("USERPROFILE 'hart", source, path.name)
 
     def test_windows_deploy_writes_only_to_user_files(self) -> None:
-        source = (SCRIPT.parent.parent / "windows/apply_hart_package_local.ps1").read_text(encoding="utf-8")
+        source = (WIN_SRC / "apply_hart_package_local.ps1").read_text(encoding="utf-8")
         self.assertNotIn("$dests.Add((Join-Path $_.FullName 'tables.xml'))", source)
         self.assertNotIn("$roots.Add($_.FullName)", source)
 
     def test_windows_apply_finds_user_python_and_checks_it(self) -> None:
-        source = (SCRIPT.parent.parent / "windows/apply_hart_package_local.ps1").read_text(encoding="utf-8")
+        source = (WIN_SRC / "apply_hart_package_local.ps1").read_text(encoding="utf-8")
         path_merge = source.index("GetEnvironmentVariable('Path', 'User')")
         find = source.index("$python = Find-Python")
         call = source.index("& $python.Exe @pyArgs")
@@ -45,7 +52,7 @@ class PiTablesTest(unittest.TestCase):
     def test_windows_scripts_find_jmri_by_command_line_from_one_shared_file(self) -> None:
         """No PowerShell on the Mac: the scripts are read as text. A bare java process (the STS or another tool) must
         not block the deploy, so both steps ask jmri_processes.ps1, which holds kill_cats.ps1's patterns."""
-        win = SCRIPT.parent.parent / "windows"
+        win = WIN_SRC
         apply = (win / "apply_hart_package_local.ps1").read_text(encoding="utf-8")
         kill = (win / "kill_cats.ps1").read_text(encoding="utf-8")
         shared = (win / "jmri_processes.ps1").read_text(encoding="utf-8")
@@ -60,13 +67,13 @@ class PiTablesTest(unittest.TestCase):
         self.assertIn("'jmri_processes.ps1'", (win / "create_cats_desktop.ps1").read_text(encoding="utf-8"))
 
     def test_windows_window_size_step_takes_an_empty_result_as_an_empty_array(self) -> None:
-        source = (SCRIPT.parent.parent / "windows/apply_hart_package_local.ps1").read_text(encoding="utf-8")
+        source = (WIN_SRC / "apply_hart_package_local.ps1").read_text(encoding="utf-8")
         self.assertIn("$uis = @(@(foreach ($root in $uiRoots) {", source)
         self.assertIn("}) | Select-Object -Unique)", source)
 
     def test_windows_apply_python_order_and_missing_python(self) -> None:
         """py -3, then python, then python3; Store stubs skipped; no Python warns and skips."""
-        source = (SCRIPT.parent.parent / "windows/apply_hart_package_local.ps1").read_text(encoding="utf-8")
+        source = (WIN_SRC / "apply_hart_package_local.ps1").read_text(encoding="utf-8")
         self.assertIn("foreach ($c in @(@('py', '-3'), @('python'), @('python3')))", source)
         self.assertIn("-notmatch '\\\\WindowsApps\\\\'", source)
         self.assertNotIn("& python @pyArgs", source)
