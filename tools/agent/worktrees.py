@@ -59,6 +59,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when loaded by path (orient.py, the tests)
 from worktree_rules import Probe, idle_words, merged_by_branch, merged_prs, nothing_unique_since, open_branches  # noqa: E402
 from worktree_busy import AGENT_LOCK_AGE, Busy, agent_lock_released  # noqa: E402
+import progress_keep  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
@@ -512,13 +513,18 @@ def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str],
                 if unlocked.returncode != 0:
                     lines.append(f"kept {tree.path}: git worktree unlock refused: {unlocked.stderr.strip()}")
                     continue
-            if os.path.isdir(tree.path):
-                why = remove_worktree(tree.path, main)
-                if why:
-                    if tree.locked:  # put the lock back as it was, so the refusal changes nothing
-                        git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
-                    lines.append(f"kept {tree.path}: {why}")
-                    continue
+            refused: str | None
+            try:
+                kept_progress = progress_keep.save(tree.path, main)
+            except OSError as err:
+                refused = f"copying its progress files failed: {err}"
+            else:
+                refused = remove_worktree(tree.path, main) if os.path.isdir(tree.path) else None
+            if refused:
+                if tree.locked:  # put the lock back as it was, so the refusal changes nothing
+                    git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
+                lines.append(f"kept {tree.path}: {refused}")
+                continue
             cleanup = after_removal(tree, main)
         finally:
             clock.removing += time.monotonic() - began
@@ -526,6 +532,7 @@ def sweep_repo(main: str, trees: list[Worktree], dry_run: bool, keep: list[str],
             if tree.path not in idle else f"nothing beyond {base}, untouched {idle_words(tree.path)}"
         why += (f"; its live session's agent lock released (merged over {AGENT_LOCK_AGE.total_seconds() / 3600:g} "
                 "hours ago, clean, no process in it)") if tree.path in live_lock else ""
+        cleanup += [f"progress file {p.name} kept in the main checkout" for p in kept_progress]
         lines.append(f"removed {tree.path} ({label}, {why})" + "".join(f"; {c}" for c in cleanup))
     lines += [f"{'waiting' if isinstance(why, Waiting) else 'kept'} {tree.path} ({tree.branch or tree.head[:8]}): {why}"
               for tree, why in kept]

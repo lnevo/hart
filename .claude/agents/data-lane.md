@@ -33,4 +33,4 @@ Rules:
 - Do not edit `wiki/projects/`, ADR-039 or the Open work list in `wiki/home.md`. Write status lines to the progress file your brief names.
 - Write comments and docs as plain facts. Run `python3 tools/audit/check_ai_speak.py` on text you add.
 
-Keep `.claude/progress/data-lane-<topic>.md` in the main checkout updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). If the job is bigger than the brief, stop at a clean point and say what is left.
+Keep `.claude/progress/data-lane-<topic>.md` in your worktree updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make land keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.

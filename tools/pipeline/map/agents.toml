@@ -89,7 +89,7 @@ label = "progress_stop.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/progress_stop.py"
-desc = "SubagentStop check, called by subagent_guard.py: a named agent (.claude/agents/<name>.md) that ran more than MIN_TURNS turns and has no .claude/progress/<name>-*.md in the main checkout written since its transcript began is asked once (decision block) to write its report there. stop_hook_active, any other agent or any error lets the stop go."
+desc = "SubagentStop check, called by subagent_guard.py: a named agent (.claude/agents/<name>.md) that ran more than MIN_TURNS turns and has no .claude/progress/<name>-*.md in its own worktree or in the main checkout written since its transcript began is asked once (decision block) to write its report in its worktree, where the worktree sweep keeps it (progress_keep.py). stop_hook_active, any other agent or any error lets the stop go."
 links = [
   { to = ".claude/hooks/subagent_guard.py", label = "imports" },
 ]
@@ -184,8 +184,17 @@ desc = "make wt: makes an agent worktree per task and sweeps merged ones; no pip
 links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
   { to = "tools/agent/worktree_busy.py", label = "imports" },
+  { to = "tools/agent/progress_keep.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
 ]
+
+[[node]]
+id = "tools/agent/progress_keep.py"
+label = "progress_keep.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/progress_keep.py"
+desc = "Before the sweep removes a worktree (git deletes its ignored files), copies each .md directly in its .claude/progress/ to the main checkout's, keeping the file's time: a missing file is copied, the same bytes leave it, and a different file keeps both, the worktree's as <stem>-<worktree>.md (rewritten only when it differs); a file's time never decides. It runs after a lock is lifted, just before git removes the worktree; a copy that fails keeps the worktree and puts its lock back. make land and housekeeping remove worktrees only through this sweep."
 
 [[node]]
 id = "tools/agent/worktree_rules.py"
