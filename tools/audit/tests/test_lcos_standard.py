@@ -411,7 +411,7 @@ class AdvisorNodeCasesTest(unittest.TestCase):
     def test_each_mast_sits_on_its_switchs_node(self):
         heads = {h.id: h for h in self.std.heads}
         want = {"Mast 202R T": "C53", "Mast 220R T": "C53", "Mast 204RB T": "C23", "Mast 222LA S": "C23", "Mast 120RA T": "C43",
-                "Mast 112L T": "C33", "Mast 118L T": "C33", "Mast A84 S": "C43", "Mast 124LA T": "C22",
+                "Mast 112L T": "C133", "Mast 118L T": "C133", "Mast A84 S": "C43", "Mast 124LA T": "C22",
                 "Mast 126RA T": "C42", "Mast 128LA T": "C32", "Mast 230LA T": "C21", "Mast 226RA T": "C31",
                 "Mast 212LA S": "C14", "Mast 218LA S": "C24"}
         self.assertEqual({h: heads[h].node for h in want}, want)

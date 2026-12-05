@@ -274,7 +274,7 @@ class Output(unittest.TestCase):
             block = have[("block", f"Track 107 Loop {half}")]
             self.assertEqual(block["trial_name"], f"Track 107B-107C #{half}")      # piece 1 from leg B
             self.assertTrue(block["notes"].startswith(f"388.1 cm, half of the balloon loop from leg {leg}"))
-        self.assertEqual(have[("occupancy", "BS 107 Loop 1")]["system_name"], "M2S3304")
+        self.assertEqual(have[("occupancy", "BS 107 Loop 1")]["system_name"], "M2S3302")
         loop2 = have[("occupancy", "BS 107 Loop 2")]
         self.assertEqual((loop2["system_name"], loop2["node"], loop2["detector"]), ("M2S5300", "53", "planned"))
         self.assertEqual(loop2["jmri_name"], "IS:HART:C3:B:107_Loop_2")

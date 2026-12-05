@@ -12,6 +12,7 @@ level,area,node,source
 2,North,32,node grid lcos-node-grid-2025-10-06c.xlsx (top band); was 52: C32 was listed and unused (R46)
 2,West,33,node grid lcos-node-grid-2025-10-06c.xlsx (left band)
 2,West,43,node grid lcos-node-grid-2025-10-06c.xlsx (top band; child of 03)
+2,West,133,new node: child 1 of C33 for Switch 111 and 117 so C33 and C43 split better (R46)
 3,North,22,LCOS inventory v85: C22 North - Upper
 3,Helix,21,LCOS inventory v85: C21 Helix - Upper
 3,Helix,31,node grid lcos-node-grid-2025-10-06c.xlsx (helix); the next free child of hub 01 is 31 (R46); was 41
