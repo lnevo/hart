@@ -47,10 +47,10 @@ def load(path: Path, name: str):
     return module
 
 
-def run(hook: Path, command: str, cwd: str, agent: str = ""):
+def run(hook: Path, command: str, cwd: str, agent: str = "", agent_id: str = ""):
     """Start a hook as Claude Code does, with no MQTT client reachable on PATH."""
     env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, PATH=GIT_ONLY_PATH)
-    payload = json.dumps({"tool_input": {"command": command}, "cwd": cwd, "agent_type": agent})
+    payload = json.dumps({"tool_input": {"command": command}, "cwd": cwd, "agent_type": agent, "agent_id": agent_id})
     return subprocess.run([sys.executable, str(hook)], input=payload, capture_output=True, text=True, env=env)
 
 

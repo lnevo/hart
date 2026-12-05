@@ -127,7 +127,11 @@ def inside(top: str, cwd: str, path: str) -> bool:
     return full == top or full.startswith(top + os.sep)
 
 
-def own_worktree_git(line: str, args: list[str], cwd: str, agent: str = "") -> bool:
+def owns(top: str, agent_id: str) -> bool:
+    return bool(AGENT.fullmatch(agent_id or "")) and os.path.basename(top) == "agent-" + agent_id.removeprefix("agent-")
+
+
+def own_worktree_git(line: str, args: list[str], cwd: str, agent: str = "", agent_id: str = "") -> bool:
     if MOVES.search(line):
         return False
     if args[:1] == ["restore"]:
@@ -137,4 +141,4 @@ def own_worktree_git(line: str, args: list[str], cwd: str, agent: str = "") -> b
     else:
         return False
     top, main = checkouts(cwd) if paths is not None else ("", "")
-    return bool(top) and isolated(agent, main) and all(inside(top, cwd, p) for p in paths or [])
+    return bool(top) and owns(top, agent_id) and isolated(agent, main) and all(inside(top, cwd, p) for p in paths or [])

@@ -704,7 +704,7 @@ def git_env_names(cmd: SimpleCommand) -> list[str]:
     return names
 
 
-def find(command: str, cwd: str = "", agent: str = "") -> Found | None:
+def find(command: str, cwd: str = "", agent: str = "", agent_id: str = "") -> Found | None:
     command = strip_harmless_redirects(command)
     try:
         try:
@@ -723,7 +723,7 @@ def find(command: str, cwd: str = "", agent: str = "") -> Found | None:
         own = (
             program == "git"
             and not any(map(expands, cmd.words))
-            and subagent_allow.own_worktree_git(command, args, cwd, agent)
+            and subagent_allow.own_worktree_git(command, args, cwd, agent, agent_id)
         )
         if found and not (found[0] == "git-write" and own):
             return found
@@ -737,9 +737,9 @@ def find(command: str, cwd: str = "", agent: str = "") -> Found | None:
     return None
 
 
-def problem(command: str, cwd: str = "", agent: str = "") -> str:
+def problem(command: str, cwd: str = "", agent: str = "", agent_id: str = "") -> str:
     """'' when a subagent may run `command`, else the rule id that blocks it and why."""
-    found = find(command, cwd, agent)
+    found = find(command, cwd, agent, agent_id)
     return f"[{found[0]}] {found[1] or RULES[found[0]].why}" if found else ""
 
 
@@ -764,7 +764,12 @@ def main() -> int:
         if isinstance(loaded, dict) and loaded.get("hook_event_name") == "SubagentStop":
             return stop_answer(loaded)
         command = loaded.get("tool_input", {}).get("command", "")
-        found = find(command, str(loaded.get("cwd") or ""), str(loaded.get("agent_type") or ""))
+        found = find(
+            command,
+            str(loaded.get("cwd") or ""),
+            str(loaded.get("agent_type") or ""),
+            str(loaded.get("agent_id") or ""),
+        )
     except Exception as exc:  # a broken guard must block, not wave the command through
         found = ("guard-error", f"The guard failed ({exc!r}).")
     if found:

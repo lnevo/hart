@@ -32,21 +32,23 @@ class Worktrees(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         base = os.path.realpath(tmp.name)
         self.main = os.path.join(base, "main")
-        self.wt = os.path.join(self.main, ".claude", "worktrees", "x")
+        self.wt = os.path.join(self.main, ".claude", "worktrees", "agent-a1b2")
+        self.other = os.path.join(self.main, ".claude", "worktrees", "agent-c3d4")
         git("init", "-q", "-b", "main", self.main, cwd=base)
         Path(self.main, "a.txt").write_text("a\n", encoding="utf-8")
         Path(self.main, ".gitignore").write_text(".claude/worktrees/\n", encoding="utf-8")
         git("add", "a.txt", ".gitignore", cwd=self.main)
         git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a", cwd=self.main)
         git("worktree", "add", "-q", "-b", "agent/claude/x", self.wt, cwd=self.main)
+        git("worktree", "add", "-q", "-b", "agent/claude/y", self.other, cwd=self.main)
         os.makedirs(os.path.join(self.wt, "sub"))
         agents = Path(self.main, ".claude", "agents")
         agents.mkdir(parents=True)
         (agents / "builder.md").write_text("---\nname: builder\nisolation: worktree\n---\nBody.\n", encoding="utf-8")
         (agents / "reader.md").write_text("---\nname: reader\n---\nisolation: worktree\n", encoding="utf-8")
 
-    def rule(self, command: str, cwd: str, agent: str = "builder") -> str:
-        found = GUARD.find(command, cwd, agent)
+    def rule(self, command: str, cwd: str, agent: str = "builder", agent_id: str = "a1b2") -> str:
+        found = GUARD.find(command, cwd, agent, agent_id)
         return found[0] if found else ""
 
 
@@ -86,7 +88,7 @@ class GitRestore(Worktrees):
             with self.subTest(command):
                 self.assertEqual(self.rule(command, self.wt), "")
         self.assertEqual(self.rule("git restore ../a.txt", os.path.join(self.wt, "sub")), "")
-        self.assertEqual(run(SUBAGENT_GUARD, "git restore a.txt", self.wt, "builder").returncode, 0)
+        self.assertEqual(run(SUBAGENT_GUARD, "git restore a.txt", self.wt, "builder", "a1b2").returncode, 0)
 
     def test_restore_in_the_main_checkout_is_still_refused(self) -> None:
         self.assertEqual(self.rule("git restore a.txt", self.main), "git-write")
@@ -151,6 +153,25 @@ class SubmoduleUpdate(Worktrees):
         ):
             with self.subTest(command):
                 self.assertNotEqual(self.rule(command, self.wt), "")
+
+
+class OnlyTheAgentWhoseWorktreeItIs(Worktrees):
+    def test_another_agents_worktree_is_refused(self) -> None:
+        for command in ("git restore .", "git restore a.txt", "git submodule update --init"):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command, self.other), "git-write")
+        self.assertEqual(run(SUBAGENT_GUARD, "git restore .", self.other, "builder", "a1b2").returncode, 2)
+
+    def test_no_or_a_strange_agent_id_is_refused(self) -> None:
+        for agent_id in ("", "c3d4", "../agent-a1b2", "a1b2/..", "agent-"):
+            with self.subTest(agent_id):
+                self.assertEqual(self.rule("git restore a.txt", self.wt, agent_id=agent_id), "git-write")
+        self.assertEqual(self.rule("git restore a.txt", self.wt, agent_id="agent-a1b2"), "")
+
+    def test_a_workflow_worktree_is_not_proven_owned_and_is_refused(self) -> None:
+        wf = os.path.join(self.main, ".claude", "worktrees", "wf_abc-1")
+        git("worktree", "add", "-q", "-b", "worktree-wf_abc-1", wf, cwd=self.main)
+        self.assertEqual(self.rule("git restore a.txt", wf, agent_id="abc"), "git-write")
 
 
 class InterpreterCodeIsReadWithItsStrings(unittest.TestCase):
