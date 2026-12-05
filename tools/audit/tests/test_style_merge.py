@@ -121,6 +121,48 @@ class StyleMergeTests(unittest.TestCase):
         self.assertEqual(self.text(), FORMATTED.replace("a + b", "a + b + 2"))
         self.assertEqual(self.git("status", "--porcelain"), "")
 
+    def hand_change_on_main(self) -> None:
+        self.git("checkout", "-q", "main")
+        self.style_main()
+        self.put("tools/a.py", self.text().replace("    2,\n", "    3,\n"))
+        self.commit("style(ruff): a hand change the fixer does not make, as 7c13d5bcf's setattr calls")
+        self.git("checkout", "-q", "topic")
+
+    def test_a_style_commits_change_beyond_the_fixer_is_carried_into_the_branchs_file(self) -> None:
+        self.git("checkout", "-q", "-b", "topic")
+        self.put("tools/a.py", OLD.replace("a+b", "a+b+1"))
+        self.commit("topic: add one")
+        self.hand_change_on_main()
+        self.merge()
+        self.assertEqual(self.text(), FORMATTED.replace("a + b", "a + b + 1").replace("    2,\n", "    3,\n"))
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_a_style_commits_change_beyond_the_fixer_on_a_line_the_branch_changed_stops(self) -> None:
+        self.git("checkout", "-q", "-b", "topic")
+        self.put("tools/a.py", OLD.replace("2,]", "4,]"))
+        self.commit("topic: four")
+        self.hand_change_on_main()
+        head = self.git("rev-parse", "HEAD")
+        with self.assertRaisesRegex(SM.StyleMergeError, "changes tools/a.py beyond what check_ruff --fix writes"):
+            self.merge()
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertFalse(SM.is_ancestor(self.repo, "main", "HEAD"))
+        self.assertTrue(SM.is_ancestor(self.repo, head, "HEAD"))
+
+    def test_a_format_only_style_commit_formats_the_branchs_files_and_fixes_nothing(self) -> None:
+        self.git("checkout", "-q", "-b", "topic")
+        self.put("tools/b.py", "from typing import List\nY: List[int] = [ 1 ]\n")
+        self.put("tools/a.py", OLD.replace("a+b", "a+b+1"))
+        self.commit("topic: b")
+        self.git("checkout", "-q", "main")
+        with SM.config_of(self.repo, None):
+            SM.check_ruff.fix(self.repo, [str(self.repo / "tools/a.py")], passes=SM.check_ruff.format_passes())
+        self.commit("style(ruff): ruff format")
+        self.git("checkout", "-q", "topic")
+        self.merge()
+        self.assertEqual(self.text("tools/b.py"), "from typing import List\n\nY: List[int] = [1]\n")
+        self.assertEqual(self.text(), FORMATTED.replace("a + b", "a + b + 1"))
+
     def test_a_real_conflict_aborts_and_stops(self) -> None:
         self.git("checkout", "-q", "-b", "topic")
         self.style_main()

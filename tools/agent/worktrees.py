@@ -54,7 +54,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta, UTC
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when loaded by path (orient.py, the tests)
@@ -142,7 +142,7 @@ def lock_session_gone(reason: str) -> bool:
     if started is None:
         return False
     # Claude Code writes the start time in UTC, ps prints local time; either reading of the same moment matches.
-    started_utc = started.astimezone(UTC).replace(tzinfo=None)
+    started_utc = started.astimezone(timezone.utc).replace(tzinfo=None)
     return min(abs((t - recorded).total_seconds()) for t in (started, started_utc)) > 2
 
 
@@ -152,7 +152,7 @@ def idle_since(path: str) -> datetime | None:
         gitdir = Path(path) / ".git"
         base = Path(gitdir.read_text().split("gitdir:", 1)[1].strip()) if gitdir.is_file() else gitdir
         stamps = [f.stat().st_mtime for f in (base / "HEAD", base / "index") if f.exists()]
-        return datetime.fromtimestamp(max(stamps), UTC) if stamps else None
+        return datetime.fromtimestamp(max(stamps), timezone.utc) if stamps else None
     except (OSError, IndexError):
         return None
 
@@ -169,7 +169,7 @@ def lock_held(tree: Worktree, now: datetime | None = None) -> bool:
     if not lock_session_gone(tree.lock_reason):
         return True
     last = idle_since(tree.path)
-    now = now or datetime.now(UTC)
+    now = now or datetime.now(timezone.utc)
     return last is None or now - last < LOCK_IDLE
 
 
@@ -223,7 +223,7 @@ def last_touched(path: str) -> datetime:
     except GitCommandError:
         index = ""
     target = index if index and os.path.exists(index) else path
-    return datetime.fromtimestamp(os.path.getmtime(target), UTC)
+    return datetime.fromtimestamp(os.path.getmtime(target), timezone.utc)
 
 
 _ON_BASE: dict[tuple[str, str, str], bool] = {}
@@ -259,7 +259,7 @@ def merged_at(
         if not os.path.isdir(tree.path) or not on_base(tree, main, base) or in_progress(tree.path):
             return None
         touched = last_touched(tree.path)
-        return touched if (now or datetime.now(UTC)) - touched >= DETACHED_IDLE else None
+        return touched if (now or datetime.now(timezone.utc)) - touched >= DETACHED_IDLE else None
     if prs is None:
         prs = merged_prs(tree.branch, main) or []
     times = [
@@ -334,7 +334,7 @@ def plan(
     it; it is asked last, for a worktree that would otherwise go, so a sweep with nothing to remove scans nothing; `released(tree, merged_for)` is True when a live lock no longer keeps it (worktree_busy.agent_lock_released).
     `landed(tree)` is True for the worktree of a PR make land just merged with main green: it skips GRACE only.
     """
-    now = now or datetime.now(UTC)
+    now = now or datetime.now(timezone.utc)
     remove, kept = [], []
     for tree in trees[1:]:
         when = merged(tree)
@@ -515,7 +515,7 @@ def sweep_repo(
         pass  # offline: the sweep works from the remote refs as last fetched
     by_branch = merged_by_branch(main)
     base = f"origin/{branch}" if branch else None
-    opened, idle, now = functools.cache(lambda: open_branches(main)), set(), datetime.now(UTC)
+    opened, idle, now = functools.cache(lambda: open_branches(main)), set(), datetime.now(timezone.utc)
 
     def merged(t: Worktree) -> datetime | None:  # with no batch (GitHub refused it) merged_at asks per branch
         when = merged_at(t, main, None if by_branch is None else by_branch.get(t.branch or "", []), base=base)

@@ -38,7 +38,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, UTC
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import ModuleType
 
@@ -83,7 +83,7 @@ def progress_files(folder: Path) -> list[ProgressFile]:
         suffix = next((s for s in SUFFIXES if path.name.endswith(s)), None)
         if suffix is None or not path.is_file() or path.name == suffix:
             continue
-        changed = datetime.fromtimestamp(path.stat().st_mtime, UTC)
+        changed = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
         found.append(ProgressFile(path, path.name[: -len(suffix)], changed))
     return found
 
@@ -268,7 +268,7 @@ def prune(dry_run: bool = False, now: datetime | None = None, repo: Path = ROOT)
         raise PruneError(str(err)) from err
     main = trees[0].path
     folder = Path(main) / PROGRESS
-    now = now or datetime.now(UTC)
+    now = now or datetime.now(timezone.utc)
     stale = done(progress_files(folder), set(), now)
     if not stale:  # nothing old enough: no GitHub call
         return []

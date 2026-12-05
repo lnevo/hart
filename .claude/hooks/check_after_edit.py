@@ -225,18 +225,28 @@ def ruff_problem(root, path):
         spec.loader.exec_module(ruff)
     except (Exception, SystemExit) as err:  # a broken check script is a failure to see, not a reason to pass
         return f"--- ruff FAILED\n{RUFF_CHECK} did not load: {err!r}"
+    format_failed, format_skipped = "", ""
     try:
-        count, out = ruff.run(root, [full])
         if hasattr(ruff, "format_files") and ruff.format_files(root, [full]):
             NOTES.append(
                 f"check_after_edit: ruff format rewrote {os.path.basename(path)}; read it again before the next edit"
             )
     except ruff.RuffSetupError as err:
+        format_skipped = f"check_after_edit: ruff format not run on {os.path.basename(path)}: {err}"
+    except ruff.RuffError as err:
+        format_failed = f"--- ruff format FAILED\n{err}"
+    try:
+        count, out = ruff.run(root, [full])
+    except ruff.RuffSetupError as err:
         print(f"check_after_edit: ruff not run on {os.path.basename(path)}: {err}", file=sys.stderr)
-        return ""
+        return format_failed
     except ruff.RuffError as err:
         return f"--- ruff FAILED\n{err}"
-    return f"--- ruff FAILED ({count} pyflakes finding(s); ruff.toml says what is ignored)\n{out}" if count else ""
+    if format_skipped:
+        print(format_skipped, file=sys.stderr)
+    if count:
+        return f"--- ruff FAILED ({count} pyflakes finding(s); ruff.toml says what is ignored)\n{out}"
+    return format_failed
 
 
 def toplevel(directory):

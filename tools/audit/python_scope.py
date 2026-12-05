@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import configparser
+import importlib
 import re
-import tomllib
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from hartlib import files
 
@@ -28,12 +29,25 @@ def is_jython(text: str) -> bool:
     return bool(JYTHON_IMPORT.search(text))
 
 
+def load_toml(path: Path) -> dict[str, Any]:
+    for name in ("tomllib", "tomli"):
+        try:
+            toml = importlib.import_module(name)
+            break
+        except ImportError:
+            continue
+    else:
+        raise ScopeError(f"reading {path.name} needs Python 3.11 or later (tomllib), or tomli")
+    try:
+        data: dict[str, Any] = toml.loads(path.read_text(encoding="utf-8"))
+    except (OSError, toml.TOMLDecodeError) as err:
+        raise ScopeError(f"cannot read {path}: {err}") from err
+    return data
+
+
 def ruff_skips(root: Path) -> tuple[list[str], list[str]]:
     """ruff.toml's extend-exclude entries and the files its per-file-ignores give F821 (the Jython scripts)."""
-    try:
-        data = tomllib.loads((root / RUFF_CONFIG).read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as err:
-        raise ScopeError(f"cannot read {root / RUFF_CONFIG}: {err}") from err
+    data = load_toml(root / RUFF_CONFIG)
     excludes = data.get("extend-exclude", [])
     ignores = data.get("lint", {}).get("per-file-ignores", {})
     if not isinstance(excludes, list) or not isinstance(ignores, dict):

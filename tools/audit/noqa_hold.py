@@ -35,6 +35,8 @@ def hold(text: str, line_length: int) -> str:
     for node in ast.walk(tree):
         if not isinstance(node, (ast.Import, ast.ImportFrom)) or node.end_lineno is None:
             continue
+        if any(alias.name == "*" for alias in node.names):
+            continue
         first, last = node.lineno - 1, node.end_lineno - 1
         seg = lines[first : last + 1]
         if first == last and len(seg[0].rstrip("\r\n")) <= line_length:
@@ -60,4 +62,9 @@ def hold(text: str, line_length: int) -> str:
         edits.append((first, last, statement(node, indent, list(dict.fromkeys(codes)), rests[0] if rests else "")))
     for first, last, new in sorted(edits, reverse=True):
         lines[first : last + 1] = [new]
-    return "".join(lines)
+    out = "".join(lines)
+    try:
+        same = ast.dump(ast.parse(out)) == ast.dump(tree)
+    except SyntaxError:
+        same = False
+    return out if same else text

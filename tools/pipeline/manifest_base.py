@@ -12,7 +12,6 @@ import functools
 import importlib.util
 import re
 import subprocess
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -161,9 +160,17 @@ def read(path: Path = MANIFEST) -> tuple[dict, str]:
         raise ManifestError(f"{shown}: cannot read it: {err.strerror or err}") from err
     except UnicodeDecodeError as err:
         raise ManifestError(f"{shown}: not UTF-8 text: {err}") from err
+    for name in ("tomllib", "tomli"):
+        try:
+            toml = importlib.import_module(name)
+            break
+        except ImportError:
+            continue
+    else:
+        raise ManifestError(f"{shown}: reading it needs Python 3.11 or later (tomllib), or tomli")
     try:
-        return tomllib.loads(text), shown
-    except tomllib.TOMLDecodeError as err:
+        return toml.loads(text), shown
+    except toml.TOMLDecodeError as err:
         raise ManifestError(f"{shown}: not valid TOML: {err}") from err
 
 

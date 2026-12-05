@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 sys.path[:0] = [
@@ -21,6 +23,7 @@ FIXED_MESSAGE = PREFIX + "fix and format this branch's files as the style commit
 MAIN_MESSAGE = PREFIX + "fix and format what the merge of {ref} brought in"
 TEMP_CONFIG = ".style-merge-ruff.toml"
 Commit = Callable[[Sequence[str], str], None]
+Passes = tuple[tuple[str, ...], ...] | None
 
 
 class StyleMergeError(Exception):
@@ -58,25 +61,76 @@ def style_commits(repo: Path, since: str, until: str) -> list[str]:
 def plain_commit(repo: Path) -> Commit:
     def commit(files: Sequence[str], message: str) -> None:
         git(repo, "add", "--", *files)
-        git(repo, "commit", "-q", "-m", message)
+        git(repo, "commit", "-q", "-m", message, "--", *files)
 
     return commit
 
 
-def fix_files(repo: Path, files: Sequence[str], config_from: str | None = None) -> list[str]:
+@contextlib.contextmanager
+def config_of(repo: Path, rev: str | None) -> Iterator[Path | None]:
+    if not rev:
+        yield None
+        return
+    config = repo / TEMP_CONFIG
+    config.write_text(git(repo, "show", f"{rev}:{check_ruff.CONFIG}") + "\n", encoding="utf-8")
+    try:
+        yield config
+    finally:
+        config.unlink()
+
+
+def fix_files(repo: Path, files: Sequence[str], config_from: str | None = None, passes: Passes = None) -> list[str]:
     names = [f for f in dict.fromkeys(files) if f.endswith(".py") and (repo / f).is_file()]
     if not names:
         return []
-    config = None
-    if config_from:
-        config = repo / TEMP_CONFIG
-        config.write_text(git(repo, "show", f"{config_from}:{check_ruff.CONFIG}") + "\n", encoding="utf-8")
-    try:
-        check_ruff.fix(repo, [str(repo / f) for f in names], config=config)
-    finally:
-        if config:
-            config.unlink()
+    with config_of(repo, config_from) as config:
+        check_ruff.fix(repo, [str(repo / f) for f in names], config=config, passes=passes)
     return [f for f in names if git(repo, "status", "--porcelain", "--", f)]
+
+
+def show(repo: Path, rev: str, rel: str) -> str | None:
+    done = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=repo, capture_output=True, text=True)
+    return done.stdout if done.returncode == 0 else None
+
+
+def style_of(repo: Path, sha: str, files: Sequence[str]) -> dict[str, tuple[Passes, str, str]]:
+    out: dict[str, tuple[Passes, str, str]] = {}
+    with config_of(repo, sha) as config:
+        for rel in files:
+            old, goal = show(repo, f"{sha}^", rel), show(repo, sha, rel)
+            if old is None or goal is None:
+                continue
+            formatted = check_ruff.fixed_text(repo, rel, old, config, check_ruff.format_passes())
+            if formatted == goal:
+                out[rel] = (check_ruff.format_passes(), formatted, goal)
+            else:
+                out[rel] = (None, check_ruff.fixed_text(repo, rel, old, config), goal)
+    return out
+
+
+def carry(repo: Path, sha: str, styled: dict[str, tuple[Passes, str, str]]) -> list[str]:
+    changed = []
+    for rel, (_, fixer, goal) in styled.items():
+        if fixer == goal:
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            base, theirs = Path(tmp, "base"), Path(tmp, "theirs")
+            base.write_text(fixer, encoding="utf-8")
+            theirs.write_text(goal, encoding="utf-8")
+            done = subprocess.run(
+                ["git", "merge-file", "-p", str(repo / rel), str(base), str(theirs)],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+            )
+        if done.returncode != 0:
+            raise StyleMergeError(
+                f"style commit {sha[:10]} changes {rel} beyond what check_ruff --fix writes, on lines this branch "
+                "also changed; merge it by hand"
+            )
+        (repo / rel).write_text(done.stdout, encoding="utf-8")
+        changed.append(rel)
+    return changed
 
 
 def merge_rev(repo: Path, rev: str, *options: str) -> list[str]:
@@ -113,13 +167,22 @@ def cross(repo: Path, ref: str, say: Callable[[str], None], commit: Commit) -> N
             if conflicts:
                 raise stop(repo, before, conflicts)
         mine = paths(repo, "diff", "--name-only", "--diff-filter=AMR", before, "HEAD")
-        fixed = fix_files(repo, mine, config_from=sha)
+        touched = set(paths(repo, "diff", "--name-only", before, sha))
+        styled = style_of(repo, sha, [f for f in mine if f in touched and f.endswith(".py")])
+        passes = check_ruff.format_passes() if styled and all(p for p, _, _ in styled.values()) else None
+        fixed = fix_files(repo, mine, config_from=sha, passes=passes)
         if fixed:
             commit(fixed, FIXED_MESSAGE.format(sha=sha[:10]))
         say(f"style merge: merging style commit {sha[:10]} with -X ours ({len(fixed)} file(s) of this branch fixed)")
-        conflicts = merge_rev(repo, sha, "-X", "ours")
+        conflicts = merge_rev(repo, sha, "-X", "ours", "--no-commit")
         if conflicts:
             raise stop(repo, sha, conflicts)
+        carried = carry(repo, sha, styled)
+        if carried:
+            say(f"style merge: carried {sha[:10]}'s changes beyond the fixer into {' '.join(carried)}")
+            git(repo, "add", "--", *carried)
+        if git(repo, "rev-parse", "-q", "--verify", "--no-revs", "MERGE_HEAD", check=False):
+            git(repo, "commit", "-q", "--no-edit")
 
 
 def merge(

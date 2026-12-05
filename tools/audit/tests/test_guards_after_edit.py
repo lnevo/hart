@@ -384,6 +384,14 @@ class AfterEditRuffTests(unittest.TestCase):
         self.assertEqual(self.hook(jython), (0, ""))
         self.assertEqual(jython.read_text(encoding="utf-8"), "import jmri\nprint( jmri )\n")
 
+    def test_lint_findings_name_the_lines_of_the_formatted_file(self) -> None:
+        path = self.write("tools/x.py", "X = [1,\n     2]\nprint(missing)\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            code, err = self.hook(path)
+        self.assertEqual(code, 2)
+        self.assertEqual(path.read_text(encoding="utf-8"), "X = [1, 2]\nprint(missing)\n")
+        self.assertIn("x.py:2:7: F821", err)
+
     def test_a_file_outside_the_checkout_is_not_checked(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             outside = Path(d) / "bad.py"

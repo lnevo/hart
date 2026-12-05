@@ -18,6 +18,8 @@ value is not split into words), and ANSI_C for the `$` of a `$'...'` word; a bar
 the shell splits. Without it the words hold plain `$` and backticks.
 """
 
+from __future__ import annotations
+
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace

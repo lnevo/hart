@@ -258,6 +258,13 @@ class FormatTests(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return str(path)
 
+    def test_the_format_check_skips_a_file_git_ignores_as_the_lint_does(self) -> None:
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        self.write(".gitignore", "scratch/\n")
+        ignored = self.write("scratch/a.py", "x = [1, 2,]\n")
+        self.assertEqual(cr.format_check(self.root, [ignored]), (0, ""))
+        self.assertEqual(cr.format_files(self.root, [ignored]), [])
+
     def test_the_format_check_counts_cpython_files_and_leaves_jython_out(self) -> None:
         files = [
             self.write("tools/a.py", "x = [1, 2,]\n"),
@@ -289,8 +296,18 @@ class FormatTests(unittest.TestCase):
         )
         self.assertEqual(cr.run(self.root, [path])[0], 0)
 
+    def test_noqa_hold_leaves_a_star_import_and_any_statement_it_cannot_rewrite_alike(self) -> None:
+        star = "from os.path import *  # noqa: F403\n"
+        self.assertEqual(cr.noqa_hold.hold(star, 10), star)
+        held = cr.noqa_hold.hold("from os.path import (join,  # noqa: F401\n  split)\n", 120)
+        self.assertEqual(held, "from os.path import (  # noqa: F401\n    join,\n    split,\n)\n")
+
     def test_fix_keeps_setattr_with_a_constant_name_that_mypy_relies_on(self) -> None:
         text = 'import shutil\n\nsetattr(shutil, "which", len)\n'
+        self.assertEqual(cr.fixed_text(self.root, "tools/a.py", text), text)
+
+    def test_fix_keeps_a_word_list_written_as_split(self) -> None:
+        text = 'WORDS = "one two three".split()\n'
         self.assertEqual(cr.fixed_text(self.root, "tools/a.py", text), text)
 
     def test_fixed_text_keeps_text_that_does_not_parse(self) -> None:
@@ -323,6 +340,53 @@ class TargetVersionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(targets.get(path), ("py39", "py310", "py311", "py312"))
         self.assertEqual(targets["tools/hartlib/**"], "py39")
+
+    def test_what_the_hooks_run_or_load_targets_python_39_and_imports_nothing_newer_at_load(self) -> None:
+        import ast
+        import fnmatch
+        import tomllib
+
+        targets = tomllib.loads((ROOT / "ruff.toml").read_text(encoding="utf-8"))["per-file-target-version"]
+        hooks = sorted(str(p.relative_to(ROOT)) for p in (ROOT / ".claude/hooks").glob("*.py"))
+        hook_text = "".join((ROOT / h).read_text(encoding="utf-8") for h in hooks)
+        run = ["tools/agent/worktrees.py", "tools/agent/progress_prune.py", "tools/ops/orient.py"]
+        run += ["tools/pipeline/manifest.py", "tools/audit/check_ruff.py", "tools/audit/check_habits.py"]
+        run += ["ops/hart-ops/card_pipeline/private_name.py"]
+        for path in run:
+            self.assertIn(Path(path).stem, hook_text)
+        search = ["tools/audit", "tools/hartlib/src", "tools/agent", "tools/ops", "tools/pipeline", ".claude/hooks"]
+        seen: set[str] = set()
+        todo = hooks + run
+        while todo:
+            rel = todo.pop()
+            if rel in seen:
+                continue
+            seen.add(rel)
+            tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+            for node in tree.body:
+                if isinstance(node, ast.Import | ast.ImportFrom):
+                    names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+                    with self.subTest(path=rel):
+                        self.assertFalse({"tomllib"} & {n.split(".")[0] for n in names})
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                    names = [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+                elif isinstance(node, ast.Import):
+                    names = [a.name for a in node.names]
+                else:
+                    continue
+                for name in names:
+                    for folder in [str(Path(rel).parent), *search]:
+                        for cand in (
+                            f"{folder}/{name.replace('.', '/')}.py",
+                            f"{folder}/{name.replace('.', '/')}/__init__.py",
+                        ):
+                            if (ROOT / cand).is_file():
+                                todo.append(cand)
+        self.assertIn("tools/agent/worktree_rules.py", seen)
+        for rel in sorted(seen):
+            with self.subTest(path=rel):
+                self.assertTrue(any(fnmatch.fnmatch(rel, g) and v == "py39" for g, v in targets.items()))
 
 
 if __name__ == "__main__":

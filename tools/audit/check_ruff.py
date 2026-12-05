@@ -20,7 +20,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 sys.path[:0] = [
@@ -40,7 +39,7 @@ PIN = re.compile(r"ruff==(\S+)")
 VERSION = re.compile(r"ruff (\S+)")
 TIMEOUT = 120  # a whole-repo run takes about a second
 FIX_RULES = ("B", "SIM", "UP", "PERF", "RUF", "PLW", "C4", "RET", "PIE", "F401")
-KEPT = ("B010",)
+KEPT = ("B010", "SIM905")
 UNFORMATTED = ": unformatted: File would be reformatted"
 
 
@@ -185,6 +184,8 @@ def format_scope(root: Path, files: list[str] | None = None) -> list[str]:
     if files is not None:
         names = [os.path.relpath(os.path.realpath(f), root) for f in files]
         names = [n for n in names if not n.startswith("..") and (root / n).is_file()]
+        ignored = git_ignored(root, [str(root / n) for n in names])
+        names = [n for n in names if str(root / n) not in ignored]
     try:
         found: list[str] = python_scope.cpython_files(root, names)
     except python_scope.ScopeError as err:
@@ -219,8 +220,8 @@ def format_files(root: Path, files: list[str]) -> list[str]:
 
 def line_length(config: Path) -> int:
     try:
-        return int(tomllib.loads(config.read_text(encoding="utf-8")).get("line-length", 88))
-    except (OSError, ValueError, tomllib.TOMLDecodeError) as err:
+        return int(python_scope.load_toml(config).get("line-length", 88))
+    except (python_scope.ScopeError, ValueError) as err:
         raise RuffSetupError(f"cannot read the line-length of {config}: {err}") from err
 
 
@@ -245,10 +246,16 @@ def fix_passes() -> tuple[tuple[str, ...], ...]:
     )
 
 
-def fixed_text(root: Path, rel: str, text: str) -> str:
-    out: str = noqa_hold.hold(text, line_length(Path(os.path.realpath(root)) / CONFIG))
-    for args in fix_passes():
-        root, argv = ruff_argv(root, *args, "--stdin-filename", rel, "-")
+def format_passes() -> tuple[tuple[str, ...], ...]:
+    return (("format", "-q"),)
+
+
+def fixed_text(
+    root: Path, rel: str, text: str, config: Path | None = None, passes: tuple[tuple[str, ...], ...] | None = None
+) -> str:
+    out: str = noqa_hold.hold(text, line_length(config or Path(os.path.realpath(root)) / CONFIG))
+    for args in passes or fix_passes():
+        root, argv = ruff_argv(root, *args, "--stdin-filename", rel, "-", config=config)
         done = call(root, argv, out)
         if done.returncode != 0:
             return text
@@ -256,12 +263,14 @@ def fixed_text(root: Path, rel: str, text: str) -> str:
     return out
 
 
-def fix(root: Path, files: list[str], config: Path | None = None) -> list[str]:
+def fix(
+    root: Path, files: list[str], config: Path | None = None, passes: tuple[tuple[str, ...], ...] | None = None
+) -> list[str]:
     names = format_scope(root, files)
     if not names:
         return []
     hold_noqa(root, names, config)
-    for args in fix_passes():
+    for args in passes or fix_passes():
         root, argv = ruff_argv(root, *args, config=config)
         done = call(root, [*argv, *names])
         if done.returncode != 0:

@@ -38,29 +38,10 @@ from hartlib.root import REPO_ROOT  # noqa: E402
 ROOT = REPO_ROOT
 PAGE_REL = "library/repository-guide.html"
 REGION = re.compile(r"<!--rg:([a-z0-9-]+)-->(.*?)<!--/rg-->", re.S)
-WORDS = [
-    "zero",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-    "twelve",
-    "thirteen",
-    "fourteen",
-    "fifteen",
-    "sixteen",
-    "seventeen",
-    "eighteen",
-    "nineteen",
-    "twenty",
-]
+WORDS = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+    "sixteen seventeen eighteen nineteen twenty"
+).split()
 
 # Top-level folders, in page order. Tracked folders come from git; an untracked one is marked False and need not
 # exist in a clone. Dot folders (tool settings) are left out.
