@@ -194,8 +194,9 @@ def claim_problem(branch: str, path: str, since: str) -> str | None:
     return None
 
 
-def queue_holders(folders: list[tuple[Path, str]], closed: Callable[[set[str], dict[str, str | None]], tuple[set[str], str]]
-                  ) -> tuple[list[Coordinator], list[str]]:
+def queue_holders(
+    folders: list[tuple[Path, str]], closed: Callable[[set[str], dict[str, str | None]], tuple[set[str], str]]
+) -> tuple[list[Coordinator], list[str]]:
     held: list[tuple[int, Coordinator]] = []
     main_status: dict[str, str | None] = {}
     problems: list[tuple[int, str, tuple[str, int, str], str]] = []
@@ -210,8 +211,15 @@ def queue_holders(folders: list[tuple[Path, str]], closed: Callable[[set[str], d
             if i == 0:
                 main_status[page_path.name] = page.status
             held += [(i, c) for c in page.coordinators]
-            problems += [(i, page_path.name, (page_path.name, no, msg),
-                          f"  warning: wiki/projects/{page_path.name}:{no} in {label}: {msg}") for no, msg in page.queue_problems]
+            problems += [
+                (
+                    i,
+                    page_path.name,
+                    (page_path.name, no, msg),
+                    f"  warning: wiki/projects/{page_path.name}:{no} in {label}: {msg}",
+                )
+                for no, msg in page.queue_problems
+            ]
     names = {c.page for i, c in held if i} | {name for i, name, _, _ in problems if i}
     shut, problem = closed(names, main_status) if names else (set(), "")
     found: dict[tuple[str, str, str], Coordinator] = {}
@@ -222,11 +230,14 @@ def queue_holders(folders: list[tuple[Path, str]], closed: Callable[[set[str], d
     for i, name, key, text in problems:
         if i == 0 or name not in shut:
             warnings.setdefault(key, text)
-    return sorted(found.values(), key=lambda c: (c.since, c.page)), list(warnings.values()) + ([problem] if problem else [])
+    return sorted(found.values(), key=lambda c: (c.since, c.page)), list(warnings.values()) + (
+        [problem] if problem else []
+    )
 
 
-def closed_pages(names: set[str], main_status: dict[str, str | None], listing: Callable[[], str],
-                 show: Callable[[str], str]) -> set[str]:
+def closed_pages(
+    names: set[str], main_status: dict[str, str | None], listing: Callable[[], str], show: Callable[[str], str]
+) -> set[str]:
     shut: set[str] = set()
     listed: set[str] | None = None
     for name in sorted(n for n in names if main_status.get(n) != "active"):
