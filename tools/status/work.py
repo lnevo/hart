@@ -295,6 +295,33 @@ def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str,
         "done_url": last_done.get("url", ""),
         "median_min": round(mins[len(mins) // 2], 1) if mins else None,
         "commits_today": today,
+        "nightly": nightly_ci(run),
+    }
+
+
+def nightly_ci(run: Run = subprocess.run) -> dict[str, Any] | None:
+    try:
+        out = run(
+            [
+                *("gh", "run", "list", "--repo", "lnevo/hart", "--workflow", "nightly.yml", "--branch", "main"),
+                *("--status", "completed", "--limit", "5", "--json", "conclusion,createdAt,url"),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+            cwd=str(REPO),
+        ).stdout
+        runs = json.loads(out)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    done = [r for r in runs if r.get("conclusion") not in NO_VERDICT] if isinstance(runs, list) else []
+    if not done:
+        return None
+    return {
+        "conclusion": done[0].get("conclusion"),
+        "at": local(done[0].get("createdAt")),
+        "url": done[0].get("url", ""),
     }
 
 
