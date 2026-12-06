@@ -153,7 +153,7 @@ function nextUp(W,nowMs){
   const used=[];
   P.forEach(q=>{const x=X(q.t), late=q.t<nowMs, lab=`${q.l.short||q.l.id} ${String(new Date(q.t).getHours()).padStart(2,'0')}:${String(new Date(q.t).getMinutes()).padStart(2,'0')}`, w=lab.length*6.4;
     let lv=0; while(used.some(([a,b,l])=>l===lv&&!(x+w<a||x>b))&&lv<2) lv++; used.push([x,x+w,lv]);
-    g+=`<g><title>${esc(q.p.title)} · ${esc(q.l.id)} · ${late?'overdue, ETA':'ETA'} ${esc(q.l.eta)} · ${esc(q.l.text||'')}</title><line x1="${x}" x2="${x}" y1="${ay-24+lv*10}" y2="${ay}" stroke="var(--line)"/><circle cx="${x}" cy="${ay}" r="5" fill="var(--panel2)" stroke="${late?'var(--warn)':'var(--blue)'}" stroke-width="2"/><text x="${x+3}" y="${ay-26+lv*10}" class="ax" style="fill:${late?'var(--warn)':'var(--fg)'}">${esc(lab)}</text></g>`});
+    g+=`<g><title>${esc(q.p.title)} · ${esc(q.l.id)} · ${late?'overdue, ETA':'ETA'} ${esc(q.l.eta)} · ${esc(q.l.what||q.l.text||'')}</title><line x1="${x}" x2="${x}" y1="${ay-24+lv*10}" y2="${ay}" stroke="var(--line)"/><circle cx="${x}" cy="${ay}" r="5" fill="var(--panel2)" stroke="${late?'var(--warn)':'var(--blue)'}" stroke-width="2"/><text x="${x+3}" y="${ay-26+lv*10}" class="ax" style="fill:${late?'var(--warn)':'var(--fg)'}">${esc(lab)}</text></g>`});
   el.innerHTML=`<span class="k">Next up · ${P.length} planned${P.some(q=>q.t<nowMs)?` · ${P.filter(q=>q.t<nowMs).length} overdue`:''}</span><svg viewBox="0 0 ${W2} ${H2}" style="height:auto" role="img" aria-label="${P.length} planned lanes by ETA">${g}</svg>`;
   el.className='g wide '+(P.some(q=>q.t<nowMs)?'warn':'run');
 }
