@@ -180,7 +180,66 @@ class StructureTest(unittest.TestCase):
 
     def test_markdown_headings_and_paragraphs(self):
         text = "# Title\n\n## GitHub decides the merge order\n\n```\nChat is a scratchpad; decisions live in the wiki.\n```\n\nChat is a scratchpad; decisions live in the wiki.\n"
-        self.assertEqual([(s.line, s.name) for s in cas.structure(text)], [(3, "claim heading"), (9, "semicolon pair")])
+        self.assertEqual(
+            [(s.line, s.name) for s in cas.structure(text, markdown=True)],
+            [(3, "claim heading"), (9, "semicolon pair")],
+        )
+
+    def test_markdown_or_html_is_chosen_by_suffix_not_by_tags_in_the_text(self):
+        md = "## GitHub decides the merge order\n\nUse <li> for list items.\n"
+        self.assertEqual([s.name for s in cas.structure(md, markdown=True)], ["claim heading"])
+        self.assertEqual(cas.structure(md), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp, "notes.md")
+            page.write_text(md)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                cas.main([str(page)])
+            self.assertIn("warning: claim heading", out.getvalue())
+
+    def test_contrast_tail_seen_through_a_closing_tag(self):
+        for text in (
+            "<p>The file is kept on the Pi, not <em>the Mac</em>.</p>",
+            "<p>The script reads the device map, not <code>tables.xml</code>.</p>",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(shapes(text), ["contrast tail"])
+        self.assertEqual(shapes("<p>The file is kept on <em>the Pi</em>.</p>"), [])
+
+    def test_noun_labels_with_verb_like_words_pass(self):
+        for heading in ("<h2>Pre-flight check</h2>", "<h2>Heavy load</h2>", "<h2>Staging yard work</h2>"):
+            with self.subTest(heading=heading):
+                self.assertEqual(shapes(heading), [])
+        self.assertEqual(shapes("<h2>Staging yard works without a dispatcher</h2>"), ["claim heading"])
+
+    def test_name_and_subtitle_heading_is_not_held_to_the_word_limit(self):
+        self.assertEqual(shapes("<h2>STL Studio: building Tower LCC+Q logic with blocks</h2>"), [])
+        self.assertEqual(shapes("<h2>The tools from the long build of the main line yard</h2>"), ["claim heading"])
+
+    def test_unclosed_block_ends_at_the_list_or_text_end(self):
+        self.assertEqual(
+            shapes("<ul><li>Chat is a scratchpad; decisions live in the wiki.</ul><p>Plain text here.</p>"),
+            ["semicolon pair"],
+        )
+        self.assertEqual(shapes("<p>Chat is a scratchpad; decisions live in the wiki."), ["semicolon pair"])
+        self.assertEqual(shapes("<ul><li>Chat is a scratchpad.</ul>"), [])
+
+    def test_tidy_closing_line_needs_a_moral_shape(self):
+        for last in ("A file may shrink but never grow.", "But nobody reads it.", "That is why it stays."):
+            with self.subTest(last=last):
+                self.assertEqual(shapes(f"<p>The check holds the count to the base. {last}</p>"), ["tidy closing line"])
+        for last in ("The CATS desks only hold or release masts.", "They go only on a private copy."):
+            with self.subTest(last=last):
+                self.assertEqual(shapes(f"<p>JMRI decides every aspect. {last}</p>"), [])
+
+    def test_sentences_do_not_split_after_abbreviations(self):
+        self.assertEqual(
+            cas._sentences("Engine No. 7 left Mr. Smith at St. Paul with J. B. Higbee of U.S. Steel. It ran."),
+            ["Engine No. 7 left Mr. Smith at St. Paul with J. B. Higbee of U.S. Steel.", "It ran."],
+        )
+        self.assertEqual(
+            shapes("<p>The plant went to U.S. Steel; the mill stayed with the city.</p>"), ["semicolon pair"]
+        )
 
     def test_warnings_do_not_change_the_exit_code(self):
         with tempfile.TemporaryDirectory() as tmp:

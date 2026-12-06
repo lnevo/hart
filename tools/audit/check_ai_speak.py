@@ -120,17 +120,23 @@ class Shape(NamedTuple):
     text: str
 
 
-BLOCK = re.compile(r"<(h2|h3|p|li|td)\b[^>]*>(.*?)(?=</\1>|<(?:ul|ol|p|table|div|h[1-6]|li)\b)", re.I | re.S)
+BLOCK = re.compile(
+    r"<(h2|h3|p|li|td)\b[^>]*>(.*?)(?=</\1>|<(?:ul|ol|p|table|div|h[1-6]|li)\b|</(?:ul|ol|body|table|tr)>|\Z)",
+    re.I | re.S,
+)
 CODE = re.compile(r"<(code|kbd|pre|samp)\b.*?</\1>", re.I | re.S)
 SENTENCE_END = re.compile(r"(?<=[.!?])[\"')”]*\s+(?=[A-Z0-9\"'(“])")
+ABBREVIATION = re.compile(r"(?:\b[A-Z]|\bNo|\bSt|\bMr|\bDr|\bCo|\bInc|\bU\.S)\.$")
 WORD = re.compile(r"[\w'-]+")
 HEADING_MAX_WORDS = 8
+HEADING_NAME_WORDS = 4
 VERBS = frozenset(
     "is are was were has have had does did can will must may could would should "
-    "gets get holds hold decides decide carries carry load works work makes make goes go keeps keep "
-    "needs need means mean says say shows fails comes come becomes become takes take merges merge "
-    "writes write sends send check".split()
+    "gets holds decides decide carries works makes goes keeps needs means says shows fails comes becomes "
+    "become takes merges writes sends checks loads".split()
 )
+TIDY_END = re.compile(r"\b(never|always|only)\b(?:\W+[\w'-]+){0,2}\W*$", re.I)
+TIDY_SHAPE = re.compile(r"^(but|so)\b|\bas good as\b|\bthat is why\b", re.I)
 NOT_FINITE_AFTER = frozenset("that which who to you we i can will may must the a an this every each".split())
 PARENS = re.compile(r"\([^)]*\)")
 SUBLABEL = re.compile(r"<span\b.*?</span>", re.I | re.S)
@@ -140,7 +146,6 @@ ABSOLUTES = re.compile(r"\b(every|only|never|nobody|nothing|always|all|no one)\b
 ABSOLUTES_MIN = 3
 SHORT_CLAUSE = 8
 CONTRAST_TAIL = re.compile(r",\s+not\s+(?:[\w'-]+\s+){0,3}[\w'-]+[.!?]?$", re.I)
-TIDY_WORDS = re.compile(r"\b(never|always|only|but)\b", re.I)
 STRUCTURE = {
     "claim heading": "a heading names the topic; this one makes a claim. Use a short label",
     "stacked absolutes": "three different words of every/only/never/always/all/nothing/nobody in one block read as a slogan",
@@ -153,12 +158,22 @@ STRUCTURE = {
 
 def _clean(raw: str) -> str:
     text = TAG.sub(" ", CODE.sub(" CODE ", raw))
-    return re.sub(r"\s+", " ", html.unescape(text).translate(APOSTROPHES)).strip()
+    text = re.sub(r"\s+", " ", html.unescape(text).translate(APOSTROPHES)).strip()
+    return re.sub(r"\s+([.!?,;:])", r"\1", text)
 
 
-def blocks(text: str) -> list[Block]:
+def _sentences(text: str) -> list[str]:
+    out, start = [], 0
+    for m in SENTENCE_END.finditer(text):
+        if not ABBREVIATION.search(text[start : m.start()].rstrip("\"')”")):
+            out.append(text[start : m.start()])
+            start = m.end()
+    return [s for s in (*out, text[start:]) if s]
+
+
+def blocks(text: str, markdown: bool = False) -> list[Block]:
     text = STYLE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
-    if not re.search(r"<(h2|h3|p|li|td)\b", text, re.I):
+    if markdown:
         return _markdown_blocks(text)
     found = []
     for m in BLOCK.finditer(text):
@@ -219,7 +234,8 @@ def _heading_claim(text: str) -> bool:
         return True
     if not words or words[0].lower() in LABEL_OPENERS:
         return False
-    return len(words) > HEADING_MAX_WORDS or _has_verb(words, past=False)
+    named = ":" in text and len(WORD.findall(text.split(":", 1)[0])) <= HEADING_NAME_WORDS
+    return (len(words) > HEADING_MAX_WORDS and not named) or _has_verb(words, past=False)
 
 
 def _sentence_shape(sentence: str, kind: str) -> str | None:
@@ -243,9 +259,9 @@ def _sentence_shape(sentence: str, kind: str) -> str | None:
     return None
 
 
-def structure(text: str) -> list[Shape]:
+def structure(text: str, markdown: bool = False) -> list[Shape]:
     hits = []
-    for block in blocks(text):
+    for block in blocks(text, markdown):
         if block.kind in ("h2", "h3"):
             if _heading_claim(block.text):
                 hits.append(Shape(block.line, "claim heading", block.text))
@@ -253,7 +269,7 @@ def structure(text: str) -> list[Shape]:
         absolutes = sorted({w.lower() for w in ABSOLUTES.findall(block.text)})
         if len(absolutes) >= ABSOLUTES_MIN:
             hits.append(Shape(block.line, "stacked absolutes", ", ".join(absolutes)))
-        sentences = [s for s in SENTENCE_END.split(block.text) if s]
+        sentences = _sentences(block.text)
         for sentence in sentences:
             shape = _sentence_shape(sentence, block.kind)
             if shape:
@@ -263,7 +279,7 @@ def structure(text: str) -> list[Shape]:
             block.kind != "td"
             and len(sentences) >= 2
             and len(WORD.findall(last)) <= SHORT_CLAUSE
-            and TIDY_WORDS.search(last)
+            and (TIDY_END.search(last) or TIDY_SHAPE.search(last))
         ):
             hits.append(Shape(block.line, "tidy closing line", last))
     return sorted(hits)
@@ -293,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
         for n, hit, why in find(text):
             print(f"{rel}:{n}: {why}: “{hit}”")
             bad += 1
-        for shape in structure(text):
+        for shape in structure(text, markdown=path.suffix.lower() in (".md", ".markdown")):
             warnings.append(f"{rel}:{shape.line}: warning: {shape.name}: “{shape.text}” ({STRUCTURE[shape.name]})")
     if warnings:
         print("\n".join(warnings))
