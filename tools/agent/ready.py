@@ -18,7 +18,7 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 5. The ratchets against the base commit (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, and the
    unit tests that read a changed data file (tools/ci/data_tests.py: by the pipeline map), which name each failure.
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
-7. The gate, in one line. Process code (PROCESS_DIRS) runs the remote; docs or light skip it. Full runs `make remote
+7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
    CMD="./tools/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
    --private`: the AnyRail plan) or with REMOTE=1; it waits for a slot (win_run.sh), logs to LOG_DIR by branch and head
    and must end ALL PASSED, else it names the failed jobs and both logs and no PR opens. Else the PR opens as a draft.
@@ -770,7 +770,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("NEW_PR=1 needs TOPIC=<topic> (or BRANCH=agent/claude/<topic>) for the new PR's branch")
     own = req.pr or (req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current")))
     branch = check_place(repo, "" if own else req.branch, "" if own else req.topic, keep=bool(req.pr))
-    branch = continued_branch(repo, tools, req.pr) if req.pr else shipping_branch(repo, tools, req, branch)
+    branch = continued_branch(repo, tools, req.pr) or shipping_branch(repo, tools, req, branch)
     if not req.msg.strip() and req.title.strip():
         req = replace(req, msg=req.title)
     name_check = private_name_check(repo)
@@ -825,16 +825,12 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[
     if req.remote:
         return "remote: REMOTE=1 asks for it", False
     process = sorted(p for p in touched if p.startswith(PROCESS_DIRS) and not p.endswith((".md", ".txt")))
-    if process:
-        return f"remote: process code changed ({process[0]})", False
-    if kind.startswith(("docs", "light")):
+    if kind.startswith(("docs", "light")) and not process:
         return f"no remote run: a {kind.split(':', 1)[0]} change (make pr-kind); GitHub's check runs on the PR", False
     line = tools.private_gate(repo)
     if line.startswith("github:"):
-        return (
-            f"GitHub gate: {line.removeprefix('github:').strip()}; no make remote, the PR opens as a draft and "
-            "make land marks it ready once `check` passed"
-        ), True
+        why = f"process code changed ({process[0]})" if process else line.removeprefix("github:").strip()  # why: #1600
+        return f"GitHub gate: {why}; no make remote, a draft make land readies once `check` passed", True
     if not line.startswith("remote:"):
         line = f"remote: the private-reads check printed no verdict ({line!r})"
     return line, False

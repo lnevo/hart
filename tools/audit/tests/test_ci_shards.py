@@ -5,15 +5,18 @@ wrong."""
 from __future__ import annotations
 
 import io
+import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, ClassVar
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -90,6 +93,113 @@ class AssignTest(unittest.TestCase):
         for spec in ("", "1", "0/3", "4/3", "1/4", "a/b", "1/3 "):
             with self.subTest(spec=spec), self.assertRaises(shards.ShardError):
                 shards.parse_spec(spec)
+
+
+class LabelTest(unittest.TestCase):
+    def test_jobs_group_by_suite_in_plain_words(self) -> None:
+        for name, group in (
+            ("panels-schematic", "panels"),
+            ("unit-hosts test_deploy_gates.WhatShipsWhere", "hosts tests"),
+            ("unit-guards test_pipeline_map", "audit tests"),
+            ("unit-guards layout-editor (test_build_layout_le test_le_cutover)", "audit tests"),
+            ("unit-schematic test_build_panels", "schematic tests"),
+            ("unit-portal", "portal tests"),
+            ("unit-jmri test_x", "jmri tests"),
+            ("unit-new test_brand_new", "new tests"),
+            ("public-text", "static checks"),
+            ("portal skipped in CI", "static checks"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(group, shards.group_of(name))
+
+    def test_each_shard_names_what_it_alone_runs_then_its_heaviest(self) -> None:
+        weights = {
+            "panels-a": 20.0,
+            "panels-b": 5.0,
+            "unit-hosts a": 30.0,
+            "unit-hosts b": 30.0,
+            "unit-portal": 15.0,
+            "unit-mimic": 2.0,
+            "lint": 3.0,
+        }
+        self.assertEqual(
+            [
+                {"shard": 1, "label": "panels, hosts tests"},
+                {"shard": 2, "label": "portal tests, hosts tests, static checks"},
+            ],
+            shards.labels(2, weights),
+        )
+        self.assertEqual(["hosts tests, panels, portal tests"], [e["label"] for e in shards.labels(1, weights)])
+        self.assertEqual("no measured jobs", shards.labels(3, {"a": 1.0})[2]["label"])
+
+    def test_the_measured_run_gives_three_distinct_labels_panels_on_one(self) -> None:
+        got = shards.labels(3, shards.read_weights())
+        self.assertEqual([1, 2, 3], [e["shard"] for e in got])
+        labels = [e["label"] for e in got]
+        self.assertEqual(3, len(set(labels)), labels)
+        self.assertTrue(labels[0].startswith("panels"), labels)
+        for label in labels:
+            self.assertRegex(label, r"^[A-Za-z ]+(, [A-Za-z ]+){0,2}$")
+
+    def test_the_command_line_prints_the_matrix_include_json(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(0, shards.main(["labels"]))
+        self.assertEqual(shards.labels(3, shards.read_weights()), json.loads(out.getvalue()))
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(2, shards.main(["labels", "4"]))
+        self.assertIn("labels for 4 shards: give 1 to 3", err.getvalue())
+
+
+class LabelDriftTest(unittest.TestCase):
+    WEIGHTS: ClassVar[dict[str, float]] = {"unit-hosts a": 30.0, "unit-portal": 20.0, "unit-hosts b": 10.0}
+
+    def test_labels_split_the_queue_when_given_one(self) -> None:
+        self.assertEqual(
+            ["hosts tests", "portal tests, hosts tests"], [e["label"] for e in shards.labels(2, self.WEIGHTS)]
+        )
+        queue = [*self.WEIGHTS, "unit-cats"]
+        self.assertEqual(
+            ["hosts tests, cats tests", "portal tests, hosts tests"],
+            [e["label"] for e in shards.labels(2, self.WEIGHTS, queue)],
+        )
+
+    def test_drift_names_the_unlisted_and_the_gone_jobs(self) -> None:
+        queue = ["unit-hosts a", "unit-portal", "unit-cats", "unit-cats x", "unit-cats y"]
+        planned = shards.labels(2, self.WEIGHTS)[1]["label"]
+        got = shards.label_drift("2/2", queue, self.WEIGHTS, planned)
+        self.assertIsNotNone(got)
+        self.assertEqual(
+            "::warning::shard 2/2 runs portal tests, cats tests, not the 'portal tests, hosts tests' its job name "
+            "says: shard_weights.tsv has 3 queued jobs not in it (unit-cats, unit-cats x, unit-cats y) and 1 jobs "
+            "check.sh no longer queues (unit-hosts b); add or remove those rows",
+            got,
+        )
+
+    def test_no_warning_when_the_labels_agree_or_there_is_none(self) -> None:
+        queue = list(self.WEIGHTS)
+        for i, e in enumerate(shards.labels(2, self.WEIGHTS), 1):
+            with self.subTest(shard=i):
+                self.assertIsNone(shards.label_drift(f"{i}/2", queue, self.WEIGHTS, e["label"]))
+                self.assertIsNone(shards.label_drift(f"{i}/2", queue + ["unit-new t"], self.WEIGHTS, ""))
+
+    def test_pick_warns_on_stderr_and_prints_the_same_places(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            names = Path(tmp) / "names"
+            queue = [*shards.read_weights(), "unit-new test_a", "unit-new test_b"]
+            names.write_text("".join(f"{m}\n" for m in queue), encoding="utf-8")
+            runs = []
+            for label in ("", "a label no split gives"):
+                out, err = io.StringIO(), io.StringIO()
+                with mock.patch.dict(os.environ, {shards.LABEL_ENV: label}), redirect_stdout(out), redirect_stderr(err):
+                    self.assertEqual(0, shards.main(["pick", "2/3", str(names), "--count", str(len(queue))]))
+                runs.append((out.getvalue(), err.getvalue()))
+        self.assertEqual(runs[0][0], runs[1][0], "the label changed the split")
+        self.assertEqual("", runs[0][1])
+        self.assertIn("::warning::shard 2/3 runs ", runs[1][1])
+        self.assertIn("not the 'a label no split gives'", runs[1][1])
+        self.assertIn("2 queued jobs not in it (unit-new test_a, unit-new test_b)", runs[1][1])
 
 
 class MergeTest(unittest.TestCase):
@@ -181,6 +291,12 @@ class CheckShShardTest(unittest.TestCase):
         )
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn("job sees CHECK_SHARD=None\n", done.stdout)
+
+    def test_a_label_the_queue_does_not_give_is_a_warning_not_a_failure(self) -> None:
+        done = self.run_check(CHECK_SHARD="1/2", CHECK_SHARD_LABEL="not this shard's label")
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("::warning::shard 1/2 runs ", done.stderr)
+        self.assertEqual("ALL PASSED", done.stdout.splitlines()[-1])
 
     def test_a_bad_shard_stops_the_run_before_any_job(self) -> None:
         done = self.run_check(CHECK_SHARD="4/2")

@@ -25,8 +25,8 @@ names the reason:
 2. the commit pins the schematic-maps plugin (a gitlink at external/model-railroad-skills): G4 draws with it;
 3. GitHub has a push run of .github/workflows/check.yml on main for SHA, the newest one completed with success;
 4. its one job "check" (the required status check, which needs the shards) passed, and so did each of its check.sh
-   shards: the jobs "check shard <i>/<n>", every i from 1 to n present once with one n, each with its
-   "Run ./tools/check.sh" step a success. A missing shard, or a run of the shape before the shards (one job "check"
+   shards: the jobs "check shard <i>/<n>" (": <label>" may follow), every i from 1 to n present once with one n, each
+   with its "Run ./tools/check.sh" step a success. A missing shard, or a run of the shape before the shards (one job "check"
    that ran check.sh itself), is no pass: G4 runs;
 5. the shards' logs together show a full run that did what G4 does. G4 is `SCHEMATIC_REQUIRED=1 build_tables.py --check` with the
    plugin at the commit's pin; in CI that is check.sh's "panels-tables" job (the "tables" step of
@@ -60,8 +60,8 @@ from typing import NoReturn
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ".github/workflows/check.yml"
 JOB = "check"
-# check.yml's check.sh shards: "check shard <i>/<n>" (its matrix job's name)
-SHARD_JOB = re.compile(r"check shard (?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)")
+# check.yml's check.sh shards: "check shard <i>/<n>", with ": <label>" when its plan job gave one (the matrix job's name)
+SHARD_JOB = re.compile(r"check shard (?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)(?:: \S.*)?")
 CHECK_STEP = "Run ./tools/check.sh"
 PLUGIN = "external/model-railroad-skills"
 TABLES_JOB = "panels-tables"  # check.sh's job for panels.toml's tables step (manifest_panels.PANEL_JOB_PREFIX)
@@ -399,7 +399,7 @@ def find_jobs(slug: str, sha: str, run_id: int, gh: Gh) -> list[tuple[str, int]]
         if m:
             at = (int(m["i"]), int(m["n"]))
             if at in shards:
-                raise Unreadable(f"{what} hold two jobs named 'check shard {at[0]}/{at[1]}'")
+                raise Unreadable(f"{what} hold two jobs named 'check shard {at[0]}/{at[1]}...'")
             shards[at] = Job.parse(j, run_id)
     counts = {n for _, n in shards}
     if not shards:

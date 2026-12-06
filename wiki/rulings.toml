@@ -463,17 +463,6 @@ enforcer = [
 motive = "owner: corrections were becoming rules (process reset)"
 
 [[ruling]]
-id = "R43"
-date = "2026-11-29"
-kind = "owner"
-text = "Sessions on the Mac are held to a fixed cap that low load does not raise."
-scope = "all"
-enforcer = ["judgment"]
-why = "kept for the record of what R23 replaced"
-motive = "owner"
-superseded_by = "R23"
-
-[[ruling]]
 id = "R47"
 date = "2026-12-04"
 kind = "owner"
@@ -558,6 +547,13 @@ withdrawn = "2026-12-04"
 text = "Word and line caps on the root AGENTS.md and on every skill and agent file, with a growth ratchet."
 why = "caps traded words instead of placing rules; R42 and the rulings check replace them"
 
+[[withdrawn]]
+id = "R43"
+date = "2026-11-29"
+withdrawn = "2026-12-06"
+text = "Sessions on the Mac are held to a fixed cap that low load does not raise."
+why = "R23 stands (owner, 2026-12-06): the number of sessions follows measured load"
+
 [[ruling]]
 id = "R46"
 date = "2026-12-04"
@@ -597,3 +593,13 @@ enforcer = [
 ]
 motive = "owner"
 gap = "today only the session-start hook and make orient list overlaps; the edit-time warning, the make wt overlap and the briefs' in-flight list are lane P-L41, and keeping agents in their own worktree is P-L35"
+
+[[ruling]]
+id = "R55"
+date = "2026-12-06"
+kind = "owner"
+text = "A preview for the owner is served on the Mac's default LAN address, which works from the phone at home and over the VPN; no separate VPN address is used."
+scope = "all"
+enforcer = ["judgment"]
+why = "the owner's phone VPN routes to the house LAN, so one address serves both; the owner-preview skill has the steps, and the address stays out of tracked files (R26)"
+motive = "owner"

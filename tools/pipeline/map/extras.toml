@@ -742,7 +742,7 @@ label = "shards.py"
 kind = "generator"
 status = "live"
 path = "tools/ci/shards.py"
-desc = "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results for the check job."
+desc = "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results for the check job. `labels` names each shard for its job name (check shard N/3: <label>): up to three groups of its jobs by folder or suite (panels, <suite> tests, static checks) in the measured run's split, the groups that shard alone runs first (10 s or more, up to two), then its heaviest. `pick` warns when check.sh's queue gives the shard another label (shard_weights.tsv lacks a queued job or lists a gone one)."
 links = [
   { to = "tools/check.sh", label = "shard's jobs (CHECK_SHARD)" },
 ]

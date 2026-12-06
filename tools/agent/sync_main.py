@@ -218,7 +218,13 @@ def sync(top: Path, branch: str, say: Callable[[str], None], pr: int = 0) -> int
         raise SyncError("a merge is in progress; run make sync-main CONTINUE=1 or ABORT=1")
     if pr:
         upstream = pr_head(top, pr)
-        git(top, "fetch", "-q", "origin", f"+refs/heads/{upstream[7:]}:refs/remotes/{upstream}")
+        git(top, "fetch", "-q", "origin", f"+refs/heads/{upstream[7:]}:refs/remotes/{upstream}", ready_pr.MAIN_REFSPEC)
+        try:
+            ready_pr.check_own(top, pr, upstream[7:], upstream)
+            ready_pr.check_bound(top, pr)
+            ready_pr.bind(top, pr, upstream)
+        except ValueError as exc:
+            raise SyncError(str(exc)) from exc
     else:
         git(top, "fetch", "-q", "origin")
         upstream = UPSTREAM
