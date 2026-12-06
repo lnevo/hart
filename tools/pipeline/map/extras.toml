@@ -784,7 +784,7 @@ label = "watch_jmri_pr.sh"
 kind = "generator"
 status = "live"
 path = "tools/ci/watch_jmri_pr.sh"
-desc = "GitHub Actions job: watches JMRI/JMRI#16004 and #16003 and comments on a tracking issue when something is new."
+desc = "GitHub Actions job: watches JMRI/JMRI#16004 and #16003 and comments on a tracking issue when something is new; only the last comment, when the pull request is merged or closed, mentions the owner."
 
 [[node]]
 id = "tools/pipeline/manifest_base.py"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Housekeeping between session starts: the worktree sweep, the progress prune and the local branch prune.
+"""Housekeeping between session starts: worktree sweep, progress prune, branch prune, then owner_notify.py check.
 
-  housekeeping.py run [--dry-run]       the three below in turn (make housekeeping; the launchd agent runs it hourly)
+  housekeeping.py run [--dry-run]       the three below, then the notices (make housekeeping; the launchd agent runs it hourly)
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
   housekeeping.py plist                 print the launchd agent's plist
   housekeeping.py install | uninstall   write or remove ~/Library/LaunchAgents/LABEL.plist and load or unload it
@@ -62,6 +62,7 @@ LOCK = LOG_DIR / "housekeeping.lock"
 AGENTS = Path.home() / "Library/LaunchAgents"
 SWEEP_TIMEOUT = 600
 PRUNE_TIMEOUT = 120
+NOTIFY_TIMEOUT = 180
 GIT_TIMEOUT = 120
 BASE = "main"
 
@@ -330,9 +331,14 @@ def run_all(
         ok, lines = tidy(root, dry_run, run)
         ok_f, ff_lines = fast_forward_main(root, dry_run, run)
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
-    for line in lines + ff_lines + branch_lines:
+        ok_n, notice_lines = step("owner notices", notify_command(root, dry_run), root, NOTIFY_TIMEOUT, run)
+    for line in lines + ff_lines + branch_lines + notice_lines:
         print(line)
-    return 0 if ok and ok_f and ok_b else 1
+    return 0 if ok and ok_f and ok_b and ok_n else 1
+
+
+def notify_command(root: Path, dry_run: bool) -> list[str]:
+    return [sys.executable, str(root / "tools/agent/owner_notify.py"), "check", *(["--dry-run"] if dry_run else [])]
 
 
 def plist(main: Path, path_env: str, log_dir: Path = LOG_DIR) -> bytes:
