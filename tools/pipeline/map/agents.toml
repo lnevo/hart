@@ -407,6 +407,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/pr_review_line.py"
+label = "pr_review_line.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/pr_review_line.py"
+desc = "make reviewed PR=N TEXT=...: writes the PR description's Reviewed: line make land reads, in place of every old one (or at the end); prepends 'Reviewed:'; refuses an empty or multi-line text, one with no count of findings and land.py's example line; reads the body back. The lane workflow's stamp step runs it with its own result."
+links = [
+  { to = "tools/agent/land.py", label = "Reviewed: line" },
+]
+
+[[node]]
 id = "tools/agent/risky_paths.csv"
 label = "risky_paths.csv"
 kind = "structured"

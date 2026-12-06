@@ -101,7 +101,7 @@ class Refused(unittest.TestCase):
     def test_risky_paths_without_a_review_line_are_refused_and_named(self) -> None:
         gh = fake(["tools/agent/land.py", "www/index.html", "Makefile", ".claude/hooks/guard.py"], body="Lane x")
         out = self.assert_refused(gh, "PR #12 changes .claude/hooks/guard.py, Makefile, tools/agent/land.py and")
-        self.assertIn(f"add a line such as '{LAND.REVIEWED_EXAMPLE}'", out)
+        self.assertIn(f"make reviewed PR=12 TEXT=\"<a line such as '{LAND.REVIEWED_EXAMPLE}'", out)
         self.assertNotIn("www/index.html", out.split("changes", 1)[1].split("and its")[0])
 
     def test_each_risky_prefix_is_refused(self) -> None:
@@ -207,7 +207,9 @@ class Lands(unittest.TestCase):
         self.assert_lands(fake(["tools/agent/land.py"], body=f"Lane x\n\n## Update\n\n{REVIEWED}\n"))
 
     def test_the_lane_workflow_line_counts(self) -> None:
-        line = "Reviewed: high review in the lane workflow, 0 finding(s), 0 fixed after finding-verifier"
+        line = (
+            "Reviewed: high review in the lane workflow, 0 finding(s), 0 fixed after finding-verifier, 0 left unfixed"
+        )
         self.assert_lands(fake(["tools/hosts/x.sh"], body=line))
 
     def test_docs_under_a_risky_folder_need_no_review(self) -> None:

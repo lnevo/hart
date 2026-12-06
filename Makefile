@@ -44,6 +44,11 @@ land:  ## The coordinator arms GitHub's auto-merge on one PR and returns (0 = st
 	@test -n "$(PR)" || { echo 'make land: set PR=N' >&2; exit 2; }
 	@python3 tools/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash)
 
+.PHONY: reviewed
+reviewed:  ## Write PR N's Reviewed: line, the one make land reads: make reviewed PR=N TEXT="Reviewed: <review>, <n> finding(s), ..."; replaces any Reviewed: line; the lane workflow runs it with its own result
+	@test -n "$(PR)" || { echo 'make reviewed: set PR=N TEXT="..."' >&2; exit 2; }
+	@python3 tools/agent/pr_review_line.py --escaped -- $(call ready_arg,PR) $(call ready_arg,TEXT)
+
 .PHONY: triage
 triage:  ## The coordinator verifies /code-review findings: make triage PR=N FINDINGS=<json> [OUT=dir]; one headless finding-verifier each, fix-brief.md in ~/.cache/hart/triage/<N>/
 	@test -n '$(subst ','"'"',$(value PR))' -a -n '$(subst ','"'"',$(value FINDINGS))' || { echo 'make triage: set PR=N FINDINGS=<file>' >&2; exit 2; }
