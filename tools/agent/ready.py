@@ -865,8 +865,10 @@ def main(argv: list[str] | None = None) -> int:
     for name, (flag, text) in OPTIONS.items():
         kind = {"action": "store_true"} if flag else {"default": ""}
         parser.add_argument("--" + name.replace("_", "-"), help=text, **kind)  # type: ignore[arg-type]
-    parser.add_argument("--pr", type=int, default=0, help="push to open PR N's branch, after make sync-main PR=N")
+    parser.add_argument("--pr", type=int, default=None, help="push to open PR N's branch, after make sync-main PR=N")
     args = parser.parse_args(argv)
+    if args.pr is not None and args.pr < 1:
+        parser.error("--pr takes an open PR's number (1 or more)")
     if args.escaped:
         for name in (n for n, (flag, _) in OPTIONS.items() if not flag):
             setattr(args, name, unescape(getattr(args, name)))
@@ -888,7 +890,7 @@ def main(argv: list[str] | None = None) -> int:
                 (args.body_file, args.msg_file),
                 args.replace_body,
                 args.new_pr,
-                args.pr,
+                args.pr or 0,
             ),
         )
     except (OSError, ReadyError) as exc:

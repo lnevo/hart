@@ -116,6 +116,32 @@ class Lane(unittest.TestCase):
         out = self.run_flow("lane", {}, {"lanes": [self.LANE]})
         self.assertEqual("build returned no PR", out["result"][0]["stop"])
 
+    def test_a_failed_review_or_verifier_stops_the_lane(self) -> None:
+        out = self.run_flow("lane", {"build": self.built(["wiki/x.md"])}, {"lanes": [self.LANE]})
+        self.assertFalse(out["result"][0]["ready"])
+        self.assertIn("review agent returned nothing", out["result"][0]["stop"])
+        finding = {"file": "a", "severity": "important", "summary": "bad", "scenario": "s"}
+        out = self.run_flow(
+            "lane", {"build": self.built(["wiki/x.md"]), "review": {"findings": [finding]}}, {"lanes": [self.LANE]}
+        )
+        self.assertFalse(out["result"][0]["ready"])
+        self.assertIn("not verified", out["result"][0]["stop"])
+
+    def test_a_prebuilt_pr_without_files_gets_the_deep_review(self) -> None:
+        out = self.run_flow("lane", {"review": {"findings": []}}, {"lanes": [{**self.LANE, "pr": 5}]})
+        self.assertEqual("high", out["calls"][0]["effort"])
+        self.assertTrue(out["result"][0]["ready"])
+
+    def test_rescore_needs_a_real_date(self) -> None:
+        done = subprocess.run(
+            ["node", "-e", HARNESS, str(FLOWS / "rescore.js"), "{}", json.dumps({"categories": ["ux"]})],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertNotEqual(0, done.returncode)
+        self.assertIn("args.date", done.stderr)
+
     def test_rescore_measures_each_category_then_writes_once(self) -> None:
         areas = {"commit": "c", "areas": [{"area": "a", "score": 8, "measured": "m"}], "value": 8, "held_back": ""}
         out = self.run_flow(

@@ -125,6 +125,10 @@ def digest(path: Path) -> str | None:
         raise SyncError(f"cannot read {path}: {exc}") from exc
 
 
+def pr_path(top: Path) -> Path:
+    return Path(git(top, "rev-parse", "--path-format=absolute", "--git-dir")) / "hart-sync-main-pr"
+
+
 def record_path(top: Path) -> Path:
     return Path(git(top, "rev-parse", "--path-format=absolute", "--git-dir")) / RECORD
 
@@ -219,6 +223,7 @@ def sync(top: Path, branch: str, say: Callable[[str], None], pr: int = 0) -> int
         git(top, "fetch", "-q", "origin")
         upstream = UPSTREAM
     record_path(top).unlink(missing_ok=True)  # one left by a merge aborted outside this script
+    pr_path(top).unlink(missing_ok=True)
     done = subprocess.run(["git", "merge", "--no-edit", upstream], cwd=top, capture_output=True, text=True)
     if done.returncode == 0:
         if "Already up to date" in done.stdout:
@@ -229,6 +234,9 @@ def sync(top: Path, branch: str, say: Callable[[str], None], pr: int = 0) -> int
             say(f"edit, then ship with make ready PR={pr} (it pushes to {upstream[7:]})")
         return 0
     if merging(top) and conflicts(top):
+        if pr:
+            pr_path(top).write_text(str(pr))
+            say(f"then ship with make ready PR={pr}")
         return report_conflicts(top, say)
     if merging(top):
         subprocess.run(["git", "merge", "--abort"], cwd=top, capture_output=True)
@@ -257,6 +265,9 @@ def resume(top: Path, branch: str, say: Callable[[str], None], keep: tuple[str, 
     git(top, "commit", "--no-edit", "-q")
     record_path(top).unlink(missing_ok=True)
     say(f"merge committed on {branch}: {git(top, 'rev-parse', 'HEAD')}")
+    if pr_path(top).exists():
+        say(f"edit, then ship with make ready PR={pr_path(top).read_text().strip()}")
+        pr_path(top).unlink()
     unstaged = lines(git(top, "status", "--porcelain", "--untracked-files=no"))
     if unstaged:
         say("left unstaged (not part of the conflict): " + ", ".join(e[3:] for e in unstaged))
@@ -268,6 +279,7 @@ def abort(top: Path, branch: str, say: Callable[[str], None]) -> int:
         raise SyncError("no merge in progress to abort")
     git(top, "merge", "--abort")
     record_path(top).unlink(missing_ok=True)
+    pr_path(top).unlink(missing_ok=True)
     say(f"merge aborted; {branch} is back at {git(top, 'rev-parse', 'HEAD')}")
     return 0
 

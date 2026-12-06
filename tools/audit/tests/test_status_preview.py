@@ -53,6 +53,7 @@ class Preview(unittest.TestCase):
             sh("git", "push", "-q", "origin", branch, cwd=self.repo)
         sh("git", "checkout", "-q", "main", cwd=self.repo)
         self.origin_refs = sh("git", "ls-remote", "origin", cwd=self.repo)
+        self.scratch_dirs = sorted(Path(tempfile.gettempdir()).glob("hart-status-preview-*"))
         P.REPO = self.repo
         self.addCleanup(setattr, P, "REPO", P.CODE)
 
@@ -69,6 +70,7 @@ class Preview(unittest.TestCase):
         self.assertEqual(["a.txt", "one.txt", "two.txt"], files)
         self.assertEqual(self.origin_refs, sh("git", "ls-remote", "origin", cwd=self.repo))
         self.assertEqual(1, len(sh("git", "worktree", "list", cwd=self.repo).splitlines()))
+        self.assertEqual(self.scratch_dirs, sorted(Path(tempfile.gettempdir()).glob("hart-status-preview-*")))
 
     def test_an_unknown_branch_or_a_conflict_stops(self) -> None:
         with self.assertRaisesRegex(P.PreviewError, "no branch nope"):

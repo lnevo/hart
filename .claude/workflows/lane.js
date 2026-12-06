@@ -54,7 +54,8 @@ const VERDICT = {
 }
 
 const project = (args && args.project) || 'the project page'
-const risky = (files) => (files || []).some((f) => RISKY.some((p) => f === p || f.startsWith(p)))
+// A PR whose paths are not known (a pre-built lane without files) gets the deep review.
+const risky = (files) => !(files && files.length) || files.some((f) => RISKY.some((p) => f === p || f.startsWith(p)))
 
 const STANDING = (l) => `
 
@@ -86,14 +87,17 @@ const results = await pipeline(
     const rev = await agent(reviewPrompt(l, r, deep), {
       label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low',
     })
-    const found = ((rev && rev.findings) || []).filter((f) => deep || f.severity === 'important')
+    if (!rev) return { l, r, stop: 'review agent returned nothing' }
+    const found = (rev.findings || []).filter((f) => deep || f.severity === 'important')
     return { l, r, deep, findings: found }
   },
   async (s) => {
     if (s.stop) return s
-    const judged = (await parallel(s.findings.map((f) => () =>
+    const judged = await parallel(s.findings.map((f) => () =>
       agent(verifyPrompt(s.r, f), { label: `verify ${s.l.id}`, phase: 'Verify', agentType: 'finding-verifier', schema: VERDICT })
-        .then((v) => ({ f, v }))))).filter((x) => x && x.v)
+        .then((v) => ({ f, v }))))
+    const lost = judged.filter((x) => !x || !x.v).length
+    if (lost) return { ...s, stop: `${lost} finding(s) not verified (verifier returned nothing)`, open: s.findings }
     const real = judged.filter((x) => x.v.verdict === 'CONFIRMED' || (x.v.verdict === 'PLAUSIBLE' && x.f.severity === 'important'))
     log(`${s.l.id}: ${s.findings.length} findings, ${real.length} to fix, ${judged.length - real.length} dropped`)
     return { ...s, real, dropped: judged.length - real.length }
@@ -108,7 +112,8 @@ const results = await pipeline(
     const again = await agent(reviewPrompt(s.l, r2, true) + ' This is a second review after fixes; report only important findings.', {
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })
-    const open = ((again && again.findings) || []).filter((f) => f.severity === 'important')
+    if (!again) return { ...s, r: r2, stop: 'second review returned nothing' }
+    const open = (again.findings || []).filter((f) => f.severity === 'important')
     return open.length ? { ...s, r: r2, stop: `second review: ${open.length} important findings`, open } : { ...s, r: r2 }
   },
   (s) => s.stop

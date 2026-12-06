@@ -18,7 +18,9 @@ def git(repo: Path, *args: str) -> str:
 
 
 def open_head(repo: Path, gh: Gh, number: int, valid: Callable[[str], object]) -> str:
-    view = gh(repo, ["pr", "view", str(number), "--json", "number,url,state,headRefName,isDraft,body"])
+    view = gh(
+        repo, ["pr", "view", str(number), "--json", "number,url,state,headRefName,isDraft,body,isCrossRepository"]
+    )
     if view.returncode != 0:
         raise ValueError(f"gh pr view {number} failed: {(view.stdout + view.stderr).strip()}")
     try:
@@ -26,7 +28,7 @@ def open_head(repo: Path, gh: Gh, number: int, valid: Callable[[str], object]) -
         state, head = str(data["state"]), str(data["headRefName"])
     except (ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"gh pr view {number} gave no state and head: {view.stdout.strip()}") from exc
-    if state != "OPEN" or not valid(head):
+    if state != "OPEN" or data.get("isCrossRepository") or not valid(head):
         raise ValueError(f"PR #{number} is {state.lower()}, head {head}: only an open agent/claude/* PR here")
     return head
 

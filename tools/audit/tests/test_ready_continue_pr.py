@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -94,6 +96,28 @@ class ContinuePr(ReadyCase):
         for over in ({"branch": "agent/claude/x"}, {"topic": "x"}, {"new_pr": True}):
             with self.subTest(over=over), self.assertRaisesRegex(R.ReadyError, "takes no NEW_PR, BRANCH or TOPIC"):
                 self.continue_pr(**over)
+
+    def test_pr_below_one_is_refused(self) -> None:
+        for value in ("0", "-3"):
+            with self.subTest(value=value), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                R.main(["--body", "b", "--pr", value])
+
+    def test_a_fork_pr_is_refused(self) -> None:
+        self.merge_lane()
+        self.change()
+        real = self.gh.__call__
+
+        def fork(repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
+            done = real(repo, args)
+            if list(args[:2]) == ["pr", "view"] and done.returncode == 0:
+                data = json.loads(done.stdout)
+                data["isCrossRepository"] = True
+                return subprocess.CompletedProcess(args, 0, json.dumps(data), "")
+            return done
+
+        self.gh = fork  # type: ignore[assignment]
+        with self.assertRaisesRegex(R.ReadyError, "only an open agent/claude"):
+            self.continue_pr()
 
     def test_the_make_target_passes_pr(self) -> None:
         out = subprocess.run(

@@ -55,8 +55,11 @@ def branch_name(item: str) -> str:
 def merged_ref(items: list[str]) -> tuple[str, list[str]]:
     names = [branch_name(i) for i in items]
     git("fetch", "-q", "origin", "main", *(f"+refs/heads/{n}:refs/remotes/origin/{n}" for n in names))
-    scratch = Path(tempfile.mkdtemp(prefix="hart-status-preview-"))
-    tree = scratch / "tree"
+    with tempfile.TemporaryDirectory(prefix="hart-status-preview-") as scratch:
+        return merge_in(Path(scratch) / "tree", names), names
+
+
+def merge_in(tree: Path, names: list[str]) -> str:
     git("worktree", "add", "-q", "--detach", str(tree), "origin/main")
     try:
         for name in names:
@@ -82,8 +85,9 @@ def merged_ref(items: list[str]) -> tuple[str, list[str]]:
         sha = git("rev-parse", "HEAD", cwd=tree)
     finally:
         subprocess.run(["git", "-C", str(REPO), "worktree", "remove", "--force", str(tree)], capture_output=True)
+        subprocess.run(["git", "-C", str(REPO), "worktree", "prune"], capture_output=True)
     git("update-ref", PREVIEW_REF, sha)
-    return sha, names
+    return sha
 
 
 def main(argv: list[str] | None = None) -> int:

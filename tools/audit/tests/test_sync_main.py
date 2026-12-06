@@ -347,7 +347,7 @@ class SyncPr(SyncCase):
         self.assertEqual(sh("git", "branch", "--show-current", cwd=self.wt), "worktree-agent-abc")
 
     def test_a_closed_pr_a_fork_or_a_branch_not_agent_claude_is_refused(self) -> None:
-        for change in ({"state": "MERGED"}, {"headRefName": "feature/x"}):
+        for change in ({"state": "MERGED"}, {"isCrossRepository": True}, {"headRefName": "feature/x"}):
             with self.subTest(change=change):
                 self.view = {"state": "OPEN", "headRefName": self.HEAD, "isCrossRepository": False, **change}
                 self.assertEqual(self.sync("--pr", "12"), 2)
@@ -355,6 +355,16 @@ class SyncPr(SyncCase):
         self.assertEqual(
             sh("git", "rev-parse", "HEAD", cwd=self.wt), sh("git", "rev-parse", "origin/main", cwd=self.wt)
         )
+
+    def test_after_a_conflict_continue_points_back_to_the_pr(self) -> None:
+        self.commit(self.wt, "b.txt", "bee fix\n")
+        self.assertEqual(self.sync("--pr", "12"), 1, self.text())
+        self.assertIn("make ready PR=12", self.text())
+        (self.wt / "b.txt").write_text("bee both\n")
+        self.out.clear()
+        self.assertEqual(self.sync("--continue"), 0, self.text())
+        self.assertIn("make ready PR=12", self.text())
+        self.assertFalse(S.pr_path(self.wt).exists())
 
     def test_pr_does_not_go_with_continue_or_abort(self) -> None:
         for step in ("--continue", "--abort"):

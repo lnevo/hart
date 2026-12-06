@@ -42,7 +42,8 @@ const WRITTEN = {
 
 const cats = (args && args.categories) || []
 if (!cats.length) throw new Error('rescore needs args.categories (card ids from docs/report-cards/scores.json)')
-const date = args.date || 'today'
+if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date || '')) throw new Error('rescore needs args.date as YYYY-MM-DD')
+const date = args.date
 const label = args.label || 'rescore'
 
 const measurePrompt = (id) => `Measure the report card category "${id}" for a rescore. Fetch origin and read origin/main (say which commit). Follow the category's "How to measure again" in wiki/report-cards.md, and read its last table in docs/report-cards/scores.json for the areas and the earlier measurements. ${
