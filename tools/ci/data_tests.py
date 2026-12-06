@@ -30,11 +30,11 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
+import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/audit")
-from portal_inputs import ChangedFilesError, changed_files, git_lines  # noqa: E402
+from portal_inputs import ChangedFilesError, changed_files, git_lines
 
 MAP = "tools/pipeline/map"  # the map's declarations; load_graph derives the map from them
 
@@ -130,6 +130,7 @@ def run_test(rel: str, root: Path = ROOT, timeout: float = TIMEOUT, main: Path |
             capture_output=True,
             text=True,
             timeout=timeout,
+            check=False,
         )
     except subprocess.TimeoutExpired:
         return False, f"timed out after {timeout:g} s" + (f"\n{note}" if note else "")
@@ -167,11 +168,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=run_test) -> int:
     main_root = main_checkout(root) if any(t.startswith(OPS) for t in tests) else None
     with ThreadPoolExecutor(WORKERS) as pool:
         passed = list(pool.map(lambda t: run(t, root, main=main_root), tests))
-    for rel, (ok, output) in zip(tests, passed):
+    for rel, (ok, output) in zip(tests, passed, strict=True):
         print(f"{'ok' if ok else 'FAILED'} {rel}")
         if not ok:
             print("\n".join(f"    {line}" for line in output.strip().splitlines()[-TAIL:]))
-    failed = [t for t, (ok, _) in zip(tests, passed) if not ok]
+    failed = [t for t, (ok, _) in zip(tests, passed, strict=True) if not ok]
     if failed:
         print(f"data tests: {len(failed)} of {len(tests)} failed, reading {', '.join(data)}: {' '.join(failed)}")
         return 1

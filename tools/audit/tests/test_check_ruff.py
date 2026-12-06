@@ -236,6 +236,47 @@ class RealRuffTests(unittest.TestCase):
         self.assertEqual(count, 1, out)
         self.assertIn("F401", out)
 
+    def scratch(self, files: dict[str, str]) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(os.path.realpath(tmp.name))
+        for rel in ("ruff.toml", "requirements.txt"):
+            shutil.copy(ROOT / rel, root / rel)
+        for rel, text in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+        patch = mock.patch.object(cr, "candidates", lambda r: [self.ruff])
+        patch.start()
+        self.addCleanup(patch.stop)
+        return root
+
+    def test_a_cleared_folder_is_checked_for_the_bug_candidate_families_and_no_other_folder_is(self) -> None:
+        text = "def f(a, b):\n    return list(zip(a, b))\n"
+        root = self.scratch({f"{d}/x.py": text for d in (*cr.CLEARED, "tools/other")})
+        count, out = cr.run(root, None)
+        self.assertEqual(count, len(cr.CLEARED), out)
+        self.assertNotIn("tools/other", out)
+        for d in cr.CLEARED:
+            self.assertIn(f"{d}/x.py:2:17: B905", out)
+        named = [str(root / d / "x.py") for d in ("tools/status", "tools/other")]
+        self.assertEqual(cr.run(root, named)[0], 1)
+
+    def test_a_folder_that_holds_a_cleared_folder_gets_the_bug_candidate_families_there(self) -> None:
+        text = "def f(a, b):\n    return list(zip(a, b))\n"
+        root = self.scratch({"tools/status/x.py": text, "tools/other/x.py": text})
+        for named in ([str(root / "tools")], [str(root)], [str(root / "tools"), str(root / "tools/status/x.py")]):
+            with self.subTest(named=named):
+                count, out = cr.run(root, named)
+                self.assertEqual(count, 1, out)
+                self.assertIn("tools/status/x.py:2:17: B905", out)
+                self.assertNotIn("tools/other", out)
+
+    def test_an_f_finding_in_a_cleared_folder_counts_once(self) -> None:
+        root = self.scratch({"tools/ci/x.py": "import os\n"})
+        for files in (None, [str(root / "tools/ci/x.py")]):
+            with self.subTest(files=files):
+                self.assertEqual(cr.run(root, files)[0], 1)
+
 
 class FormatTests(unittest.TestCase):
     def setUp(self) -> None:

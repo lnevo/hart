@@ -32,8 +32,8 @@ REPO = Path(
     os.environ.get("HART_REPO") or CODE
 )  # the checkout git runs in; build.py sets it when it runs origin/main's code
 sys.path.insert(0, str(CODE / "tools" / "agent"))
-import events  # noqa: E402
-import summary  # noqa: E402
+import events
+import summary
 
 SCHEMA = 1
 REF = os.environ.get("HART_STATUS_REF") or "origin/main"  # why: make status-preview reads a merge of branches
