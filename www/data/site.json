@@ -67,6 +67,7 @@
         "behind-jmri",
         "behind-tables",
         "behind-bridge",
+        "behind-agents",
         "behind-wiring",
         "roster",
         "digicon",
@@ -170,6 +171,12 @@
       {
         "label": "The Build",
         "href": "behind/index.html#build"
+      }
+    ],
+    "behind-agents": [
+      {
+        "label": "How it works today",
+        "href": "behind/index.html#today"
       }
     ],
     "behind-sts": [
