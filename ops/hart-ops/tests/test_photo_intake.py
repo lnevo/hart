@@ -41,7 +41,7 @@ class TakeIn(unittest.TestCase):
         (self.incoming / "a.jpg").write_bytes(b"a")
         take_in(self.incoming, self.images, SUFFIXES)
         self.assertEqual((self.incoming / "added" / "a.jpg").read_bytes(), b"older")
-        self.assertEqual((self.incoming / "added" / "a 2.jpg").read_bytes(), b"a")
+        self.assertEqual((self.incoming / "added" / "a_2.jpg").read_bytes(), b"a")
 
     def test_a_same_copy_already_in_images_is_kept(self):
         self.images.mkdir()
@@ -51,15 +51,16 @@ class TakeIn(unittest.TestCase):
         self.assertEqual((self.images / "a.jpg").read_bytes(), b"a")
         self.assertTrue((self.incoming / "added" / "a.jpg").is_file())
 
-    def test_a_different_photo_of_that_name_in_images_stops_everything(self):
+    def test_a_different_photo_of_that_name_in_images_comes_in_under_a_new_name(self):
         self.images.mkdir()
         (self.images / "b.jpg").write_bytes(b"other")
         (self.incoming / "a.jpg").write_bytes(b"a")
         (self.incoming / "b.jpg").write_bytes(b"b")
-        with self.assertRaises(CardPipelineError):
-            take_in(self.incoming, self.images, SUFFIXES)
-        self.assertEqual(sorted(p.name for p in self.incoming.iterdir()), ["a.jpg", "b.jpg"])
-        self.assertFalse((self.images / "a.jpg").exists())
+        taken = take_in(self.incoming, self.images, SUFFIXES)
+        self.assertEqual([p.name for p in taken], ["a.jpg", "b_2.jpg"])
+        self.assertEqual((self.images / "b.jpg").read_bytes(), b"other")
+        self.assertEqual((self.images / "b_2.jpg").read_bytes(), b"b")
+        self.assertEqual(sorted(p.name for p in (self.incoming / "added").iterdir()), ["a.jpg", "b.jpg"])
 
     def test_images_still_linked_to_incoming_is_refused(self):
         self.images.symlink_to(self.incoming)
