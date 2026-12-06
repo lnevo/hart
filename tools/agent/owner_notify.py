@@ -77,7 +77,7 @@ def load_decisions() -> list[Any] | None:
     return list(waiting()) if callable(waiting) else None
 
 
-def main_red(runs: list[Mapping[str, Any]]) -> list[Notice]:
+def main_red(runs: Iterable[Mapping[str, Any]]) -> list[Notice]:
     finished = [
         r
         for r in runs
