@@ -224,12 +224,30 @@ class Main(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("passes its checks", out)
 
-    def test_a_write_is_the_checked_view(self):
-        with tempfile.TemporaryDirectory() as d:
+    def write_and_expect(self) -> tuple[Any, Any]:
+        day = BW.today()
+        with mock.patch.object(BW, "today", return_value=day), tempfile.TemporaryDirectory() as d:
+            expected = json.loads(BW.data_text(BW.build().data))
             code, _, _ = run_main("-q", "--out-dir", d)
             self.assertEqual(code, 0)
             written = json.loads((Path(d) / "wiring-inventory.json").read_text(encoding="utf-8"))
-        self.assertEqual(written, json.loads(BW.data_text(INV)))
+        return written, expected
+
+    def test_a_write_is_the_checked_view(self):
+        written, expected = self.write_and_expect()
+        self.assertEqual(written, expected)
+
+    def test_a_run_across_midnight_still_matches(self):
+        clock = mock.Mock(side_effect=["2026-12-06", "2026-12-07", "2026-12-08"])
+        with mock.patch.object(BW, "today", clock):
+            written, expected = self.write_and_expect()
+        self.assertEqual(clock.call_count, 1)
+        self.assertEqual(written, expected)
+        self.assertEqual(written["source"]["built"], "2026-12-06")
+
+    def test_the_build_is_dated_from_the_clock(self):
+        with mock.patch.object(BW, "today", return_value="2026-12-07"):
+            self.assertEqual(BW.build().data["source"]["built"], "2026-12-07")
 
     def test_the_file_is_not_committed(self):
         rel = "www/" + BW.OUT_REL
