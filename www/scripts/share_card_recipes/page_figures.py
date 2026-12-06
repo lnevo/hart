@@ -91,8 +91,7 @@ def pipeline_map() -> Image.Image:
 
 
 def _fill_band(im: Image.Image) -> Image.Image:
-    """The pipeline map's one lane band, centred on a card filled with the band's own colour: the drawing is wider
-    than a card, so Fit leaves page background above and below it."""
+    """The pipeline map's one lane band, centred on a card in the band's colour (the drawing is wider than a card)."""
     from PIL import Image
 
     bg = (250, 250, 250)  # the page background, #fafafa (forced by the hide style above)
@@ -166,6 +165,7 @@ def coraopolis_record() -> Image.Image:
 
 
 def agents_route() -> Image.Image:
+    """behind-agents: the page's route diagram, three lanes joining main at the land step."""
     page = "behind/agents.html"
     text = (PORTAL / page).read_text(encoding="utf-8")
     script = re.findall(r"<script>(.*?)</script>", text, re.S)[-1]
