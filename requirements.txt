@@ -26,7 +26,7 @@ scipy==1.18.1
 rtree==1.4.1
 networkx==3.7
 PyMuPDF==2.0
-pypdf==6.21.4
+pypdf==7.2.0
 
 # Website helix page
 Markdown==3.11.2
