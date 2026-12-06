@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""ETAs that keep themselves current: wiki/projects/process-reset.md, lane P-L42; rule R56 in wiki/rulings.toml."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shlex
+import sys
+from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent", root=hartlib.root.find_root(__file__))
+import events  # noqa: E402
+import lanes  # noqa: E402
+
+SUGGEST = "+30m"
+NUDGE_EVERY = timedelta(minutes=30)  # why: the owner's limit for the coordinator's reminder, per project
+RULE = "the dashboard's ETAs are always current (R56)"
+SAME_DAY = timedelta(hours=12)  # why: a bare HH:MM further off than this is a passed time read as tomorrow
+SOURCE = "eta-gate"  # why: tools/status/work.py keeps a lane's blocker through a note a tool posted
+
+
+class EtaError(Exception):
+    pass
+
+
+def nudge_dir() -> Path:
+    return Path(os.environ.get("HART_ETA_NUDGE_DIR") or Path.home() / ".cache" / "hart" / "eta-nudge")
+
+
+def recent_events(now: datetime, folder: Path | None = None) -> list[dict[str, Any]]:
+    return list(events.read((now - lanes.RECENT).date(), folder, kinds=("note", "lane", "merge")))
+
+
+def lane_of(*bodies: str) -> tuple[str, str] | None:
+    for body in bodies:
+        if found := lanes.pr_lane({"body": body}):
+            return found
+    return None
+
+
+def make_command(target: str, values: Mapping[str, Any]) -> str:
+    words = [
+        f"{k}={'1' if v is True else shlex.quote(str(v))}" for k, v in values.items() if v not in ("", None, False, 0)
+    ]
+    return " ".join(["make", target, *words])
+
+
+def ready_rerun(req: Any) -> str:
+    body_file, msg_file = (*req.notes, "", "")[:2]
+    return make_command(
+        "ready",
+        {
+            "TITLE": req.title,
+            "BODY_FILE": body_file,
+            "BODY": "" if body_file else req.body,
+            "FILES": " ".join(req.files),
+            "MSG_FILE": msg_file,
+            "MSG": "" if msg_file or req.msg == req.title else req.msg,
+            "BRANCH": req.branch,
+            "TOPIC": req.topic,
+            "REMOTE": req.remote,
+            "REPLACE_BODY": req.replace_body,
+            "NEW_PR": req.new_pr,
+            "PR": req.pr,
+        },
+    )
+
+
+def ready_gate(req: Any, view: Any, say: Callable[[str], None], error: type[Exception]) -> None:
+    open_body = str(view.body) if view is not None and view.state == "OPEN" else ""
+    try:
+        lines = gate(lane_of(req.body, open_body), req.eta, ready_rerun(req))
+    except EtaError as err:
+        raise error(str(err)) from err
+    for line in lines:
+        say(line)
+
+
+def resolve(eta: str, now: datetime, dated: bool = False) -> str:
+    try:
+        when = lanes.resolve_eta(eta, now)
+    except lanes.LaneError as err:
+        raise EtaError(f"{err}; nothing was done") from err
+    due = lanes.eta_at(when, now.isoformat())
+    at = datetime.fromisoformat(due) if due else None
+    if at is None or at <= now:
+        raise EtaError(f"ETA {when} is not ahead of {now:%H:%M}; nothing was done: give a later time or +Nm")
+    bare = lanes.ETA.match(eta.strip())
+    if bare and not (bare.group(1) or bare.group(2)) and at - now > SAME_DAY:
+        raise EtaError(
+            f"ETA {when} reads as {at:%a %H:%M}, more than {SAME_DAY.seconds // 3600} hours off; nothing was done: "
+            'give a later time today, +Nm, "Thu 14:00" or "YYYY-MM-DD HH:MM"'
+        )
+    return f"{at:%Y-%m-%d %H:%M}" if dated else when
+
+
+def gate(
+    lane: tuple[str, str] | None,
+    eta: str,
+    rerun: str,
+    now: datetime | None = None,
+    folder: Path | None = None,
+) -> list[str]:
+    now = now or events.now()
+    if eta.strip():
+        when = resolve(eta, now)
+        if lane is None:
+            return [f"ETA {when} not posted: the PR body has no Lane line"]
+        try:
+            events.append(
+                "note", f"ETA {when}", at=now, folder=folder, project=lane[0], lane=lane[1], eta=when, source=SOURCE
+            )
+        except OSError as err:
+            return [f"ETA {when} not posted ({err})"]
+        return [f"{lane[0]} {lane[1]}: ETA {when} posted"]
+    if lane is None:
+        return []
+    slug, lid = lane
+    found = lanes.open_etas(recent_events(now, folder), now).get(events.project_slug(slug))
+    late = [e for e in (found.late(now) if found else []) if not e.lane or e.lane.casefold() == lid.casefold()]
+    if not late:
+        return []
+    what = "; ".join(f"{slug} {e.lane} ETA {e.eta}" if e.lane else f"{slug}'s ETA {e.eta}" for e in late)
+    raise EtaError(
+        f"{what} has passed, and {RULE}. Nothing was done: run it again with the new ETA (HH:MM or +Nm):\n"
+        f"  {rerun} ETA={SUGGEST}"
+    )
+
+
+def late_lines(now: datetime | None = None, evs: Iterable[dict[str, Any]] | None = None) -> list[str]:
+    now = now or events.now()
+    found = lanes.open_etas(recent_events(now) if evs is None else evs, now)
+    return [
+        f"warning: {line}" for p in sorted(found.values(), key=lambda p: p.project) if (line := lanes.late_line(p, now))
+    ]
+
+
+def nudge_lines(
+    name: str,
+    pages: Mapping[str, str],
+    evs: Iterable[dict[str, Any]],
+    coordinator_evs: list[dict[str, Any]],
+    now: datetime,
+    folder: Path,
+) -> list[str]:
+    out = []
+    for slug, p in sorted(lanes.open_etas(evs, now).items()):
+        who = lanes.coordinator(slug, pages[slug], coordinator_evs) if slug in pages else None
+        line = lanes.late_line(p, now) if who is not None and who.name == name else ""
+        stamp = folder / f"{slug}.last"
+        try:
+            if not line or now.timestamp() - stamp.stat().st_mtime < NUDGE_EVERY.total_seconds():
+                continue
+        except FileNotFoundError:
+            pass
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp.touch()
+        os.utime(stamp, (now.timestamp(), now.timestamp()))
+        out.append(line)
+    if not out:
+        return []
+    return [f"ETA reminder: you coordinate these and {RULE}; post the new ETA now:", *(f"  {x}" for x in out)]
+
+
+def nudge() -> int:
+    try:
+        name = lanes.own_name()
+    except lanes.LaneError:
+        return 0  # why: a session with no name in the registry coordinates nothing
+    now = events.now()
+    lines = nudge_lines(name, lanes.active(), recent_events(now), lanes.coordinator_events(), now, nudge_dir())
+    print("\n".join(lines), end="\n" if lines else "")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    ap.add_argument("cmd", choices=("nudge", "late"), help="nudge: the hook; late: the orient lines")
+    args = ap.parse_args(argv)
+    if args.cmd == "nudge":
+        return nudge()
+    print("\n".join(late_lines()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

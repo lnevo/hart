@@ -603,3 +603,18 @@ scope = "all"
 enforcer = ["judgment"]
 why = "the owner's phone VPN routes to the house LAN, so one address serves both; the owner-preview skill has the steps, and the address stays out of tracked files (R26)"
 motive = "owner"
+
+[[ruling]]
+id = "R56"
+date = "2026-12-06"
+kind = "owner"
+text = "The dashboard's ETAs are always current: make ready and make land refuse a PR whose lane or project ETA has passed until the same command is run again with ETA=."
+scope = "all"
+enforcer = [
+  "tool:tools/agent/eta.py",
+  "test:tools/audit/tests/test_eta_ship.py::Ready::test_a_passed_lane_eta_stops_before_anything_is_committed",
+  "test:tools/audit/tests/test_eta_ship.py::Land::test_a_passed_lane_eta_refuses_the_land_and_prints_the_command_again",
+  "test:tools/audit/tests/test_eta.py::Gate::test_eta_on_the_same_command_posts_it_and_clears_the_refusal",
+]
+motive = "owner"
+gap = "a PR with no Lane line is not checked; a lane merged outside make land counts as open until a \"merged #N\" note; ETAs older than a day are not read"

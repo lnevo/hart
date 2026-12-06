@@ -113,6 +113,39 @@ class Lane(unittest.TestCase):
         self.assertIn("Put nothing in front of make ready", build)
         self.assertNotIn("Do not run make wt", build)
 
+    def test_each_round_posts_the_lane_eta_as_minutes_from_now(self) -> None:
+        finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        out = self.run_flow(
+            "lane",
+            {
+                "build": self.built(["tools/agent/x.py"]),
+                "review": {"findings": [finding]},
+                "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
+                "fix": self.built(["tools/agent/x.py"]),
+                "re-review": {"findings": []},
+            },
+            {"project": "wiki/projects/process-reset.md", "lanes": [self.LANE]},
+        )
+        prompts = {c["label"]: c["prompt"] for c in out["calls"]}
+        note = 'make note PROJECT=process-reset LANE=P-L99 ETA=+{}m TEXT="{}"'
+        self.assertIn(note.format(50, "build started"), prompts["build P-L99"])
+        self.assertNotIn("Do not run make note", prompts["build P-L99"])
+        self.assertIn(note.format(50, "review done, fix round next"), prompts["review P-L99"])
+        self.assertIn(note.format(15, "review done, waits on check"), prompts["review P-L99"])
+        self.assertIn("BODY_FILE=<file> ETA=+50m", prompts["fix P-L99"])
+        low = self.run_flow(
+            "lane",
+            {
+                "build": self.built(["wiki/x.md"]),
+                "review": {"findings": [{**finding, "file": "wiki/x.md"}]},
+                "verify": {"verdict": "CONFIRMED", "evidence": "x.md:3"},
+                "fix": self.built(["wiki/x.md"]),
+            },
+            {"project": "wiki/projects/process-reset.md", "lanes": [self.LANE]},
+        )
+        fix = next(c["prompt"] for c in low["calls"] if c["label"].startswith("fix"))
+        self.assertIn("BODY_FILE=<file> ETA=+15m", fix)
+
     def test_a_fix_on_another_pr_or_a_build_without_one_stops_the_lane(self) -> None:
         finding = {"file": "Makefile", "severity": "important", "summary": "bad", "scenario": "s"}
         out = self.run_flow(

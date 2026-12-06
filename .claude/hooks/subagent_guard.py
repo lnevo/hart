@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Block subagent shell commands that publish, touch hosts, or act on the railroad.
 
-Runs as a PreToolUse hook from .claude/agents/*.md, so the main session is not
-affected. Matches programs by name in each command the line runs, as shell_parse.py
-finds them (behind `$(...)`, backticks, a shell's -c text, find -exec and wrappers
-such as timeout, sudo, env, xargs or if), so searching for these names still works.
+Runs as a PreToolUse hook from .claude/agents/*.md, so the main session is not affected. Matches programs by name
+in each command the line runs, as shell_parse.py finds them (behind `$(...)`, backticks, a shell's -c text, find
+-exec and wrappers such as timeout, sudo, env, xargs or if), so searching for these names still works.
 This is a guardrail against mistakes, not a security boundary.
 
 `ssh` is allowed when it only reads. The remote command may hold only plain
@@ -144,6 +143,7 @@ READY_VARS = {
     "NEW_PR",
     "PR",
     "BG",
+    "ETA",
 }
 MAKE_EXPANSION = re.compile(r"\$[({]")
 READY_OPTIONS = {
@@ -159,6 +159,7 @@ READY_OPTIONS = {
     "--replace-body",
     "--new-pr",
     "--pr",
+    "--eta",
     "-h",
     "--help",
 }
