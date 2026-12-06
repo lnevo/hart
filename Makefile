@@ -62,6 +62,9 @@ land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merg
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}
 
+skill-evals:  ## By hand only, costs model calls: ask Claude which skill or agent each sample prompt in tools/audit/skill_triggers.toml picks: make skill-evals [ONLY="skill:deploy agent:tool-fixer"] [MODEL=sonnet] [DRY=1 (print the calls)]
+	@python3 tools/audit/check_skill_triggers.py --live $(if $(ONLY),--only $(ONLY)) $(if $(MODEL),--model $(MODEL)) $(if $(DRY),--dry-run)
+
 orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
 	@python3 tools/ops/orient.py
 	@python3 tools/agent/inflight.py refresh --quiet || true
