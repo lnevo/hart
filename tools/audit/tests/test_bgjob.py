@@ -7,9 +7,12 @@ import importlib.util
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -53,9 +56,25 @@ class Command(unittest.TestCase):
         )
 
     def test_unknown_job_or_option_is_refused(self) -> None:
-        for job, args in (("deploy", []), ("ready", ["--force"]), ("panels", ["--x"]), ("panels", ["deploy-layout"])):
+        for job, args in (
+            ("deploy", []),
+            ("ready", ["--force"]),
+            ("panels", ["--x"]),
+            ("panels", ["deploy-layout"]),
+            ("ready", ["--title", "t", "stray"]),
+            ("ready", ["--remote=1"]),
+        ):
             with self.subTest(job=job, args=args), self.assertRaises(bgjob.JobError):
                 bgjob.command(job, args)
+
+    def test_a_value_that_starts_with_a_dash_is_a_value(self) -> None:
+        args = ["--escaped", "--body", "- fixed the guard", "--msg", "-- note", "--title=-x", "--remote"]
+        self.assertEqual(bgjob.command("ready", args)[2:], args)
+
+    def test_an_option_in_value_position_is_still_refused(self) -> None:
+        for args in (["--title", "--force"], ["--body", "-x"], ["--title"], ["--body", "--remote"]):
+            with self.subTest(args=args), self.assertRaises(bgjob.JobError):
+                bgjob.command("ready", args)
 
 
 class StartAndWait(unittest.TestCase):
@@ -91,7 +110,8 @@ class StartAndWait(unittest.TestCase):
         (self.logs / "panels-p-x.pid").write_text("1")
         with mock.patch.object(bgjob, "job_pid", return_value=1):
             code, out = quiet(bgjob.start, "panels", [], self.logs, self.root, self.spawn)
-        self.assertEqual(code, 0)
+        self.assertEqual(code, bgjob.EXIT_ALREADY_RUNS)
+        self.assertNotEqual(code, 0)
         self.assertEqual(self.spawned, [])
         self.assertIn("already runs", out)
 
@@ -133,10 +153,63 @@ class Run(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.logs = Path(self.tmp.name)
-        jobs = {"panels": (["-c", "import sys; sys.exit(3)"], {"--check"})}
-        patcher = mock.patch.dict(bgjob.JOBS, jobs)
+        self.use("import sys; sys.exit(3)")
+
+    def use(self, code: str) -> None:
+        patcher = mock.patch.dict(bgjob.JOBS, {"panels": bgjob.Job(["-c", code], {"--check"}, set())})
         patcher.start()
         self.addCleanup(patcher.stop)
+
+    def alive(self, pid: int) -> bool:
+        state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        return bool(state) and not state.startswith("Z")
+
+    def test_a_stop_ends_the_whole_job_before_the_result_is_written(self) -> None:
+        grandchild = Path(self.tmp.name) / "grandchild.pid"
+        self.use(
+            "import subprocess, sys, time\n"
+            "p = subprocess.Popen(['sleep', '60'])\n"
+            f"open({str(grandchild)!r}, 'w').write(str(p.pid))\n"
+            "time.sleep(60)\n"
+        )
+        (self.logs / "panels-p-x.pid").write_text("1")
+
+        def send_term() -> None:
+            deadline = time.monotonic() + 20
+            while not grandchild.exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            os.kill(os.getpid(), signal.SIGTERM)
+
+        saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+        self.addCleanup(lambda: [signal.signal(s, h) for s, h in saved.items()])
+        threading.Thread(target=send_term, daemon=True).start()
+        with mock.patch.dict(os.environ, {bgjob.KEY_ENV: "panels-p-x"}):
+            code, out = quiet(bgjob.run, "panels", [], self.logs, Path(self.tmp.name))
+        pid = int(grandchild.read_text())
+        deadline = time.monotonic() + 5
+        while self.alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertFalse(self.alive(pid), "the job's grandchild outlived the stop")
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads((self.logs / "panels-p-x.result").read_text())["code"], 1)
+        self.assertFalse((self.logs / "panels-p-x.pid").exists())
+        self.assertIn("stopped by signal SIGTERM", out)
+
+    def test_stop_group_kills_a_job_that_ignores_sigterm(self) -> None:
+        ready = Path(self.tmp.name) / "ready"
+        code = (
+            "import signal, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            f"open({str(ready)!r}, 'w').close()\n"
+            "time.sleep(60)\n"
+        )
+        proc = subprocess.Popen([sys.executable, "-c", code], start_new_session=True)
+        self.addCleanup(lambda: proc.poll() is None and proc.kill())
+        deadline = time.monotonic() + 20
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        bgjob.stop_group(proc, grace=0.3)
+        self.assertEqual(proc.returncode, -signal.SIGKILL)
 
     def test_background_run_writes_the_result_and_drops_the_pid(self) -> None:
         (self.logs / "panels-p-x.pid").write_text("1")

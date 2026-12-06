@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import signal
@@ -12,7 +13,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from types import FrameType
-from typing import Any
+from typing import Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -23,24 +24,23 @@ ROOT = hartlib.root.REPO_ROOT
 LOG_DIR = Path(os.environ.get("HART_JOB_LOGS") or Path.home() / ".cache/hart/jobs")
 KEY_ENV = "HART_JOB_KEY"  # why: only the background job writes a result file
 LOG_TAIL = 200
-READY_OPTIONS = {
-    "--files",
-    "--msg",
-    "--msg-file",
-    "--title",
-    "--body",
-    "--body-file",
-    "--branch",
-    "--topic",
-    "--remote",
-    "--replace-body",
-    "--new-pr",
-    "--pr",
-    "--escaped",
-}
-JOBS: dict[str, tuple[list[str], set[str]]] = {
-    "ready": (["tools/agent/ready.py"], READY_OPTIONS),
-    "panels": (["tools/agent/capacity.py", "heavy", "--", "./tools/schematic/build_panels.sh"], {"--check", "--full"}),
+STOP_GRACE_SECONDS = 30
+EXIT_ALREADY_RUNS = 3
+READY_FLAGS = {"--remote", "--replace-body", "--new-pr", "--escaped"}
+READY_VALUES = {"--files", "--msg", "--msg-file", "--title", "--body", "--body-file", "--branch", "--topic", "--pr"}
+
+
+class Job(NamedTuple):
+    script: list[str]
+    flags: set[str]
+    takes_value: set[str]
+
+
+JOBS: dict[str, Job] = {
+    "ready": Job(["tools/agent/ready.py"], READY_FLAGS, READY_VALUES),
+    "panels": Job(
+        ["tools/agent/capacity.py", "heavy", "--", "./tools/schematic/build_panels.sh"], {"--check", "--full"}, set()
+    ),
 }
 WAIT_HINT = {"ready": "make ready-wait", "panels": "make panels-wait"}
 
@@ -56,12 +56,21 @@ def key(job: str, root: Path = ROOT) -> str:
 def command(job: str, args: list[str]) -> list[str]:
     if job not in JOBS:
         raise JobError(f"unknown job {job!r}: one of {', '.join(sorted(JOBS))}")
-    script, allowed = JOBS[job]
-    wrong = [a for a in args if a.startswith("-") and a.split("=", 1)[0] not in allowed]
-    if wrong:
-        raise JobError(f"{job} does not take {' '.join(wrong)}")
-    if job == "panels" and any(not a.startswith("-") for a in args):
-        raise JobError("panels takes only --check and --full")
+    script, flags, valued = JOBS[job]
+    rest = iter(args)
+    for arg in rest:
+        name = arg.split("=", 1)[0]
+        if (name in flags and "=" not in arg) or (name in valued and "=" in arg):
+            continue
+        if name in valued:
+            value = next(rest, None)
+            # why: argparse in ready.py reads a value as an option when it starts with - and has no space
+            if value is None or (value.startswith("-") and " " not in value):
+                raise JobError(f"{job} {arg} needs a value")
+            continue
+        raise JobError(
+            f"{job} does not take {arg}" if arg.startswith("-") else f"{job} takes only options, not {arg!r}"
+        )
     return [sys.executable, *script, *args]
 
 
@@ -78,6 +87,17 @@ def on_signal(signum: int, _frame: FrameType | None) -> None:
     raise JobError(f"stopped by signal {signal.Signals(signum).name}")
 
 
+def stop_group(proc: subprocess.Popen[bytes], grace: float = STOP_GRACE_SECONDS) -> None:
+    for sig, timeout in ((signal.SIGTERM, grace), (signal.SIGKILL, None)):
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, sig)
+        try:
+            proc.wait(timeout)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
 def run(job: str, args: list[str], log_dir: Path = LOG_DIR, root: Path = ROOT) -> int:
     argv = command(job, args)
     name = os.environ.get(KEY_ENV, "")
@@ -87,12 +107,15 @@ def run(job: str, args: list[str], log_dir: Path = LOG_DIR, root: Path = ROOT) -
         signal.signal(sig, on_signal)
     code, proc = 1, None
     try:
-        proc = subprocess.Popen(argv, cwd=root)
+        # why: its own process group, so a stop reaches git, check.sh and the rest of the job's tree
+        proc = subprocess.Popen(argv, cwd=root, start_new_session=True)
         code = proc.wait()
     except JobError as e:
         print(f"{job}: {e}", flush=True)
-        if proc is not None and proc.poll() is None:
-            proc.terminate()
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            signal.signal(sig, signal.SIG_IGN)
+        if proc is not None:
+            stop_group(proc)
     finally:
         log_dir.mkdir(parents=True, exist_ok=True)
         (log_dir / f"{name}.result").write_text(json.dumps({"code": code, "at": time.time()}), encoding="utf-8")
@@ -109,8 +132,11 @@ def start(
     log, result = log_dir / f"{name}.log", log_dir / f"{name}.result"
     pid = job_pid(name, log_dir)
     if pid is not None and not result.exists():
-        print(f"{name} already runs (PID {pid}); log: {log}. Nothing new was started; {WAIT_HINT[job]} waits for it.")
-        return 0
+        print(
+            f"{name} already runs (PID {pid}); log: {log}. Nothing new was started (exit {EXIT_ALREADY_RUNS}); "
+            f"{WAIT_HINT[job]} waits for it, then run this again."
+        )
+        return EXIT_ALREADY_RUNS
     log_dir.mkdir(parents=True, exist_ok=True)
     result.unlink(missing_ok=True)
     with log.open("w", encoding="utf-8") as out:
