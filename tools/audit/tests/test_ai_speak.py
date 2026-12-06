@@ -127,7 +127,10 @@ class StructureTest(unittest.TestCase):
 
     def test_stacked_absolutes_needs_three_different_words(self):
         self.assertEqual(
-            shapes("<p>Only the owner decides. Agents never edit it, and they always ask before they change anything in it.</p>"), ["stacked absolutes"]
+            shapes(
+                "<p>Only the owner decides. Agents never edit it, and they always ask before they change anything in it.</p>"
+            ),
+            ["stacked absolutes"],
         )
         self.assertEqual(shapes("<p>Each mast has each head, and each lamp has a port.</p>"), [])
         self.assertEqual(shapes("<p>All trains stop. All crews wait for all orders.</p>"), [])
