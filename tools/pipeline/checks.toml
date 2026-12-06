@@ -1028,6 +1028,23 @@ inputs = [
 # whose files git does not list here), which **/AGENTS.md would also match
 quiet_inputs = ["**/AGENTS.md", ".cursor/**", ".claude/**", "**/.claude/skills/**", "wiki/**/*.md"]
 
+# The sample prompts of each skill and agent against the descriptions; no model (docs/pipeline-map/checks-and-remote.md,
+# "Skill trigger prompts"). make skill-evals runs the model eval by hand.
+[[step]]
+name = "skill-triggers"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_skill_triggers.py"]
+domain = "extras"
+label = "check_skill_triggers"
+desc = "Fails when a skill or agent has no sample prompts in skill_triggers.toml, a pick prompt's key words are not in its prompt and its description, another description holds them all, or two entries list one pick prompt."
+docs_only = true
+inputs = [
+  { path = "tools/audit/skill_triggers.toml", label = "sample prompts", side = "check" },
+]
+# the skill and agent files (check_skill_triggers.SCAN_GLOBS)
+quiet_inputs = ["**/.claude/skills/*/SKILL.md", ".claude/agents/*.md"]
+
 # .cursor/ is generated from the Claude files (wiki/decisions/ADR-043-cursor-mirror.md).
 [[step]]
 name = "cursor-mirror"
