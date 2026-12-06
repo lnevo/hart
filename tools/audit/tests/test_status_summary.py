@@ -59,8 +59,11 @@ def pr(number, branch, state, body="", merged=None, checks=None, created="2026-1
     }
 
 
-def run_check(conclusion, status="COMPLETED"):
-    return {"__typename": "CheckRun", "status": status, "conclusion": conclusion}
+def run_check(conclusion, status="COMPLETED", name="check"):
+    return {"__typename": "CheckRun", "status": status, "conclusion": conclusion, "name": name}
+
+
+ORDER = "random order and changed-line coverage"
 
 
 def lane_body(lane: str, page: str = "process-reset") -> str:
@@ -127,7 +130,9 @@ class ChecksStateTest(unittest.TestCase):
         self.assertEqual(summary.checks_state([run_check("SUCCESS"), run_check("SKIPPED")]), "pass")
         self.assertEqual(summary.checks_state([run_check("SUCCESS"), run_check(None, "IN_PROGRESS")]), "pending")
         self.assertEqual(summary.checks_state([run_check("FAILURE"), run_check(None, "QUEUED")]), "fail")
-        self.assertEqual(summary.checks_state([{"__typename": "StatusContext", "state": "ERROR"}]), "fail")
+        self.assertEqual(
+            summary.checks_state([{"__typename": "StatusContext", "context": "check", "state": "ERROR"}]), "fail"
+        )
 
 
 class CardGradesTest(unittest.TestCase):
@@ -276,6 +281,22 @@ class AttentionChecksTest(NewYorkClock):
         ]
         w = work.build([], prs, {}, [], NOW, None, {})
         self.assertEqual([a["text"][:2] for a in summary.build(w, None, NOW)["attention"]], ["#1"])
+
+    def test_a_failed_warn_only_job_is_a_row_note_not_an_attention_item(self):
+        prs = [
+            pr(5, "dependabot/pip/x", "OPEN", checks=[run_check("SUCCESS"), run_check("FAILURE", name=ORDER)]),
+            pr(6, "b6", "OPEN", checks=[run_check("FAILURE"), run_check("FAILURE", name=ORDER)]),
+        ]
+        w = work.build([], prs, {}, [], NOW, None, {})
+        rows = {p["number"]: (p["checks"], p["warned"]) for p in w["open_prs"]}
+        self.assertEqual(rows, {5: ("pass", [ORDER]), 6: ("fail", [ORDER])})
+        self.assertEqual([a["url"][-2:] for a in summary.build(w, None, NOW)["attention"]], ["/6"])
+
+    def test_only_the_required_check_sets_the_state(self):
+        self.assertEqual(summary.checks_state([run_check("FAILURE", name=ORDER)]), "pending")
+        self.assertEqual(summary.checks_state([run_check("SUCCESS"), run_check(None, "QUEUED", ORDER)]), "pass")
+        self.assertEqual(summary.checks_state([run_check("CANCELLED"), run_check("SUCCESS", name="guards")]), "fail")
+        self.assertEqual(summary.checks_warned([run_check("FAILURE"), run_check("SUCCESS", name=ORDER)]), [])
 
 
 class LaneNotesTest(NewYorkClock):
