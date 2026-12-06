@@ -39,7 +39,7 @@ DESCRIPTION = (
 WHERE = (
     "Keep large files out of git: in private/ (git ignores it) or on the host that uses them, and link to them. "
     f"Shrink an image or PDF before it is committed. The folders allowed larger files, and their caps, are in "
-    f"{ALLOW_FILE}; a new folder or a higher cap there is the owner's decision."
+    f"{ALLOW_FILE}; a folder added or a cap raised there gets its why."
 )
 
 
