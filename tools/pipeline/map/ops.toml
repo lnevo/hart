@@ -1248,3 +1248,14 @@ links = [
   { to = "tools/status/layout.py", label = "CS light" },
 ]
 
+
+[[node]]
+id = "ops/crew-call/config.json"
+label = "Crew Call overlay"
+kind = "structured"
+status = "live"
+path = "ops/crew-call/config.json"
+desc = "HART's overlay for Crew Call, the app that coordinates the people at an operating session (wiki/projects/session-host.md): the jobs from the crew sheets, the invitation text from www/docs/Session_Invitation_Emails.md, the time zone and the default group; theme.css and theme.js beside it give the site's CSS, header and footer. Laid over the app's public folder by its tools/assemble.sh; runs on the Mac only, not published (outside www/)."
+links = [
+  { to = "host:mac", label = "served locally by Crew Call" },
+]
