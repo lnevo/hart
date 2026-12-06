@@ -7,7 +7,23 @@ import re
 from collections.abc import Collection
 from typing import Any
 
-LIST = ["pr", "list", "--state", "open", "--limit", "200", "--json", "number,author,commits"]
+# why: gh pr list --json commits asks for each commit's authors and GitHub refuses it past about 30 PRs (node limit)
+QUERY = (
+    "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100)"
+    "{nodes{number author{login} commits(first:250){nodes{commit{oid messageHeadline}}}}}}}"
+)
+LIST = [
+    "api",
+    "graphql",
+    "-F",
+    "owner={owner}",
+    "-F",
+    "name={repo}",
+    "-f",
+    f"query={QUERY}",
+    "--jq",
+    ".data.repository.pullRequests.nodes | map({number, author, commits: [.commits.nodes[].commit]})",
+]
 FROM_MAIN = re.compile(r"^Merge (?:remote-tracking )?branch '(?:origin/)?main'|^Merge origin/main\b")
 
 

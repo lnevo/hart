@@ -133,7 +133,7 @@ class FakeGitHub:
                     )
                 )
             return json.dumps(self.pr)
-        if args[:2] == ["pr", "list"]:
+        if args[:2] == ["api", "graphql"]:
             return json.dumps([{"number": 12, "commits": self.pr.get("commits", [])}, *self.others])
         if args[:2] == ["api", "--paginate"]:
             return "\n".join(p for f in self.pr["files"] for p in (f["path"], f.get("previous_filename")) if p)

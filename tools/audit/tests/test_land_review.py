@@ -106,7 +106,7 @@ class Refused(unittest.TestCase):
             self.assertIn(w, out)
         self.assertIn("Nothing was merged", out)
         self.assertIsNone(gh.merge_call(), "auto-merge is never armed")
-        main_reads = [c for c in gh.calls if c[:1] == ["api"] and c[1:2] != ["--paginate"]]
+        main_reads = [c for c in gh.calls if c[:1] == ["api"] and c[1:2] not in (["--paginate"], ["graphql"])]
         self.assertEqual(main_reads, [], "refused before main is read")
         return out
 
@@ -130,7 +130,7 @@ class Refused(unittest.TestCase):
                 gh = fake(["www/index.html"])
 
                 def answer(args: list[str], gh: Any = gh, listing: str = listing) -> str:
-                    return listing if args[:2] == ["pr", "list"] else str(gh(args))
+                    return listing if args[:2] == ["api", "graphql"] else str(gh(args))
 
                 self.assert_refused(Hooked(gh, answer), "the mixing rule cannot be checked on PR #12")
 
