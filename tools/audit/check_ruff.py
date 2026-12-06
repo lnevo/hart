@@ -165,7 +165,10 @@ def cleared_targets(root: Path, targets: list[str] | None) -> list[str]:
     folders = [str(root / d) for d in CLEARED if (root / d).is_dir()]
     if targets is None:
         return folders
-    return [t for t in targets if any(os.path.commonpath([d, t]) == d for d in folders)]
+    inside = [t for t in targets if any(os.path.commonpath([d, t]) == d for d in folders)]
+    # why: a target that holds a cleared folder (tools, the repo root) is checked through that folder
+    below = [d for d in folders if any(os.path.commonpath([d, t]) == t for t in targets)]
+    return list(dict.fromkeys(inside + below))
 
 
 def check_once(ruff: Path, root: Path, argv: list[str]) -> tuple[int, str, list[str]]:
