@@ -32,6 +32,7 @@ REPO = Path(
     os.environ.get("HART_REPO") or CODE
 )  # the checkout git runs in; build.py sets it when it runs origin/main's code
 sys.path.insert(0, str(CODE / "tools" / "agent"))
+import decisions  # noqa: E402
 import events  # noqa: E402
 import summary  # noqa: E402
 
@@ -538,6 +539,7 @@ def build(
     now: datetime,
     main: dict[str, Any] | None = None,
     archived: dict[str, str] | None = None,
+    name_check: decisions.NameCheck | None = None,
 ) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
     sample_from = (
@@ -591,6 +593,7 @@ def build(
         "blocks": blocks,
         "main": main,
         "lands_stopped": lands_stopped(evs, prs),
+        "decisions": decisions.waiting(evs, name_check),
         "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
     }
 

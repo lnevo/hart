@@ -210,5 +210,11 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
         },
         "next_eta": next_eta([p for p in work.get("projects", []) if p["status"] == "running"]),
         "waiting": waiting_on_owner(work.get("projects", [])),
+        "decisions": decisions_waiting(work),
         "attention": attention(work, main),
     }
+
+
+def decisions_waiting(work: dict[str, Any]) -> list[dict[str, Any]]:
+    titles = {p["id"]: p["title"] for p in work.get("projects", [])}
+    return [d | {"title": titles.get(d["project"], d["project"])} for d in work.get("decisions", [])]
