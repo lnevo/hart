@@ -28,6 +28,7 @@
       {"section": "Neville Island introduction", "class": "prototype"},
       {"section": "Operations and crew cards", "class": "fiction"},
       {"section": "Layout and build cards", "class": "hobby"}]},
+    "sitemap/": {"class": "hobby", "note": "A list of every page on the site; each page carries its own class."},
     "about/": {"class": "mixed", "parts": [
       {"section": "The island; East end industries", "class": "prototype"},
       {"section": "The layout and its builder", "class": "hobby"}]},
