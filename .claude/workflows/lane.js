@@ -12,6 +12,7 @@ export const meta = {
 
 // args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, files? }] }
 // A lane with `pr` skips Build and is reviewed as it stands (a PR built by hand or by an earlier run).
+// Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
 // Landing stays with the coordinator: the subagent guard refuses make land to every subagent (rule make-target).
 
 // Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
@@ -62,6 +63,7 @@ const STANDING = (l) => `
 
 Standing for this lane:
 - The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${l.title}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
+- Work only in the worktree you start in: never cd into another worktree or the main checkout (a workflow agent's own worktree is the only safe place; 2026-12-05 a fix agent merged a PR branch into another session's worktree).
 - Do not run make wt or make note: you are already in your own worktree, and the PR body's Lane line ties the PR to its lane on the status portal; the coordinator posts lane ETAs.
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
@@ -82,7 +84,7 @@ const results = await pipeline(
   args.lanes,
   (l) => l.pr
     ? { pr: l.pr, head: l.head || '', files: l.files || [], summary: 'built before this run', left: l.left || '' }
-    : agent(l.brief + STANDING(l), { label: `build ${l.id}`, phase: 'Build', agentType: l.agentType, schema: PR_SCHEMA }),
+    : agent(l.brief + STANDING(l), { label: `build ${l.id}`, phase: 'Build', agentType: l.agentType, isolation: 'worktree', schema: PR_SCHEMA }),
   async (r, l) => {
     if (!r || !r.pr) return { l, r, stop: 'build returned no PR' }
     const deep = l.risky === undefined ? risky(r.files) : !!l.risky
@@ -107,7 +109,7 @@ const results = await pipeline(
   async (s) => {
     if (s.stop || !s.real.length) return s
     const r2 = await agent(fixPrompt(s.l, s.r, s.real), {
-      label: `fix ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, schema: PR_SCHEMA,
+      label: `fix ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, isolation: 'worktree', schema: PR_SCHEMA,
     })
     if (!r2 || r2.pr !== s.r.pr) return { ...s, stop: `fix agent did not update PR #${s.r.pr}` }
     if (!s.deep) return { ...s, r: r2 }

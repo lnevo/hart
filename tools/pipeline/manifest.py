@@ -61,7 +61,7 @@ try:
 finally:
     if _added:
         sys.path.remove(str(HERE))
-from manifest_base import (  # noqa: E402,F401
+from manifest_base import (  # noqa: F401
     MANIFEST,
     NAME_RE,
     PROGRAM_RE,
@@ -79,7 +79,7 @@ from manifest_base import (  # noqa: E402,F401
     repo_from,
     tracked_files,
 )
-from manifest_checks import (  # noqa: E402,F401
+from manifest_checks import (  # noqa: F401
     EDGE_KEYS,
     FIELDS,
     GROUPS,
@@ -95,8 +95,8 @@ from manifest_checks import (  # noqa: E402,F401
     select,
     shell_line,
 )
-from manifest_jobs import Declared, covers, declarations, panel_jobs  # noqa: E402,F401
-from manifest_panels import (  # noqa: E402,F401
+from manifest_jobs import Declared, covers, declarations, panel_jobs  # noqa: F401
+from manifest_panels import (  # noqa: F401
     PANEL_BOX_TEXT,
     PANEL_EDGE_KEYS,
     PANEL_FIELDS,

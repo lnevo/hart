@@ -114,8 +114,17 @@
       "id": "about",
       "href": "about/index.html",
       "label": "About",
+      "rule": true,
       "pages": [
         "about"
+      ]
+    },
+    {
+      "id": "sitemap",
+      "href": "sitemap/index.html",
+      "label": "Sitemap",
+      "pages": [
+        "sitemap"
       ]
     }
   ],

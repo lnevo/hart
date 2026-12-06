@@ -64,6 +64,6 @@ const writePrompt = `Write this rescore into the repo and open one PR. Date ${da
 For each category below: append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), replace its table with these areas, and update its section of wiki/report-cards.md (score, date, table, what was held back). Then run python3 tools/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=rescore-${date}. Never merge.
 ${JSON.stringify(got, null, 1)}
 Return the PR number, the SLIP lines and what is left.`
-const written = await agent(writePrompt, { label: 'write scores', phase: 'Write', agentType: 'tool-fixer', schema: WRITTEN })
+const written = await agent(writePrompt, { label: 'write scores', phase: 'Write', agentType: 'tool-fixer', isolation: 'worktree', schema: WRITTEN })
 if (written) log(`rescore PR #${written.pr}: make land PR=${written.pr}${written.slips.length ? `; ${written.slips.length} slip(s) to tell the owner` : ''}`)
 return { written, measured: got.map((m) => ({ id: m.id, value: m.value, commit: m.commit })), missing }

@@ -15,13 +15,13 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
+import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/ci", "tools/audit")
-import changed_kind  # noqa: E402
-import data_tests  # noqa: E402
-from portal_inputs import ChangedFilesError, changed_files, git_lines  # noqa: E402
+import changed_kind
+import data_tests
+from portal_inputs import ChangedFilesError, changed_files, git_lines
 
 CODE = (".py", ".sh", ".js")
 LIMIT = 40
@@ -126,11 +126,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=data_tests.run_te
     main_root = data_tests.main_checkout(root) if any(t.startswith(data_tests.OPS) for t in tests) else None
     with ThreadPoolExecutor(workers()) as pool:
         results = list(pool.map(lambda t: run(t, root, main=main_root), tests))
-    for rel, (ok, output) in zip(tests, results):
+    for rel, (ok, output) in zip(tests, results, strict=True):
         print(f"{'ok' if ok else 'FAILED'} {rel}")
         if not ok:
             print("\n".join(f"    {line}" for line in output.strip().splitlines()[-data_tests.TAIL :]))
-    failed = [t for t, (ok, _) in zip(tests, results) if not ok]
+    failed = [t for t, (ok, _) in zip(tests, results, strict=True) if not ok]
     if failed:
         print(f"changed tests: {len(failed)} of {len(tests)} failed: {' '.join(failed)}")
         return 1
