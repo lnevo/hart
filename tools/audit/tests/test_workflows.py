@@ -164,7 +164,136 @@ class Lane(unittest.TestCase):
         self.assertFalse(out["result"][0]["ready"])
         self.assertIn("did not update PR #5", out["result"][0]["stop"])
         out = self.run_flow("lane", {}, {"lanes": [self.LANE]})
-        self.assertEqual("build returned no PR", out["result"][0]["stop"])
+        self.assertIn("no PR found for lane P-L99", out["result"][0]["stop"])
+
+    def test_a_build_with_no_result_is_found_on_github_and_reviewed(self) -> None:
+        for empty in (None, {"pr": 5, "head": "", "files": [], "summary": "", "left": ""}):
+            with self.subTest(empty=empty):
+                out = self.run_flow(
+                    "lane",
+                    {"build": empty, "find PR": self.built(["wiki/x.md"]), "review": {"findings": []}},
+                    {"lanes": [self.LANE]},
+                )
+                labels = [c["label"] for c in out["calls"]]
+                self.assertEqual(["build P-L99", "find PR P-L99", "review P-L99"], labels)
+                find = out["calls"][1]
+                self.assertEqual(("", ""), (find["isolation"], find["agentType"]))
+                self.assertIn('"Lane P-L99 of" in:body', find["prompt"])
+                self.assertIn("--head agent/claude/p-l99", find["prompt"])
+                self.assertTrue(out["result"][0]["ready"])
+                self.assertEqual("abc", out["result"][0]["head"])
+                self.assertIn("build agent returned no result", out["result"][0]["left"])
+
+    def test_a_build_with_no_result_and_no_pr_on_github_stops(self) -> None:
+        for found in (None, {"pr": 0, "head": "", "files": [], "summary": "", "left": "none"}):
+            with self.subTest(found=found):
+                out = self.run_flow("lane", {"find PR": found}, {"lanes": [self.LANE]})
+                self.assertFalse(out["result"][0]["ready"])
+                self.assertIn("no PR found for lane P-L99", out["result"][0]["stop"])
+                self.assertFalse(any(c["label"].startswith("review") for c in out["calls"]))
+
+    OLD = "a" * 40
+    NEW = "b" * 40
+
+    def fix_round(
+        self, read: dict | None, files: tuple[str, ...] = ("tools/agent/x.py",), again: dict | None = None
+    ) -> dict:
+        finding = {"file": files[0], "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        return self.run_flow(
+            "lane",
+            {
+                "build": {**self.built(list(files)), "head": self.OLD},
+                "review": {"findings": [finding]},
+                "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
+                "read PR": read,
+                "re-review": again if again is not None else {"findings": []},
+            },
+            {"lanes": [self.LANE]},
+        )
+
+    def test_a_fix_with_no_result_reads_the_new_head_and_is_reviewed_again(self) -> None:
+        out = self.fix_round({**self.built(["tools/agent/x.py"]), "head": self.NEW})
+        labels = [c["label"] for c in out["calls"]]
+        steps = ["build", "review", "verify", "fix", "read PR", "re-review"]
+        self.assertEqual([f"{s} P-L99" for s in steps], labels)
+        self.assertIn("gh pr view 5", out["calls"][4]["prompt"])
+        self.assertEqual("", out["calls"][4]["isolation"])
+        self.assertIn("Check that each of these verified findings is fixed", out["calls"][5]["prompt"])
+        self.assertIn("1. bad (tools/agent/x.py:3)", out["calls"][5]["prompt"])
+        self.assertTrue(out["result"][0]["ready"])
+        self.assertEqual(self.NEW, out["result"][0]["head"])
+        self.assertIn("fix agent returned no result", out["result"][0]["left"])
+
+    def test_a_low_risk_fix_with_no_result_still_gets_the_second_review(self) -> None:
+        read = {**self.built(["wiki/x.md"]), "head": self.NEW}
+        out = self.fix_round(read, files=("wiki/x.md",))
+        labels = [c["label"] for c in out["calls"]]
+        self.assertEqual([f"{s} P-L99" for s in ["build", "review", "verify", "fix", "read PR", "re-review"]], labels)
+        self.assertIn("1. bad (wiki/x.md:3)", out["calls"][5]["prompt"])
+        self.assertTrue(out["result"][0]["ready"])
+        left = {"file": "wiki/x.md", "severity": "important", "summary": "still bad", "scenario": "s"}
+        out = self.fix_round(read, files=("wiki/x.md",), again={"findings": [left]})
+        self.assertFalse(out["result"][0]["ready"])
+        self.assertIn("second review: 1 important findings", out["result"][0]["stop"])
+
+    def test_a_low_risk_fix_with_its_own_result_skips_the_second_review(self) -> None:
+        finding = {"file": "wiki/x.md", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        out = self.run_flow(
+            "lane",
+            {
+                "build": self.built(["wiki/x.md"]),
+                "review": {"findings": [finding]},
+                "verify": {"verdict": "CONFIRMED", "evidence": "x.md:3"},
+                "fix": {**self.built(["wiki/x.md"]), "head": self.NEW},
+            },
+            {"lanes": [self.LANE]},
+        )
+        self.assertFalse(any(c["label"].startswith("re-review") for c in out["calls"]))
+        self.assertTrue(out["result"][0]["ready"])
+
+    def test_a_fix_with_no_result_and_no_new_head_stops(self) -> None:
+        for read, words in (
+            ({**self.built(["tools/agent/x.py"]), "head": self.OLD}, "head did not move"),
+            ({**self.built(["tools/agent/x.py"]), "head": self.OLD.upper()}, "head did not move"),
+            ({**self.built(["tools/agent/x.py"]), "head": self.OLD[:7]}, "head did not move"),
+            ({**self.built(["tools/agent/x.py"]), "head": "not-a-sha"}, "head did not move"),
+            ({**self.built(["tools/agent/x.py"]), "pr": 6, "head": self.NEW}, "could not be read"),
+            (None, "could not be read"),
+        ):
+            with self.subTest(read=read and read["head"], words=words):
+                out = self.fix_round(read)
+                self.assertFalse(out["result"][0]["ready"])
+                self.assertIn(words, out["result"][0]["stop"])
+                self.assertFalse(any(c["label"].startswith("re-review") for c in out["calls"]))
+
+    def test_a_short_or_missing_build_head_never_counts_as_a_fix(self) -> None:
+        finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        prebuilt = {**self.LANE, "pr": 5, "files": ["tools/agent/x.py"]}
+        cases = (
+            (self.OLD[:7], self.LANE, self.OLD),
+            (self.OLD[:12].upper(), self.LANE, self.OLD),
+            (None, prebuilt, self.NEW),
+        )
+        for built, lane, now in cases:
+            with self.subTest(built=built):
+                out = self.run_flow(
+                    "lane",
+                    {
+                        "build": {**self.built(["tools/agent/x.py"]), "head": built},
+                        "review": {"findings": [finding]},
+                        "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
+                        "read PR": {**self.built(["tools/agent/x.py"]), "head": now},
+                    },
+                    {"lanes": [lane]},
+                )
+                self.assertFalse(out["result"][0]["ready"])
+                self.assertIn("head did not move", out["result"][0]["stop"])
+
+    def test_every_editing_prompt_asks_for_the_full_head(self) -> None:
+        out = self.fix_round(None)
+        for call in out["calls"]:
+            if call["label"].startswith(("build", "fix")):
+                self.assertIn("the full 40-character headRefOid", call["prompt"])
 
     def test_a_failed_review_or_verifier_stops_the_lane(self) -> None:
         out = self.run_flow("lane", {"build": self.built(["wiki/x.md"])}, {"lanes": [self.LANE]})
