@@ -21,7 +21,7 @@ STATUS = re.compile(r"^Status:\s*(.*)$", re.M)
 
 def is_done(text: str) -> bool:
     m = STATUS.search(text)
-    return bool(m) and m.group(1).strip().lower().startswith("done")
+    return m is not None and m.group(1).strip().lower().startswith("done")
 
 
 def problem(text: str) -> str:
