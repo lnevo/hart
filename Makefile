@@ -65,6 +65,9 @@ skill-usage:  ## How often each repo skill was loaded in the last 30 days, from 
 skill-evals:  ## By hand only, costs model calls: ask Claude which skill or agent each sample prompt in tools/audit/skill_triggers.toml picks: make skill-evals [ONLY="skill:deploy agent:tool-fixer"] [MODEL=sonnet] [DRY=1 (print the calls)]
 	@python3 tools/audit/check_skill_triggers.py --live $(if $(ONLY),--only $(ONLY)) $(if $(MODEL),--model $(MODEL)) $(if $(DRY),--dry-run)
 
+report-cards:  ## The report cards measured from code with proposed scores (tools/agent/report_cards_rubric.toml), written to ~/.cache/hart/report-cards/proposed.json for the rescore workflow; never writes scores.json: make report-cards [COMMIT=origin/main] [CALIBRATE=1]
+	@python3 tools/agent/report_cards.py $(if $(CALIBRATE),calibrate,--commit $(if $(COMMIT),$(COMMIT),HEAD))
+
 orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
 	@python3 tools/ops/orient.py
 	@python3 tools/agent/inflight.py refresh --quiet || true
