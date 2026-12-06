@@ -50,9 +50,9 @@ triage:  ## The coordinator verifies /code-review findings: make triage PR=N FIN
 	@python3 tools/agent/triage.py '$(subst ','"'"',$(value PR))' --findings '$(subst ','"'"',$(value FINDINGS))' $(if $(value OUT),--out '$(subst ','"'"',$(value OUT))')
 
 .PHONY: land-wait
-land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched)
+land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it
 	@test -n "$(PR)" || { echo 'make land-wait: set PR=N' >&2; exit 2; }
-	@python3 tools/agent/land.py $(PR) --wait
+	@python3 tools/agent/land.py $(PR) --wait && python3 tools/agent/housekeeping.py landed $(PR)
 
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}
