@@ -466,6 +466,31 @@ desc = "make housekeeping (hourly launchd agent, make housekeeping-install) and 
 links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
+  { to = "tools/agent/owner_notify.py", label = "runs check (hourly)" },
+]
+
+[[node]]
+id = "tools/agent/owner_notify.py"
+label = "owner_notify.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/owner_notify.py"
+desc = "Lane P-L29: notifies the owner only when they must act. Triggers: an owner decision waiting (tools/agent/decisions.py waiting(), lane P-L27; skipped while absent), main's check failed twice in a row (cancelled runs skipped; once per streak), one guard rule blocking twice in one session today (hook block log; once per rule a day), a lane of a running project past its make note ETA by 30 minutes with no merged PR (lanes matched as make lanes does: lanes.pr_lane and lanes.lane_key, so case does not split a lane; a sweep removal logged by branch only ends the lane its worktree named; a later ETA note does not reopen an ended lane), and an automatic compaction of a main session while a lane runs (precompact reads a PreCompact hook payload; hooks see compaction only as it starts). Each notice is a `notice` event (portal feed) and, once per key, a comment by github-actions[bot] mentioning the owner on the Owner notices issue: local triggers start the owner-notice workflow (gh workflow run, one run per check), which posts; main red is posted by that workflow after a failed check run on main. make notify and make housekeeping run check; DRY=1 names the notices only. check reads the issue's key marks: a key on the issue is never given again; a key sent an hour ago or more and not on the issue (the workflow run failed or was cancelled) is sent again, as is one the workflow could not be started for. An ImportError raised inside decisions.py is reported, not read as the module being absent."
+links = [
+  { to = "tools/agent/events.py", label = "notice events" },
+  { to = "tools/agent/lanes.py", label = "lane line and key" },
+  { to = ".github/workflows/owner-notice.yml", label = "gh workflow run (bot posts)" },
+]
+
+[[node]]
+id = ".github/workflows/owner-notice.yml"
+label = "owner-notice workflow"
+kind = "generator"
+status = "live"
+path = ".github/workflows/owner-notice.yml"
+desc = "After a failed check run on main, runs owner_notify.py main-red --post; on workflow_dispatch from owner_notify.py check, posts its notices. Comments as github-actions[bot] mentioning the owner on the Owner notices issue, so GitHub notifies the owner."
+links = [
+  { to = "tools/agent/owner_notify.py", label = "main-red --post, post" },
 ]
 
 [[node]]
@@ -533,7 +558,7 @@ label = "events.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/events.py"
-desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note, sample, ask and answer in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note, make ask, make answer and the status build."
+desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note, sample, ask, answer and owner notice in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note, make ask, make answer, owner_notify.py and the status build."
 links = [
   { to = "tools/status/work.py", label = "~/.cache/hart/events" },
   { to = "tools/agent/decisions.py", label = "ask and answer events" },

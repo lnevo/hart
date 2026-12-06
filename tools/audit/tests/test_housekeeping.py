@@ -530,7 +530,25 @@ class BranchFailures(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("worktree sweep: 1 line(s)", lines)
         self.assertIn("progress prune: 1 line(s)", lines)
-        self.assertTrue(lines[-1].startswith("branches: did not run: Command '['git', 'fetch'"), lines)
+        self.assertTrue(lines[-3].startswith("branches: did not run: Command '['git', 'fetch'"), lines)
+        self.assertEqual(lines[-2:], ["owner notices: 1 line(s)", "swept"])
+
+    def test_the_owner_notices_run_last_and_a_dry_run_sends_none(self) -> None:
+        calls: list[list[str]] = []
+
+        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(os.path.realpath(tmp))
+            repo = new_repo(base)
+            for dry in (False, True):
+                calls.clear()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
+                tail = ["--dry-run"] if dry else []
+                self.assertEqual(calls[-1][1:], [str(repo / "tools/agent/owner_notify.py"), "check", *tail])
 
     def test_branches_subcommand_exits_1_when_git_cannot_run(self) -> None:
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
