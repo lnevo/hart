@@ -404,7 +404,7 @@ def build_projects(
                 ln.status = "blocked"
             if MERGED_NOTE.match(ev.get("text", "")):
                 ln.status, ln.blocker = "merged", ""
-            elif "blocker" not in ev and ln.status == "blocked":
+            elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
                 ln.status, ln.blocker = "running", ""
 
     lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}

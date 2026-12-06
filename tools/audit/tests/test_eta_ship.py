@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import sys
 import tempfile
@@ -40,6 +41,14 @@ def logged(folder: Path) -> list[dict[str, Any]]:
     return list(events.read(date.min, folder))
 
 
+class LaneGitHub(test_land.FakeGitHub):
+    def __call__(self, args: list[str]) -> str:
+        if args[:2] == ["pr", "list"]:
+            self.calls.append(args)
+            return json.dumps([{"number": 12, "body": self.pr.get("body", "")}, *self.others])
+        return super().__call__(args)
+
+
 class Ready(test_ready.ReadyCase):
     def setUp(self) -> None:
         super().setUp()
@@ -65,6 +74,19 @@ class Ready(test_ready.ReadyCase):
             test_ready.sh("git", "rev-parse", "origin/main", cwd=self.wt),
         )
         self.assertEqual([], self.gh.bodies)
+
+    def test_a_passed_eta_stops_before_the_branch_is_renamed_or_switched(self) -> None:
+        test_ready.sh("git", "branch", "-m", "worktree-agent-abc123", cwd=self.wt)
+        self.change()
+        with self.assertRaises(R.ReadyError):
+            self.ship_with(LANE_BODY)
+        self.assertEqual("worktree-agent-abc123", test_ready.sh("git", "branch", "--show-current", cwd=self.wt))
+        test_ready.sh("git", "branch", "-m", "agent/claude/topic", cwd=self.wt)
+        req = R.Request(("a.txt",), "fix: a", "fix: a", LANE_BODY, topic="next", notes=("/tmp/b.md", ""), new_pr=True)
+        with self.assertRaisesRegex(R.ReadyError, "Nothing was done"):
+            R.ready(self.wt, req, self.tools())
+        self.assertEqual("agent/claude/topic", test_ready.sh("git", "branch", "--show-current", cwd=self.wt))
+        self.assertEqual("", test_ready.sh("git", "branch", "--list", "agent/claude/next", cwd=self.wt))
 
     def test_eta_on_the_same_command_posts_it_and_ships(self) -> None:
         self.change()
@@ -102,7 +124,7 @@ class Land(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         late_note(self.folder)
-        self.gh = test_land.FakeGitHub()
+        self.gh = LaneGitHub()
         self.gh.pr["body"] = LANE_BODY + "\nReviewed: /code-review high, 1 finding, 1 fixed after finding-verifier\n"
 
     def land(self, **kw: Any) -> tuple[int, str, Any]:
@@ -126,6 +148,16 @@ class Land(unittest.TestCase):
         self.assertIn(f"process-reset P-L1: ETA {when} posted", out)
         merge = next(e for e in logged(self.folder) if e["kind"] == "merge")
         self.assertEqual(("process-reset", "P-L1"), (merge["project"], merge["lane"]))
+        self.assertNotIn("lane_open", merge)
+        self.assertNotIn("process-reset", lanes.open_etas(logged(self.folder)))
+
+    def test_a_merge_that_leaves_the_lane_another_open_pr_keeps_its_eta(self) -> None:
+        self.gh.others = [{"number": 13, "body": LANE_BODY}, {"number": 14, "body": "x"}]
+        code, out, _ = self.land(eta=f"{events.now() + timedelta(minutes=20):%H:%M}")
+        self.assertEqual(0, code, out)
+        merge = next(e for e in logged(self.folder) if e["kind"] == "merge")
+        self.assertEqual("#13", merge["lane_open"])
+        self.assertEqual(["p-l1"], list(lanes.open_etas(logged(self.folder))["process-reset"].lanes))
 
     def test_make_land_resolves_plus_minutes_before_the_job_and_refuses_a_bad_eta(self) -> None:
         with mock.patch.object(LAND, "detach", return_value=0) as detach:

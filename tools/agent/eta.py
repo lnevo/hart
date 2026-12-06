@@ -7,7 +7,7 @@ import argparse
 import os
 import shlex
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -24,6 +24,8 @@ import lanes  # noqa: E402
 SUGGEST = "+30m"
 NUDGE_EVERY = timedelta(minutes=30)  # why: the owner's limit for the coordinator's reminder, per project
 RULE = "the dashboard's ETAs are always current (R56)"
+SAME_DAY = timedelta(hours=12)  # why: a bare HH:MM further off than this is a passed time read as tomorrow
+SOURCE = "eta-gate"  # why: tools/status/work.py keeps a lane's blocker through a note a tool posted
 
 
 class EtaError(Exception):
@@ -73,11 +75,32 @@ def ready_rerun(req: Any) -> str:
     )
 
 
-def ready_gate(req: Any, open_body: str, error: type[Exception]) -> list[str]:
+def ready_gate(req: Any, view: Any, say: Callable[[str], None], error: type[Exception]) -> None:
+    open_body = str(view.body) if view is not None and view.state == "OPEN" else ""
     try:
-        return gate(lane_of(req.body, open_body), req.eta, ready_rerun(req))
+        lines = gate(lane_of(req.body, open_body), req.eta, ready_rerun(req))
     except EtaError as err:
         raise error(str(err)) from err
+    for line in lines:
+        say(line)
+
+
+def resolve(eta: str, now: datetime, dated: bool = False) -> str:
+    try:
+        when = lanes.resolve_eta(eta, now)
+    except lanes.LaneError as err:
+        raise EtaError(f"{err}; nothing was done") from err
+    due = lanes.eta_at(when, now.isoformat())
+    at = datetime.fromisoformat(due) if due else None
+    if at is None or at <= now:
+        raise EtaError(f"ETA {when} is not ahead of {now:%H:%M}; nothing was done: give a later time or +Nm")
+    bare = lanes.ETA.match(eta.strip())
+    if bare and not (bare.group(1) or bare.group(2)) and at - now > SAME_DAY:
+        raise EtaError(
+            f"ETA {when} reads as {at:%a %H:%M}, more than {SAME_DAY.seconds // 3600} hours off; nothing was done: "
+            'give a later time today, +Nm, "Thu 14:00" or "YYYY-MM-DD HH:MM"'
+        )
+    return f"{at:%Y-%m-%d %H:%M}" if dated else when
 
 
 def gate(
@@ -89,14 +112,13 @@ def gate(
 ) -> list[str]:
     now = now or events.now()
     if eta.strip():
-        try:
-            when = lanes.resolve_eta(eta, now)
-        except lanes.LaneError as err:
-            raise EtaError(f"{err}; nothing was done") from err
+        when = resolve(eta, now)
         if lane is None:
             return [f"ETA {when} not posted: the PR body has no Lane line"]
         try:
-            events.append("note", f"ETA {when}", at=now, folder=folder, project=lane[0], lane=lane[1], eta=when)
+            events.append(
+                "note", f"ETA {when}", at=now, folder=folder, project=lane[0], lane=lane[1], eta=when, source=SOURCE
+            )
         except OSError as err:
             return [f"ETA {when} not posted ({err})"]
         return [f"{lane[0]} {lane[1]}: ETA {when} posted"]

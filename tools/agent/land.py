@@ -308,6 +308,25 @@ class Lander:
         for line in lines:
             self.say(line)
 
+    def lane_open(self, number: int) -> str:
+        # why: a lane with another open PR keeps its ETA (lanes.open_etas); "unknown" keeps it too
+        tool = load_tool(self.root / "tools/agent/eta.py", "eta")
+        if self.lane is None or tool is None:
+            return ""
+        mine = tuple(x.casefold() for x in self.lane)
+        try:
+            prs = json.loads(self.gh(["pr", "list", "--state", "open", "--limit", "300", "--json", "number,body"]))
+            return " ".join(
+                f"#{p['number']}"
+                for p in prs
+                if p.get("number") != number
+                and (lane := tool.lane_of(str(p.get("body") or "")))
+                and tuple(x.casefold() for x in lane) == mine
+            )
+        except (LandError, ValueError, TypeError, KeyError, AttributeError) as e:
+            self.say(f"the lane's other open PRs cannot be listed ({e}); its ETA stays")
+            return "unknown"
+
     def warn(self, number: int, text: str) -> None:
         self.say(f"WARNING: {text}; it lands anyway (a review line looks like '{REVIEWED_EXAMPLE}')")
         try:
@@ -542,7 +561,16 @@ class Lander:
             events = load_tool(self.root / "tools/agent/events.py", "events") if self.events else None
             if events is not None and self.merged_sha:
                 lane = dict(zip(("project", "lane"), self.lane or ()))  # why: a merged lane needs no ETA (eta.py)
-                events.append("merge", reason, pr=number, commit=self.merged_sha, folder=self.events_folder, **lane)
+                lane_open = self.lane_open(number) if lane else ""
+                events.append(
+                    "merge",
+                    reason,
+                    pr=number,
+                    commit=self.merged_sha,
+                    folder=self.events_folder,
+                    lane_open=lane_open,
+                    **lane,
+                )
             elif events is not None:
                 events.append("land", reason, pr=number, exit=code, folder=self.events_folder)
         except (OSError, ValueError, ImportError) as e:
@@ -666,8 +694,8 @@ def main(argv: list[str] | None = None) -> int:
             print("make land: tools/agent/eta.py is missing, so ETA= cannot be posted; nothing was started")
             return 2
         try:
-            a.eta = tool.lanes.resolve_eta(a.eta)  # why: +Nm counts from make land, not from the job's start
-        except tool.lanes.LaneError as e:
+            a.eta = tool.resolve(a.eta, tool.events.now(), dated=True)  # why: +Nm counts from make land, not the job
+        except tool.EtaError as e:
             print(f"make land: {e}; nothing was started", file=sys.stderr)
             return 2
     if not a.watch:

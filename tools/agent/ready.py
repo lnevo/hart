@@ -228,7 +228,7 @@ class Tools:
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
-    eta_gate: Callable[[Request, str], list[str]] = field(default=lambda *a: load("eta.py").ready_gate(*a, ReadyError))
+    eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a, error=ReadyError))
 
     def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
         """gh `pr view`, `pr create` and `pr edit <number of the branch's own PR> --body-file <file>` only."""
@@ -764,6 +764,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     if req.new_pr and not (req.branch or req.topic):
         raise ReadyError("NEW_PR=1 needs TOPIC=<topic> (or BRANCH=agent/claude/<topic>) for the new PR's branch")
     own = req.pr or (req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current")))
+    view = None if req.new_pr else pr_view(repo, tools, str(req.pr or git(repo, "branch", "--show-current")))
+    tools.eta_gate(req, view, say)  # why: its refusal says nothing was done, so no branch is renamed or switched yet
     branch = check_place(repo, "" if own else req.branch, "" if own else req.topic, keep=bool(req.pr))
     branch = continued_branch(repo, tools, req.pr) or shipping_branch(repo, tools, req, branch)
     if not req.msg.strip() and req.title.strip():
@@ -775,8 +777,6 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     say(attribution.source)
     # the PR is opened, or its description updated, at the end: check the text before the long steps
     found = open_pr_of(repo, tools, branch)
-    for line in tools.eta_gate(req, found.body if found else ""):
-        say(line)
     if not found:
         title, body = pr_text(req, "", attribution)
         if name_check(title) or name_check(body):

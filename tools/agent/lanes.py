@@ -512,7 +512,7 @@ def open_etas(
             else:
                 p.own = noted
         elif lane and (
-            ev.get("kind") == "merge"
+            (ev.get("kind") == "merge" and not ev.get("lane_open"))  # why: land.py names the lane's other open PRs
             or (ev.get("kind") == "lane" and ev.get("status") in ENDED)
             or (ev.get("kind") == "note" and MERGED_NOTE.search(str(ev.get("text") or "")))
         ):
@@ -549,6 +549,8 @@ def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
 
 
 def post_note(text: str, project: str = "", lane: str = "", eta: str = "", blocker: str = "") -> list[str]:
+    if eta.strip() and not project.strip():
+        raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
     slug = require_project(project) if project.strip() else ""
     when = resolve_eta(eta) if eta.strip() else ""
     try:
