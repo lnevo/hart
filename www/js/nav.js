@@ -526,6 +526,7 @@
     loadSite: loadSite,
     loadJson: loadJson,
     mountChrome: mountChrome,
+    mountCrumb: mountCrumb,
     renderError: renderError,
     isLocal: isLocal,
     trapTab: trapTab,
