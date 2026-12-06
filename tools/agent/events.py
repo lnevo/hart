@@ -41,6 +41,7 @@ KINDS = (
     "sample",
     "ask",
     "answer",
+    "notice",
     "coordinator",
 )
 
