@@ -19,6 +19,7 @@ from typing import Any, TypedDict
 import events
 
 NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
+PROJECT_FOLDERS = ("wiki/projects", "archive/history/wiki/projects")
 LETTERS = "ABCDEF"
 MAX_QUESTION = 400
 MAX_OPTION = 160
@@ -114,6 +115,18 @@ def public_problem(text: str, check: NameCheck | None) -> str:
     return ""
 
 
+def project_page(slug: str, repo: Path | None = None) -> Path | None:
+    repo = repo or repo_root()
+    if repo is None:
+        return None
+    return next((repo / f / f"{slug}.md" for f in PROJECT_FOLDERS if (repo / f / f"{slug}.md").is_file()), None)
+
+
+def ask_problem(ev: dict[str, Any], check: NameCheck | None) -> str:
+    texts = [str(ev.get("text", "")), *(str(o) for o in ev.get("options") or [])]
+    return next((p for p in (public_problem(t, check) for t in texts) if p), "")
+
+
 def decision_id(at: str, project: str, question: str) -> str:
     digest = hashlib.sha256(f"{at}\n{project}\n{question}".encode()).hexdigest()[:4]
     return f"D{at[5:7]}{at[8:10]}-{digest}"
@@ -134,12 +147,16 @@ def ask(
     at: datetime | None = None,
     folder: Path | None = None,
     check: NameCheck | None = None,
+    repo: Path | None = None,
 ) -> dict[str, Any]:
     project = str(events.project_slug(project or "")).strip()
     question = " ".join(question.split())
     options = [" ".join(o.split()) for o in options]
     if not project:
         raise DecisionError("PROJECT= is needed: the slug of the wiki/projects page the decision belongs to")
+    if project_page(project, repo) is None:
+        # why: work.build_projects makes a project of any slug an event names, so a typo would show a phantom project
+        raise DecisionError(f"PROJECT={project!r} has no page in {' or '.join(PROJECT_FOLDERS)}")
     if not question:
         raise DecisionError('Q="..." is needed: the question, in one line')
     if not 2 <= len(options) <= len(LETTERS) or not all(options):
@@ -194,7 +211,7 @@ def waiting(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> li
         if did in answered:
             continue
         options = [str(o) for o in ev["options"]]
-        problem = next((p for p in (public_problem(t, check) for t in [str(ev.get("text", "")), *options]) if p), "")
+        problem = ask_problem(ev, check)
         if problem:
             print(f"decisions: {did} not shown on the portal: {problem}", file=sys.stderr)
             continue
@@ -225,10 +242,12 @@ def answer(
     if not ID.fullmatch(did):
         raise DecisionError(f"ID={did!r} is not a decision id (D<MMDD>-<4 hex>)")
     when = now or events.now()
-    found, _ = asks(events.read((when - timedelta(days=LOOKBACK_DAYS)).date(), folder))
+    found, answered = asks(events.read((when - timedelta(days=LOOKBACK_DAYS)).date(), folder))
     ev = found.get(did)
     if ev is None:
         raise DecisionError(f"no decision {did} in the event log of the last {LOOKBACK_DAYS} days")
+    if did in answered:
+        raise DecisionError(f"{did} is already answered; a different pick is a new decision (make ask)")
     if len(letter) != 1 or letter not in LETTERS[: len(ev["options"])]:
         raise DecisionError(f"PICK={letter!r}: {did} has options {LETTERS[: len(ev['options'])]}")
     record = Answer(
@@ -244,12 +263,15 @@ def answer(
         note=" ".join(note.split()),
     )
     path = path or answers_file()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-    try:
-        os.write(fd, (json.dumps(record, ensure_ascii=False) + "\n").encode())
-    finally:
-        os.close(fd)
+    # why: the line goes in before the event, so a retry after a failed event write finds it and adds no second line
+    prior = next((r for r in recorded(path) if r["id"] == did), None)
+    if prior is None or (prior["pick"], prior["note"]) != (record["pick"], record["note"]):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.write(fd, (json.dumps(record, ensure_ascii=False) + "\n").encode())
+        finally:
+            os.close(fd)
     # why: the event log feeds the public portal, so the answer event names the decision only, never the pick or note
     events.append(
         "answer", f"{did} answered", at=when, folder=folder, id=did, project=record["project"], lane=record["lane"],
@@ -277,19 +299,25 @@ def as_answer(rec: dict[str, Any]) -> Answer:
 
 
 def recorded(path: Path | None = None, since: datetime | None = None) -> list[Answer]:
-    latest: dict[str, Answer] = {}
+    """The latest answer per decision; a line that is not JSON, lacks a field or has no time with an offset is skipped."""
+    latest: dict[str, tuple[datetime, Answer]] = {}
     try:
         with (path or answers_file()).open(encoding="utf-8") as fh:
             for line in fh:
                 try:
                     rec = json.loads(line)
+                    if not isinstance(rec, dict) or not all(
+                        isinstance(rec.get(k), str) for k in ("id", "at", "pick", "option")
+                    ):
+                        continue
+                    at = datetime.fromisoformat(rec["at"])
                 except ValueError:
                     continue
-                if isinstance(rec, dict) and all(isinstance(rec.get(k), str) for k in ("id", "at", "pick", "option")):
-                    latest[rec["id"]] = as_answer(rec)
+                if at.tzinfo is not None:
+                    latest[rec["id"]] = (at, as_answer(rec))
     except OSError:
         return []
-    out = [r for r in latest.values() if since is None or datetime.fromisoformat(r["at"]) >= since]
+    out = [r for at, r in latest.values() if since is None or at >= since]
     return sorted(out, key=lambda r: r["at"])
 
 
@@ -332,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--options", default="", help='"A|B|C", recommended first')
     a.add_argument("--lane", default="")
     a.add_argument("--session", default="", help="this session's name (ListAgents prints it), so the answer reaches it")
-    r = sub.add_parser("answer", help="record the owner's pick from an answer block")
+    r = sub.add_parser("answer", help="record the owner's pick from an answer block; no ID or block: list the answers")
     r.add_argument("--id", default="")
     r.add_argument("--pick", default="")
     r.add_argument("--note", default="", help="the owner's own words, if any; kept in the local file only")
@@ -349,6 +377,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Asked {ev['id']}; the status portal lists it at its next build. Answer blocks:")
             for i, option in enumerate(ev["options"]):
                 print("\n" + block(ev["id"], ev["project"], ev.get("lane", ""), LETTERS[i], option))
+        elif args.cmd == "answer" and not (args.block or args.id.strip()):
+            # why: make answer passes ID, PICK and NOTE as given; with no ID a pick or note would otherwise be lost
+            if args.pick.strip() or args.note.strip():
+                raise DecisionError("ID= is missing; nothing recorded")
+            print("\n".join(orient_lines(branch=current_branch())) or f"no answers in the last {ANSWER_DAYS} days")
         elif args.cmd == "answer":
             did, pick = parse_block(args.block) if args.block else (args.id.strip(), args.pick)
             rec = answer(did, pick, args.note)

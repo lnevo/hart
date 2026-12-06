@@ -478,7 +478,7 @@ status = "live"
 path = "tools/agent/decisions.py"
 desc = "Owner decisions waiting (lane P-L27 of process-reset): make ask logs a question with lettered options, recommended first, as an ask event, refused when its text holds the private name, a LAN address or an email address; the status portal lists the unanswered ones as multiple choice and copies an answer block; make answer records the pick in the local ~/.cache/hart/decisions/answers.jsonl (never in the repo) and logs an answer event that names the decision only; orient --short, which the session-start hook shows, lists the answers of the last three days."
 links = [
-  { to = "tools/status/work.py", label = "decisions waiting (public-text checked again)" },
+  { to = "tools/status/work.py", label = "decisions waiting and ask events (public-text checked again)" },
   { to = "tools/ops/orient.py", label = "owner answers (local file)" },
 ]
 

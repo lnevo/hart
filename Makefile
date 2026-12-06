@@ -16,8 +16,8 @@ note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..
 ask:  ## Put a decision waiting on the owner on the status portal: make ask PROJECT=<slug> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
 	@python3 tools/agent/decisions.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION"
 
-answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<id> PICK=<letter> [NOTE="..."]; no ID: list the recent answers
-	@if [ -n "$$ID" ]; then python3 tools/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"; else python3 tools/agent/decisions.py answers; fi
+answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<id> PICK=<letter> [NOTE="..."]; no ID: list the recent answers (PICK or NOTE without ID is refused)
+	@python3 tools/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"
 
 wt-sweep:  ## Remove agent worktrees whose PR is merged
 	python3 tools/agent/worktrees.py sweep

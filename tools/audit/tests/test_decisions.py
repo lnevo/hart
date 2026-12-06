@@ -112,6 +112,18 @@ class Ask(Folders):
         self.assertIsNotNone(check)
         self.assertFalse(check("Keep one answers file?"))
 
+    def test_a_project_needs_a_wiki_page_so_a_typo_makes_no_phantom_project(self) -> None:
+        with self.assertRaises(decisions.DecisionError) as err:
+            decisions.ask("proces-reset", "Q?", ["A", "B"], at=AT, check=never_private)
+        self.assertIn("no page in wiki/projects", str(err.exception))
+        self.assertEqual(self.logged(), [])
+        with tempfile.TemporaryDirectory() as repo:
+            page = Path(repo) / "archive/history/wiki/projects/old-job.md"
+            page.parent.mkdir(parents=True)
+            page.write_text("# Old job\n")
+            self.assertEqual(decisions.project_page("old-job", Path(repo)), page)
+            self.assertIsNone(decisions.project_page("process-reset", Path(repo)))
+
     def test_options_must_be_two_to_six_and_not_empty(self) -> None:
         for options in (("only one",), ("A", ""), tuple("ABCDEFG")):
             with self.subTest(options=options), self.assertRaises(decisions.DecisionError):
@@ -141,6 +153,41 @@ class Answer(Folders):
             with self.subTest(id=bad_id, pick=pick), self.assertRaises(decisions.DecisionError):
                 decisions.answer(bad_id, pick, now=AT)
         self.assertFalse(self.answers.exists())
+
+    def test_an_answered_decision_is_refused_and_the_file_keeps_one_line(self) -> None:
+        did = self.ask()["id"]
+        decisions.answer(did, "A", now=AT)
+        with self.assertRaises(decisions.DecisionError) as err:
+            decisions.answer(did, "B", now=AT + timedelta(minutes=1))
+        self.assertIn("already answered", str(err.exception))
+        self.assertEqual(len(self.answers.read_text().splitlines()), 1)
+        self.assertEqual(decisions.recorded()[0]["pick"], "A")
+
+    def test_a_retry_after_a_failed_event_write_adds_no_second_line(self) -> None:
+        did = self.ask()["id"]
+        with mock.patch.object(decisions.events, "append", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                decisions.answer(did, "B", "why", now=AT)
+        self.assertEqual(decisions.waiting(self.logged(), never_private)[0]["id"], did)
+        decisions.answer(did, "B", "why", now=AT + timedelta(minutes=1))
+        self.assertEqual(len(self.answers.read_text().splitlines()), 1)
+        self.assertEqual(decisions.waiting(self.logged(), never_private), [])
+
+    def test_the_cli_refuses_a_pick_or_note_without_an_id_and_lists_answers_with_neither(self) -> None:
+        for argv in (["answer", "--pick", "B"], ["answer", "--note", "fine"]):
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(decisions.main(argv), 2)
+                self.assertIn("ID= is missing; nothing recorded", err.getvalue())
+        self.assertFalse(self.answers.exists())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(decisions.main(["answer", "--id", "", "--pick", "", "--note", ""]), 0)
+        self.assertIn("no answers in the last", out.getvalue())
+
+    def test_make_answer_passes_id_pick_and_note_to_the_cli(self) -> None:
+        recipe = (ROOT / "Makefile").read_text().split("\nanswer:", 1)[1].splitlines()[1]
+        self.assertEqual(
+            recipe.strip(), '@python3 tools/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"'
+        )
 
     def test_the_block_names_the_decision_and_the_pick_and_parses_back(self) -> None:
         ev = self.ask()
@@ -180,6 +227,24 @@ class Portal(Folders):
             self.assertEqual(decisions.waiting(self.logged(), private_if_secret), [])
         self.assertIn("not shown on the portal", err.getvalue())
 
+    def test_the_feed_leaves_out_an_ask_that_fails_the_public_checks_now(self) -> None:
+        self.ask("Rename the Secret Words page?")
+        plain = self.ask("Plain?", at=AT + timedelta(minutes=1))["id"]
+        with contextlib.redirect_stderr(io.StringIO()):
+            data = work.build(self.logged(), [], {}, [], AT + timedelta(minutes=3), name_check=private_if_secret)
+        self.assertEqual([e.get("id") for e in data["events"]], [plain])
+        self.assertNotIn("Secret Words", json.dumps(data))
+
+    def test_an_unanswered_ask_stays_listed_for_the_answer_window_not_the_page_window(self) -> None:
+        old = AT - timedelta(days=work.DAYS + 5)
+        did = self.ask(at=old)["id"]
+        asked = list(events.read((AT - timedelta(days=decisions.LOOKBACK_DAYS)).date()))
+        recent = list(events.read((AT - timedelta(days=work.DAYS)).date()))
+        self.assertEqual(recent, [])
+        data = work.build(recent, [], {}, [], AT, name_check=never_private, asked=asked)
+        self.assertEqual([d["id"] for d in data["decisions"]], [did])
+        self.assertEqual(decisions.answer(did, "A", now=AT)["id"], did)
+
     def test_work_json_and_summary_json_carry_the_decisions(self) -> None:
         did = self.ask()["id"]
         evs = self.logged()
@@ -217,6 +282,18 @@ class Orient(Folders):
         self.answers.parent.mkdir(parents=True)
         self.answers.write_text("not json\n{}\n")
         self.assertEqual(decisions.orient_lines(), [])
+
+    def test_an_answer_with_a_bad_or_naive_time_is_skipped(self) -> None:
+        self.answers.parent.mkdir(parents=True)
+        good = {"id": "D1205-0001", "at": AT.isoformat(), "pick": "A", "option": "x"}
+        lines = [
+            {"id": "D1205-0002", "at": "garbage", "pick": "A", "option": "x"},
+            {"id": "D1205-0003", "at": "2026-12-05T10:00:00", "pick": "A", "option": "x"},
+            good,
+        ]
+        self.answers.write_text("".join(json.dumps(r) + "\n" for r in lines))
+        self.assertEqual([r["id"] for r in decisions.recorded()], ["D1205-0001"])
+        self.assertEqual(decisions.orient_lines(now=AT + timedelta(hours=1))[1], "  D1205-0001: A. x")
 
 
 if __name__ == "__main__":
