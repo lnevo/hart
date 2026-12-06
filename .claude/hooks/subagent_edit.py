@@ -9,6 +9,7 @@ from block_log import Rule
 
 TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 PROJECT_PAGE = re.compile(r"(^|/)wiki/projects/[^/]+\.md$", re.I)
+PAGE_WRITERS = {"docs-keeper"}  # why: its brief (.claude/agents/docs-keeper.md) is editing project pages
 RULES = {
     "project-page": Rule(
         "A lane agent does not edit wiki/projects/*.md: the coordinator updates the lane's row when it lands the PR.",
@@ -33,6 +34,8 @@ def edit_path(payload: dict) -> str:
 
 def problem(payload: dict) -> tuple[str, str] | None:
     path = edit_path(payload)
+    if payload.get("agent_type") in PAGE_WRITERS:
+        return None
     for form in (path, os.path.realpath(path)):
         if PROJECT_PAGE.search(form.replace(os.sep, "/")):
             return "project-page", f"{path} is a project page."

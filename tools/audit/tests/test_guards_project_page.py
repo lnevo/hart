@@ -41,12 +41,37 @@ class ProjectPages(unittest.TestCase):
         os.makedirs(os.path.join(self.top, "wiki/projects"))
 
     def edit(
-        self, script: Path, path: str, agent_id: str = "a1b2c3", tool: str = "Edit"
+        self, script: Path, path: str, agent_id: str = "a1b2c3", tool: str = "Edit", agent_type: object = None
     ) -> subprocess.CompletedProcess:
         payload: dict[str, object] = {"tool_name": tool, "tool_input": {"file_path": path}, "cwd": self.top}
         if agent_id:
             payload["agent_id"] = agent_id
+        if agent_type is not None:
+            payload["agent_type"] = agent_type
         return hook(script, payload)
+
+    def test_docs_keeper_edits_project_pages(self) -> None:
+        for script in (EDIT_GUARD, SUBAGENT_GUARD):
+            for tool in ("Edit", "Write"):
+                with self.subTest(script=script.name, tool=tool):
+                    done = self.edit(script, "wiki/projects/process-reset.md", tool=tool, agent_type="docs-keeper")
+                    self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_other_agent_types_are_still_blocked(self) -> None:
+        for agent_type in (
+            "process-engineer",
+            "general-purpose",
+            "Docs-Keeper",
+            "x:docs-keeper",
+            "docs-keeper ",
+            "",
+            7,
+        ):
+            for script in (EDIT_GUARD, SUBAGENT_GUARD):
+                with self.subTest(agent_type=agent_type, script=script.name):
+                    done = self.edit(script, "wiki/projects/process-reset.md", agent_type=agent_type)
+                    self.assertEqual(done.returncode, 2)
+                    self.assertIn("BLOCKED [project-page]", done.stderr)
 
     def test_a_subagent_edit_of_a_project_page_is_blocked_by_both_hooks(self) -> None:
         for script in (EDIT_GUARD, SUBAGENT_GUARD):
