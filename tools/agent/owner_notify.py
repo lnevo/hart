@@ -69,7 +69,7 @@ def decisions_waiting(items: Iterable[Any] | None) -> list[Notice]:
     return found
 
 
-def load_decisions() -> list[Any] | None:
+def load_decisions(now: datetime) -> list[Any] | None:
     try:
         module = importlib.import_module("decisions")
     except ModuleNotFoundError as err:
@@ -77,7 +77,11 @@ def load_decisions() -> list[Any] | None:
             raise
         return None
     waiting = getattr(module, "waiting", None)
-    return list(waiting()) if callable(waiting) else None
+    if not callable(waiting):
+        return None
+    # why: make answer takes a decision asked within LOOKBACK_DAYS, so it waits that long, as on the status portal
+    days = getattr(module, "LOOKBACK_DAYS", SEEN_DAYS)
+    return list(waiting(list(events.read((now - timedelta(days=days)).date()))))
 
 
 def main_red(runs: Iterable[Mapping[str, Any]]) -> list[Notice]:
@@ -367,7 +371,7 @@ def check(dry_run: bool, now: datetime, run: Run = run_cmd, repo: str = "") -> l
         posted = None
         lines.append(f"owner notices: issue not read ({err}); a sent notice counts as delivered")
     try:
-        decisions = load_decisions()
+        decisions = load_decisions(now)
         read = True
     except Exception as err:  # noqa: BLE001 - another lane's module; its failure skips one trigger only
         decisions, read = None, False

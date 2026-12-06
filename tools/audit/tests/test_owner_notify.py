@@ -23,6 +23,8 @@ hartlib.root.use("tools/agent")
 import events  # noqa: E402
 import owner_notify as N  # noqa: E402
 
+REAL_LOAD_DECISIONS = N.load_decisions
+
 NOW = datetime.fromisoformat("2026-12-05T22:00:00-05:00")
 
 
@@ -54,20 +56,35 @@ class Decisions(unittest.TestCase):
 
     def test_the_p_l27_module_is_read_when_present_and_skipped_when_absent(self) -> None:
         with mock.patch.dict(sys.modules, {"decisions": None}):
-            self.assertIsNone(N.load_decisions())
+            self.assertIsNone(N.load_decisions(NOW))
         fake = types.ModuleType("decisions")
-        fake.waiting = lambda: [{"id": "d9"}]  # type: ignore[attr-defined]
-        with mock.patch.dict(sys.modules, {"decisions": fake}):
-            self.assertEqual(N.load_decisions(), [{"id": "d9"}])
+        fake.waiting = lambda evs: [{"id": "d9", "seen": len(evs)}]  # type: ignore[attr-defined]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_EVENTS_DIR": tmp}):
+            with mock.patch.dict(sys.modules, {"decisions": fake}):
+                self.assertEqual(N.load_decisions(NOW), [{"id": "d9", "seen": 0}])
+
+    def test_the_real_module_gets_the_event_log_and_lists_an_open_ask(self) -> None:
+        import decisions
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_EVENTS_DIR": tmp}):
+            with mock.patch.object(decisions, "name_check", return_value=lambda text: False):
+                ask = {"id": "D1203-abcd", "project": "process-reset", "options": ["Yes", "No"]}
+                events.append("ask", "Keep one answers file?", at=NOW - timedelta(days=2), **ask)
+                old = {**ask, "id": "D1026-0000"}
+                events.append("ask", "Older than the lookback", at=NOW - timedelta(days=40), **old)
+                found = N.decisions_waiting(N.load_decisions(NOW))
+                self.assertEqual([n.key for n in found], ["decision:D1203-abcd"])
+                events.append("answer", "A", at=NOW - timedelta(days=1), id="D1203-abcd")
+                self.assertEqual(N.load_decisions(NOW), [])
 
     def test_a_missing_import_inside_the_module_is_an_error_not_an_absent_list(self) -> None:
         inner = ModuleNotFoundError("No module named 'yaml'", name="yaml")
         with mock.patch.object(N.importlib, "import_module", side_effect=inner):
             with self.assertRaises(ModuleNotFoundError):
-                N.load_decisions()
+                N.load_decisions(NOW)
         with mock.patch.object(N.importlib, "import_module", side_effect=ImportError("cannot import name x")):
             with self.assertRaises(ImportError):
-                N.load_decisions()
+                N.load_decisions(NOW)
 
 
 def run_of(ident: int, conclusion: str, event: str = "push") -> dict[str, Any]:
@@ -355,6 +372,18 @@ class Check(unittest.TestCase):
     def test_a_notice_on_the_issue_is_not_sent_again_after_the_window(self) -> None:
         run = self.run_check("<!-- owner-notice key=decision:d1 -->")
         self.assertFalse(self.dispatched(run))
+
+    def test_an_open_ask_in_the_event_log_reaches_the_owner(self) -> None:
+        import decisions
+
+        events.append("ask", "Keep one answers file?", at=NOW - timedelta(days=1), id="D1204-beef", options=["A", "B"])
+        with (
+            mock.patch.object(N, "load_decisions", REAL_LOAD_DECISIONS),
+            mock.patch.object(decisions, "name_check", return_value=lambda text: False),
+        ):
+            lines = N.check(True, NOW, Recorder({"pr list": done("[]"), "run list": done("[]")}), "o/r")
+        self.assertFalse(any("decisions not read" in ln for ln in lines), lines)
+        self.assertTrue(any("D1204-beef" in ln for ln in lines), lines)
 
     def test_a_broken_decisions_module_is_reported(self) -> None:
         with mock.patch.object(N, "load_decisions", side_effect=ModuleNotFoundError("yaml", name="yaml")):
