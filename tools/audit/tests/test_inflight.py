@@ -92,6 +92,14 @@ class Lines(unittest.TestCase):
         self.assertEqual("  PR #4 (agent/claude/b): Elsewhere: tools/x/y.py", out[1])
         self.assertEqual("  NOTE: open PRs not read: offline", out[2])
 
+    def test_a_failed_pr_read_is_never_a_bare_all_clear(self) -> None:
+        alone = {**self.DATA, "places": [self.DATA["places"][1]]}  # type: ignore[index]
+        self.assertEqual(
+            "  NOTE: open PRs not read: offline", inflight.show_lines(alone, "/w/me", "agent/claude/me")[-1]
+        )
+        out = inflight.path_lines(alone, ["Makefile"], "/w/me", "agent/claude/me", cwd=str(ROOT))
+        self.assertEqual(["Makefile: no live work changes it", "NOTE: open PRs not read: offline"], [out[0], out[-1]])
+
     def test_paths_match_a_file_or_a_folder_and_name_the_owner(self) -> None:
         out = inflight.path_lines(self.DATA, ["tools/x/", "tools/x/z.py", "docs"], None, None, cwd=str(ROOT))
         self.assertIn("tools/x/: PR #4 (agent/claude/b): Elsewhere changes tools/x/y.py", out)

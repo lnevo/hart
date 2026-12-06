@@ -180,15 +180,15 @@ def repo_path(token: str, cwd: str, tops: Iterable[str]) -> str | None:
 def show_lines(data: dict, top: str | None, branch: str | None) -> list[str]:
     rest = WARN.others(data, top, branch)
     head = f"In flight elsewhere ({len(rest)} place(s), list from {WARN.when(data)})"
+    notes = [f"  NOTE: {n}" for n in data.get("notes") or []]  # why: a failed PR read must not read as an all-clear
     if not rest:
-        return [head + ": none"]
+        return [head + ": none", *notes]
     out = [head + ". Leave these files alone unless your brief names them (R54):"]
     for p in rest:
         files = p["files"]
         more = f" and {len(files) - FILES_SHOWN} more" if len(files) > FILES_SHOWN else ""
         out.append(f"  {WARN.label(p)}: {', '.join(files[:FILES_SHOWN])}{more}")
-    out += [f"  NOTE: {n}" for n in data.get("notes") or []]
-    return out
+    return out + notes
 
 
 def path_lines(
@@ -211,7 +211,7 @@ def path_lines(
             more = f" and {len(fs) - FILES_SHOWN} more" if len(fs) > FILES_SHOWN else ""
             out.append(f"{w}: {WARN.label(p)} changes {', '.join(fs[:FILES_SHOWN])}{more}")
     out.append(f"(list from {WARN.when(data)}; R54: leave those files or name their owner in your report)")
-    return out
+    return out + [f"NOTE: {n}" for n in data.get("notes") or []]
 
 
 def main(argv: list[str] | None = None) -> int:
