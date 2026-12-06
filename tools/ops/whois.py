@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import os
 import re
 import subprocess
@@ -29,7 +30,8 @@ ROOT: Path = hartlib.root.REPO_ROOT
 AGENTS_DIR = Path(".claude/agents")
 GUARDS_SH = "tools/ci/guards.sh"
 FOLDER_LIMIT = 12
-FOLDER_WORD = re.compile(r"(?<![\w./-])((?:[\w.-]+/)+)")
+FOLDER_WORD = re.compile(r"(?<![\w./-])((?:[\w.-]+/)+)(?![\w*-]|\.\w)")
+FILE_WORD = re.compile(r"(?<![\w./*-])((?:[\w.-]+/)*[\w*-][\w.*-]*\.\w+|[A-Z][a-z]+file)(?![\w/*-])")
 READ_ONLY = re.compile(r"^\s*Read-only\b")
 FALLBACK = "no other named agent owns"
 DESCRIPTION = (
@@ -197,20 +199,25 @@ def read_agents(root: Path = ROOT) -> list[Agent]:
     return out
 
 
+def named(description: str, path: str) -> list[tuple[int, str]]:
+    hits = [(len(f), f) for f in (w.rstrip("/") for w in FOLDER_WORD.findall(description)) if under(path, f)]
+    hits += [(len(path) + 1, f) for f in FILE_WORD.findall(description) if fnmatch.fnmatchcase(path, f)]
+    return hits
+
+
 def owners(agents: list[Agent], path: str) -> tuple[list[str], str]:
-    best: dict[str, int] = {}
-    deepest = ""
+    best: set[str] = set()
+    rank, label = 0, ""
     for a in agents:
         if READ_ONLY.match(a.description):
             continue
-        for folder in FOLDER_WORD.findall(a.description):
-            folder = folder.rstrip("/")
-            if under(path, folder) and len(folder) >= len(deepest):
-                if len(folder) > len(deepest):
-                    best, deepest = {}, folder
-                best[a.name] = 1
+        for r, name in named(a.description, path):
+            if r > rank:
+                best, rank, label = set(), r, name if r > len(path) else name + "/"
+            if r == rank:
+                best.add(a.name)
     if best:
-        return sorted(best), deepest + "/"
+        return sorted(best), label
     return sorted(a.name for a in agents if FALLBACK in a.description), ""
 
 
