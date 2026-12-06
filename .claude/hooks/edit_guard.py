@@ -37,7 +37,6 @@ RULES = {
         "retry the edit with its file path; report it to the main session if the tool sent none",
     ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
-    **subagent_edit.RULES,
 }
 
 
@@ -97,7 +96,7 @@ def decide(data):
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
     found = subagent_edit.problem(data) if subagent_edit.is_subagent(data) else None
     if found:
-        return refuse(data, "edit_guard", RULES, found[0], f"edit {path}", found[1])
+        return refuse(data, "edit_guard", subagent_edit.RULES, found[0], f"edit {path}", found[1])
     vendor = VENDOR.search(path.replace(os.sep, "/"))
     if vendor and not os.path.exists(os.path.join(path[: vendor.start()] or os.sep, ALLOW_VENDOR)):
         return refuse(data, "edit_guard", RULES, "edit-vendor", f"edit {path}")
