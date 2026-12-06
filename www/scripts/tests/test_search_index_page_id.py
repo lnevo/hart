@@ -24,7 +24,9 @@ class PageId(unittest.TestCase):
         pages = {
             "chrome.html": _page(f'<h1>Crew</h1><p>{INTRO}</p><script>HARTOps.mountChrome("crew");</script>'),
             "body.html": _page(f"<h1>AI</h1><p>{INTRO}</p>", '<body data-page="behind-ai">'),
-            "lineage.html": _page(f"<h1>Plants</h1><p>{INTRO}</p><script>HARTLineage.mount('plants', 'x.json');</script>"),
+            "lineage.html": _page(
+                f"<h1>Plants</h1><p>{INTRO}</p><script>HARTLineage.mount('plants', 'x.json');</script>"
+            ),
             "none.html": _page(f"<h1>Plain</h1><p>{INTRO}</p>"),
         }
         for name, text in pages.items():
