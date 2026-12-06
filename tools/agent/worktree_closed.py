@@ -58,6 +58,10 @@ def origin_refs(main: str, branch: str, number: int) -> dict[str, str] | None:
     return {name: oid for oid, _, name in (l.partition("\t") for l in done.stdout.splitlines()) if name}
 
 
+def from_pr(main: str, pr_head: str | None, head: str) -> bool:
+    return bool(pr_head) and ok(git(main, "merge-base", "--is-ancestor", str(pr_head), head))
+
+
 def on_a_remote(main: str, head: str, pull_head: str | None) -> bool:
     # why: GitHub keeps a closed PR's head as refs/pull/<N>/head after its branch is deleted
     if pull_head and (head == pull_head or ok(git(main, "merge-base", "--is-ancestor", head, pull_head))):
@@ -93,6 +97,8 @@ def judge(
     if live is not None and branch in live:
         return NONE
     pr = max(prs, key=lambda p: p["closedAt"])
+    if probe.on_base() and not from_pr(main, pr.get("headRefOid"), head):
+        return NONE  # why: a new worktree that reuses an old topic name starts from main; the idle rule judges it
     tag = f"its PR #{pr['number']} closed unmerged"
     if live is None:
         return Verdict(why=f"{tag}; GitHub did not say whether the branch has an open PR", wait=True)

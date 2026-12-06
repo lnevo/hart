@@ -321,12 +321,15 @@ class AfterWait(unittest.TestCase):
         (self.root / "tools/agent/worktrees.py").write_text(STUB.format(code=0), encoding="utf-8")
         self.state = "MERGED"
         self.gh: list[list[str]] = []
+        self.sweep_out: str | None = None  # why: when set, the sweep prints this in place of the stub's line
 
     def run_fake(self, args, cwd, timeout):
         if args[0] == "gh":
             self.gh.append(list(args))
             out = f'{{"state": "{self.state}", "headRefName": "agent/claude/x"}}'
             return subprocess.CompletedProcess(args, 0, out, "")
+        if self.sweep_out is not None and str(args[1]).endswith("worktrees.py"):
+            return subprocess.CompletedProcess(args, 0, self.sweep_out, "")
         return HK.run_cmd(args, cwd, timeout)
 
     def calls(self) -> list[str]:
@@ -348,6 +351,26 @@ class AfterWait(unittest.TestCase):
         self.assertIn(
             f"landed sweep: this shell is inside {self.landed}: cd out of it; make wt-sweep then removes it", lines
         )
+
+    def test_the_cd_out_line_follows_a_keep_for_this_session(self) -> None:
+        here = str(self.landed / "sub")
+        self.sweep_out = f"waiting {self.landed} (agent/claude/x): in use by this session; a later sweep removes it\n"
+        lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
+        self.assertIn(
+            f"landed sweep: this shell is inside {self.landed}: cd out of it; make wt-sweep then removes it", lines
+        )
+
+    def test_a_worktree_kept_for_another_reason_gets_no_cd_out_line(self) -> None:
+        here = str(self.landed / "sub")
+        for out in (
+            f"waiting {self.landed} (agent/claude/x): locked",
+            f"kept {self.landed} (agent/claude/x): merged, but has uncommitted or untracked changes",
+            f"kept {self.landed}: git worktree remove refused",
+        ):
+            with self.subTest(out=out):
+                self.sweep_out = out + "\n"
+                lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
+                self.assertEqual(lines, ["landed sweep: 1 line(s)", out])
 
     def test_a_pr_not_merged_sweeps_nothing(self) -> None:
         self.state = "CLOSED"

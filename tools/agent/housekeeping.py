@@ -155,6 +155,12 @@ def after_land(root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed:
         return [f"housekeeping after the merge not run ({type(err).__name__}: {err})"]
 
 
+def kept_for_the_shell(lines: Sequence[str], path: str) -> bool:
+    # why: a lock, changes or a refused removal keep it after the shell leaves too; the sweep's line says which
+    starts = tuple(f"{word} {path}{end}" for word in ("kept", "waiting") for end in (" (", ":"))
+    return all("in use by this session" in line for line in lines if line.startswith(starts))
+
+
 def after_wait(number: int, here: Sequence[str], root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK) -> list[str]:
     try:
         main = main_checkout(root)
@@ -168,7 +174,11 @@ def after_wait(number: int, here: Sequence[str], root: Path = ROOT, run: Run = r
                 return ["landed sweep: another housekeeping run holds the lock; the hourly run takes the worktree"]
             cmd = sweep_command(main, [*here, *locked_paths(main)]) + ["--landed", branch]
             lines = step("landed sweep", cmd, main, SWEEP_TIMEOUT, run)[1]
-        own = [t.path for t in worktrees(main)[1:] if t.branch == branch and any(at_or_under(h, t.path) for h in here)]
+        own = [
+            t.path
+            for t in worktrees(main)[1:]
+            if t.branch == branch and any(at_or_under(h, t.path) for h in here) and kept_for_the_shell(lines, t.path)
+        ]
     except Exception as err:  # why: the merge stands; a failed sweep is one line and the hourly run takes it
         return [f"landed sweep not run ({type(err).__name__}: {err})"]
     return lines + [f"landed sweep: this shell is inside {p}: cd out of it; make wt-sweep then removes it" for p in own]

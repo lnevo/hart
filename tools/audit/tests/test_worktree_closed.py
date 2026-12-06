@@ -70,7 +70,11 @@ class ClosedUnmerged(unittest.TestCase):
         git("push", "-q", "origin", "--delete", BRANCH, cwd=self.main)
 
     def sweep(self) -> list[str]:
-        closed = {BRANCH: [{"headRefName": BRANCH, "number": 7, "closedAt": CLOSED_AT, "state": "CLOSED"}]}
+        closed = {
+            BRANCH: [
+                {"headRefName": BRANCH, "headRefOid": self.head, "number": 7, "closedAt": CLOSED_AT, "state": "CLOSED"}
+            ]
+        }
         with (
             mock.patch.object(WT, "ROOT", Path(self.main)),
             mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}),
@@ -125,6 +129,19 @@ class ClosedUnmerged(unittest.TestCase):
         self.delete_remote_branch()
         lines = self.sweep()
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
+
+    def test_a_new_worktree_on_main_that_reuses_the_topic_name_is_open_work(self) -> None:
+        git("reset", "-q", "--hard", "origin/main", cwd=self.wt)
+        self.delete_remote_branch()
+        self.assertEqual(self.sweep(), [])
+        self.assertTrue(os.path.exists(self.wt))
+
+    def test_a_closed_pr_with_no_head_named_leaves_a_worktree_on_main(self) -> None:
+        git("reset", "-q", "--hard", "origin/main", cwd=self.wt)
+        self.delete_remote_branch()
+        self.head = ""
+        self.assertEqual(self.sweep(), [])
+        self.assertTrue(os.path.exists(self.wt))
 
     def test_a_live_sessions_lock_keeps_it(self) -> None:
         self.delete_remote_branch()

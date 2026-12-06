@@ -35,7 +35,9 @@ such as the STS ones, even when merged), only worktrees under that submodule's o
 other merged one is reported "outside, kept"), and vendor submodules (SKIP_SUBMODULES) are never entered. A
 submodule's default branch is fetched, whatever it is called. A worktree with nothing beyond the default branch also
 goes, PR or not, once clean and idle (worktree_rules.py). One whose PR closed unmerged goes once clean, its branch
-gone from origin and its commit on a remote; otherwise it is kept for a look (worktree_closed.judge). No worktree is
+gone from origin and its commit on a remote; otherwise it is kept for a look (worktree_closed.judge). That rule needs
+commits beyond the default branch or the closed head under its commit: a new worktree on main that reuses an old
+topic name is left to the idle rule. No worktree is
 removed while a live process runs in it, and a merged, clean agent-* worktree goes even while its session's lock is
 live (worktree_busy.py). Runs from the merge hook and at session start (.claude/hooks/worktree_sweep.py), and after
 each land, after make land-wait and hourly (tools/agent/housekeeping.py).
