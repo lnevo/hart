@@ -124,7 +124,17 @@ class LaneLine(unittest.TestCase):
             lanes.pr_lane(pr(1, "Lane P-L7 (stage 2) of wiki/projects/process-reset.md: x")), ("process-reset", "P-L7")
         )
 
+    def test_a_page_path_then_a_bracket_and_a_later_of(self) -> None:
+        for body, lane in (
+            ("Lane P-L32 of wiki/projects/process-reset.md (fix): x", "P-L32"),
+            ("Lane P-L1 of wiki/projects/process-reset.md (PR #1622 holds the page)", "P-L1"),
+            ("Lane P-L2a of wiki/projects/process-reset.md (PR 1 of 2: measurements).", "P-L2a"),
+            ("Lane P-L2a of process-reset (PR 1 of 2: measurements).", "P-L2a"),
+        ):
+            self.assertEqual(lanes.pr_lane(pr(1, body)), ("process-reset", lane), body)
+
     def test_prose_is_no_lane_line(self) -> None:
+        self.assertIsNone(lanes.pr_lane(pr(1, "Lane P-L1 of the process reset (draft of 2: x)")))
         self.assertIsNone(lanes.pr_lane(pr(1, "Lane P-L1 of the process reset")))
         self.assertIsNone(lanes.pr_lane(pr(1, "Fixes a bug.\n\nLane P-L1 of process-reset")))
         self.assertIsNone(lanes.pr_lane(pr(1, "")))
@@ -154,6 +164,33 @@ class States(unittest.TestCase):
         found = {ln.id: ln for ln in lanes.lane_states([], evs, NOW)["process-reset"]}
         self.assertEqual(list(found), ["P-L9"])
         self.assertEqual((found["P-L9"].state, found["P-L9"].eta), ("running", "21:00"))
+
+    def test_an_eta_noted_before_the_lanes_first_event_holds(self) -> None:
+        evs = [
+            ev("worktree", 5, project="process-reset", lane="P-L9"),
+            ev("note", 20, project="process-reset", lane="P-L9", eta="21:00"),
+            ev("note", 30, project="process-reset", lane="P-L5", eta="22:00"),
+        ]
+        found = {ln.id: ln for ln in lanes.lane_states([], evs, NOW)["process-reset"]}
+        self.assertEqual([(k, v.eta) for k, v in found.items()], [("P-L9", "21:00")])
+
+    def test_a_lane_event_ends_or_blocks_a_lane_with_no_pr(self) -> None:
+        evs = [
+            ev("worktree", 40, project="process-reset", lane="P-L1"),
+            ev("lane", 5, project="process-reset", lane="P-L1", status="done"),
+            ev("worktree", 40, project="process-reset", lane="P-L2"),
+            ev("lane", 5, project="process-reset", lane="P-L2", status="failed"),
+            ev("worktree", 40, project="process-reset", lane="P-L3"),
+            ev("lane", 5, project="process-reset", lane="P-L3", status="blocked"),
+            ev("lane", 50, project="process-reset", lane="P-L4", status="done"),
+            ev("lane", 30, project="process-reset", lane="P-L4", status="running"),
+            ev("lane", 5, project="process-reset", lane="P-L7", status="done"),
+        ]
+        prs = [pr(7, "Lane P-L7 of process-reset", draft=True)]
+        found = {ln.id: ln.state for ln in lanes.lane_states(prs, evs, NOW)["process-reset"]}
+        self.assertEqual(found, {"P-L7": "open", "P-L3": "blocked", "P-L4": "running"})
+        out = "\n".join(lanes.status_lines({"process-reset": PAGE}, [], evs[:2], {"hart-43": 1}, NOW))
+        self.assertNotIn("P-L1", out)
 
 
 class Warnings(unittest.TestCase):
@@ -303,6 +340,14 @@ class Takeover(Repo):
         self.assertEqual(out[-1], "Open lane PRs: not read (gh pr list failed: offline)")
         self.assertEqual(len(self.logged()), 1)
 
+    def test_a_name_with_a_comma_or_a_newline_is_refused(self) -> None:
+        self.git_worktree()
+        for name in ("a, b", "hart-1\nStatus: done", " "):
+            with self.assertRaises(lanes.LaneError):
+                lanes.takeover("process-reset", name, self.tree, NOW, [])
+        self.assertEqual((self.tree / "wiki/projects/process-reset.md").read_text(encoding="utf-8"), PAGE)
+        self.assertFalse(self.events.exists())
+
     def test_the_line_is_added_under_status_or_replaces_a_malformed_one(self) -> None:
         when = NOW
         self.assertEqual(
@@ -329,11 +374,12 @@ class Etas(Repo):
         )
 
     def test_a_bad_eta_or_lane_writes_nothing(self) -> None:
-        for lanes_given, eta in ((["P-L1"], "soon"), ([], "23:30"), (["P L1;x"], "23:30")):
+        bad = ("soon", "25:99", "2360", "Foo 14:00", "2026-02-30 08:00", "2026-12-06 24:00")
+        for lanes_given, eta in [([], "23:30"), (["P L1;x"], "23:30"), *((["P-L1"], b) for b in bad)]:
             with self.assertRaises(lanes.LaneError):
                 lanes.post_etas("process-reset", lanes_given, eta)
         self.assertFalse(self.events.exists())
-        for eta in ("2330", "Thu 14:00", "2026-12-06 08:15"):
+        for eta in ("2330", "Thu 14:00", "thursday 9:05", "2026-12-06 08:15"):
             lanes.post_etas("process-reset", ["P-L1"], eta)
 
 

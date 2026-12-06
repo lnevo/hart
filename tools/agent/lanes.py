@@ -20,31 +20,34 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "tools/ops")
+hartlib.root.use("tools/agent", "tools/ops", root=hartlib.root.find_root(__file__))  # why: the status build runs a copy
 import events  # noqa: E402
 import orient_pages  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
 LANE_LINE = re.compile(
-    r"\ALane ([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\b[^\n]*?\bof (?:wiki/projects/)?([a-z0-9][\w-]*?)(?:\.md)?"
-    r"(?=[:;,)]|\.(?:\s|$)|[ \t]*(?:\n|$))"
+    r"\ALane ([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\b(?:(?!\bof\b)[^\n])*\bof "
+    r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
 )
 LANE_ID = re.compile(r"^[A-Za-z0-9][\w.-]*$")
-ETA = re.compile(r"^(?:\d{1,2}:?\d{2}|[A-Za-z]{3,9} \d{1,2}:?\d{2}|\d{4}-\d{2}-\d{2}[ T]\d{1,2}:?\d{2})$")
+ETA = re.compile(r"^(?:([A-Za-z]{3,9}) |(\d{4}-\d{2}-\d{2})[ T])?(\d{1,2}):?(\d{2})$")
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
 NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
 GH_TIMEOUT = 30
 PR_LIMIT = 200
 PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName"
 RECENT = timedelta(days=1)
 NO_ETA = ("open", "running")
+ENDED = ("done", "merged", "failed")
 
 
 class LaneError(Exception):
     pass
 
 
-State = Literal["running", "open", "in review", "merged"]
+State = Literal["running", "blocked", "open", "in review", "merged"]
 
 
 @dataclass
@@ -201,6 +204,8 @@ def main_checkout(top: Path) -> bool:
 def takeover(
     slug: str, name: str, root: Path = ROOT, now: datetime | None = None, prs: list[dict[str, Any]] | str | None = None
 ) -> list[str]:
+    if not name.strip() or BAD_NAME.search(name):
+        raise LaneError(f"session name {name!r} is empty or holds a comma or a control character")
     now = now or events.now()
     text = page_text(slug, root)
     before = coordinator(slug, text, events.read(now.date() - timedelta(days=14)))
@@ -231,7 +236,7 @@ def takeover(
 
 def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
     m = LANE_LINE.match(str(pr.get("body") or "").lstrip())
-    return (m.group(2), m.group(1)) if m else None
+    return (m.group(2) or m.group(3), m.group(1)) if m else None
 
 
 GH_LIST = ["gh", "pr", "list", "--state", "all", "--limit", str(PR_LIMIT), "--json", PR_FIELDS]
@@ -273,16 +278,27 @@ def lane_states(
             ln.state = "open" if pr.get("isDraft") else "in review"
         elif ln.state not in ("open", "in review"):
             ln.state, ln.merged_at = "merged", str(pr.get("mergedAt") or "")
-    for ev in evs:
-        at = _at(ev)
-        recent = at is not None and now - at <= RECENT
+    etas: dict[tuple[str, str], str] = {}
+    timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
+    for _, ev in sorted(timed, key=lambda t: t[0]):
         key = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
-        if not recent or not all(key):
+        if not all(key):
             continue
-        if ev.get("kind") in ("worktree", "lane") and ev.get("status", "running") == "running":
-            lanes.setdefault(key, Lane(*key))
-        if ev.get("kind") == "note" and ev.get("eta") and key in lanes:
-            lanes[key].eta = str(ev["eta"])
+        if ev.get("kind") == "note" and ev.get("eta"):
+            etas[key] = str(ev["eta"])  # why: a note may come before the lane's first event
+        if ev.get("kind") not in ("worktree", "lane"):
+            continue
+        status = str(ev.get("status") or "running")
+        ln = lanes.get(key)
+        if ln is not None and ln.prs:
+            continue
+        if status in ENDED:
+            lanes.pop(key, None)
+        elif status in ("running", "blocked"):
+            lanes.setdefault(key, Lane(*key)).state = "blocked" if status == "blocked" else "running"
+    for key, eta in etas.items():
+        if key in lanes:
+            lanes[key].eta = eta
     out: dict[str, list[Lane]] = {}
     for ln in lanes.values():
         out.setdefault(ln.project, []).append(ln)
@@ -352,8 +368,20 @@ def report(short: bool = False, prs: list[dict[str, Any]] | str | None = None) -
     return status_lines(active(), found, evs, running_sessions(), limit=10 if short else None)
 
 
+def eta_ok(eta: str) -> bool:
+    m = ETA.match(eta.strip())
+    if not m or int(m.group(3)) > 23 or int(m.group(4)) > 59:
+        return False
+    if m.group(1) and not any(m.group(1).lower() in (d, d[:3]) for d in WEEKDAYS):
+        return False
+    try:
+        return not m.group(2) or bool(date.fromisoformat(m.group(2)))
+    except ValueError:
+        return False
+
+
 def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
-    if not ETA.match(eta.strip()):
+    if not eta_ok(eta):
         raise LaneError(f'ETA {eta!r} is not HH:MM, "Thu 14:00" or "YYYY-MM-DD HH:MM"')
     if not lanes:
         raise LaneError('name the lanes: LANES="P-L1 P-L2"')

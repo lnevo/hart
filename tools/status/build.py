@@ -11,7 +11,7 @@
 
 The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
 origin/main is fetched at most every FETCH_EVERY; a failed fetch builds from the last one.
-The data code runs from origin/main too, like the pages: tools/status and tools/agent at origin/main's commit are
+The data code runs from origin/main too, like the pages: CODE_PATHS at origin/main's commit are
 extracted to CODE_CACHE/<sha> and this script runs again from there (HART_REPO names this checkout for git), so the
 pages and the data that feeds them are never from two commits; cron's main checkout is not pulled (2026-12-02).
 
@@ -47,7 +47,12 @@ FETCH_EVERY = 10 * 60
 SITE = "tools/status/site"
 SHELF = "tools/status/shelf.json"
 SCORES = "docs/report-cards/scores.json"
-CODE_PATHS = ("tools/status", "tools/agent")
+CODE_PATHS = (
+    "tools/status",
+    "tools/agent",
+    "tools/ops",
+    "tools/hartlib/src",
+)  # why: work.py imports lanes, which needs hartlib and orient_pages
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
 REF = (
