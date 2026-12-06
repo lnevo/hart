@@ -95,8 +95,11 @@ def main() -> int:
         + [f"M {p}" for p in sorted(MISSED)]
         + [f"D {p}" for p in sorted(LISTED)]
     )
-    sys.__stdout__.write("\n".join(lines) + "\n")
-    sys.__stdout__.flush()  # why: exit flushes sys.stdout (stderr here), not this; under coverage.py the list was lost
+    out = sys.__stdout__
+    if out is None:
+        return 1
+    out.write("\n".join(lines) + "\n")
+    out.flush()  # why: exit flushes sys.stdout (stderr here), not this; under coverage.py the list was lost
     return 0
 
 
