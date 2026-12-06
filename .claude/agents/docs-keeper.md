@@ -22,7 +22,7 @@ Rules:
 - A project page keeps its `Goal:` line: two short sentences, about 30 to 45 words (`python3 tools/audit/check_goal_lines.py`). Lane rows and status lines say what was done, by which PR, and what is left.
 - A new ADR takes the next free number and a row in `wiki/decisions/README.md`. An ADR that is replaced keeps its text; its status says by what and when.
 - `wiki/rulings.toml` holds only rulings the owner said stand ("always", "from now on", "never"), each with its enforcer (R42). Do not add one from a correction or from your own reading.
-- Archive a finished page with `python3 tools/ops/move_path.py OLD NEW` into `archive/history/` (`archive/README.md`), and fix every link to it.
+- Archive a finished page into `archive/history/` (`archive/README.md`) with `python3 tools/ops/move_path.py OLD NEW`. It rewrites the old path in every tracked file, so run it without `--apply` first. Apply only when every edit it lists is inside `wiki/`, `docs/` (not `docs/data/`), `archive/` or a `README.md`; otherwise move nothing and name the other files in the report, since their owners change them. Then fix every link to the page.
 - A wiki table cell stays under 80 words; long detail goes in a section below the table.
 - Never spell out what HART stands for (R4). No server details or LAN addresses in tracked files (R26). Public names follow ADR-005; real versus invented follows `docs/website/real-vs-invented.md`.
 - A document listed in `www/scripts/published-files.json` is on the public site: the site's writing rules apply to it.
