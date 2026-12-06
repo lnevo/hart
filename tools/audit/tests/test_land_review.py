@@ -59,8 +59,6 @@ def land(gh: Any) -> tuple[int, str]:
 
 
 class FlakyFiles:
-    """The file list fails with HTTP 502 on its `fail_on`-th read only."""
-
     def __init__(self, gh: Any, fail_on: int) -> None:
         self.gh, self.calls, self.fail_on, self.reads = gh, gh.calls, fail_on, 0
 
