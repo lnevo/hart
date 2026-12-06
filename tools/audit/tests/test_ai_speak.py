@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -91,6 +94,105 @@ class AiSpeakTest(unittest.TestCase):
 
     def test_wrapped_hit_reports_its_first_line(self):
         self.assertEqual([n for n, _, _ in cas.find("a\nThe terms are often\nconfused.")], [2])
+
+
+def shapes(text: str) -> list[str]:
+    return [s.name for s in cas.structure(text)]
+
+
+class StructureTest(unittest.TestCase):
+    def test_claim_heading_with_a_verb_or_a_semicolon_or_many_words(self):
+        for heading in (
+            "<h2>GitHub decides the merge order</h2>",
+            "<h3>Riskier code gets a deeper review</h3>",
+            "<h2>The wiki holds decisions and work; chat is not kept</h2>",
+            "<h2>Each rule is kept in one place at the lowest level</h2>",
+        ):
+            with self.subTest(heading=heading):
+                self.assertEqual(shapes(heading), ["claim heading"])
+
+    def test_label_headings_pass(self):
+        for heading in (
+            "<h2>Hooks</h2>",
+            "<h2>Your decisions</h2>",
+            "<h2>Every recorded run</h2>",
+            "<h2>Fort Pitt Bridge Works</h2>",
+            "<h2>02 Code that runs</h2>",
+            "<h2>3. Register the train (once per session, or after you move it by hand)</h2>",
+            "<h2>How the pair got there, and when it left</h2>",
+            '<h3>Elmer Edward Picard <span class="role">Conductor, the legend of the yard office</span></h3>',
+        ):
+            with self.subTest(heading=heading):
+                self.assertEqual(shapes(heading), [])
+
+    def test_stacked_absolutes_needs_three_different_words(self):
+        self.assertEqual(
+            shapes("<p>Only the owner decides. Agents never edit it, and they always ask before they change anything in it.</p>"), ["stacked absolutes"]
+        )
+        self.assertEqual(shapes("<p>Each mast has each head, and each lamp has a port.</p>"), [])
+        self.assertEqual(shapes("<p>All trains stop. All crews wait for all orders.</p>"), [])
+
+    def test_contrast_tail(self):
+        self.assertEqual(shapes("<p>A correction fixes the work, not the rules.</p>"), ["contrast tail"])
+        self.assertEqual(shapes("<p>Not every train stops at Plane.</p>"), [])
+        self.assertEqual(
+            shapes("<p>The extra may run, not having orders to wait at Barn for the local freight.</p>"), []
+        )
+
+    def test_colon_reveal_needs_a_short_clause_with_a_verb(self):
+        self.assertEqual(
+            shapes("<p>Staging, main and upper are all CTC: CATS holds their signals.</p>"), ["colon reveal"]
+        )
+        for text in (
+            "<p>The code is open source on GitHub: LCOS_ESP32_MQTT_Client.</p>",
+            "<p>Tool: STL Studio.</p>",
+            "<td>The panel builders read their facts: it holds the rules.</td>",
+            "<p>JMRI runs the signals from the same sensors: how the signals work.</p>",
+            "<p>The plugin is public and free, under the MIT licence: <code>model-railroad-skills</code>.</p>",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(shapes(text), [])
+
+    def test_semicolon_pair_of_two_short_clauses(self):
+        self.assertEqual(shapes("<p>Chat is a scratchpad; decisions live in the wiki.</p>"), ["semicolon pair"])
+        for text in (
+            "<p>Pig iron ended in December 1990; coke ran through 6 January 2016.</p>",
+            "<li>Locomotive fuel spot; PC&amp;C gas holder visible behind it</li>",
+            "<p>The time-table lists regular trains with their class, direction and times; extras run only on orders.</p>",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(shapes(text), [])
+
+    def test_tidy_closing_line_ends_a_paragraph_of_two_or_more_sentences(self):
+        self.assertEqual(
+            shapes("<p>The check holds the count to the base. A file may shrink but never grow.</p>"),
+            ["tidy closing line"],
+        )
+        self.assertEqual(shapes("<li>Only on the Pi.</li>"), [])
+        self.assertEqual(shapes("<p>The check holds the count. A file may shrink.</p>"), [])
+
+    def test_skips_style_script_comments_and_reports_the_block_line(self):
+        text = "<style>h2{}</style>\n<script>x='<h2>GitHub decides</h2>'</script>\n<!-- <h2>GitHub decides</h2> -->\n<h2>GitHub decides the order</h2>"
+        self.assertEqual([(s.line, s.name) for s in cas.structure(text)], [(4, "claim heading")])
+
+    def test_markdown_headings_and_paragraphs(self):
+        text = "# Title\n\n## GitHub decides the merge order\n\n```\nChat is a scratchpad; decisions live in the wiki.\n```\n\nChat is a scratchpad; decisions live in the wiki.\n"
+        self.assertEqual([(s.line, s.name) for s in cas.structure(text)], [(3, "claim heading"), (9, "semicolon pair")])
+
+    def test_warnings_do_not_change_the_exit_code(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp, "page.html")
+            page.write_text(
+                "<h2>GitHub decides the merge order</h2><p>Chat is a scratchpad; decisions live in the wiki.</p>"
+            )
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(cas.main([str(page)]), 0)
+            self.assertIn("warning: claim heading", out.getvalue())
+            self.assertIn("warning: semicolon pair", out.getvalue())
+            page.write_text("<p>The key is plain text; the check flags it.</p>")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cas.main([str(page)]), 1)
 
 
 if __name__ == "__main__":
