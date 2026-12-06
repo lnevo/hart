@@ -269,7 +269,6 @@ class Lane(unittest.TestCase):
     def test_a_short_or_missing_build_head_never_counts_as_a_fix(self) -> None:
         finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         prebuilt = {**self.LANE, "pr": 5, "files": ["tools/agent/x.py"]}
-        # A short head of the same commit, and a pre-built lane with no head at all.
         cases = (
             (self.OLD[:7], self.LANE, self.OLD),
             (self.OLD[:12].upper(), self.LANE, self.OLD),
