@@ -13,9 +13,9 @@
    checked-out submodule), so a worktree a live session holds is never touched; a dead session's lock is judged by
    the sweep's own rule. A Claude Code agent worktree (worktree_busy.is_agent_lock) is left to the sweep's rule even
    under a live lock: the sweep removes it once its PR is merged, it is clean and nothing runs in it, and keeps it
-   otherwise. The sweep also keeps any worktree a live process uses (worktree_busy.py). The sweep never removes the main checkout or a worktree with changes, and keeps a
-   just-merged one for its 30-minute grace (a later hourly run takes it), except the one a land just merged with
-   main green, when it is unlocked and its commit is on origin/main (after_land's `landed`).
+   otherwise. The sweep also keeps any worktree a live process uses (worktree_busy.py). It never removes the main
+   checkout or a worktree with changes, and keeps a just-merged one for its 30-minute grace (a later hourly run takes
+   it), except the one a land just merged with main green, when unlocked and its commit is on origin/main (`landed`).
 2. `tools/agent/progress_prune.py`.
 3. The branch prune: `git fetch -q origin main` (it moves only origin/main), then `git branch -d` for each local
    branch that `git for-each-ref --merged origin/main` lists, except main and any branch checked out in a worktree.
@@ -26,20 +26,21 @@ Only fast_forward_main changes a working tree (a dry run still fetches). A step 
 still runs; the exit is 1 when one failed, a failed fetch or fast-forward included. Runs that overlap (the hourly agent and a land job) take LOCK; the second one prints a line and exits 0.
 The log trim (below) runs under that lock.
 
-`after_land` is the land job's half (tools/agent/land.py runs it after a merge): steps 1 and 2, its lines for the
-land log, never an exception. The land job writes its result only after it, so make land-wait returns once it
-has run (up to SWEEP_TIMEOUT plus PRUNE_TIMEOUT).
+`after_land` is the land job's half (land.py runs it after a merge): steps 1 and 2 as land log lines, never an
+exception; the job writes its result after it (make land-wait waits up to SWEEP_TIMEOUT plus PRUNE_TIMEOUT). It keeps
+the job's own checkout, the landing session's worktree, so `landed N` (after_wait; make land-wait runs it once
+land.py --wait exits 0) sweeps from the main checkout with PR N's branch as `landed`, keeping the caller's cwd and $PWD.
 
 The launchd agent (LABEL) runs `make -C <main checkout> housekeeping` every INTERVAL seconds and at login, with the
-installer's PATH (gh, git and python3 as the installer finds them), logging to LOG_DIR/housekeeping.log, which a run
-trims to its last half once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output
-then goes to the new file).
+installer's PATH (for gh, git and python3), logging to LOG_DIR/housekeeping.log, which a run trims to its last half
+once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output then goes to the new file).
 """
 
 from __future__ import annotations
 
 import argparse
 import fcntl
+import json
 import os
 import plistlib
 import subprocess
@@ -51,7 +52,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees
-from worktree_busy import is_agent_lock
+from worktree_busy import at_or_under, is_agent_lock
 
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "com.hartrailroad.housekeeping"
@@ -152,6 +153,35 @@ def after_land(root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed:
             return [*ff, "housekeeping after the merge:", *tidy(root, False, run, landed)[1]]
     except Exception as err:  # the merge stands whatever happens here
         return [f"housekeeping after the merge not run ({type(err).__name__}: {err})"]
+
+
+def kept_for_the_shell(lines: Sequence[str], path: str) -> bool:
+    # why: a lock, changes or a refused removal keep it after the shell leaves too; the sweep's line says which
+    starts = tuple(f"{word} {path}{end}" for word in ("kept", "waiting") for end in (" (", ":"))
+    return all("in use by this session" in line for line in lines if line.startswith(starts))
+
+
+def after_wait(number: int, here: Sequence[str], root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK) -> list[str]:
+    try:
+        main = main_checkout(root)
+        done = run(["gh", "pr", "view", str(number), "--json", "state,headRefName"], cwd=main, timeout=GIT_TIMEOUT)
+        pr = json.loads(done.stdout) if done.returncode == 0 else {}
+        if not isinstance(pr, dict) or pr.get("state") != "MERGED" or not pr.get("headRefName"):
+            return [f"landed sweep: #{number} is not merged on GitHub (or gh could not say); nothing swept"]
+        branch = str(pr["headRefName"])
+        with held(lock) as got:
+            if not got:
+                return ["landed sweep: another housekeeping run holds the lock; the hourly run takes the worktree"]
+            cmd = sweep_command(main, [*here, *locked_paths(main)]) + ["--landed", branch]
+            lines = step("landed sweep", cmd, main, SWEEP_TIMEOUT, run)[1]
+        own = [
+            t.path
+            for t in worktrees(main)[1:]
+            if t.branch == branch and any(at_or_under(h, t.path) for h in here) and kept_for_the_shell(lines, t.path)
+        ]
+    except Exception as err:  # why: the merge stands; a failed sweep is one line and the hourly run takes it
+        return [f"landed sweep not run ({type(err).__name__}: {err})"]
+    return lines + [f"landed sweep: this shell is inside {p}: cd out of it; make wt-sweep then removes it" for p in own]
 
 
 def plan_branches(repo: Path, run: Run = run_cmd) -> BranchPlan:
@@ -395,10 +425,15 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_parser(name).add_argument("--dry-run", action="store_true", help="name what would go, change nothing")
     for name in ("plist", "install", "uninstall"):
         sub.add_parser(name)
+    sub.add_parser("landed", help="the sweep once make land-wait saw PR N merged").add_argument("pr", type=int)
     a = ap.parse_args(argv)
     root = ROOT
     if a.cmd == "run":
         return run_all(root, a.dry_run)
+    if a.cmd == "landed":
+        here = [os.getcwd()] + [os.environ["PWD"]] * bool(os.environ.get("PWD"))
+        print("\n".join(after_wait(a.pr, here, root)))
+        return 0
     if a.cmd == "branches":
         ok, lines = prune_branches(main_checkout(root), a.dry_run)
         print("\n".join(lines))
