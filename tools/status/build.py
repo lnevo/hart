@@ -50,7 +50,9 @@ SCORES = "docs/report-cards/scores.json"
 CODE_PATHS = ("tools/status", "tools/agent")
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
-REF = os.environ.get("HART_STATUS_REF") or "origin/main"  # why: make status-preview builds from main with branches merged
+REF = (
+    os.environ.get("HART_STATUS_REF") or "origin/main"
+)  # why: make status-preview builds from main with branches merged
 
 
 def git(*args: str, binary: bool = False) -> Any:
