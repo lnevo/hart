@@ -9,7 +9,7 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -244,6 +244,8 @@ def takeover(
         out.append(f"  wrote the Coordinator line in {PROJECTS}/{slug}.md; it ships with this worktree's PR")
     out += ["", *(next_items(text) or ["(no Next section on the page)"]), ""]
     found = pull_requests() if prs is None else prs
+    if prs is None:
+        save_prs(found)
     if isinstance(found, str):
         out.append(f"Open lane PRs: not read ({found})")
     else:
@@ -286,6 +288,68 @@ def pull_requests(run: Callable[..., Any] = subprocess.run) -> list[dict[str, An
             notes.append(f"Lanes: only the newest {limit} {state} PRs were read; older {state} lanes are not shown")
         found += prs
     return PRList(found, notes)
+
+
+def prs_cache() -> Path:
+    return Path(os.environ.get("HART_LANE_PRS") or Path.home() / ".cache" / "hart" / "lanes" / "prs.json")
+
+
+def lane_prs(prs: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for pr in prs:
+        named = pr_lane(pr) if pr.get("state") in ("OPEN", "MERGED") else None
+        if named:
+            merged = str(pr.get("mergedAt") or "")
+            out.append({"number": pr["number"], "state": pr["state"], "merged_at": merged, "lane": list(named)})
+    return out
+
+
+def save_prs(prs: list[dict[str, Any]] | str, now: datetime | None = None) -> None:
+    # why: the ETA hook and orient --short read lane PRs from this file, since they make no network call
+    if isinstance(prs, str):
+        return
+    path = prs_cache()
+    data = {"at": (now or events.now()).isoformat(timespec="seconds"), "prs": lane_prs(prs)}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f".{path.name}.{os.getpid()}")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        pass  # why: a lost cache only leaves an ETA warning standing until the next read
+
+
+def cached_prs() -> list[dict[str, Any]]:
+    try:
+        prs = json.loads(prs_cache().read_text(encoding="utf-8"))["prs"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return [p for p in prs if isinstance(p, dict)] if isinstance(prs, list) else []
+
+
+def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -> dict[tuple[str, str], datetime]:
+    landed: dict[int, datetime] = {}  # why: a PR the saved list holds as open may have merged since
+    for ev in evs:
+        if ev.get("kind") == "merge" and isinstance(ev.get("pr"), int) and (at := _at(ev)) is not None:
+            landed[ev["pr"]] = max(at, landed.get(ev["pr"], at))
+    opened: set[tuple[str, str]] = set()
+    out: dict[tuple[str, str], datetime] = {}
+    for pr in prs:
+        try:
+            key, number, state = lane_key(*pr["lane"]), pr["number"], pr["state"]
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        at = landed.get(number) if isinstance(number, int) else None
+        if at is None and state == "MERGED":
+            try:
+                at = datetime.fromisoformat(str(pr.get("merged_at")).replace("Z", "+00:00")).astimezone()
+            except ValueError:
+                at = None
+        if at is None:
+            opened.add(key)
+        else:
+            out[key] = max(at, out.get(key, at))
+    return {k: at for k, at in out.items() if k not in opened}
 
 
 def limit_notes(prs: list[dict[str, Any]] | str) -> list[str]:
@@ -423,6 +487,8 @@ def report(short: bool = False, prs: list[dict[str, Any]] | str | None = None) -
     recent = events.read(date.today() - timedelta(days=14))
     evs = [ev for ev in recent if ev.get("kind") != "coordinator"] + coordinator_events()
     found = pull_requests() if prs is None else prs
+    if prs is None:
+        save_prs(found)
     return status_lines(active(), found, evs, running_sessions(), limit=10 if short else None)
 
 
@@ -494,13 +560,14 @@ class ProjectEtas:
 
 
 def open_etas(
-    evs: Iterable[dict[str, Any]], now: datetime | None = None, merged: Iterable[tuple[str, str]] = ()
+    evs: Iterable[dict[str, Any]], now: datetime | None = None, merged: Mapping[tuple[str, str], datetime] | None = None
 ) -> dict[str, ProjectEtas]:
     now = now or events.now()
     out: dict[str, ProjectEtas] = {}
-    gone = set(merged)
+    gone = merged or {}
+    noted_at: dict[tuple[str, str], datetime] = {}
     timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
-    for _, ev in sorted(timed, key=lambda t: t[0]):
+    for at, ev in sorted(timed, key=lambda t: t[0]):
         slug, lane = str(ev.get("project") or ""), str(ev.get("lane") or "")
         if not slug:
             continue
@@ -509,6 +576,7 @@ def open_etas(
             noted = Eta(lane, str(ev["eta"]), datetime.fromisoformat(when))
             if lane:
                 p.lanes[key] = noted
+                noted_at[lane_key(slug, key)] = at
             else:
                 p.own = noted
         elif lane and (
@@ -518,7 +586,8 @@ def open_etas(
         ):
             p.lanes.pop(key, None)
     for slug, p in out.items():
-        for key in [k for k in p.lanes if lane_key(slug, k) in gone]:
+        # why: a note after the lane's last merge (a follow-up half) keeps its ETA
+        for key in [k for k in p.lanes if (lk := lane_key(slug, k)) in gone and noted_at[lk] <= gone[lk]]:
             del p.lanes[key]
     return {slug: p for slug, p in out.items() if p.own is not None or p.lanes}
 

@@ -27,6 +27,15 @@ import test_ready  # noqa: E402
 
 R, LAND = test_ready.R, test_land.LAND
 LANE_BODY = "Lane P-L1 of wiki/projects/process-reset.md\n\nWhat changed.\n"
+NO_CACHE = mock.patch.dict(os.environ, {"HART_LANE_PRS": str(Path(tempfile.gettempdir()) / "hart-no-lane-prs.json")})
+
+
+def setUpModule() -> None:
+    NO_CACHE.start()  # why: the gate reads the PR list lanes.py last saved; not this Mac's
+
+
+def tearDownModule() -> None:
+    NO_CACHE.stop()
 
 
 def late_note(folder: Path, lane: str = "P-L1") -> None:

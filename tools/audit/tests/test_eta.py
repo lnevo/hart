@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -28,6 +28,15 @@ import work  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 NOW = datetime(2026, 12, 6, 12, 0).astimezone()
 PAGE = "# Process reset\n\nStatus: active\nCoordinator: hart-43, since 2026-12-06 08:00\n"
+NO_CACHE = mock.patch.dict(os.environ, {"HART_LANE_PRS": str(Path(tempfile.gettempdir()) / "hart-no-lane-prs.json")})
+
+
+def setUpModule() -> None:
+    NO_CACHE.start()  # why: no test reads the PR list this Mac's lanes.py last saved
+
+
+def tearDownModule() -> None:
+    NO_CACHE.stop()
 
 
 def ev(kind: str, minutes_ago: int = 10, **fields: Any) -> dict[str, Any]:
@@ -91,7 +100,7 @@ class Reading(unittest.TestCase):
         ]
         found = lanes.open_etas(evs, NOW)["process-reset"]
         self.assertEqual(["p-l4"], list(found.lanes))
-        self.assertEqual({}, lanes.open_etas(evs, NOW, merged=[("process-reset", "p-l4")]))
+        self.assertEqual({}, lanes.open_etas(evs, NOW, merged={("process-reset", "p-l4"): NOW}))
 
     def test_a_merge_that_leaves_the_lane_another_open_pr_keeps_its_eta(self) -> None:
         for still in ("#13", "unknown"):
@@ -253,6 +262,95 @@ class Gate(Posting):
             ],
             eta.late_lines(NOW, evs),
         )
+
+
+def lane_pr(number: int, lane: str, merged_ago: int | None = None, project: str = "process-reset") -> dict[str, Any]:
+    gone = None if merged_ago is None else (NOW - timedelta(minutes=merged_ago)).astimezone(timezone.utc)
+    return {
+        "number": number,
+        "state": "OPEN" if gone is None else "MERGED",
+        "body": f"Lane {lane} of wiki/projects/{project}.md\n",
+        "mergedAt": gone.isoformat().replace("+00:00", "Z") if gone else "",
+    }
+
+
+class MergedLanes(unittest.TestCase):
+    # why: orient --short at 13:43 on 2026-12-06 listed these thirteen lanes; all but P-L40 had merged
+    NOTES = {"P-L16": 300, "P-L21": 120, "P-L23b": 600, "P-L25": 300, "P-L27": 600, "P-L28": 600, "P-L29": 90}
+    NOTES |= {"P-L35": 100, "P-L38": 50, "P-L39": 50, "P-L40": 50, "P-L42": 40, "P-L5b": 300}
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cache = Path(tmp.name) / "lanes" / "prs.json"
+        env = mock.patch.dict(os.environ, {"HART_LANE_PRS": str(self.cache)})
+        env.start()
+        self.addCleanup(env.stop)
+        self.evs = [note("11:00", lane, minutes_ago=ago) for lane, ago in self.NOTES.items()]
+        prs = [lane_pr(1700 + i, lane, merged_ago=ago - 10) for i, (lane, ago) in enumerate(self.NOTES.items())]
+        self.prs = [p for p in prs if "P-L40 " not in p["body"]] + [lane_pr(1767, "P-L40")]
+
+    def test_only_the_lane_with_an_open_pr_is_late(self) -> None:
+        self.assertEqual(
+            [
+                "warning: process-reset: ETA passed (project 11:00, P-L40 11:00); make note PROJECT=process-reset "
+                'LANE=P-L40 ETA=+30m TEXT="..."'
+            ],
+            eta.late_lines(NOW, self.evs, lanes.lane_prs(self.prs)),
+        )
+
+    def test_with_no_pr_list_every_lane_stays_late(self) -> None:
+        self.assertIn("P-L16 11:00", eta.late_lines(NOW, self.evs)[0])
+
+    def test_a_note_after_the_lanes_last_merge_keeps_it_open(self) -> None:
+        evs = [*self.evs, note("11:30", "P-L38", minutes_ago=20)]
+        (line,) = eta.late_lines(NOW, evs, lanes.lane_prs(self.prs))
+        self.assertIn("P-L38 11:30, P-L40 11:00", line)
+
+    def test_a_merge_event_ends_a_pr_the_list_still_holds_as_open(self) -> None:
+        evs = [*self.evs, ev("merge", 5, pr=1767, text="merged abc, main green")]
+        self.assertEqual([], eta.late_lines(NOW, evs, lanes.lane_prs(self.prs)))
+
+    def test_a_lane_with_one_pr_merged_and_one_open_stays(self) -> None:
+        prs = lanes.lane_prs([*self.prs, lane_pr(1790, "P-L16")])
+        self.assertIn("P-L16 11:00", eta.late_lines(NOW, self.evs, prs)[0])
+
+    def test_the_hook_and_orient_read_the_list_lanes_py_saved(self) -> None:
+        lanes.save_prs(self.prs, NOW)
+        self.assertEqual(lanes.lane_prs(self.prs), lanes.cached_prs())
+        (line,) = eta.late_lines(NOW, self.evs)
+        self.assertNotIn("P-L16", line)
+        nudge = eta.nudge_lines("hart-43", {"process-reset": PAGE}, self.evs, [], NOW, self.cache.parent / "n")
+        self.assertNotIn("P-L16", nudge[1])
+        self.assertIn("P-L40 11:00", nudge[1])
+
+    def test_a_failed_read_or_a_bad_file_saves_nothing_and_reads_as_empty(self) -> None:
+        lanes.save_prs("gh pr list failed: x", NOW)
+        self.assertFalse(self.cache.exists())
+        self.cache.parent.mkdir(parents=True)
+        for text in ("not json", "[]", '{"prs": 3}'):
+            self.cache.write_text(text, encoding="utf-8")
+            self.assertEqual([], lanes.cached_prs(), text)
+
+    def test_lanes_status_saves_the_list_it_fetched_and_not_one_it_was_given(self) -> None:
+        with mock.patch.object(lanes, "status_lines", return_value=[]):
+            lanes.report(prs=self.prs)
+            self.assertFalse(self.cache.exists())
+            with mock.patch.object(lanes, "pull_requests", return_value=self.prs):
+                lanes.report()
+        self.assertEqual(len(self.prs), len(lanes.cached_prs()))
+
+    def test_the_land_gate_no_longer_refuses_for_a_merged_lane(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for e in self.evs:
+                fields = {k: v for k, v in e.items() if k not in ("at", "kind", "text")}
+                events.append("note", e["text"], at=datetime.fromisoformat(e["at"]), folder=folder, **fields)
+            lane = ("process-reset", "P-L41")
+            with self.assertRaisesRegex(eta.EtaError, "process-reset's ETA 11:00 has passed"):
+                eta.gate(lane, "", "make land PR=1", NOW, folder)
+            prs = lanes.lane_prs([*self.prs[:-1], lane_pr(1767, "P-L40", merged_ago=5)])
+            self.assertEqual([], eta.gate(lane, "", "make land PR=1", NOW, folder, prs))
 
 
 class Nudge(unittest.TestCase):
