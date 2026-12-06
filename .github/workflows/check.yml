@@ -233,6 +233,7 @@ jobs:
           SCHEMATIC_REQUIRED: "1"
           CHECK_RESULTS_TO: ${{ runner.temp }}/check-results.tsv
           CHECK_GUARDS: elsewhere     # the guards job ran them
+          CHECK_SHARD_LABEL: ${{ matrix.label }}   # shards.py pick warns when the queue's split gives another label
       # after a failed check.sh too, not when check.sh never ran
       - if: ${{ !cancelled() && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
