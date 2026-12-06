@@ -61,6 +61,15 @@ class Shape(unittest.TestCase):
         self.assertTrue(rec["snippet"].endswith("…"))
         self.assertEqual(json.loads((root / "search-index.json").read_text())["records"], index["records"])
 
+    def test_page_record_carries_its_chrome_page_id(self):
+        script = '<script>HARTOps.mountChrome("crew").catch(function () {});</script>'
+        root = _site({"crew/index.html": _page(body=f"<h1>Crew sheets</h1><p>{INTRO}</p>{script}"), "a.html": _page()})
+        (root / "b.html").write_text(_page().replace("<body>", '<body data-page="behind-ai">'), encoding="utf-8")
+        lineage = _page(body=f"<h1>Plants</h1><p>{INTRO}</p><script>HARTLineage.mount('plants', 'x.json');</script>")
+        (root / "c.html").write_text(lineage, encoding="utf-8")
+        pages = {r["url"]: r.get("page") for r in _index(root)["records"]}
+        self.assertEqual(pages, {"crew/index.html": "crew", "a.html": None, "b.html": "behind-ai", "c.html": "plants"})
+
     def test_headings_are_searchable_and_chrome_is_not(self):
         (rec,) = _index(_site({"a/index.html": _page()}))["records"]
         self.assertEqual(rec["snippet"], INTRO)

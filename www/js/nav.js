@@ -153,7 +153,9 @@
     }
     var links = (site.nav || [])
       .map(function (item) {
-        return link(item) + (item.sub || []).map(subLink).join("");
+        // site.json "rule": a divider line above the entry.
+        var rule = item.rule ? '<hr class="nav-rule">' : "";
+        return rule + link(item) + (item.sub || []).map(subLink).join("");
       })
       .join("");
     // The engineering desk link rides at the end of the menu (empty on the public site).

@@ -109,6 +109,10 @@ class _PageText(HTMLParser):
             self._buf.append(data)
 
 
+# A page's id: <body data-page>, or the literal its script passes to mountChrome or a section's mount().
+_PAGE_ID = re.compile(r'<body[^>]*\sdata-page=["\x27]([\w-]+)|(?:mountChrome|\.mount)\(\s*["\x27]([\w-]+)["\x27]')
+
+
 def _clip(text: str, limit: int) -> str:
     text = re.sub(r"<[^<>]{0,60}>", " ", text)  # tags quoted as page text (code samples) are noise
     text = re.sub(r"\s+", " ", text).strip()
@@ -141,13 +145,17 @@ def _index_record(rel: Path, text: str) -> dict | None:
         heads = [h for h in page.h1[:1] + page.h2 if h.lower() != title.lower()]
         rest = [p for p in page.paras + page.other if p != intro and not _BOILERPLATE.search(p)]
         body = heads + rest
-    return {
+    rec = {
         "title": title,
         "url": name,
         "kind": "page",
         "snippet": _clip(intro or title, SNIPPET_MAX),
         "text": _clip(" ".join(b for b in body if b), TEXT_MAX),
     }
+    # The id the page mounts its chrome with: the sitemap page groups pages by menu section with it.
+    if m := _PAGE_ID.search(text):
+        rec["page"] = m.group(1) or m.group(2)
+    return rec
 
 
 def _check_index(index: dict) -> list[str]:
