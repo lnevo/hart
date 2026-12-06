@@ -584,3 +584,16 @@ enforcer = [
 motive = "owner"
 adr = "ADR-043"
 gap = "Cursor cannot run the SubagentStop progress check or the named agents' frontmatter hooks"
+
+[[ruling]]
+id = "R54"
+date = "2026-12-06"
+kind = "owner"
+text = "An agent never edits a file that another live task (a worktree in progress or an open PR) is changing without saying so: it learns what is in flight before and while it works, and leaves that file and names its owner, or goes on and says why in its report. The owner multitasks, so a fresh agent must not need telling."
+scope = "all"
+enforcer = [
+  "tool:tools/ops/orient_overlap.py",
+  "test:tools/audit/tests/test_orient_overlap.py::OrientWiringTest::test_short_report_ends_with_the_overlap_line_and_runs_no_network",
+]
+motive = "owner"
+gap = "today only the session-start hook and make orient list overlaps; the edit-time warning, the make wt overlap and the briefs' in-flight list are lane P-L41, and keeping agents in their own worktree is P-L35"
