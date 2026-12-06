@@ -82,14 +82,31 @@ class Runs(Scratch):
             "t/tests/test_env.py",
             "import os, unittest\nclass T(unittest.TestCase):\n    def test_env(self):\n"
             "        self.assertEqual([k for k in os.environ if k.startswith(('MAKE', 'MFLAGS'))], [])\n"
-            "        self.assertEqual(os.environ.get('KEEP_ME'), 'yes')\n",
+            "        self.assertEqual([k for k in ('PR', 'ETA', 'TITLE') if k in os.environ], [])\n"
+            "        self.assertEqual(os.environ.get('KEEP_ME'), 'yes')\n"
+            "        self.assertIn('b', os.environ)\n",
         )
-        outer = {"MAKEFLAGS": " -- PR=1770 ETA=+50m", "MFLAGS": "-s", "MAKELEVEL": "1", "KEEP_ME": "yes"}
+        outer = {
+            "MAKEFLAGS": r"s -- TITLE=a\ b=c PR=1770 ETA=+50m",
+            "PR": "1770",
+            "ETA": "+50m",
+            "TITLE": "a b=c",
+            "MFLAGS": "-s",
+            "MAKELEVEL": "1",
+            "KEEP_ME": "yes",
+            "b": "kept, b=c sits inside an escaped value",
+        }
         with mock.patch.dict(GP.os.environ, outer):
             for zone in GP.ZONES:
                 with self.subTest(zone=zone):
                     ok, out = GP.run_job(GP.Job(rel, "", zone), self.root, None)
                     self.assertTrue(ok, out)
+
+    def test_make_with_no_flags_writes_only_the_assignments(self) -> None:
+        got = GP.github_env({"MAKEFLAGS": "PR=1770", "PR": "1770", "HOME": "/h"}, "")
+        self.assertEqual(got, {"HOME": "/h"})
+        got = GP.github_env({"MAKEFLAGS": "-j4 --jobserver-auth=3,4", "HOME": "/h"}, "UTC")
+        self.assertEqual(got, {"HOME": "/h", "TZ": "UTC"})
 
     def test_a_k_name_that_matches_nothing_fails(self) -> None:
         rel = self.write("t/tests/test_zone.py", UTC_ONLY)
