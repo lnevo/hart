@@ -27,6 +27,14 @@ from guards_case import ROOT, load, mock_env  # noqa: E402
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 
 
+def restore_manifest_modules(modules: dict, path: list[str]) -> None:
+    for name in [n for n in sys.modules if n.startswith(("manifest", "hart_after_edit_manifest"))]:
+        if name not in modules:
+            del sys.modules[name]
+    sys.modules.update({n: m for n, m in modules.items() if n.startswith(("manifest", "hart_after_edit_manifest"))})
+    sys.path[:] = path
+
+
 class PrivateNameAndTables(unittest.TestCase):
     """The private name stays out of publishing text, and table work is no longer blocked.
 
@@ -151,6 +159,7 @@ class PrivateNameAndTables(unittest.TestCase):
 
     def test_after_edit_manifest_problems_are_errors_not_an_empty_list(self) -> None:
         after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_broken_test")
+        self.addCleanup(restore_manifest_modules, dict(sys.modules), list(sys.path))
         step = '[[step]]\nname = "a"\ncmd = ["python3", "a.py"]\n'
         with tempfile.TemporaryDirectory() as tmp:
             for i, (text, why) in enumerate(
