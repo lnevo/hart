@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sitemap — HART</title>
-  <meta name="description" content="Every page on the HART Railroad site, grouped by the sections of the menu: Prototype, Operations, Backstage, Rerouted and About.">
+  <meta name="description" content="Every page on the HART Railroad site, grouped by the sections of the menu, with the rest under More pages.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <style>
@@ -28,8 +28,9 @@
   <script>
     var esc = HARTOps.esc;
     // Page records from the search index (written by the site build), grouped by the menu section that lists
-    // each record's page id in data/site.json. A page without an id (one whose script works out its id) takes the
-    // section of the nearest folder above it that has one, short of the site root. The rest go under "More pages".
+    // each record's page id in data/site.json. A page whose section is still unknown (no id, or an id the menu
+    // does not list) takes the section of the nearest folder above it that has one, short of the site root.
+    // The rest go under "More pages".
     function render(site, index) {
       var pages = index.records.filter(function (r) {
         return (r.kind === "page" || r.kind === "article") && r.url !== "sitemap/index.html";
@@ -49,9 +50,7 @@
       pages.forEach(function (r) {
         var at = byUrl[r.url];
         var parts = r.url.split("/").slice(0, -1);
-        if (!r.page) {
-          for (; at === undefined && parts.length; parts.pop()) at = byUrl[parts.join("/") + "/index.html"];
-        }
+        for (; at === undefined && parts.length; parts.pop()) at = byUrl[parts.join("/") + "/index.html"];
         groups[at === undefined ? nav.length : at].items.push(r);
       });
       return groups
