@@ -16,3 +16,6 @@
 [submodule "external/jmri-cs105-roster-sync"]
 	path = external/jmri-cs105-roster-sync
 	url = git@github.com:lnevo/jmri-cs105-roster-sync.git
+[submodule "external/crew-call"]
+	path = external/crew-call
+	url = git@github.com:lnevo/crew-call.git

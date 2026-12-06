@@ -33,6 +33,10 @@ wt-sweep:  ## Remove agent worktrees whose PR is merged
 housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d); DRY=1 names them only. The launchd agent runs it hourly
 	@python3 tools/agent/housekeeping.py run $(if $(filter 1 yes true,$(DRY)),--dry-run)
 
+.PHONY: notify
+notify:  ## Notify the owner only of what they must act on (decision waiting, main red twice, a guard rule blocking twice, a lane past its ETA): a portal line and one GitHub mention; DRY=1 names them only. make housekeeping runs it hourly
+	@python3 tools/agent/owner_notify.py check $(if $(filter 1 yes true,$(DRY)),--dry-run)
+
 housekeeping-install:  ## Install the per-user launchd agent that runs make housekeeping in the main checkout every hour (log in ~/.cache/hart/housekeeping/)
 	@python3 tools/agent/housekeeping.py install
 
@@ -97,7 +101,7 @@ ready_arg = '$(subst ','"'"',$(subst $(ready_nl),\n,$(subst \,\\,$(value $(1))))
 ready-wait:  ## Wait for this worktree's make ready BG=1 job; prints its log's end (PR, head, gate) and exits with its code
 	@python3 tools/agent/bgjob.py wait ready
 
-sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; PR=N merges open PR N's branch instead, so a fix agent in its own worktree continues that PR; a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
+sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; PR=N merges open PR N's branch instead, so a fix agent in its own worktree continues that PR (refused when the branch holds another PR's commits; the folder then ships only to PR N, by make ready PR=N, until N is on main); a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
 	@python3 tools/agent/sync_main.py $(if $(filter 1 yes true,$(CONTINUE)),--continue) $(if $(filter 1 yes true,$(ABORT)),--abort) $(foreach k,$(KEEP),--keep '$(subst ','\'',$(k))') $(if $(PR),--pr $(call ready_arg,PR))
 
 status-preview:  ## The status portal as it will look once branches merge: make status-preview BRANCHES="topic-or-branch-or-PR ..." [OUT=dir]; origin/main with each merged, built to a temp folder (printed); nothing pushed

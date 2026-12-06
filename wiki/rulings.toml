@@ -118,9 +118,9 @@ motive = "owner"
 
 [[ruling]]
 id = "R9"
-date = "2026-11-22"
+date = "2026-12-06"
 kind = "owner"
-text = "The Layout Editor panel and the CATS desks ship only as the owner approved them, and recording an approval fingerprint is the owner's act."
+text = "The Layout Editor panel and the CATS desks ship only as the owner approved them. The owner gives the approval; an agent records the fingerprint."
 scope = "tools/schematic/**"
 enforcer = [
   "tool:tools/schematic/check_approved.py",
@@ -128,7 +128,6 @@ enforcer = [
   "test:tools/schematic/tests/test_approval.py::CliTest::test_a_bare_approve_is_refused_and_so_is_approve_with_check",
 ]
 motive = "PR #958"
-gap = "nothing stops an agent from running the approve command itself"
 
 [[ruling]]
 id = "R10"
@@ -143,12 +142,12 @@ adr = "ADR-034"
 
 [[ruling]]
 id = "R11"
-date = "2026-08-21"
+date = "2026-12-06"
 kind = "owner"
-text = "Nobody explodes or decompiles cats.jar; the CATS source is read from its upstream repository."
+text = "JMRI and CATS are open source and do not need to be decompiled."
 scope = "all"
 enforcer = ["judgment"]
-why = "a local unpack leaves no trace a check can see; .gitignore keeps the class files out of commits"
+why = "the upstream source is public and easier to read than an unpacked jar; first ruled 2026-08-21 as a ban on unpacking cats.jar; .gitignore keeps class files out of commits"
 motive = "owner"
 
 [[ruling]]
@@ -464,17 +463,6 @@ enforcer = [
 motive = "owner: corrections were becoming rules (process reset)"
 
 [[ruling]]
-id = "R43"
-date = "2026-11-29"
-kind = "owner"
-text = "Sessions on the Mac are held to a fixed cap that low load does not raise."
-scope = "all"
-enforcer = ["judgment"]
-why = "kept for the record of what R23 replaced"
-motive = "owner"
-superseded_by = "R23"
-
-[[ruling]]
 id = "R47"
 date = "2026-12-04"
 kind = "owner"
@@ -559,6 +547,13 @@ withdrawn = "2026-12-04"
 text = "Word and line caps on the root AGENTS.md and on every skill and agent file, with a growth ratchet."
 why = "caps traded words instead of placing rules; R42 and the rulings check replace them"
 
+[[withdrawn]]
+id = "R43"
+date = "2026-11-29"
+withdrawn = "2026-12-06"
+text = "Sessions on the Mac are held to a fixed cap that low load does not raise."
+why = "R23 stands (owner, 2026-12-06): the number of sessions follows measured load"
+
 [[ruling]]
 id = "R46"
 date = "2026-12-04"
@@ -585,3 +580,26 @@ enforcer = [
 motive = "owner"
 adr = "ADR-043"
 gap = "Cursor cannot run the SubagentStop progress check or the named agents' frontmatter hooks"
+
+[[ruling]]
+id = "R54"
+date = "2026-12-06"
+kind = "owner"
+text = "An agent never edits a file that another live task (a worktree in progress or an open PR) is changing without saying so: it learns what is in flight before and while it works, and leaves that file and names its owner, or goes on and says why in its report. The owner multitasks, so a fresh agent must not need telling."
+scope = "all"
+enforcer = [
+  "tool:tools/ops/orient_overlap.py",
+  "test:tools/audit/tests/test_orient_overlap.py::OrientWiringTest::test_short_report_ends_with_the_overlap_line_and_runs_no_network",
+]
+motive = "owner"
+gap = "today only the session-start hook and make orient list overlaps; the edit-time warning, the make wt overlap and the briefs' in-flight list are lane P-L41, and keeping agents in their own worktree is P-L35"
+
+[[ruling]]
+id = "R55"
+date = "2026-12-06"
+kind = "owner"
+text = "A preview for the owner is served on the Mac's default LAN address, which works from the phone at home and over the VPN; no separate VPN address is used."
+scope = "all"
+enforcer = ["judgment"]
+why = "the owner's phone VPN routes to the house LAN, so one address serves both; the owner-preview skill has the steps, and the address stays out of tracked files (R26)"
+motive = "owner"

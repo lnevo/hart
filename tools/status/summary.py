@@ -41,6 +41,12 @@ class Question(TypedDict):
 
 
 class Attention(TypedDict):
+    kind: Literal["decision"]
+    text: str
+    url: str
+
+
+class Handling(TypedDict):
     kind: Literal["main", "checks", "land"]
     text: str
     url: str
@@ -195,17 +201,32 @@ def waiting_on_owner(projects: list[dict[str, Any]]) -> list[Question]:
     ]
 
 
-def attention(work: dict[str, Any], main: dict[str, Any]) -> list[Attention]:
-    out: list[Attention] = []
+def decision_url(did: str) -> str:
+    return f"#decision-{did}"
+
+
+def attention(decisions: list[dict[str, Any]]) -> list[Attention]:
+    return [
+        Attention(
+            kind="decision",
+            text=f"{' '.join(filter(None, (d['title'], d.get('lane', ''))))}: {d['text']}",
+            url=decision_url(d["id"]),
+        )
+        for d in decisions
+    ]
+
+
+def handling(work: dict[str, Any], main: dict[str, Any]) -> list[Handling]:
+    out: list[Handling] = []
     if main["state"] == "red":
-        out.append(Attention(kind="main", text="main's last check run failed", url=main["url"]))
+        out.append(Handling(kind="main", text="main's last check run failed", url=main["url"]))
     out.extend(
-        Attention(kind="checks", text=f"#{pr['number']} check failed:{pr['title']}", url=pr["url"])
+        Handling(kind="checks", text=f"#{pr['number']} check failed: {pr['title']}", url=pr["url"])
         for pr in work.get("open_prs", [])
         if pr.get("checks") == "fail"
     )
     out.extend(
-        Attention(kind="land", text=f"land of #{stop['pr']} stopped: {stop['text']}", url=stop["url"])
+        Handling(kind="land", text=f"land of #{stop['pr']} stopped: {stop['text']}", url=stop["url"])
         for stop in work.get("lands_stopped", [])
     )
     return out
@@ -216,6 +237,7 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
     merged_at = {m["number"]: m["at"] for m in work.get("merged", [])}
     lines = [project_line(p, merged_at, today) for p in work.get("projects", []) if p["status"] == "running"]
     main = main_state(work.get("main"))
+    decisions = decisions_waiting(work)
     return {
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
@@ -231,8 +253,9 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
         },
         "next_eta": next_eta([p for p in work.get("projects", []) if p["status"] == "running"]),
         "waiting": waiting_on_owner(work.get("projects", [])),
-        "decisions": decisions_waiting(work),
-        "attention": attention(work, main),
+        "decisions": decisions,
+        "attention": attention(decisions),
+        "handling": handling(work, main),
     }
 
 

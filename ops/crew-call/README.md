@@ -14,4 +14,4 @@ $CREWCALL_SRC/tools/serve.sh --overlay ops/crew-call --site www --data ~/.local/
 docker exec -it crew-call-dev php /app/bin/crewcall.php set-password   # once
 ```
 
-Not on the website yet; the site build has no stage for it.
+On the website the site build lays this folder over the app into `/sessions/` (`www/scripts/portal_sessions.py`).

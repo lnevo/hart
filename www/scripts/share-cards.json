@@ -483,6 +483,11 @@
       "alt": "GitHub's preview card for the jmri-cs105-roster-sync repository.",
       "from": "https://opengraph.githubassets.com/1/lnevo/jmri-cs105-roster-sync, centre crop"
     },
+    "https://github.com/lnevo/crew-call": {
+      "image": "assets/share/link-github-crew-call.jpg",
+      "alt": "GitHub's preview card for the crew-call repository.",
+      "from": "https://opengraph.githubassets.com/1/lnevo/crew-call, centre crop"
+    },
     "https://github.com/lnevo/hart/blob/main/docs/ctc/HART_DIGICON_SYSTEM.md": {
       "image": "assets/share/link-github-hart.jpg",
       "alt": "GitHub's preview card for the railroad's repository.",
