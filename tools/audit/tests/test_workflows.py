@@ -23,7 +23,7 @@ const [file, answersJson, argsJson] = process.argv.slice(1)
 const answers = JSON.parse(answersJson)
 const calls = []
 const agent = async (prompt, opts) => {
-  calls.push({ label: opts.label, agentType: opts.agentType || '', effort: opts.effort || '', isolation: opts.isolation || '', prompt })
+  calls.push({ label: opts.label, agentType: opts.agentType || '', effort: opts.effort || '', model: opts.model || '', isolation: opts.isolation || '', prompt })
   const key = Object.keys(answers).find((k) => opts.label.startsWith(k))
   return key === undefined ? null : answers[key]
 }
@@ -69,6 +69,7 @@ class Lane(unittest.TestCase):
         )
         review = next(c for c in out["calls"] if c["label"].startswith("review"))
         self.assertEqual("low", review["effort"])
+        self.assertEqual("sonnet", review["model"])
         self.assertFalse(any(c["label"].startswith(("verify", "fix")) for c in out["calls"]))
         self.assertEqual(
             [{"lane": "P-L99", "pr": 5, "ready": True}],
@@ -93,6 +94,10 @@ class Lane(unittest.TestCase):
         self.assertEqual(["build P-L99", "review P-L99", "verify P-L99", "fix P-L99", "re-review P-L99"], labels)
         self.assertEqual("high", out["calls"][1]["effort"])
         self.assertEqual("finding-verifier", out["calls"][2]["agentType"])
+        self.assertEqual(
+            {"review P-L99": "", "verify P-L99": "opus", "re-review P-L99": ""},
+            {c["label"]: c["model"] for c in out["calls"] if c["label"].startswith(("review", "verify", "re-review"))},
+        )
         editing = {c["label"]: c["isolation"] for c in out["calls"] if c["label"].startswith(("build", "fix"))}
         self.assertEqual({"build P-L99": "worktree", "fix P-L99": "worktree"}, editing)
         fix = out["calls"][3]["prompt"]
@@ -309,7 +314,24 @@ class Lane(unittest.TestCase):
     def test_a_prebuilt_pr_without_files_gets_the_deep_review(self) -> None:
         out = self.run_flow("lane", {"review": {"findings": []}}, {"lanes": [{**self.LANE, "pr": 5}]})
         self.assertEqual("high", out["calls"][0]["effort"])
+        self.assertEqual("", out["calls"][0]["model"])
         self.assertTrue(out["result"][0]["ready"])
+
+    def test_a_low_risk_verify_runs_on_the_sonnet_model_of_its_agent_file(self) -> None:
+        finding = {"file": "a", "line": 1, "severity": "important", "summary": "bad", "scenario": "s"}
+        out = self.run_flow(
+            "lane",
+            {
+                "build": self.built(["wiki/x.md"]),
+                "review": {"findings": [finding]},
+                "verify": {"verdict": "WRONG", "evidence": "a:1"},
+            },
+            {"lanes": [self.LANE]},
+        )
+        verify = next(c for c in out["calls"] if c["label"].startswith("verify"))
+        self.assertEqual("", verify["model"])
+        front = (ROOT / ".claude/agents/finding-verifier.md").read_text().split("---")[1]
+        self.assertIn("\nmodel: sonnet\n", front)
 
     def test_rescore_needs_a_real_date(self) -> None:
         done = subprocess.run(
