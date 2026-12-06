@@ -157,6 +157,22 @@ class Rules(unittest.TestCase):
         self.assertEqual(W.owners(agents, "jmri/x"), (["tool-fixer"], "jmri/"))
         self.assertEqual(W.owners(agents, "wiki/home.md"), (["tool-fixer"], ""))
 
+    def test_a_named_file_or_pattern_outranks_a_folder(self) -> None:
+        agents = [
+            W.Agent("tool-fixer", "Fixes to tools/audit/ and www/. Use when no other named agent owns the paths."),
+            W.Agent(
+                "process-engineer", "Owns tools/ci/ and the Makefile, with tests (tools/audit/tests/test_guards*.py)."
+            ),
+        ]
+        self.assertEqual(W.owners(agents, "Makefile"), (["process-engineer"], "Makefile"))
+        self.assertEqual(
+            W.owners(agents, "tools/audit/tests/test_guards_rules.py"),
+            (["process-engineer"], "tools/audit/tests/test_guards*.py"),
+        )
+        self.assertEqual(W.owners(agents, "tools/audit/tests/test_whois.py"), (["tool-fixer"], "tools/audit/"))
+        self.assertEqual(W.owners(agents, "www/index.html"), (["tool-fixer"], "www/"))
+        self.assertEqual(W.owners(agents, "tools/Makefile.old"), (["tool-fixer"], ""))
+
     def test_read_agents_from_front_matter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

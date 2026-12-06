@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sitemap — HART</title>
+  <meta name="description" content="Every page on the HART Railroad site, grouped by the sections of the menu, with the rest under More pages.">
+  <link rel="stylesheet" href="../css/ops.css">
+  <script src="../js/theme.js"></script>
+  <style>
+    .sitemap-list { columns: 16rem; column-gap: 2rem; margin: 0.4rem 0 0; padding-left: 1.1rem; }
+    .sitemap-list li { break-inside: avoid; margin: 0 0 0.35rem; }
+    .sitemap-list li.is-hub { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header class="site-header" data-ops-header></header>
+  <main>
+    <div class="page-head">
+      <h1>Sitemap</h1>
+      <p class="section-note">Every page on the site, grouped by the sections of the menu. Each section's main page comes first.</p>
+    </div>
+    <div id="sitemap-sections"><p class="muted">Loading…</p></div>
+    <noscript><p class="muted">The sitemap needs JavaScript. The menu sections are linked at the top of every page.</p></noscript>
+  </main>
+  <footer class="site-footer" data-ops-footer></footer>
+  <script src="../js/nav.js"></script>
+  <script>
+    var esc = HARTOps.esc;
+    // Page records from the search index (written by the site build), grouped by the menu section that lists
+    // each record's page id in data/site.json. A page whose section is still unknown (no id, or an id the menu
+    // does not list) takes the section of the nearest folder above it that has one, short of the site root.
+    // The rest go under "More pages".
+    function render(site, index) {
+      var pages = index.records.filter(function (r) {
+        return (r.kind === "page" || r.kind === "article") && r.url !== "sitemap/index.html";
+      });
+      var nav = site.nav || [];
+      var groups = nav.map(function (section) {
+        return { label: section.label, hub: section.href, items: [] };
+      });
+      groups.push({ label: "More pages", hub: "", items: [] });
+      var byUrl = {};
+      pages.forEach(function (r) {
+        if (!r.page) return;
+        for (var i = 0; i < nav.length; i++) {
+          if ((nav[i].pages || [nav[i].id]).indexOf(r.page) !== -1) return (byUrl[r.url] = i);
+        }
+      });
+      pages.forEach(function (r) {
+        var at = byUrl[r.url];
+        var parts = r.url.split("/").slice(0, -1);
+        for (; at === undefined && parts.length; parts.pop()) at = byUrl[parts.join("/") + "/index.html"];
+        groups[at === undefined ? nav.length : at].items.push(r);
+      });
+      return groups
+        .filter(function (g) { return g.items.length; })
+        .map(function (g) {
+          g.items.sort(function (a, b) {
+            if ((a.url === g.hub) !== (b.url === g.hub)) return a.url === g.hub ? -1 : 1;
+            return a.title.localeCompare(b.title);
+          });
+          return '<section class="panel"><h2>' + esc(g.label) + '</h2><ul class="sitemap-list">' +
+            g.items.map(function (r) {
+              return '<li' + (r.url === g.hub ? ' class="is-hub"' : "") + '><a href="' + esc(HARTOps.base() + r.url) +
+                '">' + esc(r.title) + "</a></li>";
+            }).join("") + "</ul></section>";
+        })
+        .join("");
+    }
+    document.addEventListener("DOMContentLoaded", async function () {
+      var box = document.getElementById("sitemap-sections");
+      try {
+        await HARTOps.mountChrome("sitemap");
+        var site = await HARTOps.loadSite();
+        var res = await fetch(HARTOps.base() + "search-index.json", { cache: "no-cache" });
+        if (!res.ok) throw new Error("search-index.json " + res.status);
+        box.innerHTML = render(site, await res.json());
+      } catch (err) {
+        console.error(err);
+        box.innerHTML = '<p class="muted">The sitemap could not be loaded. The menu sections are linked at the top of every page.</p>';
+      }
+    });
+  </script>
+</body>
+</html>

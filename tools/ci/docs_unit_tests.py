@@ -27,12 +27,12 @@ from typing import NamedTuple, Protocol
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
+import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/ci", "tools/schematic")
-import panel_stamps  # noqa: E402
-import unit_decls  # noqa: E402
+import panel_stamps
+import unit_decls
 
 # check.sh's unit job kinds by test folder (tools/check.sh), for the job names of the tests this runs.
 KIND_DIRS = {
