@@ -13,6 +13,7 @@ MOUNT = Path("sessions")
 APP_DIR = MOUNT / "_app"
 OVERLAY_SKIP = {"README.md"}
 IGNORE = shutil.ignore_patterns(".DS_Store")
+SITE_THEME = '<script src="/js/theme.js"></script>'
 
 
 def sessions_stage(dest: Path, repo: Path, *, strict: bool) -> bool:
@@ -33,6 +34,11 @@ def sessions_stage(dest: Path, repo: Path, *, strict: bool) -> bool:
         if src.is_file() and src.name not in OVERLAY_SKIP:
             shutil.copy2(src, out / src.name)
     json.loads((out / "config.json").read_text(encoding="utf-8"))
+    for page in out.rglob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        if "<head>" not in text:
+            raise PortalBuildError(f"{page.relative_to(dest)}: no <head> for the site's theme script")
+        page.write_text(text.replace("<head>", f"<head>\n  {SITE_THEME}", 1), encoding="utf-8")
     for part in ("lib", "bin"):
         shutil.copytree(app / part, dest / APP_DIR / part, ignore=IGNORE)
     print(f"Built {MOUNT}/ (Crew Call {_version(app)})")
