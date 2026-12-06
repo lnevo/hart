@@ -7,7 +7,7 @@
 (exit 0 means started, not merged). The job writes its exit code to <N>.result; `make land-wait PR=N` (--wait) waits
 for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job still runs is not started again.
 
-1. The PR is open, its base is main, its head has a full SHA and main is not red (ci_pass.py's main_red, gate G0c).
+1. The PR is open, its base is main, its head has a full SHA, a RISKY path has a Reviewed: line, main is not red (G0c).
    GitHub's `mergeable` is read until known (MERGEABLE_WAIT); a conflict stops it: merge origin/main in and push.
 2. Main's strict setting is read (a WARNING when off, ADR-042). A draft is marked ready and the PR read again. `gh pr
    merge N --auto --merge --match-head-commit <head>` arms it on the head read (`--squash` only when asked; never
@@ -77,8 +77,25 @@ MAIN_RED_RULE = (
 )
 VIEW = (
     "state,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,isDraft,files,autoMergeRequest,"
-    "mergeCommit,statusCheckRollup"
+    "mergeCommit,statusCheckRollup,body,author,changedFiles"
 )
+# why: one list with .claude/workflows/lane.js's RISKY, which holds each entry (test_land_review.py checks it).
+# why: lane.js also lists jmri/ and cats/ for its deep review; land does not refuse them. Both match by prefix.
+RISKY = (
+    ".claude/hooks/",
+    ".claude/agents/",
+    ".github/",
+    "Makefile",
+    "tools/agent/",
+    "tools/ci/",
+    "tools/hosts/",
+    "tools/hartlib/",
+    "tools/schematic/",
+    "www/scripts/deploy",
+)
+REVIEWED = re.compile(r"^[ \t]*Reviewed:[ \t]*\S.*\bfindings?\b", re.I | re.M)
+REVIEWED_EXAMPLE = "Reviewed: /code-review high, 3 findings, 2 fixed after finding-verifier"
+DEPENDABOT = ("app/dependabot", "dependabot[bot]")  # why: gh says app/dependabot, the REST API dependabot[bot]
 
 
 class LandError(Exception):
@@ -130,6 +147,20 @@ def load_tool(path: Path, name: str) -> ModuleType | None:
     if str(path.parent) not in sys.path:
         sys.path.insert(0, str(path.parent))
     return importlib.import_module(name)
+
+
+def unreviewed(pr: dict[str, Any]) -> list[str]:
+    # why: Dependabot's PRs bump pinned package versions; nobody reviews them and GitHub's `check` is their gate.
+    # why: a Markdown file runs nowhere, so docs need no review and a docs-only PR is exempt, except agent
+    # why: definitions (.claude/agents/*.md): agents run by them.
+    author: Any = pr.get("author")
+    if isinstance(author, dict) and author.get("login") in DEPENDABOT:
+        return []
+    files = sorted({str(f.get("path", "")) for f in pr.get("files") or [] if isinstance(f, dict)})
+    risky = [f for f in files if f.startswith(RISKY) and (not f.endswith(".md") or f.startswith(".claude/agents/"))]
+    if len(files) < int(pr.get("changedFiles") or 0):
+        risky.append(f"{int(pr['changedFiles']) - len(files)} file(s) gh did not list")
+    return [] if REVIEWED.search(str(pr.get("body") or "")) else risky
 
 
 def check_state(pr: dict[str, Any]) -> tuple[str, str]:
@@ -412,6 +443,12 @@ class Lander:
         """Steps 1 to 4 and the ships line; the exit code. Raises only what it did not expect."""
         try:
             pr = self.open_pr(number)
+            if risky := unreviewed(pr):
+                raise Refused(
+                    f"PR #{number} changes {', '.join(risky)} and its description has no review line: run "
+                    "/code-review high (or the lane workflow), check each finding with finding-verifier, then add "
+                    f"a line such as '{REVIEWED_EXAMPLE}' to the description and make land again"
+                )
             self.branch, self.method = str(pr.get("headRefName", "")), "--squash" if squash else "--merge"
             self.check_main()
             self.check_strict()
