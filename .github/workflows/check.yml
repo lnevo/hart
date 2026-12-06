@@ -25,6 +25,7 @@ concurrency:
 # balanced by their measured seconds); `check`, the required status check, passes only when the guards and every shard passed. A
 # docs-only or light change starts no shard: `check` runs its quick checks itself. One check.sh run took 306 s of
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
+# The random-order run and its changed-line coverage are in nightly.yml, once a night on main.
 jobs:
   # Docs-only pull requests (tools/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
   # schematic cache and its hand-off. Light pull requests (docs, or data that only static checks read) run
@@ -253,54 +254,6 @@ jobs:
           retention-days: 7
           overwrite: true       # a re-run of the job uploads it again
           if-no-files-found: warn
-  # Each unit suite in one process, in random order and under coverage.py (tools/ci/random_order.py), then the
-  # changed-line coverage on the run page (tools/ci/changed_coverage.py). Information only: `check` does not need it,
-  # and its failure leaves the run green (continue-on-error). Not on a push to main, whose run land.py and the deploy
-  # gate wait for.
-  order:
-    name: random order and changed-line coverage
-    needs: plan
-    if: needs.plan.outputs.kind == 'full' && github.event_name != 'push'
-    continue-on-error: true
-    # A suite stops at random_order.py's SUITE_TIMEOUT (20 minutes); this caps the rest of the job.
-    timeout-minutes: 40
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: ops/hart-ops/requirements-test.txt
-      - run: pip install -r ops/hart-ops/requirements-test.txt
-      - run: |
-          set -euo pipefail
-          pip install "$(python3 tools/audit/check_ruff.py --pin)" "$(grep -E '^coverage==' requirements.txt)"
-          pip install "mypy==$(python3 -c 'import sys; sys.path.insert(0, "tools/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
-      - name: Plugin pin
-        id: pin
-        run: echo "pin=$(git rev-parse HEAD:external/model-railroad-skills)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/hart/schematic
-          key: schematic-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'tools/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
-          restore-keys: |
-            schematic-${{ steps.pin.outputs.pin }}-
-            schematic-
-      - name: Suites in random order
-        env:
-          CHECK_BASE: HEAD^1
-          SCHEMATIC_REQUIRED: "1"
-          SCHEMATIC_CACHE: ${{ github.workspace }}/.cache/hart/schematic
-          HART_CHECK_SH_CI: "1"
-        run: python3 tools/ci/random_order.py --coverage "$RUNNER_TEMP/coverage"
-      - name: Changed-line coverage
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        continue-on-error: true
-        run: python3 tools/ci/changed_coverage.py --data "$RUNNER_TEMP/coverage" --base HEAD^1
   # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
   # skipped shard or plan is a failed `check`, never a skipped one (which a required check would let through).
   check:

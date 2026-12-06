@@ -623,6 +623,7 @@ links = [
   { to = "tools/ci/light_checks.sh", label = "Light checks job" },
   { to = "tools/ci/docs_checks.sh", label = "Quick docs checks job" },
   { to = "tools/ci/watch_jmri_pr.sh", label = "watch-jmri-pr workflow" },
+  { to = "tools/ci/random_order.py", label = "nightly workflow" },
   { to = "tools/agent/land.py", label = "the PR's check and main's push run" },
 ]
 
@@ -753,7 +754,7 @@ label = "random_order.py"
 kind = "generator"
 status = "live"
 path = "tools/ci/random_order.py"
-desc = "In GitHub Actions (the order job, not part of check): runs each unit suite in one process, its tests in a seeded random order, to find tests that depend on order or leak state; --coverage runs them under coverage.py."
+desc = "In GitHub Actions (nightly.yml's order job on main, once a night; not part of check): runs each unit suite in one process, its tests in a seeded random order, to find tests that depend on order or leak state; --coverage runs them under coverage.py."
 links = [
   { to = "tools/ci/changed_coverage.py", label = "coverage data" },
 ]
@@ -764,7 +765,7 @@ label = "changed_coverage.py"
 kind = "generator"
 status = "live"
 path = "tools/ci/changed_coverage.py"
-desc = "In GitHub Actions: the pull request's changed CPython lines that the unit tests ran, from random_order.py's coverage data, as a table on the run page and a notice. Information, never a gate."
+desc = "In GitHub Actions (nightly.yml): main's CPython lines changed in the last 24 hours that the unit tests ran, from random_order.py's coverage data, as a table on the run page and a notice. Information, never a gate."
 
 [[node]]
 id = "tools/ci/shard_weights.tsv"
