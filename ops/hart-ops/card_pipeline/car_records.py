@@ -94,6 +94,7 @@ class IntakeContext:
     Built at call time, so a test that patches a path on this module reaches the stages.
     """
 
+    INCOMING_DIR: Path
     IMAGES_DIR: Path
     FINAL_DIR: Path
     IMAGE_SUFFIXES: frozenset[str]

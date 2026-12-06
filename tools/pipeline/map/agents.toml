@@ -233,6 +233,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/lane_row.py"
+label = "lane_row.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/lane_row.py"
+desc = "make wt PROJECT= LANE=: warns when the project page on origin/main has no Lanes table row for the lane; the status portal reads a lane's description from that row."
+links = [
+  { to = "tools/status/work.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/agent/worktrees.py"
 label = "worktrees.py"
 kind = "generator"
