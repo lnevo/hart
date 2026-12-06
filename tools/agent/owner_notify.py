@@ -34,6 +34,7 @@ WORKFLOW = "owner-notice.yml"
 CHECK_WORKFLOW = "check"
 LATE_GRACE = timedelta(minutes=30)
 SEEN_DAYS = 7
+RESEND_AFTER = timedelta(hours=1)  # why: a workflow run can be cancelled or fail after gh accepts it
 GH_TIMEOUT = 60
 MARK = re.compile(r"<!-- owner-notice key=(\S+) -->")
 UNSAFE = re.compile(r"[@<>`\r\n]+")  # why: the issue is public; text never mentions, marks or quotes
@@ -71,7 +72,9 @@ def decisions_waiting(items: Iterable[Any] | None) -> list[Notice]:
 def load_decisions() -> list[Any] | None:
     try:
         module = importlib.import_module("decisions")
-    except ImportError:
+    except ModuleNotFoundError as err:
+        if err.name != "decisions":
+            raise
         return None
     waiting = getattr(module, "waiting", None)
     return list(waiting()) if callable(waiting) else None
@@ -232,9 +235,24 @@ def check_runs(run: Run = run_cmd) -> list[dict[str, Any]]:
                     "--json", "databaseId,conclusion,status,event"], run)  # fmt: skip
 
 
-def given(evs: Iterable[Mapping[str, Any]]) -> set[str]:
-    last = {str(e.get("key")): e.get("github") for e in evs if e.get("kind") == "notice"}
-    return {key for key, github in last.items() if github != "failed"}
+def unconfirmed(ev: Mapping[str, Any], now: datetime) -> bool:
+    try:
+        return now - datetime.fromisoformat(str(ev.get("at"))) >= RESEND_AFTER
+    except (TypeError, ValueError):
+        return True
+
+
+def given(evs: Iterable[Mapping[str, Any]], posted: set[str] | None = None, now: datetime | None = None) -> set[str]:
+    last = {str(e.get("key")): e for e in evs if e.get("kind") == "notice"}
+    seen = set(posted or ())
+    for key, ev in last.items():
+        github = ev.get("github")
+        if github == "failed":
+            continue
+        if github == "sent" and posted is not None and now is not None and key not in posted and unconfirmed(ev, now):
+            continue
+        seen.add(key)
+    return seen
 
 
 def safe(text: str) -> str:
@@ -265,27 +283,41 @@ def deliver(found: list[Notice], seen: set[str], dry_run: bool, run: Run = run_c
     return lines
 
 
-def tracking_issue(repo: str, run: Run) -> int:
+def find_issue(repo: str, run: Run) -> int | None:
     done = run(["gh", "api", f"repos/{repo}/issues?state=open&per_page=100", "--paginate", "--jq",
                 f'.[] | select(.title == "{ISSUE_TITLE}" and .user.login == "{BOT}" and (.pull_request | not))'
                 " | .number"])  # fmt: skip
     if done.returncode != 0:
         raise RuntimeError(f"gh api issues: {done.stderr.strip() or done.returncode}")
     found = done.stdout.split()
-    if found:
-        return min(int(n) for n in found)
+    return min(int(n) for n in found) if found else None
+
+
+def tracking_issue(repo: str, run: Run) -> int:
+    number = find_issue(repo, run)
+    if number is not None:
+        return number
     body = "Comments here come from tools/agent/owner_notify.py: only what the owner must act on."
     return int(gh_json(["api", f"repos/{repo}/issues", "-f", f"title={ISSUE_TITLE}", "-f", f"body={body}",
                         "--jq", ".number"], run))  # fmt: skip
 
 
-def post(text: str, keys: list[str], repo: str, run: Run = run_cmd) -> str:
-    number = tracking_issue(repo, run)
+def issue_keys(repo: str, number: int, run: Run) -> set[str]:
     done = run(["gh", "api", f"repos/{repo}/issues/{number}/comments?per_page=100", "--paginate",
                 "--jq", f'.[] | select(.user.login == "{BOT}") | .body'])  # fmt: skip
     if done.returncode != 0:
-        raise RuntimeError(f"gh api comments: {done.stderr.strip()}")
-    posted = set(MARK.findall(done.stdout))
+        raise RuntimeError(f"gh api comments: {done.stderr.strip() or done.returncode}")
+    return set(MARK.findall(done.stdout))
+
+
+def posted_keys(repo: str, run: Run = run_cmd) -> set[str]:
+    number = find_issue(repo, run)
+    return set() if number is None else issue_keys(repo, number, run)
+
+
+def post(text: str, keys: list[str], repo: str, run: Run = run_cmd) -> str:
+    number = tracking_issue(repo, run)
+    posted = issue_keys(repo, number, run)
     keys = [k for k in keys if k and k not in posted]
     if not keys:
         return f"already on #{number}"
@@ -295,16 +327,23 @@ def post(text: str, keys: list[str], repo: str, run: Run = run_cmd) -> str:
     return f"posted on #{number}"
 
 
-def check(dry_run: bool, now: datetime, run: Run = run_cmd) -> list[str]:
+def check(dry_run: bool, now: datetime, run: Run = run_cmd, repo: str = "") -> list[str]:
     evs = recent_events(now)
     found: list[Notice] = []
     lines: list[str] = []
+    posted: set[str] | None
+    try:
+        posted = posted_keys(repo or default_repo(), run)
+    except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:
+        posted = None
+        lines.append(f"owner notices: issue not read ({err}); a sent notice counts as delivered")
     try:
         decisions = load_decisions()
+        read = True
     except Exception as err:  # noqa: BLE001 - another lane's module; its failure skips one trigger only
-        decisions = None
+        decisions, read = None, False
         lines.append(f"owner notices: decisions not read: {err}")
-    if decisions is None and not lines:
+    if decisions is None and read:
         lines.append("owner notices: no decision list (tools/agent/decisions.py waiting) yet; skipped")
     found += decisions_waiting(decisions)
     found += guard_repeats(block_rows(), now)
@@ -316,7 +355,7 @@ def check(dry_run: bool, now: datetime, run: Run = run_cmd) -> list[str]:
         found += main_red(check_runs(run))
     except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:
         lines.append(f"owner notices: main not checked: {err}")
-    return lines + deliver(found, given(evs), dry_run, run)
+    return lines + deliver(found, given(evs, posted, now), dry_run, run)
 
 
 def precompact(raw: str, now: datetime, run: Run = run_cmd) -> list[str]:
@@ -327,6 +366,10 @@ def precompact(raw: str, now: datetime, run: Run = run_cmd) -> list[str]:
         return deliver(found, given(evs), False, run) if found else []
     except Exception as err:  # noqa: BLE001 - a hook that only notifies never stops a compaction
         return [f"owner notices: compaction not checked: {err}"]
+
+
+def default_repo() -> str:
+    return os.environ.get("GITHUB_REPOSITORY") or f"{OWNER_LOGIN}/hart"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -340,7 +383,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keys", required=True, help="space-separated notice keys")
     a = ap.parse_args(argv)
     now = events.now()
-    repo = os.environ.get("GITHUB_REPOSITORY") or f"{OWNER_LOGIN}/hart"
+    repo = default_repo()
     if a.cmd == "check":
         print("\n".join(check(a.dry_run, now)))
         return 0
