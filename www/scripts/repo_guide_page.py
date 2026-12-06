@@ -75,7 +75,7 @@ FOLDERS = {
     ),
     "external": (True, "The {n} submodules, and the STS data folder."),
     "wiki": (True, "Decision records, the live status of the railroad, and one page per pipeline."),
-    "media": (False, "Photos, video and research material. Kept on the Mac, not in git."),
+    "media": (False, "Photos, video and research material. Kept on the Mac and left out of git."),
     "archive": (
         True,
         "Retired files, kept for reference, grouped into <code>code/</code>, <code>data/</code> and "
@@ -93,7 +93,10 @@ LAYOUT_TREE = {
         "roster",
     ): "The DecoderPro roster: roster.xml and one entry file per loco, which the deploy installs on every host",
     ("scripts",): "{scripts} scripts: most build, repair and check the tables on the Mac, and some run inside JMRI",
-    ("ctc", "dispatcher"): "The USS CTC machine's icons and guide; the Dispatcher System's options and train files. "
+    (
+        "ctc",
+        "dispatcher",
+    ): "The USS CTC machine's icons and guide, and the Dispatcher System's options and train files. "
     "Parked since the helix-join release (November 2026)",
     ("parked",): "The Entry/Exit, Dispatcher System and USS CTC data kept out of the active tables while those "
     "features are parked",

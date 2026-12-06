@@ -913,6 +913,20 @@ desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, is 
 quiet_inputs = ["**/*.py", "**/*.js", "**/*.sh"]
 programs = { ruff = ["ruff.toml", "mypy.ini", "requirements.txt"] }
 
+# A binary file over 1 MB (tools/audit/binary_allow.toml) may not be added, or grow, against the base commit
+# (tools/audit/ratchet_base.py), outside the folders that file allows; .git weighed 515 MB on 2026-12-06.
+[[step]]
+name = "binary-sizes"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_binary_sizes.py"]
+domain = "extras"
+label = "check_binary_sizes"
+desc = "Fails when a change adds a binary file (an image, video, PDF, office document, archive, model or font by suffix, or a NUL in its first 8000 bytes, as git decides) over limit_mb of binary_allow.toml, or grows one past it, against the base commit (CHECK_BASE, else the merge base with origin/main; a rename is measured against its source); a folder listed there takes files up to its max_mb. The message says where large files go instead. --all checks every file as if new."
+inputs = [
+  { path = "tools/audit/binary_allow.toml", label = "limit and allowed folders", side = "check" },
+]
+
 # Colour literals (hex, rgb, hsl) in the site's CSS, <style> blocks, style attributes and page generators may not
 # rise against the base commit (tools/audit/ratchet_base.py); colours belong in the tokens of www/css/ops.css.
 [[step]]
