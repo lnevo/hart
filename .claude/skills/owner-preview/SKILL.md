@@ -13,9 +13,9 @@ Open the page in the owner's browser: a built site page from the worktree's outp
 
 ## On the phone, at home or away
 
-The owner's phone reaches the house network over the VPN, so the Mac's default LAN address works at home and away; always use it (R54). Serve the worktree read-only on the Mac's LAN address and send that link:
+The owner's phone reaches the house network over the VPN, so the Mac's default LAN address works at home and away; always use it (R55). Serve the worktree read-only on the Mac's LAN address and send that link:
 
-1. `ipconfig getifaddr en0` for the address.
+1. `ipconfig getifaddr "$(route -n get default | awk '/interface:/{print $2}')"` for the address (the default route's interface; on this Mac it is not always en0).
 2. From the folder to show, holding nothing private (a worktree's `www/`, or a scratchpad folder with only the sheet; never a worktree or repo root, or `private/`): `python3 -m http.server <port> --bind <address>` in the background; any free port from 8790.
 3. `curl -sI` the page once, then send `http://<address>:<port>/<page>`. A `#id` deep link works.
 
@@ -23,7 +23,7 @@ Never open `serve_portal.py` to the LAN: it carries edit APIs. Photos can be mis
 
 ## If the link does not load
 
-The VPN may be off on the phone. Ask the owner to turn it on, or offer a private artifact (claude-artifacts) for a one-off page or sheet.
+The VPN may be off on the phone. Ask the owner to turn it on, offer a private artifact (claude-artifacts) for a one-off page or sheet, or wait for the merge and deploy if it is a site change.
 
 ## After
 
