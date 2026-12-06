@@ -240,10 +240,10 @@ class ReviewStageTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            images = root / "Images"
-            images.mkdir()
+            incoming, images = root / "incoming", root / "Images"
+            incoming.mkdir()
             for name in ("bad.png", "good.png"):
-                (images / name).write_bytes(b"")
+                (incoming / name).write_bytes(name.encode())
 
             def process_photo(png):
                 if png.name == "bad.png":
@@ -251,6 +251,7 @@ class ReviewStageTests(unittest.TestCase):
                 return {"reporting_marks": "N&W", "road_number": "32800"}
 
             ctx = SimpleNamespace(
+                INCOMING_DIR=incoming,
                 IMAGES_DIR=images,
                 FINAL_DIR=root / "final",
                 IMAGE_SUFFIXES=frozenset({".png"}),
@@ -269,6 +270,9 @@ class ReviewStageTests(unittest.TestCase):
             ):
                 self.assertEqual(st.cmd_review(SimpleNamespace(batch="b"), ctx), 0)
                 rows = {r["photo"]: r for r in st.read_csv(st.batch_dir("b") / "review.csv")}
+            self.assertEqual(sorted(p.name for p in images.iterdir()), ["bad.png", "good.png"])
+            self.assertEqual(sorted(p.name for p in (incoming / "added").iterdir()), ["bad.png", "good.png"])
+            self.assertEqual([p.name for p in incoming.iterdir()], ["added"])
         self.assertEqual(rows["bad.png"]["flags"], "process-failed")
         self.assertEqual(rows["bad.png"]["note"], "cannot read bad.png")
         self.assertEqual(rows["good.png"]["roster_id"], "NW32800")
