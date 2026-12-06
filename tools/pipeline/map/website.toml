@@ -752,6 +752,17 @@ links = [
 ]
 
 [[node]]
+id = "www/scripts/add_build_photos.py"
+label = "add_build_photos.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/add_build_photos.py"
+desc = "Adds the build photos in media/incoming to the build timeline: list --draft dates them from EXIF; add copies them into the layout photo mirror and its source log, inserts gallery.json items in date order and recounts the album."
+links = [
+  { to = "www/data/gallery.json", label = "progress items" },
+]
+
+[[node]]
 id = "www/scripts/build_opspro_guide.py"
 label = "build_opspro_guide.py"
 kind = "generator"
