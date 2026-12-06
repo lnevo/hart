@@ -36,15 +36,7 @@ PANELS_PREFIX = "panels-"
 SPEC = re.compile(r"(?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)")
 LABEL_GROUPS = 3
 OWN_SECONDS = 10.0
-SUITE_WORDS = {  # why: unit-<suite> names whose suite is not the plain word; unit-guards runs tools/audit/tests
-    "guards": "audit",
-    "hosts": "host",
-    "jmri": "JMRI",
-    "jmri-scripts": "JMRI script",
-    "cats": "CATS",
-    "hart-ops": "ops",
-    "anyrail": "AnyRail",
-}
+GUARDS_SUITE = "guards"  # why: check.sh's unit-guards jobs run tools/audit/tests, so their label says "audit tests"
 
 
 class ShardLabel(TypedDict):  # why: one include entry of check.yml's shard matrix
@@ -122,7 +114,7 @@ def group_of(name: str) -> str:
     head = name.split(" ", 1)[0]
     if head.startswith("unit-"):
         suite = head.removeprefix("unit-")
-        return f"{SUITE_WORDS.get(suite, suite)} tests"
+        return f"{'audit' if suite == GUARDS_SUITE else suite} tests"
     return "static checks"
 
 

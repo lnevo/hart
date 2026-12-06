@@ -97,12 +97,12 @@ class LabelTest(unittest.TestCase):
     def test_jobs_group_by_suite_in_plain_words(self) -> None:
         for name, group in (
             ("panels-schematic", "panels"),
-            ("unit-hosts test_deploy_gates.WhatShipsWhere", "host tests"),
+            ("unit-hosts test_deploy_gates.WhatShipsWhere", "hosts tests"),
             ("unit-guards test_pipeline_map", "audit tests"),
             ("unit-guards layout-editor (test_build_layout_le test_le_cutover)", "audit tests"),
             ("unit-schematic test_build_panels", "schematic tests"),
             ("unit-portal", "portal tests"),
-            ("unit-jmri test_x", "JMRI tests"),
+            ("unit-jmri test_x", "jmri tests"),
             ("unit-new test_brand_new", "new tests"),
             ("public-text", "static checks"),
             ("portal skipped in CI", "static checks"),
@@ -122,12 +122,12 @@ class LabelTest(unittest.TestCase):
         }
         self.assertEqual(
             [
-                {"shard": 1, "label": "panels, host tests"},
-                {"shard": 2, "label": "portal tests, host tests, static checks"},
+                {"shard": 1, "label": "panels, hosts tests"},
+                {"shard": 2, "label": "portal tests, hosts tests, static checks"},
             ],
             shards.labels(2, weights),
         )
-        self.assertEqual(["host tests, panels, portal tests"], [e["label"] for e in shards.labels(1, weights)])
+        self.assertEqual(["hosts tests, panels, portal tests"], [e["label"] for e in shards.labels(1, weights)])
         self.assertEqual("no measured jobs", shards.labels(3, {"a": 1.0})[2]["label"])
 
     def test_the_measured_run_gives_three_distinct_labels_panels_on_one(self) -> None:

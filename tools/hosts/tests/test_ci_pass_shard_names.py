@@ -8,8 +8,8 @@ from test_ci_pass import SHARD_IDS, SLUG, FakeGitHub, GhRepoCase
 class ShardNameTest(GhRepoCase):
     def test_shard_names_with_a_label_count(self) -> None:
         jobs = self.gh.jobs["jobs"]
-        jobs[0]["name"] = "check shard 1/3: panels, hartlib tests, host tests"
-        jobs[1]["name"] = "check shard 2/3: JMRI tests, host tests, audit tests"
+        jobs[0]["name"] = "check shard 1/3: panels, hartlib tests, hosts tests"
+        jobs[1]["name"] = "check shard 2/3: jmri tests, hosts tests, audit tests"
         rc, out = self.verdict()
         self.assertEqual(0, rc, out)
         read = [a[-1] for a in self.gh.calls if a[-1].endswith("/logs")]
