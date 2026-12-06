@@ -60,6 +60,15 @@ class Decisions(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"decisions": fake}):
             self.assertEqual(N.load_decisions(), [{"id": "d9"}])
 
+    def test_a_missing_import_inside_the_module_is_an_error_not_an_absent_list(self) -> None:
+        inner = ModuleNotFoundError("No module named 'yaml'", name="yaml")
+        with mock.patch.object(N.importlib, "import_module", side_effect=inner):
+            with self.assertRaises(ModuleNotFoundError):
+                N.load_decisions()
+        with mock.patch.object(N.importlib, "import_module", side_effect=ImportError("cannot import name x")):
+            with self.assertRaises(ImportError):
+                N.load_decisions()
+
 
 def run_of(ident: int, conclusion: str, event: str = "push") -> dict[str, Any]:
     return {"databaseId": ident, "conclusion": conclusion, "status": "completed", "event": event}
@@ -237,6 +246,78 @@ class Deliver(unittest.TestCase):
 
     def test_notice_is_an_event_kind(self) -> None:
         self.assertIn("notice", events.KINDS)
+
+
+def notice_ev(key: str, github: str, ago: timedelta) -> dict[str, Any]:
+    return {"at": (NOW - ago).isoformat(), "kind": "notice", "key": key, "github": github}
+
+
+class Given(unittest.TestCase):
+    def test_a_sent_key_not_on_the_issue_an_hour_later_is_sent_again(self) -> None:
+        evs = [notice_ev("old", "sent", timedelta(hours=2)), notice_ev("new", "sent", timedelta(minutes=10))]
+        self.assertEqual(N.given(evs, set(), NOW), {"new"})
+        self.assertEqual(N.given(evs, {"old"}, NOW), {"old", "new"})
+
+    def test_without_the_issue_read_a_sent_key_counts_as_delivered(self) -> None:
+        self.assertEqual(N.given([notice_ev("old", "sent", timedelta(hours=2))], None, NOW), {"old"})
+
+    def test_a_key_on_the_issue_is_seen_after_its_event_left_the_window(self) -> None:
+        self.assertEqual(N.given([], {"decision:d1"}, NOW), {"decision:d1"})
+
+    def test_local_and_failed_keys_are_unchanged_by_the_issue(self) -> None:
+        evs = [notice_ev("loc", "local", timedelta(hours=2)), notice_ev("bad", "failed", timedelta(minutes=1))]
+        self.assertEqual(N.given(evs, set(), NOW), {"loc"})
+
+
+class Check(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        env = {"HART_EVENTS_DIR": str(self.folder), "HART_BLOCK_LOG": str(self.folder / "none.jsonl")}
+        for patch in (
+            mock.patch.dict(os.environ, env),
+            mock.patch.object(N, "running_projects", return_value=set()),
+            mock.patch.object(N, "load_decisions", return_value=[{"id": "d1"}]),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def run_check(self, marks: str) -> Recorder:
+        run = Recorder(
+            {
+                "state=open": done("12\n"),
+                "comments?per_page": done(marks),
+                "pr list": done("[]"),
+                "run list": done("[]"),
+            }
+        )
+        N.check(False, NOW, run, "o/r")
+        return run
+
+    def dispatched(self, run: Recorder) -> bool:
+        return any(c[:3] == ["gh", "workflow", "run"] for c in run.calls)
+
+    def test_a_dispatch_the_workflow_dropped_is_sent_again(self) -> None:
+        events.append("notice", "x", at=NOW - timedelta(hours=2), key="decision:d1", github="sent")
+        self.assertTrue(self.dispatched(self.run_check("")))
+
+    def test_a_notice_on_the_issue_is_not_sent_again_after_the_window(self) -> None:
+        run = self.run_check("<!-- owner-notice key=decision:d1 -->")
+        self.assertFalse(self.dispatched(run))
+
+    def test_a_broken_decisions_module_is_reported(self) -> None:
+        with mock.patch.object(N, "load_decisions", side_effect=ModuleNotFoundError("yaml", name="yaml")):
+            lines = N.check(True, NOW, Recorder({"pr list": done("[]"), "run list": done("[]")}), "o/r")
+        self.assertTrue(any("decisions not read" in ln for ln in lines), lines)
+        self.assertFalse(any("no decision list" in ln for ln in lines), lines)
+
+    def test_an_unreadable_issue_keeps_sent_keys_delivered(self) -> None:
+        events.append("notice", "x", at=NOW - timedelta(hours=2), key="decision:d1", github="sent")
+        run = Recorder({"state=open": done(code=1, stderr="403"), "pr list": done("[]"), "run list": done("[]")})
+        lines = N.check(False, NOW, run, "o/r")
+        self.assertFalse(self.dispatched(run))
+        self.assertTrue(any("issue not read" in ln for ln in lines), lines)
 
 
 class Post(unittest.TestCase):
