@@ -58,7 +58,7 @@ def form_note(project: str, projects: Path = PROJECTS) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if args[:1] == ["--form"]:  # make wt PROJECT=<page>
+    if args[:1] == ["--form"]:  # why: make wt PROJECT=<page> calls this
         note = form_note(args[1]) if len(args) > 1 else ""
         if note:
             print(note, file=sys.stderr)
