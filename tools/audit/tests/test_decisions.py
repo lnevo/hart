@@ -204,6 +204,7 @@ class Orient(Folders):
         did = self.ask()["id"]
         decisions.answer(did, "A")
         spec = importlib.util.spec_from_file_location("hart_orient_decisions_test", ROOT / "tools/ops/orient.py")
+        assert spec is not None and spec.loader is not None
         orient = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = orient
         self.addCleanup(sys.modules.pop, spec.name, None)
