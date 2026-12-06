@@ -2,6 +2,9 @@
 
 Usage: make_lumber_cut_list.py <out.html> [<site copy>]
 
+If <out.html> is the published page (it has a <main class="wrap">), only its body is replaced: its head, styles
+and site chrome are kept.
+
 Lengths come from make_joist_construction_pdf.members() and riser_blocks(); the stick assignment below is by hand
 (closet first, from the 1x3 on hand, so the 16 ft sticks keep their girder flanges). The script checks that every
 member not yet built is cut exactly once and that every stick holds its parts with a 1/8 in kerf between cuts.
@@ -28,8 +31,12 @@ def part(pid, stock, length, name, measure=False):
 
 
 # 1x3
-part("FW", "1x3", 154.875, "West girder flange", True)
-part("FN", "1x3", 153.75, "North girder flange", True)
+part("FW", "1x3", 153.375, "West girder flange, north flange to the peninsula girder", True)
+part("FN", "1x3", 152.375, "North girder flange, from the west wall girder's flange", True)
+part("WS-F", "1x3", 27.0, "West girder short section: flange, between the peninsula girders", True)
+part("SP", "1x3", 2.5, "Splice plate under the NW girder joint (E)")
+part("SR", "1x3", 18.0, "Step rim under F3, on the rim's south face (H)", True)
+part("BK1", "1x3", 14.1875, "Step block on the west web, F3 / W2 (H)", True)
 part("CS-R", "1x3", 54.0, "South box: rail (recut)")
 for i in range(1, 4):
     part(f"CS-J{i}", "1x3", 15.5, "South box: joist (recut)")
@@ -56,7 +63,8 @@ for i in range(1, NBLK + 1):
 part("WN", "1x2", 153.75, "North girder web", True)
 part("WW1", "1x2", 6.375, "West girder web, north end", True)
 part("WW2", "1x2", 128.375, "West girder web, middle", True)
-part("WW3", "1x2", 19.5, "West girder web, south end", True)
+part("WW3", "1x2", 18.75, "West girder web, south end", True)
+part("WS-W", "1x2", 28.5, "West girder short section: web", True)
 for i in range(1, 12):
     part(f"JN{i}", "1x2", 15.875, "North joist", True)
 part("JW0", "1x2", 33.875, "West joist at the NW corner", True)
@@ -64,12 +72,11 @@ for i in range(1, 9):
     part(f"JW{i}", "1x2", 23.125, "West joist", True)
 part("JW9", "1x2", 41.875, "West joist at the rim", True)
 for i in range(1, 8):
-    part(f"JP{i}", "1x2", 66.0, "Peninsula joist", True)
+    part(f"JP{i}", "1x2", 65.25 if i in (3, 4, 5) else 66.0, "Peninsula joist", True)
 part("JP8", "1x2", 59.75, "Peninsula joist", True)
 part("JP9", "1x2", 41.75, "Peninsula joist (south tip)", True)
-part("BK1", "1x2", 14.1875, "Seam block, F3 / W2", True)
 part("BK2", "1x2", 10.875, "Seam block, W2 / W3", True)
-part("BK3", "1x2", 11.125, "Seam block, W2 / W3", True)
+part("BK3", "1x2", 10.375, "Seam block, W2 / W3", True)
 for pid, ln in (("LO1", 6.375), ("LO2", 6.375), ("LO3", 6.375), ("LO4", 6.75), ("LO5", 6.75), ("LO6", 6.75),
                 ("LO7", 6.75), ("LO8", 6.75), ("LO9", 6.625), ("LO10", 3.375), ("LO11", 0.875)):
     part(pid, "1x2", ln, "North lookout", True)
@@ -96,8 +103,8 @@ STICKS = [
      "West flange first, from the straight end. Sight it before you pick it."),
     ("G", "1x3", 192.0, "new 16 ft, second straightest", ["FN", "SW-L", "SB"] + RB[5:10],
      "North flange first."),
-    ("H", "1x3", 192.0, "new 16 ft", ["SW-R"] + RB[10:],
-     "Riser blocks against the stop (pattern, sheet 6)."),
+    ("H", "1x3", 192.0, "new 16 ft", ["SW-R", "WS-F", "SR", "BK1", "SP"] + RB[10:],
+     "The west girder's short section, the step pieces and the splice plate, then the last riser blocks."),
     ("1", "1x2", 192.0, "new 16 ft, straightest", ["WN", "JW0"], "North girder web first."),
     ("2", "1x2", 192.0, "new 16 ft, second straightest", ["WW2", "JP8"],
      "West web middle piece: mark it on the flange in place before cutting."),
@@ -107,7 +114,7 @@ STICKS = [
     ("6", "1x2", 192.0, "new 16 ft", ["JP7", "JW3", "JW4", "JW5", "JW6", "JW7"], ""),
     ("7", "1x2", 192.0, "new 16 ft", [f"JN{i}" for i in range(1, 12)] + ["WW1"],
      "North joists: measure each wall to web; the back wall may not be straight."),
-    ("8", "1x2", 192.0, "new 16 ft", ["JW8", "WW3", "BK1", "BK2", "BK3"] + [f"LO{i}" for i in range(1, 12)],
+    ("8", "1x2", 192.0, "new 16 ft", ["JW8", "WS-W", "WW3", "BK2", "BK3"] + [f"LO{i}" for i in range(1, 12)],
      "Short pieces last: the lookouts are cut to the deck edge once the girder is up."),
 ]
 
@@ -204,11 +211,12 @@ VERIFY = [
     ("SW closet strip", "Rail 54-3/4, ledgers 14 (south wall) and 35-1/8 (west wall), joists 19-1/4 and 12-1/2 all meet "
      "the walls and the peninsula girder. The west wall girder stops at the north peninsula girder, so the strip "
      "carries its own west ledger. Field fit them."),
-    ("Girder flanges and webs", "Flanges 154-7/8 (west) and 153-3/4 (north), seat to seat. Measure in place with the "
-     "seats on before cutting; sticks F, G and 1 have about 4 in spare for a longer cut. Mark the west web's three "
-     "pieces on its flange where the NW joist and the rim cross, then cut."),
-    ("Main shelf joists", "North 15-7/8 and west 23-1/8 run from the back wall to the web: measure each, the wall is "
-     "not dead straight. The peninsula joists (66, 59-3/4, 41-3/4) run girder to girder: measure each once the "
+    ("Girder flanges and webs", "Flanges 153-3/8 (west, from the north flange to the peninsula girder) and 152-3/8 "
+     "(north, from the west wall girder's flange to the wall stub); they butt the flanges they meet (sheet 4). The "
+     "short west section is 27 (flange) and 28-1/2 (web). Mark the west web's three pieces on its flange where the NW "
+     "joist and the rim cross, then cut."),
+    ("Main shelf joists", "North 15-7/8 and west 23-1/8 (22 as cut in the room) run from the back wall to the web: "
+     "measure each, the wall is not dead straight. The peninsula joists (66, 59-3/4, 41-3/4) run girder to girder: measure each once the "
      "girders are set."),
     ("Lookouts and seam blocks", "Cut the lookouts to the deck edge once the north girder is up (up to 6-3/4; the "
      "7/8 one can be skipped). Cut the three seam blocks to fit between their joists."),
@@ -315,10 +323,18 @@ def page(sticks):
     <p class="eyebrow">HART main level · cut list</p>
     <h1>Main level 1x2 and 1x3</h1>
     <p>Every framing member from the framing drawings, assigned to a stick. The closet boxes come first, out of the
-    1x3 already in the shop and one new stick, so the 16 ft sticks keep the lengths the girder flanges need. Each stick
+    1x3 already in the shop and one new stick, so the 16 ft sticks keep the lengths the girder flanges need. The north
+    and west shelves sit at -1, straight on their girders, so only the peninsula joists at 0 take riser blocks. Each stick
     was checked in code with a 1/8 in kerf between cuts. Cut each stick left to right, longest piece first.</p>
     <div class="key"><span>cut to the drawing</span><span class="k-m">measure first</span><span class="k-b">riser blocks</span><span class="k-s">left over</span></div>
   </header>
+
+  <aside class="verify" aria-label="Amendment">
+    <p><b>Amended 29 Nov and 6 Dec 2026.</b> On 29 Nov the north box joists, the east box ledger and rail, and the
+    north girder flange and web measured different in the room, and some pieces moved to other sticks. On 6 Dec the
+    north and west shelves dropped to -1, so the riser blocks there went and the step pieces came in. Sticks E, F, G,
+    H, 1, 5, 6 and 8 are cut as in the <a href="main-level-lumber-cut-list-changes.html">amendments</a>, not as below.</p>
+  </aside>
 
   <div class="totals">
     <div class="total"><span class="eyebrow">1x3</span><span class="big">{n16["1x3"]} <small>× 16 ft new</small></span>
@@ -362,10 +378,21 @@ def page(sticks):
 """
 
 
+def splice(published, generated):
+    """The generated body inside the published page's head, styles and site chrome."""
+    body = generated[generated.index('<div class="wrap">') + len('<div class="wrap">'):generated.rindex("</div>")]
+    body = body.replace('class="card', 'class="cp-card').replace('class="seg', 'class="cp-seg')
+    i = published.index('<main class="wrap">') + len('<main class="wrap">')
+    return published[:i] + body + published[published.index("</main>"):]
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[1])
     sticks = check()
-    out.write_text(page(sticks))
+    text = page(sticks)
+    if out.exists() and '<main class="wrap">' in out.read_text():
+        text = splice(out.read_text(), text)
+    out.write_text(text)
     for s in sticks:
         print(f"{s[0]:>2} {s[1]} {s[2]:6.1f} used {s[6]:6.2f} left {s[7]:6.2f}  {' '.join(s[4])}")
     if len(sys.argv) > 2:
