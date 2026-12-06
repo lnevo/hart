@@ -34,6 +34,8 @@ class AddBuildPhotos(unittest.TestCase):
         self.incoming.mkdir()
         self.photos.mkdir()
         (self.photos / "SOURCES.txt").write_text("old line\n", encoding="utf-8")
+        self.trash = root / "Trash"
+        self.trash.mkdir()
         self.gallery = root / "gallery.json"
         items = [
             {"id": "layout-x", "album": "layout", "src": "a.jpg", "title": "t", "caption": "c"},
@@ -64,7 +66,7 @@ class AddBuildPhotos(unittest.TestCase):
 
     def test_add_inserts_in_date_order_recounts_logs_and_moves_originals(self):
         self._fill()
-        tool.add(self.draft, self.incoming, self.photos, self.gallery)
+        tool.add(self.draft, self.incoming, self.photos, self.gallery, self.trash)
         g = json.loads(self.gallery.read_text(encoding="utf-8"))
         srcs = [i["src"].split("/")[-1] for i in g["items"]]
         self.assertEqual(srcs, ["a.jpg", "early.jpg", "IMG_1.jpg", "IMG_2.jpg", "late.jpg"])
@@ -74,35 +76,34 @@ class AddBuildPhotos(unittest.TestCase):
         log = (self.photos / "SOURCES.txt").read_text(encoding="utf-8").splitlines()
         self.assertEqual(log[0], "old line")
         self.assertIn("IMG_1.jpg <- media/incoming IMG_1.jpeg (iPhone 12 Pro Max) | captured 2026-11-30", log[1])
-        self.assertEqual(sorted(p.name for p in (self.incoming / "added").iterdir()), ["IMG_1.jpeg", "IMG_2.jpeg"])
+        self.assertEqual(sorted(p.name for p in self.trash.iterdir()), ["IMG_1.jpeg", "IMG_2.jpeg"])
+        self.assertEqual(list(self.incoming.iterdir()), [])
 
     def test_add_refuses_a_missing_caption_and_changes_nothing(self):
         self._fill(caption="")
         before = self.gallery.read_text(encoding="utf-8")
         with self.assertRaises(ValueError):
-            tool.add(self.draft, self.incoming, self.photos, self.gallery)
+            tool.add(self.draft, self.incoming, self.photos, self.gallery, self.trash)
         self.assertEqual(self.gallery.read_text(encoding="utf-8"), before)
-        self.assertFalse((self.incoming / "added").exists())
+        self.assertEqual(list(self.trash.iterdir()), [])
 
     def test_add_refuses_a_null_title(self):
         self._fill(title=None)
         with self.assertRaises(ValueError):
-            tool.add(self.draft, self.incoming, self.photos, self.gallery)
+            tool.add(self.draft, self.incoming, self.photos, self.gallery, self.trash)
 
-    def test_add_refuses_a_name_already_in_added_and_keeps_that_original(self):
+    def test_add_keeps_a_same_name_file_already_in_the_trash(self):
         self._fill()
-        (self.incoming / "added").mkdir()
-        (self.incoming / "added" / "IMG_1.jpeg").write_bytes(b"earlier original")
-        with self.assertRaises(ValueError):
-            tool.add(self.draft, self.incoming, self.photos, self.gallery)
-        self.assertEqual((self.incoming / "added" / "IMG_1.jpeg").read_bytes(), b"earlier original")
-        self.assertFalse((self.photos / "IMG_1.jpg").exists())
+        (self.trash / "IMG_1.jpeg").write_bytes(b"earlier")
+        tool.add(self.draft, self.incoming, self.photos, self.gallery, self.trash)
+        self.assertEqual((self.trash / "IMG_1.jpeg").read_bytes(), b"earlier")
+        self.assertTrue((self.trash / "IMG_1 2.jpeg").is_file())
 
     def test_add_refuses_to_overwrite_a_different_photo(self):
         self._fill()
         _photo(self.photos / "IMG_1.jpg", "2025:01:01 00:00:00", "green")
         with self.assertRaises(ValueError):
-            tool.add(self.draft, self.incoming, self.photos, self.gallery)
+            tool.add(self.draft, self.incoming, self.photos, self.gallery, self.trash)
         self.assertEqual(len(json.loads(self.gallery.read_text(encoding="utf-8"))["items"]), 3)
 
 

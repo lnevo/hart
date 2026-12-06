@@ -21,6 +21,7 @@ from hartlib.root import REPO_ROOT as ROOT  # noqa: E402
 INCOMING = ROOT / "media/incoming"
 PHOTOS = ROOT / "media/photos-layout"
 GALLERY = ROOT / "www/data/gallery.json"
+TRASH = Path.home() / ".Trash"
 ALBUM = "progress"
 CREDIT = "HART layout photos"
 SUFFIXES = {".jpg", ".jpeg", ".heic", ".png"}
@@ -112,7 +113,21 @@ def i_date(item: dict) -> str:
     return str(item.get("date") or "")
 
 
-def add(path: Path, folder: Path = INCOMING, photos_dir: Path = PHOTOS, gallery_path: Path = GALLERY) -> list[str]:
+def to_trash(src: Path, trash: Path) -> Path:
+    dest, n = trash / src.name, 2
+    while dest.exists():
+        dest, n = trash / f"{src.stem} {n}{src.suffix}", n + 1
+    src.rename(dest)
+    return dest
+
+
+def add(
+    path: Path,
+    folder: Path = INCOMING,
+    photos_dir: Path = PHOTOS,
+    gallery_path: Path = GALLERY,
+    trash: Path = TRASH,
+) -> list[str]:
     photos = read_draft(path, folder)
     gallery = json.loads(gallery_path.read_text(encoding="utf-8"))
     srcs, sources, done = {}, [], []
@@ -120,8 +135,6 @@ def add(path: Path, folder: Path = INCOMING, photos_dir: Path = PHOTOS, gallery_
     with tempfile.TemporaryDirectory() as tmp:
         for p in photos:
             src = folder / p.file
-            if (folder / "added" / src.name).exists():
-                raise ValueError(f"{src.name}: a photo of that name is already in {folder / 'added'}")
             jpeg = as_jpeg(src, Path(tmp))
             dest = photos_dir / f"{src.stem}.jpg"
             if dest.exists() and dest.read_bytes() != jpeg.read_bytes():
@@ -137,9 +150,8 @@ def add(path: Path, folder: Path = INCOMING, photos_dir: Path = PHOTOS, gallery_
     gallery_path.write_text(json.dumps(gallery, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     with (photos_dir / "SOURCES.txt").open("a", encoding="utf-8") as f:
         f.writelines(line + "\n" for line in sources)
-    (folder / "added").mkdir(exist_ok=True)
     for _jpeg, _dest, src in done:
-        src.rename(folder / "added" / src.name)
+        to_trash(src, trash)
     return sources
 
 
@@ -148,8 +160,8 @@ def main(argv: list[str] | None = None) -> int:
         description="Add the photos in media/incoming to the build timeline (www/data/gallery.json, album progress).",
         epilog="list --draft FILE dates each photo from its EXIF and writes a draft; fill in title and caption (and fix "
         "a date if needed), then add FILE copies each photo to media/photos-layout as <stem>.jpg (HEIC through sips), "
-        "logs it in SOURCES.txt, inserts it in date order, recounts the album and moves the original to "
-        "media/incoming/added/.",
+        "logs it in SOURCES.txt, inserts it in date order, recounts the album and sends the original in "
+        "media/incoming to the Trash.",
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     ls = sub.add_parser("list", help="date each incoming photo")
@@ -171,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 1
     print("\n".join(lines))
-    print(f"added {len(lines)} photo(s) to {GALLERY.relative_to(ROOT)}; originals in media/incoming/added/")
+    print(f"added {len(lines)} photo(s) to {GALLERY.relative_to(ROOT)}; originals sent to the Trash")
     return 0
 
 
