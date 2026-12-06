@@ -1276,3 +1276,14 @@ links = [
   { to = "www/remote/api.php", label = "job check" },
   { to = "www/remote/index.html", label = "job label and sections" },
 ]
+
+[[node]]
+id = "tools/hosts/web/crew_call_backup.sh"
+label = "crew_call_backup.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/web/crew_call_backup.sh"
+desc = "Daily Crew Call backup on the web server (cron, as the site user): a consistent copy of the database (VACUUM INTO) and the password file, tar.gz in daily/ (keeps 7) and, on Sundays, weekly/ (keeps 4). Copied to the server by hand; paths live only in its crontab."
+links = [
+  { to = "host:web-server", label = "installed by hand; daily cron" },
+]
