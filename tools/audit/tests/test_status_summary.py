@@ -198,6 +198,64 @@ class MainStateTest(unittest.TestCase):
         self.assertEqual((got["done_conclusion"], got["done_url"], got["median_min"]), ("success", "u4", 9.0))
         self.assertEqual(summary.main_state(got)["state"], "green")
 
+    def test_nightly_ci_reads_mains_newest_nightly_run_with_a_verdict(self):
+        runs = [
+            {"conclusion": "cancelled", "createdAt": utc("06:50"), "url": "n1"},
+            {"conclusion": "failure", "createdAt": utc("06:41"), "url": "n2"},
+            {"conclusion": "success", "createdAt": utc("06:41", "2026-12-04"), "url": "n3"},
+        ]
+        calls = []
+
+        def run(cmd, **kw):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(runs), "")
+
+        got = work.nightly_ci(run)
+        assert got is not None
+        self.assertEqual((got["conclusion"], got["url"]), ("failure", "n2"))
+        (cmd,) = calls
+        self.assertEqual(cmd[cmd.index("--workflow") + 1], "nightly.yml")
+        self.assertEqual(cmd[cmd.index("--branch") + 1], "main")
+
+    def test_nightly_ci_is_none_with_no_run_or_no_github(self):
+        def empty(cmd, **kw):
+            return subprocess.CompletedProcess(cmd, 0, "[]", "")
+
+        def down(cmd, **kw):
+            raise subprocess.CalledProcessError(1, cmd)
+
+        self.assertIsNone(work.nightly_ci(empty))
+        self.assertIsNone(work.nightly_ci(down))
+
+    def test_main_ci_carries_the_nightly_run(self):
+        def run(cmd, **kw):
+            if cmd[0] != "gh":
+                return subprocess.CompletedProcess(cmd, 0, "3\n", "")
+            nightly = "nightly.yml" in cmd
+            row = {
+                "conclusion": "failure" if nightly else "success",
+                "status": "completed",
+                "url": "n" if nightly else "p",
+            }
+            row |= {"createdAt": utc("06:41"), "updatedAt": utc("06:50")}
+            return subprocess.CompletedProcess(cmd, 0, json.dumps([row]), "")
+
+        got = work.main_ci(run, NOW)
+        assert got is not None
+        self.assertEqual((got["done_conclusion"], got["nightly"]["conclusion"]), ("success", "failure"))
+
+    def test_a_red_nightly_run_is_handled_like_a_red_main(self):
+        green = {"status": "completed", "done_conclusion": "success", "done_url": "p"}
+        red = summary.main_state(green | {"nightly": {"conclusion": "failure", "url": "n"}})
+        self.assertEqual((red["state"], red["nightly_red"]), ("green", True))
+        self.assertEqual(
+            summary.handling({}, red),
+            [{"kind": "main", "text": "main's nightly random-order run failed", "url": "n"}],
+        )
+        for nightly in (None, {"conclusion": "success", "url": "n"}):
+            state = summary.main_state(green | {"nightly": nightly})
+            self.assertEqual((state["nightly_red"], summary.handling({}, state)), (False, []))
+
 
 class PrLaneTest(unittest.TestCase):
     def test_the_lane_line_must_open_the_body(self):

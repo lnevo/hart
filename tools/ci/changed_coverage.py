@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Changed-line coverage of a pull request, information only: docs/pipeline-map/checks-and-remote.md."""
+"""Changed-line coverage of the commits since --base, information only: docs/pipeline-map/checks-and-remote.md."""
 
 from __future__ import annotations
 
