@@ -53,6 +53,7 @@ Run = Callable[..., Any]
 class Lane:
     id: str
     status: str = "queued"
+    what: str = ""
     text: str = ""
     branch: str = ""
     prs: list[int] = field(default_factory=list)
@@ -93,6 +94,53 @@ def wiki_status(text: str) -> tuple[str, str, str]:
     status = {"active": "running", "done": "done"}.get(word, word)
     c = re.search(r"^Coordinator:\s*(.+)$", text, re.M)
     return title, status, (c.group(1).strip() if c else "")
+
+
+LANES_HEAD = re.compile(r"\|\s*Lane\s*\|\s*What\s*\|")
+CELL = re.compile(r"(?<!\\)\|")
+WHAT_CHARS = 140
+LANE_SUFFIX = re.compile(r"\A(.*\d)[a-z]+\Z")
+
+
+def plain(md: str) -> str:
+    md = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", md)
+    return re.sub(r"\s+", " ", md.replace("`", "").replace("**", "").replace("\\|", "|")).strip()
+
+
+def first_sentence(text: str, limit: int = WHAT_CHARS) -> str:
+    m = re.match(r".+?[.!?](?=\s|\Z)", text)
+    out = (m.group(0) if m else text).strip()
+    if len(out) <= limit:
+        return out
+    return out[:limit].rsplit(" ", 1)[0].rstrip(",;:-(") + "…"
+
+
+def lane_whats(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    inside = False
+    for line in (raw.strip() for raw in text.splitlines()):
+        if LANES_HEAD.match(line):
+            inside = True
+            continue
+        if not inside:
+            continue
+        if not line.startswith("|"):
+            inside = False
+            continue
+        cells = CELL.split(line.strip("|"))
+        if len(cells) < 2 or set(cells[0].strip()) <= set("-: "):
+            continue
+        lid = plain(cells[0])
+        if lid:
+            out[lid] = first_sentence(plain(cells[1]))
+    return out
+
+
+def lane_what(whats: dict[str, str], lid: str) -> str:
+    if lid in whats:
+        return whats[lid]
+    m = LANE_SUFFIX.match(lid)
+    return whats.get(m.group(1), "") if m else ""
 
 
 PROJECTS = "wiki/projects/"
@@ -316,7 +364,8 @@ def build_projects(
             ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
             if ln.status != "blocked":
                 ln.blocker = ""  # a lane that moves on is no longer waiting
-            ln.text = ev.get("text", ln.text)
+            if ev["kind"] == "lane":  # why: a worktree event's text only repeats its topic
+                ln.text = ev.get("text", ln.text)
             ln.branch = ev.get("branch", ln.branch)
         if ev["kind"] == "note":
             if "eta" in ev:
@@ -354,6 +403,9 @@ def build_projects(
         if wiki_status(text)[1] == "running":
             project(pid)
     for p in projects.values():
+        whats = lane_whats(pages.get(p.id) or archived.get(p.id, ""))
+        for ln in p.lanes:
+            ln.what = lane_what(whats, ln.id)
         p.timeline.sort(key=lambda e: e["at"])
         p.lanes.sort(key=lambda ln: ln.started or "~")
     return sorted(
