@@ -19,7 +19,7 @@ The app is named **Crew Call** (named by the owner on 2026-12-04). Its repo is [
 
 Built: sessions (number, date, the three times and an end, seats, minimum crew, jobs, story, state), one answer link per session with a calendar file, the roster (counts against the minimum crew, required jobs still open, job assignment, CSV, the invitation text filled in), contacts in groups with a BCC address list, the sign-up page with its open or closed setting (ruling 2), and a "make VPN invite" link to `/remote/admin/` for a remote guest on a job that allows remote. Checked: 41 API tests, PHPStan level 5, and the whole flow in Chrome on the Mac with HART's header, nav and CSS.
 
-On 2026-12-06 the owner approved the look, said go for the repo, the build stage and the server (PHP for `/sessions/api.php`, a private data folder, a daily backup), and ruled decisions 3 and 4. The code review found 10 items; the verified ones are fixed on the app's repo with the first-names rule (lane SH-L1).
+On 2026-12-06 the owner approved the look, said go for the repo, the build stage and the server (PHP for `/sessions/api.php`, a private data folder, a daily backup), and ruled decisions 3 and 4. The code review found 10 items; the verified ones are fixed with the first-names rule in [lnevo/crew-call#1](https://github.com/lnevo/crew-call/pull/1), merged on the owner's go (`b4ce22a`), which the submodule follows.
 
 ## Lanes
 
