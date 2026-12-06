@@ -189,11 +189,37 @@ label = "lanes.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/lanes.py"
-desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the coordinator is the newer of the page's Coordinator line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA. make takeover (Coordinator line in a worktree, coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and the PROJECT check of make wt and make note (a slug with a page in wiki/projects/)."
+desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the coordinator is the newer of the page's Coordinator line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA. make takeover (Coordinator line in a worktree, coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it or a 'merged #N' note; a project shows its own ETA while ahead, else its latest open lane ETA."
 links = [
   { to = "tools/agent/events.py", label = "coordinator and note events" },
   { to = "tools/ops/orient.py", label = "lane lines" },
-  { to = "tools/status/work.py", label = "pr_lane, coordinator" },
+  { to = "tools/status/work.py", label = "pr_lane, coordinator, eta_at" },
+  { to = "tools/agent/eta.py", label = "open_etas" },
+]
+
+[[node]]
+id = "tools/agent/eta.py"
+label = "eta.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/eta.py"
+desc = "Rule R56, the dashboard's ETAs are always current (lane P-L42). make ready and make land post ETA=HH:MM or ETA=+Nm for the PR's lane (its body's Lane line) and, without ETA=, refuse while that lane's or its project's shown ETA has passed, printing the command again with ETA=; a lane or project with no ETA is not refused. Reads the event log on disk only. Also orient's one warning line per late project and the UserPromptSubmit reminder to the session on a project's Coordinator line, at most every 30 minutes per project (~/.cache/hart/eta-nudge)."
+links = [
+  { to = "tools/agent/events.py", label = "ETA notes" },
+  { to = "tools/agent/ready.py", label = "refusal" },
+  { to = "tools/agent/land.py", label = "refusal" },
+  { to = "tools/ops/orient.py", label = "late lines" },
+]
+
+[[node]]
+id = ".claude/hooks/eta_nudge.py"
+label = "eta_nudge.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/eta_nudge.py"
+desc = "UserPromptSubmit hook: runs eta.py's reminder for this session (its name from CLAUDE_PID and ~/.claude/sessions); any error prints to stderr and lets the prompt through."
+links = [
+  { to = "tools/agent/eta.py", label = "imports" },
 ]
 
 [[node]]

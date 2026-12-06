@@ -5,8 +5,8 @@
                                              flag, open PRs, files changed in two places or more (orient_overlap.py),
                                              what each layout host last got, and what a host holds that is waiting
                                              to come into the repo
-    python3 tools/ops/orient.py --short      claims, worktrees in progress and one Overlap line, no network (the
-                                             session-start hook)
+    python3 tools/ops/orient.py --short      claims, worktrees in progress, passed ETAs (tools/agent/eta.py) and one
+                                             Overlap line, no network (the session-start hook)
     python3 tools/ops/orient.py claim PAGE   write this worktree's Claimed line under PAGE's Status line
     python3 tools/ops/orient.py unclaim PAGE [--branch B]   remove it (this branch's, or B's)
     python3 tools/ops/orient.py drop-stale   remove the Claimed lines whose worktree is gone (housekeeping runs it)
@@ -33,9 +33,8 @@ one line saying so; only a failure to read the worktrees themselves stops the ru
 "Waiting to ingest" (full view only) is one line per source, each naming the command that brings it in. It asks the
 checks the pulls and the deploy gate already make, read-only: tools/hosts/deploy/pi_unpulled.sh (the gate's Pi check:
 a Store, Operations Pro files, the DecoderPro roster) and tools/ops/pull_tables.sh --status (the Mac's Store). The
-live STS is not checked:
-its database keeps no change marker, so only a dump (make sts-pull) shows a change; the line gives the last dump's
-time. A Pi that does not answer is one line per source ("Pi unreachable, not checked").
+live STS is not checked: its database keeps no change marker, so only a dump (make sts-pull) shows a change; the
+line gives the last dump's time. A Pi that does not answer is one line per source ("Pi unreachable, not checked").
 
 Both views warn when an active page in this checkout's wiki/projects/ has a `Dashboard:` link that is not a
 dashboard's `link` in docs/report-cards/scores.json, so the master report-card page does not miss a new wave
@@ -67,6 +66,7 @@ from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, q
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 from decisions import orient_lines as answer_lines
 from housekeeping import main_state
+from eta import late_lines as eta_lines
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = Path("wiki/projects")
@@ -692,7 +692,7 @@ def report(short: bool, here: str) -> list[str]:
         out.append(BASE_MISSING)
     out += [note] if (note := main_state(ROOT)) else []
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""))
-    out += queue_lines(queue_trees(trees))
+    out += eta_lines() + queue_lines(queue_trees(trees))
     unlisted = unlisted_dashboards(ROOT)
     if unlisted:
         out.append(f"Dashboards missing from the master page ({len(unlisted)}):")

@@ -92,6 +92,8 @@ class Project:
     started: str = ""
     ended: str = ""
     lanes: list[Lane] = field(default_factory=list)
+    eta: str = ""  # the project's own ETA (a note with no lane); the page shows it while it is ahead
+    eta_at: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)
     samples: list[dict[str, Any]] = field(
         default_factory=list
@@ -381,6 +383,8 @@ def build_projects(
             if ev.get("status") and pid_status_from_events(pages, archived, own[0]):
                 p.status = "done" if ev["status"] == "done" else "running"
         if not own[1]:
+            if ev["kind"] == "note" and "eta" in ev:
+                p.eta, p.eta_at = ev["eta"], eta_at(ev["eta"], ev["at"])
             continue
         ln = lane(p, own[1])
         ln.started = ln.started or ev["at"]
@@ -400,7 +404,7 @@ def build_projects(
                 ln.status = "blocked"
             if MERGED_NOTE.match(ev.get("text", "")):
                 ln.status, ln.blocker = "merged", ""
-            elif "blocker" not in ev and ln.status == "blocked":
+            elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
                 ln.status, ln.blocker = "running", ""
 
     lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
@@ -468,45 +472,11 @@ def pid_status_from_events(pages: dict[str, str], archived: dict[str, str], pid:
     return not wiki_status(pages.get(pid, ""))[1] and (pid in pages or pid not in archived)
 
 
-WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-
-
 def eta_at(eta: str, given: str) -> str:
-    """An ETA as a local ISO time, read at `given`, the time of the note that gave it; '' when it is no time.
-      "HH:MM" or "HHMM"         the first such time no earlier than an hour before `given`: 00:15 noted at 22:44 is
-                                tomorrow, 23:50 noted at 00:05 is the day before (15 minutes late)
-      "Thu 14:00"               the first such weekday (three letters or the full name, any case) and time no earlier
-                                than an hour before `given`, at most a week on: Tue 23:50 noted Wed 00:05 is that Tuesday
-      "2026-12-03 14:00"        that day and time (also with a T), for any ETA further off
-    Days are counted on the local clock, and the offset is the one in force on the ETA's day (a DST change between)."""
-    text = str(eta or "").strip()
-    base = datetime.fromisoformat(given).astimezone().replace(tzinfo=None)  # the local wall clock
-    d = re.fullmatch(r"(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):?(\d{2})", text)
-    if d:
-        try:
-            return (
-                datetime.fromisoformat(f"{d.group(1)}T{int(d.group(2)):02d}:{d.group(3)}")
-                .astimezone()
-                .isoformat(timespec="seconds")
-            )
-        except ValueError:
-            return ""
-    m = re.fullmatch(r"(?:([A-Za-z]+)\s+)?(\d{1,2}):?(\d{2})", text)
-    if not m or int(m.group(2)) > 23 or int(m.group(3)) > 59:
-        return ""
-    start = base - timedelta(hours=1)
-    t = start.replace(hour=int(m.group(2)), minute=int(m.group(3)), second=0, microsecond=0)
-    if m.group(1):
-        word = m.group(1).lower()
-        day = next((i for i, name in enumerate(WEEKDAYS) if word in (name, name[:3])), None)
-        if day is None:
-            return ""
-        t += timedelta(days=(day - t.weekday()) % 7)
-        if t < start:
-            t += timedelta(days=7)
-    elif t < start:
-        t += timedelta(days=1)
-    return t.astimezone().isoformat(timespec="seconds")
+    """An ETA as a local ISO time, read at `given` (the note's time): lanes.eta_at, the one ETA reader; '' when it is
+    no time or lanes.py did not load."""
+    lanes = lanes_module()
+    return str(lanes.eta_at(eta, given)) if lanes is not None else ""
 
 
 def ms(ts: str) -> float:
