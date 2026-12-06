@@ -1,6 +1,7 @@
 # Session host: coordinating the people at an operating session
 
 Status: proposed (2026-12-04); rulings 1 and 2 made, decisions 3 and 4 deferred; the build waits on the owner's go.
+Goal: Plans a site that coordinates the people at an operating session: dates, save-the-date mail, contacts and a sign-up page. The plan is drafted and two rulings are made; the build waits on the owner's go.
 
 The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispatch.md) is one piece of a wider need. HART wants a site that coordinates the **people** at an operating session, as STS does the trains: make a session with a date and time, send the save-the-date and follow-up mail, keep contacts, and offer a sign-up page. It is built as a white-box app that HART runs, so other layouts can use it. The plan below is the agent's draft after a review by the advisor (Fable, 2026-12-04), which made it smaller and changed its order.
 

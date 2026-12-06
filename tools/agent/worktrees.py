@@ -760,6 +760,21 @@ def record_new(topic: str, branch: str, project: str, lane: str) -> None:
         print(f"warning: status event not written: {err}", file=sys.stderr)
 
 
+def goal_form_note(project: str) -> str:
+    """The Goal form when wiki/projects/<project>.md has no Goal line or a bad one, else an empty string (P-L33)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audit"))
+    try:
+        import check_goal_lines
+
+        page = check_goal_lines.PROJECTS / f"{project}.md"
+        if not page.is_file():
+            return ""
+        why = check_goal_lines.problem(page.read_text(encoding="utf-8"))
+        return f"note: {project}.md: {why}. Add a line near the top:\n  {check_goal_lines.FORM}" if why else ""
+    except (ImportError, OSError) as err:
+        return f"warning: Goal line not checked: {err}"
+
+
 def init_check_submodules(path: Path, main: Path) -> bool:
     """Check out each CHECK_SUBMODULES entry that is not checked out at path; warn on stderr when one fails.
     Return False when one failed."""
@@ -849,6 +864,9 @@ def run(args: argparse.Namespace) -> int:
         path = new(args.topic, args.agent)
         record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane)
         print(path)
+        note = goal_form_note(args.project) if args.project else ""
+        if note:
+            print(note, file=sys.stderr)
     elif args.cmd == "submodules":
         try:
             top = git("rev-parse", "--show-toplevel", cwd=args.path)
