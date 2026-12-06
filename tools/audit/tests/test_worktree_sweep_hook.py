@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -310,6 +311,14 @@ class MainCheckoutLine(unittest.TestCase):
             self.assertEqual(HOOK.main_checkout_line(tmp), [])
 
 
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
 class LanesAtSessionStart(unittest.TestCase):
     def project(self, body: str) -> str:
         tmp = tempfile.TemporaryDirectory()
@@ -335,6 +344,23 @@ class LanesAtSessionStart(unittest.TestCase):
         )
         with mock.patch.object(HOOK, "LANES_TIMEOUT", 0.5):
             self.assertEqual(self.lines("time.sleep(5)"), ["Lanes took over 0.5 s and were stopped; run make orient"])
+
+    def test_a_timeout_also_stops_the_child_lanes_started(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pid_file = Path(tmp) / "child.pid"
+            body = (
+                "import subprocess\n"
+                "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+                f"open({str(pid_file)!r}, 'w').write(str(child.pid))\n"
+                "time.sleep(30)"
+            )
+            with mock.patch.object(HOOK, "LANES_TIMEOUT", 1.5):
+                self.assertEqual(self.lines(body), ["Lanes took over 1.5 s and were stopped; run make orient"])
+            pid = int(pid_file.read_text(encoding="utf-8"))
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and alive(pid):
+                time.sleep(0.05)
+            self.assertFalse(alive(pid), "the grandchild outlived the timeout")
 
     def test_a_checkout_without_the_script_starts_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

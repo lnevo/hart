@@ -16,8 +16,8 @@ until that lane merged: a merged PR's head branch ends in the topic (agent/claud
 row of a table on the page that starts with the lane (`| L3 Wiring inputs | ...`) gives a merged PR as the lane's
 own (lane_prs: after "Done", or in a PR column). The merged PRs are read only when such a file is otherwise done;
 when GitHub cannot list them the page keeps the file.
-A file whose topic is, or ends in "-" and, the head (last part) of one of the last RECENT_MERGED merged PRs is
-archived once untouched for TOUCHED, when no worktree, branch or open PR matches that head or its topic (merged_topic).
+A file whose topic is a head (last part) of the last RECENT_MERGED merged PRs, or <agent>-<head>, is archived once
+untouched for TOUCHED, when no worktree, branch or open PR matches that head or its topic (merged_topic).
 
 Files are moved, not deleted: the move keeps the file's time, and archive/ is never pruned. A file whose archive
 name is taken stays and gets one line. When GitHub cannot list the open PRs nothing is archived, since a lane's PR
@@ -276,7 +276,8 @@ def prune(dry_run: bool = False, now: datetime | None = None, repo: Path = ROOT)
     fresh = [f for f in files if f not in stale and stale_after(f) == STALE]
     recent = merged_prs(main, limit=RECENT_MERGED) if fresh else None
     heads = recent.heads if recent is not None else frozenset()
-    fresh = [f for f in fresh if merged_topic(f, heads, set(), now)]
+    agents = agent_names(Path(main))
+    fresh = [f for f in fresh if merged_topic(f, heads, set(), now, agents)]
     if not stale and not fresh:
         return []
     checkouts = [Path(t.path) for t in trees if os.path.isdir(t.path)]
@@ -284,15 +285,26 @@ def prune(dry_run: bool = False, now: datetime | None = None, repo: Path = ROOT)
     names = names_in_use(main, checkouts, [t.branch for t in trees if t.branch], pages)
     merged = functools.cache(lambda: merged_prs(main))
     finished = [f for f in done(stale, names, now) if not kept_by_page(f.topic, pages, merged)]
-    finished += [f for f in fresh if merged_topic(f, heads, names, now) and not kept_by_page(f.topic, pages, merged)]
+    finished += [
+        f for f in fresh if merged_topic(f, heads, names, now, agents) and not kept_by_page(f.topic, pages, merged)
+    ]
     return archive(finished, folder, dry_run)
 
 
-def merged_topic(f: ProgressFile, heads: frozenset[str], names: set[str], now: datetime) -> bool:
+def agent_names(main: Path) -> frozenset[str]:
+    # why: a lane agent's progress file is <name>-<topic>, <name> from .claude/agents/<name>.md
+    return frozenset(p.stem.lower() for p in (main / ".claude/agents").glob("*.md"))
+
+
+def merged_topic(
+    f: ProgressFile, heads: frozenset[str], names: set[str], now: datetime, agents: frozenset[str] | None = None
+) -> bool:
     if now - f.changed < TOUCHED:
         return False
     topic = f.topic.lower()
-    found = [h for h in heads if topic == h or topic.endswith("-" + h)]
+    agents = agent_names(ROOT) if agents is None else agents
+    # why: only the whole topic or <agent>-<head>; a bare suffix test let a merged "fix" take x-fix.md
+    found = [h for h in heads if topic == h or any(topic == f"{a}-{h}" for a in agents)]
     used = any(matches(n, topic) or topic.endswith("-" + n.lower()) for n in names if n)
     return bool(found) and not used and not any(matches(n, h) for n in names for h in found)
 

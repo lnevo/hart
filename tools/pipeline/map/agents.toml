@@ -243,7 +243,19 @@ links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
   { to = "tools/agent/worktree_busy.py", label = "imports" },
   { to = "tools/agent/progress_keep.py", label = "imports" },
+  { to = "tools/agent/worktree_events.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
+]
+
+[[node]]
+id = "tools/agent/worktree_events.py"
+label = "worktree_events.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_events.py"
+desc = "The worktree events worktrees.py appends to the event log: make wt's maps a branch to its project and lane; the sweep's, with status done, ends the lane that branch started, so lanes.py and the status portal stop showing a lane with no PR as running once its worktree is gone."
+links = [
+  { to = "tools/agent/events.py", label = "imports" },
 ]
 
 [[node]]

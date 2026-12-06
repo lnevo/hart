@@ -70,6 +70,9 @@ class Prune(unittest.TestCase):
         Path(self.main, "wiki/projects/old-project.md").write_text("# Old\n\nStatus: done\n", encoding="utf-8")
         self.progress = Path(self.main, ".claude/progress")
         self.progress.mkdir(parents=True)
+        Path(self.main, ".claude/agents").mkdir()
+        for agent in ("process-engineer", "tool-fixer"):
+            Path(self.main, f".claude/agents/{agent}.md").write_text("x\n", encoding="utf-8")
         self.open_prs = {"pr-lane"}
         patch = mock.patch.object(PP, "open_pr_branches", lambda main: set(self.open_prs))
         patch.start()
@@ -240,6 +243,16 @@ class Prune(unittest.TestCase):
         self.assertFalse(PP.merged_topic(f("tool-fixer-p-l32", timedelta(minutes=10)), l32, set(), now))
         self.assertFalse(PP.merged_topic(f("tool-fixer-p-l32"), l32, {"tool-fixer-p-l32"}, now))
         self.assertFalse(PP.merged_topic(f("tool-fixer-p-l32"), l32, {"tool-fixer-p-l32-2"}, now))
+        fix, agents = frozenset({"fix"}), frozenset({"tool-fixer"})
+        self.assertFalse(PP.merged_topic(f("x-fix"), fix, set(), now, agents))
+        self.assertFalse(PP.merged_topic(f("lanes-quick-fix"), fix, set(), now, agents))
+        self.assertTrue(PP.merged_topic(f("tool-fixer-fix"), fix, set(), now, agents))
+
+    def test_a_topic_that_only_ends_in_a_short_merged_head_stays(self) -> None:
+        self.merged = PP.Merged(frozenset({"fix"}), frozenset())
+        kept = self.file("x-fix.md", when=HOURS_AGO)
+        self.assertEqual(self.prune(), [])
+        self.assertTrue(kept.exists())
 
     def test_lane_rows(self) -> None:
         text = (

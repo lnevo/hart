@@ -192,6 +192,25 @@ class States(unittest.TestCase):
         out = "\n".join(lanes.status_lines({"process-reset": PAGE}, [], evs[:2], {"hart-43": 1}, NOW))
         self.assertNotIn("P-L1", out)
 
+    def test_a_removed_worktree_ends_its_lane_with_no_pr(self) -> None:
+        evs = [
+            ev("worktree", 40, project="process-reset", lane="P-L1", branch="agent/claude/p-l1"),
+            ev("worktree", 5, branch="agent/claude/p-l1", status="done"),
+            ev("worktree", 40, project="process-reset", lane="P-L2", branch="agent/claude/p-l2"),
+            ev("worktree", 5, branch="agent/claude/other", status="done"),
+        ]
+        found = {ln.id: ln.state for ln in lanes.lane_states([], evs, NOW)["process-reset"]}
+        self.assertEqual(found, {"P-L2": "running"})
+
+    def test_a_lane_id_in_another_case_is_the_same_lane(self) -> None:
+        evs = [
+            ev("worktree", 40, project="process-reset", lane="p-l28"),
+            ev("note", 5, project="process-reset", lane="p-l28", eta="21:00"),
+        ]
+        prs = [pr(9, "Lane P-L28 of process-reset", draft=True)]
+        found = [(ln.id, ln.state, ln.eta) for ln in lanes.lane_states(prs, evs, NOW)["process-reset"]]
+        self.assertEqual(found, [("P-L28", "open", "21:00")])
+
 
 class Warnings(unittest.TestCase):
     def lines(self, page: str, prs: Any, evs: list[dict[str, Any]], running: Any) -> list[str]:
@@ -248,6 +267,21 @@ class Warnings(unittest.TestCase):
         self.assertEqual(self.lines(PAGE, prs, [], {})[1], "  process-reset: P-L1 merged #1")
         short = lanes.status_lines({"process-reset": PAGE}, prs, [], {}, NOW, limit=10)
         self.assertEqual(short[1], "  process-reset: 1 merged in the last day")
+
+    def test_short_holds_ten_lines_with_many_warnings(self) -> None:
+        prs = [pr(n, f"Lane P-L{n} of process-reset", draft=True) for n in range(1, 13)]
+        short = lanes.status_lines({"process-reset": PAGE}, prs, [], {"hart-43": 1}, NOW, limit=10)
+        self.assertEqual(len(short), 10)
+        self.assertEqual(short[1], "  and 5 more: make orient")
+        self.assertEqual(sum("warning" in l for l in short), 8)
+
+    def test_short_counts_the_more_line_toward_the_limit(self) -> None:
+        pages = {f"p{n:02}": PAGE.replace("Process", f"P{n}") for n in range(10)}
+        prs = [pr(n, f"Lane X-{n} of p{n:02}", draft=n < 3) for n in range(10)]
+        short = lanes.status_lines(pages, prs, [], {"hart-43": 1}, NOW, limit=10)
+        self.assertEqual(len(short), 10)
+        self.assertEqual(short[6], "  and 5 more: make orient")
+        self.assertEqual(sum("warning" in l for l in short), 3)
 
 
 class Orient(unittest.TestCase):
@@ -373,6 +407,29 @@ class Takeover(Repo):
         self.assertIn("page line not written", out[1])
         self.assertEqual(out[-1], "Open lane PRs: not read (gh pr list failed: offline)")
         self.assertEqual(len(self.logged()), 1)
+
+    def test_a_takeover_from_the_main_checkout_holds_past_two_weeks(self) -> None:
+        self.git_worktree()
+        lanes.takeover("process-reset", "hart-a7", self.root, NOW, [])
+        later = NOW + timedelta(days=20)
+        self.assertEqual(lanes.coordinator("process-reset", PAGE, lanes.coordinator_events()).name, "hart-a7")
+        out = lanes.takeover("process-reset", "hart-b2", self.tree, later, [])
+        self.assertTrue(out[0].endswith("(was hart-a7)"), out[0])
+
+    def test_a_page_that_is_not_active_is_refused_and_nothing_changes(self) -> None:
+        self.git_worktree()
+        (self.tree / "wiki/projects/slim-down.md").write_text("# Slim\n\nStatus: done\n", encoding="utf-8")
+        with self.assertRaises(lanes.LaneError):
+            lanes.takeover("slim-down", "hart-a7", self.tree, NOW, [])
+        self.assertEqual((self.tree / "wiki/projects/slim-down.md").read_text(encoding="utf-8"), "# Slim\n\nStatus: done\n")
+        self.assertFalse(self.events.exists())
+
+    def test_an_event_that_cannot_be_logged_leaves_the_page(self) -> None:
+        self.git_worktree()
+        with mock.patch.object(lanes.events, "append", side_effect=OSError("disk full")):
+            with self.assertRaises(lanes.LaneError):
+                lanes.takeover("process-reset", "hart-a7", self.tree, NOW, [])
+        self.assertEqual((self.tree / "wiki/projects/process-reset.md").read_text(encoding="utf-8"), PAGE)
 
     def test_a_name_with_a_comma_or_a_newline_is_refused(self) -> None:
         self.git_worktree()

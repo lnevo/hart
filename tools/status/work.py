@@ -254,6 +254,7 @@ def build_projects(
     pages: dict[str, str],
     since: date,
     archived: dict[str, str] | None = None,
+    coordinators: list[dict[str, Any]] | None = None,
 ) -> list[Project]:
     """Every project with an event since `since`, plus every page whose Status is active; an archived page is done."""
     archived = archived or {}
@@ -281,7 +282,7 @@ def build_projects(
             text = pages.get(pid, "")
             title, status, coord = wiki_status(text)
             lanes = lanes_module()
-            taken = lanes.coordinator(pid, text, evs) if lanes is not None else None
+            taken = lanes.coordinator(pid, text, [*evs, *(coordinators or [])]) if lanes is not None else None
             if taken is not None and taken.source == "event":
                 coord = f"{taken.name}, since {taken.since:%Y-%m-%d %H:%M}"
             claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
@@ -559,6 +560,7 @@ def build(
     archived: dict[str, str] | None = None,
     name_check: decisions.NameCheck | None = None,
     asked: list[dict[str, Any]] | None = None,
+    coordinators: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
     check = name_check or decisions.name_check()
@@ -573,7 +575,7 @@ def build(
     prs = prs or []
     deploys = [e for e in evs if e["kind"] == "deploy"]
     samples = [e for e in evs if e["kind"] == "sample"]
-    projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since, archived)
+    projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since, archived, coordinators)
     for p in projects:
         p.samples = project_samples(p, samples, now)
     today = now.date().isoformat()
@@ -642,6 +644,7 @@ def main(argv: list[str] | None = None) -> int:
     data = build(
         evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), now, main_ci(now=now), archived,
         asked=asked,
+        coordinators=list(events.read(date.min, kinds=("coordinator",))),  # why: a takeover holds at any age
     )  # fmt: skip
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:

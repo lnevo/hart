@@ -24,6 +24,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -205,6 +206,7 @@ def start_lanes(project: str) -> tuple[subprocess.Popen | str, float] | None:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            start_new_session=True,  # why: a timeout kills the group, so the gh it started goes too
         )
     except OSError as err:
         return f"Lanes not read ({err}); run make orient", time.monotonic()
@@ -217,7 +219,10 @@ def lanes_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
     try:
         out, err = proc.communicate(timeout=max(0.1, LANES_TIMEOUT - (time.monotonic() - started)))
     except subprocess.TimeoutExpired:
-        proc.kill()
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
         proc.communicate()
         return [f"Lanes took over {LANES_TIMEOUT} s and were stopped; run make orient"]
     if proc.returncode != 0:

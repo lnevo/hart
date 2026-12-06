@@ -174,6 +174,11 @@ def coordinator(slug: str, text: str, evs: Iterable[dict[str, Any]]) -> Coordina
     return best
 
 
+def coordinator_events(folder: Path | None = None) -> list[dict[str, Any]]:
+    # why: every age, since a takeover from the main checkout is recorded only in its event
+    return list(events.read(date.min, folder, kinds=("coordinator",)))
+
+
 def set_coordinator_line(text: str, name: str, when: datetime) -> str:
     lines = text.splitlines(keepends=True)
     new = f"Coordinator: {name}, since {when:%Y-%m-%d %H:%M}\n"
@@ -209,21 +214,32 @@ def takeover(
         raise LaneError(f"session name {name!r} is empty or holds a comma or a control character")
     now = now or events.now()
     text = page_text(slug, root)
-    before = coordinator(slug, text, events.read(now.date() - timedelta(days=14)))
+    status = orient_pages.parse_page(f"{slug}.md", text).status
+    if status != "active":
+        raise LaneError(f"{PROJECTS}/{slug}.md is {status or 'without a Status line'}, not active: it has no lanes")
+    before = coordinator(slug, text, coordinator_events())
     out = [f"{slug}: coordinator {name} since {now:%Y-%m-%d %H:%M} (was {before.name if before else 'nobody'})"]
-    if main_checkout(root):
+    on_main = main_checkout(root)
+    new_text = text if on_main else set_coordinator_line(text, name, now)
+    try:  # why: the event first, so a failed write never leaves a page line the log does not hold
+        events.append(
+            "coordinator",
+            f"{name} takes over {slug}",
+            at=now,
+            project=slug,
+            name=name,
+            previous=before.name if before else "",
+        )
+    except OSError as err:
+        raise LaneError(f"the coordinator event was not logged, so nothing changed: {err}") from err
+    if on_main:
         out.append(f"  page line not written: {root} is the main checkout; the event holds it until a worktree's PR")
     else:
-        (root / PROJECTS / f"{slug}.md").write_text(set_coordinator_line(text, name, now), encoding="utf-8")
+        try:
+            (root / PROJECTS / f"{slug}.md").write_text(new_text, encoding="utf-8")
+        except OSError as err:
+            raise LaneError(f"the event is logged but {PROJECTS}/{slug}.md was not written: {err}") from err
         out.append(f"  wrote the Coordinator line in {PROJECTS}/{slug}.md; it ships with this worktree's PR")
-    events.append(
-        "coordinator",
-        f"{name} takes over {slug}",
-        at=now,
-        project=slug,
-        name=name,
-        previous=before.name if before else "",
-    )
     out += ["", *(next_items(text) or ["(no Next section on the page)"]), ""]
     found = pull_requests() if prs is None else prs
     if isinstance(found, str):
@@ -291,26 +307,35 @@ def lane_states(
     prs: list[dict[str, Any]], evs: list[dict[str, Any]], now: datetime | None = None
 ) -> dict[str, list[Lane]]:
     now = now or events.now()
-    lanes: dict[tuple[str, str], Lane] = {}
+    lanes: dict[tuple[str, str], Lane] = {}  # why: keyed by lane_key, so P-L28 and p-l28 are one lane
     for pr in sorted(prs, key=lambda p: p["number"]):
         named = pr_lane(pr) if pr.get("state") in ("OPEN", "MERGED") else None
         if not named:
             continue
-        ln = lanes.setdefault(named, Lane(*named))
+        ln = lanes.setdefault(lane_key(*named), Lane(*named))
         ln.prs.append(pr["number"])
         if pr["state"] == "OPEN":
             ln.state = "open" if pr.get("isDraft") else "in review"
         elif ln.state not in ("open", "in review"):
             ln.state, ln.merged_at = "merged", str(pr.get("mergedAt") or "")
     etas: dict[tuple[str, str], str] = {}
+    branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a removal by branch only
     timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
     for _, ev in sorted(timed, key=lambda t: t[0]):
-        key = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
-        if not all(key):
+        named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
+        branch = str(ev.get("branch") or "")
+        kind = ev.get("kind")
+        if all(named):
+            key = lane_key(*named)
+            if kind == "worktree" and branch:
+                branches[branch] = key
+        elif kind in ("worktree", "lane") and branch in branches:
+            key = branches[branch]
+        else:
             continue
-        if ev.get("kind") == "note" and ev.get("eta"):
+        if kind == "note" and ev.get("eta"):
             etas[key] = str(ev["eta"])  # why: a note may come before the lane's first event
-        if ev.get("kind") not in ("worktree", "lane"):
+        if kind not in ("worktree", "lane"):
             continue
         status = str(ev.get("status") or "running")
         known = lanes.get(key)
@@ -318,8 +343,8 @@ def lane_states(
             continue
         if status in ENDED:
             lanes.pop(key, None)
-        elif status in ("running", "blocked"):
-            lanes.setdefault(key, Lane(*key)).state = "blocked" if status == "blocked" else "running"
+        elif status in ("running", "blocked") and all(named):
+            lanes.setdefault(key, Lane(*named)).state = "blocked" if status == "blocked" else "running"
     for key, eta in etas.items():
         if key in lanes:
             lanes[key].eta = eta
@@ -327,6 +352,10 @@ def lane_states(
     for ln in lanes.values():
         out.setdefault(ln.project, []).append(ln)
     return out
+
+
+def lane_key(project: str, lane: str) -> tuple[str, str]:
+    return project, lane.casefold()
 
 
 def _at(ev: dict[str, Any]) -> datetime | None:
@@ -372,9 +401,11 @@ def status_lines(
                     f'  warning: {slug} {ln.id} is {ln.state} with no ETA; make lanes PROJECT={slug} LANES="{ln.id}" '
                     "ETA=HH:MM"
                 )
-    if limit is not None and len(out) + len(warnings) > limit:
-        cut = max(0, limit - len(warnings))
-        out = out[:cut] + ([f"  and {len(out) - cut} more: make orient"] if len(out) > cut else [])
+    if limit is not None and 1 + len(out) + len(warnings) > limit:
+        room, total = max(0, limit - 2), len(out) + len(warnings)  # why: the heading and the "and N more" line count
+        warnings = warnings[:room]
+        kept = out[: room - len(warnings)]
+        out = [*kept, f"  and {total - len(kept) - len(warnings)} more: make orient"]
     body = out + warnings
     return ["Lanes (from the PRs' Lane lines):", *body] if body else []
 
@@ -387,7 +418,8 @@ def _recent(iso: str, now: datetime) -> bool:
 
 
 def report(short: bool = False, prs: list[dict[str, Any]] | str | None = None) -> list[str]:
-    evs = list(events.read(date.today() - timedelta(days=14)))
+    recent = events.read(date.today() - timedelta(days=14))
+    evs = [ev for ev in recent if ev.get("kind") != "coordinator"] + coordinator_events()
     found = pull_requests() if prs is None else prs
     return status_lines(active(), found, evs, running_sessions(), limit=10 if short else None)
 

@@ -169,6 +169,11 @@ class WorkTest(unittest.TestCase):
         )
         self.assertEqual(work.wiki_status("# X\n\nStatus: done (2026-11-29)\n")[1], "done")
 
+    def test_a_coordinator_event_older_than_the_window_still_names_the_coordinator(self):
+        old = {"at": "2026-12-01T09:00:00+00:00", "kind": "coordinator", "project": "status-portal", "name": "hart-a7"}
+        (p,) = work.build_projects([], [], {"status-portal": PAGE}, date(2026, 12, 20), coordinators=[old])
+        self.assertTrue(p.coordinator.startswith("hart-a7, since "), p.coordinator)
+
     def test_a_branch_named_by_make_wt_carries_its_prs_into_the_lane(self):
         evs = [
             {
