@@ -846,23 +846,21 @@ def unescape(text: str) -> str:
     return re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", text)
 
 
-OPTIONS = {
-    "files": (False, "the files to stage, separated by spaces"),
-    "msg": (False, "the commit message"),
-    "msg_file": (False, "a .md or .txt file holding the commit message (in place of --msg, for more than one line)"),
-    "title": (False, "the PR title (default: the first line of --msg)"),
-    "body": (False, "the PR body"),
-    "body_file": (False, "a .md or .txt file holding the PR body (with an open PR: added under an Update heading)"),
-    "branch": (False, "agent/claude/<topic>: rename an isolation worktree's branch"),
-    "topic": (False, "<topic>: rename an isolation worktree's branch to agent/claude/<topic> (without --branch)"),
-    "replace_body": (True, "with an open PR, the body replaces its description (REPLACE_BODY=1)"),
-    "remote": (True, "run make remote whatever the gate says (REMOTE=1)"),
-    "new_pr": (True, "a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)"),
-    "escaped": (True, "the text values carry backslash escapes (the Makefile's form, so MSG and BODY hold newlines)"),
-}
-
-
 def main(argv: list[str] | None = None) -> int:
+    OPTIONS = {
+        "files": (False, "the files to stage, separated by spaces"),
+        "msg": (False, "the commit message"),
+        "msg_file": (False, "a .md or .txt file holding the commit message (in place of --msg, for long ones)"),
+        "title": (False, "the PR title (default: the first line of --msg)"),
+        "body": (False, "the PR body"),
+        "body_file": (False, "a .md or .txt file holding the PR body (with an open PR: added under an Update heading)"),
+        "branch": (False, "agent/claude/<topic>: rename an isolation worktree's branch"),
+        "topic": (False, "<topic>: rename an isolation worktree's branch to agent/claude/<topic> (without --branch)"),
+        "replace_body": (True, "with an open PR, the body replaces its description (REPLACE_BODY=1)"),
+        "remote": (True, "run make remote whatever the gate says (REMOTE=1)"),
+        "new_pr": (True, "a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)"),
+        "escaped": (True, "the values carry backslash escapes (the Makefile's form: MSG and BODY hold newlines)"),
+    }
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     for name, (flag, text) in OPTIONS.items():
         kind = {"action": "store_true"} if flag else {"default": ""}
