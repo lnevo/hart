@@ -19,10 +19,10 @@ refuses the main checkout, other branches than agent/claude/*, pushes to another
 but `pr view`, `pr create` and `pr edit <its branch's PR> --body-file` (an update to its description after review fixes).
 A subagent's own `gh pr edit` stays blocked (GH_WRITING).
 
-`make sync-main` (tools/agent/sync_main.py) is how a subagent merges origin/main into its own worktree's branch. It
-passes only as `make sync-main`, with CONTINUE=1 or ABORT=1 at most, or as the script with `--continue`, `--abort`
-or `--help`, and no assignments in front. sync_main.py refuses the main checkout and main, and makes no git call
-but fetch, merge origin/main, add or rm --cached of the conflicted paths, commit and merge --abort; it never pushes.
+`make sync-main` (tools/agent/sync_main.py) is how a subagent merges origin/main into its own worktree's branch: only
+as `make sync-main` with CONTINUE=1 or ABORT=1 at most, or the script with `--continue`, `--abort` or `--help`, nothing
+in front. sync_main.py refuses main and the main checkout; its git calls are fetch, merge origin/main, add or rm --cached
+of the conflicted paths, commit and merge --abort; it never pushes. An edit payload goes to subagent_edit.py.
 
 An interpreter's code is read for what acts (INLINE_ACTS): its arguments and the heredoc bodies it reads on stdin.
 
@@ -47,6 +47,7 @@ if HERE not in sys.path:  # loaded by path from the tests
     sys.path.insert(0, HERE)
 import shell_parse  # noqa: E402
 import subagent_allow  # noqa: E402
+import subagent_edit  # noqa: E402
 from block_log import Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand, base  # noqa: E402
 
@@ -782,17 +783,15 @@ def main() -> int:
         payload = loaded
         if isinstance(loaded, dict) and loaded.get("hook_event_name") == "SubagentStop":
             return stop_answer(loaded)
-        command = loaded.get("tool_input", {}).get("command", "")
-        found = find(
-            command,
-            str(loaded.get("cwd") or ""),
-            str(loaded.get("agent_type") or ""),
-            str(loaded.get("agent_id") or ""),
-        )
+        if loaded.get("tool_name") in subagent_edit.TOOLS:
+            found = subagent_edit.problem(loaded)
+        else:
+            command = loaded.get("tool_input", {}).get("command", "")
+            found = find(command, *(str(loaded.get(k) or "") for k in ("cwd", "agent_type", "agent_id")))
     except Exception as exc:  # a broken guard must block, not wave the command through
         found = ("guard-error", f"The guard failed ({exc!r}).")
     if found:
-        return refuse(payload, "subagent_guard", RULES, found[0], command, found[1])
+        return refuse(payload, "subagent_guard", {**RULES, **subagent_edit.RULES}, found[0], command, found[1])
     return 0
 
 

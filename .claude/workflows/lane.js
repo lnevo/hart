@@ -69,7 +69,8 @@ const risky = (files) => !(files && files.length) || files.some((f) => RISKY.som
 
 // A workflow agent can start in the main checkout even with isolation: 'worktree', so each prompt names its worktree.
 const WORKTREE = (topic) => `- Your worktree is .claude/worktrees/${topic}/ in the main checkout (branch agent/claude/${topic}). You may start in the main checkout, which is read-only: if that folder is missing, run make wt TOPIC=${topic} (no PROJECT) from the main checkout. Then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
-- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. The attribution comes from the file the coordinator wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.`
+- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. The attribution comes from the file the coordinator wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.
+- Do not edit wiki/projects/*.md (the edit guard refuses a subagent's edit there): put what was built in the PR body; the coordinator updates the lane's row when it lands the PR.`
 
 const STANDING = (l) => `
 

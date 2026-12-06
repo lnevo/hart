@@ -16,8 +16,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when main changed a
    file the branch touches since the merge base (.claude/skills/coordinate/merging.md). A conflict aborts and stops.
 4. After the merge (or none): `manifest.py check` and `build_pipeline_map.py --check`.
-5. The ratchets against the base commit (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, and the
-   unit tests that read a changed data file (tools/ci/data_tests.py: by the pipeline map), which name each failure.
+5. The ratchets against the base commit (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, the unit
+   tests that read a changed data file (tools/ci/data_tests.py) and what only GitHub caught (tools/ci/github_parity.py).
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
    CMD="./tools/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
@@ -224,7 +224,7 @@ class Tools:
     private_gate: Callable[[Path], str] = default_private_gate
     regenerate: Sequence[Step] = REGENERATE
     checks: Sequence[Step] = CHECKS
-    data_tests: Sequence[Step] = (DATA_TESTS,)
+    data_tests: Sequence[Step] = (DATA_TESTS, Step("github parity", ("python3", "tools/ci/github_parity.py", "--git")))
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))

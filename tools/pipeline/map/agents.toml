@@ -111,6 +111,18 @@ links = [
 ]
 
 [[node]]
+id = ".claude/hooks/subagent_edit.py"
+label = "subagent_edit.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/subagent_edit.py"
+desc = "The subagent guard's edit rule (lane P-L43): a subagent's Edit or Write of wiki/projects/*.md is refused (rule project-page); the lane agent puts what it built in the PR body and the coordinator updates the lane's row on landing. edit_guard.py calls it when the payload carries agent_id, so the main session is not affected; subagent_guard.py calls it for an edit payload."
+links = [
+  { to = ".claude/hooks/edit_guard.py", label = "imports" },
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/progress_stop.py"
 label = "progress_stop.py"
 kind = "generator"
